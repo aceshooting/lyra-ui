@@ -3,16 +3,17 @@ import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-ch
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, svg, type PropertyValues, type TemplateResult, type SVGTemplateResult } from 'lit';
-import { property, query } from 'lit/decorators.js';
+import { property, query, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { HostDescription } from '../../../internal/host-description.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { chevronIcon, iconFrame } from '../../../internal/icons.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { appearanceConverter, requiredSizeConverter, type LyraAppearance, type LyraSize } from '../../../internal/variants.js';
 import type { LyraIconButton } from '../../forms/icon-button/icon-button.class.js';
 import { styles } from './attachment-trigger.styles.js';
-import type { MenuItemSelectDetail } from '../../layout/menu/menu.class.js';
+import type { LyraMenu, MenuItemSelectDetail } from '../../layout/menu/menu.class.js';
 import type { LyraDropdown } from '../../overlays/overlay/dropdown.class.js';
 import { falseDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -396,10 +397,13 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
    *  deeper, so the description is present as soon as that control renders. One lease owns the
    *  relationship, so a trigger swap or a removed host description releases it instead of leaving
    *  a stale copy behind. */
-  private readonly hostDescription = new HostDescriptionController(
+  private readonly hostDescription = new HostDescription(
     this,
     () => this.composedTriggerEl ?? null,
   );
+  /** Defers mounting `<lr-dropdown>`, `<lr-menu>`, and `<lr-menu-item>` until first open. */
+  @state() private menuBuilt = false;
+  private menuOpenGeneration = 0;
 
   // Which file-backed capability the hidden input's next 'change' event
   // belongs to -- set synchronously right before the synthetic .click(), so
@@ -487,6 +491,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     if (changed.has('capabilities')) {
       const normalized = normalizeCapabilities(this.capabilities);
       if (!isCanonicalCapabilitySnapshot(this.capabilities)) this.capabilities = normalized;
+      if (normalized.length <= 1 && this.menuBuilt) this.menuBuilt = false;
     }
     if (
       (changed.has('capabilities') || changed.has('cameraCapture'))
@@ -495,13 +500,27 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     ) this.pendingPickerGeneration = -1;
   }
 
+  protected override scheduleUpdate(): void | Promise<unknown> {
+    const pending = this.hostDescription.pending();
+    if (pending) return pending.then(() => super.scheduleUpdate());
+    return super.scheduleUpdate();
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) this.hostDescription.sync();
+  }
+
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'attachment-trigger');
+    this.hostDescription.sync();
+    if (this.menuBuilt && this.effectiveCapabilities.length > 1) {
+      ensureLazyChildren(this, 'attachment-trigger');
+    }
   }
 
   private effectiveAccept(capability: LyraAttachmentFilesCapability): string {
@@ -588,6 +607,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
   override disconnectedCallback(): void {
     this.pendingPickerGeneration = -1;
     this.pickerGeneration++;
+    this.menuOpenGeneration++;
     void this.dropdownEl?.hide?.();
     super.disconnectedCallback();
   }
@@ -605,6 +625,41 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
   private stopInternalEvent = (event: Event): void => {
     event.stopPropagation();
   };
+
+  private readonly onDeferredMenuTriggerClick = (): void => {
+    if (this.disabled) return;
+    void this.openDeferredMenu();
+  };
+
+  private readonly onDeferredMenuTriggerKeyDown = (event: KeyboardEvent): void => {
+    if (this.disabled || event.defaultPrevented || shouldIgnoreNavigationKey(event) || event.shiftKey) return;
+    const focus = event.key === 'ArrowDown' ? 'first' : event.key === 'ArrowUp' ? 'last' : undefined;
+    if (!focus) return;
+    event.preventDefault();
+    void this.openDeferredMenu(focus);
+  };
+
+  private async openDeferredMenu(focus?: 'first' | 'last'): Promise<void> {
+    const generation = ++this.menuOpenGeneration;
+    if (!this.menuBuilt) this.menuBuilt = true;
+    await this.updateComplete;
+    if (generation !== this.menuOpenGeneration || this.disabled || !this.isConnected) return;
+    const dropdown = this.dropdownEl;
+    if (!dropdown) return;
+    await dropdown.updateComplete;
+    await Promise.resolve();
+    await dropdown.updateComplete;
+    if (generation !== this.menuOpenGeneration || this.disabled || !this.isConnected) return;
+    const menu = this.renderRoot.querySelector<LyraMenu>(tag('menu'));
+    if (focus && menu) {
+      await menu.updateComplete;
+      if (generation === this.menuOpenGeneration && !this.disabled && this.isConnected) {
+        menu.focusContained(focus);
+      }
+      return;
+    }
+    await dropdown.show();
+  }
 
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
@@ -650,6 +705,23 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
   private renderMenu(): TemplateResult {
     const addLabel = this.localize('attachmentAdd');
     const accessibleLabel = normalizeLabel(this.hostAccessibleLabel) ?? addLabel;
+    if (!this.menuBuilt) {
+      return html`<lr-icon-button
+          part="menu-trigger"
+          exportparts="button:menu-trigger-control"
+          class="trigger-button"
+          aria-label=${accessibleLabel}
+          aria-haspopup="menu"
+          aria-expanded="false"
+          title=${this.triggerTitle ?? nothing}
+          ?disabled=${this.disabled}
+          @click=${this.onDeferredMenuTriggerClick}
+          @keydown=${this.onDeferredMenuTriggerKeyDown}
+          @focus=${this.onControlFocus}
+          @blur=${this.onControlBlur}
+        >${paperclipIcon()}<span part="expand-icon" aria-hidden="true">${chevronIcon()}</span></lr-icon-button
+      >`;
+    }
     return html`<lr-dropdown without-arrow
         part="menu"
         .strings=${this.strings}

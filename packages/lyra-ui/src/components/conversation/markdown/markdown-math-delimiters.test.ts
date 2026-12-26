@@ -4,6 +4,7 @@ import type { LyraMarkdown } from '../../lr-markdown.js';
 import type { LyraStreamingText } from '../../lr-streaming-text.js';
 import { loadMarkdownDeps } from './markdown-loader.js';
 import { parseMarkdownDocument, type MarkdownMathFilter } from './markdown-shared.js';
+import { completeStreamingMarkdown } from './markdown-tail-completion.js';
 
 async function renderInline(content: string, mathFilterOption?: MarkdownMathFilter): Promise<{ math: string[]; text: string }> {
   const marked = (await loadMarkdownDeps()).marked!;
@@ -111,4 +112,46 @@ it('assigning mathFilter parses the document again and is forwarded by lr-stream
   text.mathFilter = (tex) => !tex.startsWith('HOME');
   await waitUntil(() => formulas() === 1, 'the refused span is text', { timeout: 5_000 });
   expect(inner()!.shadowRoot!.textContent).to.contain('$HOME/$');
+});
+
+describe('streaming tail math completion boundaries', () => {
+  it('never leaks half-written link URLs past the held tail boundary', () => {
+    const inlineLink = completeStreamingMarkdown('[label $x](https://example.com/$y', { gfm: true, math: true });
+    expect(inlineLink).to.not.contain('https://example.com');
+    expect(inlineLink).to.not.contain('$y');
+    expect(inlineLink).to.equal('label ');
+
+    const displayLink = completeStreamingMarkdown('[label $$x](https://example.com/$$', { gfm: true, math: true });
+    expect(displayLink).to.not.contain('https://example.com');
+    expect(displayLink).to.equal('label ');
+
+    const closedLabel = completeStreamingMarkdown('[label $x$](https://example.com/$y', { gfm: true, math: true });
+    expect(closedLabel).to.not.contain('https://example.com');
+    expect(closedLabel).to.equal('label $x$');
+  });
+
+  it('aligns CJK inline math, word-adjacent display math, and empty display delimiters with the parser', async () => {
+    expect(completeStreamingMarkdown('中文$x', { gfm: true, math: true })).to.equal('中文');
+    expect(completeStreamingMarkdown('中文$x$', { gfm: true, math: true })).to.equal('中文$x$');
+    expect(completeStreamingMarkdown('العربية$x', { gfm: true, math: true })).to.equal('العربية');
+    expect(completeStreamingMarkdown('ไทย$x', { gfm: true, math: true })).to.equal('ไทย');
+    expect(completeStreamingMarkdown('word$x', { gfm: true, math: true })).to.equal('word$x');
+    expect(completeStreamingMarkdown('word$$x', { gfm: true, math: true })).to.equal('word');
+    expect(completeStreamingMarkdown('word$$x$$', { gfm: true, math: true })).to.equal('word$$x$$');
+    expect(completeStreamingMarkdown('$$   $$x', { gfm: true, math: true })).to.equal('$$   ');
+    expect(completeStreamingMarkdown('$$   $$x$$', { gfm: true, math: true })).to.equal('$$   $$x$$');
+    expect(completeStreamingMarkdown('$$$$x', { gfm: true, math: true })).to.equal('$');
+    expect(completeStreamingMarkdown('$$$$x$$', { gfm: true, math: true })).to.equal('$$$$x$$');
+
+    const cjk = await renderInline('中文$x$');
+    expect(cjk.math).to.deep.equal(['x']);
+    const adjacentDisplay = await renderInline('word$$x$$');
+    expect(adjacentDisplay.math).to.deep.equal(['x']);
+    const emptyDisplay = await renderInline('$$$$');
+    expect(emptyDisplay.math).to.deep.equal([]);
+    const blankDisplay = await renderInline('$$  $$');
+    expect(blankDisplay.math).to.deep.equal([]);
+    const afterEmptyDisplay = await renderInline('$$   $$x$$');
+    expect(afterEmptyDisplay.math).to.deep.equal(['x']);
+  });
 });

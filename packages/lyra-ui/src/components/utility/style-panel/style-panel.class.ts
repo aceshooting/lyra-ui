@@ -182,6 +182,9 @@ const FOCUSABLE_CONTROL_TAGS = [
   'segmented', 'select', 'slider', 'swatch-picker', 'color-picker', 'button', 'icon-button', 'locale-picker',
 ] as const;
 const FAILURE_AXES: readonly LyraStylePanelFailureAxis[] = ['look', 'surface', 'density', 'accent'];
+const SELECT_AXES: ReadonlySet<LyraStylePanelAxis> = new Set([
+  'look', 'contrast', 'motion', 'shape', 'elevation', 'typography', 'chart-palette',
+]);
 
 function isFailureAxis(value: unknown): value is LyraStylePanelFailureAxis {
   return FAILURE_AXES.includes(value as LyraStylePanelFailureAxis);
@@ -526,9 +529,15 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
    *  saved style, after hydration has adopted the server markup. */
   @state() private current: Readonly<LyraStyle> =
     typeof window === 'undefined' ? getLyraStyle() : parseLyraStyleRecord(null);
-  /** Whether the launcher's design dialog has opened, which builds its controls. */
+  /** Whether each launcher popover has opened, which builds its controls on demand. */
+  @state() private modeBuilt = false;
+  @state() private accentBuilt = false;
   @state() private designBuilt = false;
-  private readonly slotPresence = new SlotPresenceController(this, { observeLightDom: true });
+  /** Select axes whose full `<lr-option>` list has been hydrated on first interaction. */
+  @state() private hydratedSelects: ReadonlySet<LyraStylePanelAxis> = new Set();
+  private readonly slotPresence = new SlotPresenceController(this, { namedOnly: true });
+  private lightDomObserver?: MutationObserver;
+  private lightDomObserverSubtree = false;
   private childRegistration?: Promise<boolean>;
   private gemstoneStyleDocument?: Document;
   private gemstoneStylesLoading = false;
@@ -546,6 +555,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.syncLightDomObserver();
     window.addEventListener('lr-style-change', this.onStyleChange);
     // A move between documents disconnects first, so this always binds the current window.
     this.systemScheme = this.ownerDocument.defaultView?.matchMedia?.(SYSTEM_DARK_QUERY);
@@ -558,10 +568,32 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.lightDomObserver?.disconnect();
+    this.lightDomObserver = undefined;
+    this.lightDomObserverSubtree = false;
     window.removeEventListener('lr-style-change', this.onStyleChange);
     this.systemScheme?.removeEventListener?.('change', this.onSystemSchemeChange);
     this.systemScheme = undefined;
     super.disconnectedCallback();
+  }
+
+  /** Observes only direct child additions while empty; upgrades to subtree slot watching once a child exists. */
+  private syncLightDomObserver(): void {
+    if (!this.isConnected) return;
+    const Observer = this.ownerDocument.defaultView?.MutationObserver ?? globalThis.MutationObserver;
+    if (!Observer) return;
+    const hasChildren = this.firstChild !== null;
+    if (this.lightDomObserver && this.lightDomObserverSubtree === hasChildren) return;
+    this.lightDomObserver?.disconnect();
+    this.lightDomObserver ??= new Observer(() => {
+      this.syncLightDomObserver();
+      this.requestUpdate();
+    });
+    this.lightDomObserverSubtree = hasChildren;
+    this.lightDomObserver.observe(
+      this,
+      hasChildren ? { childList: true, subtree: true, attributes: true, attributeFilter: ['slot'] } : { childList: true },
+    );
   }
 
   protected override update(changed: PropertyValues): void {
@@ -832,6 +864,79 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     this.select({ fields });
   };
 
+  private readonly onClearAccent = (): void => {
+    this.set({ accent: null });
+  };
+
+  private readonly onModeToggleClick = (): void => {
+    const { resolvedMode } = this.current;
+    const dark = resolvedMode === 'dark' || (resolvedMode === null && this.systemPrefersDark());
+    this.set({ mode: dark ? 'light' : 'dark' });
+  };
+
+  private readonly onCustomAccentChange = (event: CustomEvent<{ value: string }>): void => {
+    this.set({ accent: event.detail.value || null });
+  };
+
+  private readonly onContrastChange = (event: Event): void => {
+    this.set({ contrast: selectedValue(event) as LyraStyle['contrast'] });
+  };
+
+  private readonly onMotionChange = (event: Event): void => {
+    this.set({ motion: selectedValue(event) as LyraStyle['motion'] });
+  };
+
+  private readonly onShapeChange = (event: Event): void => {
+    const value = selectedValue(event);
+    this.set({ shape: value === 'default' ? null : value as LyraStyle['shape'] });
+  };
+
+  private readonly onElevationChange = (event: Event): void => {
+    const value = selectedValue(event);
+    this.set({ elevation: value === 'default' ? null : value as LyraStyle['elevation'] });
+  };
+
+  private readonly onTypographyChange = (event: Event): void => {
+    this.set({ typography: selectedValue(event) as LyraStyle['typography'] });
+  };
+
+  private readonly onChartPaletteChange = (event: Event): void => {
+    this.set({ chartPalette: selectedValue(event) as LyraStyle['chartPalette'] });
+  };
+
+  private readonly onAxisActivateDelegated = (event: CustomEvent<{ value: string }>): void => {
+    const part = (event.target as Element | null)?.getAttribute('part');
+    if (part === 'look') this.onAxisActivate('look', this.current.look, event);
+    else if (part === 'surface') this.onAxisActivate('surface', this.current.surface, event);
+    else if (part === 'density') this.onAxisActivate('density', this.current.density, event);
+    else if (part === 'accent-picker') this.onAxisActivate('accent', this.current.accentName, event);
+  };
+
+  private hydrateSelectAxis(axis: LyraStylePanelAxis): void {
+    if (this.hydratedSelects.has(axis)) return;
+    const next = new Set(this.hydratedSelects);
+    next.add(axis);
+    this.hydratedSelects = next;
+  }
+
+  private readonly onSelectInteraction = (event: Event): void => {
+    const target = event.target as Element | null;
+    const select = target?.closest?.<HTMLElement>(tag('select'));
+    const axis = select?.getAttribute('part') as LyraStylePanelAxis | null;
+    if (axis && SELECT_AXES.has(axis)) this.hydrateSelectAxis(axis);
+  };
+
+  private renderDeferredSelectOptions(
+    axis: LyraStylePanelAxis,
+    selected: string,
+    entries: readonly (readonly [string, string])[],
+  ): TemplateResult[] {
+    const visible = this.hydratedSelects.has(axis)
+      ? entries
+      : entries.filter(([value]) => value === selected);
+    return visible.map(([value, label]) => html`<lr-option value=${value}>${label}</lr-option>`);
+  }
+
   private readonly formatOpacity = (value: number): string =>
     getNumberFormat(this.effectiveLocale, { style: 'percent', maximumFractionDigits: 0 }).format(value);
 
@@ -870,18 +975,22 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     return items;
   }
 
-  private renderSelectOptions(entries: readonly (readonly [string, string])[]): TemplateResult[] {
-    return entries.map(([value, label]) => html`<lr-option value=${value}>${label}</lr-option>`);
-  }
-
-  private renderTypographyOptions(): TemplateResult {
-    const names = getDisplayNames(this.effectiveLocale, { type: 'language' });
-    const scripts = getDisplayNames(this.effectiveLocale, { type: 'script' });
-    return html`${this.renderSelectOptions([
-      ['automatic', this.localize('stylePanelAutomatic')],
-      ['system', this.localize('stylePanelModeSystem')],
-    ])}<lr-option value="devanagari">${scripts.of('Deva') ?? 'Deva'}</lr-option>${Object.entries(TYPOGRAPHY_LANGUAGES).map(([id, language]) =>
-      html`<lr-option value=${id}>${names.of(language) ?? id}</lr-option>`)}`;
+  private renderTypographyOptions(selected: string): TemplateResult {
+    const hydrated = this.hydratedSelects.has('typography');
+    const entries: Array<readonly [string, string]> = [];
+    if (hydrated || selected === 'automatic') entries.push(['automatic', this.localize('stylePanelAutomatic')]);
+    if (hydrated || selected === 'system') entries.push(['system', this.localize('stylePanelModeSystem')]);
+    if (hydrated || selected === 'devanagari') {
+      const scripts = getDisplayNames(this.effectiveLocale, { type: 'script' });
+      entries.push(['devanagari', scripts.of('Deva') ?? 'Deva']);
+    }
+    if (hydrated || Object.hasOwn(TYPOGRAPHY_LANGUAGES, selected)) {
+      const names = getDisplayNames(this.effectiveLocale, { type: 'language' });
+      for (const [id, language] of Object.entries(TYPOGRAPHY_LANGUAGES)) {
+        if (hydrated || id === selected) entries.push([id, names.of(language) ?? id]);
+      }
+    }
+    return html`${entries.map(([value, label]) => html`<lr-option value=${value}>${label}</lr-option>`)}`;
   }
 
   private renderAxisActionsSlot(axis: LyraStylePanelAxis): TemplateResult | typeof nothing {
@@ -920,8 +1029,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       case 'look':
         return html`<lr-select .strings=${this.strings} part="look" .label=${this.localize('stylePanelLook')} .value=${live(style.look)}
           ?top-layer=${topLayer} .disabled=${this.disabled} @lr-change=${this.onLookChange}
-          @lr-activate=${(event: CustomEvent<{ value: string }>) => this.onAxisActivate('look', this.current.look, event)}
-        >${this.looks.map((entry) => html`<lr-option value=${entry.id}>${this.lookLabel(entry)}</lr-option>`)}</lr-select>`;
+        >${this.renderDeferredSelectOptions('look', style.look, this.looks.map((entry) => [entry.id, this.lookLabel(entry)] as const))}</lr-select>`;
       case 'surface': {
         const items = this.cachedItems<LyraSegmentedItem>('surface', [
           this.localize('stylePanelSurfaceSolid'), this.localize('stylePanelSurfaceGlass'),
@@ -931,8 +1039,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
         ]);
         return html`<lr-segmented .strings=${this.strings} part="surface" label-display="visible" .label=${this.localize('stylePanelSurface')}
           .items=${items} .value=${live(style.surface)} .disabled=${this.disabled}
-          @lr-change=${this.onSurfaceChange}
-          @lr-activate=${(event: CustomEvent<{ value: string }>) => this.onAxisActivate('surface', this.current.surface, event)}></lr-segmented>`;
+          @lr-change=${this.onSurfaceChange}></lr-segmented>`;
       }
       case 'surface-opacity':
         return html`<lr-slider .strings=${this.strings} part="surface-opacity" .label=${this.localize('stylePanelSurfaceOpacity')}
@@ -951,8 +1058,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
         ]);
         return html`<lr-segmented .strings=${this.strings} part="density" label-display="visible" .label=${this.localize('stylePanelDensity')}
           .items=${items} .value=${live(style.density)} .disabled=${this.disabled}
-          @lr-change=${this.onDensityChange}
-          @lr-activate=${(event: CustomEvent<{ value: string }>) => this.onAxisActivate('density', this.current.density, event)}></lr-segmented>`;
+          @lr-change=${this.onDensityChange}></lr-segmented>`;
       }
       case 'accent': {
         const label = this.accentLabel();
@@ -963,64 +1069,68 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
         const showClear = !axes.includes('custom-accent') || (this.layout === 'launcher' && this.launcherCollapse !== 'compact');
         return html`<div part="accent"><div class="accent-header"><span part="accent-label" aria-hidden="true">${label}</span>${showClear
           ? html`<lr-button part="clear-accent" size="s" appearance="plain" .disabled=${this.disabled}
-              @click=${() => this.set({ accent: null })}>${this.localize('stylePanelNoAccent')}</lr-button>`
+              @click=${this.onClearAccent}>${this.localize('stylePanelNoAccent')}</lr-button>`
           : nothing}</div><lr-swatch-picker
           .strings=${this.strings} part="accent-picker" mode="gemstone" aria-label=${label} .items=${items}
           .value=${live(style.accentName)} .disabled=${this.disabled}
-          @lr-change=${this.onAccentChange}
-          @lr-activate=${(event: CustomEvent<{ value: string }>) => this.onAxisActivate('accent', this.current.accentName, event)}></lr-swatch-picker>${this.renderAxisActionsSlot('accent')}</div>`;
+          @lr-change=${this.onAccentChange}></lr-swatch-picker>${this.renderAxisActionsSlot('accent')}</div>`;
       }
-      case 'contrast':
+      case 'contrast': {
+        const selected = style.contrast ?? 'system';
         return html`<lr-select .strings=${this.strings} part="contrast" ?top-layer=${topLayer}
-          .label=${this.localize('stylePanelContrast')} .value=${live(style.contrast ?? 'system')} .disabled=${this.disabled}
-          @lr-change=${(event: Event) => this.set({ contrast: selectedValue(event) as LyraStyle['contrast'] })}
-        >${this.renderSelectOptions([
+          .label=${this.localize('stylePanelContrast')} .value=${live(selected)} .disabled=${this.disabled}
+          @lr-change=${this.onContrastChange}
+        >${this.renderDeferredSelectOptions('contrast', selected, [
           ['system', this.localize('stylePanelModeSystem')],
           ['more', this.localize('stylePanelContrastMore')],
         ])}</lr-select>`;
-      case 'motion':
+      }
+      case 'motion': {
+        const selected = style.motion ?? 'system';
         return html`<lr-select .strings=${this.strings} part="motion" ?top-layer=${topLayer}
-          .label=${this.localize('stylePanelMotion')} .value=${live(style.motion ?? 'system')} .disabled=${this.disabled}
-          @lr-change=${(event: Event) => this.set({ motion: selectedValue(event) as LyraStyle['motion'] })}
-        >${this.renderSelectOptions([
+          .label=${this.localize('stylePanelMotion')} .value=${live(selected)} .disabled=${this.disabled}
+          @lr-change=${this.onMotionChange}
+        >${this.renderDeferredSelectOptions('motion', selected, [
           ['system', this.localize('stylePanelModeSystem')],
           ['reduce', this.localize('stylePanelMotionReduce')],
         ])}</lr-select>`;
-      case 'shape':
+      }
+      case 'shape': {
+        const selected = style.shape ?? 'default';
         return html`<lr-select .strings=${this.strings} part="shape" ?top-layer=${topLayer}
-          .label=${this.localize('stylePanelShape')} .value=${live(style.shape ?? 'default')} .disabled=${this.disabled}
-          @lr-change=${(event: Event) => {
-            const value = selectedValue(event);
-            this.set({ shape: value === 'default' ? null : value as LyraStyle['shape'] });
-          }}
-        >${this.renderSelectOptions([
+          .label=${this.localize('stylePanelShape')} .value=${live(selected)} .disabled=${this.disabled}
+          @lr-change=${this.onShapeChange}
+        >${this.renderDeferredSelectOptions('shape', selected, [
           ['default', this.localize('stylePanelLookDefault')],
           ['rounded', this.localize('stylePanelShapeRounded')],
           ['square', this.localize('stylePanelShapeSquare')],
         ])}</lr-select>`;
-      case 'elevation':
+      }
+      case 'elevation': {
+        const selected = style.elevation ?? 'default';
         return html`<lr-select .strings=${this.strings} part="elevation" ?top-layer=${topLayer}
-          .label=${this.localize('stylePanelElevation')} .value=${live(style.elevation ?? 'default')} .disabled=${this.disabled}
-          @lr-change=${(event: Event) => {
-            const value = selectedValue(event);
-            this.set({ elevation: value === 'default' ? null : value as LyraStyle['elevation'] });
-          }}
-        >${this.renderSelectOptions([
+          .label=${this.localize('stylePanelElevation')} .value=${live(selected)} .disabled=${this.disabled}
+          @lr-change=${this.onElevationChange}
+        >${this.renderDeferredSelectOptions('elevation', selected, [
           ['default', this.localize('stylePanelLookDefault')],
           ['flat', this.localize('stylePanelElevationFlat')],
           ['raised', this.localize('stylePanelElevationRaised')],
           ['tonal', this.localize('stylePanelElevationTonal')],
         ])}</lr-select>`;
-      case 'typography':
+      }
+      case 'typography': {
+        const selected = style.typography ?? 'automatic';
         return html`<lr-select .strings=${this.strings} part="typography" ?top-layer=${topLayer}
-          .label=${this.localize('stylePanelTypography')} .value=${live(style.typography ?? 'automatic')} .disabled=${this.disabled}
-          @lr-change=${(event: Event) => this.set({ typography: selectedValue(event) as LyraStyle['typography'] })}
-        >${this.renderTypographyOptions()}</lr-select>`;
-      case 'chart-palette':
+          .label=${this.localize('stylePanelTypography')} .value=${live(selected)} .disabled=${this.disabled}
+          @lr-change=${this.onTypographyChange}
+        >${this.renderTypographyOptions(selected)}</lr-select>`;
+      }
+      case 'chart-palette': {
+        const selected = style.chartPalette ?? 'automatic';
         return html`<div class="palette-control"><lr-select .strings=${this.strings} part="chart-palette" ?top-layer=${topLayer}
-          .label=${this.localize('stylePanelChartPalette')} .value=${live(style.chartPalette ?? 'automatic')} .disabled=${this.disabled}
-          @lr-change=${(event: Event) => this.set({ chartPalette: selectedValue(event) as LyraStyle['chartPalette'] })}
-        >${this.renderSelectOptions([
+          .label=${this.localize('stylePanelChartPalette')} .value=${live(selected)} .disabled=${this.disabled}
+          @lr-change=${this.onChartPaletteChange}
+        >${this.renderDeferredSelectOptions('chart-palette', selected, [
           ['automatic', this.localize('stylePanelAutomatic')],
           ['lyra', this.localize('styleLookLyra')],
           ['shadcn', this.localize('styleLookShadcn')],
@@ -1028,15 +1138,15 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
         ])}</lr-select><div part="chart-palette-preview" aria-hidden="true">${CHART_SERIES_INDICES.map(index => html`<span style=${styleMap({
           '--_lr-style-panel-series-color': `var(--lr-color-chart-${index})`,
         })}></span>`)}</div></div>`;
+      }
       case 'custom-accent': {
         const accent = style.accentName
           ? GEMSTONES[style.accentName].fill
           : typeof style.accent === 'string' ? style.accent : '';
         return html`<div class="custom-accent"><lr-color-picker .strings=${this.strings} part="custom-accent" ?top-layer=${topLayer} with-label
           .label=${this.localize('stylePanelCustomAccent')} .value=${live(accent)} .disabled=${this.disabled}
-          @lr-change=${(event: CustomEvent<{ value: string }>) =>
-            this.set({ accent: event.detail.value || null })}></lr-color-picker><lr-button part="clear-accent" .disabled=${this.disabled}
-          @click=${() => this.set({ accent: null })}>${this.localize('stylePanelNoAccent')}</lr-button></div>`;
+          @lr-change=${this.onCustomAccentChange}></lr-color-picker><lr-button part="clear-accent" .disabled=${this.disabled}
+          @click=${this.onClearAccent}>${this.localize('stylePanelNoAccent')}</lr-button></div>`;
       }
     }
   }
@@ -1082,16 +1192,12 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       icon: TemplateResult,
       content: unknown,
       kind = '',
-      onShow?: () => void,
       labeledButton = false,
     ) => {
       if (!labeledButton) tooltips.push({ id, label });
       return html`<lr-popover
-        class=${kind} .strings=${this.strings} top-layer placement="bottom-end" popup-role="dialog" aria-label=${label} .disabled=${this.disabled}
-        @lr-show=${() => {
-          this.hideLauncherTooltip(id);
-          onShow?.();
-        }}
+        class=${kind} data-trigger-id=${id} .strings=${this.strings} top-layer placement="bottom-end" popup-role="dialog" aria-label=${label} .disabled=${this.disabled}
+        @lr-show=${this.onLauncherPopoverShow}
       >${labeledButton
         ? html`<lr-button id=${id} part="compact-trigger" slot="trigger" appearance="plain" .disabled=${this.disabled}><span class="trigger-icon" slot="start" aria-hidden="true">${icon}</span>${label}</lr-button>`
         : html`<lr-icon-button id=${id} slot="trigger" label=${label} .disabled=${this.disabled}>${icon}</lr-icon-button>`}<div class="controls">${content}</div></lr-popover>`;
@@ -1117,14 +1223,14 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
             'mode-trigger',
             this.localize('stylePanelMode'),
             modeIcon,
-            this.renderAxis('mode', axes),
+            this.modeBuilt ? this.renderAxis('mode', axes) : nothing,
             'mode-popover',
           );
         }
         tooltips.push({ id: 'mode-trigger', label: nextModeLabel });
         return html`<lr-icon-button
           id="mode-trigger" label=${nextModeLabel}
-          .disabled=${this.disabled} @click=${() => this.set({ mode: nextMode })}
+          .disabled=${this.disabled} @click=${this.onModeToggleClick}
         >${nextMode === 'dark' ? moonIcon() : sunIcon()}</lr-icon-button>`;
       },
       accent: () => (!compact && axes.includes('accent')
@@ -1132,7 +1238,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
             'accent-trigger',
             this.accentLabel(),
             html`<span class="accent-glyph" ?data-lr-gemstone-selected=${glowActive}>${renderGemstoneGlyph(accentFill)}</span>`,
-            this.renderAxis('accent', axes),
+            this.accentBuilt ? this.renderAxis('accent', axes) : nothing,
             'accent-popover',
           )
         : nothing),
@@ -1145,7 +1251,6 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
               class="design-actions" ?hidden=${!this.slotPresence.has('design-actions')} ?inert=${this.disabled}
             ><slot name="design-actions"></slot></div>`,
             'design-popover',
-            this.onDesignShow,
             labeledCompactTrigger,
           )
         : nothing),
@@ -1153,13 +1258,24 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     };
     const rendered = parseLauncherOrder(this.launcherOrder).map(item => items[item]());
     return html`<div part="base" class="launchers" role="group"
-      aria-label=${groupName}>${rendered}</div>${tooltips.map(({ id, label }) =>
+      aria-label=${groupName}
+      @pointerdown=${this.onSelectInteraction}
+      @focusin=${this.onSelectInteraction}
+      @keydown=${this.onSelectInteraction}
+      @lr-show=${this.onSelectInteraction}
+      @lr-activate=${this.onAxisActivateDelegated}>${rendered}</div>${tooltips.map(({ id, label }) =>
       html`<lr-tooltip class="launcher-tooltip" for=${id} content=${label} label-mode="none" top-layer .disabled=${this.disabled} .strings=${this.strings}></lr-tooltip>`)}`;
   }
 
-  /** Builds the design dialog's controls as it opens; the popover repositions once they render. */
-  private readonly onDesignShow = (): void => {
-    this.designBuilt = true;
+  /** Builds a launcher popover's controls as it opens; the popover repositions once they render. */
+  private readonly onLauncherPopoverShow = (event: Event): void => {
+    const popover = event.currentTarget as HTMLElement | null;
+    if (!popover || event.target !== popover) return;
+    const triggerId = popover.dataset['triggerId'];
+    if (triggerId) this.hideLauncherTooltip(triggerId);
+    if (popover.classList.contains('design-popover')) this.designBuilt = true;
+    else if (popover.classList.contains('mode-popover')) this.modeBuilt = true;
+    else if (popover.classList.contains('accent-popover')) this.accentBuilt = true;
   };
 
   private renderReset(): TemplateResult {
@@ -1170,7 +1286,12 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     const name = hostAriaLabel(this) ?? this.label ?? this.localize('stylePanelLabel');
     const axes = parseAxes(this.axes);
     if (this.layout === 'launcher') return this.renderLaunchers(axes, name);
-    return html`<div part="base" role="group" aria-label=${name}>${repeat(axes, axis => axis, axis => this.renderAxis(axis, axes))}${this.withoutReset
+    return html`<div part="base" role="group" aria-label=${name}
+      @pointerdown=${this.onSelectInteraction}
+      @focusin=${this.onSelectInteraction}
+      @keydown=${this.onSelectInteraction}
+      @lr-show=${this.onSelectInteraction}
+      @lr-activate=${this.onAxisActivateDelegated}>${repeat(axes, axis => axis, axis => this.renderAxis(axis, axes))}${this.withoutReset
       ? nothing
       : this.renderReset()}</div>`;
   }

@@ -418,6 +418,9 @@ describe("native textarea surface", () => {
         html`<lr-chat-composer></lr-chat-composer>`
       )) as LyraChatComposer;
       expect(el.input).to.not.equal(null);
+      expect(textareaOf(el).style.height).to.equal("");
+      el.value = "line 1\nline 2";
+      await el.updateComplete;
       expect(textareaOf(el).style.height).to.not.equal("");
     } finally {
       window.ResizeObserver = original;

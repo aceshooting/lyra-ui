@@ -24,6 +24,8 @@ interface FenceControllerOptions {
   /** Rendered output replaced a code block, or the code block came back. */
   changed(deferred: boolean): void;
   failed(error: unknown): void;
+  /** Whether a progressive parser still holds uncommitted markup referencing claimed ids. */
+  hasHeldMarkup?: () => boolean;
 }
 
 /** One rendered fence. The output element outlives the parsed `<pre>` it stands in for. */
@@ -41,9 +43,16 @@ interface FenceMount {
 }
 
 function ownRenderer(renderers: MarkdownFenceRenderers | undefined, language: string): MarkdownFenceRenderer | undefined {
-  if (!renderers || !language) return undefined;
+  if (!renderers || (typeof renderers !== 'object' && typeof renderers !== 'function') || !language) return undefined;
   for (const key of [language, language.toLowerCase()]) {
-    if (Object.hasOwn(renderers, key) && typeof renderers[key] === 'function') return renderers[key];
+    try {
+      if (Object.hasOwn(renderers, key)) {
+        const candidate = renderers[key];
+        if (typeof candidate === 'function') return candidate;
+      }
+    } catch {
+      return undefined;
+    }
   }
   return undefined;
 }
@@ -77,11 +86,36 @@ export class MarkdownFenceController implements ReactiveController {
 
   /** The claimed languages; a change of this set needs a reparse, a change of renderer does not. */
   static languages(renderers: MarkdownFenceRenderers | undefined): string {
-    if (!renderers) return '';
-    return Object.keys(renderers).filter((key) => typeof renderers[key] === 'function').sort().join('\n');
+    if (!renderers || (typeof renderers !== 'object' && typeof renderers !== 'function')) return '';
+    let keys: string[];
+    try {
+      keys = Object.keys(renderers);
+    } catch {
+      return '';
+    }
+    const claimed: string[] = [];
+    for (const key of keys) {
+      try {
+        if (typeof renderers[key] === 'function') claimed.push(key);
+      } catch {
+        // Ignore hostile or throwing getters.
+      }
+    }
+    return claimed.sort().join('\n');
   }
 
   setRenderers(renderers: MarkdownFenceRenderers | undefined): void { this.renderers = renderers; }
+
+  /** Disposes all mounts and releases retained fence records on permanent teardown. */
+  reset(): void {
+    for (const mount of [...this.mounts]) this.dispose(mount);
+    this.ids.clear();
+    this.previousIds.clear();
+    this.records.clear();
+    this.contentRoot = null;
+    this.contentVersion = undefined;
+    this.focused = undefined;
+  }
 
   /** Starts a whole-document parse. An unchanged fence keeps its id, so its markup stays identical. */
   beginDocument(): void {
@@ -120,7 +154,7 @@ export class MarkdownFenceController implements ReactiveController {
   }
 
   hostUpdated(): void {
-    if (!this.host.isConnected || (this.mounts.size === 0 && !this.renderers)) return;
+    if (!this.host.isConnected || (this.mounts.size === 0 && !this.renderers && this.ids.size === 0 && this.records.size === 0)) return;
     const root = this.options.getContentRoot();
     if (!root) return;
     const version = this.options.contentVersion();
@@ -176,6 +210,17 @@ export class MarkdownFenceController implements ReactiveController {
       }
     }
     for (const mount of detached) this.dispose(mount);
+    this.prune();
+  }
+
+  /** Drops ids and records no longer backed by a live mount once no uncommitted markup holds them. */
+  private prune(): void {
+    if (this.options.hasHeldMarkup?.()) return;
+    const live = new Set<number>();
+    for (const mount of this.mounts) live.add(mount.id);
+    for (const [key, id] of this.ids) if (!live.has(id)) this.ids.delete(key);
+    for (const [key, id] of this.previousIds) if (!live.has(id)) this.previousIds.delete(key);
+    for (const id of this.records.keys()) if (!live.has(id)) this.records.delete(id);
   }
 
   private create(id: number, record: FenceRecord, code: HTMLElement): FenceMount {

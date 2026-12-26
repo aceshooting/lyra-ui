@@ -1180,7 +1180,7 @@ export function markdownNeedsReparse(changed: Map<PropertyKey, unknown>): boolea
     changed.has('math') || changed.has('mathFilter') ||
     changed.has('withoutSyntaxHighlighting') ||
     changed.has('languages') || changed.has('languageLoaders') ||
-    changed.has('codeBlockHeader') || changed.has('streamingRender') || changed.has('fenceLanguages')
+    changed.has('codeBlockHeader') || changed.has('streamingRender')
   );
 }
 

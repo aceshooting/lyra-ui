@@ -271,7 +271,7 @@ describe('lr-graph-query-builder', () => {
 
   it('disables every interactive part when disabled', async () => {
     const el = (await fixture(
-      html`<lr-graph-query-builder disabled></lr-graph-query-builder>`
+      html`<lr-graph-query-builder disabled .relationshipTypeOptions=${RELATIONSHIP_OPTIONS}></lr-graph-query-builder>`
     )) as LyraGraphQueryBuilder;
     await el.updateComplete;
     expect(

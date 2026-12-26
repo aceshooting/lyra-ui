@@ -543,17 +543,81 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     }
   }
   /** A click selects the day unless it lands on an event button or an interactive descendant of the caller's day content. */
-  private onDayClick(event: MouseEvent, dateIso: string): void {
-    if (event.target === event.currentTarget) { this.selectDate(dateIso); return; }
+  private onDayClick(event: MouseEvent, cell: HTMLElement, dateIso: string): void {
+    if (event.target === cell) { this.selectDate(dateIso); return; }
     if (event.defaultPrevented) return;
     // The path from the target up to this cell crosses the shadow roots of caller content, which
     // are not elements, so they are stepped over rather than ending the walk.
     for (const node of event.composedPath()) {
-      if (node === event.currentTarget) { this.selectDate(dateIso); return; }
+      if (node === cell) { this.selectDate(dateIso); return; }
       if (!isElementNode(node)) continue;
       if (node.hasAttribute('tabindex') || node.shadowRoot?.delegatesFocus || node.matches(INTERACTIVE_CONTENT)) return;
     }
   }
+
+  private readonly onGridClick = (event: MouseEvent): void => {
+    let cell: HTMLElement | undefined;
+    for (const node of event.composedPath()) {
+      if (node === event.currentTarget) break;
+      if (!isElementNode(node)) continue;
+      const part = node.getAttribute('part');
+      if (part === 'event' && node.hasAttribute('data-event-index') && !node.closest('[part="day-content"]')) {
+        const dayCell = node.closest<HTMLElement>('[data-date]');
+        const dateIso = dayCell?.dataset['date'];
+        const index = Number((node as HTMLElement).dataset['eventIndex']);
+        const item = dateIso ? this.cachedBuckets(this.effectiveEvents).get(dateIso)?.[index] : undefined;
+        if (item) this.emit('lr-event-select', { event: item.source });
+        return;
+      }
+      if (part === 'week-number' && !node.closest('[part="day-content"]')) {
+        const start = (node as HTMLElement).dataset['weekStart'];
+        const end = (node as HTMLElement).dataset['weekEnd'];
+        if (start && end) this.emit('lr-week-select', { start, end });
+        return;
+      }
+      if (part === 'month-select' && !node.closest('[part="month-content"]')) {
+        const monthIndex = Number((node as HTMLElement).dataset['monthIndex']);
+        if (Number.isInteger(monthIndex) && monthIndex >= 0 && monthIndex < 12) {
+          this.selectMonth(localDate(this.year, monthIndex, 1));
+        }
+        return;
+      }
+      if (node.hasAttribute('data-date') && node.getAttribute('role') === 'gridcell') {
+        cell = node as HTMLElement;
+        break;
+      }
+    }
+    if (!cell || cell.getAttribute('aria-disabled') === 'true') return;
+    const dateIso = cell.dataset['date'];
+    if (dateIso) this.onDayClick(event, cell, dateIso);
+  };
+
+  private readonly onGridKeyDown = (event: KeyboardEvent): void => {
+    const target = event.target;
+    if (!isElementNode(target) || target.getAttribute('role') !== 'gridcell' || !target.hasAttribute('data-date')) return;
+    if (target.getAttribute('aria-disabled') === 'true') return;
+    const date = parseISO((target as HTMLElement).dataset['date'] ?? '');
+    if (date) this.onDayKeyDown(event, date);
+  };
+
+  private readonly onAgendaClick = (event: MouseEvent): void => {
+    const button = isElementNode(event.target) ? event.target.closest<HTMLElement>('[part="agenda-event"]') : null;
+    if (!button) return;
+    const index = Number(button.dataset['agendaIndex']);
+    const monthPrefix = formatISO(this.viewStart).slice(0, 7);
+    const item = this.agendaEvents(this.effectiveEvents, monthPrefix)[index];
+    if (item) this.emit('lr-event-select', { event: item.source });
+  };
+
+  private readonly onPreviousClick = (): void => {
+    if (this.view === 'year') this.changeYear(-1);
+    else this.changeMonth(-1);
+  };
+
+  private readonly onNextClick = (): void => {
+    if (this.view === 'year') this.changeYear(1);
+    else this.changeMonth(1);
+  };
   private get viewStart(): Date {
     const clock = this.serverClock;
     const requested = clock && this.viewDate === this.defaultViewDate ? null : parseISO(this.viewDate);
@@ -754,8 +818,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     const range = dateTimeFormat(this.effectiveLocale, { month: 'long', day: 'numeric' })
       .formatRange(first, last).replace(/\p{Zs}/gu, ' ');
     const label = this.localize('calendarWeekLabel', undefined, { number, range });
-    return html`<div role="rowheader"><button type="button" part="week-number" aria-label=${label}
-      @click=${() => this.emit('lr-week-select', { start, end })}>${number}</button></div>`;
+    return html`<div role="rowheader"><button type="button" part="week-number" aria-label=${label} data-week-start=${start} data-week-end=${end}>${number}</button></div>`;
   }
   private weekdays(): string[] { return weekdayLabels(this.normalizedFirstDayOfWeek, 'short', this.effectiveLocale); }
   private readonly announcements = new AnnouncementSinkController(this);
@@ -807,15 +870,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
   private renderHeader(title: string, canGoBack: boolean, canGoForward: boolean): TemplateResult | typeof nothing {
     if (this.withoutHeader) return nothing;
     const year = this.view === 'year';
-    return html`<header part="header navigation">
-      ${this.withoutNavigation ? nothing : html`<button part="nav previous-button" type="button" ?disabled=${!canGoBack}
-        aria-label=${year ? this.localize('calendarPreviousYear') : this.localize('calendarPreviousMonth')}
-        @click=${() => year ? this.changeYear(-1) : this.changeMonth(-1)}><span part="nav-glyph" aria-hidden="true">‹</span></button>`}
-      <span part="title" tabindex="-1">${title}</span>
-      ${this.withoutNavigation ? nothing : html`<button part="nav next-button" type="button" ?disabled=${!canGoForward}
-        aria-label=${year ? this.localize('calendarNextYear') : this.localize('calendarNextMonth')}
-        @click=${() => year ? this.changeYear(1) : this.changeMonth(1)}><span part="nav-glyph" aria-hidden="true">›</span></button>`}
-    </header>`;
+    return html`<header part="header navigation">${this.withoutNavigation ? nothing : html`<button part="nav previous-button" type="button" ?disabled=${!canGoBack} aria-label=${year ? this.localize('calendarPreviousYear') : this.localize('calendarPreviousMonth')} @click=${this.onPreviousClick}><span part="nav-glyph" aria-hidden="true">‹</span></button>`}<span part="title" tabindex="-1">${title}</span>${this.withoutNavigation ? nothing : html`<button part="nav next-button" type="button" ?disabled=${!canGoForward} aria-label=${year ? this.localize('calendarNextYear') : this.localize('calendarNextMonth')} @click=${this.onNextClick}><span part="nav-glyph" aria-hidden="true">›</span></button>`}</header>`;
   }
 
   private renderYear(label: string, today: string): TemplateResult {
@@ -851,11 +906,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     const canGoBack = year > 0 && (!bounds.min || year - 1 >= bounds.min.getFullYear());
     const canGoForward = year < 9999 && (!bounds.max || year + 1 <= bounds.max.getFullYear());
 
-    return html`<section aria-label=${label} data-clock-month=${formatISO(this.viewStart)} data-clock-day=${today}>
-      ${inputLimit ? html`<p part="limit">${inputLimit}</p>` : nothing}
-      ${this.renderHeader(title, canGoBack, canGoForward)}
-      <div part="year">
-        ${Array.from({ length: 12 }, (_, index) => {
+    return html`<section aria-label=${label} data-clock-month=${formatISO(this.viewStart)} data-clock-day=${today}>${inputLimit ? html`<p part="limit">${inputLimit}</p>` : nothing}${this.renderHeader(title, canGoBack, canGoForward)}<div part="year" @click=${this.onGridClick} @keydown=${this.onGridKeyDown}>${Array.from({ length: 12 }, (_, index) => {
           const month = localDate(year, index, 1);
           const monthName = monthNameFormat.format(month);
           const monthDisabled = this.isMonthOutOfRange(month, bounds);
@@ -869,31 +920,28 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
             events: Object.freeze(monthEvents[index]!),
           })) : undefined;
           const contentId = `month-content-${index}`;
-          return html`<div part="year-month">
-            <button type="button" part="month-select" ?disabled=${monthDisabled} aria-label=${this.localize('calendarOpenMonth', undefined, { month: monthName })}
-              aria-describedby=${content === undefined ? nothing : contentId}
-              @click=${() => this.selectMonth(month)}>${monthFormat.format(month)}</button>
-            ${content === undefined ? nothing : html`<div part="month-content" id=${contentId}>${content}</div>`}
-            <div part="grid" role="grid" aria-label=${monthName}>
-              <div part="week" role="row">${weekdays.map((day, column) =>
-                html`<span part="weekday" role="columnheader" aria-label=${weekdayNames[column]!}>${day}</span>`)}</div>
-              ${weeks.map(week => html`<div part="week" role="row">
-                ${week.map(date => date.getMonth() === index
-                  ? this.renderDayCell(date, index, cell)
-                  : html`<span part="year-blank" role="gridcell" aria-disabled="true"></span>`)}
-              </div>`)}
-            </div>
-          </div>`;
-        })}
-      </div>
-      <slot name="legend" part="legend"></slot>
-    </section>`;
+          return html`<div part="year-month"><button type="button" part="month-select" data-month-index=${index} ?disabled=${monthDisabled} aria-label=${this.localize('calendarOpenMonth', undefined, { month: monthName })} aria-describedby=${content === undefined ? nothing : contentId}>${monthFormat.format(month)}</button>${content === undefined ? nothing : html`<div part="month-content" id=${contentId}>${content}</div>`}<div part="grid" role="grid" aria-label=${monthName}><div part="week" role="row">${weekdays.map((day, column) => html`<span part="weekday" role="columnheader" aria-label=${weekdayNames[column]!}>${day}</span>`)}</div>${weeks.map(week => html`<div part="week" role="row">${week.map(date => date.getMonth() === index ? this.renderDayCell(date, index, cell) : html`<span part="year-blank" role="gridcell" aria-disabled="true"></span>`)}</div>`)}</div></div>`;
+        })}</div><slot name="legend" part="legend"></slot></section>`;
+  }
+
+  private renderDayBody(
+    dayContent: unknown,
+    dayEvents: readonly CanonicalCalendarEvent[],
+    cell: DayCellContext,
+    customYearDay: boolean,
+  ): TemplateResult {
+    const count = dayEvents.length;
+    return html`${dayContent === undefined ? nothing : html`<div part="day-content">${dayContent}</div>`}${count === 0
+      ? nothing
+      : cell.compact
+        ? html`${customYearDay ? nothing : html`<span part="year-event-count" aria-hidden="true">${cell.formatNumber.format(count)}</span>`}<span class="sr-only">${this.localize('calendarDayEvents', undefined, { count })}</span>`
+        : this.renderDayEvents(dayEvents)}`;
   }
 
   private renderDayCell(date: Date, month: number, cell: DayCellContext): TemplateResult {
     const dateIso = formatISO(date);
     if (!dateIso) return html`<div part="day" role="gridcell" aria-disabled="true" aria-selected="false"></div>`;
-    const dayEvents = cell.events.get(dateIso) ?? [];
+    const dayEvents = cell.events.get(dateIso);
     const outside = date.getMonth() !== month;
     const current = dateIso === cell.today;
     const selected = dateIso === cell.selected;
@@ -903,40 +951,27 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
       outside,
       today: current,
       selected,
-      events: Object.freeze(dayEvents.map(entry => entry.source)),
+      events: Object.freeze((dayEvents ?? []).map(entry => entry.source)),
     }) : undefined;
     const dayParts = context ? this.resolveDayParts(date, context) : 'day';
     const dayContent = context ? this.renderDayContent(date, context) : undefined;
     const customYearDay = cell.compact && this.yearDayMode === 'custom' && dayContent !== undefined;
-    const count = dayEvents.length;
+    const count = dayEvents?.length ?? 0;
     const [dayNumber, fullDate] = cell.labels(date, dateIso);
-    return html`<div part=${dayParts} role="gridcell" data-date=${dateIso} data-outside=${String(outside)}
-      data-today=${String(current)} data-selected=${String(selected)} ?data-year-day-custom=${customYearDay}
-      aria-selected=${String(selected)} aria-disabled=${outOfRange ? 'true' : nothing}
-      aria-current=${current ? 'date' : nothing} tabindex=${!outOfRange && dateIso === cell.anchor ? '0' : '-1'}
-      @click=${outOfRange ? nothing : (event: MouseEvent) => this.onDayClick(event, dateIso)}
-      @keydown=${outOfRange ? nothing : (event: KeyboardEvent) => { if (event.target === event.currentTarget) this.onDayKeyDown(event, date); }}>
-      ${this.withoutDayNumber || customYearDay ? nothing : html`<span part="date">${dayNumber}</span>`}
-      <span class="sr-only">${fullDate}</span>
-      ${dayContent === undefined ? nothing : html`<div part="day-content">${dayContent}</div>`}
-      ${cell.compact
-        ? count ? html`${customYearDay ? nothing : html`<span part="year-event-count" aria-hidden="true">${cell.formatNumber.format(count)}</span>`}
-            <span class="sr-only">${this.localize('calendarDayEvents', undefined, { count })}</span>` : nothing
-        : this.renderDayEvents(dayEvents)}
-    </div>`;
+    const body = dayContent === undefined && count === 0 ? nothing : this.renderDayBody(dayContent, dayEvents ?? [], cell, customYearDay);
+    if (this.withoutDayNumber || customYearDay) {
+      return html`<div part=${dayParts} role="gridcell" data-date=${dateIso} data-outside=${String(outside)} data-today=${String(current)} data-selected=${String(selected)} ?data-year-day-custom=${customYearDay} aria-selected=${String(selected)} aria-disabled=${outOfRange ? 'true' : nothing} aria-current=${current ? 'date' : nothing} tabindex=${!outOfRange && dateIso === cell.anchor ? '0' : '-1'}><span class="sr-only">${fullDate}</span>${body === nothing ? nothing : html` ${body}`}</div>`;
+    }
+    return html`<div part=${dayParts} role="gridcell" data-date=${dateIso} data-outside=${String(outside)} data-today=${String(current)} data-selected=${String(selected)} aria-selected=${String(selected)} aria-disabled=${outOfRange ? 'true' : nothing} aria-current=${current ? 'date' : nothing} tabindex=${!outOfRange && dateIso === cell.anchor ? '0' : '-1'}><span part="date">${dayNumber}</span> <span class="sr-only">${fullDate}</span>${body === nothing ? nothing : html` ${body}`}</div>`;
   }
 
   private renderDayEvents(events: readonly CanonicalCalendarEvent[]): TemplateResult {
     const visible = events.slice(0, MAX_DAY_CELL_EVENTS);
     const keys = occurrenceKeys(visible, calendarEventKey);
-    return html`${repeat(visible, (_item, index) => keys[index], (item) => {
+    return html`${repeat(visible, (_item, index) => keys[index], (item, index) => {
       const { background, foreground } = this.eventPaint(item);
-      return html`<button part="event" type="button"
-        style=${styleMap({ backgroundColor: background, color: foreground })}
-        @click=${() => this.emit('lr-event-select', { event: item.source })}
-      >${bdi(item.title)}</button> `;
-    })}${events.length > MAX_DAY_CELL_EVENTS ? html`<span part="event-limit">${this.localize('calendarEventsOverflow',
-      undefined, { n: getNumberFormat(this.effectiveLocale).format(events.length - MAX_DAY_CELL_EVENTS) })}</span>` : nothing}`;
+      return html`<button part="event" type="button" data-event-index=${index} style=${styleMap({ backgroundColor: background, color: foreground })}>${bdi(item.title)}</button> `;
+    })}${events.length > MAX_DAY_CELL_EVENTS ? html`<span part="event-limit">${this.localize('calendarEventsOverflow', undefined, { n: getNumberFormat(this.effectiveLocale).format(events.length - MAX_DAY_CELL_EVENTS) })}</span>` : nothing}`;
   }
 
   override render(): TemplateResult {
@@ -979,9 +1014,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
       bounds,
     } : undefined;
     const inputLimit = this.inputLimitMessage();
-    return html`<section aria-label=${label} data-clock-month=${formatISO(start)} data-clock-day=${today}>${inputLimit ? html`<p part="limit">${inputLimit}</p>` : nothing}
-      ${this.renderHeader(monthTitle, canGoBack, canGoForward)}
-      ${this.view === 'agenda' ? html`<div part="agenda">${agenda.length ? html`${repeat(renderedAgenda, (_event, index) => agendaKeys[index], (event) => { const date = parseISO(event.date); const { background: bg, foreground: fg } = this.eventPaint(event); return html`<button part="agenda-event" type="button" style=${styleMap(bg ? { '--_lr-calendar-agenda-event-background': bg, '--_lr-calendar-agenda-event-foreground': fg ?? 'var(--lr-color-on-brand)' } : fg ? { '--_lr-calendar-agenda-event-foreground': fg } : {})} @click=${() => this.emit('lr-event-select', { event: event.source })}><strong>${date ? agendaDateFmt.format(date) : event.date}</strong> ${bdi(event.title)}</button>`; })}${agendaTruncated ? html`<span part="agenda-limit">${this.localize('calendarEventsOverflow', undefined, { n: getNumberFormat(this.effectiveLocale).format(agenda.length - MAX_AGENDA_EVENTS) })}</span>` : nothing}` : html`<p part="empty">${this.localize('calendarEmpty')}</p>`}</div>` : html`<div part="weekdays">${this.withWeekNumbers ? html`<span aria-hidden="true"></span>` : nothing}${this.weekdays().map((day) => html`<span part="weekday">${day}</span>`)}</div><div part="grid" role="grid" aria-label=${monthTitle}>${weeks.map((week) => html`<div part="week" role="row">${this.withWeekNumbers ? this.renderWeekNumber(week) : nothing}${week.map(date => this.renderDayCell(date, start.getMonth(), cell!))}</div>`)}</div>`}</section>`;
+    return html`<section aria-label=${label} data-clock-month=${formatISO(start)} data-clock-day=${today}>${inputLimit ? html`<p part="limit">${inputLimit}</p>` : nothing}${this.renderHeader(monthTitle, canGoBack, canGoForward)}${this.view === 'agenda' ? html`<div part="agenda" @click=${this.onAgendaClick}>${agenda.length ? html`${repeat(renderedAgenda, (_event, index) => agendaKeys[index], (event, index) => { const date = parseISO(event.date); const { background: bg, foreground: fg } = this.eventPaint(event); return html`<button part="agenda-event" type="button" data-agenda-index=${index} style=${styleMap(bg ? { '--_lr-calendar-agenda-event-background': bg, '--_lr-calendar-agenda-event-foreground': fg ?? 'var(--lr-color-on-brand)' } : fg ? { '--_lr-calendar-agenda-event-foreground': fg } : {})}><strong>${date ? agendaDateFmt.format(date) : event.date}</strong> ${bdi(event.title)}</button>`; })}${agendaTruncated ? html`<span part="agenda-limit">${this.localize('calendarEventsOverflow', undefined, { n: getNumberFormat(this.effectiveLocale).format(agenda.length - MAX_AGENDA_EVENTS) })}</span>` : nothing}` : html`<p part="empty">${this.localize('calendarEmpty')}</p>`}</div>` : html`<div part="weekdays">${this.withWeekNumbers ? html`<span aria-hidden="true"></span>` : nothing}${this.weekdays().map((day) => html`<span part="weekday">${day}</span>`)}</div><div part="grid" role="grid" aria-label=${monthTitle} @click=${this.onGridClick} @keydown=${this.onGridKeyDown}>${weeks.map((week) => html`<div part="week" role="row">${this.withWeekNumbers ? this.renderWeekNumber(week) : nothing}${week.map(date => this.renderDayCell(date, start.getMonth(), cell!))}</div>`)}</div>`}</section>`;
   }
 }
 declare global { interface HTMLElementTagNameMap { 'lr-calendar': LyraCalendar; } }

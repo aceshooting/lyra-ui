@@ -26,11 +26,23 @@ function menuEl(el: LyraAttachmentTrigger): LyraMenu {
 }
 
 function menuTriggerButton(el: LyraAttachmentTrigger): HTMLButtonElement {
-  return dropdownEl(el).querySelector('[part="menu-trigger"]') as unknown as HTMLButtonElement;
+  return el.shadowRoot!.querySelector('[part="menu-trigger"]') as unknown as HTMLButtonElement;
 }
 
 function dropdownEl(el: LyraAttachmentTrigger): LyraDropdown {
   return el.shadowRoot!.querySelector('lr-dropdown') as LyraDropdown;
+}
+
+async function openMenu(el: LyraAttachmentTrigger): Promise<LyraDropdown> {
+  if (!dropdownEl(el)) {
+    menuTriggerButton(el).click();
+    await waitUntil(() => Boolean(dropdownEl(el)?.open));
+  } else if (!dropdownEl(el).open) {
+    await dropdownEl(el).show();
+  }
+  await el.updateComplete;
+  await menuEl(el).updateComplete;
+  return dropdownEl(el);
 }
 
 function menuItems(el: LyraAttachmentTrigger): LyraMenuItem[] {
@@ -86,6 +98,7 @@ it('owns, bounds, deduplicates, and normalizes a hostile capabilities collection
   expect(el.capabilities).to.deep.equal(['image', 'camera', 'audio', 'files']);
   expect(el.capabilities).not.to.equal(supplied);
   expect(Object.isFrozen(el.capabilities)).to.be.true;
+  await openMenu(el);
   expect(menuItems(el).map((item) => item.value)).to.deep.equal([
     'image',
     'camera',
@@ -152,6 +165,7 @@ it('overrides the active semantic owner with the host aria-label regardless of s
   el.capabilities = ['files', 'image'];
   await el.updateComplete;
   expect(menuTriggerButton(el).getAttribute('aria-label')).to.equal('Joindre des fichiers');
+  await openMenu(el);
   expect(menuEl(el).getAttribute('label')).to.equal('Joindre des fichiers');
 });
 
@@ -161,9 +175,9 @@ it('uses the native host aria-label on the active single or menu semantic owners
 
   el.capabilities = ['files', 'image'];
   await el.updateComplete;
-  const menu = menuEl(el);
-  await menu.updateComplete;
   expect(menuTriggerButton(el).getAttribute('aria-label')).to.equal('Author attachment action');
+  await openMenu(el);
+  const menu = menuEl(el);
   expect(menu.shadowRoot!.querySelector('[role="menu"]')!.getAttribute('aria-label')).to.equal(
     'Author attachment action',
   );
@@ -178,6 +192,7 @@ it('keeps the localized name when the host aria-label is explicitly empty', asyn
   el.capabilities = ['files', 'camera'];
   await el.updateComplete;
   expect(menuTriggerButton(el).getAttribute('aria-label')).to.equal('Add attachment');
+  await openMenu(el);
   expect(menuEl(el).getAttribute('label')).to.equal('Add attachment');
 });
 
@@ -467,12 +482,16 @@ describe('host control forwarding', () => {
 
 // --- multi-capability menu shape ---
 
-it('renders a lr-dropdown and lr-menu with one item per capability, in order, once more than one is configured', async () => {
+it('renders a lr-dropdown and lr-menu with one item per capability, in order, once opened', async () => {
   const el = (await fixture(html`<lr-attachment-trigger></lr-attachment-trigger>`)) as LyraAttachmentTrigger;
   el.capabilities = ['files', 'image', 'camera'];
   await el.updateComplete;
 
   expect((el.shadowRoot!.querySelector('[part="trigger"]')) === null, 'no single-capability trigger part while multi').to.be.true;
+  expect(el.shadowRoot!.querySelector('[part="menu"]') === null, 'menu tree is deferred while closed').to.be.true;
+  expect(menuTriggerButton(el).getAttribute('aria-label')).to.equal('Add attachment');
+
+  await openMenu(el);
   const menu = el.shadowRoot!.querySelector('[part="menu"]');
   expect((menu) != null).to.equal(true);
   expect(menu!.tagName.toLowerCase()).to.equal('lr-dropdown');
@@ -515,7 +534,7 @@ it('selecting the files menu item clicks the hidden native input', async () => {
   const el = (await fixture(html`<lr-attachment-trigger></lr-attachment-trigger>`)) as LyraAttachmentTrigger;
   el.capabilities = ['files', 'camera'];
   await el.updateComplete;
-  await menuEl(el).updateComplete;
+  await openMenu(el);
   const input = hiddenInput(el)!;
   let clicked = false;
   input.addEventListener('click', () => (clicked = true));
@@ -540,6 +559,7 @@ it('does not leak internal menu selection, state, or lifecycle events from the w
   ]) {
     el.addEventListener(type, () => leaked.push(type));
   }
+  await openMenu(el);
   clickItem(menuItems(el).find((item) => item.value === 'camera')!);
   const firstItem = menuItems(el)[0]!;
   firstItem.disabled = true;
@@ -554,6 +574,7 @@ it('selecting the camera menu item fires lr-camera-request', async () => {
   const el = (await fixture(html`<lr-attachment-trigger></lr-attachment-trigger>`)) as LyraAttachmentTrigger;
   el.capabilities = ['files', 'camera'];
   await el.updateComplete;
+  await openMenu(el);
   const cameraItem = menuItems(el).find((i) => i.value === 'camera')!;
 
   setTimeout(() => clickItem(cameraItem));
@@ -564,7 +585,7 @@ it('selecting the image menu item primes the picker with accept="image/*" and ta
   const el = (await fixture(html`<lr-attachment-trigger></lr-attachment-trigger>`)) as LyraAttachmentTrigger;
   el.capabilities = ['files', 'image'];
   await el.updateComplete;
-  await menuEl(el).updateComplete;
+  await openMenu(el);
   const input = hiddenInput(el)!;
 
   clickItem(menuItems(el).find((i) => i.value === 'image')!);
@@ -577,9 +598,12 @@ it('selecting the image menu item primes the picker with accept="image/*" and ta
 
 it('ignores capability activation from a menu item while disabled', async () => {
   const el = (await fixture(
-    html`<lr-attachment-trigger disabled></lr-attachment-trigger>`,
+    html`<lr-attachment-trigger></lr-attachment-trigger>`,
   )) as LyraAttachmentTrigger;
   el.capabilities = ['files', 'camera'];
+  await el.updateComplete;
+  await openMenu(el);
+  el.disabled = true;
   await el.updateComplete;
   expect(menuTriggerButton(el).disabled, 'the menu trigger itself is unreachable while disabled').to.be.true;
 
@@ -623,6 +647,7 @@ describe('localization', () => {
     await el.updateComplete;
 
     expect(menuTriggerButton(el).getAttribute('aria-label')).to.equal('Ajouter une pièce jointe');
+    await openMenu(el);
     expect(menuEl(el).getAttribute('label')).to.equal('Ajouter une pièce jointe');
   });
 
@@ -638,6 +663,7 @@ describe('localization', () => {
     `)) as LyraAttachmentTrigger;
     el.capabilities = ['files', 'image', 'camera'];
     await el.updateComplete;
+    await openMenu(el);
 
     const [filesItem, imageItem, cameraItem] = menuItems(el);
     expect(filesItem!.textContent?.trim()).to.equal('Téléverser des fichiers');
@@ -733,6 +759,7 @@ describe('audio capability', () => {
     const el = (await fixture(html`<lr-attachment-trigger></lr-attachment-trigger>`)) as LyraAttachmentTrigger;
     el.capabilities = ['files', 'image', 'camera', 'audio'];
     await el.updateComplete;
+    await openMenu(el);
     const items = menuItems(el);
     expect(items.map((i) => i.value)).to.deep.equal(['files', 'image', 'camera', 'audio']);
   });
@@ -741,6 +768,7 @@ describe('audio capability', () => {
     const el = (await fixture(html`<lr-attachment-trigger></lr-attachment-trigger>`)) as LyraAttachmentTrigger;
     el.capabilities = ['files', 'audio'];
     await el.updateComplete;
+    await openMenu(el);
     const input = hiddenInput(el)!;
     let inputClicked = false;
     input.addEventListener('click', () => (inputClicked = true));
@@ -752,9 +780,12 @@ describe('audio capability', () => {
 
   it('disabled suppresses the audio request from both the single trigger and a menu item', async () => {
     const el = (await fixture(
-      html`<lr-attachment-trigger disabled></lr-attachment-trigger>`,
+      html`<lr-attachment-trigger></lr-attachment-trigger>`,
     )) as LyraAttachmentTrigger;
     el.capabilities = ['files', 'audio'];
+    await el.updateComplete;
+    await openMenu(el);
+    el.disabled = true;
     await el.updateComplete;
     let fired = false;
     el.addEventListener('lr-audio-request', () => (fired = true));
@@ -774,6 +805,7 @@ describe('audio capability', () => {
 
     el.capabilities = ['files', 'audio'];
     await el.updateComplete;
+    await openMenu(el);
     const audioItem = menuItems(el).find((i) => i.value === 'audio')!;
     expect(audioItem.textContent?.trim()).to.equal('Message vocal');
   });
@@ -794,8 +826,7 @@ it('closes an open capability menu and disables every menu item when disabled', 
   const el = (await fixture(html`<lr-attachment-trigger></lr-attachment-trigger>`)) as LyraAttachmentTrigger;
   el.capabilities = ['files', 'image', 'camera'];
   await el.updateComplete;
-  const dropdown = dropdownEl(el);
-  await dropdown.show();
+  const dropdown = await openMenu(el);
   expect(dropdown.open).to.be.true;
 
   el.disabled = true;
@@ -1017,6 +1048,7 @@ describe('camera-capture', () => {
       const el = (await fixture(html`
         <lr-attachment-trigger camera-capture="user" accept=".pdf" .capabilities=${['files', 'camera']}></lr-attachment-trigger>
       `)) as LyraAttachmentTrigger;
+      await openMenu(el);
       const cameraItem = menuItems(el).find((item) => item.value === 'camera')!;
       clickItem(cameraItem);
       const input = hiddenInput(el)!;
@@ -1086,8 +1118,7 @@ it('fits a 320px RTL allocation and opens its capability menu from the mirrored 
   `);
   const el = wrapper.querySelector('lr-attachment-trigger') as LyraAttachmentTrigger;
   await el.updateComplete;
-  const dropdown = dropdownEl(el);
-  await dropdown.show();
+  const dropdown = await openMenu(el);
   const panel = dropdown.shadowRoot!.querySelector<HTMLElement>('[part~="panel"]')!;
   await waitUntil(() => panel.getBoundingClientRect().width > 0 && getComputedStyle(panel).visibility === 'visible', 'the capability menu never opened');
   expect(wrapper.scrollWidth).to.be.at.most(wrapper.clientWidth);

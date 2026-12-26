@@ -224,3 +224,108 @@ it('reaches the Markdown composed by streaming text and message parts', async ()
     expect(outputText(inner()!)).to.deep.equal(['forwarded']);
   }
 });
+
+describe('fence controller pruning, hostile maps, and initial parse count', () => {
+  type FenceControllerInternals = {
+    fences: {
+      ids: Map<string, string>;
+      records: Map<string, unknown>;
+    };
+    parseMarkdown: (...args: unknown[]) => unknown;
+  };
+
+  it('prunes stale fence records during progressive streaming and resets on permanent disconnect', async () => {
+    const el = await mount('lr-markdown-core', {
+      streaming: true,
+      streamingRender: 'progressive',
+      fenceRenderers: { chart: (data) => html`<span>${data.source}</span>` },
+      content: `${fence('first')}\n\nParagraph\n\n`,
+    });
+    const internals = el as unknown as FenceControllerInternals;
+    await waitUntil(() => outputText(el).join(',') === 'first');
+    expect(internals.fences.records.size).to.equal(1);
+    expect(internals.fences.ids.size).to.equal(1);
+
+    // Replace the stream with different fences; old progressive records must be pruned.
+    el.content = `${fence('second')}\n\n${fence('third')}\n\nTrailing\n\n`;
+    await el.updateComplete;
+    await waitUntil(() => outputText(el).join(',') === 'second,third');
+    expect(internals.fences.records.size).to.equal(2);
+    expect(internals.fences.ids.size).to.equal(2);
+
+    // Removing all fences drops live ids and records down to zero.
+    el.content = 'Plain paragraph only.\n\n';
+    await el.updateComplete;
+    await waitUntil(() => outputs(el).length === 0);
+    expect(internals.fences.records.size).to.equal(0);
+    expect(internals.fences.ids.size).to.equal(0);
+
+    // Restoring a fence and permanently disconnecting tears down cached fence state.
+    el.content = `${fence('final')}\n\n`;
+    el.streaming = false;
+    await el.updateComplete;
+    await waitUntil(() => outputText(el).join(',') === 'final');
+    expect(internals.fences.records.size).to.equal(1);
+    el.remove();
+    await waitUntil(() => internals.fences.records.size === 0 && internals.fences.ids.size === 0);
+    expect(internals.fences.records.size).to.equal(0);
+    expect(internals.fences.ids.size).to.equal(0);
+  });
+
+  it('survives revoked proxies, throwing traps, and non-object fenceRenderers without crashing', async () => {
+    const revocable = Proxy.revocable<MarkdownFenceRenderers>({ chart: () => html`ok` }, {});
+    revocable.revoke();
+    const throwingOwnKeys = new Proxy<MarkdownFenceRenderers>({}, {
+      ownKeys() { throw new Error('ownKeys boom'); },
+    });
+    const throwingGetter = Object.defineProperty({}, 'chart', {
+      enumerable: true,
+      get() { throw new Error('getter boom'); },
+    }) as MarkdownFenceRenderers;
+    let reads = 0;
+    const delayedThrow = Object.defineProperty({}, 'chart', {
+      enumerable: true,
+      get() {
+        reads++;
+        if (reads > 1) throw new Error('delayed getter boom');
+        return () => html`ok`;
+      },
+    }) as MarkdownFenceRenderers;
+
+    for (const hostile of [revocable.proxy, throwingOwnKeys, throwingGetter, delayedThrow, 'not-an-object' as unknown as MarkdownFenceRenderers]) {
+      const el = await mount('lr-markdown-core', {
+        content: fence('safe'),
+        fenceRenderers: hostile,
+      });
+      expect(outputs(el)).to.have.length(0);
+      expect(blocks(el)).to.have.length(1);
+      expect(blocks(el)[0]!.textContent?.trim()).to.equal('safe');
+    }
+  });
+
+  it('parses once on initial mount with fenceRenderers and does not re-parse when swapping functions for the same languages', async () => {
+    await loadMarkdownDeps();
+    const wrapper = await fixture<HTMLElement>(html`<div></div>`);
+    const el = document.createElement('lr-markdown-core') as LyraMarkdown;
+    const internals = el as unknown as FenceControllerInternals;
+    const originalParse = internals.parseMarkdown.bind(el);
+    let parses = 0;
+    internals.parseMarkdown = (...args: unknown[]) => {
+      parses++;
+      return originalParse(...args);
+    };
+    el.withoutSyntaxHighlighting = true;
+    el.content = fence('alpha');
+    el.fenceRenderers = { chart: () => html`v1` };
+    wrapper.append(el);
+    await el.updateComplete;
+    await waitUntil(() => outputText(el).join(',') === 'v1');
+    expect(parses, 'initial mount parses once').to.equal(1);
+
+    // Swapping the renderer function for the same language remounts without re-parsing Markdown.
+    el.fenceRenderers = { chart: () => html`v2` };
+    await el.updateComplete;
+    await waitUntil(() => outputText(el).join(',') === 'v2');
+    expect(parses, 'same language key avoids re-parsing').to.equal(1);
+  });
+});

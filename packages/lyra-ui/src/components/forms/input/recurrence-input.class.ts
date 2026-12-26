@@ -6,8 +6,8 @@ import { blankNumberConverter, declaredDefaultConverter } from '../../../interna
 import { isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
-import { LyraInputShared, createInputValidators, type LyraInputEventMap } from './input-shared.js';
-import type { LyraFormValidator } from '../form-validator.js';
+import { LyraInputShared, type LyraInputEventMap } from './input-shared.js';
+import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import { describeRecurrence, MAX_PREVIEW_COUNT, nextRecurrences, parseRecurrence, recurrenceZone } from './recurrence.js';
 import { styles } from './recurrence-input.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -55,10 +55,59 @@ export class LyraRecurrenceInput extends LyraInputShared {
 
   /** Intrinsic validator catalog for the recurrence control. */
   static get validators(): LyraFormValidator<LyraRecurrenceInput>[] {
-    return createInputValidators<LyraRecurrenceInput>();
+    return [currentValidityValidator<LyraRecurrenceInput>(
+      'disabled', 'value', 'required', 'readonly', 'pattern', 'min', 'max', 'step',
+      'minlength', 'maxlength', 'match', 'time-zone',
+    )];
   }
 
   static override styles = [...LyraInputShared.styles, styles];
+
+  override addEventListener<K extends keyof LyraRecurrenceInputEventMap>(
+    type: K,
+    listener: (this: this, event: LyraRecurrenceInputEventMap[K]) => unknown,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+  override addEventListener<K extends keyof HTMLElementEventMap>(
+    type: K,
+    listener: (this: this, event: HTMLElementEventMap[K]) => unknown,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+  override addEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+  override addEventListener(
+    type: string,
+    listener: unknown,
+    options?: boolean | AddEventListenerOptions,
+  ): void {
+    super.addEventListener(type, listener as EventListenerOrEventListenerObject | null, options);
+  }
+
+  override removeEventListener<K extends keyof LyraRecurrenceInputEventMap>(
+    type: K,
+    listener: (this: this, event: LyraRecurrenceInputEventMap[K]) => unknown,
+    options?: boolean | EventListenerOptions,
+  ): void;
+  override removeEventListener<K extends keyof HTMLElementEventMap>(
+    type: K,
+    listener: (this: this, event: HTMLElementEventMap[K]) => unknown,
+    options?: boolean | EventListenerOptions,
+  ): void;
+  override removeEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | EventListenerOptions,
+  ): void;
+  override removeEventListener(
+    type: string,
+    listener: unknown,
+    options?: boolean | EventListenerOptions,
+  ): void {
+    super.removeEventListener(type, listener as EventListenerOrEventListenerObject | null, options);
+  }
 
   /** The native type, always `text`. Assigning another value is ignored. */
   override get type(): 'text' {

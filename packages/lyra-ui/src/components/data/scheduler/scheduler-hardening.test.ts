@@ -298,4 +298,29 @@ describe('<lr-scheduler> hardening', () => {
       });
     }
   });
+
+  it('emits no hit-area policy Comment nodes in editable week view and delegates day-header selection', async () => {
+    const events: SchedulerEvent[] = [
+      { id: 'all-1', date: '2026-03-10', title: 'All day' },
+      { id: 'timed-1', start: '2026-03-10T09:00:00Z', end: '2026-03-10T10:00:00Z', title: 'Standup' },
+    ];
+    const el = await mount(html`<div style="inline-size: 60rem"><lr-scheduler editable time-zone="UTC"
+      view-date="2026-03-10" first-day-of-week="mon" .events=${events}></lr-scheduler></div>`);
+    const walker = document.createTreeWalker(root(el), NodeFilter.SHOW_COMMENT);
+    const leakedComments: string[] = [];
+    let current = walker.nextNode();
+    while (current) {
+      const text = current.nodeValue ?? '';
+      if (text.includes('hit-area-exempt')) leakedComments.push(text);
+      current = walker.nextNode();
+    }
+    expect(leakedComments).to.deep.equal([]);
+
+    const headers = [...root(el).querySelectorAll<HTMLButtonElement>('[part~="day-header"]')];
+    expect(headers).to.have.length(7);
+    headers[3]!.click();
+    await el.updateComplete;
+    expect(headers[3]!.getAttribute('data-active')).to.equal('true');
+    expect(headers[3]!.getAttribute('part')).to.include('day-header-active');
+  });
 });

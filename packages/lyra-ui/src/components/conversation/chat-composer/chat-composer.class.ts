@@ -49,10 +49,7 @@ import {
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
-import {
-  acquireResolvedAriaRelationship,
-  type ResolvedAriaRelationshipLease,
-} from '../../../internal/aria-controls.js';
+import { HostDescription } from '../../../internal/host-description.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_composerLabel, LYRA_DEFAULT_promptInputAttachments, LYRA_DEFAULT_sendMessage, LYRA_DEFAULT_stopGenerating } from '../../../internal/default-strings/conversation.generated.js';
@@ -479,14 +476,20 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   @query('textarea') private textareaEl?: HTMLTextAreaElement;
   @query('[part="chips"]') private chipsEl?: HTMLElement;
   private readonly nativeText = new NativeTextSync();
-  private descriptionLease?: ResolvedAriaRelationshipLease;
+  private readonly hostDescription = new HostDescription(this, () => this.input);
   private readonly resizeFrame = new OwnedFrame(this);
-  private lastTextareaWidth = 0;
+  private lastTextareaWidth?: number;
   private fittedTextarea?: { value: string; minRows: number; maxRows: number };
   private readonly textareaResizeObserver = new OwnedResizeObserver(this, entries => {
     const width = readInlineSize(entries[0]);
-    if (width === undefined || Math.abs(width - this.lastTextareaWidth) < 0.5) return;
+    if (width === undefined) return;
+    if (this.lastTextareaWidth === undefined) {
+      this.lastTextareaWidth = width;
+      return;
+    }
+    if (Math.abs(width - this.lastTextareaWidth) < 0.5) return;
     this.lastTextareaWidth = width;
+    if (this.value === '' && this.effectiveMinRows === 1 && !this.textareaEl?.style.height) return;
     this.fittedTextarea = undefined;
     if (!this.resizeFrame.pending) this.resizeFrame.schedule(() => this.resizeTextarea());
   });
@@ -586,11 +589,25 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     }
   }
 
+  protected override scheduleUpdate(): void | Promise<unknown> {
+    const pending = this.hostDescription.pending();
+    if (pending) return pending.then(() => super.scheduleUpdate());
+    return super.scheduleUpdate();
+  }
+
+  private shouldMeasureTextareaOnMount(): boolean {
+    return this.value !== '' || this.effectiveMinRows > 1;
+  }
+
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
     this.armTextareaResizeObserver();
-    this.resizeTextarea();
-    if (this.isConnected) this.descriptionLease ??= acquireResolvedAriaRelationship(this, this.input, 'aria-describedby');
+    if (this.shouldMeasureTextareaOnMount()) {
+      this.resizeTextarea();
+    } else {
+      this.fittedTextarea = { value: '', minRows: 1, maxRows: this.effectiveMaxRows };
+    }
+    this.hostDescription.sync();
   }
 
   override connectedCallback(): void {
@@ -598,8 +615,12 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     // Reconnecting a rendered textarea does not trigger firstUpdated again.
     if (this.hasUpdated) {
       this.armTextareaResizeObserver();
-      this.resizeTextarea();
-      this.descriptionLease ??= acquireResolvedAriaRelationship(this, this.input, 'aria-describedby');
+      if (this.shouldMeasureTextareaOnMount() || this.textareaEl?.style.height) {
+        this.resizeTextarea();
+      } else {
+        this.fittedTextarea = { value: '', minRows: 1, maxRows: this.effectiveMaxRows };
+      }
+      this.hostDescription.sync();
     }
   }
 
@@ -607,18 +628,18 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     super.disconnectedCallback();
     this.resetTextareaResizeWork();
     this.placementFocusRepair = null;
-    this.descriptionLease?.release();
-    this.descriptionLease = undefined;
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.resetTextareaResizeWork();
+    this.hostDescription.adopted();
   }
 
   protected override updated(changed: PropertyValues): void {
     this.nativeText.rendered(this.textareaEl, this.value);
     super.updated(changed);
+    this.hostDescription.sync();
     this.renderedToolbarInActions = this.toolbarInActions;
     const repair = this.placementFocusRepair;
     this.placementFocusRepair = null;
@@ -737,6 +758,9 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
       ta.style.height = 'auto';
       // Compare border-box heights.
       contentHeight = ta.scrollHeight + borderBlock;
+      if (this.lastTextareaWidth === undefined) {
+        this.lastTextareaWidth = ta.getBoundingClientRect().width;
+      }
     }
     const next = Math.min(Math.max(contentHeight, minHeight), maxHeight);
     ta.style.height = `${next}px`;
@@ -750,7 +774,6 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   private armTextareaResizeObserver(): void {
     const textarea = this.textareaEl;
     if (!textarea || !this.isConnected) return;
-    this.lastTextareaWidth = textarea.getBoundingClientRect().width;
     this.textareaResizeObserver.observe(textarea);
   }
 
@@ -758,6 +781,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     this.textareaResizeObserver.clear();
     this.resizeFrame.cancel();
     this.fittedTextarea = undefined;
+    this.lastTextareaWidth = undefined;
   }
 
   private onTextareaInput = (event: InputEvent): void => {

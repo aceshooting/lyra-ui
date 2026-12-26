@@ -143,7 +143,21 @@ it('normalizes unsupported appearance and size values across attributes and prop
 
 it('keeps the capability menu closed while disabled, even through the composed dropdown', async () => {
   const el = await fixture<LyraAttachmentTrigger>(html`<lr-attachment-trigger disabled .capabilities=${['files', 'camera']}></lr-attachment-trigger>`);
+  el.shadowRoot!.querySelector<HTMLElement>('[part="menu-trigger"]')!.click();
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="menu"]') === null).to.equal(true);
+
+  el.disabled = false;
+  await el.updateComplete;
+  el.shadowRoot!.querySelector<HTMLElement>('[part="menu-trigger"]')!.click();
+  await waitUntil(() => {
+    const d = el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>('[part="menu"]');
+    return Boolean(d?.open);
+  });
   const dropdown = el.shadowRoot!.querySelector<HTMLElement & { open: boolean; disabled: boolean; show(): Promise<void> }>('[part="menu"]')!;
+  el.disabled = true;
+  await el.updateComplete;
+  await dropdown.updateComplete;
   expect(dropdown.disabled).to.equal(true);
   await dropdown.show();
   expect(dropdown.open).to.equal(false);
@@ -162,4 +176,24 @@ it('renders no template whitespace under white-space: pre in single and menu mod
   }
   // Only this component's own template text; composed children own their shadow templates.
   expect(renderedTemplateWhitespace(wrapper, { allow: (text) => !owned.has(text.getRootNode()) })).to.deep.equal([]);
+});
+
+it('defers menu nodes until opened and opens via ArrowDown and ArrowUp focusing first or last item', async () => {
+  for (const [key, expectedValue] of [['ArrowDown', 'files'], ['ArrowUp', 'audio']] as const) {
+    const el = await fixture<LyraAttachmentTrigger>(html`
+      <lr-attachment-trigger .capabilities=${['files', 'image', 'audio']}></lr-attachment-trigger>
+    `);
+    expect(el.shadowRoot!.querySelectorAll('lr-dropdown, lr-menu, lr-menu-item').length).to.equal(0);
+    const btn = el.shadowRoot!.querySelector<HTMLElement>('[part="menu-trigger"]')!;
+    btn.focus();
+    btn.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }));
+    await waitUntil(() => {
+      const dropdown = el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>('lr-dropdown');
+      return Boolean(dropdown?.open);
+    });
+    await waitUntil(() => {
+      const active = el.shadowRoot!.activeElement as (HTMLElement & { value?: string }) | null;
+      return active?.localName === 'lr-menu-item' && active.value === expectedValue;
+    }, `${key} should focus ${expectedValue}`);
+  }
 });

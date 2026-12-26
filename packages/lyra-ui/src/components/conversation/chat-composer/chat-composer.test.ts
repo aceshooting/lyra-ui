@@ -667,7 +667,7 @@ it("grows the textarea height as multi-line content is typed, then switches to i
     html`<lr-chat-composer min-rows="1" max-rows="3"></lr-chat-composer>`
   )) as LyraChatComposer;
   const ta = textareaOf(el);
-  const singleLineHeight = parseFloat(ta.style.height);
+  const singleLineHeight = ta.getBoundingClientRect().height;
 
   el.value = "one\ntwo";
   await el.updateComplete;
@@ -802,7 +802,7 @@ it("keeps a populated long draft inside a 320px allocation", async () => {
 
 it("rebinds textarea observation and coalesced resize frames to the adopted owner realm", async () => {
   const el = (await fixture(
-    html`<lr-chat-composer></lr-chat-composer>`
+    html`<lr-chat-composer value="hello world"></lr-chat-composer>`
   )) as LyraChatComposer;
   await el.updateComplete;
   el.remove();
@@ -1671,4 +1671,33 @@ it('preserves default min-rows and max-rows when attributes are blank', async ()
   el.removeAttribute('max-rows');
   await el.updateComplete;
   expect(el.maxRows).to.equal(8);
+});
+
+it('avoids forced layout measurements on empty single-row mount and still grows on input', async () => {
+  let computedStyleReads = 0;
+  let rectReads = 0;
+  const originalGetComputedStyle = window.getComputedStyle;
+  const originalGetBoundingClientRect = HTMLTextAreaElement.prototype.getBoundingClientRect;
+  window.getComputedStyle = ((target: Element, pseudo?: string | null) => {
+    if (target instanceof HTMLTextAreaElement) computedStyleReads++;
+    return originalGetComputedStyle.call(window, target, pseudo);
+  }) as typeof window.getComputedStyle;
+  HTMLTextAreaElement.prototype.getBoundingClientRect = function (this: HTMLTextAreaElement) {
+    rectReads++;
+    return originalGetBoundingClientRect.call(this);
+  };
+  try {
+    const el = await fixture<LyraChatComposer>(html`<lr-chat-composer></lr-chat-composer>`);
+    await el.updateComplete;
+    expect(computedStyleReads, 'no getComputedStyle on empty mount').to.equal(0);
+    expect(rectReads, 'no getBoundingClientRect on empty mount').to.equal(0);
+    expect(textareaOf(el).style.height).to.equal('');
+
+    el.value = 'line 1\nline 2\nline 3';
+    await el.updateComplete;
+    expect(parseFloat(textareaOf(el).style.height)).to.be.greaterThan(0);
+  } finally {
+    window.getComputedStyle = originalGetComputedStyle;
+    HTMLTextAreaElement.prototype.getBoundingClientRect = originalGetBoundingClientRect;
+  }
 });

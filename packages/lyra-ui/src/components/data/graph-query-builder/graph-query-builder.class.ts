@@ -37,7 +37,7 @@ import {
   setFormOwner,
   type FormOwnerValue,
 } from '../../../internal/form-associated.js';
-import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { HostDescription } from '../../../internal/host-description.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { StructuredFormValidityController } from '../../../internal/form-validator-runtime.js';
 import { blankNumberConverter, omittedEmptyStringConverter } from '../../../internal/converters.js';
@@ -554,7 +554,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
       }
     | { kind: 'saved'; action: SavedQueryAction; targetId?: string; retainsFocus: () => boolean };
   private removalFocusGeneration = 0;
-  private readonly description = new HostDescriptionController(this, () => this.renderRoot.querySelector('[part="base"]'));
+  private readonly description = new HostDescription(this, () => this.renderRoot.querySelector('[part="base"]'));
 
   constructor() {
     super();
@@ -565,6 +565,17 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
     });
     this.internals = this.validityController.formInternals;
     this.syncFormState();
+  }
+
+  protected override scheduleUpdate(): void | Promise<unknown> {
+    const pending = this.description.pending();
+    if (pending) return pending.then(() => super.scheduleUpdate());
+    return super.scheduleUpdate();
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) this.description.sync();
   }
 
   override adoptedCallback(): void {
@@ -990,6 +1001,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    this.description.sync();
     this.validitySnapshot.publish();
     const pending = this.pendingRemovalFocus;
     if (!pending) return;
@@ -1009,7 +1021,9 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
           }
         }
         const pickerPart = pending.group === 'relationship' ? 'relationship-picker' : 'node-type-picker';
-        this.shadowRoot?.querySelector<HTMLElement>(`[part="${pickerPart}"]`)?.focus();
+        const fallback = this.shadowRoot?.querySelector<HTMLElement>(`[part="${pickerPart}"]`)
+          ?? this.shadowRoot?.querySelector<HTMLElement>('[part="direction"], [part="start-input"]');
+        fallback?.focus();
         return;
       }
       if (pending.targetId) {
@@ -1084,14 +1098,123 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
     }
   >();
 
+  private readonly onPickerInteraction = (event: Event): void => {
+    const target = event.target as Element | null;
+    const select = target?.closest?.<HTMLElement>(tag('select'));
+    const part = select?.getAttribute('part');
+    if (part === 'min-hops' || part === 'max-hops' || part === 'direction') {
+      this.hydratePicker(part);
+    }
+  };
+
+  private readonly onStartInput = (event: CustomEvent<{ value: string }>): void => {
+    event.stopPropagation();
+    this.setValue({ ...this._value, startId: event.detail.value }, false);
+  };
+
+  private readonly onStartBlur = (): void => {
+    this.markTouched('start-input');
+  };
+
+  private readonly onEndInput = (event: CustomEvent<{ value: string }>): void => {
+    event.stopPropagation();
+    this.setValue({ ...this._value, endId: event.detail.value }, false);
+  };
+
+  private readonly onMinHopsChange = (event: Event): void => {
+    event.stopPropagation();
+    this.setValue({
+      ...this._value,
+      minHops: Number((event.target as LyraSelect).value),
+    });
+    // The range error lives on max-hops; a committed minimum is enough to reveal it.
+    this.markTouched('max-hops');
+  };
+
+  private readonly onMaxHopsChange = (event: Event): void => {
+    event.stopPropagation();
+    this.setValue({
+      ...this._value,
+      maxHops: Number((event.target as LyraSelect).value),
+    });
+    this.markTouched('max-hops');
+  };
+
+  private readonly onMaxHopsBlur = (): void => {
+    this.markTouched('max-hops');
+  };
+
+  private readonly onDirectionChange = (event: Event): void => {
+    event.stopPropagation();
+    this.setValue({
+      ...this._value,
+      direction: (event.target as LyraSelect).value as GraphQueryDirection,
+    });
+  };
+
+  private readonly onRunClick = (): void => {
+    this.runQuery();
+  };
+
+  private readonly onSaveNameInput = (event: CustomEvent<{ value: string }>): void => {
+    event.stopPropagation();
+    if (isLiveDisabled(this)) return;
+    this.saveName = boundedString(event.detail.value);
+    // A cut that leaves an already full name unchanged must still rewrite the field.
+    if (this.saveName !== event.detail.value) this.requestUpdate();
+  };
+
+  private readonly onSaveClick = (): void => {
+    this.saveQuery();
+  };
+
+  private readonly onSavedListClick = (event: MouseEvent): void => {
+    const target = event.target as Element | null;
+    const button = target?.closest?.<HTMLElement>('[part="saved-load-button"], [part="saved-delete-button"]');
+    if (!button) return;
+    const queryId = button.closest<HTMLElement>('[data-query-id]')?.dataset['queryId'];
+    if (!queryId) return;
+    const item = this.savedQueries.find((candidate) => candidate.id === queryId);
+    if (!item) return;
+    if (button.getAttribute('part') === 'saved-load-button') this.loadQuery(item);
+    else this.deleteQuery(item);
+  };
+
+  private readonly onRelationshipPickerChange = (event: Event): void => {
+    event.stopPropagation();
+    const el = event.target as LyraSelect;
+    // `value` widened to `string | string[]` when `<lr-select>` gained `multiple`; this
+    // picker is single-select, so take the first entry rather than stringifying an array.
+    this.addRelationshipType(Array.isArray(el.value) ? el.value[0] ?? '' : el.value);
+    el.value = '';
+  };
+
+  private readonly onNodeTypePickerChange = (event: Event): void => {
+    event.stopPropagation();
+    const el = event.target as LyraSelect;
+    this.addNodeType(Array.isArray(el.value) ? el.value[0] ?? '' : el.value);
+    el.value = '';
+  };
+
+  private readonly onRelationshipChipRemove = (event: Event): void => {
+    event.stopPropagation();
+    const value = (event.currentTarget as HTMLElement | null)?.getAttribute('value');
+    if (value) this.removeRelationshipType(value);
+  };
+
+  private readonly onNodeTypeChipRemove = (event: Event): void => {
+    event.stopPropagation();
+    const value = (event.currentTarget as HTMLElement | null)?.getAttribute('value');
+    if (value) this.removeNodeType(value);
+  };
+
   private renderTypeFilter(
     kind: 'relationship' | 'node-type',
     options: readonly GraphQueryTypeOption[],
     selected: readonly string[],
-    add: (type: string) => void,
-    remove: (type: string) => void,
-    disabled: boolean
-  ): TemplateResult {
+    disabled = this.effectiveDisabled
+  ): TemplateResult | typeof nothing {
+    if (options.length === 0 && selected.length === 0) return nothing;
     const pickerPart = kind === 'relationship' ? 'relationship-picker' : 'node-type-picker';
     const chipsPart = kind === 'relationship' ? 'relationship-chips' : 'node-type-chips';
     const pickerLabel =
@@ -1112,6 +1235,8 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
       this.typeFilterMemo.set(kind, memo);
     }
     const { selectedValues, available, selectedLabels } = memo;
+    const onSelectChange = kind === 'relationship' ? this.onRelationshipPickerChange : this.onNodeTypePickerChange;
+    const onRemove = kind === 'relationship' ? this.onRelationshipChipRemove : this.onNodeTypeChipRemove;
     return html`<div part="filter-group" data-kind=${kind}><lr-select
           .strings=${this.strings}
           part=${pickerPart}
@@ -1119,14 +1244,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
           placeholder=${this.localize('select')}
           .value=${live('')}
           ?disabled=${disabled}
-          @change=${(e: Event) => {
-            e.stopPropagation();
-            const el = e.target as LyraSelect;
-            // `value` widened to `string | string[]` when `<lr-select>` gained `multiple`; this
-            // picker is single-select, so take the first entry rather than stringifying an array.
-            add(Array.isArray(el.value) ? el.value[0] ?? '' : el.value);
-            el.value = '';
-          }}
+          @change=${onSelectChange}
         >${available.map((o) => html`<lr-option value=${o.value}>${o.label ?? o.value}</lr-option>`)}</lr-select>${selectedValues.size > 0
           ? html`<lr-chip-group .strings=${this.strings} part=${chipsPart}>${repeat(
               selectedValues,
@@ -1135,10 +1253,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
                 .strings=${this.strings}
                 ?removable=${!disabled}
                 value=${t}
-                @lr-remove=${(event: Event) => {
-                  event.stopPropagation();
-                  remove(t);
-                }}
+                @lr-remove=${onRemove}
                 >${selectedLabels.get(t) ?? t}</lr-chip
               >`
             )}</lr-chip-group>`
@@ -1176,6 +1291,10 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
         aria-labelledby=${labelledByVisible ? this.labelId : nothing}
         aria-describedby=${describedBy || nothing}
         aria-invalid=${barred || this.internals.validity.valid ? 'false' : 'true'}
+        @pointerdown=${this.onPickerInteraction}
+        @focusin=${this.onPickerInteraction}
+        @keydown=${this.onPickerInteraction}
+        @lr-show=${this.onPickerInteraction}
       ><div part="form-control-label label" id=${this.labelId}><slot name="label">${authoredLabel ?? fallbackLabel}</slot></div>${renderFormControlHintError({ ...supporting, hasHint, hasError })}<div part="path-fields"><lr-input
             .strings=${this.strings}
             part="start-input"
@@ -1185,11 +1304,8 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
             error-text=${hasStartError ? this._errors['start-input'] : ''}
             ?disabled=${disabled}
             @lr-change=${this.onValueCommit}
-            @lr-input=${(e: CustomEvent<{ value: string }>) => {
-              e.stopPropagation();
-              this.setValue({ ...this._value, startId: e.detail.value }, false);
-            }}
-            @blur=${() => this.markTouched('start-input')}
+            @lr-input=${this.onStartInput}
+            @blur=${this.onStartBlur}
           ></lr-input><lr-input
             .strings=${this.strings}
             part="end-input"
@@ -1197,29 +1313,14 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
             .value=${live(value.endId)}
             ?disabled=${disabled}
             @lr-change=${this.onValueCommit}
-            @lr-input=${(e: CustomEvent<{ value: string }>) => {
-              e.stopPropagation();
-              this.setValue({ ...this._value, endId: e.detail.value }, false);
-            }}
+            @lr-input=${this.onEndInput}
           ></lr-input><lr-select
             .strings=${this.strings}
             part="min-hops"
             label=${this.localize('graphQueryMinHopsLabel')}
             .value=${live(String(value.minHops))}
             ?disabled=${disabled}
-            @pointerdown=${() => this.hydratePicker('min-hops')}
-            @focusin=${() => this.hydratePicker('min-hops')}
-            @keydown=${() => this.hydratePicker('min-hops')}
-            @lr-show=${() => this.hydratePicker('min-hops')}
-            @change=${(e: Event) => {
-              e.stopPropagation();
-              this.setValue({
-                ...this._value,
-                minHops: Number((e.target as LyraSelect).value),
-              });
-              // The range error lives on max-hops; a committed minimum is enough to reveal it.
-              this.markTouched('max-hops');
-            }}
+            @change=${this.onMinHopsChange}
           >${repeat(minHopsList, (n) => n, (n) => html`<lr-option value=${String(n)}>${hopNumber.format(n)}</lr-option>`)}</lr-select><lr-select
             .strings=${this.strings}
             part="max-hops"
@@ -1227,32 +1328,17 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
             .value=${live(String(value.maxHops))}
             error-text=${hasHopError ? this._errors['max-hops'] : ''}
             ?disabled=${disabled}
-            @pointerdown=${() => this.hydratePicker('max-hops')}
-            @focusin=${() => this.hydratePicker('max-hops')}
-            @keydown=${() => this.hydratePicker('max-hops')}
-            @lr-show=${() => this.hydratePicker('max-hops')}
-            @change=${(e: Event) => {
-              e.stopPropagation();
-              this.setValue({
-                ...this._value,
-                maxHops: Number((e.target as LyraSelect).value),
-              });
-              this.markTouched('max-hops');
-            }}
-            @blur=${() => this.markTouched('max-hops')}
+            @change=${this.onMaxHopsChange}
+            @blur=${this.onMaxHopsBlur}
           >${repeat(maxHopsList, (n) => n, (n) => html`<lr-option value=${String(n)}>${hopNumber.format(n)}</lr-option>`)}</lr-select></div>${this.renderTypeFilter(
           'relationship',
           this.relationshipTypeOptions,
           value.relationshipTypes,
-          (t) => this.addRelationshipType(t),
-          (t) => this.removeRelationshipType(t),
           disabled
         )}${this.renderTypeFilter(
           'node-type',
           this.nodeTypeOptions,
           value.nodeTypes,
-          (t) => this.addNodeType(t),
-          (t) => this.removeNodeType(t),
           disabled
         )}<lr-select
           .strings=${this.strings}
@@ -1260,18 +1346,8 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
           label=${this.localize('graphQueryDirectionLabel')}
           .value=${live(value.direction)}
           ?disabled=${disabled}
-          @pointerdown=${() => this.hydratePicker('direction')}
-          @focusin=${() => this.hydratePicker('direction')}
-          @keydown=${() => this.hydratePicker('direction')}
-          @lr-show=${() => this.hydratePicker('direction')}
-          @change=${(e: Event) => {
-            e.stopPropagation();
-            this.setValue({
-              ...this._value,
-              direction: (e.target as LyraSelect).value as GraphQueryDirection,
-            });
-          }}
-        >${repeat(directions, (dir) => dir, (dir) => html`<lr-option value=${dir}>${this.directionLabel(dir)}</lr-option>`)}</lr-select><div part="footer"><slot name="actions"></slot><button part="run-button" type="button" ?disabled=${disabled} @click=${() => this.runQuery()}>${this.localize('graphQueryRun')}</button></div><div part="saved-queries"><div
+          @change=${this.onDirectionChange}
+        >${repeat(directions, (dir) => dir, (dir) => html`<lr-option value=${dir}>${this.directionLabel(dir)}</lr-option>`)}</lr-select><div part="footer"><slot name="actions"></slot><button part="run-button" type="button" ?disabled=${disabled} @click=${this.onRunClick}>${this.localize('graphQueryRun')}</button></div><div part="saved-queries"><div
             part="saved-queries-label"
             role=${savedHeadingLevel ? 'heading' : nothing}
             aria-level=${savedHeadingLevel ?? nothing}
@@ -1281,21 +1357,15 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
               label=${this.localize('graphQuerySaveNameLabel')}
               .value=${live(this.saveName)}
               ?disabled=${disabled}
-              @lr-input=${(e: CustomEvent<{ value: string }>) => {
-                e.stopPropagation();
-                if (isLiveDisabled(this)) return;
-                this.saveName = boundedString(e.detail.value);
-                // A cut that leaves an already full name unchanged must still rewrite the field.
-                if (this.saveName !== e.detail.value) this.requestUpdate();
-              }}
+              @lr-input=${this.onSaveNameInput}
             ></lr-input><button
               part="save-button"
               type="button"
               ?disabled=${disabled || !this.saveName.trim()}
-              @click=${() => this.saveQuery()}
+              @click=${this.onSaveClick}
             >${this.localize('graphQuerySaveButton')}</button></div>${this.savedQueries.length === 0
             ? html`<p part="saved-empty">${this.localize('noData')}</p>`
-            : html`<ul part="saved-list">${repeat(
+            : html`<ul part="saved-list" @click=${this.onSavedListClick}>${repeat(
                   this.savedQueries,
                   (item) => item.id,
                   (item) => {
@@ -1306,13 +1376,11 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
                       type="button"
                       ?disabled=${disabled}
                       aria-label=${this.localize('graphQueryLoadWithContext', undefined, { name })}
-                      @click=${() => this.loadQuery(item)}
                     >${bdi(name)}</button><button
                       part="saved-delete-button"
                       type="button"
                       ?disabled=${disabled}
                       aria-label=${this.localize('graphQueryDeleteWithContext', undefined, { name })}
-                      @click=${() => this.deleteQuery(item)}
                     >${closeIcon()}</button></li>`;
                 }
                 )}</ul>`}</div></div>`;

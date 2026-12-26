@@ -190,8 +190,19 @@ const HTML_VOID_TAGS = /^(?:area|base|br|col|embed|hr|img|input|link|meta|source
 const HTML_RAW_TEXT_TAGS = /^(?:script|style|textarea|title|xmp|iframe|noembed|noframes|noscript|plaintext)$/;
 const HTML_TAG_OPEN_RE = /<\/?([a-z][\w:-]*)/yi;
 
+function ownDefinition(value: MarkdownDefinition): MarkdownDefinition {
+  return {
+    href: typeof value.href === 'string' ? ownText(value.href) : value.href,
+    title: typeof value.title === 'string' ? ownText(value.title) : value.title,
+  };
+}
+
 function cloneDefinitions(source: Definitions): Definitions {
-  return Object.assign(Object.create(null) as Definitions, source);
+  const copy = Object.create(null) as Definitions;
+  for (const [label, value] of Object.entries(source)) {
+    copy[ownText(label)] = ownDefinition(value);
+  }
+  return copy;
 }
 
 /** A conservative HTML tokenizer used before sanitizing independently-rendered groups. */
@@ -322,6 +333,7 @@ export class MarkdownProgressiveSession {
     this.normalized = new NormalizedSource(this.options.tabSize);
     this.plan = []; this.planIndex = 0; this.memo.clear(); this.highlightQueue.clear();
     this.fenceScan = undefined;
+    this.lastPreview = undefined;
     this.lastLexEnd = this.lastCompleteEnd = -1;
   }
   private restoreSource(): void {
@@ -343,6 +355,7 @@ export class MarkdownProgressiveSession {
   }
   get hadMathFallback(): boolean { return this.blocks.some((block) => block.hadMathFallback); }
   get hasDefinitions(): boolean { return Object.keys(this.definitions).length > 0; }
+  get hasHeldMarkup(): boolean { return this.memo.size > 0; }
   get records(): MarkdownCodeBlockRecord[] { this.project(); return this.projectedRecords; }
   get headings(): MarkdownHeadingItem[] { this.project(); return this.projectedHeadings; }
   get pending(): boolean { return !this.frozen && (!this.waitForInput && this.planIndex < this.plan.length || this.recomputeFrom !== undefined || this.highlightQueue.size > 0); }
@@ -367,11 +380,13 @@ export class MarkdownProgressiveSession {
       this.definitionChanges = 0;
       this.deferredDefinitions = false;
       this.memo.clear();
+      this.lastPreview = undefined;
       this.frozen = false;
       this.lastLexEnd = this.lastCompleteEnd = -1;
       this.normalized.append(source);
       for (const block of this.blocks) for (const [label, value] of Object.entries(block.definitions)) {
-        if (!Object.hasOwn(this.definitions, label)) this.definitions[label] = value;
+        const ownedLabel = ownText(label);
+        if (!Object.hasOwn(this.definitions, ownedLabel)) this.definitions[ownedLabel] = ownDefinition(value);
       }
       Object.assign(this.committedDefinitions, this.definitions);
       if (previousDefinitions !== JSON.stringify(this.definitions)) {
@@ -405,6 +420,7 @@ export class MarkdownProgressiveSession {
     this.eof = false;
     this.plan = [];
     this.planIndex = 0;
+    this.lastPreview = undefined;
     this.lastLexEnd = this.lastCompleteEnd = -1;
     this.waitForInput = false;
   }
@@ -540,7 +556,10 @@ export class MarkdownProgressiveSession {
       prefixLexer.blockTokens(tail.slice(0, definitionBoundary), prefixLexer.tokens);
       links = prefixLexer.tokens.links;
     }
-    for (const [label, value] of Object.entries(links)) if (!Object.hasOwn(nextLinks, label)) nextLinks[label] = value;
+    for (const [label, value] of Object.entries(links)) {
+      const ownedLabel = ownText(label);
+      if (!Object.hasOwn(nextLinks, ownedLabel)) nextLinks[ownedLabel] = ownDefinition(value);
+    }
     if (JSON.stringify(nextLinks) !== JSON.stringify(this.definitions)) {
       this.definitions = nextLinks;
       this.memo.clear();
@@ -560,6 +579,7 @@ export class MarkdownProgressiveSession {
     this.stats.frames++;
     if (eof) {
       this.eof = true;
+      this.lastPreview = undefined;
       this.normalized.append(this.source, true);
       this.plan = [];
       this.planIndex = 0;
@@ -654,11 +674,12 @@ export class MarkdownProgressiveSession {
             definitionLexer.blockTokens(source, definitionLexer.tokens);
             this.stats.lexedUnits += source.length;
             block.definitions = cloneDefinitions(definitionLexer.tokens.links);
-            for (const [label, value] of Object.entries(definitionLexer.tokens.links)) {
+            for (const [label, value] of Object.entries(block.definitions)) {
               if (!Object.hasOwn(this.committedDefinitions, label)) this.committedDefinitions[label] = value;
             }
           }
           this.committedEnd = last.end;
+          if (this.lastPreview && this.lastPreview.start !== this.committedEnd) this.lastPreview = undefined;
           committed += source.length;
           this.stats.committedUnits += source.length;
           for (const pending of pendingKeys) if (pending.code.length <= MARKDOWN_PROGRESSIVE_HIGHLIGHT_MAX) this.highlightQueue.set(pending.key, pending);
@@ -688,8 +709,9 @@ export class MarkdownProgressiveSession {
     if (!source.trim()) return { html: '', codeBlocks: [] };
     const state = this.blocks.at(-1)?.state ?? { inLink: false, inRawBlock: false };
     try {
-      const result = this.options.render(source, source, this.definitions, state, this.slugger.clone(), this.records.length, true);
-      this.lastPreview = { source, start: this.committedEnd, links: this.definitions, result };
+      const ownedSource = ownText(source);
+      const result = this.options.render(ownedSource, ownedSource, this.definitions, state, this.slugger.clone(), this.records.length, true);
+      this.lastPreview = { source: ownedSource, start: this.committedEnd, links: this.definitions, result };
       return result;
     } catch { return undefined; }
   }

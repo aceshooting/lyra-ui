@@ -81,4 +81,27 @@ describe('prompt input boundaries', () => {
     expect(values).to.deep.equal(['a', 'a@']);
     expect(el.shadowRoot!.querySelector('lr-mention-popover')?.open ?? false).to.equal(false);
   });
+
+  it('mounts zero closed attachment menu items on empty mount and lazily forwards aria-describedby', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div>
+        <span id="prompt-desc">Enter a prompt</span>
+        <lr-prompt-input></lr-prompt-input>
+      </div>
+    `);
+    const el = wrapper.querySelector<LyraPromptInput>('lr-prompt-input')!;
+    await el.updateComplete;
+    const attach = el.shadowRoot!.querySelector('lr-attachment-trigger')!;
+    expect(attach.shadowRoot!.querySelectorAll('lr-dropdown, lr-menu, lr-menu-item').length).to.equal(0);
+
+    el.setAttribute('aria-describedby', 'prompt-desc');
+    await waitUntil(() => {
+      const textarea = el.input as (HTMLTextAreaElement & { ariaDescribedByElements?: Element[] | null }) | null;
+      if (!textarea) return false;
+      if (Reflect.has(textarea, 'ariaDescribedByElements')) {
+        return (textarea.ariaDescribedByElements ?? []).some((node) => node.id === 'prompt-desc');
+      }
+      return (textarea.getAttribute('aria-describedby') ?? '').includes('prompt-desc');
+    });
+  });
 });

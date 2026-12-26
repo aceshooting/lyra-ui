@@ -105,6 +105,7 @@ it('sizes the accent popover to keep every default gemstone on one row, under an
   const root = panel.shadowRoot!;
   const popover = root.querySelector('lr-popover')!;
   popover.open = true;
+  await waitUntil(() => root.querySelector('lr-swatch-picker') !== null, 'the accent popover builds on open');
   const picker = root.querySelector('lr-swatch-picker')!;
   const rows = () => new Set(Array.from(picker.shadowRoot!.querySelectorAll('[role="radio"]'))
     .map(radio => Math.round(radio.getBoundingClientRect().top))).size;

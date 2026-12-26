@@ -418,7 +418,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   @state() private progressiveRevision = 0;
   private progressiveChangedFrom = 0;
   @state() private isDarkTheme = false;
-  @state() private fenceLanguages = '';
+  private fenceLanguages = '';
 
   private readonly boundLocalize = this.localize.bind(this);
   private tableRegionLabel: string | undefined;
@@ -495,6 +495,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
         if (deferred && this.isConnected) this.emit('lr-content-settled', null);
       },
       failed: (error) => this.reportRenderError(error),
+      hasHeldMarkup: () => Boolean(this.progressiveSession?.hasHeldMarkup),
     });
   }
 
@@ -510,6 +511,40 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
 
   private readonly teardown = new DeferredTeardown(() => this.releaseHighlightState());
   private repaintAfterConnect = false;
+  private connectedRenderInputs?: readonly unknown[];
+
+  private renderInputSnapshot(): readonly unknown[] {
+    return [
+      this.content,
+      this.fenceLanguages,
+      this.streaming,
+      this.streamingRender,
+      this.htmlMode,
+      this.withoutGfm,
+      this.withoutImages,
+      this.math,
+      this.mathFilter,
+      this.headingOffset,
+      this.headingAnchors,
+      this.linkTarget,
+      this.tabSize,
+      this.codeBlockHeader,
+      this.linkSchemes,
+      this.withoutSyntaxHighlighting,
+      this.isDarkTheme,
+      this.highlightLanguageSources,
+      this.marked,
+    ];
+  }
+
+  private matchesConnectedRenderInputs(snapshot: readonly unknown[]): boolean {
+    const current = this.renderInputSnapshot();
+    if (current.length !== snapshot.length) return false;
+    for (let i = 0; i < current.length; i++) {
+      if (!Object.is(current[i], snapshot[i])) return false;
+    }
+    return true;
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -526,6 +561,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       this.requestUpdate();
     }
     const moved = this.teardown.cancel();
+    this.syncFenceRenderers();
     beginMarkdownDepsLoad(this, (resolved) => {
       const retained = moved && this.deps === resolved;
       this.deps = resolved;
@@ -534,6 +570,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
         return;
       }
       this.renderMarkdown();
+      if (!this.hasUpdated) this.connectedRenderInputs = this.renderInputSnapshot();
       // A failed/missing peer can leave renderedHtml at the same fallback value. The dependency
       // settlement still changes aria-busy, so it must independently schedule an update.
       this.requestUpdate();
@@ -551,6 +588,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
 
   private releaseHighlightState(): void {
     this.rememberedFocus = undefined;
+    this.connectedRenderInputs = undefined;
     this.highlightToken++;
     this.completedHighlights = new Map();
     this.usedHighlights = new Map();
@@ -572,6 +610,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       this.renderedBlocks.length = 0;
       this.inFlightHighlightKeys.clear();
       this.codeHeader.setBlocks([]);
+      this.fences.reset();
       liveMarkdownInstances.delete(this);
       if (liveMarkdownInstances.size === 0) clearCachedHighlights(sharedHighlightCache);
     }
@@ -596,6 +635,14 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     }
   }
 
+  private syncFenceRenderers(): boolean {
+    this.fences.setRenderers(this.fenceRenderers);
+    const next = MarkdownFenceController.languages(this.fenceRenderers);
+    if (next === this.fenceLanguages) return false;
+    this.fenceLanguages = next;
+    return true;
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this.seedFirstRenderState(() => this.refreshTheme());
@@ -605,13 +652,13 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       this.rememberedFocus = { node: active, index: [...this.renderRoot.querySelectorAll(selector)].indexOf(active), selector };
     }
     if (this.hasUpdated && changed.has('math')) this.mathFailureReported = false;
-    if (changed.has('fenceRenderers')) {
-      this.fences.setRenderers(this.fenceRenderers);
-      this.fenceLanguages = MarkdownFenceController.languages(this.fenceRenderers);
-    }
-    if (!this.deps || !markdownNeedsReparse(changed)) return;
+    const fenceLanguagesChanged = changed.has('fenceRenderers') && this.syncFenceRenderers();
+    const connectedInputs = this.connectedRenderInputs;
+    this.connectedRenderInputs = undefined;
+    if (!this.hasUpdated && connectedInputs && this.matchesConnectedRenderInputs(connectedInputs)) return;
+    if (!this.deps || (!fenceLanguagesChanged && !markdownNeedsReparse(changed))) return;
     const progressive = normalizeMarkdownStreamingRender(this.streamingRender) === 'progressive';
-    const configurationChanged = [...changed.keys()].some((key) =>
+    const configurationChanged = fenceLanguagesChanged || [...changed.keys()].some((key) =>
       key !== 'content' && key !== 'streaming' && markdownNeedsReparse(new Map([[key, undefined]])));
     if (markdownHighlightConfigChanged(changed) || (!progressive ? changed.has('content') || changed.has('streaming') : changed.has('content') && !changed.has('streaming') && !this.streaming)) this.highlightToken++;
     if (markdownHighlightConfigChanged(changed)) {
@@ -1018,15 +1065,16 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       this.preview = undefined;
       this.previewWaiting = false;
       const { text, language } = tail;
+      const source = text.replace(/\n$/, '');
       const index = session.records.length;
-      const framed = this.codeBlockHeader && index < MARKDOWN_CODE_HEADER_MAX;
+      const framed = this.codeBlockHeader && source.length > 0 && index < MARKDOWN_CODE_HEADER_MAX;
       const frame = framed ? `${this.codeHeader.nonce}:${index}` : undefined;
       const previous = shown && 'fence' in shown ? shown.fence : undefined;
       const follow = previous !== undefined && previous.frame === frame && previous.language === language;
       if (follow && previous.text === text && this.provisionalCode.length === (framed ? 1 : 0)) return;
       if (!follow && language) this.warmFenceLanguage(language);
       this.setProvisional({ fence: { text, language, frame } },
-        framed ? [{ language: sanitizeCodeLanguageLabel(language), source: text.replace(/\n$/, ''), ordinal: 0 }] : [], follow);
+        framed ? [{ language: sanitizeCodeLanguageLabel(language), source, ordinal: 0 }] : [], follow);
       return;
     }
     if (session.failed) {

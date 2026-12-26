@@ -37,4 +37,27 @@ describe('what a finished stream keeps', () => {
     const scanner = (el as unknown as { fallbackCode: MarkdownFallbackCodeScanner }).fallbackCode;
     expect(scanner.scannedCodeUnits).to.equal(0);
   });
+
+  it('clears held preview state on suspend while keeping owned link definitions across resume', async () => {
+    const el = await fixture<LyraMarkdownCore>(html`<lr-markdown-core streaming streaming-render="progressive"></lr-markdown-core>`);
+    el.content = '[ref]: https://example.com/guide "Guide"\n\nFirst paragraph.\n\nUnfinished *tail';
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.querySelector('p') !== null);
+    const session = (el as unknown as { progressiveSession: MarkdownProgressiveSession }).progressiveSession;
+    const internal = session as unknown as { lastPreview?: unknown };
+    session.preview((source) => `${source}*`);
+    expect(internal.lastPreview !== undefined).to.equal(true);
+    el.streaming = false;
+    await el.updateComplete;
+    await waitUntil(() => internal.lastPreview === undefined);
+    expect(internal.lastPreview).to.equal(undefined);
+    expect(session.hasHeldMarkup).to.equal(false);
+
+    // Resuming streaming after suspend still resolves previously declared reference definitions.
+    el.streaming = true;
+    el.content += '*\n\nSee [ref] now.\n\n';
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.querySelector('a')?.getAttribute('href') === 'https://example.com/guide');
+    expect(el.shadowRoot!.querySelector('a')?.getAttribute('title')).to.equal('Guide');
+  });
 });

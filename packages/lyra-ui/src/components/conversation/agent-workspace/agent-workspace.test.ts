@@ -593,7 +593,7 @@ it("renders ordered message parts when present while preserving legacy text mess
   expect(el.shadowRoot!.querySelectorAll("lr-markdown")).to.have.lengthOf(1);
 });
 
-it("stops unrelated composed events from its owned Markdown renderer", async () => {
+it("stops unrelated composed events from its owned Markdown renderer while forwarding lr-render-error", async () => {
   const el = await fixture<LyraAgentWorkspace>(html`
     <lr-agent-workspace
       .messages=${[{ id: 'm1', role: 'assistant', text: '**Answer**' }]}
@@ -602,7 +602,6 @@ it("stops unrelated composed events from its owned Markdown renderer", async () 
   const markdown = el.shadowRoot!.querySelector('lr-markdown')!;
   const leaked: string[] = [];
   for (const name of [
-    'lr-render-error',
     'lr-highlight-activate',
     'lr-text-select',
     'lr-anchor-result',
@@ -617,6 +616,20 @@ it("stops unrelated composed events from its owned Markdown renderer", async () 
     el.removeEventListener(name, listener);
   }
   expect(leaked).to.deep.equal([]);
+
+  const renderErrors: unknown[] = [];
+  const onRenderError = (event: CustomEvent<{ error: unknown }>) => {
+    renderErrors.push(event.detail.error);
+  };
+  el.addEventListener('lr-render-error', onRenderError);
+  const boom = new Error('fence render failure');
+  markdown.dispatchEvent(new CustomEvent('lr-render-error', {
+    bubbles: true,
+    composed: true,
+    detail: { error: boom },
+  }));
+  el.removeEventListener('lr-render-error', onRenderError);
+  expect(renderErrors).to.deep.equal([boom]);
 });
 
 it("forwards canonical Markdown link activation without the retired alias", async () => {
@@ -1518,4 +1531,29 @@ it('forwards fenceRenderers to messages with and without parts, and leaves it un
   el.fenceRenderers = renderers;
   await el.updateComplete;
   expect(targets().map(value => value === renderers)).to.deep.equal([true, true]);
+});
+
+it('bubbles lr-render-error from throwing fenceRenderers consistently on message.text and message.parts', async () => {
+  const text = '```diagram\na -> b\n```';
+  for (const mode of ['text', 'parts'] as const) {
+    const boom = new Error(`boom-${mode}`);
+    const messages = mode === 'parts'
+      ? [{ id: 'm1', role: 'assistant' as const, text: '', parts: [{ id: 'p1', type: 'text' as const, text }] }]
+      : [{ id: 'm1', role: 'assistant' as const, text }];
+    const el = await fixture<LyraAgentWorkspace>(html`
+      <lr-agent-workspace
+        .messages=${messages}
+        .fenceRenderers=${{ diagram: () => { throw boom; } }}
+      ></lr-agent-workspace>
+    `);
+    const errors: unknown[] = [];
+    el.addEventListener('lr-render-error', (event) => {
+      errors.push(event.detail.error);
+    });
+    // Trigger render with a fresh throwing renderer once listener is attached.
+    const nextBoom = new Error(`next-${mode}`);
+    el.fenceRenderers = { diagram: () => { throw nextBoom; } };
+    await waitUntil(() => errors.includes(nextBoom), `expected lr-render-error for ${mode}`);
+    expect(errors).to.include(nextBoom);
+  }
 });

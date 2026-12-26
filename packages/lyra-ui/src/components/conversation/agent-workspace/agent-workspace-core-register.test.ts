@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { LyraAgentWorkspace } from '../../lr-agent-workspace-core.js';
 
 it('renders retained messages through Markdown Core and registers run details on demand', async () => {
@@ -25,4 +25,19 @@ it('renders an empty body for a message without text and falls back past parts t
     { id: 'other', role: 'assistant', text: 'Fallback', parts: [{ id: 'a', type: 'text', text: 7 }, { id: 'b', type: 'reasoning', text: 'Hidden' }] },
   ]}></lr-agent-workspace>`);
   expect([...el.shadowRoot!.querySelectorAll('lr-markdown-core')].map(body => body.content)).to.deep.equal(['', 'Fallback']);
+});
+
+it('forwards fenceRenderers to lr-markdown-core and bubbles lr-render-error', async () => {
+  const boom = new Error('core fence failure');
+  const el = await fixture<LyraAgentWorkspace>(html`<lr-agent-workspace .messages=${[
+    { id: 'one', role: 'assistant', text: '```chart\nx\n```' },
+  ]}></lr-agent-workspace>`);
+  const errors: unknown[] = [];
+  el.addEventListener('lr-render-error', (event) => {
+    errors.push(event.detail.error);
+  });
+  el.fenceRenderers = { chart: () => { throw boom; } };
+  await el.updateComplete;
+  await waitUntil(() => errors.includes(boom));
+  expect(errors).to.include(boom);
 });

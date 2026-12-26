@@ -800,3 +800,45 @@ it('keeps HighlightText foreground when hovering copy feedback under forced colo
     else Reflect.deleteProperty(navigator, 'clipboard');
   }
 });
+
+it('skips framing an empty open fence and clears copy-success feedback as an open fence streams', async () => {
+  const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  let copied = '';
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: async (text: string) => { copied = text; } },
+  });
+  try {
+    const el = await fixture<LyraMarkdown>(html`
+      <lr-markdown streaming streaming-render="progressive" code-block-header without-syntax-highlighting></lr-markdown>
+    `);
+    el.content = 'Intro\n\n```ts\n';
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.querySelector('p') !== null);
+    expect(el.shadowRoot!.querySelector('[part="code-block-frame"]') === null).to.equal(true);
+
+    el.content = 'Intro\n\n```ts\nconst a = 1;\n';
+    await el.updateComplete;
+    await waitUntil(() => Boolean(el.shadowRoot!.querySelector('[part="code-block-copy"]')));
+    const copy = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="code-block-copy"]')!;
+    const done = oneEvent(el, 'lr-copy');
+    copy.click();
+    await done;
+    await el.updateComplete;
+    expect(copied).to.equal('const a = 1;');
+    expect(copy.getAttribute('part')).to.include('code-block-copy-success');
+
+    // Further streaming into the same open fence invalidates the stale copy-success state.
+    el.content = 'Intro\n\n```ts\nconst a = 1;\nconst b = 2;\n';
+    await el.updateComplete;
+    await waitUntil(() => {
+      const btn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="code-block-copy"]');
+      return Boolean(btn && !btn.getAttribute('part')?.includes('code-block-copy-success'));
+    });
+    const refreshed = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="code-block-copy"]')!;
+    expect(refreshed.getAttribute('part')).to.not.include('code-block-copy-success');
+  } finally {
+    if (original) Object.defineProperty(navigator, 'clipboard', original);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  }
+});

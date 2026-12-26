@@ -211,6 +211,10 @@ describe('<lr-style-panel>', () => {
     expect(look.label).to.equal('Look');
     expect(look.value).to.equal('lyra');
     expect([...look.querySelectorAll('lr-option')].map((option) => option.textContent?.trim()))
+      .to.deep.equal(['Lyra']);
+    look.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await settled(el);
+    expect([...look.querySelectorAll('lr-option')].map((option) => option.textContent?.trim()))
       .to.deep.equal(['shadcn', 'Lyra', 'Material', 'Data', 'Terminal', 'High contrast']);
     expect(part<LyraSegmented>(el, 'surface').value).to.equal('glass');
     const opacity = part<LyraSlider>(el, 'surface-opacity');
@@ -348,7 +352,10 @@ describe('<lr-style-panel>', () => {
     const el = wrapper.querySelector('lr-style-panel') as LyraStylePanel;
     await settled(el);
     expect(part<LyraSegmented>(el, 'mode').label).to.equal('Mode de couleur');
-    expect([...part<LyraSelect>(el, 'look').querySelectorAll('lr-option')].map((option) => option.textContent?.trim()))
+    const look = part<LyraSelect>(el, 'look');
+    look.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await settled(el);
+    expect([...look.querySelectorAll('lr-option')].map((option) => option.textContent?.trim()))
       .to.deep.equal(['Classique', 'Brand']);
     expect(part<HTMLElement>(el, 'reset').textContent?.trim()).to.equal('Réinitialiser');
     expect(part<HTMLElement>(el, 'base').getAttribute('aria-label')).to.equal('Préférences');
@@ -395,6 +402,9 @@ describe('optional appearance axes', () => {
     await settled(panel);
     expect(part<LyraSelect>(panel, 'contrast').label).to.equal('Contraste');
     expect(part<LyraSelect>(panel, 'shape').label).to.equal('Forme de l’interface');
+    part<LyraSelect>(panel, 'motion').dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    part<LyraSelect>(panel, 'contrast').dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await settled(panel);
     expect(part<LyraSelect>(panel, 'motion').querySelector('[value="reduce"]')?.textContent?.trim())
       .to.equal(resolveLyraString(panel, 'stylePanelMotionReduce'));
     expect(part<LyraSelect>(panel, 'typography').value).to.equal('automatic');
@@ -1154,6 +1164,8 @@ describe('<lr-style-panel> focus delegation, naming and loader rejections', () =
     expect(panel.looks[0]?.name).to.equal('Custom');
     expect(Object.isFrozen(panel.looks)).to.equal(true);
     expect(Object.isFrozen(panel.looks[0])).to.equal(true);
+    part<LyraSelect>(panel, 'look').dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await settled(panel);
     expect([...part<LyraSelect>(panel, 'look').querySelectorAll('lr-option')].map((option) => option.getAttribute('value')))
       .to.deep.equal(['custom']);
 

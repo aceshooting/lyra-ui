@@ -314,4 +314,27 @@ describe('lr-calendar year-view month content and header removal', () => {
     expect(day(calendar, '2024-03-15').querySelector('[part="date"]')?.textContent).to.equal('15');
     await expect(calendar).to.be.accessible();
   });
+
+  it('keeps empty month-view shadow DOM compact with delegated grid interaction', async () => {
+    const empty = await fixture<LyraCalendar>(html`<lr-calendar view-date="2026-07-01"></lr-calendar>`);
+    await empty.updateComplete;
+    const walker = document.createTreeWalker(empty.shadowRoot!, NodeFilter.SHOW_ALL);
+    let nodes = 0;
+    while (walker.nextNode()) nodes++;
+    expect(nodes, 'empty month shadow DOM node budget').to.be.lessThan(560);
+
+    const calendar = await fixture<LyraCalendar>(html`<lr-calendar view-date="2026-07-01" with-week-numbers></lr-calendar>`);
+    await calendar.updateComplete;
+    const selectedDates: string[] = [];
+    const selectedWeeks: Array<{ start: string; end: string }> = [];
+    calendar.addEventListener('lr-date-select', (e) => selectedDates.push((e as CustomEvent<{ date: string }>).detail.date));
+    calendar.addEventListener('lr-week-select', (e) => selectedWeeks.push((e as CustomEvent<{ start: string; end: string }>).detail));
+
+    day(calendar, '2026-07-15').click();
+    expect(selectedDates).to.deep.equal(['2026-07-15']);
+
+    calendar.shadowRoot!.querySelector<HTMLButtonElement>('[part="week-number"]')!.click();
+    expect(selectedWeeks.length).to.equal(1);
+    expect(selectedWeeks[0]!.start).to.match(/^\d{4}-\d{2}-\d{2}$/);
+  });
 });

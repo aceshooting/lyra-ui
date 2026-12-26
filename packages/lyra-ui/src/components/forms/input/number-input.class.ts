@@ -11,7 +11,7 @@ import { chevronIcon } from '../../../internal/icons.js';
 import {
   blankNumberConverter, literalSetConverter, presenceTrueDefaultBooleanConverter,
 } from '../../../internal/converters.js';
-import { LyraInputShared, createInputValidators, type LyraInputEventMap } from './input-shared.js';
+import { LyraInputShared, type LyraInputEventMap } from './input-shared.js';
 import { keypadOverrides } from './input.styles.js';
 import { keypadStyles } from '../../../internal/keypad.styles.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
@@ -19,7 +19,7 @@ import { setCustomState } from '../../../internal/custom-states.js';
 import { styles as numberInputStyles } from './number-input.styles.js';
 import { KEYPAD_BACKSPACE_GLYPH, KEYPAD_DIGIT_ROWS, renderKeypad } from '../../../internal/keypad.js';
 import { appearanceConverter, type LyraAppearance } from '../../../internal/variants.js';
-import type { LyraFormValidator } from '../form-validator.js';
+import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import { isBarredFromValidation, isEditEcho } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import {
@@ -101,6 +101,8 @@ const DECIMAL_SEPARATOR = literalSetConverter<LyraNumberInputDecimalSeparator>([
  * @csspart stepper-decrement - The decrement button.
  * @csspart stepper-up - Lyra compatibility name on `stepper-increment`.
  * @csspart stepper-down - Lyra compatibility name on `stepper-decrement`.
+ * @cssprop [--lr-keypad-key-min-size=var(--lr-icon-button-size)] - Minimum inline and block size
+ *   for each on-screen keypad button.
  * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate blank - The live value is empty.
  * @cssstate focused - Focus is within the numeric input.
@@ -127,9 +129,58 @@ export class LyraNumberInput extends LyraInputShared {
 
   /** Intrinsic validator catalog for the numeric control. */
   static get validators(): LyraFormValidator<LyraNumberInput>[] {
-    return createInputValidators<LyraNumberInput>();
+    return [currentValidityValidator<LyraNumberInput>(
+      'disabled', 'value', 'required', 'readonly', 'pattern', 'min', 'max', 'step',
+      'minlength', 'maxlength', 'match', 'localized', 'decimal-separator', 'keypad',
+    )];
   }
   static override styles = [...LyraInputShared.styles, numberInputStyles];
+
+  override addEventListener<K extends keyof LyraNumberInputEventMap>(
+    type: K,
+    listener: (this: this, event: LyraNumberInputEventMap[K]) => unknown,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+  override addEventListener<K extends keyof HTMLElementEventMap>(
+    type: K,
+    listener: (this: this, event: HTMLElementEventMap[K]) => unknown,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+  override addEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+  override addEventListener(
+    type: string,
+    listener: unknown,
+    options?: boolean | AddEventListenerOptions,
+  ): void {
+    super.addEventListener(type, listener as EventListenerOrEventListenerObject | null, options);
+  }
+
+  override removeEventListener<K extends keyof LyraNumberInputEventMap>(
+    type: K,
+    listener: (this: this, event: LyraNumberInputEventMap[K]) => unknown,
+    options?: boolean | EventListenerOptions,
+  ): void;
+  override removeEventListener<K extends keyof HTMLElementEventMap>(
+    type: K,
+    listener: (this: this, event: HTMLElementEventMap[K]) => unknown,
+    options?: boolean | EventListenerOptions,
+  ): void;
+  override removeEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | EventListenerOptions,
+  ): void;
+  override removeEventListener(
+    type: string,
+    listener: unknown,
+    options?: boolean | EventListenerOptions,
+  ): void {
+    super.removeEventListener(type, listener as EventListenerOrEventListenerObject | null, options);
+  }
 
   /** The native type, always `number`. Assigning another value is ignored. */
   override get type(): 'number' {

@@ -113,8 +113,15 @@ export class MarkdownCodeHeaderController implements ReactiveController {
 
   /** Records of the code blocks that are still arriving, behind the settled ones. A copy takes what is there. */
   setProvisional(settled: number, records: readonly MarkdownCodeBlockRecord[]): void {
+    const nextLength = settled + records.length;
+    const end = Math.max(this.records.length, nextLength);
+    for (let i = settled; i < end; i++) {
+      const previous = this.records[i];
+      const current = i < nextLength ? records[i - settled] : undefined;
+      if (previous?.language !== current?.language || previous?.source !== current?.source) this.resetIndex(i);
+    }
     this.records.length = settled;
-    this.records.push(...records);
+    for (const record of records) this.records.push({ ...record });
   }
 
   private resetIndex(index: number): void {

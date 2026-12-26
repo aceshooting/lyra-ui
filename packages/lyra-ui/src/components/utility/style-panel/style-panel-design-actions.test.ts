@@ -115,4 +115,52 @@ describe('<lr-style-panel> design dialog', () => {
     expect(panel.shadowRoot!.querySelectorAll('slot[name="design-actions"]').length).to.equal(0);
     expect(panel.querySelector('button')!.getClientRects().length).to.equal(0);
   });
+
+  it('defers mode-popover and accent-popover bodies until first open and hydrates closed selects on interaction', async () => {
+    const launcher = await fixture<LyraStylePanel>(html`
+      <lr-style-panel layout="launcher" mode-launcher="menu" axes="mode accent" without-language without-reset></lr-style-panel>`);
+    await launcher.updateComplete;
+    const modePopover = launcher.shadowRoot!.querySelector<LyraPopover>('lr-popover.mode-popover')!;
+    const accentPopover = launcher.shadowRoot!.querySelector<LyraPopover>('lr-popover.accent-popover')!;
+    expect(modePopover.querySelectorAll('[part="mode"]').length, 'mode popover body deferred while closed').to.equal(0);
+    expect(accentPopover.querySelectorAll('[part="accent-picker"]').length, 'accent popover body deferred while closed').to.equal(0);
+
+    modePopover.open = true;
+    await waitUntil(() => modePopover.querySelector('[part="mode"]') !== null);
+    accentPopover.open = true;
+    await waitUntil(() => accentPopover.querySelector('[part="accent-picker"]') !== null);
+    modePopover.open = false;
+    accentPopover.open = false;
+    await waitUntil(() => !modePopover.open && !accentPopover.open);
+    await launcher.updateComplete;
+    expect(modePopover.querySelectorAll('[part="mode"]').length).to.equal(1);
+    expect(accentPopover.querySelectorAll('[part="accent-picker"]').length).to.equal(1);
+
+    const panel = await fixture<LyraStylePanel>(html`<lr-style-panel></lr-style-panel>`);
+    await panel.updateComplete;
+    const look = panel.shadowRoot!.querySelector<HTMLElement>('[part="look"]')!;
+    expect(look.querySelectorAll('lr-option').length, 'closed look select mounts only active option').to.equal(1);
+    look.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await panel.updateComplete;
+    expect(look.querySelectorAll('lr-option').length).to.be.greaterThan(1);
+
+    // Typography select also defers non-selected script/language options until interacted with.
+    const typographyPanel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="typography" without-reset></lr-style-panel>`);
+    await typographyPanel.updateComplete;
+    const typography = typographyPanel.shadowRoot!.querySelector<HTMLElement>('[part="typography"]')!;
+    expect(typography.querySelectorAll('lr-option').length).to.equal(1);
+    typography.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await typographyPanel.updateComplete;
+    expect(typography.querySelectorAll('lr-option').length).to.be.greaterThan(3);
+
+    // Dynamically adding and removing a light-DOM axis-actions slot updates the empty-host observer.
+    expect(panel.shadowRoot!.querySelector('slot[name="axis-actions-mode"]') === null).to.equal(true);
+    const action = document.createElement('button');
+    action.slot = 'axis-actions-mode';
+    action.textContent = 'Reset mode';
+    panel.append(action);
+    await waitUntil(() => panel.shadowRoot!.querySelector('slot[name="axis-actions-mode"]') !== null);
+    action.remove();
+    await waitUntil(() => panel.shadowRoot!.querySelector('slot[name="axis-actions-mode"]') === null);
+  });
 });

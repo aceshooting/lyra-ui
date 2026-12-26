@@ -20,7 +20,7 @@ export class LyraAgentWorkspace extends Workspace {
     return html`${contents.map(content => html`<lr-markdown-core
       .content=${content}
       .streamingRender=${this.streamingRender}
-      @lr-render-error=${this.stopOwnedEvent}
+      .fenceRenderers=${this.fenceRenderers}
       @lr-highlight-activate=${this.stopOwnedEvent}
       @lr-text-select=${this.stopOwnedEvent}
       @lr-anchor-result=${this.stopOwnedEvent}

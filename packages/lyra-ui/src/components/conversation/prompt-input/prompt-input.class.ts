@@ -42,10 +42,7 @@ export type { LyraSourceEntry } from '../../retrieval/source-picker/source-picke
 import {
   canonicalIdentityList,
 } from '../../retrieval/retrieval-identity.js';
-import {
-  acquireResolvedAriaRelationship,
-  type ResolvedAriaRelationshipLease,
-} from '../../../internal/aria-controls.js';
+import { HostDescription } from '../../../internal/host-description.js';
 import type {
   LyraMentionItem,
   LyraMentionPopover,
@@ -505,7 +502,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   @state() private activeSuggestion: ActiveSuggestion | null = null;
   private readonly slotPresence = new SlotPresenceController(this, { observeLightDom: true });
   @query(tag('chat-composer')) private composer?: LyraChatComposer;
-  private descriptionLease?: ResolvedAriaRelationshipLease;
+  private readonly hostDescription = new HostDescription(this, () => this.composer?.input ?? null);
   @query(tag('mention-popover')) private suggestionPopover?: LyraMentionPopover;
   private suggestionAnchor?: HTMLTextAreaElement;
   private pendingSuggestionValue: string | undefined;
@@ -619,8 +616,15 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
       : undefined;
   }
 
+  protected override scheduleUpdate(): void | Promise<unknown> {
+    const pending = this.hostDescription.pending();
+    if (pending) return pending.then(() => super.scheduleUpdate());
+    return super.scheduleUpdate();
+  }
+
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.hostDescription.adopted();
     this.inputLimitAnnouncements.adopted();
   }
 
@@ -637,21 +641,23 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     this.removeEventListener('keydown', this.onCompositeKeyDown, true);
     this.suggestionCaretGeneration += 1;
     this.closeSuggestions();
-    this.descriptionLease?.release();
-    this.descriptionLease = undefined;
     super.disconnectedCallback();
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
-    void this.composer?.updateComplete.then(this.syncDescription);
+    this.syncDescription();
   }
 
   private syncDescription = (): void => {
-    const target = this.composer?.input;
-    if (this.isConnected && target && !this.descriptionLease) {
-      this.descriptionLease = acquireResolvedAriaRelationship(this, target, 'aria-describedby');
+    if (!this.isConnected || !this.hostDescription.missing) return;
+    if (this.composer?.input) {
+      this.hostDescription.sync();
+      return;
     }
+    void this.composer?.updateComplete.then(() => {
+      if (this.isConnected) this.hostDescription.sync();
+    });
   };
 
   protected override getUpdateComplete(): Promise<boolean> {
@@ -662,6 +668,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
 
   protected override updated(_changed: PropertyValues): void {
     super.updated(_changed);
+    this.syncDescription();
     if (this.hasLazyChildrenRendered) ensureLazyChildren(this, 'prompt-input');
     this.syncInputLimitAnnouncement();
     const focused = this.focusedBeforeReadOnly;

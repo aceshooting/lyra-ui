@@ -10,6 +10,7 @@ const TABLE_DELIMITER_START = /^[ \t>]*\|[|:\- \t]*$/;
 const BARE_URL = /(?:https?:\/\/|www\.)[^\s<]*$/i;
 const OPEN_TAG = /^<(?:[a-z/!?][^>]*)?$/i;
 const MATH_SPAN = /\$(?![\s$])(?:\\\$|[^$])*?(?:\\\$|[^$\s\\])\$(?![$\d])/y;
+const MATH_NOT_OPENED_AFTER_RE = /[\p{Lu}\p{Ll}\p{Lt}\p{N}]$/u;
 
 /** The fence still open at the end of `source`, with the start of its opening line. */
 function openFence(source: string): { run: string; start: number } | undefined {
@@ -74,16 +75,21 @@ function completeInline(text: string, gfm: boolean, math: boolean): string {
         break scan;
       }
       case '$': {
-        if (!math || isWord(text[index - 1])) break;
-        if (text[index + 1] === '$') {
+        if (!math) break;
+        if (rest >= 2 && text[index + 1] === '$') {
           const close = text.indexOf('$$', index + 2);
-          if (close > 0 && close < end) { atom(close + 2); continue; }
+          if (close >= index + 2 && close + 2 <= end) {
+            if (text.slice(index + 2, close).trim()) { atom(close + 2); continue; }
+            break;
+          }
           if (rest < HOLD_MAX) break scan;
           keep(index + 2);
           continue;
         }
+        if (index > 0 && MATH_NOT_OPENED_AFTER_RE.test(text.slice(Math.max(0, index - 2), index))) break;
+        const bounded = end === text.length ? text : text.slice(0, end);
         MATH_SPAN.lastIndex = index;
-        const span = MATH_SPAN.exec(text);
+        const span = MATH_SPAN.exec(bounded);
         if (span) { atom(index + span[0].length); continue; }
         // A dollar before a digit or a space is a price or prose, not an unfinished formula.
         if (rest === 1 || (rest < HOLD_MAX / 10 && !/[\s\d$]/.test(text[index + 1]!))) break scan;

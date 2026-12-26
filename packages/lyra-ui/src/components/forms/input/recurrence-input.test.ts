@@ -213,3 +213,25 @@ it('does not throw when pre-populated server preview times meet an invalid time 
   expect(el.validity.badInput).to.equal(true);
   expect(el.shadowRoot!.querySelectorAll('[part="preview"] time').length).to.equal(0);
 });
+
+it('declares recurrence validity attributes without type and narrows lr-change listener detail', async () => {
+  const Ctor = customElements.get('lr-recurrence-input') as unknown as {
+    validators: ReadonlyArray<{ observedAttributes?: readonly string[] }>;
+  };
+  const attrs = Ctor.validators[0]?.observedAttributes ?? [];
+  expect(attrs).to.include('match');
+  expect(attrs).to.include('time-zone');
+  expect(attrs).to.not.include('type');
+
+  const el = await fixture<LyraRecurrenceInput>(html`<lr-recurrence-input label="Schedule"></lr-recurrence-input>`);
+  const seen: Array<{ value: string; valid: boolean }> = [];
+  const onChange = (event: CustomEvent<{ value: string; valid: boolean }>) => {
+    const valid: boolean = event.detail.valid;
+    seen.push({ value: event.detail.value, valid });
+  };
+  el.addEventListener('lr-change', onChange);
+  el.dispatchEvent(new CustomEvent('lr-change', { detail: { value: '0 9 * * 1-5', valid: true } }));
+  el.removeEventListener('lr-change', onChange);
+  el.dispatchEvent(new CustomEvent('lr-change', { detail: { value: 'invalid', valid: false } }));
+  expect(seen).to.deep.equal([{ value: '0 9 * * 1-5', valid: true }]);
+});

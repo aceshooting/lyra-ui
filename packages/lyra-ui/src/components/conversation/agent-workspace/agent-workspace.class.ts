@@ -89,6 +89,7 @@ export interface LyraAgentWorkspaceEventMap {
   // `emit('lr-run-cancel', { runId })`, i.e. always a real object, never `undefined`.
   'lr-run-cancel': CustomEvent<AgentRunCancelDetail>;
   'lr-run-retry': CustomEvent<RetryEventDetail>;
+  'lr-render-error': CustomEvent<{ error: unknown }>;
 }
 
 /**
@@ -145,6 +146,7 @@ export interface LyraAgentWorkspaceEventMap {
  * @event lr-approval-decision-request - Forwarded from the built-in tool timeline.
  * @event lr-run-cancel - Forwarded from the built-in agent run.
  * @event lr-run-retry - Forwarded from the built-in agent run.
+ * @event lr-render-error - Forwarded from composed message renderers (including `fenceRenderers` failures on `message.text` and `message.parts`). `detail: { error }`.
  * @csspart input-limit - Original collection admission-loss notices.
  * @cssprop [--lr-agent-workspace-radius] - Corner radius of the base surface.
  * @cssprop [--lr-agent-workspace-bg] - Background color of the base surface.
@@ -595,7 +597,6 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
       ? html`<lr-message-parts .strings=${this.strings} .parts=${message.parts} .streamingRender=${this.streamingRender} .fenceRenderers=${this.fenceRenderers}></lr-message-parts>`
       : html`<lr-markdown .strings=${this.strings} .fenceRenderers=${this.fenceRenderers}
           .content=${message.text ?? ''}
-          @lr-render-error=${this.stopOwnedEvent}
           @lr-highlight-activate=${this.stopOwnedEvent}
           @lr-text-select=${this.stopOwnedEvent}
           @lr-anchor-result=${this.stopOwnedEvent}

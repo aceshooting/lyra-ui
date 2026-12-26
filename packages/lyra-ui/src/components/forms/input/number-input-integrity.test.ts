@@ -182,3 +182,25 @@ describe('lr-number-input stepper paint', () => {
     expect(getComputedStyle(part(disabled, 'stepper-increment')).opacity).to.equal('1');
   });
 });
+
+describe('detached validator contract and typed listeners', () => {
+  it('declares number-input validity attributes without type and supports typed beforeinput listeners', async () => {
+    const Ctor = customElements.get('lr-number-input') as unknown as {
+      validators: ReadonlyArray<{ observedAttributes?: readonly string[] }>;
+    };
+    const attrs = Ctor.validators[0]?.observedAttributes ?? [];
+    for (const attr of ['match', 'localized', 'decimal-separator', 'keypad', 'min', 'max', 'step']) {
+      expect(attrs, attr).to.include(attr);
+    }
+    expect(attrs).to.not.include('type');
+
+    const el = await fixture<LyraNumberInput>(html`<lr-number-input label="Amount"></lr-number-input>`);
+    const seen: string[] = [];
+    const onBeforeInput = (event: InputEvent) => { seen.push(event.inputType); };
+    el.addEventListener('beforeinput', onBeforeInput);
+    el.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: '1' }));
+    el.removeEventListener('beforeinput', onBeforeInput);
+    el.dispatchEvent(new InputEvent('beforeinput', { inputType: 'deleteContentBackward' }));
+    expect(seen).to.deep.equal(['insertText']);
+  });
+});
