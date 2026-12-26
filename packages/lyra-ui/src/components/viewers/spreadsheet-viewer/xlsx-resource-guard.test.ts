@@ -237,4 +237,125 @@ describe('xlsx resource guard', () => {
     // Legacy BIFF2-5 .xls header remains admitted when bounded
     await assertXlsxArchiveWithinLimits(new Uint8Array([0x09, 0x08, 0x10, 0x00, 0x00, 0x06]).buffer);
   });
+
+  it('bounds HTML colspan/rowspan, malformed/unquoted/case-insensitive attributes, BOM markup, repeat edge values, and non-ZIP aborts', async () => {
+    const enc = new TextEncoder();
+    const buildOds = (contentXml: string) => {
+      const archive = new JSZip();
+      archive.file('mimetype', 'application/vnd.oasis.opendocument.spreadsheet', { compression: 'STORE' });
+      archive.file('META-INF/manifest.xml', '<manifest:manifest/>');
+      archive.file('content.xml', contentXml);
+      return archive.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+    };
+
+    // ODS repeat parser edge values: empty/whitespace -> 1, numeric overflow 1e309 -> Infinity,
+    // trailing non-numeric suffix "500px" -> parseInt fallback (500), and self-closing repeated row.
+    const blankRepeat = await buildOds(
+      '<office:document-content><office:body><office:spreadsheet><table:table>'
+      + '<table:table-row table:number-rows-repeated="   " table:style-name="ro1">'
+      + '<table:table-cell table:number-columns-repeated="" table:style-name="ce1"/>'
+      + '</table:table-row>'
+      + '<table:table-row table:number-rows-repeated="5"/>'
+      + '<table:table-cell/>'
+      + '</table:table></office:spreadsheet></office:body></office:document-content>',
+    );
+    await assertXlsxArchiveWithinLimits(blankRepeat, 10, 10_000, { maxRows: 6, maxCells: 2 });
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(blankRepeat, 10, 10_000, { maxRows: 5, maxCells: 2 }));
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(blankRepeat, 10, 10_000, { maxRows: 6, maxCells: 1 }));
+
+    const infRepeat = await buildOds(
+      '<table:table><table:table-row table:number-rows-repeated="1e309"><table:table-cell/></table:table-row></table:table>',
+    );
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(infRepeat, 10, 10_000, { maxRows: 100 }));
+
+    const suffixRepeat = await buildOds(
+      '<table:table><table:table-row table:number-rows-repeated="500px"><table:table-cell/></table:table-row></table:table>',
+    );
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(suffixRepeat, 10, 10_000, { maxRows: 100 }));
+
+    // Sub-4-byte non-ZIP buffers: empty rejects, 3-byte UTF-8 markup <a> passes both < 4 guards.
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(new ArrayBuffer(0)));
+    await assertXlsxArchiveWithinLimits(new Uint8Array([0x3c, 0x61, 0x3e]).buffer);
+
+    // UTF-8 BOM-prefixed HTML markup is admitted, while partial/invalid BOM prefixes are rejected.
+    const bomHtml = new Uint8Array([0xef, 0xbb, 0xbf, ...enc.encode('<table><tr><td>1</td></tr></table>')]);
+    await assertXlsxArchiveWithinLimits(bomHtml.buffer, 10, 10_000, { maxRows: 1, maxCells: 1 });
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(new Uint8Array([0xef, 0x00, 0x00, 0x00]).buffer));
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(new Uint8Array([0xef, 0xbb, 0x00, 0x00]).buffer));
+
+    // HTML colspan/rowspan multiplication, case-insensitive/colon/long/boolean/spaced/garbage attributes,
+    // unquoted values, and unclosed tag followed immediately by `<`.
+    const richHtml = enc.encode(
+      '<table><tr>'
+      + '<td colspan=" 0002" rowspan="3" class="a">A</td>'
+      + '<th COLSPAN = "2" ROWSPAN= "2" nowrap :colonAttr="x" data-very-long-attribute-name-exceeding-limit="1" /!>B</th>'
+      + '<td colspan=3 rowspan=2>C</td>'
+      + '<td colspan=2/><td colspan="2"<td colspan=1>D</td>'
+      + '</tr></table>',
+    );
+    // Cells: 2*3 (6) + 2*2 (4) + 3*2 (6) + 2 + 2 + 1 = 21.
+    await assertXlsxArchiveWithinLimits(richHtml.buffer, 10, 100_000, { maxRows: 1, maxCells: 21 });
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(richHtml.buffer, 10, 100_000, { maxRows: 1, maxCells: 20 }));
+
+    // HTML colspan*rowspan bomb, >64-char repeat value (both trailing whitespace and overflow), and EOF inside attr-val.
+    const spanBomb = enc.encode('<table><tr><td colspan="50" rowspan="50">boom</td></tr></table>');
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(spanBomb.buffer, 10, 100_000, { maxCells: 1_000 }));
+
+    const longSpaceRepeat = enc.encode(`<table><tr><td colspan="1${'0'.repeat(63)} ">x</td></tr></table>`);
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(longSpaceRepeat.buffer, 10, 100_000, { maxCells: 1_000 }));
+
+    const overflowRepeat = enc.encode(`<table><tr><td colspan="${'9'.repeat(65)}">x</td></tr></table>`);
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(overflowRepeat.buffer, 10, 100_000, { maxCells: 1_000 }));
+
+    const truncatedAttrBomb = enc.encode('<table><tr><td colspan="500');
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(truncatedAttrBomb.buffer, 10, 100_000, { maxCells: 100 }));
+
+    // Non-ZIP byte ceiling, immediate abort, and mid-slice abort during 64 KiB chunked scanning.
+    const smallHtml = enc.encode('<table><tr><td>1</td></tr></table>');
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(smallHtml.buffer, 10, 10));
+
+    const abortedController = new AbortController();
+    abortedController.abort();
+    let immediateAbort: unknown;
+    try {
+      await assertXlsxArchiveWithinLimits(smallHtml.buffer, 10, 100_000, { signal: abortedController.signal });
+    } catch (error) {
+      immediateAbort = error;
+    }
+    expect(immediateAbort).to.be.instanceOf(DOMException);
+    expect((immediateAbort as DOMException).name).to.equal('AbortError');
+
+    let preScanChecks = 0;
+    const preScanSignal = {
+      get aborted(): boolean {
+        preScanChecks += 1;
+        return preScanChecks >= 2;
+      },
+    } as AbortSignal;
+    let preScanAbort: unknown;
+    try {
+      await assertXlsxArchiveWithinLimits(smallHtml.buffer, 10, 100_000, { signal: preScanSignal });
+    } catch (error) {
+      preScanAbort = error;
+    }
+    expect(preScanAbort).to.be.instanceOf(DOMException);
+    expect((preScanAbort as DOMException).name).to.equal('AbortError');
+
+    const multiSliceHtml = enc.encode(`${' '.repeat(70_000)}<table><tr><td>1</td></tr></table>`);
+    let abortChecks = 0;
+    const midScanSignal = {
+      get aborted(): boolean {
+        abortChecks += 1;
+        return abortChecks >= 3;
+      },
+    } as AbortSignal;
+    let midAbort: unknown;
+    try {
+      await assertXlsxArchiveWithinLimits(multiSliceHtml.buffer, 10, 200_000, { signal: midScanSignal });
+    } catch (error) {
+      midAbort = error;
+    }
+    expect(midAbort).to.be.instanceOf(DOMException);
+    expect((midAbort as DOMException).name).to.equal('AbortError');
+  });
 });

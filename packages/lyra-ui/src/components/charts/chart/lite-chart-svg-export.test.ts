@@ -1,6 +1,7 @@
 import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import '../../lr-lite-chart.js';
 import type { LyraLiteChart } from '../../lr-lite-chart.js';
+import { exportLiteChartStandaloneSvg } from './lite-chart-export.js';
 
 const settle = async (el: LyraLiteChart): Promise<LyraLiteChart> => {
   await el.updateComplete;
@@ -275,4 +276,319 @@ it('exports loose center text and separately styled children, without markup com
   await waitUntil(() => el.exportStandaloneSvg().includes('Passing'));
   const parsed = new DOMParser().parseFromString(el.exportStandaloneSvg(), 'image/svg+xml');
   expect([...parsed.querySelectorAll('[part="center"] text')].map((node) => node.textContent)).to.deep.equal(['80%', 'Passing']);
+});
+
+describe('lite-chart-export standalone SVG resolver and overlay boundaries', () => {
+  const svgNs = 'http://www.w3.org/2000/svg';
+
+  function makeCanvas(width = 16, height = 16): HTMLCanvasElement {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = 'rgb(10, 20, 30)';
+      ctx.fillRect(0, 0, width, height);
+    }
+    return canvas;
+  }
+
+  it('synthesizes viewBox from measured box, handles zero-sized SVGs, canvas errors, non-PNG data URLs, and axis-title placement', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const canvas = makeCanvas();
+
+    // 1. Sized SVG without viewBox attribute synthesizes viewBox from bounding box and appends canvas overlay.
+    const sized = document.createElementNS(svgNs, 'svg');
+    sized.id = 'root-sized-svg';
+    sized.style.width = '120px';
+    sized.style.height = '60px';
+    const title = document.createElementNS(svgNs, 'text');
+    title.setAttribute('part', 'axis-title');
+    title.textContent = 'Time';
+    sized.append(title);
+    host.append(sized);
+
+    const sizedMarkup = exportLiteChartStandaloneSvg(sized, document, { canvasEl: canvas });
+    const sizedDoc = new DOMParser().parseFromString(sizedMarkup, 'image/svg+xml');
+    expect(sizedDoc.documentElement.getAttribute('viewBox')).to.equal('0 0 120 60');
+    const sizedOverlay = sizedDoc.querySelector('image[part="plot-canvas-overlay"]');
+    expect(sizedOverlay !== null).to.equal(true);
+    expect(sizedOverlay!.nextElementSibling?.getAttribute('part')).to.equal('axis-title');
+
+    // 2. Axis title nested inside a <g> falls back to appending the overlay to the root SVG.
+    title.remove();
+    const group = document.createElementNS(svgNs, 'g');
+    group.append(title);
+    sized.append(group);
+    const nestedMarkup = exportLiteChartStandaloneSvg(sized, document, { canvasEl: canvas });
+    const nestedDoc = new DOMParser().parseFromString(nestedMarkup, 'image/svg+xml');
+    expect(nestedDoc.documentElement.lastElementChild?.getAttribute('part')).to.equal('plot-canvas-overlay');
+
+    // 3. Canvas toDataURL throwing or returning a non-PNG URL skips the overlay cleanly.
+    const throwingCanvas = makeCanvas();
+    throwingCanvas.toDataURL = () => {
+      throw new DOMException('tainted', 'SecurityError');
+    };
+    const thrownDoc = new DOMParser().parseFromString(
+      exportLiteChartStandaloneSvg(sized, document, { canvasEl: throwingCanvas }),
+      'image/svg+xml',
+    );
+    expect(thrownDoc.querySelector('image[part="plot-canvas-overlay"]') === null).to.equal(true);
+
+    const nonPngCanvas = makeCanvas();
+    nonPngCanvas.toDataURL = () => 'data:,';
+    const nonPngDoc = new DOMParser().parseFromString(
+      exportLiteChartStandaloneSvg(sized, document, { canvasEl: nonPngCanvas }),
+      'image/svg+xml',
+    );
+    expect(nonPngDoc.querySelector('image[part="plot-canvas-overlay"]') === null).to.equal(true);
+
+    // 4. Hidden (0x0) SVG with invalid viewBox skips both box attributes and canvas overlay.
+    const hidden = document.createElementNS(svgNs, 'svg');
+    hidden.setAttribute('viewBox', 'not-a-box');
+    hidden.style.display = 'none';
+    host.append(hidden);
+    const hiddenDoc = new DOMParser().parseFromString(
+      exportLiteChartStandaloneSvg(hidden, document, { canvasEl: canvas }),
+      'image/svg+xml',
+    );
+    expect(hiddenDoc.documentElement.hasAttribute('width')).to.equal(false);
+    expect(hiddenDoc.querySelector('image[part="plot-canvas-overlay"]') === null).to.equal(true);
+  });
+
+  it('normalizes same-document, relative, cross-origin, malformed, and fallback fragment URLs, display:none subtrees, opaque stops, and circle radii', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const svgEl = document.createElementNS(svgNs, 'svg');
+    svgEl.id = 'svg-root-fragment';
+    svgEl.setAttribute('viewBox', '0 0 100 100');
+    svgEl.style.width = '100px';
+    svgEl.style.height = '100px';
+
+    const defs = document.createElementNS(svgNs, 'defs');
+    const grad = document.createElementNS(svgNs, 'linearGradient');
+    grad.id = 'grad-1';
+    const opaqueStop = document.createElementNS(svgNs, 'stop');
+    opaqueStop.setAttribute('offset', '0%');
+    opaqueStop.setAttribute('stop-color', 'rgb(10, 20, 30)');
+    opaqueStop.setAttribute('stop-opacity', '1');
+    const alphaStop = document.createElementNS(svgNs, 'stop');
+    alphaStop.setAttribute('offset', '100%');
+    alphaStop.setAttribute('stop-color', 'rgba(10, 20, 30, 0.4)');
+    grad.append(opaqueStop, alphaStop);
+
+    const clip = document.createElementNS(svgNs, 'clipPath');
+    clip.id = 'clip-1';
+    const clipRect = document.createElementNS(svgNs, 'rect');
+    clipRect.setAttribute('width', '50');
+    clipRect.setAttribute('height', '50');
+    clip.append(clipRect);
+    defs.append(grad, clip);
+
+    const docBase = document.URL.split('#')[0]!;
+    const relBase = `${location.pathname}${location.search}`;
+
+    // Element exercising same-doc absolute URL, cross-origin URL, malformed URL, missing id, and trailing junk.
+    const probeA = document.createElementNS(svgNs, 'rect');
+    probeA.id = 'probe-a';
+    probeA.setAttribute('clip-path', `url("${docBase}#clip-1")`);
+    probeA.setAttribute('filter', 'url("https://example.invalid/defs.svg#clip-1")');
+    probeA.setAttribute('marker-start', 'url("http://[::1:bad#clip-1")');
+    probeA.setAttribute('marker-mid', 'url(#missing-fragment)');
+    probeA.setAttribute('marker-end', 'url(#clip-1) trailing');
+
+    // Relative same-document fragment URL read from attribute fallback consistently across engines.
+    const probeRel = document.createElementNS(svgNs, 'rect');
+    probeRel.id = 'probe-rel';
+    probeRel.setAttribute('clip-path', `url("${relBase}#clip-1")`);
+
+    const probeB = document.createElementNS(svgNs, 'rect');
+    probeB.id = 'probe-b';
+    probeB.style.setProperty('filter', 'opacity(0.5)');
+    probeB.style.setProperty('fill', 'url(#grad-1) rgb(12, 34, 56)');
+
+    const probeC = document.createElementNS(svgNs, 'rect');
+    probeC.id = 'probe-c';
+    probeC.style.setProperty('fill', 'url(#grad-1) rgba(12, 34, 56, 0.5)');
+    probeC.style.setProperty('stroke', 'url(#grad-1) none');
+
+    // Hidden subtree must become display="none" without descending.
+    const hiddenGroup = document.createElementNS(svgNs, 'g');
+    hiddenGroup.id = 'hidden-group';
+    hiddenGroup.style.display = 'none';
+    const hiddenChild = document.createElementNS(svgNs, 'rect');
+    hiddenChild.id = 'hidden-child';
+    hiddenGroup.append(hiddenChild);
+
+    // Circles with positive radius, zero radius, and auto radius.
+    const cPos = document.createElementNS(svgNs, 'circle');
+    cPos.id = 'c-pos';
+    cPos.setAttribute('r', '7');
+    const cZero = document.createElementNS(svgNs, 'circle');
+    cZero.id = 'c-zero';
+    cZero.setAttribute('r', '5');
+    cZero.style.setProperty('r', '0px');
+    const cAuto = document.createElementNS(svgNs, 'circle');
+    cAuto.id = 'c-auto';
+    cAuto.setAttribute('r', '4');
+
+    // Stray <slot> outside foreignObject must be stripped.
+    const straySlot = document.createElement('slot');
+    straySlot.setAttribute('name', 'stray');
+
+    svgEl.append(defs, probeA, probeRel, probeB, probeC, hiddenGroup, cPos, cZero, cAuto, straySlot);
+    host.append(svgEl);
+
+    // Also test a synthetic getComputedStyle response for engine-rare values: empty fill/opacity,
+    // empty inherited properties, context-fill fallback, auto circle radius, and empty stop styles.
+    const synthStopAttr = document.createElementNS(svgNs, 'stop');
+    synthStopAttr.id = 'synth-stop-attr';
+    synthStopAttr.setAttribute('stop-color', 'rgb(1, 2, 3)');
+    synthStopAttr.setAttribute('stop-opacity', '0.5');
+    const synthStopBlank = document.createElementNS(svgNs, 'stop');
+    synthStopBlank.id = 'synth-stop-blank';
+    grad.append(synthStopAttr, synthStopBlank);
+
+    const probeSynth = document.createElementNS(svgNs, 'rect');
+    probeSynth.id = 'probe-synth';
+    probeSynth.setAttribute('fill', 'red');
+    probeSynth.setAttribute('font-style', 'italic');
+    const probeCtx = document.createElementNS(svgNs, 'rect');
+    probeCtx.id = 'probe-ctx';
+    svgEl.append(probeSynth, probeCtx);
+
+    const origComputed = window.getComputedStyle.bind(window);
+    window.getComputedStyle = ((target: Element, pseudo?: string | null) => {
+      const base = origComputed(target, pseudo);
+      if (target === probeSynth) {
+        return {
+          display: 'inline',
+          getPropertyValue: () => '',
+        } as unknown as CSSStyleDeclaration;
+      }
+      if (target === probeCtx) {
+        return {
+          display: 'inline',
+          getPropertyValue: (name: string) => {
+            if (name === 'fill') return 'url(#grad-1) context-fill';
+            if (name === 'stroke') return 'url(#grad-1) not-a-color';
+            if (name === 'fill-opacity') return 'not-a-number';
+            return base.getPropertyValue(name);
+          },
+        } as unknown as CSSStyleDeclaration;
+      }
+      if (target === synthStopAttr || target === synthStopBlank) {
+        return {
+          display: 'inline',
+          getPropertyValue: () => '',
+        } as unknown as CSSStyleDeclaration;
+      }
+      if (target === probeRel) {
+        return {
+          display: 'inline',
+          getPropertyValue: (name: string) => (name === 'clip-path' ? 'none' : base.getPropertyValue(name)),
+        } as unknown as CSSStyleDeclaration;
+      }
+      if (target === cAuto) {
+        return {
+          display: 'inline',
+          getPropertyValue: (name: string) => (name === 'r' ? 'auto' : base.getPropertyValue(name)),
+        } as unknown as CSSStyleDeclaration;
+      }
+      return base;
+    }) as typeof window.getComputedStyle;
+
+    try {
+      const markup = exportLiteChartStandaloneSvg(svgEl, undefined);
+      const doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
+      expect(doc.getElementsByTagName('parsererror').length).to.equal(0);
+      expect(doc.querySelectorAll('slot').length).to.equal(0);
+
+      const outA = doc.getElementById('probe-a')!;
+      expect(outA.getAttribute('clip-path')).to.equal('url(#clip-1)');
+      expect(outA.hasAttribute('filter')).to.equal(false);
+      expect(outA.hasAttribute('marker-start')).to.equal(false);
+      expect(outA.hasAttribute('marker-mid')).to.equal(false);
+      expect(outA.hasAttribute('marker-end')).to.equal(false);
+      expect(doc.getElementById('probe-rel')!.getAttribute('clip-path')).to.equal('url(#clip-1)');
+
+      const outB = doc.getElementById('probe-b')!;
+      expect(outB.getAttribute('fill')).to.equal('url(#grad-1) rgb(12, 34, 56)');
+      const outC = doc.getElementById('probe-c')!;
+      expect(outC.getAttribute('fill')).to.match(/^url\(#grad-1\) rgba\(12, 34, 56, 0\.5\d*\)$/);
+      expect(outC.getAttribute('stroke')).to.equal('url(#grad-1) none');
+
+      const outCtx = doc.getElementById('probe-ctx')!;
+      expect(outCtx.getAttribute('fill')).to.equal('url(#grad-1) context-fill');
+      expect(outCtx.getAttribute('stroke')).to.equal('url(#grad-1) not-a-color');
+
+      const outSynth = doc.getElementById('probe-synth')!;
+      expect(outSynth.getAttribute('fill')).to.equal('none');
+      expect(outSynth.hasAttribute('font-style')).to.equal(false);
+
+      expect(doc.getElementById('hidden-group')!.getAttribute('display')).to.equal('none');
+      expect(doc.getElementById('c-pos')!.getAttribute('r')).to.equal('7');
+      expect(doc.getElementById('c-zero')!.hasAttribute('r')).to.equal(false);
+      expect(doc.getElementById('c-auto')!.getAttribute('r')).to.equal('4');
+
+      const outOpaque = doc.querySelector('#grad-1 stop[offset="0%"]')!;
+      expect(outOpaque.hasAttribute('stop-opacity')).to.equal(false);
+      const outSynthStop = doc.getElementById('synth-stop-attr')!;
+      expect(outSynthStop.getAttribute('stop-color')).to.equal('rgb(1, 2, 3)');
+      expect(outSynthStop.getAttribute('stop-opacity')).to.equal('0.5');
+      const outBlankStop = doc.getElementById('synth-stop-blank')!;
+      expect(outBlankStop.hasAttribute('stop-color')).to.equal(false);
+      expect(outBlankStop.hasAttribute('stop-opacity')).to.equal(false);
+    } finally {
+      window.getComputedStyle = origComputed;
+    }
+
+    // When canvas 2D readback is unavailable, color() and resolveFallbackPaint() degrade safely.
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = (() => null) as typeof origGetContext;
+    try {
+      const degraded = exportLiteChartStandaloneSvg(svgEl, document);
+      expect(degraded.startsWith('<svg')).to.equal(true);
+    } finally {
+      HTMLCanvasElement.prototype.getContext = origGetContext;
+    }
+  });
+
+  it('handles non-finite foreignObject coordinates, undefined ownerDocument, and non-HTML center slots', async () => {
+    const doughnut = await settle(await fixture<LyraLiteChart>(html`<lr-lite-chart
+      type="doughnut"
+      style="inline-size: 320px;"
+      .labels=${['A', 'B']}
+      .datasets=${[{ label: 'Share', data: [7, 3] }]}
+    ><span slot="center">70%</span></lr-lite-chart>`));
+
+    const liveSvg = plot(doughnut);
+    const fo = liveSvg.querySelector('foreignObject')!;
+    const saved = ['x', 'y', 'width', 'height'].map((attr) => [attr, fo.getAttribute(attr)] as const);
+    for (const [attr] of saved) fo.setAttribute(attr, 'nan');
+    try {
+      const markup = exportLiteChartStandaloneSvg(liveSvg, undefined);
+      const doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
+      const text = doc.querySelector('[part="center"] text');
+      expect(text?.textContent).to.equal('70%');
+      expect(text?.getAttribute('x')).to.equal('0');
+    } finally {
+      for (const [attr, value] of saved) {
+        if (value !== null) fo.setAttribute(attr, value);
+      }
+    }
+
+    // SVG-namespace <slot name="center"> lacks assignedNodes() and removes foreignObject cleanly.
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const svgEl = document.createElementNS(svgNs, 'svg');
+    svgEl.setAttribute('viewBox', '0 0 100 100');
+    const svgFo = document.createElementNS(svgNs, 'foreignObject');
+    const svgSlot = document.createElementNS(svgNs, 'slot');
+    svgSlot.setAttribute('name', 'center');
+    svgFo.append(svgSlot);
+    svgEl.append(svgFo);
+    host.append(svgEl);
+    const stripped = exportLiteChartStandaloneSvg(svgEl, undefined);
+    expect(stripped.includes('<foreignObject')).to.equal(false);
+    expect(stripped.includes('<slot')).to.equal(false);
+  });
 });

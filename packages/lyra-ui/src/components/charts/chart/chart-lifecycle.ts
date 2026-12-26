@@ -385,6 +385,10 @@ export class ChartLifecycleController {
     return runtime;
   }
 
+  private importCoreLoader(): Promise<typeof import('./chart-core-loader.js')> {
+    return import('./chart-core-loader.js');
+  }
+
   ensureCanvasRuntime(): void {
     const existing = this.getCanvasRuntime();
     if (existing) {
@@ -394,7 +398,7 @@ export class ChartLifecycleController {
     if (this.#canvasRuntimeLoad) return;
     if (this.#state.usesDefaultLibraryLoader) {
       // Download Chart.js in parallel with the lazy canvas runtime so there is no waterfall.
-      void import('./chart-core-loader.js').then((mod) => mod.loadChartJs(), () => undefined);
+      void this.importCoreLoader().then((mod) => mod.loadChartJs(), () => undefined);
     }
     const pending = loadChartCanvasRuntime()
       .then(() => {
@@ -460,7 +464,7 @@ export class ChartLifecycleController {
     if (ready) return ready.revealSourcePoint(ref);
     return loadChartPreparedRuntime().then(() => {
       if (!this.#host.isConnected) return false;
-      return this.getPreparedController()?.revealSourcePoint(ref) ?? false;
+      return this.getPreparedController()!.revealSourcePoint(ref);
     });
   }
 
@@ -478,17 +482,7 @@ export class ChartLifecycleController {
   }
 
   #flushStreamBuffer(): void {
-    const buffer = this.#streamBuffer;
-    if (!buffer || !this.#host.isConnected) return;
-    const runtime = this.getCanvasRuntime();
-    if (runtime) {
-      runtime.flushStreamBuffer(buffer);
-      return;
-    }
-    this.#state.withStreamedTableUpdate(() => {
-      this.#model.changed = true;
-      this.#host.requestUpdate('datasets', undefined);
-    });
+    this.requireCanvasRuntime().flushStreamBuffer(this.#streamBuffer!);
   }
 
   appendData(label: string, values: (number | null)[], maxPoints: number): void {

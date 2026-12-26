@@ -40,8 +40,6 @@ import type { ChartCanvas } from './chart-canvas.js';
 import type { ChartSurface } from './chart-surface.js';
 import { exportChartCsv } from './chart-records.js';
 import type { ChartFeatureController, ChartFeatureState } from './chart-feature-controller.js';
-import type { ChartPreparedController } from './chart-prepared-controller.js';
-import type { ChartCanvasRenderer } from './chart-renderer.js';
 import {
   ChartLifecycleController,
   collectSlottedChartConfig,
@@ -432,14 +430,14 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   #spatialPlotLoad?: Promise<ChartSpatialPlot>;
   #spatialConnectionGeneration = 0;
 
-  #loadSpatialPlot(): Promise<typeof import('./chart-spatial-plot.js')> {
+  private loadSpatialPlot(): Promise<typeof import('./chart-spatial-plot.js')> {
     return import('./chart-spatial-plot.js');
   }
 
   #ensureSpatialPlot(): Promise<ChartSpatialPlot> {
     if (this.spatialPlot) return Promise.resolve(this.spatialPlot);
     if (spatialPlotCtor) return Promise.resolve(this.spatialPlot = this.#createSpatialPlot(spatialPlotCtor));
-    return this.#spatialPlotLoad ??= this.#loadSpatialPlot().then(({ ChartSpatialPlot: Loaded }) => {
+    return this.#spatialPlotLoad ??= this.loadSpatialPlot().then(({ ChartSpatialPlot: Loaded }) => {
       spatialPlotCtor = Loaded;
       this.#spatialPlotLoad = undefined;
       return this.spatialPlot ??= this.#createSpatialPlot(Loaded);
@@ -473,9 +471,6 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   /** @internal */ protected get interaction(): ChartInteraction { return this.lifecycle.requireCanvasRuntime().interaction; }
   /** @internal */ protected get canvas(): ChartCanvas { return this.lifecycle.requireCanvasRuntime().canvas; }
   /** @internal */ protected get surface(): ChartSurface { return this.lifecycle.requireCanvasRuntime().surface; }
-  /** @internal */ protected get features(): ChartFeatureController { return this.lifecycle.requireCanvasRuntime().features; }
-  /** @internal */ protected get canvasRenderer(): ChartCanvasRenderer { return this.lifecycle.requireCanvasRuntime().canvasRenderer; }
-  /** @internal */ protected get prepared(): ChartPreparedController | undefined { return this.lifecycle.getPreparedController(); }
 
   private buildConfig(snapshotCanvas?: HTMLCanvasElement): RuntimeChartConfiguration {
     return this.lifecycle.requireCanvasRuntime().buildConfig(this.model, this.spatialPlot, snapshotCanvas);
@@ -840,7 +835,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   }
 
   protected override shouldUpdate(changed: PropertyValues): boolean {
-    if (!super.shouldUpdate(changed)) return false;
+    super.shouldUpdate(changed);
     return this.lifecycle.shouldUpdate(changed);
   }
 

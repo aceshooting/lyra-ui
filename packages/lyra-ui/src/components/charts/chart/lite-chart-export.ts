@@ -1,6 +1,4 @@
 import { readCanvasRgba } from '../../../internal/canvas-rgba.js';
-import type { LyraLiteChartExportOptions } from './lite-chart-host.js';
-export { exportLiteChartCsv } from './lite-chart-export-csv.js';
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 const XMLNS_NAMESPACE = 'http://www.w3.org/2000/xmlns/';
@@ -469,19 +467,4 @@ export function exportLiteChartStandaloneSvg(
 
   for (const residualSlot of Array.from(copy.querySelectorAll('slot'))) residualSlot.remove();
   return new Serializer().serializeToString(copy);
-}
-
-/** Serializes `<lr-lite-chart>`'s live SVG markup, standalone by default unless `options.standalone === false`. */
-export function exportLiteChartSvg(
-  svgEl: SVGSVGElement | undefined,
-  ownerDocument: Document | undefined,
-  options: Pick<LyraLiteChartExportOptions, 'standalone'> = {},
-  standaloneOptions?: LiteChartStandaloneSvgOptions,
-): string {
-  if (options.standalone === false) {
-    const XMLSerializerCtor = ownerDocument?.defaultView?.XMLSerializer;
-    if (!svgEl || typeof XMLSerializerCtor !== 'function') return '';
-    return new XMLSerializerCtor().serializeToString(svgEl);
-  }
-  return exportLiteChartStandaloneSvg(svgEl, ownerDocument, standaloneOptions);
 }
