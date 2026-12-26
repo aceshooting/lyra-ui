@@ -26,7 +26,39 @@ const MAX_RECORD_TOOL_CALLS = 32;
 const IDLE_MS = 15_000;
 const EMPTY_LINE = new Uint8Array([0x0a]);
 
+/** Text per line when a longer one is split; even fully escaped (6 bytes for each) it stays under the line limit. */
+const TEXT_PIECE = 65_536;
+
 type DoneEvent = Extract<LiveWireEvent, { type: 'done' }>;
+
+const fitsLine = (line: Uint8Array): boolean => line.byteLength - EMPTY_LINE.byteLength <= DEFAULT_MAX_LINE_BYTES;
+
+/**
+ * The lines that carry `event`, none longer than clients accept, since they skip a longer one without a word:
+ * long text is split and a tool step goes without its input. Empty when the event cannot be sent.
+ */
+function wireLines(event: LiveWireEvent): Uint8Array[] {
+  const whole = encodeNdjson(event);
+  if (fitsLine(whole)) return [whole];
+  if (event.type === 'text') {
+    const lines: Uint8Array[] = [];
+    for (let start = 0; start < event.text.length;) {
+      let end = Math.min(start + TEXT_PIECE, event.text.length);
+      // Keep both halves of a surrogate pair together.
+      if (end < event.text.length && /[\ud800-\udbff]/u.test(event.text[end - 1]!)) end -= 1;
+      lines.push(encodeNdjson({ type: 'text', text: event.text.slice(start, end) }));
+      start = end;
+    }
+    return lines;
+  }
+  if (event.type === 'tool') {
+    const step = { ...event };
+    delete step.input;
+    const line = encodeNdjson(step);
+    if (fitsLine(line)) return [line];
+  }
+  return [];
+}
 
 /** Wrap a connector to count model calls for the turn report. */
 function counted(connector: LiveConnector): { connector: LiveConnector; rounds: () => number } {
@@ -159,11 +191,14 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
           keepAlive();
         }, IDLE_MS);
       };
-      const emit = (event: LiveWireEvent) => {
-        if (!open) return;
-        write(encodeNdjson(event));
+      /** Send an event; false when it is too large for a line. */
+      const emit = (event: LiveWireEvent): boolean => {
+        if (!open) return true;
+        const lines = wireLines(event);
+        for (const line of lines) write(line);
         if (event.type === 'done' || event.type === 'error') clearTimeout(idle);
         else keepAlive();
+        return lines.length > 0;
       };
       if (request.signal.aborted) abort.abort();
       else request.signal.addEventListener('abort', stop, { once: true });
@@ -182,6 +217,8 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
         let revision = chat.revision ?? 0;
         let errorCode: LiveErrorCode | undefined;
         const held: { done?: DoneEvent } = {};
+        // Tool calls whose approval request was too large to send: nobody can answer it.
+        const unasked = new Set<string>();
         // render_dashboard calls announced by their `running` event and not yet matched to a run.
         const running: { id: string; input: string }[] = [];
         if (transcripts && chat.isNew) {
@@ -226,7 +263,7 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
         const approveTool = settings.options.approveTool
           ? settings.options.approveTool.bind(settings.options)
           : hasApprovalTools
-            ? (req: { callId: string }, signal: AbortSignal) => awaitClientApproval(settings, turnId, req.callId, owner, signal)
+            ? (req: { callId: string }, signal: AbortSignal) => unasked.has(req.callId) ? Promise.resolve(false) : awaitClientApproval(settings, turnId, req.callId, owner, signal)
             : undefined;
         const result = await runAgentTurn({
           connector: model.connector,
@@ -249,7 +286,7 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
           onEvent: event => {
             if (event.type === 'text') trace.reply += event.text;
             else if (event.type === 'approval-request') {
-              emit({ ...event, turnId });
+              if (!emit({ ...event, turnId })) unasked.add(event.callId);
               return;
             } else if (event.type === 'tool' && event.state === 'running') {
               if (event.name === 'render_dashboard') running.push({ id: event.id, input: JSON.stringify(event.input ?? null) });
@@ -285,7 +322,7 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
           errorCode = code;
           emit({ type: 'error', code });
         };
-        if (done && encodeNdjson(done).byteLength - EMPTY_LINE.byteLength > DEFAULT_MAX_LINE_BYTES) fail('too-large');
+        if (done && !fitsLine(encodeNdjson(done))) fail('too-large');
         if (done && transcripts) {
           try {
             await askStore(() => transcripts.save(chat.conversationId, { history: result.history, revision }, scope));

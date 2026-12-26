@@ -67,7 +67,7 @@ export function jsonFileConversationStore({ directory, maxConversations = 500, m
   async function save(id, owner, records) {
     const temporary = join(directory, `.${id}.${randomUUID()}.tmp`);
     try {
-      await writeFile(temporary, JSON.stringify(owner === null ? records : { owner, records }), { flag: 'wx' });
+      await writeFile(temporary, JSON.stringify(owner === null ? records : { owner, records }), { flag: 'wx', mode: 0o600 });
       // Strictly increasing, so two writes within one clock tick keep their order.
       lastStored = Math.max(Date.now(), lastStored + 1);
       await utimes(temporary, new Date(lastStored), new Date(lastStored));
@@ -109,6 +109,7 @@ export function jsonFileConversationStore({ directory, maxConversations = 500, m
     const first = records[0];
     const last = records.at(-1);
     const priced = records.filter(record => typeof record.costUsd === 'number');
+    const costUsd = priced.reduce((sum, record) => sum + record.costUsd, 0);
     return {
       conversationId,
       createdAt: first.createdAt,
@@ -118,7 +119,8 @@ export function jsonFileConversationStore({ directory, maxConversations = 500, m
       model: last.model,
       firstPrompt: first.prompt,
       turns: records.length,
-      ...(priced.length ? { costUsd: priced.reduce((sum, record) => sum + record.costUsd, 0) } : {}),
+      // A sum beyond the range of a number would be written as null.
+      ...(priced.length && Number.isFinite(costUsd) ? { costUsd } : {}),
     };
   }
 
@@ -126,7 +128,7 @@ export function jsonFileConversationStore({ directory, maxConversations = 500, m
     append(record, { owner = null } = {}) {
       return serialized(async () => {
         if (!ID.test(record?.conversationId ?? '')) throw new TypeError('Invalid conversation id.');
-        await mkdir(directory, { recursive: true });
+        await mkdir(directory, { recursive: true, mode: 0o700 });
         const stored = await load(record.conversationId);
         if (stored && !sameOwner(stored.owner, owner)) throw new LiveHistoryConflictError();
         await save(record.conversationId, owner, [...(stored?.records ?? []), record].slice(-maxRecordsPerConversation));

@@ -425,4 +425,13 @@ test('unformatted time-range exports statically while formatted time-range refus
   );
   assert.equal(badHref.ok, false);
   assert.ok(badHref.diagnostics.some(item => item.message.includes('Unsafe URL')));
+  // A browser reads a backslash as a slash and drops tabs and line breaks, so these leave the page's own host.
+  for (const [dest, ok] of [['/\\evil.example', false], ['/\t/evil.example', false], ['/\n/evil.example', false], ['//evil.example', false], ['/orders', true], ['https://shop.example/a', true]] as const) {
+    const result = exportLyraTemplate(
+      { version: '1', catalog: { id: 'link-test', version: '1' }, surfaceId: 'l', revision: 0, root: { id: 'r', type: 'link', props: { label: 'Go', dest } } },
+      rawUrlCatalog,
+      createCatalogExportPolicy(rawUrlCatalog),
+    );
+    assert.equal(result.ok, ok, JSON.stringify(dest));
+  }
 });

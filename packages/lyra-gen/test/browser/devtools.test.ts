@@ -53,6 +53,21 @@ const typeInto = (target: LyraGenViewElement, id: string, value: string) => {
 };
 
 describe('lr-gen-devtools', () => {
+  it('keeps focus on a node when another one arrives above it', async () => {
+    const { inspector, target } = await setup();
+    await showTab(inspector, 'tree');
+    const item = (id: string) => shadow(inspector).querySelector<HTMLElement>(`[data-node-id="${id}"]`);
+    await waitUntil(() => item('root'));
+    if (!item('name')) shadow(inspector).querySelector<HTMLElement>('[part="twisty"]')!.click();
+    await waitUntil(() => item('name'));
+    const row = item('name')!;
+    row.focus();
+    target.document = view(1, { ...root, children: [{ id: 'new', type: 'text', text: 'New' }, ...root.children!] });
+    await waitUntil(() => item('new'));
+    expect(shadow(inspector).activeElement === row && row.dataset['nodeId'] === 'name').to.equal(true);
+    expect(row.tabIndex).to.equal(0);
+  });
+
   it('formats event times in English under an undetermined or private-use language', async () => {
     const { inspector, target } = await setup();
     const Native = Intl.DateTimeFormat;
@@ -399,7 +414,7 @@ describe('lr-gen-devtools', () => {
     try {
       await showTab(inspector, 'events');
       for (let index = 0; index < 3; index++) { typeInto(target, 'name', `n${index}`); await inspector.updateComplete; }
-      expect(built).to.be.at.most(1);
+      expect([built, ['n0', 'n1', 'n2'].filter(value => !panelText(inspector).includes(value))]).to.deep.equal([1, []]);
     } finally { Intl.DateTimeFormat = original; }
   });
 

@@ -277,7 +277,7 @@ describe('lr-live-chat layout', () => {
       { id: 'broken', type: 'no-such-role', props: { rows: [1, 2] } },
     ];
     const board = { ...view('Sales'), root: { id: 'root', type: 'stack', children } };
-    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .catalog=${initialCatalog} .transport=${fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns: [[{ type: 'dashboard', title: 'Sales', view: board } as LiveWireEvent, doneEvent('Q', 'A')]] })}></lr-live-chat>`);
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .catalog=${initialCatalog} .transport=${fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns: [[{ type: 'dashboard', title: 'Sales', view: board as never }, doneEvent('Q', 'A')]] })}></lr-live-chat>`);
     await sendAndWait(element, 'Q');
     await waitUntil(() => element.liveView?.shadowRoot?.querySelector('[part~="isolated"]') !== null, 'isolated component shown', { timeout: 5000 });
     const created: Blob[] = [];

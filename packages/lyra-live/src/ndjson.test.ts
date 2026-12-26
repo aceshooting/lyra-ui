@@ -85,3 +85,36 @@ test('encoded events read back unchanged', async () => {
 test('a line that only its last chunk makes too long is dropped', async () => {
   assert.deepEqual(await collect(streamOf(['{"a":1}\n', '"1234567"\n', '"1234567']), 8), [{ a: 1 }]);
 });
+
+test('a long line in many small chunks is copied a bounded number of times', async t => {
+  const event = { x: 'y'.repeat(200_000) };
+  const bytes = encoder.encode(`${JSON.stringify(event)}\n`);
+  const chunks: Uint8Array[] = [];
+  for (let at = 0; at < bytes.length; at += 64) chunks.push(bytes.slice(at, at + 64));
+  let copied = 0;
+  const { set } = Uint8Array.prototype;
+  t.mock.method(Uint8Array.prototype, 'set', function (this: Uint8Array, source: ArrayLike<number>, offset?: number) {
+    copied += source.length;
+    set.call(this, source, offset);
+  });
+  assert.deepEqual(await collect(streamOf(chunks)), [event]);
+  assert.ok(copied < bytes.length * 4, `${copied} bytes copied for a line of ${bytes.length}`);
+});
+
+test('a line kept between reads does not change when the reader reuses its buffer', async () => {
+  const shared = new Uint8Array(4);
+  const parts = ['{"a"', ':12}', '\n{"b', '":3}'].map(part => encoder.encode(part));
+  const body = {
+    getReader: () => ({
+      async read() {
+        const part = parts.shift();
+        if (!part) return { done: true };
+        shared.set(part);
+        return { done: false, value: shared };
+      },
+      async cancel() {},
+      releaseLock() {},
+    }),
+  } as unknown as ReadableStream<Uint8Array>;
+  assert.deepEqual(await collect(body), [{ a: 12 }, { b: 3 }]);
+});

@@ -279,7 +279,7 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
         diagnostics.push({ code: 'export.redacted', path: `${path}/props/${name}`, message: 'Property omitted by export policy.', severity: 'warning' });
         continue;
       }
-      if ((/(?:href|src|url)$/i.test(name) || /(?:href|src|url)$/i.test(member)) && typeof value === 'string' && !/^(?:https?:\/\/|\/[^/]|#|\.\.?\/)/i.test(value)) return error(`${path}/props/${name}`, 'Unsafe URL value.');
+      if ((/(?:href|src|url)$/i.test(name) || /(?:href|src|url)$/i.test(member)) && typeof value === 'string' && (/[\\\t\n\r]/.test(value) || !/^(?:https?:\/\/|\/[^/]|#|\.\.?\/)/i.test(value))) return error(`${path}/props/${name}`, 'Unsafe URL value.');
       if (node.type === 'panel' && approved.tag === 'lr-widget' && name === 'span') {
         const spanText = String(value);
         panelSpanAttr = format === 'lit'

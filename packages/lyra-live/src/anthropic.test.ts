@@ -431,3 +431,14 @@ test('validates baseUrl, deduplicates call ids, rejects nameless/excess calls, a
   const tooMany = Array.from({ length: 65 }, (_, i) => `event: content_block_start\ndata: {"type":"content_block_start","index":${i},"content_block":{"type":"tool_use","id":"t${i}","name":"a","input":{}}}\n\n`).join('');
   assert.equal((await failure(() => collect(connector(() => sseResponse(tooMany)).stream(request(), new AbortController().signal)))).code, 'provider-stream');
 });
+
+test('a null count in message_delta keeps the count from message_start', async () => {
+  const body = [
+    'data: {"type":"message_start","message":{"usage":{"input_tokens":1200,"cache_read_input_tokens":800,"cache_creation_input_tokens":300,"output_tokens":1}}}\n\n',
+    'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"input_tokens":null,"cache_read_input_tokens":null,"cache_creation_input_tokens":null,"output_tokens":42}}\n\n',
+    'data: {"type":"message_stop"}\n\n',
+  ].join('');
+  const events = await collect(connector(() => sseResponse(body)).stream(request(), new AbortController().signal));
+  const usage = events.filter(e => e.type === 'usage').at(-1);
+  assert.deepEqual(usage?.type === 'usage' && usage.usage, { input: 1200, output: 42, cacheRead: 800, cacheWrite: 300 });
+});

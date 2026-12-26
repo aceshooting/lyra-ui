@@ -43,6 +43,7 @@ export class LiveTransportError extends Error {
 const CODE = /^[a-z][a-z0-9-]{0,47}$/u;
 const EFFORTS: readonly LiveEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 const EVENT_TYPES = new Set(['text', 'status', 'dashboard', 'start', 'tool', 'approval-request', 'approval-decision', 'dashboard-candidate', 'done', 'error']);
+const TOOL_STATES: ReadonlySet<unknown> = new Set(['running', 'done', 'error']);
 const MAX_LIST = 16;
 const TAG = /^[a-z][a-z0-9-]{0,31}$/u;
 const DEFAULT_MAX_CONTEXT_BYTES = 4096;
@@ -156,6 +157,7 @@ function admitEvent(value: unknown): LiveWireEvent | undefined {
     return value as unknown as LiveWireEvent;
   }
   if (value['type'] === 'text' && typeof value['text'] !== 'string') return undefined;
+  if (value['type'] === 'tool' && (!isString(value['id']) || !isString(value['name']) || !TOOL_STATES.has(value['state']))) return undefined;
   if (value['type'] === 'dashboard' && !isRecord(value['view'])) return undefined;
   if (value['type'] === 'approval-request' && (!isString(value['callId']) || !isString(value['name']))) return undefined;
   if (value['type'] === 'approval-decision' && (!isString(value['callId']) || typeof value['approved'] !== 'boolean')) return undefined;
@@ -313,6 +315,7 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
         yield { type: 'error', code };
         return;
       }
+      let turnId = '';
       const pendingApprovals = new Map<string, AbortController>();
       const abortApproval = (callId: string): void => {
         const controller = pendingApprovals.get(callId);
@@ -334,15 +337,18 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
             if (shown) yield shown;
             continue;
           }
+          if (event.type === 'start' && isString(event.turnId)) turnId = event.turnId;
           if (event.type === 'approval-decision') abortApproval(event.callId);
           yield event;
-          if (event.type === 'approval-request' && event.turnId && !signal.aborted) {
+          // The request may leave out the turn that `start` named.
+          const askedBy = event.type === 'approval-request' ? event.turnId || turnId : '';
+          if (event.type === 'approval-request' && askedBy && !signal.aborted) {
             abortApproval(event.callId);
             const callController = new AbortController();
             const onTurnAbort = (): void => callController.abort();
             signal.addEventListener('abort', onTurnAbort, { once: true });
             pendingApprovals.set(event.callId, callController);
-            void respondApproval({ ...event, turnId: event.turnId }, callController.signal)
+            void respondApproval({ ...event, turnId: askedBy }, callController.signal)
               .catch(() => undefined)
               .finally(() => {
                 signal.removeEventListener('abort', onTurnAbort);

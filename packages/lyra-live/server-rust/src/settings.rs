@@ -59,6 +59,17 @@ impl From<String> for ConfigError {
     }
 }
 
+/// Whether `url` is an `http` or `https` address without credentials, query or fragment, to which a
+/// connector can append its paths.
+pub(crate) fn is_plain_http_url(url: &str) -> bool {
+    !url.contains(['?', '#'])
+        && reqwest::Url::parse(url).is_ok_and(|url| {
+            matches!(url.scheme(), "http" | "https")
+                && url.username().is_empty()
+                && url.password().is_none()
+        })
+}
+
 /// Which models a provider allows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Models {

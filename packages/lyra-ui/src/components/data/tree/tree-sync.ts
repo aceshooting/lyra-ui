@@ -51,7 +51,7 @@ export interface TreeSyncHost {
   setActiveNode(node: LyraTreeItem | undefined): void;
   requestSourceRuntime(shouldApply: () => boolean, onFailed: () => void): void;
   cancelReordersForModeSwitch(): void;
-  emitWindowRow(name: 'expand' | 'after-expand' | 'collapse' | 'after-collapse', item: LyraTreeItem): void;
+  emitWindowRow(name: 'after-expand' | 'after-collapse', item: LyraTreeItem): void;
 }
 
 /** Configures a top-level `<lr-tree-item>` with its owner hierarchy context. */

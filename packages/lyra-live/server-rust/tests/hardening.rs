@@ -518,7 +518,8 @@ async fn stateful_file_store_blocks_byok_hijack_and_survives_restart() {
     let reopened = Arc::new(FileStore::open(&dir, 10).unwrap());
     let restarted = LiveServer::builder(OpenHost)
         .provider(
-            ProviderConfig::new("fake", connector).models(vec![ModelInfo::new("model-a", "A")]),
+            ProviderConfig::new("fake", connector.clone())
+                .models(vec![ModelInfo::new("model-a", "A")]),
         )
         .shared_history(true)
         .store(reopened.clone())
@@ -540,9 +541,24 @@ async fn stateful_file_store_blocks_byok_hijack_and_survives_restart() {
         )
         .await;
     assert_eq!(continued.status(), StatusCode::OK);
-    let _ = axum::body::to_bytes(continued.into_body(), usize::MAX)
+    let bytes = axum::body::to_bytes(continued.into_body(), usize::MAX)
         .await
         .unwrap();
+    let events: Vec<Json> = std::str::from_utf8(&bytes)
+        .unwrap()
+        .lines()
+        .filter(|l| !l.is_empty())
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert!(
+        events
+            .iter()
+            .any(|e| e["type"] == "text" && e["text"] == "after restart")
+    );
+    assert_eq!(events.last().unwrap()["type"], "done");
+    // The model gets the turn from before the restart.
+    let sent = format!("{:?}", connector.requests().last().unwrap().messages);
+    assert!(sent.contains("first ok") && sent.contains("next"), "{sent}");
 
     // Even when a host wires separate store & transcripts, server::append checks transcripts.exists.
     let sep_files = Arc::new(FileStore::open(scratch(), 10).unwrap());
@@ -838,6 +854,35 @@ async fn history_append_rejects_incomplete_or_overly_deep_dashboard_views() {
         .await;
     assert_eq!(bad_resp.status(), StatusCode::BAD_REQUEST);
 
+    // A valid envelope whose nodes are nested too deeply is refused as well.
+    let mut root = json!({ "id": "leaf", "type": "text" });
+    for level in 0..40 {
+        root = json!({ "id": format!("n{level}"), "type": "stack", "children": [root] });
+    }
+    let mut deep = byok_record("conversation-v3");
+    deep["dashboards"] = json!([{
+        "title": "Deep",
+        "view": {
+            "version": "1",
+            "catalog": { "id": "lyra-reviewed+dashboard/live", "version": "1" },
+            "surfaceId": "live",
+            "revision": 1,
+            "root": root
+        }
+    }]);
+    let deep_resp = server
+        .handle(
+            Request::builder()
+                .method("POST")
+                .uri("/history")
+                .header("content-type", "application/json")
+                .body(Body::from(deep.to_string()))
+                .unwrap(),
+            None,
+        )
+        .await;
+    assert_eq!(deep_resp.status(), StatusCode::BAD_REQUEST);
+
     // Valid view envelope succeeds.
     let mut valid = byok_record("conversation-v2");
     valid["dashboards"] = json!([{
@@ -862,4 +907,86 @@ async fn history_append_rejects_incomplete_or_overly_deep_dashboard_views() {
         )
         .await;
     assert_eq!(ok_resp.status(), StatusCode::NO_CONTENT);
+}
+
+/// Refuses the empty first save of a conversation and remembers its id.
+#[derive(Debug)]
+struct RefusesFirstSave {
+    refused: Mutex<Vec<String>>,
+    inner: MemoryStore,
+}
+
+impl TranscriptStore for RefusesFirstSave {
+    fn load(
+        &self,
+        conversation_id: &str,
+        owner: Option<&str>,
+    ) -> Result<Option<Transcript>, StoreError> {
+        self.inner.load(conversation_id, owner)
+    }
+
+    fn save(
+        &self,
+        conversation_id: &str,
+        transcript: Transcript,
+        owner: Option<&str>,
+    ) -> Result<(), StoreError> {
+        if transcript.history.is_empty() {
+            self.refused
+                .lock()
+                .unwrap()
+                .push(conversation_id.to_owned());
+            return Err(StoreError::Failed);
+        }
+        self.inner.save(conversation_id, transcript, owner)
+    }
+
+    fn exists(&self, conversation_id: &str) -> Result<bool, StoreError> {
+        self.inner.exists(conversation_id)
+    }
+}
+
+#[tokio::test]
+async fn a_failed_first_save_gives_the_conversation_another_id() {
+    let store = Arc::new(RefusesFirstSave {
+        refused: Mutex::new(Vec::new()),
+        inner: MemoryStore::new(10),
+    });
+    let server = LiveServer::builder(OpenHost)
+        .provider(
+            ProviderConfig::new("fake", Arc::new(ScriptedConnector::repeating("fake", "ok")))
+                .models(vec![ModelInfo::new("m", "M")]),
+        )
+        .shared_history(true)
+        .transcripts(store.clone())
+        .build()
+        .unwrap();
+    let response = server
+        .handle(
+            Request::builder()
+                .method("POST")
+                .uri("/chat")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({ "model": "m", "prompt": "hi" }).to_string(),
+                ))
+                .unwrap(),
+            None,
+        )
+        .await;
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let events: Vec<Json> = std::str::from_utf8(&bytes)
+        .unwrap()
+        .lines()
+        .filter(|l| !l.is_empty())
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(events.last().unwrap()["type"], "done");
+    let id = events[0]["conversationId"].as_str().unwrap();
+    let refused = store.refused.lock().unwrap().clone();
+    assert_eq!(refused.len(), 1);
+    assert_ne!(refused[0], id, "a late empty save must not reach this id");
+    assert!(store.inner.load(id, None).unwrap().is_some());
 }

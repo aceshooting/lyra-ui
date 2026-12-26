@@ -48,6 +48,8 @@ async function approval(connection: ReturnType<typeof connectGeneratedApproval>)
   const bar = connection.pending!;
   await bar.updateComplete;
   for (const button of bar.shadowRoot!.querySelectorAll<UpdatingElement>('[part$="-button"]')) await button.updateComplete;
+  const approve = bar.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>('[part="approve-button"]')!;
+  await waitUntil(() => !approve.disabled, 'Approve is offered once the arguments can be read', { timeout: 5000 });
   return bar;
 }
 

@@ -525,3 +525,25 @@ test('a late non-terminal event emitted after turn timeout does not reschedule k
   assert.equal(events.some(e => e['type'] === 'start'), true);
   assert.deepEqual(events.at(-1), { type: 'error', code: 'timeout' });
 });
+
+test('no line is longer than clients read: long text is split, a large tool input is left out and its approval denied', async () => {
+  const big = 'x'.repeat(600_000);
+  let ran = 0;
+  const wipe = defineTool({
+    name: 'wipe', description: 'Wipe.', inputSchema: { type: 'object', properties: { note: { type: 'string' } } },
+    requiresApproval: true, run: async () => { ran += 1; return 'wiped'; },
+  });
+  const reply = `${'a'.repeat(65_535)}\u{1F600}${'\u0001'.repeat(200_000)}`;
+  const h = harness([toolRound([{ id: 'c1', name: 'wipe', input: { note: big } }]), textRound(reply)], { tools: [wipe], dashboardValidation: 'server' });
+  const response = await h.handler(post('/chat', chat({ history: undefined })));
+  const raw = await response.text();
+  const sent = raw.split('\n').filter(line => line.trim());
+  assert.ok(sent.slice(0, -1).every(line => Buffer.byteLength(line) <= 524_288), 'every line fits');
+  const events = sent.map(line => JSON.parse(line) as Record<string, unknown>);
+  assert.deepEqual(events.filter(e => e['type'] === 'tool').map(e => [e['state'], 'input' in e]), [['running', false], ['error', false]]);
+  assert.equal(events.some(e => e['type'] === 'approval-request'), false);
+  assert.equal(ran, 0);
+  const texts = events.filter(e => e['type'] === 'text').map(e => String(e['text']));
+  assert.equal(texts.join(''), reply);
+  assert.ok(texts.length > 1 && texts.every(text => !/\p{Surrogate}/u.test(text)), 'a surrogate pair stays whole');
+});

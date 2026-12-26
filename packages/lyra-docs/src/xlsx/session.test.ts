@@ -201,7 +201,7 @@ test('workbook bytes are fetched within bounds', async () => {
   assert.equal(Buffer.from(fetched.value).equals(Buffer.from(bytes)), true);
   const large = (async () => new Response(null, { headers: { 'content-length': String(XLSX_REMOTE_LIMITS.bytes + 1) } })) as typeof globalThis.fetch;
   const missing = (async () => new Response(null, { status: 404 })) as typeof globalThis.fetch;
-  assert.deepEqual([await fetchXlsxBytes('javascript:alert(1)', { fetch }), await fetchXlsxBytes('https://example.com/a', { fetch: missing }), await fetchXlsxBytes('https://example.com/a', { fetch: large })].map(result => result.ok || result.code).slice(0, 2), ['invalid-option', 'fetch-failed']);
+  assert.deepEqual([await fetchXlsxBytes('javascript:alert(1)', { fetch }), await fetchXlsxBytes('https://example.com/a', { fetch: missing }), await fetchXlsxBytes('https://example.com/a', { fetch: large })].map(result => result.ok || result.code), ['invalid-option', 'fetch-failed', 'resource-limit']);
   assert.deepEqual(await fetchXlsxBytesIn('https://example.com/a.xlsx', { fetch }, null, 100), { ok: false, code: 'resource-limit' });
 });
 

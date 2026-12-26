@@ -73,6 +73,35 @@ describe('lr-archive-viewer', () => {
       restore();
     }
   });
+  it('retires the matches of a listing whose max-bytes reload fails and searches again once a reload succeeds', async () => {
+    const restore = stubFetch(await buildZip({ 'cat-a.txt': 'a', 'cat-b.txt': 'b' }));
+    try {
+      const el = await fixture<LyraArchiveViewer>(html`<lr-archive-viewer></lr-archive-viewer>`);
+      const loaded = oneEvent(el, 'lr-load');
+      el.src = 'https://example.test/cats.zip';
+      await loaded;
+      expect(await el.search('cat')).to.equal(2);
+      const details: { query: string; matchCount: number }[] = [];
+      el.addEventListener('lr-search-change', ({ detail }) => details.push({ query: detail.query, matchCount: detail.matchCount }));
+
+      const failed = oneEvent(el, 'lr-render-error');
+      el.maxBytes = 16;
+      await failed;
+      await el.updateComplete;
+      expect(details).to.deep.equal([{ query: 'cat', matchCount: 0 }]);
+      expect(await el.searchNext()).to.equal(false);
+      expect(await el.searchPrevious()).to.equal(false);
+      expect(details.length).to.equal(1);
+
+      const reloaded = oneEvent(el, 'lr-load');
+      el.maxBytes = 100_000;
+      await reloaded;
+      expect(details.at(-1)).to.deep.equal({ query: 'cat', matchCount: 2 });
+      expect(await el.searchNext()).to.equal(true);
+    } finally {
+      restore();
+    }
+  });
   it('follows the true occurrence of a duplicate-named entry through search navigation and aria-current, not the first same-named row', async () => {
     const el = await fixture<LyraArchiveViewer>(html`<lr-archive-viewer></lr-archive-viewer>`);
     const buffer = withDuplicateZipEntryName(

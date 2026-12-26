@@ -19,7 +19,6 @@
         "agentOpsCatalog": "catalog.d.ts#agentOpsCatalog",
         "answerBlocksCatalog": "catalog.d.ts#answerBlocksCatalog",
         "applyViewPatch": "runtime.d.ts#applyViewPatch",
-        "assertComponentContentPolicy": "content-policy.d.ts#assertComponentContentPolicy",
         "buildCatalogPrompt": "prompts.d.ts#buildCatalogPrompt",
         "buildRefinementPrompt": "prompts.d.ts#buildRefinementPrompt",
         "canExportNode": "data-export.d.ts#canExportNode",
@@ -33,7 +32,6 @@
         "completeJsonView": "recovery.d.ts#completeJsonView",
         "configuredLineup": "evaluation.d.ts#configuredLineup",
         "constrainDashboardLayout": "dashboard.d.ts#constrainDashboardLayout",
-        "copyDashboardJson": "persistence.d.ts#copyDashboardJson",
         "copyDashboardPanel": "dashboard-copy.d.ts#copyDashboardPanel",
         "createAction": "runtime.d.ts#createAction",
         "createCatalog": "catalog.d.ts#createCatalog",
@@ -70,7 +68,7 @@
         "DashboardDefinition": "persistence.d.ts#DashboardDefinition",
         "DashboardDifference": "persistence.d.ts#DashboardDifference",
         "DashboardDocument": "persistence.d.ts#DashboardDocument",
-        "DashboardError": "persistence.d.ts#DashboardError",
+        "DashboardError": "dashboard-json.d.ts#DashboardError",
         "DashboardExportFormat": "export.d.ts#DashboardExportFormat",
         "DashboardExportPolicy": "export.d.ts#DashboardExportPolicy",
         "DashboardHistoryEntry": "persistence.d.ts#DashboardHistoryEntry",
@@ -167,14 +165,13 @@
         "HostQueryRegistry": "live-data.d.ts#HostQueryRegistry",
         "InferSchema": "typed-catalog.d.ts#InferSchema",
         "initialCatalog": "catalog.d.ts#initialCatalog",
-        "isContentUrlProperty": "content-policy.d.ts#isContentUrlProperty",
         "IslandParser": "islands.d.ts#IslandParser",
         "IslandParserOptions": "islands.d.ts#IslandParserOptions",
         "IslandPart": "islands.d.ts#IslandPart",
         "IslandProgressiveOptions": "islands.d.ts#IslandProgressiveOptions",
         "IslandResult": "islands.d.ts#IslandResult",
         "isRepairableDiagnostic": "repair.d.ts#isRepairableDiagnostic",
-        "isReviewedUrl": "content-policy.d.ts#isReviewedUrl",
+        "isReviewedUrl": "content-admission.d.ts#isReviewedUrl",
         "isSafeKey": "schema.d.ts#isSafeKey",
         "JsonObject": "types.d.ts#JsonObject",
         "JsonPrimitive": "types.d.ts#JsonPrimitive",
@@ -384,7 +381,6 @@
         "SemanticResult": "evaluation.d.ts#SemanticResult",
         "setSurfaceState": "runtime.d.ts#setSurfaceState",
         "SharedDashboardState": "dashboard.d.ts#SharedDashboardState",
-        "snapshotFieldPolicy": "content-policy.d.ts#snapshotFieldPolicy",
         "snapshotJson": "schema.d.ts#snapshotJson",
         "STRUCTURAL_TAGS": "parser.d.ts#STRUCTURAL_TAGS",
         "subsetCatalog": "catalog.d.ts#subsetCatalog",
@@ -400,10 +396,8 @@
         "TypedActionName": "typed-catalog.d.ts#TypedActionName",
         "TypedActionPayload": "typed-catalog.d.ts#TypedActionPayload",
         "TypedCatalog": "typed-catalog.d.ts#TypedCatalog",
-        "validateContentProperties": "content-policy.d.ts#validateContentProperties",
         "validateDashboardDefinition": "persistence.d.ts#validateDashboardDefinition",
-        "validateFieldPurpose": "content-policy.d.ts#validateFieldPurpose",
-        "validateNavigationDestination": "content-policy.d.ts#validateNavigationDestination",
+        "validateNavigationDestination": "content-admission.d.ts#validateNavigationDestination",
         "validateSchema": "schema.d.ts#validateSchema",
         "validateView": "runtime.d.ts#validateView",
         "viewToChart": "converters.d.ts#viewToChart",
@@ -637,13 +631,8 @@
       "default": "./dist/content-policy.js",
       "profile": "supported",
       "exports": {
-        "assertComponentContentPolicy": "content-policy.d.ts#assertComponentContentPolicy",
-        "isContentUrlProperty": "content-policy.d.ts#isContentUrlProperty",
-        "isReviewedUrl": "content-policy.d.ts#isReviewedUrl",
-        "snapshotFieldPolicy": "content-policy.d.ts#snapshotFieldPolicy",
-        "validateContentProperties": "content-policy.d.ts#validateContentProperties",
-        "validateFieldPurpose": "content-policy.d.ts#validateFieldPurpose",
-        "validateNavigationDestination": "content-policy.d.ts#validateNavigationDestination"
+        "isReviewedUrl": "content-admission.d.ts#isReviewedUrl",
+        "validateNavigationDestination": "content-admission.d.ts#validateNavigationDestination"
       },
       "globals": [
         "content-policy.d.ts#global"
@@ -970,7 +959,8 @@
         "LyraGenStateChange": "gen-view.class.d.ts#LyraGenStateChange",
         "LyraGenViewElement": "gen-view.class.d.ts#LyraGenViewElement",
         "LyraGenViewEventMap": "gen-view.class.d.ts#LyraGenViewEventMap",
-        "LyraGenViewStatus": "gen-view.class.d.ts#LyraGenViewStatus"
+        "LyraGenViewStatus": "gen-view.class.d.ts#LyraGenViewStatus",
+        "LyraGenWarningDetail": "gen-view.class.d.ts#LyraGenWarningDetail"
       },
       "globals": [
         "gen-view.class.d.ts#global"
@@ -992,7 +982,8 @@
         "LyraGenStateChange": "gen-view.class.d.ts#LyraGenStateChange",
         "LyraGenViewElement": "gen-view.class.d.ts#LyraGenViewElement",
         "LyraGenViewEventMap": "gen-view.class.d.ts#LyraGenViewEventMap",
-        "LyraGenViewStatus": "gen-view.class.d.ts#LyraGenViewStatus"
+        "LyraGenViewStatus": "gen-view.class.d.ts#LyraGenViewStatus",
+        "LyraGenWarningDetail": "gen-view.class.d.ts#LyraGenWarningDetail"
       },
       "globals": [
         "gen-view.d.ts#global"
@@ -1006,7 +997,6 @@
         "agentOpsCatalog": "catalog.d.ts#agentOpsCatalog",
         "answerBlocksCatalog": "catalog.d.ts#answerBlocksCatalog",
         "applyViewPatch": "runtime.d.ts#applyViewPatch",
-        "assertComponentContentPolicy": "content-policy.d.ts#assertComponentContentPolicy",
         "buildCatalogPrompt": "prompts.d.ts#buildCatalogPrompt",
         "buildRefinementPrompt": "prompts.d.ts#buildRefinementPrompt",
         "canExportNode": "data-export.d.ts#canExportNode",
@@ -1020,7 +1010,6 @@
         "completeJsonView": "recovery.d.ts#completeJsonView",
         "configuredLineup": "evaluation.d.ts#configuredLineup",
         "constrainDashboardLayout": "dashboard.d.ts#constrainDashboardLayout",
-        "copyDashboardJson": "persistence.d.ts#copyDashboardJson",
         "copyDashboardPanel": "dashboard-copy.d.ts#copyDashboardPanel",
         "createAction": "runtime.d.ts#createAction",
         "createCatalog": "catalog.d.ts#createCatalog",
@@ -1057,7 +1046,7 @@
         "DashboardDefinition": "persistence.d.ts#DashboardDefinition",
         "DashboardDifference": "persistence.d.ts#DashboardDifference",
         "DashboardDocument": "persistence.d.ts#DashboardDocument",
-        "DashboardError": "persistence.d.ts#DashboardError",
+        "DashboardError": "dashboard-json.d.ts#DashboardError",
         "DashboardExportFormat": "export.d.ts#DashboardExportFormat",
         "DashboardExportPolicy": "export.d.ts#DashboardExportPolicy",
         "DashboardHistoryEntry": "persistence.d.ts#DashboardHistoryEntry",
@@ -1154,14 +1143,13 @@
         "HostQueryRegistry": "live-data.d.ts#HostQueryRegistry",
         "InferSchema": "typed-catalog.d.ts#InferSchema",
         "initialCatalog": "catalog.d.ts#initialCatalog",
-        "isContentUrlProperty": "content-policy.d.ts#isContentUrlProperty",
         "IslandParser": "islands.d.ts#IslandParser",
         "IslandParserOptions": "islands.d.ts#IslandParserOptions",
         "IslandPart": "islands.d.ts#IslandPart",
         "IslandProgressiveOptions": "islands.d.ts#IslandProgressiveOptions",
         "IslandResult": "islands.d.ts#IslandResult",
         "isRepairableDiagnostic": "repair.d.ts#isRepairableDiagnostic",
-        "isReviewedUrl": "content-policy.d.ts#isReviewedUrl",
+        "isReviewedUrl": "content-admission.d.ts#isReviewedUrl",
         "isSafeKey": "schema.d.ts#isSafeKey",
         "JsonObject": "types.d.ts#JsonObject",
         "JsonPrimitive": "types.d.ts#JsonPrimitive",
@@ -1371,7 +1359,6 @@
         "SemanticResult": "evaluation.d.ts#SemanticResult",
         "setSurfaceState": "runtime.d.ts#setSurfaceState",
         "SharedDashboardState": "dashboard.d.ts#SharedDashboardState",
-        "snapshotFieldPolicy": "content-policy.d.ts#snapshotFieldPolicy",
         "snapshotJson": "schema.d.ts#snapshotJson",
         "STRUCTURAL_TAGS": "parser.d.ts#STRUCTURAL_TAGS",
         "subsetCatalog": "catalog.d.ts#subsetCatalog",
@@ -1387,10 +1374,8 @@
         "TypedActionName": "typed-catalog.d.ts#TypedActionName",
         "TypedActionPayload": "typed-catalog.d.ts#TypedActionPayload",
         "TypedCatalog": "typed-catalog.d.ts#TypedCatalog",
-        "validateContentProperties": "content-policy.d.ts#validateContentProperties",
         "validateDashboardDefinition": "persistence.d.ts#validateDashboardDefinition",
-        "validateFieldPurpose": "content-policy.d.ts#validateFieldPurpose",
-        "validateNavigationDestination": "content-policy.d.ts#validateNavigationDestination",
+        "validateNavigationDestination": "content-admission.d.ts#validateNavigationDestination",
         "validateSchema": "schema.d.ts#validateSchema",
         "validateView": "runtime.d.ts#validateView",
         "viewToChart": "converters.d.ts#viewToChart",
@@ -1564,7 +1549,6 @@
       "default": "./dist/persistence.js",
       "profile": "supported",
       "exports": {
-        "copyDashboardJson": "persistence.d.ts#copyDashboardJson",
         "DashboardAuthorizationRequest": "persistence.d.ts#DashboardAuthorizationRequest",
         "DashboardConflict": "persistence.d.ts#DashboardConflict",
         "DashboardContext": "persistence.d.ts#DashboardContext",
@@ -1572,7 +1556,7 @@
         "DashboardDefinition": "persistence.d.ts#DashboardDefinition",
         "DashboardDifference": "persistence.d.ts#DashboardDifference",
         "DashboardDocument": "persistence.d.ts#DashboardDocument",
-        "DashboardError": "persistence.d.ts#DashboardError",
+        "DashboardError": "dashboard-json.d.ts#DashboardError",
         "DashboardHistoryEntry": "persistence.d.ts#DashboardHistoryEntry",
         "DashboardHostAdapter": "persistence.d.ts#DashboardHostAdapter",
         "DashboardInstanceState": "persistence.d.ts#DashboardInstanceState",
@@ -2497,36 +2481,20 @@
       "hash": "314f4c5cbc65c2fa34c3db3dcf310b920efc6b995e3e1c5b71ad65e087537244",
       "profile": "supported"
     },
-    "content-policy.d.ts#assertComponentContentPolicy": {
-      "hash": "68bc5dc1429c39ef4db702da749986da80285286dbb07dad2c1e006ff4cbd973",
-      "profile": "supported"
-    },
-    "content-policy.d.ts#global": {
+    "content-admission.d.ts#global": {
       "hash": "121feb3028bc9103106466c8ed3c7d7aa74e2332f7f66db4b489a9c3c1056c87",
       "profile": "supported"
     },
-    "content-policy.d.ts#isContentUrlProperty": {
-      "hash": "53ed3e2fcd8823cd8e0144c47546732dcdd539500affe5023d74bd4dd5650119",
+    "content-admission.d.ts#isReviewedUrl": {
+      "hash": "ade1d6bac6ed25d2eef41c00c829b492da1a1eb1e0dc288f1c791149a26d8fa5",
       "profile": "supported"
     },
-    "content-policy.d.ts#isReviewedUrl": {
-      "hash": "c70ba5acbac1358c43935f1b41b59ae2b82eb344dfbaf3e15de4e69b5dcc803d",
+    "content-admission.d.ts#validateNavigationDestination": {
+      "hash": "8f3d03b6118e5961e7784d8a9bdad29fcd0d4806895af7f4e9054dd995c553b9",
       "profile": "supported"
     },
-    "content-policy.d.ts#snapshotFieldPolicy": {
-      "hash": "678c30e0e451ce70c0b50c6f323145a634331c47538063181824c002d5f2cd70",
-      "profile": "supported"
-    },
-    "content-policy.d.ts#validateContentProperties": {
-      "hash": "954808da9850243a9e4786d9972bc3c675f7c068e97c2c45d46b1237daef6081",
-      "profile": "supported"
-    },
-    "content-policy.d.ts#validateFieldPurpose": {
-      "hash": "3e4dfda3e4f29258a25227503f5a1c3a01580e8dd57239e1f04d7c96399573f8",
-      "profile": "supported"
-    },
-    "content-policy.d.ts#validateNavigationDestination": {
-      "hash": "1dc2fd61816650279615c87947cdff92b8fbd5ac8de05acf0373052896cb61ef",
+    "content-policy.d.ts#global": {
+      "hash": "3d347d6f250f725a494bcd445059910e4d1ca6024c4423c13ae18778f2be5c06",
       "profile": "supported"
     },
     "converters.d.ts#chartToView": {
@@ -2659,6 +2627,14 @@
     },
     "dashboard-input.d.ts#validateDashboardInput": {
       "hash": "bc5c5a3912c5ec50460880407e136f8ae722f05711c48480608cfcb9b40499d6",
+      "profile": "supported"
+    },
+    "dashboard-json.d.ts#DashboardError": {
+      "hash": "da6bf32702ac229b2bc73596b54557524f9b8a50f8b5589ab1150d04c79fb3fa",
+      "profile": "supported"
+    },
+    "dashboard-json.d.ts#global": {
+      "hash": "121feb3028bc9103106466c8ed3c7d7aa74e2332f7f66db4b489a9c3c1056c87",
       "profile": "supported"
     },
     "dashboard-plan.d.ts#dryRunDashboard": {
@@ -2886,7 +2862,7 @@
       "profile": "supported"
     },
     "data-export.d.ts#ExportableViewElement": {
-      "hash": "b028b5ff074e3e93ecc13b30495921b31de285042859f32b983202262f41832e",
+      "hash": "54063ee81b10bb8e0a316468153c738d8f1756bfb9e14f2e313a6e7f8b23683a",
       "profile": "supported"
     },
     "data-export.d.ts#exportPrintableHtml": {
@@ -3194,7 +3170,7 @@
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenErrorDetail": {
-      "hash": "1c997d4bf924a38ba777c230041b6f4d9da3c44c337a4e93c66cc85793c8f9d5",
+      "hash": "62a47c19e34fa5781440cdc9c2b908fd61832fef25ced1c785ddd6ee044154fa",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenReady": {
@@ -3214,19 +3190,23 @@
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewElement": {
-      "hash": "6416e27d3c4d1f0d9320c980db7a1fc96930a83c8f4770d201da535d17af02a1",
+      "hash": "0abe473fc60ef7c45183a1dc86d7a974ae7b67fd576bd7fe5a0ba41a5f9ad102",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewEventMap": {
-      "hash": "235f66a38aa591f917a623d8f968daea38e202e4e3368f525d806976257f044c",
+      "hash": "ab12b4538b6d78cac7cb2ab0f65e3600d933e3a2ba11d5506fcd4d5b1ac1312a",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewStatus": {
       "hash": "d2f5f329cb3432c9fead45b747b4f6ffde9b4e9f8997723bfebcdffd6dbac95e",
       "profile": "supported"
     },
+    "gen-view.class.d.ts#LyraGenWarningDetail": {
+      "hash": "ebf57f5997fc5721e191d5e973c9bd762d3f2a321619029ed5e39f5ae44c9768",
+      "profile": "supported"
+    },
     "gen-view.d.ts#global": {
-      "hash": "8f10b81fb28e6685afe089265cf22af7050db847db2cbda373adfe5e73c5b6d2",
+      "hash": "28bffcdee49b50fbf4b5de68d3c5fe570c13253e08a184771373304e4ed73545",
       "profile": "supported"
     },
     "index.d.ts#global": {
@@ -3585,16 +3565,12 @@
       "hash": "737bf2352a9c52882ea4dc08ed792de9477326f0638a1647e029eee1c9fa30de",
       "profile": "supported"
     },
-    "persistence.d.ts#copyDashboardJson": {
-      "hash": "8e8f79c67a1f9ce3ac210d855459c94766fd0b736b43dd326ca86319e5a8a78e",
-      "profile": "supported"
-    },
     "persistence.d.ts#DashboardAuthorizationRequest": {
       "hash": "765806678ad4961021d85c54219d1195ce02e79a928a440381b6c14c1901ee98",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardConflict": {
-      "hash": "bf62e48a22b4a98c42a46ccf18b6bfe40dd00328d8c1b1a8a925a33778617b4a",
+      "hash": "9f6d6374fd576c65c0fbda405230aa79f2eaeb319e2add23e9968d6a6991fa0a",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardContext": {
@@ -3615,10 +3591,6 @@
     },
     "persistence.d.ts#DashboardDocument": {
       "hash": "ea24a4c3cfa6e32632418a2fcc9825b64a5fe1fb8d8a7c3fae3f04194c14a662",
-      "profile": "supported"
-    },
-    "persistence.d.ts#DashboardError": {
-      "hash": "4dab4021ae715913321d8bcfe481dfffda4ba6ebd454271c692e9b6de4d1ead5",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardHistoryEntry": {
@@ -3686,7 +3658,7 @@
       "profile": "supported"
     },
     "persistence.d.ts#global": {
-      "hash": "121feb3028bc9103106466c8ed3c7d7aa74e2332f7f66db4b489a9c3c1056c87",
+      "hash": "1b04d94ec0432dcdf301142ba786c7ec26d2e8023d74ff9e3b13673d73ff4391",
       "profile": "supported"
     },
     "persistence.d.ts#validateDashboardDefinition": {

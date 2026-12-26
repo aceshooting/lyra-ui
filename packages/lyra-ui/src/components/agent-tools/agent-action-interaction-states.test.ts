@@ -88,9 +88,9 @@ it('gives a pressed shared action a system-colour state under forced colors', as
     if (!matchMedia('(forced-colors: active)').matches) return;
     const on = getComputedStyle(root.querySelector('#on')!);
     const off = getComputedStyle(root.querySelector('#off')!);
-    // The fill eases into the system colour, so wait for the transition to land.
+    // The media query can match before the styles follow it, and the fill eases into the system colour.
+    await waitUntil(() => on.outlineStyle === 'solid', 'the pressed action takes a system outline');
     await waitUntil(() => on.backgroundColor !== off.backgroundColor, 'the pressed action takes a system fill');
-    expect(on.outlineStyle).to.equal('solid');
   } finally {
     await setForcedColors('none');
   }

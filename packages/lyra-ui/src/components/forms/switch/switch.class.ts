@@ -15,7 +15,7 @@ import { sizes } from '../../../internal/sizes.styles.js';
 import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { styles } from './switch.styles.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
-import { requestThenCommit } from '../../../internal/request-commit.js';
+import { requestFromComposite, requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { isActionableElement } from '../../../internal/focus-navigation.js';
 import { CheckedFormAssociated, isLiveDisabled } from '../../../internal/form-associated.js';
@@ -305,29 +305,36 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
     // the switch exactly as the user found it, instead of letting it slide across and snapping it
     // back a frame later. `requestThenCommit()` also suppresses the commit when a listener
     // resolved the request by writing `checked` itself. Mirrors `<lr-checkbox>`'s `toggle()`.
+    const commit = (): void => {
+      // A listener that disabled, detached or adopted the switch withdrew the toggle it was asked about.
+      if (
+        this.liveDisabled ||
+        this.isConnected !== wasConnected ||
+        this.ownerDocument !== initialDocument
+      ) return;
+      // Set inside the commit, for `<lr-checkbox>`'s `toggle()` reason: `syncValidityStates()`
+      // reads this flag, so marking it before the veto would let a
+      // REFUSED first toggle start matching `:state(user-invalid)` for a change that never
+      // happened. `onBlur` still marks a real user interacted when focus leaves,
+      // which is the native `:user-invalid` timing.
+      this.setInteracted(true);
+      this.checked = next;
+      const detail = { checked: this.checked, value: this.value };
+      emitValueEvents(this, 'input', detail, captured => this.emit('lr-input', captured));
+      emitValueEvents(this, 'change', detail, captured => this.emit('lr-change', captured));
+    };
+    const mark = this.toggleGuard.open();
+    const ownerAnswer = requestFromComposite(this, next);
+    if (ownerAnswer !== undefined) {
+      if (ownerAnswer && !this.toggleGuard.touchedSince(mark)) commit();
+      return;
+    }
     requestThenCommit({
       requestDetail: { checked: next, value: this.value },
       emitRequest: (detail, init: { cancelable: true }) =>
         this.emit('lr-change-request', detail, init),
       guard: this.toggleGuard,
-      commit: () => {
-        // A listener that disabled, detached or adopted the switch withdrew the toggle it was asked about.
-        if (
-          this.liveDisabled ||
-          this.isConnected !== wasConnected ||
-          this.ownerDocument !== initialDocument
-        ) return;
-        // Set inside the commit, for `<lr-checkbox>`'s `toggle()` reason: `syncValidityStates()`
-        // reads this flag, so marking it before the veto would let a
-        // REFUSED first toggle start matching `:state(user-invalid)` for a change that never
-        // happened. `onBlur` still marks a real user interacted when focus leaves,
-        // which is the native `:user-invalid` timing.
-        this.setInteracted(true);
-        this.checked = next;
-        const detail = { checked: this.checked, value: this.value };
-        emitValueEvents(this, 'input', detail, captured => this.emit('lr-input', captured));
-        emitValueEvents(this, 'change', detail, captured => this.emit('lr-change', captured));
-      },
+      commit,
     });
   }
 

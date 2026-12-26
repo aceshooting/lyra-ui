@@ -141,6 +141,9 @@ test('a redirect is refused with its status and never followed', async () => {
   const fetchImpl = (async () => { calls++; return new Response(null, { status: 302, headers: { location: 'https://api.worldbank.org/elsewhere' } }); }) as typeof fetch;
   await assert.rejects(safeJsonFetch('https://api.worldbank.org/x', fetchOptions(fetchImpl)), /answered HTTP 302/u);
   assert.equal(calls, 1);
+  // A browser hides the redirect behind an opaque answer with status 0.
+  const opaque = (async () => Response.error()) as typeof fetch;
+  await assert.rejects(safeJsonFetch('https://api.worldbank.org/x', fetchOptions(opaque)), /answered with a redirect/u);
 });
 
 test('http URLs and hosts off the allowlist are rejected before fetch', async () => {
@@ -346,12 +349,20 @@ test('a country the csv leaves unnamed goes by its code', async () => {
 });
 
 test('openDataTools defaults now to the live clock and ignores non-finite figures', async () => {
-  const defaultClockTools = openDataTools({ fetch: serve({ worldbank: [0, [{ countryiso3code: 'LUX', date: '2024', value: 1200 }]] }) });
+  // JSON.parse reads 1e999 as Infinity, the one figure without an end that a service can send.
+  const asked: string[] = [];
+  const answer = (body: string) => (async (url: string | URL | Request) => { asked.push(String(url)); return json(body); }) as typeof fetch;
+  const point = (date: number, value: string) => `{"countryiso3code":"LUX","date":"${date}","value":${value}}`;
+  const defaultClockTools = openDataTools({ fetch: answer(`[0,[${point(2024, '1200')},${point(2023, '1e999')},${point(2022, '-1e999')},${point(2021, '"7"')}]]`) });
   const wb = defaultClockTools.find(candidate => candidate.name === 'get_world_bank_indicator');
-  const wbOut = await run(wb, { countries: ['LUX'], indicator: 'population' }) as { series: { values: number[] }[] };
-  assert.deepEqual(wbOut.series[0]?.values, [1200]);
-  const cryptoFetch = serve({ coingecko: { prices: [[1700000000000, 0.0001234]] } });
+  const years = [new Date().getUTCFullYear()];
+  const wbOut = await run(wb, { countries: ['LUX'], indicator: 'population' }) as { series: { years: number[]; values: (number | null)[] }[] };
+  years.push(new Date().getUTCFullYear());
+  assert.ok(years.some(year => new URL(asked[0]!).searchParams.get('date') === `${year - 10}:${year}`), asked[0]);
+  assert.deepEqual([wbOut.series[0]?.years, wbOut.series[0]?.values], [[2021, 2022, 2023, 2024], [null, null, null, 1200]]);
+  const cryptoFetch = answer('{"prices":[[1700000000000,0.0001234],[1700086400000,1e999],[1e999,5],[1700172800000,null]]}');
   const crypto = openDataTools({ fetch: cryptoFetch }).find(candidate => candidate.name === 'get_crypto_prices');
-  const cryptoOut = await run(crypto, { coins: ['bitcoin'] }) as { series: { last: number | null }[] };
-  assert.equal(cryptoOut.series[0]?.last, 0.000123);
+  const cryptoOut = await run(crypto, { coins: ['bitcoin'] }) as { series: { last: number | null; high: number | null; dates: string[]; price: number[] }[] };
+  const [coin] = cryptoOut.series;
+  assert.deepEqual([coin?.last, coin?.high, coin?.dates, coin?.price], [0.000123, 0.000123, ['2023-11-14'], [0.000123]]);
 });

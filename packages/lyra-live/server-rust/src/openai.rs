@@ -21,7 +21,7 @@ use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue};
 use crate::connector::{
     BoxFuture, Connector, EventStream, ModelInfo, ModelRequest, ProviderError, StreamEvent,
 };
-use crate::settings::{ConfigError, MAX_TURN_TIMEOUT};
+use crate::settings::{ConfigError, MAX_TURN_TIMEOUT, is_plain_http_url};
 use crate::sse::{self, SseError, SseEvent};
 use crate::types::{ErrorCode, Json};
 
@@ -68,11 +68,9 @@ impl fmt::Debug for OpenAiCompatibleConnector {
 /// A trimmed `http`/`https` base URL without trailing slashes.
 fn normalize_base_url(value: &str) -> Result<String, ConfigError> {
     let trimmed = value.trim();
-    let valid =
-        reqwest::Url::parse(trimmed).is_ok_and(|url| matches!(url.scheme(), "http" | "https"));
-    if !valid {
+    if !is_plain_http_url(trimmed) {
         return Err(ConfigError::new(
-            "the OpenAI-compatible connector needs an http or https base URL",
+            "the OpenAI-compatible connector needs an http or https base URL without credentials, query or fragment",
         ));
     }
     Ok(trimmed.trim_end_matches('/').to_owned())
@@ -88,8 +86,9 @@ impl OpenAiCompatibleConnector {
     ///
     /// # Errors
     ///
-    /// [`ConfigError`] when the provider id is empty, the base URL is not `http`/`https`, the key
-    /// cannot be a header value, or the HTTP client cannot be built.
+    /// [`ConfigError`] when the provider id is empty, the base URL is not `http`/`https` or
+    /// carries credentials, a query or a fragment, the key cannot be a header value, or the HTTP
+    /// client cannot be built.
     pub fn new(
         provider_id: &str,
         api_key: Option<String>,

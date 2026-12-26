@@ -133,6 +133,9 @@ export const styles = css`
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius-xs);
   }
+  [part='edit-title-input']:hover {
+    border-color: var(--lr-color-border-strong);
+  }
   @media (prefers-reduced-motion: reduce) {
     [part~='edit-action'] { transition: none; }
   }

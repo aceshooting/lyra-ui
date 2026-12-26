@@ -133,6 +133,9 @@ test('an island preview uses the default interval and disappears once the island
   const part = open.parts.at(-1);
   assert.ok(part?.kind === 'island' && part.partial);
   const failed = parser.push('B'.repeat(400));
-  assert.deepEqual(codes(failed), codes(parser.push('more')), 'a refused stream keeps its answer');
-  assert.ok(codes(failed).length > 0);
+  assert.deepEqual(codes(failed), ['source-length-limit']);
+  const kept = failed.parts.at(-1);
+  assert.ok(kept?.kind === 'island');
+  assert.deepEqual([kept.partial, kept.source], [undefined, part.source]);
+  assert.deepEqual(parser.push('more'), failed, 'a refused stream keeps its answer');
 });

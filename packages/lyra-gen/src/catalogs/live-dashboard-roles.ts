@@ -42,6 +42,7 @@ export const liveDashboardTierOne: Readonly<Record<string, LyraGenComponent>> = 
   gauge: {
     tag: 'lr-gauge',
     properties: { label, format: numberFormat, value: number, min: number, max: number, valueText: string(64), shape: choice('radial', 'ring', 'linear'), variant, size, withoutValue: boolean, thresholds: array(threshold, 8), showThresholds: boolean, target: number, targetKind: choice('neutral', 'floor', 'ceiling') },
+    elementProperties: { showThresholds: 'withThresholds' },
     required: ['label', 'value'],
     prepareProperties: gaugeFormatProperties,
     validateProperties: numberFormatProblems,
@@ -55,6 +56,7 @@ export const liveDashboardTierOne: Readonly<Record<string, LyraGenComponent>> = 
   sparkline: {
     tag: 'lr-sparkline',
     properties: { label, values: { ...array(number, 500), minItems: 1 } as LyraGenSchema, mark: choice('line', 'bar'), curve: choice('linear', 'natural', 'step'), appearance: choice('gradient', 'line', 'solid'), trend: choice('positive', 'negative', 'neutral'), min: number, max: number },
+    elementProperties: { appearance: 'fillStyle' },
     required: ['label', 'values'],
     accessibleName: { required: true, properties: ['label'] },
     useWhen: 'Show the shape of one short numeric trend (at most 500 points) inline beside a metric.',

@@ -224,7 +224,8 @@ test('a patch, a reconciliation or a snapshot that does not fit its view is refu
 test('an upgrade hook only sees nodes: a child that is no object fails validation on its own', () => {
   const seen: unknown[] = [];
   const upgrading: LyraGenCatalog = { ...catalog, components: { ...catalog.components, text: { ...catalog.components['text']!, legacy: (node: unknown) => { seen.push(node); return node; } } } } as never;
-  const result = validateView({ ...view(), root: { id: 'root', type: 'row', children: ['loose', { id: 'label', type: 'text', text: 'x' }] } }, upgrading);
+  const result = validateView({ ...view(), root: { id: 'root', type: 'row', children: ['loose', null, { id: 'label', type: 'text', text: 'x' }] } }, upgrading, { legacy: true });
   assert.equal(result.ok, false);
-  assert.ok(seen.every(node => node !== 'loose'));
+  assert.deepEqual(result.diagnostics.filter(item => item.severity === 'error').map(item => item.path), ['/root/children/0', '/root/children/1']);
+  assert.deepEqual(seen, [{ id: 'label', type: 'text', text: 'x' }]);
 });

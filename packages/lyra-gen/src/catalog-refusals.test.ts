@@ -25,10 +25,12 @@ test('a catalog that contradicts itself is refused by name before it can admit c
   assert.equal(define({ box: role({ defaults: { title: 'x' } }) }).components['box']?.defaults?.['title'], 'x');
 });
 
-test('a schema without a prototype is frozen with its catalog, and a schema object of a class is left alone', () => {
+test('a schema without a prototype and a schema object of a class are frozen with their catalog', () => {
   const bare = Object.assign(Object.create(null) as object, { type: 'string', enum: ['a', 'b'] }) as unknown as LyraGenSchema;
-  define({ box: { tag: 'div', properties: { kind: bare } } });
-  assert.ok(Object.isFrozen(bare));
+  class HostSchema { readonly type = 'string'; readonly enum = ['a', 'b']; }
+  const own = new HostSchema();
+  define({ box: { tag: 'div', properties: { kind: bare, own } } });
+  assert.deepEqual([bare, bare.enum, own, own.enum].map(value => Object.isFrozen(value)), [true, true, true, true]);
 });
 
 test('prompts and schemas list actions, queries and roles in one order whatever the order of definition', () => {

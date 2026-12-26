@@ -1,7 +1,9 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { captureReentrantUpdateWarning } from '../../../../test/expected-lit-update.js';
 import { loadPapaParseCached } from '../../../internal/papaparse-loader.js';
 import type { LyraCsvViewer } from './csv-viewer.class.js';
 import '../../lr-csv-viewer.js';
+import '../../lr-dataset-viewer.js';
 
 for (const transition of ['replace', 'clear', 'detach'] as const) {
   it(`discards obsolete parse diagnostics after ${transition} in a search-result callback`, async () => {
@@ -58,4 +60,45 @@ for (const transition of ['replace', 'clear', 'detach'] as const) {
       window.fetch = originalFetch;
     }
   });
+}
+
+for (const name of ['csv', 'dataset'] as const) {
+  for (const action of ['clear', 'replace', 'repeat', 'none'] as const) {
+    it(`${name} keeps the search an lr-load listener starts during a limits reload (${action})`, async () => {
+      const source = URL.createObjectURL(new Blob(['Value\nalpha\nbeta\nalpha\n'], { type: 'text/csv' }));
+      try {
+        const viewer = await fixture<LyraCsvViewer>(name === 'csv'
+          ? html`<lr-csv-viewer></lr-csv-viewer>`
+          : html`<lr-dataset-viewer></lr-dataset-viewer>`);
+        const loaded = oneEvent(viewer, 'lr-load');
+        viewer.src = source;
+        await loaded;
+        expect(await viewer.search('alpha')).to.equal(2);
+
+        const seen: string[] = [];
+        viewer.addEventListener('lr-load', () => {
+          // Counted from here: retiring the old matches has its own event before the load.
+          viewer.addEventListener('lr-search-change', event => seen.push(`${event.detail.query}:${event.detail.matchCount}:${event.detail.activeIndex}`));
+          if (action === 'clear') viewer.clearSearch();
+          else if (action === 'replace') void viewer.search('beta');
+          else if (action === 'repeat') void viewer.search('alpha').then(() => viewer.searchNext());
+        }, { once: true });
+        // A listener that changes the viewer during its own update makes Lit report exactly that.
+        await captureReentrantUpdateWarning(`lr-${name}-viewer`, async () => {
+          const reloaded = oneEvent(viewer, 'lr-load');
+          viewer.maxRows = 10_001;
+          await reloaded;
+          await aTimeout(100);
+        });
+        expect(seen).to.deep.equal({
+          clear: [':0:-1'],
+          replace: ['beta:1:0'],
+          repeat: ['alpha:2:0', 'alpha:2:1'],
+          none: ['alpha:2:0'],
+        }[action]);
+      } finally {
+        URL.revokeObjectURL(source);
+      }
+    });
+  }
 }

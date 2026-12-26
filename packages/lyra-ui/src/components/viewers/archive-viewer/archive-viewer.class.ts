@@ -262,6 +262,14 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
       this.fragmentIndex = null;
       this.fetchState = this.src ? { kind: 'loading' } : { kind: 'idle' };
     } else if (changed.has('maxBytes') && this.src) {
+      // The matches describe the listing that is being replaced. The query is kept and runs again
+      // once the reload succeeds.
+      if (this.archiveSearchMatches.length > 0) {
+        this.pendingSearchResetEvent = true;
+        this.archiveSearchMatches = [];
+        this.archiveSearchMatchCountExact = true;
+        this.archiveSearchActiveIndex = -1;
+      }
       this.fragmentIndex = null;
       this.fetchState = { kind: 'loading' };
     }
@@ -278,7 +286,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
       this.sourceHost.cancel();
       this.scheduleAfterUpdate(() => { void this.load(); });
     }
-    if (changed.has('src') && this.pendingSearchResetEvent) {
+    if (this.pendingSearchResetEvent) {
       this.pendingSearchResetEvent = false;
       this.emitArchiveSearchChange();
     }

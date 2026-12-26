@@ -421,7 +421,12 @@ export class TableViewerController<M extends { row: number; col: number }> {
 
   /** Searches host-supplied content again once it loads after its matches were retired. */
   replaySearch(): void {
-    if (this.searchRetired && this.search.query) this.hooks.schedule(() => { void this.hooks.research(this.search.query); }, 'search');
+    if (!this.searchRetired || !this.search.query) return;
+    const { revision } = this.search;
+    this.hooks.schedule(() => {
+      // An `lr-load` listener may have searched or cleared the new content already.
+      if (revision === this.search.revision) void this.hooks.research(this.search.query);
+    }, 'search');
   }
 
   private reloads(changed: PropertyValues, key: string): boolean {

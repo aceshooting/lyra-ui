@@ -61,7 +61,7 @@ describe('generated selection bindings', () => {
   });
 
   it('drives the renamed properties of the extended dashboard roles without deprecation warnings', async () => {
-    const renamed = [['lr-waterfall-chart', 'selectedId'], ['lr-diagram-viewer', 'showSource'], ['lr-key-value-input', 'allowReorder'], ['lr-transfer-list', 'allowReorder']] as const;
+    const renamed = [['lr-waterfall-chart', 'selectedId'], ['lr-diagram-viewer', 'showSource'], ['lr-key-value-input', 'allowReorder'], ['lr-transfer-list', 'allowReorder'], ['lr-gauge', 'showThresholds'], ['lr-sparkline', 'appearance']] as const;
     const warnings = await captureDeprecationWarnings(renamed.map(([tag, name]) => ({ tag, kind: 'property', name })), async () => {
       const element = await mounted({ id: 'inner', type: 'stack', children: [
         { id: 'bars', type: 'bar-list', props: { label: 'Regions', selectable: true, items: [{ key: 'eu', label: 'Europe', value: 3 }] }, bindings: { selected: '/picked' } },
@@ -69,10 +69,14 @@ describe('generated selection bindings', () => {
         { id: 'flow', type: 'diagram-viewer', props: { label: 'Flow', format: 'flowchart', code: 'flowchart TD\n  A --> B', showSource: true } },
         { id: 'pairs', type: 'key-value-input', props: { label: 'Pairs', entries: [{ id: 'p', key: 'a', value: 'b' }], allowReorder: true } },
         { id: 'columns', type: 'transfer-list', props: { label: 'Columns', items: [{ value: 'a', label: 'A' }], allowReorder: true } },
+        { id: 'load', type: 'gauge', props: { label: 'Load', value: 70, thresholds: [{ at: 0, variant: 'success' }], showThresholds: true } },
+        { id: 'trend', type: 'sparkline', props: { label: 'Trend', values: [1, 2, 3], appearance: 'solid' } },
       ] });
       const read = (id: string, name: string): unknown => (node(element, id) as unknown as Record<string, unknown>)[name];
       expect(read('bridge', 'selectedKey')).to.equal('open');
       expect(read('flow', 'withSource')).to.equal(true);
+      expect(read('load', 'withThresholds')).to.equal(true);
+      expect(read('trend', 'fillStyle')).to.equal('solid');
       expect(read('pairs', 'reorderable')).to.equal(true);
       expect(read('columns', 'reorderable')).to.equal(true);
     });

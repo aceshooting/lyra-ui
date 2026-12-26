@@ -32,7 +32,6 @@ struct Pending {
     event: String,
     data: Vec<String>,
     bytes: usize,
-    touched: bool,
 }
 
 /// An incremental decoder: feed byte chunks, take complete events.
@@ -43,6 +42,8 @@ pub struct SseDecoder {
     gap_bytes: usize,
     limit: usize,
     after_cr: bool,
+    /// Whether the first line, which may start with a byte order mark, was read.
+    started: bool,
 }
 
 impl SseDecoder {
@@ -55,6 +56,7 @@ impl SseDecoder {
             gap_bytes: 0,
             limit,
             after_cr: false,
+            started: false,
         }
     }
 
@@ -106,9 +108,10 @@ impl SseDecoder {
         Ok(self.flush())
     }
 
+    /// The finished event, or `None` without a `data` line: such an event is not sent.
     fn flush(&mut self) -> Option<SseEvent> {
         let pending = std::mem::take(&mut self.pending);
-        pending.touched.then(|| SseEvent {
+        (!pending.data.is_empty()).then(|| SseEvent {
             event: if pending.event.is_empty() {
                 "message".to_owned()
             } else {
@@ -119,6 +122,11 @@ impl SseDecoder {
     }
 
     fn line(&mut self, raw: &[u8]) -> Result<Option<SseEvent>, SseError> {
+        let raw = if std::mem::replace(&mut self.started, true) {
+            raw
+        } else {
+            raw.strip_prefix(b"\xef\xbb\xbf").unwrap_or(raw)
+        };
         if raw.is_empty() {
             let pending_bytes = self.pending.bytes;
             if let Some(event) = self.flush() {
@@ -150,15 +158,8 @@ impl SseDecoder {
             None => (line.as_ref(), ""),
         };
         match field {
-            "data" => {
-                self.pending.data.push(value.to_owned());
-                self.pending.touched = true;
-            }
-            "event" => {
-                value.clone_into(&mut self.pending.event);
-                self.pending.touched = true;
-            }
-            "id" => self.pending.touched = true,
+            "data" => self.pending.data.push(value.to_owned()),
+            "event" => value.clone_into(&mut self.pending.event),
             _ => {}
         }
         Ok(None)
@@ -242,6 +243,27 @@ mod tests {
                 event: "message".into(),
                 data: "tail".into()
             })
+        );
+    }
+
+    #[test]
+    fn skips_events_without_data_and_a_leading_byte_order_mark() {
+        let mut decoder = SseDecoder::new(DEFAULT_MAX_EVENT_BYTES);
+        let events = decoder
+            .feed(b"\xef\xbb\xbfevent: a\ndata: 1\n\nevent: ping\n\nid: 7\n\ndata\n\n")
+            .unwrap();
+        assert_eq!(
+            events,
+            vec![
+                SseEvent {
+                    event: "a".into(),
+                    data: "1".into()
+                },
+                SseEvent {
+                    event: "message".into(),
+                    data: String::new()
+                },
+            ]
         );
     }
 

@@ -133,7 +133,11 @@ export class EditorCommands {
     void Promise.all([this.host.updateComplete, loadDocumentControls('command-palette')]).then(async ([, [loaded]]) => {
       if (!active()) return;
       // The palette loads on first use; a failed load leaves the commands closed and retries next time.
-      if (!loaded || !this.palette()) { this.reset(); return; }
+      if (!loaded || !this.palette()) {
+        this.reset();
+        this.doc.assertiveSink?.announce(this.doc.localize('agentQuestionFormLoadFailed'));
+        return;
+      }
       await (this.palette() as EditorCommandPalette & { updateComplete?: Promise<unknown> }).updateComplete;
       if (!active()) return;
       const palette = this.palette();

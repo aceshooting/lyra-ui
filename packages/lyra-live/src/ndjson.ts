@@ -22,17 +22,6 @@ export interface ReadNdjsonOptions {
   maxLineBytes?: number;
 }
 
-function concat(chunks: Uint8Array[], total: number): Uint8Array {
-  if (chunks.length === 1 && chunks[0]) return chunks[0];
-  const out = new Uint8Array(total);
-  let at = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, at);
-    at += chunk.byteLength;
-  }
-  return out;
-}
-
 function parseLine(bytes: Uint8Array, maxLineBytes: number): { ok: true; value: unknown } | { ok: false } {
   // A lone trailing CR comes from CRLF line endings and does not count against the ceiling.
   const end = bytes.byteLength > 0 && bytes[bytes.byteLength - 1] === 0x0d ? bytes.byteLength - 1 : bytes.byteLength;
@@ -56,11 +45,23 @@ export async function* readNdjson(body: ReadableStream<Uint8Array>, opts: ReadNd
   const raw = opts.maxLineBytes;
   const maxLineBytes = typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), MAX_LINE_BYTES_CAP) : DEFAULT_MAX_LINE_BYTES;
   const reader = body.getReader();
-  let pending: Uint8Array[] = [];
+  // The start of a line that is split across chunks. It grows by doubling, so small chunks are not copied again and
+  // again, and it is a copy, since the reader may reuse the chunk's buffer.
+  let pending = new Uint8Array(1024);
   let pendingBytes = 0;
   // Set while the current line has outgrown the ceiling; its bytes are dropped up to the next newline.
   let discarding = false;
   let finished = false;
+  const keep = (part: Uint8Array): void => {
+    const total = pendingBytes + part.byteLength;
+    if (total > pending.byteLength) {
+      const grown = new Uint8Array(Math.min(maxLineBytes + 1, Math.max(total, pending.byteLength * 2)));
+      grown.set(pending.subarray(0, pendingBytes));
+      pending = grown;
+    }
+    pending.set(part, pendingBytes);
+    pendingBytes = total;
+  };
   try {
     for (;;) {
       const { done, value } = await reader.read();
@@ -69,36 +70,23 @@ export async function* readNdjson(body: ReadableStream<Uint8Array>, opts: ReadNd
       while (start <= value.byteLength) {
         const newline = value.indexOf(NEWLINE, start);
         const end = newline === -1 ? value.byteLength : newline;
-        if (!discarding && end > start) {
-          // One extra byte leaves room for the CR of a CRLF ending; parseLine applies the exact ceiling.
-          if (pendingBytes + (end - start) > maxLineBytes + 1) {
-            discarding = true;
-            pending = [];
-            pendingBytes = 0;
-          } else {
-            pending.push(value.subarray(start, end));
-            pendingBytes += end - start;
-          }
-        }
+        // One extra byte leaves room for the CR of a CRLF ending; parseLine applies the exact ceiling.
+        if (pendingBytes + (end - start) > maxLineBytes + 1) discarding = true;
+        const whole = pendingBytes === 0 && newline !== -1;
+        if (!discarding && !whole) keep(value.subarray(start, end));
         if (newline === -1) break;
         if (!discarding) {
-          const line = parseLine(concat(pending, pendingBytes), maxLineBytes);
+          const line = parseLine(whole ? value.subarray(start, end) : pending.subarray(0, pendingBytes), maxLineBytes);
           if (line.ok) yield line.value;
         }
-        pending = [];
         pendingBytes = 0;
         discarding = false;
         start = newline + 1;
       }
-      // Copy the kept tail: the reader may reuse the chunk's buffer.
-      if (pending.length) {
-        const tail = concat(pending, pendingBytes).slice();
-        pending = [tail];
-      }
     }
     finished = true;
     if (!discarding && pendingBytes > 0) {
-      const line = parseLine(concat(pending, pendingBytes), maxLineBytes);
+      const line = parseLine(pending.subarray(0, pendingBytes), maxLineBytes);
       if (line.ok) yield line.value;
     }
   } finally {

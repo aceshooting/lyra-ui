@@ -95,6 +95,13 @@ function columnFormat(table: LiveDataTable, column: string, index: number): Intl
   return { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: !ungrouped };
 }
 
+/** What the table leaves out of a large result. */
+function limitNotes(table: LiveDataTable, locale: string, t: LiveTranslate): string[] {
+  const note = (key: 'liveTableRowLimit' | 'liveTableColumnLimit', shown: number, total = shown): string[] =>
+    total > shown ? [t(key, { shown: formatNumber(shown, locale || 'en'), total: formatNumber(total, locale || 'en') })] : [];
+  return [...note('liveTableRowLimit', table.rows.length, table.limited?.rows), ...note('liveTableColumnLimit', table.columns.length, table.limited?.columns)];
+}
+
 function renderTable(table: LiveDataTable, locale: string, t: LiveTranslate): TemplateResult {
   const formats = table.columns.map((column, i) => columnFormat(table, column, i));
   const caption = table.caption ?? table.title;
@@ -109,6 +116,7 @@ function renderTable(table: LiveDataTable, locale: string, t: LiveTranslate): Te
           : html`<td>${value === null ? '' : String(value)}</td>`;
       })}</tr>`)}</tbody>
     </table>
+    ${limitNotes(table, locale, t).map(note => html`<p class="status" data-notice="limit">${note}</p>`)}
   </div>`;
 }
 
@@ -129,7 +137,7 @@ export function renderCanvas(o: CanvasOptions): TemplateResult {
           ?legacy=${o.replay || viewOptions.legacy === true} .enabledActions=${viewOptions.enabledActions}
           .locale=${viewOptions.locale ?? ''} .strings=${o.strings} .viewStyles=${viewOptions.viewStyles ?? NO_STYLES} @lr-gen-action=${o.onAction} @lr-gen-ready=${o.onReady}></${genViewTag}>`)
       : nothing}
-    ${isTemplate(data) ? html`<div part="data" class="data">${data}</div>` : data ? guard([data, o.locale, o.t('liveCanvas')], () => renderTable(data, o.locale, o.t)) : nothing}
+    ${isTemplate(data) ? html`<div part="data" class="data">${data}</div>` : data ? guard([data, o.locale, o.t('liveCanvas'), o.t('liveTableRowLimit')], () => renderTable(data, o.locale, o.t)) : nothing}
   </section>`;
 }
 

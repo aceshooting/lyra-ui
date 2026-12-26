@@ -5,6 +5,7 @@ import type { LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
 import { exportCanvas } from '@aceshooting/lyra-live/live-chat-export.js';
+import { tableFromResult } from '@aceshooting/lyra-live/live-chat-turns.js';
 import { doneEvent, fakeTransport, loadDeferredParts, sendAndWait, serverConfig, settle, waitFor } from './fake-transport.js';
 
 const PIXEL = 'data:image/png;base64,iVBORw0KGgo=';
@@ -47,6 +48,19 @@ describe('lr-live-chat export', () => {
     expect(file?.type).to.equal('text/csv;charset=utf-8');
     for (const text of ['North', 'South', 'days', 'Mon']) expect(file?.text).to.include(text);
     expect(file?.text).not.to.match(/(?:^|,)"?=1\+1/mu);
+  });
+
+  it('writes all of a result of which the canvas shows the first rows', async () => {
+    const rows = Array.from({ length: 230 }, (_, index) => ({ id: `row-${index}`, text: 'x'.repeat(600) }));
+    const shown = tableFromResult(rows, 'Rows')!;
+    expect(shown.rows.length).to.equal(200);
+    const files = await downloads(async () => {
+      expect(await exportCanvas('csv', null, shown, 'en', document)).to.equal(true);
+      expect(await exportCanvas('json', null, shown, 'en', document)).to.equal(true);
+    });
+    expect(files[0]!.text).to.include('row-229');
+    const [exported] = JSON.parse(files[1]!.text) as { rows: string[][] }[];
+    expect([exported!.rows.length, exported!.rows[229]![1]!.length]).to.deep.equal([230, 600]);
   });
 
   it('writes the first chart as PNG, also one inside another element', async () => {

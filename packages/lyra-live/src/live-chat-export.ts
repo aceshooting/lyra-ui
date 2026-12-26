@@ -5,7 +5,10 @@
 import { downloadBlob } from '@aceshooting/lyra-ui/utilities/download.js';
 import { exportViewData, toCsvBundle, type DataExportTable } from '@aceshooting/lyra-gen/data-export.js';
 import type { LiveExportFormat, LiveViewElement } from './live-chat-canvas.js';
-import type { LiveDataTable } from './live-chat-turns.js';
+import { tableFromResult, type LiveDataTable } from './live-chat-turns.js';
+
+/** lyra-gen's hard limit; its default would leave out a large tool result. */
+const MAX_CSV = 50_000_000;
 
 type Table = Pick<DataExportTable, 'title' | 'columns' | 'rows'>;
 type Chart = Element & { snapshotPng(): Promise<string> };
@@ -16,7 +19,11 @@ function tables(view: LiveViewElement | null, table: LiveDataTable | undefined):
     const exported = exportViewData(view);
     if (exported.ok) out.push(...exported.value.map(({ title, columns, rows }) => ({ title, columns, rows })));
   }
-  if (table) out.push({ title: table.title, columns: table.columns, rows: table.rows });
+  if (table) {
+    // The canvas shows the start of a large result; the file holds all of it.
+    const { title, columns, rows } = (table.limited && tableFromResult(table.limited.result, table.title, true)) ?? table;
+    out.push({ title, columns, rows });
+  }
   return out;
 }
 
@@ -46,7 +53,7 @@ export async function exportCanvas(format: LiveExportFormat, view: LiveViewEleme
     downloadBlob(JSON.stringify(all), 'dashboard.json', 'application/json', doc);
     return true;
   }
-  const csv = toCsvBundle(all, { locale, bom: true, titles: all.length > 1 });
+  const csv = toCsvBundle(all, { locale, bom: true, titles: all.length > 1, maxLength: MAX_CSV });
   if (!csv.ok) return false;
   downloadBlob(csv.value, 'dashboard.csv', 'text/csv;charset=utf-8', doc);
   return true;

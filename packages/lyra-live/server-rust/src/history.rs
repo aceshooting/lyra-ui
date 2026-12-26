@@ -384,7 +384,10 @@ pub(crate) fn summary(records: &[HistoryRecord], mode: Option<Mode>) -> Option<H
         model: last.model.clone(),
         first_prompt: truncate_utf16(&first.prompt, 300),
         turns: records.len() as u64,
-        cost_usd: (!costs.is_empty()).then(|| (costs.iter().sum::<f64>() * 1e6).round() / 1e6),
+        // A sum beyond the range of a number would be written as `null`.
+        cost_usd: (!costs.is_empty())
+            .then(|| (costs.iter().sum::<f64>() * 1e6).round() / 1e6)
+            .filter(|cost| cost.is_finite()),
     })
 }
 

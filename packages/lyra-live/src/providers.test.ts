@@ -171,6 +171,10 @@ test('all connectors disable redirects and omit credentials, reject redirects, a
   assert.equal(err.code, 'provider-rejected');
   assert.equal(err.status, 302);
   assert.equal(asked.length, 1);
+  // A browser hides the redirect behind an opaque answer with status 0, which is no status to report.
+  const opaque = await failure(() => collect(connector(() => Response.error(), []).stream(request(), new AbortController().signal)));
+  assert.equal(opaque.code, 'provider-rejected');
+  assert.equal(opaque.status, undefined);
 
   // Base URLs with embedded credentials, query strings, or fragments are rejected across all connector kinds.
   const badUrls = [

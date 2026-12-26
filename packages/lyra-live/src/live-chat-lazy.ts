@@ -58,14 +58,20 @@ function once<T>(load: () => Promise<T>): Promise<T> {
 /** Start a load whose failure shows where the part is needed. */
 const load = (part: () => Promise<unknown>): void => void once(part).catch(() => undefined);
 
-/** Register every lazily defined element rendered but still undefined under `root`. */
-export function defineRendered(root: ParentNode): void {
+/**
+ * Register every lazily defined element rendered but still undefined under `root`. Resolves whether
+ * all of them loaded, or returns `undefined` when none is missing.
+ */
+export function defineRendered(root: ParentNode): Promise<boolean> | undefined {
+  const parts = new Set<() => Promise<unknown>>();
   for (const element of root.querySelectorAll(':not(:defined)')) {
     const part = PARTS[element.localName];
-    if (part) load(part);
+    if (part) parts.add(part);
   }
   // lr-dialog, lr-copy-button and others define lr-icon-button without the lr-icon that draws its `icon`.
-  if (!customElements.get(tag('icon')) && root.querySelector(tag('icon-button'))) load(actions);
+  if (!customElements.get(tag('icon')) && root.querySelector(tag('icon-button'))) parts.add(actions);
+  if (parts.size === 0) return undefined;
+  return Promise.all(Array.from(parts, once)).then(() => true, () => false);
 }
 
 const genView = (): Promise<unknown> => import('@aceshooting/lyra-gen/gen-view.js');

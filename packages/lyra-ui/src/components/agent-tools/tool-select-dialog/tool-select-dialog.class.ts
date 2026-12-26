@@ -1,7 +1,7 @@
 export type {} from '../../forms/checkbox/checkbox.class.js';
 export type {} from '../../forms/switch/switch.class.js';
 import { installServerControlSupport } from '../../../internal/server-control-edits.js';
-import { requestThenCommit } from '../../../internal/request-commit.js';
+import { REQUEST_OWNED_TOGGLE, requestThenCommit } from '../../../internal/request-commit.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController, Announcer } from '../../../internal/announcer.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
@@ -233,8 +233,8 @@ interface ToolProjection {
  * Public collection properties take bounded, clone-owned readonly snapshots. Create a new
  * collection and reassign it after changes; mutating the assigned array does not update the view.
  * Native/prefixed input, change, invalid, focus and blur events from the composed checkbox and
- * switch controls stop at this dialog's boundary, as do their own `lr-change-request` proposals;
- * consumers receive only the aggregate `lr-change-request` proposal above and the search field's
+ * switch controls stop at this dialog's boundary. These controls raise no `lr-change-request` of
+ * their own: capturing and bubbling listeners receive only the aggregate proposal above and the search field's
  * relayed `focus`/`blur` events.
  *
  * When opened above a native modal, the dialog remains interactive without moving its host or slots.
@@ -248,8 +248,7 @@ interface ToolProjection {
  * `detail: { selectedToolIds: string[], useDefaults: boolean }`, with `selectedToolIds` from the
  * canonical first-10,000-input-position selection. Cancelable; preventing it preserves both
  * properties, and the built-in checkbox or switch never flips at all -- the proposal is raised
- * from that control's own `lr-change-request`, before it writes
- * its `checked` state, so a refused change shows no flip-and-snap-back.
+ * before that control writes its `checked` state, so a refused change shows no flip-and-snap-back.
  * @event lr-change - Noncancelable notification after an accepted selection or defaults change.
  * Carries the same complete selection detail as `lr-change-request`.
  * @event lr-close-request - Cancelable before user dismissal; `detail: { reason: 'escape' | 'backdrop' }`.
@@ -660,39 +659,49 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
     event.stopPropagation();
   };
 
-  /** The composed switch proposes its toggle before writing it, so the aggregate proposal is
-   *  raised here and a refused change is vetoed on the child's own request -- the switch then
-   *  never slides at all, rather than sliding and being written back a frame later. */
+  /** @internal The built-in switch and checkboxes ask here before they write `checked`, so the
+   *  dialog raises the only request and a refused control never moves at all. */
+  [REQUEST_OWNED_TOGGLE](control: Element, checked: boolean): boolean | undefined {
+    if (control.matches('[part="defaults-toggle"]')) return this.requestDefaults(checked);
+    if (!control.matches('[part="tool-checkbox"]')) return undefined;
+    const id = (control as HTMLElement & { value: string }).value;
+    const tool = this.canonicalTools.find((candidate) => candidate.id === id);
+    return tool !== undefined && this.requestTool(tool, checked);
+  }
+
+  /** Answers a request event of the switch, for a control that does not ask the dialog first. */
   private onDefaultsToggleRequest = (e: CustomEvent<{ checked: boolean }>): void => {
     e.stopPropagation();
+    if (!this.requestDefaults(e.detail.checked)) e.preventDefault();
+  };
+
+  private requestDefaults(checked: boolean): boolean {
     const next: ToolSelectionChangeDetail = {
       selectedToolIds: this.canonicalSelectedToolIds,
-      useDefaults: e.detail.checked,
+      useDefaults: checked,
     };
-    if (!this.requestChange(next)) {
-      e.preventDefault();
-      return;
-    }
+    if (!this.requestChange(next)) return false;
     this.useDefaults = next.useDefaults;
     this.emit('lr-change', next);
-  };
+    return true;
+  }
 
   /** Same request/veto path as {@link onDefaultsToggleRequest}, for one tool row's checkbox. */
   private onToolToggleRequest(tool: CanonicalTool, e: CustomEvent<{ checked: boolean }>): void {
     e.stopPropagation();
-    // Defensive: a row in either state renders its checkbox `disabled`, which emits no request at
-    // all. Refusing rather than returning keeps that guard's meaning if one ever arrives anyway.
-    if (tool.disabled || this.useDefaults) {
-      e.preventDefault();
-      return;
-    }
+    if (!this.requestTool(tool, e.detail.checked)) e.preventDefault();
+  }
+
+  private requestTool(tool: CanonicalTool, checked: boolean): boolean {
+    // Defensive: a row in either state renders its checkbox `disabled`, which asks nothing at all.
+    if (tool.disabled || this.useDefaults) return false;
     const selected = this.canonicalSelectedToolIds;
     const index = selected.indexOf(tool.id);
     // A change detail is itself an immutable, bounded public collection. Keep the existing
     // canonical order and reserve the final slot for a just-enabled tool, rather than briefly
     // building an over-limit selection that the event snapshot must reject. Unknown ids are
     // ordinary canonical entries here: they are independently managed state, not invalid tools.
-    const selectedToolIds = e.detail.checked
+    const selectedToolIds = checked
       ? index >= 0
         ? selected
         : [...selected.slice(0, MAX_NORMALIZED_TOOL_ENTRIES - 1), tool.id]
@@ -703,10 +712,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
       selectedToolIds,
       useDefaults: this.useDefaults,
     };
-    if (!this.requestChange(next)) {
-      e.preventDefault();
-      return;
-    }
+    if (!this.requestChange(next)) return false;
     this.selectedToolIds = next.selectedToolIds;
     // A listener can synchronously trigger another checkbox change before the scheduled
     // `willUpdate()` invalidates this cache. Keep that same-turn read aligned with the just
@@ -714,6 +720,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
     this.canonicalSelectedToolIdsCache = next.selectedToolIds;
     this.canonicalSelectedToolIdsSource = this.selectedToolIds;
     this.emit('lr-change', next);
+    return true;
   }
 
   private categoryId(category: ToolCategoryKey): string {

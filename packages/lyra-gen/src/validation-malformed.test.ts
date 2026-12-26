@@ -93,15 +93,24 @@ test('actions, generated bindings and odd owners are named without a readable ne
   const taken = find(codes(box({ id: 'p', type: 'preset' }, entry('a', '/made'))), 'identity.binding');
   assert.equal(taken?.path, '/root/children/1/bindings/value');
   assert.match(taken!.hint!, /exactly one binding/u, 'the other binding is not written in the view');
-  const nameless = codes({ id: 'root', type: 'box', visible: { source: 'state', pointer: '/a', op: 'truthy' }, children: [{ id: 7, type: 'field', bindings: { value: '/a' } }] });
-  assert.ok(find(nameless, 'visible.self-owned') ?? nameless.length > 0);
+  const hidden = (...children: unknown[]) => codes({ id: 'root', type: 'box', visible: { source: 'state', pointer: '/a', op: 'truthy' }, children });
+  assert.deepEqual(hidden({ id: 7, type: 'field', bindings: { value: '/a' } }).map(item => [item.code, item.path]), [['identity.invalid', '/root/children/0/id']], 'an owner without a readable id is refused for its id');
+  const owned = hidden({ id: 'n', type: 'note' }, entry('own', '/a'));
+  assert.deepEqual(owned.map(item => [item.code, item.path]), [['visible.self-owned', '/root/visible']]);
+  assert.match(owned[0]!.message, /control own /u);
 });
 
-test('a preview of nested titled boxes names a chart after the nearest one', () => {
-  const stream = createJsonViewStream({ catalog, progressive: { minCodeUnits: 0 } });
-  const source = JSON.stringify(view({ id: 'root', type: 'box', props: { label: 'Outer' }, children: [{ id: 'in', type: 'box', props: { label: 'Inner' }, children: [{ id: 'c', type: 'chart' }, { id: 'n', type: 'note', text: 'N' }] }] }));
-  let previews = 0;
-  for (const character of source) if (stream.push(character).partial) previews++;
-  assert.ok(previews > 0);
-  assert.equal(stream.finish().status, 'complete');
+test('a chart in nested titled boxes takes the name of the nearest one, in previews and in the finished view', () => {
+  const short = createCatalog({ ...catalog, components: { ...catalog.components, chart: { ...catalog.components['chart']!, properties: { label: { type: 'string', maxLength: 5 } } } } } as unknown as LyraGenCatalog);
+  const streamed = (outer: string, inner: string) => {
+    const stream = createJsonViewStream({ catalog: short, progressive: { minCodeUnits: 0 } });
+    const source = JSON.stringify(view({ id: 'root', type: 'box', props: { label: outer }, children: [{ id: 'in', type: 'box', props: { label: inner }, children: [{ id: 'c', type: 'chart' }, { id: 'n', type: 'note', text: 'N' }] }] }, short));
+    let charts = 0;
+    for (const character of source) if (JSON.stringify(stream.push(character).partial?.view ?? null).includes('"chart"')) charts++;
+    const finished = stream.finish();
+    return { charts: charts > 0, status: finished.status, problems: finished.diagnostics.map(item => [item.code, item.path]) };
+  };
+  // Only the name the chart takes has to fit its own label.
+  assert.deepEqual(streamed('Outer title', 'Inner'), { charts: true, status: 'complete', problems: [] });
+  assert.deepEqual(streamed('Outer', 'Inner title'), { charts: false, status: 'error', problems: [['a11y.invalid', '/root/children/0/children/0']] });
 });

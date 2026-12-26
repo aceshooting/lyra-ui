@@ -65,6 +65,8 @@ export class HierarchySourceRuntimeGate {
   ) {}
 
   private loading?: Promise<unknown>;
+  /** What the host wants the runtime for now; it can change while the runtime loads. */
+  private demand?: { readonly bound: () => boolean; readonly failed?: () => void };
 
   /** The runtime once any request has loaded it. */
   get runtime(): HierarchySourceRuntime | undefined {
@@ -72,14 +74,19 @@ export class HierarchySourceRuntimeGate {
   }
 
   /** Starts one load for a host whose source mode needs the runtime; a settled load clears itself.
-   *  `failed` runs when the runtime could not be loaded while `bound()` still holds. */
+   *  The latest request decides at that moment: the host renders when its `bound()` holds, and
+   *  `failed` runs when the runtime could not be loaded while it does. */
   request(bound: () => boolean, failed?: () => void): void {
-    if (this.loaded || this.loading) return;
-    const load = this.ensure(bound);
+    if (this.loaded) return;
+    this.demand = { bound, failed };
+    if (this.loading) return;
+    const load = this.ensure(() => this.demand?.bound() ?? false);
     this.loading = load;
     void load.finally(() => {
       if (this.loading === load) this.loading = undefined;
-      if (!this.loaded && this.host.isConnected && bound()) failed?.();
+      const { demand } = this;
+      this.demand = undefined;
+      if (!this.loaded && this.host.isConnected && demand?.bound()) demand.failed?.();
     });
   }
 

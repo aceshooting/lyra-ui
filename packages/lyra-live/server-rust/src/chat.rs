@@ -487,7 +487,7 @@ pub(crate) fn stream(inner: Arc<Inner>, chat: ChatRequest, extras: TurnExtras) -
 
 async fn run(
     inner: &Inner,
-    chat: ChatRequest,
+    mut chat: ChatRequest,
     extras: TurnExtras,
     output: &Arc<Output>,
     cancel: CancellationToken,
@@ -514,19 +514,22 @@ async fn run(
         })
     };
     let owner = extras.owner.as_deref();
-    let conversation_id = &chat.body.conversation_id;
     if let Some(transcripts) = &settings.transcripts
         && chat.is_new
     {
         // The client keeps the id from `start`, so it must load even when this first turn fails or
         // is stopped. The save at the end of the turn decides whether a failing store ends it.
         let transcripts = Arc::clone(transcripts);
-        let id = conversation_id.clone();
+        let id = chat.body.conversation_id.clone();
         let owned = extras.owner.clone();
-        let _ = run_blocking_store(move || {
+        let saved = run_blocking_store(move || {
             transcripts.save(&id, Transcript::default(), owned.as_deref())
         })
         .await;
+        if saved.is_err() {
+            // A new id, as this empty save may still arrive and would replace the finished conversation.
+            chat.body.conversation_id = uuid::Uuid::new_v4().to_string();
+        }
     }
     emit(WireEvent::Start {
         conversation_id: chat.body.conversation_id.clone(),
@@ -624,7 +627,7 @@ async fn run(
             revision: dashboards.revision(),
         };
         let transcripts = Arc::clone(transcripts);
-        let id = conversation_id.clone();
+        let id = chat.body.conversation_id.clone();
         let owned = extras.owner.clone();
         if run_blocking_store(move || transcripts.save(&id, transcript, owned.as_deref()))
             .await

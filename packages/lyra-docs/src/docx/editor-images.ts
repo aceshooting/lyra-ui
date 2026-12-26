@@ -31,6 +31,9 @@ export class EditorImages {
   @toolState private descriptionText = '';
   @toolState imageNavigationEmpty = false;
   private imageIntent: ReturnType<typeof captureImageToolIntent> = null;
+  /** The intent of the last edit. A double click or a second Enter must not use it again. */
+  private spentImageIntent: ReturnType<typeof captureImageToolIntent> = null;
+  private imageEditRunning = false;
   private imageDialogGeneration = 0;
   @toolState replacementPhase: 'idle' | 'reading' | 'replacing' | 'done' | 'error' = 'idle';
   @toolState replacementError: DocxRefusalCode | null = null;
@@ -97,7 +100,7 @@ export class EditorImages {
   }
 
   private prepareImageIntent(): void {
-    if (this.imageDialog) return;
+    if (this.imageDialog || (this.imageEditRunning && this.imageIntent)) return;
     this.doc.releaseToolbarSelection();
     this.releaseImageIntent();
     this.imageIntent = captureImageToolIntent(this.doc.session);
@@ -244,7 +247,11 @@ export class EditorImages {
   private async runImageEdit(action: DocxImageAction, fromDialog = false): Promise<void> {
     const session = this.doc.session, sequence = this.doc.sourceReadSequence, generation = this.imageDialogGeneration;
     const intent = this.imageIntent;
+    if (intent && intent === this.spentImageIntent) return;
+    this.spentImageIntent = intent;
+    this.imageEditRunning = true;
     const result = intent ? await settleCommand(() => intent.execute(session, action)) : refused<DocxRevision>('stale-selection');
+    if (this.spentImageIntent === intent) this.imageEditRunning = false;
     if (!this.doc.commandOwnerCurrent(session, sequence) || this.imageIntent !== intent || generation !== this.imageDialogGeneration) return;
     this.doc.syncSession();
     if (!this.doc.commandOwnerCurrent(session, sequence) || this.imageIntent !== intent || generation !== this.imageDialogGeneration) return;

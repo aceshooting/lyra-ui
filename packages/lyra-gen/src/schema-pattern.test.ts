@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { createCatalog } from './catalog.js';
 import { schemaHint } from './diagnostic-hints.js';
@@ -40,6 +41,25 @@ test('bounded, fixed-count and escaped patterns pass the backtracking screen', (
   const accepted = ['^[a-z0-9-]{2,40}$', '^[A-Za-z]{3}$', '^[A-Za-z][A-Za-z.-]{0,9}$', '^\\d{4}-\\d{2}-\\d{2}$', '^(?:,[A-Z]{3})*$', '(?:ab){2,5}', '[(+)*]+', '\\(a+\\)+', '^\\p{Lu}+$', '(?=a)a+', 'x'.repeat(SCHEMA_PATTERN_MAX_LENGTH), '(?<year>\\d{4})', 'a+?b*?'];
   for (const pattern of accepted) assert.ok(compileSchemaPattern(pattern) instanceof RegExp, pattern);
   assert.equal(compileSchemaPattern('^a$')?.flags, 'u');
+});
+
+test('chains of optional, repeated and ambiguous parts stay fast on text that almost matches', () => {
+  const value = 'a'.repeat(400);
+  for (const pattern of ['(?:a|aa)?'.repeat(20) + '!', 'a+'.repeat(6) + '!', '(a|aa)'.repeat(22) + '!', 'a?'.repeat(28) + 'a{28}!']) {
+    const start = performance.now();
+    const compiled = compileSchemaPattern(pattern);
+    assert.ok(compiled, pattern);
+    assert.equal(compiled.test(value), false, pattern);
+    assert.equal(compiled.test(`${'a'.repeat(60)}!`), true, pattern);
+    assert.deepEqual(codes(validateSchema(value, { type: 'string', maxLength: 400, pattern })), ['schema.pattern'], pattern);
+    assert.ok(performance.now() - start < 1_500, pattern);
+  }
+  assert.equal(compileSchemaPattern('(?=a)(a?){1}a*a*a*b'), undefined, 'a lookahead beside many open-ended repeats needs the native engine');
+});
+
+test('the pattern matcher is the one of the component library', async () => {
+  const [own, shared] = await Promise.all(['src/safe-pattern.ts', '../lyra-ui/src/internal/safe-pattern.ts'].map(file => readFile(file, 'utf8')));
+  assert.equal(own, shared);
 });
 
 test('a frozen schema compiles its pattern once across validations', () => {

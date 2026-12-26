@@ -244,6 +244,17 @@ it('restores focus moved with a chat surface inside an iframe document', async (
   expect(doc.activeElement === surface && surface.shadowRoot!.activeElement === button).to.equal(true);
 });
 
+it('moves a chat surface while focus is in a form with a control named parentNode', async () => {
+  const host = await fixture<HTMLElement>(html`<div><p id="surface">Answer</p><div id="to"></div><form><input name="parentNode"><input name="getRootNode"></form></div>`);
+  const input = query<HTMLInputElement>(host, 'input');
+  Object.defineProperty(input, 'parentNode', { get() { throw new Error('walked into the control'); } });
+  const last = query<HTMLInputElement>(host, 'input:last-child');
+  last.focus();
+  moveChatSurface(query(host, '#surface'), query(host, '#to'));
+  expect(query(host, '#to').firstElementChild?.id).to.equal('surface');
+  expect(document.activeElement === last).to.equal(true);
+});
+
 it('moves a chat surface with whatever move the browser offers, and leaves focus elsewhere alone', async () => {
   const host = await fixture<HTMLElement>(html`<div><div id="from"><p id="surface">Answer</p></div><div id="to"><i></i></div><button>Outside</button></div>`);
   const [surface, target, outside] = ['#surface', '#to', 'button'].map(selector => host.querySelector<HTMLElement>(selector)!) as [HTMLElement, HTMLElement, HTMLElement];

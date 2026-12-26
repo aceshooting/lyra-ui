@@ -103,6 +103,17 @@ Unknown tools and unparseable tool input become short error results the model ca
   server: it posts `{ name, input }` to `url` (the handler's `POST {base}/tools`) and expects
   `{ output, isError? }`. Default response cap 262144 bytes.
 
+- `requiresApproval` on a tool (`true` or `(args) => boolean`) asks a person before each call. The turn
+  sends `approval-request`, waits for `approveTool({ turnId?, callId, name, args }, signal)` and sends
+  `approval-decision`; anything but `true` denies the call. Pass `approveTool` to the handler, the
+  browser transport or the server transport. Without the handler's hook, the page answers with
+  `POST {base}/approval-decision` and `{ turnId, callId, approved }`, before the tool timeout.
+
+## mcp-tools.js
+
+`mcpTools(client, options?)` lists the tools of a connected MCP client and returns them as live tools.
+Options: `allow`, `deny`, `prefix`, `requiresApproval`, `maxTools`, `maxOutputBytes` and `signal`.
+
 ## Dashboard tools (root entry)
 
 From `@aceshooting/lyra-live`:

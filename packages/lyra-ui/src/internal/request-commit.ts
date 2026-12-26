@@ -133,3 +133,22 @@ export function requestThenCommit<D, E extends Event>(
   commit();
   return request;
 }
+
+/** Key of the method with which a composite answers the toggle of a control in its shadow root. */
+export const REQUEST_OWNED_TOGGLE: unique symbol = Symbol('lr-request-owned-toggle');
+
+/** A composite that raises one request of its own for a toggle of a control it renders. */
+export interface OwnedToggleHost {
+  /** Whether `control` may take `checked`; `undefined` when the composite does not own it. */
+  [REQUEST_OWNED_TOGGLE](control: Element, checked: boolean): boolean | undefined;
+}
+
+/**
+ * Asks the composite around `control` instead of dispatching a request there. A composed request of
+ * the control would reach capturing listeners on the composite before the composite's own request,
+ * under the same name. `undefined` means that the control raises its own request.
+ */
+export function requestFromComposite(control: Element, checked: boolean): boolean | undefined {
+  const { host } = control.getRootNode() as Partial<ShadowRoot>;
+  return (host as Partial<OwnedToggleHost> | undefined)?.[REQUEST_OWNED_TOGGLE]?.(control, checked);
+}

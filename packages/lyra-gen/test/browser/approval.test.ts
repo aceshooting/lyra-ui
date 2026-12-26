@@ -30,6 +30,8 @@ async function request(app: Awaited<ReturnType<typeof setup>>): Promise<LyraConf
   const bar = app.connection.pending!;
   await bar.updateComplete;
   await Promise.all([...bar.shadowRoot!.querySelectorAll<UpdatingElement>('[part$="-button"]')].map(button => button.updateComplete));
+  const approve = bar.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>('[part="approve-button"]')!;
+  await waitUntil(() => !approve.disabled, 'Approve is offered once the arguments can be read', { timeout: 5000 });
   return bar;
 }
 async function activate(bar: LyraConfirmBar, part: 'approve-button' | 'deny-button', key = 'Enter'): Promise<void> {

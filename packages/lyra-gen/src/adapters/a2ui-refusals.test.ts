@@ -169,8 +169,9 @@ test('a view catalog keeps its names apart from the protocol, and local actions 
 test('nested function calls stop at the depth limit, and protocol state keeps its limits', () => {
   let value: unknown = 'x'; for (let depth = 0; depth < 12; depth++) value = { call: 'echo', args: { value } };
   const p = processor({ limits: { maxDepth: 10 } }); assert.equal(codeOf(create(p)), 'ok');
+  const created = p.getSurface('main');
   assert.equal(codeOf(put(p, text({ any: value }))).startsWith('a2ui-'), true);
-  assert.equal(p.getSurface('main')?.revision, 0 + p.getSurface('main')!.revision);
+  assert.deepEqual(p.getSurface('main'), created, 'a refused update changes nothing, the revision included');
   const small = processor({ limits: { maxStringLength: 40 } }); create(small);
   assert.equal(codeOf(data(small, 'y'.repeat(41))).startsWith('a2ui-'), true);
   assert.notEqual(codeOf(data(ready(), { deep: () => 1 })), 'ok');

@@ -166,7 +166,7 @@ export function createTabularViewerHooks<M>(
 export interface TabularTableControllerLike {
   lastLoadSrc: string;
   activeRowKey: number | '';
-  readonly search: { readonly query: string };
+  readonly search: { readonly query: string; readonly revision: number };
   replaySearch(): void;
   showColumn(scope: unknown, col: number, scroller: Element | null): Promise<void>;
   revealCell(cell: HTMLElement | undefined): boolean;
@@ -245,11 +245,13 @@ export async function replayTabularSearchAfterLoad(options: {
   token: ViewerSourceToken;
   awaitRender?: boolean;
 }): Promise<boolean> {
-  const query = options.table.search.query;
+  const { query, revision } = options.table.search;
   if (!query) return !options.transport.isStale(options.token);
   if (options.awaitRender) {
     await options.host.updateComplete;
     if (options.transport.isStale(options.token)) return false;
+    // An `lr-load` listener has already searched or cleared the new document: its action stands.
+    if (revision !== options.table.search.revision) return true;
   }
   await options.host.search(query);
   return !options.transport.isStale(options.token);

@@ -458,10 +458,10 @@ export function moveChatSurface(surface: HTMLElement, host: HTMLElement, before:
   let owner: Node | null = focused;
   let restore = false;
   // Realm-neutral checks: nodes of an iframe or adopted document fail the parent's instanceof tests.
-  while (owner) {
-    if (owner === surface) { restore = true; break; }
-    const root = owner.getRootNode();
-    owner = owner.parentNode ?? (root.nodeType === 11 && 'host' in root ? (root as ShadowRoot).host : null);
+  // One step per shadow root: a form control named `parentNode` would hide the real parent of a form.
+  while (owner && !(restore = surface.contains(owner))) {
+    const root: Node = Node.prototype.getRootNode.call(owner);
+    owner = root.nodeType === 11 && 'host' in root ? (root as ShadowRoot).host : null;
   }
   const target = host as HTMLElement & { moveBefore?: (node: Node, child: Node | null) => void };
   if (target.moveBefore && surface.isConnected && host.isConnected && surface.ownerDocument === host.ownerDocument) target.moveBefore(surface, before);

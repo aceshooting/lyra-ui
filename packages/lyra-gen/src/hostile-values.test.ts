@@ -9,7 +9,7 @@ import { isReviewedUrl } from './content-policy.js';
 import { constrainDashboardLayout } from './dashboard.js';
 import { dryRunDashboard } from './dashboard-plan.js';
 import { evaluateModel, evaluateSemantics } from './evaluation.js';
-import { createIslandParser } from './islands.js';
+import { createIslandParser, type IslandResult, type MarkupIsland } from './islands.js';
 import { HARD_LIMIT_VALUES, admitJson, resolveHostDataLimits, resolveLimitValues } from './json-admission.js';
 import { LiveValues } from './live-values.js';
 import { createMockQueryProvider, mockLiveData } from './mock-data.js';
@@ -93,16 +93,20 @@ test('a frozen SDK document is reused only when it is plain data', () => {
   assert.notEqual(resolve(listed)?.status, 'ready');
 });
 
-test('an island that breaks its limit or its markup ends its preview and takes no more input', () => {
+test('an island that breaks its limit or its markup grows its preview no more and takes no more input', () => {
   const options = { catalog, surfaceId: 's', revision: 0, allowedTags: Object.keys(catalog.components) };
   const limited = createIslandParser({ ...options, limits: { maxBytes: 12 } });
   const failed = limited.push('ééééééé');
   assert.deepEqual([codes(failed), codes(limited.push('x'))], [['source-byte-limit'], ['source-byte-limit']]);
   const parser = createIslandParser({ ...options, progressive: { catalog, minCodeUnits: 0 } as never });
-  parser.push('```lyra\n<stack id="a">\n<text id="t">Shown</text>\n');
-  parser.push('<gone id="x">\n<text id="u">More</text>\n');
-  assert.equal(JSON.stringify(parser.push('<text id="v">Never</text>\n').parts).includes('Never'), true, 'the source stays readable');
-  assert.ok(parser.finish().diagnostics.length + parser.finish().parts.length > 0);
+  const island = (result: IslandResult): MarkupIsland => { const part = result.parts.at(-1); assert.ok(part?.kind === 'island'); return part; };
+  const shown = island(parser.push('```lyra\n<stack id="a">\n<text id="t">Shown</text>\n')).partial;
+  assert.match(JSON.stringify(shown), /Shown/u);
+  assert.deepEqual(island(parser.push('<gone id="x">\n<text id="u">More</text>\n')).partial, shown, 'nothing after the defect is previewed');
+  const later = island(parser.push('<text id="v">Never</text>\n'));
+  assert.deepEqual([later.partial, later.source.includes('Never')], [shown, true], 'only the source goes on');
+  const left = island(parser.finish());
+  assert.deepEqual([left.partial, left.closed, left.result.status], [undefined, false, 'incomplete']);
 });
 
 test('a live value the host has not published is not a refusal, and each refused member is reported once', () => {

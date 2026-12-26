@@ -402,7 +402,25 @@ export class LyraToolParamForm extends FormAssociated(
     return undefined;
   }
 
-  private focusFirstControl(options?: FocusOptions): void {
+  /** The focus request that waits for the field element to be registered. */
+  private waitingFocus?: object;
+
+  /** Repeats a focus request once the lazily registered field exists, unless focus moved meanwhile. */
+  private focusAfterRegistration(options?: FocusOptions): void {
+    const request = {};
+    this.waitingFocus = request;
+    const origin = deepActiveElementIn(this.ownerDocument);
+    void this.updateComplete.then(() => {
+      if (this.waitingFocus !== request) return;
+      this.waitingFocus = undefined;
+      const active = deepActiveElementIn(this.ownerDocument);
+      if (active !== origin && active !== null && active !== this.ownerDocument.body) return;
+      if (!isLiveDisabled(this)) this.focusFirstControl(options, false);
+    }, () => { this.waitingFocus = undefined; });
+  }
+
+  private focusFirstControl(options?: FocusOptions, wait = true): void {
+    this.waitingFocus = undefined;
     if (!this.renderRoot) return;
     const controls = this.renderRoot.querySelectorAll<HTMLElement>(
       `input.control, ${tag('select')}, ${tag('number-input')}, button[part="array-add"]`,
@@ -411,7 +429,8 @@ export class LyraToolParamForm extends FormAssociated(
       const disabled = (control as HTMLElement & { disabled?: boolean }).disabled
         || control.getAttribute('aria-disabled') === 'true';
       if (!disabled) {
-        control.focus(options);
+        if (control.matches(':defined')) control.focus(options);
+        else if (wait && this.isConnected) this.focusAfterRegistration(options);
         return;
       }
     }
@@ -436,6 +455,7 @@ export class LyraToolParamForm extends FormAssociated(
 
   /** Blurs whichever nested field currently holds focus. */
   override blur(): void {
+    this.waitingFocus = undefined;
     const active = deepActiveElementIn(this.isConnected ? this.shadowRoot : null);
     if (active && typeof (active as HTMLElement).blur === 'function') {
       (active as HTMLElement).blur();
@@ -464,6 +484,7 @@ export class LyraToolParamForm extends FormAssociated(
     super.disconnectedCallback();
     this.reportValidityGeneration += 1;
     this.arrayFocusGeneration += 1;
+    this.waitingFocus = undefined;
     this.suppressNextErrorAnnouncement = true;
   }
 

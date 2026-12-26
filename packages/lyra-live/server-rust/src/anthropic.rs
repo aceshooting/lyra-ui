@@ -16,7 +16,7 @@ use crate::connector::{
     BoxFuture, Connector, EventStream, ModelInfo, ModelRequest, ProviderError, StopReason,
     StreamEvent,
 };
-use crate::settings::{ConfigError, MAX_TURN_TIMEOUT};
+use crate::settings::{ConfigError, MAX_TURN_TIMEOUT, is_plain_http_url};
 use crate::sse::{self, SseEvent};
 use crate::types::{Effort, ErrorCode, Json, Message, Part, Role, Usage};
 
@@ -105,16 +105,7 @@ impl fmt::Debug for AnthropicConnector {
 
 fn normalize_base_url(base_url: &str) -> Result<String, ConfigError> {
     let trimmed = base_url.trim();
-    let valid = reqwest::Url::parse(trimmed).is_ok_and(|url| {
-        matches!(url.scheme(), "http" | "https")
-            && url.username().is_empty()
-            && url.password().is_none()
-            && url.query().is_none()
-            && url.fragment().is_none()
-            && !trimmed.contains('?')
-            && !trimmed.contains('#')
-    });
-    if !valid {
+    if !is_plain_http_url(trimmed) {
         return Err(ConfigError::new(
             "the Anthropic connector needs an http or https base URL without credentials, query or fragment",
         ));
@@ -443,6 +434,16 @@ fn to_usage(raw: &Map<String, Json>) -> Usage {
     }
 }
 
+/// Adds newer counts. A later event may send `null` for a count it does not repeat; the earlier one
+/// then stays.
+fn merge_usage(usage: &mut Map<String, Json>, newer: &Map<String, Json>) {
+    for (key, value) in newer {
+        if !value.is_null() {
+            usage.insert(key.clone(), value.clone());
+        }
+    }
+}
+
 #[derive(Debug)]
 struct OpenBlock {
     start: Map<String, Json>,
@@ -583,7 +584,7 @@ impl Reader {
                     .and_then(|m| m.get("usage"))
                     .and_then(Json::as_object)
                 {
-                    self.usage.extend(usage.clone());
+                    merge_usage(&mut self.usage, usage);
                     // The prompt is billed from here on, also when the reply is stopped or breaks off.
                     out.push(StreamEvent::Usage(to_usage(&self.usage)));
                 }
@@ -655,7 +656,7 @@ impl Reader {
             }
             Some("message_delta") => {
                 if let Some(usage) = data.get("usage").and_then(Json::as_object) {
-                    self.usage.extend(usage.clone());
+                    merge_usage(&mut self.usage, usage);
                 }
                 if let Some(delta) = data.get("delta").and_then(Json::as_object) {
                     if let Some(reason) = delta.get("stop_reason").and_then(Json::as_str) {
@@ -1011,6 +1012,29 @@ mod tests {
             ]
         );
         assert!(reader.finished);
+    }
+
+    #[test]
+    fn a_null_count_keeps_the_earlier_one() {
+        let mut reader = Reader::default();
+        let mut events = Vec::new();
+        for data in [
+            json!({ "type": "message_start", "message": { "usage": { "input_tokens": 1200, "cache_read_input_tokens": 800, "cache_creation_input_tokens": 300, "output_tokens": 1 } } }),
+            json!({ "type": "message_delta", "delta": { "stop_reason": "end_turn" }, "usage": { "input_tokens": null, "cache_read_input_tokens": null, "cache_creation_input_tokens": null, "output_tokens": 42 } }),
+            json!({ "type": "message_stop" }),
+        ] {
+            events.extend(reader.event(&sse(data)).unwrap());
+        }
+        assert_eq!(
+            events[1],
+            StreamEvent::Usage(Usage {
+                input: 1200,
+                output: 42,
+                cache_read: Some(800),
+                cache_write: Some(300),
+                ..Usage::default()
+            })
+        );
     }
 
     #[test]

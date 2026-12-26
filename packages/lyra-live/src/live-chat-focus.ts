@@ -83,7 +83,13 @@ export class LiveFocusKeeper implements ReactiveController {
     const root = this.host.shadowRoot;
     const find = (selector: string): HTMLElement | null | undefined => root?.querySelector<HTMLElement>(selector);
     if (control.closest('[part="key"]')) return () => find('[data-control="forget"]') ?? find('[data-control="key"]');
-    if (control.closest('.history-list')) return () => [...(root?.querySelectorAll<HTMLElement>('[data-delete]') ?? [])].pop() ?? find('[data-control="history-filter"]');
+    const conversation = control.closest('.history-item');
+    if (conversation) {
+      // The conversation that takes the place of the removed one, else the last one.
+      const deletes = (): HTMLElement[] => [...(root?.querySelectorAll<HTMLElement>('.history-item [data-delete]') ?? [])];
+      const index = deletes().findIndex(button => conversation.contains(button));
+      return () => deletes()[Math.max(0, Math.min(index, deletes().length - 1))] ?? find('[data-control="history-filter"]');
+    }
     if (control.closest('[part~="approval"]')) return () => find('[data-action="approve-tool"]') ?? find('[part~="composer"]');
     if (control.closest('[part~="error"]') || (control.matches('.chips') && !this.choices())) return () => find('[part~="composer"]');
     return undefined;

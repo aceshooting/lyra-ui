@@ -83,7 +83,7 @@ export async function safeTextFetch(url: string, accept: string, o: SafeFetchOpt
     if (o.signal.aborted) throw new OpenDataError(`${host} request was cancelled.`);
     try {
       response = await send(parsed.href, {
-        // A redirect then fails as a non-OK answer; many edge runtimes throw on `error`.
+        // A redirect then fails as a non-OK answer, with status 0 in a browser; many edge runtimes throw on `error`.
         redirect: 'manual',
         credentials: 'omit',
         signal: AbortSignal.any([o.signal, AbortSignal.timeout(o.timeoutMs)]),
@@ -103,7 +103,7 @@ export async function safeTextFetch(url: string, accept: string, o: SafeFetchOpt
   if (!response) throw new OpenDataError(`${host} could not be reached.`);
   if (!response.ok) {
     discard(response);
-    throw new OpenDataError(`${host} answered HTTP ${response.status}.`);
+    throw new OpenDataError(response.status === 0 ? `${host} answered with a redirect.` : `${host} answered HTTP ${response.status}.`);
   }
   return readBounded(response, host, o.maxBytes);
 }

@@ -10,7 +10,7 @@ const MAX_CHEAP_GRADIENT_ELEMENTS = 256;
 
 const LOCAL_FRAGMENT = /^#[^\x00-\x20]+$/;
 const LOCAL_FRAGMENT_URL = /^[ \t\n\r\f]*url[ \t\n\r\f]*\([ \t\n\r\f]*(?:\x27#([^\x27]+)\x27|\x22#([^\x22]+)\x22|#([^ \t\n\r\f)\x27\x22]+))[ \t\n\r\f]*\)[ \t\n\r\f]*$/i;
-const ANY_LOCAL_FRAGMENT_URL = /url[ \t\n\r\f]*\([ \t\n\r\f]*(?:\x27#([^\x27]+)\x27|\x22#([^\x22]+)\x22|#([^ \t\n\r\f)\x27\x22]+))[ \t\n\r\f]*\)/gi;
+const ANY_LOCAL_FRAGMENT_URL = /url[ \t\n\r\f]*\([ \t\n\r\f]*(?:\x27#([^\x27]+)|\x22#([^\x22]+)|#([^ \t\n\r\f()\x27\x22]+))/gi;
 
 const NON_INHERITED_FRAGMENT_ATTRIBUTES = new Set([
   'clip-path',
@@ -123,14 +123,119 @@ export interface SvgNodeRecord {
   readonly children: SvgNodeRecord[];
 }
 
-/** Extract local fragment targets from a CSS block (comments already stripped). */
-export function extractSvgStyleFragmentIds(strippedCss: string): string[] {
+/**
+ * The ids of every `url(#id)` written anywhere in `css`. Comments and strings are searched too: deciding
+ * which text a browser ignores is what a hidden reference would exploit, and a surplus id only adds cost.
+ */
+export function extractSvgStyleFragmentIds(css: string): string[] {
+  const plain = withoutComments(css);
+  return plain === css ? fragmentUrlIds(css) : [...fragmentUrlIds(css), ...fragmentUrlIds(plain)];
+}
+
+/** `css` without its closed comments, which may stand between `url(` and the id. */
+function withoutComments(css: string): string {
+  const parts = css.split('*/');
+  return parts.map((part, index) => {
+    if (index === parts.length - 1) return part;
+    const start = part.indexOf('/*');
+    return start === -1 ? `${part}*/` : part.slice(0, start);
+  }).join('');
+}
+
+function fragmentUrlIds(css: string): string[] {
   const ids: string[] = [];
   ANY_LOCAL_FRAGMENT_URL.lastIndex = 0;
   let match: RegExpExecArray | null;
-  while ((match = ANY_LOCAL_FRAGMENT_URL.exec(strippedCss)) !== null) {
+  while ((match = ANY_LOCAL_FRAGMENT_URL.exec(css)) !== null) {
     const id = match[1] ?? match[2] ?? match[3];
     if (id) ids.push(id);
+    // An unfinished reference must not swallow the next one.
+    ANY_LOCAL_FRAGMENT_URL.lastIndex = match.index + 3;
+  }
+  return ids;
+}
+
+const QUOTED_ARGUMENT = /[ \t\n\r\f]*[\x22\x27]/y;
+const CLOSING_BRACKET: Readonly<Record<string, string>> = { '(': ')', '[': ']', '{': '}' };
+
+function quotedAt(css: string, index: number): boolean {
+  QUOTED_ARGUMENT.lastIndex = index;
+  return QUOTED_ARGUMENT.test(css);
+}
+
+/**
+ * Splits a `style` attribute into declarations as a browser does: strings, comments and `url()` hide the
+ * semicolons inside them. Returns `null` for text whose parts browsers may delimit differently: braces,
+ * unmatched brackets, a semicolon in brackets, or a string broken by a line end.
+ */
+function styleDeclarations(style: string): readonly string[] | null {
+  const declarations: string[] = [];
+  const open: string[] = [];
+  let current = '';
+  let index = 0;
+  while (index < style.length) {
+    const char = style[index]!;
+    if (char === '/' && style[index + 1] === '*') {
+      const end = style.indexOf('*/', index + 2);
+      current += ' ';
+      index = end === -1 ? style.length : end + 2;
+    } else if (char === '"' || char === '\'') {
+      const end = style.indexOf(char, index + 1);
+      const text = style.slice(index, end === -1 ? style.length : end + 1);
+      if (/[\n\r\f]/.test(text)) return null;
+      current += text;
+      index += text.length;
+    } else if (char === '(' && /(?:^|[^\w\u0080-\uffff-])url$/i.test(current.slice(-4)) && !quotedAt(style, index + 1)) {
+      const end = style.indexOf(')', index);
+      if (end === -1) return null;
+      current += style.slice(index, end + 1);
+      index = end + 1;
+    } else {
+      if (char === '{' || char === '}' || (char === ';' && open.length > 0)) return null;
+      if (char === '(' || char === '[') open.push(CLOSING_BRACKET[char]!);
+      else if ((char === ')' || char === ']') && open.pop() !== char) return null;
+      if (char === ';') {
+        declarations.push(current);
+        current = '';
+      } else current += char;
+      index += 1;
+    }
+  }
+  if (open.length > 0) return null;
+  declarations.push(current);
+  return declarations;
+}
+
+/** A value that `presentationValue()` prices as any paint server or marker of the picture. */
+const UNKNOWN_REFERENCE = 'var(--unknown)';
+
+/**
+ * Applies the inline declarations of the inherited properties, where a value that a browser may ignore
+ * replaces nothing, and returns the ids that the other properties refer to.
+ */
+function applyInlineStyle(style: string, inherited: Map<InheritedReference, string>): string[] {
+  const declarations = styleDeclarations(style);
+  if (!declarations) {
+    for (const property of ['fill', 'stroke', 'marker'] as const) inherited.set(property, UNKNOWN_REFERENCE);
+    return extractSvgStyleFragmentIds(style);
+  }
+  const ids: string[] = [];
+  const important = new Set<string>();
+  for (const declaration of declarations) {
+    const colon = declaration.indexOf(':');
+    if (colon <= 0) continue;
+    const property = asciiLower(trimCss(declaration.slice(0, colon)));
+    if (!INHERITED_REFERENCE_SET.has(property)) {
+      ids.push(...extractSvgStyleFragmentIds(declaration));
+      continue;
+    }
+    const raw = trimCss(declaration.slice(colon + 1));
+    const value = trimCss(raw.replace(/![ \t\n\r\f]*important$/i, ''));
+    const wins = value !== raw;
+    if (!value || (!wins && important.has(property))) continue;
+    if (presentationValue(property as InheritedReference, value) === 'keep') continue;
+    if (wins) important.add(property);
+    inherited.set(property as InheritedReference, value);
   }
   return ids;
 }
@@ -140,7 +245,6 @@ export function recordSvgElement(
   localName: string,
   isSvg: boolean,
   attributes: Iterable<SvgAttributeInput>,
-  stripCssComments: (css: string) => string,
 ): SvgNodeRecord {
   const lowered = asciiLower(localName);
   let id: string | null = null;
@@ -167,28 +271,14 @@ export function recordSvgElement(
     if (name === 'points') { points = attr.value; continue; }
     if (name === 'style') { styleAttr = attr.value; continue; }
     if (NON_INHERITED_FRAGMENT_ATTRIBUTES.has(name)) {
-      for (const target of extractSvgStyleFragmentIds(stripCssComments(attr.value))) nonInheritedUrls.push(target);
+      for (const target of extractSvgStyleFragmentIds(attr.value)) nonInheritedUrls.push(target);
       continue;
     }
     if (INHERITED_REFERENCE_SET.has(name)) inherited.set(name as InheritedReference, attr.value);
   }
 
   // Inline style declarations override presentation attributes and may also carry local url(#id) references.
-  if (styleAttr) {
-    const stripped = stripCssComments(styleAttr);
-    for (const declaration of stripped.split(';')) {
-      const colon = declaration.indexOf(':');
-      if (colon <= 0) continue;
-      const property = asciiLower(trimCss(declaration.slice(0, colon)));
-      const value = trimCss(declaration.slice(colon + 1)).replace(/!important\s*$/i, '');
-      if (!property || !value) continue;
-      if (INHERITED_REFERENCE_SET.has(property)) {
-        inherited.set(property as InheritedReference, value);
-      } else {
-        for (const target of extractSvgStyleFragmentIds(value)) nonInheritedUrls.push(target);
-      }
-    }
-  }
+  if (styleAttr) nonInheritedUrls.push(...applyInlineStyle(styleAttr, inherited));
 
   return {
     localName: lowered,

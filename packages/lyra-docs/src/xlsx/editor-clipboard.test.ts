@@ -38,6 +38,14 @@ test('copyTextForCell keeps numbers unformatted, escapes text formulas and hides
   // Hidden formulas expose only their visible display (escaped if leading = or '), never the formula text.
   assert.equal(copyTextForCell(cell({ kind: 'formula', value: null, display: '=secret', editText: '', formulaHidden: true })), '\'=secret');
   assert.equal(copyTextForCell(cell({ kind: 'formula', value: null, display: '42', editText: '', formulaHidden: true })), '42');
+  // Everything a spreadsheet may read as the start of a formula is text for it too.
+  for (const text of ['+cmd|x', '-2+3+cmd|x', '@SUM(1+1)', '\t=1+1', ' =1+1', '\u0000=1', '\uff1d1+1', '\uff0b1', '\uff0d1', '\uff201', '-5']) {
+    assert.equal(copyTextForCell(cell({ value: text, display: text, editText: text })), `'${text}`, JSON.stringify(text));
+    assert.equal(copyTextForCell(cell({ kind: 'formula', value: null, display: text, formulaHidden: true })), `'${text}`, JSON.stringify(text));
+  }
+  assert.equal(copyTextForCell(cell({ kind: 'formula', value: null, display: '-1,234.50', formulaHidden: true, numeric: true })), '-1,234.50');
+  assert.equal(copyTextForCell(cell({ kind: 'formula', value: null, display: '-1+cmd|x', formulaHidden: true, numeric: true })), "'-1+cmd|x");
+  assert.equal(copyTextForCell(cell({ value: '42', display: '42', editText: "'42" })), "'42");
 });
 
 test('sameCellValue compares scalars and structured cell values accurately', () => {

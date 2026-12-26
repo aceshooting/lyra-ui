@@ -89,6 +89,18 @@ function matchesJsonType(value: unknown, expected: string): boolean {
   }
 }
 
+const MAX_COMPILED_PATTERNS = 256;
+const compiledPatterns = new Map<string, RegExp | undefined>();
+
+/** A schema applies its pattern to every item of a list, so a pattern is compiled once. */
+function compiledPattern(source: string): RegExp | undefined {
+  if (compiledPatterns.has(source)) return compiledPatterns.get(source);
+  const compiled = compileSchemaPattern(source);
+  if (compiledPatterns.size >= MAX_COMPILED_PATTERNS) compiledPatterns.clear();
+  compiledPatterns.set(source, compiled);
+  return compiled;
+}
+
 /**
  * Bounded fallback validator for MCP tool schemas that use keywords outside lyra-gen's strict
  * subset (such as `format` or `default`) or leave an object open. Enforces `type`, `const`, `enum`,
@@ -159,7 +171,7 @@ function validateExtendedNode(value: unknown, schema: Record<string, unknown>, p
       if (typeof maxLen === 'number' && Number.isFinite(maxLen) && len > maxLen) return at(`string longer than maxLength ${maxLen}`);
     }
     if (typeof schema['pattern'] === 'string') {
-      const regex = compileSchemaPattern(schema['pattern']);
+      const regex = compiledPattern(schema['pattern']);
       if (regex && !regex.test(value)) return at('string does not match pattern');
     }
   }
@@ -195,7 +207,7 @@ function validateExtendedNode(value: unknown, schema: Record<string, unknown>, p
     const properties = isRecord(schema['properties']) ? schema['properties'] : undefined;
     const additional = schema['additionalProperties'];
     const patterns = isRecord(schema['patternProperties'])
-      ? Object.entries(schema['patternProperties']).map(([source, node]) => ({ regex: compileSchemaPattern(source), node }))
+      ? Object.entries(schema['patternProperties']).map(([source, node]) => ({ regex: compiledPattern(source), node }))
       : [];
     for (const key of keys) {
       if (key === '__proto__' || key === 'constructor' || key === 'prototype') {

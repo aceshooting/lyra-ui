@@ -22,3 +22,4 @@
 - `lr-av-player`: a listener of `lr-render-error` for a refused `src` can set another `src` and call `play()` right away.
 - `lr-video-playlist`: when an `ended` listener removes the playlist, the next video no longer starts.
 - `lr-audio-waveform`: when a listener of `lr-seek-request` replaces `media`, the new clip keeps its position.
+- `lr-archive-viewer`: when a changed `max-bytes` makes the archive fail to load, `searchNext()` and `searchPrevious()` no longer step through the matches of the earlier listing. The query is kept and runs again after a successful load.

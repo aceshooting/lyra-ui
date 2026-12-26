@@ -16,7 +16,7 @@ import { TREE_MAX_RENDER_DEPTH, type LyraTreeNodeData } from './tree-types.js';
 import { collapseTreeWindow, expandTreeWindow } from './tree-window-bulk.js';
 import type { TreeWindow } from './tree-window.js';
 
-export type TreeWindowRowEvent = 'expand' | 'after-expand' | 'collapse' | 'after-collapse';
+export type TreeWindowRowEvent = 'after-expand' | 'after-collapse';
 
 export interface TreeBulkHost {
   readonly element: HTMLElement;
@@ -53,15 +53,9 @@ export interface TreeBulkHost {
   emitTreeEvent(name: string, detail: unknown): void;
 }
 
-/** Emits the lifecycle events of an unmounted windowed row from the tree host. */
+/** Emits the after-event a motion still owed when its row entered the windowed form unmounted. */
 export function emitTreeWindowRowEvent(host: TreeBulkHost, name: TreeWindowRowEvent, item: LyraTreeItem): void {
-  if (name === 'expand') host.emitTreeEvent('lr-expand', { item });
-  else if (name === 'after-expand') host.emitTreeEvent('lr-after-expand', { item });
-  else if (name === 'collapse') host.emitTreeEvent('lr-collapse', { item });
-  else host.emitTreeEvent('lr-after-collapse', { item });
-  if (name === 'expand' || name === 'collapse') {
-    host.emitTreeEvent('lr-node-toggle', { nodeId: item.nodeId, expanded: name === 'expand' });
-  }
+  host.emitTreeEvent(name === 'after-expand' ? 'lr-after-expand' : 'lr-after-collapse', { item });
 }
 
 function emitTreeBulkToggle(host: TreeBulkHost, expanded: boolean, changed: ReadonlySet<string>): void {
@@ -141,14 +135,12 @@ export async function expandAllTreeNodes(host: TreeBulkHost): Promise<void> {
     if (window) {
       expandTreeWindow(
         window,
-        host.dataExpansion,
         changed,
         () =>
           generation === host.bulkExpansionGeneration &&
           host.window === window &&
           host.data === data &&
           host.treeSource === undefined,
-        (name, item) => emitTreeWindowRowEvent(host, name, item),
       );
       if (host.window === window && host.treeSource === undefined) {
         window.invalidate();
@@ -213,7 +205,6 @@ async function collapseWindowedTree(
       host.dataExpansion,
       changed,
       () => host.window === window && host.treeSource === undefined,
-      (name, item) => emitTreeWindowRowEvent(host, name, item),
     );
   } finally {
     host.bulkExpansions -= 1;

@@ -1,5 +1,6 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
 import { LYRA_GEN_DEVTOOLS_STRINGS, type LyraGenDevtoolsStringKey } from './devtools-strings.js';
 import { DevtoolsEventLog, DEVTOOLS_EVENT_CAPACITY, branchIds, catalogRoles, flattenTree, formatJson, inspectableDocument, isSensitiveNode, nodeById, redactJson, sensitivePointers, summarizeDetail, type DevtoolsEventType, type DevtoolsTreeRow } from './devtools-model.js';
@@ -453,7 +454,7 @@ export class LyraGenDevtoolsElement extends LyraElement {
     return html`
       <section>
         <ul role="tree" aria-label=${this.text('genDevtoolsTreeLabel')} @keydown=${this.onTreeKeydown}>
-          ${rows.map(row => this.renderRow(row, row.id === focused))}
+          ${repeat(rows, row => row.id, row => this.renderRow(row, row.id === focused))}
         </ul>
       </section>
       <section>${this.renderSelection()}</section>

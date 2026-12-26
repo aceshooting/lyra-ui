@@ -5,6 +5,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { html as staticHtml } from 'lit/static-html.js';
 import { guard } from 'lit/directives/guard.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { chatMessageTag, copyButtonTag, detailsTag, typingIndicatorTag } from './live-chat-tags.js';
 import type { JsonValue, LiveUsage, LiveUsageSource, LiveWireEvent } from './types.js';
 import type { LyraLiveStringKey } from './localization.js';
@@ -27,6 +28,8 @@ export interface LiveTurnView {
   prompt: string;
   reply: string;
   steps: LiveToolStep[];
+  /** Earlier steps that are no longer listed. */
+  omittedSteps?: number;
   status: 'running' | 'done';
   /** Tool reported by the latest `status` event while the turn runs. */
   tool?: string;
@@ -45,6 +48,8 @@ export interface LiveDataTable {
   caption?: string;
   columns: string[];
   rows: (string | number | boolean | null)[][];
+  /** Set when the result holds more than this table: its size, and the result that exports read in full. */
+  limited?: { rows: number; columns: number; result: JsonValue };
 }
 
 /** Localize a key of `LYRA_LIVE_STRINGS`, filling `{placeholders}` from `values`. */
@@ -67,32 +72,40 @@ export const isConversationId = (value: string): boolean => /^[A-Za-z0-9_-]{8,64
 
 export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-function cell(value: unknown): string | number | boolean | null {
+function cell(value: unknown, maxLength: number): string | number | boolean | null {
   if (value === null || typeof value === 'boolean') return value;
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-  if (typeof value === 'string') return value.slice(0, MAX_CELL);
+  if (typeof value === 'string') return value.length > maxLength ? `${value.slice(0, maxLength)}…` : value;
   return null;
 }
 
 /**
  * Read a tool result as a table: `{ columns, rows }` with string column names and array rows, or an
- * array of flat objects (`exportViewData`-like records). Anything else is not tabular. Bounded to
- * 32 columns and 200 rows; nested values become empty cells.
+ * array of flat objects (`exportViewData`-like records). Anything else is not tabular. Nested values
+ * become empty cells. A table to show is bounded to 32 columns, 200 rows and 500 characters per cell and
+ * says so in `limited`; `complete` reads everything.
  */
-export function tableFromResult(result: JsonValue | undefined, title: string): LiveDataTable | undefined {
+export function tableFromResult(result: JsonValue | undefined, title: string, complete = false): LiveDataTable | undefined {
+  const [maxColumns, maxRows, maxCell] = complete ? [Infinity, Infinity, Infinity] : [MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, MAX_CELL];
+  const table = (columns: string[], records: readonly unknown[], read: (record: unknown, column: number) => unknown): LiveDataTable => {
+    const shown = columns.slice(0, maxColumns);
+    let cut = shown.length < columns.length || records.length > maxRows;
+    const rows = records.slice(0, maxRows).map(record => shown.map((_, i) => {
+      const value = read(record, i);
+      cut ||= typeof value === 'string' && value.length > maxCell;
+      return cell(value, maxCell);
+    }));
+    return { title, columns: shown, rows, ...(cut ? { limited: { rows: records.length, columns: columns.length, result: result as JsonValue } } : {}) };
+  };
   if (isRecord(result) && Array.isArray(result['columns']) && Array.isArray(result['rows'])) {
     const raw = result['columns'];
     if (!raw.length || !raw.every((c): c is string => typeof c === 'string')) return undefined;
-    const columns = raw.slice(0, MAX_TABLE_COLUMNS);
-    const rows = result['rows'].slice(0, MAX_TABLE_ROWS).filter(Array.isArray).map(row => columns.map((_, i) => cell(row[i])));
-    return { title, columns, rows };
+    return table(raw, result['rows'].filter(Array.isArray), (row, i) => (row as unknown[])[i]);
   }
   if (Array.isArray(result) && result.length && result.every(isRecord)) {
     const first = result[0] as Record<string, unknown>;
-    const columns = Object.keys(first).slice(0, MAX_TABLE_COLUMNS);
-    if (!columns.length) return undefined;
-    const rows = result.slice(0, MAX_TABLE_ROWS).map(row => columns.map(column => cell((row as Record<string, unknown>)[column])));
-    return { title, columns, rows };
+    const columns = Object.keys(first);
+    return columns.length ? table(columns, result, (row, i) => (row as Record<string, unknown>)[columns[i]!]) : undefined;
   }
   return undefined;
 }
@@ -108,8 +121,9 @@ export function applyTurnEvent(turn: LiveTurnView, event: LiveWireEvent): LiveTu
     case 'tool': {
       const steps = turn.steps.some(step => step.id === event.id)
         ? turn.steps.map(step => (step.id === event.id ? { ...step, state: event.state } : step))
-        : [...turn.steps, { id: event.id, name: event.name, state: event.state }].slice(-MAX_STEPS);
-      return { ...turn, steps, tool: event.state === 'running' ? event.name : undefined };
+        : [...turn.steps, { id: event.id, name: event.name, state: event.state }];
+      const omitted = Math.max(0, steps.length - MAX_STEPS);
+      return { ...turn, steps: steps.slice(omitted), ...(omitted ? { omittedSteps: (turn.omittedSteps ?? 0) + omitted } : {}), tool: event.state === 'running' ? event.name : undefined };
     }
     default:
       return turn;
@@ -175,6 +189,7 @@ function renderSteps(turn: LiveTurnView, o: TranscriptOptions): TemplateResult |
   const names = formatToolList([...new Set(turn.steps.map(step => o.label(step.name)))], o.locale);
   return staticHtml`<${detailsTag} part="steps" class="steps" appearance="filled" size="s" summary=${o.t('liveToolSteps', { tools: names })} .strings=${o.strings}>
     <ul>
+      ${turn.omittedSteps ? html`<li data-omitted>+${o.formatNumber(turn.omittedSteps)}</li>` : nothing}
       ${turn.steps.map(step => html`<li data-state=${step.state}><span class="step-name">${o.label(step.name)}</span> <span class="step-state">${o.t(STEP_KEYS[step.state])}</span></li>`)}
     </ul>
   </${detailsTag}>`;
@@ -215,5 +230,5 @@ function renderTurn(turn: LiveTurnView, o: TranscriptOptions): TemplateResult {
 /** The transcript: one user and one assistant message per turn, in order. Only a changed turn is rendered again. */
 export function renderTranscript(o: TranscriptOptions): TemplateResult {
   const strings = TURN_KEYS.map(key => o.t(key)).join('\n');
-  return html`${o.turns.map(turn => guard([turn, strings, o.strings, o.showUsage, o.toolLabel, o.locale], () => renderTurn(turn, o)))}`;
+  return html`${repeat(o.turns, turn => turn.id, turn => guard([turn, strings, o.strings, o.showUsage, o.toolLabel, o.locale], () => renderTurn(turn, o)))}`;
 }

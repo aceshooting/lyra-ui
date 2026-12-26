@@ -190,9 +190,10 @@ test('server abort, direct tool approval validation, keepalive, malformed histor
     signal: candidateAbort.signal,
   });
   const candidateReader = readStream(await hCandidate.handler(candidateReq));
-  await candidateReader.until('dashboard-candidate');
+  const { turnId: abortedTurn, callId: abortedCall } = await candidateReader.until('dashboard-candidate');
   candidateAbort.abort();
-  await candidateReader.rest();
+  assert.equal((await candidateReader.rest()).some(event => event['type'] === 'dashboard'), false);
+  assert.equal((await hCandidate.handler(post('/dashboard-result', { turnId: abortedTurn, callId: abortedCall, ok: false }))).status, 404, 'no verdict is awaited any more');
 
   // Direct /tools route: throwing validator is caught by admitToolInput and returns tool error; false predicate skips approval.
   const throwingValidator = defineTool({

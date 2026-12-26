@@ -66,10 +66,8 @@ for (const recovery of ['strict', 'isolate'] as const) {
       const view = viewOf(child);
       const fresh = validateCanonicalView(view, catalog, { recovery });
       const found = new Set([...fresh.diagnostics, ...(fresh.ok ? (fresh as { isolated?: { diagnostics?: { code: string }[] }[] }).isolated ?? [] : []).flatMap(entry => entry.diagnostics ?? [])].map(item => item.code));
-      if (recovery === 'strict') {
-        assert.equal(fresh.ok, false, name);
-        for (const code of expected) if (!found.has(code)) missed.push(`${name}: ${[...found].join()}`);
-      }
+      if (recovery === 'strict') assert.equal(fresh.ok, false, name);
+      for (const code of expected) if (!found.has(code)) missed.push(`${name}: ${[...found].join()}`);
       for (let pass = 0; pass < 2; pass += 1) assert.equal(plain(validateCanonicalView(view, catalog, { recovery }, view, cache)), plain(fresh), `${name}, pass ${pass}`);
     }
     assert.deepEqual(missed, []);

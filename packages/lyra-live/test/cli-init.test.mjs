@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -186,6 +186,13 @@ test('the JSON-file history store is bounded, atomic and safe against hostile id
   assert.deepEqual((await store.list({ limit: 10, offset: 0, mode: 'byok' })).map(s => s.conversationId), ['conversation-b']);
   assert.deepEqual((await store.list({ limit: 1, offset: 1 })).map(s => s.conversationId), ['conversation-b']);
   assert.deepEqual(JSON.parse(await store.export('conversation-c')).map(r => r.id), ['record-conversation-c-5']);
+  await store.append({ ...record('conversation-c', 6), costUsd: Number.MAX_VALUE });
+  await store.append({ ...record('conversation-c', 7), costUsd: Number.MAX_VALUE });
+  assert.equal('costUsd' in (await store.list({ limit: 1, offset: 0 }))[0], false, 'a sum JSON cannot hold is left out');
+  if (process.platform !== 'win32') {
+    assert.equal((await stat(directory)).mode & 0o777, 0o700);
+    assert.equal((await stat(join(directory, 'conversation-c.json'))).mode & 0o777, 0o600);
+  }
   await store.delete('conversation-c');
   assert.deepEqual(await store.read('conversation-c'), []);
   assert.deepEqual((await readdir(directory)).sort(), ['conversation-b.json'], 'no temporary files are left behind');

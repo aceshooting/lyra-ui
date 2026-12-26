@@ -197,6 +197,8 @@ test('listModels follows pages, keeps generateContent models and reports thinkin
   assert.equal(captured[0]?.init.method, 'GET');
   assert.deepEqual(headerNames(captured), ['content-type', 'x-goog-api-key']);
   assert.deepEqual(models, [{ id: 'model-a', label: 'Model A', efforts: ['low', 'high'] }, { id: 'model-b', label: 'model-b' }]);
+  const badKey = { error: { code: 400, status: 'INVALID_ARGUMENT', details: [{ reason: 'API_KEY_INVALID' }] } };
+  assert.equal((await failure(async () => connector(() => new Response(JSON.stringify(badKey), { status: 400 })).listModels?.(new AbortController().signal))).code, 'provider-auth');
   assert.equal((await failure(async () => connector(() => new Response('x', { status: 403 })).listModels?.(new AbortController().signal))).code, 'provider-auth');
 });
 

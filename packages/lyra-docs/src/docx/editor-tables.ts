@@ -33,6 +33,9 @@ export class EditorTables {
   @toolState private columns = '2';
   @toolState dialogOpen = false;
   private insertIntent: ReturnType<typeof captureTableToolIntent> = null;
+  /** The intent of the last edit. A double click or a second Enter must not use it again. */
+  private spentInsertIntent: ReturnType<typeof captureTableToolIntent> = null;
+  private insertEditRunning = false;
   private dialogGeneration = 0;
   private labels: { session: DocxSession; row: string; column: string } | null = null;
   @toolState private formattingOpen = false;
@@ -96,7 +99,7 @@ export class EditorTables {
   }
 
   private prepareInsertIntent(): void {
-    if (this.dialogOpen) return;
+    if (this.dialogOpen || (this.insertEditRunning && this.insertIntent)) return;
     this.doc.releaseToolbarSelection();
     this.releaseInsertIntent();
     this.insertIntent = captureTableToolIntent(this.doc.session);
@@ -137,7 +140,11 @@ export class EditorTables {
   private async runTableEdit(action: DocxTableAction, fromDialog = false): Promise<void> {
     const session = this.doc.session, sequence = this.doc.sourceReadSequence, generation = this.dialogGeneration;
     const intent = this.insertIntent;
+    if (intent && intent === this.spentInsertIntent) return;
+    this.spentInsertIntent = intent;
+    this.insertEditRunning = true;
     const result = intent ? await settleCommand(() => intent.execute(session, action)) : refused<DocxRevision>('stale-selection');
+    if (this.spentInsertIntent === intent) this.insertEditRunning = false;
     if (!this.doc.commandOwnerCurrent(session, sequence) || this.insertIntent !== intent || generation !== this.dialogGeneration) return;
     this.doc.syncSession();
     if (!this.doc.commandOwnerCurrent(session, sequence) || this.insertIntent !== intent || generation !== this.dialogGeneration) return;

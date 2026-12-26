@@ -101,7 +101,8 @@ export async function guardedFetch(
     let code = statusCode(response.status);
     if (refine) code = await refine(response, code).catch(() => code);
     void response.body?.cancel().catch(() => undefined);
-    throw new LiveProviderError(code, response.status);
+    // A browser answers a refused redirect with status 0, which says nothing.
+    throw new LiveProviderError(code, response.status || undefined);
   }
   return response;
 }

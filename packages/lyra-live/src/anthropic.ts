@@ -258,6 +258,11 @@ function applyDelta(block: OpenBlock, delta: JsonObject, budget: { chars: number
   return undefined;
 }
 
+/** Add newer counts. A later event may send `null` for a count it does not repeat; the earlier one then stays. */
+function mergeUsage(usage: JsonObject, newer: JsonObject): void {
+  for (const [key, value] of Object.entries(newer)) if (value !== null) usage[key] = value;
+}
+
 async function* readEvents(
   body: ReadableStream<Uint8Array>,
   signal: AbortSignal,
@@ -282,7 +287,7 @@ async function* readEvents(
     switch (data['type']) {
       case 'message_start':
         if (isObject(data['message']) && isObject(data['message']['usage'])) {
-          Object.assign(usage, data['message']['usage']);
+          mergeUsage(usage, data['message']['usage']);
           // The prompt is billed from here on, also when the reply is stopped or breaks off.
           yield { type: 'usage', usage: toUsage(usage) };
         }
@@ -317,7 +322,7 @@ async function* readEvents(
         break;
       }
       case 'message_delta':
-        if (isObject(data['usage'])) Object.assign(usage, data['usage']);
+        if (isObject(data['usage'])) mergeUsage(usage, data['usage']);
         if (isObject(data['delta']) && typeof data['delta']['stop_reason'] === 'string') {
           const wire = data['delta']['stop_reason'];
           stop = Object.hasOwn(STOP_REASONS, wire) ? STOP_REASONS[wire]! : 'other';

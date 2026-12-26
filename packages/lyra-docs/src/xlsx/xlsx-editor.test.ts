@@ -166,6 +166,13 @@ function makeCellsHarness(session: XlsxSession, options: {
   };
 }
 
+/** The reason one step gives, without one an earlier step left. */
+function reasonOf(cells: EditorCells, run: () => void): string | null {
+  cells.editError = null;
+  run();
+  return cells.editError;
+}
+
 function clipboardEvent(type: 'copy' | 'cut' | 'paste', initial: Record<string, string> = {}, path: unknown[] = []) {
   const store = new Map<string, string>(Object.entries(initial));
   let prevented = false;
@@ -263,13 +270,11 @@ test('EditorCells covers clipboard copy/cut/paste, internal formula paste, HTML 
 
   // HTML table paste exceeding XLSX_LIMITS.edits refuses with resource-limit.
   const hugeHtmlPaste = clipboardEvent('paste', { 'text/plain': '', 'text/html': 'TOO_MANY' }, [h.grid]);
-  priv.onClipboardEvent(hugeHtmlPaste);
-  assert.ok(h.refusals.includes('resource-limit'));
+  assert.equal(reasonOf(h.cells, () => priv.onClipboardEvent(hugeHtmlPaste)), 'refused:resource-limit');
 
   // Plain TSV paste exceeding XLSX_LIMITS.edits refuses with resource-limit.
   const hugeTsv = Array.from({ length: XLSX_LIMITS.edits + 2 }, () => '1').join('\n');
-  priv.onClipboardEvent(clipboardEvent('paste', { 'text/plain': hugeTsv }, [h.grid]));
-  assert.ok(h.refusals.includes('resource-limit'));
+  assert.equal(reasonOf(h.cells, () => priv.onClipboardEvent(clipboardEvent('paste', { 'text/plain': hugeTsv }, [h.grid]))), 'refused:resource-limit');
 
   // Cut event copies and clears selected cell.
   h.cells.selectRange({ sheet: 0, startRow: 0, startColumn: 0, endRow: 0, endColumn: 0 });
@@ -283,19 +288,18 @@ test('EditorCells covers clipboard copy/cut/paste, internal formula paste, HTML 
   // Cut and paste on read-only editor refuse with read-only.
   h.element.readonly = true;
   const roCut = clipboardEvent('cut', {}, [h.grid]);
-  priv.onClipboardEvent(roCut);
+  assert.equal(reasonOf(h.cells, () => priv.onClipboardEvent(roCut)), 'refused:read-only');
   assert.equal(roCut.defaultPrevented, true);
-  assert.ok(h.refusals.includes('read-only'));
   const roPaste = clipboardEvent('paste', { 'text/plain': '9' }, [h.grid]);
-  priv.onClipboardEvent(roPaste);
+  assert.equal(reasonOf(h.cells, () => priv.onClipboardEvent(roPaste)), 'refused:read-only');
   assert.equal(roPaste.defaultPrevented, true);
   h.element.readonly = false;
 
   // Oversized selection on copy and pasteEntries returns resource-limit / null (> XLSX_LIMITS.edits = 10,000 cells).
   priv.range = { sheet: 0, startRow: 0, startColumn: 0, endRow: 499, endColumn: 25 };
   const hugeCopy = clipboardEvent('copy', {}, [h.grid]);
-  priv.onClipboardEvent(hugeCopy);
-  assert.equal(hugeCopy.defaultPrevented, true);
+  assert.equal(reasonOf(h.cells, () => priv.onClipboardEvent(hugeCopy)), 'refused:resource-limit');
+  assert.deepEqual([hugeCopy.defaultPrevented, hugeCopy.store.size], [true, 0]);
   assert.equal(priv.pasteEntries(h.cells.view!, [['x']]), null);
   priv.range = null;
 
@@ -358,16 +362,32 @@ test('EditorCells covers clipboard copy/cut/paste, internal formula paste, HTML 
     selectionEnd: 2,
     setRangeText(insert: string) { fieldValue += insert; },
   };
+  const typed = () => (h.cells as unknown as { draft: { text: string } | null }).draft?.text ?? null;
+  const cellB1 = () => { const read = session.readCells({ sheet: 0, startRow: 0, startColumn: 1, endRow: 0, endColumn: 1 }); assert.ok(read.ok); return read.value.cells[0]?.value ?? null; };
   handlers.onFormulaInput({ currentTarget: fieldTarget } as unknown as Event);
+  assert.equal(typed(), '99');
   handlers.onFormulaKeyDown({ key: 'Enter', altKey: true, shiftKey: false, ctrlKey: false, metaKey: false, defaultPrevented: false, isComposing: false, keyCode: 0, currentTarget: fieldTarget, preventDefault() {} } as unknown as KeyboardEvent);
+  assert.equal(typed(), '99\n', 'Alt+Enter adds a line');
   handlers.onFormulaKeyDown({ key: 'Escape', altKey: false, shiftKey: false, ctrlKey: false, metaKey: false, defaultPrevented: false, isComposing: false, keyCode: 0, currentTarget: fieldTarget, preventDefault() {} } as unknown as KeyboardEvent);
+  assert.deepEqual([typed(), cellB1()], [null, null], 'Escape drops the text');
+  await flush();
+  fieldValue = '98';
   handlers.onFormulaInput({ currentTarget: fieldTarget } as unknown as Event);
   handlers.onFormulaBlur();
+  assert.deepEqual([typed(), cellB1(), h.edited.at(-1)?.source], [null, 98, 'formula-bar'], 'leaving the field applies the text');
   handlers.onGridFocus({ isTrusted: true, composedPath: () => [{ getAttribute: (n: string) => (n === 'role' ? 'gridcell' : n === 'aria-colindex' ? '2' : null), closest: () => ({ getAttribute: () => '2' }) }] } as unknown as FocusEvent);
+  assert.deepEqual(h.cells.active, { row: 0, column: 0 });
+  const rowRange = () => { const { startRow, endRow, startColumn, endColumn } = (priv.range ?? {}) as Record<string, number>; return [startRow, endRow, startColumn, endColumn! > 2]; };
   handlers.onRangeChange(new CustomEvent('lr-cell-range-change', { detail: { range: { anchor: { rowKey: 0, columnId: 'row' }, focus: { rowKey: 0, columnId: 'row' } } } }));
-  handlers.onCellClick(new CustomEvent('lr-cell-click', { detail: { columnId: 'row', rowKey: 0 } }));
-  handlers.onGridEditRequest(new CustomEvent('lr-cell-edit-request', { cancelable: true, detail: { source: 'editor', changes: [{ row: { row: 0 }, columnId: 'c1', value: '55' }] } }));
+  assert.deepEqual(rowRange(), [0, 0, 0, true], 'a range that starts at a row number takes the whole row');
+  priv.range = null;
+  handlers.onCellClick(new CustomEvent('lr-cell-click', { detail: { columnId: 'row', rowKey: 1 } }));
   await flush();
+  await flush();
+  assert.deepEqual(rowRange(), [1, 1, 0, true], 'a row number selects its row');
+  const request = new CustomEvent('lr-cell-edit-request', { cancelable: true, detail: { source: 'editor', changes: [{ row: { row: 0 }, columnId: 'c1', value: '55' }] } });
+  handlers.onGridEditRequest(request);
+  assert.deepEqual([request.defaultPrevented, cellB1(), h.edited.at(-1)?.source], [true, 55, 'editor']);
   assert.equal(columnOf('row'), -1);
   assert.equal(columnOf('c2'), 2);
   assert.deepEqual(requestedFileTools('open download'), ['open', 'download']);
@@ -505,15 +525,32 @@ test('LyraXlsxEditor covers limitConverter, detached Uint8Array open, close focu
   };
   assert.ok(extras.text('xlsxEditorEmpty').length > 0);
   assert.ok(extras.refusalText('read-only').length > 0);
-  extras.onClipboardEvent(clipboardEvent('copy'));
-  extras.onKeyDown({ defaultPrevented: false, isComposing: true, keyCode: 229, key: 'a', altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, preventDefault() {}, composedPath: () => [] } as unknown as KeyboardEvent);
-  extras.onKeyDown({ defaultPrevented: false, isComposing: false, keyCode: 0, key: 'F10', altKey: true, ctrlKey: false, metaKey: false, shiftKey: false, preventDefault() {}, composedPath: () => [] } as unknown as KeyboardEvent);
+  const forwarded: unknown[] = [], copyEvent = clipboardEvent('copy');
+  priv.cells = { view: null, show: async () => {}, onClipboardEvent: (event: unknown) => { forwarded.push(event); } } as never;
+  extras.onClipboardEvent(copyEvent);
+  assert.equal(forwarded.length === 1 && forwarded[0] === copyEvent, true);
+  priv.cells = null;
+  const press = (key: string, more: Partial<KeyboardEvent> = {}): boolean => {
+    let prevented = false;
+    extras.onKeyDown({ defaultPrevented: false, isComposing: false, keyCode: 0, key, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, preventDefault() { prevented = true; }, composedPath: () => [], ...more } as unknown as KeyboardEvent);
+    return prevented;
+  };
+  openDisabled = false;
   priv.confirming = true;
-  extras.onKeyDown({ defaultPrevented: false, isComposing: false, keyCode: 0, key: 'Escape', altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, preventDefault() {}, composedPath: () => [] } as unknown as KeyboardEvent);
-  extras.onFilePicked({ currentTarget: { files: [], value: 'x.xlsx' } } as unknown as Event);
+  assert.deepEqual([press('Escape', { isComposing: true, keyCode: 229 }), priv.confirming], [false, true], 'Escape ends a composition, not the question');
+  focused.length = 0;
+  assert.deepEqual([press('F10', { altKey: true }), focused], [true, ['open']]);
+  assert.deepEqual([press('Escape'), priv.confirming], [true, false]);
+  await flush();
+  const picked = { files: [], value: 'x.xlsx' };
+  extras.onFilePicked({ currentTarget: picked } as unknown as Event);
+  assert.equal(picked.value, '', 'the same file can be picked again');
+  focused.length = 0;
   extras.runTool('open');
+  assert.deepEqual(focused, ['picker']);
   // Inner control event propagation stops at renderRoot listener when armed.
   const rootListeners = new Map<string, (e: Event) => void>();
+  const bound: string[] = [];
   const mockRoot = {
     querySelector: (sel: string) => (sel === '[part="base"]' ? baseEl : null),
     querySelectorAll: () => [],
@@ -522,7 +559,11 @@ test('LyraXlsxEditor covers limitConverter, detached Uint8Array open, close focu
   };
   Object.defineProperty(editor, 'renderRoot', { value: mockRoot, configurable: true });
   Object.defineProperty(editor, 'ownerDocument', {
-    value: { activeElement: null, defaultView: { addEventListener() {}, removeEventListener() {} } },
+    value: { activeElement: null, defaultView: {
+      // Every element also listens for the page being left.
+      addEventListener: (type: string) => { if (type !== 'pagehide') bound.push(type); },
+      removeEventListener: (type: string) => { if (type === 'pagehide') return; const at = bound.indexOf(type); assert.ok(at >= 0); bound.splice(at, 1); },
+    } },
     configurable: true,
   });
   Object.defineProperty(editor, 'addEventListener', { value: () => {}, configurable: true });
@@ -532,16 +573,18 @@ test('LyraXlsxEditor covers limitConverter, detached Uint8Array open, close focu
   let stopped = false;
   rootListeners.get('lr-input')?.({ stopPropagation() { stopped = true; } } as unknown as Event);
   assert.equal(stopped, true);
-  // Second connectedCallback removes prior boundView clipboard listeners before re-binding (line 181).
+  assert.deepEqual(bound, ['copy', 'cut', 'paste']);
+  // A second connection replaces the clipboard listeners; one without a window only removes them.
   extras.connectedCallback();
-  // connectedCallback with undefined defaultView sets boundView to null (line 183).
+  assert.deepEqual(bound, ['copy', 'cut', 'paste']);
   Object.defineProperty(editor, 'ownerDocument', { value: { activeElement: null, defaultView: undefined }, configurable: true });
   extras.connectedCallback();
+  assert.deepEqual(bound, []);
   extras.disconnectedCallback();
   await flush();
 
-  // open(file) rejects a File whose arrayBuffer grows past limits.bytes (line 320),
-  // and handles non-string file.name without throwing (line 321).
+  // open(file) rejects a File whose arrayBuffer grows past limits.bytes,
+  // and handles non-string file.name without throwing.
   const editorFile = new LyraXlsxEditor();
   Object.defineProperty(editorFile, 'isConnected', { value: true, writable: true, configurable: true });
   Object.defineProperty(editorFile, 'ownerDocument', { value: { activeElement: null }, configurable: true });
@@ -603,14 +646,16 @@ test('EditorCells covers edge guards across applied, commitChanges, propose, sel
     onGridEditInvalid(event: CustomEvent<{ rejected: readonly { message: string }[] }>): void;
   };
 
-  // applied(undefined) returns not-ready (line 111).
+  const reason = (run: () => void) => reasonOf(h.cells, run);
+
+  // applied(undefined) returns not-ready.
   assert.deepEqual(h.cells.applied(undefined), { ok: false, code: 'not-ready', index: null });
 
-  // propose with > XLSX_LIMITS.edits refuses resource-limit (line 148).
+  // propose with > XLSX_LIMITS.edits refuses resource-limit.
   const tooManyTexts = Array.from({ length: XLSX_LIMITS.edits + 1 }, () => ({ row: 0, column: 0, text: '1' }));
-  assert.equal(priv.propose('editor', tooManyTexts), false);
+  assert.equal(reason(() => assert.equal(priv.propose('editor', tooManyTexts), false)), 'refused:resource-limit');
 
-  // onFormulaKeyDown Alt+Enter with null selectionStart/selectionEnd defaults to value.length (line 214 x2).
+  // onFormulaKeyDown Alt+Enter with null selectionStart/selectionEnd defaults to value.length.
   let val = 'ab';
   priv.onFormulaKeyDown({
     key: 'Enter', altKey: true, shiftKey: false, ctrlKey: false, metaKey: false,
@@ -626,39 +671,49 @@ test('EditorCells covers edge guards across applied, commitChanges, propose, sel
   } as unknown as KeyboardEvent);
   assert.equal(val, 'ab\n');
 
-  // rem getter with defaultView === null falls back to 16 (line 227).
+  // rem getter with defaultView === null falls back to 16.
   const origDefaultView = h.element.ownerDocument.defaultView;
   Object.defineProperty(h.element.ownerDocument, 'defaultView', { value: null, configurable: true });
   assert.equal(priv.rem, 16);
   Object.defineProperty(h.element.ownerDocument, 'defaultView', { value: origDefaultView, configurable: true });
 
-  // Two rapid row-heading clicks exercise cancelClick() with an active clickTimer (line 348).
+  // Of two rapid row-number clicks only the second selects its row.
+  const ownerView = h.element.ownerDocument.defaultView!, clearTimer = ownerView.clearTimeout;
+  let cleared = 0;
+  ownerView.clearTimeout = id => { cleared++; clearTimer(id); };
   priv.onCellClick(new CustomEvent('lr-cell-click', { detail: { columnId: 'row', rowKey: 0 } }));
-  priv.onCellClick(new CustomEvent('lr-cell-click', { detail: { columnId: 'row', rowKey: 0 } }));
+  priv.onCellClick(new CustomEvent('lr-cell-click', { detail: { columnId: 'row', rowKey: 1 } }));
   await flush();
+  await flush();
+  ownerView.clearTimeout = clearTimer;
+  assert.deepEqual([cleared, (priv.range as { startRow: number }).startRow], [1, 1]);
+  priv.range = null;
 
-  // onGridEditInvalid with empty rejected array defaults reason to '' (line 394).
+  // onGridEditInvalid with empty rejected array defaults reason to ''.
   priv.onGridEditInvalid(new CustomEvent('lr-cell-edit-invalid', { detail: { rejected: [] } }));
   assert.equal(h.cells.editError, '');
 
-  // applyBatch guards: !canEditSheet (line 413), > XLSX_LIMITS.edits (line 414), invalid entry.text (line 424).
+  // applyBatch guards: a read-only sheet, too many entries, an entry that is no formula.
   const rev = session.snapshot().revision!;
   h.element.readonly = true;
-  priv.applyBatch('paste', session, h.cells.view!, rev, [{ row: 0, column: 0, text: '1' }]);
+  assert.equal(reason(() => priv.applyBatch('paste', session, h.cells.view!, rev, [{ row: 0, column: 0, text: '1' }])), 'refused:read-only');
   h.element.readonly = false;
-  priv.applyBatch('paste', session, h.cells.view!, rev, tooManyTexts);
-  priv.applyBatch('paste', session, h.cells.view!, rev, [{ row: 0, column: 0, text: '=SUM(' }]);
+  assert.equal(reason(() => priv.applyBatch('paste', session, h.cells.view!, rev, tooManyTexts)), 'refused:resource-limit');
+  const badFormula = session.interpretInput({ sheet: 0, row: 0, column: 0 }, '=SUM(');
+  assert.ok(!badFormula.ok);
+  assert.equal(reason(() => priv.applyBatch('paste', session, h.cells.view!, rev, [{ row: 0, column: 0, text: '=SUM(' }])), `refused:${badFormula.code}`);
 
-  // clearPositions with > XLSX_LIMITS.edits refuses resource-limit (line 454).
-  priv.clearPositions('clear', session, h.cells.view!, rev, Array.from({ length: 200 }, (_, i) => i), Array.from({ length: 51 }, (_, i) => i));
+  // clearPositions with > XLSX_LIMITS.edits refuses resource-limit.
+  assert.equal(reason(() => priv.clearPositions('clear', session, h.cells.view!, rev, Array.from({ length: 200 }, (_, i) => i), Array.from({ length: 51 }, (_, i) => i))), 'refused:resource-limit');
+  assert.deepEqual([h.edited, session.snapshot().revision], [[], rev], 'no refused step changes a cell');
 
-  // buildCopyData on hidden formula cell pushes undefined into valueRow (line 472).
+  // buildCopyData on hidden formula cell pushes undefined into valueRow.
   h.cells.showSheet(1, false);
   const hiddenCopy = priv.buildCopyData(h.cells.view!, [0], [1]);
   assert.deepEqual(hiddenCopy.values, [[undefined]]);
   h.cells.showSheet(0, false);
 
-  // pasteEntries: multi-row past end of visible rows breaks cleanly (line 502); multi-row exceeding XLSX_LIMITS.edits returns null (line 507).
+  // pasteEntries: multi-row past end of visible rows breaks cleanly; multi-row exceeding XLSX_LIMITS.edits returns null.
   const rowCount = h.cells.view!.rows.length;
   h.cells.active = { row: rowCount - 1, column: 0 };
   const clipped = priv.pasteEntries(h.cells.view!, [['a'], ['b'], ['c']]) as unknown[];
@@ -667,7 +722,7 @@ test('EditorCells covers edge guards across applied, commitChanges, propose, sel
   const hugeMatrix = Array.from({ length: 400 }, () => Array.from({ length: 26 }, () => '1'));
   assert.equal(priv.pasteEntries(h.cells.view!, hugeMatrix), null);
 
-  // ownsClipboard: defaultPrevented / editingCell (line 516), active text selection on copy (line 523).
+  // ownsClipboard: defaultPrevented / editingCell, active text selection on copy.
   const preventedCopy = clipboardEvent('copy', {}, [h.grid]);
   preventedCopy.preventDefault();
   assert.equal(priv.ownsClipboard(preventedCopy), false);
@@ -679,15 +734,16 @@ test('EditorCells covers edge guards across applied, commitChanges, propose, sel
   assert.equal(priv.ownsClipboard(clipboardEvent('copy', {}, [h.grid])), false);
   h.element.ownerDocument.getSelection = origGetSel;
 
-  // onClipboardEvent: unowned or missing clipboardData returns early (line 530).
-  priv.onClipboardEvent({ type: 'copy', defaultPrevented: false, composedPath: () => [h.grid], clipboardData: null } as unknown as ClipboardEvent);
+  // onClipboardEvent without clipboard data leaves the event to the browser.
+  let takenOver = 0;
+  priv.onClipboardEvent({ type: 'copy', defaultPrevented: false, preventDefault() { takenOver++; }, composedPath: () => [h.grid], clipboardData: null } as unknown as ClipboardEvent);
+  assert.deepEqual([takenOver, priv.clipboard], [0, null]);
 
-  // onClipboardEvent: single-cell internal paste (line 540), plain text paste (line 547), and HTML paste (line 556)
+  // onClipboardEvent: single-cell internal paste, plain text paste, and HTML paste
   // onto an oversized range (> XLSX_LIMITS.edits) refuse resource-limit.
   priv.clipboard = { tsv: '1', values: [[1]], texts: [['1']] };
   priv.range = { sheet: 0, startRow: 0, startColumn: 0, endRow: 499, endColumn: 25 };
-  priv.onClipboardEvent(clipboardEvent('paste', { 'text/plain': '1' }, [h.grid]));
-  priv.onClipboardEvent(clipboardEvent('paste', { 'text/plain': '9' }, [h.grid]));
+  for (const text of ['1', '9']) assert.equal(reason(() => priv.onClipboardEvent(clipboardEvent('paste', { 'text/plain': text }, [h.grid]))), 'refused:resource-limit');
   const oneCellHtml = clipboardEvent('paste', { 'text/plain': '', 'text/html': 'ONE_CELL' }, [h.grid]);
   const origParser = h.element.ownerDocument.defaultView!.DOMParser;
   (h.element.ownerDocument.defaultView as unknown as { DOMParser: unknown }).DOMParser = class {
@@ -698,47 +754,57 @@ test('EditorCells covers edge guards across applied, commitChanges, propose, sel
       return { querySelector: () => table };
     }
   };
-  priv.onClipboardEvent(oneCellHtml);
+  assert.equal(reason(() => priv.onClipboardEvent(oneCellHtml)), 'refused:resource-limit');
   (h.element.ownerDocument.defaultView as unknown as { DOMParser: unknown }).DOMParser = origParser;
 
-  // onGridActivate: Ctrl+C on oversized range refuses resource-limit (line 600);
-  // Ctrl+X and Delete on readOnly refuse read-only (lines 597, 621);
-  // Ctrl+C, Delete, and plain key on row header (column < 0) without range return early (lines 591 x2, 616 x2, 627);
-  // typing on readOnly editor while session itself is editable hits shown.refusal ?? 'read-only' (line 632).
+  // onGridActivate: Ctrl+C on oversized range refuses resource-limit;
+  // Ctrl+X and Delete on readOnly refuse read-only;
+  // Ctrl+C, Delete, and plain key on row header (column < 0) without range are left alone;
+  // typing on readOnly editor while session itself is editable refuses read-only.
   const targetAt = (r: number, colIndex: number) => ({
     getAttribute: (name: string) => (name === 'role' ? 'gridcell' : name === 'aria-colindex' ? String(colIndex) : null),
     closest: (sel: string) => (sel === '[role="row"]' ? { getAttribute: (n: string) => (n === 'aria-rowindex' ? String(r + 2) : null) } : null),
   });
+  let keysTaken = 0;
   const mkKey = (key: string, mods: Partial<KeyboardEvent> = {}, target = targetAt(0, 2)) => ({
     type: 'keydown', key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false,
     isComposing: false, keyCode: 0, defaultPrevented: false,
-    preventDefault() {}, stopPropagation() {}, composedPath: () => [target, h.grid], ...mods,
+    preventDefault() { keysTaken++; }, stopPropagation() {}, composedPath: () => [target, h.grid], ...mods,
   }) as unknown as KeyboardEvent;
 
-  priv.onGridActivate(mkKey('c', { ctrlKey: true }));
+  assert.equal(reason(() => priv.onGridActivate(mkKey('c', { ctrlKey: true }))), 'refused:resource-limit');
   priv.range = null;
   // Row header has aria-colindex="1" -> column === -1.
-  priv.onGridActivate(mkKey('c', { ctrlKey: true }, targetAt(0, 1)));
-  priv.onGridActivate(mkKey('Delete', {}, targetAt(0, 1)));
-  priv.onGridActivate(mkKey('a', {}, targetAt(0, 1)));
+  keysTaken = 0;
+  assert.equal(reason(() => {
+    priv.onGridActivate(mkKey('c', { ctrlKey: true }, targetAt(0, 1)));
+    priv.onGridActivate(mkKey('Delete', {}, targetAt(0, 1)));
+    priv.onGridActivate(mkKey('a', {}, targetAt(0, 1)));
+  }), null);
+  assert.equal(keysTaken, 0);
   h.element.readonly = true;
-  priv.onGridActivate(mkKey('x', { ctrlKey: true }));
-  priv.onGridActivate(mkKey('Delete'));
-  // Override editable() false with refusal null to exercise `shown.refusal ?? 'read-only'` (line 632).
+  assert.equal(reason(() => priv.onGridActivate(mkKey('x', { ctrlKey: true }))), 'refused:read-only');
+  assert.equal(reason(() => priv.onGridActivate(mkKey('Delete'))), 'refused:read-only');
+  // A cell that is not editable for no stated reason is read-only.
   const origEditable = h.cells.view!.editable.bind(h.cells.view!);
   h.cells.view!.editable = () => false;
-  priv.onGridActivate(mkKey('a'));
+  assert.equal(reason(() => priv.onGridActivate(mkKey('a'))), 'refused:read-only');
   h.cells.view!.editable = origEditable;
   h.element.readonly = false;
 
-  // Empty selectedPositions on copy (line 568) and Ctrl+C (line 599).
+  // A selection without visible cells copies nothing.
+  await flush();
+  h.announced.length = 0;
+  const held = priv.clipboard, emptyCopy = clipboardEvent('copy', {}, [h.grid]);
   const origSelected = h.cells.view!.selectedPositions.bind(h.cells.view!);
   h.cells.view!.selectedPositions = () => ({ rows: [], columns: [] });
-  priv.onClipboardEvent(clipboardEvent('copy', {}, [h.grid]));
+  priv.onClipboardEvent(emptyCopy);
   priv.onGridActivate(mkKey('c', { ctrlKey: true }));
   h.cells.view!.selectedPositions = origSelected;
+  await flush();
+  assert.deepEqual([emptyCopy.defaultPrevented, emptyCopy.store.size, priv.clipboard === held, h.announced], [false, 0, true, []]);
 
-  // selectRange: settle() disconnects element (line 295) or view has negative endRow position (line 303).
+  // selectRange: settle() disconnects element or view has negative endRow position.
   h.grid.stopEditing = () => { h.element.isConnected = false; return true; };
   h.setGridEditing(true);
   assert.deepEqual(h.cells.selectRange({ sheet: 0, startRow: 0, startColumn: 0, endRow: 0, endColumn: 0 }), { ok: false, code: 'not-ready' });
@@ -751,38 +817,49 @@ test('EditorCells covers edge guards across applied, commitChanges, propose, sel
   assert.deepEqual(h.cells.selectRange({ sheet: 0, startRow: 0, startColumn: 0, endRow: 1, endColumn: 0 }), { ok: false, code: 'invalid-option' });
   h.cells.view!.rowPosition = origRowPos;
 
-  // commitChanges returns false when element disconnects during session.setCells (line 132).
+  // commitChanges returns false when element disconnects during session.setCells.
   const origSetCells = session.setCells.bind(session);
   session.setCells = (...args) => { h.element.isConnected = false; return origSetCells(...args); };
   assert.equal(priv.propose('editor', [{ row: 0, column: 0, text: '77' }]), false);
   h.element.isConnected = true;
   session.setCells = origSetCells;
 
-  // announceActive timeout firing after disconnect returns cleanly (line 358).
+  // The address of the active cell is told only while the element is connected.
   const origSetTimeout = h.element.ownerDocument.defaultView!.setTimeout;
   const queuedAnnounces: (() => void)[] = [];
   (h.element.ownerDocument.defaultView as unknown as { setTimeout: (fn: () => void) => number }).setTimeout = fn => { queuedAnnounces.push(fn); return 1; };
   priv.onGridFocus({ isTrusted: true, composedPath: () => [targetAt(1, 2)] } as unknown as FocusEvent);
+  assert.equal(queuedAnnounces.length, 1);
+  h.announced.length = 0;
   h.element.isConnected = false;
-  for (const fn of queuedAnnounces) fn();
+  queuedAnnounces[0]!();
+  assert.deepEqual(h.announced, []);
   h.element.isConnected = true;
+  queuedAnnounces[0]!();
+  assert.match(h.announced.map(({ message }) => message).join('|'), /A2/u);
   (h.element.ownerDocument.defaultView as unknown as { setTimeout: typeof origSetTimeout }).setTimeout = origSetTimeout;
 
-  // Null/destroyed session guards: propose (line 146), selectRange (line 287, 296, 298),
-  // onClipboardEvent (line 532), onGridActivate Ctrl+C (line 593) & Delete (line 618).
+  // Null/destroyed session guards: propose, selectRange, onClipboardEvent, onGridActivate Ctrl+C & Delete.
   const destroyed = await openSession(bytes);
   const hDead = makeCellsHarness(destroyed);
   const privDead = hDead.cells as unknown as typeof priv;
-  // Destroy session inside settle() during selectRange to hit lines 296 & 298!
+  // Destroy session inside settle() during selectRange .
   hDead.setGridEditing(true);
   hDead.grid.stopEditing = () => { destroyed.destroy(); return true; };
   assert.deepEqual(hDead.cells.selectRange({ sheet: 0, startRow: 0, startColumn: 0, endRow: 0, endColumn: 0 }), { ok: false, code: 'invalid-option' });
   hDead.setGridEditing(false);
   assert.deepEqual(hDead.cells.selectRange({ sheet: 0, startRow: 0, startColumn: 0, endRow: 0, endColumn: 0 }), { ok: false, code: 'not-ready' });
   assert.equal(privDead.propose('editor', [{ row: 0, column: 0, text: '1' }]), false);
-  privDead.onClipboardEvent(clipboardEvent('copy', {}, [hDead.grid]));
-  privDead.onGridActivate(mkKey('c', { ctrlKey: true }, targetAt(0, 2)));
-  privDead.onGridActivate(mkKey('Delete', {}, targetAt(0, 2)));
+  const onDead = (event: KeyboardEvent) => { privDead.onGridActivate(Object.assign(event, { composedPath: () => [targetAt(0, 2), hDead.grid] })); };
+  assert.equal(reasonOf(hDead.cells, () => { onDead(mkKey('Delete')); }), 'refused:not-ready');
+  const deadCopy = clipboardEvent('copy', {}, [hDead.grid]);
+  Object.defineProperty(hDead.host, 'session', { value: null });
+  keysTaken = 0;
+  assert.equal(reasonOf(hDead.cells, () => {
+    privDead.onClipboardEvent(deadCopy);
+    for (const event of [mkKey('c', { ctrlKey: true }), mkKey('Delete')]) onDead(event);
+  }), null);
+  assert.deepEqual([deadCopy.defaultPrevented, deadCopy.store.size, keysTaken], [false, 0, 0]);
 
   session.destroy();
 });

@@ -100,3 +100,33 @@ it('keeps the canonical selection when a stale toggle request repeats the curren
   await el.updateComplete;
   expect(el.selectedToolIds).to.deep.equal(['search']);
 });
+
+for (const [name, selector] of [['checkbox', 'lr-checkbox'], ['defaults switch', 'lr-switch']] as const) {
+  for (const capture of [true, false]) {
+    it(`raises one request for the ${name} and honours a once-only ${capture ? 'capturing' : 'bubbling'} veto`, async () => {
+      const el = await fixture<LyraToolSelectDialog>(html`<lr-tool-select-dialog open
+        .tools=${[{ id: 'one', name: 'One' }]} .selectedToolIds=${[]}></lr-tool-select-dialog>`);
+      await el.updateComplete;
+      const control = el.shadowRoot!.querySelector<HTMLElement & { checked: boolean; updateComplete: Promise<unknown> }>(selector)!;
+      await control.updateComplete;
+      const seen: unknown[] = [];
+      el.addEventListener('lr-change-request', (event) => { seen.push(event.detail); }, { capture });
+      el.addEventListener('lr-change-request', (event) => { event.preventDefault(); }, { capture, once: true });
+      const proposal = { selectedToolIds: name === 'checkbox' ? ['one'] : [], useDefaults: name !== 'checkbox' };
+
+      control.click();
+      await el.updateComplete;
+      expect(seen).to.deep.equal([proposal]);
+      expect(el.selectedToolIds).to.deep.equal([]);
+      expect(el.useDefaults).to.equal(false);
+      expect(control.checked).to.equal(false);
+
+      control.click();
+      await el.updateComplete;
+      expect(seen).to.deep.equal([proposal, proposal]);
+      expect(el.selectedToolIds).to.deep.equal(proposal.selectedToolIds);
+      expect(el.useDefaults).to.equal(proposal.useDefaults);
+      expect(control.checked).to.equal(true);
+    });
+  }
+}

@@ -287,7 +287,7 @@ test('mcpTools validates full JSON Schema constraints for both strict-subset and
   const extOk = await runTool(extTool, { id: 'abc-1', mode: 'fast', limit: 5, nested: { flag: true } }, ctx, 2000);
   assert.equal(extOk.isError, false);
 
-  // An unsafe pattern is never run (this value would backtrack for hours) and is left to the server.
+  // This pattern would backtrack for hours in the native engine.
   const unsafeTool = byName.get('unsafe_pattern')!;
   const code = `${'a'.repeat(60)}!`;
   assert.equal((await runTool(unsafeTool, { code }, ctx, 2000)).isError, false);

@@ -13,7 +13,7 @@ import { defineTool } from '@aceshooting/lyra-live/tools.js';
 import type { JsonValue, LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
-import { composerOf, doneEvent, fakeTransport, gate, loadDeferredParts, memoryStore, providerFetch, sendAndWait, serverConfig, submit, textStream, toolStream, waitFor } from './fake-transport.js';
+import { composerOf, doneEvent, fakeTransport, gate, loadDeferredParts, memoryStore, providerFetch, sendAndWait, serverConfig, submit, textStream, toolStream, transcript, waitFor } from './fake-transport.js';
 
 const NAMESPACE = 'lyra-live-reliability';
 const MODELS = [{ id: 'model-a', label: 'Model A' }];
@@ -239,7 +239,9 @@ describe('lr-live-chat reliability, i18n, focus, and forced-colors', () => {
     await new Promise(resolve => setTimeout(resolve, 40));
     expect(sendCalls).to.equal(0);
     resolveSecondConfig(serverConfig(MODELS));
+    await waitUntil(() => transcript(authEl).includes('Done'), 'the question is answered');
     await new Promise(resolve => setTimeout(resolve, 40));
+    expect([configCalls, sendCalls, transcript(authEl)]).to.deep.equal([3, 1, ['Retry me', 'Done']]);
 
     // History delete confirmation after disconnect must not delete from store.
     let deleted = 0;

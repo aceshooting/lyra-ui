@@ -258,7 +258,7 @@ describe('tabular-viewer-host helpers', () => {
     const fakeTable = {
       lastLoadSrc: '',
       activeRowKey: '' as number | '',
-      search: { query: '' },
+      search: { query: '', revision: 0 },
       replaySearch: () => { events.push('replay'); },
       showColumn: async () => { events.push('showColumn'); },
       revealCell: (cell: HTMLElement | undefined) => {
@@ -404,6 +404,17 @@ describe('tabular-viewer-host helpers', () => {
       token,
       awaitRender: true,
     })).to.equal(true);
+    expect(replayed).to.deep.equal(['needle']);
+    // A search or clear that a listener makes while the render settles is newer than the replay.
+    const superseded = replayTabularSearchAfterLoad({
+      host: replayHost,
+      table: fakeTable,
+      transport: replayTransport,
+      token,
+      awaitRender: true,
+    });
+    fakeTable.search.revision += 1;
+    expect(await superseded).to.equal(true);
     expect(replayed).to.deep.equal(['needle']);
     stale = true;
     expect(await replayTabularSearchAfterLoad({

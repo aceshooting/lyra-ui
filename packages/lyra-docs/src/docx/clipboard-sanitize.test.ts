@@ -194,6 +194,8 @@ test('a fragment that only serialization turns into a readable attribute never r
   const escaped = `<p>data-docx-fragm&#101;nt=&quot;${hostile}&quot;</p>`;
   for (const [name, html] of [
     ['escaped text alone', `${escaped}${remote}`],
+    ['two escaped texts beside an svg', `${escaped}${escaped}<svg></svg>`],
+    ['escaped text before an empty one', `${escaped}<p>data-docx-fragm&#101;nt=&quot;&quot;</p>${remote}`],
     ['escaped text before a valid fragment', `<p>data-docx-fragment=&quot;${hostile}&quot;</p><div data-docx-fragment="${valid}">Safe</div>${remote}`],
     ['a bare value before a valid fragment', `<p data-docx-fragment=${hostile}>x</p><div data-docx-fragment="${valid}">Safe</div>${remote}`],
   ] as const) {
@@ -201,6 +203,16 @@ test('a fragment that only serialization turns into a readable attribute never r
     assert.ok(cleaned !== null, name);
     assert.equal(engineReads(cleaned), null, name);
     assert.equal(cleaned.includes('files.test'), false, name);
+  }
+  // Whatever the pieces are and however they are combined, the engine reads the admitted fragment or none.
+  const pieces = [
+    escaped, `<div data-docx-fragment="${valid}">Safe</div>`, `<p>data-docx-fragment=&quot;${valid}&quot;</p>`, `<p data-docx-fragment='${hostile}'>x</p>`,
+    `<p data-docx-fragment = ${hostile}>x</p>`, `<p DATA-DOCX-FRAGMENT="${hostile}">x</p>`, `<p title='data-docx-fragment=&quot;${hostile}&quot;'>x</p>`,
+    '<p data-docx-fragment="">x</p>', '<svg></svg>', remote,
+  ];
+  for (const first of pieces) for (const second of pieces) for (const third of ['', '<svg></svg>', ...pieces.slice(0, 2)]) {
+    const read = engineReads(await sanitizeClipboardHtml(`<p>text</p>${first}${second}${third}`, undefined, parser) ?? '');
+    assert.ok(read === null || read === '' || read === valid, `${first}${second}${third}`.slice(0, 200));
   }
   // A single admitted fragment survives the same rewrite.
   const kept = await sanitizeClipboardHtml(`<div data-docx-fragment="${valid}">Safe</div>${remote}`, undefined, parser);

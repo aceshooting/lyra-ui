@@ -73,6 +73,12 @@ export class EditorControllers {
     }
   }
 
+  /** A tool the user asked for did not load. The next request loads it again. */
+  private reportMissing(): void {
+    if (!this.host.isConnected()) return;
+    this.tools.doc.assertiveSink?.announce(this.tools.doc.localize('agentQuestionFormLoadFailed'));
+  }
+
   private makeSearch(Ctor: typeof import('./editor-search.js').EditorSearch): EditorSearch {
     return new Ctor(this.tools, this.host.formatLocaleNumber);
   }
@@ -246,14 +252,16 @@ export class EditorControllers {
     this.pendingCommandsIntent?.lease?.release();
     this.pendingCommandsIntent = intent;
     const generation = ++this.pendingCommandsGen;
-    void Promise.all([this.ensureCommands(), loadDocumentControls('command-palette')]).then(([commands]) => {
+    void Promise.all([this.ensureCommands(), loadDocumentControls('command-palette')]).then(([commands, loaded]) => {
       if (this.pendingCommandsIntent === intent) this.pendingCommandsIntent = null;
-      if (generation !== this.pendingCommandsGen || !doc.commandOwnerCurrent(owner, sequence)) {
+      if (!loaded.every(Boolean) && generation === this.pendingCommandsGen) this.reportMissing();
+      if (!loaded.every(Boolean) || generation !== this.pendingCommandsGen || !doc.commandOwnerCurrent(owner, sequence)) {
         intent.lease?.release(); return;
       }
       commands.openCommands(intent);
     }, () => {
       if (this.pendingCommandsIntent === intent) this.pendingCommandsIntent = null;
+      if (generation === this.pendingCommandsGen) this.reportMissing();
       intent.lease?.release();
     });
   }
@@ -263,9 +271,11 @@ export class EditorControllers {
     if (!this.tools.canNavigate()) return;
     const doc = this.tools.doc;
     const owner = doc.session, sequence = doc.sourceReadSequence, generation = ++this.pendingSearchGen;
-    void Promise.all([this.ensureSearch(), loadDocumentControls('input', 'checkbox')]).then(([search]) => {
-      if (generation === this.pendingSearchGen && doc.commandOwnerCurrent(owner, sequence)) search.showFind();
-    }, () => { /* The next request loads it again. */ });
+    void Promise.all([this.ensureSearch(), loadDocumentControls('input', 'checkbox')]).then(([search, loaded]) => {
+      if (generation !== this.pendingSearchGen || !doc.commandOwnerCurrent(owner, sequence)) return;
+      if (loaded.every(Boolean)) search.showFind();
+      else this.reportMissing();
+    }, () => { if (generation === this.pendingSearchGen) this.reportMissing(); });
   }
 
   showDocumentPanel(panel: DocxDocumentPanelKind, original?: CommandIntent): void {
@@ -286,9 +296,14 @@ export class EditorControllers {
     this.pendingPanelIntent = intent ?? null;
     const generation = ++this.pendingPanelGen;
     const controls = panel === 'review' ? loadDocumentControls('input', 'textarea') : Promise.resolve([]);
-    void Promise.all([this.ensurePanels(), controls]).then(([panels]) => {
+    void Promise.all([this.ensurePanels(), controls]).then(([panels, loaded]) => {
       if (this.pendingPanelIntent === intent) this.pendingPanelIntent = null;
-      if (generation !== this.pendingPanelGen || !doc.commandOwnerCurrent(owner, sequence)) {
+      if (!loaded.every(Boolean) || generation !== this.pendingPanelGen || !doc.commandOwnerCurrent(owner, sequence)) {
+        // The press that asked for a panel that did not open must not count for a later one.
+        if (!loaded.every(Boolean) && generation === this.pendingPanelGen) {
+          this.pendingReviewPointer = false;
+          this.reportMissing();
+        }
         intent?.lease?.release(); return;
       }
       if (this.pendingReviewPointer && panel === 'review') {
@@ -298,6 +313,10 @@ export class EditorControllers {
       panels.showDocumentPanel(panel, intent);
     }, () => {
       if (this.pendingPanelIntent === intent) this.pendingPanelIntent = null;
+      if (generation === this.pendingPanelGen) {
+        this.pendingReviewPointer = false;
+        this.reportMissing();
+      }
       intent?.lease?.release();
     });
   }

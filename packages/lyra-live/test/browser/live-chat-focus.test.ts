@@ -118,7 +118,7 @@ describe('lr-live-chat focus', () => {
   });
 
   it('moves to the next stored conversation after a delete, and to the filter after the last one', async () => {
-    let items: HistorySummary[] = ['one', 'two'].map(id => ({ conversationId: id, createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:05:00Z', mode: 'hosted', provider: 'fake', model: 'model-a', firstPrompt: id, turns: 1 }));
+    let items: HistorySummary[] = ['one', 'two', 'three'].map(id => ({ conversationId: id, createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:05:00Z', mode: 'hosted', provider: 'fake', model: 'model-a', firstPrompt: id, turns: 1 }));
     const store = memoryStore();
     store.list = async () => items;
     store.delete = async id => { items = items.filter(item => item.conversationId !== id); };
@@ -132,6 +132,8 @@ describe('lr-live-chat focus', () => {
       await waitUntil(() => shadow(element, `[data-delete="${id}"]`) === null && document.querySelector('[data-lr-confirm-action]') === null, `${id} deleted`, { timeout: 3000 });
     };
     await confirmed('one');
+    await focusGoesTo(element, 'two');
+    await confirmed('three');
     await focusGoesTo(element, 'two');
     await confirmed('two');
     await focusGoesTo(element, 'history-filter');

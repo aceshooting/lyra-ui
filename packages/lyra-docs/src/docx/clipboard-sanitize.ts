@@ -151,8 +151,9 @@ export function sanitizeClipboardHtmlSync(
     : doc.body.innerHTML;
   // The engine scans the HTML string for the first quoted fragment instead of walking attributes, and
   // serialization can create one: it decodes escaped text, leaves its quotes bare, and quotes bare values.
-  // So unless the admitted payload is the only one left, neutralize the text everywhere.
-  if (stripFragments || extractSingleFragmentPayload(serialized) !== admittedFragment) {
+  // So unless the admitted payload is the only one left, neutralize the text everywhere. Without an admitted
+  // payload nothing is compared: `null` also stands for several fragments.
+  if (stripFragments || admittedFragment === null || extractSingleFragmentPayload(serialized) !== admittedFragment) {
     serialized = serialized
       .replace(/data-docx-fragment(?:-end|-rows)?/gi, 'data-docx-blocked')
       .replace(/data-docx-cut/gi, 'data-docx-blocked-cut');

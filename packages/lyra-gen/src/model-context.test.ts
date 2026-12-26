@@ -127,3 +127,10 @@ test('createModelContext rejects cyclic, revoked-proxy and __proto__ selection o
   assert.equal(createModelContext(view, state, { catalog, liveData: polluted, maxBytes: 512 }).ok, false);
   assert.equal(createModelContext(view, state, { catalog, selection: polluted, maxBytes: 512 }).ok, false);
 });
+
+test('a context over the snapshot limits is refused, never returned without a value', () => {
+  const wide = { ...view, root: { ...view.root, children: Array.from({ length: 12_000 }, (_, index) => ({ id: `n${index}`, type: 'column' })) } } as LyraGenView;
+  const result = createModelContext(wide, makeState(), { catalog, maxNodes: 1_000_000, maxBytes: 100_000_000 });
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.match(result.diagnostics[0]!.code, /^limit\./u);
+});

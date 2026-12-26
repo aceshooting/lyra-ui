@@ -110,11 +110,17 @@ test('a transcript names an invalid island, an unfinished tail and its interrupt
   assert.equal(broken.push('more').parts.at(-1)?.interruption, undefined);
 });
 
-test('a citation without properties is unavailable, and released text keeps its islands through a source refresh', () => {
+test('a citation without properties is invalid where the catalog requires them and unavailable elsewhere, and released text keeps its islands through a source refresh', () => {
   const leaf = chat({ progressive: { minCodeUnits: 0 } });
   assert.equal(leaf.push('```lyra\n<text id="a">A</text>\n').islands[0]?.partial?.view.root.id, 'a');
-  const missing = chat();
-  assert.doesNotThrow(() => missing.push('```lyra\n<citation id="c"/>\n```\n'));
+  const { required: _required, ...citation } = chatCatalog.components['citation']!;
+  const lenient = createCatalog({ id: 'host', version: '1', components: { ...catalog.components, citation } });
+  for (const [active, expected] of [[chatCatalog, ['error', 'Invalid', undefined]], [lenient, ['ready', '', { id: 'c', type: 'text', text: 'Unavailable' }]]] as const) {
+    const missing = chat({ catalog: active });
+    missing.push('```lyra\n<citation id="c"/>\n```\n');
+    const [unnamed] = missing.finish().islands;
+    assert.deepEqual([unnamed?.status, unnamed?.fallback, unnamed?.document?.root], expected);
+  }
   const sources = new Map([['one', { id: 'one', label: 'Report' }]]);
   const stream = chat({ sources });
   stream.push('Intro\n```lyra\n<stack id="root"><citation id="c" sourceId="one" label="x"/></stack>\n```\nOutro');
@@ -227,9 +233,10 @@ test('hostile trees, pointers and artifacts are walked once and refused with a c
   assert.equal(viewToChart({ version: '1' }).ok, false);
   const stop = new AbortController();
   const delivered: number[] = [];
-  const recording = { version: '1', chunks: [{ atMs: 0, text: 'a' }, { atMs: 60_000, text: 'b' }] };
+  const recording = { version: '1', recordingKind: 'authored-synthetic', source: { kind: 'fixture', id: 'stop' }, model: null, package: { name: 'p', version: '1' }, catalog: { id: 'c', version: '1' }, format: 'markup', text: 'ab', chunks: [{ atMs: 0, text: 'a' }, { atMs: 60_000, text: 'b' }] };
   const replay = await replayRecordedChunks(recording, (_chunk, index) => { delivered.push(index); stop.abort(); }, { signal: stop.signal });
-  if (replay.ok) assert.deepEqual([replay.value.status, delivered], ['interrupted', [0]]);
+  assert.ok(replay.ok, JSON.stringify(replay.diagnostics));
+  assert.deepEqual([replay.value.status, delivered], ['interrupted', [0]]);
 });
 
 test('a map value nested past the inspection bounds is refused rather than assumed clean', () => {
@@ -267,7 +274,7 @@ test('an export refuses an unsafe slot, address and value, and print stops at it
   const printed = await exportPrintableHtml({ exportDisplayedView: () => viewOf(tree), catalog } as never);
   assert.equal(printed.ok, false);
   const nodes = exportableNodes({ ...viewOf({ id: 'ticker', type: 'number-ticker', props: { value: 5, format: { style: 'percent' } } }) });
-  assert.ok(nodes.length <= 1);
+  assert.deepEqual(nodes.map(node => node.nodeId), ['ticker']);
   const ticker = viewOf(stack({ id: 'ticker', type: 'number-ticker', props: { value: 0.5, label: 'Share', format: { style: 'percent' } } }));
   const shown = await exportPrintableHtml({ exportDisplayedView: () => ticker, catalog } as never, { locale: 'en' });
   assert.ok(shown.ok);

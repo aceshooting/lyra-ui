@@ -564,11 +564,11 @@ test('a stop while the catalog loads posts no verdict, and an approval without a
   await collect(lost.transport.send(request(), signal()));
   assert.equal(lost.captured.some(entry => entry.url.endsWith('/approval-decision')), false);
 
-  // Aborting while candidate() awaits loadValidation() returns early without posting a verdict (server-transport.ts:211).
+  // Aborting while candidate() awaits loadValidation() returns early without posting a verdict.
   let resolveCatalog!: (cat: typeof liveDashboardCatalog) => void;
   const deferredCatalog = new Promise<typeof liveDashboardCatalog>(resolve => { resolveCatalog = resolve; });
   const ac2 = new AbortController();
-  let chatRequested = false;
+  let chatRequested = false, verdicts = 0;
   const deferredSend = (async (url: string | URL | Request) => {
     if (String(url).endsWith('/config')) return Response.json(config({ dashboardValidation: 'client' }));
     if (String(url).endsWith('/chat')) {
@@ -576,10 +576,23 @@ test('a stop while the catalog loads posts no verdict, and an approval without a
       setTimeout(() => { ac2.abort(); resolveCatalog(liveDashboardCatalog); }, 10);
       return chunked(candidate, 4096);
     }
+    if (String(url).endsWith('/dashboard-result')) verdicts += 1;
     return new Response(null, { status: 204 });
   }) as typeof fetch;
   const deferredTransport = serverTransport({ url: BASE, fetch: deferredSend, catalog: () => deferredCatalog });
   const deferredEvents = await collect(deferredTransport.send(request(), ac2.signal));
-  assert.equal(chatRequested, true);
+  assert.deepEqual([chatRequested, verdicts], [true, 0]);
   assert.equal(deferredEvents.some(event => event.type === 'dashboard'), false);
+});
+
+test('an approval request without a turn is answered for the turn that start named, and a malformed tool step is skipped', async () => {
+  const stream = [
+    { type: 'start', conversationId: 'conversation-1', turnId: 'turn-0001-fixture' },
+    { type: 'tool', id: 'c', state: 'running' }, { type: 'tool', id: 'c', name: 'wipe', state: 'later' },
+    { type: 'approval-request', callId: 'c', name: 'wipe', args: {} },
+  ].map(line).join('');
+  const { transport, captured } = setup(() => chunked(stream, 4096));
+  const events = await collect(transport.send(request(), signal()));
+  assert.equal(events.some(event => event.type === 'tool'), false);
+  assert.equal(bodyOf(captured.find(entry => entry.url.endsWith('/approval-decision')))['turnId'], 'turn-0001-fixture');
 });

@@ -183,8 +183,12 @@ test('a preview keeps the last good part through a fence of tildes, quotes in va
   const body = '<stack id="root">\n<table id="t" caption="A" columns={[{"key":"a","label":"say \\"}\\" now"}]} rows={[{"a":1}]} />\n<text id="b">B\n~~\nC</text>\n';
   const shown = push(`~~~lyra\n${body}`);
   assert.ok(shown.seen.length > 0, JSON.stringify(shown.parser.finish()));
-  const small = push('~~~lyra\n<stack id="root"><text id="a">A</text><text id="b">B</text><text id="c">C</text>', { limits: { maxComponents: 3 }, progressive: { catalog: initialCatalog } });
-  assert.ok(small.seen.length <= 3);
+  for (const [maxComponents, previewed] of [[3, ['a', 'b']], [4, ['a', 'b', 'c']]] as const) {
+    const small = push('~~~lyra\n<stack id="root"><text id="a">A</text><text id="b">B</text><text id="c">C</text>', { limits: { maxComponents } });
+    assert.ok(small.seen.length > 0);
+    const island = small.last.parts.at(-1);
+    assert.deepEqual(island?.kind === 'island' && island.partial?.view.root.children?.map(node => node.id), previewed, `the last good preview under a limit of ${maxComponents}`);
+  }
   const over = createIslandParser({ catalog: initialCatalog, revision: 0, surfaceId: 's', limits: { maxLength: 20 } });
   const failed = over.push('x'.repeat(40));
   assert.deepEqual([over.push('more').diagnostics.length, over.finish().diagnostics.length], [failed.diagnostics.length, failed.diagnostics.length]);

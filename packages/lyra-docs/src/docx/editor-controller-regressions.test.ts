@@ -723,9 +723,9 @@ test('LyraDocxEditor load handles detached bytes, chunk load failure, aborted se
   lazy.ensureOverlays = ensureOverlays;
   delete (lazy as { hasActiveOverlayContent?: unknown }).hasActiveOverlayContent;
 
-  // Aborted session open disposes session and emits lr-change with null snapshot.
-  let changes = 0;
-  (i as unknown as { emit(name: string, detail?: unknown): void }).emit = (name: string) => { if (name === 'lr-change') changes++; };
+  // An aborted signal leaves the document alone; an abort while the editor parts load ends the open and reports no document.
+  const changes: unknown[] = [];
+  (i as unknown as { emit(name: string, detail?: unknown): void }).emit = (name, detail) => { if (name === 'lr-change') changes.push(detail); };
   const mountNode = {
     ownerDocument: {
       createElement: () => ({ style: { setProperty() {} }, setAttribute() {}, append() {}, remove() {}, addEventListener() {}, removeEventListener() {} }),
@@ -739,7 +739,13 @@ test('LyraDocxEditor load handles detached bytes, chunk load failure, aborted se
   const ac = new AbortController();
   ac.abort();
   const abortedOpen = await load({ kind: 'blank' }, 'cancel.docx', ac.signal, true);
-  assert.deepEqual(abortedOpen, refusal('aborted'));
+  assert.deepEqual([abortedOpen, changes], [refusal('aborted'), []]);
+  const during = new AbortController();
+  const interrupted = load({ kind: 'blank' }, 'cancel.docx', during.signal, true);
+  assert.equal(i.openInProgress, true);
+  during.abort();
+  assert.deepEqual([await interrupted, changes], [refusal('aborted'), [{ snapshot: null }]]);
+  assert.deepEqual([i.openInProgress, i.session, reported], [false, null, ['open-failed']]);
 
   // Host callbacks: onDocumentPress, onHostScroll, keyboard showFind, and render onSave.
   let docPresses = 0;
@@ -773,17 +779,27 @@ test('LyraDocxEditor load handles detached bytes, chunk load failure, aborted se
   };
   invokeButtons(rendered);
   assert.equal(saves, 1);
-  assert.ok(changes >= 0);
 
   // Exercise attribute converters, EditorImages field-focus/document-press guards, and abort-signal listeners.
   assert.equal(zoomConverter.fromAttribute('fit'), 'fit');
   assert.equal(fileActionsConverter.fromAttribute(null), 'new open save');
-  const realImages = editor({ currentSnapshot: null }).i.images as unknown as {
+  const imageEditor = editor({ currentSnapshot: null });
+  const realImages = imageEditor.i.images as unknown as {
+    imageDialog: 'resize' | null;
     onImageFieldFocus(event: FocusEvent): void;
     onDocumentPress(): void;
   };
-  realImages.onImageFieldFocus({ isTrusted: false, currentTarget: null } as unknown as FocusEvent);
+  const popoverUses: unknown[] = [];
+  imageEditor.stub('findEditorPopover', ((name: string) => {
+    popoverUses.push(name);
+    return { hide: async (options: unknown) => { popoverUses.push(options); } };
+  }) as never);
   realImages.onDocumentPress();
+  realImages.imageDialog = 'resize';
+  realImages.onImageFieldFocus({ isTrusted: false, currentTarget: null } as unknown as FocusEvent);
+  assert.deepEqual(popoverUses, [], 'a press without a dialog and a scripted focus do nothing');
+  realImages.onDocumentPress();
+  assert.deepEqual(popoverUses, ['image-resize-popover', { focusTrigger: false }]);
   const sig = new AbortController();
   let abortedHits = 0;
   const unlisten = listenAbortSignal(sig.signal, () => { abortedHits++; });
@@ -792,4 +808,31 @@ test('LyraDocxEditor load handles detached bytes, chunk load failure, aborted se
   sig.abort();
   assert.equal(isSignalAborted(sig.signal), true);
   assert.equal(abortedHits, 0);
+});
+
+test('a second click while an image or table edit runs neither uses the intent again nor replaces it', async () => {
+  for (const kind of ['image', 'table'] as const) {
+    let finish!: (result: DocxResult<DocxRevision>) => void;
+    let runs = 0;
+    const calls: string[] = [];
+    const intent = {
+      valid: () => runs === 0,
+      execute: () => { runs += 1; return new Promise<DocxResult<DocxRevision>>(resolve => { finish = resolve; }); },
+      release: () => { calls.push('release'); },
+    };
+    const { i, stub } = editor({ session: session(), sourceReadSequence: 3, editError: null });
+    for (const name of ['syncSession', 'focusEditor', 'reportEditRefusal']) stub(name, () => { calls.push(name); });
+    type Tools = Record<'prepareImageIntent' | 'prepareInsertIntent', () => void> & Record<'runImageEdit' | 'runTableEdit', (action: unknown) => Promise<void>> & Record<string, unknown>;
+    const tools = (kind === 'image' ? i.images : i.tables) as unknown as Tools;
+    tools[kind === 'image' ? 'imageIntent' : 'insertIntent'] = intent;
+    const run = () => kind === 'image' ? tools.runImageEdit({ type: 'delete-image' }) : tools.runTableEdit({ type: 'insert-table-row', where: 'below' });
+    const first = run();
+    tools[kind === 'image' ? 'prepareImageIntent' : 'prepareInsertIntent']();
+    const second = run();
+    await second;
+    assert.deepEqual([runs, calls], [1, []], kind);
+    finish({ ok: true, value: { documentId: 'doc', value: 2 } });
+    await first;
+    assert.deepEqual(calls, ['syncSession', 'focusEditor', 'release'], kind);
+  }
 });

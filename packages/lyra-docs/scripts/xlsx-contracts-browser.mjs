@@ -163,9 +163,11 @@ export function contractSuites({ id, mount, editor, part, textOf, field, cell, s
         const width = () => cell(page, 'B2').evaluate(node => Math.round(node.getBoundingClientRect().width));
         const normal = await width();
         try {
-          await page.evaluate(() => { document.documentElement.style.fontSize = '0px'; });
-          await editor(page).evaluate(async element => { const { bytes } = (await element.save()).value; await element.open(bytes); await element.updateComplete; });
-          await until(page, width, 'the same width', normal);
+          for (const [size, label, expected] of [['32px', 'twice the width', 2 * normal], ['0px', 'the same width', normal]]) {
+            await page.evaluate(value => { document.documentElement.style.fontSize = value; }, size);
+            await editor(page).evaluate(async element => { const { bytes } = (await element.save()).value; await element.open(bytes); await element.updateComplete; });
+            await until(page, width, label, expected);
+          }
         } finally { await page.evaluate(() => { document.documentElement.style.fontSize = ''; }); }
       });
     },

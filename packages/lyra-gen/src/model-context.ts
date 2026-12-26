@@ -220,7 +220,9 @@ function describe(view: LyraGenView, state: LyraGenSurfaceState, options: LyraGe
     const candidate = build(plan);
     if (byteLength(candidate) <= maxBytes) { chosen = candidate; break; }
   }
-  const snap = snapshotJson(chosen) as { readonly ok: true; readonly value: unknown };
+  // A host may raise the ceilings past what a snapshot holds.
+  const snap = snapshotJson(chosen);
+  if (!snap.ok) return snap;
   return { ok: true, value: snap.value as unknown as LyraGenModelContext, diagnostics: [] };
 }
 

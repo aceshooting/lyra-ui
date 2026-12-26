@@ -1,5 +1,5 @@
 /** What a generated view keeps on screen and reports when host code, a component or the document changes in the middle of a step. */
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { captureReentrantUpdateWarning } from '../../../lyra-ui/test/expected-lit-update.js';
 import { createCatalog } from '../../src/catalog.js';
 import { LyraGenFunctionRegistry } from '../../src/functions.js';
@@ -28,6 +28,7 @@ customElements.define('gen-sequence-restless', class extends HTMLElement { reado
 const never = new Promise<void>(() => undefined);
 const components: Record<string, LyraGenComponent> = {
   stack: { tag: 'div', properties: {}, children: true },
+  panel: { tag: 'section', properties: { label: text }, children: true },
   text: { tag: 'p', properties: { title: text }, text: true },
   form: { tag: 'form', properties: {}, children: true, events: ['submit'] },
   field: { tag: 'input', properties: { value: text, disabled: { type: 'boolean' } }, fieldPurpose: 'general', bindings: { value: { event: 'input', property: 'value' } } },
@@ -179,7 +180,7 @@ describe('lr-gen-view interrupted renders', () => {
 
   it('stays silent after a warning listener removed the view', async () => {
     const { element, errors } = await mounted([{ id: 't', type: 'text', text: 'T', liveReads: { title: '/title' } }]);
-    element.addEventListener('lr-gen-error', () => element.remove(), { once: true });
+    element.addEventListener('lr-gen-warning', () => element.remove(), { once: true });
     element.liveData = { title: 5 };
     await waitUntil(() => !element.isConnected);
     expect(errors).to.deep.equal(['live.refused']);
@@ -288,14 +289,19 @@ describe('lr-gen-view previews, snapshots and state', () => {
     expect((node(element, 'a') as HTMLInputElement).value).to.equal('next');
   });
 
-  it('refuses host values that are no object or break a property, and recovers with good ones', async () => {
+  it('refuses a host value that breaks its property, and shows the authored value for a state that holds none', async () => {
     const { element, errors } = await mounted([field('a', '/a')]);
-    for (const bindingState of [{ a: 5 }, 'text', [1]]) {
+    const shown = (): string | undefined => (node(element, 'a') as HTMLInputElement | null)?.value;
+    element.bindingState = { a: 5 };
+    await waitUntil(() => element.status === 'error');
+    expect(errors).to.deep.equal(['state.schema']);
+    for (const bindingState of ['text', [1], null]) {
       errors.length = 0;
-      element.bindingState = bindingState as never;
-      await waitUntil(() => element.status === 'error' || errors.length > 0 || bindingState !== undefined && element.status === 'ready');
       element.bindingState = { a: 'good' };
-      await waitUntil(() => element.status === 'ready' && (node(element, 'a') as HTMLInputElement)?.value === 'good');
+      await waitUntil(() => element.status === 'ready' && shown() === 'good');
+      element.bindingState = bindingState;
+      await waitUntil(() => shown() === 'kept', `${JSON.stringify(bindingState)} shows ${String(shown())}`);
+      expect([element.status, errors]).to.deep.equal(['ready', []]);
     }
   });
 
@@ -331,7 +337,7 @@ describe('lr-gen-view values', () => {
     expect(titles()).to.deep.equal(['A2', 'B']);
   });
 
-  it('computes from what is there, and keeps the authored value for a missing argument or an unknown format', async () => {
+  it('computes from what is there, and keeps the authored value for a missing argument, and refuses a format no engine knows', async () => {
     const number: LyraGenSchema = { type: 'number' };
     const functions = new LyraGenFunctionRegistry(new Map([
       ['count', { arguments: { type: 'array', maxItems: 4, items: { anyOf: [number, { type: 'null' }] } }, result: number, run: args => (args as readonly JsonValue[]).filter(item => item !== null).length }],
@@ -339,13 +345,14 @@ describe('lr-gen-view values', () => {
     ]));
     const live = (pointer: string) => ({ source: 'live' as const, pointer });
     const row = (id: string, compute: object): LyraGenNode => ({ id, type: 'text', text: 'T', props: { title: 'authored' }, computes: { title: compute } } as unknown as LyraGenNode);
-    const { element, errors } = await mounted([
+    const readable = await mounted([
       row('missing', { fn: 'same', arg: live('/none') }), row('mixed', { fn: 'count', arg: [live('/a'), live('/none'), { value: 1 }], format: { style: 'decimal' } }),
-      row('format', { fn: 'count', arg: [{ value: 1 }], format: { style: 'unit', unit: 'no-such-unit' } }),
-    ], { functions, liveData: { a: 1 } }, false);
-    await waitUntil(() => element.status !== 'loading' && element.status !== 'empty');
-    if (element.status === 'ready') expect(['missing', 'mixed', 'format'].map(id => node(element, id).title)).to.deep.equal(['authored', '2', 'authored']);
-    else expect(errors.length).to.be.greaterThan(0);
+    ], { functions, liveData: { a: 1 } });
+    expect(readable.errors).to.deep.equal([]);
+    expect(['missing', 'mixed'].map(id => node(readable.element, id).title)).to.deep.equal(['authored', '2']);
+    const refused = await mounted([row('format', { fn: 'count', arg: [{ value: 1 }], format: { style: 'unit', unit: 'no-such-unit' } })], { functions, liveData: { a: 1 } }, false);
+    await waitUntil(() => refused.element.status === 'error');
+    expect(refused.errors).to.deep.equal(['compute.format']);
   });
 
   it('answers a wait for the committed document while a preview replaces it, and tightened limits reject what the reader typed', async () => {
@@ -363,14 +370,22 @@ describe('lr-gen-view values', () => {
   });
 
   it('shows no edit controls when the view leaves while they load', async () => {
-    const { element } = await mounted([probe('1')], { editable: true }, false);
-    during = () => queueMicrotask(() => element.remove());
+    let asked = 0;
+    let load: () => void = () => undefined;
+    const loaded = new Promise<void>(resolve => { load = resolve; });
+    const editModuleLoader = async () => { asked += 1; await loaded; return import('../../src/gen-view-edit.js'); };
+    const { element } = await mounted([{ id: 'box', type: 'panel', props: { label: 'Box' }, children: [probe('1')] }], { editable: true, editModuleLoader } as never, false);
+    const controls = (): number => element.shadowRoot!.querySelectorAll('[part="edit-controls"]').length;
+    await waitUntil(() => asked === 1, 'edit controls requested');
     const host = element.parentNode!;
-    await waitUntil(() => !element.isConnected);
-    expect(element.status).to.equal('interrupted');
+    element.remove();
+    load();
+    await aTimeout(50);
+    expect([element.status, controls()]).to.deep.equal(['interrupted', 0]);
     host.append(element);
     await waitUntil(() => element.status === 'ready');
     expect((node(element, 'probe') as HTMLElement & { label: string }).label).to.equal('1');
+    expect(controls()).to.equal(1);
   });
 
   it('keeps an edited value when its default no longer fits beside the other edits', async () => {

@@ -32,7 +32,7 @@ export function dashboardFileName(title: string): string {
  * canvas isolates stays in the document as it is, so the file needs `recovery: 'isolate'` to open.
  */
 export function savedDashboard(view: LyraGenView, title: string, catalog: LyraGenCatalog, legacy = false): DashboardDefinition {
-  const checked = validateView(view, catalog, { recovery: 'isolate', legacy, keepDefective: true });
+  const checked = validateView(view, catalog, { recovery: 'isolate', legacy, normalize: legacy, keepDefective: true });
   if (!checked.ok) throw new TypeError('The dashboard cannot be saved.');
   const definition = { format: 'lyra-dashboard', version: 1, title: title.slice(0, MAX_TITLE), view: checked.storable as unknown as LyraGenView, dataSources: [] } as const;
   return checked.isolated?.length ? definition : validateDashboardDefinition(definition, catalog);

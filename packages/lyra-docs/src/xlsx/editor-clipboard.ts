@@ -2,6 +2,9 @@ import { XLSX_LIMITS } from './limits.js';
 import type { XlsxCell, XlsxCellValue } from './types.js';
 
 const maxClipboardChars = XLSX_LIMITS.bytes;
+/** Same set as the CSV exports of the component library: whatever a spreadsheet may read as the start of a formula. */
+const readsAsFormula = /^[\s\u0000=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/u;
+const escapeCellText = (text: string): string => text.startsWith('\'') || readsAsFormula.test(text) ? `'${text}` : text;
 const needsTsvQuoting = /[\t\r\n\x22]/;
 
 export interface ParsedMatrix {
@@ -130,13 +133,13 @@ export function parseHtmlTable(html: string, owner: Document, maxCells = XLSX_LI
 export function copyTextForCell(cell: XlsxCell | null): string {
   if (!cell) return '';
   if (cell.formulaHidden) {
-    const shown = cell.display;
-    return shown.startsWith('=') || shown.startsWith('\'') ? `'${shown}` : shown;
+    // A negative result stays a number for the target; a number format may also write text around it.
+    return cell.numeric && /^[-+][\d.,\s]+%?$/u.test(cell.display) ? cell.display : escapeCellText(cell.display);
   }
   if (cell.kind === 'text' && typeof cell.value === 'string') {
     if (cell.editText === `'${cell.value}`) return cell.editText;
-    if (cell.value.startsWith('=') || cell.value.startsWith('\'')) return `'${cell.value}`;
-    return cell.editText;
+    const escaped = escapeCellText(cell.value);
+    return escaped === cell.value ? cell.editText : escaped;
   }
   return cell.editText;
 }

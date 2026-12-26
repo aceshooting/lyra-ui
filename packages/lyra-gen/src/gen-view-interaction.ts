@@ -34,7 +34,7 @@ const CONTAINED_SURFACE_EVENTS: readonly string[] = Object.freeze([
   'lr-invalid', 'lr-activate', 'lr-filter', 'lr-select', 'lr-toggle',
   'lr-expand', 'lr-collapse', 'lr-tab-show', 'lr-tab-hide', 'lr-page-change',
   'lr-open', 'lr-dismiss', 'lr-copy', 'lr-retry', 'lr-retry-request',
-  'lr-change-request', 'lr-create', 'lr-source-error',
+  'lr-change-request', 'lr-create', 'lr-source-error', 'lr-copy-error', 'lr-editing-error', 'lr-close-request',
   'lr-overflow-toggle', 'lr-layout-change', 'lr-load', 'lr-error',
 ]);
 

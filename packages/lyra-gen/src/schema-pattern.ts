@@ -7,10 +7,12 @@
  * refused by a conservative screen instead of being timed: no backreferences, and no group repeated
  * more than once (`*`, `+`, `{n,}`, `{n,m}` with `m > 1`) may contain a variable quantifier or an
  * alternation. `(a+)+`, `(a|ab)+` and `(?:-[a-z]+)*` are therefore refused while `^[a-z-]{2,40}$`
- * and `(?:,[A-Z]{3})*` pass; prefer a character class with length bounds. Polynomial backtracking
- * (`\s*\s*$`) is not detected; anchor patterns and keep `maxLength` tight, since the subject string
- * is bounded by it.
+ * and `(?:,[A-Z]{3})*` pass; prefer a character class with length bounds. A pattern that passes runs
+ * on a matcher whose cost is proportional to the string, so chains such as `a+a+a+` or `(a|aa)?(a|aa)?`
+ * stay cheap too. Only lookarounds, modifier groups and very large counts need the native engine; those
+ * are refused where it could backtrack far.
  */
+import { compileSafePattern } from './safe-pattern.js';
 
 /** Longest accepted pattern source, in UTF-16 code units. */
 export const SCHEMA_PATTERN_MAX_LENGTH = 256;
@@ -48,17 +50,15 @@ function screened(source: string): boolean {
 
 /**
  * Compile a schema `pattern` with the `u` flag, or return `undefined` when it is not a string, is
- * longer than `SCHEMA_PATTERN_MAX_LENGTH`, does not compile, or fails the backtracking screen.
+ * longer than `SCHEMA_PATTERN_MAX_LENGTH`, does not compile, or fails the backtracking screen. The
+ * `test()` of the result has a bounded cost; its other methods are the native ones.
  */
 export function compileSchemaPattern(source: unknown): RegExp | undefined {
   if (typeof source !== 'string' || source.length > SCHEMA_PATTERN_MAX_LENGTH) return undefined;
-  let compiled: RegExp;
-  try {
-    compiled = new RegExp(source, 'u');
-  } catch {
-    return undefined;
-  }
-  return screened(source) ? compiled : undefined;
+  const safe = compileSafePattern(source);
+  if (!safe || !screened(source)) return undefined;
+  safe.native.test = safe.test;
+  return safe.native;
 }
 
 /**

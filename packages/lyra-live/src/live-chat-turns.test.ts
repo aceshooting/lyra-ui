@@ -27,6 +27,23 @@ test('tableFromResult reads flat records, empties what a cell cannot show and re
   for (const result of [[], [{}], [1], 'x', undefined]) assert.equal(tableFromResult(result, 'T'), undefined);
 });
 
+test('a table says what it leaves out of a large result, which can still be read in full', () => {
+  const columns = Array.from({ length: 40 }, (_, i) => `c${i}`);
+  const result = { columns, rows: Array.from({ length: 250 }, (_, row) => columns.map((_, i) => i ? row : 'x'.repeat(600))) };
+  const table = tableFromResult(result, 'T')!;
+  assert.deepEqual([table.rows.length, table.columns.length, table.rows[0]![0]], [200, 32, `${'x'.repeat(500)}\u2026`]);
+  assert.deepEqual([table.limited?.rows, table.limited?.columns], [250, 40]);
+  assert.deepEqual(tableFromResult(table.limited!.result, 'T', true), { title: 'T', ...result });
+  assert.equal(tableFromResult(Array.from({ length: 201 }, (_, id) => ({ id })), 'T')?.limited?.rows, 201);
+  assert.equal(tableFromResult(Array.from({ length: 200 }, (_, id) => ({ id })), 'T')?.limited, undefined);
+});
+
+test('a turn keeps its last 32 tool steps and counts the earlier ones', () => {
+  let turn: Parameters<typeof applyTurnEvent>[0] = { id: 1, prompt: 'Q', reply: '', steps: [], status: 'running' };
+  for (let index = 0; index < 35; index += 1) turn = applyTurnEvent(turn, { type: 'tool', id: `t${index}`, name: 'n', state: 'done' } as unknown as Parameters<typeof applyTurnEvent>[1]);
+  assert.deepEqual([turn.steps.length, turn.steps[0]?.id, turn.omittedSteps], [32, 't3', 3]);
+});
+
 test('a history notice is no tool the reader waits for, and a long word is spoken cut', () => {
   const turn = { id: 1, prompt: 'Q', reply: '', steps: [], status: 'running' as const, tool: 'lookup' };
   assert.equal(applyTurnEvent(turn, { type: 'status', tool: 'history-failed' }).tool, 'lookup');
@@ -39,9 +56,9 @@ test('the tools of a turn are listed in the language shown, in English when its 
     let tools = '';
     const o = { turns: [], strings: {}, formatNumber: String, showUsage: false, label: (name: string) => name, toolLabel: undefined, locale, t: (key: string, values?: { tools?: string }) => { if (values?.tools) tools = values.tools; return key; } } as unknown as TranscriptOptions;
     const turn = { id: 1, prompt: 'Q', reply: 'A', status: 'done' as const, steps: [{ id: 'a', name: 'maps', state: 'done' as const }, { id: 'b', name: 'mail', state: 'done' as const }] };
-    // `guard` runs its template only when lit renders; calling its value does the same.
-    const [turns] = renderTranscript({ ...o, turns: [turn] }).values as [{ values: [unknown, () => unknown] }[]];
-    turns[0]!.values[1]();
+    // `repeat` and `guard` run their templates only when lit renders; calling their values does the same.
+    const [turns] = renderTranscript({ ...o, turns: [turn] }).values as [{ values: [unknown, unknown, (shown: typeof turn) => { values: [unknown, () => unknown] }] }];
+    turns.values[2](turn).values[1]();
     return tools;
   };
   assert.equal(listed('de'), 'maps und mail');

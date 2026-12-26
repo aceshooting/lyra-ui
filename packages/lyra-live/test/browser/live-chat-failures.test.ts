@@ -6,6 +6,7 @@ import type { LiveTransport } from '@aceshooting/lyra-live/transports.js';
 import type { LiveErrorCode, LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
+import { sinkTexts } from '../../../lyra-ui/test/announcements.js';
 import { composerOf, doneEvent, fakeTransport, gate, loadDeferredParts, memoryStore, sendAndWait, serverConfig, settle, submit, transcript, waitFor } from './fake-transport.js';
 
 const MODELS = [{ id: 'model-a', label: 'Model A' }];
@@ -26,6 +27,21 @@ const server = (turns: LiveWireEvent[][] = [answer], extra: Partial<LyraLiveChat
 
 describe('lr-live-chat failures', () => {
   before(loadDeferredParts);
+
+  it('says once that a control could not be loaded, and takes it back when it loads', async () => {
+    const element = await server();
+    const codes: string[] = [];
+    element.addEventListener('lr-live-error', event => { codes.push(event.detail.code); });
+    const parts = element as unknown as { partsSettled(loaded: boolean): void };
+    parts.partsSettled(false);
+    parts.partsSettled(false);
+    await elementUpdated(element);
+    expect(errorShown(element)).to.not.equal('');
+    expect(codes).to.deep.equal(['failed']);
+    parts.partsSettled(true);
+    await elementUpdated(element);
+    expect(errorShown(element)).to.equal('');
+  });
 
   it('says so when the answer breaks off, and shows the host text for a code when there is one', async () => {
     const element = await server([[{ type: 'text', text: 'Half' }]], { errorText: code => (code === 'network' ? 'Our line dropped.' : undefined) });
@@ -92,12 +108,20 @@ describe('lr-live-chat failures', () => {
     await sendAndWait(element, 'Q');
     await waitFor(element, '[data-live-view]');
     const target = element.liveView as unknown as HTMLElement & { elementForNode(id: string): HTMLElement | null; updateComplete: Promise<unknown> };
-    const asked: string[] = [];
-    target.elementForNode = id => { asked.push(id); return null; };
+    const updates = (): number => sinkTexts().filter(text => text === 'Panels updated').length;
+    const asked: string[] = [], scrolls: unknown[] = [], spoken: number[] = [];
+    target.elementForNode = id => { asked.push(id); return Object.assign(document.createElement('div'), { scrollIntoView: (options: unknown) => { scrolls.push([id, options]); } }); };
     for (const changes of [{ changed: [], added: ['new'], removed: [] }, { changed: ['old'], added: ['new'], removed: [] }, { changed: [], added: [], removed: ['gone'] }]) {
+      const before = updates();
       target.dispatchEvent(new CustomEvent('lr-gen-ready', { detail: { surfaceId: 'live', revision: 1, changes } }));
+      if (changes.added.length || changes.changed.length) await waitUntil(() => updates() > before, 'the update is announced');
+      else await settle(3);
+      spoken.push(updates() - before);
     }
     expect(asked).to.deep.equal(['new', 'old']);
+    const nearest = { block: 'nearest', inline: 'nearest' };
+    expect(scrolls).to.deep.equal([['new', nearest], ['old', nearest]]);
+    expect(spoken).to.deep.equal([1, 1, 0]);
   });
 
   it('passes on what a turn cost', async () => {
@@ -269,6 +293,8 @@ describe('lr-live-chat history failures', () => {
     await waitFor(element, '[part~="history-open"]');
     shadow(element, '[part~="history-open"]')?.click();
     await waitUntil(() => transcript(element).includes('Lost'), 'restored');
+    await elementUpdated(element);
+    expect(['user', 'assistant'].map(role => element.shadowRoot!.querySelectorAll(`lr-chat-message[message-role="${role}"]`).length)).to.deep.equal([1, 0]);
   });
 
   it('shows the chat when the host sets no list of examples, no quick tools and no view options', async () => {

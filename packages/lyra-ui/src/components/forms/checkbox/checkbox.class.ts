@@ -19,7 +19,7 @@ import { sizes } from '../../../internal/sizes.styles.js';
 import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { styles } from './checkbox.styles.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
-import { requestThenCommit } from '../../../internal/request-commit.js';
+import { requestFromComposite, requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { isActionableElement } from '../../../internal/focus-navigation.js';
 import { CheckedFormAssociated, isLiveDisabled } from '../../../internal/form-associated.js';
@@ -453,12 +453,12 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
       emitValueEvents(this, 'input', detail, captured => this.emit('lr-input', captured));
       emitValueEvents(this, 'change', detail, captured => this.emit('lr-change', captured));
     };
-    // An owning group raises the request itself: dispatching here too would give a capture-phase
-    // listener outside the group two requests with one name for one toggle.
+    // An owning group or composite raises the request itself: dispatching here too would give a
+    // capture-phase listener outside it two requests with one name for one toggle.
     const mark = this.toggleGuard.open();
-    const groupAnswer = this.requestFromOwningGroup(proposed);
-    if (groupAnswer !== undefined) {
-      if (groupAnswer && !this.toggleGuard.touchedSince(mark)) commit();
+    const ownerAnswer = this.requestFromOwningGroup(proposed) ?? requestFromComposite(this, proposed);
+    if (ownerAnswer !== undefined) {
+      if (ownerAnswer && !this.toggleGuard.touchedSince(mark)) commit();
       return;
     }
     requestThenCommit({

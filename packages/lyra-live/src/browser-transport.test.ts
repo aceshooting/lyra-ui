@@ -353,12 +353,12 @@ test('config says why a provider lists no models, and a turn without a model rep
   assert.deepEqual(await collect(transport.send(request({ model: '' }), new AbortController().signal)), [{ type: 'error', code: 'request' }]);
 });
 
-test('config reports a model list that failed for no known reason as failed', async () => {
+test('config reports a model list whose request failed as a network failure, without the reason', async () => {
   const keys = keyStore();
   keys.set('openai', KEY, false);
   const config = await browserTransport({ presets: ['openai'], keys, catalog: liveDashboardCatalog, fetch: (async () => { throw new Error('socket'); }) as typeof fetch }).config!(new AbortController().signal);
   assert.equal(JSON.stringify(config).includes('socket'), false);
-  assert.ok(config.providers[0]?.modelsError);
+  assert.equal(config.providers[0]?.modelsError, 'network');
 });
 
 test('config stops waiting for a model list that never arrives', async t => {

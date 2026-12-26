@@ -70,7 +70,7 @@ type Composer = HTMLElement & { value: string };
 interface ShownError {
   code: string;
   /** What failed, when it matters: `reply` tells a cut reply's `too-long` from an over-long question's. */
-  source?: 'tool' | 'config' | 'reply';
+  source?: 'tool' | 'config' | 'reply' | 'parts';
 }
 
 /** A question that did not go through. */
@@ -670,7 +670,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   }
 
   protected override updated(): void {
-    defineRendered(this.renderRoot);
+    void defineRendered(this.renderRoot)?.then(loaded => { this.partsSettled(loaded); });
     if (this.configStale && this.isConnected) void this.loadConfig();
     const transport = this.currentTransport();
     const conversation = isScripted(transport) ? transport.conversation : undefined;
@@ -836,8 +836,18 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   }
 
   /** Remove the error on screen if it came from `source`. */
-  private clearError(source: 'tool' | 'config'): void {
+  private clearError(source: 'tool' | 'config' | 'parts'): void {
     if (this.error?.source === source) this.error = undefined;
+  }
+
+  private partsMissing = false;
+
+  /** Say once that a control could not be loaded; every later update tries again and takes it back. */
+  private partsSettled(loaded: boolean): void {
+    if (!this.isConnected || loaded !== this.partsMissing) return;
+    this.partsMissing = !loaded;
+    if (loaded) this.clearError('parts');
+    else if (!this.error) this.showError('failed', 'parts');
   }
 
   private get composer(): Composer | null {

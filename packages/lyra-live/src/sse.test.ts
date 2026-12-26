@@ -220,3 +220,8 @@ test('a line whose terminator lands right at maxEventBytes trips applyLine SseLi
   assert.deepEqual(await readBoundedBytes(body, 4), { ok: false, reason: 'too-large' });
   assert.equal(body.locked, false);
 });
+
+test('an event without a data line is not sent and leaves nothing for the next one', async () => {
+  const events = await collect(parseSse(streamOf(['event: ping\n\nid: 7\n\ndata: a\n\ndata\n\nevent: end'])));
+  assert.deepEqual(events, [{ event: 'message', data: 'a' }, { event: 'message', data: '' }]);
+});

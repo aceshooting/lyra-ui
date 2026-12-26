@@ -13,19 +13,6 @@ import {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-function stripCssComments(css: string): string {
-  let out = '', index = 0;
-  while (index < css.length) {
-    const start = css.indexOf('/*', index);
-    if (start === -1) return out + css.slice(index);
-    out += css.slice(index, start);
-    const end = css.indexOf('*/', start + 2);
-    if (end === -1) return out;
-    index = end + 2;
-  }
-  return out;
-}
-
 function parseSvg(body: string): { root: SvgNodeRecord; styleIds: string[] } {
   const xml = `<svg xmlns="${SVG_NS}" xmlns:xlink="http://www.w3.org/1999/xlink">${body}</svg>`;
   const stack: SvgNodeRecord[] = [];
@@ -34,7 +21,7 @@ function parseSvg(body: string): { root: SvgNodeRecord; styleIds: string[] } {
   let root: SvgNodeRecord | null = null;
   const parser = new SaxesParser({ xmlns: true });
   parser.on('opentag', node => {
-    const record = recordSvgElement(node.local, node.uri === SVG_NS, Object.values(node.attributes), stripCssComments);
+    const record = recordSvgElement(node.local, node.uri === SVG_NS, Object.values(node.attributes));
     if (stack.length > 0) stack[stack.length - 1]!.children.push(record);
     else root = record;
     stack.push(record);
@@ -46,7 +33,7 @@ function parseSvg(body: string): { root: SvgNodeRecord; styleIds: string[] } {
   parser.on('closetag', tag => {
     stack.pop();
     if (tag.local.toLowerCase() === 'style') {
-      styleIds.push(...extractSvgStyleFragmentIds(stripCssComments(styleBuffers.pop()!.join(''))));
+      styleIds.push(...extractSvgStyleFragmentIds(styleBuffers.pop()!.join('')));
     }
   });
   parser.write(xml);
@@ -190,4 +177,42 @@ test('counts percent-encoded references like the plain ones, and never refuses a
   for (const encode of [(id: string) => id, (id: string) => `%6E${id.slice(1)}`]) assert.equal(withinSvgReferenceLimits(parseSvg(bomb(encode)).root), false);
   const harmless = parseSvg('<defs><g id="a b%"><rect/></g></defs><use href="#a%20b%"/><use href="#%"/><use href="#%zz"/>');
   assert.equal(withinSvgReferenceLimits(harmless.root), true);
+});
+
+test('strings, comments and ignored declarations never hide a reference from the limits', () => {
+  // 11,111 rectangles in the pattern, painted ten times: over the limit only when each painting is counted.
+  const defs = `<defs><g id="g0">${'<rect/>'.repeat(10)}</g>`
+    + [1, 2, 3].map(level => `<g id="g${level}">${`<use href="#g${level - 1}"/>`.repeat(10)}</g>`).join('')
+    + '<pattern id="p"><use href="#g3"/></pattern></defs>';
+  const shapes = '<rect/>'.repeat(10);
+  const refused = (body: string): boolean => {
+    const { root, styleIds } = parseSvg(defs + body);
+    return !withinSvgReferenceLimits(root, styleIds);
+  };
+  assert.equal(refused(`<g fill="url(#p)">${shapes}</g>`), true);
+  assert.equal(refused(`<g fill="url(#p)"><g fill="none">${shapes}</g></g>`), false);
+  for (const css of [
+    `.a{--x:"/*"} rect{fill:url(#p)} .b{--y:"*/"}`,
+    `.a{--x:'/*'} /* url('# */ rect{fill:url(#p)} /* ') */ .b{--y:"*/"}`,
+    `/* url("# */ rect{fill:url( "#p" )}`,
+    `rect{fill:url(#%70)}`,
+  ]) assert.equal(refused(`<style>${css}</style>${shapes}`), true, css);
+  for (const style of [
+    'fill:url(#p)', 'FILL : url( "#p" ) ! important', '--a:"/*";fill:url(#p);--b:"*/"', 'fill:url(#p);--b:";fill:none"', 'fill:url(#p);--b:(;fill:none;)',
+    'fill:url(#p);fill:bogus', 'fill:url(#p)!important;fill:none', 'fill:url(#p);fi/**/ll:none', 'x{;}fill:url(#p)', 'fill:url(#p);--b:[(];fill:none;)]',
+    'fill:url(#p)/* unclosed', 'fill:/*;*/url(#p)', 'fill:url(#p);background:url(#a;fill:none;)', 'fill:url(#p);--b:\u00e9url(/*);fill:none;*/)',
+    `fill:url(#p);--b:url(${' '.repeat(80)}"/*)";fill:bogus;*/)`, '--a:"\n;fill:url(#p);--b:"',
+  ]) assert.equal(refused(`<g style='${style.replace('\n', '&#10;')}'>${shapes}</g>`), true, style);
+  // A declaration that a browser applies still ends the inherited or presentation value.
+  for (const style of ['fill:none', 'fill:url(#p);fill:none', 'font-family:"a;b";fill:#fff', 'fill:red!important;fill:url(#p)', 'fill:none;/* fill:red */', 'filter:drop-shadow(0 0 2px rgb(0 0 0));fill:none'])
+    assert.equal(refused(`<g fill="url(#p)" style='${style}'>${shapes}</g>`), false, style);
+});
+
+test('reading references takes linear time on text without any closing bracket or quote', () => {
+  for (const unit of ['url(#', 'url("#', 'url(\'#', 'url(#a"', '/*url(']) {
+    const start = performance.now();
+    extractSvgStyleFragmentIds(unit.repeat(50_000));
+    parseSvg(`<g style="${unit.replaceAll('"', '&quot;').repeat(5_000)}"/>`);
+    assert.ok(performance.now() - start < 1_500, unit);
+  }
 });

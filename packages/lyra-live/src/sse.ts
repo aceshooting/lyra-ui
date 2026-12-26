@@ -27,15 +27,15 @@ interface Pending {
   data: string[];
   id: string | undefined;
   bytes: number;
-  touched: boolean;
 }
 
 function freshPending(): Pending {
-  return { event: '', data: [], id: undefined, bytes: 0, touched: false };
+  return { event: '', data: [], id: undefined, bytes: 0 };
 }
 
+/** The finished event, or undefined without a `data` line: such an event is not sent. */
 function flush(pending: Pending): SseEvent | undefined {
-  if (!pending.touched) return undefined;
+  if (!pending.data.length) return undefined;
   const event: SseEvent = { event: pending.event || 'message', data: pending.data.join('\n') };
   if (pending.id !== undefined) event.id = pending.id;
   return event;
@@ -54,8 +54,6 @@ function applyLine(pending: Pending, line: string, rawBytes: number, limit: numb
   if (field === 'data') pending.data.push(value);
   else if (field === 'event') pending.event = value;
   else if (field === 'id') pending.id = value;
-  else return;
-  pending.touched = true;
 }
 
 /** Parses an SSE byte stream into events; cancels the reader without blocking when iteration stops or the signal aborts. */

@@ -711,7 +711,16 @@ fn construction_validates_normalizes_and_never_shows_the_key() {
         vec![CONTENT_TYPE]
     );
     assert!(OpenAiCompatibleConnector::new("", Some(KEY.into()), BASE).is_err());
-    for base in ["", "ftp://llm.example", "not a url"] {
+    for base in [
+        "",
+        "ftp://llm.example",
+        "not a url",
+        "https://user:secret@llm.example/v1",
+        "https://user@llm.example/v1",
+        "https://llm.example/v1?key=1",
+        "https://llm.example/v1?",
+        "https://llm.example/v1#part",
+    ] {
         assert!(
             OpenAiCompatibleConnector::new("x", None, base).is_err(),
             "{base}"

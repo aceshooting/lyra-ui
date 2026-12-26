@@ -216,8 +216,10 @@ export async function restoreGenSnapshotElement(container: HTMLElement, catalog:
       // Removal of the container or any ancestor is a childList change on the node's own parent, so
       // watch the ancestor chain shallowly instead of every mutation anywhere in the document.
       observer.observe(container, { childList: true });
+      // The prototype getter: a form control named `parentNode` would hide the real parent of a form.
+      const parentOf = Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode')!.get!;
       for (let node: Node | null = container; node;) {
-        const parent: Node | null = node.parentNode ?? (node as ShadowRoot).host ?? null;
+        const parent: Node | null = parentOf.call(node) ?? (node.nodeType === 11 ? (node as ShadowRoot).host : null);
         if (parent) observer.observe(parent, { childList: true });
         node = parent;
       }

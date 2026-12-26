@@ -4,6 +4,7 @@ import './dataset-viewer-register.js';
 import { DATASET_VIEWER_TAG } from './dataset-viewer-register.js';
 import { findDocumentRenderer, loadDocumentRenderer, type LyraDocumentFile } from '../document-viewer/registry.js';
 import { hasParquetMagic } from '../../../internal/file-signatures.js';
+import { captureReentrantUpdateWarning } from '../../../../test/expected-lit-update.js';
 import { parseParquetBuffer } from './parquet-reader.js';
 import { LyraResourceLimitError } from '../../../internal/resource-loader.js';
 import type { LyraDatasetViewer } from '../../lr-dataset-viewer.js';
@@ -1285,6 +1286,30 @@ describe('lr-dataset-viewer parquet integration', () => {
       respond(new Response(bytes));
       await waitUntil(() => counts.at(-1) === 1, 'replayed search');
     } finally { window.fetch = original; }
+  });
+
+  it('keeps a search cleared by an lr-load listener of a Parquet file', async () => {
+    const value = plainByteArray(['Alpha', 'Beta']);
+    const bytes = buildParquet([schemaRoot(1), schemaLeaf({ name: 'label', type: 6, rep: 0, convertedType: 0 })], [{
+      numRows: 2, columns: [{ name: 'label', type: 6, codec: 0, pages: [makeDataPageV1(value, value, 2, 0)], numValues: 2 }],
+    }]);
+    const source = URL.createObjectURL(new Blob([bytes]));
+    try {
+      const viewer = await fixture<LyraDatasetViewer>(html`<lr-dataset-viewer name="letters.parquet"></lr-dataset-viewer>`);
+      const queries: string[] = [];
+      viewer.addEventListener('lr-search-change', (event) => { queries.push(event.detail.query); });
+      const loaded = new Promise<void>((resolve) => {
+        viewer.addEventListener('lr-load', () => { viewer.clearSearch(); resolve(); }, { once: true });
+      });
+      await captureReentrantUpdateWarning('lr-dataset-viewer', async () => {
+        viewer.src = source;
+        expect(await viewer.search('alpha')).to.equal(0);
+        await loaded;
+        await new Promise((resolve) => { setTimeout(resolve, 50); });
+      });
+      expect(queries).to.deep.equal(['alpha', '']);
+      expect(await viewer.searchNext()).to.equal(false);
+    } finally { URL.revokeObjectURL(source); }
   });
 
   it('shows an empty Parquet file as empty, and only the newest of two sources', async () => {

@@ -76,6 +76,16 @@ describe('static server snapshots and explicit client restoration', () => {
     expect([section.hasAttribute('lang'), section.hasAttribute('dir'), element.shadowRoot!.querySelector('[data-gen-id="root"]')?.textContent]).to.deep.equal([false, false, 'Plain']);
   });
 
+  it('restores inside a form with a control named parentNode', async () => {
+    const section = await serverFixture();
+    const form = document.createElement('form');
+    const control = Object.assign(document.createElement('input'), { name: 'parentNode' });
+    Object.defineProperty(control, 'parentNode', { get() { throw new Error('walked into the control'); } });
+    section.replaceWith(form);
+    form.append(control, section);
+    expect(viewOf(await restoreGenSnapshotElement(section, catalog)).status).to.equal('ready');
+  });
+
   it('restores a view that only has a warning', async () => {
     const plain = { version: '1' as const, surfaceId: 'warned', revision: 0, catalog: { id: initialCatalog.id, version: initialCatalog.version }, root: { id: 'root', type: 'text', text: 'Plain' } };
     const rendered = renderGenSnapshot(createSnapshot(plain), initialCatalog);

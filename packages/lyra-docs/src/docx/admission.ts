@@ -197,7 +197,7 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
     if (svg && ACTIVE_SVG.has(node.local.toLowerCase())) reject();
     if (svg && node.local.toLowerCase() === 'style') styleBuffers.push([]);
     if (svg) {
-      const record = recordSvgElement(node.local, node.uri === SVG_NS, Object.values(node.attributes), stripCssComments);
+      const record = recordSvgElement(node.local, node.uri === SVG_NS, Object.values(node.attributes));
       if (svgStack.length > 0) svgStack[svgStack.length - 1]!.children.push(record);
       else svgRoot = record;
       svgStack.push(record);
@@ -210,7 +210,7 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
       if (tag.local.toLowerCase() === 'style') {
         const css = styleBuffers.pop()!.join('');
         inspectSvgCss(css);
-        for (const fragmentId of extractSvgStyleFragmentIds(stripCssComments(css))) svgStyleFragmentIds.push(fragmentId);
+        for (const fragmentId of extractSvgStyleFragmentIds(css)) svgStyleFragmentIds.push(fragmentId);
       }
     }
   });

@@ -252,7 +252,8 @@ impl Stream {
         tokio::spawn(async move {
             let mut stream = body.into_data_stream();
             let mut buffer = Vec::new();
-            while let Some(Ok(chunk)) = stream.next().await {
+            while let Some(chunk) = stream.next().await {
+                let chunk = chunk.expect("the stream does not break off");
                 buffer.extend_from_slice(&chunk);
                 while let Some(end) = buffer.iter().position(|b| *b == b'\n') {
                     let line: Vec<u8> = buffer.drain(..=end).collect();
@@ -277,7 +278,12 @@ impl Stream {
     }
 
     async fn finished(&mut self) -> Vec<Json> {
-        let _ = self.events.wait_for(|(_, done)| *done).await;
+        // The reader drops its sender when it panics.
+        let _ = self
+            .events
+            .wait_for(|(_, done)| *done)
+            .await
+            .expect("the stream reads to its end");
         self.events.borrow().0.clone()
     }
 

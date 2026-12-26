@@ -4,6 +4,7 @@
  * Escape and focus return come from `lr-dialog`, which (like the confirmation) loads on first use.
  */
 import { html, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
 import { html as staticHtml } from 'lit/static-html.js';
 import { formatDate } from '@aceshooting/lyra-ui/utilities/format.js';
 import type { LyraGenView } from '@aceshooting/lyra-gen/types.js';
@@ -64,7 +65,7 @@ function renderHistoryPanel(o: HistoryPanelOptions): TemplateResult {
     ${o.loading
       ? staticHtml`<${typingIndicatorTag} class="working" label=${o.t('liveWorking')} .strings=${o.strings}></${typingIndicatorTag}>`
       : o.items.length
-        ? html`<ul class="history-list">${o.items.map((item, i) => renderItem(item, i, o))}</ul>`
+        ? html`<ul class="history-list">${repeat(o.items, item => item.conversationId, (item, i) => renderItem(item, i, o))}</ul>`
         : html`<p class="history-empty">${o.t('liveHistoryEmpty')}</p>`}
   </${dialogTag}>`;
 }
@@ -201,11 +202,13 @@ export class LiveHistoryController implements ReactiveController {
         observer = new Observer(records => {
           for (const record of records) {
             for (const node of record.addedNodes) {
-              if (node instanceof Element && node.classList.contains(scopeClass)) {
-                node.setAttribute('dir', dir);
+              if (node.nodeType !== 1) continue;
+              const element = node as HTMLElement & { locale?: string };
+              if (element.classList.contains(scopeClass)) {
+                element.setAttribute('dir', dir);
                 if (locale) {
-                  node.setAttribute('lang', locale);
-                  (node as HTMLElement & { locale?: string }).locale = locale;
+                  element.setAttribute('lang', locale);
+                  element.locale = locale;
                 }
                 observer?.disconnect();
                 return;

@@ -32,7 +32,7 @@ export function applySplices(text: string, splices: readonly Splice[]): string {
 /** A start tag with some attributes left out and others set; everything else keeps its spelling and order. */
 export function rewriteTag(tag: string, drop: readonly string[], set: Readonly<Record<string, string>> = {}): string {
   const added = Object.entries(set).map(([name, value]) => ` ${name}="${value}"`).join('');
-  const kept = tag.replace(/\s+([^\s=/>]+)\s*=\s*(?:\x22[^\x22]*\x22|\x27[^\x27]*\x27)/g, (own, name: string) => drop.includes(name) || name in set ? '' : own);
+  const kept = tag.replace(/\s+([^\s=/>]+)\s*=\s*(?:\x22[^\x22]*\x22|\x27[^\x27]*\x27)/g, (own, name: string) => drop.includes(name) || Object.hasOwn(set, name) ? '' : own);
   return kept.replace(/\s*(\/?>)$/, `${added}$1`);
 }
 

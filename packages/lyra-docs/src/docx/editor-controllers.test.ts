@@ -204,3 +204,42 @@ test('EditorControllers lazy showFind and showDocumentPanel cover pointer handof
   await flush();
   assert.equal(releases, beforeRejectPanel + 1);
 });
+
+test('a tool whose controls or code do not load stays closed, is announced, and opens on the next request', async () => {
+  let online = false;
+  const control = () => online ? Promise.resolve() : Promise.reject(new Error('offline'));
+  provideDocumentControls({ 'command-palette': control, input: control, checkbox: control, textarea: control });
+  const spoken: string[] = [];
+  const snapshot = { status: 'ready', revision: { documentId: 'doc', value: 1 }, selection: { kind: 'text', version: 3 }, composing: false, activity: null, readOnly: false };
+  const owner = session({
+    snapshot: () => snapshot,
+    can: () => ({ enabled: true }),
+    retainSelection: () => ({ ok: true, value: { release() {} } }),
+    review: () => ({ ok: true, value: { revision: snapshot.revision, items: [], truncated: false, hasUnsupported: false, trackingSupported: true, enabled: false, author: null } }),
+  });
+  const host = lazyEditor({ session: owner, currentSnapshot: snapshot });
+  Object.assign(host, { announcementsArmed: true, assertiveSink: { announce: (text: string) => { spoken.push(text); return true; }, release() {} } });
+  const { controllers } = host;
+  const settle = async () => { for (let turn = 0; turn < 4; turn++) await flush(); };
+
+  controllers.openCommands();
+  await settle();
+  assert.equal(spoken.length, 1);
+  assert.ok(spoken[0]);
+  // The palette's own controller loaded, so ask through it as the next request does.
+  controllers.showFind();
+  await settle();
+  assert.equal(spoken.length, 2);
+  assert.equal((controllers.search as unknown as { findOpen: boolean }).findOpen, false);
+  controllers.onPanelPointerDown('review');
+  await settle();
+  assert.equal(spoken.length, 3);
+  assert.equal(controllers.panels?.documentPanel ?? null, null);
+  assert.equal(controllers.panels?.reviewOpenedByPointer ?? false, false);
+
+  online = true;
+  controllers.showFind();
+  await settle();
+  assert.equal((controllers.search as unknown as { findOpen: boolean }).findOpen, true);
+  assert.equal(spoken.length, 3);
+});

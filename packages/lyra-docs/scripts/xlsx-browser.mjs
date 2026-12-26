@@ -416,7 +416,7 @@ assert.deepEqual((await page.locator(`#${id} lr-tab`).allTextContents()).map(nam
         (await element.open(window.__xlsxTest.fixture('editor'), { unknown: 1 })).code,
         (await element.openUrl('ftp://example.test/a.xlsx')).code,
       ]);
-      assert.equal(codes[1], 'invalid-option');
+      assert.deepEqual(codes, ['invalid-document', 'invalid-option', 'invalid-option']);
       assert.equal(await part(page, 'error').count(), 1);
       await assertNoAxeViolations(page, id);
       assert.equal(await value(page, 'B3'), 1.005);
@@ -512,6 +512,11 @@ assert.deepEqual((await page.locator(`#${id} lr-tab`).allTextContents()).map(nam
       const sizes = await editor(page).evaluate(element => ({ host: element.getBoundingClientRect().width, over: [...element.shadowRoot.querySelectorAll('[part~="toolbar"],[part~="formula-bar"],[part~="grid"],[part~="sheets"],[part~="status"]')].filter(node => node.getBoundingClientRect().width > element.getBoundingClientRect().width).map(node => node.getAttribute('part')) }));
       assert.deepEqual(sizes, { host: 320, over: [] });
       await select(page, 'E2');
+      const room = await cell(page, 'E2').evaluate(node => {
+        const root = node.getRootNode(), grid = root.host.getBoundingClientRect(), box = node.getBoundingClientRect(), middle = (box.top + box.bottom) / 2;
+        return { inside: box.left >= grid.left && box.right <= grid.right + 1, uncovered: [box.left + 2, box.right - 2].map(x => node.contains(root.elementFromPoint(x, middle))) };
+      });
+      assert.deepEqual(room, { inside: true, uncovered: [true, true] }, 'a cell after the frozen columns scrolls into full view');
       await assertNoAxeViolations(page, id);
       await picture(page, 'xlsx-narrow');
     });

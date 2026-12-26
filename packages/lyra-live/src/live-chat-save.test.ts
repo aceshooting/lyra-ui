@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import { initialCatalog, liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import { validateDashboardDefinition } from '@aceshooting/lyra-gen/persistence.js';
 import { validateView } from '@aceshooting/lyra-gen/runtime.js';
 import type { LyraGenNode, LyraGenView } from '@aceshooting/lyra-gen/types.js';
@@ -33,6 +33,18 @@ test('a dashboard with an isolated component is saved whole and opens again with
 
 test('a dashboard isolation cannot contain is refused', () => {
   assert.throws(() => savedDashboard({ ...boardOf(intact), catalog: { id: 'other', version: '1' } }, 'Sales', initialCatalog), TypeError);
+});
+
+test('a legacy view the canvas repairs is saved repaired and passes the strict check', () => {
+  const panel = (id: string, children: readonly LyraGenNode[]): LyraGenNode => ({ id, type: 'panel', label: 'Sales', children }) as unknown as LyraGenNode;
+  const text: LyraGenNode = { id: 't1', type: 'text', text: 'Hello' };
+  const view = (root: LyraGenNode): LyraGenView => ({ ...boardOf([]), catalog: { id: liveDashboardCatalog.id, version: liveDashboardCatalog.version }, root });
+  for (const root of [panel('root', [text]), panel('root', [panel('p1', [text])])]) {
+    assert.throws(() => validateDashboardDefinition(savedDashboard(view(root), 'Sales', liveDashboardCatalog), liveDashboardCatalog));
+    const saved = savedDashboard(view(root), 'Sales', liveDashboardCatalog, true);
+    assert.equal(saved.view.root.props?.['label'], 'Sales');
+    assert.deepEqual(validateDashboardDefinition(JSON.parse(JSON.stringify(saved)), liveDashboardCatalog), saved);
+  }
 });
 
 test('dashboardFileName guards Windows reserved stems, trailing hyphens, and NFKC fullwidth characters', () => {

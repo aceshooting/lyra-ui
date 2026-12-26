@@ -248,19 +248,17 @@ async function runSuite(page, check) {
       // 3) Reopen and close during lr-change inside propose() (after session.setCells): must NOT emit lr-cell-edit
       await element.open(bytes);
       await element.updateComplete;
-      let cellEditCount = 0;
+      let cellEditCount = 0, closedWhileDirty = 0;
       const onCellEdit = () => { cellEditCount++; };
       const onChangeClose = event => {
-        if (event.detail.snapshot?.dirty) element.close();
+        if (event.detail.snapshot?.dirty) { closedWhileDirty++; element.close(); }
       };
       element.addEventListener('lr-cell-edit', onCellEdit);
       element.addEventListener('lr-change', onChangeClose);
-      const formulaTextarea = element.shadowRoot.querySelector('[part="formula-input"] textarea') ?? element.shadowRoot.querySelector('[part="formula-input"]');
-      if (formulaTextarea) {
-        formulaTextarea.value = '123';
-        formulaTextarea.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-        formulaTextarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }));
-      }
+      const formulaInput = element.shadowRoot.querySelector('[part="formula-input"]');
+      formulaInput.value = '123';
+      formulaInput.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      formulaInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }));
       element.removeEventListener('lr-cell-edit', onCellEdit);
       element.removeEventListener('lr-change', onChangeClose);
 
@@ -268,21 +266,22 @@ async function runSuite(page, check) {
       await element.open(bytes);
       await element.updateComplete;
       const bar = element.shadowRoot.querySelector('[part="formula-input"]');
-      if (bar) {
-        bar.value = '456';
-        bar.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-      }
+      bar.value = '456';
+      bar.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
       element.addEventListener('lr-cell-edit', () => { element.remove(); }, { once: true });
-      element.shadowRoot.querySelector('[part~="open-button"]')?.click();
+      element.shadowRoot.querySelector('[part~="open-button"]').click();
+      const removedByEdit = !element.isConnected;
       await element.updateComplete;
       const confirmingAfterDisconnect = element.shadowRoot.querySelector('[part="confirm"]') !== null;
-      return { afterDisconnect, saveCode: saveRes.code, saveEventCount, cellEditCount, confirmingAfterDisconnect, closedSnap: element.snapshot() };
+      return { afterDisconnect, saveCode: saveRes.code, saveEventCount, closedWhileDirty, cellEditCount, removedByEdit, confirmingAfterDisconnect, closedSnap: element.snapshot() };
     });
     assert.deepEqual(reentrant, {
       afterDisconnect: ['aborted', null, 'not-ready'],
       saveCode: 'destroyed',
       saveEventCount: 0,
+      closedWhileDirty: 1,
       cellEditCount: 0,
+      removedByEdit: true,
       confirmingAfterDisconnect: false,
       closedSnap: null,
     });
@@ -424,9 +423,8 @@ async function runSuite(page, check) {
         const cs = getComputedStyle(node);
         return { style: cs.borderTopStyle, width: Number.parseFloat(cs.borderTopWidth), startWidth: Number.parseFloat(cs.borderInlineStartWidth) };
       });
-      if (await page.evaluate(() => matchMedia('(forced-colors: active)').matches)) {
-        assert.ok(border.style !== 'none' && border.width > 0 && border.startWidth >= border.width, `forced-colors border cue: ${JSON.stringify(border)}`);
-      }
+      assert.equal(await page.evaluate(() => matchMedia('(forced-colors: active)').matches), true);
+      assert.ok(border.style !== 'none' && border.width > 0 && border.startWidth >= border.width, `forced-colors border cue: ${JSON.stringify(border)}`);
     } finally {
       await page.emulateMedia({ forcedColors: 'none' });
     }
