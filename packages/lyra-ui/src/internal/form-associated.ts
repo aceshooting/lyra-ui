@@ -600,9 +600,9 @@ export function FormAssociated<
       super(...args);
       const markInteracted = (): void => this.setInteracted(true);
       this.validityController = new FormControlController(this, {
-        invalid: (init) => (this as unknown as {
-          emit(name: string, detail?: null, options?: { cancelable: boolean }): CustomEvent<null>;
-        }).emit('lr-invalid', null, init),
+        invalid: () => (this as unknown as {
+          emit(name: string, detail?: null, options?: { cancelable: true }): CustomEvent<null>;
+        }).emit('lr-invalid', null, { cancelable: true }),
         interacted: () => {
           markInteracted();
           this.onInvalidInteraction();

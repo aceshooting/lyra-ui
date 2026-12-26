@@ -59,6 +59,8 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
   background, 1024 px on the long side at the surface's last measured aspect ratio (3:1 before the
   first layout). It never depends on `devicePixelRatio`, the theme or the rendered size, so the same
   strokes give the same PNG on any screen.
+- `defaultValue: string` (property only) — inherited form-associated reset default (`''` initially;
+  `form.reset()` clears every stroke).
 - `form` — the owning form; assign a form element or its `id` (reflected to `form`) to associate
   the pad with a form elsewhere in the document.
 - `validity`, `validationMessage`, `willValidate`, `labels` (read-only) — the native form-control
@@ -68,7 +70,9 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
   message; setting it is `setCustomValidity()`, and `null` or `''` clears it.
 
 **Methods:** `clear()` removes every stroke without firing events. `checkValidity()`,
-`reportValidity()` and `setCustomValidity(message)` follow the native contract: a pad barred from
+`reportValidity()`, `setCustomValidity(message)` and `resetValidity()` follow the native contract:
+`resetValidity()` clears only consumer-supplied custom validity and recomputes the current intrinsic
+constraints without changing `strokes` or interaction state; a pad barred from
 validation (disabled, readonly, or inside a disabled fieldset) reports valid, and `reportValidity()` then does
 not count as interaction. `getForm()` returns the resolved form owner. Drawing, clearing, focus and
 the keyboard pen refuse in the same task an ancestor fieldset is disabled, and disabling the pad
@@ -81,6 +85,10 @@ focused Clear button, focus moves to the drawing surface instead of dropping to 
 
 **Events:**
 
+- `focus` — native focus event relayed when focus enters the pad from outside (moving focus between
+  the surface and Clear button does not emit it).
+- `blur` — native blur event relayed when focus leaves the pad to outside (moving focus between the
+  surface and Clear button does not emit it).
 - `lr-clear` follows the change pair when the user empties the pad with its Clear button.
 - `change` — native event, after the user finishes a stroke or clears the pad. Releasing the
   pointer, cancelling it, or losing capture commits the portion drawn so far exactly once. A

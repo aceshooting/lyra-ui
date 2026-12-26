@@ -175,27 +175,27 @@ export interface GraphSpatialBridgeContext {
 
 /** Builds spatial controller options inside the lazy spatial chunk so the eager bridge stays minimal. */
 export function createSpatialControllerOptions(context: GraphSpatialBridgeContext): GraphSpatialOptions {
-  const loc = context.messages.localize;
+  const localize = context.messages.localize;
   const spatialMessages = (): Readonly<Record<string, string>> => ({
-    customError: loc('graphCustomNodesError'),
-    customUnavailable: loc('graphCustomNodesUnavailable'),
-    glowUnavailable: loc('graphGlowUnavailable'),
-    controls: loc('graphSpatialControls'),
-    view3d: loc('graphView3d'),
-    viewList: loc('graphViewList'),
-    fit: loc('graphFit'),
-    left: loc('graphOrbitLeft'),
-    right: loc('graphOrbitRight'),
-    up: loc('graphOrbitUp'),
-    down: loc('graphOrbitDown'),
-    instructions: loc('graphSpatialInstructions'),
-    unavailable: loc('graphSpatialUnavailable'),
-    zoomIn: loc('zoomIn'),
-    zoomOut: loc('zoomOut'),
-    previous: loc('previous'),
-    next: loc('next'),
-    dataList: loc('graphDataList'),
-    noData: loc('noData'),
+    customError: localize('graphCustomNodesError'),
+    customUnavailable: localize('graphCustomNodesUnavailable'),
+    glowUnavailable: localize('graphGlowUnavailable'),
+    controls: localize('graphSpatialControls'),
+    view3d: localize('graphView3d'),
+    viewList: localize('graphViewList'),
+    fit: localize('graphFit'),
+    left: localize('graphOrbitLeft'),
+    right: localize('graphOrbitRight'),
+    up: localize('graphOrbitUp'),
+    down: localize('graphOrbitDown'),
+    instructions: localize('graphSpatialInstructions'),
+    unavailable: localize('graphSpatialUnavailable'),
+    zoomIn: localize('zoomIn'),
+    zoomOut: localize('zoomOut'),
+    previous: localize('previous'),
+    next: localize('next'),
+    dataList: localize('graphDataList'),
+    noData: localize('noData'),
   });
   return {
     repaint: context.repaint,
@@ -204,27 +204,27 @@ export function createSpatialControllerOptions(context: GraphSpatialBridgeContex
     sourceMode: context.sourceMode,
     engineFallback: (detail) => {
       context.emitEngineFallback(detail);
-      context.announceAssertive(loc('sentencePair', undefined, {
-        first: loc(ENGINE_3D_REASON_MESSAGE[detail.reason]),
-        second: loc(ENGINE_3D_SHOWING_MESSAGE[detail.to]),
+      context.announceAssertive(localize('sentencePair', undefined, {
+        first: localize(ENGINE_3D_REASON_MESSAGE[detail.reason]),
+        second: localize(ENGINE_3D_SHOWING_MESSAGE[detail.to]),
       }));
     },
-    engineMessage: (key: Engine3dMessageKey) => loc(key),
+    engineMessage: (key: Engine3dMessageKey) => localize(key),
     nodeRenderError: (detail) => {
       context.emitNodeRenderError(detail);
-      context.announceAssertive(loc('graphCustomNodesError'));
+      context.announceAssertive(localize('graphCustomNodesError'));
     },
-    effectNotice: (key) => context.announceAssertive(loc(
+    effectNotice: (key) => context.announceAssertive(localize(
       key === 'graphGlowUnavailable' ? 'graphGlowUnavailable' : 'graphCustomNodesUnavailable',
     )),
     categoryColors: () => context.withCanvasColorResolver((resolve) =>
       Array.from({ length: 8 }, (_, index) => resolve(categoricalPaletteColor(index)))),
     locale: () => context.messages.locale(),
     direction: () => context.messages.direction(),
-    pageText: (values) => loc('graphSpatialPage', undefined, values),
+    pageText: (values) => localize('graphSpatialPage', undefined, values),
     viewport: context.viewport,
     messages: spatialMessages,
-    communityText: (values) => loc('graphCommunity', undefined, values),
+    communityText: (values) => localize('graphCommunity', undefined, values),
     nodeText: context.nodeAccessibleText,
     edgeText: context.linkAccessibleText,
     nodeTooltip: context.nodeTooltipText,
@@ -268,7 +268,7 @@ export function createSpatialControllerOptions(context: GraphSpatialBridgeContex
     community: context.onCommunityClick,
     cameraChanged: context.emitCameraChange,
     viewChanged: context.emitViewChange,
-    unavailable: () => context.announceAssertive(loc('graphSpatialUnavailable')),
+    unavailable: () => context.announceAssertive(localize('graphSpatialUnavailable')),
     clearSelection: context.clearSelection,
     afterUpdate: context.afterUpdate,
   };
