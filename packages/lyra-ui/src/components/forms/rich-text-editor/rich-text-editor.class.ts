@@ -266,6 +266,12 @@ function loadRichTextEngineModule(): Promise<typeof import('./rich-text-engine.j
  * @cssprop [--lr-form-control-label-text-transform=inherit] - Text transform of the field label.
  * @cssprop [--lr-form-control-invalid-border-color=var(--lr-color-danger)] - Resting border while the
  *   field matches `:state(user-invalid)`.
+ * @cssprop [--lr-form-control-radius=var(--lr-radius)] - Shared form-control corner radius fallback
+ *   for the editor frame when `--lr-rich-text-editor-radius` is unset.
+ * @cssprop [--lr-form-control-focus-shadow=none] - Shared additive focus halo painted as a
+ *   `box-shadow` while focus is inside the editor.
+ * @cssprop [--lr-form-control-transition=border-color var(--lr-transition-fast)] - Opt-in transition
+ *   for the editor frame's border and focus halo.
  * @cssprop [--lr-form-control-touch-font-size-min=16px] - Font-size floor of the content under a coarse
  *   or hover-less pointer, which stops mobile Safari zooming on focus. `0px` disables it.
  * @cssprop [--lr-icon-button-bg=transparent] - Formatting button background in the resting state.

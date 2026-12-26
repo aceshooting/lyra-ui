@@ -95,13 +95,16 @@ describe('markdown lazy feature modules and streaming performance', () => {
     await el.updateComplete;
 
     let codeHeaderLocalizeCalls = 0;
-    const originalLocalize = el.localize.bind(el);
-    el.localize = ((key: string, fallback?: string, values?: Record<string, string>) => {
+    const localized = el as unknown as {
+      localize(key: string, fallback?: string, values?: Record<string, string>): string;
+    };
+    const originalLocalize = localized.localize.bind(el);
+    localized.localize = (key: string, fallback?: string, values?: Record<string, string>) => {
       if (key === 'copyCode' || key === 'codeRegion' || key === 'codeRegionWithLanguage' || key === 'copyCodeIndexed') {
         codeHeaderLocalizeCalls += 1;
       }
       return originalLocalize(key, fallback, values);
-    }) as typeof el.localize;
+    };
 
     let body = prefix + 'Start ';
     for (let i = 0; i < 40; i += 1) {

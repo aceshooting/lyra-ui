@@ -124,20 +124,18 @@ menuItem.addEventListener('click', () => {
 
 - `lr-show` — cancelable pre-open veto
 - `lr-after-show` — opening animation finished
-- `lr-hide` — cancelable pre-close veto; detail is `{ source: Element }`, the host or built-in
-  affordance that requested the transition
-- `lr-after-hide` — closing animation finished
 - `lr-initial-focus` — cancelable immediately before the first automatic focus movement. A
   CSS-hidden dialog defers it until rendered; reconnecting the same open activation does not repeat
   it.
-- `lr-request-close` — cancelable request from a built-in affordance; detail source is
-  `'close-button' | 'keyboard' | 'overlay'`. Veto stops the close lifecycle. Direct `close()` and
-  `hide()` calls do not emit this request event.
-- `lr-close-request` — cancelable proposal with `{ reason: DialogCloseReason }`, after `lr-hide`
-  and before state changes. Preventing default keeps the dialog open.
+- `lr-close-request` — single cancelable proposal before closing with `{ reason: DialogCloseReason }`.
+  Covers built-in controls (`'escape'`, `'backdrop'`, `'close-button'`, `'close-action'`),
+  `hide()`, `open = false`, and `close()`. Preventing default keeps the dialog open.
+- `lr-hide` — non-cancelable notification emitted immediately after a close is accepted (or when an
+  open dialog unmounts); detail is `{ reason: DialogCloseReason }`.
 - `lr-close` — non-cancelable accepted dismissal with `{ reason: DialogCloseReason }`. It fires
   after `open` becomes false. External removal while open reports `{ reason: 'unmount' }`.
   Filter by event target to distinguish the owning dialog from nested component dismissals.
+- `lr-after-hide` — closing animation finished
 
 The two `lr-after-*` events are never cancelable.
 
@@ -156,10 +154,9 @@ Awesome documents, so migrated markup keeps working:
   that `id`. The id is looked up in the trigger's own tree (its shadow root or document) first, then
   in its document. An id that matches nothing, or matches something other than a dialog, is ignored.
 - Activating a descendant with `data-dialog="close"` (including one inside a descendant's open
-  shadow root) closes the nearest owning dialog with reason `'close-action'`; `lr-hide`'s
-  `detail.source` is the action element. A nested dialog consumes its own close action, so its
-  parent stays open. `lr-request-close` is not emitted.
-- Both use the ordinary lifecycle, so `lr-show`, `lr-hide` and `lr-close-request` can veto them.
+  shadow root) closes the nearest owning dialog with reason `'close-action'`. A nested dialog
+  consumes its own close action, so its parent stays open.
+- Both use the ordinary lifecycle, so `lr-show` and `lr-close-request` can veto them.
 - Activation is a `click`, so Enter/Space on a native or custom button counts. A `disabled`,
   `aria-disabled="true"` or inert action does nothing, and so does a click whose default was already
   prevented.
@@ -169,9 +166,9 @@ Awesome documents, so migrated markup keeps working:
 - `<lr-drawer>` uses `data-drawer` instead; `data-dialog` never addresses a drawer.
 
 The open sequence is `lr-show` → `lr-initial-focus` (when focus would move) → `lr-after-show`; the
-direct close sequence is `lr-hide` → `lr-close-request` → state change → `lr-close` → `lr-after-hide`.
-A built-in dismissal prepends `lr-request-close`. **Both state pre-events fire _before_ the state changes**, so reading
-`el.open` inside an `lr-show`/`lr-hide` handler returns the _old_ value.
+close sequence is `lr-close-request` → state change → `lr-hide` → `lr-close` → `lr-after-hide`.
+**`lr-show` and `lr-close-request` fire _before_ the state changes**, so reading
+`el.open` inside either handler returns the _old_ value.
 
 `lr-after-show`/`lr-after-hide` settle after the public registry animations `dialog.show` /
 `dialog.hide` (panel) and `dialog.overlay.show` / `dialog.overlay.hide` (backdrop). Per-element
@@ -467,8 +464,8 @@ with `className`:
 - Every dismissal path (confirm button, cancel button, Escape, backdrop click) funnels through
   `<lr-dialog>`'s own `close()`/`lr-close` event, so there is exactly one place that
   resolves the promise and tears the dialog down — a consumer never needs to (and shouldn't) call
-  `.remove()` itself. `lr-close` is not cancelable: veto a dismissal through `lr-hide` or
-  `lr-close-request`, which leaves `confirm()` pending and mounted.
+  `.remove()` itself. `lr-close` is not cancelable: veto a dismissal through `lr-close-request`,
+  which leaves `confirm()` pending and mounted.
 - The neutral confirm button pairs `--lr-color-on-brand` with `--lr-color-brand`; the danger
   variant pairs `--lr-color-on-danger` with `--lr-color-danger`. Each of those resolves through its
   variant's row of the semantic grid (`--lr-color-<variant>-fill-loud` /
@@ -516,7 +513,7 @@ through the active locale, exactly as `confirm()`'s do.
 Everything else matches `confirm()`: a transient `<lr-dialog>` on `document.body` with
 `lightDismiss` on and no header close button, removed after its exit animation; `title` is the
 header title at `headingLevel`; `size` and `className` are forwarded; dismissal funnels through
-`close()`/`lr-close`, so a `lr-hide` or `lr-close-request` veto keeps it open; focus returns to the
+`close()`/`lr-close`, so an `lr-close-request` veto keeps it open; focus returns to the
 opener once it settles. Actions are `<lr-button>` elements in the `footer` slot carrying
 `data-lr-prompt-action="cancel" | "confirm"`, and `description` becomes a zero-specificity
 `<p data-lr-prompt-description>` above the field, so `--lr-dialog-*`, `--lr-input-*` and

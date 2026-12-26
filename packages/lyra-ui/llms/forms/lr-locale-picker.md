@@ -226,7 +226,8 @@ blurs whichever internal control holds focus (trigger, search input or Retry). `
 a consumer-supplied error ("that locale is not enabled for your account"): a non-empty message
 raises `customError` and blocks submission, `''` restores the picker's own computed validity so a
 required picker with nothing committed goes back to `valueMissing`. It survives every
-`value`/`required` change and a form reset. `getForm()` returns the browser-resolved owning form.
+`value`/`required` change and a form reset. `resetValidity()` clears the custom error and
+recomputes intrinsic constraints. `getForm()` returns the browser-resolved owning form.
 
 The open list is a nonmodal overlay: only its topmost owner handles Escape and outside pointer
 dismissal; Escape clears an unfinished search first, then closes and restores the trigger, while

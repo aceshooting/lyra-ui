@@ -75,6 +75,10 @@ Also exposes `static validators`.
 
 The caption supports `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`,
 `--lr-form-control-label-color`, `--lr-form-control-label-line-height`, `--lr-form-control-label-text-align`,
-`--lr-form-control-label-text-transform`, and `--lr-form-control-label-gap`. Use
-`--lr-form-control-required-content`, `--lr-form-control-required-color`, and
-`--lr-form-control-required-offset` to style its required marker.
+`--lr-form-control-label-text-transform`, and `--lr-form-control-label-gap`. With
+`label-placement="start"`, `--lr-form-control-height` aligns the label to the first line of the
+editors, `--lr-form-control-label-inline-size` (default `30%`) sets the label column width, and
+`--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`) sets the width below
+which the label collapses above the editors. Use `--lr-form-control-required-content`,
+`--lr-form-control-required-color`, and `--lr-form-control-required-offset` to style its required
+marker.

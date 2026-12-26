@@ -102,7 +102,11 @@ Ctrl/Meta+wheel zooms around the pointer; plain wheel and pointer drag pan the c
 `--lr-org-chart-dotted-connector-color`, `--lr-org-chart-control-hover-bg`,
 `--lr-org-chart-minimap-inline-size`, `--lr-org-chart-minimap-block-size`,
 `--lr-org-chart-minimap-bg`, `--lr-org-chart-minimap-hover-bg`,
-`--lr-org-chart-minimap-viewport-color`.
+`--lr-org-chart-minimap-viewport-color`. Toolbar and search-clear icon actions also follow the
+shared `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`,
+`--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`,
+`--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border`,
+and `--lr-icon-button-radius` hooks.
 
 ```html
 <script type="module">

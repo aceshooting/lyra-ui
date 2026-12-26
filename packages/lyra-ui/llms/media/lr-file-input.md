@@ -46,7 +46,7 @@ The shared file-intake event detail and rejection types are available as type-on
   drop or paste selection runs `validators` once, against the files it leaves behind
 - `readonly fileCount: number` and `readonly dragging: boolean` — derived state. Assigning `files`
   updates the selected-file count. Drag events update `dragging`.
-- `name: string | null = null`, `required: boolean = false`, `form`, `labels`, `validity`,
+- `name: string | null = null`, `defaultValue` (attribute: false; form-reset baseline from `FormAssociated`), `required: boolean = false`, `form`, `labels`, `validity`,
   `validationMessage`, and `willValidate` — standard form-associated surface. One file submits as a
   `File`; `multiple` submits repeated entries under `name`
 - `customError: string | null` (attribute `custom-error`) — reflected consumer validation message;

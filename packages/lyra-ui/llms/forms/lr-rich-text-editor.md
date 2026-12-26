@@ -47,13 +47,13 @@ a stored value.
 | `link-target` | `''` | `'_blank'` gives every link `target="_blank"`. |
 | `link-rel` | `''` | Author `rel` tokens; `opener` is stripped and `noopener noreferrer` is always added while a target is set. |
 | `link-schemes` | unset (`https http mailto relative`) | Link schemes to admit; other links lose their `href`. |
-| `without-input-rules` | `false` | Disables Markdown-style prefix conversion (`# `–`###### `, `> `, `- `, `1. `, three backticks) at the start of a paragraph. |
+| `without-input-rules` | `false` | Disables Markdown-style prefix conversion (`# `–`###### `, `> `, `- `, `1. `, three backticks) at the start of a paragraph. Deprecated inverse alias: `input-rules` (`inputRules: boolean = true`). |
 | `spellcheck`, `autocapitalize`, `autocorrect`, `autofocus` | | Forwarded to the content. |
 | `aria-label` | | Accessible name of the content; wins over the label (property `accessibleLabel`). |
 | `custom-error` | | Reflected consumer validation message (property `customError`), as for `<lr-textarea>`. |
 
 Property names for the dashed attributes: `headingLevels`, `labelDisplay`, `labelPlacement`, `errorText`, `withLabel`,
-`withHint`, `linkTarget`, `linkRel`, `linkSchemes`, `withoutInputRules`, `taskList`, `accessibleLabel`, `customError`.
+`withHint`, `linkTarget`, `linkRel`, `linkSchemes`, `withoutInputRules` (deprecated inverse alias `inputRules`), `taskList`, `accessibleLabel`, `customError`.
 `defaultValue` is the reset value (the `value` attribute).
 
 `appearance`, `size`, `pill`, a character count and `debounce` are not offered.
@@ -111,10 +111,13 @@ that edit's `input`), `lr-editor-error` (`detail: { error }`),
 `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`,
 `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`,
 `--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border` and
-`--lr-icon-button-radius`. The label and field chrome follow `--lr-form-control-label-gap`,
+`--lr-icon-button-radius`. The label and field chrome follow `--lr-form-control-height`,
+`--lr-form-control-label-inline-size`, `--lr-form-control-label-gap`,
+`--lr-form-control-label-collapse-inline-size`,
 `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`,
 `--lr-form-control-label-color`, `--lr-form-control-label-line-height`,
 `--lr-form-control-label-text-align`, `--lr-form-control-label-text-transform`,
+`--lr-form-control-radius`, `--lr-form-control-focus-shadow`, `--lr-form-control-transition`,
 `--lr-form-control-invalid-border-color`, `--lr-form-control-touch-font-size-min`,
 `--lr-form-control-required-content`, `--lr-form-control-required-color` and
 `--lr-form-control-required-offset`.

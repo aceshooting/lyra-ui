@@ -61,11 +61,11 @@ reason `'close-action'`. Lookup, nesting, vetoes and disabled/inert handling fol
 declarative rules; `data-dialog` never addresses a drawer and `data-drawer` never addresses a
 dialog.
 
-**Events:** `lr-show` (cancelable), `lr-after-show`, `lr-hide` (cancelable), `lr-after-hide`, and
-`lr-initial-focus` (cancelable), `lr-request-close` (cancelable, detail source), and `lr-close`
-(`detail: { reason: DialogCloseReason }`, non-cancelable), plus cancelable `lr-close-request`
-with the same detail — all inherited unchanged from
-`lr-dialog`; see that section for details and veto rules. `lr-after-show` /
+**Events:** `lr-show` (cancelable), `lr-after-show`, `lr-initial-focus` (cancelable),
+`lr-close-request` (single cancelable proposal with `{ reason: DialogCloseReason }`), `lr-hide`
+(non-cancelable notification with `{ reason: DialogCloseReason }`), `lr-close` (non-cancelable
+accepted dismissal with `{ reason: DialogCloseReason }`), and `lr-after-hide` — all inherited
+unchanged from `lr-dialog`; see that section for details and veto rules. `lr-after-show` /
 `lr-after-hide` fire once the slide animation has finished, so they are deferred by roughly one
 animation compared with the state flip. **`lr-close` is not drawer-scoped, same as on `lr-dialog`:**
 several components nested inside a drawer (`lr-callout`, `lr-tab`/`lr-tab-group`, the tool dialogs,

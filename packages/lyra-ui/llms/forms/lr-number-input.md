@@ -251,4 +251,5 @@ Further custom properties:
 - `--lr-input-text-align` (default `inherit`): Text alignment of the native input text.
 - `--lr-input-line-height` (default `inherit`): Line height of the native input text.
 - `--lr-input-number-direction` (default `ltr`): Inline direction of numeric content (`type="number"`), which renders left-to-right by default so digits and signs keep their order. Set `rtl` to start the number at the right edge in a right-to-left layout.
+- `--lr-keypad-key-min-size` (default `var(--lr-icon-button-size)`): Minimum inline and block size for each on-screen keypad button.
 - `--lr-form-control-transition` (default `none`): Opt-in `transition` for the control row's border, fill and focus halo; reduced motion (the operating-system setting or a `data-lr-motion="reduce"` scope) always disables it.

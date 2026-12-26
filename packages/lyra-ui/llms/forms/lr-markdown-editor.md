@@ -133,10 +133,13 @@ mirrored under RTL for quote and bulleted list), `mode-switch`, `mode-button`
 follow the shared `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`,
 `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`,
 `--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border` and
-`--lr-icon-button-radius`. The label and field chrome follow `--lr-form-control-label-gap`,
+`--lr-icon-button-radius`. The label and field chrome follow `--lr-form-control-height`,
+`--lr-form-control-label-inline-size`, `--lr-form-control-label-gap`,
+`--lr-form-control-label-collapse-inline-size`,
 `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`,
 `--lr-form-control-label-color`, `--lr-form-control-label-line-height`,
 `--lr-form-control-label-text-align`, `--lr-form-control-label-text-transform`,
+`--lr-form-control-radius`, `--lr-form-control-focus-shadow`, `--lr-form-control-transition`,
 `--lr-form-control-invalid-border-color`, `--lr-form-control-touch-font-size-min`,
 `--lr-form-control-required-content`, `--lr-form-control-required-color` and
 `--lr-form-control-required-offset`.

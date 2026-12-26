@@ -19,7 +19,7 @@ selected value is submitted under `name` and `required` requires at least one se
 For zero-or-more choices in button chrome behind one tab stop that submit nothing, use
 `lr-toggle-group`.
 
-**Properties:** `label`, `hint`, `errorText`, `value`, `customError` (`custom-error`), `name`,
+**Properties:** `label`, `hint`, `errorText`, `value`, `defaultValue` (attribute: false; form-reset baseline snapshot), `customError` (`custom-error`), `name`,
 `required`, `disabled`, `orientation: 'vertical' | 'horizontal' = 'vertical'`,
 `withLabel`/`withHint` (`with-label`/`with-hint` SSR presence hints),
 `accessibleLabel` (`aria-label`), and `size?: LyraSize` (reflected) — the optional size of the group's
@@ -69,6 +69,7 @@ its exported interface — see [Exported TypeScript contracts](https://github.co
 combination of topics is not available"): a non-empty message raises `customError` and blocks
 submission, `''` restores the group's own computed validity so a required group with nothing checked
 goes back to `valueMissing`. It survives every child toggle, slot change and form reset.
+`resetValidity()` clears the custom error and re-evaluates the group's intrinsic constraints.
 Session restore uses a `FormData` state containing the repeated selected strings; it is independent
 of the control's current `name`, preserves duplicate-value cardinality, waits for early-arriving
 option children, and falls back to an empty selection for malformed state. Restoration is silent.

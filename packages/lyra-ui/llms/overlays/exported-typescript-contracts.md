@@ -78,7 +78,7 @@ These named interfaces and helper signatures are available to typed integrations
 - **`components-overlays-dialog-dialog-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/overlays/dialog/dialog.class.js`.
   `LyraDialogHideDetail {
-    source: Element;
+    reason: DialogCloseReason;
   }`
   Import: `@aceshooting/lyra-ui/components/overlays/dialog/dialog.class.js`.
   `LyraDialogModalController {

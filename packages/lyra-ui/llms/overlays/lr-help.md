@@ -40,10 +40,13 @@ is not announced twice. The composed popover resets inherited prose typography (
 `<lr-help>` inside uppercase, nowrap, or bold headings and table headers keeps explanation prose
 legible.
 
-**Methods:** `focus(options?)`, `blur()` and `click()` forward to the internal trigger button.
+**Methods:** `show(options?)` opens the explanation popover and resolves after `lr-after-show`,
+`hide(options?)` closes it and resolves after `lr-after-hide`, and `toggle()` toggles it.
+`focus(options?)`, `blur()` and `click()` forward to the internal trigger button.
 
-**Events:** none of its own. The composed `<lr-popover>`'s `lr-show`, `lr-after-show`, `lr-hide`
-and `lr-after-hide` bubble out of `<lr-help>`, targeted at it.
+**Events:** `lr-show` (cancelable — `preventDefault()` keeps it closed), `lr-after-show`, `lr-hide`
+(cancelable — `preventDefault()` keeps it open), and `lr-after-hide`, bubbling from the composed
+`<lr-popover>` targeted at `<lr-help>`.
 
 **Slots:** default — the explanation; `icon` — decorative content replacing the "?" (and any
 `icon` glyph), hidden from assistive technology, inert, and sized by `--lr-help-icon-size` when it

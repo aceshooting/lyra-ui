@@ -24,7 +24,9 @@ it('renders a million-position prepared SVG series and reveals original middle/f
   expect(element.shadowRoot!.querySelector('[part="line"]')!.getAttribute('d')!.match(/M/g)!.length).to.be.greaterThan(1);
   const points = element.shadowRoot!.querySelectorAll<SVGCircleElement>('[part="point"]');
   expect(Number(points[0]!.getAttribute('cx'))).to.be.lessThan(Number(points[points.length - 1]!.getAttribute('cx')));
-  const formattedPeakIndex = new Intl.NumberFormat(element.effectiveLocale).format(999998);
+  const formattedPeakIndex = new Intl.NumberFormat(
+    (element as unknown as { effectiveLocale: string }).effectiveLocale,
+  ).format(999998);
   const lateMaximum = [...points].find(point => point.getAttribute('aria-label')?.includes(`${formattedPeakIndex}:`));
   expect(lateMaximum !== undefined).to.equal(true);
   expect(Number(lateMaximum!.getAttribute('cy'))).to.be.lessThan(Number(points[0]!.getAttribute('cy')));

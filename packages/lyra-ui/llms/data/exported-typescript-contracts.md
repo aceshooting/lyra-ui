@@ -103,6 +103,7 @@ These named interfaces and helper signatures are available to typed integrations
   `DataGridCellChange<Row = Record<string, unknown>> {
     readonly rowKey: DataGridKey;
     readonly columnId: string;
+    readonly columnKey: string;
     readonly row: Row;
     readonly previousValue: unknown;
     readonly value: unknown;
@@ -223,6 +224,7 @@ These named interfaces and helper signatures are available to typed integrations
     // Inherited from DataGridCellChange<Row>.
     readonly rowKey: DataGridKey;
     readonly columnId: string;
+    readonly columnKey: string;
     readonly row: Row;
     readonly previousValue: unknown;
     readonly value: unknown;

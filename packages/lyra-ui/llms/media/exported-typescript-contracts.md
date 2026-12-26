@@ -204,7 +204,7 @@ These named interfaces and helper signatures are available to typed integrations
 - **`components-media-lightbox-lightbox-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/media/lightbox/lightbox.class.js`.
   `LyraLightboxHideDetail {
-    source: Element;
+    reason: LyraLightboxCloseReason;
   }`
   Import: `@aceshooting/lyra-ui/components/media/lightbox/lightbox.class.js`.
   `LyraLightboxImage {

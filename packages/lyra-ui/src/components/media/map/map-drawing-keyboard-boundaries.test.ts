@@ -207,7 +207,7 @@ describe('lr-map drawing keyboard boundaries', () => {
       element.drawMode = 'line';
       await settle(element, peer);
       (document.activeElement as HTMLElement | null)?.blur?.();
-      element.disabled = true;
+      element.setAttribute('disabled', '');
       await settle(element, peer);
       expect(document.activeElement === opener).to.equal(false);
     } finally {

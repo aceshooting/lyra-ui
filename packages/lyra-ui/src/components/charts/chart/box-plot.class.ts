@@ -203,6 +203,13 @@ function summaryOf(point: LyraBoxPlotSummary): LyraBoxPlotSummary {
  * @cssprop --lr-box-plot-data-table-toggle-active-bg - Pressed background of the `dataTableToggle`
  *   disclosure button; defaults to the chart family's shared `--lr-chart-data-table-toggle-active-bg`,
  *   then a mix of the hover background with the shared active mix partner.
+ * @cssprop [--lr-chart-data-table-toggle-border-color=var(--lr-color-border)] - Shared chart-family fallback for the resting border color of the data-table toggle.
+ * @cssprop [--lr-chart-data-table-toggle-bg=var(--lr-color-surface)] - Shared chart-family fallback for the resting background of the data-table toggle.
+ * @cssprop [--lr-chart-data-table-toggle-color=var(--lr-color-text)] - Shared chart-family fallback for the resting text color of the data-table toggle.
+ * @cssprop [--lr-chart-data-table-toggle-inline-size=auto] - Shared chart-family fallback for the inline size of the data-table toggle.
+ * @cssprop [--lr-chart-data-table-toggle-justify=auto] - Shared chart-family fallback for the grid inline alignment of the data-table toggle.
+ * @cssprop [--lr-chart-data-table-toggle-hover-bg=var(--lr-color-brand-quiet)] - Shared chart-family fallback for the hover background of the data-table toggle.
+ * @cssprop --lr-chart-data-table-toggle-active-bg - Shared chart-family fallback for the pressed background of the data-table toggle.
  * @cssprop [--lr-box-plot-border-width=var(--lr-border-width-thin)] - Canvas box-outline stroke
  *   width, in pixels. Same override mechanism as `<lr-chart>`'s `--border-width`.
  * @cssprop [--lr-box-plot-item-radius=0] - Radius, in pixels, of the individual raw-sample dots

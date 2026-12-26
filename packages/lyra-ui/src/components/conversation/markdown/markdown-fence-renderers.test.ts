@@ -306,7 +306,7 @@ describe('fence controller pruning, hostile maps, and initial parse count', () =
   it('parses once on initial mount with fenceRenderers and does not re-parse when swapping functions for the same languages', async () => {
     await loadMarkdownDeps();
     const wrapper = await fixture<HTMLElement>(html`<div></div>`);
-    const el = document.createElement('lr-markdown-core') as LyraMarkdown;
+    const el = document.createElement('lr-markdown-core');
     const internals = el as unknown as FenceControllerInternals;
     const originalParse = internals.parseMarkdown.bind(el);
     let parses = 0;

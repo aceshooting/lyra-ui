@@ -97,7 +97,11 @@ error, and `disconnectedCallback()`.
 `--lr-barcode-scanner-bg` (`var(--lr-color-overlay-strong)`),
 `--lr-barcode-scanner-reticle-color` (`var(--lr-color-brand)`),
 `--lr-barcode-scanner-reticle-size` (`min(68%, var(--lr-size-14rem))`),
-`--lr-barcode-scanner-scan-duration` (`var(--lr-duration-ambient)`).
+`--lr-barcode-scanner-scan-duration` (`var(--lr-duration-ambient)`). Toolbar icon actions also
+follow the shared `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`,
+`--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`,
+`--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border`,
+and `--lr-icon-button-radius` hooks.
 
 **Optional peer deps:** none.
 

@@ -172,7 +172,7 @@ newest window in view.
 
 The data table disclosure uses `--lr-lite-chart-data-table-toggle-bg`, `--lr-lite-chart-data-table-toggle-color` and
 `--lr-lite-chart-data-table-toggle-border-color` at rest. Set `--lr-lite-chart-data-table-toggle-inline-size` for its logical width
-and `--lr-lite-chart-data-table-toggle-justify` for its grid alignment. Each falls back to the corresponding chart-family token.
+and `--lr-lite-chart-data-table-toggle-justify` for its grid alignment. Each falls back to the corresponding chart-family token (`--lr-chart-data-table-toggle-bg`, `--lr-chart-data-table-toggle-color`, `--lr-chart-data-table-toggle-border-color`, `--lr-chart-data-table-toggle-inline-size`, and `--lr-chart-data-table-toggle-justify`).
 
 `categoryAlignment?: LyraLiteChartCategoryAlignment` (attribute `category-alignment`) controls
 categorical line and bar placement in `layout="fit"`. Set `band` to center each mark in its
@@ -372,7 +372,7 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   state. Unset, nothing renders and behavior is unchanged.
   Themeable via `--lr-lite-chart-data-table-toggle-hover-bg` and
   `--lr-lite-chart-data-table-toggle-active-bg`, which fall back to the family-wide
-  `--lr-chart-data-table-toggle-hover-bg`/`-active-bg` and then to `var(--lr-color-brand-quiet)` and
+  `--lr-chart-data-table-toggle-hover-bg` and `--lr-chart-data-table-toggle-active-bg` and then to `var(--lr-color-brand-quiet)` and
   that colour mixed by `--lr-color-mix-active`. The button sits in its own row directly above the
   table.
 - `layout: 'fit' | 'scroll' = 'fit'` (reflected) — `'fit'` (default) is the original squeeze-the-
@@ -941,4 +941,4 @@ Their transparent pointer targets retain their own radius.
 ### High-density Canvas 2D fast path
 
 - `renderer: 'auto' | 'svg' | 'canvas' = 'auto'` (reflected) — selects the plot surface for dense line and scatter charts. `'auto'` upgrades automatically when total numeric points reach `canvasThreshold`; `'svg'` forces inline SVG; `'canvas'` opts directly into the lazy Canvas 2D renderer.
-- `canvasThreshold: number = 2500` (attribute `canvas-threshold`) — point-count threshold above which `renderer="auto"` switches dense line/scatter plots onto the lazy pixel-column envelope Canvas 2D surface (`plot-canvas` and `canvas-crosshair` parts) with O(log N) hover hit-testing and zero SVG mark churn.
+- `canvasThreshold: number = 1000` (attribute `canvas-threshold`) — point-count threshold above which `renderer="auto"` switches dense line/scatter plots onto the lazy pixel-column envelope Canvas 2D surface (`plot-canvas` and `canvas-crosshair` parts) with O(log N) hover hit-testing and zero SVG mark churn.

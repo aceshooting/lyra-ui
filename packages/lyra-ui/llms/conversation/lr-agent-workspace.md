@@ -147,6 +147,8 @@ RetrievalChunk[] }`) — forwarded from the built-in retrieval results.
   `{ attempt: number; messageId?: string }`, from `@aceshooting/lyra-ui/ai`) — forwarded from the
   built-in agent run. The distinct retry name prevents a rendered message or attachment retry from
   being mistaken for a whole-run retry.
+- `lr-render-error` (`detail: { error: unknown }`) — forwarded from composed message renderers
+  (including `fenceRenderers` failures on `message.text` and `message.parts`).
 
 The original `lr-link-activate` event from built-in Markdown bubbles through the workspace with
 `detail: { href: string }`.

@@ -34,6 +34,7 @@ on initial mount.
 - `hide(): void` — Alias for `close('api')`.
 - `clear(): boolean` — Programmatically requests clearing selection, emitting a cancelable `lr-clear-request` event with `{ reason: 'programmatic' }`, followed by `close('programmatic')` and non-cancelable `lr-clear` once committed. Returns `true` when the clear proceeds and `false` when already closed or prevented.
 - `focus(options?: FocusOptions): void` — Moves focus to the active roving toolbar stop (or defers until first render if called before mount).
+- `blur(): void` — Removes focus from the active control inside the action bar, if any.
 
 **TypeScript contracts:**
 

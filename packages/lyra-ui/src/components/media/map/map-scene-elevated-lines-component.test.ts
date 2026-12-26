@@ -364,7 +364,7 @@ describe('lr-map elevated scene line state recovery', () => {
       element.scene = { objects: [sceneArc('raised')] };
     }, peer => {
       recordSourceData(peer);
-      peer.layers.set('scene-markers-4', { id: 'scene-markers-4', type: 'custom' });
+      peer.layers.set('scene-markers-4', { id: 'scene-markers-4', type: 'custom', paint: {} });
       peer.getStyle = () => ({ version: 8, sources: {}, layers: [{ id: 'background' }, { id: 'scene-markers-4' }] }) as never;
     });
     await waitUntil(() => runtime.live().length === 1, 'elevated layer created', { timeout: 2000 });

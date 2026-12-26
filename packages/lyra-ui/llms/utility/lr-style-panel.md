@@ -125,7 +125,8 @@ pick on that axis started, a reset ran, or `discardFailed()` was called (each on
 panel remembers), or the user re-picked its current choice, which always emits it so a host drops its
 own retry for those axes. A re-picked current choice writes nothing, so no `lr-change` accompanies it.
 
-**Methods:** `focus(options?)` focuses the first enabled control. `retry(axis?:
+**Methods:** `focus(options?)` focuses the first enabled control. `blur()` removes focus from the
+active control inside the style panel, if any. `retry(axis?:
 LyraStylePanelFailureAxis)` tries the failed picks again. `discardFailed(axis?:
 LyraStylePanelFailureAxis)` forgets the failed picks (all, or one axis) without changing the style
 and emits `lr-style-error-clear` for the axes it forgot; with none remembered it does nothing.

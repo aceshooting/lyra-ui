@@ -105,6 +105,7 @@ message or field errors, `errors` is empty, and `reportValidity()` reveals nothi
 as interaction. `reportValidity()` on a validating rubric always counts as interaction, so
 `:state(user-valid)` and `:state(user-invalid)` follow for a valid rubric and for one held invalid
 only by a custom error; a new `itemId` or a form reset makes it pristine again.
+`resetValidity()` clears only the consumer custom error and recomputes intrinsic validity.
 `click()` forwards to the active field (the same one a submit-and-next transition auto-focuses):
 the first field that renders something focusable, skipping unsupported fields and an option-less
 multiple category, and waiting for a newly rendered or still-registering control before focusing it
@@ -117,7 +118,7 @@ the currently focused editor.
 
 **CSS parts:** `base` (the outer `role="group"` wrapper), `form-control` (aggregate chrome wrapper),
 `aggregate-label` / `form-control-label`, `fields` / `form-control-input`, `aggregate-hint` /
-`form-control-help-text`, `aggregate-error` / `form-control-error`, `field` (one key's wrapper),
+`form-control-help-text` / `hint` (canonical form-control alias on the aggregate hint wrapper), `aggregate-error` / `form-control-error`, `field` (one key's wrapper),
 `label`, `description`, `scale` (the
 rendered score/category/comment control's wrapper), `error` (a field-level validation message),
 `footer`, `submit`, `skip` (only rendered when `skippable`), `empty` (shown when `keys` has no
@@ -149,6 +150,10 @@ the same library-wide token every other disabled control reads.
 
 Further custom properties:
 
+- `--lr-form-control-height`: Single-line field height; a start-placed label aligns to the first line of the fields.
+- `--lr-form-control-label-inline-size` (default `30%`): Label column width while `label-placement="start"`; `auto` sizes the column to the label text.
+- `--lr-form-control-label-gap`: Space between the label and the fields (column gap in `start` placement, default `var(--lr-space-m)`; block gap above the fields in `top` placement or a collapsed start row, default `var(--lr-space-xs)`).
+- `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`): Control width below which `label-placement="start"` returns the label above the fields.
 - `--lr-form-control-label-line-height` (default `inherit`): Line height of the field label.
 - `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.

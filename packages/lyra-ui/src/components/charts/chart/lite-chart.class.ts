@@ -227,6 +227,13 @@ const BAR_GROUP_GAP = 0.2;
  * @cssprop [--lr-lite-chart-data-table-toggle-justify=var(--lr-chart-data-table-toggle-justify, auto)] - Grid inline alignment of the data-table toggle.
  * @cssprop [--lr-lite-chart-data-table-toggle-hover-bg=var(--lr-chart-data-table-toggle-hover-bg, var(--lr-color-brand-quiet))] - Hover background of the data-table toggle.
  * @cssprop --lr-lite-chart-data-table-toggle-active-bg - Pressed background of the data-table toggle.
+ * @cssprop [--lr-chart-data-table-toggle-border-color=var(--lr-color-border)] - Shared chart-family fallback for the resting border color of the data-table toggle.
+ * @cssprop [--lr-chart-data-table-toggle-bg=var(--lr-color-surface)] - Shared chart-family fallback for the resting background of the data-table toggle.
+ * @cssprop [--lr-chart-data-table-toggle-color=var(--lr-color-text)] - Shared chart-family fallback for the resting text color of the data-table toggle.
+ * @cssprop [--lr-chart-data-table-toggle-inline-size=auto] - Shared chart-family fallback for the inline size of the data-table toggle.
+ * @cssprop [--lr-chart-data-table-toggle-justify=auto] - Shared chart-family fallback for the grid inline alignment of the data-table toggle.
+ * @cssprop [--lr-chart-data-table-toggle-hover-bg=var(--lr-color-brand-quiet)] - Shared chart-family fallback for the hover background of the data-table toggle.
+ * @cssprop --lr-chart-data-table-toggle-active-bg - Shared chart-family fallback for the pressed background of the data-table toggle.
  * @cssprop [--lr-chart-height=var(--lr-size-280px)] - Consumer-owned chart height.
  * @cssprop [--lr-chart-tooltip-bg=var(--lr-color-surface)] - Synchronized tooltip background.
  * @cssprop [--lr-chart-tooltip-color=var(--lr-color-text)] - Synchronized tooltip text color.
