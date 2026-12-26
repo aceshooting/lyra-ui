@@ -5,6 +5,7 @@ import { LyraElement } from '../internal/lyra-element.js';
 import { tag } from '../internal/prefix.js';
 import { applyLyraPreferences, getLyraPreferences, lyraPreferenceAttributes, type LyraPreferences } from './preferences.js';
 import { applyLyraStyleScope } from './theme.js';
+import { lyraTokenLayerPending } from '../internal/document-tokens.js';
 import { setForcedColors, setReducedMotion } from '../../test/wtr-media.js';
 import '../components/lr-spinner.js';
 import '../components/lr-animated-image.js';
@@ -50,7 +51,7 @@ describe('independent accessibility preferences', () => {
     }));
   });
   beforeEach(async () => {
-    previous = document.adoptedStyleSheets;
+    previous = [...document.adoptedStyleSheets];
     document.adoptedStyleSheets = [...previous, ...sheets];
     await setReducedMotion('no-preference');
   });
@@ -293,5 +294,89 @@ describe('independent accessibility preferences', () => {
     } finally {
       await setForcedColors('none').catch(() => undefined);
     }
+  });
+
+  describe('preference switches without preferences.css', () => {
+    for (const [label, sheetPaths] of [
+      ['zero-CSS (adopted document layer)', []],
+      ['theme-core.css', ['../theme-core.css']],
+      ['theme.css', ['../theme.css']],
+    ] as const) {
+      it(`honors data-lr-motion and data-lr-contrast without preferences.css in ${label}`, async () => {
+        const extra = await Promise.all(sheetPaths.map(async (path) => {
+          const response = await fetch(new URL(path, import.meta.url));
+          const sheet = new CSSStyleSheet();
+          sheet.replaceSync(await response.text());
+          return sheet;
+        }));
+        document.adoptedStyleSheets = [...previous, ...extra];
+        await lyraTokenLayerPending();
+        const scope = await fixture<HTMLElement>(html`<section data-lr-surface="glass">
+          <lr-preference-probe></lr-preference-probe>
+          <lr-glass-preference-probe></lr-glass-preference-probe>
+          <section id="nested"><lr-preference-probe></lr-preference-probe></section>
+        </section>`);
+        const probe = scope.querySelector<PreferenceProbe>('lr-preference-probe')!;
+        const glassProbe = scope.querySelector<GlassPreferenceProbe>(tag('glass-preference-probe'))!;
+        const nested = scope.querySelector<HTMLElement>('#nested')!;
+        const nestedProbe = nested.querySelector<PreferenceProbe>('lr-preference-probe')!;
+        await Promise.all([probe.updateComplete, glassProbe.updateComplete, nestedProbe.updateComplete]);
+        const normal = probe.shadowRoot!.querySelector<HTMLElement>('.normal')!;
+        const quiet = probe.shadowRoot!.querySelector<HTMLElement>('.quiet')!;
+        const control = probe.shadowRoot!.querySelector<HTMLElement>('.control')!;
+        const transition = probe.shadowRoot!.querySelector<HTMLElement>('.transition')!;
+        const nestedTransition = nestedProbe.shadowRoot!.querySelector<HTMLElement>('.transition')!;
+        const surface = glassProbe.shadowRoot!.querySelector<HTMLElement>('.surface')!;
+        const originalQuiet = getComputedStyle(quiet).color;
+
+        applyLyraPreferences(scope, { motion: 'reduce', contrast: 'more' });
+        expect(Number.parseFloat(getComputedStyle(transition).transitionDuration), `${label}: reduced motion duration`).to.be.lessThan(0.001);
+        expect(getComputedStyle(quiet).color, `${label}: high-contrast quiet text`).to.equal(getComputedStyle(normal).color);
+        expect(getComputedStyle(control).borderTopColor, `${label}: high-contrast border`).to.equal(getComputedStyle(normal).color);
+        expect(Number.parseFloat(getComputedStyle(control).outlineWidth), `${label}: high-contrast focus ring`).to.be.at.least(3);
+        expect(getComputedStyle(surface, '::before').content, `${label}: high-contrast glass suppresses pseudo-element`).to.equal('none');
+
+        applyLyraPreferences(nested, { motion: 'system', contrast: 'system' });
+        expect(Number.parseFloat(getComputedStyle(nestedTransition).transitionDuration), `${label}: nested system restores motion`).to.be.greaterThan(0.001);
+        expect(getComputedStyle(nestedProbe.shadowRoot!.querySelector<HTMLElement>('.quiet')!).color, `${label}: nested system restores quiet text`).to.equal(originalQuiet);
+
+        await setReducedMotion('reduce');
+        expect(Number.parseFloat(getComputedStyle(nestedTransition).transitionDuration), `${label}: OS reduced motion overrides nested system`).to.be.lessThan(0.001);
+      });
+    }
+
+    it('warns in development when motion or contrast preferences are requested with no preference stylesheet or token layer', async () => {
+      const frame = document.createElement('iframe');
+      const loaded = new Promise<void>((resolve) => frame.addEventListener('load', () => resolve(), { once: true }));
+      frame.srcdoc = '<!doctype html><html><head></head><body></body></html>';
+      document.body.append(frame);
+      await loaded;
+      const root = frame.contentDocument!.documentElement;
+      const signal = globalThis as typeof globalThis & { litIssuedWarnings?: Set<string> };
+      const prevIssued = signal.litIssuedWarnings;
+      const prevWarn = console.warn;
+      const messages: string[] = [];
+      signal.litIssuedWarnings = new Set();
+      console.warn = (...values: unknown[]) => messages.push(values.map(String).join(' '));
+      try {
+        applyLyraStyleScope(root, { motion: 'reduce', contrast: 'more' });
+        expect(messages.length).to.equal(2);
+        expect(messages.some((m) => m.includes('preferences.css'))).to.equal(true);
+        // Once tokens-root.css is installed, the warning does not fire on a fresh scope.
+        const style = frame.contentDocument!.createElement('style');
+        style.textContent = await (await fetch(new URL('../styles/tokens-root.css', import.meta.url))).text();
+        frame.contentDocument!.head.append(style);
+        messages.length = 0;
+        signal.litIssuedWarnings = new Set();
+        applyLyraStyleScope(root, { motion: 'reduce', contrast: 'more' });
+        expect(messages).to.deep.equal([]);
+      } finally {
+        console.warn = prevWarn;
+        if (prevIssued === undefined) delete signal.litIssuedWarnings;
+        else signal.litIssuedWarnings = prevIssued;
+        applyLyraStyleScope(root, null);
+        frame.remove();
+      }
+    });
   });
 });

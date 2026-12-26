@@ -10,6 +10,7 @@ import { tag } from './prefix.js';
 expectDevWarning('lyra-style:resolver');
 
 const LAYER_TEXT = /\/document-token-css\.generated\.[jt]s$/;
+const FALLBACK_RUNTIME = /\/document-tokens-fallback\.[jt]s$/;
 const CONTROL = /\/document-tokens\.generated\.[jt]s$/;
 const read = (element: Element, name: string) => getComputedStyle(element).getPropertyValue(name).trim();
 const surfaceOf = (element: Element) => toRgba(read(element, '--lr-color-surface'));
@@ -45,6 +46,7 @@ describe('document token layer: beside a linked stylesheet', () => {
     expect(ownLayerSheets(document).length).to.equal(0);
     expect(read(element, '--lr-space-m')).to.equal('0.75rem');
     expect(fetchedModule(LAYER_TEXT, { control: CONTROL })).to.equal(false);
+    expect(fetchedModule(FALLBACK_RUNTIME, { control: CONTROL })).to.equal(false);
   });
 
   it('switches mode through the linked layer', async () => {
@@ -54,9 +56,10 @@ describe('document token layer: beside a linked stylesheet', () => {
     wrapper.setAttribute('data-lr-mode', 'dark');
     expect(surfaceOf(element)).to.deep.equal([10, 10, 10, 255]);
     expect(fetchedModule(LAYER_TEXT, { control: CONTROL })).to.equal(false);
+    expect(fetchedModule(FALLBACK_RUNTIME, { control: CONTROL })).to.equal(false);
   });
 
-  it('derives the Chromium root key from the linked sheet, without the layer text', async function () {
+  it('derives the Chromium root key from the linked sheet, without the layer text or fallback runtime', async function () {
     const brands = (navigator as Navigator & { userAgentData?: { brands?: { brand: string }[] } }).userAgentData?.brands;
     if (!brands?.some((entry) => entry.brand === 'Chromium')) this.skip();
     await fixture(html`<lr-switch>Key</lr-switch>`);
@@ -69,6 +72,7 @@ describe('document token layer: beside a linked stylesheet', () => {
       expect(key, 'the key is adopted at the first root change').to.not.equal(undefined);
       expect(key!.cssRules[0]!.cssText).to.contain('var(--lr-theme-');
       expect(fetchedModule(LAYER_TEXT, { control: CONTROL })).to.equal(false);
+      expect(fetchedModule(FALLBACK_RUNTIME, { control: CONTROL })).to.equal(false);
     } finally {
       root.removeAttribute('data-token-key-probe');
     }

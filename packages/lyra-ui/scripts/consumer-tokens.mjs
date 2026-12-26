@@ -3,11 +3,11 @@ import { createRequire } from 'node:module';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 
 const usage = `Usage: lyra-ui check-tokens [path or glob ...]
-Check CSS, TypeScript and HTML for unknown Lyra custom property names.
+Check CSS, SCSS, JavaScript, TypeScript, HTML, Vue, Svelte and Astro files for unknown Lyra custom property names.
 Directories are scanned recursively. Quote globs to expand them inside the CLI.
 With no arguments, scan the current directory. Exit 1 for findings, 2 for input errors.`;
 
-const extensions = new Set(['.css', '.ts', '.tsx', '.html']);
+const extensions = new Set(['.css', '.scss', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.html', '.vue', '.svelte', '.astro']);
 const ignored = new Set(['node_modules', 'dist', 'build', 'coverage']);
 const ignoredDirectory = name => name.startsWith('.') || ignored.has(name);
 // Companion packages that declare their own --lr-* custom properties in a custom-elements manifest.
@@ -185,10 +185,10 @@ function sourceTokens(text, file) {
   const blank = comment => comment.replace(/[^\r\n]/g, ' ');
   // A comment opener inside a one-line string (`content: "/*"`) does not start a comment, but a
   // complete comment inside one (a style attribute) is still blanked. A quote after a word character
-  // is an apostrophe. In TS/TSX files, recognize `//` line comments in the same pass as strings
+  // is an apostrophe. In JS/TS/SCSS/SFC files, recognize `//` line comments in the same pass as strings
   // and block/HTML comments so a `//` comment containing `/*` or `<!--` stops at EOL while strings
   // and URL schemes (`https://`) remain intact.
-  const commentPattern = /\.tsx?$/i.test(file)
+  const commentPattern = /\.(?:[cm]?[jt]sx?|scss|vue|svelte|astro)$/i.test(file)
     ? /(?<!\w)(?:"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*')|(?<!\w:)\/\/[^\r\n]*|\/\*[\s\S]*?(?:\*\/|$)|<!--(?:-?>|[\s\S]*?(?:--!?>|$))/g
     : /(?<!\w)(?:"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*')|\/\*[\s\S]*?(?:\*\/|$)|<!--(?:-?>|[\s\S]*?(?:--!?>|$))/g;
   const content = text.replace(

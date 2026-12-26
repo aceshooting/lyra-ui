@@ -176,14 +176,16 @@ test('every media-conditioned arm is emitted at the scopes and on the host, with
   assert.ok(hostArms.get('@media (forced-colors:active)').has('--lr-focus-ring'));
 });
 
-test('every scope rule uses the axis-partitioned closed scope lists, and mode toggles skip static outputs', () => {
-  const selectors = new Set(readDeclarations(layerCss).filter((declaration) => declaration.property.startsWith('--lr-')).map((declaration) => declaration.selector));
-  assert.deepEqual(
-    [...selectors].sort(),
-    [DOCUMENT_LAYER_SCOPES.join(','), STATIC_DOCUMENT_LAYER_SCOPES.join(',')].sort(),
+test('every scope rule uses the full closed scope list so non-color inputs re-derive at every boundary', () => {
+  const selectors = new Set(
+    readDeclarations(layerCss)
+      .filter((declaration) => declaration.property.startsWith('--lr-') && !declaration.atRules.some((r) => r.startsWith('@media')))
+      .map((declaration) => declaration.selector),
   );
-  for (const modeOnly of ['.lr-light', '.lr-dark', '[data-lr-mode]', '[data-lr-theme]']) {
-    assert.equal(STATIC_DOCUMENT_LAYER_SCOPES.includes(modeOnly), false, `static scope list excludes ${modeOnly}`);
+  assert.deepEqual([...selectors], [DOCUMENT_LAYER_SCOPES.join(',')]);
+  assert.equal(STATIC_DOCUMENT_LAYER_SCOPES, DOCUMENT_LAYER_SCOPES);
+  for (const scope of ['.lr-light', '.lr-dark', '[data-lr-mode]', '[data-lr-theme]', '[data-lr-accent]', '[data-lr-contrast]', '[data-lr-elevation]']) {
+    assert.equal(STATIC_DOCUMENT_LAYER_SCOPES.includes(scope), true, `scope list includes ${scope}`);
   }
   const byProp = new Map(
     readDeclarations(layerCss)
@@ -192,9 +194,56 @@ test('every scope rule uses the axis-partitioned closed scope lists, and mode to
   );
   assert.equal(byProp.get('--lr-color-surface'), DOCUMENT_LAYER_SCOPES.join(','));
   assert.equal(byProp.get('--lr-shadow-m'), DOCUMENT_LAYER_SCOPES.join(','));
-  assert.equal(byProp.get('--lr-size-1rem'), STATIC_DOCUMENT_LAYER_SCOPES.join(','));
-  assert.equal(byProp.get('--lr-space-m'), STATIC_DOCUMENT_LAYER_SCOPES.join(','));
-  assert.equal(byProp.get('--lr-font'), STATIC_DOCUMENT_LAYER_SCOPES.join(','));
+  assert.equal(byProp.get('--lr-size-1rem'), DOCUMENT_LAYER_SCOPES.join(','));
+  assert.equal(byProp.get('--lr-space-m'), DOCUMENT_LAYER_SCOPES.join(','));
+  assert.equal(byProp.get('--lr-font'), DOCUMENT_LAYER_SCOPES.join(','));
+});
+
+test('explicit mode attributes override legacy mode classes across tokens-root, theme-core, and theme.css', () => {
+  for (const relative of ['src/styles/tokens-root.css', 'src/theme-core.css', 'src/theme.css']) {
+    const css = read(relative);
+    assert.ok(css.includes(".lr-dark:not([data-lr-mode='light']):not([data-lr-theme='light'])"), `${relative}: .lr-dark yields to explicit light mode`);
+    assert.ok(css.includes(".lr-light:not([data-lr-mode='dark']):not([data-lr-theme='dark'])"), `${relative}: .lr-light yields to explicit dark mode`);
+    assert.ok(css.includes("[data-lr-theme='dark']:not([data-lr-mode='light'])"), `${relative}: data-lr-theme=dark yields to data-lr-mode=light`);
+    assert.ok(css.includes("[data-lr-theme='light']:not([data-lr-mode='dark'])"), `${relative}: data-lr-theme=light yields to data-lr-mode=dark`);
+  }
+});
+
+test('document layer includes explicit contrast and motion switches and forced-colors mappings for all 45 palette slots', () => {
+  for (const selector of [
+    ":where([data-lr-contrast='system'])",
+    ":where([data-lr-contrast='more'])",
+    ":where([data-lr-motion='system'])",
+    ":where([data-lr-motion='reduce'])",
+  ]) {
+    assert.ok(layerCss.includes(`${selector}{`), `layer includes ${selector}`);
+  }
+  const hostCss = buildHostPreferenceCss(source);
+  const forcedScope = new Set(
+    readDeclarations(layerCss)
+      .filter((d) => d.atRules.includes('@media (forced-colors:active)'))
+      .map((d) => d.property),
+  );
+  const forcedHost = new Set(
+    readDeclarations(hostCss)
+      .filter((d) => d.atRules.includes('@media (forced-colors:active)'))
+      .map((d) => d.property),
+  );
+  for (const variant of ['brand', 'success', 'warning', 'danger', 'neutral']) {
+    for (const role of ['fill', 'border', 'on']) {
+      for (const emphasis of ['quiet', 'normal', 'loud']) {
+        const name = `--lr-color-${variant}-${role}-${emphasis}`;
+        assert.ok(forcedScope.has(name), `document layer forced-colors maps ${name}`);
+        assert.ok(forcedHost.has(name), `host arm forced-colors maps ${name}`);
+      }
+    }
+  }
+  // Host preference arms simplify unconditional switch fallbacks and omit shadowed glass intermediates.
+  assert.equal(hostCss.includes('var(--_lr-motion-transition,'), false, 'reduced-motion host arm strips dead transition fallbacks');
+  assert.equal(hostCss.includes('var(--_lr-preference-quiet-color,'), false, 'increased-contrast host arm strips dead quiet-color fallbacks');
+  assert.equal(forcedHost.has('--_lr-glass-qualified-border'), false, 'forced-colors host arm omits shadowed glass border');
+  assert.equal(forcedHost.has('--_lr-glass-qualified-border-strong'), false, 'forced-colors host arm omits shadowed glass strong border');
+  assert.equal(forcedHost.has('--_lr-glass-qualified-text-quiet'), false, 'forced-colors host arm omits shadowed glass quiet text');
 });
 
 test('the input split is generated and disjoint', () => {

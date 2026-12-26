@@ -226,3 +226,48 @@ test('scans dot-prefixed glob targets consistently with dot-prefixed directory a
   assert.match(globScan.stderr, /Unknown token --lr-storybook-typo/);
   assert.doesNotMatch(globScan.stderr, /--lr-hidden-skip|--lr-vendor-skip/);
 });
+
+test('accepts all documented shared public tokens without false rejections', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-token-shared-public-'));
+  t.after(() => rmSync(cwd, { force: true, recursive: true }));
+  writeFileSync(join(cwd, 'shared.css'), `:root {
+    background: var(--lr-color-fill-quiet);
+    background: var(--lr-color-fill-normal);
+    background: var(--lr-color-fill-loud);
+    border-color: var(--lr-color-border-quiet);
+    border-color: var(--lr-color-border-normal);
+    border-color: var(--lr-color-border-loud);
+    color: var(--lr-color-on-quiet);
+    color: var(--lr-color-on-normal);
+    color: var(--lr-color-on-loud);
+    z-index: var(--lr-overlay-stack-base);
+    inline-size: var(--lr-app-rail-inline-footprint);
+    gap: var(--lr-form-control-gap);
+  }`);
+  const scan = spawnSync(process.execPath, [cli, 'check-tokens', 'shared.css'], { cwd, encoding: 'utf8' });
+  assert.equal(scan.status, 0, scan.stderr);
+  assert.match(scan.stdout, /Checked 1 file\(s\), found 0 unknown/);
+});
+
+test('scans js, jsx, mjs, cjs, vue, svelte, scss, and astro files and strips line comments cleanly', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-token-extensions-'));
+  t.after(() => rmSync(cwd, { force: true, recursive: true }));
+  const files = {
+    'a.js': "// var(--lr-js-ignored)\nconst ok = 'var(--lr-color-text)';\nstyle.setProperty('--lr-js-bad', '1');\n",
+    'b.jsx': "export const C = () => <div style={{ '--lr-jsx-bad': '1', '--lr-color-surface': '#fff' }} />;\n",
+    'c.mjs': "export const s = { '--lr-mjs-bad': '1' };\n",
+    'd.cjs': "module.exports = { '--lr-cjs-bad': '1' };\n",
+    'e.vue': '<template><div :style="\'--lr-color-text: red\'"></div></template>\n<style>.x { color: var(--lr-vue-bad); }</style>\n',
+    'f.svelte': '<style>/* var(--lr-svelte-ignored) */ .x { color: var(--lr-svelte-bad); }</style>\n',
+    'g.scss': "// var(--lr-scss-ignored)\n$x: var(--lr-color-text);\n.y { background: url(https://example.com/bg.png); color: var(--lr-scss-bad); }\n",
+    'h.astro': '<style>.x { color: var(--lr-astro-bad); }</style>\n',
+  };
+  for (const [name, content] of Object.entries(files)) writeFileSync(join(cwd, name), content);
+  const scan = spawnSync(process.execPath, [cli, 'check-tokens'], { cwd, encoding: 'utf8' });
+  assert.equal(scan.status, 1, scan.stderr);
+  assert.match(scan.stdout, /Checked 8 file\(s\), found 8 unknown/);
+  for (const ext of ['js', 'jsx', 'mjs', 'cjs', 'vue', 'svelte', 'scss', 'astro']) {
+    assert.match(scan.stderr, new RegExp(`Unknown token --lr-${ext}-bad\\.`));
+  }
+  assert.doesNotMatch(scan.stderr, /ignored/);
+});

@@ -19,7 +19,7 @@ describe('dark glass fill follows the theme surface ramp', () => {
       return sheet;
     }));
   });
-  beforeEach(() => { previous = document.adoptedStyleSheets; document.adoptedStyleSheets = [...previous, ...sheets]; });
+  beforeEach(() => { previous = [...document.adoptedStyleSheets]; document.adoptedStyleSheets = [...previous, ...sheets]; });
   afterEach(() => { document.adoptedStyleSheets = previous; });
 
   const paint = async (look: string, style = '') => {
@@ -127,6 +127,21 @@ describe('dark glass fill follows the theme surface ramp', () => {
         const text = await (await fetch(new URL(`../${path}`, import.meta.url))).text();
         expect(text.includes('@property'), path).to.equal(false);
       }
+    });
+
+    it('deepens dark glass fills using mode switches without theme.css or color-scheme propagation', async () => {
+      const glassSheet = sheets[2]!;
+      document.adoptedStyleSheets = [...previous, glassSheet];
+      const host = await fixture<HTMLDivElement>(html`<div class="lr-dark" data-lr-surface="glass">
+        <div class="lr-surface-chrome" style="padding:1rem; --lr-surface-background: rgb(31 32 35)">Standalone</div>
+      </div>`);
+      const surface = host.firstElementChild as HTMLElement;
+      const paint = toRgba(getComputedStyle(surface).backgroundColor);
+      expect(paint[3] / 255).to.be.within(0.59, 0.61);
+      // Dark glass deepens rgb(31 32 35) toward the dark anchor rather than staying at full rgb(31 32 35).
+      expect(paint[0]!).to.be.lessThan(20);
+      expect(paint[1]!).to.be.lessThan(20);
+      expect(paint[2]!).to.be.lessThan(20);
     });
   });
 });

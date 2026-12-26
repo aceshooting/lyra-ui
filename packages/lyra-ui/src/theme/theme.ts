@@ -33,6 +33,7 @@ import { type LyraThemeSemanticRole, type LyraThemeAccent, type ResolvedThemeMod
 import {
   ALL_RAMP_PROPERTIES,
   applyStoredThemeBeforePaint,
+  implicitBootstrapInputs,
   styleMaterial,
   readStyleCookie,
   applyStoredStyleBeforePaint,
@@ -275,11 +276,12 @@ export function createThemeColorBootstrap(token?: string): string {
 
 function bootstrapParts(options: LyraThemeBootstrapOptions): { storageKey: string; model: string } {
   const storageKey = options.storageKey ?? STORAGE_KEY;
-  const inputs = STYLE_SLOTTED.map(name => {
+  const implicit = implicitBootstrapInputs();
+  const inputs = STYLE_SLOTTED.flatMap(name => {
     const flags = Number(STYLE_DENSITY.includes(name))
       | (Number(STYLE_FOLLOW.includes(name)) << 1)
       | (Number(ALL_RAMP_PROPERTIES.includes(name)) << 2);
-    return `${flags}${name.slice(11)}`;
+    return implicit.get(name) === flags ? [] : [`${flags}${name.slice(11)}`];
   }).join(' ');
   const axes = restoreAxes(options.restore);
   const model = serializeInlineScriptData({ cookie: options.storage?.type === 'cookie' || undefined, options: OPTION_VALUES, hostDefaults: options.defaults && snapshotProfileDefaults(options.defaults), restore: axes.length === STYLE_AXES.length ? 'all' : axes.join(' '), defaults: STYLE_STARTUP_DEFAULTS, inputs, surfaces: STYLE_REFERENCE_SURFACES, contrast: STYLE_CONTRAST_SURFACES, accent: STYLE_GEMSTONES });
@@ -994,13 +996,16 @@ function diagnoseStyleSheets(element: Element, state: StyleState, fields?: Reado
   if (selected('look') && !state.tokens && state.look === DEFAULT_STYLE.look) profile.push(['--_lr-look-installed', `${state.look}-1`, `the stylesheet for look '${state.look}'`]);
   if (selected('surface') && state.surface === 'glass') profile.push(['--_lr-surface-installed', '1', 'surfaces/glass.css']);
   if (selected('accent') && state.accentName === DEFAULT_STYLE.accentName) profile.push(['--_lr-accent-installed', `${state.accentName}-1`, 'accents.css']);
-  if (!required.length && !profile.length && !scopedRuntime && !alternateProfile) return;
+  const preferences: [string, string, string][] = [];
+  if (selected('contrast') && state.contrast === 'more') preferences.push(['--_lr-preference-quiet-color', 'currentColor', 'preferences.css (or theme.css / tokens-root.css)']);
+  if (selected('motion') && state.motion === 'reduce') preferences.push(['--_lr-motion-duration', '0.001ms', 'preferences.css (or theme.css / tokens-root.css)']);
+  if (!required.length && !profile.length && !preferences.length && !scopedRuntime && !alternateProfile) return;
   const computed = element.ownerDocument.defaultView?.getComputedStyle(element);
   if (!computed) return;
   if (computed.getPropertyValue('--_lr-style-resolver').trim() !== '1') {
     if (required.length || scopedRuntime || alternateProfile) devWarnOnce('lyra-style:resolver', 'Lyra style choices require theme.css in the scope that owns their attributes.');
   } else required.push(...profile);
-  for (const [property, expected, stylesheet] of required) {
+  for (const [property, expected, stylesheet] of [...required, ...preferences]) {
     if (computed.getPropertyValue(property).trim() !== expected) {
       devWarnOnce(`lyra-style:${property}:${expected}`, `Lyra could not find ${stylesheet} in this style scope; import or adopt the stylesheet before selecting it.`);
     }

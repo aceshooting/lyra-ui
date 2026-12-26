@@ -105,7 +105,8 @@
       "description": "Canonical shared component token for color brand border loud.",
       "values": {
         "light": "var(--lr-theme-color-brand-border-loud, var(--lr-ramp-brand-40))",
-        "dark": "var(--lr-theme-color-brand-border-loud, var(--lr-ramp-brand-70))"
+        "dark": "var(--lr-theme-color-brand-border-loud, var(--lr-ramp-brand-70))",
+        "forcedColors": "ButtonText"
       },
       "themeInput": "--lr-theme-color-brand-border-loud"
     },
@@ -116,7 +117,8 @@
       "description": "Canonical shared component token for color brand border normal.",
       "values": {
         "light": "var(--lr-theme-color-brand-border-normal, var(--lr-ramp-brand-60))",
-        "dark": "var(--lr-theme-color-brand-border-normal, var(--lr-ramp-brand-60))"
+        "dark": "var(--lr-theme-color-brand-border-normal, var(--lr-ramp-brand-60))",
+        "forcedColors": "ButtonText"
       },
       "themeInput": "--lr-theme-color-brand-border-normal"
     },
@@ -127,7 +129,8 @@
       "description": "Canonical shared component token for color brand border quiet.",
       "values": {
         "light": "var(--lr-theme-color-brand-border-quiet, var(--lr-ramp-brand-80))",
-        "dark": "var(--lr-theme-color-brand-border-quiet, var(--lr-ramp-brand-30))"
+        "dark": "var(--lr-theme-color-brand-border-quiet, var(--lr-ramp-brand-30))",
+        "forcedColors": "ButtonText"
       },
       "themeInput": "--lr-theme-color-brand-border-quiet"
     },
@@ -138,7 +141,8 @@
       "description": "Canonical shared component token for color brand fill loud.",
       "values": {
         "light": "var(--lr-theme-color-brand-fill-loud, var(--lr-ramp-brand-50))",
-        "dark": "var(--lr-theme-color-brand-fill-loud, var(--lr-ramp-brand-70))"
+        "dark": "var(--lr-theme-color-brand-fill-loud, var(--lr-ramp-brand-70))",
+        "forcedColors": "LinkText"
       },
       "themeInput": "--lr-theme-color-brand-fill-loud"
     },
@@ -149,7 +153,8 @@
       "description": "Canonical shared component token for color brand fill normal.",
       "values": {
         "light": "var(--lr-theme-color-brand-fill-normal, var(--lr-ramp-brand-80))",
-        "dark": "var(--lr-theme-color-brand-fill-normal, var(--lr-ramp-brand-50))"
+        "dark": "var(--lr-theme-color-brand-fill-normal, var(--lr-ramp-brand-50))",
+        "forcedColors": "Canvas"
       },
       "themeInput": "--lr-theme-color-brand-fill-normal"
     },
@@ -160,7 +165,8 @@
       "description": "Canonical shared component token for color brand fill quiet.",
       "values": {
         "light": "var(--lr-theme-color-brand-fill-quiet, var(--lr-ramp-brand-95))",
-        "dark": "var(--lr-theme-color-brand-fill-quiet, var(--lr-ramp-brand-30))"
+        "dark": "var(--lr-theme-color-brand-fill-quiet, var(--lr-ramp-brand-30))",
+        "forcedColors": "Canvas"
       },
       "themeInput": "--lr-theme-color-brand-fill-quiet"
     },
@@ -171,7 +177,8 @@
       "description": "Canonical shared component token for color brand on loud.",
       "values": {
         "light": "var(--lr-theme-color-brand-on-loud, var(--lr-ramp-neutral-95))",
-        "dark": "var(--lr-theme-color-brand-on-loud, var(--lr-ramp-neutral-05))"
+        "dark": "var(--lr-theme-color-brand-on-loud, var(--lr-ramp-neutral-05))",
+        "forcedColors": "Canvas"
       },
       "themeInput": "--lr-theme-color-brand-on-loud"
     },
@@ -182,7 +189,8 @@
       "description": "Canonical shared component token for color brand on normal.",
       "values": {
         "light": "var(--lr-theme-color-brand-on-normal, var(--lr-ramp-neutral-05))",
-        "dark": "var(--lr-theme-color-brand-on-normal, var(--lr-ramp-neutral-95))"
+        "dark": "var(--lr-theme-color-brand-on-normal, var(--lr-ramp-neutral-95))",
+        "forcedColors": "CanvasText"
       },
       "themeInput": "--lr-theme-color-brand-on-normal"
     },
@@ -193,7 +201,8 @@
       "description": "Canonical shared component token for color brand on quiet.",
       "values": {
         "light": "var(--lr-theme-color-brand-on-quiet, var(--lr-ramp-neutral-05))",
-        "dark": "var(--lr-theme-color-brand-on-quiet, var(--lr-ramp-neutral-95))"
+        "dark": "var(--lr-theme-color-brand-on-quiet, var(--lr-ramp-neutral-95))",
+        "forcedColors": "CanvasText"
       },
       "themeInput": "--lr-theme-color-brand-on-quiet"
     },
@@ -392,7 +401,8 @@
       "description": "Canonical shared component token for color danger border loud.",
       "values": {
         "light": "var(--lr-theme-color-danger-border-loud, var(--lr-ramp-danger-40))",
-        "dark": "var(--lr-theme-color-danger-border-loud, var(--lr-ramp-danger-70))"
+        "dark": "var(--lr-theme-color-danger-border-loud, var(--lr-ramp-danger-70))",
+        "forcedColors": "ButtonText"
       },
       "themeInput": "--lr-theme-color-danger-border-loud"
     },
@@ -403,7 +413,8 @@
       "description": "Canonical shared component token for color danger border normal.",
       "values": {
         "light": "var(--lr-theme-color-danger-border-normal, var(--lr-ramp-danger-60))",
-        "dark": "var(--lr-theme-color-danger-border-normal, var(--lr-ramp-danger-60))"
+        "dark": "var(--lr-theme-color-danger-border-normal, var(--lr-ramp-danger-60))",
+        "forcedColors": "ButtonText"
       },
       "themeInput": "--lr-theme-color-danger-border-normal"
     },
@@ -414,7 +425,8 @@
       "description": "Canonical shared component token for color danger border quiet.",
       "values": {
         "light": "var(--lr-theme-color-danger-border-quiet, var(--lr-ramp-danger-80))",
-        "dark": "var(--lr-theme-color-danger-border-quiet, var(--lr-ramp-danger-30))"
+        "dark": "var(--lr-theme-color-danger-border-quiet, var(--lr-ramp-danger-30))",
+        "forcedColors": "ButtonText"
       },
       "themeInput": "--lr-theme-color-danger-border-quiet"
     },
@@ -425,7 +437,8 @@
       "description": "Canonical shared component token for color danger fill loud.",
       "values": {
         "light": "var(--lr-theme-color-danger-fill-loud, var(--lr-ramp-danger-50))",
-        "dark": "var(--lr-theme-color-danger-fill-loud, var(--lr-ramp-danger-70))"
+        "dark": "var(--lr-theme-color-danger-fill-loud, var(--lr-ramp-danger-70))",
+        "forcedColors": "LinkText"
       },
       "themeInput": "--lr-theme-color-danger-fill-loud"
     },
@@ -436,7 +449,8 @@
       "description": "Canonical shared component token for color danger fill normal.",
       "values": {
         "light": "var(--lr-theme-color-danger-fill-normal, var(--lr-ramp-danger-80))",
-        "dark": "var(--lr-theme-color-danger-fill-normal, var(--lr-ramp-danger-50))"
+        "dark": "var(--lr-theme-color-danger-fill-normal, var(--lr-ramp-danger-50))",
+        "forcedColors": "Canvas"
       },
       "themeInput": "--lr-theme-color-danger-fill-normal"
     },
@@ -447,7 +461,8 @@
       "description": "Canonical shared component token for color danger fill quiet.",
       "values": {
         "light": "var(--lr-theme-color-danger-fill-quiet, var(--lr-ramp-danger-95))",
-        "dark": "var(--lr-theme-color-danger-fill-quiet, var(--lr-ramp-danger-30))"
+        "dark": "var(--lr-theme-color-danger-fill-quiet, var(--lr-ramp-danger-30))",
+        "forcedColors": "Canvas"
       },
       "themeInput": "--lr-theme-color-danger-fill-quiet"
     },
@@ -458,7 +473,8 @@
       "description": "Canonical shared component token for color danger on loud.",
       "values": {
         "light": "var(--lr-theme-color-danger-on-loud, var(--lr-ramp-neutral-95))",
-        "dark": "var(--lr-theme-color-danger-on-loud, var(--lr-ramp-neutral-05))"
+        "dark": "var(--lr-theme-color-danger-on-loud, var(--lr-ramp-neutral-05))",
+        "forcedColors": "Canvas"
       },
       "themeInput": "--lr-theme-color-danger-on-loud"
     },
@@ -469,7 +485,8 @@
       "description": "Canonical shared component token for color danger on normal.",
       "values": {
         "light": "var(--lr-theme-color-danger-on-normal, var(--lr-ramp-neutral-05))",
-        "dark": "var(--lr-theme-color-danger-on-normal, var(--lr-ramp-neutral-95))"
+        "dark": "var(--lr-theme-color-danger-on-normal, var(--lr-ramp-neutral-95))",
+        "forcedColors": "CanvasText"
       },
       "themeInput": "--lr-theme-color-danger-on-normal"
     },
@@ -480,7 +497,8 @@
       "description": "Canonical shared component token for color danger on quiet.",
       "values": {
         "light": "var(--lr-theme-color-danger-on-quiet, var(--lr-ramp-neutral-05))",
-        "dark": "var(--lr-theme-color-danger-on-quiet, var(--lr-ramp-neutral-95))"
+        "dark": "var(--lr-theme-color-danger-on-quiet, var(--lr-ramp-neutral-95))",
+        "forcedColors": "CanvasText"
       },
       "themeInput": "--lr-theme-color-danger-on-quiet"
     },
@@ -541,7 +559,8 @@
       "description": "Canonical shared component token for color neutral border loud.",
       "values": {
         "light": "var(--lr-theme-color-neutral-border-loud, var(--lr-ramp-neutral-40))",
-        "dark": "var(--lr-theme-color-neutral-border-loud, var(--lr-ramp-neutral-70))"
+        "dark": "var(--lr-theme-color-neutral-border-loud, var(--lr-ramp-neutral-70))",
+        "forcedColors": "ButtonText"
       },
       "themeInput": "--lr-theme-color-neutral-border-loud"
     },
@@ -552,7 +571,8 @@
       "description": "Canonical shared component token for color neutral border normal.",
       "values": {
         "light": "var(--lr-theme-color-neutral-border-normal, var(--lr-ramp-neutral-60))",
-        "dark": "var(--lr-theme-color-neutral-border-normal, var(--lr-ramp-neutral-60))"
+        "dark": "var(--lr-theme-color-neutral-border-normal, var(--lr-ramp-neutral-60))",
+        "forcedColors": "ButtonText"
       },
       "themeInput": "--lr-theme-color-neutral-border-normal"
     },
@@ -563,7 +583,8 @@
       "description": "Canonical shared component token for color neutral border quiet.",
       "values": {
         "light": "var(--lr-theme-color-neutral-border-quiet, var(--lr-ramp-neutral-80))",
-        "dark": "var(--lr-theme-color-neutral-border-quiet, var(--lr-ramp-neutral-30))"
+        "dark": "var(--lr-theme-color-neutral-border-quiet, var(--lr-ramp-neutral-30))",
+        "forcedColors": "ButtonText"
       },
       "themeInput": "--lr-theme-color-neutral-border-quiet"
     },
@@ -574,7 +595,8 @@
       "description": "Canonical shared component token for color neutral fill loud.",
       "values": {
         "light": "var(--lr-theme-color-neutral-fill-loud, var(--lr-ramp-neutral-50))",
-        "dark": "var(--lr-theme-color-neutral-fill-loud, var(--lr-ramp-neutral-70))"
+        "dark": "var(--lr-theme-color-neutral-fill-loud, var(--lr-ramp-neutral-70))",
+        "forcedColors": "ButtonText"
       },
       "themeInput": "--lr-theme-color-neutral-fill-loud"
     },
@@ -585,7 +607,8 @@
       "description": "Canonical shared component token for color neutral fill normal.",
       "values": {
         "light": "var(--lr-theme-color-neutral-fill-normal, var(--lr-ramp-neutral-80))",
-        "dark": "var(--lr-theme-color-neutral-fill-normal, var(--lr-ramp-neutral-50))"
+        "dark": "var(--lr-theme-color-neutral-fill-normal, var(--lr-ramp-neutral-50))",
+        "forcedColors": "Canvas"
       },
       "themeInput": "--lr-theme-color-neutral-fill-normal"
     },
@@ -596,7 +619,8 @@
       "description": "Canonical shared component token for color neutral fill quiet.",
       "values": {
         "light": "var(--lr-theme-color-neutral-fill-quiet, var(--lr-ramp-neutral-95))",
-        "dark": "var(--lr-theme-color-neutral-fill-quiet, var(--lr-ramp-neutral-30))"
+        "dark": "var(--lr-theme-color-neutral-fill-quiet, var(--lr-ramp-neutral-30))",
+        "forcedColors": "Canvas"
       },
       "themeInput": "--lr-theme-color-neutral-fill-quiet"
     },
@@ -607,7 +631,8 @@
       "description": "Canonical shared component token for color neutral on loud.",
       "values": {
         "light": "var(--lr-theme-color-neutral-on-loud, var(--lr-ramp-neutral-95))",
-        "dark": "var(--lr-theme-color-neutral-on-loud, var(--lr-ramp-neutral-05))"
+        "dark": "var(--lr-theme-color-neutral-on-loud, var(--lr-ramp-neutral-05))",
+        "forcedColors": "Canvas"
       },
       "themeInput": "--lr-theme-color-neutral-on-loud"
     },
@@ -618,7 +643,8 @@
       "description": "Canonical shared component token for color neutral on normal.",
       "values": {
         "light": "var(--lr-theme-color-neutral-on-normal, var(--lr-ramp-neutral-05))",
-        "dark": "var(--lr-theme-color-neutral-on-normal, var(--lr-ramp-neutral-95))"
+        "dark": "var(--lr-theme-color-neutral-on-normal, var(--lr-ramp-neutral-95))",
+        "forcedColors": "CanvasText"
       },
       "themeInput": "--lr-theme-color-neutral-on-normal"
     },
@@ -629,7 +655,8 @@
       "description": "Canonical shared component token for color neutral on quiet.",
       "values": {
         "light": "var(--lr-theme-color-neutral-on-quiet, var(--lr-ramp-neutral-05))",
-        "dark": "var(--lr-theme-color-neutral-on-quiet, var(--lr-ramp-neutral-95))"
+        "dark": "var(--lr-theme-color-neutral-on-quiet, var(--lr-ramp-neutral-95))",
+        "forcedColors": "CanvasText"
       },
       "themeInput": "--lr-theme-color-neutral-on-quiet"
     },
@@ -753,7 +780,8 @@
       "description": "Canonical shared component token for color success border loud.",
       "values": {
         "light": "var(--lr-theme-color-success-border-loud, var(--lr-ramp-success-40))",
-        "dark": "var(--lr-theme-color-success-border-loud, var(--lr-ramp-success-70))"
+        "dark": "var(--lr-theme-color-success-border-loud, var(--lr-ramp-success-70))",
+        "forcedColors": "ButtonText"
       },
       "themeInput": "--lr-theme-color-success-border-loud"
     },
@@ -764,7 +792,8 @@
       "description": "Canonical shared component token for color success border normal.",
       "values": {
         "light": "var(--lr-theme-color-success-border-normal, var(--lr-ramp-success-60))",
-        "dark": "var(--lr-theme-color-success-border-normal, var(--lr-ramp-success-60))"
+        "dark": "var(--lr-theme-color-success-border-normal, var(--lr-ramp-success-60))",
+        "forcedColors": "ButtonText"
       },
       "themeInput": "--lr-theme-color-success-border-normal"
     },
@@ -775,7 +804,8 @@
       "description": "Canonical shared component token for color success border quiet.",
       "values": {
         "light": "var(--lr-theme-color-success-border-quiet, var(--lr-ramp-success-80))",
-        "dark": "var(--lr-theme-color-success-border-quiet, var(--lr-ramp-success-30))"
+        "dark": "var(--lr-theme-color-success-border-quiet, var(--lr-ramp-success-30))",
+        "forcedColors": "ButtonText"
       },
       "themeInput": "--lr-theme-color-success-border-quiet"
     },
@@ -786,7 +816,8 @@
       "description": "Canonical shared component token for color success fill loud.",
       "values": {
         "light": "var(--lr-theme-color-success-fill-loud, var(--lr-ramp-success-50))",
-        "dark": "var(--lr-theme-color-success-fill-loud, var(--lr-ramp-success-70))"
+        "dark": "var(--lr-theme-color-success-fill-loud, var(--lr-ramp-success-70))",
+        "forcedColors": "LinkText"
       },
       "themeInput": "--lr-theme-color-success-fill-loud"
     },
@@ -797,7 +828,8 @@
       "description": "Canonical shared component token for color success fill normal.",
       "values": {
         "light": "var(--lr-theme-color-success-fill-normal, var(--lr-ramp-success-80))",
-        "dark": "var(--lr-theme-color-success-fill-normal, var(--lr-ramp-success-50))"
+        "dark": "var(--lr-theme-color-success-fill-normal, var(--lr-ramp-success-50))",
+        "forcedColors": "Canvas"
       },
       "themeInput": "--lr-theme-color-success-fill-normal"
     },
@@ -808,7 +840,8 @@
       "description": "Canonical shared component token for color success fill quiet.",
       "values": {
         "light": "var(--lr-theme-color-success-fill-quiet, var(--lr-ramp-success-95))",
-        "dark": "var(--lr-theme-color-success-fill-quiet, var(--lr-ramp-success-30))"
+        "dark": "var(--lr-theme-color-success-fill-quiet, var(--lr-ramp-success-30))",
+        "forcedColors": "Canvas"
       },
       "themeInput": "--lr-theme-color-success-fill-quiet"
     },
@@ -819,7 +852,8 @@
       "description": "Canonical shared component token for color success on loud.",
       "values": {
         "light": "var(--lr-theme-color-success-on-loud, var(--lr-ramp-neutral-95))",
-        "dark": "var(--lr-theme-color-success-on-loud, var(--lr-ramp-neutral-05))"
+        "dark": "var(--lr-theme-color-success-on-loud, var(--lr-ramp-neutral-05))",
+        "forcedColors": "Canvas"
       },
       "themeInput": "--lr-theme-color-success-on-loud"
     },
@@ -830,7 +864,8 @@
       "description": "Canonical shared component token for color success on normal.",
       "values": {
         "light": "var(--lr-theme-color-success-on-normal, var(--lr-ramp-neutral-05))",
-        "dark": "var(--lr-theme-color-success-on-normal, var(--lr-ramp-neutral-95))"
+        "dark": "var(--lr-theme-color-success-on-normal, var(--lr-ramp-neutral-95))",
+        "forcedColors": "CanvasText"
       },
       "themeInput": "--lr-theme-color-success-on-normal"
     },
@@ -841,7 +876,8 @@
       "description": "Canonical shared component token for color success on quiet.",
       "values": {
         "light": "var(--lr-theme-color-success-on-quiet, var(--lr-ramp-neutral-05))",
-        "dark": "var(--lr-theme-color-success-on-quiet, var(--lr-ramp-neutral-95))"
+        "dark": "var(--lr-theme-color-success-on-quiet, var(--lr-ramp-neutral-95))",
+        "forcedColors": "CanvasText"
       },
       "themeInput": "--lr-theme-color-success-on-quiet"
     },
@@ -987,7 +1023,8 @@
       "description": "Canonical shared component token for color warning border loud.",
       "values": {
         "light": "var(--lr-theme-color-warning-border-loud, var(--lr-ramp-warning-40))",
-        "dark": "var(--lr-theme-color-warning-border-loud, var(--lr-ramp-warning-70))"
+        "dark": "var(--lr-theme-color-warning-border-loud, var(--lr-ramp-warning-70))",
+        "forcedColors": "ButtonText"
       },
       "themeInput": "--lr-theme-color-warning-border-loud"
     },
@@ -998,7 +1035,8 @@
       "description": "Canonical shared component token for color warning border normal.",
       "values": {
         "light": "var(--lr-theme-color-warning-border-normal, var(--lr-ramp-warning-60))",
-        "dark": "var(--lr-theme-color-warning-border-normal, var(--lr-ramp-warning-60))"
+        "dark": "var(--lr-theme-color-warning-border-normal, var(--lr-ramp-warning-60))",
+        "forcedColors": "ButtonText"
       },
       "themeInput": "--lr-theme-color-warning-border-normal"
     },
@@ -1009,7 +1047,8 @@
       "description": "Canonical shared component token for color warning border quiet.",
       "values": {
         "light": "var(--lr-theme-color-warning-border-quiet, var(--lr-ramp-warning-80))",
-        "dark": "var(--lr-theme-color-warning-border-quiet, var(--lr-ramp-warning-30))"
+        "dark": "var(--lr-theme-color-warning-border-quiet, var(--lr-ramp-warning-30))",
+        "forcedColors": "ButtonText"
       },
       "themeInput": "--lr-theme-color-warning-border-quiet"
     },
@@ -1020,7 +1059,8 @@
       "description": "Canonical shared component token for color warning fill loud.",
       "values": {
         "light": "var(--lr-theme-color-warning-fill-loud, var(--lr-ramp-warning-50))",
-        "dark": "var(--lr-theme-color-warning-fill-loud, var(--lr-ramp-warning-70))"
+        "dark": "var(--lr-theme-color-warning-fill-loud, var(--lr-ramp-warning-70))",
+        "forcedColors": "CanvasText"
       },
       "themeInput": "--lr-theme-color-warning-fill-loud"
     },
@@ -1031,7 +1071,8 @@
       "description": "Canonical shared component token for color warning fill normal.",
       "values": {
         "light": "var(--lr-theme-color-warning-fill-normal, var(--lr-ramp-warning-80))",
-        "dark": "var(--lr-theme-color-warning-fill-normal, var(--lr-ramp-warning-50))"
+        "dark": "var(--lr-theme-color-warning-fill-normal, var(--lr-ramp-warning-50))",
+        "forcedColors": "Canvas"
       },
       "themeInput": "--lr-theme-color-warning-fill-normal"
     },
@@ -1042,7 +1083,8 @@
       "description": "Canonical shared component token for color warning fill quiet.",
       "values": {
         "light": "var(--lr-theme-color-warning-fill-quiet, var(--lr-ramp-warning-95))",
-        "dark": "var(--lr-theme-color-warning-fill-quiet, var(--lr-ramp-warning-30))"
+        "dark": "var(--lr-theme-color-warning-fill-quiet, var(--lr-ramp-warning-30))",
+        "forcedColors": "Canvas"
       },
       "themeInput": "--lr-theme-color-warning-fill-quiet"
     },
@@ -1053,7 +1095,8 @@
       "description": "Canonical shared component token for color warning on loud.",
       "values": {
         "light": "var(--lr-theme-color-warning-on-loud, var(--lr-ramp-neutral-95))",
-        "dark": "var(--lr-theme-color-warning-on-loud, var(--lr-ramp-neutral-05))"
+        "dark": "var(--lr-theme-color-warning-on-loud, var(--lr-ramp-neutral-05))",
+        "forcedColors": "Canvas"
       },
       "themeInput": "--lr-theme-color-warning-on-loud"
     },
@@ -1064,7 +1107,8 @@
       "description": "Canonical shared component token for color warning on normal.",
       "values": {
         "light": "var(--lr-theme-color-warning-on-normal, var(--lr-ramp-neutral-05))",
-        "dark": "var(--lr-theme-color-warning-on-normal, var(--lr-ramp-neutral-95))"
+        "dark": "var(--lr-theme-color-warning-on-normal, var(--lr-ramp-neutral-95))",
+        "forcedColors": "CanvasText"
       },
       "themeInput": "--lr-theme-color-warning-on-normal"
     },
@@ -1075,7 +1119,8 @@
       "description": "Canonical shared component token for color warning on quiet.",
       "values": {
         "light": "var(--lr-theme-color-warning-on-quiet, var(--lr-ramp-neutral-05))",
-        "dark": "var(--lr-theme-color-warning-on-quiet, var(--lr-ramp-neutral-95))"
+        "dark": "var(--lr-theme-color-warning-on-quiet, var(--lr-ramp-neutral-95))",
+        "forcedColors": "CanvasText"
       },
       "themeInput": "--lr-theme-color-warning-on-quiet"
     },

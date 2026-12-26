@@ -231,4 +231,115 @@ export const palette = css`
         --lr-color-neutral-on-loud: var(--lr-theme-color-neutral-on-loud, rgb(0 0 0));
     }
   }
+
+  /* Selector-for-selector against each dark route above so system colours win in dark HCM too.
+     The :host-context() pair stays separate because Firefox and Safari reject unknown selectors
+     in a selector list. */
+  @media (forced-colors: active) {
+    :host,
+    :host(:not([data-lr-theme='light'])),
+    :host([data-lr-theme='dark']) {
+        --lr-color-brand-fill-quiet: Canvas;
+        --lr-color-brand-fill-normal: Canvas;
+        --lr-color-brand-fill-loud: LinkText;
+        --lr-color-brand-border-quiet: ButtonText;
+        --lr-color-brand-border-normal: ButtonText;
+        --lr-color-brand-border-loud: ButtonText;
+        --lr-color-brand-on-quiet: CanvasText;
+        --lr-color-brand-on-normal: CanvasText;
+        --lr-color-brand-on-loud: Canvas;
+
+        --lr-color-success-fill-quiet: Canvas;
+        --lr-color-success-fill-normal: Canvas;
+        --lr-color-success-fill-loud: LinkText;
+        --lr-color-success-border-quiet: ButtonText;
+        --lr-color-success-border-normal: ButtonText;
+        --lr-color-success-border-loud: ButtonText;
+        --lr-color-success-on-quiet: CanvasText;
+        --lr-color-success-on-normal: CanvasText;
+        --lr-color-success-on-loud: Canvas;
+
+        --lr-color-warning-fill-quiet: Canvas;
+        --lr-color-warning-fill-normal: Canvas;
+        --lr-color-warning-fill-loud: CanvasText;
+        --lr-color-warning-border-quiet: ButtonText;
+        --lr-color-warning-border-normal: ButtonText;
+        --lr-color-warning-border-loud: ButtonText;
+        --lr-color-warning-on-quiet: CanvasText;
+        --lr-color-warning-on-normal: CanvasText;
+        --lr-color-warning-on-loud: Canvas;
+
+        --lr-color-danger-fill-quiet: Canvas;
+        --lr-color-danger-fill-normal: Canvas;
+        --lr-color-danger-fill-loud: LinkText;
+        --lr-color-danger-border-quiet: ButtonText;
+        --lr-color-danger-border-normal: ButtonText;
+        --lr-color-danger-border-loud: ButtonText;
+        --lr-color-danger-on-quiet: CanvasText;
+        --lr-color-danger-on-normal: CanvasText;
+        --lr-color-danger-on-loud: Canvas;
+
+        --lr-color-neutral-fill-quiet: Canvas;
+        --lr-color-neutral-fill-normal: Canvas;
+        --lr-color-neutral-fill-loud: ButtonText;
+        --lr-color-neutral-border-quiet: ButtonText;
+        --lr-color-neutral-border-normal: ButtonText;
+        --lr-color-neutral-border-loud: ButtonText;
+        --lr-color-neutral-on-quiet: CanvasText;
+        --lr-color-neutral-on-normal: CanvasText;
+        --lr-color-neutral-on-loud: Canvas;
+    }
+    :host(:not([data-lr-theme='light'])):host-context(.lr-dark),
+    :host(:not([data-lr-theme='light'])):host-context([data-lr-theme='dark']) {
+        --lr-color-brand-fill-quiet: Canvas;
+        --lr-color-brand-fill-normal: Canvas;
+        --lr-color-brand-fill-loud: LinkText;
+        --lr-color-brand-border-quiet: ButtonText;
+        --lr-color-brand-border-normal: ButtonText;
+        --lr-color-brand-border-loud: ButtonText;
+        --lr-color-brand-on-quiet: CanvasText;
+        --lr-color-brand-on-normal: CanvasText;
+        --lr-color-brand-on-loud: Canvas;
+
+        --lr-color-success-fill-quiet: Canvas;
+        --lr-color-success-fill-normal: Canvas;
+        --lr-color-success-fill-loud: LinkText;
+        --lr-color-success-border-quiet: ButtonText;
+        --lr-color-success-border-normal: ButtonText;
+        --lr-color-success-border-loud: ButtonText;
+        --lr-color-success-on-quiet: CanvasText;
+        --lr-color-success-on-normal: CanvasText;
+        --lr-color-success-on-loud: Canvas;
+
+        --lr-color-warning-fill-quiet: Canvas;
+        --lr-color-warning-fill-normal: Canvas;
+        --lr-color-warning-fill-loud: CanvasText;
+        --lr-color-warning-border-quiet: ButtonText;
+        --lr-color-warning-border-normal: ButtonText;
+        --lr-color-warning-border-loud: ButtonText;
+        --lr-color-warning-on-quiet: CanvasText;
+        --lr-color-warning-on-normal: CanvasText;
+        --lr-color-warning-on-loud: Canvas;
+
+        --lr-color-danger-fill-quiet: Canvas;
+        --lr-color-danger-fill-normal: Canvas;
+        --lr-color-danger-fill-loud: LinkText;
+        --lr-color-danger-border-quiet: ButtonText;
+        --lr-color-danger-border-normal: ButtonText;
+        --lr-color-danger-border-loud: ButtonText;
+        --lr-color-danger-on-quiet: CanvasText;
+        --lr-color-danger-on-normal: CanvasText;
+        --lr-color-danger-on-loud: Canvas;
+
+        --lr-color-neutral-fill-quiet: Canvas;
+        --lr-color-neutral-fill-normal: Canvas;
+        --lr-color-neutral-fill-loud: ButtonText;
+        --lr-color-neutral-border-quiet: ButtonText;
+        --lr-color-neutral-border-normal: ButtonText;
+        --lr-color-neutral-border-loud: ButtonText;
+        --lr-color-neutral-on-quiet: CanvasText;
+        --lr-color-neutral-on-normal: CanvasText;
+        --lr-color-neutral-on-loud: Canvas;
+    }
+  }
 `;

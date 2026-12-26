@@ -44,7 +44,7 @@ describe('glass surface composition', () => {
     preferenceSheet.replaceSync(await preferences.text());
   });
   beforeEach(() => {
-    previousSheets = document.adoptedStyleSheets;
+    previousSheets = [...document.adoptedStyleSheets];
     document.adoptedStyleSheets = [...previousSheets, surfaceSheet, preferenceSheet];
   });
   afterEach(() => { document.adoptedStyleSheets = previousSheets; });
@@ -83,12 +83,13 @@ describe('glass surface composition', () => {
     expect(getComputedStyle(outer, '::before').backdropFilter).to.equal('none');
   });
 
-  it('keeps the resting fill where light-dark() is unsupported', async () => {
+  it('omits light-dark() and keeps the resting fill where color-mix() is unsupported', async () => {
     const host = await fixture<HTMLDivElement>(html`<div></div>`);
     const shadow = host.attachShadow({ mode: 'open' });
     const sheet = new CSSStyleSheet();
     const material = css`${tokens} .surface { min-block-size: 20px; } ${glassSurface('.surface', css`rgb(250 250 250)`)}`.cssText;
-    sheet.replaceSync(material.replaceAll('light-dark(', 'unsupported-fn('));
+    expect(material.includes('light-dark(')).to.equal(false);
+    sheet.replaceSync(material.replaceAll('color-mix(', 'unsupported-fn('));
     shadow.adoptedStyleSheets = [sheet];
     const surface = document.createElement('div');
     surface.className = 'surface';

@@ -12,7 +12,9 @@ import type { LyraStepper } from '../components/layout/stepper/stepper.class.js'
 import type { LyraContextMeter } from '../components/data/context-meter/context-meter.class.js';
 import type { LyraTreeItem } from '../components/data/tree/tree-item.class.js';
 import { glassChromaticForeground, glassSurface } from './glass-surface.styles.js';
+import { lyraTokenLayerPending } from './document-tokens.js';
 import { contrastRatio, resolvedColorToken, toRgba } from '../../test/color-contrast.js';
+import { setColorScheme } from '../../test/wtr-media.js';
 import '../components/lr-button.js';
 import '../components/lr-menu-item.js';
 import type { LyraButton } from '../components/forms/button/button.class.js';
@@ -67,7 +69,7 @@ describe('rendered glass foreground qualification', () => {
       return sheet;
     }));
   });
-  beforeEach(() => { previous = document.adoptedStyleSheets; document.adoptedStyleSheets = [...previous, ...sheets]; });
+  beforeEach(() => { previous = [...document.adoptedStyleSheets]; document.adoptedStyleSheets = [...previous, ...sheets]; });
   afterEach(async () => { document.adoptedStyleSheets = previous; await resetMouse(); });
 
   it('reuses its document canvas and returns independent bytes for cached colors', () => {
@@ -298,5 +300,83 @@ describe('rendered glass foreground qualification', () => {
       } finally { await sendMouse({ type: 'up' }); }
     });
   }
+
+  describe('dark-mode glass contrast in zero-CSS and shadow-root dark scopes', () => {
+    const assertDarkGlassContrast = async (container: ParentNode, label: string) => {
+      const host = container.querySelector<GlassContrastFixture>('test-glass-contrast')!;
+      const dangerItem = host.querySelector<LyraMenuItem>('lr-menu-item')!;
+      const probe = host.querySelector<GlassChromaticProbe>('test-glass-chromatic-probe')!;
+      await Promise.all([host.updateComplete, dangerItem.updateComplete, probe.updateComplete]);
+      const surface = host.shadowRoot!.querySelector<HTMLElement>('.surface')!;
+      const dangerBase = dangerItem.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+      const paint = getComputedStyle(surface).backgroundColor;
+      const rgba = toRgba(paint);
+      expect(rgba[3], `${label}: glass alpha`).to.be.within(152, 154);
+      // Dark glass anchor deepens the fill instead of leaving a near-white or un-darkened surface.
+      expect(Math.max(rgba[0]!, rgba[1]!, rgba[2]!), `${label}: dark fill channel`).to.be.at.most(40);
+      const colors = [
+        ['--lr-color-text', resolvedColorToken(surface, '--lr-color-text')],
+        ['--lr-color-text-quiet', resolvedColorToken(surface, '--lr-color-text-quiet')],
+        ['--_probe-brand', resolvedColorToken(probe.shadowRoot!, '--_probe-brand')],
+        ['--_probe-danger', resolvedColorToken(probe.shadowRoot!, '--_probe-danger')],
+        ['--_probe-success', resolvedColorToken(probe.shadowRoot!, '--_probe-success')],
+        ['--_probe-warning', resolvedColorToken(probe.shadowRoot!, '--_probe-warning')],
+        ['danger-menu-item', getComputedStyle(dangerBase).color],
+      ] as const;
+      const edges = [
+        ['--lr-color-border', resolvedColorToken(surface, '--lr-color-border')],
+        ['--lr-focus-ring-color', resolvedColorToken(surface, '--lr-focus-ring-color')],
+      ] as const;
+      for (const backdrop of ['black', 'white']) {
+        const background = composite(paint, backdrop);
+        for (const [token, color] of colors) {
+          expect(contrastRatio(color, background), `${label}/${token}/${backdrop}`).to.be.at.least(4.5);
+        }
+        const highlighted = composite('rgb(255 255 255 / 0.12)', background);
+        for (const [token, color] of edges) {
+          expect(contrastRatio(color, highlighted), `${label}/${token}/${backdrop}`).to.be.at.least(3);
+        }
+      }
+    };
+
+    for (const [label, markup] of [
+      ['zero-CSS .lr-dark', '<div class="lr-dark"><test-glass-contrast><lr-menu-item variant="danger">Delete</lr-menu-item><test-glass-chromatic-probe></test-glass-chromatic-probe></test-glass-contrast></div>'],
+      ['zero-CSS data-lr-mode="dark"', '<div data-lr-mode="dark"><test-glass-contrast><lr-menu-item variant="danger">Delete</lr-menu-item><test-glass-chromatic-probe></test-glass-chromatic-probe></test-glass-contrast></div>'],
+      ['zero-CSS data-lr-theme="dark"', '<div data-lr-theme="dark"><test-glass-contrast><lr-menu-item variant="danger">Delete</lr-menu-item><test-glass-chromatic-probe></test-glass-chromatic-probe></test-glass-contrast></div>'],
+    ] as const) {
+      it(`maintains dark glass contrast in ${label} without theme.css`, async () => {
+        document.adoptedStyleSheets = previous;
+        await lyraTokenLayerPending();
+        const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
+        wrapper.innerHTML = markup;
+        await assertDarkGlassContrast(wrapper, label);
+      });
+    }
+
+    it('maintains dark glass contrast under OS dark preference without theme.css', async () => {
+      document.adoptedStyleSheets = previous;
+      await lyraTokenLayerPending();
+      await setColorScheme('dark');
+      try {
+        const wrapper = await fixture<HTMLDivElement>(html`<div><test-glass-contrast><lr-menu-item variant="danger">Delete</lr-menu-item><test-glass-chromatic-probe></test-glass-chromatic-probe></test-glass-contrast></div>`);
+        await assertDarkGlassContrast(wrapper, 'zero-CSS OS dark');
+      } finally {
+        await setColorScheme('no-preference');
+      }
+    });
+
+    for (const withTheme of [false, true] as const) {
+      it(`maintains dark glass contrast inside an application shadow-root .lr-dark scope (${withTheme ? 'with theme.css' : 'zero-CSS'})`, async () => {
+        if (!withTheme) document.adoptedStyleSheets = previous;
+        await lyraTokenLayerPending();
+        const shell = await fixture<HTMLDivElement>(html`<div style="color-scheme: light"></div>`);
+        const root = shell.attachShadow({ mode: 'open' });
+        if (withTheme) root.adoptedStyleSheets = sheets;
+        root.innerHTML = '<div class="lr-dark"><test-glass-contrast><lr-menu-item variant="danger">Delete</lr-menu-item><test-glass-chromatic-probe></test-glass-chromatic-probe></test-glass-contrast></div>';
+        await lyraTokenLayerPending();
+        await assertDarkGlassContrast(root, `shadow .lr-dark (${withTheme ? 'theme.css' : 'zero-CSS'})`);
+      });
+    }
+  });
 
 });

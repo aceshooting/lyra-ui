@@ -45,19 +45,10 @@ export const DOCUMENT_LAYER_SCOPES = Object.freeze([
 ]);
 
 /**
- * Scopes that can change mode-invariant layer outputs (sizing, spacing, typography, shape, density,
- * motion, and explicit custom scopes). Pure mode/color/accent/elevation/contrast scopes are
- * omitted so toggling `.lr-dark` or `[data-lr-mode]` never re-evaluates static tokens.
+ * Every scope re-derives all document-layer outputs, including non-color `--lr-theme-*` inputs
+ * set on mode, accent, contrast, or elevation boundaries.
  */
-export const STATIC_DOCUMENT_LAYER_SCOPES = Object.freeze([
-  ':root',
-  '[data-lr-theme-scope]',
-  '[data-lr-look]',
-  '[data-lr-density]',
-  '[data-lr-shape]',
-  '[data-lr-typography]',
-  '[data-lr-motion]',
-]);
+export const STATIC_DOCUMENT_LAYER_SCOPES = DOCUMENT_LAYER_SCOPES;
 
 /** Attributes whose presence makes an element a theme scope (the class scopes are listed apart). */
 export const DOCUMENT_LAYER_SCOPE_ATTRIBUTES = Object.freeze([
@@ -121,12 +112,28 @@ const LAYER_PRIVATE_INPUTS = Object.freeze([
   '--_lr-subtle-mix',
 ]);
 
-/** Increased contrast sets three private switches; the outputs that read them re-derive. */
+/** Increased contrast sets six private switches (chrome + glass opacity/filter/content); outputs re-derive. */
 export const CONTRAST_SWITCHES = Object.freeze([
   ['--_lr-preference-quiet-color', 'currentColor'],
   ['--_lr-preference-control-color', 'currentColor'],
   ['--_lr-preference-focus-min', '3px'],
+  ['--_lr-preference-glass-opacity', '1'],
+  ['--_lr-preference-glass-filter', 'none'],
+  ['--_lr-preference-glass-content', 'none'],
 ]);
+
+/** Reduced motion sets six private switches consumed by shared transition/duration tokens and components. */
+export const MOTION_SWITCHES = Object.freeze([
+  ['--_lr-motion-duration', '0.001ms'],
+  ['--_lr-motion-easing', 'linear'],
+  ['--_lr-motion-transition', '0.001ms linear'],
+  ['--_lr-motion-animation', 'none'],
+  ['--_lr-motion-transform', 'none'],
+  ['--_lr-motion-scroll', 'auto'],
+]);
+
+const CONTRAST_RESET_SWITCHES = Object.freeze(CONTRAST_SWITCHES.map(([name]) => [name, 'initial']));
+const MOTION_RESET_SWITCHES = Object.freeze(MOTION_SWITCHES.map(([name]) => [name, 'initial']));
 
 /**
  * Private sentinel declared by the layer on :root. `adoptLyraTokens()` skips the constructed copy
@@ -287,12 +294,29 @@ function armDeclarations(source, mode, names) {
 /** Layer names whose values reach one of `armNames`, transitively: they re-derive on the host. */
 export function derivedClosure(declarations, armNames) {
   const arm = new Set(armNames);
+  // Private `--_lr-glass-qualified-*` intermediates exist solely to feed their paired public
+  // output (`--lr-color-border`, `--lr-color-border-strong`, `--lr-color-text-quiet`). When the
+  // arm directly overrides that public output (e.g. `forced-colors: active`), emitting the
+  // private intermediate is dead CSS.
+  const consumers = new Map();
+  for (const [name, values] of declarations) {
+    for (const ref of new Set([...references(values.light), ...references(values.dark)])) {
+      let list = consumers.get(ref);
+      if (!list) consumers.set(ref, (list = []));
+      list.push(name);
+    }
+  }
+  const shadowedPrivate = (name) => {
+    if (!name.startsWith('--_lr-glass-qualified-')) return false;
+    const users = consumers.get(name);
+    return !!users && users.length > 0 && users.every((user) => arm.has(user));
+  };
   const closure = new Set();
   let grew = true;
   while (grew) {
     grew = false;
     for (const [name, values] of declarations) {
-      if (arm.has(name) || closure.has(name)) continue;
+      if (arm.has(name) || closure.has(name) || shadowedPrivate(name)) continue;
       const refs = [...references(values.light), ...references(values.dark)];
       if (refs.some((reference) => arm.has(reference) || closure.has(reference))) {
         closure.add(name);
@@ -302,6 +326,42 @@ export function derivedClosure(declarations, armNames) {
   }
   // Keep declaration order stable (canonical order), not discovery order.
   return [...declarations.keys()].filter((name) => closure.has(name));
+}
+
+/**
+ * Replaces `var(name)` / `var(name, fallback)` with `constants.get(name)` when `name` is
+ * unconditionally declared as a non-initial constant in the same `:host` preference arm, removing
+ * unreachable fallback expressions from `HOST_TOKEN_CSS`.
+ */
+function simplifyArmValue(value, constants) {
+  let out = '';
+  let index = 0;
+  while (index < value.length) {
+    const start = value.indexOf('var(', index);
+    if (start === -1) return out + value.slice(index);
+    out += value.slice(index, start);
+    let depth = 0;
+    let end = start;
+    for (; end < value.length; end++) {
+      const char = value[end];
+      if (char === '(') depth++;
+      else if (char === ')' && --depth === 0) break;
+    }
+    if (depth !== 0) return out + value.slice(start);
+    const inner = value.slice(start + 4, end);
+    const comma = inner.indexOf(',');
+    const name = (comma === -1 ? inner : inner.slice(0, comma)).trim();
+    const constant = constants.get(name);
+    if (constant !== undefined) {
+      out += constant;
+    } else if (comma !== -1) {
+      out += `var(${name},${simplifyArmValue(inner.slice(comma + 1), constants)})`;
+    } else {
+      out += value.slice(start, end + 1);
+    }
+    index = end + 1;
+  }
+  return out;
 }
 
 /**
@@ -359,65 +419,41 @@ function modeRules() {
   const light = [[DARK_ON, 'initial'], [LIGHT_ON, ' ']];
   const dark = [[DARK_ON, ' '], [LIGHT_ON, 'initial']];
   return [
-    block(":where(:root),[data-lr-mode='light'],[data-lr-mode='system'],.lr-light,[data-lr-theme='light']", light),
-    // Zero specificity: an explicit mode on the root (any rule above or below) still wins.
-    `@media (prefers-color-scheme:dark){${block(":where(:root),[data-lr-mode='system']", dark)}}`,
-    block("[data-lr-mode='dark'],.lr-dark:not([data-lr-theme='light']),[data-lr-theme='dark']", dark),
+    block(":where(:root),[data-lr-mode='system']", light),
+    // Zero specificity for :root: an explicit mode on the root (any rule above or below) still wins.
+    `@media (prefers-color-scheme:dark){${block(":where(:root:not([data-lr-mode]):not([data-lr-theme]):not(.lr-light):not(.lr-dark)),[data-lr-mode='system']", dark)}}`,
+    block(".lr-light:not([data-lr-mode='dark']):not([data-lr-theme='dark']),[data-lr-theme='light']:not([data-lr-mode='dark'])", light),
+    block(".lr-dark:not([data-lr-mode='light']):not([data-lr-theme='light']),[data-lr-theme='dark']:not([data-lr-mode='light'])", dark),
+    block("[data-lr-mode='light']", light),
+    block("[data-lr-mode='dark']", dark),
   ];
-}
-
-const MODE_COLOR_DEPENDENCY = /^--(?:_lr-(?:dark-on|light-on|subtle-mix|preference-|glass-)|lr-theme-(?:color-|shadow-|focus-ring-|accent))/;
-
-/** Partition layer declarations into mode/color-dependent vs mode-invariant outputs via closure. */
-function modeDependentDeclarationNames(declarations) {
-  const dependent = new Set();
-  for (const [name, values] of declarations) {
-    if (
-      values.light !== values.dark ||
-      [...references(values.light), ...references(values.dark)].some((ref) => MODE_COLOR_DEPENDENCY.test(ref))
-    ) {
-      dependent.add(name);
-    }
-  }
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const [name, values] of declarations) {
-      if (dependent.has(name)) continue;
-      if ([...references(values.light), ...references(values.dark)].some((ref) => dependent.has(ref))) {
-        dependent.add(name);
-        grew = true;
-      }
-    }
-  }
-  return dependent;
 }
 
 /**
  * The whole document layer as compact CSS. The same text is adopted as a constructed stylesheet
- * and published as the body of tokens-root.css. Declarations are partitioned by axis dependency so
- * mode-only toggles (`.lr-dark`, `[data-lr-mode]`, `[data-lr-theme]`) re-evaluate only mode,
- * colour, shadow, focus and contrast outputs rather than static geometry and typography tokens.
+ * and published as the body of tokens-root.css. Every theme scope re-derives all layer outputs,
+ * and explicit `data-lr-contrast` / `data-lr-motion` preference switches work without requiring
+ * `preferences.css`.
  */
 export function buildDocumentLayerCss(source, layerOrder) {
   const errors = validateDocumentLayer(source);
   if (errors.length) throw new Error(`Document token layer validation failed:\n- ${errors.join('\n- ')}`);
   const declarations = layerDeclarations(source);
   const { layer } = classifySharedTokens(source);
-  const modeNames = modeDependentDeclarationNames(declarations);
   const scopes = DOCUMENT_LAYER_SCOPES.join(',');
-  const staticScopes = STATIC_DOCUMENT_LAYER_SCOPES.join(',');
-  const modeBase = [];
-  const staticBase = [];
+  const base = [];
   for (const [name, values] of declarations) {
-    (modeNames.has(name) ? modeBase : staticBase).push([name, paired(values)]);
+    base.push([name, paired(values)]);
   }
   const rules = [
-    block(scopes, modeBase),
-    block(staticScopes, staticBase),
+    block(scopes, base),
+    block(":where([data-lr-contrast='system'])", CONTRAST_RESET_SWITCHES),
+    block(":where([data-lr-contrast='more'])", CONTRAST_SWITCHES),
+    block(":where([data-lr-motion='system'])", MOTION_RESET_SWITCHES),
+    block(":where([data-lr-motion='reduce'])", MOTION_SWITCHES),
     `@media (prefers-contrast:more){${block(scopes, CONTRAST_SWITCHES)}}`,
     `@media (forced-colors:active){${block(scopes, armDeclarations(source, 'forcedColors', layer))}}`,
-    `@media (prefers-reduced-motion:reduce){${block(scopes, armDeclarations(source, 'reducedMotion', layer))}}`,
+    `@media (prefers-reduced-motion:reduce){${block(scopes, [...MOTION_SWITCHES, ...armDeclarations(source, 'reducedMotion', layer)])}}`,
   ];
   const modes = `@layer lr-base{${modeRules().join('')}}`;
   return [
@@ -459,11 +495,20 @@ export function buildHostPreferenceCss(source) {
   const { layer } = classifySharedTokens(source);
   const withClosure = (armEntries) => {
     const names = armEntries.map(([name]) => name);
-    return [...armEntries, ...derivedClosure(declarations, names).map((name) => [name, paired(declarations.get(name))])];
+    const constants = new Map(
+      armEntries.filter(([, value]) => value !== 'initial' && value.trim() !== '' && !value.includes('var(')),
+    );
+    return [
+      ...armEntries,
+      ...derivedClosure(declarations, names).map((name) => [
+        name,
+        simplifyArmValue(paired(declarations.get(name)), constants),
+      ]),
+    ];
   };
   return [
     `@media (prefers-contrast:more){${block(':host', withClosure(CONTRAST_SWITCHES))}}`,
-    `@media (prefers-reduced-motion:reduce){${block(':host', withClosure(armDeclarations(source, 'reducedMotion', layer)))}}`,
+    `@media (prefers-reduced-motion:reduce){${block(':host', withClosure([...MOTION_SWITCHES, ...armDeclarations(source, 'reducedMotion', layer)]))}}`,
     `@media (forced-colors:active){${block(':host', withClosure(armDeclarations(source, 'forcedColors', layer)))}}`,
   ].join('\n');
 }

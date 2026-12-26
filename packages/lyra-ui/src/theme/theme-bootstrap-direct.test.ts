@@ -353,4 +353,89 @@ describe('theme pre-paint bootstrap (module functions, called directly)', () => 
     expect(root.getAttribute('data-lr-theme-scope')).to.equal(null);
     expect(root.style.getPropertyValue('--lr-theme-font-family-body')).to.equal('');
   });
+
+  it('clears temporary pre-paint surface tokens and upgrades slotted mode tokens once theme.css loads', async () => {
+    const themeHref = new URL('../theme.css', import.meta.url).href;
+    const key = 'lyra-bootstrap-reconcile-test';
+    const scriptBody = createLyraThemeBootstrap({ storageKey: key });
+    const record = JSON.stringify({
+      version: 2,
+      mode: 'dark',
+      treatment: 'glass',
+      accent: { brand: { light: '#2563eb', dark: '#f59e0b' } },
+      overrides: { '--lr-theme-color-surface-default': { light: '#f4f4f5', dark: '#111827' } },
+    });
+    localStorage.setItem(key, record);
+    const frame = document.createElement('iframe');
+    try {
+      const loaded = new Promise<void>((resolve, reject) => {
+        frame.addEventListener('load', () => resolve(), { once: true });
+        frame.addEventListener('error', () => reject(new Error('Bootstrap iframe failed to load')), { once: true });
+      });
+      // Bootstrap runs in <head> BEFORE <link rel="stylesheet" href="theme.css">, matching SSR/MPA order.
+      frame.srcdoc = [
+        '<!doctype html>',
+        '<html style="--lr-theme-font-family-body: Georgia">',
+        '<head>',
+        `<script>${scriptBody}</script>`,
+        `<link rel="stylesheet" href="${themeHref}">`,
+        '</head>',
+        '<body><div class="lr-surface-chrome" id="chrome">Chrome</div></body>',
+        '</html>',
+      ].join('');
+      document.body.append(frame);
+      await loaded;
+      const doc = frame.contentDocument!;
+      const view = frame.contentWindow!;
+      const root = doc.documentElement;
+      expect(view.getComputedStyle(root).getPropertyValue('--_lr-style-resolver').trim()).to.equal('1');
+      // Temporary inline --_lr-surface-* material fallbacks were cleared once theme.css loaded.
+      for (const prop of ['--_lr-surface-enabled', '--_lr-surface-content', '--_lr-surface-isolation', '--_lr-surface-root-filter', '--_lr-glass-blocker']) {
+        expect(root.style.getPropertyValue(prop), `${prop} cleared`).to.equal('');
+      }
+      // Author-owned inline property written before bootstrap is untouched.
+      expect(root.style.getPropertyValue('--lr-theme-font-family-body')).to.equal('Georgia');
+      // Switching surface and mode via attributes works without invoking startLyraStyle() or setLyraStyle().
+      const chrome = doc.getElementById('chrome')!;
+      expect(view.getComputedStyle(chrome, '::before').content).to.not.equal('none');
+      root.setAttribute('data-lr-surface', 'solid');
+      expect(view.getComputedStyle(chrome, '::before').content).to.equal('none');
+      expect(view.getComputedStyle(root).getPropertyValue('--lr-theme-color-surface-default').trim()).to.equal('#111827');
+      root.setAttribute('data-lr-mode', 'light');
+      root.setAttribute('data-lr-theme', 'light');
+      expect(view.getComputedStyle(root).getPropertyValue('--lr-theme-color-surface-default').trim()).to.equal('#f4f4f5');
+      expect(view.getComputedStyle(root).getPropertyValue('--lr-theme-color-brand-fill-loud').trim()).to.not.equal('');
+    } finally {
+      localStorage.removeItem(key);
+      frame.remove();
+    }
+  });
+
+  it('reconciles direct bootstrap pre-paint fallbacks when theme.css arrives on load', () => {
+    const root = document.documentElement;
+    document.adoptedStyleSheets = [];
+    root.style.setProperty('--_lr-surface-enabled', '0');
+    localStorage.setItem(KEY, JSON.stringify({
+      version: 2,
+      mode: 'dark',
+      treatment: 'glass',
+      overrides: { '--lr-theme-color-surface-default': { light: '#f4f4f5', dark: '#111827' } },
+    }));
+    applyLyraThemeBootstrapForTesting();
+    expect(root.style.getPropertyValue('--_lr-surface-enabled')).to.equal('1');
+    expect(root.style.getPropertyValue('--lr-theme-color-surface-default')).to.equal('#111827');
+    // Before theme.css is present, DOMContentLoaded leaves fallbacks intact.
+    document.dispatchEvent(new Event('DOMContentLoaded'));
+    expect(root.style.getPropertyValue('--_lr-surface-enabled')).to.equal('1');
+    // Once theme.css arrives and load fires, surface fallbacks restore/clear and slotted inputs upgrade.
+    document.adoptedStyleSheets = [...previousSheets, ...sheets];
+    window.dispatchEvent(new Event('load'));
+    expect(root.style.getPropertyValue('--_lr-surface-enabled')).to.equal('0');
+    expect(root.style.getPropertyValue('--_lr-surface-content')).to.equal('');
+    expect(root.style.getPropertyValue('--lr-theme-color-surface-default')).to.include('var(--_lr-dark-on');
+    // Subsequent events are idempotent no-ops.
+    window.dispatchEvent(new Event('load'));
+    expect(root.style.getPropertyValue('--_lr-surface-enabled')).to.equal('0');
+    root.style.removeProperty('--_lr-surface-enabled');
+  });
 });

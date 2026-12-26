@@ -109,7 +109,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-brand-border-loud, rgb(21 85 62))",
-          "dark": "var(--lr-theme-color-brand-border-loud, rgb(93 220 173))"
+          "dark": "var(--lr-theme-color-brand-border-loud, rgb(93 220 173))",
+          "forcedColors": "ButtonText"
         }
       },
       {
@@ -118,7 +119,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-brand-border-normal, rgb(65 134 109))",
-          "dark": "var(--lr-theme-color-brand-border-normal, rgb(46 170 125))"
+          "dark": "var(--lr-theme-color-brand-border-normal, rgb(46 170 125))",
+          "forcedColors": "ButtonText"
         }
       },
       {
@@ -127,7 +129,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-brand-border-quiet, rgb(178 238 216))",
-          "dark": "var(--lr-theme-color-brand-border-quiet, rgb(38 111 84))"
+          "dark": "var(--lr-theme-color-brand-border-quiet, rgb(38 111 84))",
+          "forcedColors": "ButtonText"
         }
       },
       {
@@ -136,7 +139,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-brand-fill-loud, rgb(26 106 77))",
-          "dark": "var(--lr-theme-color-brand-fill-loud, rgb(52 211 153))"
+          "dark": "var(--lr-theme-color-brand-fill-loud, rgb(52 211 153))",
+          "forcedColors": "LinkText"
         }
       },
       {
@@ -145,7 +149,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-brand-fill-normal, rgb(143 231 199))",
-          "dark": "var(--lr-theme-color-brand-fill-normal, rgb(42 141 105))"
+          "dark": "var(--lr-theme-color-brand-fill-normal, rgb(42 141 105))",
+          "forcedColors": "Canvas"
         }
       },
       {
@@ -154,7 +159,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-brand-fill-quiet, rgb(227 249 241))",
-          "dark": "var(--lr-theme-color-brand-fill-quiet, rgb(32 70 56))"
+          "dark": "var(--lr-theme-color-brand-fill-quiet, rgb(32 70 56))",
+          "forcedColors": "Canvas"
         }
       },
       {
@@ -163,7 +169,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-brand-on-loud, rgb(255 255 255))",
-          "dark": "var(--lr-theme-color-brand-on-loud, rgb(0 0 0))"
+          "dark": "var(--lr-theme-color-brand-on-loud, rgb(0 0 0))",
+          "forcedColors": "Canvas"
         }
       },
       {
@@ -172,7 +179,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-brand-on-normal, rgb(0 0 0))",
-          "dark": "var(--lr-theme-color-brand-on-normal, rgb(0 0 0))"
+          "dark": "var(--lr-theme-color-brand-on-normal, rgb(0 0 0))",
+          "forcedColors": "CanvasText"
         }
       },
       {
@@ -181,7 +189,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-brand-on-quiet, rgb(0 0 0))",
-          "dark": "var(--lr-theme-color-brand-on-quiet, rgb(255 255 255))"
+          "dark": "var(--lr-theme-color-brand-on-quiet, rgb(255 255 255))",
+          "forcedColors": "CanvasText"
         }
       },
       {
@@ -348,7 +357,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-danger-border-loud, #890415)",
-          "dark": "var(--lr-theme-color-danger-border-loud, #f86b66)"
+          "dark": "var(--lr-theme-color-danger-border-loud, #f86b66)",
+          "forcedColors": "ButtonText"
         }
       },
       {
@@ -357,7 +367,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-danger-border-normal, #dc3e41)",
-          "dark": "var(--lr-theme-color-danger-border-normal, #dc3e41)"
+          "dark": "var(--lr-theme-color-danger-border-normal, #dc3e41)",
+          "forcedColors": "ButtonText"
         }
       },
       {
@@ -366,7 +377,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-danger-border-quiet, #ffa099)",
-          "dark": "var(--lr-theme-color-danger-border-quiet, #5c010a)"
+          "dark": "var(--lr-theme-color-danger-border-quiet, #5c010a)",
+          "forcedColors": "ButtonText"
         }
       },
       {
@@ -375,7 +387,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-danger-fill-loud, #d6000a)",
-          "dark": "var(--lr-theme-color-danger-fill-loud, #ff6467)"
+          "dark": "var(--lr-theme-color-danger-fill-loud, #ff6467)",
+          "forcedColors": "LinkText"
         }
       },
       {
@@ -384,7 +397,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-danger-fill-normal, #ffa099)",
-          "dark": "var(--lr-theme-color-danger-fill-normal, #bb0320)"
+          "dark": "var(--lr-theme-color-danger-fill-normal, #bb0320)",
+          "forcedColors": "Canvas"
         }
       },
       {
@@ -393,7 +407,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-danger-fill-quiet, #ffe9e6)",
-          "dark": "var(--lr-theme-color-danger-fill-quiet, #5c010a)"
+          "dark": "var(--lr-theme-color-danger-fill-quiet, #5c010a)",
+          "forcedColors": "Canvas"
         }
       },
       {
@@ -402,7 +417,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-danger-on-loud, #ffffff)",
-          "dark": "var(--lr-theme-color-danger-on-loud, #0a0a0a)"
+          "dark": "var(--lr-theme-color-danger-on-loud, #0a0a0a)",
+          "forcedColors": "Canvas"
         }
       },
       {
@@ -411,7 +427,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-danger-on-normal, #000001)",
-          "dark": "var(--lr-theme-color-danger-on-normal, #edeef1)"
+          "dark": "var(--lr-theme-color-danger-on-normal, #edeef1)",
+          "forcedColors": "CanvasText"
         }
       },
       {
@@ -420,7 +437,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-danger-on-quiet, #000001)",
-          "dark": "var(--lr-theme-color-danger-on-quiet, #edeef1)"
+          "dark": "var(--lr-theme-color-danger-on-quiet, #edeef1)",
+          "forcedColors": "CanvasText"
         }
       },
       {
@@ -471,7 +489,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-neutral-border-loud, rgb(21 85 62))",
-          "dark": "var(--lr-theme-color-neutral-border-loud, rgb(93 220 173))"
+          "dark": "var(--lr-theme-color-neutral-border-loud, rgb(93 220 173))",
+          "forcedColors": "ButtonText"
         }
       },
       {
@@ -480,7 +499,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-neutral-border-normal, #737373)",
-          "dark": "var(--lr-theme-color-neutral-border-normal, #a1a1a1)"
+          "dark": "var(--lr-theme-color-neutral-border-normal, #a1a1a1)",
+          "forcedColors": "ButtonText"
         }
       },
       {
@@ -489,7 +509,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-neutral-border-quiet, #e5e5e5)",
-          "dark": "var(--lr-theme-color-neutral-border-quiet, #262626)"
+          "dark": "var(--lr-theme-color-neutral-border-quiet, #262626)",
+          "forcedColors": "ButtonText"
         }
       },
       {
@@ -498,7 +519,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-neutral-fill-loud, rgb(26 106 77))",
-          "dark": "var(--lr-theme-color-neutral-fill-loud, rgb(52 211 153))"
+          "dark": "var(--lr-theme-color-neutral-fill-loud, rgb(52 211 153))",
+          "forcedColors": "ButtonText"
         }
       },
       {
@@ -507,7 +529,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-neutral-fill-normal, #e5e5e5)",
-          "dark": "var(--lr-theme-color-neutral-fill-normal, #404040)"
+          "dark": "var(--lr-theme-color-neutral-fill-normal, #404040)",
+          "forcedColors": "Canvas"
         }
       },
       {
@@ -516,7 +539,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-neutral-fill-quiet, #f5f5f5)",
-          "dark": "var(--lr-theme-color-neutral-fill-quiet, #262626)"
+          "dark": "var(--lr-theme-color-neutral-fill-quiet, #262626)",
+          "forcedColors": "Canvas"
         }
       },
       {
@@ -525,7 +549,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-neutral-on-loud, rgb(255 255 255))",
-          "dark": "var(--lr-theme-color-neutral-on-loud, rgb(0 0 0))"
+          "dark": "var(--lr-theme-color-neutral-on-loud, rgb(0 0 0))",
+          "forcedColors": "Canvas"
         }
       },
       {
@@ -534,7 +559,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-neutral-on-normal, #171717)",
-          "dark": "var(--lr-theme-color-neutral-on-normal, #fafafa)"
+          "dark": "var(--lr-theme-color-neutral-on-normal, #fafafa)",
+          "forcedColors": "CanvasText"
         }
       },
       {
@@ -543,7 +569,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-neutral-on-quiet, #171717)",
-          "dark": "var(--lr-theme-color-neutral-on-quiet, #fafafa)"
+          "dark": "var(--lr-theme-color-neutral-on-quiet, #fafafa)",
+          "forcedColors": "CanvasText"
         }
       },
       {
@@ -649,7 +676,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-success-border-loud, #00571f)",
-          "dark": "var(--lr-theme-color-success-border-loud, #67b374)"
+          "dark": "var(--lr-theme-color-success-border-loud, #67b374)",
+          "forcedColors": "ButtonText"
         }
       },
       {
@@ -658,7 +686,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-success-border-normal, #3e9550)",
-          "dark": "var(--lr-theme-color-success-border-normal, #3e9550)"
+          "dark": "var(--lr-theme-color-success-border-normal, #3e9550)",
+          "forcedColors": "ButtonText"
         }
       },
       {
@@ -667,7 +696,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-success-border-quiet, #91d09a)",
-          "dark": "var(--lr-theme-color-success-border-quiet, #013912)"
+          "dark": "var(--lr-theme-color-success-border-quiet, #013912)",
+          "forcedColors": "ButtonText"
         }
       },
       {
@@ -676,7 +706,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-success-fill-loud, #0c7830)",
-          "dark": "var(--lr-theme-color-success-fill-loud, #67b374)"
+          "dark": "var(--lr-theme-color-success-fill-loud, #67b374)",
+          "forcedColors": "LinkText"
         }
       },
       {
@@ -685,7 +716,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-success-fill-normal, #91d09a)",
-          "dark": "var(--lr-theme-color-success-fill-normal, #0c7830)"
+          "dark": "var(--lr-theme-color-success-fill-normal, #0c7830)",
+          "forcedColors": "Canvas"
         }
       },
       {
@@ -694,7 +726,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-success-fill-quiet, #d3fbd8)",
-          "dark": "var(--lr-theme-color-success-fill-quiet, #013912)"
+          "dark": "var(--lr-theme-color-success-fill-quiet, #013912)",
+          "forcedColors": "Canvas"
         }
       },
       {
@@ -703,7 +736,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-success-on-loud, #edeef1)",
-          "dark": "var(--lr-theme-color-success-on-loud, #000001)"
+          "dark": "var(--lr-theme-color-success-on-loud, #000001)",
+          "forcedColors": "Canvas"
         }
       },
       {
@@ -712,7 +746,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-success-on-normal, #000001)",
-          "dark": "var(--lr-theme-color-success-on-normal, #edeef1)"
+          "dark": "var(--lr-theme-color-success-on-normal, #edeef1)",
+          "forcedColors": "CanvasText"
         }
       },
       {
@@ -721,7 +756,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-success-on-quiet, #000001)",
-          "dark": "var(--lr-theme-color-success-on-quiet, #edeef1)"
+          "dark": "var(--lr-theme-color-success-on-quiet, #edeef1)",
+          "forcedColors": "CanvasText"
         }
       },
       {
@@ -843,7 +879,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-warning-border-loud, #624001)",
-          "dark": "var(--lr-theme-color-warning-border-loud, #c39554)"
+          "dark": "var(--lr-theme-color-warning-border-loud, #c39554)",
+          "forcedColors": "ButtonText"
         }
       },
       {
@@ -852,7 +889,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-warning-border-normal, #a77526)",
-          "dark": "var(--lr-theme-color-warning-border-normal, #a77526)"
+          "dark": "var(--lr-theme-color-warning-border-normal, #a77526)",
+          "forcedColors": "ButtonText"
         }
       },
       {
@@ -861,7 +899,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-warning-border-quiet, #ddb781)",
-          "dark": "var(--lr-theme-color-warning-border-quiet, #402801)"
+          "dark": "var(--lr-theme-color-warning-border-quiet, #402801)",
+          "forcedColors": "ButtonText"
         }
       },
       {
@@ -870,7 +909,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-warning-fill-loud, #855905)",
-          "dark": "var(--lr-theme-color-warning-fill-loud, #c39554)"
+          "dark": "var(--lr-theme-color-warning-fill-loud, #c39554)",
+          "forcedColors": "CanvasText"
         }
       },
       {
@@ -879,7 +919,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-warning-fill-normal, #ddb781)",
-          "dark": "var(--lr-theme-color-warning-fill-normal, #855905)"
+          "dark": "var(--lr-theme-color-warning-fill-normal, #855905)",
+          "forcedColors": "Canvas"
         }
       },
       {
@@ -888,7 +929,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-warning-fill-quiet, #ffebd2)",
-          "dark": "var(--lr-theme-color-warning-fill-quiet, #402801)"
+          "dark": "var(--lr-theme-color-warning-fill-quiet, #402801)",
+          "forcedColors": "Canvas"
         }
       },
       {
@@ -897,7 +939,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-warning-on-loud, #edeef1)",
-          "dark": "var(--lr-theme-color-warning-on-loud, #000001)"
+          "dark": "var(--lr-theme-color-warning-on-loud, #000001)",
+          "forcedColors": "Canvas"
         }
       },
       {
@@ -906,7 +949,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-warning-on-normal, #000001)",
-          "dark": "var(--lr-theme-color-warning-on-normal, #edeef1)"
+          "dark": "var(--lr-theme-color-warning-on-normal, #edeef1)",
+          "forcedColors": "CanvasText"
         }
       },
       {
@@ -915,7 +959,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-warning-on-quiet, #000001)",
-          "dark": "var(--lr-theme-color-warning-on-quiet, #edeef1)"
+          "dark": "var(--lr-theme-color-warning-on-quiet, #edeef1)",
+          "forcedColors": "CanvasText"
         }
       },
       {

@@ -375,11 +375,12 @@ export function renderTheme(model, { core = false } = {}) {
   css += rule(boundaries, modeResolverDeclarations(model));
   css += rule(`:root, [data-lr-look], [data-lr-density], ${RUNTIME_SLOT_SCOPE}`, model.density.map(name => [name, resolvedInput(model, name)]));
   css += '}\n@layer lr-theme-preset.mode {\n';
-  css += rule(":where(:root), [data-lr-mode='light'], [data-lr-mode='system']", modeRule(false));
+  css += rule(":where(:root), [data-lr-mode='system']", modeRule(false));
   css += "  @media (prefers-color-scheme: dark) {\n" + rule(":where(:root:not([data-lr-mode]):not([data-lr-theme]):not(.lr-light):not(.lr-dark)), [data-lr-mode='system']", modeRule(true)) + '  }\n';
+  css += rule(".lr-light:not([data-lr-mode='dark']):not([data-lr-theme='dark']), [data-lr-theme='light']:not([data-lr-mode='dark'])", modeRule(false));
+  css += rule(".lr-dark:not([data-lr-mode='light']):not([data-lr-theme='light']), [data-lr-theme='dark']:not([data-lr-mode='light'])", modeRule(true));
+  css += rule("[data-lr-mode='light']", modeRule(false));
   css += rule("[data-lr-mode='dark']", modeRule(true));
-  css += rule(".lr-light, [data-lr-theme='light']", modeRule(false));
-  css += rule(".lr-dark, [data-lr-theme='dark']", modeRule(true));
   css += '}\n';
   if (!core) css += layerBody(renderLook(model, defaultLook));
   css += layerBody(renderLook(model, { id: 'lyra', tokens: {} }));
@@ -417,9 +418,9 @@ export function renderNativeChrome(data = JSON.parse(readFileSync(new URL('../to
     ['fill', fill], ['restingFill', fill],
     ["scrolling ? css`var(--_lr-glass-viewport-width, 100%)` : css`auto`", 'auto'],
     ["scrolling ? css`var(--_lr-glass-viewport-height, 100%)` : css`auto`", 'auto'],
-    // The glass host restates the focus ring the document layer resolved at the scope; the native
-    // utility already declares the same pair on itself below, so the restatement is identical.
-    ['glassFocusRing', '--lr-focus-ring-color: var(--_lr-glass-qualified-focus-ring-color, var(--_lr-glass-original-focus-ring-color)); --lr-focus-ring: var(--lr-focus-ring-width) solid var(--lr-focus-ring-color)'],
+    // The glass host restates the focus ring against its qualified colour, inheriting --lr-focus-ring-width
+    // and --_lr-glass-original-focus-ring-color from the document token layer with Shadcn fallbacks.
+    ['glassFocusRing', '--lr-focus-ring-color: var(--_lr-glass-qualified-focus-ring-color, var(--_lr-glass-original-focus-ring-color, var(--lr-theme-color-focus, Highlight))); --lr-focus-ring: var(--lr-focus-ring-width, max(var(--lr-theme-focus-ring-width, 3px), var(--_lr-preference-focus-min, 0px))) solid var(--lr-focus-ring-color)'],
   ]);
   const recipe = template.replace(/\$\{([^}]+)\}/g, (_, expression) => {
     if (!placeholders.has(expression)) throw new Error(`Unrecognized shared glass placeholder ${expression}`);
@@ -427,23 +428,16 @@ export function renderNativeChrome(data = JSON.parse(readFileSync(new URL('../to
   }).replaceAll(":host([data-lr-surface='solid'])", `${selector}[data-lr-surface='solid']`)
     .replaceAll(":host([data-lr-surface='glass'])", `${selector}[data-lr-surface='glass']`).replaceAll(':host', selector)
     .replaceAll('calc(var(--lr-layer-base) - var(--lr-layer-content))', '-1')
-    .replaceAll('var(--lr-border-width-thin)', 'var(--lr-border-width-thin, 1px)');
+    .replaceAll('var(--lr-border-width-thin)', 'var(--lr-border-width-thin, 1px)')
+    .replaceAll('var(--_lr-glass-original-text-quiet)', 'var(--_lr-glass-original-text-quiet, var(--_lr-preference-quiet-color, var(--lr-theme-color-text-quiet, CanvasText)))')
+    .replaceAll('var(--_lr-glass-original-border)', 'var(--_lr-glass-original-border, var(--_lr-preference-control-color, var(--lr-theme-color-surface-border, CanvasText)))')
+    .replaceAll('var(--_lr-glass-original-border-strong)', 'var(--_lr-glass-original-border-strong, var(--_lr-preference-control-color, var(--lr-theme-color-border-strong, CanvasText)))');
   return `\n@layer lr-theme-preset.surface {\n${rule(':where(.lr-surface-chrome:not(dialog, [popover]))', [['position', 'relative']])}${rule(selector, [
-    ['color', 'var(--lr-color-text)'],
+    ['color', 'var(--lr-color-text, var(--lr-theme-color-text-normal, CanvasText))'],
     ['--_lr-surface-default-blur', data.blur],
     ['--_lr-surface-default-maximum-blur', data.maximumBlur],
     ['--_lr-surface-default-highlight', data.highlight],
-    ['--lr-focus-ring-width', 'max(var(--lr-theme-focus-ring-width, 2px), var(--_lr-preference-focus-min, 0px))'],
-    ['--lr-focus-ring-offset', 'var(--lr-theme-focus-ring-offset, 2px)'],
-    ['--lr-focus-ring', 'var(--lr-focus-ring-width) solid var(--lr-focus-ring-color)'],
-  ])}  @media (forced-colors: none) {\n${rule(selector, [
-    ['--lr-color-text', 'var(--lr-theme-color-text-normal, CanvasText)'],
-    ['--_lr-glass-original-text-quiet', 'var(--_lr-preference-quiet-color, var(--lr-theme-color-text-quiet, CanvasText))'],
-    ['--_lr-glass-original-border', 'var(--_lr-preference-control-color, var(--lr-theme-color-surface-border, CanvasText))'],
-    ['--_lr-glass-original-border-strong', 'var(--_lr-preference-control-color, var(--lr-theme-color-border-strong, CanvasText))'],
-    ['--_lr-glass-original-focus-ring-color', 'var(--lr-theme-color-focus, Highlight)'],
-    ['--lr-focus-ring-color', 'var(--_lr-glass-qualified-focus-ring-color, var(--_lr-glass-original-focus-ring-color))'],
-  ])}  }\n${recipe}\n  @media (forced-colors: active) {\n${rule(selector, [
+  ])}${recipe}\n  @media (forced-colors: active) {\n${rule(selector, [
     ['--lr-color-text', 'CanvasText'],
     ['--lr-color-text-quiet', 'CanvasText'],
     ['--lr-color-border', 'ButtonText'],
@@ -482,7 +476,24 @@ export function renderGlass(data, { defaults = false } = {}) {
     if (!helper.includes(`var(${name}, ${value})`)) throw new Error(`Intrinsic glass fallback differs from canonical ${name}`);
   }
 
-  let css = LAYERS + '@layer lr-theme-preset.surface {\n';
+  let css = LAYERS;
+  if (!defaults) {
+    // Standalone surfaces/glass.css needs baseline mode switches so glass fill and chromatic
+    // qualification work even when theme.css and tokens-root.css are not loaded.
+    const lightSwitch = [['--_lr-dark-on', 'initial'], ['--_lr-light-on', '']];
+    const darkSwitch = [['--_lr-dark-on', ''], ['--_lr-light-on', 'initial']];
+    css += '@layer lr-base {\n'
+      + rule(":where(:root), [data-lr-mode='system']", lightSwitch)
+      + "  @media (prefers-color-scheme: dark) {\n"
+      + rule(":where(:root:not([data-lr-mode]):not([data-lr-theme]):not(.lr-light):not(.lr-dark)), [data-lr-mode='system']", darkSwitch)
+      + '  }\n'
+      + rule(".lr-light:not([data-lr-mode='dark']):not([data-lr-theme='dark']), [data-lr-theme='light']:not([data-lr-mode='dark'])", lightSwitch)
+      + rule(".lr-dark:not([data-lr-mode='light']):not([data-lr-theme='light']), [data-lr-theme='dark']:not([data-lr-mode='light'])", darkSwitch)
+      + rule("[data-lr-mode='light']", lightSwitch)
+      + rule("[data-lr-mode='dark']", darkSwitch)
+      + '}\n';
+  }
+  css += '@layer lr-theme-preset.surface {\n';
   // --lr-theme-surface-glass-dark-share stays unregistered: an inherited @property makes every
   // Chromium re-theme markedly slower. A value that is not a percentage voids the dark fill; the
   // development build reports one set on the root.

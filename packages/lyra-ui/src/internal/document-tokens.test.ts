@@ -1050,6 +1050,55 @@ describe('document token layer: theme scopes and mode', () => {
     expect(read(await probeIn(tree, '#reached'), '--lr-space-m')).to.equal('9px');
     expect(read(await probeIn(tree, '#stopped'), '--lr-space-m')).to.equal('0.75rem');
   });
+
+  it('re-derives non-color theme inputs on mode, accent, contrast, and elevation scopes', async () => {
+    const cases: ReadonlyArray<[string, string]> = [
+      ['.lr-dark', '<section class="lr-dark" style="--lr-theme-space-m: 2rem; --lr-theme-font-family-body: serif; --lr-theme-border-radius-m: 14px"><lr-layer-probe></lr-layer-probe></section>'],
+      ['.lr-light', '<section class="lr-light" style="--lr-theme-space-m: 2rem; --lr-theme-font-family-body: serif; --lr-theme-border-radius-m: 14px"><lr-layer-probe></lr-layer-probe></section>'],
+      ['data-lr-mode', '<section data-lr-mode="dark" style="--lr-theme-space-m: 2rem; --lr-theme-font-family-body: serif; --lr-theme-border-radius-m: 14px"><lr-layer-probe></lr-layer-probe></section>'],
+      ['data-lr-theme', '<section data-lr-theme="dark" style="--lr-theme-space-m: 2rem; --lr-theme-font-family-body: serif; --lr-theme-border-radius-m: 14px"><lr-layer-probe></lr-layer-probe></section>'],
+      ['data-lr-accent', '<section data-lr-accent="emerald" style="--lr-theme-space-m: 2rem; --lr-theme-font-family-body: serif; --lr-theme-border-radius-m: 14px"><lr-layer-probe></lr-layer-probe></section>'],
+      ['data-lr-contrast', '<section data-lr-contrast="more" style="--lr-theme-space-m: 2rem; --lr-theme-font-family-body: serif; --lr-theme-border-radius-m: 14px"><lr-layer-probe></lr-layer-probe></section>'],
+      ['data-lr-elevation', '<section data-lr-elevation="flat" style="--lr-theme-space-m: 2rem; --lr-theme-font-family-body: serif; --lr-theme-border-radius-m: 14px"><lr-layer-probe></lr-layer-probe></section>'],
+    ];
+    for (const [label, markup] of cases) {
+      const host = await fixture<HTMLDivElement>(html`<div></div>`);
+      host.innerHTML = markup;
+      const probe = await probeIn(host);
+      expect(read(probe, '--lr-space-m'), `${label}: --lr-space-m`).to.equal('2rem');
+      expect(read(probe, '--lr-font'), `${label}: --lr-font`).to.equal('serif');
+      expect(read(probe, '--lr-radius'), `${label}: --lr-radius`).to.equal('14px');
+    }
+  });
+
+  for (const sheetPath of [null, '../theme-core.css', '../theme.css'] as const) {
+    it(`lets explicit data-lr-mode override .lr-dark and .lr-light consistently (${sheetPath ?? 'zero-CSS'})`, async () => {
+      const previous = document.adoptedStyleSheets;
+      let added: CSSStyleSheet | undefined;
+      if (sheetPath) {
+        added = new CSSStyleSheet();
+        added.replaceSync(await (await fetch(new URL(sheetPath, import.meta.url))).text());
+        document.adoptedStyleSheets = [...previous, added];
+      }
+      try {
+        const tree = await fixture<HTMLElement>(html`
+          <div>
+            <section class="lr-dark" data-lr-mode="light" id="dark-class-light-mode"><lr-layer-probe></lr-layer-probe></section>
+            <section class="lr-light" data-lr-mode="dark" id="light-class-dark-mode"><lr-layer-probe></lr-layer-probe></section>
+            <section class="lr-dark" data-lr-theme="light" id="dark-class-light-theme"><lr-layer-probe></lr-layer-probe></section>
+            <section data-lr-theme="dark" data-lr-mode="light" id="dark-theme-light-mode"><lr-layer-probe></lr-layer-probe></section>
+          </div>
+        `);
+        const expectedDark = sheetPath === '../theme-core.css' ? [26, 26, 26, 255] : DARK_SURFACE;
+        expect(surfaceOf(await probeIn(tree.querySelector('#dark-class-light-mode')!)), '.lr-dark + data-lr-mode="light"').to.deep.equal(LIGHT_SURFACE);
+        expect(surfaceOf(await probeIn(tree.querySelector('#light-class-dark-mode')!)), '.lr-light + data-lr-mode="dark"').to.deep.equal(expectedDark);
+        expect(surfaceOf(await probeIn(tree.querySelector('#dark-class-light-theme')!)), '.lr-dark + data-lr-theme="light"').to.deep.equal(LIGHT_SURFACE);
+        expect(surfaceOf(await probeIn(tree.querySelector('#dark-theme-light-mode')!)), 'data-lr-theme="dark" + data-lr-mode="light"').to.deep.equal(LIGHT_SURFACE);
+      } finally {
+        if (added) document.adoptedStyleSheets = previous;
+      }
+    });
+  }
 });
 
 describe('document token layer: preference arms on every host', () => {

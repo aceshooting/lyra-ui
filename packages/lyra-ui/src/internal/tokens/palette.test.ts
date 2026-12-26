@@ -3,6 +3,7 @@ import { LitElement } from 'lit';
 import { tag } from '../prefix.js';
 import { tokens } from '../tokens.styles.js';
 import { palette } from './palette.styles.js';
+import { enterForcedColors, setForcedColors } from '../../../test/wtr-media.js';
 
 /** The same two layers, in the same order, that every `LyraElement` adopts. */
 class PaletteProbe extends LitElement {
@@ -97,5 +98,36 @@ describe('dark mode reaches the grid by every documented route', () => {
     el.style.setProperty('--lr-theme-color-brand-fill-loud', 'rgb(4, 5, 6)');
     expect(read(el, '--lr-color-brand-fill-loud')).to.equal('rgb(4, 5, 6)');
     expect(read(el, '--lr-color-brand')).to.equal('rgb(4, 5, 6)');
+  });
+
+  it('maps all 45 semantic palette slots to system colors under forced-colors in light and dark modes', async function () {
+    if (!await enterForcedColors()) this.skip();
+    try {
+      const loudFill: Record<string, string> = {
+        brand: 'LinkText',
+        success: 'LinkText',
+        warning: 'CanvasText',
+        danger: 'LinkText',
+        neutral: 'ButtonText',
+      };
+      for (const theme of ['light', 'dark'] as const) {
+        const el = await probe(html`<lr-palette-probe data-lr-theme=${theme}></lr-palette-probe>`);
+        for (const variant of ['brand', 'success', 'warning', 'danger', 'neutral'] as const) {
+          expect(read(el, `--lr-color-${variant}-fill-quiet`), `${theme}/${variant}/fill-quiet`).to.equal('Canvas');
+          expect(read(el, `--lr-color-${variant}-fill-normal`), `${theme}/${variant}/fill-normal`).to.equal('Canvas');
+          expect(read(el, `--lr-color-${variant}-fill-loud`), `${theme}/${variant}/fill-loud`).to.equal(loudFill[variant]);
+          for (const emphasis of ['quiet', 'normal', 'loud'] as const) {
+            expect(read(el, `--lr-color-${variant}-border-${emphasis}`), `${theme}/${variant}/border-${emphasis}`).to.equal('ButtonText');
+          }
+          expect(read(el, `--lr-color-${variant}-on-quiet`), `${theme}/${variant}/on-quiet`).to.equal('CanvasText');
+          expect(read(el, `--lr-color-${variant}-on-normal`), `${theme}/${variant}/on-normal`).to.equal('CanvasText');
+          expect(read(el, `--lr-color-${variant}-on-loud`), `${theme}/${variant}/on-loud`).to.equal('Canvas');
+        }
+        expect(read(el, '--lr-color-brand')).to.equal(read(el, '--lr-color-brand-fill-loud'));
+        expect(read(el, '--lr-color-danger')).to.equal(read(el, '--lr-color-danger-fill-loud'));
+      }
+    } finally {
+      await setForcedColors('none').catch(() => undefined);
+    }
   });
 });

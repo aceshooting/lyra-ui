@@ -1,5 +1,33 @@
 @layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
 @layer lr-theme-preset.look, lr-theme-preset.density, lr-theme-preset.surface, lr-theme-preset.accent, lr-theme-preset.mode;
+@layer lr-base {
+  :where(:root), [data-lr-mode='system'] {
+    --_lr-dark-on: initial;
+    --_lr-light-on: ;
+  }
+  @media (prefers-color-scheme: dark) {
+  :where(:root:not([data-lr-mode]):not([data-lr-theme]):not(.lr-light):not(.lr-dark)), [data-lr-mode='system'] {
+    --_lr-dark-on: ;
+    --_lr-light-on: initial;
+  }
+  }
+  .lr-light:not([data-lr-mode='dark']):not([data-lr-theme='dark']), [data-lr-theme='light']:not([data-lr-mode='dark']) {
+    --_lr-dark-on: initial;
+    --_lr-light-on: ;
+  }
+  .lr-dark:not([data-lr-mode='light']):not([data-lr-theme='light']), [data-lr-theme='dark']:not([data-lr-mode='light']) {
+    --_lr-dark-on: ;
+    --_lr-light-on: initial;
+  }
+  [data-lr-mode='light'] {
+    --_lr-dark-on: initial;
+    --_lr-light-on: ;
+  }
+  [data-lr-mode='dark'] {
+    --_lr-dark-on: ;
+    --_lr-light-on: initial;
+  }
+}
 @layer lr-theme-preset.surface {
   :root {
     --lr-theme-surface-opacity: 0.6;
@@ -52,23 +80,10 @@
     position: relative;
   }
   :where(.lr-surface-chrome) {
-    color: var(--lr-color-text);
+    color: var(--lr-color-text, var(--lr-theme-color-text-normal, CanvasText));
     --_lr-surface-default-blur: 12px;
     --_lr-surface-default-maximum-blur: 16px;
     --_lr-surface-default-highlight: rgb(255 255 255 / 0.12);
-    --lr-focus-ring-width: max(var(--lr-theme-focus-ring-width, 2px), var(--_lr-preference-focus-min, 0px));
-    --lr-focus-ring-offset: var(--lr-theme-focus-ring-offset, 2px);
-    --lr-focus-ring: var(--lr-focus-ring-width) solid var(--lr-focus-ring-color);
-  }
-  @media (forced-colors: none) {
-  :where(.lr-surface-chrome) {
-    --lr-color-text: var(--lr-theme-color-text-normal, CanvasText);
-    --_lr-glass-original-text-quiet: var(--_lr-preference-quiet-color, var(--lr-theme-color-text-quiet, CanvasText));
-    --_lr-glass-original-border: var(--_lr-preference-control-color, var(--lr-theme-color-surface-border, CanvasText));
-    --_lr-glass-original-border-strong: var(--_lr-preference-control-color, var(--lr-theme-color-border-strong, CanvasText));
-    --_lr-glass-original-focus-ring-color: var(--lr-theme-color-focus, Highlight);
-    --lr-focus-ring-color: var(--_lr-glass-qualified-focus-ring-color, var(--_lr-glass-original-focus-ring-color));
-  }
   }
 
     :where(.lr-surface-chrome)[data-lr-surface='solid'] {
@@ -122,12 +137,12 @@
       }
       @media (forced-colors: none) {
         :where(.lr-surface-chrome) {
-          --lr-focus-ring-color: var(--_lr-glass-qualified-focus-ring-color, var(--_lr-glass-original-focus-ring-color)); --lr-focus-ring: var(--lr-focus-ring-width) solid var(--lr-focus-ring-color);
+          --lr-focus-ring-color: var(--_lr-glass-qualified-focus-ring-color, var(--_lr-glass-original-focus-ring-color, var(--lr-theme-color-focus, Highlight))); --lr-focus-ring: var(--lr-focus-ring-width, max(var(--lr-theme-focus-ring-width, 3px), var(--_lr-preference-focus-min, 0px))) solid var(--lr-focus-ring-color);
         }
         :where(.lr-surface-chrome) {
-          --lr-color-text-quiet: var(--_lr-glass-qualified-text-quiet, var(--_lr-glass-original-text-quiet));
-          --lr-color-border: var(--_lr-glass-qualified-border, var(--_lr-glass-original-border));
-          --lr-color-border-strong: var(--_lr-glass-qualified-border-strong, var(--_lr-glass-original-border-strong));
+          --lr-color-text-quiet: var(--_lr-glass-qualified-text-quiet, var(--_lr-glass-original-text-quiet, var(--_lr-preference-quiet-color, var(--lr-theme-color-text-quiet, CanvasText))));
+          --lr-color-border: var(--_lr-glass-qualified-border, var(--_lr-glass-original-border, var(--_lr-preference-control-color, var(--lr-theme-color-surface-border, CanvasText))));
+          --lr-color-border-strong: var(--_lr-glass-qualified-border-strong, var(--_lr-glass-original-border-strong, var(--_lr-preference-control-color, var(--lr-theme-color-border-strong, CanvasText))));
         }
       }
       :where(.lr-surface-chrome) {
@@ -146,17 +161,17 @@
         --_lr-glass-brand-text: color-mix(in srgb, var(--lr-color-brand), var(--lr-color-text) var(--_lr-glass-foreground-weight));
         --_lr-glass-danger-text: color-mix(in srgb, var(--lr-color-danger), var(--lr-color-text) var(--_lr-glass-foreground-weight));
       }
-      @supports (color: light-dark(Canvas, CanvasText)) and (color: oklch(from red l c h)) {
+      @supports (color: oklch(from red l c h)) {
         :where(.lr-surface-chrome) {
           /* Chromatic foregrounds qualify lightness in OKLCH so hue stays distinct from neutral text
              over translucent chrome while clearing 4.5:1 over both extreme backdrops. Solid, nested
              and increased-contrast surfaces drive --_lr-glass-active to 0 so the mix returns the
              unmodified semantic colour. */
-          --_lr-glass-brand-text: color-mix(in srgb, var(--lr-color-brand), light-dark(oklch(from var(--lr-color-brand) min(l, var(--_lr-glass-chromatic-light-l)) calc(c * var(--_lr-glass-chromatic-light-c)) h), oklch(from var(--lr-color-brand) max(l, var(--_lr-glass-chromatic-dark-l)) calc(c * var(--_lr-glass-chromatic-dark-c)) h)) calc(var(--_lr-glass-active) * 100%));
-          --_lr-glass-danger-text: color-mix(in srgb, var(--lr-color-danger), light-dark(oklch(from var(--lr-color-danger) min(l, var(--_lr-glass-chromatic-light-l)) calc(c * var(--_lr-glass-chromatic-light-c)) h), oklch(from var(--lr-color-danger) max(l, var(--_lr-glass-chromatic-dark-l)) calc(c * var(--_lr-glass-chromatic-dark-c)) h)) calc(var(--_lr-glass-active) * 100%));
+          --_lr-glass-brand-text: color-mix(in srgb, var(--lr-color-brand), var(--_lr-dark-on, oklch(from var(--lr-color-brand) min(l, var(--_lr-glass-chromatic-light-l)) calc(c * var(--_lr-glass-chromatic-light-c)) h)) var(--_lr-light-on, oklch(from var(--lr-color-brand) max(l, var(--_lr-glass-chromatic-dark-l)) calc(c * var(--_lr-glass-chromatic-dark-c)) h)) calc(var(--_lr-glass-active) * 100%));
+          --_lr-glass-danger-text: color-mix(in srgb, var(--lr-color-danger), var(--_lr-dark-on, oklch(from var(--lr-color-danger) min(l, var(--_lr-glass-chromatic-light-l)) calc(c * var(--_lr-glass-chromatic-light-c)) h)) var(--_lr-light-on, oklch(from var(--lr-color-danger) max(l, var(--_lr-glass-chromatic-dark-l)) calc(c * var(--_lr-glass-chromatic-dark-c)) h)) calc(var(--_lr-glass-active) * 100%));
         }
       }
-      @supports (color: light-dark(Canvas, CanvasText)) {
+      @supports (color: color-mix(in srgb, Canvas, CanvasText)) {
         :where(.lr-surface-chrome) {
           /* Dark material needs a deeper fill at lower alpha to keep light text readable over bright backdrops.
              The deepening anchor is the theme surface at 10% toward black, not pure black, so a lifted
@@ -164,7 +179,7 @@
              a white backdrop that the stock palettes are qualified for; opacity from 70% keeps the
              fill's own colour. --lr-theme-surface-glass-dark-share is the public input for that share. */
           --_lr-glass-dark-fill-weight: clamp(20%, calc(var(--_lr-glass-effective-opacity) * 800% - 460%), 100%);
-          --_lr-glass-fill: light-dark(var(--lr-surface-background, var(--lr-theme-color-surface-container-high, var(--lr-theme-color-surface-overlay, Canvas))), color-mix(in srgb, var(--lr-surface-background, var(--lr-theme-color-surface-container-high, var(--lr-theme-color-surface-overlay, Canvas))) var(--_lr-glass-dark-fill-weight), color-mix(in srgb, var(--lr-color-surface, var(--_lr-glass-dark-anchor)) clamp(0%, var(--lr-theme-surface-glass-dark-share, 10%), 100%), var(--_lr-glass-dark-anchor))));
+          --_lr-glass-fill: var(--_lr-dark-on, var(--lr-surface-background, var(--lr-theme-color-surface-container-high, var(--lr-theme-color-surface-overlay, Canvas)))) var(--_lr-light-on, color-mix(in srgb, var(--lr-surface-background, var(--lr-theme-color-surface-container-high, var(--lr-theme-color-surface-overlay, Canvas))) var(--_lr-glass-dark-fill-weight), color-mix(in srgb, var(--lr-color-surface, var(--_lr-glass-dark-anchor)) clamp(0%, var(--lr-theme-surface-glass-dark-share, 10%), 100%), var(--_lr-glass-dark-anchor))));
           --_lr-glass-background: color-mix(
             in srgb,
             var(--lr-surface-background, var(--lr-theme-color-surface-container-high, var(--lr-theme-color-surface-overlay, Canvas))) calc((1 - var(--_lr-surface-enabled, 1) * (1 - var(--_lr-preference-glass-opacity, 0))) * 100%),
@@ -193,6 +208,9 @@
       }
     }
     @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+      :where(.lr-surface-chrome) {
+        --_lr-glass-qualified-focus-ring-color: initial;
+      }
       :where(.lr-surface-chrome) {
         background: var(--lr-surface-background, var(--lr-theme-color-surface-container-high, var(--lr-theme-color-surface-overlay, Canvas)));
         --_lr-glass-active: initial;

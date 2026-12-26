@@ -4,6 +4,7 @@ import { LyraElement } from './lyra-element.js';
 import { glassSurface } from './glass-surface.styles.js';
 import { focusByKeyboard } from '../../test/wtr-focus.js';
 import { contrastRatio, toRgba } from '../../test/color-contrast.js';
+import { enterForcedColors, setContrast, setForcedColors } from '../../test/wtr-media.js';
 import { GEMSTONE_KEYS } from '../theme/gemstones-data.js';
 
 class GlassFocusFixture extends LyraElement {
@@ -35,7 +36,7 @@ describe('glass surface keyboard focus paint', () => {
       return sheet;
     }));
   });
-  beforeEach(() => { previous = document.adoptedStyleSheets; document.adoptedStyleSheets = [...previous, ...sheets]; });
+  beforeEach(() => { previous = [...document.adoptedStyleSheets]; document.adoptedStyleSheets = [...previous, ...sheets]; });
   afterEach(() => { document.adoptedStyleSheets = previous; });
 
   for (const treatment of ['unset', 'solid', 'glass']) {
@@ -83,4 +84,64 @@ describe('glass surface keyboard focus paint', () => {
       }
     });
   }
+
+  it('stops qualifying the host focus ring when prefers-contrast: more flattens glass', async function () {
+    try {
+      await setContrast('more');
+    } catch {
+      this.skip();
+    }
+    if (!matchMedia('(prefers-contrast: more)').matches) this.skip();
+    try {
+      const host = await fixture<GlassFocusFixture>(html`<test-glass-focus data-lr-surface="glass" data-lr-theme-scope style="--lr-theme-color-focus: rgb(16 120 220)"></test-glass-focus>`);
+      // WebKit can cache a shared constructed sheet's prior media-query answer across emulation changes.
+      host.shadowRoot!.adoptedStyleSheets = host.shadowRoot!.adoptedStyleSheets.map((shared) => {
+        const cloned = new CSSStyleSheet();
+        cloned.replaceSync([...shared.cssRules].map((rule) => rule.cssText).join('\n'));
+        return cloned;
+      });
+      const target = host.shadowRoot!.querySelector('button')!;
+      await focusByKeyboard(target);
+      expect(target.matches(':focus-visible')).to.equal(true);
+      // Without resetting --_lr-glass-qualified-focus-ring-color on :host, the ring would be mixed
+      // 99% toward --lr-color-text (nearly black/white) instead of preserving the focus hue.
+      expect(getComputedStyle(host).getPropertyValue('--_lr-glass-qualified-focus-ring-color').trim()).to.equal('');
+      expect(toRgba(getComputedStyle(target).outlineColor)).to.deep.equal([16, 120, 220, 255]);
+    } finally {
+      await setContrast('no-preference').catch(() => undefined);
+    }
+  });
+
+  it('stops qualifying the host focus ring under forced-colors', async function () {
+    if (!await enterForcedColors()) this.skip();
+    try {
+      const host = await fixture<GlassFocusFixture>(html`<test-glass-focus data-lr-surface="glass"></test-glass-focus>`);
+      expect(getComputedStyle(host).getPropertyValue('--_lr-glass-qualified-focus-ring-color').trim()).to.equal('');
+      expect(getComputedStyle(host).getPropertyValue('--lr-focus-ring-color').trim()).to.equal('Highlight');
+    } finally {
+      await setForcedColors('none').catch(() => undefined);
+    }
+  });
+
+  it('preserves inherited text color and focus-ring geometry on .lr-surface-chrome across theme.css and standalone glass.css', async () => {
+    for (const standalone of [false, true] as const) {
+      if (standalone) document.adoptedStyleSheets = [...previous, sheets[sheets.length - 1]!];
+      const scope = await fixture<HTMLDivElement>(html`<div data-lr-theme-scope style="--lr-color-text: rgb(12 34 56); --lr-focus-ring-width: 5px; --lr-focus-ring-offset: 4px">
+        <div class="lr-surface-chrome" data-lr-surface="solid">Solid chrome</div>
+        <div class="lr-surface-chrome" data-lr-surface="glass">Glass chrome</div>
+      </div>`);
+      for (const chrome of scope.querySelectorAll<HTMLElement>('.lr-surface-chrome')) {
+        const style = getComputedStyle(chrome);
+        const label = `${standalone ? 'standalone' : 'theme.css'} ${chrome.getAttribute('data-lr-surface')}`;
+        expect(toRgba(style.color), `${label}: inherited text color`).to.deep.equal([12, 34, 56, 255]);
+        expect(style.getPropertyValue('--lr-focus-ring-width').trim(), `${label}: inherited focus ring width`).to.equal('5px');
+        expect(style.getPropertyValue('--lr-focus-ring-offset').trim(), `${label}: inherited focus ring offset`).to.equal('4px');
+      }
+      if (standalone) {
+        const bare = await fixture<HTMLDivElement>(html`<div class="lr-surface-chrome" data-lr-surface="glass">Bare</div>`);
+        // Fallback width matches the default 3px ring rather than an outdated 2px value.
+        expect(getComputedStyle(bare).getPropertyValue('--lr-focus-ring').trim()).to.include('3px');
+      }
+    }
+  });
 });

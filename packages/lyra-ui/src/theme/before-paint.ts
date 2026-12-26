@@ -320,11 +320,11 @@ export function styleMaterial(desired: Map<string, string>, surface: LyraSurface
 }
 
 /** Self-contained so the classic script and module decode the same record. */
-export function readStyleCookie(key: string): string | null {
-  const prefix = encodeURIComponent(key) + '=';
-  for (const entry of document.cookie.split(';')) {
-    const cookie = entry.trimStart();
-    if (cookie.startsWith(prefix)) return decodeURIComponent(cookie.slice(prefix.length));
+export function readStyleCookie(k: string): string | null {
+  const p = encodeURIComponent(k) + '=';
+  for (const e of document.cookie.split(';')) {
+    const c = e.trimStart();
+    if (c.startsWith(p)) return decodeURIComponent(c.slice(p.length));
   }
   return null;
 }
@@ -345,9 +345,19 @@ export function applyStoredStyleBeforePaint(
   model: BeforePaintModel,
 ): void {
   const { surfaces: STYLE_REFERENCE_SURFACES, contrast: STYLE_CONTRAST_SURFACES, accent: STYLE_GEMSTONES } = model;
-  // Store each property suffix once. The leading digit carries density/follow/accent membership.
+  // Expand the regular 45-slot semantic grid and 32 ANSI terminal inputs before reading remaining entries.
   const membership = new Map<string, number>();
-  for (const input of model.inputs.split(' ')) membership.set(`--lr-theme-${input.slice(1)}`, Number(input[0]));
+  for (const r of 'brand danger neutral success warning'.split(' ')) {
+    for (const c of 'border fill on'.split(' ')) {
+      for (const t of 'loud normal quiet'.split(' ')) membership.set(`--lr-theme-color-${r}-${c}-${t}`, r === 'brand' ? 4 : 6);
+    }
+  }
+  for (const k of 'bg color'.split(' ')) {
+    for (const p of ['', 'bright-']) {
+      for (const c of 'black blue cyan green magenta red white yellow'.split(' ')) membership.set(`--lr-theme-terminal-${k}-${p}${c}`, 0);
+    }
+  }
+  for (const input of model.inputs.split(' ')) if (input) membership.set(`--lr-theme-${input.slice(1)}`, Number(input[0]));
   const STYLE_SLOTTED = [...membership.keys()];
   function styleSlot(name: string, mode: 'light' | 'dark', accent = false): string {
     return `--_lr-${accent ? 'a' : 'l'}${mode === 'light' ? 'l' : 'd'}-${name.slice(11)}`;
@@ -481,14 +491,23 @@ export function applyStoredStyleBeforePaint(
     if (has('mode') && mode === 'unset') for (const name of attributes) {
       if (!ownership.attributes.has(name)) root.removeAttribute(name);
     }
+    const s = root.style;
+    const props = ownership.properties;
+    const drop = (k: string, o: { before: string | null; priority: string; written: string | null }, next?: string): void => {
+      if (s.getPropertyValue(k) === o.written && !s.getPropertyPriority(k)) {
+        if (next) { s.setProperty(k, next, ''); o.written = s.getPropertyValue(k); return; }
+        if (o.before) s.setProperty(k, o.before, o.priority); else s.removeProperty(k);
+      }
+      if (!next) props.delete(k);
+    };
     try {
       const legacyKey = Symbol.for('@aceshooting/lyra-ui.theme-tokens.v1');
       const legacy = node[legacyKey];
       if (all && Array.isArray(legacy)) {
         const names = legacy.slice(0, 528).filter(name => typeof name === 'string' && name.length <= 80 && /^--lr-theme-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name));
         for (const name of [...names, ...STYLE_SLOTTED.filter(name => membership.get(name)! & 4), '--lr-theme-accent']) {
-          if (!ownership.properties.has(name) && root.style.getPropertyValue(name)) {
-            ownership.properties.set(name, { before: null, priority: '', written: root.style.getPropertyValue(name) });
+          if (!props.has(name) && s.getPropertyValue(name)) {
+            props.set(name, { before: null, priority: '', written: s.getPropertyValue(name) });
           }
         }
         try { delete node[legacyKey]; } catch { /* A sealed root still receives its new values. */ }
@@ -506,24 +525,51 @@ export function applyStoredStyleBeforePaint(
       root.setAttribute(name, value);
       ownership.attributes.get(name)!.written = value;
     }
-    for (const [name, old] of ownership.properties) {
-      if (!all || desired.has(name)) continue;
-      if (root.style.getPropertyValue(name) === old.written && !root.style.getPropertyPriority(name)) {
-        if (old.before) root.style.setProperty(name, old.before, old.priority); else root.style.removeProperty(name);
-      }
-      ownership.properties.delete(name);
+    for (const [name, old] of props) {
+      if (all && !desired.has(name)) drop(name, old);
     }
     for (const [name, value] of desired) {
-      if (!ownership.properties.has(name)) ownership.properties.set(name, { before: root.style.getPropertyValue(name), priority: root.style.getPropertyPriority(name), written: null });
-      if (root.style.getPropertyPriority(name)) root.style.removeProperty(name);
-      root.style.setProperty(name, value, '');
-      ownership.properties.get(name)!.written = root.style.getPropertyValue(name);
+      if (!props.has(name)) props.set(name, { before: s.getPropertyValue(name), priority: s.getPropertyPriority(name), written: null });
+      if (s.getPropertyPriority(name)) s.removeProperty(name);
+      s.setProperty(name, value, '');
+      props.get(name)!.written = s.getPropertyValue(name);
     }
     try { node[ownershipKey] = ownership; } catch { /* A sealed document still receives its initial paint. */ }
+    if (!resolver && desired.size) {
+      let done = false;
+      const sync = () => {
+        if (done || getComputedStyle(root).getPropertyValue('--_lr-style-resolver').trim() !== '1') return;
+        done = true;
+        for (const [name, value] of desired) {
+          const old = props.get(name);
+          if (!old) continue;
+          if (name[2] === '_' && name[8] !== '-') drop(name, old);
+          else if (mode !== 'unset' && membership.has(name) && allowed(name, value, STYLE_SLOTTED)) drop(name, old, styleResolvedInput(name));
+        }
+      };
+      document.addEventListener?.('DOMContentLoaded', sync);
+      globalThis.addEventListener?.('load', sync);
+    }
   } catch { /* The bootstrap must never block parsing the rest of the document. */ }
 }
 
 export const STYLE_STARTUP_DEFAULTS = Object.freeze({ ...STYLE_DEFAULTS, surfaceOpacity: 0.6 });
+
+/** Regular 45-slot semantic grid and 32 ANSI terminal input flags expanded by the pre-paint bootstrap. */
+export function implicitBootstrapInputs(): Map<string, number> {
+  const map = new Map<string, number>();
+  for (const r of ['brand', 'danger', 'neutral', 'success', 'warning']) {
+    for (const c of ['border', 'fill', 'on']) {
+      for (const t of ['loud', 'normal', 'quiet']) map.set(`--lr-theme-color-${r}-${c}-${t}`, r === 'brand' ? 4 : 6);
+    }
+  }
+  for (const k of ['bg', 'color']) {
+    for (const p of ['', 'bright-']) {
+      for (const c of ['black', 'blue', 'cyan', 'green', 'magenta', 'red', 'white', 'yellow']) map.set(`--lr-theme-terminal-${k}-${p}${c}`, 0);
+    }
+  }
+  return map;
+}
 
 export function styleTokenAllowed(name: string, value: LyraThemeTokenValue, slotted: readonly string[] = STYLE_SLOTTED): boolean {
   if (name.startsWith('--lr-theme-surface-') || (typeof value !== 'string' && !slotted.includes(name))) return false;
