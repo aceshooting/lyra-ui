@@ -281,8 +281,6 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   /** Shows a decorative indicator under the trigger whose panel is open. */
   @property({ type: Boolean, reflect: true }) indicator = false;
 
-  private _panelAnchor: LyraNavigationMenuPanelAnchor = 'menu';
-
   /**
    * What a floating panel is positioned against: `menu` aligns every panel with the start edge of
    * the item row, so switching panels resizes one shared region in place; `item` aligns each panel
@@ -290,16 +288,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
    * @default 'menu'
    */
   @property({ attribute: 'panel-anchor', reflect: true, converter: PANEL_ANCHOR })
-  get panelAnchor(): LyraNavigationMenuPanelAnchor {
-    return this._panelAnchor;
-  }
-  set panelAnchor(next: LyraNavigationMenuPanelAnchor) {
-    const normalized = PANEL_ANCHOR.normalizeReflected(this, 'panel-anchor', next);
-    if (normalized === this._panelAnchor) return;
-    const old = this._panelAnchor;
-    this._panelAnchor = normalized;
-    this.requestUpdate('panelAnchor', old);
-  }
+  panelAnchor: LyraNavigationMenuPanelAnchor = 'menu';
 
   /** Delay (ms) before a hovered trigger opens its panel. Non-finite values use the default;
    * negative values behave like `0`, which opens in the same turn. */
@@ -351,7 +340,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     layout: () => this.layout,
     compact: () => this.compactMode,
     anchor: (item) =>
-      this._panelAnchor === 'item' ? (this.controllerFor(item)?.base() ?? null) : this.listElement,
+      this.panelAnchor === 'item' ? (this.controllerFor(item)?.base() ?? null) : this.listElement,
     distance: () => finiteRange(this.distance, DEFAULT_DISTANCE, 0),
     topLayer: () => this.topLayer,
     activate: (item) => this.activateItem(item),
@@ -724,7 +713,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     let morph: NavigationMenuMorph | undefined;
     if (
       this.layout === 'bar' &&
-      this._panelAnchor === 'menu' &&
+      this.panelAnchor === 'menu' &&
       !prefersReducedMotion(this)
     ) {
       const panel = currentController?.panel();
@@ -1379,7 +1368,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     const list = this.listElement;
     const rtl = this.effectiveDirection === 'rtl';
     const bottom =
-      this._panelAnchor === 'menu' && list ? list.getBoundingClientRect().bottom : trigger.bottom;
+      this.panelAnchor === 'menu' && list ? list.getBoundingClientRect().bottom : trigger.bottom;
     const scale = layoutScale(nav);
     const next: IndicatorBox = {
       start: (rtl ? navRect.right - trigger.right : trigger.left - navRect.left) / scale.x,

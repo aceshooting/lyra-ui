@@ -233,20 +233,9 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
    *  @default false */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
-  private _size: LyraSize = 'm';
-
   /** Density propagated to the directly owned rows. */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  size: LyraSize = 'm';
 
   /**
    * Shows the open menu in the browser top layer wherever the native Popover API exists, so it

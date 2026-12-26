@@ -191,28 +191,10 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
   @property() label?: string;
   /** Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens chunk-button padding; `m` (the default) and larger keep the full padding. A removed attribute or unsupported value reads and reflects as `m`.
    * @default 'm' */
-  @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize { return this._size; }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
-  private _size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
   /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps each compared chunk's bordered, filled button. `'plain'` removes the border, background and corner radius from every compared chunk button, for use inside an already-bordered container. A removed attribute or unsupported value reads and reflects as `'card'`.
    * @default 'card' */
-  @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame { return this._frame; }
-  set frame(next: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
-    const old = this._frame;
-    if (old === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', old);
-  }
-  private _frame: LyraFrame = 'card';
+  @property({ reflect: true, converter: frameConverter }) frame: LyraFrame = 'card';
 
   private readonly headingIdPrefix = nextId('retrieval-compare');
 

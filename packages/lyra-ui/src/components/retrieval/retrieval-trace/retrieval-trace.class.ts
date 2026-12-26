@@ -243,30 +243,12 @@ export class LyraRetrievalTrace extends LyraElement<LyraRetrievalTraceEventMap> 
    *  and an explicit empty string clears it. A host `aria-label` independently names the trace as
    *  a whole. */
   @property() label?: string;
-  private _size: LyraSize = 'm';
-  private _frame: LyraFrame = 'card';
   /** Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens evidence toggle and body padding; `m` (the default) and larger keep the full padding.
    * @default 'm' */
-  @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize { return this._size; }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
   /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps each evidence row's bordered box. `'plain'` removes the border and corner radius from every `[part="evidence-row"]`, for use inside an already-bordered container.
    * @default 'card' */
-  @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame { return this._frame; }
-  set frame(next: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
-    const old = this._frame;
-    if (old === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', old);
-  }
+  @property({ reflect: true, converter: frameConverter }) frame: LyraFrame = 'card';
 
   /** Ids of stages whose evidence panel is open. Absence means collapsed -- every stage starts collapsed. */
   @state() private expandedStageIds = new Set<string>();

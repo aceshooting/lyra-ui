@@ -91,29 +91,11 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
   /** Shared control size inherited by every title. Unsupported values, and removing the
    *  attribute, normalize to `'m'`.
    * @default 'm' */
-  @property({ reflect: true, converter: MENUBAR_SIZE })
-  get size(): LyraSize { return this._size; }
-  set size(next: LyraSize) {
-    const normalized = MENUBAR_SIZE.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
-  private _size: LyraSize = 'm';
+  @property({ reflect: true, converter: MENUBAR_SIZE }) size: LyraSize = 'm';
   /** Card chrome or a transparent frame with identical geometry. Unsupported values, and removing
    *  the attribute, normalize to `'card'`.
    * @default 'card' */
-  @property({ reflect: true, converter: MENUBAR_FRAME })
-  get frame(): LyraFrame { return this._frame; }
-  set frame(next: LyraFrame) {
-    const normalized = MENUBAR_FRAME.normalizeReflected(this, 'frame', next);
-    const old = this._frame;
-    if (old === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', old);
-  }
-  private _frame: LyraFrame = 'card';
+  @property({ reflect: true, converter: MENUBAR_FRAME }) frame: LyraFrame = 'card';
 
   private items: LyraMenubarItem[] = [];
   private activeIndex = -1;
@@ -438,7 +420,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     // An explicitly empty name stays empty; the property's empty value applies only while no host
     // attribute, which outranks it, is present.
     const empty = hostAriaLabel(this) === '' || (!this.hasAttribute('aria-label') && this.accessibleLabel === '');
-    return html`<div part="base" data-lr-glass-surface=${this._frame === 'plain' ? nothing : ''} role="menubar" aria-label=${empty ? '' : resolveAccessibleName(this, this.label, this.localize('menuLabel'))}><slot @slotchange=${this.syncItems}></slot></div>`;
+    return html`<div part="base" data-lr-glass-surface=${this.frame === 'plain' ? nothing : ''} role="menubar" aria-label=${empty ? '' : resolveAccessibleName(this, this.label, this.localize('menuLabel'))}><slot @slotchange=${this.syncItems}></slot></div>`;
   }
 }
 

@@ -185,22 +185,11 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
    *  @default 'var(--lr-space-m)' */
   @property({ converter: GAP_CONVERTER }) gap: string = DEFAULT_GAP;
 
-  private _packing: LyraMasonryPacking = 'balanced';
-
   /** Placement order strategy: `'balanced'` places each item into the shortest column;
    *  `'sequential'` assigns items round-robin across columns in DOM order.
    *  @default 'balanced' */
   @property({ reflect: true, converter: PACKING })
-  get packing(): LyraMasonryPacking {
-    return this._packing;
-  }
-  set packing(next: LyraMasonryPacking) {
-    const normalized = PACKING.normalizeReflected(this, 'packing', next);
-    const old = this._packing;
-    if (old === normalized) return;
-    this._packing = normalized;
-    this.requestUpdate('packing', old);
-  }
+  packing: LyraMasonryPacking = 'balanced';
 
   /** Optional accessible landmark name for `[part="base"]`. When a non-empty name is provided via
    *  this property or host `aria-label`, `[part="base"]` exposes `role="region"`. A present host

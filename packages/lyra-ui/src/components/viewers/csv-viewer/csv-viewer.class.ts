@@ -296,15 +296,8 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
    */
   @property({ type: Boolean, reflect: true }) fill = false;
 
-  private _scrollMode: TableViewerScrollMode = 'self';
   /** Select the viewer's scrollport (default) or use the page for both axes. */
-  @property({ reflect: true, attribute: 'scroll-mode', converter: tableViewerScrollMode })
-  get scrollMode(): TableViewerScrollMode { return this._scrollMode; }
-  set scrollMode(value: TableViewerScrollMode) {
-    const previous = this._scrollMode;
-    this._scrollMode = tableViewerScrollMode.normalizeReflected(this, 'scroll-mode', value);
-    this.requestUpdate('scrollMode', previous);
-  }
+  @property({ reflect: true, attribute: 'scroll-mode', converter: tableViewerScrollMode }) scrollMode: TableViewerScrollMode = 'self';
 
   /** Anchor kinds this viewer resolves via `scrollToAnchor()`. */
   override readonly anchorKinds: readonly LyraAnchorKind[] = ['cell-range'];

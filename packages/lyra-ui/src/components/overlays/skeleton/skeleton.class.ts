@@ -51,20 +51,9 @@ export class LyraSkeleton extends LyraElement {
 
   static override styles = [LyraElement.styles, styles];
 
-  private _shape: LyraSkeletonShape = 'text';
-
   /** Placeholder geometry. This is named `shape` so it cannot be confused with semantic tone. */
   @property({ reflect: true, useDefault: true, converter: SKELETON_SHAPE })
-  get shape(): LyraSkeletonShape {
-    return this._shape;
-  }
-  set shape(next: LyraSkeletonShape) {
-    const normalized = SKELETON_SHAPE.normalizeReflected(this, 'shape', next);
-    const old = this._shape;
-    if (old === normalized) return;
-    this._shape = normalized;
-    this.requestUpdate('shape', old);
-  }
+  shape: LyraSkeletonShape = 'text';
   /** Loading animation: `pulse`, `sheen` or `none` (default). */
   @property({ converter: declaredDefaultConverter('none') }) effect: LyraSkeletonEffect = 'none';
   /** Placeholder width as a CSS length. Unset uses the shape's default size. */

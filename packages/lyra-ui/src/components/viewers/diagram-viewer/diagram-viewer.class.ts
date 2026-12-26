@@ -224,21 +224,10 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
   /** Diagram source text. When empty, falls back to a slotted `<script type="text/plain">` or light-DOM text. */
   @property() code = '';
 
-  private _format: LyraDiagramFormat = 'auto';
-
   /** Diagram format: `'auto'`, `'mermaid'`, `'flowchart'`, or `'sequence'`.
    * @default 'auto' */
   @property({ reflect: true, converter: diagramFormatConverter })
-  get format(): LyraDiagramFormat {
-    return this._format;
-  }
-  set format(next: LyraDiagramFormat) {
-    const normalized = diagramFormatConverter.normalizeReflected(this, 'format', next);
-    const old = this._format;
-    if (old === normalized) return;
-    this._format = normalized;
-    this.requestUpdate('format', old);
-  }
+  format: LyraDiagramFormat = 'auto';
 
   /** Zoom multiplier between `0.25` and `4` (default `1`). Out-of-range or non-finite values clamp on update. */
   @property({ converter: blankNumberConverter(1) }) zoom = 1;

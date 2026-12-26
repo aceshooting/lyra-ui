@@ -45,21 +45,10 @@ export class LyraResizeObserver extends LyraElement<LyraResizeObserverEventMap> 
 
   /** Stops observing while set. Reflects to the `disabled` attribute. */
   @property({ type: Boolean, reflect: true }) disabled = false;
-  private _box: ResizeObserverBox = 'content-box';
-
   /** Box model whose size is reported: `'content-box'` (default), `'border-box'` or `'device-pixel-content-box'`.
    *  An unsupported value, or a removed attribute, normalizes to `'content-box'`. */
   @property({ reflect: true, converter: RESIZE_OBSERVER_BOX })
-  get box(): ResizeObserverBox {
-    return this._box;
-  }
-  set box(next: ResizeObserverBox) {
-    const normalized = RESIZE_OBSERVER_BOX.normalizeReflected(this, 'box', next);
-    const old = this._box;
-    if (old === normalized) return;
-    this._box = normalized;
-    this.requestUpdate('box', old);
-  }
+  box: ResizeObserverBox = 'content-box';
 
   // @renderController SlottedObserverController
   private readonly slotted = new SlottedObserverController<ResizeObserver>(this, {

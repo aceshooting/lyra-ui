@@ -175,34 +175,14 @@ export class LyraStep extends LyraElement {
    *  stepper reads quietly. An unsupported value, from markup or script, resolves to `brand`.
    *  @default 'brand' */
   @property({ reflect: true, converter: STEP_VARIANT })
-  get variant(): LyraVariant {
-    return this._variant;
-  }
-  set variant(next: LyraVariant) {
-    const normalized = STEP_VARIANT.normalizeReflected(this, 'variant', next);
-    const old = this._variant;
-    if (old === normalized) return;
-    this._variant = normalized;
-    this.requestUpdate('variant', old);
-  }
-  private _variant: LyraVariant = 'brand';
+  variant: LyraVariant = 'brand';
 
   /** Animates the marker (`pulse` or `bounce`) to draw attention to it, for example the step the
    *  user should do next. Both respect the scoped and system reduced-motion preferences. An
    *  unsupported value, from markup or script, resolves to `none`.
    *  @default 'none' */
   @property({ reflect: true, converter: STEP_ATTENTION })
-  get attention(): LyraStepAttention {
-    return this._attention;
-  }
-  set attention(next: LyraStepAttention) {
-    const normalized = STEP_ATTENTION.normalizeReflected(this, 'attention', next);
-    const old = this._attention;
-    if (old === normalized) return;
-    this._attention = normalized;
-    this.requestUpdate('attention', old);
-  }
-  private _attention: LyraStepAttention = 'none';
+  attention: LyraStepAttention = 'none';
 
   /** Space-separated names of author-defined states, each published as a CSS custom state
    *  (`custom-states="error retried"` matches `lr-step:state(error)` and `lr-step:state(retried)`).

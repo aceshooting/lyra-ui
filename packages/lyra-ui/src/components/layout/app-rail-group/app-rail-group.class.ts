@@ -182,16 +182,7 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
    *  holds focus; the actions stay outside the collapse button. No effect without `collapsible`.
    *  An unrecognized value, or removing the attribute, normalizes to `toggle`.
    *  @default 'toggle' */
-  @property({ reflect: true, converter: GROUP_HIGHLIGHT })
-  get highlight(): LyraAppRailGroupHighlight { return this._highlight; }
-  set highlight(next: LyraAppRailGroupHighlight) {
-    const value = GROUP_HIGHLIGHT.normalizeReflected(this, 'highlight', next);
-    const old = this._highlight;
-    if (value === old) return;
-    this._highlight = value;
-    this.requestUpdate('highlight', old);
-  }
-  private _highlight: LyraAppRailGroupHighlight = 'toggle';
+  @property({ reflect: true, converter: GROUP_HIGHLIGHT }) highlight: LyraAppRailGroupHighlight = 'toggle';
 
   /** When `[part="header-actions"]` is shown. `always` (the default) keeps it visible. `hover`
    *  fades it in only while the header is hovered or holds focus; it keeps its space and stays in
@@ -200,15 +191,7 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
    *  normalizes to `always`.
    *  @default 'always' */
   @property({ attribute: 'header-actions-reveal', reflect: true, converter: GROUP_HEADER_ACTIONS_REVEAL })
-  get headerActionsReveal(): LyraAppRailGroupHeaderActionsReveal { return this._headerActionsReveal; }
-  set headerActionsReveal(next: LyraAppRailGroupHeaderActionsReveal) {
-    const value = GROUP_HEADER_ACTIONS_REVEAL.normalizeReflected(this, 'header-actions-reveal', next);
-    const old = this._headerActionsReveal;
-    if (value === old) return;
-    this._headerActionsReveal = value;
-    this.requestUpdate('headerActionsReveal', old);
-  }
-  private _headerActionsReveal: LyraAppRailGroupHeaderActionsReveal = 'always';
+  headerActionsReveal: LyraAppRailGroupHeaderActionsReveal = 'always';
 
   /** Whether the group's content is hidden. `false` by default — a nav section that hid itself on
    *  first paint would be the surprising default.

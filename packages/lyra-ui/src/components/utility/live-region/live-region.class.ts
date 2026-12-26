@@ -78,8 +78,6 @@ const LIVE_REGION_MODE = literalSetConverter<LyraLiveRegionMode>(
 export class LyraLiveRegion extends LyraElement {
   static override styles = [LyraElement.styles, styles, srOnly];
 
-  private _mode: LyraLiveRegionMode = 'polite';
-
   /** `polite` (role="status") waits for the user to be idle; `assertive`
    *  (role="alert") interrupts. Mirrors native `aria-live` semantics.
    *
@@ -91,16 +89,7 @@ export class LyraLiveRegion extends LyraElement {
    *  rather than the text beating Lit's re-render to the DOM. Unsupported values normalize to
    *  reflected `polite`. */
   @property({ reflect: true, converter: LIVE_REGION_MODE })
-  get mode(): LyraLiveRegionMode {
-    return this._mode;
-  }
-  set mode(next: LyraLiveRegionMode) {
-    const normalized = LIVE_REGION_MODE.normalizeReflected(this, 'mode', next);
-    const old = this._mode;
-    if (old === normalized) return;
-    this._mode = normalized;
-    this.requestUpdate('mode', old);
-  }
+  mode: LyraLiveRegionMode = 'polite';
 
   /** Throttle window in ms — see `Announcer` in `@aceshooting/lyra-ui/utilities/announcer.js`. */
   @property({ converter: blankNumberConverter(500), attribute: 'throttle-ms' }) throttleMs = 500;

@@ -358,26 +358,11 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
    *  instead of growing the page. Invalid values are ignored. */
   @property({ attribute: 'max-height' }) maxHeight = '';
 
-  private _layout: LyraDiffViewLayout = 'unified';
-
   /** `'unified'` (the default) renders a single interleaved `<pre>`; `'split'` renders two
    *  side-by-side columns derived from the same `LyraDiffOp[]` (see `pairOpsForSplit()`).
    *  Unsupported attributes and untyped writes normalize to reflected `unified`. */
   @property({ reflect: true, converter: DIFF_VIEW_LAYOUT })
-  get layout(): LyraDiffViewLayout {
-    return this._layout;
-  }
-  set layout(next: LyraDiffViewLayout) {
-    const normalized = DIFF_VIEW_LAYOUT.normalizeReflected(
-      this,
-      'layout',
-      next
-    );
-    const old = this._layout;
-    if (old === normalized) return;
-    this._layout = normalized;
-    this.requestUpdate('layout', old);
-  }
+  layout: LyraDiffViewLayout = 'unified';
 
   /** A shiki-recognized language id. Highlighting activates only when this has a matching entry in
    *  `languages` or `languageLoaders` -- there is deliberately no default full-table

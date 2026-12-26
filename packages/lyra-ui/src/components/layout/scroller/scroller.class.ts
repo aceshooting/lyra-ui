@@ -111,21 +111,11 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
     () => this.renderRoot?.querySelector<HTMLElement>('[part="viewport"]') ?? null,
   );
 
-  private _orientation: LyraOrientation = 'horizontal';
   /** Scroll axis: `horizontal` scrolls inline, `vertical` scrolls block. An unsupported attribute
    *  value or property write falls back to `horizontal`, and the reflected attribute is repaired to
    *  match, so the rendered axis and the scrolling axis never disagree. */
   @property({ reflect: true, converter: ORIENTATION })
-  get orientation(): LyraOrientation {
-    return this._orientation;
-  }
-  set orientation(next: LyraOrientation) {
-    const normalized = ORIENTATION.normalizeReflected(this, 'orientation', next);
-    const old = this._orientation;
-    if (old === normalized) return;
-    this._orientation = normalized;
-    this.requestUpdate('orientation', old);
-  }
+  orientation: LyraOrientation = 'horizontal';
   /** Renders previous/next buttons that scroll the viewport along its `orientation`. A horizontal
    *  scroller with controls hides its native scrollbar (touch, wheel, trackpad and keyboard
    *  scrolling remain); a vertical one keeps it. Defaults to `false`. */

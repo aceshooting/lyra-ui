@@ -22,7 +22,6 @@ import { createHaystackMemo, foldSearchText, prepareNeedle } from '../../../inte
 import { styles } from './source-picker.styles.js';
 import { srOnly } from '../../../internal/a11y.js';
 import {
-  writeOptionalSize,
   optionalSizeConverter,
   type LyraSize,
 } from '../../../internal/variants.js';
@@ -217,8 +216,6 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
   @property({ type: Boolean, reflect: true })
   readonly = false;
 
-  private _size?: LyraSize;
-
   /** Density tier for the built-in filter field, on the library's one size ladder, in either
    *  spelling -- `2xs`/`xs`/`s`/`m`/`l`/`xl`, or Web Awesome's and Shoelace's
    *  `small`/`medium`/`large`. Forwarded to the composed `<lr-input>`, which is the only way to
@@ -228,13 +225,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
    *  own `size` at `null` instead of back at its own default. Opt-in: with no size the field keeps
    *  its own `m` default, exactly what it rendered before. Unsupported values normalize to the
    *  omitted state and remove the attribute. */
-  @property({ reflect: true, converter: optionalSizeConverter })
-  get size(): LyraSize | undefined {
-    return this._size;
-  }
-  set size(next: LyraSize | undefined) {
-    writeOptionalSize(this, this._size, next, (size) => { this._size = size; });
-  }
+  @property({ reflect: true, converter: optionalSizeConverter }) size?: LyraSize;
   /** Fallback accessible label for the source tree. Omitting it, or an empty or
    *  whitespace-only value, falls back to the localized default. */
   @property() label?: string;

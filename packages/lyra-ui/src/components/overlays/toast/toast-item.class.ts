@@ -225,39 +225,17 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
   /** Auto-dismiss delay in ms. Set to `Infinity` (or <= 0) to disable. */
   @property({ converter: blankNumberConverter(5000) }) duration = 5000;
 
-  private _size: LyraToastSize = 'm';
-
   /** Visual size. Valid upstream `small`/`medium`/`large` values round-trip verbatim while the CSS
    * maps both spellings onto the same rendered ladder. */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraToastSize {
-    return this._size;
-  }
-  set size(next: LyraToastSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  size: LyraToastSize = 'm';
   private get effectiveSize(): LyraSizeStep {
     return normalizeSize(this.size);
   }
 
-  private _variant: LyraToastVariant = 'neutral';
-
   /** Severity/variant. */
   @property({ reflect: true, converter: TOAST_VARIANT })
-  get variant(): LyraToastVariant {
-    return this._variant;
-  }
-  set variant(next: LyraToastVariant) {
-    const normalized = TOAST_VARIANT.normalizeReflected(this, 'variant', next);
-    const old = this._variant;
-    if (old === normalized) return;
-    this._variant = normalized;
-    this.requestUpdate('variant', old);
-  }
+  variant: LyraToastVariant = 'neutral';
 
   /** Show the icon slot. */
   @property({ type: Boolean, attribute: 'with-icon' }) withIcon = false;

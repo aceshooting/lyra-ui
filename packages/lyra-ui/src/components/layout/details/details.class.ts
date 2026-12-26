@@ -269,33 +269,13 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
    *  `'outlined'`.
    *  @default 'outlined' */
   @property({ reflect: true, converter: DETAILS_APPEARANCE })
-  get appearance(): LyraDetailsAppearance {
-    return this._appearance;
-  }
-  set appearance(next: LyraDetailsAppearance) {
-    const value = DETAILS_APPEARANCE.normalizeReflected(this, 'appearance', next);
-    const old = this._appearance;
-    if (value === old) return;
-    this._appearance = value;
-    this.requestUpdate('appearance', old);
-  }
-  private _appearance: LyraDetailsAppearance = 'outlined';
+  appearance: LyraDetailsAppearance = 'outlined';
 
   /** Logical side of the expand/collapse icon. An unsupported value, or removing the attribute,
    *  normalizes to `'end'`.
    *  @default 'end' */
   @property({ attribute: 'icon-placement', reflect: true, converter: DETAILS_ICON_PLACEMENT })
-  get iconPlacement(): LyraDetailsIconPlacement {
-    return this._iconPlacement;
-  }
-  set iconPlacement(next: LyraDetailsIconPlacement) {
-    const value = DETAILS_ICON_PLACEMENT.normalizeReflected(this, 'icon-placement', next);
-    const old = this._iconPlacement;
-    if (value === old) return;
-    this._iconPlacement = value;
-    this.requestUpdate('iconPlacement', old);
-  }
-  private _iconPlacement: LyraDetailsIconPlacement = 'end';
+  iconPlacement: LyraDetailsIconPlacement = 'end';
 
   /** Visual density, on the library's shared ladder. Both spellings of every tier are accepted
    *  (`s`/`small`, `m`/`medium`, `l`/`large`), so markup migrated from Web Awesome or Shoelace
@@ -303,17 +283,7 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
    *  attribute, normalizes to it.
    *  @default 'm' */
   @property({ reflect: true, converter: DETAILS_SIZE })
-  get size(): LyraDetailsSize {
-    return this._size;
-  }
-  set size(next: LyraDetailsSize) {
-    const value = DETAILS_SIZE.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (value === old) return;
-    this._size = value;
-    this.requestUpdate('size', old);
-  }
-  private _size: LyraDetailsSize = 'm';
+  size: LyraDetailsSize = 'm';
 
   /** Accessible name of the summary. A present host aria-label takes precedence. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;

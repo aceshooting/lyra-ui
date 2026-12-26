@@ -286,16 +286,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
    *  otherwise default menu needs no wrapper. Unsupported values, and removing the attribute,
    *  normalize to `'m'`.
    * @default 'm' */
-  @property({ reflect: true, converter: MENU_ITEM_SIZE })
-  get size(): LyraSize { return this._size; }
-  set size(next: LyraSize) {
-    const normalized = MENU_ITEM_SIZE.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
-  private _size: LyraSize = 'm';
+  @property({ reflect: true, converter: MENU_ITEM_SIZE }) size: LyraSize = 'm';
 
   /** Disables selection and excludes this item from `<lr-menu>`'s roving-tabindex nav entirely. */
   @property({ type: Boolean, reflect: true }) disabled = false;
@@ -304,32 +295,14 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
    * destructive action treatment. Legacy `'default'`, unsupported values, and removing the
    * attribute normalize to `'neutral'`.
    * @default 'neutral' */
-  @property({ reflect: true, converter: MENU_ITEM_VARIANT })
-  get variant(): MenuItemVariant { return this._variant; }
-  set variant(next: MenuItemVariant) {
-    const normalized = MENU_ITEM_VARIANT.normalizeReflected(this, 'variant', next);
-    const old = this._variant;
-    if (old === normalized) return;
-    this._variant = normalized;
-    this.requestUpdate('variant', old);
-  }
-  private _variant: MenuItemVariant = 'neutral';
+  @property({ reflect: true, converter: MENU_ITEM_VARIANT }) variant: MenuItemVariant = 'neutral';
 
   /** `'checkbox'` renders `role="menuitemcheckbox"` with a toggleable `checked` state and a
    *  checkmark glyph, mirroring `wa-dropdown-item`'s identical `type` option. `'radio'` renders
    *  `role="menuitemradio"` with exclusive-choice group semantics — see the class doc for both.
    *  Unsupported values, and removing the attribute, normalize to `'normal'`.
    * @default 'normal' */
-  @property({ reflect: true, converter: MENU_ITEM_TYPE })
-  get type(): MenuItemType { return this._type; }
-  set type(next: MenuItemType) {
-    const normalized = MENU_ITEM_TYPE.normalizeReflected(this, 'type', next);
-    const old = this._type;
-    if (old === normalized) return;
-    this._type = normalized;
-    this.requestUpdate('type', old);
-  }
-  private _type: MenuItemType = 'normal';
+  @property({ reflect: true, converter: MENU_ITEM_TYPE }) type: MenuItemType = 'normal';
 
   /** Whether a `type="checkbox"`/`type="radio"` item is checked. Meaningless (ignored) for
    *  `type="normal"`.

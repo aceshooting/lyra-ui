@@ -384,31 +384,17 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   /** Page zoom multiplier, clamped to the range 0.25–4. */
   @property({ converter: blankNumberConverter(1), reflect: true }) zoom = 1;
 
-  #fit: LyraPdfViewerFit = 'none';
   /**
    * Resize zoom to fit the current page's width or whole page. Manual zoom exits fit mode.
    * @default 'none'
    */
-  @property({ reflect: true, converter: FIT_CONVERTER })
-  get fit(): LyraPdfViewerFit { return this.#fit; }
-  set fit(value: LyraPdfViewerFit) {
-    const old = this.#fit;
-    this.#fit = FIT_CONVERTER.normalizeReflected(this, 'fit', value);
-    this.requestUpdate('fit', old);
-  }
+  @property({ reflect: true, converter: FIT_CONVERTER }) fit: LyraPdfViewerFit = 'none';
 
-  #toolbar: LyraPdfViewerToolbar = 'standard';
   /**
    * Show text controls or a single row of icon buttons with localized accessible names.
    * @default 'standard'
    */
-  @property({ reflect: true, converter: TOOLBAR_CONVERTER })
-  get toolbar(): LyraPdfViewerToolbar { return this.#toolbar; }
-  set toolbar(value: LyraPdfViewerToolbar) {
-    const old = this.#toolbar;
-    this.#toolbar = TOOLBAR_CONVERTER.normalizeReflected(this, 'toolbar', value);
-    this.requestUpdate('toolbar', old);
-  }
+  @property({ reflect: true, converter: TOOLBAR_CONVERTER }) toolbar: LyraPdfViewerToolbar = 'standard';
 
   /** A CSS length (e.g. `"30rem"`) overriding `--lr-pdf-viewer-height`. Invalid values are ignored. */
   @property({ attribute: 'max-height' }) maxHeight = '';
@@ -428,18 +414,12 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   /** Shows the annotation toolbar and lets the user create, comment on, delete, undo and redo annotations. */
   @property({ type: Boolean, reflect: true }) annotate = false;
 
-  #annotationTool: LyraPdfAnnotationTool = 'select';
   /**
    * The active annotation tool while `annotate` is set. An unknown value normalizes to `select`.
    * @default 'select'
    */
   @property({ attribute: 'annotation-tool', reflect: true, converter: ANNOTATION_TOOL_CONVERTER })
-  get annotationTool(): LyraPdfAnnotationTool { return this.#annotationTool; }
-  set annotationTool(value: LyraPdfAnnotationTool) {
-    const old = this.#annotationTool;
-    this.#annotationTool = ANNOTATION_TOOL_CONVERTER.normalizeReflected(this, 'annotation-tool', value);
-    this.requestUpdate('annotationTool', old);
-  }
+  annotationTool: LyraPdfAnnotationTool = 'select';
 
   /** Id of the active annotation, or `null`. Set by activation; assignable. */
   @property({ attribute: 'active-annotation-id' }) activeAnnotationId: string | null = null;

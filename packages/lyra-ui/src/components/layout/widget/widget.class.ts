@@ -559,17 +559,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
    * @default 'm'
    */
   @property({ reflect: true, converter: WIDGET_SIZE })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = WIDGET_SIZE.normalizeReflected(this, 'size', next);
-    const previous = this._size;
-    if (previous === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', previous);
-  }
-  private _size: LyraSize = 'm';
+  size: LyraSize = 'm';
 
   private readonly viewSnapshot = new SnapshotProperty<readonly Readonly<LyraWidgetView>[]>(EMPTY_WIDGET_VIEWS, snapshotWidgetViews);
 

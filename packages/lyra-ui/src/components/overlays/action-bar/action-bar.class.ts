@@ -241,24 +241,13 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
    */
   @property({ converter: blankNumberConverter(0) }) count = 0;
 
-  private _placement: LyraActionBarPlacement = 'bottom';
-
   /**
    * Edge of the viewport (floating) or scroll container (sticky) the action bar anchors to.
    * Unsupported values normalize to `'bottom'`.
    * @default 'bottom'
    */
   @property({ reflect: true, converter: ACTION_BAR_PLACEMENT })
-  get placement(): LyraActionBarPlacement {
-    return this._placement;
-  }
-  set placement(next: LyraActionBarPlacement) {
-    const normalized = ACTION_BAR_PLACEMENT.normalizeReflected(this, 'placement', next);
-    const previous = this._placement;
-    if (previous === normalized) return;
-    this._placement = normalized;
-    this.requestUpdate('placement', previous);
-  }
+  placement: LyraActionBarPlacement = 'bottom';
 
   /** Uses `position: sticky` inside a scroll container instead of `position: fixed` over the viewport. */
   @property({ type: Boolean, reflect: true }) sticky = false;

@@ -204,17 +204,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
    *  attribute, normalizes to `'end'`.
    *  @default 'end' */
   @property({ attribute: 'icon-placement', reflect: true, converter: ACCORDION_ICON_PLACEMENT })
-  get iconPlacement(): LyraAccordionIconPlacement {
-    return this.#iconPlacement;
-  }
-  set iconPlacement(next: LyraAccordionIconPlacement) {
-    const value = ACCORDION_ICON_PLACEMENT.normalizeReflected(this, 'icon-placement', next);
-    const old = this.#iconPlacement;
-    if (value === old) return;
-    this.#iconPlacement = value;
-    this.requestUpdate('iconPlacement', old);
-  }
-  #iconPlacement: LyraAccordionIconPlacement = 'end';
+  iconPlacement: LyraAccordionIconPlacement = 'end';
 
   /** Heading level applied to direct items. Values other than 1–6 and `none` use h3; removing the
    *  attribute restores `'3'`. */
@@ -225,17 +215,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
    *  removing the attribute, normalizes to `'outlined'`.
    *  @default 'outlined' */
   @property({ reflect: true, converter: ACCORDION_GROUP_APPEARANCE })
-  get appearance(): LyraAccordionAppearance {
-    return this.#appearance;
-  }
-  set appearance(next: LyraAccordionAppearance) {
-    const value = ACCORDION_GROUP_APPEARANCE.normalizeReflected(this, 'appearance', next);
-    const old = this.#appearance;
-    if (value === old) return;
-    this.#appearance = value;
-    this.requestUpdate('appearance', old);
-  }
-  #appearance: LyraAccordionAppearance = 'outlined';
+  appearance: LyraAccordionAppearance = 'outlined';
 
   override connectedCallback(): void {
     super.connectedCallback();

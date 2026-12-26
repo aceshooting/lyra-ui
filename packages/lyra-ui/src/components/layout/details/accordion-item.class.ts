@@ -210,17 +210,7 @@ export class LyraAccordionItem extends LyraElement {
    *  attribute, normalizes to `'end'`.
    *  @default 'end' */
   @property({ attribute: 'icon-placement', reflect: true, converter: ACCORDION_ITEM_ICON_PLACEMENT })
-  get iconPlacement(): LyraAccordionIconPlacement {
-    return this._iconPlacement;
-  }
-  set iconPlacement(next: LyraAccordionIconPlacement) {
-    const value = ACCORDION_ITEM_ICON_PLACEMENT.normalizeReflected(this, 'icon-placement', next);
-    const old = this._iconPlacement;
-    if (value === old) return;
-    this._iconPlacement = value;
-    this.requestUpdate('iconPlacement', old);
-  }
-  private _iconPlacement: LyraAccordionIconPlacement = 'end';
+  iconPlacement: LyraAccordionIconPlacement = 'end';
 
   /** Visual treatment inherited non-destructively from the owning accordion. */
   @property({ reflect: true, converter: ACCORDION_APPEARANCE })

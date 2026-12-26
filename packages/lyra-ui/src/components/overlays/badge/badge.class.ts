@@ -165,59 +165,26 @@ export class LyraBadge<
     this.requestUpdate('variant', old);
   }
 
-  private _size: BadgeSize = 'm';
-
   /** Visual density on the shared `2xs`–`xl` ladder. `m` preserves the original badge
    * dimensions. Valid `small`/`medium`/`large` values round-trip verbatim; unsupported values
    * normalize to `'m'`.
    * @default 'm' */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): BadgeSize {
-    return this._size;
-  }
-  set size(next: BadgeSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
-
-  private _appearance: BadgeAppearance = 'filled-outlined';
+  size: BadgeSize = 'm';
 
   /** How much of the `variant` palette is spent on fill, border, and text. The default
    *  (`filled-outlined`: quiet tint, loud border, loud text) reproduces the badge's original
    *  treatment. */
   @property({ reflect: true, converter: BADGE_APPEARANCE })
-  get appearance(): BadgeAppearance {
-    return this._appearance;
-  }
-  set appearance(next: BadgeAppearance) {
-    const normalized = BADGE_APPEARANCE.normalizeReflected(this, 'appearance', next);
-    const old = this._appearance;
-    if (old === normalized) return;
-    this._appearance = normalized;
-    this.requestUpdate('appearance', old);
-  }
+  appearance: BadgeAppearance = 'filled-outlined';
 
   /** Draws fully-rounded ends instead of the default rounded rectangle. */
   @property({ type: Boolean, reflect: true }) pill = false;
 
-  private _attention: BadgeAttention = 'none';
-
   /** Opt-in attention-seeking animation. An explicit `'none'` suppresses the `pulse` shorthand.
    *  Stops entirely under `prefers-reduced-motion: reduce`. */
   @property({ reflect: true, useDefault: true, converter: BADGE_ATTENTION })
-  get attention(): BadgeAttention {
-    return this._attention;
-  }
-  set attention(next: BadgeAttention) {
-    const normalized = BADGE_ATTENTION.normalizeReflected(this, 'attention', next);
-    const old = this._attention;
-    if (old === normalized) return;
-    this._attention = normalized;
-    this.requestUpdate('attention', old);
-  }
+  attention: BadgeAttention = 'none';
 
   /** Lets a long label wrap onto several lines instead of truncating with an ellipsis. */
   @property({ type: Boolean, reflect: true }) wrap = false;

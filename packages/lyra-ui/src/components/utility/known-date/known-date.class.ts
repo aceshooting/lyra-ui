@@ -314,43 +314,18 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     parts: { attribute: false, noAccessor: true },
   };
 
-  private _size: LyraSize = 'm';
-
   /** Control density, on the library's shared six-step ladder — `'m'` by default. Scales each
    *  field's height floor, padding, font size and corner radius together, so a birthdate field
    *  lines up with the `lr-input`/`lr-date-input` beside it at the same declared size.
    *  `'small'`/`'medium'`/`'large'` are accepted as synonyms of `'s'`/`'m'`/`'l'`. Every tier
    *  resolves to at least the 24px pointer-target floor, so even `'2xs'` stays usable. */
-  @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
-
-  private _appearance: LyraKnownDateAppearance = 'outlined';
+  @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
 
   /** The field fill treatment. */
-  @property({ reflect: true, converter: KNOWN_DATE_APPEARANCE })
-  get appearance(): LyraKnownDateAppearance {
-    return this._appearance;
-  }
-  set appearance(next: LyraKnownDateAppearance) {
-    const normalized = KNOWN_DATE_APPEARANCE.normalizeReflected(this, 'appearance', next);
-    const old = this._appearance;
-    if (old === normalized) return;
-    this._appearance = normalized;
-    this.requestUpdate('appearance', old);
-  }
+  @property({ reflect: true, converter: KNOWN_DATE_APPEARANCE }) appearance: LyraKnownDateAppearance = 'outlined';
   /** Draws each field with fully rounded corners. */
   @property({ type: Boolean, reflect: true }) pill = false;
   @property() label = '';
-  private _labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually; hint, error and required semantics are unaffected. Reflected so styles
@@ -358,16 +333,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
    * @attr label-display
    * @default 'visible'
    */
-  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
-  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
-    const old = this._labelDisplay;
-    if (old === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', old);
-  }
-  private _labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter }) labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the fields, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the fields. Below
@@ -376,15 +342,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
    * @attr label-placement
    * @default 'top'
    */
-  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
-  get labelPlacement(): LyraLabelPlacement { return this._labelPlacement; }
-  set labelPlacement(next: LyraLabelPlacement) {
-    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
-    const old = this._labelPlacement;
-    if (old === normalized) return;
-    this._labelPlacement = normalized;
-    this.requestUpdate('labelPlacement', old);
-  }
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter }) labelPlacement: LyraLabelPlacement = 'top';
   @property() hint = '';
   @property({ attribute: 'error-text' }) errorText = '';
   /** BCP-47 override for field order and field-label localization sampling. Empty string falls

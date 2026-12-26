@@ -598,20 +598,11 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
     this.#types.assign(this, 'types', value);
   }
 
-  private activeCategoryValue: LyraDrilldownCategory | '' = '';
-
   /** Host-owned active category. Empty or unavailable values resolve to the first populated
    * category without changing the authored value. An unknown value is stored, and a present
    * attribute rewritten, as the empty value. User interaction emits a request only. */
   @property({ attribute: 'active-category', reflect: true, converter: ACTIVE_CATEGORY })
-  get activeCategory(): LyraDrilldownCategory | '' {
-    return this.activeCategoryValue;
-  }
-  set activeCategory(value: LyraDrilldownCategory | '') {
-    const previous = this.activeCategoryValue;
-    this.activeCategoryValue = ACTIVE_CATEGORY.normalizeReflected(this, 'active-category', value);
-    this.requestUpdate('activeCategory', previous);
-  }
+  activeCategory: LyraDrilldownCategory | '' = '';
 
   /** Forwarded to every nested entity card. */
   @property({ attribute: 'community-label' }) communityLabel = '';
@@ -685,7 +676,7 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
     categories: readonly DrilldownCategoryDefinition[]
   ): LyraDrilldownCategory | undefined {
     return (
-      categories.find((category) => category.key === this.activeCategoryValue)
+      categories.find((category) => category.key === this.activeCategory)
         ?.key ?? categories[0]?.key
     );
   }

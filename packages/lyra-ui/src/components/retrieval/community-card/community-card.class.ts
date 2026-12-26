@@ -126,8 +126,6 @@ export class LyraCommunityCard extends LyraElement<LyraCommunityCardEventMap> {
   @property({ attribute: false }) members: readonly LyraEntity[] = [];
   /** Visible member chips before the "+N" overflow chip. */
   @property({ converter: blankNumberConverter(8), attribute: 'max-members' }) maxMembers = 8;
-  private _size: LyraSize = 'm';
-  private _frame: LyraFrame = 'card';
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) renders the single-row
    * layout (title + member count + drill button, no summary/chips) with tighter `[part="base"]`
@@ -135,15 +133,7 @@ export class LyraCommunityCard extends LyraElement<LyraCommunityCardEventMap> {
    * larger render the full card.
    * @default 'm'
    */
-  @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize { return this._size; }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
 
   /** Whether `size` selects the dense tier (`s` or smaller). */
   private get dense(): boolean {
@@ -154,15 +144,7 @@ export class LyraCommunityCard extends LyraElement<LyraCommunityCardEventMap> {
    *  filled, padded box. `'plain'` removes the border, background, and padding, so a card nested
    *  inside a container that already draws a border doesn't double it.
    * @default 'card' */
-  @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame { return this._frame; }
-  set frame(next: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
-    const old = this._frame;
-    if (old === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', old);
-  }
+  @property({ reflect: true, converter: frameConverter }) frame: LyraFrame = 'card';
 
   /** `maxMembers` normalized to a finite, non-negative integer count -- passed straight to
    *  `Array.prototype.slice()` below, which would otherwise silently misbehave on a non-finite or

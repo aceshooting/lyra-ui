@@ -202,8 +202,6 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
 
   private readonly slotPresence = new SlotPresenceController(this);
 
-  private _size: LyraSize = 'm';
-  private _frame: LyraFrame = 'card';
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the root padding
    * and row gap for dense contexts (a dossier rendered in a sidebar or a result list) -- same
@@ -212,29 +210,13 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
    * `frame="plain"` to drop the chrome entirely.
    * @default 'm'
    */
-  @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize { return this._size; }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
   /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps the
    *  bordered, filled, padded box. `'plain'` removes the border, background, padding and corner
    *  radius, so a card nested inside a container that already draws a border doesn't double it.
    *  `plain` wins over the dense `size` tier when both are set (nothing left to tighten).
    * @default 'card' */
-  @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame { return this._frame; }
-  set frame(next: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
-    const old = this._frame;
-    if (old === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', old);
-  }
+  @property({ reflect: true, converter: frameConverter }) frame: LyraFrame = 'card';
 
   private resolvedType(type: string): LyraNodeTypeStyle | undefined {
     return firstByIdentityMemo(this.types, typeId).find((entry) => entry.id === type);

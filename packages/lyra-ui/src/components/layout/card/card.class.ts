@@ -163,40 +163,15 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
 
   static override styles = [LyraElement.styles, styles];
 
-  private _appearance: LyraAppearance = 'outlined';
-  private _orientation: LyraOrientation = 'vertical';
-
-  constructor() {
-    super();
-    this.requestUpdate('appearance', undefined);
-    this.requestUpdate('orientation', undefined);
-  }
-
   /** Visual treatment, mirroring `wa-card`'s `appearance` vocabulary. `'outlined'` (the default)
    *  is a bordered surface -- the common "small bordered surface with padding" idiom. */
   @property({ reflect: true, converter: CARD_APPEARANCE })
-  get appearance(): LyraAppearance {
-    return this._appearance;
-  }
-  set appearance(value: LyraAppearance) {
-    const previous = this._appearance;
-    const next = CARD_APPEARANCE.normalizeReflected(this, 'appearance', value);
-    this._appearance = next;
-    this.requestUpdate('appearance', previous);
-  }
+  appearance: LyraAppearance = 'outlined';
 
   /** Section flow, using the shared `LyraOrientation` vocabulary. Horizontal cards arrange
    * media, body, and `actions` side by side. */
   @property({ reflect: true, converter: verticalOrientationConverter })
-  get orientation(): LyraOrientation {
-    return this._orientation;
-  }
-  set orientation(value: LyraOrientation) {
-    const previous = this._orientation;
-    const next = verticalOrientationConverter.normalizeReflected(this, 'orientation', value);
-    this._orientation = next;
-    this.requestUpdate('orientation', previous);
-  }
+  orientation: LyraOrientation = 'vertical';
 
   /** SSR presence hints. Hydrated cards also detect populated slots automatically. */
   @property({ type: Boolean, attribute: 'with-header', reflect: true })

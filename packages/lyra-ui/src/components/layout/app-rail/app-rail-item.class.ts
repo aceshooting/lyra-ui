@@ -277,15 +277,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
    *  removing the attribute, normalizes to `end`.
    *  @default 'end' */
   @property({ attribute: 'toggle-placement', reflect: true, converter: ITEM_TOGGLE_PLACEMENT })
-  get togglePlacement(): LyraAppRailItemTogglePlacement { return this._togglePlacement; }
-  set togglePlacement(next: LyraAppRailItemTogglePlacement) {
-    const value = ITEM_TOGGLE_PLACEMENT.normalizeReflected(this, 'toggle-placement', next);
-    const old = this._togglePlacement;
-    if (value === old) return;
-    this._togglePlacement = value;
-    this.requestUpdate('togglePlacement', old);
-  }
-  private _togglePlacement: LyraAppRailItemTogglePlacement = 'end';
+  togglePlacement: LyraAppRailItemTogglePlacement = 'end';
 
   /** Which element paints the hover, press and current fills. `base` (the default) paints only
    *  `[part="base"]`. `row` paints `[part="row"]` instead, so one continuous fill also covers
@@ -293,16 +285,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
    *  focus ring stays on the control that has focus. An unrecognized value, or removing the
    *  attribute, normalizes to `base`.
    *  @default 'base' */
-  @property({ reflect: true, converter: ITEM_HIGHLIGHT })
-  get highlight(): LyraAppRailItemHighlight { return this._highlight; }
-  set highlight(next: LyraAppRailItemHighlight) {
-    const value = ITEM_HIGHLIGHT.normalizeReflected(this, 'highlight', next);
-    const old = this._highlight;
-    if (value === old) return;
-    this._highlight = value;
-    this.requestUpdate('highlight', old);
-  }
-  private _highlight: LyraAppRailItemHighlight = 'base';
+  @property({ reflect: true, converter: ITEM_HIGHLIGHT }) highlight: LyraAppRailItemHighlight = 'base';
 
   /** Places the `meta` slot at the icon tile's top inline-end corner in icon-only mode.
    * In either mode, populated meta describes the native link or button. */

@@ -98,21 +98,10 @@ const DRAWER_PLACEMENT = literalSetConverter<LyraDrawerPlacement>(['start', 'end
 export class LyraDrawer extends LyraDialog {
   static override styles = [LyraDialog.styles, styles];
 
-  private _placement: LyraDrawerPlacement = 'end';
-
   /** Which edge the drawer slides in from. `end` by default, matching `wa-drawer`. An
    *  empty or unsupported value behaves as `end`. */
   @property({ reflect: true, converter: DRAWER_PLACEMENT })
-  get placement(): LyraDrawerPlacement {
-    return this._placement;
-  }
-  set placement(next: LyraDrawerPlacement) {
-    const normalized = DRAWER_PLACEMENT.normalizeReflected(this, 'placement', next);
-    const old = this._placement;
-    if (old === normalized) return;
-    this._placement = normalized;
-    this.requestUpdate('placement', old);
-  }
+  placement: LyraDrawerPlacement = 'end';
 
   /** Positions inside the nearest containing block without modal inerting, focus trapping,
    * scroll locking, top-layer promotion, backdrop, or Escape dismissal. */

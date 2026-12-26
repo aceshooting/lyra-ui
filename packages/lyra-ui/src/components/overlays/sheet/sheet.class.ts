@@ -195,7 +195,6 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   };
 
   private _open = false;
-  private _placement: LyraSheetPlacement = 'bottom';
   private _detents: readonly number[] = DEFAULT_SHEET_DETENTS;
   private _activeDetent = 0;
   private _label = '';
@@ -241,16 +240,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
 
   /** Edge of the viewport to anchor the sheet to (`bottom`, `top`, `start`, or `end`). */
   @property({ reflect: true, converter: PLACEMENT_CONVERTER })
-  get placement(): LyraSheetPlacement {
-    return this._placement;
-  }
-  set placement(next: LyraSheetPlacement) {
-    const normalized = PLACEMENT_CONVERTER.normalizeReflected(this, 'placement', next);
-    const old = this._placement;
-    if (old === normalized) return;
-    this._placement = normalized;
-    this.requestUpdate('placement', old);
-  }
+  placement: LyraSheetPlacement = 'bottom';
 
   /**
    * Ascending snap-point fractions in `[0.05, 1]`. Accepts an array of numbers or a

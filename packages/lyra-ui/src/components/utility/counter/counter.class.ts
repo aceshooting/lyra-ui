@@ -104,20 +104,9 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
   // numeric-guard-exempt: tick() reads a non-finite or out-of-range target as invalid and schedules no timer.
   @property({ converter: optionalNumber }) duration?: number;
 
-  private _direction: LyraCounterDirection = 'down';
-
   /** Counts `down` to the date (the default) or `up` from it. */
   @property({ reflect: true, converter: COUNTER_DIRECTION })
-  get direction(): LyraCounterDirection {
-    return this._direction;
-  }
-  set direction(next: LyraCounterDirection) {
-    const normalized = COUNTER_DIRECTION.normalizeReflected(this, 'direction', next);
-    const old = this._direction;
-    if (old === normalized) return;
-    this._direction = normalized;
-    this.requestUpdate('direction', old);
-  }
+  direction: LyraCounterDirection = 'down';
 
   /** An accessible name for the timer. A host `aria-label` takes precedence; a blank label is ignored. */
   @property() label = '';

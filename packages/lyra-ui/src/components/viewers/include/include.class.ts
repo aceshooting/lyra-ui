@@ -243,8 +243,6 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
    */
   @property({ reflect: true }) src = '';
 
-  private _mode: LyraIncludeMode = 'same-origin';
-
   /**
    * Forwarded to `fetch(url, { mode })`. Deliberately defaults to
    * `'same-origin'` rather than the `'cors'` default documented by the
@@ -255,16 +253,7 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
    * `RequestMode`.
    */
   @property({ reflect: true, converter: INCLUDE_MODE })
-  get mode(): LyraIncludeMode {
-    return this._mode;
-  }
-  set mode(next: LyraIncludeMode) {
-    const normalized = INCLUDE_MODE.normalizeReflected(this, 'mode', next);
-    const old = this._mode;
-    if (old === normalized) return;
-    this._mode = normalized;
-    this.requestUpdate('mode', old);
-  }
+  mode: LyraIncludeMode = 'same-origin';
 
   /** Opts out of sharing bounded, sanitized remote resources with matching Include requests: no
    *  retained values and no in-flight deduplication. By default they are shared. */

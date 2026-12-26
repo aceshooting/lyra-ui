@@ -19,7 +19,6 @@ import type { RetrievalQuery, CancelEventDetail } from '../../../ai/types.js';
 import { styles } from './retrieval-search.styles.js';
 import { contextualSizes } from '../../../internal/contextual-vocabulary.styles.js';
 import {
-  writeOptionalSize,
   optionalSizeConverter,
   type LyraSize,
 } from '../../../internal/variants.js';
@@ -179,8 +178,6 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
   }
   private _query = '';
 
-  private _size?: LyraSize;
-
   /** Density tier for the whole query row, on the library's one size ladder, in either spelling --
    *  `2xs`/`xs`/`s`/`m`/`l`/`xl`, or Web Awesome's and Shoelace's `small`/`medium`/`large`. It is
    *  one property for all three controls on purpose: the query field, the mode selector and the
@@ -192,13 +189,7 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
    *  its own `m` default, exactly what the row rendered before, and the submit button keeps the
    *  shared tappable-target floor at every tier. Unsupported values normalize to the omitted state
    *  and remove the attribute. */
-  @property({ reflect: true, converter: optionalSizeConverter })
-  get size(): LyraSize | undefined {
-    return this._size;
-  }
-  set size(next: LyraSize | undefined) {
-    writeOptionalSize(this, this._size, next, (size) => { this._size = size; });
-  }
+  @property({ reflect: true, converter: optionalSizeConverter }) size?: LyraSize;
 
   private _mode: LyraRetrievalMode = 'hybrid';
 

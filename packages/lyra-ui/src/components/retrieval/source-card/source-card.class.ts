@@ -157,7 +157,6 @@ export class LyraSourceCard extends LyraSourceCardBase {
   /** Optional URL, echoed back (unopened) in `lr-open`'s detail. */
   @property() href?: string;
 
-  private _size: LyraSize = 'm';
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the root padding
    * and row gap, for the dense citation lists these cards usually render in. `m` (the default) and
@@ -165,15 +164,7 @@ export class LyraSourceCard extends LyraSourceCardBase {
    * use `frame="plain"` to drop the chrome entirely.
    * @default 'm'
    */
-  @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize { return this._size; }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
 
   /** Turns off this card's OWN controls: the `title` button and the "Show more"/"Show less"
    *  `toggle` both render `disabled`, so neither one can emit `lr-open` or `lr-toggle` and neither
@@ -198,7 +189,6 @@ export class LyraSourceCard extends LyraSourceCardBase {
   @property({ attribute: 'aria-pressed' }) private triggerPressed: string | null = null;
   @property({ attribute: 'aria-current' }) private triggerCurrent: string | null = null;
 
-  private _frame: LyraFrame = 'card';
   /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps the
    *  bordered, filled, padded box. `'plain'` removes the border, background, padding and corner
    *  radius, so a card inside a `<lr-source-list>` (or any container already drawing its own
@@ -206,15 +196,7 @@ export class LyraSourceCard extends LyraSourceCardBase {
    *  are set (nothing left to tighten); the title and toggle keep their brand color and hover
    *  underline, which never depended on the card chrome.
    * @default 'card' */
-  @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame { return this._frame; }
-  set frame(next: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
-    const old = this._frame;
-    if (old === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', old);
-  }
+  @property({ reflect: true, converter: frameConverter }) frame: LyraFrame = 'card';
 
   // A `[part]` always contains a literal
   // `<slot>` child regardless of assigned content, so CSS `:empty` never

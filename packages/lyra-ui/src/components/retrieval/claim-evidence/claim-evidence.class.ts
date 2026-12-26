@@ -207,8 +207,6 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
    *  default and an explicit empty string clears it. A non-empty host `aria-label` makes the host
    *  the sole overall owner; an explicitly empty host label stays empty on the region. */
   @property() label?: string;
-  private _size: LyraSize = 'm';
-  private _frame: LyraFrame = 'card';
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the claim-trigger
    * padding and column gap for dense evidence lists -- same convention as `lr-source-card`'s and
@@ -217,15 +215,7 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
    * the chrome entirely.
    * @default 'm'
    */
-  @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize { return this._size; }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
 
   /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps each
    *  claim's bordered, filled box. `'plain'` removes the border, background, and corner radius from
@@ -233,15 +223,7 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
    *  wider audit panel) don't double the frame. `[part="claim-trigger"]` keeps its padding and gap,
    *  so the dense `size` tiers still tighten it under `plain`.
    * @default 'card' */
-  @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame { return this._frame; }
-  set frame(next: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
-    const old = this._frame;
-    if (old === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', old);
-  }
+  @property({ reflect: true, converter: frameConverter }) frame: LyraFrame = 'card';
 
   /** Whether focus was inside this component when the current update began. */
   private focusBeforeUpdate = false;

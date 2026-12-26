@@ -55,29 +55,15 @@ const labelPlacementValues = literalSetConverter(['start', 'center', 'end'], 'ce
  */
 export class LyraDivider extends LyraElement {
   static override styles = [LyraElement.styles, styles];
-  private _orientation: LyraDividerOrientation = 'horizontal';
   /** Base orientation. The vertical shorthand takes precedence when present.
    * @default 'horizontal' */
-  @property({ reflect: true, converter: orientationValues })
-  get orientation(): LyraDividerOrientation { return this._orientation; }
-  set orientation(value: LyraDividerOrientation) {
-    const previous = this._orientation;
-    this._orientation = orientationValues.normalizeReflected(this, 'orientation', value);
-    this.requestUpdate('orientation', previous);
-  }
+  @property({ reflect: true, converter: orientationValues }) orientation: LyraDividerOrientation = 'horizontal';
   /** Shoelace-compatible vertical-orientation shorthand. */
   @property({ type: Boolean, reflect: true }) vertical = false;
-  private _labelPlacement: LyraDividerLabelPlacement = 'center';
   /** Where the label sits along the line: `start`, `center` or `end`. Unsupported values fall back
    * to `center`.
    * @default 'center' */
-  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementValues })
-  get labelPlacement(): LyraDividerLabelPlacement { return this._labelPlacement; }
-  set labelPlacement(value: LyraDividerLabelPlacement) {
-    const previous = this._labelPlacement;
-    this._labelPlacement = labelPlacementValues.normalizeReflected(this, 'label-placement', value);
-    this.requestUpdate('labelPlacement', previous);
-  }
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementValues }) labelPlacement: LyraDividerLabelPlacement = 'center';
   /** Reflects whether a label is slotted. In the browser it always follows the real slot content;
    * set it on server-rendered markup so the labeled layout is present before hydration. */
   @property({ attribute: 'with-label', type: Boolean, reflect: true }) withLabel = false;

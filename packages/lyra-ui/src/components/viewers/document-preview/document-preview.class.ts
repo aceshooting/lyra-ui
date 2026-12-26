@@ -337,22 +337,13 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
    * string when the preview image is decorative. */
   @property() alt?: string;
 
-  private _status: DocumentPreviewStatus = 'idle';
   /** Host-owned lifecycle state. `"converting"` shows the spinner regardless
    *  of `mime-type`/`src`; `"error"` shows `errorText` regardless of
    *  either. `"idle"`/`"ready"` both resume normal format dispatch — this
    *  component doesn't require a host that has no conversion step to ever
    *  set `"ready"` explicitly.
    * @default 'idle' */
-  @property({ reflect: true, converter: DOCUMENT_PREVIEW_STATUS })
-  get status(): DocumentPreviewStatus { return this._status; }
-  set status(next: DocumentPreviewStatus) {
-    const normalized = DOCUMENT_PREVIEW_STATUS.normalizeReflected(this, 'status', next);
-    const old = this._status;
-    if (old === normalized) return;
-    this._status = normalized;
-    this.requestUpdate('status', old);
-  }
+  @property({ reflect: true, converter: DOCUMENT_PREVIEW_STATUS }) status: DocumentPreviewStatus = 'idle';
 
   /** 0-100. Only consulted while `status="converting"`. Unset (the default)
    *  renders the indeterminate spinner instead of a determinate progress bar. */

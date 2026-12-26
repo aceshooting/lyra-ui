@@ -117,22 +117,11 @@ export class LyraKbd extends LyraElement {
    *  full token grammar. */
   @property() keys = '';
 
-  private _platform: KbdPlatform = 'auto';
-
   /** Platform used for the platform-neutral `mod` and `alt` tokens. `auto` performs browser
    * detection; an explicit value is deterministic across browsers, SSR, screenshots, and tests. An
    * empty or unsupported value behaves as `auto`. */
   @property({ reflect: true, converter: KBD_PLATFORM })
-  get platform(): KbdPlatform {
-    return this._platform;
-  }
-  set platform(next: KbdPlatform) {
-    const normalized = KBD_PLATFORM.normalizeReflected(this, 'platform', next);
-    const old = this._platform;
-    if (old === normalized) return;
-    this._platform = normalized;
-    this.requestUpdate('platform', old);
-  }
+  platform: KbdPlatform = 'auto';
 
   // The browser-only default is snapshotted into rendered output. Hydration adopts that serialized
   // choice rather than re-sniffing in a different realm and replacing server-rendered key caps.

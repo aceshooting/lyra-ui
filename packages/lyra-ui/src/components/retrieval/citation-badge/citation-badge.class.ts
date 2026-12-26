@@ -183,19 +183,10 @@ export class LyraCitationBadge extends LyraElement<LyraCitationBadgeEventMap> {
     this.requestUpdate('index', old);
   }
 
-  private _status: CitationBadgeStatus = 'default';
   /** Confidence/verification state — drives the badge's color and (unless
    *  `label` is set) part of its accessible name.
    * @default 'default' */
-  @property({ reflect: true, converter: CITATION_BADGE_STATUS })
-  get status(): CitationBadgeStatus { return this._status; }
-  set status(next: CitationBadgeStatus) {
-    const normalized = CITATION_BADGE_STATUS.normalizeReflected(this, 'status', next);
-    const old = this._status;
-    if (old === normalized) return;
-    this._status = normalized;
-    this.requestUpdate('status', old);
-  }
+  @property({ reflect: true, converter: CITATION_BADGE_STATUS }) status: CitationBadgeStatus = 'default';
 
   /** Id of a corresponding `<lr-source-card>` elsewhere on the page —
    *  echoed back verbatim in both events, never read or validated here. */

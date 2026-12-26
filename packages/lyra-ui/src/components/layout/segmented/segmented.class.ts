@@ -374,33 +374,13 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
    *  normalize to `'hidden'`.
    * @default 'hidden' */
   @property({ attribute: 'label-display', reflect: true, converter: SEGMENTED_LABEL_DISPLAY })
-  get labelDisplay(): LyraLabelDisplay {
-    return this._labelDisplay;
-  }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const normalized = SEGMENTED_LABEL_DISPLAY.normalizeReflected(this, 'label-display', next);
-    const old = this._labelDisplay;
-    if (old === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', old);
-  }
-  private _labelDisplay: LyraLabelDisplay = 'hidden';
+  labelDisplay: LyraLabelDisplay = 'hidden';
 
   /** Positions a visible caption above the track or at its inline start when space permits.
    *  Unsupported values, and removing the attribute, normalize to `'top'`.
    * @default 'top' */
   @property({ attribute: 'label-placement', reflect: true, converter: SEGMENTED_LABEL_PLACEMENT })
-  get labelPlacement(): LyraLabelPlacement {
-    return this._labelPlacement;
-  }
-  set labelPlacement(next: LyraLabelPlacement) {
-    const normalized = SEGMENTED_LABEL_PLACEMENT.normalizeReflected(this, 'label-placement', next);
-    const old = this._labelPlacement;
-    if (old === normalized) return;
-    this._labelPlacement = normalized;
-    this.requestUpdate('labelPlacement', old);
-  }
-  private _labelPlacement: LyraLabelPlacement = 'top';
+  labelPlacement: LyraLabelPlacement = 'top';
 
   /** Supporting text below the track, referenced by the radiogroup. The `hint` slot replaces it. */
   @property() hint = '';
@@ -454,17 +434,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
    *  `size` attribute. Unsupported values, and removing the attribute, normalize to `'m'`.
    *  @default 'm' */
   @property({ converter: SEGMENTED_SIZE, reflect: true })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = SEGMENTED_SIZE.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
-  private _size: LyraSize = 'm';
+  size: LyraSize = 'm';
 
   /** Segment layout. `'scroll'` (default) keeps one row that scrolls horizontally with edge fades;
    *  `'wrap'` breaks segments onto as many rows as the width needs; `'grid'` places them in
@@ -474,17 +444,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
    *  next or previous row, mirrored under RTL. Unsupported values normalize to `'scroll'`.
    *  Reflects as the `layout` attribute. */
   @property({ converter: SEGMENTED_LAYOUT, reflect: true })
-  get layout(): LyraSegmentedLayout {
-    return this._layout;
-  }
-  set layout(next: LyraSegmentedLayout) {
-    const normalized = SEGMENTED_LAYOUT.normalizeReflected(this, 'layout', next);
-    const old = this._layout;
-    if (old === normalized) return;
-    this._layout = normalized;
-    this.requestUpdate('layout', old);
-  }
-  private _layout: LyraSegmentedLayout = 'scroll';
+  layout: LyraSegmentedLayout = 'scroll';
 
   /** How a segment's label breaks in `layout="wrap"` and `layout="grid"`. `'anywhere'` (default)
    *  lets a long label split inside a word to fit a narrow segment. `'word'` keeps words whole:
@@ -492,17 +452,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
    *  `layout="scroll"` never wraps labels, so it ignores this. Unsupported values normalize to
    *  `'anywhere'`. Reflects as the `label-break` attribute. */
   @property({ converter: SEGMENTED_LABEL_BREAK, attribute: 'label-break', reflect: true })
-  get labelBreak(): LyraSegmentedLabelBreak {
-    return this._labelBreak;
-  }
-  set labelBreak(next: LyraSegmentedLabelBreak) {
-    const normalized = SEGMENTED_LABEL_BREAK.normalizeReflected(this, 'label-break', next);
-    const old = this._labelBreak;
-    if (old === normalized) return;
-    this._labelBreak = normalized;
-    this.requestUpdate('labelBreak', old);
-  }
-  private _labelBreak: LyraSegmentedLabelBreak = 'anywhere';
+  labelBreak: LyraSegmentedLabelBreak = 'anywhere';
 
   /** Visually hides each segment's text label while preserving it as the accessible name,
    *  centring any icon inside the segment without trailing icon margin. Reflects as `icon-only`.
@@ -513,17 +463,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
    *  it, both logical so they follow the writing direction. Unsupported values normalize to
    *  `'start'`. Reflects as the `icon-placement` attribute. */
   @property({ converter: SEGMENTED_ICON_PLACEMENT, attribute: 'icon-placement', reflect: true })
-  get iconPlacement(): LyraSegmentedIconPlacement {
-    return this._iconPlacement;
-  }
-  set iconPlacement(next: LyraSegmentedIconPlacement) {
-    const normalized = SEGMENTED_ICON_PLACEMENT.normalizeReflected(this, 'icon-placement', next);
-    const old = this._iconPlacement;
-    if (old === normalized) return;
-    this._iconPlacement = normalized;
-    this.requestUpdate('iconPlacement', old);
-  }
-  private _iconPlacement: LyraSegmentedIconPlacement = 'start';
+  iconPlacement: LyraSegmentedIconPlacement = 'start';
 
   /** Stretches the control across its container and grows the segments to share the spare width,
    *  in every `layout`. A `'scroll'` row whose segments no longer fit still scrolls. Off by default,

@@ -450,17 +450,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
    *  markup or script, resolves to `'horizontal'`.
    *  @default 'horizontal' */
   @property({ reflect: true, converter: STEPPER_ORIENTATION })
-  get orientation(): LyraStepperOrientation {
-    return this._orientation;
-  }
-  set orientation(next: LyraStepperOrientation) {
-    const normalized = STEPPER_ORIENTATION.normalizeReflected(this, 'orientation', next);
-    const old = this._orientation;
-    if (old === normalized) return;
-    this._orientation = normalized;
-    this.requestUpdate('orientation', old);
-  }
-  private _orientation: LyraStepperOrientation = 'horizontal';
+  orientation: LyraStepperOrientation = 'horizontal';
 
   /** Opt-in inline-size breakpoint, measured on `[part="base"]`. Below it, `narrowOrientation`
    *  becomes effective instead of `orientation`. Unset (the default): the
@@ -496,33 +486,13 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
    *  markup or script, resolves to `'container'`.
    *  @default 'container' */
   @property({ reflect: true, converter: BREAKPOINT_BASIS, attribute: 'orientation-breakpoint-basis' })
-  get orientationBreakpointBasis(): BreakpointBasis {
-    return this._orientationBreakpointBasis;
-  }
-  set orientationBreakpointBasis(next: BreakpointBasis) {
-    const normalized = BREAKPOINT_BASIS.normalizeReflected(this, 'orientation-breakpoint-basis', next);
-    const old = this._orientationBreakpointBasis;
-    if (old === normalized) return;
-    this._orientationBreakpointBasis = normalized;
-    this.requestUpdate('orientationBreakpointBasis', old);
-  }
-  private _orientationBreakpointBasis: BreakpointBasis = 'container';
+  orientationBreakpointBasis: BreakpointBasis = 'container';
 
   /** Layout/navigation axis used below `orientationBreakpoint`. An unsupported value, from markup or
    *  script, resolves to `'vertical'`.
    *  @default 'vertical' */
   @property({ reflect: true, converter: NARROW_ORIENTATION, attribute: 'narrow-orientation' })
-  get narrowOrientation(): LyraOrientation {
-    return this._narrowOrientation;
-  }
-  set narrowOrientation(next: LyraOrientation) {
-    const normalized = NARROW_ORIENTATION.normalizeReflected(this, 'narrow-orientation', next);
-    const old = this._narrowOrientation;
-    if (old === normalized) return;
-    this._narrowOrientation = normalized;
-    this.requestUpdate('narrowOrientation', old);
-  }
-  private _narrowOrientation: LyraOrientation = 'vertical';
+  narrowOrientation: LyraOrientation = 'vertical';
 
   /** When true, allows step labels to wrap when the effective orientation is vertical. The
    *  default preserves the single-line labels; horizontal

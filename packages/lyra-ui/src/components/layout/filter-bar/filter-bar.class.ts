@@ -387,17 +387,7 @@ export class LyraFilterBar<
    *  In every display mode, reset is available when a filter differs from its default.
    *  In 'all' and 'hidden', an active filter also enables reset at its default. */
   @property({ reflect: true, attribute: 'active-filters-display', converter: ACTIVE_FILTERS_DISPLAY })
-  get activeFiltersDisplay(): LyraFilterBarActiveFiltersDisplay {
-    return this._activeFiltersDisplay;
-  }
-  set activeFiltersDisplay(next: LyraFilterBarActiveFiltersDisplay) {
-    const normalized = ACTIVE_FILTERS_DISPLAY.normalizeReflected(this, 'active-filters-display', next);
-    const old = this._activeFiltersDisplay;
-    if (old === normalized) return;
-    this._activeFiltersDisplay = normalized;
-    this.requestUpdate('activeFiltersDisplay', old);
-  }
-  private _activeFiltersDisplay: LyraFilterBarActiveFiltersDisplay = 'all';
+  activeFiltersDisplay: LyraFilterBarActiveFiltersDisplay = 'all';
 
   /** Filters that have been visited (focusout'd) at least once -- gates only the *visual*
    *  inline-error presentation on each composed control, matching every other form control in

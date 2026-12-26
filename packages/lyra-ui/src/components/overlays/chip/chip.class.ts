@@ -186,39 +186,17 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
 
   static override styles = [LyraElement.styles, variants, styles];
 
-  private _size: ChipSize = 'm';
-
   /** Visual density. `m` preserves the original chip dimensions and is the fallback for
    *  unsupported values. Both Web Awesome spellings are accepted for the shared `s`/`m`/`l`
    *  steps (`small`/`medium`/`large`), matching `<lr-badge>`/`<lr-callout>`; `3xs` has no
    *  long-form alias. */
   @property({ reflect: true, converter: CHIP_SIZE })
-  get size(): ChipSize {
-    return this._size;
-  }
-  set size(next: ChipSize) {
-    const normalized = CHIP_SIZE.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
-
-  private _variant: ChipVariant = 'neutral';
+  size: ChipSize = 'm';
 
   /** Status/emphasis color. `neutral` (the default and unsupported-value fallback) reads as
    *  plain/unstyled. */
   @property({ reflect: true, converter: CHIP_VARIANT })
-  get variant(): ChipVariant {
-    return this._variant;
-  }
-  set variant(next: ChipVariant) {
-    const normalized = CHIP_VARIANT.normalizeReflected(this, 'variant', next);
-    const old = this._variant;
-    if (old === normalized) return;
-    this._variant = normalized;
-    this.requestUpdate('variant', old);
-  }
+  variant: ChipVariant = 'neutral';
 
   /** Shows the remove (×) button. */
   @property({ type: Boolean, reflect: true }) removable = false;
@@ -260,21 +238,10 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
    *  `<lr-suggestion-chips>`'s identical opt-in. `false` (the default) renders a single-line, ellipsis-truncated `[part="label"]`. */
   @property({ type: Boolean, reflect: true }) wrap = false;
 
-  private _labelDisplay: LyraLabelDisplay = 'visible';
-
   /** Whether the chip renders its label visually (`'visible'`, default) or visually hides it
    *  (`'hidden'`) while keeping it accessible to assistive technology and action names. */
   @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: labelDisplayConverter })
-  get labelDisplay(): LyraLabelDisplay {
-    return this._labelDisplay;
-  }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
-    const old = this._labelDisplay;
-    if (old === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', old);
-  }
+  labelDisplay: LyraLabelDisplay = 'visible';
 
   // A `[part]` always contains a literal `<slot>` child regardless of assigned content, so
   // `:empty` never matches -- real emptiness is tracked in JS and reflected through `hidden`.

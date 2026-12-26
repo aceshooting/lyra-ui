@@ -415,21 +415,10 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   /** Visible mapped title. The richer `label` slot wins when both are supplied. */
   @property({ reflect: true }) label = '';
 
-  private _headingLevel: LyraHeadingLevel = '3';
-
   /** Semantic level of the generated visible title. Use `none` for visual-only text. A direct
    *  light-DOM heading retains its own native/ARIA level; invalid untyped values use level 3. */
   @property({ attribute: 'heading-level', reflect: true, useDefault: true, converter: DIALOG_HEADING_LEVEL })
-  get headingLevel(): LyraHeadingLevel {
-    return this._headingLevel;
-  }
-  set headingLevel(next: LyraHeadingLevel) {
-    const normalized = DIALOG_HEADING_LEVEL.normalizeReflected(this, 'heading-level', next);
-    const old = this._headingLevel;
-    if (old === normalized) return;
-    this._headingLevel = normalized;
-    this.requestUpdate('headingLevel', old);
-  }
+  headingLevel: LyraHeadingLevel = '3';
 
   /** Legacy visible title fallback. The richer `label` slot and mapped `label` property win. Has
    *  no effect when a direct light-DOM heading already supplies custom title chrome. */
@@ -473,24 +462,13 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   /** SSR hint that keeps the footer wrapper rendered before slot assignment is observable. */
   @property({ type: Boolean, attribute: 'with-footer', reflect: true }) withFooter = false;
 
-  private _size: LyraSize = 'm';
-
   /** Visual width tier for the panel, on the library's shared six-step size ladder. `'m'` (the
    *  default) is this component's pre-existing behaviour, unchanged: an unset panel still caps at
    *  `--lr-dialog-max-width`'s literal `32rem` default. Every other tier scales that same cap, from
    *  a compact `20rem` at `2xs` up to a roomy `48rem` at `xl`; an explicit `--lr-dialog-width` or
    *  `--lr-dialog-max-width` override still wins over any tier. */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  size: LyraSize = 'm';
 
   /** Host-level `aria-label` override for the panel's accessible name — wins by attribute
    *  presence, including an explicitly empty value (a whitespace-only one counts as absent), over

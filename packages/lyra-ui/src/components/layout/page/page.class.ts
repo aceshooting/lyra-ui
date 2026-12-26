@@ -249,29 +249,12 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
     disableNavigationToggle: 'withoutNavigationToggle',
   };
 
-  constructor() {
-    super();
-    // The accessor-backed defaults still reflect.
-    this.requestUpdate('view', undefined);
-    this.requestUpdate('navigationPlacement', undefined);
-  }
-
   /** Presentation derived from the Page's allocated inline size. It begins at `desktop` so server
    * output is deterministic, then reflects the first live allocation measurement. Unsupported
    * values normalize to `desktop`, and an unsupported attribute is rewritten to the normalized
    * value. */
   @property({ reflect: true, converter: PAGE_VIEW })
-  get view(): PageView {
-    return this._view;
-  }
-  set view(next: PageView) {
-    const normalized = PAGE_VIEW.normalizeReflected(this, 'view', next);
-    const old = this._view;
-    if (old === normalized) return;
-    this._view = normalized;
-    this.requestUpdate('view', old);
-  }
-  private _view: PageView = 'desktop';
+  view: PageView = 'desktop';
 
   /** Whether mobile navigation is open. Desktop navigation remains visible independently.
    * @default false */
@@ -313,17 +296,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
    * normalize to `start`, which is also the edge used while the attribute is absent; an unsupported
    * attribute is rewritten to the normalized value. */
   @property({ attribute: 'navigation-placement', reflect: true, converter: PAGE_NAVIGATION_PLACEMENT })
-  get navigationPlacement(): PageNavigationPlacement {
-    return this._navigationPlacement;
-  }
-  set navigationPlacement(next: PageNavigationPlacement) {
-    const normalized = PAGE_NAVIGATION_PLACEMENT.normalizeReflected(this, 'navigation-placement', next);
-    const old = this._navigationPlacement;
-    if (old === normalized) return;
-    this._navigationPlacement = normalized;
-    this.requestUpdate('navigationPlacement', old);
-  }
-  private _navigationPlacement: PageNavigationPlacement = 'start';
+  navigationPlacement: PageNavigationPlacement = 'start';
 
   /** Hides the default mobile toggle. Slotted `data-toggle-nav` controls remain available. */
   @property({

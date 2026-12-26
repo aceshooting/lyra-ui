@@ -37,7 +37,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { BreakpointBasis } from '../../../internal/orientation-breakpoint.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
-import { literalSetConverter, blankNumberConverter, type LiteralSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { styles } from './multi-split.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -322,13 +322,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
    *  them. An unsupported attribute value or property write falls back to `horizontal`, and the
    *  reflected attribute is repaired to match. */
   @property({ reflect: true, converter: ORIENTATION })
-  get orientation(): LyraOrientation {
-    return this.orientationValue;
-  }
-  set orientation(value: LyraOrientation) {
-    this.#setClosedSet('orientation', 'orientation', ORIENTATION, value);
-  }
-  private orientationValue: LyraOrientation = 'horizontal';
+  orientation: LyraOrientation = 'horizontal';
   /** Opt-in inline-size breakpoint for this component's *own* measured allocation. Below it,
    *  `narrowOrientation` becomes effective. Unset by default — the whole responsive-orientation
    *  feature (and its `ResizeObserver`) is off, and `effectiveOrientation` just tracks
@@ -364,22 +358,10 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
    *  a rule across browser zoom and user font-size preferences. Any other value behaves as
    *  `'container'`. */
   @property({ reflect: true, attribute: 'orientation-breakpoint-basis', converter: BREAKPOINT_BASIS })
-  get orientationBreakpointBasis(): BreakpointBasis {
-    return this.orientationBreakpointBasisValue;
-  }
-  set orientationBreakpointBasis(value: BreakpointBasis) {
-    this.#setClosedSet('orientationBreakpointBasis', 'orientation-breakpoint-basis', BREAKPOINT_BASIS, value);
-  }
-  private orientationBreakpointBasisValue: BreakpointBasis = 'container';
+  orientationBreakpointBasis: BreakpointBasis = 'container';
   /** Layout/resize axis used below `orientationBreakpoint`; any other value behaves as `vertical`. */
   @property({ reflect: true, attribute: 'narrow-orientation', converter: NARROW_ORIENTATION })
-  get narrowOrientation(): LyraOrientation {
-    return this.narrowOrientationValue;
-  }
-  set narrowOrientation(value: LyraOrientation) {
-    this.#setClosedSet('narrowOrientation', 'narrow-orientation', NARROW_ORIENTATION, value);
-  }
-  private narrowOrientationValue: LyraOrientation = 'vertical';
+  narrowOrientation: LyraOrientation = 'vertical';
   /** When set, this instance's panel sizes are persisted to `localStorage`, keyed by this value
    *  plus each panel's identity (`panel-id`), and restored on the next mount. A missing, blank,
    *  whitespace-unstable or duplicate `panel-id` fails persistence closed rather than falling back
@@ -414,13 +396,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
    *  delta sign mirrors). Default `'none'`: none of the collapse behavior
    *  below applies, and any other value behaves as `'none'`. */
   @property({ reflect: true, converter: COLLAPSE_MODE })
-  get collapse(): LyraMultiSplitCollapseMode {
-    return this.collapseValue;
-  }
-  set collapse(value: LyraMultiSplitCollapseMode) {
-    this.#setClosedSet('collapse', 'collapse', COLLAPSE_MODE, value);
-  }
-  private collapseValue: LyraMultiSplitCollapseMode = 'none';
+  collapse: LyraMultiSplitCollapseMode = 'none';
   /** Fixed CSS length the collapsing pane clamps to in the `'rail'` state. Removing the attribute,
    *  or assigning a blank or non-string value, restores the `3.5rem` default. */
   @property({ attribute: 'rail-width' })
@@ -486,13 +462,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
    *
    *  Default: `'container'`. */
   @property({ reflect: true, attribute: 'collapse-breakpoint-basis', converter: BREAKPOINT_BASIS })
-  get collapseBreakpointBasis(): BreakpointBasis {
-    return this.collapseBreakpointBasisValue;
-  }
-  set collapseBreakpointBasis(value: BreakpointBasis) {
-    this.#setClosedSet('collapseBreakpointBasis', 'collapse-breakpoint-basis', BREAKPOINT_BASIS, value);
-  }
-  private collapseBreakpointBasisValue: BreakpointBasis = 'container';
+  collapseBreakpointBasis: BreakpointBasis = 'container';
   /** Opts a pinned `collapseState` (see that accessor's force/auto contract) in to releasing
    *  itself when the layout it was made for is gone: either the measured collapse band changes to
    *  a different one than the pin was created in, or `effectiveOrientation` crosses
@@ -572,22 +542,6 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
   #collapsedPanelsValue: readonly string[] = [];
   /** An explicit empty binding overrides storage. The untouched default does not. */
   #collapsedPanelsAssigned = false;
-
-  /** Normalize reflected values from markup and script, repairing invalid attributes. */
-  #setClosedSet<K extends 'orientation' | 'narrowOrientation' | 'orientationBreakpointBasis' | 'collapse' | 'collapseBreakpointBasis', T extends string>(
-    name: K,
-    attribute: string,
-    converter: LiteralSetConverter<T>,
-    value: unknown,
-  ): void {
-    const next = converter.normalizeReflected(this, attribute, value);
-    const field = `${name}Value` as const;
-    const store = this as unknown as Record<typeof field, T>;
-    const old = store[field];
-    if (old === next) return;
-    store[field] = next;
-    this.requestUpdate(name, old);
-  }
 
   /** Disables pointer and keyboard resizing of all dividers. */
   @property({ type: Boolean, reflect: true }) disabled = false;

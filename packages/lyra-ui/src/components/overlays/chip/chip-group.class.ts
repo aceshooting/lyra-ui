@@ -262,19 +262,9 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
     this.requestUpdate('selection', old);
   }
 
-  private _wrap: LyraChipGroupWrap = 'wrap';
   /** Controls whether chips wrap across lines (`'wrap'`, default) or remain on a single row (`'nowrap'`). */
   @property({ reflect: true, useDefault: true, converter: CHIP_GROUP_WRAP })
-  get wrap(): LyraChipGroupWrap {
-    return this._wrap;
-  }
-  set wrap(next: LyraChipGroupWrap) {
-    const normalized = CHIP_GROUP_WRAP.normalizeReflected(this, 'wrap', next);
-    const old = this._wrap;
-    if (old === normalized) return;
-    this._wrap = normalized;
-    this.requestUpdate('wrap', old);
-  }
+  wrap: LyraChipGroupWrap = 'wrap';
 
   private selectedValues: string[] = [];
   private rawValue: string | readonly string[] | undefined;

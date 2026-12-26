@@ -14,7 +14,7 @@ import {
 } from './icon-library.js';
 import type { IconErrorSinkHandle, IconRemoteHost } from './icon-remote-runtime.js';
 import { styles } from './icon.styles.js';
-import { blankNumberConverter, normalizedOptionalProperty, optionalLiteralSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_iconLoadError, LYRA_DEFAULT_iconSanitizerMissing, LYRA_DEFAULT_iconTooLarge } from '../../../internal/default-strings/utility.generated.js';
@@ -231,14 +231,12 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
    *  direction (inherited `dir` or its own) is right-to-left, and follows later direction changes
    *  live; it composes with `rotate`. Unset by default: no mirroring. Do not combine `rtl` with a
    *  component that already mirrors its own directional glyph part, or the two mirrors cancel. */
-  @property({ reflect: true, converter: ICON_FLIP, noAccessor: true })
-  @normalizedOptionalProperty('flip', ICON_FLIP)
+  @property({ reflect: true, converter: ICON_FLIP })
   flip?: LyraIconFlip;
 
   /** Layout canvas. Unset/`fixed` is 1.25em × 1em; `auto` follows intrinsic width at 1em high;
    *  `square` is 1.25em × 1.25em; `roomy` is 1.5em × 1.5em. */
-  @property({ reflect: true, converter: ICON_CANVAS, noAccessor: true })
-  @normalizedOptionalProperty('canvas', ICON_CANVAS)
+  @property({ reflect: true, converter: ICON_CANVAS })
   canvas?: LyraIconCanvas;
 
   /** Swaps the primary and secondary opacity hooks used by duotone SVGs. */
@@ -246,8 +244,7 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
   swapOpacity = false;
 
   /** Optional built-in motion treatment; all variants honor `prefers-reduced-motion`. */
-  @property({ reflect: true, converter: ICON_ANIMATION, noAccessor: true })
-  @normalizedOptionalProperty('animation', ICON_ANIMATION)
+  @property({ reflect: true, converter: ICON_ANIMATION })
   animation?: LyraIconAnimation;
   @state() private fetchState: IconFetchState = { kind: 'idle' };
   @query('svg') private svgEl?: SVGSVGElement;

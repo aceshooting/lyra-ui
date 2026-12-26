@@ -23,7 +23,6 @@ import {
 } from '../../../internal/converters.js';
 import {
   appearanceConverter,
-  writeOptionalSize,
   optionalSizeConverter,
   type LyraAppearance,
   type LyraSize,
@@ -246,22 +245,9 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
   /** Enables the localized close action. */
   @property({ type: Boolean, reflect: true }) closable = false;
 
-  private _appearance: LyraAppearance = 'filled-outlined';
-
   /** Panel fill treatment. The untiered panel uses its variant's quiet fill and border. */
   @property({ reflect: true, useDefault: true, converter: ALERT_APPEARANCE })
-  get appearance(): LyraAppearance {
-    return this._appearance;
-  }
-  set appearance(next: LyraAppearance) {
-    const normalized = ALERT_APPEARANCE.normalizeReflected(this, 'appearance', next);
-    const old = this._appearance;
-    if (old === normalized) return;
-    this._appearance = normalized;
-    this.requestUpdate('appearance', old);
-  }
-
-  private _size?: LyraSize;
+  appearance: LyraAppearance = 'filled-outlined';
 
   /** Density tier on the library's one size ladder, in either spelling — `2xs`/`xs`/`s`/`m`/`l`/
    *  `xl`, or Web Awesome's and Shoelace's `small`/`medium`/`large`. A Lyra addition on top of the
@@ -275,47 +261,20 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
    *  back to `--lr-space-m` / `--lr-font-size-m`. Unsupported values normalize to
    *  the omitted state and remove the attribute. */
   @property({ reflect: true, converter: optionalSizeConverter })
-  get size(): LyraSize | undefined {
-    return this._size;
-  }
-  set size(next: LyraSize | undefined) {
-    writeOptionalSize(this, this._size, next, value => { this._size = value; });
-  }
-
-  private _countdown: AlertCountdown;
+  size?: LyraSize;
 
   /** Physical direction in which the optional visual countdown empties. Unsupported values
    *  normalize to the omitted default. */
   @property({ reflect: true, converter: ALERT_COUNTDOWN })
-  get countdown(): AlertCountdown {
-    return this._countdown;
-  }
-  set countdown(next: AlertCountdown) {
-    const normalized = ALERT_COUNTDOWN.normalizeReflected(this, 'countdown', next);
-    const old = this._countdown;
-    if (old === normalized) return;
-    this._countdown = normalized;
-    this.requestUpdate('countdown', old);
-  }
+  countdown: AlertCountdown;
 
   /** Milliseconds before automatic dismissal; `Infinity` disables automatic dismissal.
    * Removing the attribute restores persistence. A hidden document pauses the countdown. */
   @property({ converter: blankNumberConverter(Infinity), useDefault: true }) duration: number = Infinity;
 
-  private _variant: AlertVariant = 'brand';
-
   /** Semantic alert tone. Unsupported values normalize to `brand`. */
   @property({ reflect: true, converter: ALERT_VARIANT })
-  get variant(): AlertVariant {
-    return this._variant;
-  }
-  set variant(next: AlertVariant) {
-    const normalized = ALERT_VARIANT.normalizeReflected(this, 'variant', next);
-    const old = this._variant;
-    if (old === normalized) return;
-    this._variant = normalized;
-    this.requestUpdate('variant', old);
-  }
+  variant: AlertVariant = 'brand';
 
   // Seeded from real light DOM before the first render, so an initially-slotted icon never waits
   // for `slotchange` and fallback-only/empty content never reserves an icon column.

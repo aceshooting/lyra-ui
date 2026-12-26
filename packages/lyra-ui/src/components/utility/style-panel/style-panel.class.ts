@@ -417,26 +417,13 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
    */
   @property() axes: string = DEFAULT_STYLE_PANEL_AXES.join(' ');
 
-  private _layout: LyraStylePanelLayout = 'panel';
-
   /**
    * Groups the controls in a compact topbar when set to launcher, in this order: a language picker
    * (omit it with `without-language`), a light/dark toggle, an accent popover and a design dialog
    * for the remaining axes.
    */
   @property({ reflect: true, converter: STYLE_PANEL_LAYOUT })
-  get layout(): LyraStylePanelLayout {
-    return this._layout;
-  }
-  set layout(next: LyraStylePanelLayout) {
-    const normalized = STYLE_PANEL_LAYOUT.normalizeReflected(this, 'layout', next);
-    const old = this._layout;
-    if (old === normalized) return;
-    this._layout = normalized;
-    this.requestUpdate('layout', old);
-  }
-
-  private _modeLauncher: LyraStylePanelModeLauncher = 'toggle';
+  layout: LyraStylePanelLayout = 'panel';
 
   /**
    * How the colour-mode launcher renders in `layout="launcher"`. `'toggle'` (the default) flips
@@ -444,18 +431,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
    * segmented selector so System mode remains reachable even with `axes="accent mode"`.
    */
   @property({ attribute: 'mode-launcher', reflect: true, converter: STYLE_PANEL_MODE_LAUNCHER })
-  get modeLauncher(): LyraStylePanelModeLauncher {
-    return this._modeLauncher;
-  }
-  set modeLauncher(next: LyraStylePanelModeLauncher) {
-    const normalized = STYLE_PANEL_MODE_LAUNCHER.normalizeReflected(this, 'mode-launcher', next);
-    const old = this._modeLauncher;
-    if (old === normalized) return;
-    this._modeLauncher = normalized;
-    this.requestUpdate('modeLauncher', old);
-  }
-
-  private _launcherCollapse: LyraStylePanelLauncherCollapse = 'none';
+  modeLauncher: LyraStylePanelModeLauncher = 'toggle';
 
   /**
    * Collapses the built-in appearance launchers (`mode`, `accent`, and design controls) into a
@@ -463,18 +439,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
    * default) keeps the separate launcher buttons.
    */
   @property({ attribute: 'launcher-collapse', reflect: true, converter: STYLE_PANEL_LAUNCHER_COLLAPSE })
-  get launcherCollapse(): LyraStylePanelLauncherCollapse {
-    return this._launcherCollapse;
-  }
-  set launcherCollapse(next: LyraStylePanelLauncherCollapse) {
-    const normalized = STYLE_PANEL_LAUNCHER_COLLAPSE.normalizeReflected(this, 'launcher-collapse', next);
-    const old = this._launcherCollapse;
-    if (old === normalized) return;
-    this._launcherCollapse = normalized;
-    this.requestUpdate('launcherCollapse', old);
-  }
-
-  private _launcherTrigger: LyraStylePanelLauncherTrigger = 'icon';
+  launcherCollapse: LyraStylePanelLauncherCollapse = 'none';
 
   /**
    * Trigger control rendered for the collapsed design launcher when `launcher-collapse="compact"`.
@@ -482,16 +447,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
    * `'button'` renders a labeled `lr-button` with the palette glyph and visible label.
    */
   @property({ attribute: 'launcher-trigger', reflect: true, converter: STYLE_PANEL_LAUNCHER_TRIGGER })
-  get launcherTrigger(): LyraStylePanelLauncherTrigger {
-    return this._launcherTrigger;
-  }
-  set launcherTrigger(next: LyraStylePanelLauncherTrigger) {
-    const normalized = STYLE_PANEL_LAUNCHER_TRIGGER.normalizeReflected(this, 'launcher-trigger', next);
-    const old = this._launcherTrigger;
-    if (old === normalized) return;
-    this._launcherTrigger = normalized;
-    this.requestUpdate('launcherTrigger', old);
-  }
+  launcherTrigger: LyraStylePanelLauncherTrigger = 'icon';
 
   /**
    * Space-separated order of the launcher topbar items (`language`, `mode`, `accent`, `design`,

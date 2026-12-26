@@ -113,7 +113,6 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
    *  (see the class doc). Takes precedence over `label` when both are set. */
   @property({ attribute: 'label-plural' }) labelPlural = '';
 
-  private _size: LyraSize = 'm';
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the header and list
    * padding/gap, for a panel rendered repeatedly down a message transcript — same convention as
@@ -122,31 +121,14 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
    * use `frame="plain"` to remove card chrome.
    * @default 'm'
    */
-  @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize { return this._size; }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
 
-  private _frame: LyraFrame = 'card';
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps the bordered, filled outer container. `'plain'` removes that outer border, background,
    *  and corner radius so a list nested inside existing message chrome does not double it. Plain
    *  preserves the header/list divider and whichever regular or dense padding applies.
    * @default 'card' */
-  @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame { return this._frame; }
-  set frame(next: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
-    const old = this._frame;
-    if (old === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', old);
-  }
+  @property({ reflect: true, converter: frameConverter }) frame: LyraFrame = 'card';
 
   // The public count tracks slot assignment independently of rendering.
   private slottedCount = 0;

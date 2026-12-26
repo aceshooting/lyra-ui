@@ -203,19 +203,10 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
 
   static override styles = [LyraElement.styles, styles];
 
-  private _placement: LyraDockPanelEdge = 'end';
   /** Which edge of its own container the panel is docked to. `'start'`/`'end'` are logical-inline
    *  (they mirror under RTL); `'top'`/`'bottom'` are block-direction. An unknown, empty or removed
    *  value resolves to `'end'`, and a present attribute is rewritten to that resolved edge. */
-  @property({ reflect: true, converter: DOCK_PANEL_PLACEMENT })
-  get placement(): LyraDockPanelEdge { return this._placement; }
-  set placement(value: LyraDockPanelEdge) {
-    const normalized = DOCK_PANEL_PLACEMENT.normalizeReflected(this, 'placement', value);
-    const old = this._placement;
-    if (old === normalized) return;
-    this._placement = normalized;
-    this.requestUpdate('placement', old);
-  }
+  @property({ reflect: true, converter: DOCK_PANEL_PLACEMENT }) placement: LyraDockPanelEdge = 'end';
 
   private _extent = '280px';
   /** The current docked extent along the resize axis, as a CSS length (e.g. `"320px"`).

@@ -45,7 +45,7 @@ import type {
 import type { LyraPptxViewerEventMap } from '../pptx-viewer/pptx-viewer.class.js';
 import type { LyraNotebookViewerEventMap } from '../notebook-viewer/notebook-viewer.class.js';
 import { styles } from './document-viewer.styles.js';
-import { normalizedOptionalProperty, optionalLiteralSetConverter } from '../../../internal/converters.js';
+import { optionalLiteralSetConverter } from '../../../internal/converters.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
@@ -217,15 +217,13 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
    *  `'width'`, or `'page'`). When set, takes precedence over `payload.file.fit`; when unset,
    *  `payload.file.fit` or the renderer's own default applies. Unsupported values normalize to
    *  unset. */
-  @property({ reflect: true, converter: PDF_FIT_CONVERTER, noAccessor: true })
-  @normalizedOptionalProperty('fit', PDF_FIT_CONVERTER)
+  @property({ reflect: true, converter: PDF_FIT_CONVERTER })
   fit?: LyraPdfViewerFit;
 
   /** Toolbar layout forwarded to `<lr-pdf-viewer>` (`'standard'` or `'compact'`). When set, takes
    *  precedence over `payload.file.toolbar`; when unset, `payload.file.toolbar` or the renderer's
    *  own default applies. Unsupported values normalize to unset. */
-  @property({ reflect: true, converter: PDF_TOOLBAR_CONVERTER, noAccessor: true })
-  @normalizedOptionalProperty('toolbar', PDF_TOOLBAR_CONVERTER)
+  @property({ reflect: true, converter: PDF_TOOLBAR_CONVERTER })
   toolbar?: LyraPdfViewerToolbar;
 
   /** Fills a definite-height container when inline and forwards fill layout to fill-capable

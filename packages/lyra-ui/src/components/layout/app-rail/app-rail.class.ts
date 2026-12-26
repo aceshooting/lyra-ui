@@ -490,16 +490,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   @property({ type: Boolean, reflect: true, noAccessor: true }) open!: boolean;
 
   /** Floating card or edgeless plain inline presentation; unset preserves the flush rail. */
-  @property({ reflect: true, converter: APP_RAIL_FRAME })
-  get frame(): LyraFrame | undefined { return this._frame; }
-  set frame(next: LyraFrame | undefined) {
-    const value = APP_RAIL_FRAME.normalizeReflected(this, 'frame', next);
-    const old = this._frame;
-    if (value === old) return;
-    this._frame = value;
-    this.requestUpdate('frame', old);
-  }
-  private _frame?: LyraFrame;
+  @property({ reflect: true, converter: APP_RAIL_FRAME }) frame?: LyraFrame;
 
   /** Extends trigger/for association to desktop presentations with managed aria-expanded,
    * aria-controls and aria-keyshortcuts. Wire the trigger's click to toggle(). Independent of
@@ -524,15 +515,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
    * job. An unrecognized value, or removing the attribute, normalizes to `'start'`.
    * @default 'start' */
   @property({ reflect: true, useDefault: true, converter: APP_RAIL_PLACEMENT })
-  get placement(): LyraAppRailPlacement { return this._placement; }
-  set placement(next: LyraAppRailPlacement) {
-    const value = APP_RAIL_PLACEMENT.normalizeReflected(this, 'placement', next);
-    const old = this._placement;
-    if (value === old) return;
-    this._placement = value;
-    this.requestUpdate('placement', old);
-  }
-  private _placement: LyraAppRailPlacement = 'start';
+  placement: LyraAppRailPlacement = 'start';
 
   private get placedAtEnd(): boolean {
     return this.placement === 'end';

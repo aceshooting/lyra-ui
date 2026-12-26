@@ -347,8 +347,6 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
   /** CSS length that caps the scrollable body; invalid values are ignored. */
   @property({ attribute: 'max-height' }) maxHeight = '';
 
-  private _scrollMode: DatasetViewerScrollMode = 'self';
-
   /**
    * Which element scrolls when the table overflows. `'self'` preserves contained horizontal
    * scrolling and applies `maxHeight`. `'page'` removes intervening scroll containers while
@@ -357,20 +355,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
    * host.
    */
   @property({ reflect: true, attribute: 'scroll-mode', converter: tableViewerScrollMode })
-  get scrollMode(): DatasetViewerScrollMode {
-    return this._scrollMode;
-  }
-  set scrollMode(next: DatasetViewerScrollMode) {
-    const normalized = tableViewerScrollMode.normalizeReflected(
-      this,
-      'scroll-mode',
-      next
-    );
-    const previous = this._scrollMode;
-    if (previous === normalized) return;
-    this._scrollMode = normalized;
-    this.requestUpdate('scrollMode', previous);
-  }
+  scrollMode: DatasetViewerScrollMode = 'self';
 
   /** Anchor kinds this viewer resolves via `scrollToAnchor()`. */
   override readonly anchorKinds: readonly LyraAnchorKind[] = ['cell-range'];

@@ -208,43 +208,20 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
     this.requestUpdate('variant', old);
   }
 
-  private _appearance?: CalloutAppearance;
-
   /** How much of the active `variant` palette is spent on fill, border, and text. Unset preserves
    *  the established callout treatment; every explicit Web Awesome appearance is reflected and
    *  unsupported values normalize back to the omitted state. */
   @property({ reflect: true, converter: CALLOUT_APPEARANCE })
-  get appearance(): CalloutAppearance | undefined {
-    return this._appearance;
-  }
-  set appearance(next: CalloutAppearance | undefined) {
-    const normalized = CALLOUT_APPEARANCE.normalizeReflected(this, 'appearance', next);
-    const old = this._appearance;
-    if (old === normalized) return;
-    this._appearance = normalized;
-    this.requestUpdate('appearance', old);
-  }
-
-  private _size: CalloutSize = 'm';
+  appearance?: CalloutAppearance;
 
   /** Visual density, on the library's shared ladder. The `m` property default is not reflected,
    *  so an unset nested callout inherits its containing size context. Both Web Awesome spellings
    *  are accepted (`s`/`small`, `m`/`medium`, `l`/`large`); unsupported values normalize to `m`. */
   @property({ reflect: true, useDefault: true, converter: CALLOUT_SIZE })
-  get size(): CalloutSize {
-    return this._size;
-  }
-  set size(next: CalloutSize) {
-    const normalized = CALLOUT_SIZE.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  size: CalloutSize = 'm';
 
   /** Visible heading text, rendered ahead of the `heading` slot content. */
   @property() heading = '';
-  private _headingLevel: LyraHeadingLevel = '3';
 
   /** Semantic level of the visible property/slotted heading. Use `none` for visual-only text;
    *  invalid attributes and untyped writes normalize to reflected level 3. */
@@ -253,20 +230,7 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
     reflect: true,
     converter: CALLOUT_HEADING_LEVEL,
   })
-  get headingLevel(): LyraHeadingLevel {
-    return this._headingLevel;
-  }
-  set headingLevel(next: LyraHeadingLevel) {
-    const normalized = CALLOUT_HEADING_LEVEL.normalizeReflected(
-      this,
-      'heading-level',
-      next
-    );
-    const old = this._headingLevel;
-    if (old === normalized) return;
-    this._headingLevel = normalized;
-    this.requestUpdate('headingLevel', old);
-  }
+  headingLevel: LyraHeadingLevel = '3';
   /** Shows a close button that sets `open` to `false`. Reflects to the `closable` attribute. */
   @property({ type: Boolean, reflect: true }) closable = false;
   /** Uses the lightweight inline treatment without border, background or panel padding. Reflects to the `inline` attribute. */

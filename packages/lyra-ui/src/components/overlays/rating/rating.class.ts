@@ -300,24 +300,13 @@ export class LyraRating extends FormAssociated(LyraRatingBase, ratingFormValueAd
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
   /** Clear the value by clicking the selected value again or pressing Delete or Backspace. */
   @property({ type: Boolean }) clearable = false;
-  private _size: LyraRatingSize = 'm';
   /** Visual density; changes the private fallback behind `--lr-rating-size`. An inherited or
    * direct public value wins. Valid upstream long-form sizes remain observable verbatim rather
    * than being reflected back as a different token; unsupported values normalize to `'m'`.
    * @default 'm' */
-  @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraRatingSize {
-    return this._size;
-  }
-  set size(next: LyraRatingSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  @property({ reflect: true, converter: requiredSizeConverter }) size: LyraRatingSize = 'm';
   private get effectiveSize(): LyraSizeStep {
-    return normalizeSize(this._size);
+    return normalizeSize(this.size);
   }
   /** Renders a consumer-supplied decorative symbol per position instead of the built-in star.
    * Its output cannot become a second focus or pointer target; interact with the rating control

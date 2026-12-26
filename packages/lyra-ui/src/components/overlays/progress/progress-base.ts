@@ -33,21 +33,10 @@ export abstract class LyraProgressBase extends LyraElement {
   @property({ converter: blankNumberConverter(100) }) max = 100;
   /** Shows an indeterminate busy state instead of a measured value. Reflects to the `indeterminate` attribute. */
   @property({ type: Boolean, reflect: true }) indeterminate = false;
-  private _variant: LyraProgressVariant = 'brand';
-
   /** Semantic palette, read from the library's shared semantic-tone vocabulary. Recolors the
    *  indicator via the variant's loud fill from the shared semantic grid. */
   @property({ reflect: true, converter: PROGRESS_VARIANT })
-  get variant(): LyraProgressVariant {
-    return this._variant;
-  }
-  set variant(next: LyraProgressVariant) {
-    const normalized = PROGRESS_VARIANT.normalizeReflected(this, 'variant', next);
-    const old = this._variant;
-    if (old === normalized) return;
-    this._variant = normalized;
-    this.requestUpdate('variant', old);
-  }
+  variant: LyraProgressVariant = 'brand';
   /** Shows the locale-formatted percentage while determinate: in the label row on the bar, as the
    *  default slot's fallback content on the ring. */
   @property({ type: Boolean, attribute: 'with-value' }) withValue = false;
