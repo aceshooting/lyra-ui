@@ -1,5 +1,5 @@
 import type { ReactiveElement } from 'lit';
-import { warnDeprecatedUsage } from './dev-mode-attribute-warning.js';
+import { DEV_DIAGNOSTICS, warnDeprecatedUsage } from './dev-mode-attribute-warning.js';
 import { registerDeprecatedAliasSupport } from './lyra-element.js';
 import type { LyraAliasMapping, LyraDeprecatedAliases } from './deprecated-alias-types.js';
 
@@ -11,22 +11,30 @@ interface AliasLink {
   readonly deprecated: boolean;
 }
 
+interface PendingInitWarning {
+  readonly canonical: string;
+  readonly replacement: string;
+}
+
 type AliasHost = ReactiveElement & Record<string, unknown>;
 type AliasConstructor = typeof ReactiveElement & { deprecatedAliases?: LyraDeprecatedAliases };
 
 const linkCache = new WeakMap<object, Map<string, AliasLink[]>>();
 const syncing = new WeakSet<object>();
+const pendingInitWarnings = new WeakMap<object, Map<string, PendingInitWarning>>();
 
 /** Install alias synchronization only in bundles containing a class with a deprecated alias table. */
 export function installDeprecatedAliases(): void {
   registerDeprecatedAliasSupport(
-    (host, name, oldValue) => syncDeprecatedAlias(host as unknown as AliasHost, name, oldValue),
-    (host, attribute) => {
-      const alias = deprecatedAliasForAttribute(host, attribute);
-      if (!alias) return undefined;
-      const before = (host as unknown as AliasHost)[alias];
-      return () => warnAuthoredAliasAttribute(host, alias, before);
-    },
+    (host, name, oldValue, constructed) =>
+      syncDeprecatedAlias(host as unknown as AliasHost, name, oldValue, constructed),
+    DEV_DIAGNOSTICS
+      ? (host, attribute, value, reflecting) =>
+          warnAuthoredAliasAttribute(host, attribute, value, reflecting)
+      : undefined,
+    DEV_DIAGNOSTICS
+      ? (host) => flushPendingInitWarnings(host as unknown as AliasHost)
+      : undefined,
   );
 }
 
@@ -60,12 +68,27 @@ function attributeName(ctor: AliasConstructor, property: string): string {
   return typeof attribute === 'string' ? attribute : attribute === false ? property : property.toLowerCase();
 }
 
+function flushPendingInitWarnings(host: AliasHost): void {
+  const pending = pendingInitWarnings.get(host);
+  if (!pending) return;
+  pendingInitWarnings.delete(host);
+  for (const [alias, info] of pending) {
+    warnDeprecatedUsage(host, 'property', alias, info.replacement);
+  }
+}
+
 /**
  * Keeps a written alias or canonical property in step with its partners. Called from
- * `LyraElement.requestUpdate()` for every changed reactive property. A field initializer (old
- * value `undefined` before the first update) or a write made by this sync never warns.
+ * `LyraElement.requestUpdate()` for every changed reactive property. Field initializers during
+ * construction and writes made by this sync never warn; post-construction writes (including
+ * pre-update writes to `undefined`-default aliases) warn in dev builds.
  */
-function syncDeprecatedAlias(host: AliasHost, name: PropertyKey | undefined, oldValue: unknown): void {
+function syncDeprecatedAlias(
+  host: AliasHost,
+  name: PropertyKey | undefined,
+  oldValue: unknown,
+  constructed: boolean,
+): void {
   if (typeof name !== 'string') return;
   const ctor = host.constructor as AliasConstructor;
   // Nearly every class declares no aliases: test that before touching the shared WeakSet.
@@ -74,7 +97,21 @@ function syncDeprecatedAlias(host: AliasHost, name: PropertyKey | undefined, old
   const own = links.get(name);
   if (!own) return;
   const value = host[name];
-  if (Object.is(value, oldValue)) return;
+  if (Object.is(value, oldValue)) {
+    // When a deprecated alias field initializer ran before its canonical partner's own initializer
+    // inside the constructor, the canonical initializer arrives here with `Object.is(value, oldValue)`.
+    // Clear the tentative warning for that alias because both sides were class defaults.
+    if (DEV_DIAGNOSTICS && !constructed) {
+      const pending = pendingInitWarnings.get(host);
+      if (pending) {
+        for (const [alias, info] of pending) {
+          if (info.canonical === name) pending.delete(alias);
+        }
+        if (pending.size === 0) pendingInitWarnings.delete(host);
+      }
+    }
+    return;
+  }
   const assign = (property: string, next: unknown): void => {
     if (!Object.is(host[property], next)) host[property] = next;
   };
@@ -85,10 +122,22 @@ function syncDeprecatedAlias(host: AliasHost, name: PropertyKey | undefined, old
         assign(link.partner, link.map ? link.map(value) : value);
         continue;
       }
-      if (!(oldValue === undefined && !host.hasUpdated)) {
-        warnDeprecatedUsage(host, 'property', name, attributeName(ctor, link.partner));
+      const nextCanonical = link.map ? link.map(value) : value;
+      const changedCanonical = !Object.is(host[link.partner], nextCanonical);
+      if (DEV_DIAGNOSTICS) {
+        const replacement = attributeName(ctor, link.partner);
+        if (constructed || oldValue !== undefined) {
+          warnDeprecatedUsage(host, 'property', name, replacement);
+        } else if (changedCanonical) {
+          // Detached synchronous write right after construction vs alias-before-canonical
+          // field initializer: warn once construction settles unless the canonical initializer
+          // confirms the same default value.
+          let pending = pendingInitWarnings.get(host);
+          if (!pending) pendingInitWarnings.set(host, (pending = new Map()));
+          pending.set(name, { canonical: link.partner, replacement });
+        }
       }
-      assign(link.partner, link.map ? link.map(value) : value);
+      assign(link.partner, nextCanonical);
       // The canonical property's other aliases follow it.
       const canonical = host[link.partner];
       for (const sibling of links.get(link.partner) ?? []) {
@@ -111,13 +160,19 @@ function deprecatedAliasForAttribute(host: ReactiveElement, attribute: string): 
 }
 
 /**
- * Warns when an authored attribute changed a deprecated alias property. Covers the one case the
- * write path cannot tell from a field initializer: an alias whose default is `undefined`, written
- * by markup before the first update. Reflection never changes the property, so it never warns.
+ * Warns in dev builds whenever an authored attribute targets a deprecated alias outside Lit's
+ * reflection pass, including attributes whose value matches the property's default (e.g.
+ * `<lr-sheet show-handle>`). Reflection runs inside `update()` and never warns.
  */
-function warnAuthoredAliasAttribute(host: ReactiveElement, alias: string, before: unknown): void {
-  const record = host as AliasHost;
-  if (Object.is(before, record[alias])) return;
+function warnAuthoredAliasAttribute(
+  host: ReactiveElement,
+  attribute: string,
+  value: string | null,
+  reflecting: boolean,
+): void {
+  if (reflecting || value === null) return;
+  const alias = deprecatedAliasForAttribute(host, attribute);
+  if (!alias) return;
   const ctor = host.constructor as AliasConstructor;
   const canonical = linksFor(ctor).get(alias)?.find((link) => link.deprecated)?.partner;
   if (canonical) warnDeprecatedUsage(host, 'property', alias, attributeName(ctor, canonical));

@@ -153,10 +153,16 @@ function addManifestElements(manifest, elements, ownerPackage) {
         entry = {
           tag,
           ownerPackage,
+          importHint: null,
           attributes: new Set(),
           properties: new Set(),
           deprecated: null,
           deprecatedAttributes: new Map(),
+          deprecatedProperties: new Map(),
+          deprecatedEvents: new Map(),
+          deprecatedSlots: new Map(),
+          deprecatedCssParts: new Map(),
+          deprecatedCssProperties: new Map(),
         };
         elements.set(tag, entry);
       }
@@ -172,23 +178,138 @@ function addManifestElements(manifest, elements, ownerPackage) {
           entry.properties.add(attribute.fieldName.toLowerCase());
         }
         if (attribute.deprecated) {
-          entry.deprecatedAttributes.set(
-            lower,
-            typeof attribute.deprecated === 'string' ? attribute.deprecated : 'Deprecated attribute.',
-          );
+          const detail = typeof attribute.deprecated === 'string' ? attribute.deprecated : 'Deprecated attribute.';
+          entry.deprecatedAttributes.set(lower, detail);
+          if (typeof attribute.fieldName === 'string' && !entry.deprecatedProperties.has(attribute.fieldName)) {
+            entry.deprecatedProperties.set(attribute.fieldName, detail);
+          }
         }
       }
       for (const member of declaration.members ?? []) {
         if (member.kind === 'field' && typeof member.name === 'string' && member.privacy !== 'private' && member.privacy !== 'protected') {
           entry.properties.add(member.name);
           entry.properties.add(member.name.toLowerCase());
+          if (member.deprecated) {
+            entry.deprecatedProperties.set(
+              member.name,
+              typeof member.deprecated === 'string' ? member.deprecated : 'Deprecated property.',
+            );
+          }
+        }
+      }
+      for (const event of declaration.events ?? []) {
+        if (typeof event.name === 'string' && event.deprecated) {
+          entry.deprecatedEvents.set(
+            event.name.toLowerCase(),
+            typeof event.deprecated === 'string' ? event.deprecated : 'Deprecated event.',
+          );
+        }
+      }
+      for (const slot of declaration.slots ?? []) {
+        if (typeof slot.name === 'string' && slot.deprecated) {
+          entry.deprecatedSlots.set(
+            slot.name,
+            typeof slot.deprecated === 'string' ? slot.deprecated : 'Deprecated slot.',
+          );
+        }
+      }
+      for (const part of declaration.cssParts ?? []) {
+        if (typeof part.name === 'string' && part.deprecated) {
+          entry.deprecatedCssParts.set(
+            part.name,
+            typeof part.deprecated === 'string' ? part.deprecated : 'Deprecated CSS part.',
+          );
+        }
+      }
+      for (const cssProp of declaration.cssProperties ?? []) {
+        if (typeof cssProp.name === 'string' && cssProp.deprecated) {
+          entry.deprecatedCssProperties.set(
+            cssProp.name,
+            typeof cssProp.deprecated === 'string' ? cssProp.deprecated : 'Deprecated CSS custom property.',
+          );
         }
       }
     }
   }
 }
 
-function addCompanionManifests(elements, cwd) {
+const KNOWN_COMPANION_REGISTRATIONS = {
+  '@aceshooting/lyra-docs/docx/editor': ['lr-docx-editor'],
+  '@aceshooting/lyra-docs/xlsx/editor': ['lr-xlsx-editor'],
+  '@aceshooting/lyra-gen/gen-view.js': ['lr-gen-view'],
+  '@aceshooting/lyra-gen/devtools.js': ['lr-gen-devtools'],
+  '@aceshooting/lyra-gen/dashboard-binding.js': ['lr-gen-view', 'lr-dashboard-grid'],
+  '@aceshooting/lyra-live/live-chat.js': ['lr-live-chat', 'lr-chat-composer', 'lr-chat-viewport'],
+};
+
+const KNOWN_COMPANION_HINTS = {
+  'lr-docx-editor': '@aceshooting/lyra-docs/docx/editor',
+  'lr-xlsx-editor': '@aceshooting/lyra-docs/xlsx/editor',
+  'lr-gen-view': '@aceshooting/lyra-gen/gen-view.js',
+  'lr-gen-devtools': '@aceshooting/lyra-gen/devtools.js',
+  'lr-live-chat': '@aceshooting/lyra-live/live-chat.js',
+};
+
+function exportTargetPath(target) {
+  if (typeof target === 'string') return target;
+  if (target && typeof target === 'object') {
+    if (typeof target.default === 'string') return target.default;
+    if (typeof target.import === 'string') return target.import;
+  }
+  return null;
+}
+
+function normalizeDistPath(modPath) {
+  const clean = String(modPath ?? '').replace(/^\//u, '').replace(/^\.\//u, '');
+  const dist = clean.startsWith('src/') ? `dist/${clean.slice(4)}` : clean;
+  return `./${dist.replace(/\.tsx?$/u, '.js')}`;
+}
+
+function addCompanionRegistrations(pkgName, pkgMeta, manifest, elements, companionSpecifierRegisters) {
+  const targetToSpecifiers = new Map();
+  for (const [subpath, target] of Object.entries(pkgMeta?.exports ?? {})) {
+    const resolvedTarget = exportTargetPath(target);
+    if (!resolvedTarget) continue;
+    const normalizedTarget = resolvedTarget.startsWith('./') ? resolvedTarget : `./${resolvedTarget}`;
+    const fullSpecifier = subpath === '.' ? pkgName : `${pkgName}/${subpath.replace(/^\.\//u, '')}`;
+    let list = targetToSpecifiers.get(normalizedTarget);
+    if (!list) targetToSpecifiers.set(normalizedTarget, (list = []));
+    list.push(fullSpecifier);
+  }
+  const addMapping = (specifier, tag) => {
+    let tags = companionSpecifierRegisters.get(specifier);
+    if (!tags) companionSpecifierRegisters.set(specifier, (tags = new Set()));
+    tags.add(tag);
+  };
+  for (const mod of manifest?.modules ?? []) {
+    const definitions = (mod.exports ?? []).filter(
+      (exp) => exp.kind === 'custom-element-definition' && typeof exp.name === 'string' && exp.name.startsWith('lr-'),
+    );
+    if (definitions.length === 0) continue;
+    const distPath = normalizeDistPath(mod.path);
+    const specifiers = targetToSpecifiers.get(distPath) ?? [];
+    for (const def of definitions) {
+      const tag = def.name.toLowerCase();
+      for (const specifier of specifiers) addMapping(specifier, tag);
+      const entry = elements.get(tag);
+      if (entry && !entry.importHint && specifiers.length > 0) {
+        entry.importHint = `import '${specifiers[0]}';`;
+      }
+    }
+  }
+  for (const [specifier, tags] of Object.entries(KNOWN_COMPANION_REGISTRATIONS)) {
+    if (!specifier.startsWith(`${pkgName}/`)) continue;
+    for (const tag of tags) addMapping(specifier, tag);
+  }
+  for (const [tag, specifier] of Object.entries(KNOWN_COMPANION_HINTS)) {
+    const entry = elements.get(tag);
+    if (entry && entry.ownerPackage === pkgName && !entry.importHint) {
+      entry.importHint = `import '${specifier}';`;
+    }
+  }
+}
+
+function addCompanionManifests(elements, cwd, companionSpecifierRegisters) {
   const resolvers = [createRequire(join(cwd, 'package.json')), createRequire(import.meta.url)];
   for (const name of COMPANIONS) {
     for (const req of resolvers) {
@@ -201,26 +322,61 @@ function addCompanionManifests(elements, cwd) {
       const metadata = readJsonIfExists(packageFile);
       if (typeof metadata?.customElements === 'string') {
         const manifest = readJsonIfExists(join(dirname(packageFile), metadata.customElements));
-        if (manifest) addManifestElements(manifest, elements, name);
+        if (manifest) {
+          addManifestElements(manifest, elements, name);
+          addCompanionRegistrations(name, metadata, manifest, elements, companionSpecifierRegisters);
+        }
       }
       break;
     }
   }
 }
 
-function addMetadataDeprecations(metadata, elements) {
+function formatReplacement(replacement) {
+  if (typeof replacement === 'string') return replacement.trim();
+  if (replacement && typeof replacement === 'object') {
+    const usage = typeof replacement.usage === 'string' ? replacement.usage.trim() : '';
+    const name = typeof replacement.name === 'string' ? replacement.name.trim() : '';
+    return usage || name;
+  }
+  return '';
+}
+
+function addMetadataDeprecations(metadata, elements, { override = false } = {}) {
+  const put = (map, key, detail) => {
+    if (override || !map.has(key)) map.set(key, detail);
+  };
   for (const record of metadata?.deprecations ?? []) {
     if (!record || typeof record.tag !== 'string') continue;
     const entry = elements.get(record.tag.toLowerCase());
     if (!entry) continue;
-    const detail = [
-      record.description || `Deprecated ${record.kind ?? 'member'}.`,
-      record.replacement ? `Use ${record.replacement} instead.` : '',
-    ].filter(Boolean).join(' ');
-    if (record.kind === 'tag') {
-      entry.deprecated = detail;
-    } else if (record.kind === 'attribute' && typeof record.name === 'string') {
-      entry.deprecatedAttributes.set(record.name.toLowerCase(), detail);
+    const summary =
+      (typeof record.description === 'string' && record.description.trim()) ||
+      (typeof record.rationale === 'string' && record.rationale.trim()) ||
+      `Deprecated ${record.kind ?? 'member'}.`;
+    const replacementText = formatReplacement(record.replacement);
+    const detail = [summary, replacementText ? `Use ${replacementText} instead.` : ''].filter(Boolean).join(' ');
+    const kind = record.kind;
+    if (kind === 'component' || kind === 'tag') {
+      if (override || !entry.deprecated) entry.deprecated = detail;
+    } else if (kind === 'attribute' && typeof record.name === 'string') {
+      put(entry.deprecatedAttributes, record.name.toLowerCase(), detail);
+      if (typeof record.property === 'string' && record.property) {
+        put(entry.deprecatedProperties, record.property, detail);
+      }
+    } else if (kind === 'property' && typeof record.name === 'string') {
+      put(entry.deprecatedProperties, record.name, detail);
+      if (typeof record.attribute === 'string' && record.attribute) {
+        put(entry.deprecatedAttributes, record.attribute.toLowerCase(), detail);
+      }
+    } else if (kind === 'event' && typeof record.name === 'string') {
+      put(entry.deprecatedEvents, record.name.toLowerCase(), detail);
+    } else if (kind === 'slot' && typeof record.name === 'string') {
+      put(entry.deprecatedSlots, record.name, detail);
+    } else if ((kind === 'part' || kind === 'csspart') && typeof record.name === 'string') {
+      put(entry.deprecatedCssParts, record.name, detail);
+    } else if ((kind === 'css-property' || kind === 'cssproperty') && typeof record.name === 'string') {
+      put(entry.deprecatedCssProperties, record.name, detail);
     }
   }
 }
@@ -298,12 +454,13 @@ function loadUsageCatalog({ packageRoot = resolveLyraPackageRoot(), cwd = proces
     throw new Error(`Could not load custom-elements manifest from ${packageRoot}`);
   }
   const elements = new Map();
+  const companionSpecifierRegisters = new Map();
   addManifestElements(manifest, elements, '@aceshooting/lyra-ui');
-  addCompanionManifests(elements, cwd);
+  addCompanionManifests(elements, cwd, companionSpecifierRegisters);
 
   const metadataFile = metadataPath ?? join(packageRoot, 'scripts', 'fixtures', 'component-metadata.json');
   const metadata = readJsonIfExists(metadataFile);
-  if (metadata) addMetadataDeprecations(metadata, elements);
+  if (metadata) addMetadataDeprecations(metadata, elements, { override: Boolean(metadataPath) });
 
   const registrations = readJsonIfExists(join(packageRoot, 'registrations.json'));
   const specifierRegisters = new Map();
@@ -334,6 +491,7 @@ function loadUsageCatalog({ packageRoot = resolveLyraPackageRoot(), cwd = proces
     elements,
     tagNames: [...elements.keys()].sort(),
     specifierRegisters,
+    companionSpecifierRegisters,
     tagPeers,
   };
 }
@@ -355,67 +513,190 @@ function buildLineIndex(text) {
   };
 }
 
-/**
- * Replaces comments with spaces while preserving line breaks and UTF-16 offsets so line/column
- * diagnostics match the original file. Leaves template/string markup intact so HTML inside Lit
- * templates and strings is still scanned.
- */
-function blankCommentsPreservingMarkup(text, file) {
-  const blank = (segment) => segment.replace(/[^\r\n]/g, ' ');
-  const ext = extname(file).toLowerCase();
-  const isScript = ext === '.ts' || ext === '.tsx' || ext === '.js' || ext === '.jsx';
-  if (!isScript) {
-    return text.replace(/<!--(?:-?>|[\s\S]*?(?:--!?>|$))/g, blank);
+function findHtmlCommentEnd(text, start, limit) {
+  if (text.startsWith('>', start + 4)) return Math.min(limit, start + 5);
+  if (text.startsWith('->', start + 4)) return Math.min(limit, start + 6);
+  const closeMatch = /--!?>/gu;
+  closeMatch.lastIndex = start + 4;
+  const found = closeMatch.exec(text);
+  return found && closeMatch.lastIndex <= limit ? closeMatch.lastIndex : limit;
+}
+
+function blankRange(out, start, end) {
+  for (let k = start; k < end; k++) {
+    if (out[k] !== '\r' && out[k] !== '\n') out[k] = ' ';
   }
-  // In JS/TS/JSX files, strip line comments (ignoring URL schemes like https://), block comments,
-  // and HTML comments without blanking template or string bodies.
-  const out = [...text];
-  let i = 0;
-  const len = text.length;
-  const blankRange = (start, end) => {
-    for (let k = start; k < end; k++) {
-      if (out[k] !== '\r' && out[k] !== '\n') out[k] = ' ';
-    }
-  };
-  while (i < len) {
+}
+
+/**
+ * Strips JS/TS line and block comments inside `[start, limit)` without blanking `//` or `/*`
+ * inside string or template-literal text chunks (so Lit markup containing protocol-relative URLs
+ * or unquoted `//` stays intact). Still blanks HTML `<!-- ... -->` comments inside template text
+ * and recursively strips JS comments inside `${ ... }` interpolations.
+ */
+function blankJsComments(text, out, start, limit, stopAtClosingBrace = false) {
+  let i = start;
+  let braceDepth = 0;
+  while (i < limit) {
     const ch = text[i];
     const next = text[i + 1];
-    if (ch === '/' && next === '/' && !(i >= 2 && text[i - 1] === ':' && /\w/.test(text[i - 2]))) {
-      const start = i;
-      while (i < len && text[i] !== '\n' && text[i] !== '\r') i++;
-      blankRange(start, i);
+    if (stopAtClosingBrace) {
+      if (ch === '{') {
+        braceDepth++;
+        i++;
+        continue;
+      }
+      if (ch === '}') {
+        if (braceDepth === 0) return i + 1;
+        braceDepth--;
+        i++;
+        continue;
+      }
+    }
+    if (ch === '/' && next === '/' && !(i >= 2 && text[i - 1] === ':' && /\w/u.test(text[i - 2]))) {
+      const commentStart = i;
+      while (i < limit && text[i] !== '\n' && text[i] !== '\r') i++;
+      blankRange(out, commentStart, i);
       continue;
     }
     if (ch === '/' && next === '*') {
-      const start = i;
+      const commentStart = i;
       const close = text.indexOf('*/', i + 2);
-      i = close === -1 ? len : close + 2;
-      blankRange(start, i);
+      i = close === -1 || close + 2 > limit ? limit : close + 2;
+      blankRange(out, commentStart, i);
       continue;
     }
     if (ch === '<' && text.startsWith('<!--', i)) {
-      const start = i;
-      let end = len;
-      if (text.startsWith('>', i + 4)) end = i + 5;
-      else if (text.startsWith('->', i + 4)) end = i + 6;
-      else {
-        const closeMatch = /--!?>/g;
-        closeMatch.lastIndex = i + 4;
-        const found = closeMatch.exec(text);
-        if (found) end = closeMatch.lastIndex;
-      }
+      const end = findHtmlCommentEnd(text, i, limit);
+      blankRange(out, i, end);
       i = end;
-      blankRange(start, end);
       continue;
     }
     if (ch === "'" || ch === '"') {
       const quote = ch;
       i++;
-      while (i < len) {
-        if (text[i] === '\\') { i += 2; continue; }
-        if (text[i] === quote || text[i] === '\n') { i++; break; }
+      while (i < limit) {
+        if (text[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (text[i] === '<' && text.startsWith('<!--', i)) {
+          const end = findHtmlCommentEnd(text, i, limit);
+          const quoteInside = text.indexOf(quote, i + 4);
+          if (quoteInside === -1 || quoteInside >= end) {
+            blankRange(out, i, end);
+            i = end;
+            continue;
+          }
+        }
+        if (text[i] === quote || text[i] === '\n') {
+          i++;
+          break;
+        }
         i++;
       }
+      continue;
+    }
+    if (ch === '`') {
+      i++;
+      while (i < limit) {
+        if (text[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (text[i] === '`') {
+          i++;
+          break;
+        }
+        if (text[i] === '$' && text[i + 1] === '{') {
+          i = blankJsComments(text, out, i + 2, limit, true);
+          continue;
+        }
+        if (text[i] === '<' && text.startsWith('<!--', i)) {
+          const end = findHtmlCommentEnd(text, i, limit);
+          const tickInside = text.indexOf('`', i + 4);
+          if (tickInside === -1 || tickInside >= end) {
+            blankRange(out, i, end);
+            i = end;
+            continue;
+          }
+        }
+        i++;
+      }
+      continue;
+    }
+    i++;
+  }
+  return i;
+}
+
+const NON_JS_SCRIPT_TYPES = new Set([
+  'application/json',
+  'application/ld+json',
+  'importmap',
+  'speculationrules',
+  'text/plain',
+  'text/html',
+]);
+
+function isJsScriptOpeningTag(openTag) {
+  const typeMatch = /\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/iu.exec(openTag);
+  if (!typeMatch) return true;
+  const rawType = (typeMatch[1] ?? typeMatch[2] ?? typeMatch[3] ?? '').trim().toLowerCase();
+  if (!rawType) return true;
+  return !NON_JS_SCRIPT_TYPES.has(rawType);
+}
+
+/**
+ * Replaces comments with spaces while preserving line breaks and UTF-16 offsets so line/column
+ * diagnostics match the original file. Leaves template/string markup intact so HTML inside Lit
+ * templates and strings is still scanned, and strips JS/TS comments inside `<script>` blocks
+ * (and Astro frontmatter) of HTML/Vue/Svelte/Astro files.
+ */
+function blankCommentsPreservingMarkup(text, file) {
+  const ext = extname(file).toLowerCase();
+  const isScript = ext === '.ts' || ext === '.tsx' || ext === '.js' || ext === '.jsx';
+  const out = [...text];
+  const len = text.length;
+  if (isScript) {
+    blankJsComments(text, out, 0, len, false);
+    return out.join('');
+  }
+  let i = 0;
+  // Astro frontmatter (`--- ... ---` at top of file) contains JS/TS code.
+  if (ext === '.astro') {
+    const frontmatterMatch = /^(?:\uFEFF)?---[ \t]*\r?\n([\s\S]*?)\r?\n---(?=[ \t]*(?:\r?\n|$))/u.exec(text);
+    if (frontmatterMatch) {
+      const bodyStart = text.indexOf('\n', 3) + 1;
+      const bodyEnd = bodyStart + frontmatterMatch[1].length;
+      blankJsComments(text, out, bodyStart, bodyEnd, false);
+      i = frontmatterMatch[0].length;
+    }
+  }
+  while (i < len) {
+    if (text[i] === '<' && text.startsWith('<!--', i)) {
+      const end = findHtmlCommentEnd(text, i, len);
+      blankRange(out, i, end);
+      i = end;
+      continue;
+    }
+    if (text[i] === '<' && /^<script(?=[\s/>])/iu.test(text.slice(i, i + 8))) {
+      const tagEnd = text.indexOf('>', i + 7);
+      if (tagEnd === -1) break;
+      const openTag = text.slice(i, tagEnd + 1);
+      if (openTag.endsWith('/>')) {
+        i = tagEnd + 1;
+        continue;
+      }
+      const closeRe = /<\/script\s*>/giu;
+      closeRe.lastIndex = tagEnd + 1;
+      const closeMatch = closeRe.exec(text);
+      const bodyStart = tagEnd + 1;
+      const bodyEnd = closeMatch ? closeMatch.index : len;
+      if (isJsScriptOpeningTag(openTag)) {
+        blankJsComments(text, out, bodyStart, bodyEnd, false);
+      }
+      i = closeMatch ? closeRe.lastIndex : len;
       continue;
     }
     i++;
@@ -576,7 +857,18 @@ function isFrameworkOrGlobalAttribute(rawName, isJsx) {
   const lower = rawName.toLowerCase();
   if (GLOBAL_HTML_ATTRIBUTES.has(lower)) return true;
   if (lower.startsWith('aria-') || lower.startsWith('data-')) return true;
-  if (lower.startsWith('v-') || lower.startsWith('x-') || lower.startsWith('hx-') || lower.startsWith('ng-')) return true;
+  if (
+    lower === 'defer-hydration' ||
+    lower.startsWith('hydrate-internals-') ||
+    lower.startsWith('_ngcontent-') ||
+    lower.startsWith('_nghost-') ||
+    lower.startsWith('v-') ||
+    lower.startsWith('x-') ||
+    lower.startsWith('hx-') ||
+    lower.startsWith('ng-')
+  ) {
+    return true;
+  }
   if (/^on[a-z]+$/u.test(lower)) return true;
   if (isJsx) {
     if (JSX_BUILTIN_ATTRIBUTES.has(lower)) return true;
@@ -585,11 +877,48 @@ function isFrameworkOrGlobalAttribute(rawName, isJsx) {
   return false;
 }
 
+function isTypeOnlyNamedClause(clause) {
+  const trimmed = clause.trim();
+  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return false;
+  const inner = trimmed.slice(1, -1).trim();
+  // `import {} from '...'` has runtime side effects; only non-empty lists of `type X` are erased.
+  if (!inner) return false;
+  const entries = inner.split(',').map((item) => item.trim()).filter(Boolean);
+  return entries.length > 0 && entries.every((item) => /^type\s+/u.test(item));
+}
+
+function extractRuntimeModuleSpecifiers(content) {
+  const specifiers = [];
+  // 1. Static side-effect imports: `import 'spec'`
+  for (const match of content.matchAll(/\bimport\s*(['"])([^'"]+)\1/gu)) {
+    specifiers.push(match[2]);
+  }
+  // 2. Static `import ... from 'spec'` / `export ... from 'spec'` (skipping type-only forms)
+  const staticFromRe = /\b(?:import|export)\s+(type\b\s*(?![\s,]*from\b))?([^;]*?)\bfrom\s*(['"])([^'"]+)\3/gu;
+  for (const match of content.matchAll(staticFromRe)) {
+    const [, typeKeyword, clause, , specifier] = match;
+    if (typeKeyword) continue;
+    if (isTypeOnlyNamedClause(clause)) continue;
+    specifiers.push(specifier);
+  }
+  // 3. Dynamic `import('spec')` (skipping TS type-position `import('spec').SomeType`)
+  for (const match of content.matchAll(/\bimport\s*\(\s*(['"])([^'"]+)\1\s*\)/gu)) {
+    const after = content.slice(match.index + match[0].length);
+    const propAccess = /^\s*\.\s*([A-Za-z_$][\w$]*)/u.exec(after);
+    if (propAccess && !['then', 'catch', 'finally'].includes(propAccess[1])) continue;
+    specifiers.push(match[2]);
+  }
+  // 4. CommonJS `require('spec')`
+  for (const match of content.matchAll(/\brequire\s*\(\s*(['"])([^'"]+)\1\s*\)/gu)) {
+    specifiers.push(match[2]);
+  }
+  return specifiers;
+}
+
 function collectRegisteredTagsFromSource(text, file, catalog) {
   const content = blankCommentsPreservingMarkup(text, file);
   const covered = new Set();
   let coversAll = false;
-  const coveredPackages = new Set();
 
   const handleSpecifier = (specifier) => {
     if (/^@aceshooting\/lyra-ui\/(?:all|autoloader|autoloader-cdn)(?:\.js)?$/u.test(specifier)) {
@@ -612,22 +941,21 @@ function collectRegisteredTagsFromSource(text, file, catalog) {
       }
       return;
     }
-    for (const companion of COMPANIONS) {
-      if (specifier === companion || specifier.startsWith(`${companion}/`)) {
-        coveredPackages.add(companion);
-      }
+    const companionRegistered = catalog.companionSpecifierRegisters.get(specifier);
+    if (companionRegistered) {
+      for (const tag of companionRegistered) covered.add(tag);
     }
   };
 
-  for (const match of content.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)(['"])([^'"]+)\1/gu)) {
-    handleSpecifier(match[2]);
+  for (const specifier of extractRuntimeModuleSpecifiers(content)) {
+    handleSpecifier(specifier);
   }
   for (const match of content.matchAll(/<script\b[^>]*\bsrc\s*=\s*(['"])([^'"]+)\1/giu)) {
     if (/lyra-ui|lyra-cdn|autoloader/iu.test(match[2])) coversAll = true;
   }
   if (/\bstartLyraAutoloader\s*\(/u.test(content)) coversAll = true;
 
-  return { covered, coversAll, coveredPackages };
+  return { covered, coversAll };
 }
 
 function findNearestPackageJson(startDir) {
@@ -671,7 +999,6 @@ export function checkUsage(targets, options = {}) {
   const findings = [];
   const firstTagOccurrence = new Map();
   const registeredTags = new Set();
-  const registeredPackages = new Set();
   let hasGlobalRegistration = false;
 
   for (const file of files) {
@@ -684,7 +1011,6 @@ export function checkUsage(targets, options = {}) {
       const imports = collectRegisteredTagsFromSource(text, file, catalog);
       if (imports.coversAll) hasGlobalRegistration = true;
       for (const tag of imports.covered) registeredTags.add(tag);
-      for (const pkg of imports.coveredPackages) registeredPackages.add(pkg);
     }
 
     for (const occurrence of scanMarkupTags(text, file)) {
@@ -711,6 +1037,7 @@ export function checkUsage(targets, options = {}) {
           line: occurrence.line,
           column: occurrence.column,
           ownerPackage: element.ownerPackage,
+          importHint: element.importHint,
         });
       }
 
@@ -728,8 +1055,61 @@ export function checkUsage(targets, options = {}) {
 
       for (const attr of occurrence.attributes) {
         const rawName = attr.rawName;
+        if (rawName.startsWith('.')) {
+          const propName = rawName.slice(1);
+          const propDeprecation = propName ? element.deprecatedProperties.get(propName) : undefined;
+          if (propDeprecation) {
+            findings.push({
+              rule: 'deprecated-attribute',
+              severity: 'warning',
+              file: relFile,
+              line: attr.line,
+              column: attr.column,
+              tag: occurrence.tag,
+              attribute: propName,
+              message: `Deprecated property "${propName}" on <${occurrence.tag}>: ${propDeprecation}`,
+            });
+          }
+          continue;
+        }
+        if (rawName.startsWith('@') || rawName.startsWith('on:')) {
+          const eventName = (rawName.startsWith('@') ? rawName.slice(1) : rawName.slice(3)).toLowerCase();
+          const eventDeprecation = eventName ? element.deprecatedEvents.get(eventName) : undefined;
+          if (eventDeprecation) {
+            findings.push({
+              rule: 'deprecated-attribute',
+              severity: 'warning',
+              file: relFile,
+              line: attr.line,
+              column: attr.column,
+              tag: occurrence.tag,
+              attribute: eventName,
+              message: `Deprecated event "${eventName}" on <${occurrence.tag}>: ${eventDeprecation}`,
+            });
+          }
+          continue;
+        }
         const normalized = rawName.startsWith('?') ? rawName.slice(1) : rawName;
         if (!normalized) continue;
+        // In JSX, check exact case-sensitive deprecated properties before global/JSX exemptions
+        // so deprecated camelCase aliases (e.g. `autoCorrect`, `readOnly`) still warn while
+        // canonical lowercase names (`autocorrect`, `readonly`) remain clean.
+        if (isJsx) {
+          const propDeprecation = element.deprecatedProperties.get(normalized);
+          if (propDeprecation) {
+            findings.push({
+              rule: 'deprecated-attribute',
+              severity: 'warning',
+              file: relFile,
+              line: attr.line,
+              column: attr.column,
+              tag: occurrence.tag,
+              attribute: normalized,
+              message: `Deprecated property "${normalized}" on <${occurrence.tag}>: ${propDeprecation}`,
+            });
+            continue;
+          }
+        }
         if (isFrameworkOrGlobalAttribute(normalized, isJsx)) continue;
         const lower = normalized.toLowerCase();
         const isKnown =
@@ -771,10 +1151,9 @@ export function checkUsage(targets, options = {}) {
   if (checkImports && !hasGlobalRegistration) {
     for (const [tag, location] of firstTagOccurrence) {
       if (registeredTags.has(tag)) continue;
-      if (location.ownerPackage !== '@aceshooting/lyra-ui' && registeredPackages.has(location.ownerPackage)) continue;
       const hint = location.ownerPackage === '@aceshooting/lyra-ui'
         ? `import '@aceshooting/lyra-ui/components/${tag}.js';`
-        : `import '${location.ownerPackage}';`;
+        : location.importHint ?? `import '${location.ownerPackage}';`;
       findings.push({
         rule: 'missing-import',
         severity: 'error',

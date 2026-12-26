@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { checkUsage, parsePeersMarkdown, scanMarkupTags } from './check-usage.mjs';
+import { renderSlimManifest } from './slim-manifest.mjs';
 
 const cli = fileURLToPath(new URL('./lyra-ui.mjs', import.meta.url));
+const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
 
 function runCli(cwd, ...args) {
   return spawnSync(process.execPath, [cli, 'check-usage', ...args], { cwd, encoding: 'utf8' });
@@ -254,5 +256,253 @@ test('scanMarkupTags preserves exact offsets across nested expressions and comme
   assert.deepEqual(
     tags[0].attributes.map((a) => a.rawName),
     ['variant', 'size'],
+  );
+});
+
+test('detects real component deprecations from component-metadata.json schema and JSX properties', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-check-usage-real-dep-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  writeFileSync(
+    join(cwd, 'page.html'),
+    [
+      '<lr-artifact-panel hide-restore></lr-artifact-panel>',
+      '<lr-sheet show-handle></lr-sheet>',
+      '<lr-table autocorrect="on"></lr-table>',
+    ].join('\n'),
+  );
+  writeFileSync(
+    join(cwd, 'view.tsx'),
+    [
+      'export function View() {',
+      '  return (',
+      '    <div>',
+      '      <lr-artifact-panel hideRestore />',
+      '      <lr-table autoCorrect="on" />',
+      '      <lr-table autocorrect={true} />',
+      '      <lr-chat-composer readOnly maxLength={80} />',
+      '      <lr-chat-composer readonly maxlength={80} />',
+      '    </div>',
+      '  );',
+      '}',
+    ].join('\n'),
+  );
+  writeFileSync(
+    join(cwd, 'lit.ts'),
+    'export const tpl = html`<lr-artifact-panel .hideRestore=${true}></lr-artifact-panel>`;\n',
+  );
+
+  const report = checkUsage(['page.html', 'view.tsx', 'lit.ts'], { cwd });
+  assert.deepEqual(
+    report.findings.map((f) => ({ file: f.file, rule: f.rule, tag: f.tag, attribute: f.attribute })),
+    [
+      { file: 'lit.ts', rule: 'deprecated-attribute', tag: 'lr-artifact-panel', attribute: 'hideRestore' },
+      { file: 'page.html', rule: 'deprecated-attribute', tag: 'lr-artifact-panel', attribute: 'hide-restore' },
+      { file: 'page.html', rule: 'deprecated-attribute', tag: 'lr-sheet', attribute: 'show-handle' },
+      { file: 'view.tsx', rule: 'deprecated-attribute', tag: 'lr-artifact-panel', attribute: 'hideRestore' },
+      { file: 'view.tsx', rule: 'deprecated-attribute', tag: 'lr-table', attribute: 'autoCorrect' },
+      { file: 'view.tsx', rule: 'deprecated-attribute', tag: 'lr-chat-composer', attribute: 'readOnly' },
+      { file: 'view.tsx', rule: 'deprecated-attribute', tag: 'lr-chat-composer', attribute: 'maxLength' },
+    ],
+  );
+  assert.match(report.findings[1].message, /without-restore/u);
+});
+
+test('detects deprecations from a freshly generated custom-elements.slim.json without component-metadata.json', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-check-usage-slim-only-'));
+  const publishedPkg = mkdtempSync(join(tmpdir(), 'lyra-published-pkg-'));
+  t.after(() => {
+    rmSync(cwd, { recursive: true, force: true });
+    rmSync(publishedPkg, { recursive: true, force: true });
+  });
+  const fullManifest = JSON.parse(readFileSync(join(packageDir, 'custom-elements.json'), 'utf8'));
+  writeFileSync(join(publishedPkg, 'custom-elements.slim.json'), renderSlimManifest(fullManifest));
+  writeFileSync(join(publishedPkg, 'package.json'), JSON.stringify({ name: '@aceshooting/lyra-ui' }));
+
+  writeFileSync(join(cwd, 'app.html'), '<lr-code-block without-copy-button></lr-code-block>\n');
+  writeFileSync(join(cwd, 'app.tsx'), 'export const x = <lr-eval-dataset autoCorrect="on" />;\n');
+
+  const report = checkUsage(['app.html', 'app.tsx'], { cwd, packageRoot: publishedPkg });
+  assert.deepEqual(
+    report.findings.map((f) => ({ file: f.file, rule: f.rule, tag: f.tag, attribute: f.attribute })),
+    [
+      { file: 'app.html', rule: 'deprecated-attribute', tag: 'lr-code-block', attribute: 'without-copy-button' },
+      { file: 'app.tsx', rule: 'deprecated-attribute', tag: 'lr-eval-dataset', attribute: 'autoCorrect' },
+    ],
+  );
+});
+
+test('supports real component-metadata.json kinds (component, property, event) with object replacement', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-check-usage-meta-kinds-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const metadataPath = join(cwd, 'component-metadata.json');
+  writeFileSync(
+    metadataPath,
+    JSON.stringify({
+      deprecations: [
+        {
+          tag: 'lr-badge',
+          kind: 'component',
+          name: 'lr-badge',
+          rationale: 'Replaced by tag.',
+          replacement: { kind: 'component', name: 'lr-tag', usage: '<lr-tag>' },
+        },
+        {
+          tag: 'lr-button',
+          kind: 'event',
+          name: 'lr-old-click',
+          rationale: 'Renamed event.',
+          replacement: { kind: 'event', name: 'click' },
+        },
+      ],
+    }),
+  );
+  writeFileSync(
+    join(cwd, 'app.ts'),
+    'export const tpl = html`<lr-badge></lr-badge><lr-button @lr-old-click=${fn}></lr-button>`;\n',
+  );
+  const report = checkUsage(['app.ts'], { cwd, metadataPath });
+  assert.deepEqual(
+    report.findings.map((f) => ({ rule: f.rule, tag: f.tag, attribute: f.attribute })),
+    [
+      { rule: 'deprecated-tag', tag: 'lr-badge', attribute: undefined },
+      { rule: 'deprecated-attribute', tag: 'lr-button', attribute: 'lr-old-click' },
+    ],
+  );
+  assert.match(report.findings[0].message, /Use <lr-tag> instead\./u);
+  assert.match(report.findings[1].message, /Use click instead\./u);
+});
+
+test('--check-imports ignores import type / export type and requires real companion registration subpaths', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-check-usage-types-companions-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(join(cwd, 'src'), { recursive: true });
+  mkdirSync(join(cwd, 'node_modules', '@aceshooting'), { recursive: true });
+  const packagesRoot = dirname(packageDir);
+  for (const pkg of ['lyra-docs', 'lyra-gen', 'lyra-live']) {
+    symlinkSync(join(packagesRoot, pkg), join(cwd, 'node_modules', '@aceshooting', pkg), 'dir');
+  }
+
+  writeFileSync(
+    join(cwd, 'src', 'types-only.ts'),
+    [
+      "import type { LyraButton } from '@aceshooting/lyra-ui/components/lr-button.js';",
+      "import { type LyraCard } from '@aceshooting/lyra-ui/components/lr-card.js';",
+      "export type { LyraBadge } from '@aceshooting/lyra-ui/components/lr-badge.js';",
+      "export { type LyraAlert } from '@aceshooting/lyra-ui/all.js';",
+      "type DynamicBtn = import('@aceshooting/lyra-ui/components/lr-button.js').LyraButton;",
+      "import '@aceshooting/lyra-docs';",
+      "import { validateView } from '@aceshooting/lyra-gen';",
+      "import { defineTool } from '@aceshooting/lyra-live';",
+      'export const view = html`',
+      '  <lr-button>A</lr-button>',
+      '  <lr-card>B</lr-card>',
+      '  <lr-badge>C</lr-badge>',
+      '  <lr-docx-editor></lr-docx-editor>',
+      '  <lr-gen-view></lr-gen-view>',
+      '  <lr-live-chat></lr-live-chat>',
+      '`;',
+    ].join('\n'),
+  );
+
+  const missing = checkUsage(['src'], { cwd, checkImports: true });
+  assert.deepEqual(
+    missing.findings.map((f) => ({ rule: f.rule, tag: f.tag })),
+    [
+      { rule: 'missing-import', tag: 'lr-button' },
+      { rule: 'missing-import', tag: 'lr-card' },
+      { rule: 'missing-import', tag: 'lr-badge' },
+      { rule: 'missing-import', tag: 'lr-docx-editor' },
+      { rule: 'missing-import', tag: 'lr-gen-view' },
+      { rule: 'missing-import', tag: 'lr-live-chat' },
+    ],
+  );
+  const byTag = new Map(missing.findings.map((f) => [f.tag, f.message]));
+  assert.match(byTag.get('lr-docx-editor'), /@aceshooting\/lyra-docs\/docx\/editor/u);
+  assert.match(byTag.get('lr-gen-view'), /@aceshooting\/lyra-gen\/gen-view\.js/u);
+  assert.match(byTag.get('lr-live-chat'), /@aceshooting\/lyra-live\/live-chat\.js/u);
+
+  writeFileSync(
+    join(cwd, 'src', 'register.ts'),
+    [
+      "import { type LyraButton, LyraButton as Btn } from '@aceshooting/lyra-ui/components/lr-button.js';",
+      "import '@aceshooting/lyra-ui/components/lr-card.js';",
+      "import '@aceshooting/lyra-ui/components/lr-badge.js';",
+      "import '@aceshooting/lyra-docs/docx/editor';",
+      "import '@aceshooting/lyra-gen/gen-view.js';",
+      "import '@aceshooting/lyra-live/live-chat.js';",
+      'void Btn;',
+    ].join('\n'),
+  );
+  const ok = checkUsage(['src'], { cwd, checkImports: true });
+  assert.equal(ok.summary.findings, 0, JSON.stringify(ok.findings));
+});
+
+test('strips <script> JS comments in HTML/Vue/Svelte/Astro, preserves Lit markup after //, and exempts SSR/Angular attributes', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-check-usage-comments-attrs-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(join(cwd, 'src'), { recursive: true });
+
+  writeFileSync(
+    join(cwd, 'src', 'widget.vue'),
+    [
+      '<script setup lang="ts">',
+      '// <lr-fake-vue-comment bad="1"></lr-fake-vue-comment>',
+      '/* <lr-fake-vue-block bad="2"></lr-fake-vue-block> */',
+      "// import '@aceshooting/lyra-ui/all.js';",
+      '</script>',
+      '<template>',
+      '  <lr-button defer-hydration hydrate-internals-role="button" _ngcontent-ng-c123="" _nghost-c0="" variant="brand">OK</lr-button>',
+      '</template>',
+    ].join('\n'),
+  );
+  writeFileSync(
+    join(cwd, 'src', 'widget.svelte'),
+    [
+      '<script>',
+      '// <lr-fake-svelte-comment></lr-fake-svelte-comment>',
+      '/* <lr-fake-svelte-block></lr-fake-svelte-block> */',
+      '</script>',
+      '<lr-button variant="brand">Svelte</lr-button>',
+    ].join('\n'),
+  );
+  writeFileSync(
+    join(cwd, 'src', 'page.astro'),
+    [
+      '---',
+      '// <lr-fake-astro-frontmatter></lr-fake-astro-frontmatter>',
+      '---',
+      '<script>',
+      '// <lr-fake-astro-script></lr-fake-astro-script>',
+      '</script>',
+      '<lr-button defer-hydration hydrate-internals-aria-label="Go" variant="brand">Astro</lr-button>',
+    ].join('\n'),
+  );
+  writeFileSync(
+    join(cwd, 'src', 'index.html'),
+    [
+      '<script>',
+      '// <lr-fake-html-script></lr-fake-html-script>',
+      '</script>',
+      '<lr-button hydrate-internal-role="button" _foo="1">Typos still flagged</lr-button>',
+    ].join('\n'),
+  );
+  writeFileSync(
+    join(cwd, 'src', 'lit.ts'),
+    [
+      'export const tpl = html`',
+      '  <p>Protocol-relative //cdn.example.com/lib.js and // text</p><lr-button varint="brand">Caught</lr-button>',
+      '  ${/* <lr-ignored-expr-comment></lr-ignored-expr-comment> */ html`<lr-badge>OK</lr-badge>`}',
+      '`;',
+    ].join('\n'),
+  );
+
+  const report = checkUsage(['src'], { cwd });
+  assert.deepEqual(
+    report.findings.map((f) => ({ file: f.file, rule: f.rule, tag: f.tag, attribute: f.attribute })),
+    [
+      { file: 'src/index.html', rule: 'unknown-attribute', tag: 'lr-button', attribute: 'hydrate-internal-role' },
+      { file: 'src/index.html', rule: 'unknown-attribute', tag: 'lr-button', attribute: '_foo' },
+      { file: 'src/lit.ts', rule: 'unknown-attribute', tag: 'lr-button', attribute: 'varint' },
+    ],
   );
 });

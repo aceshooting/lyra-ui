@@ -101,6 +101,93 @@ test('is deterministic and does not mutate its input', () => {
   assert.equal(publishedModulePath('/src/a/b.ts'), 'dist/a/b.js');
 });
 
+test('preserves compact deprecated flags and messages across inherited and own surfaces while stripping deprecation ledgers', () => {
+  const deprecatedFull = {
+    schemaVersion: '1.0.0',
+    modules: [
+      {
+        kind: 'javascript-module',
+        path: 'src/internal/base.ts',
+        declarations: [{
+          kind: 'class',
+          name: 'Base',
+          members: [
+            { kind: 'field', name: 'oldShared', type: { text: 'boolean' }, deprecated: 'Use `new-shared`.' },
+          ],
+          attributes: [
+            { name: 'old-shared', fieldName: 'oldShared', type: { text: 'boolean' }, deprecated: 'Use `new-shared`.' },
+          ],
+        }],
+      },
+      {
+        kind: 'javascript-module',
+        path: 'src/components/x/x.class.ts',
+        declarations: [{
+          kind: 'class',
+          name: 'LyraOld',
+          tagName: 'lr-old',
+          customElement: true,
+          deprecated: 'Use `<lr-new>`.',
+          superclass: { name: 'Base', module: '/src/internal/base.js' },
+          members: [
+            { kind: 'field', name: 'autoCorrect', type: { text: 'string' }, deprecated: 'Use `autocorrect`.' },
+            { kind: 'method', name: 'legacyRun', return: { type: { text: 'void' } }, deprecated: true },
+          ],
+          events: [{ name: 'lr-old-change', type: { text: 'CustomEvent' }, deprecated: 'Use `lr-change`.' }],
+          slots: [{ name: 'legacy', deprecated: 'Use `start`.' }],
+          cssParts: [{ name: 'old-base', deprecated: 'Use `base`.' }],
+          cssProperties: [{ name: '--lr-old-gap', deprecated: 'Use `--lr-gap`.' }],
+          cssStates: [{ name: 'legacy-open', deprecated: 'Use `open`.' }],
+          deprecations: [{ kind: 'property', name: 'autoCorrect', rationale: 'verbose ledger prose' }],
+        }],
+      },
+    ],
+  };
+  const slim = buildSlimManifest(deprecatedFull);
+  const [decl] = slim.modules[0].declarations;
+  assert.equal(decl.deprecated, 'Use `<lr-new>`.');
+  assert.equal(decl.deprecations, undefined);
+  assert.deepEqual(decl.attributes, [
+    { name: 'old-shared', fieldName: 'oldShared', type: { text: 'boolean' }, deprecated: 'Use `new-shared`.' },
+  ]);
+  assert.deepEqual(decl.members, [
+    { kind: 'field', name: 'autoCorrect', type: { text: 'string' }, deprecated: 'Use `autocorrect`.' },
+    { kind: 'method', name: 'legacyRun', return: { type: { text: 'void' } }, deprecated: true },
+    { kind: 'field', name: 'oldShared', type: { text: 'boolean' }, deprecated: 'Use `new-shared`.' },
+  ]);
+  assert.deepEqual(decl.events, [{ name: 'lr-old-change', type: { text: 'CustomEvent' }, deprecated: 'Use `lr-change`.' }]);
+  assert.deepEqual(decl.slots, [{ name: 'legacy', deprecated: 'Use `start`.' }]);
+  assert.deepEqual(decl.cssParts, [{ name: 'old-base', deprecated: 'Use `base`.' }]);
+  assert.deepEqual(decl.cssProperties, [{ name: '--lr-old-gap', deprecated: 'Use `--lr-gap`.' }]);
+  assert.deepEqual(decl.cssStates, [{ name: 'legacy-open', deprecated: 'Use `open`.' }]);
+  assert.doesNotMatch(JSON.stringify(slim), /verbose ledger prose/u);
+});
+
+test('preserves all real deprecations when building from the full manifest', () => {
+  const fullManifest = JSON.parse(readFileSync(path.join(packageDir, 'custom-elements.json'), 'utf8'));
+  const metadata = JSON.parse(readFileSync(path.join(packageDir, 'scripts', 'fixtures', 'component-metadata.json'), 'utf8'));
+  const slim = buildSlimManifest(fullManifest);
+  const byTag = new Map();
+  for (const mod of slim.modules) {
+    for (const decl of mod.declarations ?? []) {
+      if (decl.tagName) byTag.set(decl.tagName, decl);
+    }
+  }
+  assert.ok(metadata.deprecations.length > 0);
+  for (const rec of metadata.deprecations) {
+    const decl = byTag.get(rec.tag);
+    assert.ok(decl, `missing ${rec.tag} in slim manifest`);
+    if (rec.kind === 'property') {
+      const member = (decl.members ?? []).find((entry) => entry.name === rec.name);
+      assert.ok(member?.deprecated, `missing deprecated member ${rec.tag}.${rec.name}`);
+      if (rec.attribute) {
+        const attr = (decl.attributes ?? []).find((entry) => entry.name === rec.attribute);
+        assert.ok(attr?.deprecated, `missing deprecated attribute ${rec.tag}[${rec.attribute}]`);
+      }
+    }
+  }
+});
+
 test('the committed slim manifest is fresh against the committed full manifest', () => {
   const slimPath = path.join(packageDir, SLIM_MANIFEST_FILE);
   assert.ok(existsSync(slimPath), `${SLIM_MANIFEST_FILE} is missing; run \`pnpm run generate-editor-data\``);

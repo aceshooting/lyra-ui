@@ -245,14 +245,27 @@ function stablePackageRoot(projectDir, packageRoot) {
   for (;;) {
     const candidate = path.join(directory, 'node_modules', ...PACKAGE_NAME.split('/'));
     try {
-      if (realpathSync(candidate) === realpathSync(packageRoot)) return candidate;
+      if (realpathSync(candidate) === realpathSync(packageRoot)) {
+        return { dir: candidate, inProjectNodeModules: true };
+      }
     } catch {
       // not installed here
     }
     const parent = path.dirname(directory);
-    if (parent === directory) return packageRoot;
+    if (parent === directory) return { dir: packageRoot, inProjectNodeModules: false };
     directory = parent;
   }
+}
+
+/** Whether a resolved package path lives inside an ephemeral runner cache (`npx`, `dlx`, `bunx`). */
+function isEphemeralCachePath(directory) {
+  const segments = path.resolve(directory).split(path.sep);
+  return segments.some((segment, index) =>
+    segment === '_npx' ||
+    segment === 'bunx' ||
+    segment.startsWith('dlx-') ||
+    (segment === 'dlx' && index > 0 && /pnpm|yarn/iu.test(segments[index - 1]))
+  );
 }
 
 /** Whether the package resolves from the project, including a workspace root's hoisted node_modules. */
@@ -333,7 +346,12 @@ export async function runInitAgents(argv, environment = {}) {
 
   // A relative link resolves from the real directory, so compute it there when the project path is linked.
   const physicalDir = realpathSync(projectDir);
-  const linkSource = stablePackageRoot(physicalDir, packageRoot);
+  const { dir: linkSource, inProjectNodeModules } = stablePackageRoot(physicalDir, packageRoot);
+  const ephemeralSource = !inProjectNodeModules && isEphemeralCachePath(linkSource);
+  // Default to copy mode when invoked from an ephemeral npx/dlx cache outside project node_modules,
+  // unless the caller explicitly asked for `--link`.
+  const effectiveOptions =
+    ephemeralSource && options.mode === undefined ? { ...options, mode: 'copy' } : options;
   const platform = environment.platform ?? process.platform;
   const dry = options.dryRun;
   const rel = (target) => path.relative(projectDir, target).split(path.sep).join('/') || '.';
@@ -362,7 +380,16 @@ export async function runInitAgents(argv, environment = {}) {
     ];
     for (const entry of targets) {
       try {
-        installSkill({ ...entry, bundled, options, platform, dry, report });
+        installSkill({
+          ...entry,
+          bundled,
+          options: effectiveOptions,
+          explicitMode: options.mode,
+          ephemeralSource,
+          platform,
+          dry,
+          report,
+        });
       } catch (error) {
         failed = true;
         report('error', `${entry.label}: ${error.message}`);
@@ -398,14 +425,25 @@ export async function runInitAgents(argv, environment = {}) {
   }
 
   // 3. Result.
-  const uninstalled = !dry && records.some((record) => record.status === 'linked' || record.status === 'relinked')
-    && !isInstalled(physicalDir);
+  const linkedAny = !dry && records.some((record) => record.status === 'linked' || record.status === 'relinked');
+  const installedLocally = isInstalled(physicalDir);
+  const copiedFromEphemeral = ephemeralSource && effectiveOptions.mode === 'copy' && options.mode !== 'copy';
   const next = [];
   if (!failed) {
     const targets = selected.length > 0 ? selected : [];
     for (const agent of targets) next.push(`${agent.name}: ${agent.reload}.`);
     if (targets.length === 0) next.push(`Agents reading ${UNIVERSAL_SKILL_DIR}/ (Codex, OpenCode, Cursor, Gemini CLI, GitHub Copilot, Amp, Windsurf) pick the skill up on their next session; ${AGENTS_MD_NOTE}`);
-    if (uninstalled) next.push("Skills link into node_modules: run your package manager's install first, or re-run with --copy.");
+    if (copiedFromEphemeral) {
+      next.push('Copied skills instead of symlinking because this CLI ran from an ephemeral cache outside project node_modules; run your project\'s local install or pass --link if symlinks are desired.');
+    } else if (linkedAny && !inProjectNodeModules) {
+      if (ephemeralSource) {
+        next.push('Warning: skills symlink into an ephemeral cache outside project node_modules; re-run with --copy or invoke your project\'s installed lyra-ui CLI.');
+      } else if (!installedLocally) {
+        next.push("Skills link into node_modules: run your package manager's install first, or re-run with --copy.");
+      } else {
+        next.push(`Warning: skills symlink outside this project's node_modules because this CLI ran from a different copy of ${PACKAGE_NAME}; run your project's installed CLI or re-run with --copy.`);
+      }
+    }
     if (source !== 'flag') next.push(`Not you? Re-run with --agent <${AGENT_IDS.join('|')}> or --agents all.`);
   }
   const code = failed ? 1 : 0;
@@ -434,9 +472,15 @@ export async function runInitAgents(argv, environment = {}) {
   return code;
 }
 
-function installSkill({ target, bundled, linkTarget, label, canonical, options, platform, dry, report }) {
+function installSkill({ target, bundled, linkTarget, label, canonical, options, explicitMode, ephemeralSource, platform, dry, report }) {
   // The shared directory honours --copy; per-agent directories are always links to it.
   const wantsCopy = canonical ? options.mode === 'copy' || platform === 'win32' : platform === 'win32';
+  const copySuffix =
+    platform === 'win32' && explicitMode !== 'copy'
+      ? ', symlinks skipped on Windows'
+      : canonical && ephemeralSource && explicitMode !== 'copy'
+        ? ', ephemeral cache outside node_modules'
+        : '';
   const present = exists(target);
   const stat = present ? lstatSync(target) : undefined;
   let managedCopy = false;
@@ -474,14 +518,14 @@ function installSkill({ target, bundled, linkTarget, label, canonical, options, 
 
   const status = present ? 'updated' : 'created';
   if (dry) {
-    report(status, `${label} ${wantsCopy ? '(copy)' : `-> ${linkTarget}`}`);
+    report(status, `${label} ${wantsCopy ? `(copy${copySuffix})` : `-> ${linkTarget}`}`);
     return;
   }
   if (present) rmSync(target, { recursive: true, force: true });
   mkdirSync(path.dirname(target), { recursive: true });
   if (wantsCopy) {
     copySkill(bundled, target);
-    report(status, `${label} (copy${platform === 'win32' && options.mode !== 'copy' ? ', symlinks skipped on Windows' : ''})`);
+    report(status, `${label} (copy${copySuffix})`);
     return;
   }
   try {

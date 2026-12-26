@@ -24,6 +24,7 @@ it("relays toolbar-search focus and blur once as bubbling composed native events
   `)) as HTMLElement;
   const element = wrapper.querySelector("lr-data-grid") as unknown as LyraDataGrid<Person>;
   const outside = wrapper.querySelector("button")!;
+  await element.updateComplete;
   const observed: FocusEvent[] = [];
   wrapper.addEventListener("focus", (event) =>
     observed.push(event as FocusEvent)

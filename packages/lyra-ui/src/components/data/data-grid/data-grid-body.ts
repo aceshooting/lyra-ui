@@ -1,3 +1,4 @@
+import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { stopChildEvent } from '../../../internal/child-event-containment.js';
 import { css, html, isServer, noChange, nothing, type TemplateResult } from 'lit';
 import { Directive, directive, type ChildPart } from 'lit/directive.js';
@@ -34,6 +35,8 @@ import type { GroupRowPoolPosition, GroupRowUtils, renderGroupRow as renderGroup
 import type { adoptErrorStateStyles as adoptErrorStateStylesFn, renderErrorRow as renderErrorRowFn } from './data-grid-error-state.js';
 import { renderPager } from './data-grid-pager.js';
 import { DataGridFastPool } from './data-grid-fast-pool.js';
+
+let cachedPagerStylesCss: string | undefined;
 
 const GROUP_ROW_UTILS: GroupRowUtils = Object.freeze({
   html,
@@ -137,19 +140,22 @@ export class DataGridBody<Row> {
   #renderErrorRowImpl?: typeof renderErrorRowFn;
   #adoptErrorStylesImpl?: typeof adoptErrorStateStylesFn;
   pendingErrorLoad?: Promise<void>;
+  pendingPagerStylesLoad?: Promise<void>;
   #fastPool?: DataGridFastPool<Row>;
   #usingFastPool = false;
 
-  /** Lazily loads grouping or error-row chunks when their features are active. */
+  /** Lazily loads grouping, pager styles, or error-row chunks when their features are active. */
   ensureChunks(): void {
     this.ensureGrouping();
     this.ensureErrorState();
+    this.ensurePagerStyles();
   }
 
   get pendingLoads(): readonly Promise<void>[] {
     const loads: Promise<void>[] = [];
     if (this.pendingGroupingLoad) loads.push(this.pendingGroupingLoad);
     if (this.pendingErrorLoad) loads.push(this.pendingErrorLoad);
+    if (this.pendingPagerStylesLoad) loads.push(this.pendingPagerStylesLoad);
     return loads;
   }
 
@@ -157,6 +163,33 @@ export class DataGridBody<Row> {
     if (this.host.error && this.#adoptErrorStylesImpl) {
       this.#adoptErrorStylesImpl(css, this.host);
     }
+    if (this.host.paginate && cachedPagerStylesCss && this.host.shadowRoot) {
+      adoptStyles(this.host.shadowRoot, cachedPagerStylesCss);
+    }
+  }
+
+  private ensurePagerStyles(): void {
+    if (!this.host.paginate || !this.host.isConnected) return;
+    if (cachedPagerStylesCss) {
+      if (this.host.shadowRoot) adoptStyles(this.host.shadowRoot, cachedPagerStylesCss);
+      return;
+    }
+    if (this.pendingPagerStylesLoad) return;
+    const load: Promise<void> = import('./data-grid-pager.styles.js')
+      .then(
+        (mod) => {
+          cachedPagerStylesCss = mod.dataGridPagerStyles.cssText;
+          if (this.host.isConnected && this.host.paginate && this.host.shadowRoot) {
+            adoptStyles(this.host.shadowRoot, cachedPagerStylesCss);
+            this.services.requestRender();
+          }
+        },
+        () => undefined,
+      )
+      .finally(() => {
+        if (this.pendingPagerStylesLoad === load) this.pendingPagerStylesLoad = undefined;
+      });
+    this.pendingPagerStylesLoad = load;
   }
 
   /** Lazily loads the error-row renderer only when `error` is set. */
@@ -803,6 +836,13 @@ export class DataGridBody<Row> {
   };
 
   renderPager(): TemplateResult | typeof nothing {
-    return this.host.paginate ? renderPager(this) : nothing;
+    if (!this.host.paginate) return nothing;
+    if (isServer) return renderPager(this);
+    if (!cachedPagerStylesCss) {
+      this.ensurePagerStyles();
+      return nothing;
+    }
+    if (this.host.shadowRoot) adoptStyles(this.host.shadowRoot, cachedPagerStylesCss);
+    return renderPager(this);
   }
 }

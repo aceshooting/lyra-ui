@@ -5,7 +5,7 @@ import { liveBooleanProperty } from '../../../internal/native-boolean-property.j
 import { styleMap } from '../../../internal/style-map.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
-import { closeIcon, chevronIcon } from '../../../internal/icons.js';
+import { chevronIcon } from '../../../internal/icons.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import type { DataGridColumn, DataGridFilter } from './data-grid-types.js';
 import { valueControl, checkableControl, normalizePinSide } from './data-grid-support.js';
@@ -17,6 +17,7 @@ import type { DataGridCells } from './data-grid-cells.js';
 import type { HeaderOverlayController, HeaderPanelUtils } from './data-grid-header-panels.js';
 
 type HeaderPanelsModule = typeof import('./data-grid-header-panels.js');
+type ToolbarModule = typeof import('./data-grid-toolbar.js');
 
 const HEADER_PANEL_UTILS: HeaderPanelUtils = Object.freeze({
   html,
@@ -44,9 +45,15 @@ export class DataGridHeader<Row> {
   #panels?: HeaderPanelsModule;
   #overlayController?: HeaderOverlayController<Row>;
   pendingPanelsLoad?: Promise<void>;
+  #toolbar?: ToolbarModule;
+  pendingToolbarLoad?: Promise<void>;
 
   get pendingOverlayLoad(): Promise<void> | undefined {
     return this.#overlayController?.pendingOverlayLoad;
+  }
+
+  get #needsToolbar(): boolean {
+    return Boolean(this.host.withSearch || this.host.withColumnsMenu);
   }
 
   get #needsPanels(): boolean {
@@ -63,15 +70,34 @@ export class DataGridHeader<Row> {
     );
   }
 
+  /** Re-adopts loaded toolbar and header-panel sheets (including after cross-document adoption). */
+  adoptStyles(): void {
+    if (this.#needsToolbar && this.#toolbar) {
+      this.#toolbar.adoptDataGridToolbarStyles(this.host);
+    }
+    if (this.#needsPanels && this.#panels) {
+      this.#panels.adoptHeaderPanelStyles(this.host);
+    }
+  }
+
   /** Lazily loads toolbar, column/columns menu, filter-panel templates and overlay routing. */
   ensurePanels(): void {
-    if (!this.#needsPanels || this.#panels || this.pendingPanelsLoad || !this.host.isConnected) return;
+    this.ensureToolbar();
+    if (!this.#needsPanels || !this.host.isConnected) return;
+    if (this.#panels) {
+      this.#panels.adoptHeaderPanelStyles(this.host);
+      return;
+    }
+    if (this.pendingPanelsLoad) return;
     const load: Promise<void> = import('./data-grid-header-panels.js')
       .then(
         (mod) => {
           this.#panels = mod;
           this.#overlayController ??= new mod.HeaderOverlayController<Row>(this);
-          if (this.host.isConnected && this.#needsPanels) this.services.requestRender();
+          if (this.host.isConnected && this.#needsPanels) {
+            mod.adoptHeaderPanelStyles(this.host);
+            this.services.requestRender();
+          }
         },
         () => undefined,
       )
@@ -79,6 +105,30 @@ export class DataGridHeader<Row> {
         if (this.pendingPanelsLoad === load) this.pendingPanelsLoad = undefined;
       });
     this.pendingPanelsLoad = load;
+  }
+
+  private ensureToolbar(): void {
+    if (!this.#needsToolbar || !this.host.isConnected) return;
+    if (this.#toolbar) {
+      this.#toolbar.adoptDataGridToolbarStyles(this.host);
+      return;
+    }
+    if (this.pendingToolbarLoad) return;
+    const load: Promise<void> = import('./data-grid-toolbar.js')
+      .then(
+        (mod) => {
+          this.#toolbar = mod;
+          if (this.host.isConnected && this.#needsToolbar) {
+            mod.adoptDataGridToolbarStyles(this.host);
+            this.services.requestRender();
+          }
+        },
+        () => undefined,
+      )
+      .finally(() => {
+        if (this.pendingToolbarLoad === load) this.pendingToolbarLoad = undefined;
+      });
+    this.pendingToolbarLoad = load;
   }
 
   syncManagedOverlay(): void {
@@ -163,45 +213,29 @@ export class DataGridHeader<Row> {
   };
 
   renderToolbar(): TemplateResult | typeof nothing {
-    if (!this.host.withSearch && !this.host.withColumnsMenu) return nothing;
+    if (!this.#needsToolbar) return nothing;
+    if (!this.#toolbar) {
+      this.ensureToolbar();
+      return nothing;
+    }
     if (this.host.withColumnsMenu && !this.#panels) this.ensurePanels();
-    const searchQuery = this.host.query ?? '';
-    return html`
-      <div part="toolbar">
-        ${this.host.withSearch
-          ? html`
-              <div part="search-wrapper">
-                <input
-                  part="search"
-                  type="search"
-                  .value=${live(searchQuery)}
-                  aria-label=${this.services.localize('search')}
-                  placeholder=${this.services.localize('search')}
-                  spellcheck=${this.host.spellcheck}
-                  autocapitalize=${this.host.autocapitalize || nothing}
-                  autocorrect=${this.host.autoCorrect || nothing}
-                  @input=${this.#onSearchInput}
-                  @focus=${this.#relayFocus}
-                  @blur=${this.#relayFocus}
-                />
-                ${searchQuery !== ''
-                  ? html`<button
-                      part="search-clear"
-                      type="button"
-                      aria-label=${this.services.localize('clear')}
-                      @click=${this.#onClearSearch}
-                    >
-                      <span aria-hidden="true" inert>${closeIcon()}</span>
-                    </button>`
-                  : nothing}
-              </div>
-            `
-          : nothing}
-        ${this.host.withColumnsMenu && this.#panels
+    this.#toolbar.adoptDataGridToolbarStyles(this.host);
+    return this.#toolbar.renderDataGridToolbar({
+      withSearch: this.host.withSearch,
+      searchQuery: this.host.query ?? '',
+      searchLabel: this.services.localize('search'),
+      clearLabel: this.services.localize('clear'),
+      spellcheck: this.host.spellcheck,
+      autocapitalize: this.host.autocapitalize,
+      autoCorrect: this.host.autoCorrect,
+      onSearchInput: this.#onSearchInput,
+      onClearSearch: this.#onClearSearch,
+      onFocusRelay: this.#relayFocus,
+      columnsMenu:
+        this.host.withColumnsMenu && this.#panels
           ? this.#panels.renderColumnsMenu(HEADER_PANEL_UTILS, this)
-          : nothing}
-      </div>
-    `;
+          : nothing,
+    });
   }
 
   #renderSelectAllHeader(): TemplateResult | typeof nothing {

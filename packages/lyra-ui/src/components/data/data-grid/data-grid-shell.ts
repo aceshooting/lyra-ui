@@ -235,6 +235,7 @@ export function adoptDataGrid<Row>(
   sink.adopted();
   deps.editing.adoptStyles();
   deps.bodyView.adoptStyles();
+  deps.headerView.adoptStyles();
   deps.clipboard.invalidate();
   deps.viewport.detach();
   deps.bodyView.detach();
@@ -359,6 +360,7 @@ export async function awaitDataGridUpdateComplete<Row>(
       ...deps.bodyView.pendingLoads,
       deps.headerView.pendingOverlayLoad,
       deps.headerView.pendingPanelsLoad,
+      deps.headerView.pendingToolbarLoad,
       deps.tracks.pendingGesturesLoad,
       deps.selection.pendingLoad,
     ].filter((load): load is Promise<void> => load !== undefined);

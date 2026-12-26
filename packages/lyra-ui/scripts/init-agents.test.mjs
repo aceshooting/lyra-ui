@@ -262,6 +262,48 @@ describe('init-agents agent selection', () => {
     assert.match(relinked.text, /relinked/u);
     assert.match(relinked.text, /Skills link into node_modules/u);
   });
+
+  test('defaults to copy when invoked from an ephemeral _npx cache and warns explicitly on --link', async () => {
+    const { root, project } = workspace();
+    const npxPkg = path.join(root, '.npm', '_npx', 'abc123', 'node_modules', '@aceshooting', 'lyra-ui');
+    for (const name of SKILLS) {
+      mkdirSync(path.join(npxPkg, 'skills', name, 'references'), { recursive: true });
+      writeFileSync(path.join(npxPkg, 'skills', name, 'SKILL.md'), `---\nname: ${name}\ndescription: npx\n---\n`);
+      writeFileSync(path.join(npxPkg, 'skills', name, 'references', 'a.md'), `npx ${name}\n`);
+    }
+    writeFileSync(path.join(npxPkg, 'package.json'), JSON.stringify({ name: '@aceshooting/lyra-ui' }));
+
+    // Project already has a different copy in node_modules, yet CLI ran from _npx cache.
+    const copied = await run(project, npxPkg);
+    assert.equal(copied.code, 0, copied.errors);
+    for (const name of SKILLS) {
+      const target = path.join(project, '.agents/skills', name);
+      assert.equal(isLink(target), false, 'defaults to copy rather than symlinking into _npx');
+      assert.equal(existsSync(path.join(target, MANAGED_MARKER)), true);
+    }
+    assert.match(copied.text, /ephemeral cache outside project node_modules/u);
+
+    // Explicit --link honors the flag but warns clearly that the link targets an ephemeral cache.
+    const linked = await run(project, npxPkg, ['--link']);
+    assert.equal(linked.code, 0, linked.errors);
+    assert.equal(isLink(path.join(project, '.agents/skills/lyra-ui')), true);
+    assert.match(linked.text, /Warning: skills symlink into an ephemeral cache outside project node_modules/u);
+  });
+
+  test('warns explicitly when linking from a different non-ephemeral copy outside project node_modules', async () => {
+    const { root, project } = workspace();
+    const otherPkg = path.join(root, 'other-checkout', 'lyra-ui');
+    for (const name of SKILLS) {
+      mkdirSync(path.join(otherPkg, 'skills', name), { recursive: true });
+      writeFileSync(path.join(otherPkg, 'skills', name, 'SKILL.md'), `---\nname: ${name}\ndescription: other\n---\n`);
+    }
+    writeFileSync(path.join(otherPkg, 'package.json'), JSON.stringify({ name: '@aceshooting/lyra-ui' }));
+
+    const result = await run(project, otherPkg);
+    assert.equal(result.code, 0, result.errors);
+    assert.equal(isLink(path.join(project, '.agents/skills/lyra-ui')), true);
+    assert.match(result.text, /Warning: skills symlink outside this project's node_modules/u);
+  });
 });
 
 describe('invoking-agent detection and precedence', () => {

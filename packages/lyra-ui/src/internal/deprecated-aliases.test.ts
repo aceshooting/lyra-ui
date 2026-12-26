@@ -102,6 +102,20 @@ class MappedAliasDemo extends LyraElement {
 const mappedTag = tag('mapped-alias-demo');
 customElements.define(mappedTag, MappedAliasDemo);
 
+class AliasFirstDemo extends LyraElement {
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    showHandle: ['withoutHandle', invertAlias, invertAlias],
+  };
+  /** @deprecated */
+  @property({ type: Boolean, attribute: 'show-handle', converter: trueDefaultBooleanConverter })
+  showHandle = true;
+  @property({ type: Boolean, attribute: 'without-handle', reflect: true })
+  withoutHandle = false;
+}
+const aliasFirstTag = tag('alias-first-demo');
+customElements.define(aliasFirstTag, AliasFirstDemo);
+
 const mount = <T extends HTMLElement>(markup: string): Promise<T> => fixture<T>(markup);
 
 describe('deprecated alias sync', () => {
@@ -266,5 +280,86 @@ describe('deprecated alias sync', () => {
     });
     expect(el.label).to.equal('named');
     expect(warnings.length).to.equal(0);
+  });
+
+  it('warns for authored default-valued alias attributes while reflection stays silent', async () => {
+    let el!: AliasFirstDemo;
+    const warnings = await captureDeprecationWarnings(
+      [{ tag: aliasFirstTag, kind: 'property', name: 'showHandle' }],
+      async () => {
+        el = await mount<AliasFirstDemo>(`<${aliasFirstTag} show-handle></${aliasFirstTag}>`);
+      },
+    );
+    expect(el.showHandle).to.equal(true);
+    expect(el.withoutHandle).to.equal(false);
+    expect(warnings.map((w) => w.key)).to.deep.equal([`lyra-deprecated:${aliasFirstTag}:property:showHandle`]);
+
+    const defaultAttrWarnings = await captureDeprecationWarnings(
+      [{ tag: aliasTag, kind: 'property', name: 'closable' }],
+      async () => {
+        const authored = await mount<AliasDemo>(`<${aliasTag} closable="true"></${aliasTag}>`);
+        expect(authored.closable).to.equal(true);
+        expect(authored.withoutCloseButton).to.equal(false);
+      },
+    );
+    expect(defaultAttrWarnings.map((w) => w.key)).to.deep.equal([`lyra-deprecated:${aliasTag}:property:closable`]);
+
+    // Reflecting canonical changes onto a reflected deprecated alias must stay silent.
+    const reflectWarnings = await captureDeprecationWarnings(
+      [{ tag: aliasTag, kind: 'property', name: 'closable' }, { tag: aliasTag, kind: 'property', name: 'legend' }],
+      async () => {
+        const clean = await mount<AliasDemo>(`<${aliasTag}></${aliasTag}>`);
+        clean.withoutCloseButton = true;
+        clean.withLegend = true;
+        await clean.updateComplete;
+        expect(clean.getAttribute('closable')).to.equal('false');
+        expect(clean.hasAttribute('legend')).to.equal(true);
+      },
+    );
+    expect(reflectWarnings.length).to.equal(0);
+  });
+
+  it('initializes an alias declared before its canonical partner without warning', async () => {
+    const warnings = await captureDeprecationWarnings(
+      [{ tag: aliasFirstTag, kind: 'property', name: 'showHandle' }],
+      async () => {
+        const el = await mount<AliasFirstDemo>(`<${aliasFirstTag}></${aliasFirstTag}>`);
+        expect([el.showHandle, el.withoutHandle]).to.deep.equal([true, false]);
+      },
+    );
+    expect(warnings.length).to.equal(0);
+  });
+
+  it('warns for pre-update property writes to undefined-default aliases (connected and detached)', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    try {
+      const connectedWarnings = await captureDeprecationWarnings(
+        [{ tag: aliasTag, kind: 'property', name: 'railWidthPx' }],
+        async () => {
+          const el = document.createElement(aliasTag) as AliasDemo;
+          host.append(el);
+          expect(el.hasUpdated).to.equal(false);
+          el.railWidthPx = '240';
+          expect(el.railWidth).to.equal('240');
+          await el.updateComplete;
+        },
+      );
+      expect(connectedWarnings.map((w) => w.key)).to.deep.equal([`lyra-deprecated:${aliasTag}:property:railWidthPx`]);
+
+      const detachedWarnings = await captureDeprecationWarnings(
+        [{ tag: aliasTag, kind: 'property', name: 'railWidthPx' }],
+        async () => {
+          const el = document.createElement(aliasTag) as AliasDemo;
+          el.railWidthPx = '320';
+          expect(el.railWidth).to.equal('320');
+          host.append(el);
+          await el.updateComplete;
+        },
+      );
+      expect(detachedWarnings.map((w) => w.key)).to.deep.equal([`lyra-deprecated:${aliasTag}:property:railWidthPx`]);
+    } finally {
+      host.remove();
+    }
   });
 });

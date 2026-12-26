@@ -1,7 +1,7 @@
 import type { Placement } from '@floating-ui/dom';
+import type { AdornmentInsetConfig } from '../../../internal/adornment-insets.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { positionIndex } from '../../../internal/keyed-index.js';
-import { layoutAxisExtent } from '../../../internal/layout-scale.js';
 import {
   isCatalogOptionAvailableWithinOwner,
   isCatalogOwnerInertOrHidden,
@@ -21,28 +21,12 @@ export const SELECT_PLACEMENT = literalSetConverter<Placement>([
   'bottom', 'bottom-start', 'bottom-end', 'left', 'left-start', 'left-end',
 ], 'bottom');
 
-/** Watches both adornments; the first delivery of each performs its first measurement. */
-export function observeSelectAdornments(renderRoot: ParentNode, observer: { observe(node: Element): void }): void {
-  for (const name of ['start', 'end']) {
-    const node = renderRoot.querySelector(`[part="${name}"]`);
-    if (node) observer.observe(node);
-  }
-}
-
-/** Writes each adornment's inline size as a private inset read by the `multiple` chip-row rules. */
-export function measureSelectAdornmentInsets(renderRoot: ParentNode): void {
-  const control = renderRoot.querySelector<HTMLElement>('.control');
-  if (!control) return;
-  for (const name of ['start', 'end'] as const) {
-    const node = renderRoot.querySelector<HTMLElement>(`[part="${name}"]`);
-    const size = node && !node.hidden ? layoutAxisExtent(node, 'width').size : 0;
-    const gap = 'var(--lr-select-gap, var(--_lr-select-gap))';
-    control.style.setProperty(
-      `--_lr-select-${name}-inset`,
-      size > 0 ? `calc(${size}px + ${gap}${name === 'end' ? ` + ${gap}` : ''})` : '0px',
-    );
-  }
-}
+/** Inset token config for `<lr-select>`'s `multiple` chip-row adornment offsets. */
+export const SELECT_ADORNMENT_INSET_CONFIG: AdornmentInsetConfig = Object.freeze({
+  propertyPrefix: '--_lr-select',
+  gapValue: 'var(--lr-select-gap, var(--_lr-select-gap))',
+  extraEndGap: true,
+});
 
 /** Measures the virtualized listbox viewport height and rendered option row height. */
 export function measureVirtualListboxGeometry(

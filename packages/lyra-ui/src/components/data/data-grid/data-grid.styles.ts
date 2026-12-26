@@ -1,16 +1,14 @@
 import { forcedColorsDivider, forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
-import { activeTint, disabledControl, focusRingInset, focusRingOffset, focusRingOffsetInsetOffset, hoverTint, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeTint, disabledControl, focusRingOffset, focusRingOffsetInsetOffset, hoverTint, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
-import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
 import { raiseWhileOverlayOpen } from '../../../internal/open-overlay-raise.styles.js';
-import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
-  :where([part="search"], [part="filter-panel"] input[type="search"], [part~="header-cell"][data-sortable]:not([data-pin]), [part="resize-handle"], [part="page-size"]) { transition: var(--lr-transition-interactive); }
+  :where([part~="header-cell"][data-sortable]:not([data-pin]), [part="resize-handle"]) { transition: var(--lr-transition-interactive); }
   @media (prefers-reduced-motion: reduce) {
-    :where([part="search"], [part="filter-panel"] input[type="search"], [part~="header-cell"][data-sortable]:not([data-pin]), [part="resize-handle"], [part="page-size"]) { transition: none; }
+    :where([part~="header-cell"][data-sortable]:not([data-pin]), [part="resize-handle"]) { transition: none; }
   }
   :host {
     --_lr-data-grid-accent-color: var(--lr-color-brand);
@@ -98,16 +96,6 @@ export const styles = css`
     border-radius: 0;
   }
 
-  [part="toolbar"] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--lr-space-s);
-    padding: var(--lr-space-s);
-    border-block-end: var(--border-width, var(--_lr-data-grid-border-width))
-      solid var(--lr-data-grid-line-color, var(--border-color, var(--_lr-data-grid-line-color)));
-  }
-
   [part="tree-limit"],
   [part="row-limit"] {
     padding: var(--lr-space-s) var(--lr-space-m);
@@ -117,102 +105,12 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
   }
 
-  [part="search-wrapper"] {
-    display: flex;
-    align-items: stretch;
-    min-inline-size: min(var(--lr-size-20rem), 100%);
-    flex: 1 1 var(--lr-size-12rem);
-    gap: var(--lr-space-2xs);
-  }
-
-  [part="search"],
-  [part="filter-panel"] input[type="search"] {
-    box-sizing: border-box;
-    flex: 1 1 auto;
-    min-inline-size: 0;
-    min-block-size: var(--lr-icon-button-size);
-    padding: var(--lr-space-s) var(--lr-space-m);
-    border: var(--border-width, var(--_lr-data-grid-border-width)) solid
-      var(--border-color, var(--_lr-data-grid-border-color));
-    border-radius: var(--border-radius, var(--_lr-data-grid-border-radius));
-    background: var(--background-color, var(--_lr-data-grid-background-color));
-    color: var(--text-color, var(--_lr-data-grid-text-color));
-    font: inherit;
-  }
-
-  [part="search"]::placeholder,
-  [part="filter-panel"] input[type="search"]::placeholder {
-    color: var(--lr-color-text-quiet);
-  }
-
-  /* Search decorations are WebKit native chrome; reset unconditionally in both entry points so the
-     component owns the control palette on Safari as well as Chromium. */
-  [part="search"]::-webkit-search-cancel-button,
-  [part="search"]::-webkit-search-decoration,
-  [part="filter-panel"] input[type="search"]::-webkit-search-cancel-button,
-  [part="filter-panel"] input[type="search"]::-webkit-search-decoration {
-    appearance: none;
-    -webkit-appearance: none;
-    display: none;
-  }
-
-  /* Replaces the native ::-webkit-search-cancel-button suppressed above -- same "opt-out chrome
-     needs a rendered replacement" contract lr-input's own [part='clear-button'] documents. */
-  [part="search-clear"],
-  [part="filter-panel-clear"] {
-    flex: 0 0 auto;
-    display: inline-flex;
-    ${iconHitTarget}
-    border: 0;
-    border-radius: var(--border-radius, var(--_lr-data-grid-border-radius));
-    background: transparent;
-    cursor: pointer;
-    color: var(--text-color, var(--_lr-data-grid-text-color));
-    padding: var(--lr-space-xs);
-    transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
-    ${iconCentring}
-  }
-  [part="search-clear"]:hover,
-  [part="filter-panel-clear"]:hover {
-    background: var(--_lr-data-grid-control-hover-fill);
-  }
-  /* Pressed-fill counterpart to the :hover rule above, reusing the same
-     --lr-data-grid-control-active-bg/accent-color-mix pattern [part="search"]:active and
-     the generic button:active rule below already establish in this file. */
-  [part="search-clear"]:active,
-  [part="filter-panel-clear"]:active {
-    background: var(--_lr-data-grid-control-active-fill);
-  }
-  [part="search-clear"]:focus-visible,
-  [part="filter-panel-clear"]:focus-visible {
-    ${focusRingInset}
-  }
-
-  [part="search"]:hover,
-  [part="filter-panel"] input[type="search"]:hover {
-    border-color: var(--accent-color, var(--_lr-data-grid-accent-color));
-    background: var(--_lr-data-grid-control-hover-fill);
-  }
-
-  [part="search"]:active,
-  [part="filter-panel"] input[type="search"]:active {
-    border-color: var(--accent-color, var(--_lr-data-grid-accent-color));
-    background: var(--_lr-data-grid-control-active-fill);
-  }
-
-  [part="search"]:focus-visible,
-  [part="filter-panel"] input[type="search"]:focus-visible,
   button:focus-visible,
   [part="resize-handle"]:focus-visible,
   [role="gridcell"]:focus-visible,
   [role="columnheader"]:focus-visible {
     outline: var(--focus-ring, var(--_lr-data-grid-focus-ring));
     ${focusRingOffset}
-  }
-  button:focus-visible,
-  [part="resize-handle"]:focus-visible,
-  [role="gridcell"]:focus-visible,
-  [role="columnheader"]:focus-visible {
     ${focusRingOffsetInsetOffset}
   }
 
@@ -250,24 +148,6 @@ export const styles = css`
     ${disabledControl}
   }
 
-  [part="column-menu"],
-  [part="filter-panel"] {
-    display: flex;
-    flex: 1 1 100%;
-    align-items: center;
-    gap: var(--lr-space-xs);
-    min-inline-size: 0;
-  }
-  [part="filter-panel"] input[type="search"] {
-    flex: 1 1 0;
-    min-inline-size: 0;
-  }
-  /* The tracks do not grow for an open filter, so it takes a line of its own inside the cell. */
-  :where([part~="header-cell"][data-filter-open]) {
-    flex-wrap: wrap;
-  }
-
-  [part~="column-menu-button"],
   [part~="filter-button"] {
     ${iconHitTarget}
   }
@@ -822,73 +702,6 @@ export const styles = css`
     opacity: var(--lr-opacity-muted);
   }
 
-  [part="pager"] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--lr-space-xs);
-    padding: var(--lr-space-s);
-    border-block-start: var(--border-width, var(--_lr-data-grid-border-width))
-      solid var(--lr-data-grid-line-color, var(--border-color, var(--_lr-data-grid-line-color)));
-  }
-
-  .page-size-wrapper {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-  }
-
-  [part="page-size"] {
-    min-block-size: var(--lr-icon-button-size);
-    padding-inline: var(--lr-space-s) var(--lr-space-l);
-    border: var(--border-width, var(--_lr-data-grid-border-width)) solid
-      var(--border-color, var(--_lr-data-grid-border-color));
-    border-radius: var(--border-radius, var(--_lr-data-grid-border-radius));
-    background: var(--background-color, var(--_lr-data-grid-background-color));
-    color: var(--text-color, var(--_lr-data-grid-text-color));
-    font: inherit;
-    appearance: none;
-    -webkit-appearance: none;
-    cursor: pointer;
-  }
-
-  [part="page-size"] option {
-    background: var(--background-color, var(--_lr-data-grid-background-color));
-    color: var(--text-color, var(--_lr-data-grid-text-color));
-  }
-
-  [part="page-size"]:hover {
-    border-color: var(--accent-color, var(--_lr-data-grid-accent-color));
-    background: var(--_lr-data-grid-control-hover-fill);
-  }
-
-  [part="page-size"]:active {
-    border-color: var(--accent-color, var(--_lr-data-grid-accent-color));
-    background: var(
-      --lr-data-grid-page-size-active-bg,
-      ${activeTint('var(--accent-color, var(--_lr-data-grid-accent-color))')}
-    );
-  }
-
-  [part="page-size"]:focus-visible {
-    outline: var(--focus-ring, var(--_lr-data-grid-focus-ring));
-    ${focusRingOffset}
-  }
-
-  .page-size-chevron {
-    position: absolute;
-    inset-inline-end: var(--lr-space-xs);
-    display: inline-flex;
-    color: var(--lr-color-text-quiet);
-    line-height: var(--lr-line-height-none);
-    pointer-events: none;
-  }
-
-  .page-size-chevron svg {
-    transform: rotate(90deg);
-  }
-
   /* Pointer coordinates are physical, so the preview is anchored to the physical top-left corner
      and moved with a translate computed from them, under either direction. */
   [part="drag-ghost"] {
@@ -905,24 +718,6 @@ export const styles = css`
       var(--accent-color, var(--_lr-data-grid-accent-color));
     border-radius: var(--border-radius, var(--_lr-data-grid-border-radius));
     background: var(--background-color, var(--_lr-data-grid-background-color));
-  }
-
-  @container ${compactContainerQuery} {
-    [part="toolbar"] {
-      align-items: stretch;
-      flex-direction: column;
-    }
-
-    /* The stacked toolbar is a column, so the wrapper's row-direction flex basis would become its
-       height; the input keeps filling the wrapper's inline axis beside its clear button. */
-    [part="search-wrapper"] {
-      flex: 0 1 auto;
-      min-inline-size: 0;
-    }
-
-    [part="pager"] {
-      justify-content: center;
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -944,7 +739,6 @@ export const styles = css`
   }
   ${forcedColorsDivider('', "[part='resize-handle']:is(:hover, :focus-visible, :active, [data-resizing])")}
   ${forcedColorsInteractiveOutline(
-    'button:not(:disabled):not([part="retry-button"]), [part="search-clear"], [part="filter-panel-clear"], [part~="header-cell"][data-sortable], [part="page-size"]',
+    'button:not(:disabled):not([part="retry-button"]), [part~="header-cell"][data-sortable]',
   )}
-  ${formControlTouchFontFloor(css`[part="search"], [part="filter-panel"] input[type="search"], [part="page-size"]`)}
 `;

@@ -1,4 +1,5 @@
-import type { PropertyValues } from 'lit';
+import { isServer, type PropertyValues } from 'lit';
+import { adoptStyles } from '../../../internal/adopted-styles.js';
 import type { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { ensureLazyChildren } from '../../../internal/lazy-children.js';
 import type { LyraElement } from '../../../internal/lyra-element.js';
@@ -9,15 +10,55 @@ import type { TableEditing } from './table-editing.js';
 import type { TableGeometry } from './table-geometry.js';
 import type { TableNavigation } from './table-navigation.js';
 import type { TableResize } from './table-resize.js';
-import type {
-  LyraTableEventMap,
-  OwnedAnimationFrame,
-  TableColumn,
-  TableExpansionMode,
-  TableSelectionMode,
-  TableStackMode,
+import {
+  normalizedEditTrigger,
+  type LyraTableEventMap,
+  type OwnedAnimationFrame,
+  type TableColumn,
+  type TableExpansionMode,
+  type TableSelectionMode,
+  type TableStackMode,
 } from './table-support.js';
 import type { TableView } from './table-view.js';
+
+type TableFeatureStyleKey = 'editing' | 'filter' | 'controls';
+type TableFilterModule = typeof import('./table-filter.js');
+
+let cachedEditingCss: string | undefined;
+let cachedControlsCss: string | undefined;
+let cachedFilterMod: TableFilterModule | undefined;
+const TABLE_FEATURE_LOADS = new Map<TableFeatureStyleKey, Promise<void>>();
+
+function loadTableFeature(key: TableFeatureStyleKey): Promise<void> {
+  if (
+    (key === 'editing' && cachedEditingCss !== undefined) ||
+    (key === 'controls' && cachedControlsCss !== undefined) ||
+    (key === 'filter' && cachedFilterMod !== undefined)
+  ) {
+    return Promise.resolve();
+  }
+  const existing = TABLE_FEATURE_LOADS.get(key);
+  if (existing) return existing;
+  const load = (
+    key === 'editing'
+      ? import('./table-editing.styles.js').then((mod) => {
+          cachedEditingCss = mod.tableEditingStyles.cssText;
+        })
+      : key === 'controls'
+        ? import('./table-controls.styles.js').then((mod) => {
+            cachedControlsCss = mod.tableControlsStyles.cssText;
+          })
+        : import('./table-filter.js').then((mod) => {
+            cachedFilterMod = mod;
+          })
+  )
+    .catch(() => undefined)
+    .finally(() => {
+      if (TABLE_FEATURE_LOADS.get(key) === load) TABLE_FEATURE_LOADS.delete(key);
+    });
+  TABLE_FEATURE_LOADS.set(key, load);
+  return load;
+}
 
 /** Host surface coordinated by `TableLifecycle`. */
 export interface TableLifecycleHost<T, K extends string | number> extends LyraElement<LyraTableEventMap<T, K>> {
@@ -30,6 +71,8 @@ export interface TableLifecycleHost<T, K extends string | number> extends LyraEl
   selectedRowKeys: readonly K[];
   expandedRowKeys: readonly K[];
   readonly filterable: boolean;
+  readonly hasMore: boolean;
+  readonly expandedContent?: (row: T) => unknown;
   readonly loading: boolean;
   readonly loadingMore: boolean;
   readonly error: boolean;
@@ -58,6 +101,8 @@ export interface TableLifecycleHooks<T, K extends string | number> {
   readonly getExpandedKeys: () => Set<string | number>;
   readonly asKeyList: (keys: readonly (string | number)[]) => readonly K[];
   readonly seedFirstRenderState: (callback: () => void) => void;
+  readonly hasEditingCell: () => boolean;
+  readonly hasPriorityToggle: () => boolean;
 }
 
 /** Coordinates table layout geometry, priority-column persistence, mode clamping, and live announcements. */
@@ -65,6 +110,8 @@ export class TableLifecycle<T, K extends string | number> {
   private firstUpdateAnnouncementsReady = false;
   private persistReady = false;
   private layoutFrame: OwnedAnimationFrame | null = null;
+  private readonly activeFeatureStyles = new Set<TableFeatureStyleKey>();
+  private readonly pendingFeatureStyleLoads = new Set<Promise<void>>();
 
   constructor(
     private readonly host: TableLifecycleHost<T, K>,
@@ -103,8 +150,9 @@ export class TableLifecycle<T, K extends string | number> {
     const wasStacked = this.hooks.isStacked();
     this.syncAutoStack();
     const stacked = this.hooks.isStacked();
+    const controlsReady = !this.activeFeatureStyles.has('controls') || cachedControlsCss !== undefined;
     const priorityWrites: (() => void)[] = [];
-    if (!wasStacked || stacked) this.geometry.measurePriorities(priorityWrites, stacked);
+    if (controlsReady && (!wasStacked || stacked)) this.geometry.measurePriorities(priorityWrites, stacked);
     for (const apply of priorityWrites) apply();
     const writes: (() => void)[] = [];
     this.geometry.syncAutoScrollMode(writes);
@@ -142,11 +190,91 @@ export class TableLifecycle<T, K extends string | number> {
     this.layoutFrame = null;
   }
 
+  get filterModule(): TableFilterModule | undefined {
+    return cachedFilterMod;
+  }
+
+  get hasControlsStyles(): boolean {
+    return isServer || cachedControlsCss !== undefined;
+  }
+
+  get hasPendingFeatureLoads(): boolean {
+    return this.pendingFeatureStyleLoads.size > 0;
+  }
+
   adopted(): void {
     this.announcements.adopted();
+    this.reAdoptFeatureStyles();
+  }
+
+  /** Awaits any in-flight lazy feature module/stylesheet loads requested by the current render. */
+  async awaitFeatureStyles(): Promise<void> {
+    while (this.pendingFeatureStyleLoads.size > 0) {
+      await Promise.all([...this.pendingFeatureStyleLoads]);
+    }
+    this.reAdoptFeatureStyles();
+  }
+
+  private adoptLoadedFeature(key: TableFeatureStyleKey): boolean {
+    const root = this.host.shadowRoot;
+    if (key === 'editing') {
+      if (cachedEditingCss === undefined) return false;
+      if (root) adoptStyles(root, cachedEditingCss);
+      return true;
+    }
+    if (key === 'controls') {
+      if (cachedControlsCss === undefined) return false;
+      if (root) adoptStyles(root, cachedControlsCss);
+      return true;
+    }
+    if (!cachedFilterMod) return false;
+    cachedFilterMod.adoptTableFilterStyles(this.host);
+    return true;
+  }
+
+  private ensureFeatureStyle(key: TableFeatureStyleKey): void {
+    this.activeFeatureStyles.add(key);
+    if (this.adoptLoadedFeature(key)) return;
+    const pending: Promise<void> = loadTableFeature(key)
+      .then(() => {
+        this.adoptLoadedFeature(key);
+        if (key === 'controls' && this.host.isConnected && this.host.hasUpdated) {
+          this.syncLayoutGeometry();
+        }
+        if (key !== 'editing') this.host.requestUpdate();
+      })
+      .finally(() => {
+        this.pendingFeatureStyleLoads.delete(pending);
+      });
+    this.pendingFeatureStyleLoads.add(pending);
+  }
+
+  private ensureActiveFeatureStyles(): void {
+    if (this.host.filterable) this.ensureFeatureStyle('filter');
+    if (
+      this.hooks.hasEditingCell() ||
+      this.host.columns.some((col) => normalizedEditTrigger(col.editTrigger) !== undefined)
+    ) {
+      this.ensureFeatureStyle('editing');
+    }
+    if (
+      this.host.hasMore ||
+      this.hooks.hasPriorityToggle() ||
+      this.host.expandedContent !== undefined ||
+      this.host.columns.some((col) => col.priority !== undefined)
+    ) {
+      this.ensureFeatureStyle('controls');
+    }
+  }
+
+  private reAdoptFeatureStyles(): void {
+    for (const key of this.activeFeatureStyles) {
+      this.adoptLoadedFeature(key);
+    }
   }
 
   reconcileWillUpdate(changed: PropertyValues): void {
+    this.ensureActiveFeatureStyles();
     this.resize.themedMinimum = undefined;
     this.navigation.beforeUpdate(changed);
     const selectedKeys = this.hooks.getSelectedKeys();
@@ -181,6 +309,8 @@ export class TableLifecycle<T, K extends string | number> {
   }
 
   runUpdatedEffects(changed: PropertyValues): void {
+    this.ensureActiveFeatureStyles();
+    this.reAdoptFeatureStyles();
     ensureLazyChildren(this.host, 'table');
     if (this.firstUpdateAnnouncementsReady && (changed.has('query') || changed.has('filterText')) && this.host.filterable) {
       this.announcements.announcePolite(

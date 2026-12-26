@@ -4,6 +4,7 @@ import { placedAttribute } from '../../../internal/placed-attribute.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { observeAdornments, scheduleAdornmentInsetPass } from '../../../internal/adornment-insets.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
@@ -81,10 +82,10 @@ import {
   type VisibleTreeSelectRow,
 } from './tree-select-model.js';
 import {
+  TREE_SELECT_ADORNMENT_INSET_CONFIG,
   TreeSelectLazyLoader,
   commitTreeSelectFormValue,
   handleTreeSelectKeyDown,
-  measureTreeSelectAdornmentInsets,
   restoreTreeSelectMultipleState,
   revealTreeSelectActiveRow,
 } from './tree-select-overlay.js';
@@ -308,8 +309,8 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
   private readonly slotPresence = new SlotPresenceController(this);
   private readonly announcer = new AnnouncementSinkController(this);
   private readonly focusFrame = new OwnedFrame(this);
-  private readonly adornmentObserver = new OwnedResizeObserver(this, () =>
-    this.measureAdornmentInsets(),
+  private readonly adornmentObserver = new OwnedResizeObserver(this, (entries) =>
+    this.scheduleAdornmentInsets(entries),
   );
 
   private overlayHandle?: OverlayHandle;
@@ -624,7 +625,10 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.hasUpdated) this.syncExternalDescription();
-    if (this.hasUpdated && this._multiple) this.adornmentObserver.resume();
+    if (this.hasUpdated && this._multiple) {
+      this.adornmentObserver.resume();
+      this.scheduleAdornmentInsets();
+    }
     if (this.hasUpdated && this._open) {
       this.activatePopup();
     }
@@ -759,9 +763,6 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
 
     if (changed.has('multiple') || this._isFirstUpdate) {
       this.syncAdornmentObservation();
-    }
-    if (this._multiple) {
-      this.measureAdornmentInsets();
     }
 
     if (changed.has('open') && !this.openVetoed) {
@@ -914,16 +915,21 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
   }
 
   private syncAdornmentObservation(): void {
-    this.adornmentObserver.disconnect();
-    if (!this._multiple) return;
-    const start = this.renderRoot.querySelector<HTMLElement>('[part="start"]');
-    const end = this.renderRoot.querySelector<HTMLElement>('[part="end"]');
-    if (start) this.adornmentObserver.observe(start);
-    if (end) this.adornmentObserver.observe(end);
+    if (!this._multiple) {
+      this.adornmentObserver.clear();
+      return;
+    }
+    observeAdornments(this.renderRoot, this.adornmentObserver);
+    this.scheduleAdornmentInsets();
   }
 
-  private measureAdornmentInsets(): void {
-    measureTreeSelectAdornmentInsets(this.renderRoot);
+  private scheduleAdornmentInsets(entries?: readonly ResizeObserverEntry[]): void {
+    scheduleAdornmentInsetPass(
+      this,
+      this.adornmentObserver,
+      TREE_SELECT_ADORNMENT_INSET_CONFIG,
+      entries,
+    );
   }
 
   private currentVisibleProjection(): {

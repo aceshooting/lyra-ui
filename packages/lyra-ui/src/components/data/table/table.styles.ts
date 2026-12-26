@@ -1,20 +1,18 @@
 import { forcedColorsDataFill, forcedColorsDivider } from '../../../internal/forced-colors.styles.js';
-import { activeFill, disclosureChevron, focusRing, focusRingInset, focusRingInsetOffset, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
-import { iconCentring } from '../../../internal/icon-centring.styles.js';
+import { activeFill, focusRingInsetOffset, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
-import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
 import { raiseWhileOverlayOpen } from '../../../internal/open-overlay-raise.styles.js';
 import { tintedQuietText } from '../../../internal/layout-fragments.styles.js';
 import { dataStateRetryStyles, dataStateSurfaceStyles } from '../../../internal/data-state-renderer.styles.js';
 
 export const styles = css`
-  :where([part='row']:not(:has([data-sticky])), [part='header-cell'][data-sortable], [part='row-expand-toggle'], [part='filter'], [part='cell-editor'], [part='more-button'], [part='reveal-columns-button']) { transition: var(--lr-transition-interactive); }
-  /* These parts paint no resting fill under their text, so only the hover fill animates: animated
+  :where([part='row']:not(:has([data-sticky])), [part='header-cell'][data-sortable]) { transition: var(--lr-transition-interactive); }
+  /* Body rows paint no resting fill under their text, so only the hover fill animates: animated
      text would trail a theme change over the table surface, which switches at once. */
-  :where([part='row'], [part='row-expand-toggle'], [part='more-button'], [part='reveal-columns-button']) { transition-property: background-color; }
+  :where([part='row']) { transition-property: background-color; }
   @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-    :where([part='row']:not(:has([data-sticky])), [part='header-cell'][data-sortable], [part='row-expand-toggle'], [part='filter'], [part='cell-editor'], [part='more-button'], [part='reveal-columns-button']) { transition: none; }
+    :where([part='row']:not(:has([data-sticky])), [part='header-cell'][data-sortable]) { transition: none; }
   }
   :host {
     min-inline-size: 0;
@@ -94,78 +92,6 @@ export const styles = css`
   }
   :host([caption-display='hidden']) [part='caption'] {
     ${visuallyHidden}
-  }
-  [part='filter-label'] {
-    display: flex;
-    /* Opt-in stacked label: --lr-table-filter-wrap: wrap with a --lr-table-filter-basis lets the
-       field drop under its label text once the row is too narrow for both. */
-    flex-wrap: var(--lr-table-filter-wrap, nowrap);
-    align-items: center;
-    gap: var(--lr-table-filter-gap, var(--lr-space-s));
-    padding: var(--lr-space-s);
-    border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
-    color: var(--lr-color-text-quiet);
-    font-size: var(--lr-font-size-md-sm);
-  }
-  [part='filter'] {
-    min-inline-size: 0;
-    flex: 1 1 var(--lr-table-filter-basis, 0%);
-    min-block-size: var(--lr-table-filter-height, var(--lr-input-control-min-height, auto));
-    padding: var(--lr-space-xs) var(--lr-space-s);
-    border: var(--lr-border-width-thin) solid var(--lr-color-border);
-    border-radius: var(--lr-radius-xs);
-    background: var(--lr-color-surface);
-    color: var(--lr-color-text);
-    font: inherit;
-    font-size: var(--lr-table-filter-font-size, inherit);
-  }
-  [part='filter']:focus-visible {
-    ${focusRing}
-  }
-  :where([part='filter']):hover {
-    background: var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet));
-  }
-  /* Pressing a text field is how you focus it, so it gets the same acknowledgement as every other
-     control here: one step past the hovered fill toward --lr-color-mix-partner, and back on
-     release. */
-  :where([part='filter']):active {
-    background: var(--lr-table-control-active-bg, ${activeFill('var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet))')});
-  }
-  [part='filter']::placeholder {
-    color: var(--lr-color-text-quiet);
-    opacity: 1;
-  }
-  /* Matches lr-input's unconditional reset (input.styles.ts) -- without it Chrome/Safari paint
-     their raw gray cancel-x once the field has text, inconsistent with this fully themed field. */
-  [part='filter'][type='search']::-webkit-search-cancel-button,
-  [part='filter'][type='search']::-webkit-search-decoration {
-    display: none;
-    appearance: none;
-  }
-  /* Replaces the native ::-webkit-search-cancel-button suppressed above -- same "opt-out chrome
-     needs a rendered replacement" contract lr-input's own [part='clear-button'] documents. */
-  [part='filter-clear'] {
-    flex: 0 0 auto;
-    display: inline-flex;
-    ${iconHitTarget}
-    border: 0;
-    border-radius: var(--lr-radius-xs);
-    background: transparent;
-    cursor: pointer;
-    color: var(--lr-color-text-quiet);
-    padding: var(--lr-space-xs);
-    transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
-    ${iconCentring}
-  }
-  [part='filter-clear']:hover {
-    color: var(--lr-color-text);
-  }
-  [part='filter-clear']:active {
-    color: var(--lr-color-text);
-    background: ${activeFill('var(--lr-color-surface)')};
-  }
-  [part='filter-clear']:focus-visible {
-    ${focusRingInset}
   }
   /* The visible spinner block, scoped away from the skeleton-appearance status node, which reuses
      [part='loading'] but is sr-only: the placeholder rows are its affordance, so it must not also
@@ -490,30 +416,6 @@ export const styles = css`
     display: block;
     min-inline-size: 0;
   }
-  /* [data-editable] marks an editTrigger: 'double-click' column's resting (not currently open)
-     cell -- the one the table gives its own tabindex=-1 roving-focus stop, reachable via
-     ArrowLeft/ArrowRight from the row (see onRowLateralKeyDown in table.class.ts) and opened with
-     F2/Enter/double-click. Hover mirrors the focus ring below, matching every other interactive
-     part in this stylesheet. */
-  [part='cell'][data-editable] {
-    transition: var(--lr-transition-interactive);
-    transition-property: background-color;
-  }
-  /* Each cell-level fill is also written to --_lr-table-cell-bg, the property the opaque sticky
-     rule below reads first: a sticky cell paints its own 'background' from variables, so a bare
-     'background' here would lose to it and the pinned column would show no hover or press. */
-  :where([part='cell'][data-editable]):hover {
-    cursor: pointer;
-    --_lr-table-cell-bg: var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet));
-    background: var(--_lr-table-cell-bg);
-  }
-  :where([part='cell'][data-editable]):active {
-    --_lr-table-cell-bg: var(--lr-table-control-active-bg, ${activeFill('var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet))')});
-    background: var(--_lr-table-cell-bg);
-  }
-  [part='cell'][data-editable]:focus-visible {
-    ${focusRingInsetOffset}
-  }
   :where(.lr-visually-hidden) {
     ${visuallyHidden}
   }
@@ -542,145 +444,6 @@ export const styles = css`
       var(--lr-table-cell-link-text-decoration, revert)
     );
     text-decoration-thickness: var(--lr-border-width-medium);
-  }
-  /* The frame belongs to the native editors only. A localized numeric editor is an lr-number-input
-     that draws its own field frame, so a second border and padding on its host would double it;
-     it reads the same table editor tokens through its own field tokens below. */
-  :where(input, select)[part='cell-editor'] {
-    box-sizing: border-box;
-    inline-size: 100%;
-    min-inline-size: var(--lr-table-cell-editor-min-inline-size, 0);
-    /* Contained to the cell: a native select keeps its min-content width otherwise and spills
-       over the neighbouring cell at narrow widths. */
-    max-inline-size: 100%;
-    text-overflow: ellipsis;
-    padding: var(--lr-space-xs) var(--lr-space-s);
-    border: var(--lr-border-width-thin) solid var(--lr-table-cell-editor-border-color, var(--lr-color-border));
-    border-radius: var(--lr-table-cell-editor-radius, var(--lr-radius-xs));
-    background: var(--lr-color-surface);
-    color: var(--lr-color-text);
-    font: inherit;
-  }
-  :where(input, select)[part='cell-editor']:focus-visible {
-    border-color: var(--lr-table-cell-editor-focus-border-color, var(--lr-color-brand));
-    ${focusRing}
-  }
-  lr-number-input[part='cell-editor'] {
-    display: block;
-    box-sizing: border-box;
-    inline-size: 100%;
-    min-inline-size: var(--lr-table-cell-editor-min-inline-size, 0);
-    --lr-input-border-color: var(--lr-table-cell-editor-border-color, var(--lr-color-border));
-    --lr-input-focus-border-color: var(--lr-table-cell-editor-focus-border-color, var(--lr-color-brand));
-    --lr-input-radius: var(--lr-table-cell-editor-radius, var(--lr-radius-xs));
-  }
-  /* editInvalid: the native editor's border and its described message read the danger tone, like
-     every other invalid field in the library. */
-  :where(input, select)[part='cell-editor'][aria-invalid='true'] {
-    border-color: var(--lr-form-control-invalid-border-color, var(--lr-color-danger));
-  }
-  lr-number-input[part='cell-editor'][aria-invalid='true'] {
-    --lr-input-border-color: var(--lr-form-control-invalid-border-color, var(--lr-color-danger));
-    --lr-input-focus-border-color: var(--lr-form-control-invalid-border-color, var(--lr-color-danger));
-  }
-  .cell-editor-error {
-    display: block;
-    margin-block-start: var(--lr-space-2xs);
-    color: var(--lr-color-danger);
-    font-size: var(--lr-font-size-sm);
-  }
-  :where(input, select):where([part='cell-editor']):hover {
-    background: var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet));
-  }
-  :where(input, select):where([part='cell-editor']):active {
-    background: var(--lr-table-control-active-bg, ${activeFill('var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet))')});
-  }
-  /* The localized numeric editor paints its own frame, so the same states fill that instead of a
-     square box around it. */
-  lr-number-input[part='cell-editor']:hover {
-    --lr-input-fill: var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet));
-  }
-  lr-number-input[part='cell-editor']:active {
-    --lr-input-fill: var(--lr-table-control-active-bg, ${activeFill('var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet))')});
-  }
-  /* editType: 'number' renders a native type="number" editor; without this reset the browser's
-     spinner buttons show as raw UA chrome in an otherwise fully re-themed field -- the same reset
-     lr-input and lr-pagination apply. */
-  [part='cell-editor'][type='number'] {
-    appearance: textfield;
-  }
-  [part='cell-editor'][type='number']::-webkit-inner-spin-button,
-  [part='cell-editor'][type='number']::-webkit-outer-spin-button {
-    appearance: none;
-    margin: 0;
-  }
-  /* editType: 'select' renders a native select for cell-editor; reset its own UA chrome (the
-     browser's default arrow/inset) and recolor its options explicitly, since an option list
-     paints in a top-layer the shadow root's own color/background do not reach on every engine.
-     The appearance reset removes the native disclosure arrow with no replacement, leaving the
-     editor looking like a plain text field -- padding-inline-end reserves room for the themed one
-     painted just below, on the enclosing cell, so the selected label never runs under it. */
-  select[part='cell-editor'] {
-    appearance: none;
-    padding-inline-end: calc(var(--lr-space-s) + var(--lr-size-0-75rem));
-    cursor: pointer;
-  }
-  /* Hidden sizer (renderEditSizer): zero height, never painted, but its widest label sets the
-     column's intrinsic width. Padding mirrors select[part='cell-editor'] plus its borders. */
-  [data-edit-sizer] {
-    display: grid;
-    block-size: 0;
-    overflow: hidden;
-    visibility: hidden;
-    pointer-events: none;
-    white-space: nowrap;
-    padding-inline: var(--lr-space-s) calc(var(--lr-space-s) + var(--lr-size-0-75rem));
-    border-inline: var(--lr-border-width-thin) solid transparent;
-  }
-  [data-edit-sizer] > span {
-    grid-area: 1 / 1;
-  }
-  select[part='cell-editor'] option {
-    background: var(--lr-color-surface);
-    color: var(--lr-color-text);
-  }
-  /* Painted on a wrapper around the select, not on the select itself: a <select> is a replaced form
-     control, so it renders neither ::before/::after, nor could a mask apply directly to it without
-     clipping its own text instead of merely decorating a corner of it. The wrapper, not the cell,
-     is the positioning box, so a sticky cell stays sticky and a stacked card's caption never moves
-     the glyph off the select. This reuses the mask + 'background: currentColor' technique already
-     shipped (and forced-colors-verified) for the map attribution-toggle glyph in map.styles.ts,
-     painting the same chevron shape lr-select draws as a literal SVG child of its own
-     [part='expand-icon'] (internal/icons.ts's chevronIcon()) -- rotated 90deg to point down exactly
-     like that component's [part="expand-icon"] svg rule. inset-inline-end is a real logical
-     property, so the glyph tracks the inline-end edge under RTL with no extra rule. */
-  .cell-editor-select {
-    position: relative;
-    display: block;
-    min-inline-size: var(--lr-table-cell-editor-min-inline-size, 0);
-  }
-  .cell-editor-select::after {
-    content: '';
-    position: absolute;
-    inset-inline-end: var(--lr-space-s);
-    inset-block-start: 50%;
-    inline-size: var(--lr-size-0-75rem);
-    block-size: var(--lr-size-0-75rem);
-    color: var(--lr-color-text-quiet);
-    background: currentColor;
-    mask: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpolyline points="9 6 15 12 9 18"%3E%3C/polyline%3E%3C/svg%3E')
-      center / contain no-repeat;
-    transform: translateY(-50%) rotate(90deg);
-    pointer-events: none;
-  }
-  .cell-editor-select > select {
-    display: block;
-  }
-  @media (forced-colors: active) {
-    .cell-editor-select::after {
-      forced-color-adjust: none;
-      color: ButtonText;
-    }
   }
   /* A rowHeader column's cell is a th: drop the UA bold and centring so it matches its row unless
      the weight token asks otherwise. The data-align rule below still wins for end alignment. */
@@ -715,14 +478,6 @@ export const styles = css`
     --lr-color-text-quiet: currentColor;
     background: var(--_lr-table-cell-bg);
   }
-  /* An editable heat cell still shows its hover and press: the heat fill above out-ranks the
-     zero-specificity editable rules, so they are restated here. The heat ink follows the fill. */
-  [part='cell'][data-heat]:where([data-editable]):hover {
-    --_lr-table-cell-bg: var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet));
-  }
-  [part='cell'][data-heat]:where([data-editable]):active {
-    --_lr-table-cell-bg: var(--lr-table-control-active-bg, ${activeFill('var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet))')});
-  }
   [part='bar-cell'] {
     display: flex;
     align-items: center;
@@ -756,44 +511,6 @@ export const styles = css`
     [part='bar'] {
       border: var(--lr-border-width-thin) solid CanvasText;
     }
-  }
-  [part='expand-toggle-cell'] {
-    padding: var(--lr-space-s);
-    border-block-end: var(--lr-border-width-thin) solid var(--lr-table-cell-border-color, var(--lr-color-border-subtle));
-    text-align: center;
-  }
-  [part='row-expand-toggle'] {
-    display: inline-flex;
-    font: inherit;
-    border: none;
-    background: none;
-    padding: var(--lr-space-xs);
-    cursor: pointer;
-    color: inherit;
-    ${iconHitTarget}
-    ${iconCentring}
-  }
-  [part='row-expand-toggle']:hover {
-    background: var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet));
-  }
-  [part='row-expand-toggle']:active {
-    background: var(--lr-table-control-active-bg, ${activeFill('var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet))')});
-  }
-  [part='row-expand-toggle']:focus-visible {
-    ${focusRing}
-  }
-  ${disclosureChevron({
-    glyph: "[part='row-expand-icon']",
-    expanded: "[part='row-expand-toggle'][aria-expanded='true'] [part='row-expand-icon']",
-    collapsedRtl: ":host(:dir(rtl)) [part='row-expand-toggle']:not([aria-expanded='true']) [part='row-expand-icon']",
-  })}
-  [part='row-expand-icon'] svg {
-    display: block;
-  }
-  [part='expanded-row'] [part='expanded-cell'] {
-    padding: var(--lr-space-s);
-    border-block-end: var(--lr-border-width-thin) solid var(--lr-table-cell-border-color, var(--lr-color-border-subtle));
-    background: var(--lr-table-expanded-cell-bg, var(--lr-table-surface, var(--lr-color-surface)));
   }
   /* columns[].sticky pins a column's header/cells to the inline-start edge during horizontal scroll
      -- the [part='header-cell'] inset-block-start pattern above, on the other axis. The box-shadow
@@ -909,51 +626,6 @@ export const styles = css`
   /* The transparent default would show cells scrolled under a pinned subtotal cell. */
   [part='group-footer-cell'][data-sticky] {
     background: var(--lr-table-group-footer-bg, var(--lr-table-surface, var(--lr-color-surface)));
-  }
-  [part='more-button'],
-  [part='reveal-columns-button'] {
-    display: block;
-    inline-size: 100%;
-    padding: var(--lr-space-s);
-    border: none;
-    background: none;
-    color: var(--lr-color-brand);
-    font: inherit;
-    cursor: pointer;
-    min-block-size: var(--lr-table-reveal-columns-min-size, 0);
-    min-inline-size: var(--lr-table-reveal-columns-min-size, 0);
-    /* The control tier, not --lr-color-border-subtle: this rule is the only edge the full-width
-       button draws, and under a monochrome theme its brand-coloured label no longer sets it apart
-       from the data rows above. */
-    border-block-start: var(--_lr-table-row-action-border);
-  }
-  /* Resting fills; the hover and pressed rules below out-rank these (0,2,0 vs 0,1,0). */
-  [part='more-button'] {
-    background: var(--lr-table-more-button-bg, none);
-    --_lr-table-row-action-hover-bg: var(--lr-table-more-button-hover-bg, var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet)));
-    --_lr-table-row-action-border: var(--lr-table-more-button-border, var(--lr-border-width-thin) solid var(--lr-color-border));
-  }
-  [part='reveal-columns-button'] {
-    background: var(--lr-table-reveal-columns-bg, none);
-    --_lr-table-row-action-hover-bg: var(--lr-table-reveal-columns-hover-bg, var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet)));
-    --_lr-table-row-action-border: var(--lr-table-reveal-columns-border, var(--lr-border-width-thin) solid var(--lr-color-border));
-  }
-  [part='more-button']:hover:where(:not([aria-disabled='true'])),
-  [part='reveal-columns-button']:hover {
-    background: var(--_lr-table-row-action-hover-bg);
-  }
-  [part='more-button']:active:where(:not([aria-disabled='true'])),
-  [part='reveal-columns-button']:active {
-    background: var(--lr-table-control-active-bg, ${activeFill('var(--_lr-table-row-action-hover-bg)')});
-  }
-  /* Inset: these full-width buttons sit flush against [part='base']'s clipping edge, where an
-     outset ring would be cut off. */
-  [part='more-button']:focus-visible,
-  [part='reveal-columns-button']:focus-visible {
-    ${focusRingInsetOffset}
-  }
-  [part='more-button']:where([aria-disabled='true']) {
-    cursor: progress;
   }
   /* stack: resolves --lr-table-stack-breakpoint live (em/rem/px) for table.class.ts to compare
      against [part='base']'s allocation; never painted. */
@@ -1089,16 +761,8 @@ export const styles = css`
     gap: var(--lr-space-2xs);
     padding-block: var(--lr-space-2xs);
   }
-  /* The zero-specificity transition reset at the top cannot outrank these parts' own transitions. */
-  @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-    [part='filter-clear'],
-    [part='cell'][data-editable] {
-      transition: none;
-    }
-  }
   ${dataStateSurfaceStyles('error')}
   ${dataStateRetryStyles}
   ${forcedColorsDataFill}
   ${forcedColorsDivider('', "[part='resize-handle']:is(:hover, :focus-visible, :active, [data-resizing])")}
-  ${formControlTouchFontFloor(css`[part='filter'], [part='cell-editor']`)}
 `;

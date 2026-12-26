@@ -380,6 +380,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       getExpandedKeys: () => this._expandedKeys,
       asKeyList: (keys) => this.asKeyList(keys),
       seedFirstRenderState: (callback) => { this.seedFirstRenderState(callback); },
+      hasEditingCell: () => this.editingCell !== null,
+      hasPriorityToggle: () => this.priorityToggleAvailable,
     },
   );
 
@@ -1101,8 +1103,13 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.#lifecycle.reconcileWillUpdate(changed);
   }
 
-  protected override getUpdateComplete(): Promise<boolean> {
-    return awaitLazyChildren(this, super.getUpdateComplete());
+  protected override async getUpdateComplete(): Promise<boolean> {
+    let result = await awaitLazyChildren(this, super.getUpdateComplete());
+    while (this.#lifecycle.hasPendingFeatureLoads) {
+      await this.#lifecycle.awaitFeatureStyles();
+      result = await awaitLazyChildren(this, super.getUpdateComplete());
+    }
+    return result;
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -1181,6 +1188,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       formatLocaleNumber: (value) => this.formatLocaleNumber(value),
       loadingText: () => this.loadingText(),
       loadingMoreText: () => this.loadingMoreText(),
+      renderFilterBar: this.#lifecycle.filterModule?.renderTableFilterBar,
+      controlsReady: this.#lifecycle.hasControlsStyles,
     });
   }
 }

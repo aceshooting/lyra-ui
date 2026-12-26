@@ -1,5 +1,6 @@
 import type { Placement } from '@floating-ui/dom';
 import type { PropertyValues } from 'lit';
+import { observeAdornments, scheduleAdornmentInsetPass } from '../../../internal/adornment-insets.js';
 import {
   deferredPlaceReady as place,
   syncTopLayerRelease,
@@ -27,9 +28,8 @@ import {
   VIRTUAL_DEFAULT_VIEWPORT_HEIGHT,
 } from './select-catalog.js';
 import {
-  measureSelectAdornmentInsets,
+  SELECT_ADORNMENT_INSET_CONFIG,
   measureVirtualListboxGeometry,
-  observeSelectAdornments,
   revealSelectActiveOption,
 } from './select-overlay.js';
 import type { SelectSelectionController } from './select-selection.js';
@@ -107,8 +107,8 @@ export class SelectLifecycleController {
         },
       }),
     });
-    this.adornmentObserver = new OwnedResizeObserver(host, () =>
-      measureSelectAdornmentInsets(host.renderRoot),
+    this.adornmentObserver = new OwnedResizeObserver(host, (entries) =>
+      scheduleAdornmentInsetPass(host, this.adornmentObserver, SELECT_ADORNMENT_INSET_CONFIG, entries),
     );
   }
 
@@ -169,7 +169,10 @@ export class SelectLifecycleController {
 
   connected(): void {
     if (this.host.hasUpdated) this.syncExternalDescription();
-    if (this.host.hasUpdated && this.host.multiple) this.adornmentObserver.resume();
+    if (this.host.hasUpdated && this.host.multiple) {
+      this.adornmentObserver.resume();
+      scheduleAdornmentInsetPass(this.host, this.adornmentObserver, SELECT_ADORNMENT_INSET_CONFIG);
+    }
     if (this.sel.optionRefreshDeferred) {
       this.sel.optionRefreshDeferred = false;
       this.sel.flushOptionRefresh();
@@ -372,7 +375,10 @@ export class SelectLifecycleController {
     this.syncExternalDescription();
     if (changed.has('multiple')) {
       if (!this.host.multiple) this.adornmentObserver.clear();
-      else observeSelectAdornments(this.host.renderRoot, this.adornmentObserver);
+      else {
+        observeAdornments(this.host.renderRoot, this.adornmentObserver);
+        scheduleAdornmentInsetPass(this.host, this.adornmentObserver, SELECT_ADORNMENT_INSET_CONFIG);
+      }
     }
     const suppressOpenLifecycle =
       changed.has('open') && this.suppressedOpenLifecycleGeneration === this.openStateGeneration;

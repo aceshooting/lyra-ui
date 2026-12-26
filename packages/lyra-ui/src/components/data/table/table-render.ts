@@ -5,9 +5,15 @@ import { styleMap } from '../../../internal/style-map.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { chevronIcon, closeIcon, sortIcon } from '../../../internal/icons.js';
+import { chevronIcon, sortIcon } from '../../../internal/icons.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import type { LyraPaginationFormat } from '../pagination/pagination.class.js';
+import {
+  renderTableExpandToggle,
+  renderTableMoreButton,
+  renderTableRevealColumnsButton,
+} from './table-controls.js';
+import type { TableFilterBarOptions } from './table-filter.js';
 import { rowAttributes as applyRowAttributes } from './table-row-attributes.js';
 import {
   stickyDirection, columnWrap, sanitizeCellStyle, normalizedEditTrigger,
@@ -80,6 +86,7 @@ export interface TableRenderState<T> {
     row: T, col: TableColumn<T>, rowKey: string, alwaysOn: boolean, errorId: string, rowName?: string
   ) => TemplateResult;
   readonly renderErrorRow: (colspan: number) => TemplateResult;
+  readonly controlsReady: boolean;
 }
 
 interface TableGridDerived<T> {
@@ -224,15 +231,13 @@ function renderTableBodyRows<T>(host: TableRenderHost<T>, state: TableRenderStat
           tabindex=${live(token === state.focusedRow ? '0' : '-1')}
           ${applyRowAttributes(readTableRowAttributeMap(host.rowAttributes, row, entryIndex))}
         >${derived.hasExpand
-            ? html`<td part="expand-toggle-cell" role="gridcell">${canExpandRow
-                  ? html`<button
-                      type="button"
-                      part="row-expand-toggle"
-                      aria-expanded=${String(rowExpanded)}
-                      aria-label=${callbackLabel(() => host.rowExpandLabel?.(row, rowExpanded)) ??
-                      state.localize('dataGridToggleRow', undefined, { row: getRowName() })}
-                      @click=${state.onExpandToggleClick}
-                    ><span part="row-expand-icon" aria-hidden="true">${chevronIcon()}</span></button>`
+            ? html`<td part="expand-toggle-cell" role="gridcell">${canExpandRow && state.controlsReady
+                  ? renderTableExpandToggle({
+                      expanded: rowExpanded,
+                      label: callbackLabel(() => host.rowExpandLabel?.(row, rowExpanded)) ??
+                        state.localize('dataGridToggleRow', undefined, { row: getRowName() }),
+                      onClick: state.onExpandToggleClick,
+                    })
                   : nothing}</td>`
             : nothing}${columnMeta.map((meta, columnIndex) => {
             const { col, alwaysOn, doubleClickEditable } = meta;
@@ -427,45 +432,6 @@ export function renderTableGrid<T>(host: TableRenderHost<T>, state: TableRenderS
   >`;
 }
 
-interface TableFilterBarOptions {
-  readonly filterLabel: string;
-  readonly filterPlaceholder: string;
-  readonly filterText: string;
-  readonly spellcheck: boolean;
-  readonly autocapitalize: string;
-  readonly autoCorrect: string;
-  readonly clearLabel: () => string;
-  readonly onFilterInput: (e: Event) => void;
-  readonly onClearFilter: () => void;
-  readonly stopOwnedEvent: (e: Event) => void;
-  readonly relayEditorFocusEvent: (e: FocusEvent) => void;
-}
-
-function renderTableFilterBar(options: TableFilterBarOptions): TemplateResult {
-  return html`<label part="filter-label">${options.filterLabel}<input
-      part="filter"
-      type="search"
-      dir=${options.filterText ? 'auto' : nothing}
-      .value=${live(options.filterText ?? '')}
-      placeholder=${options.filterPlaceholder}
-      aria-label=${options.filterLabel}
-      spellcheck=${options.spellcheck}
-      autocapitalize=${options.autocapitalize || nothing}
-      autocorrect=${options.autoCorrect || nothing}
-      @input=${options.onFilterInput}
-      @change=${options.stopOwnedEvent}
-      @focus=${options.relayEditorFocusEvent}
-      @blur=${options.relayEditorFocusEvent}
-    />${options.filterText
-      ? html`<button
-          part="filter-clear"
-          type="button"
-          aria-label=${options.clearLabel()}
-          @click=${options.onClearFilter}
-        ><span aria-hidden="true" inert>${closeIcon()}</span></button>`
-      : nothing}</label>`;
-}
-
 interface TablePaginationOptions {
   readonly format: LyraPaginationFormat;
   readonly withSummary: boolean;
@@ -548,6 +514,8 @@ export interface TableShellState {
   readonly onPaginationChange: (e: Event) => void;
   readonly onPageSizeRequest: (e: CustomEvent<{ page: number; pageSize: number }>) => void;
   readonly onPageSizeChange: (e: CustomEvent<{ page: number; pageSize: number }>) => void;
+  readonly renderFilterBar?: (options: TableFilterBarOptions) => TemplateResult;
+  readonly controlsReady: boolean;
 }
 
 export function renderTableShell(host: TableShellHost, state: TableShellState): TemplateResult {
@@ -557,8 +525,8 @@ export function renderTableShell(host: TableShellHost, state: TableShellState): 
       data-stack-header=${state.stacked && host.stackHeader !== 'visible' ? host.stackHeader : nothing} aria-busy=${state.skeletonLoading || state.refreshing ? 'true' : 'false'}
       >${state.skeletonLoading
         ? html`<div part="loading" class="sr-only" aria-hidden="true">${state.loadingText()}</div>`
-        : nothing}${host.filterable
-        ? renderTableFilterBar({
+        : nothing}${host.filterable && state.renderFilterBar
+        ? state.renderFilterBar({
             filterLabel: state.filterLabel(),
             filterPlaceholder: state.filterPlaceholder(),
             filterText: host.query ?? '',
@@ -573,20 +541,19 @@ export function renderTableShell(host: TableShellHost, state: TableShellState): 
           })
         : nothing}${state.tableContent}${state.rowLimitText
         ? html`<div part="row-limit">${state.rowLimitText}</div>`
-        : nothing}${state.showRevealColumns
-        ? html`<button
-            part="reveal-columns-button"
-            type="button"
-            aria-expanded=${host.priorityColumnsVisible ? 'true' : 'false'}
-            title=${state.revealTitle() || nothing}
-            @click=${state.onToggleColumns}
-          >${state.revealLabel()}</button>`
-        : nothing}${host.hasMore
-        ? html`<button part="more-button" type="button"
-            aria-disabled=${host.loadingMore ? 'true' : 'false'}
-            aria-busy=${host.loadingMore ? 'true' : 'false'}
-            @click=${state.onLoadMore}
-          >${state.moreLabel()}</button>`
+        : nothing}${state.showRevealColumns && state.controlsReady
+        ? renderTableRevealColumnsButton({
+            expanded: host.priorityColumnsVisible,
+            title: state.revealTitle(),
+            label: state.revealLabel(),
+            onClick: state.onToggleColumns,
+          })
+        : nothing}${host.hasMore && state.controlsReady
+        ? renderTableMoreButton({
+            loading: host.loadingMore,
+            label: state.moreLabel(),
+            onClick: state.onLoadMore,
+          })
         : nothing}${state.hasPagination
         ? renderTablePagination({
             format: host.paginationFormat,

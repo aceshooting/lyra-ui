@@ -41,8 +41,19 @@ import type { HydratingUpdateContext, HydrationHost, PendingServerDataWrite } fr
 import { ownerView } from './composed-tree.js';
 import type { LyraLocaleStrings } from './localization.js';
 
-type DeprecatedAliasSyncHook = (host: LyraElement<any>, name: PropertyKey | undefined, oldValue: unknown) => void;
-type DeprecatedAliasAttributeHook = (host: LyraElement<any>, attribute: string) => (() => void) | undefined;
+type DeprecatedAliasSyncHook = (
+  host: LyraElement<any>,
+  name: PropertyKey | undefined,
+  oldValue: unknown,
+  constructed: boolean,
+) => void;
+type DeprecatedAliasAttributeHook = (
+  host: LyraElement<any>,
+  attribute: string,
+  value: string | null,
+  reflecting: boolean,
+) => void;
+type DeprecatedAliasFinishConstructHook = (host: LyraElement<any>) => void;
 /** Reads and writes of a server-rendered root's native controls, held until the hydrating update ends. */
 export interface HeldServerControls {
   /** Releases the controls. After a completed update (`rendered`) it also replays the visitor's edits. */
@@ -82,14 +93,19 @@ export function registerInputModalitySupport(
 
 let deprecatedAliasSyncHook: DeprecatedAliasSyncHook | undefined;
 let deprecatedAliasAttributeHook: DeprecatedAliasAttributeHook | undefined;
+let deprecatedAliasConstructHook: DeprecatedAliasFinishConstructHook | undefined;
 
 /** @internal Installed only by classes that declare deprecated alias tables. */
 export function registerDeprecatedAliasSupport(
   sync: DeprecatedAliasSyncHook,
-  attribute: DeprecatedAliasAttributeHook,
+  attribute?: DeprecatedAliasAttributeHook,
+  finishConstruct?: DeprecatedAliasFinishConstructHook,
 ): void {
   deprecatedAliasSyncHook = sync;
-  deprecatedAliasAttributeHook = attribute;
+  if (DEV_DIAGNOSTICS) {
+    deprecatedAliasAttributeHook = attribute;
+    deprecatedAliasConstructHook = finishConstruct;
+  }
 }
 
 // `LyraElement<any>`, not the generic-defaulted `LyraElement`: the hook is invoked from inside the
@@ -149,6 +165,8 @@ const FLAG_RENDERED = 32;
 const FLAG_STRINGS_SNAP = 64;
 const FLAG_CROSS_DOC_CREATE = 128;
 const FLAG_CROSS_DOC_RESTORE = 256;
+const FLAG_IN_UPDATE = 512;
+const FLAG_CONSTRUCTED = 1024;
 
 // --- Lazy inherited-context observer launcher (loaded on first non-default locale/direction read) ---
 type InheritedContextModule = typeof import('./inherited-context-observer.js');
@@ -865,6 +883,17 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       const controller = (localFactory ?? externalLabelFactory)?.(this);
       if (controller) this.addController(controller);
     }
+    if (
+      DEV_DIAGNOSTICS &&
+      deprecatedAliasConstructHook &&
+      (this.constructor as { deprecatedAliases?: unknown }).deprecatedAliases
+    ) {
+      queueMicrotask(() => {
+        if ((this._lf & FLAG_CONSTRUCTED) !== 0) return;
+        this._lf |= FLAG_CONSTRUCTED;
+        deprecatedAliasConstructHook?.(this);
+      });
+    }
   }
 
   /**
@@ -924,7 +953,13 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   }
 
   override connectedCallback(): void {
-    if (DEV_DIAGNOSTICS) claimDocumentRuntime(this.ownerDocument);
+    if (DEV_DIAGNOSTICS) {
+      if ((this._lf & FLAG_CONSTRUCTED) === 0) {
+        this._lf |= FLAG_CONSTRUCTED;
+        deprecatedAliasConstructHook?.(this);
+      }
+      claimDocumentRuntime(this.ownerDocument);
+    }
     // Read before `super`, which creates the render root: on the very first connect a shadow root
     // can only already exist because the parser built it from server-rendered declarative markup,
     // which is exactly when the first browser render has to reproduce that markup rather than
@@ -982,7 +1017,10 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
    */
   protected override scheduleUpdate(): void | Promise<unknown> {
     const tokenPending = this.hasUpdated ? undefined : lyraTokenLayerPending();
-    const needsHydration = !this.hasUpdated && (this.hydratingServerShadow === true || this.shadowRoot !== null);
+    const needsHydration =
+      !this.hasUpdated &&
+      (this.hydratingServerShadow === true ||
+        (this.hydratingServerShadow === undefined && this.shadowRoot !== null));
     const hydrationPending = needsHydration && !hydrationMod ? loadHydrationRecovery() : undefined;
     const controlsPending = needsHydration ? loadServerControls() : undefined;
     const crossDocFlags = this._lf & (FLAG_CROSS_DOC_CREATE | FLAG_CROSS_DOC_RESTORE);
@@ -1179,14 +1217,20 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     // Forward every argument: standard (TC39) decorators pass `useNewValue`/`newValue` because a
     // private `accessor` cannot be read back through `this[name]`.
     super.requestUpdate(...args);
-    deprecatedAliasSyncHook?.(this, args[0], args[1]);
+    deprecatedAliasSyncHook?.(
+      this,
+      args[0],
+      args[1],
+      DEV_DIAGNOSTICS ? (this._lf & FLAG_CONSTRUCTED) !== 0 : true,
+    );
     // Property writes pass the old value; a bare `requestUpdate(name)` is not an assignment.
     if (this._preWin !== undefined && args.length >= 2) guardPreUpdateWrite(this, args[0]);
     if (
       !this.hasUpdated &&
       this.shadowRoot !== null &&
       args.length >= 2 &&
-      (this.hydratingServerShadow !== undefined || !this.isConnected)
+      (this.hydratingServerShadow === true ||
+        (this.hydratingServerShadow === undefined && !this.isConnected))
     ) {
       if (hydrationMod) {
         hydrationMod.noteServerlessDataWrite(this as unknown as HydrationHost, args[0]);
@@ -1206,6 +1250,10 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   }
 
   protected override performUpdate(): void {
+    if (DEV_DIAGNOSTICS && (this._lf & FLAG_CONSTRUCTED) === 0) {
+      this._lf |= FLAG_CONSTRUCTED;
+      deprecatedAliasConstructHook?.(this);
+    }
     if (this._preWin === 'tracking' && this.isUpdatePending) {
       const writes = this._preWrites;
       if (writes) {
@@ -1253,6 +1301,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       flushBufferedHydrationState(this, hydrationMod);
       hydratingCtx = hydrationMod.beginHydratingUpdate(this as unknown as HydrationHost, this.hydratingRender);
     }
+    if (DEV_DIAGNOSTICS) this._lf |= FLAG_IN_UPDATE;
     try {
       super.update(changedProperties);
     } catch (error) {
@@ -1262,6 +1311,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       hydratingCtx = undefined;
       super.update(changedProperties);
     } finally {
+      if (DEV_DIAGNOSTICS) this._lf &= ~FLAG_IN_UPDATE;
       if (hydratingCtx) hydrationMod?.endHydratingUpdate(hydratingCtx);
     }
     this._lf |= FLAG_RENDERED;
@@ -1303,9 +1353,16 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         ensureLyraTokens(this);
       }
     }
-    const finishAliasWarning = changed ? deprecatedAliasAttributeHook?.(this, name) : undefined;
+    if (DEV_DIAGNOSTICS) {
+      if ((this._lf & FLAG_CONSTRUCTED) === 0) {
+        this._lf |= FLAG_CONSTRUCTED;
+        deprecatedAliasConstructHook?.(this);
+      }
+      if (changed) {
+        deprecatedAliasAttributeHook?.(this, name, value, (this._lf & FLAG_IN_UPDATE) !== 0);
+      }
+    }
     super.attributeChangedCallback(name, oldValue, value);
-    finishAliasWarning?.();
     if (!interested) return;
     if (
       changed

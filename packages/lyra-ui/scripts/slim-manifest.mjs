@@ -1,11 +1,12 @@
 // Derives the slim Custom Elements Manifest that @aceshooting/lyra-ui publishes as its own
 // `customElements` target (`custom-elements.slim.json`). Discovery tooling (Storybook, wc-toolkit,
-// IDE analyzers) reads that field to learn which tags exist and what each accepts, so the slim file
-// keeps exactly that: per tag, the attributes, public members, events, slots, CSS parts, CSS
-// properties and CSS states, flattened across superclasses (most readers do not follow
-// `superclass`), with module paths pointing at the shipped `dist/` files. Descriptions, source
-// references, status/since metadata and deprecation records stay in the full `custom-elements.json`,
-// which publishes from @aceshooting/lyra-ide together with the other editor data.
+// IDE analyzers, `lyra-ui check-usage`) reads that field to learn which tags exist, what each
+// accepts, and which surfaces are deprecated, so the slim file keeps exactly that: per tag, the
+// attributes, public members, events, slots, CSS parts, CSS properties, CSS states, and compact
+// `deprecated` notices, flattened across superclasses (most readers do not follow `superclass`),
+// with module paths pointing at the shipped `dist/` files. Descriptions, source references,
+// status/since metadata and full deprecation ledgers stay in `custom-elements.json`, which
+// publishes from @aceshooting/lyra-ide together with the other editor data.
 //
 // The full manifest stays the single source of truth: the public API gate and every other
 // generator read it, never this derivative.
@@ -33,6 +34,13 @@ const byName = (left, right) => {
 
 const typed = (entry) => (entry?.type?.text ? { type: { text: entry.type.text } } : {});
 
+const deprecatedField = (entry) =>
+  typeof entry?.deprecated === 'string' && entry.deprecated.trim()
+    ? { deprecated: entry.deprecated }
+    : entry?.deprecated === true
+      ? { deprecated: true }
+      : {};
+
 const isPublic = (entry) => (entry.privacy ?? 'public') === 'public'
   && !String(entry.name).startsWith('_') && !String(entry.name).startsWith('#');
 
@@ -41,15 +49,23 @@ function slimMember(member) {
   if (member.static) out.static = true;
   if (member.kind === 'method') {
     if (member.return?.type?.text) out.return = { type: { text: member.return.type.text } };
+    Object.assign(out, deprecatedField(member));
     return out;
   }
   Object.assign(out, typed(member));
   if (member.readonly) out.readonly = true;
+  Object.assign(out, deprecatedField(member));
   return out;
 }
 
 function slimDeclaration(declaration) {
-  const out = { kind: 'class', name: declaration.name, tagName: declaration.tagName, customElement: true };
+  const out = {
+    kind: 'class',
+    name: declaration.name,
+    tagName: declaration.tagName,
+    customElement: true,
+    ...deprecatedField(declaration),
+  };
   const seen = new Set();
   const members = (declaration.members ?? [])
     .filter((member) => (member.kind === 'field' || member.kind === 'method') && isPublic(member))
@@ -67,13 +83,16 @@ function slimDeclaration(declaration) {
     ...(attribute.fieldName ? { fieldName: attribute.fieldName } : {}),
     ...typed(attribute),
     ...(attribute.default !== undefined ? { default: attribute.default } : {}),
+    ...deprecatedField(attribute),
   })).sort(byName);
   if (attributes.length > 0) out.attributes = attributes;
   const events = (declaration.events ?? []).filter((event) => event.name)
-    .map((event) => ({ name: event.name, ...typed(event) })).sort(byName);
+    .map((event) => ({ name: event.name, ...typed(event), ...deprecatedField(event) })).sort(byName);
   if (events.length > 0) out.events = events;
   for (const key of ['slots', 'cssParts', 'cssProperties', 'cssStates']) {
-    const entries = (declaration[key] ?? []).map((entry) => ({ name: entry.name })).sort(byName);
+    const entries = (declaration[key] ?? [])
+      .map((entry) => ({ name: entry.name, ...deprecatedField(entry) }))
+      .sort(byName);
     if (entries.length > 0) out[key] = entries;
   }
   return out;

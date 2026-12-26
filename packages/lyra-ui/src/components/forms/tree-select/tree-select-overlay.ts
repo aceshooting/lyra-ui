@@ -1,10 +1,10 @@
+import { readAdornmentInsets, type AdornmentInsetConfig } from '../../../internal/adornment-insets.js';
 import {
   createStringArrayFormDataState,
   readStringArrayFormDataState,
   type FormSubmissionValue,
 } from '../../../internal/form-associated.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
-import { layoutAxisExtent } from '../../../internal/layout-scale.js';
 import { revealRow } from '../../../internal/reveal-row.js';
 import {
   EMPTY_TREE_SELECT_VALUES,
@@ -121,19 +121,15 @@ export class TreeSelectLazyLoader {
   }
 }
 
-/** Measures start/end trigger adornment widths into private CSS insets for the overlaid tag row. */
+/** Inset token config for `<lr-tree-select>`'s overlaid `multiple` tag-row adornment offsets. */
+export const TREE_SELECT_ADORNMENT_INSET_CONFIG: AdornmentInsetConfig = Object.freeze({
+  propertyPrefix: '--_lr-tree-select',
+  gapValue: 'var(--lr-tree-select-gap, var(--_lr-tree-select-gap))',
+});
+
+/** Measures start/end trigger adornment widths into private CSS insets (all reads before writes). */
 export function measureTreeSelectAdornmentInsets(renderRoot: ParentNode): void {
-  const control = renderRoot.querySelector<HTMLElement>('.control');
-  if (!control) return;
-  for (const partName of ['start', 'end'] as const) {
-    const node = renderRoot.querySelector<HTMLElement>(`[part="${partName}"]`);
-    const size = node && !node.hidden ? layoutAxisExtent(node, 'width').size : 0;
-    const gap = 'var(--lr-tree-select-gap, var(--_lr-tree-select-gap))';
-    control.style.setProperty(
-      `--_lr-tree-select-${partName}-inset`,
-      size > 0 ? `calc(${size}px + ${gap})` : '0px',
-    );
-  }
+  readAdornmentInsets(renderRoot, TREE_SELECT_ADORNMENT_INSET_CONFIG)?.();
 }
 
 /** Scrolls only the internal tree container so the active row remains in view. */

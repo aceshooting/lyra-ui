@@ -4,6 +4,7 @@ import { renderDataState } from '../../../internal/data-state-renderer.js';
 import type { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import type { TableActions } from './table-actions.js';
+import type { TableFilterBarOptions } from './table-filter.js';
 import type { TableEditing } from './table-editing.js';
 import type { TableNavigation } from './table-navigation.js';
 import {
@@ -76,6 +77,8 @@ export interface TableHostRenderDeps<T, K extends string | number> {
   readonly formatLocaleNumber: (value: number) => string;
   readonly loadingText: () => string;
   readonly loadingMoreText: () => string;
+  readonly renderFilterBar?: (options: TableFilterBarOptions) => TemplateResult;
+  readonly controlsReady: boolean;
 }
 
 const BLOCK_REFRESHING_ROW_EVENT: EventListenerObject & { readonly capture: true } = {
@@ -198,6 +201,7 @@ export function renderTableHost<T, K extends string | number>(
           renderEditor: (row, col, rowKey, alwaysOn, errorId, rowName) =>
             deps.editing.renderEditor(row, col, rowKey, alwaysOn, errorId, rowName),
           renderErrorRow,
+          controlsReady: deps.controlsReady,
         });
 
   return renderTableShell(host, {
@@ -234,5 +238,7 @@ export function renderTableHost<T, K extends string | number>(
     onPaginationChange: deps.actions.onPaginationChange,
     onPageSizeRequest: deps.actions.onPageSizeRequest,
     onPageSizeChange: deps.actions.onPageSizeChange,
+    renderFilterBar: deps.renderFilterBar,
+    controlsReady: deps.controlsReady,
   });
 }

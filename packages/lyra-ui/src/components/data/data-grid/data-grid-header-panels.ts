@@ -1,7 +1,9 @@
 import type { html as htmlFn, nothing as nothingVal, TemplateResult } from 'lit';
 import type { live as liveFn } from 'lit/directives/live.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
+import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { closeIcon } from '../../../internal/icons.js';
+import { dataGridHeaderPanelStyles } from './data-grid-header-panels.styles.js';
 import type { liveBooleanProperty as liveBooleanPropertyFn } from '../../../internal/native-boolean-property.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import type {
@@ -23,6 +25,11 @@ import {
   valueControl,
 } from './data-grid-support.js';
 import type { DataGridColumn, DataGridFilter, DataGridPinSide } from './data-grid-types.js';
+
+/** Adopts the column-menu and filter-panel stylesheet into the grid's shadow root. */
+export function adoptHeaderPanelStyles(host: HTMLElement): void {
+  if (host.shadowRoot) adoptStyles(host.shadowRoot, dataGridHeaderPanelStyles.cssText);
+}
 
 /** Static helpers shared from `DataGridHeader` so this lazy chunk creates minimal shared chunks. */
 export interface HeaderPanelUtils {
