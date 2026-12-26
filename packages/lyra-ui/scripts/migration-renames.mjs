@@ -12,6 +12,7 @@ import {
   locationAt,
   memberStyle,
   moduleSpecifierContext,
+  openingTagBraceGroups,
   parseNamedModuleBindings,
   parseTagAttributes,
   regexEscape,
@@ -19,7 +20,6 @@ import {
   scanAllOpeningTags,
   scanLocalMigrationHazards,
   serializeLocalDefault,
-  skipBalanced,
 } from './migration-analysis.mjs';
 import { formerNames } from './lyra-rename-ledger.mjs';
 import { invariant } from './migration-contract.mjs';
@@ -314,33 +314,6 @@ function directChildTokens(text, start, end, inComment) {
     pattern.lastIndex = tokenEnd + 1;
   }
   return children;
-}
-
-/** `{...}` groups at attribute-name position in an opening tag: JSX/Svelte spreads and Svelte shorthands. */
-function openingTagBraceGroups(text, token) {
-  const groups = [];
-  let index = token.nameEnd;
-  let quote = null;
-  while (index < token.end) {
-    const character = text[index];
-    if (quote) {
-      if (character === '\\') index += 1;
-      else if (character === quote) quote = null;
-      index += 1;
-      continue;
-    }
-    if (character === '"' || character === "'") quote = character;
-    else if (character === '{') {
-      const end = skipBalanced(text, index, '{', '}');
-      if (!/=\s*$/.test(text.slice(token.nameEnd, index)) && text[index - 1] !== '$') {
-        groups.push({ start: index, end, body: text.slice(index + 1, end - 1).trim() });
-      }
-      index = end;
-      continue;
-    }
-    index += 1;
-  }
-  return groups;
 }
 
 /** An event listener binding in any supported template syntax, or null. */

@@ -429,6 +429,103 @@ test('Angular bindings are renamed; opaque object bindings are reported, Lit ref
   ];
   for (const [file, input] of opaque) assert.deepEqual(codesOf(run(input, file).warnings), ['1 DYNAMIC_VALUE_REVIEW'], file);
   assert.deepEqual(run('html`<lr-sample-panel size="m" ${ref(this.panel)}></lr-sample-panel>`;\n', 'lit.ts').warnings, []);
+  assert.deepEqual(run('html`<lr-sample-panel size="m" ${ ref(this.panel) }></lr-sample-panel>`;\n', 'lit.ts').warnings, []);
+  assert.deepEqual(
+    codesOf(run('html`<lr-sample-panel size="m" ${spread({ heading: `${a} ${b}` })}></lr-sample-panel>`;\n', 'lit.ts').warnings),
+    ['1 DYNAMIC_VALUE_REVIEW'],
+  );
+  // Spread syntax inside a named property value or quoted literal is not an element spread.
+  assert.deepEqual(run('html`<lr-sample-panel size="m" .data=${{ ...base }} heading="use {...props}"></lr-sample-panel>`;\n', 'lit.ts').warnings, []);
+});
+
+test('nested Lit string interpolations and expressions on named attributes never trigger DYNAMIC_VALUE_REVIEW', () => {
+  const copyableDeprecation = {
+    tag: 'lr-commit-card',
+    kind: 'property',
+    name: 'copyable',
+    attribute: 'copyable',
+    since: '21.1.0',
+    replacement: { kind: 'property', name: 'withoutCopyButton', usage: 'without-copy-button' },
+    removalNotBefore: '23.0.0',
+    rationale: 'Synthetic inverted boolean alias for lr-commit-card.',
+  };
+  const commitInventory = syntheticInventory();
+  commitInventory.components.push({
+    tag: 'lr-commit-card',
+    registrationModule: 'src/components/agent-tools/commit-card/commit-card.ts',
+    rootIncluded: true,
+    optionalPeers: [],
+    maturity: { status: 'stable', deprecated: null, deprecations: [copyableDeprecation] },
+    surface: {
+      attributes: [
+        { name: 'message', property: 'message', type: 'string', reflects: false, deprecated: null, hasDefault: false },
+        { name: 'copyable', property: 'copyable', type: 'boolean', reflects: false, deprecated: copyableDeprecation, hasDefault: true, default: true },
+        { name: 'without-copy-button', property: 'withoutCopyButton', type: 'boolean', reflects: true, deprecated: null, hasDefault: true, default: false },
+      ],
+      properties: [
+        { name: 'message', attribute: 'message', type: 'string', reflects: false, deprecated: null, hasDefault: false },
+        { name: 'copyable', attribute: 'copyable', type: 'boolean', reflects: false, deprecated: copyableDeprecation, hasDefault: true, default: true },
+        { name: 'withoutCopyButton', attribute: 'without-copy-button', type: 'boolean', reflects: true, deprecated: null, hasDefault: true, default: false },
+      ],
+      slots: [],
+      events: [],
+      parts: [],
+      cssProperties: [],
+      cssStates: [],
+      methods: [],
+    },
+  });
+  const commitLedger = syntheticLedger();
+  commitLedger.profiles[0].renames.unshift(
+    { tag: 'lr-commit-card', kind: 'attribute', from: 'copyable', to: 'without-copy-button', polarity: 'inverted' },
+    { tag: 'lr-commit-card', kind: 'property', from: 'copyable', to: 'withoutCopyButton', polarity: 'inverted' },
+  );
+  const commitContract = buildMigrationContract(commitInventory, { renameLedger: commitLedger });
+  const check = (input, file = 'card.ts') => migrateText(input, commitContract, { file, origin: 'lyra-v21' });
+
+  const clean = [
+    ['quoted-two-interpolations', 'html`<lr-commit-card message="${a}: ${b}"></lr-commit-card>`;\n'],
+    ['quoted-inner-double-quotes', 'html`<lr-commit-card message="${a || "none"} ${b || "other"} ${c}"></lr-commit-card>`;\n'],
+    ['quoted-inner-angle-and-braces', 'html`<lr-commit-card message="${a ? "x > y" : "{not-a-spread}"} ${b}"></lr-commit-card>`;\n'],
+    ['quoted-escaped-quotes', 'html`<lr-commit-card message="\\"${a}\\" and \\"${b}\\""></lr-commit-card>`;\n'],
+    ['quoted-single-nested-apostrophe', "html`<lr-commit-card message='${`don't ${a}`} ${b}'></lr-commit-card>`;\n"],
+    ['attr-template-two-interpolations', 'html`<lr-commit-card message=${`${a}: ${b}`}></lr-commit-card>`;\n'],
+    ['prop-template-two-interpolations', 'html`<lr-commit-card .message=${`${a}: ${b}`}></lr-commit-card>`;\n'],
+    ['attr-template-prefix-two', 'html`<lr-commit-card message=${`feat: ${scope} — ${title}`}></lr-commit-card>`;\n'],
+    ['prop-template-prefix-two', 'html`<lr-commit-card .message=${`feat: ${scope} — ${title}`}></lr-commit-card>`;\n'],
+    ['prop-variable', 'html`<lr-commit-card .message=${msg}></lr-commit-card>`;\n'],
+    ['prop-concat', "html`<lr-commit-card .message=${a + ': ' + b}></lr-commit-card>`;\n"],
+    ['prop-ternary-templates', 'html`<lr-commit-card .message=${ok ? `${a} ${b}` : `${c} ${d}`}></lr-commit-card>`;\n'],
+    ['prop-escaped-backticks', 'html`<lr-commit-card .message=${`\\`${a}\\` and \\${literal} ${b}`}></lr-commit-card>`;\n'],
+    ['prop-nested-braces-in-call', 'html`<lr-commit-card .message=${`${fn({ k: 1 })}: ${b}`}></lr-commit-card>`;\n'],
+    ['prop-object-value', 'html`<lr-commit-card .meta=${{ k: 1 }}></lr-commit-card>`;\n'],
+    ['prop-comment-with-brace', 'html`<lr-commit-card .message=${/* } */ `${a} ${b}`}></lr-commit-card>`;\n'],
+    ['prop-self-closing', 'html`<lr-commit-card .message=${`${a} ${b}`}/>`;\n'],
+    ['jsx-template-prop', 'const view = <lr-commit-card message={`${a}: ${b}`} />;\n', 'card.tsx'],
+  ];
+  for (const [label, input, file = 'card.ts'] of clean) {
+    for (const origin of ['lyra-v21', 'lyra-v26', null]) {
+      const result = migrateText(input, commitContract, origin ? { file, origin } : { file });
+      assert.deepEqual(result.warnings, [], `${label} (${origin ?? 'default'}): ${JSON.stringify(result.warnings)}`);
+      assert.equal(result.content, input, `${label} (${origin ?? 'default'})`);
+    }
+  }
+
+  // A slash inside an interpolated expression must not truncate parsing of following attributes.
+  const withRename = check('html`<lr-commit-card .message=${`${a} / ${b}`} copyable="false"></lr-commit-card>`;\n');
+  assert.equal(withRename.content, 'html`<lr-commit-card .message=${`${a} / ${b}`} without-copy-button></lr-commit-card>`;\n');
+  assert.deepEqual(withRename.warnings, []);
+
+  // Real object spreads and Lit element bindings remain flagged alongside interpolated attributes.
+  const flagged = [
+    ['lit-spread', 'html`<lr-commit-card .message=${`${a}: ${b}`} ${spread(props)}></lr-commit-card>`;\n', 'card.ts'],
+    ['lit-spread-nested', 'html`<lr-commit-card ${spread({ copyable: true, message: `${a} ${b}` })}></lr-commit-card>`;\n', 'card.ts'],
+    ['jsx-spread', 'const view = <lr-commit-card message={`${a}: ${b}`} {...props} />;\n', 'card.tsx'],
+    ['vue-vbind', '<template><lr-commit-card v-bind="props"></lr-commit-card></template>\n', 'card.vue'],
+  ];
+  for (const [label, input, file] of flagged) {
+    assert.deepEqual(codesOf(check(input, file).warnings), ['1 DYNAMIC_VALUE_REVIEW'], label);
+  }
 });
 
 test('an attribute selector follows a rename only when the new attribute reflects', () => {

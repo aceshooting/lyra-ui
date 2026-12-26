@@ -92,6 +92,60 @@ export function quotedEnd(text, start, comments = []) {
   return end;
 }
 
+/** Index just past the closing `}` of a `${…}` expression starting at `open`, or -1 when unbalanced. */
+function interpolationEnd(text, open, limit) {
+  let depth = 1;
+  for (let index = open + 1; index < limit; index += 1) {
+    const character = text[index];
+    const comment = codeCommentEnd(text, index);
+    if (comment > 0) {
+      index = Math.min(limit, comment) - 1;
+      continue;
+    }
+    if (character === '`') {
+      const end = quotedEnd(text, index);
+      if (end <= index + 1 || end > limit || text[end - 1] !== '`') return -1;
+      index = end - 1;
+      continue;
+    }
+    if (character === '"' || character === "'") {
+      const end = lineStringEnd(text, index);
+      if (end < 0 || end > limit) return -1;
+      index = end - 1;
+      continue;
+    }
+    if (character === '{') depth += 1;
+    else if (character === '}' && --depth === 0) return index + 1;
+  }
+  return -1;
+}
+
+/**
+ * Index just past the closing quote of an attribute value starting at `open` (`"` or `'`),
+ * skipping balanced `${…}` interpolations (and their inner quotes/templates), or -1 when unclosed.
+ */
+export function quotedAttributeEnd(text, open, limit = text.length) {
+  const quote = text[open];
+  let index = open + 1;
+  while (index < limit) {
+    const character = text[index];
+    if (character === '\\') {
+      index += 2;
+      continue;
+    }
+    if (character === quote) return index + 1;
+    if (character === '$' && text[index + 1] === '{') {
+      const end = interpolationEnd(text, index + 1, limit);
+      if (end > 0) {
+        index = end;
+        continue;
+      }
+    }
+    index += 1;
+  }
+  return -1;
+}
+
 export const isQuote = (character) => character === '"' || character === "'" || character === '`';
 
 const CLOSERS = { '(': ')', '{': '}', '[': ']' };

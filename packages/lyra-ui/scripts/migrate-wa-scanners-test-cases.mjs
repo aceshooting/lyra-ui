@@ -203,3 +203,40 @@ test('class tokens are found past comments, nested objects and nested templates'
   assert.deepEqual(tokens('<div class="{{ { a: { b: 1 } } }} wa-stack">'), ['wa-stack']);
   assert.deepEqual(tokens("el.classList.add(/* it's */ 'wa-stack')"), ['wa-stack']);
 });
+
+test('Lit attribute expressions stay intact across nested interpolations while dynamic defaults still warn', () => {
+  const cardSamples = [
+    'html`<lr-commit-card message="${a}: ${b}"></lr-commit-card>`;\n',
+    'html`<lr-commit-card .message=${`${a}: ${b}`}></lr-commit-card>`;\n',
+    'html`<lr-commit-card message=${`feat: ${a} — ${b}`}></lr-commit-card>`;\n',
+    'html`<lr-commit-card .message=${msg}></lr-commit-card>`;\n',
+  ];
+  for (const sample of cardSamples) {
+    const result = migrateText(sample, contract, { file: 'card.ts' });
+    assert.equal(result.content, sample);
+    assert.deepEqual(result.warnings, [], sample);
+  }
+
+  // A Lit expression with whitespace and a slash inside an attribute value does not swallow later attributes.
+  const rewritten = migrateText(
+    'html`<wa-widget label=${`${a} / ${b}`} old-attribute="x"></wa-widget>`;\n',
+    contract,
+    { file: 'widget.ts' },
+  );
+  assert.equal(
+    rewritten.content,
+    'html`<lr-widget label=${`${a} / ${b}`} new-attribute="x" placement="start"></lr-widget>`;\n',
+  );
+  assert.deepEqual(rewritten.warnings, []);
+
+  // Unquoted Lit expression on a default-replacement attribute is recognized as dynamic and still warns.
+  const dynamicDefault = migrateText(
+    'html`<wa-widget mode=${mode}></wa-widget>`;\n',
+    contract,
+    { file: 'widget.ts' },
+  );
+  assert.equal(
+    dynamicDefault.warnings.some((entry) => entry.warningCode === 'DYNAMIC_VALUE_REVIEW' && entry.upstreamMember === 'mode'),
+    true,
+  );
+});

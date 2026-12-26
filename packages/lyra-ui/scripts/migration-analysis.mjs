@@ -1,7 +1,7 @@
 // Source scanning, lexical ownership, and location-aware migration analysis.
 import path from 'node:path';
 import { invariant } from './migration-contract.mjs';
-import { codeCommentEnd, commentRanges, isQuote, quotedEnd } from './migration-lexer.mjs';
+import { codeCommentEnd, commentRanges, isQuote, quotedAttributeEnd, quotedEnd } from './migration-lexer.mjs';
 
 
 export function ecosystemForTag(tag) {
@@ -125,7 +125,21 @@ export function findTagEnd(text, start) {
   let braces = 0;
   for (let index = start; index < text.length; index += 1) {
     const character = text[index];
-    if (isQuote(character)) {
+    if (braces > 0) {
+      const comment = codeCommentEnd(text, index);
+      if (comment > 0) {
+        index = comment - 1;
+        continue;
+      }
+      if (isQuote(character)) {
+        index = quotedEnd(text, index) - 1;
+        continue;
+      }
+    } else if (character === '"' || character === "'") {
+      const end = quotedAttributeEnd(text, index);
+      index = (end < 0 ? text.length : end) - 1;
+      continue;
+    } else if (character === '`') {
       index = quotedEnd(text, index) - 1;
       continue;
     }
@@ -1024,7 +1038,9 @@ export function skipBalanced(text, start, open, close) {
   let depth = 0;
   for (let index = start; index < text.length; index += 1) {
     const character = text[index];
-    if (isQuote(character)) index = quotedEnd(text, index) - 1;
+    const comment = codeCommentEnd(text, index);
+    if (comment > 0) index = comment - 1;
+    else if (isQuote(character)) index = quotedEnd(text, index) - 1;
     else if (character === open) depth += 1;
     else if (character === close && --depth === 0) return index + 1;
   }
@@ -1186,6 +1202,30 @@ export function assessImperativeDefaults(text, reference, defaults) {
   return { safe: missing.size === 0, missing: [...missing] };
 }
 
+/** `{...}` groups at attribute-name position in an opening tag: JSX/Svelte spreads and Svelte shorthands. */
+export function openingTagBraceGroups(text, token) {
+  const groups = [];
+  let index = token.nameEnd;
+  while (index < token.end) {
+    const character = text[index];
+    if (character === '"' || character === "'") {
+      const end = quotedAttributeEnd(text, index, token.end);
+      index = end < 0 ? token.end : end;
+      continue;
+    }
+    if (character === '{') {
+      const end = Math.min(token.end, skipBalanced(text, index, '{', '}'));
+      if (!/=\s*$/.test(text.slice(token.nameEnd, index)) && text[index - 1] !== '$') {
+        groups.push({ start: index, end, body: text.slice(index + 1, end - 1).trim() });
+      }
+      index = end;
+      continue;
+    }
+    index += 1;
+  }
+  return groups;
+}
+
 export function parseTagAttributes(text, token) {
   const records = [];
   let index = token.nameEnd;
@@ -1193,7 +1233,21 @@ export function parseTagAttributes(text, token) {
     while (/\s/.test(text[index] ?? '')) index += 1;
     if (index >= token.end || text[index] === '/') break;
     if (text[index] === '{') {
-      index = skipBalanced(text, index, '{', '}');
+      index = Math.min(token.end, skipBalanced(text, index, '{', '}'));
+      continue;
+    }
+    if (text[index] === '$' && text[index + 1] === '{') {
+      const nameStart = index;
+      index = Math.min(token.end, skipBalanced(text, index + 1, '{', '}'));
+      records.push({
+        rawName: text.slice(nameStart, index),
+        nameStart,
+        nameEnd: index,
+        valueKind: 'boolean',
+        valueStart: null,
+        valueEnd: null,
+        value: null,
+      });
       continue;
     }
     const nameStart = index;
@@ -1211,24 +1265,29 @@ export function parseTagAttributes(text, token) {
       index += 1;
       while (/\s/.test(text[index] ?? '')) index += 1;
       if (text[index] === '"' || text[index] === "'") {
-        const quote = text[index++];
+        const end = quotedAttributeEnd(text, index, token.end);
         valueKind = 'literal';
-        valueStart = index;
-        while (index < token.end && text[index] !== quote) {
-          if (text[index] === '\\') index += 1;
-          index += 1;
-        }
-        valueEnd = index;
-        if (text[index] === quote) index += 1;
+        valueStart = index + 1;
+        valueEnd = end < 0 ? token.end : end - 1;
+        index = end < 0 ? token.end : end;
       } else if (text[index] === '{') {
         valueKind = 'expression';
         valueStart = index;
-        index = skipBalanced(text, index, '{', '}');
+        index = Math.min(token.end, skipBalanced(text, index, '{', '}'));
         valueEnd = index;
       } else {
-        valueKind = 'literal';
         valueStart = index;
-        while (index < token.end && !/[\s>]/.test(text[index])) index += 1;
+        let hasExpression = false;
+        while (index < token.end && !/[\s>]/.test(text[index])) {
+          if (text[index] === '/' && index === token.end - 1) break;
+          if (text[index] === '$' && text[index + 1] === '{') {
+            hasExpression = true;
+            index = Math.min(token.end, skipBalanced(text, index + 1, '{', '}'));
+            continue;
+          }
+          index += 1;
+        }
+        valueKind = hasExpression ? 'expression' : 'literal';
         valueEnd = index;
       }
     }
@@ -1696,26 +1755,26 @@ export function scanLocalMigrationHazards(text, profiles, ignoredRanges, opening
   for (const token of openingTokens) {
     const profile = profiles.get(token.tag);
     if (!profile) continue;
-    const opening = text.slice(token.nameEnd, token.end);
-    const patterns = [
-      /\{\s*\.\.\.[^}]+\}/g,
-      /\bv-bind\s*=\s*(?:"[^"]*"|'[^']*'|\{[^}]*\})/g,
+    const offsets = [
+      ...openingTagBraceGroups(text, token)
+        .filter((group) => group.body.startsWith('...'))
+        .map((group) => group.start),
+      ...parseTagAttributes(text, token)
+        .filter((attribute) => attribute.rawName === 'v-bind' && attribute.valueStart !== null)
+        .map((attribute) => attribute.nameStart),
     ];
-    for (const pattern of patterns) {
-      for (const match of opening.matchAll(pattern)) {
-        const offset = token.nameEnd + match.index;
-        const key = localMigrationKey(profile.origin, token.tag);
-        blocked.add(key);
-        uses.push({
-          key,
-          tag: token.tag,
-          offset,
-          warningCode: 'DYNAMIC_VALUE_REVIEW',
-          message:
-            `${token.tag} has an opaque attribute spread that may already provide a migrated default; ` +
-            'expand or review it before running this profile.',
-        });
-      }
+    for (const offset of offsets) {
+      const key = localMigrationKey(profile.origin, token.tag);
+      blocked.add(key);
+      uses.push({
+        key,
+        tag: token.tag,
+        offset,
+        warningCode: 'DYNAMIC_VALUE_REVIEW',
+        message:
+          `${token.tag} has an opaque attribute spread that may already provide a migrated default; ` +
+          'expand or review it before running this profile.',
+      });
     }
   }
   return { uses, blocked };
