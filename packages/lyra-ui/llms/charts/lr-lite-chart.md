@@ -297,7 +297,10 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - Series without an explicit color use `--lr-chart-color-1`..`--lr-chart-color-8` by dataset
   index; the ninth series reuses the first color, and so on. Give more than eight series a
   distinguishing color through `color` (raw `datasets`) or `seriesColors` (prepared data).
-- `withLegend: boolean = false` (attribute `with-legend`) shows a named group of legend items:
+- `withLegend: boolean = false` (attribute `with-legend`, reflected) shows a named group of legend items
+  (deliberately opt-in because single-series and compact lite charts typically label marks directly,
+  unlike `lr-chart` and `lr-histogram-core` which show their legend by default and opt out with
+  `without-legend`):
   series toggle buttons on Cartesian charts (reflecting `dash` on swatches via `data-dash`,
   omitting `legend: false` series, collapsing series sharing `legendGroup` into one toggle, and
   rendering `timeComparison.bands` entries that opt in with `legend: true` using `data-encoding="band"` swatches) and slice
@@ -352,12 +355,12 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - `tableTotals: boolean = false` (attribute `table-totals`) — adds a localized total column to the
   multi-series accessible table when `type="bar"` and `stacked` are both active. Ignored for
   grouped bars, line charts, and the single-series `data-list`.
-- `withDataTable: boolean = false` (attribute `with-data-table`) — makes the generated accessible
+- `withDataTable: boolean = false` (attribute `with-data-table`, reflected) — makes the generated accessible
   table visible rather than screen-reader-only. Same meaning as `lr-chart`'s property of the same
   name.
   While it is hidden and a sampled chart holds more than 2,000 values, the table or data list carries
   an evenly spread sample of 64 rows; a visible table shows every sampled row.
-- `dataTableToggle: boolean = false` (attribute `data-table-toggle`) — renders a
+- `dataTableToggle: boolean = false` (attribute `data-table-toggle`, reflected) — renders a
   localized disclosure button (`part="data-table-toggle"`, with `aria-expanded` and
   `aria-controls`) above the table, so a *sighted* reader can reveal the numbers on demand;
   `withDataTable` then becomes the disclosure's **initial** state rather than its whole behavior.

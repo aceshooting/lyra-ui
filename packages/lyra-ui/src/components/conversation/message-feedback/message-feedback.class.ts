@@ -871,7 +871,11 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   // Shown only while commentExceedsLimit holds (willUpdate clears the error otherwise), so the
   // effective max length is defined.
   private get commentErrorText(): string {
-    return this.localize('feedbackCommentTooLong', undefined, { max: this.effectiveCommentMaxLength! });
+    const max = this.effectiveCommentMaxLength!;
+    return this.localize('feedbackCommentTooLong', undefined, {
+      max: this.formatLocaleNumber(max),
+      pluralCount: max,
+    });
   }
 
   private commentCountText(): string {

@@ -824,7 +824,13 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
   private readonly announcements = new AnnouncementSinkController(this);
   private inputLimitMessage(): string {
     const limit = publicCollectionTruncation(this, 'events');
-    return limit ? this.localize('calendarInputLimit', undefined, { count: getNumberFormat(this.effectiveLocale).format(limit.retained), total: getNumberFormat(this.effectiveLocale).format(limit.source) }) : '';
+    return limit
+      ? this.localize('calendarInputLimit', undefined, {
+          count: this.formatLocaleNumber(limit.retained),
+          total: this.formatLocaleNumber(limit.source),
+          pluralCount: limit.retained,
+        })
+      : '';
   }
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
@@ -931,10 +937,11 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     customYearDay: boolean,
   ): TemplateResult {
     const count = dayEvents.length;
+    const formattedCount = count > 0 && cell.compact ? cell.formatNumber.format(count) : '';
     return html`${dayContent === undefined ? nothing : html`<div part="day-content">${dayContent}</div>`}${count === 0
       ? nothing
       : cell.compact
-        ? html`${customYearDay ? nothing : html`<span part="year-event-count" aria-hidden="true">${cell.formatNumber.format(count)}</span>`}<span class="sr-only">${this.localize('calendarDayEvents', undefined, { count })}</span>`
+        ? html`${customYearDay ? nothing : html`<span part="year-event-count" aria-hidden="true">${formattedCount}</span>`}<span class="sr-only">${this.localize('calendarDayEvents', undefined, { count: formattedCount, pluralCount: count })}</span>`
         : this.renderDayEvents(dayEvents)}`;
   }
 
@@ -971,7 +978,10 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     return html`${repeat(visible, (_item, index) => keys[index], (item, index) => {
       const { background, foreground } = this.eventPaint(item);
       return html`<button part="event" type="button" data-event-index=${index} style=${styleMap({ backgroundColor: background, color: foreground })}>${bdi(item.title)}</button> `;
-    })}${events.length > MAX_DAY_CELL_EVENTS ? html`<span part="event-limit">${this.localize('calendarEventsOverflow', undefined, { n: getNumberFormat(this.effectiveLocale).format(events.length - MAX_DAY_CELL_EVENTS) })}</span>` : nothing}`;
+    })}${events.length > MAX_DAY_CELL_EVENTS ? (() => {
+      const overflow = events.length - MAX_DAY_CELL_EVENTS;
+      return html`<span part="event-limit">${this.localize('calendarEventsOverflow', undefined, { n: this.formatLocaleNumber(overflow), pluralCount: overflow })}</span>`;
+    })() : nothing}`;
   }
 
   override render(): TemplateResult {
@@ -1014,7 +1024,10 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
       bounds,
     } : undefined;
     const inputLimit = this.inputLimitMessage();
-    return html`<section aria-label=${label} data-clock-month=${formatISO(start)} data-clock-day=${today}>${inputLimit ? html`<p part="limit">${inputLimit}</p>` : nothing}${this.renderHeader(monthTitle, canGoBack, canGoForward)}${this.view === 'agenda' ? html`<div part="agenda" @click=${this.onAgendaClick}>${agenda.length ? html`${repeat(renderedAgenda, (_event, index) => agendaKeys[index], (event, index) => { const date = parseISO(event.date); const { background: bg, foreground: fg } = this.eventPaint(event); return html`<button part="agenda-event" type="button" data-agenda-index=${index} style=${styleMap(bg ? { '--_lr-calendar-agenda-event-background': bg, '--_lr-calendar-agenda-event-foreground': fg ?? 'var(--lr-color-on-brand)' } : fg ? { '--_lr-calendar-agenda-event-foreground': fg } : {})}><strong>${date ? agendaDateFmt.format(date) : event.date}</strong> ${bdi(event.title)}</button>`; })}${agendaTruncated ? html`<span part="agenda-limit">${this.localize('calendarEventsOverflow', undefined, { n: getNumberFormat(this.effectiveLocale).format(agenda.length - MAX_AGENDA_EVENTS) })}</span>` : nothing}` : html`<p part="empty">${this.localize('calendarEmpty')}</p>`}</div>` : html`<div part="weekdays">${this.withWeekNumbers ? html`<span aria-hidden="true"></span>` : nothing}${this.weekdays().map((day) => html`<span part="weekday">${day}</span>`)}</div><div part="grid" role="grid" aria-label=${monthTitle} @click=${this.onGridClick} @keydown=${this.onGridKeyDown}>${weeks.map((week) => html`<div part="week" role="row">${this.withWeekNumbers ? this.renderWeekNumber(week) : nothing}${week.map(date => this.renderDayCell(date, start.getMonth(), cell!))}</div>`)}</div>`}</section>`;
+    return html`<section aria-label=${label} data-clock-month=${formatISO(start)} data-clock-day=${today}>${inputLimit ? html`<p part="limit">${inputLimit}</p>` : nothing}${this.renderHeader(monthTitle, canGoBack, canGoForward)}${this.view === 'agenda' ? html`<div part="agenda" @click=${this.onAgendaClick}>${agenda.length ? html`${repeat(renderedAgenda, (_event, index) => agendaKeys[index], (event, index) => { const date = parseISO(event.date); const { background: bg, foreground: fg } = this.eventPaint(event); return html`<button part="agenda-event" type="button" data-agenda-index=${index} style=${styleMap(bg ? { '--_lr-calendar-agenda-event-background': bg, '--_lr-calendar-agenda-event-foreground': fg ?? 'var(--lr-color-on-brand)' } : fg ? { '--_lr-calendar-agenda-event-foreground': fg } : {})}><strong>${date ? agendaDateFmt.format(date) : event.date}</strong> ${bdi(event.title)}</button>`; })}${agendaTruncated ? (() => {
+      const overflow = agenda.length - MAX_AGENDA_EVENTS;
+      return html`<span part="agenda-limit">${this.localize('calendarEventsOverflow', undefined, { n: this.formatLocaleNumber(overflow), pluralCount: overflow })}</span>`;
+    })() : nothing}` : html`<p part="empty">${this.localize('calendarEmpty')}</p>`}</div>` : html`<div part="weekdays">${this.withWeekNumbers ? html`<span aria-hidden="true"></span>` : nothing}${this.weekdays().map((day) => html`<span part="weekday">${day}</span>`)}</div><div part="grid" role="grid" aria-label=${monthTitle} @click=${this.onGridClick} @keydown=${this.onGridKeyDown}>${weeks.map((week) => html`<div part="week" role="row">${this.withWeekNumbers ? this.renderWeekNumber(week) : nothing}${week.map(date => this.renderDayCell(date, start.getMonth(), cell!))}</div>`)}</div>`}</section>`;
   }
 }
 declare global { interface HTMLElementTagNameMap { 'lr-calendar': LyraCalendar; } }

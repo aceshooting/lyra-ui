@@ -509,14 +509,14 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
           share: this.formatShare(share),
           self: this.formatValue(frame.selfValue),
           diff: this.formatDelta(frame.delta),
-          depth: frame.depth,
+          depth: this.formatLocaleNumber(frame.depth),
         })
       : this.localize('flameGraphFrameAnnouncement', undefined, {
           name: frame.name,
           value: this.formatValue(frame.value),
           share: this.formatShare(share),
           self: this.formatValue(frame.selfValue),
-          depth: frame.depth,
+          depth: this.formatLocaleNumber(frame.depth),
         });
     this.announcer.announcePolite(message);
   }
@@ -743,7 +743,8 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     const matchedText = view.matchCount > 0
       ? this.localize('flameGraphMatchedSummary', undefined, {
           percent: this.formatShare(view.matchedFraction),
-          count: view.matchCount,
+          count: this.formatLocaleNumber(view.matchCount),
+          pluralCount: view.matchCount,
         })
       : this.localize('noMatches');
 
@@ -833,7 +834,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
                       ${row.name}
                     </button>
                   </td>
-                  <td>${isolateText(String(row.depth), 'ltr')}</td>
+                  <td>${isolateText(this.formatLocaleNumber(row.depth), 'ltr')}</td>
                   <td>${isolateText(this.formatValue(row.value), 'ltr')}</td>
                   <td>${isolateText(this.formatValue(row.selfValue), 'ltr')}</td>
                   <td>${isolateText(this.formatShare(row.share), 'ltr')}</td>
@@ -848,7 +849,11 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
         ${rows.length < totalVisible
           ? html`
               <p part="table-limit">
-                ${this.localize('flameGraphTableLimit', undefined, { shown: rows.length, total: totalVisible })}
+                ${this.localize('flameGraphTableLimit', undefined, {
+                  shown: this.formatLocaleNumber(rows.length),
+                  total: this.formatLocaleNumber(totalVisible),
+                  pluralCount: totalVisible,
+                })}
               </p>
             `
           : nothing}

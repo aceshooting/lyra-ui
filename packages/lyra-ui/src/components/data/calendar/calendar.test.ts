@@ -2,6 +2,7 @@ import { expectLabelInName } from '../../../../test/reviewed-labels.js';
 import { accessibleName } from '../../../../test/accessible-name.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { LYRA_DEFAULT_STRINGS } from '../../../internal/localization.js';
 import '../../lr-calendar.js';
 import type { LyraCalendar } from '../../lr-calendar.js';
 import { formatISO } from '../../../internal/calendar-core.js';
@@ -814,4 +815,53 @@ it('keeps drill-down, year stepping and focus inside the date bounds', async () 
   el.viewDate = '2026-07-01';
   await el.updateComplete;
   expect(el.shadowRoot!.querySelectorAll('[data-date]').length).to.equal(42);
+});
+
+it('keeps visual year-view event counts and sr-only labels in parity with grouped locale digits and pluralCount', async () => {
+  const manyEvents = Array.from({ length: 1_005 }, (_, index) => ({
+    date: '2026-07-15',
+    title: `Event ${index}`,
+  }));
+  const deFmt = new Intl.NumberFormat('de-DE');
+  const deCalendar = await fixture<LyraCalendar>(html`
+    <lr-calendar
+      lang="de-DE"
+      view="year"
+      view-date="2026-07-01"
+      .events=${manyEvents}
+      .strings=${{
+        ...LYRA_DEFAULT_STRINGS,
+        calendarDayEvents: { one: 'one:{count}', other: 'other:{count}' },
+      }}
+    ></lr-calendar>
+  `);
+  await deCalendar.updateComplete;
+  const deDay = deCalendar.shadowRoot!.querySelector<HTMLElement>('[data-date="2026-07-15"]')!;
+  const deVisual = deDay.querySelector<HTMLElement>('[part="year-event-count"]')!.textContent!.trim();
+  const deSpoken = deDay.querySelectorAll<HTMLElement>('.sr-only')[1]!.textContent!.trim();
+  expect(deVisual).to.equal(deFmt.format(1_005));
+  expect(deSpoken).to.equal(`other:${deFmt.format(1_005)}`);
+
+  const arFmt = new Intl.NumberFormat('ar-EG');
+  const arCalendar = await fixture<LyraCalendar>(html`
+    <lr-calendar
+      lang="ar-EG"
+      view="year"
+      view-date="2026-07-01"
+      .events=${[
+        { date: '2026-07-15', title: 'A' },
+        { date: '2026-07-15', title: 'B' },
+      ]}
+      .strings=${{
+        ...LYRA_DEFAULT_STRINGS,
+        calendarDayEvents: { one: 'one:{count}', two: 'two:{count}', other: 'other:{count}' },
+      }}
+    ></lr-calendar>
+  `);
+  await arCalendar.updateComplete;
+  const arDay = arCalendar.shadowRoot!.querySelector<HTMLElement>('[data-date="2026-07-15"]')!;
+  const arVisual = arDay.querySelector<HTMLElement>('[part="year-event-count"]')!.textContent!.trim();
+  const arSpoken = arDay.querySelectorAll<HTMLElement>('.sr-only')[1]!.textContent!.trim();
+  expect(arVisual).to.equal(arFmt.format(2));
+  expect(arSpoken).to.equal(`two:${arFmt.format(2)}`);
 });

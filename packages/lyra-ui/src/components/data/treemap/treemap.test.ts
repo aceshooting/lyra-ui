@@ -615,4 +615,15 @@ it('reflects without-legend and omits the built-in legend while keeping tiles an
   await el.updateComplete;
   expect(el.withoutLegend).to.equal(false);
   expect(el.shadowRoot!.querySelector('[part="legend"]') !== null).to.equal(true);
+
+  el.withDataTable = true;
+  el.dataTableToggle = true;
+  await el.updateComplete;
+  expect(el.hasAttribute('with-data-table')).to.equal(true);
+  expect(el.hasAttribute('data-table-toggle')).to.equal(true);
+  el.withDataTable = false;
+  el.dataTableToggle = false;
+  await el.updateComplete;
+  expect(el.hasAttribute('with-data-table')).to.equal(false);
+  expect(el.hasAttribute('data-table-toggle')).to.equal(false);
 });

@@ -2,6 +2,7 @@ import { COPY_FEEDBACK_MS } from '../../../internal/record-copy-feedback.js';
 import { glyphRect } from '../../../../test/geometry.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { LYRA_DEFAULT_STRINGS } from '../../../internal/localization.js';
 import '../../lr-stack-trace.js';
 import type { LyraStackTrace } from '../../lr-stack-trace.js';
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
@@ -897,4 +898,47 @@ it('highlights bare V8 frame locations on hover and keeps frame buttons and inte
   } finally {
     await resetMouse();
   }
+});
+
+it('formats collapsed internal frame counts with effectiveLocale grouping and preserves pluralCount', async () => {
+  const deFmt = new Intl.NumberFormat('de-DE');
+  const arFmt = new Intl.NumberFormat('ar-EG');
+  const manyInternal = [
+    'Error: burst',
+    '    at app (/app/src/main.js:1:1)',
+    ...Array.from({ length: 1_050 }, (_, index) => `    at i${index} (node:internal/m${index}.js:1:1)`),
+  ].join('\n');
+  const deEl = await fixture<LyraStackTrace>(html`
+    <lr-stack-trace
+      lang="de-DE"
+      .trace=${manyInternal}
+      .strings=${{
+        ...LYRA_DEFAULT_STRINGS,
+        stackTraceInternalFrames: { one: 'one:{count}', other: 'other:{count}' },
+      }}
+    ></lr-stack-trace>
+  `);
+  await deEl.updateComplete;
+  const deToggle = deEl.shadowRoot!.querySelector<HTMLButtonElement>('[part="internal-toggle"]')!;
+  expect(deToggle.textContent?.trim()).to.equal(`other:${deFmt.format(1_050)}`);
+
+  const twoInternal = [
+    'Error: pair',
+    '    at app (/app/src/main.js:1:1)',
+    '    at first (node:internal/a.js:1:1)',
+    '    at second (node:internal/b.js:2:1)',
+  ].join('\n');
+  const arEl = await fixture<LyraStackTrace>(html`
+    <lr-stack-trace
+      lang="ar-EG"
+      .trace=${twoInternal}
+      .strings=${{
+        ...LYRA_DEFAULT_STRINGS,
+        stackTraceInternalFrames: { one: 'one:{count}', two: 'two:{count}', other: 'other:{count}' },
+      }}
+    ></lr-stack-trace>
+  `);
+  await arEl.updateComplete;
+  const arToggle = arEl.shadowRoot!.querySelector<HTMLButtonElement>('[part="internal-toggle"]')!;
+  expect(arToggle.textContent?.trim()).to.equal(`two:${arFmt.format(2)}`);
 });

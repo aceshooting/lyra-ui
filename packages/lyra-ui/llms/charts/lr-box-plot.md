@@ -53,8 +53,10 @@ before the first chart connects, call `preloadCharts({ boxPlot: true })` instead
   previously assigned array or nested series data has no effect; create and reassign a new
   collection. Each series keeps at most its first 7,500 ÷ (number of series) boxes (a
   development-mode warning reports a trim), so a long series is shortened, never dropped.
-- `withLegend: boolean = false` (attribute `with-legend`) — renders a wrapping DOM legend whose
-  buttons toggle box-series visibility without clipping long labels.
+- `withLegend: boolean = false` (attribute `with-legend`, reflected) — renders a wrapping DOM legend whose
+  buttons toggle box-series visibility without clipping long labels (deliberately opt-in because
+  single/few-series box plots typically identify boxes by category label, unlike `lr-chart` and
+  `lr-histogram-core` which show their legend by default and opt out with `without-legend`).
 - `legendPosition: 'top'|'bottom'|'start'|'end' = 'bottom'` (attribute `legend-position`) — logical,
   responsive DOM legend placement
 - `height: string = '280px'` — valid CSS height used as a private fallback only. A consumer-set
@@ -75,9 +77,9 @@ before the first chart connects, call `preloadCharts({ boxPlot: true })` instead
   installed the tooltip keeps all five statistics: under the series name it lists min, Q1, median,
   Q3 and max, one per line, each formatted with its own `statistic` (`min`, `q1`, `median`, `q3`,
   `max`) plus the hovered box's source `datasetIndex`, `index`, `label` and `seriesLabel`.
-- `withDataTable: boolean = false` (attribute `with-data-table`) — reveals the accessible data
+- `withDataTable: boolean = false` (attribute `with-data-table`, reflected) — reveals the accessible data
   table.
-- `dataTableToggle: boolean = false` (attribute `data-table-toggle`) — renders a
+- `dataTableToggle: boolean = false` (attribute `data-table-toggle`, reflected) — renders a
   localized disclosure button (`part="data-table-toggle"`) above the data table so a *sighted*
   reader can reveal the numbers on demand. `withDataTable` alone is all-or-nothing, which left
   consumers wrapping a duplicated table in their own `<details>`. With the toggle on,

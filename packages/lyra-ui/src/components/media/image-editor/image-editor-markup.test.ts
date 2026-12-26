@@ -1,5 +1,7 @@
 import { expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { sinkTexts } from '../../../../test/announcements.js';
+import { LYRA_DEFAULT_STRINGS } from '../../../internal/localization.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import type { LyraImageEditor, LyraImageEditorAnnotation } from './image-editor.class.js';
@@ -439,5 +441,37 @@ it('joins the tool and keyboard sentences through the localized sentencePair tem
   root.querySelector<HTMLButtonElement>('[data-tool="pen"]')!.click();
   await waitUntil(() => canvas.hasAttribute('aria-description'));
   expect(canvas.getAttribute('aria-description')).to.equal('Keys. / Pen.');
+});
+
+it('announces annotation counts with effectiveLocale digits and preserved pluralCount', async () => {
+  const arFmt = new Intl.NumberFormat('ar-EG');
+  const { el } = await editor(html`
+    <lr-image-editor
+      lang="ar-EG"
+      tools="pen rect"
+      .src=${halves()}
+      .strings=${{
+        ...LYRA_DEFAULT_STRINGS,
+        imageEditorAnnotationCount: {
+          one: 'one:{count}',
+          two: 'two:{count}',
+          few: 'few:{count}',
+          many: 'many:{count}',
+          other: 'other:{count}',
+        },
+      }}
+    ></lr-image-editor>
+  `);
+  el.annotations = [
+    { tool: 'pen', points: [[10, 10], [20, 20]] },
+    { tool: 'rect', points: [[30, 30], [50, 50]] },
+  ];
+  await el.updateComplete;
+  // Reset records a history entry, then undo restores the 2 annotations via setAnnotations().
+  el.reset();
+  await el.updateComplete;
+  expect(el.undo()).to.equal(true);
+  await el.updateComplete;
+  expect(sinkTexts().at(-1)).to.equal(`two:${arFmt.format(2)}`);
 });
 

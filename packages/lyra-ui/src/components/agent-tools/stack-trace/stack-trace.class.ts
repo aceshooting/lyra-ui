@@ -7,7 +7,6 @@ import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } 
 import { styles } from './stack-trace.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import { parseStackTrace, DEFAULT_INTERNAL_PATTERNS, type StackFrame, type StackGroup } from './stack-trace-parse.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -349,7 +348,7 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
       if (run.length === 1) {
         rendered.push(this.renderFrame(run[0]!));
       } else {
-        const count = getNumberFormat(this.effectiveLocale).format(run.length);
+        const count = this.formatLocaleNumber(run.length);
         rendered.push(html`
           <button
             part="internal-toggle"
@@ -357,7 +356,7 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
             aria-expanded=${expanded ? 'true' : 'false'}
             @click=${() => this.toggleInternalRun(runKey)}
           >
-            ${this.localize('stackTraceInternalFrames', undefined, { count })}
+            ${this.localize('stackTraceInternalFrames', undefined, { count, pluralCount: run.length })}
           </button>
           ${expanded ? run.map((frame) => this.renderFrame(frame)) : nothing}
         `);

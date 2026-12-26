@@ -112,7 +112,8 @@ readonly discriminated legacy text authority (`{ kind: 'inline', value }`, `{ ki
 `null`). `name: string = ''` — accessible label. `expandDepth?: number` (attribute
 `expand-depth`) — elements at or beyond this nesting depth (root = 0) start collapsed, so only the
 levels above it start expanded; unset, nothing auto-collapses. `copyable:
-boolean = false` (reflected) — shows copy-to-clipboard affordances, one for the whole document plus
+boolean = false` (reflected) — shows opt-in copy-to-clipboard affordances (default-off like other
+inspection viewers, contrasting with code/log components that opt out via `without-copy`), one for the whole document plus
 one per element. `maxHeight: string = ''` (attribute `max-height`). `anchorKinds: readonly
 LyraAnchorKind[] = ['node-path']` (this viewer's supported `LyraAnchor.kind` values for the shared anchor-target
 contract) — each numeric path segment is the 0-based index within the parent's _element_ children,

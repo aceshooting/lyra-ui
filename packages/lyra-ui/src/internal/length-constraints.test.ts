@@ -159,4 +159,28 @@ describe('lengthValidityMessage', () => {
     expect(lengthValidityMessage({ tooShort: false, tooLong: false }, 5, 10, localize))
       .to.equal('The value is invalid.');
   });
+
+  it('formats min and max through formatLocaleNumber when a locale is supplied and preserves numeric pluralCount', () => {
+    const seen: Array<{ key: string; values?: Record<string, string | number> }> = [];
+    const capture = (
+      key: 'inputTooShort' | 'inputTooLong' | 'valueInvalid',
+      _fallback?: string,
+      values?: Record<string, string | number>,
+    ): string => {
+      seen.push({ key, values });
+      return key === 'inputTooShort'
+        ? `min:${values?.['min']}`
+        : key === 'inputTooLong'
+          ? `max:${values?.['max']}`
+          : 'invalid';
+    };
+
+    const deShort = lengthValidityMessage({ tooShort: true, tooLong: false }, 1200, 2000, capture, 'de-DE');
+    expect(deShort).to.equal(`min:${new Intl.NumberFormat('de-DE').format(1200)}`);
+    expect(seen[0]!.values?.['pluralCount']).to.equal(1200);
+
+    const arLong = lengthValidityMessage({ tooShort: false, tooLong: true }, 5, 1500, capture, 'ar-EG');
+    expect(arLong).to.equal(`max:${new Intl.NumberFormat('ar-EG').format(1500)}`);
+    expect(seen[1]!.values?.['pluralCount']).to.equal(1500);
+  });
 });

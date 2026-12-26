@@ -367,20 +367,21 @@ it('reports an inexact search when admitted Unicode text exceeds the folding wor
   expect(detail?.matchCountExact).to.equal(true);
 });
 
-it('updates the opt-in copy action while preserving the authored host attribute', async () => {
+it('reflects the opt-in copyable attribute and toggles the copy button', async () => {
   const el = await fixture<LyraDiffView>(html`<lr-diff-view></lr-diff-view>`);
   for (const enabled of [false, true, false]) {
     el.copyable = enabled;
     await el.updateComplete;
-    expect(el.hasAttribute('copyable')).to.equal(false);
+    expect(el.hasAttribute('copyable')).to.equal(enabled);
     expect(Boolean(el.shadowRoot!.querySelector('[part="copy-button"]'))).to.equal(enabled);
   }
   el.setAttribute('copyable', '');
   await el.updateComplete;
   expect(el.copyable).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="copy-button"]') !== null).to.equal(true);
   el.copyable = false;
   await el.updateComplete;
-  expect(el.hasAttribute('copyable')).to.equal(true);
+  expect(el.hasAttribute('copyable')).to.equal(false);
   expect(el.shadowRoot!.querySelector('[part="copy-button"]') === null).to.equal(true);
 });
 

@@ -996,6 +996,33 @@ describe('lr-document-compare', () => {
       expect(withProperty === tokenOnly).to.be.false;
     });
   });
+
+  it('reflects copyable and forwards it to the internal diff view', async () => {
+    const el = await fixture<LyraDocumentCompare>(html`
+      <lr-document-compare
+        .oldVersion=${{ id: 'v1', name: 'Old', text: 'before' }}
+        .newVersion=${{ id: 'v2', name: 'New', text: 'after' }}
+      ></lr-document-compare>
+    `);
+    await el.updateComplete;
+    expect(el.copyable).to.equal(false);
+    expect(el.hasAttribute('copyable')).to.equal(false);
+
+    el.copyable = true;
+    await el.updateComplete;
+    const diff = el.shadowRoot!.querySelector<HTMLElement & { copyable: boolean; updateComplete: Promise<boolean> }>('lr-diff-view')!;
+    await diff.updateComplete;
+    expect(el.hasAttribute('copyable')).to.equal(true);
+    expect(diff.copyable).to.equal(true);
+    expect(diff.hasAttribute('copyable')).to.equal(true);
+
+    el.copyable = false;
+    await el.updateComplete;
+    await diff.updateComplete;
+    expect(el.hasAttribute('copyable')).to.equal(false);
+    expect(diff.copyable).to.equal(false);
+    expect(diff.hasAttribute('copyable')).to.equal(false);
+  });
 });
 
 it('makes the version panes tab stops only while their content overflows', async () => {

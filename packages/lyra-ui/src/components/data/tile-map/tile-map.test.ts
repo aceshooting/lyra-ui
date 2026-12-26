@@ -281,3 +281,54 @@ it('reflects without-legend and omits the scale legend while keeping tiles and t
   expect(map.hasAttribute('without-legend')).to.equal(false);
   expect(map.shadowRoot!.querySelector('[part="legend"]') !== null).to.equal(true);
 });
+
+it('reflects with-data-table and data-table-toggle and toggles the ranked table cleanly', async () => {
+  const map = await fixture<LyraTileMap>(html`<lr-tile-map
+    label="Orders"
+    .regions=${[{ code: 'FR', value: 12 }, { code: 'DE', value: 8 }]}
+  ></lr-tile-map>`);
+  await map.updateComplete;
+  const root = map.shadowRoot!;
+  expect(map.withDataTable).to.equal(false);
+  expect(map.hasAttribute('with-data-table')).to.equal(false);
+  expect(map.dataTableToggle).to.equal(false);
+  expect(map.hasAttribute('data-table-toggle')).to.equal(false);
+  expect(root.querySelector('[part="data-table-toggle"]') === null).to.equal(true);
+
+  map.dataTableToggle = true;
+  await map.updateComplete;
+  expect(map.hasAttribute('data-table-toggle')).to.equal(true);
+  const toggle = root.querySelector<HTMLButtonElement>('[part="data-table-toggle"]')!;
+  expect(toggle !== null).to.equal(true);
+  expect(toggle.textContent?.trim()).to.equal('Chart data');
+  expect(toggle.getAttribute('aria-expanded')).to.equal('false');
+  const tableWrap = root.querySelector<HTMLElement>(`#${toggle.getAttribute('aria-controls')!}`)!;
+  expect(tableWrap !== null).to.equal(true);
+  expect(getComputedStyle(tableWrap).position).to.equal('absolute');
+
+  toggle.click();
+  await map.updateComplete;
+  expect(toggle.getAttribute('aria-expanded')).to.equal('true');
+  expect(getComputedStyle(tableWrap).position).not.to.equal('absolute');
+
+  map.strings = { chartData: 'Region table' };
+  await map.updateComplete;
+  expect(toggle.textContent?.trim()).to.equal('Region table');
+
+  map.withDataTable = true;
+  await map.updateComplete;
+  expect(map.hasAttribute('with-data-table')).to.equal(true);
+  expect(toggle.getAttribute('aria-expanded')).to.equal('true');
+  toggle.click();
+  await map.updateComplete;
+  expect(toggle.getAttribute('aria-expanded')).to.equal('false');
+  expect(getComputedStyle(tableWrap).position).to.equal('absolute');
+
+  map.withDataTable = false;
+  map.dataTableToggle = false;
+  await map.updateComplete;
+  expect(map.hasAttribute('with-data-table')).to.equal(false);
+  expect(map.hasAttribute('data-table-toggle')).to.equal(false);
+  expect(root.querySelector('[part="data-table-toggle"]') === null).to.equal(true);
+  await expect(map).to.be.accessible();
+});

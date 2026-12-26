@@ -20,6 +20,7 @@
  * `input.class.ts`/`textarea.class.ts` depends on the two agreeing.
  */
 
+import { formatLocaleNumber } from './locale-number.js';
 import { finiteCount } from './numbers.js';
 
 /** `limit` as a usable non-negative integer, or `undefined` when it is not a finite non-negative
@@ -64,14 +65,25 @@ export function lengthValidityMessage(
     fallback?: string,
     values?: Record<string, string | number>,
   ) => string,
+  locale?: string,
 ): string {
   if (flags.tooShort) {
     const min = normalizeLengthLimit(minlength);
-    if (min !== undefined) return localize('inputTooShort', undefined, { min });
+    if (min !== undefined) {
+      return localize('inputTooShort', undefined, {
+        min: locale !== undefined ? formatLocaleNumber(locale, min) : min,
+        pluralCount: min,
+      });
+    }
   }
   if (flags.tooLong) {
     const max = normalizeLengthLimit(maxlength);
-    if (max !== undefined) return localize('inputTooLong', undefined, { max });
+    if (max !== undefined) {
+      return localize('inputTooLong', undefined, {
+        max: locale !== undefined ? formatLocaleNumber(locale, max) : max,
+        pluralCount: max,
+      });
+    }
   }
   return localize('valueInvalid');
 }

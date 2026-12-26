@@ -1,4 +1,6 @@
 import { fixture, expect, html, oneEvent, waitUntil } from "@open-wc/testing";
+import { LYRA_DEFAULT_STRINGS } from '../../../internal/localization.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 import "../../lr-message-feedback.js";
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from "../../../internal/announcer.js";
 import type { LyraMessageFeedback } from "../../lr-message-feedback.js";
@@ -708,4 +710,37 @@ it('restores selected reasons and comment draft when a clearing or thumb-switch 
     reasonIds: ['wrong'],
     comment: 'Needs sources',
   });
+});
+
+it('formats feedbackCommentTooLong maximum with effectiveLocale grouping in both visible error and announcement', async () => {
+  for (const locale of ['de-DE', 'ar-EG'] as const) {
+    const fmt = new Intl.NumberFormat(locale);
+    const el = await fixture<LyraMessageFeedback>(html`
+      <lr-message-feedback
+        lang=${locale}
+        max-comment-length="1200"
+        with-count
+        .detail=${{ commentable: true }}
+        .strings=${{
+          ...LYRA_DEFAULT_STRINGS,
+          feedbackCommentTooLong: 'max:{max}',
+        }}
+      ></lr-message-feedback>
+    `);
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="down-button"]')!.click();
+    await el.updateComplete;
+
+    const textarea = el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="comment"]')!;
+    textarea.value = 'x'.repeat(1_201);
+    textarea.dispatchEvent(new Event('input'));
+    await el.updateComplete;
+
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="submit-button"]')!.click();
+    await el.updateComplete;
+
+    const expected = `max:${fmt.format(1_200)}`;
+    const visible = el.shadowRoot!.querySelector<HTMLElement>('[part="comment-error"]')!.textContent!.trim();
+    expect(visible).to.equal(expected);
+    expect(sinkTexts().at(-1)).to.equal(expected);
+  }
 });

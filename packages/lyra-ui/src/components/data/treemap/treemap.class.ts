@@ -165,10 +165,10 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
   @property({ type: Boolean, reflect: true }) loading = false;
 
   /** Displays the data table, or starts it expanded when the toggle is enabled. */
-  @property({ type: Boolean, attribute: 'with-data-table' }) withDataTable = false;
+  @property({ type: Boolean, attribute: 'with-data-table', reflect: true }) withDataTable = false;
 
   /** Shows a button for expanding and collapsing the data table. */
-  @property({ type: Boolean, attribute: 'data-table-toggle' }) dataTableToggle = false;
+  @property({ type: Boolean, attribute: 'data-table-toggle', reflect: true }) dataTableToggle = false;
 
   /** Omits the built-in category legend. Tile colors, tooltips, keyboard navigation and the data table stay intact. */
   @property({ type: Boolean, attribute: 'without-legend', reflect: true }) withoutLegend = false;

@@ -1,5 +1,6 @@
 import type { PropertyValues } from 'lit';
 import { DebounceController } from '../../../internal/debounce-controller.js';
+import { formatLocaleNumber } from '../../../internal/locale-number.js';
 import { finiteCount, finiteDuration } from '../../../internal/numbers.js';
 import { snapshotFilters, snapshotSort } from './data-grid-io.js';
 import type { DataGridProjection, GridHost, GridServices } from './data-grid-projection.js';
@@ -84,9 +85,11 @@ export class DataGridServerController<Row> {
     if (renderedDisplayItems && (changed.has('filters') || changed.has('query') || changed.has('searchTerm'))) {
       this.#pendingServerMatchCount = this.model.usesServerData;
       if (!this.model.usesServerData) {
+        const count = this.host.filteredCount;
         this.announce(
           this.services.localize('viewerSearchMatchCount', undefined, {
-            count: this.host.filteredCount,
+            count: formatLocaleNumber(this.services.effectiveLocale, count),
+            pluralCount: count,
           }),
         );
       }
@@ -210,9 +213,11 @@ export class DataGridServerController<Row> {
   #announceMatchCount(): void {
     this.#pendingServerMatchCount = false;
     if (!this.model.indeterminatePage && this.model.safeTotal >= 0) {
+      const count = this.model.safeTotal;
       this.announce(
         this.services.localize('viewerSearchMatchCount', undefined, {
-          count: this.model.safeTotal,
+          count: formatLocaleNumber(this.services.effectiveLocale, count),
+          pluralCount: count,
         }),
       );
     }

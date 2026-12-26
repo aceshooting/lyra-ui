@@ -389,11 +389,11 @@ canvas capability becomes available.
   The copy is bounded per member: `config.data` keeps at most 10,000 entries per array and 100,000
   values in total, while `options` and `plugins` have their own bounds, so a large data set never
   displaces the caller's options.
-- `withDataTable: boolean = false` (attribute `with-data-table`) — makes the always-available
+- `withDataTable: boolean = false` (attribute `with-data-table`, reflected) — makes the always-available
   accessible data table visible rather than screen-reader-only.
   While the table is hidden, a series with more than 64 rows gives it an evenly spread sample of 64;
   a visible table shows them all.
-- `dataTableToggle: boolean = false` (attribute `data-table-toggle`) — renders a
+- `dataTableToggle: boolean = false` (attribute `data-table-toggle`, reflected) — renders a
   localized disclosure button (`part="data-table-toggle"`) above the data table so a *sighted*
   reader can reveal the numbers on demand. `withDataTable` alone is all-or-nothing, which left
   consumers wrapping a duplicated table in their own `<details>`. With the toggle on,

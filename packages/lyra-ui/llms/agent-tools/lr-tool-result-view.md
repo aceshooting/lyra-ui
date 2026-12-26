@@ -32,8 +32,9 @@ Direction: a text fallback (`::part(fallback-text)`) uses `unicode-bidi: plainte
   instead — falling back to the `"json"` behavior when `result` isn't a string, so setting
   `fallback="text"` defensively against an unpredictable result shape never renders broken output.
   Foreign runtime values normalize to the reflected `"json"` default.
-- `copyable: boolean = false` (reflected) — shows a copy-to-clipboard affordance alongside the
-  fallback view, for either `fallback` kind: forwarded to `<lr-json-viewer>`'s own `copyable` for
+- `copyable: boolean = false` (reflected) — shows an opt-in copy-to-clipboard affordance alongside the
+  fallback view (default-off like other inspection viewers, contrasting with code/log components
+  that opt out via `without-copy`), for either `fallback` kind: forwarded to `<lr-json-viewer>`'s own `copyable` for
   `"json"`, or a `<lr-copy-button>` rendered next to the text for `"text"`.
 - `status: 'pending'|'running'|'success'|'error'|'denied'|'incomplete' = 'success'` (reflected) — the outcome of
   the currently-rendered result, as reported by the matched renderer's own `context.reportStatus()`

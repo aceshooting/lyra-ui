@@ -30,8 +30,8 @@ or when the admission bound is exceeded.
 - `withoutLegend: boolean = false` (attribute `without-legend`, reflected) — omits the built-in
   polarity and total legend.
 - `withDataTable: boolean = false` (attribute `with-data-table`, reflected) — toggles visual presentation of
-  the accessible `Step` / `Delta` / `Running Total` data table below the chart. The table button
-  switches it too.
+  the accessible `Step` / `Delta` / `Running Total` data table below the chart. The always-rendered
+  `table-toggle` header button switches it too (no opt-in `data-table-toggle` property is needed).
 - `showConnectors: boolean = true` (attribute `show-connectors`), `showValues: boolean = true` (attribute
   `show-values`) and `showTable: boolean = false` (attribute `show-table`) — deprecated; use the three
   properties above, the first two with the opposite meaning.

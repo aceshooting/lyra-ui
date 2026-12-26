@@ -10,6 +10,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { PreparedChartModel } from './chart-prepared-data.js';
 import { nothing } from 'lit';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { formatLocaleNumber } from '../../../internal/locale-number.js';
 import { LYRA_DEFAULT_chartValueLabel } from '../../../internal/default-strings/shared.generated.js';
 import { resolveLyraStringWithLocale } from '../../../internal/localization-runtime.js';
 import { callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
@@ -202,7 +203,7 @@ export class LiteChartModel {
         'chartValueLabel',
         this.host.strings,
         undefined,
-        { label: String(point.sourceIndex), value: coordinates },
+        { label: formatLocaleNumber(locale, point.sourceIndex), value: coordinates },
         CHART_VALUE_LABEL_DEFAULTS,
       );
     }

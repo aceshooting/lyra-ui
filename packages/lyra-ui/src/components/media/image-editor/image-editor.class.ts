@@ -455,7 +455,12 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     this.requestUpdate('annotations', previous);
     this.emit('lr-annotation-change', Object.freeze({ annotations: next }));
     if (this.isConnected) {
-      this.announcements.announcePolite(this.localize('imageEditorAnnotationCount', undefined, { count: next.length }));
+      this.announcements.announcePolite(
+        this.localize('imageEditorAnnotationCount', undefined, {
+          count: this.formatLocaleNumber(next.length),
+          pluralCount: next.length,
+        }),
+      );
     }
   }
 

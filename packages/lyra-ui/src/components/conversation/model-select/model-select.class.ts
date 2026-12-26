@@ -336,7 +336,12 @@ export class LyraModelSelect extends LyraCatalogPickerElement<
     if (this.searchDraftEdited) {
       const count = this.catalogPicker.matchCount;
       if (this.announcedMatches?.query !== this.query || this.announcedMatches.count !== count) {
-        this.announcements.announcePolite(this.localize('viewerSearchMatchCount', undefined, { count }));
+        this.announcements.announcePolite(
+          this.localize('viewerSearchMatchCount', undefined, {
+            count: this.formatLocaleNumber(count),
+            pluralCount: count,
+          }),
+        );
         this.announcedMatches = { query: this.query, count };
       }
     } else this.announcedMatches = undefined;

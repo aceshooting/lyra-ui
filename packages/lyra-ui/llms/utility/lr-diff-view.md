@@ -32,8 +32,11 @@ over each rendered line's own text, one match per line ordered by that same op i
   all-additions diff of `newText`.
 - `newText: string = ''` (attribute: false) — the "after" text. Default `''` renders an
   all-removals diff of `oldText`.
-- `copyable: boolean = false` — shows a copy-to-clipboard button for the full unified-diff text.
-  `false` (the default) renders no button.
+- `copyable: boolean = false` (reflected) — shows a copy-to-clipboard button for the full
+  unified-diff text. Deliberately opt-in (`false` by default) like the other inspection viewers
+  (`lr-document-compare`, `lr-json-viewer`, `lr-xml-viewer`, `lr-tool-result-view`), contrasting
+  with code/log components (`lr-code-block`, `lr-stack-trace`, `lr-commit-card`, `lr-env-list`,
+  `lr-terminal`, `lr-log-viewer`) where copy is on by default and opts out via `without-copy`.
 - `maxHeight: string = ''` (attribute `max-height`) — a CSS length (e.g. `"20rem"`); once set, the
   view scrolls internally past this height instead of growing the page. Invalid values are ignored.
 - `layout: 'unified' | 'split' = 'unified'` (reflected) — `'unified'` (the default) renders a single interleaved `<pre>`; `'split'` renders two side-by-side `[part="side"]` columns derived from

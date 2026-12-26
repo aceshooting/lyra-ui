@@ -1,4 +1,5 @@
 import { sinkTexts } from '../../../../test/announcements.js';
+import { LYRA_DEFAULT_STRINGS } from '../../../internal/localization.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from "@open-wc/testing";
 import { setForcedColors } from '../../../../test/wtr-media.js';
@@ -879,5 +880,77 @@ describe('sort-key and sort-dir normalization', () => {
       await resetMouse();
       await setForcedColors('none');
     }
+  });
+
+  it('localizes omitted and search match counts across client and page-source modes with grouped digits and pluralCount', async () => {
+    const deFmt = new Intl.NumberFormat('de-DE');
+    const arFmt = new Intl.NumberFormat('ar-EG');
+    const manyDocs: LibraryDocument[] = Array.from({ length: 1_236 }, (_, index) => ({
+      id: `doc-${index}`,
+      name: `Report ${index}.pdf`,
+    }));
+    const clientLib = await fixture<LyraDocumentLibrary>(html`
+      <lr-document-library
+        lang="de-DE"
+        .maxDocuments=${2}
+        .documents=${manyDocs}
+        .strings=${{
+          ...LYRA_DEFAULT_STRINGS,
+          documentLibraryOmitted: { one: 'one:{count}', other: 'other:{count}' },
+          viewerSearchMatchCount: { one: 'one:{count}', other: 'other:{count}' },
+        }}
+      ></lr-document-library>
+    `);
+    await clientLib.updateComplete;
+    const limitText = clientLib.shadowRoot!.querySelector<HTMLElement>('[part="limit"]')!.textContent!.trim();
+    expect(limitText).to.equal(`other:${deFmt.format(1_234)}`);
+
+    clientLib.maxDocuments = 1_236;
+    clientLib.documents = manyDocs;
+    await clientLib.updateComplete;
+    const searchInput = clientLib.shadowRoot!.querySelector<HTMLElement & { value: string }>('[part="search"]')!;
+    searchInput.dispatchEvent(new CustomEvent('lr-input', { detail: { value: 'Report' } }));
+    await clientLib.updateComplete;
+    expect(sinkTexts().at(-1)).to.equal(`other:${deFmt.format(1_236)}`);
+
+    const pageLib = await fixture<LyraDocumentLibrary>(html`
+      <lr-document-library
+        lang="ar-EG"
+        source-page-size="10"
+        .strings=${{
+          ...LYRA_DEFAULT_STRINGS,
+          viewerSearchMatchCount: {
+            one: 'one:{count}',
+            two: 'two:{count}',
+            few: 'few:{count}',
+            many: 'many:{count}',
+            other: 'other:{count}',
+          },
+        }}
+        .dataSource=${{
+          revision: 'r-loc',
+          async query(request) {
+            const count = Math.min(request.pageSize, Math.max(0, 1_234 - request.page * request.pageSize));
+            return {
+              rows: Array.from({ length: count }, (_, index) => ({
+                key: `d-${request.page}-${index}`,
+                order: request.page * request.pageSize + index,
+                value: { id: `d-${request.page}-${index}`, name: `Alpha ${index}` },
+              })),
+              total: 1_234,
+              tags: { total: 0, values: [], unavailableSelected: [] },
+            };
+          },
+          lookup: async () => [],
+          locate: async () => null,
+        }}
+      ></lr-document-library>
+    `);
+    const pageTable = pageLib.shadowRoot!.querySelector<HTMLElement & { rows: unknown[] }>('lr-table')!;
+    await waitUntil(() => pageTable.rows.length > 0);
+    const pageSearch = pageLib.shadowRoot!.querySelector<HTMLElement>('[part="search"]')!;
+    pageSearch.dispatchEvent(new CustomEvent('lr-input', { detail: { value: 'Alpha' } }));
+    await waitUntil(() => sinkTexts().some((text) => text === `many:${arFmt.format(1_234)}`));
+    expect(sinkTexts().at(-1)).to.equal(`many:${arFmt.format(1_234)}`);
   });
 });

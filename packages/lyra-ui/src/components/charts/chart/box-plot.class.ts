@@ -407,7 +407,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   /** Accessible chart description. A generated five-number summary is used when unset. */
   @property() description: string | null = null;
   /** Makes the generated data table visible; it remains screen-reader available when false. */
-  @property({ type: Boolean, attribute: 'with-data-table' }) withDataTable = false;
+  @property({ type: Boolean, attribute: 'with-data-table', reflect: true }) withDataTable = false;
 
   /**
    * Render a disclosure button above the accessible data table so a sighted reader can reveal the
@@ -419,7 +419,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
    * behavior. The table stays in the DOM in both states, so assistive technology never loses it.
    * @default false
    */
-  @property({ type: Boolean, attribute: 'data-table-toggle' }) dataTableToggle = false;
+  @property({ type: Boolean, attribute: 'data-table-toggle', reflect: true }) dataTableToggle = false;
 
   /**
    * Live disclosure state. Null until the reader actually toggles, so an untouched control keeps

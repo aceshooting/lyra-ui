@@ -641,7 +641,12 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     if (this.rendersTableContent) this.ensureTableLazyChildren();
     if (this.pageSource.announcementInitialized && !this.providerMode && this.documentsTruncated > 0 &&
       (changed.has('documents') || changed.has('maxDocuments'))) {
-      this.announcements.announcePolite(this.localize('documentLibraryOmitted', undefined, { count: this.documentsTruncated }));
+      this.announcements.announcePolite(
+        this.localize('documentLibraryOmitted', undefined, {
+          count: this.formatLocaleNumber(this.documentsTruncated),
+          pluralCount: this.documentsTruncated,
+        }),
+      );
     }
     this.cursor.announceAfterUpdate();
     this.pageSource.announceSelectionStatus();
@@ -728,7 +733,12 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     if (this.sourceMode) { this.pageSource.filterEvent = true; return; }
     const tags = Object.freeze([...this.tagFilter]);
     const matchCount = this.local.matchingDocuments.length;
-    this.announcements.announcePolite(this.localize('viewerSearchMatchCount', undefined, { count: matchCount }));
+    this.announcements.announcePolite(
+      this.localize('viewerSearchMatchCount', undefined, {
+        count: this.formatLocaleNumber(matchCount),
+        pluralCount: matchCount,
+      }),
+    );
     this.emit(
       'lr-filter-change',
       Object.freeze({ query: this.searchTerm ?? '', searchTerm: this.searchTerm ?? '', tags, matchCount }),
@@ -948,7 +958,10 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
             : nothing}
         </div>
         ${!this.providerMode && this.documentsTruncated > 0
-          ? html`<p part="limit" role="note">${this.localize('documentLibraryOmitted', undefined, { count: this.documentsTruncated })}</p>` : nothing}
+          ? html`<p part="limit" role="note">${this.localize('documentLibraryOmitted', undefined, {
+              count: this.formatLocaleNumber(this.documentsTruncated),
+              pluralCount: this.documentsTruncated,
+            })}</p>` : nothing}
         ${omittedTags > 0
           ? html`<p part="limit" role="note">${this.localize('tagFacetLimit', undefined, {
               count: this.formatLocaleNumber(omittedTags), pluralCount: omittedTags,

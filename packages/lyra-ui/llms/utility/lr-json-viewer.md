@@ -162,7 +162,9 @@ also apply. The flat source rows own logical treeitem semantics.
   ```html
   <lr-json-viewer layout="stacked"></lr-json-viewer>
   ```
-- `copyable: boolean = false` (reflected) — shows copy-to-clipboard affordances: one for the whole
+- `copyable: boolean = false` (reflected) — shows copy-to-clipboard affordances (deliberately
+  opt-in like `lr-diff-view`, `lr-document-compare`, `lr-xml-viewer` and `lr-tool-result-view`,
+  contrasting with code/log components that default copy on and opt out via `without-copy`): one for the whole
   value, plus one per node
 - `query: string = ''` — with `treeSource` unset, case- and accent-insensitive substring match against
   keys/values; matches are highlighted and their ancestors auto-expanded. Source matching is

@@ -313,8 +313,12 @@ export class TableLifecycle<T, K extends string | number> {
     this.reAdoptFeatureStyles();
     ensureLazyChildren(this.host, 'table');
     if (this.firstUpdateAnnouncementsReady && (changed.has('query') || changed.has('filterText')) && this.host.filterable) {
+      const matchCount = this.view.matchingEntries().length;
       this.announcements.announcePolite(
-        this.hooks.localize('viewerSearchMatchCount', undefined, { count: this.view.matchingEntries().length }),
+        this.hooks.localize('viewerSearchMatchCount', undefined, {
+          count: this.hooks.formatLocaleNumber(matchCount),
+          pluralCount: matchCount,
+        }),
       );
     }
     if (

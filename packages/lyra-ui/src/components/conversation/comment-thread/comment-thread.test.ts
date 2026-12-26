@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { LYRA_DEFAULT_STRINGS } from '../../../internal/localization.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -666,5 +667,52 @@ describe('<lr-comment-thread> core & contracts', () => {
     await el.updateComplete;
     const editedTag = el.shadowRoot!.querySelector<HTMLElement>('.edited-tag')!;
     expect(editedTag.textContent).to.equal('編集済み');
+  });
+
+  it('keeps visual and aria-label reaction counts in parity and preserves pluralCount on resolved counts', async () => {
+    for (const locale of ['de-DE', 'ar-EG'] as const) {
+      const fmt = new Intl.NumberFormat(locale);
+      const el = await fixture<LyraCommentThread>(html`
+        <lr-comment-thread
+          lang=${locale}
+          resolved
+          .strings=${{
+            ...LYRA_DEFAULT_STRINGS,
+            commentThreadReactionLabel: '{label}: {count}',
+            commentThreadResolvedCount: {
+              one: 'one:{count}',
+              two: 'two:{count}',
+              few: 'few:{count}',
+              many: 'many:{count}',
+              other: 'other:{count}',
+            },
+          }}
+          .comments=${[
+            {
+              id: 'c1',
+              author: 'Ada',
+              body: 'First',
+              reactions: [{ emoji: '👍', label: 'Thumbs up', count: 1_234 }],
+            },
+            {
+              id: 'c2',
+              author: 'Lin',
+              body: 'Second',
+            },
+          ]}
+        ></lr-comment-thread>
+      `);
+      await el.updateComplete;
+
+      const reaction = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="reaction"]')!;
+      const visualCount = reaction.querySelector<HTMLElement>('.reaction-count')!.textContent!.trim();
+      const expectedCount = fmt.format(1_234);
+      expect(visualCount).to.equal(expectedCount);
+      expect(reaction.getAttribute('aria-label')).to.equal(`Thumbs up: ${expectedCount}`);
+
+      const resolvedSummary = el.shadowRoot!.querySelector<HTMLElement>('.resolved-summary')!.textContent!.trim();
+      const expectedCategory = locale === 'ar-EG' ? 'two' : 'other';
+      expect(resolvedSummary).to.equal(`${expectedCategory}:${fmt.format(2)}`);
+    }
   });
 });

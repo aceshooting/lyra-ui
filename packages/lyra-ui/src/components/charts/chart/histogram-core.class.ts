@@ -235,9 +235,9 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   /** Hidden series identities when datasetKeys is active. Absent identities are retained across data replacement. */
   @property({ attribute: false }) hiddenDatasetKeys?: readonly LyraChartLegendKey[];
   /** Show the generated data table visibly instead of assistive-only. */
-  @property({ type: Boolean, attribute: 'with-data-table' }) withDataTable = false;
+  @property({ type: Boolean, attribute: 'with-data-table', reflect: true }) withDataTable = false;
   /** Let a reader reveal the data table. */
-  @property({ type: Boolean, attribute: 'data-table-toggle' }) dataTableToggle = false;
+  @property({ type: Boolean, attribute: 'data-table-toggle', reflect: true }) dataTableToggle = false;
   /** Synchronize the active category with other charts in the same group. */
   @property({ attribute: 'sync-group' }) syncGroup = '';
   /** Reference lines and bands. X-axis positions are zero-based bin indexes. */

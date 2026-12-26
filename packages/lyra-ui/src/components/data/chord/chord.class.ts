@@ -176,10 +176,10 @@ export class LyraChord extends LyraElement<LyraChordEventMap> {
   @property({ type: Boolean, reflect: true }) loading = false;
 
   /** Displays the data table, or starts it expanded when the toggle is enabled. */
-  @property({ type: Boolean, attribute: 'with-data-table' }) withDataTable = false;
+  @property({ type: Boolean, attribute: 'with-data-table', reflect: true }) withDataTable = false;
 
   /** Shows a button for expanding and collapsing the data table. */
-  @property({ type: Boolean, attribute: 'data-table-toggle' }) dataTableToggle = false;
+  @property({ type: Boolean, attribute: 'data-table-toggle', reflect: true }) dataTableToggle = false;
 
   /** Omits the built-in entity legend. Arc colors, tooltips, keyboard navigation and data tables stay intact. */
   @property({ type: Boolean, attribute: 'without-legend', reflect: true }) withoutLegend = false;

@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { LYRA_DEFAULT_STRINGS } from '../../../internal/localization.js';
 import '../../../translations/fr.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { nextFrame } from '../../../../test/frames.js';
@@ -1074,5 +1075,54 @@ describe('<lr-flame-graph>', () => {
     const tooltipText = graph.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]')!.textContent!;
     expect(tooltipText).to.include(' | ');
     expect(tooltipText).to.not.include(' — ');
+  });
+
+  it('localizes displayed depth and all counts via effectiveLocale while preserving pluralCount', async () => {
+    const children: LyraFlameNode[] = Array.from({ length: 1_200 }, (_, index) => ({
+      id: `leaf-${index}`,
+      name: `workerTask-${index}`,
+      value: 1,
+    }));
+    const arFmt = new Intl.NumberFormat('ar-EG');
+    const graph = await fixture<LyraFlameGraph>(html`
+      <lr-flame-graph
+        lang="ar-EG"
+        search="workerTask"
+        with-data-table
+        .data=${{ id: 'root', name: 'root', value: 1_200, children }}
+        .strings=${{
+          ...LYRA_DEFAULT_STRINGS,
+          flameGraphMatchedSummary: {
+            one: 'one:{percent}:{count}',
+            other: 'other:{percent}:{count}',
+          },
+          flameGraphTableLimit: {
+            one: 'one:{shown}/{total}',
+            other: 'other:{shown}/{total}',
+          },
+          flameGraphFrameAnnouncement: '{name}|depth={depth}',
+        }}
+      ></lr-flame-graph>
+    `);
+    await graph.updateComplete;
+
+    const matchSummary = graph.shadowRoot!.querySelector<HTMLElement>('[part="match-summary"]')!.textContent!.trim();
+    expect(matchSummary).to.include(`:${arFmt.format(1_200)}`);
+    expect(matchSummary).to.not.include('1200');
+
+    const tableLimit = graph.shadowRoot!.querySelector<HTMLElement>('[part="table-limit"]')!.textContent!.trim();
+    expect(tableLimit).to.include(`/${arFmt.format(1_201)}`);
+    expect(tableLimit).to.not.include('1201');
+
+    const depthCells = [...graph.shadowRoot!.querySelectorAll<HTMLTableCellElement>('[part="table"] tbody tr td:nth-child(2)')]
+      .map((cell) => cell.textContent!.trim());
+    expect(depthCells).to.include(arFmt.format(0));
+    expect(depthCells).to.include(arFmt.format(1));
+
+    const canvas = graph.shadowRoot!.querySelector<HTMLCanvasElement>('[part="canvas"]')!;
+    canvas.focus();
+    await graph.updateComplete;
+    const sink = document.querySelector<HTMLElement>(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`)!;
+    expect(sink.textContent).to.include(`depth=${arFmt.format(0)}`);
   });
 });

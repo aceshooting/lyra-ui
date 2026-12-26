@@ -34,7 +34,8 @@ The default `europe` layout and the `world` layout use country codes. `us-states
   table keeps a real caption
 - `valueLabel?: string` (attribute `value-label`) — heading for the legend and value column;
   omitted or whitespace-only uses the localized `"Value"`, and an empty string leaves it empty
-- `withDataTable: boolean = false` (attribute `with-data-table`) — shows the ranked table visually
+- `withDataTable: boolean = false` (attribute `with-data-table`, reflected) — shows the ranked table visually, or starts it expanded when `dataTableToggle` is set
+- `dataTableToggle: boolean = false` (attribute `data-table-toggle`, reflected) — renders a localized `data-table-toggle` disclosure button to show or hide the ranked table while keeping it available to assistive technology
 - `withoutLegend: boolean = false` (attribute `without-legend`, reflected) — omits the built-in scale legend
 - `valueFormatter?: (value: number) => string` (attribute: false) — formats legend endpoints, square
   titles and table values
@@ -46,4 +47,4 @@ The legend uses the minimum and maximum plotted values, including negative value
 
 ### CSS parts
 
-`base` is the figure, `plot` is the SVG grid, and `tile` styles each square. Use `legend` for the scale and `table` for the ranked values. `empty` is the localized message shown when no region can be plotted.
+`base` is the figure, `plot` is the SVG grid, and `tile` styles each square. Use `legend` for the scale, `data-table-toggle` for the opt-in disclosure button, and `table` for the ranked values. `empty` is the localized message shown when no region can be plotted.

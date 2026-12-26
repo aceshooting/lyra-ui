@@ -30,12 +30,12 @@ are those documented for `lr-histogram`.
 `yLabel: string | null = null` (`y-label`), `withoutZeroBaseline: boolean = false`
 (`without-zero-baseline`), `scaleType: LyraChartScaleType = 'linear'` (`scale-type`),
 `maxRecords: number = 1000` (`max-records`; a `distribution` must fit every bin),
-`withoutLegend: boolean = false` (`without-legend`), `withoutTooltip: boolean = false`
-(`without-tooltip`), `legendPosition: LyraChartLegendPosition = 'top'` (`legend-position`;
+`withoutLegend: boolean = false` (`without-legend`, reflected), `withoutTooltip: boolean = false`
+(`without-tooltip`, reflected), `legendPosition: LyraChartLegendPosition = 'top'` (`legend-position`;
 `start`/`end` are logical, `left`/`right` stay physical under RTL, `auto` picks an end-side
 legend above 480px and a bottom legend below), `hiddenDatasets`, `datasetKeys`,
-`hiddenDatasetKeys`, `withDataTable: boolean = false` (`with-data-table`),
-`dataTableToggle: boolean = false` (`data-table-toggle`), `syncGroup: string = ''`
+`hiddenDatasetKeys`, `withDataTable: boolean = false` (`with-data-table`, reflected),
+`dataTableToggle: boolean = false` (`data-table-toggle`, reflected), `syncGroup: string = ''`
 (`sync-group`), `annotations` (x positions are zero-based bin indexes),
 `axes: LyraChartAxes = 'both'`, `grid: LyraChartGrid = 'both'`, `valueFormatter` (tick, tooltip
 and table surfaces) and `formatter`. `labels` and `datasets` are derived and read-only.

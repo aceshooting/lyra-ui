@@ -1,6 +1,7 @@
 import { expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { LYRA_DEFAULT_STRINGS } from '../../../internal/localization.js';
 import '../../lr-data-grid.js';
-import { type Person, columns, rows, dataGrid, delay, header } from '../../../../test/data-grid.js';
+import { type Person, columns, rows, dataGrid, delay, header, sinkTexts } from '../../../../test/data-grid.js';
 
 
 it('emits both supported request events with immutable server paging details', async () => {
@@ -615,4 +616,54 @@ it('replays a pending debounced lr-request after disconnect and reconnect', asyn
   parent.append(element);
   await waitUntil(() => searches.includes('ada'), 'pending debounced request should replay on reconnect');
   expect(searches.at(-1)).to.equal('ada');
+});
+
+it('announces client and server match counts with effectiveLocale grouping and pluralCount', async () => {
+  const deFmt = new Intl.NumberFormat('de-DE');
+  const arFmt = new Intl.NumberFormat('ar-EG');
+  const manyPeople: Person[] = Array.from({ length: 1_050 }, (_, index) => ({
+    id: index + 1,
+    name: `Ada ${index}`,
+    team: 'Runtime',
+    score: index,
+  }));
+  const clientGrid = await dataGrid(html`
+    <lr-data-grid
+      lang="de-DE"
+      label="Client localized matches"
+      .columns=${columns}
+      .data=${manyPeople}
+      .strings=${{
+        ...LYRA_DEFAULT_STRINGS,
+        viewerSearchMatchCount: { one: 'one:{count}', other: 'other:{count}' },
+      }}
+    ></lr-data-grid>
+  `);
+  clientGrid.query = 'Ada';
+  await clientGrid.updateComplete;
+  expect(sinkTexts().at(-1)).to.equal(`other:${deFmt.format(1_050)}`);
+
+  const serverGrid = await dataGrid(html`
+    <lr-data-grid
+      lang="ar-EG"
+      label="Server localized matches"
+      server
+      filter-debounce="0"
+      .columns=${columns}
+      .dataSource=${async () => ({ rows: [rows[0]!], total: 1_234 })}
+      .strings=${{
+        ...LYRA_DEFAULT_STRINGS,
+        viewerSearchMatchCount: {
+          one: 'one:{count}',
+          two: 'two:{count}',
+          few: 'few:{count}',
+          many: 'many:{count}',
+          other: 'other:{count}',
+        },
+      }}
+    ></lr-data-grid>
+  `);
+  serverGrid.query = 'Lin';
+  await waitUntil(() => sinkTexts().some((text) => text.includes(arFmt.format(1_234))));
+  expect(sinkTexts().at(-1)).to.equal(`many:${arFmt.format(1_234)}`);
 });

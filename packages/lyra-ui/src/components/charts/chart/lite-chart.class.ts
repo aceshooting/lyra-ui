@@ -539,7 +539,11 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.requestUpdate('datasets', previous);
   }
 
-  /** Renders the optional DOM legend row when enabled. */
+  /**
+   * Renders the optional DOM legend row when enabled. Deliberately opt-in (default `false`),
+   * unlike `lr-chart`'s default-on `withoutLegend`, because single-series and compact lite charts
+   * typically label marks directly without a legend row.
+   */
   @property({ type: Boolean, attribute: 'with-legend', reflect: true }) withLegend = false;
   /** Legend item readout mode: `'auto'`, `'label'`, `'value'`, `'percentage'`, or `'value-percentage'`. */
   @property({ attribute: 'legend-display', converter: LITE_CHART_LEGEND_DISPLAY })
@@ -578,11 +582,11 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   /** Makes the generated data table visible instead of screen-reader-only.
    * @default false
    */
-  @property({ type: Boolean, attribute: 'with-data-table' }) withDataTable = false;
+  @property({ type: Boolean, attribute: 'with-data-table', reflect: true }) withDataTable = false;
   /** Renders a disclosure button above the accessible data table; `withDataTable` sets its initial state.
    * @default false
    */
-  @property({ type: Boolean, attribute: 'data-table-toggle' }) dataTableToggle = false;
+  @property({ type: Boolean, attribute: 'data-table-toggle', reflect: true }) dataTableToggle = false;
   @state() private dataTableExpandedOverride: boolean | null = null;
   readonly #dataTableId = nextId('lite-chart-data-table');
 

@@ -1,4 +1,6 @@
 import { fixture, expect, oneEvent, html, waitUntil } from '@open-wc/testing';
+import { sinkTexts } from '../../../../test/announcements.js';
+import { LYRA_DEFAULT_STRINGS } from '../../../internal/localization.js';
 import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
@@ -1136,5 +1138,36 @@ describe('provider change popup dismissal and catalog overflow metadata', () => 
     expect(el.modelsTruncated).to.equal(false);
     expect(el.catalogTotalCount).to.equal(CATALOG.length);
     expect(el.catalogRetainedCount).to.equal(CATALOG.length);
+  });
+
+  it('announces search match counts with effectiveLocale grouping and preserved pluralCount', async () => {
+    const deFmt = new Intl.NumberFormat('de-DE');
+    const catalog = Array.from({ length: 1_020 }, (_, index) => ({
+      id: `model-${index}`,
+      label: index === 0 ? 'model-unique' : `model-${index}`,
+    }));
+    const el = await fixture<LyraModelSelect>(html`
+      <lr-model-select
+        lang="de-DE"
+        searchable
+        open
+        .catalog=${catalog}
+        .strings=${{
+          ...LYRA_DEFAULT_STRINGS,
+          viewerSearchMatchCount: { one: 'one:{count}', other: 'other:{count}' },
+        }}
+      ></lr-model-select>
+    `);
+    await el.updateComplete;
+    const search = input(el);
+    search.value = 'model-';
+    search.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(sinkTexts().at(-1)).to.equal(`other:${deFmt.format(1_020)}`);
+
+    search.value = 'model-unique';
+    search.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(sinkTexts().at(-1)).to.equal(`one:${deFmt.format(1)}`);
   });
 });

@@ -720,9 +720,11 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
       role="group"
       aria-label=${this.localize('commentThreadReactionsLabel')}
     >${comment.reactions.map((reaction) => {
+      const reactionCount = this.formatLocaleNumber(reaction.count);
       const reactionAria = this.localize('commentThreadReactionLabel', undefined, {
         label: reaction.label,
-        count: reaction.count,
+        count: reactionCount,
+        pluralCount: reaction.count,
       });
       return html`<button
         part="reaction"
@@ -731,7 +733,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
         aria-label=${reactionAria}
         ?disabled=${this.disabled || this.readonly}
         @click=${() => this.onReactionClick(comment.id, reaction)}
-      ><span class="reaction-emoji" aria-hidden="true">${reaction.emoji}</span><span class="reaction-count">${this.formatLocaleNumber(reaction.count)}</span></button>`;
+      ><span class="reaction-emoji" aria-hidden="true">${reaction.emoji}</span><span class="reaction-count">${reactionCount}</span></button>`;
     })}</div>`;
   }
 
@@ -855,7 +857,10 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
 
     const resolvedSummary =
       entries.length > 0
-        ? this.localize('commentThreadResolvedCount', undefined, { count: entries.length })
+        ? this.localize('commentThreadResolvedCount', undefined, {
+            count: this.formatLocaleNumber(entries.length),
+            pluralCount: entries.length,
+          })
         : this.localize('commentThreadResolved');
 
     return html`<div

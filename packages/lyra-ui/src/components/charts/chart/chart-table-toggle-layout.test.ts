@@ -136,4 +136,33 @@ describe('data-table toggle theming hooks', () => {
       expect(Math.abs(rect.left - start), 'justified to the start').to.be.below(1);
     });
   }
+
+  for (const tag of ['lr-chart', 'lr-lite-chart', 'lr-box-plot'] as const) {
+    it(`${tag} reflects with-data-table and data-table-toggle attributes`, async () => {
+      const el = await fixture<HTMLElement & {
+        withDataTable: boolean;
+        dataTableToggle: boolean;
+        updateComplete: Promise<boolean>;
+      }>(tag === 'lr-chart'
+        ? html`<lr-chart .labels=${['a']} .datasets=${[{ label: 'A', data: [1] }]}></lr-chart>`
+        : tag === 'lr-lite-chart'
+          ? html`<lr-lite-chart .labels=${['a']} .datasets=${[{ label: 'A', data: [1] }]}></lr-lite-chart>`
+          : html`<lr-box-plot .labels=${['a']} .datasets=${[{ label: 'A', data: [box] }]}></lr-box-plot>`);
+      await el.updateComplete;
+      expect(el.hasAttribute('with-data-table')).to.equal(false);
+      expect(el.hasAttribute('data-table-toggle')).to.equal(false);
+
+      el.withDataTable = true;
+      el.dataTableToggle = true;
+      await el.updateComplete;
+      expect(el.hasAttribute('with-data-table')).to.equal(true);
+      expect(el.hasAttribute('data-table-toggle')).to.equal(true);
+
+      el.withDataTable = false;
+      el.dataTableToggle = false;
+      await el.updateComplete;
+      expect(el.hasAttribute('with-data-table')).to.equal(false);
+      expect(el.hasAttribute('data-table-toggle')).to.equal(false);
+    });
+  }
 });

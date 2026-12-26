@@ -1,20 +1,21 @@
-import { html, nothing, svg, type TemplateResult } from 'lit';
-import { property } from 'lit/decorators.js';
-import { hostAriaLabel } from '../../../internal/a11y.js';
+import { html, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
+import { property, state } from 'lit/decorators.js';
+import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { chartDataTableVisible, renderChartDataTableToggle } from '../../../internal/chart-data-table.js';
 import { formatCallerChartValue } from '../../../internal/chart-number-format.js';
 import { projectFrozenRows, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { createInputMemo } from '../../../internal/input-memo.js';
 import { getDisplayNames } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
+import { svgChartStyles } from '../../../internal/svg-chart.styles.js';
 import { nativeSvgTitle } from '../../../internal/svg-title.js';
 import { TILE_MAP_LAYOUTS, customPosition, tileMapFraction, tileMapStateName, type LyraTileMapLayout, type LyraTileMapPosition } from './tile-layouts.js';
 import { styles } from './tile-map.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chartTableName, LYRA_DEFAULT_chartTableValue } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_map, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_map, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -142,6 +143,7 @@ function projectTileMap(
  * @csspart plot - The geographic SVG grid.
  * @csspart tile - A square for one region.
  * @csspart legend - The scale and its minimum and maximum. Absent while `withoutLegend` is set.
+ * @csspart data-table-toggle - The disclosure button rendered when `dataTableToggle` is set.
  * @csspart table - The ranked numeric alternative.
  * @csspart empty - The localized message shown when no region can be plotted.
  * @status experimental
@@ -152,6 +154,7 @@ export class LyraTileMap extends LyraElement {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    chartData: LYRA_DEFAULT_chartData,
     chartTableName: LYRA_DEFAULT_chartTableName,
     chartTableValue: LYRA_DEFAULT_chartTableValue,
     chartValueLabel: LYRA_DEFAULT_chartValueLabel,
@@ -160,7 +163,7 @@ export class LyraTileMap extends LyraElement {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, chartTokens, styles];
+  static override styles = [LyraElement.styles, svgChartStyles, styles];
 
   /** At most 256 records, identified by case-insensitive region code. The first valid duplicate wins. */
   @property({ attribute: false }) regions: readonly LyraTileMapRegion[] = [];
@@ -179,17 +182,33 @@ export class LyraTileMap extends LyraElement {
   /** Heading for the formatted values in the legend and table. Omitted or whitespace-only, the
    *  localized heading is used; an explicit empty string shows no heading. */
   @property({ attribute: 'value-label' }) valueLabel?: string;
-  /** Display the ranked table visually. It remains accessible when unset. */
-  @property({ type: Boolean, attribute: 'with-data-table' }) withDataTable = false;
+  /** Display the ranked table visually, or start it expanded when `dataTableToggle` is set. It remains accessible when unset. */
+  @property({ type: Boolean, attribute: 'with-data-table', reflect: true }) withDataTable = false;
+  /** Renders a disclosure button to show or hide the ranked data table. */
+  @property({ type: Boolean, attribute: 'data-table-toggle', reflect: true }) dataTableToggle = false;
   /** Omits the built-in scale legend. Tile colors, titles and the ranked table stay intact. */
   @property({ type: Boolean, attribute: 'without-legend', reflect: true }) withoutLegend = false;
   /** Formats the legend endpoints, titles and table values. */
   @property({ attribute: false }) valueFormatter?: (value: number) => string;
 
+  @state() private dataTableExpandedOverride: boolean | null = null;
+  private readonly dataTableId = nextId('tile-map-data-table');
   private projection?: ReturnType<typeof createInputMemo<Parameters<typeof projectTileMap>, ReturnType<typeof projectTileMap>>>;
+
+  private get dataTableVisible(): boolean {
+    return chartDataTableVisible(this.withDataTable, this.dataTableToggle, this.dataTableExpandedOverride);
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    if (changed.has('withDataTable') || changed.has('dataTableToggle')) {
+      this.dataTableExpandedOverride = null;
+    }
+  }
 
   override disconnectedCallback(): void {
     this.projection = undefined;
+    this.dataTableExpandedOverride = null;
     super.disconnectedCallback();
   }
 
@@ -230,7 +249,13 @@ export class LyraTileMap extends LyraElement {
       </svg>${this.withoutLegend
         ? nothing
         : html`<div part="legend">${heading ? html`<span>${heading}</span>` : nothing}<bdi>${minText}</bdi><span class="ramp"></span><bdi>${maxText}</bdi></div>`}` : html`<p part="empty">${noData}</p>`}
-      ${ranked.length ? html`<div class=${this.withDataTable ? '' : 'accessible-table'}><table part="table"><caption>${name}</caption>
+      ${ranked.length ? html`${renderChartDataTableToggle(
+        this.dataTableToggle,
+        this.dataTableVisible,
+        this.dataTableId,
+        this.dataTableToggle ? this.localize('chartData') : '',
+        () => { this.dataTableExpandedOverride = !this.dataTableVisible; },
+      )}<div id=${this.dataTableId} class=${this.dataTableVisible ? '' : 'accessible-table'}><table part="table"><caption>${name}</caption>
         <thead><tr><th scope="col">${this.localize('chartTableName')}</th><th scope="col">${heading}</th></tr></thead>
         <tbody>${ranked.map(row => html`<tr><th scope="row"><bdi>${resolved.get(row.code)!.name}</bdi></th><td><bdi>${resolved.get(row.code)!.value}</bdi></td></tr>`)}</tbody>
       </table></div>` : nothing}

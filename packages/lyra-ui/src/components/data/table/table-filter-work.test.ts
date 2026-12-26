@@ -1,10 +1,13 @@
 import { fixture, expect, html } from '@open-wc/testing';
+import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { LYRA_DEFAULT_STRINGS } from '../../../internal/localization.js';
 import '../../lr-table.js';
 import type { LyraTable } from '../../lr-table.js';
-import { installTableTestHooks } from '../../../../test/table.js';
+import { installTableTestHooks, sinkTexts } from '../../../../test/table.js';
 import '../../../translations/tr/data.js';
 import '../../../translations/tr/shared.js';
 installTableTestHooks();
+expectLocaleFallback('de-DE', ['fieldRequired']);
 
 interface FilterRow {
   id: string;
@@ -320,5 +323,34 @@ describe('search text reuse by row mutability', () => {
       CSS.supports = originalSupports;
     }
     expect(hotSupportsChecks, 'recently used cellStyle verdicts remain cached after cap eviction').to.equal(0);
+  });
+
+  it('announces filtered match counts with grouped effectiveLocale digits and preserved pluralCount', async () => {
+    const deFmt = new Intl.NumberFormat('de-DE');
+    const el = await fixture<LyraTable<FilterRow>>(html`
+      <lr-table
+        lang="de-DE"
+        filterable
+        .strings=${{
+          ...LYRA_DEFAULT_STRINGS,
+          viewerSearchMatchCount: { one: 'one:{count}', other: 'other:{count}' },
+        }}
+      ></lr-table>
+    `);
+    el.columns = [{ key: 'name', label: 'Name', cell: (row) => row.name }];
+    el.rowKey = (row) => row.id;
+    el.rows = Array.from({ length: 1_050 }, (_, index) => ({
+      id: `r-${index}`,
+      name: index === 0 ? 'needle-unique' : `needle-${index}`,
+    }));
+    await el.updateComplete;
+
+    el.query = 'needle';
+    await el.updateComplete;
+    expect(sinkTexts().at(-1)).to.equal(`other:${deFmt.format(1_050)}`);
+
+    el.query = 'needle-unique';
+    await el.updateComplete;
+    expect(sinkTexts().at(-1)).to.equal(`one:${deFmt.format(1)}`);
   });
 });

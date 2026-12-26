@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import type { LyraPageResult } from '../../../data-sources.js';
+import { formatLocaleNumber } from '../../../internal/locale-number.js';
 import type { LyraElement } from '../../../internal/lyra-element.js';
 import { SourcePageController, resolveSourceSelection } from '../../../internal/source-page-controller.js';
 import { normalizeSourcePage, normalizeSourcePageSize, SourceQueryInputs } from '../../../internal/source-paging.js';
@@ -257,7 +258,10 @@ export class DocumentLibraryPageSourceController {
     if (this.filterEvent) {
       this.filterEvent = false;
       this.hooks.announce(
-        this.hooks.localize('viewerSearchMatchCount', undefined, { count: result.total }),
+        this.hooks.localize('viewerSearchMatchCount', undefined, {
+          count: formatLocaleNumber(this.hooks.locale(), result.total),
+          pluralCount: result.total,
+        }),
       );
       this.hooks.emit(
         'lr-filter-change',

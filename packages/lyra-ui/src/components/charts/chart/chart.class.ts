@@ -784,12 +784,10 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   @property({ attribute: 'y2-label' }) y2Label: string | null = null;
   /** Lets a linear value axis start at the data minimum instead of always including zero. */
   @property({ type: Boolean, attribute: 'without-zero-baseline' }) withoutZeroBaseline = false;
-  /** Makes the generated data table visible; it remains screen-reader available when false. */
-  @property({ type: Boolean, attribute: 'with-data-table' }) withDataTable = false;
-  /** Renders a disclosure button above the accessible data table; `withDataTable` sets its initial state.
-   * @default false
-   */
-  @property({ type: Boolean, attribute: 'data-table-toggle' }) dataTableToggle = false;
+  /** Shows the accessible data table visually. */
+  @property({ type: Boolean, attribute: 'with-data-table', reflect: true }) withDataTable = false;
+  /** Renders a disclosure button for the data table; `withDataTable` sets its initial state. */
+  @property({ type: Boolean, attribute: 'data-table-toggle', reflect: true }) dataTableToggle = false;
   @state() private dataTableExpandedOverride: boolean | null = null;
   readonly #dataTableId = nextId('chart-data-table');
 

@@ -343,7 +343,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
   }
 
   /** Forwarded to the internal `<lr-diff-view>`'s own `copyable` property while `view="diff"`. */
-  @property({ type: Boolean }) copyable = false;
+  @property({ type: Boolean, reflect: true }) copyable = false;
 
   private _language = '';
   /** Forwarded to the internal `<lr-diff-view>`'s own `language` property while `view="diff"`.
