@@ -208,11 +208,7 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
     return [currentValidityValidator('required', 'disabled', 'checked', 'value')];
   }
   static override styles = [LyraElement.styles, sizes, styles];
-  static override properties = {
-    size: { reflect: true, converter: requiredSizeConverter, noAccessor: true },
-  };
 
-  private _size: LyraSize = 'm';
   /**
    * Control size, on the library's shared ladder. Accepts both spellings of every tier —
    * `2xs`/`xs`/`s`/`m`/`l`/`xl` and Web Awesome's `small`/`medium`/`large` — so migrating either way
@@ -222,14 +218,8 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
    * through `::part(label)` if you want it to track the control.
    * @default 'm'
    */
-  get size(): LyraSize { return this._size; }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  @property({ reflect: true, converter: requiredSizeConverter })
+  size: LyraSize = 'm';
 
   /** Hint text below the switch. Unset: no hint chrome renders. */
   @property() hint = '';

@@ -482,7 +482,6 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   /** Visible label content, rendered above the search/grid. Empty (the default) renders no label
    *  chrome at all -- see the class doc above for the full label/hint/error contract. */
   @property() label = '';
-  private _labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually; hint, error and required semantics are unaffected. Reflected so styles
@@ -491,14 +490,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
    * @default 'visible'
    */
   @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
-  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
-    const old = this._labelDisplay;
-    if (old === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', old);
-  }
+  labelDisplay: LyraLabelDisplay = 'visible';
   /** Supporting text rendered below the search/grid. */
   @property() hint = '';
   /**

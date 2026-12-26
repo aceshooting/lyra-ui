@@ -86,20 +86,11 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   protected static override readonly immutableEventDetails = Object.freeze(['lr-input', 'lr-change', 'lr-change-request']);
   /** Visible field label; the label slot takes precedence. */
   @property() label = '';
-  private _labelDisplay: LyraLabelDisplay = 'visible';
   /** Whether the `label` renders on screen; `hidden` keeps it as the accessible name.
    * @attr label-display
    * @default 'visible' */
   @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
-  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
-    const old = this._labelDisplay;
-    if (old === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', old);
-  }
-  private _labelPlacement: LyraLabelPlacement = 'top';
+  labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -109,14 +100,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
    * @default 'top'
    */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
-  get labelPlacement(): LyraLabelPlacement { return this._labelPlacement; }
-  set labelPlacement(next: LyraLabelPlacement) {
-    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
-    const old = this._labelPlacement;
-    if (old === normalized) return;
-    this._labelPlacement = normalized;
-    this.requestUpdate('labelPlacement', old);
-  }
+  labelPlacement: LyraLabelPlacement = 'top';
   /** Field guidance; the hint slot takes precedence. */
   @property() hint = '';
   /** Validation guidance; the error slot takes precedence. */
@@ -125,18 +109,10 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   @property() placeholder?: string;
   /** Host naming override, taking precedence over labels and external aria-labelledby. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
-  private _size: LyraSize = 'm';
   /** Shared form-control size.
    * @default 'm' */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize { return this._size; }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  size: LyraSize = 'm';
   /** Show the supported clear action for a committed value. */
   @property({ type: Boolean }) clearable = false;
   /** Enable an editable filter. If loading fails, the compact control stays usable and offers a retry. */

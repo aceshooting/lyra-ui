@@ -206,7 +206,6 @@ export class LyraSignaturePad extends FormAssociated(
 
   /** Visible label, before the `label` slot. */
   @property() label = '';
-  private _labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
@@ -215,15 +214,7 @@ export class LyraSignaturePad extends FormAssociated(
    * @default 'visible'
    */
   @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
-  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
-    const old = this._labelDisplay;
-    if (old === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', old);
-  }
-  private _labelPlacement: LyraLabelPlacement = 'top';
+  labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -233,32 +224,17 @@ export class LyraSignaturePad extends FormAssociated(
    * @default 'top'
    */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
-  get labelPlacement(): LyraLabelPlacement { return this._labelPlacement; }
-  set labelPlacement(next: LyraLabelPlacement) {
-    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
-    const old = this._labelPlacement;
-    if (old === normalized) return;
-    this._labelPlacement = normalized;
-    this.requestUpdate('labelPlacement', old);
-  }
+  labelPlacement: LyraLabelPlacement = 'top';
   /** Hint text, before the `hint` slot. */
   @property() hint = '';
   /** Error text, before the `error` slot. */
   @property({ attribute: 'error-text' }) errorText = '';
-  private _appearance: LyraAppearance = 'outlined';
   /** Visual treatment of the drawing surface, from the library's shared vocabulary and with the same
    *  meanings as `<lr-input>`'s `appearance`. Each value only swaps the private fill/border pair
    *  behind `--lr-signature-pad-fill`/`--lr-signature-pad-border-color`.
    * @default 'outlined' */
   @property({ reflect: true, converter: appearanceConverter('outlined') })
-  get appearance(): LyraAppearance { return this._appearance; }
-  set appearance(next: LyraAppearance) {
-    const normalized = appearanceConverter('outlined').normalizeReflected(this, 'appearance', next);
-    const old = this._appearance;
-    if (old === normalized) return;
-    this._appearance = normalized;
-    this.requestUpdate('appearance', old);
-  }
+  appearance: LyraAppearance = 'outlined';
 
   @state() private penDown = false;
   @state() private cursor: Point = at(0.5, 0.5);

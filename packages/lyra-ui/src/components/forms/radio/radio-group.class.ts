@@ -246,7 +246,6 @@ export class LyraRadioGroup extends FormAssociated(
       useDefault: true,
       noAccessor: true,
     },
-    orientation: { reflect: true, noAccessor: true, converter: RADIO_GROUP_ORIENTATION },
     shoelaceDefaultValue: { attribute: 'default-value', noAccessor: true },
   };
   /**
@@ -259,41 +258,18 @@ export class LyraRadioGroup extends FormAssociated(
    * @default 'm'
    */
   @property({ reflect: true, converter: RADIO_GROUP_SIZE })
-  get size(): LyraSize { return this._size; }
-  set size(next: LyraSize) {
-    const normalized = RADIO_GROUP_SIZE.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
-  private _size: LyraSize = 'm';
+  size: LyraSize = 'm';
   /** Option layout and `aria-orientation`. Arrow keys move in either axis; Left/Right are mirrored
    *  under RTL. An unsupported value resolves to `vertical`.
    * @default 'vertical' */
-  get orientation(): RadioGroupOrientation { return this._orientation; }
-  set orientation(next: RadioGroupOrientation) {
-    const normalized = RADIO_GROUP_ORIENTATION.normalizeReflected(this, 'orientation', next);
-    const old = this._orientation;
-    if (old === normalized) return;
-    this._orientation = normalized;
-    this.requestUpdate('orientation', old);
-  }
-  private _orientation: RadioGroupOrientation = 'vertical';
+  @property({ reflect: true, converter: RADIO_GROUP_ORIENTATION })
+  orientation: RadioGroupOrientation = 'vertical';
   @property() label = '';
   /** Visually hide the group label while preserving its accessible name. An unsupported value
    *  resolves to `visible`.
    * @default 'visible' */
   @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: RADIO_GROUP_LABEL_DISPLAY })
-  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const normalized = RADIO_GROUP_LABEL_DISPLAY.normalizeReflected(this, 'label-display', next);
-    const old = this._labelDisplay;
-    if (old === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', old);
-  }
-  private _labelDisplay: LyraLabelDisplay = 'visible';
+  labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column of
    * `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -304,15 +280,7 @@ export class LyraRadioGroup extends FormAssociated(
    * @default 'top'
    */
   @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: RADIO_GROUP_LABEL_PLACEMENT })
-  get labelPlacement(): LyraLabelPlacement { return this._labelPlacement; }
-  set labelPlacement(next: LyraLabelPlacement) {
-    const normalized = RADIO_GROUP_LABEL_PLACEMENT.normalizeReflected(this, 'label-placement', next);
-    const old = this._labelPlacement;
-    if (old === normalized) return;
-    this._labelPlacement = normalized;
-    this.requestUpdate('labelPlacement', old);
-  }
-  private _labelPlacement: LyraLabelPlacement = 'top';
+  labelPlacement: LyraLabelPlacement = 'top';
   @property() hint = '';
   /** Shoelace alias for {@link hint}. `hint` wins when both are supplied. */
   @property({ attribute: 'help-text' }) helpText = '';

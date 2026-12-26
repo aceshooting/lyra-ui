@@ -378,10 +378,8 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
     range: { type: Boolean, reflect: true, noAccessor: true },
     minValue: { converter: MIN_VALUE_CONVERTER, attribute: 'min-value', noAccessor: true },
     maxValue: { converter: MAX_VALUE_CONVERTER, attribute: 'max-value', noAccessor: true },
-    size: { reflect: true, converter: requiredSizeConverter, noAccessor: true },
   };
 
-  private _size: LyraSize = 'm';
   /**
    * Control size, on the library's shared ladder. Accepts both spellings of every tier —
    * `2xs`/`xs`/`s`/`m`/`l`/`xl` and Web Awesome's `small`/`medium`/`large` — so migrating either way
@@ -391,16 +389,8 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
    * floor at every tier, so a small slider is still a conformant pointer target.
    * @default 'm'
    */
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const previous = this._size;
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    if (previous === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', previous);
-  }
+  @property({ reflect: true, converter: requiredSizeConverter })
+  size: LyraSize = 'm';
 
   private _sliderValue = 0;
   private _sliderDefaultValue = 0;
@@ -651,7 +641,6 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
    *  the focusable thumb is never nameless (the same pattern as `<lr-input>`/`<lr-textarea>`'s
    *  built-in generic labels). */
   @property() label = '';
-  private _labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
@@ -660,18 +649,8 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
    * @default 'visible'
    */
   @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
-  get labelDisplay(): LyraLabelDisplay {
-    return this._labelDisplay;
-  }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const previous = this._labelDisplay;
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
-    if (previous === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', previous);
-  }
+  labelDisplay: LyraLabelDisplay = 'visible';
 
-  private _labelPlacement: LyraLabelPlacement = 'top';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column of
    * `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -682,16 +661,7 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
    * @default 'top'
    */
   @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: labelPlacementConverter })
-  get labelPlacement(): LyraLabelPlacement {
-    return this._labelPlacement;
-  }
-  set labelPlacement(next: LyraLabelPlacement) {
-    const previous = this._labelPlacement;
-    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
-    if (previous === normalized) return;
-    this._labelPlacement = normalized;
-    this.requestUpdate('labelPlacement', previous);
-  }
+  labelPlacement: LyraLabelPlacement = 'top';
 
   /** Plain-text description of what the slider controls, rendered below the track and wired to
    *  every handle through `aria-describedby`. Use the `hint` slot instead for rich content. */
@@ -715,21 +685,11 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
   /** Origin of the single-slider indicator. The fill spans between this value and `value`. */
   @property({ converter: blankNumberConverter(undefined), attribute: 'indicator-offset' }) indicatorOffset?: number;
 
-  private _orientation: SliderOrientation = 'horizontal';
   /** Which axis carries the value. `'vertical'` also switches the primary keys to
    *  ArrowUp/ArrowDown and exposes `aria-orientation="vertical"`.
    * @default 'horizontal' */
   @property({ reflect: true, converter: SLIDER_ORIENTATION })
-  get orientation(): SliderOrientation {
-    return this._orientation;
-  }
-  set orientation(next: SliderOrientation) {
-    const previous = this._orientation;
-    const normalized = SLIDER_ORIENTATION.normalizeReflected(this, 'orientation', next);
-    if (previous === normalized) return;
-    this._orientation = normalized;
-    this.requestUpdate('orientation', previous);
-  }
+  orientation: SliderOrientation = 'horizontal';
 
   /** Whether the value is displayed but not changeable. Unlike `disabled`, a read-only slider
    *  stays focusable and fully legible, and still submits its value.
@@ -770,20 +730,10 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
   /** Whether to show a live value bubble beside each focused or dragged handle. */
   @property({ type: Boolean, attribute: 'with-tooltip' }) withTooltip = false;
 
-  private _tooltipPlacement: SliderTooltipPlacement = 'top';
   /** Physical side of the handle on which the tooltip is placed. An unknown value means `top`.
    * @default 'top' */
   @property({ reflect: true, attribute: 'tooltip-placement', converter: SLIDER_TOOLTIP_PLACEMENT })
-  get tooltipPlacement(): SliderTooltipPlacement {
-    return this._tooltipPlacement;
-  }
-  set tooltipPlacement(next: SliderTooltipPlacement) {
-    const previous = this._tooltipPlacement;
-    const normalized = SLIDER_TOOLTIP_PLACEMENT.normalizeReflected(this, 'tooltip-placement', next);
-    if (previous === normalized) return;
-    this._tooltipPlacement = normalized;
-    this.requestUpdate('tooltipPlacement', previous);
-  }
+  tooltipPlacement: SliderTooltipPlacement = 'top';
 
   /** Gap between a handle and its tooltip, measured in CSS pixels. */
   @property({ converter: blankNumberConverter(8), attribute: 'tooltip-distance' }) tooltipDistance = 8;

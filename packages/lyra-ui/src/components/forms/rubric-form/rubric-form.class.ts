@@ -606,7 +606,6 @@ export class LyraRubricForm extends FormAssociated(
 
   /** Aggregate label for the complete rubric. Rich content can use the matching slot. */
   @property() label = '';
-  private _labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Whether the aggregate `label` renders on screen. `hidden` keeps the label as the accessible
    * name but removes it visually; hint and error semantics are unaffected.
@@ -614,15 +613,7 @@ export class LyraRubricForm extends FormAssociated(
    * @default 'visible'
    */
   @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
-  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
-    const old = this._labelDisplay;
-    if (old === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', old);
-  }
-  private _labelPlacement: LyraLabelPlacement = 'top';
+  labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the aggregate label sits: `top` (default) above the fields, or `start` in an
    * inline-start column of `--lr-form-control-label-inline-size`, with hint and error aligned
@@ -632,14 +623,7 @@ export class LyraRubricForm extends FormAssociated(
    * @default 'top'
    */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
-  get labelPlacement(): LyraLabelPlacement { return this._labelPlacement; }
-  set labelPlacement(next: LyraLabelPlacement) {
-    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
-    const old = this._labelPlacement;
-    if (old === normalized) return;
-    this._labelPlacement = normalized;
-    this.requestUpdate('labelPlacement', old);
-  }
+  labelPlacement: LyraLabelPlacement = 'top';
   /** Aggregate supporting text. */
   @property() hint = '';
   /** Aggregate visible error text. A consumer custom-validity message is shown when this is empty. */

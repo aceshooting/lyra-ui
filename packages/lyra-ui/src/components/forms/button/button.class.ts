@@ -436,8 +436,6 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   private _value = '';
   private _required = false;
   private _variant: LyraVariant = 'neutral';
-  private _appearance: ButtonAppearance = 'accent';
-  private _size: LyraSize = 'm';
   private _type: ButtonType = 'button';
   private lastButtonStateKey = -1;
   private lastValidityKey = -1;
@@ -593,16 +591,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  visually muted at rest. Unsupported values, and a removed attribute, read as `'accent'`.
    * @default 'accent' */
   @property({ reflect: true, converter: BUTTON_APPEARANCE })
-  get appearance(): ButtonAppearance {
-    return this._appearance;
-  }
-  set appearance(next: ButtonAppearance) {
-    const normalized = BUTTON_APPEARANCE.normalizeReflected(this, 'appearance', next);
-    const old = this._appearance;
-    if (old === normalized) return;
-    this._appearance = normalized;
-    this.requestUpdate('appearance', old);
-  }
+  appearance: ButtonAppearance = 'accent';
   /** Visual size on the library's one control ladder. Accepts both the canonical `'2xs'`–`'xl'`
    *  steps and Web Awesome's/Shoelace's `'small'`/`'medium'`/`'large'` spellings of `s`/`m`/`l`, so
    *  a migration is a tag rename with no attribute rewrite; the two spellings render identically.
@@ -611,16 +600,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  the standard size. Unsupported values, and a removed attribute, read as `'m'`.
    * @default 'm' */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  size: LyraSize = 'm';
   /** Fully rounded ends, for a pill-shaped control. Changes the private radius default to
    *  `--lr-radius-pill` rather than declaring a radius on `[part~="base"]`, so an inherited or
    *  direct `--lr-button-radius` stays authoritative. `appearance="link"` still renders with zero

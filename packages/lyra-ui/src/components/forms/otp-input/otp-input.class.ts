@@ -325,7 +325,6 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
   /** SSR slot-presence hint for hint content that cannot be inspected before hydration. */
   @property({ type: Boolean, attribute: 'with-hint' }) withHint = false;
-  private _appearance: OtpInputAppearance = 'outlined';
   /**
    * Visual fill treatment for each segment, or a single joined `contained` field. Does not
    * implement the shared vocabulary's `accent`/`plain` tiers (unlike `<lr-select>`); an
@@ -334,16 +333,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
    * @default 'outlined'
    */
   @property({ reflect: true, converter: APPEARANCE })
-  get appearance(): OtpInputAppearance {
-    return this._appearance;
-  }
-  set appearance(next: OtpInputAppearance) {
-    const normalized = APPEARANCE.normalizeReflected(this, 'appearance', next);
-    const old = this._appearance;
-    this._appearance = normalized;
-    if (normalized === old) return;
-    this.requestUpdate('appearance', old);
-  }
+  appearance: OtpInputAppearance = 'outlined';
   /** Automatically focus the real input after the first client render. */
   @property({ type: Boolean }) override autofocus = false;
   /** Submit the owning form after an un-canceled `lr-complete`, one task later so an asynchronous

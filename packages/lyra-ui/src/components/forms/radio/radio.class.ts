@@ -5,7 +5,7 @@ import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { hostDescriptionReferences } from '../../../internal/aria-reflection.js';
 import { describesUnexposedRequired } from '../../../internal/form-control-template.js';
 import { html, noChange, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { state } from 'lit/decorators.js';
+import { property, state } from 'lit/decorators.js';
 import { LyraElement, observeLyraHostAttribute } from '../../../internal/lyra-element.js';
 import { CheckedControlLabelController } from '../../../internal/checked-control-label.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
@@ -248,9 +248,7 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   }
   static override styles = [LyraElement.styles, sizes, groupOptionSize, styles, appearanceStyles];
   static override properties = {
-    appearance: { reflect: true, noAccessor: true, converter: RADIO_APPEARANCE },
     pill: { type: Boolean, reflect: true },
-    size: { reflect: true, noAccessor: true, converter: RADIO_SIZE },
   };
 
   /**
@@ -266,28 +264,14 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
    * `name`. An unsupported value resolves to `m`.
    * @default 'm'
    */
-  get size(): LyraSize { return this._size; }
-  set size(next: LyraSize) {
-    const normalized = RADIO_SIZE.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
-  private _size: LyraSize = 'm';
+  @property({ reflect: true, converter: RADIO_SIZE })
+  size: LyraSize = 'm';
 
   /** WA-compatible visual mode. `button` keeps the same radio semantics and group ownership. An
    *  unsupported value resolves to `default`.
    * @default 'default' */
-  get appearance(): RadioAppearance { return this._appearance; }
-  set appearance(next: RadioAppearance) {
-    const normalized = RADIO_APPEARANCE.normalizeReflected(this, 'appearance', next);
-    const old = this._appearance;
-    if (old === normalized) return;
-    this._appearance = normalized;
-    this.requestUpdate('appearance', old);
-  }
-  private _appearance: RadioAppearance = 'default';
+  @property({ reflect: true, converter: RADIO_APPEARANCE })
+  appearance: RadioAppearance = 'default';
 
   /**
    * Rounds the control's own chrome into a pill instead of the shared control radius. A plain

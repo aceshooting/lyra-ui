@@ -1,7 +1,6 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeFill, focusRing, focusRingInset, focusRingRoom, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
-import { fillAvailableProvider } from '../../../internal/fill-available.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -333,10 +332,16 @@ export const styles = css`
     box-shadow: var(--lr-overlay-shadow-modal, var(--lr-shadow-xl));
   }
   /* Maximized, the body hands its whole block size to the visuals it holds: each fill-aware
-     visual (charts, tables, diagrams, gauges) sizes to the height as well as the width. */
+     visual (charts, tables, diagrams, gauges) sizes to the height as well as the width.
+     The body is a size container publishing three inherited private values that every consumer
+     reads with its resting size as the fallback (--_lr-fill-block-size, --_lr-fill-stretch,
+     --_lr-fill-track). */
   :host([fullscreen]) [part="body"] {
     block-size: 100%;
-    ${fillAvailableProvider}
+    container-type: size;
+    --_lr-fill-block-size: 100cqb;
+    --_lr-fill-stretch: 100%;
+    --_lr-fill-track: minmax(0, 1fr);
   }
   :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) [part="header"] {
     padding: var(--lr-widget-header-padding, var(--lr-space-xs) var(--lr-space-s));

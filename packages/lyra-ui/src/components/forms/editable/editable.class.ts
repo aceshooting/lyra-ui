@@ -249,39 +249,19 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
   /** Whether the element is currently displaying its editable `<input>` or `<textarea>`. */
   @property({ type: Boolean, reflect: true }) editing = false;
 
-  private _activationMode: LyraEditableActivationMode = 'click';
   /** How pointer or focus interaction enters edit mode (`'click'`, `'dblclick'`, or `'focus'`).
    *  Keyboard `Enter`, `Space`, and `F2` on the preview always enter edit mode.
    *  @attr activation-mode
    *  @default 'click' */
   @property({ attribute: 'activation-mode', reflect: true, converter: ACTIVATION_MODE })
-  get activationMode(): LyraEditableActivationMode {
-    return this._activationMode;
-  }
-  set activationMode(next: LyraEditableActivationMode) {
-    const previous = this._activationMode;
-    const normalized = ACTIVATION_MODE.normalizeReflected(this, 'activation-mode', next);
-    if (previous === normalized) return;
-    this._activationMode = normalized;
-    this.requestUpdate('activationMode', previous);
-  }
+  activationMode: LyraEditableActivationMode = 'click';
 
-  private _submitMode: LyraEditableSubmitMode = 'both';
   /** Which interaction commits edits: `'both'` (Enter and blur), `'enter'`, `'blur'`, or `'none'`
    *  (explicit Submit button or `submit()` only). `Escape` always cancels.
    *  @attr submit-mode
    *  @default 'both' */
   @property({ attribute: 'submit-mode', reflect: true, converter: SUBMIT_MODE })
-  get submitMode(): LyraEditableSubmitMode {
-    return this._submitMode;
-  }
-  set submitMode(next: LyraEditableSubmitMode) {
-    const previous = this._submitMode;
-    const normalized = SUBMIT_MODE.normalizeReflected(this, 'submit-mode', next);
-    if (previous === normalized) return;
-    this._submitMode = normalized;
-    this.requestUpdate('submitMode', previous);
-  }
+  submitMode: LyraEditableSubmitMode = 'both';
 
   /** Renders a multiline `<textarea>` instead of `<input type="text">` while editing, preserves
    *  line breaks in the preview, and commits via `Ctrl+Enter`/`Cmd+Enter` when Enter submission is enabled. */
@@ -319,37 +299,17 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
   /** Visible label text rendered above or beside the control. Hidden when unset and no `label` slot is provided. */
   @property() label = '';
 
-  private _labelDisplay: LyraLabelDisplay = 'visible';
   /** Controls whether the label renders visibly (`'visible'`) or stays screen-reader-only (`'hidden'`).
    *  @attr label-display
    *  @default 'visible' */
   @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
-  get labelDisplay(): LyraLabelDisplay {
-    return this._labelDisplay;
-  }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const previous = this._labelDisplay;
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
-    if (previous === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', previous);
-  }
+  labelDisplay: LyraLabelDisplay = 'visible';
 
-  private _labelPlacement: LyraLabelPlacement = 'top';
   /** Positions the label above (`'top'`) or inline-start beside (`'start'`) the control.
    *  @attr label-placement
    *  @default 'top' */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
-  get labelPlacement(): LyraLabelPlacement {
-    return this._labelPlacement;
-  }
-  set labelPlacement(next: LyraLabelPlacement) {
-    const previous = this._labelPlacement;
-    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
-    if (previous === normalized) return;
-    this._labelPlacement = normalized;
-    this.requestUpdate('labelPlacement', previous);
-  }
+  labelPlacement: LyraLabelPlacement = 'top';
 
   /** Supporting hint text rendered below the control. */
   @property() hint = '';

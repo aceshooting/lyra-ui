@@ -142,7 +142,6 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
 
   static override styles = [LyraElement.styles, srOnly, styles, timeZonePickerStyles];
   private _timeZones?: readonly SelectionCatalogEntry[];
-  private _labelFormat: LyraTimeZoneLabelFormat = 'display';
   private _triggerDisplay: LyraTimeZoneTriggerDisplay = 'full';
   private _allowUnknownValue = false;
   @state() private compactExpanded = false;
@@ -177,14 +176,7 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
    * @attr label-format
    * @default 'display' */
   @property({ attribute: 'label-format', reflect: true, converter: TIME_ZONE_LABEL_FORMAT })
-  get labelFormat(): LyraTimeZoneLabelFormat { return this._labelFormat; }
-  set labelFormat(next: LyraTimeZoneLabelFormat) {
-    const normalized = TIME_ZONE_LABEL_FORMAT.normalizeReflected(this, 'label-format', next);
-    const old = this._labelFormat;
-    if (old === normalized) return;
-    this._labelFormat = normalized;
-    this.requestUpdate('labelFormat', old);
-  }
+  labelFormat: LyraTimeZoneLabelFormat = 'display';
 
   /** Accepts and displays committed identifiers absent from the catalog (such as legacy IANA
    *  aliases) as valid values instead of raising a `customError` catalog mismatch. Explicit
@@ -213,14 +205,14 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
   }
 
   protected override get allowsUnknownValue(): boolean { return this._allowUnknownValue; }
-  protected override get rowCacheKey(): string { return `${this.effectiveLocale}\u0000${this._labelFormat}`; }
+  protected override get rowCacheKey(): string { return `${this.effectiveLocale}\u0000${this.labelFormat}`; }
   protected override get entries(): readonly SelectionCatalogEntry[] {
     return this._timeZones ?? (defaultEntries ??= Object.freeze(getTimeZoneCodes().map((code) => Object.freeze({ code }))));
   }
   protected override get pickerLabel(): string { return this.localize('timeZonePickerLabel'); }
   protected override resolveSingleRow(entry: SelectionCatalogEntry): SelectionCatalogRow {
     const readableName = entry.code.replace(/_/g, ' ');
-    const defaultLabel = this._labelFormat === 'iana' ? entry.code : readableName;
+    const defaultLabel = this.labelFormat === 'iana' ? entry.code : readableName;
     const label = entry.label ?? defaultLabel;
     return Object.freeze({ ...entry, label, searchText: [entry.code, readableName, label].join(' ') });
   }

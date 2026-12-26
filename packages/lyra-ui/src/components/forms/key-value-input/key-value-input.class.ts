@@ -309,10 +309,6 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
   private _publicEntries: readonly LyraKeyValueEntry[] = toPublicEntries(EMPTY_ROWS);
   private _defaultEntries: readonly KeyValueRow[] | null = null;
   private _valueFormat: LyraKeyValueValueFormat = 'json';
-  private _size: LyraSize = 'm';
-  private _appearance: LyraAppearance = 'outlined';
-  private _labelDisplay: LyraLabelDisplay = 'visible';
-  private _labelPlacement: LyraLabelPlacement = 'top';
   private syncingValueFromRows = false;
   private rowCounter = 0;
   private pendingFocus?: PendingFocusRepair;
@@ -457,17 +453,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
    * @attr label-display
    */
   @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
-  get labelDisplay(): LyraLabelDisplay {
-    return this._labelDisplay;
-  }
-
-  set labelDisplay(next: LyraLabelDisplay) {
-    const previous = this._labelDisplay;
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
-    if (previous === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', previous);
-  }
+  labelDisplay: LyraLabelDisplay = 'visible';
 
   /**
    * Label layout placement: `'top'` above the field or `'start'` in an inline-start column that
@@ -475,17 +461,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
    * @attr label-placement
    */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
-  get labelPlacement(): LyraLabelPlacement {
-    return this._labelPlacement;
-  }
-
-  set labelPlacement(next: LyraLabelPlacement) {
-    const previous = this._labelPlacement;
-    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
-    if (previous === normalized) return;
-    this._labelPlacement = normalized;
-    this.requestUpdate('labelPlacement', previous);
-  }
+  labelPlacement: LyraLabelPlacement = 'top';
 
   /** Supporting hint text rendered below the control. */
   @property() hint = '';
@@ -504,31 +480,11 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
 
   /** Visual size on the shared form-control ladder (`2xs`–`xl`, plus `small`/`medium`/`large`). */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-
-  set size(next: LyraSize) {
-    const previous = this._size;
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    if (previous === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', previous);
-  }
+  size: LyraSize = 'm';
 
   /** Visual appearance treatment matching `<lr-input>` and `<lr-textarea>`. */
   @property({ reflect: true, converter: KEY_VALUE_APPEARANCE })
-  get appearance(): LyraAppearance {
-    return this._appearance;
-  }
-
-  set appearance(next: LyraAppearance) {
-    const previous = this._appearance;
-    const normalized = KEY_VALUE_APPEARANCE.normalizeReflected(this, 'appearance', next);
-    if (previous === normalized) return;
-    this._appearance = normalized;
-    this.requestUpdate('appearance', previous);
-  }
+  appearance: LyraAppearance = 'outlined';
 
   override disconnectedCallback(): void {
     this.revealedIds = new Set();

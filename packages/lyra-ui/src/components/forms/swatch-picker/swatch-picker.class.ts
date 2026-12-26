@@ -302,43 +302,18 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     this.requestUpdate('value', old);
   }
 
-  private _size: LyraSize = 'm';
   /** Visual size — scales the swatch hit-area and fill diameter proportionally, hit-area
    *  floored at 24px (WCAG 2.5.8); not pixel-matched to `lr-input`'s row-height scale. The Web Awesome / Shoelace spellings
    *  `small`/`medium`/`large` are accepted for `s`/`m`/`l`, so a migration is a tag rename with no
    *  attribute rewrite.
    * @default 'm' */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
-
-  private _mode: LyraSwatchPickerMode = 'swatch';
+  size: LyraSize = 'm';
 
   /** Visual treatment. `swatch` preserves the plain-circle default; `gemstone` renders the shared
    * gemstone glyph for items with a `gemstone` key and enables its glow/shine recipe. */
   @property({ reflect: true, converter: SWATCH_PICKER_MODE })
-  get mode(): LyraSwatchPickerMode {
-    return this._mode;
-  }
-  set mode(next: LyraSwatchPickerMode) {
-    const normalized = SWATCH_PICKER_MODE.normalizeReflected(
-      this,
-      'mode',
-      next
-    );
-    const old = this._mode;
-    if (old === normalized) return;
-    this._mode = normalized;
-    this.requestUpdate('mode', old);
-  }
+  mode: LyraSwatchPickerMode = 'swatch';
 
   /** Accessible-name fallback for the radiogroup when the host has no `aria-label`, used when no
    *  visible label context exists around it (e.g. no wrapping `<label>` or adjacent heading).

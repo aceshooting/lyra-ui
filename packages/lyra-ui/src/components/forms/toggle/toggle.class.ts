@@ -193,9 +193,6 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
   private readonly stateInternals = attachInternalsSafely(this);
   private _pressed = false;
   private _value = '';
-  private _variant: LyraVariant = 'neutral';
-  private _appearance: LyraToggleAppearance = 'plain';
-  private _size: LyraSize = 'm';
   // `emit()` is synchronous, so a listener that answers the request by writing `pressed` itself
   // finishes before the built-in commit runs, and a before/after value compare reads "unchanged"
   // whenever it wrote back the value the toggle already held. The guard records that a write
@@ -247,45 +244,18 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
 
   /** Semantic tone of the pressed fill. Unsupported values fall back to `neutral`. */
   @property({ reflect: true, converter: TOGGLE_VARIANT })
-  get variant(): LyraVariant {
-    return this._variant;
-  }
-  set variant(next: LyraVariant) {
-    const normalized = TOGGLE_VARIANT.normalizeReflected(this, 'variant', next);
-    const old = this._variant;
-    if (old === normalized) return;
-    this._variant = normalized;
-    this.requestUpdate('variant', old);
-  }
+  variant: LyraVariant = 'neutral';
 
   /** `plain` (text-only chrome) or `outlined` (a bounded border). Unsupported values fall back to
    *  `plain`. An owning group's opt-in `appearance` overrides it without rewriting it. */
   @property({ reflect: true, converter: TOGGLE_APPEARANCE })
-  get appearance(): LyraToggleAppearance {
-    return this._appearance;
-  }
-  set appearance(next: LyraToggleAppearance) {
-    const normalized = TOGGLE_APPEARANCE.normalizeReflected(this, 'appearance', next);
-    const old = this._appearance;
-    if (old === normalized) return;
-    this._appearance = normalized;
-    this.requestUpdate('appearance', old);
-  }
+  appearance: LyraToggleAppearance = 'plain';
 
   /** Tier on the shared size ladder, accepting both `2xs`..`xl` and `small`/`medium`/`large`.
    *  Unsupported values fall back to `m`. An owning group's opt-in `size` overrides it without
    *  rewriting it. */
   @property({ reflect: true, converter: TOGGLE_SIZE })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = TOGGLE_SIZE.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  size: LyraSize = 'm';
 
   /** Whether the toggle is disabled by its own `disabled` or by an owning group. */
   get effectiveDisabled(): boolean {

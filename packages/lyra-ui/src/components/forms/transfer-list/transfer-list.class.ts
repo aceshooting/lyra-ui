@@ -290,8 +290,6 @@ export class LyraTransferList extends FormAssociated(
 
   private _catalog: TransferCatalog = EMPTY_TRANSFER_CATALOG;
   private _readonly = false;
-  private _labelDisplay: LyraLabelDisplay = 'visible';
-  private _labelPlacement: LyraLabelPlacement = 'top';
   private showCountsWritten = false;
   private _virtualRowHeight = VIRTUAL_ROW_HEIGHT;
 
@@ -436,29 +434,11 @@ export class LyraTransferList extends FormAssociated(
 
   /** Controls whether the label renders visibly or as screen-reader-only text. */
   @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
-  get labelDisplay(): LyraLabelDisplay {
-    return this._labelDisplay;
-  }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
-    const old = this._labelDisplay;
-    if (old === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', old);
-  }
+  labelDisplay: LyraLabelDisplay = 'visible';
 
   /** Controls whether the label sits above (`top`) or inline-start beside (`start`) the panes. */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
-  get labelPlacement(): LyraLabelPlacement {
-    return this._labelPlacement;
-  }
-  set labelPlacement(next: LyraLabelPlacement) {
-    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
-    const old = this._labelPlacement;
-    if (old === normalized) return;
-    this._labelPlacement = normalized;
-    this.requestUpdate('labelPlacement', old);
-  }
+  labelPlacement: LyraLabelPlacement = 'top';
 
   /** @internal */
   [VALIDITY_ANCHOR](): HTMLElement | null {
