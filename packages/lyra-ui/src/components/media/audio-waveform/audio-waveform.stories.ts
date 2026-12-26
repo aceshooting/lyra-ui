@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
+import { ref } from 'lit/directives/ref.js';
+import type { LyraAudioWaveform } from '../../lr-audio-waveform.js';
 import '../../lr-audio-waveform.js';
 
 /** A short generated clip, so every story plays without a network request: a 220 Hz tone whose
@@ -98,4 +100,72 @@ export const SourceError: Story = {
 
 export const WaveformUnavailable: Story = {
   render: () => html`<lr-audio-waveform .data=${CLIP} .peaks=${new Array(70_000).fill(0.5)}></lr-audio-waveform>`,
+};
+
+let externalClipUrl: string | undefined;
+
+export const ExternalMedia: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Binds to an external host-owned `<audio>` element via `media` while hiding built-in controls with `without-controls`. The host keeps ownership of playback settings and lifecycle.',
+      },
+    },
+  },
+  render: () => {
+    let audioEl: HTMLAudioElement | undefined;
+    let waveformEl: LyraAudioWaveform | undefined;
+    const sync = (): void => {
+      if (waveformEl) waveformEl.media = audioEl ?? null;
+    };
+    externalClipUrl ??= URL.createObjectURL(CLIP);
+    return html`<div style="display: grid; gap: 0.75rem">
+      <lr-audio-waveform
+        label="Chapter waveform"
+        without-controls
+        .peaks=${PEAKS}
+        ${ref((el) => {
+          waveformEl = el as LyraAudioWaveform | undefined;
+          sync();
+        })}
+      ></lr-audio-waveform>
+      <audio
+        controls
+        src=${externalClipUrl}
+        ${ref((el) => {
+          audioEl = el as HTMLAudioElement | undefined;
+          sync();
+        })}
+      ></audio>
+    </div>`;
+  },
+};
+
+export const Controlled: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Presentational/controlled mode without an `<audio>` element: supply `duration`, `current-time`, and `peaks`, and intercept cancelable `lr-seek` to drive your own audio engine.',
+      },
+    },
+  },
+  render: () => html`<div style="display: grid; gap: 0.5rem">
+    <lr-audio-waveform
+      label="Controlled timeline"
+      without-controls
+      duration="120"
+      current-time="36"
+      .peaks=${PEAKS}
+      @lr-seek=${(event: CustomEvent<{ currentTime: number }>) => {
+        event.preventDefault();
+        const waveform = event.currentTarget as LyraAudioWaveform;
+        waveform.currentTime = event.detail.currentTime;
+        const output = waveform.nextElementSibling;
+        if (output) output.textContent = `Controlled position: ${event.detail.currentTime.toFixed(1)} s / 120.0 s`;
+      }}
+    ></lr-audio-waveform>
+    <output>Controlled position: 36.0 s / 120.0 s</output>
+  </div>`,
 };

@@ -14,7 +14,7 @@ import { eventCollectionSupport } from '../../../internal/collection-snapshot.js
 import { DocumentObjectUrl } from '../../../internal/document-object-url.js';
 import { pauseIcon, playIcon } from '../../../internal/icons.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
-import { NativeMediaController } from '../../../internal/media-controller.js';
+import { NATIVE_MEDIA_RELAY_EVENTS, NativeMediaController } from '../../../internal/media-controller.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { formatMediaTimePrecise, mediaTimeFractionDigits } from '../../../internal/media-time.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
@@ -60,6 +60,7 @@ export interface LyraAudioWaveformEventMap {
   'lr-load': CustomEvent<{ duration: number }>;
   'lr-play': CustomEvent<null>;
   'lr-pause': CustomEvent<null>;
+  'lr-seek': CustomEvent<{ currentTime: number }>;
   'lr-time-change': CustomEvent<{ currentTime: number }>;
   'lr-trim-input': CustomEvent<LyraAudioWaveformRange>;
   'lr-trim-change': CustomEvent<LyraAudioWaveformRange>;
@@ -84,6 +85,29 @@ const END_SEEK_GUARD = 0.001;
 const EMPTY_PEAKS: readonly number[] = Object.freeze([]);
 /** Decode ceiling while the media reports no finite duration (some recorder output). */
 const UNKNOWN_DURATION_DECODE_BYTES = 4 * 1024 * 1024;
+const EXTERNAL_MEDIA_EVENTS = [
+  ...NATIVE_MEDIA_RELAY_EVENTS,
+  'durationchange',
+  'emptied',
+  'seeked',
+] as const;
+const RELAY_EVENT_SET: ReadonlySet<string> = new Set(NATIVE_MEDIA_RELAY_EVENTS);
+
+function dispatchRelayedEvent(host: EventTarget, media: HTMLMediaElement, type: string): void {
+  const EventConstructor = media.ownerDocument?.defaultView?.Event ?? Event;
+  host.dispatchEvent(new EventConstructor(type));
+}
+
+function isValidMediaElement(value: unknown): value is HTMLMediaElement {
+  if (value === null || typeof value !== 'object') return false;
+  const candidate = value as Partial<HTMLMediaElement>;
+  return (
+    typeof candidate.addEventListener === 'function' &&
+    typeof candidate.removeEventListener === 'function' &&
+    typeof candidate.play === 'function' &&
+    typeof candidate.pause === 'function'
+  );
+}
 
 /** Attribute text for a time: no binary noise such as `1.4000000000000001`. */
 function timeAttribute(seconds: number): string {
@@ -98,8 +122,18 @@ function positive(value: number): number {
 /**
  * `<lr-audio-waveform>` — a compact player for one audio clip: its waveform, a play/pause button,
  * seeking along the waveform, and an optional trim selection whose range the host reads. Playback
- * runs on a native `<audio>` element without browser chrome. Nothing is edited or exported: the
- * selection is reported, and the host does the cutting.
+ * runs on a native `<audio>` element without browser chrome, attaches to an external host-owned
+ * `HTMLMediaElement` via `media`, or runs in controlled mode via `duration`, `currentTime` and
+ * cancelable `lr-seek` (with `without-controls` to omit the built-in controls row). Nothing is
+ * edited or exported: the selection is reported, and the host does the cutting.
+ *
+ * **External media & controlled mode.** Assigning `media` takes precedence over `src` and `data`
+ * for playback without rendering an internal `<audio>` element. The host retains ownership of its
+ * lifecycle and settings (`muted`, `loop`, `volume`, `playbackRate`); disconnecting, swapping or
+ * clearing `media` only detaches listeners without pausing or reloading it. Without `media`, `src`
+ * or `data`, supplying `duration` (and optionally `currentTime` / `peaks`) runs the waveform in
+ * controlled mode: play controls stay inactive while seeking and trimming emit `lr-seek` and trim
+ * events.
  *
  * **Waveform source.** Supply `peaks` (normalized `0..1` amplitudes spanning the whole clip) for an
  * immediate, network-free waveform. With `decode` set and no `peaks`, the component derives them in
@@ -144,6 +178,8 @@ function positive(value: number): number {
  * @event lr-load - The clip's metadata loaded. `detail: { duration }` (0 while unknown).
  * @event lr-play - Playback started.
  * @event lr-pause - Playback paused, including at the end of a trim selection.
+ * @event lr-seek - User or API requested a seek. Cancelable; `detail: { currentTime }`.
+ *   Preventing it leaves the current position unchanged and suppresses `lr-time-change`.
  * @event lr-time-change - `detail: { currentTime }`, at most four per second while playing, plus one
  *   for every seek.
  * @event lr-trim-input - The selection changed during a drag or key press. `detail: { start, end }`.
@@ -255,6 +291,41 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
   @property({ type: Boolean }) muted = false;
   /** Disable playback controls, seeking and trimming. Playback already running continues. */
   @property({ type: Boolean, reflect: true }) disabled = false;
+  /** Omit the built-in controls row (play button, time text and selection text) so the host can
+   *  render its own transport chrome. */
+  @property({ type: Boolean, attribute: 'without-controls', reflect: true }) withoutControls = false;
+
+  private externalMedia: HTMLMediaElement | null = null;
+  private externalGeneration = 0;
+  private readonly externalListeners = new Map<string, EventListener>();
+  /** External host-owned `HTMLMediaElement` to observe and control. Takes precedence over `src`
+   *  and `data` for playback without rendering an internal `<audio>` element. Invalid non-media
+   *  values resolve to `null`.
+   *  @default null */
+  @property({ attribute: false })
+  get media(): HTMLMediaElement | null {
+    return this.externalMedia;
+  }
+  set media(value: HTMLMediaElement | null) {
+    const next = isValidMediaElement(value) ? value : null;
+    if (next === this.externalMedia) return;
+    const previous = this.externalMedia;
+    this.detachExternalMedia();
+    this.externalMedia = next;
+    if (next !== null) {
+      this.mediaController.attach(undefined);
+      if (this.isConnected) {
+        this.bindExternalMedia(next);
+        this.syncExternalMedia(next);
+      }
+    } else {
+      this.resetMediaState();
+    }
+    this.requestUpdate('media', previous);
+  }
+
+  private hostDuration = 0;
+  private controlledTime = 0;
 
   private peaksInput: unknown = EMPTY_PEAKS;
   private _peaks: readonly number[] = EMPTY_PEAKS;
@@ -362,23 +433,45 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     new ThemeWatcher(this, () => this.paint(true));
   }
 
-  /** Effective duration in seconds: the media's own when finite, else a decoded one, else 0. */
+  /** Effective duration in seconds: the media's own when finite, else a decoded one, else the
+   *  host-supplied `duration` (default `0`). Setting it enables controlled mode when no media
+   *  duration is active.
+   *  @default 0 */
+  @property({ converter: blankNumberConverter(0) })
   get duration(): number {
-    return this.mediaDuration > 0 ? this.mediaDuration : this.decodedDuration;
+    return this.mediaDuration > 0
+      ? this.mediaDuration
+      : (this.decodedDuration > 0 ? this.decodedDuration : this.hostDuration);
+  }
+  set duration(value: number) {
+    const previous = this.hostDuration;
+    const next = finiteRange(value, 0, 0);
+    this.hostDuration = next;
+    if (!this.hasMediaPlayback) {
+      if (next > 0) this.controlledTime = Math.min(this.controlledTime, next);
+      else if (previous > 0) this.controlledTime = 0;
+      this.currentTimeState = this.readTime();
+    }
+    if (next !== previous) this.requestUpdate('duration', previous);
   }
 
-  /** Whether playback is paused (true before the clip loads). */
+  /** Whether playback is paused (true before the clip loads or in controlled mode). */
   get paused(): boolean {
-    return this.mediaController.element?.paused ?? true;
+    return this.activeMedia?.paused ?? true;
   }
 
-  /** Playback position in seconds. Setting it seeks silently; `seek()` also reports the move. */
+  /** Playback position in seconds (attribute `current-time`, default `0`). Setting it seeks
+   *  silently; `seek()` emits cancelable `lr-seek` and reports `lr-time-change`.
+   *  @default 0 */
+  @property({ converter: blankNumberConverter(0), attribute: 'current-time' })
   get currentTime(): number {
     return this.readTime();
   }
   set currentTime(value: number) {
+    const previous = this.currentTimeState;
     this.writeTime(value);
     this.currentTimeState = this.readTime();
+    if (this.currentTimeState !== previous) this.requestUpdate('currentTime', previous);
   }
 
   /** The effective selection, clamped to the clip, whether or not `trim` is shown. */
@@ -395,43 +488,51 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
    *  selection. Resolves with the native promise; immediately when there is nothing to play or the
    *  host is detached. */
   play(): Promise<void> {
-    if (!this.mediaController.element || !this.canPlay) return Promise.resolve();
+    if (!this.activeMedia || !this.canPlay) return Promise.resolve();
     if (this.selectionEnforced) {
       const { start, end } = this.trimRange;
       const time = this.readTime();
       if (time < start || time >= end) this.currentTime = start;
     }
-    return this.mediaController.play();
+    return this.playActiveMedia();
   }
 
   /** Pauses playback. */
   pause(): void {
-    this.mediaController.pause();
+    this.pauseActiveMedia();
   }
 
   /** Plays when paused, pauses when playing. A refused play is reported with `lr-render-error`. */
   toggle(): void {
+    if (!this.isConnected) return;
     if (!this.paused) {
       this.pause();
       return;
     }
-    const generation = this.mediaController.generation;
+    if (!this.canPlay) return;
+    const external = this.externalMedia;
+    const externalGen = this.externalGeneration;
+    const internalGen = this.mediaController.generation;
     this.play().catch((error: unknown) => {
       // Pausing or replacing the clip while a play is pending aborts that play; nothing failed.
-      if (isAbortError(error) || !this.isConnected || !this.mediaController.isCurrentGeneration(generation)) return;
+      const stale = external !== null
+        ? external !== this.externalMedia || externalGen !== this.externalGeneration
+        : this.externalMedia !== null || !this.mediaController.isCurrentGeneration(internalGen);
+      if (isAbortError(error) || !this.isConnected || stale) return;
       // A browser autoplay refusal is not a broken clip: report it without the failure state.
       this.emit('lr-render-error', { error, source: 'media' });
     });
   }
 
-  /** Seeks to `seconds` (clamped to the clip) and reports it with `lr-time-change`. */
+  /** Requests a seek to `seconds` (clamped to the clip) via cancelable `lr-seek`; unless prevented,
+   *  writes the position and reports `lr-time-change`. */
   seek(seconds: number): void {
-    this.currentTime = seconds;
-    this.emitTimeChange(true);
+    this.requestSeek(seconds, true);
   }
 
-  /** Retries a failed clip or waveform: reloads the media from its start, stopped, and repeats a
-   *  decode. A detached host defers the reload until it is connected again. */
+  /** Retries a failed clip or waveform: reloads internal media from its start, stopped, and repeats
+   *  a decode. With external `media`, re-syncs state without calling `media.load()`. A detached
+   *  host defers the reload until it is connected again. */
   reload(): void {
     if (!this.isConnected) {
       this.reloadOnConnect = true;
@@ -439,6 +540,11 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     }
     this.reloadOnConnect = false;
     this.resetDecode();
+    if (this.externalMedia !== null) {
+      this.syncExternalMedia(this.externalMedia);
+      this.requestUpdate();
+      return;
+    }
     this.resetMediaState();
     this.refreshMediaSource();
     // An element still showing an outdated source (replaced, cleared, or a released local clip) is
@@ -448,6 +554,10 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     }
     this.requestUpdate();
   }
+
+  private onPlayClick = (): void => {
+    this.toggle();
+  };
 
   /** Focuses the play button (the seek slider when the button is unavailable). */
   override focus(options?: FocusOptions): void {
@@ -468,16 +578,39 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     this.shadowRoot?.querySelector<HTMLButtonElement>('[part="play-button"]')?.click();
   }
 
-  private get hasSource(): boolean {
+  private get activeMedia(): HTMLMediaElement | undefined {
+    return this.externalMedia ?? this.mediaController.element;
+  }
+
+  private get hasOwnedSource(): boolean {
     return this.data != null || (typeof this.src === 'string' && this.src.trim() !== '');
   }
 
+  private get hasMediaPlayback(): boolean {
+    return this.externalMedia !== null || this.hasOwnedSource;
+  }
+
+  private get isEmpty(): boolean {
+    return (
+      this.externalMedia === null &&
+      !this.hasOwnedSource &&
+      this._peaks.length === 0 &&
+      !this.peaksInvalid &&
+      this.hostDuration === 0
+    );
+  }
+
   private get mediaFailed(): boolean {
-    return this.sourceUnsafe || this.mediaError;
+    return this.externalMedia !== null ? this.mediaError : (this.sourceUnsafe || this.mediaError);
   }
 
   private get canPlay(): boolean {
-    return this.isConnected && !this.disabled && this.hasSource && !this.mediaFailed && this.mediaUrl !== null;
+    return (
+      this.isConnected &&
+      !this.disabled &&
+      !this.mediaFailed &&
+      (this.externalMedia !== null || (this.hasOwnedSource && this.mediaUrl !== null))
+    );
   }
 
   private get canSeek(): boolean {
@@ -516,19 +649,59 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     return finiteRange(seconds, 0, 0, duration > 0 ? duration : Number.MAX_VALUE);
   }
 
+  private playActiveMedia(): Promise<void> {
+    if (this.externalMedia !== null) return this.externalMedia.play();
+    return this.mediaController.play();
+  }
+
+  private pauseActiveMedia(): void {
+    if (this.externalMedia !== null) this.externalMedia.pause();
+    else this.mediaController.pause();
+  }
+
+  private readMediaDuration(): number {
+    return this.externalMedia !== null
+      ? finiteRange(this.externalMedia.duration, 0, 0)
+      : this.mediaController.duration;
+  }
+
+  private requestSeek(seconds: number, forceTimeChange: boolean): boolean {
+    const target = this.clampTime(seconds);
+    const seekEvent = this.emit('lr-seek', { currentTime: target }, { cancelable: true });
+    if (seekEvent.defaultPrevented) return false;
+    this.currentTime = target;
+    this.emitTimeChange(forceTimeChange);
+    return true;
+  }
+
   /** WebKit never completes a seek to exactly the media duration, and then reverts the next seek
    *  back to the end. Native writes therefore stop just short of the end; {@link readTime} snaps
    *  that position back so the end still reads as the end. */
   private writeTime(seconds: number): void {
     let time = this.clampTime(seconds);
+    if (!this.hasMediaPlayback) {
+      this.controlledTime = time;
+      return;
+    }
     const end = this.mediaDuration;
     if (end > 0 && time > end - END_SEEK_GUARD) time = Math.max(0, end - END_SEEK_GUARD);
+    if (this.externalMedia !== null) {
+      try {
+        this.externalMedia.currentTime = time;
+      } catch {
+        // A host-owned element that has not reached metadata can reject seeks.
+      }
+      return;
+    }
     this.mediaController.currentTime = time;
   }
 
   private readTime(): number {
-    const time = this.mediaController.currentTime;
+    if (!this.hasMediaPlayback) return this.clampTime(this.controlledTime);
     const end = this.mediaDuration;
+    const time = this.externalMedia !== null
+      ? finiteRange(this.externalMedia.currentTime, 0, 0, end > 0 ? end : Number.POSITIVE_INFINITY)
+      : this.mediaController.currentTime;
     return end > 0 && end - time <= END_SEEK_GUARD + TIME_EPSILON ? end : time;
   }
 
@@ -547,11 +720,20 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     this.paintDirty = true;
     // A same-task move keeps the clip loaded and playing; only the frame loop restarts.
     if (this.detached.cancel()) {
-      this.scheduleFrame();
+      if (this.externalMedia !== null && this.externalListeners.size === 0) {
+        this.bindExternalMedia(this.externalMedia);
+        this.syncExternalMedia(this.externalMedia);
+      } else {
+        this.scheduleFrame();
+      }
       if (this.reloadOnConnect) this.reload();
       return;
     }
     this.mediaController.reconnect();
+    if (this.externalMedia !== null) {
+      this.bindExternalMedia(this.externalMedia);
+      this.syncExternalMedia(this.externalMedia);
+    }
     this.refreshMediaSource();
     if (this.reloadOnConnect) this.reload();
     this.requestUpdate();
@@ -582,6 +764,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
 
   private releaseConnection(): void {
     this.mediaController.disconnect();
+    this.detachExternalMedia();
     this.peakSource.cancel();
     if (this.decodeState === 'loading') this.decodeState = 'idle';
     this.objectUrl.clear();
@@ -597,7 +780,8 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     super.willUpdate(changed);
     if (changed.has('preload')) this.preload = PRELOAD.normalize(this.preload);
     if (changed.has('data')) this.snapshotLocalData();
-    if (changed.has('data') || (changed.has('src') && this.data == null)) {
+    const ownedChanged = changed.has('data') || (changed.has('src') && this.data == null);
+    if (changed.has('media') || (this.externalMedia === null && ownedChanged)) {
       // A late pointer release from the previous clip cannot restore its trim range on this one.
       this.abortGestures('source-change');
       this.refreshMediaSource();
@@ -611,6 +795,9 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
           this.pendingSourceError = new TypeError('The media source is unavailable.');
         }
       }
+    } else if (this.hasUpdated && ownedChanged) {
+      // Replacing the owned decode source while external media owns playback only resets decode.
+      this.resetDecode();
     }
     if ((changed.has('decode') || changed.has('maxBytes')) && this.hasUpdated && this.decodeState !== 'ready') {
       this.resetDecode();
@@ -676,6 +863,12 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
   }
 
   private refreshMediaSource(): void {
+    if (this.externalMedia !== null) {
+      this.objectUrl.clear();
+      this.sourceUnsafe = false;
+      this.mediaUrl = null;
+      return;
+    }
     let url: string | null = null;
     let unsafe = false;
     if (this.data != null) {
@@ -706,7 +899,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
   private resetMediaState(): void {
     this.metadataLoaded = false;
     this.mediaDuration = 0;
-    this.currentTimeState = 0;
+    this.currentTimeState = this.hasMediaPlayback ? 0 : this.readTime();
     this.playing = false;
     this.mediaError = false;
     this.lastEmittedTime = null;
@@ -729,7 +922,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
   private planDecode(): void {
     if (
       !this.decode || this._peaks.length > 0 || this.peaksInvalid || this.decodeState !== 'idle' ||
-      !this.hasSource || this.mediaFailed || !this.metadataLoaded || !this.isConnected || !this.visibility.visible
+      !this.hasOwnedSource || this.mediaFailed || !this.metadataLoaded || !this.isConnected || !this.visibility.visible
     ) return;
     if (this.mediaDuration > MAX_DECODE_SECONDS) {
       this.decodeState = 'error';
@@ -755,16 +948,63 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     this.mediaController.attach(element?.localName === 'audio' ? (element as HTMLAudioElement) : undefined);
   };
 
+  private bindExternalMedia(media: HTMLMediaElement): void {
+    const generation = this.externalGeneration;
+    for (const name of EXTERNAL_MEDIA_EVENTS) {
+      const listener: EventListener = (event) => {
+        if (generation !== this.externalGeneration || media !== this.externalMedia) return;
+        this.onMediaEvent(event);
+        if (
+          generation === this.externalGeneration &&
+          media === this.externalMedia &&
+          RELAY_EVENT_SET.has(event.type)
+        ) {
+          dispatchRelayedEvent(this, media, event.type);
+        }
+      };
+      media.addEventListener(name, listener);
+      this.externalListeners.set(name, listener);
+    }
+  }
+
+  private detachExternalMedia(): void {
+    this.externalGeneration += 1;
+    const media = this.externalMedia;
+    if (media !== null && this.externalListeners.size > 0) {
+      for (const [name, listener] of this.externalListeners) {
+        media.removeEventListener(name, listener);
+      }
+    }
+    this.externalListeners.clear();
+  }
+
+  private syncExternalMedia(media: HTMLMediaElement): void {
+    const finiteDuration = finiteRange(media.duration, 0, 0);
+    this.mediaDuration = finiteDuration;
+    this.currentTimeState = this.readTime();
+    this.playing = !media.paused && !media.ended;
+    this.metadataLoaded = media.readyState >= 1 || finiteDuration > 0;
+    this.mediaError = media.error != null;
+    this.lastEmittedTime = null;
+    this.lastTimeChangeAt = 0;
+    this.frame.cancel();
+    this.scheduleFrame();
+  }
+
   private onMediaEvent(event: Event): void {
     switch (event.type) {
       case 'loadedmetadata':
         this.metadataLoaded = true;
-        this.mediaDuration = this.mediaController.duration;
+        this.mediaError = false;
+        this.mediaDuration = this.readMediaDuration();
         this.currentTimeState = this.readTime();
         this.emit('lr-load', { duration: this.duration });
         break;
       case 'durationchange':
-        this.mediaDuration = this.mediaController.duration;
+        this.mediaDuration = this.readMediaDuration();
+        break;
+      case 'emptied':
+        this.resetMediaState();
         break;
       case 'play':
         this.playing = true;
@@ -782,7 +1022,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
         this.frame.cancel();
         if (this.loop && this.selectionEnforced) {
           this.currentTime = this.trimRange.start;
-          void this.mediaController.play().catch(() => undefined);
+          void this.playActiveMedia().catch(() => undefined);
         }
         this.emitTimeChange(true);
         break;
@@ -800,7 +1040,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
         this.playing = false;
         this.frame.cancel();
         this.emit('lr-render-error', {
-          error: this.mediaController.element?.error ?? new Error('The media failed to load.'),
+          error: this.activeMedia?.error ?? new Error('The media failed to load.'),
           source: 'media',
         });
         break;
@@ -818,7 +1058,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     if (this.loop) {
       this.writeTime(start);
     } else {
-      this.mediaController.pause();
+      this.pauseActiveMedia();
       this.writeTime(end);
     }
     this.currentTimeState = this.readTime();
@@ -933,7 +1173,9 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
   private onSeekPointerDown = (event: PointerEvent): void => {
     const drag = this.beginDrag('seek', event);
     if (!drag) return;
-    this.seek(rangePointerRatio(event.clientX, 0, drag.rect!, false) * this.duration);
+    if (this.requestSeek(rangePointerRatio(event.clientX, 0, drag.rect!, false) * this.duration, true)) {
+      drag.changed = true;
+    }
     (event.currentTarget as HTMLElement).focus();
   };
 
@@ -957,8 +1199,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     const x = event.clientX - (drag.handle === 'seek' ? 0 : this.dragOffset);
     const seconds = rangePointerRatio(x, 0, drag.rect!, false) * this.duration;
     if (drag.handle === 'seek') {
-      this.currentTime = seconds;
-      this.emitTimeChange(false);
+      if (this.requestSeek(seconds, false)) drag.changed = true;
       return;
     }
     if (this.setTrim(drag.handle, seconds)) {
@@ -970,7 +1211,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
   private onDragEnd(event: PointerEvent): void {
     const drag = this.drags.end(event.pointerId)!;
     if (drag.handle === 'seek') {
-      this.emitTimeChange(true);
+      if (drag.changed) this.emitTimeChange(true);
       return;
     }
     const origin = this.dragOrigin;
@@ -1168,7 +1409,8 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     const range = this.trimRange;
     const trimShown = this.trimShown;
     const interactive = this.canSeek;
-    const nowValue = this.playing ? Math.floor(this.currentTimeState) : this.currentTimeState;
+    const rawNow = this.playing ? Math.floor(this.currentTimeState) : this.currentTimeState;
+    const nowValue = duration > 0 ? finiteRange(rawNow, 0, 0, duration) : 0;
     return html`<div part="track" style=${styleMap({ '--_lr-audio-waveform-progress': `${progress}%` })}>
       ${peaks.length
         ? html`<canvas part="waveform" aria-hidden="true"></canvas><canvas part="waveform-played" aria-hidden="true"></canvas>`
@@ -1208,7 +1450,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     const status = this.waveformStatus;
     const preload = PRELOAD.normalize(this.preload);
     return html`<div part="base" role="group" aria-label=${groupName}>
-      ${this.mediaUrl !== null
+      ${this.externalMedia === null && this.mediaUrl !== null
         ? keyed(this.mediaUrl, html`<audio
             src=${this.mediaUrl}
             preload=${preload}
@@ -1218,23 +1460,25 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
           ></audio>`)
         : nothing}
       ${this.renderTrack()}
-      <div part="controls">
-        <button
-          part="play-button"
-          type="button"
-          ?disabled=${!this.canPlay}
-          aria-label=${this.localize(this.playing ? 'pause' : 'play')}
-          @click=${() => this.toggle()}
-        >${this.playing ? pauseIcon() : playIcon()}</button>
-        <span part="time">${this.positionText(this.currentTimeState)}</span>
-        ${this.trimShown
-          ? html`<span part="selection-text">${this.localize('audioWaveformSelection', undefined, {
-              start: this.formatTrimTime(range.start),
-              end: this.formatTrimTime(range.end),
-            })}</span>`
-          : nothing}
-      </div>
-      ${!this.hasSource ? html`<p part="empty">${this.localize('audioWaveformEmpty')}</p>` : nothing}
+      ${this.withoutControls
+        ? nothing
+        : html`<div part="controls">
+            <button
+              part="play-button"
+              type="button"
+              ?disabled=${!this.canPlay}
+              aria-label=${this.localize(this.playing ? 'pause' : 'play')}
+              @click=${this.onPlayClick}
+            >${this.playing ? pauseIcon() : playIcon()}</button>
+            <span part="time">${this.positionText(this.currentTimeState)}</span>
+            ${this.trimShown
+              ? html`<span part="selection-text">${this.localize('audioWaveformSelection', undefined, {
+                  start: this.formatTrimTime(range.start),
+                  end: this.formatTrimTime(range.end),
+                })}</span>`
+              : nothing}
+          </div>`}
+      ${this.isEmpty ? html`<p part="empty">${this.localize('audioWaveformEmpty')}</p>` : nothing}
       ${this.mediaFailed ? html`<p part="error">${this.localize('avPlayerFailedToLoad')}</p>` : nothing}
       ${status !== 'none' && !this.mediaFailed
         ? html`<p part="waveform-status">${this.localize(status === 'loading' ? 'loading' : 'audioWaveformUnavailable')}</p>`
