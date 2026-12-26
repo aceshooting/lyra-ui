@@ -109,7 +109,7 @@ function isAnchorWithHref(value: EventTarget): boolean {
  * element's own offset sizes do not reliably divide out. Falls back to the rectangle when the
  * computed size is not a used length.
  */
-function layoutInlineBox(el: HTMLElement, view: Window): { content: number; border: number } | undefined {
+function layoutInlineBox(el: HTMLElement, view: Window): { content: number; border: number } {
   const style = view.getComputedStyle(el);
   const px = (value: string): number => Number.parseFloat(value) || 0;
   const edges =
@@ -118,8 +118,8 @@ function layoutInlineBox(el: HTMLElement, view: Window): { content: number; bord
   if (Number.isFinite(size)) {
     return style.boxSizing === 'border-box' ? { content: size - edges, border: size } : { content: size, border: size + edges };
   }
-  const width = el.getBoundingClientRect().width / layoutScale(el).x;
-  return Number.isFinite(width) ? { content: width - edges, border: width } : undefined;
+  const width = finiteRange(el.getBoundingClientRect().width / layoutScale(el).x, 0, 0);
+  return { content: width - edges, border: width };
 }
 
 /**
@@ -341,7 +341,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     layout: () => this.layout,
     compact: () => this.compactMode,
     anchor: (item) =>
-      this.panelAnchor === 'item' ? (this.controllerFor(item)?.base() ?? null) : this.listElement,
+      this.panelAnchor === 'item' ? this.controllerFor(item)!.base() : this.listElement,
     distance: () => finiteRange(this.distance, DEFAULT_DISTANCE, 0),
     topLayer: () => this.topLayer,
     activate: (item) => this.activateItem(item),
@@ -373,7 +373,6 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   private lastMeasurementLocale?: string;
   /** Last measured one-row natural inline size and expand margin for `mobile-breakpoint="auto"`. */
   private autoRow?: AutoRowSizes;
-  private measuringAutoRow = false;
   private readonly autoItemObserver = new OwnedResizeObserver(this, () => this.queueAutoAllocation());
   private readonly autoContentObserver = new OwnedMutationObserver(this, () => {
     if (this.compactMode === 'icons') this.refreshItemPresentation();
@@ -401,7 +400,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   }
 
   private get toggleElement(): HTMLElement | null {
-    return this.renderRoot?.querySelector<HTMLElement>('[part~="toggle"]') ?? null;
+    return this.renderRoot.querySelector<HTMLElement>('[part~="toggle"]');
   }
 
   private controllerFor(item: HTMLElement | undefined): NavigationMenuItemController | undefined {
@@ -581,10 +580,8 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
 
   private bindItems(): void {
     if (!this.isConnected) return;
-    const slot = this.renderRoot?.querySelector<HTMLSlotElement>('[part~="list"] > slot');
-    const assigned = slot
-      ? slot.assignedElements()
-      : [...this.children].filter((child) => !child.hasAttribute('slot'));
+    const slot = this.renderRoot.querySelector<HTMLSlotElement>('[part~="list"] > slot')!;
+    const assigned = slot.assignedElements();
     this.hasActions = !!this.actionsElement?.querySelector('slot')?.assignedElements({ flatten: true }).length;
     const itemTag = tag('navigation-menu-item');
     const next: HTMLElement[] = [];
@@ -688,8 +685,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   }
 
   private activateItem(item: HTMLElement): void {
-    const controller = this.controllerFor(item);
-    if (!controller) return;
+    const controller = this.controllerFor(item)!;
     this.cancelShow();
     this.cancelHide();
     if (controller.isTrigger()) {
@@ -734,7 +730,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     }
     currentController?.close('peer', {
       instant: true,
-      focusTarget: this.controllerFor(item)?.base() ?? null,
+      focusTarget: this.controllerFor(item)!.base(),
     });
     return morph;
   }
@@ -743,7 +739,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     this.panelEntryGeneration++;
     if (open) {
       this.openItem = item;
-      if (this.hideItem === item) this.cancelHide();
+      this.cancelHide();
       if (this.layout === 'bar') this.startLightDismiss();
     } else if (this.openItem === item) {
       this.openItem = undefined;
@@ -927,8 +923,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     this.pressActive = false;
     this.pressOpenItem = undefined;
     if (!pressed || pressed !== this.openItem || this.layout !== 'bar') return;
-    const controller = this.controllerFor(pressed);
-    if (!controller?.isOpen()) return;
+    const controller = this.controllerFor(pressed)!;
     const doc = this.ownerDocument;
     const active = deepActiveElement(doc);
     if (!active || active === doc.body || active === doc.documentElement) return;
@@ -1055,8 +1050,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     const generation = ++this.panelEntryGeneration;
     if (!await controller.placementReady() || generation !== this.panelEntryGeneration ||
       !controller.isOpen() || !retainsFocus()) return;
-    const panel = controller.panel();
-    if (!panel) return;
+    const panel = controller.panel()!;
     collectFocusableElements(panel)[0]?.focus();
   }
 
@@ -1150,8 +1144,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   private measureContentInlineSize(): number | undefined {
     const view = this.ownerDocument.defaultView;
     if (!view || !this.isConnected) return this.lastInlineSize;
-    const box = layoutInlineBox(this, view);
-    return box ? Math.max(0, box.content) : undefined;
+    return Math.max(0, layoutInlineBox(this, view).content);
   }
 
   private applyAllocation(width: number | undefined): void {
@@ -1200,8 +1193,6 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     const view = this.ownerDocument.defaultView;
     if (!list || !view || !this.isConnected) return this.autoRow;
     if (this.collapsedLayout && this.openItem) return this.autoRow;
-    if (this.measuringAutoRow) return this.autoRow;
-    this.measuringAutoRow = true;
     const collapsedState = this.collapsedLayout;
     const stackedBases: HTMLElement[] = [];
     const stages: AutoRowStage[] = [];
@@ -1223,11 +1214,9 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
       const measure = (items: LyraNavigationMenuAutoCompact | undefined, compactActions: boolean) => {
         if (this.requestedCompact || this.compactMode) this.measurePresentation(list, items);
         if (actions) setCustomState(this.menuInternals, 'actions-compact', compactActions);
-        const itemWidth = layoutInlineBox(list, view)?.border;
-        if (itemWidth !== undefined) {
-          const actionsWidth = actions ? layoutInlineBox(actions, view)?.border ?? 0 : 0;
-          stages.push({ items, actions: compactActions, width: itemWidth + actionsWidth + gap });
-        }
+        const itemWidth = layoutInlineBox(list, view).border;
+        const actionsWidth = actions ? layoutInlineBox(actions, view).border : 0;
+        stages.push({ items, actions: compactActions, width: itemWidth + actionsWidth + gap });
       };
       const mode = this.requestedCompact;
       const compactActions = this.shouldCompactActions;
@@ -1247,15 +1236,13 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
       list.removeAttribute('data-measure');
       for (const base of stackedBases) base.setAttribute('data-layout', 'stacked');
       if (collapsedState) setCustomState(this.menuInternals, 'collapsed', true);
-      this.measuringAutoRow = false;
     }
-    if (!stages.length) return this.autoRow;
-    this.autoRow = { stages, margin: Number.isFinite(margin) ? Math.max(0, margin) : 0 };
+    this.autoRow = { stages, margin: finiteRange(margin, 0, 0) };
     return this.autoRow;
   }
 
   private get actionsElement(): HTMLElement | null {
-    return this.renderRoot?.querySelector<HTMLElement>('[part="actions"]') ?? null;
+    return this.renderRoot.querySelector<HTMLElement>('[part="actions"]');
   }
 
   private get shouldCompactActions(): boolean {

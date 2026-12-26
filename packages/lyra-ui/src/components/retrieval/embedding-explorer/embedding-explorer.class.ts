@@ -225,10 +225,9 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
       this.emit('lr-engine-fallback', detail);
     },
     index => {
-      const point = this.rows?.point(index);
-      if (!point) return;
+      const point = this.rows!.point(index)!;
       this.activeIndex = index;
-      this.select(point, index);
+      this.select(point);
     },
   );
   private _engine: Engine3dPreference = 'builtin';
@@ -278,8 +277,8 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
   private get rows(): EmbeddingRows | null { return this.pointColumns != null ? this.columnRows : this.ordinaryRows; }
   private get enhanced(): boolean { return !this.source && (this.pointColumns != null || this.engine === 'webgl'); }
 
-  private spatial = new SpatialSourceController(this, () => this.spatialChanged(), () => this.effectiveLocale);
   private spatialWaiters = new Set<() => void>();
+  private spatial = new SpatialSourceController(this, () => this.spatialChanged(), () => this.effectiveLocale);
   private revealToken: object = {};
   private _source: LyraSpatialPointSource<EmbeddingPoint & LyraSpatialPoint> | null = null;
   /** Indexed spatial data takes precedence over points. Metadata and payloads are immutable
@@ -307,15 +306,15 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
   private spatialChanged(): void {
     super.requestUpdate('spatial', undefined, { hasChanged: () => true });
     if (!this.spatial?.loading || this.spatial.error) {
-      for (const resolve of this.spatialWaiters ?? []) resolve();
-      this.spatialWaiters?.clear();
+      for (const resolve of this.spatialWaiters) resolve();
+      this.spatialWaiters.clear();
     }
   }
 
   private invalidateReveal(): object {
     const token = this.revealToken = {};
-    for (const resolve of this.spatialWaiters ?? []) resolve();
-    this.spatialWaiters?.clear();
+    for (const resolve of this.spatialWaiters) resolve();
+    this.spatialWaiters.clear();
     return token;
   }
 
@@ -491,7 +490,6 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     super.requestUpdate('ownerDocument', undefined, { hasChanged: () => true });
     this.spatial.authority.adopted();
     if (this.source) this.spatial.bind(this.source, this.viewport, Math.max(1, finiteCount(this.maxRenderedPoints, MAX_RENDERED_POINTS, 10000)), this.selectedPointId);
-    else if (this.pointScan && this.isConnected) this.queuePointScan();
   }
   /** Maximum evenly sampled points, from 1 to 10,000; invalid values use 1,000.
    *  The selected point is additionally retained when outside the sample. */
@@ -686,15 +684,14 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     });
   }
 
-  private select(point: EmbeddingPoint, index?: number): void {
-    if (this.source && (this.spatial.loading || this.spatial.error)) return;
-    const row = this.source ? (point as SpatialPoint).sourceIndex : this.rows?.indices.get(point.id) ?? index ?? -1;
+  private select(point: EmbeddingPoint): void {
+    const row = this.source ? (point as SpatialPoint).sourceIndex : this.rows!.indices.get(point.id)!;
     this.emit('lr-point-select', { point, id: point.id, index: row });
   }
 
   private activatePoint(point: EmbeddingPoint, index: number): void {
     this.activeIndex = index;
-    this.select(point, index);
+    this.select(point);
   }
 
   private onPointKeyDown(
@@ -705,7 +702,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
   ): void {
     if (shouldIgnoreNavigationKey(event)) return;
     const points = this.renderedPoints;
-    const total = this.enhanced ? this.rows?.count ?? 0 : points.length + (this.source ? this.spatial.result?.bins.length ?? 0 : 0);
+    const total = this.enhanced ? this.rows!.count : points.length + (this.source ? this.spatial.result!.bins.length : 0);
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       if (!event.repeat) this.select(point);
@@ -799,20 +796,18 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
         vector-effect="non-scaling-stroke"
       ></line>
       <circle class="point-marker" r="6" fill=${
-        PALETTE[(!this.source && this.pointColumns != null ? rows?.category(index) ?? 0 : clusterIndices.get(cluster) ?? 0) % PALETTE.length]
+        PALETTE[(!this.source && this.pointColumns != null ? rows!.category(index) : clusterIndices.get(cluster)!) % PALETTE.length]
       }></circle>
       ${nativeSvgTitle(label)}
     </g>`;
   }
 
   private activateBin(bin: LyraSpatialBin): void {
-    const binding = this.spatial.binding;
-    if (!binding || this.spatial.loading || this.spatial.error) return;
+    const binding = this.spatial.binding!;
     this.emit('lr-spatial-bin-select', Object.freeze({ revision: binding.revision, bounds: bin.bounds, count: bin.count }));
   }
 
   private renderLegend(clusterIndices: ReadonlyMap<string, number>): TemplateResult | typeof nothing {
-    if (this.withoutLegend) return nothing;
     const visibleClusters = [...clusterIndices].filter(([cluster]) => cluster.trim());
     if (!visibleClusters.length) return nothing;
     return html`<lr-graph-legend part="legend" role="list" without-interaction .strings=${this.strings}
@@ -891,7 +886,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     const control = event.currentTarget as HTMLButtonElement;
     const ownerDocument = this.ownerDocument;
     const ownsFocus = shadowFocusTarget(this) === control;
-    const page = largeDataPage(this.rows?.count ?? 0, Math.floor(this.activeIndex / LARGE_DATA_PAGE_SIZE) + delta);
+    const page = largeDataPage(this.rows!.count, Math.floor(this.activeIndex / LARGE_DATA_PAGE_SIZE) + delta);
     this.activeIndex = page.start;
     if (!ownsFocus) return;
     await this.updateComplete;

@@ -487,7 +487,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     const outgoingWasRemoved = Boolean(previousActive && !videoSet.has(previousActive));
     const resumePlayback = activeChanged && previousActive
       ? outgoingWasRemoved
-        ? this.lastKnownPlaying.get(previousActive) ?? previousActive.getState().playing
+        ? Boolean(this.lastKnownPlaying.get(previousActive))
         : previousActive.getState().playing
       : false;
     const outgoingPreferences = activeChanged && previousActive
@@ -912,8 +912,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
   };
 
   private focusItem(index: number): void {
-    const target = this.playlistVideos[index];
-    if (!target || !this.isEnabled(target)) return;
+    const target = this.playlistVideos[index]!;
     const retainsFocus = captureFocusContinuity(this);
     this.navigationIndex = index;
     this.requestUpdate();

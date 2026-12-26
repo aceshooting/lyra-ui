@@ -132,7 +132,8 @@ describe('lr-video panorama', function () {
       el.panoramaCamera = { ...el.panoramaCamera, yaw: 0.4 }; await el.updateComplete;
       expect(disposed).to.equal(0); expect(creates).to.equal(1); expect(host === admitted).to.equal(true);
       readyState = 1;
-      host.lost('context-lost'); await el.updateComplete;
+      host.lost('context-lost');
+      await waitUntil(() => el.shadowRoot!.querySelector('[part="panorama-notice"]') !== null, 'context-lost notice renders while buffered');
       expect(disposed).to.equal(0); expect(host === admitted).to.equal(true);
       host.restored!(); await el.updateComplete;
       expect(disposed).to.equal(0); expect(creates).to.equal(1);
@@ -224,6 +225,70 @@ describe('lr-video panorama', function () {
     await el.updateComplete;
     expect(root.querySelector('[part="poster-play-button"]') === null).to.equal(true);
     expect(root.activeElement?.getAttribute('data-control') ?? root.activeElement?.getAttribute('part')).to.equal('play');
+  });
+
+  it('supports keyboard panning, hotspot picking, and pagination focus handoff', async () => {
+    const hotspots = Array.from({ length: 205 }, (_, index) => ({
+      id: `spot-${index}`,
+      label: `Spot ${index}`,
+      yaw: (index % 12) * 0.2,
+      pitch: 0,
+    }));
+    const el = await fixture<LyraVideo>(html`<lr-video style="inline-size:480px;block-size:320px"
+      engine="webgl" projection="equirectangular" .hotspots=${hotspots}></lr-video>`);
+    const video = await ready(el);
+    await waitUntil(() => media === video && el.shadowRoot!.querySelector('[part="panorama"]')?.hasAttribute('data-ready') === true);
+
+    const root = el.shadowRoot!;
+    const viewport = root.querySelector<HTMLElement>('[part="panorama"]')!;
+    const cameraChanged = oneEvent(el, 'lr-panorama-camera-change');
+    viewport.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect((await cameraChanged).detail.camera.yaw).to.not.equal(0);
+
+    const picked = oneEvent(el, 'lr-panorama-hotspot-select');
+    host.pick(0, { shift: false, ctrl: false, double: false });
+    expect((await picked).detail.id).to.equal('spot-0');
+
+    const pageButtons = [...root.querySelectorAll<HTMLButtonElement>('[part="panorama-page"]')];
+    expect(pageButtons.length).to.equal(2);
+    const nextButton = pageButtons[1]!;
+    await focusByKeyboard(nextButton);
+    nextButton.click();
+    await el.updateComplete;
+    await waitUntil(() => nextButton.disabled === true, 'next page button disables on final page');
+    const focused = root.activeElement;
+    expect(focused?.getAttribute('part') === 'panorama-hotspot' || focused?.getAttribute('part') === 'panorama-page').to.equal(true);
+  });
+
+  it('withholds unready buffered media when no context-loss notice is active', async () => {
+    let releaseMount!: () => void;
+    panoramaLoader.override(async () => ({ createEngine: (): Engine3dInstance => {
+      creates++;
+      return {
+        contract: 1,
+        async mount(_container, callbacks) {
+          host = callbacks;
+          await new Promise<void>(resolve => { releaseMount = resolve; });
+        },
+        setData(data) { media = (data as { source: { video: HTMLVideoElement } }).source.video; },
+        setCamera() {}, setStyle() {}, setState() {}, resize() {}, dispose() { disposed++; },
+      };
+    } }));
+    const el = await fixture<LyraVideo>(html`<lr-video style="inline-size:480px;block-size:320px"
+      engine="webgl" projection="equirectangular"></lr-video>`);
+    const video = await ready(el);
+    await waitUntil(() => releaseMount !== undefined, 'engine mount started');
+    const descriptor = Object.getOwnPropertyDescriptor(video, 'readyState');
+    try {
+      Object.defineProperty(video, 'readyState', { configurable: true, get: () => 1 });
+      el.panoramaCamera = { ...el.panoramaCamera, yaw: 0.3 };
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('[part="panorama"]')?.hasAttribute('data-ready')).to.equal(false);
+    } finally {
+      releaseMount();
+      if (descriptor) Object.defineProperty(video, 'readyState', descriptor);
+      else Reflect.deleteProperty(video, 'readyState');
+    }
   });
 
 });

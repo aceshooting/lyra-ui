@@ -128,4 +128,109 @@ describe('lr-video-playlist boundaries', () => {
       await setForcedColors('none');
     }
   });
+
+  it('defers focus until initial render and safely handles actions before connection', async () => {
+    const detached = document.createElement('lr-video-playlist') as LyraVideoPlaylist;
+    detached.click();
+    detached.blur();
+
+    const first = document.createElement('lr-video') as LyraVideo;
+    first.title = 'Queued First';
+    detached.append(first);
+    document.body.append(detached);
+    try {
+      detached.focus();
+      await settle(detached);
+      expect(detached.shadowRoot!.activeElement === rows(detached)[0]).to.equal(true);
+    } finally {
+      detached.remove();
+    }
+  });
+
+  it('falls back to the current or first enabled row when the navigation cursor row becomes disabled before reconcile', async () => {
+    const { el, videos: [, second, third, fourth] } = await playlist(['First', 'Second', 'Third', 'Fourth']);
+    second!.inert = true;
+    await settle(el);
+    el.goTo(2);
+    await settle(el);
+    const [firstRow, , thirdRow, fourthRow] = rows(el);
+    await focusByKeyboard(fourthRow!);
+    expect(el.shadowRoot!.activeElement === fourthRow).to.equal(true);
+    fourthRow!.blur();
+
+    fourth!.inert = true;
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(rows(el)[3]!.disabled).to.equal(true);
+    el.focus();
+    expect(el.shadowRoot!.activeElement === thirdRow).to.equal(true);
+
+    // If the current row also disables before reconcile, focus falls back to the first enabled row.
+    third!.inert = true;
+    el.requestUpdate();
+    await el.updateComplete;
+    el.focus();
+    expect(el.shadowRoot!.activeElement === firstRow).to.equal(true);
+    await settle(el);
+  });
+
+  it('clears a superseded pending autoplay once an unrendered incoming video finishes mounting', async () => {
+    const { el, videos: [first] } = await playlist(['Playing']);
+    let secondPlays = 0;
+    Object.defineProperty(native(first!), 'paused', { configurable: true, get: () => false });
+
+    const second = document.createElement('lr-video') as LyraVideo;
+    second.title = 'Pending';
+    el.append(second);
+    el.goTo(1);
+
+    Object.defineProperty(native(first!), 'paused', { configurable: true, get: () => true });
+    el.goTo(0);
+    el.goTo(1);
+    await second.updateComplete;
+    Object.defineProperty(native(second), 'play', {
+      configurable: true,
+      value: () => { secondPlays += 1; return Promise.resolve(); },
+    });
+    await settle(el);
+    expect(rows(el)[1]?.getAttribute('aria-current')).to.equal('true');
+    expect(secondPlays).to.equal(0);
+  });
+
+  it('tolerates re-entrant reconciliation while releasing a reparented video', async () => {
+    const { el, videos: [first, second] } = await playlist(['Moved', 'Healthy']);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const originalLoad = first!.load.bind(first);
+    let reentered = 0;
+    first!.load = () => {
+      if (reentered === 0) {
+        reentered += 1;
+        el.goTo(0);
+      }
+      originalLoad();
+    };
+    try {
+      host.append(first!);
+      el.goTo(0);
+      await settle(el);
+      expect(reentered).to.equal(1);
+      expect(rows(el).length).to.equal(1);
+      expect(second!.hidden).to.equal(false);
+    } finally {
+      first!.load = originalLoad;
+      host.remove();
+    }
+  });
+
+  it('handles reconnect followed immediately by disconnect before listeners rebind', async () => {
+    const { el } = await playlist(['One', 'Two']);
+    const parent = el.parentElement!;
+    el.remove();
+    await aTimeout(0);
+    parent.append(el);
+    el.remove();
+    await aTimeout(0);
+    expect(el.isConnected).to.equal(false);
+  });
 });

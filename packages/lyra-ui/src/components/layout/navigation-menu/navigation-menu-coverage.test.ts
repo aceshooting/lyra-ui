@@ -1,5 +1,5 @@
 import { loadAnchoredOverlayRuntime } from '../../../internal/anchored-overlay-runtime.js';
-import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { ignoreResizeObserverLoopErrors } from '../../../../test/resize-observer-noise.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -156,5 +156,154 @@ describe('lr-navigation-menu coverage backfill', () => {
     triggerA.focus();
     triggerA.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
     await menu.updateComplete;
+  });
+
+  it('handles font loading updates, cross-document auto-font rebinding, disconnect after firstUpdated, and empty uncollapse focus', async () => {
+    const menu = await fixture<LyraNavigationMenu>(html`
+      <lr-navigation-menu mobile-breakpoint="auto">
+        <lr-navigation-menu-item href="#only" @click=${(e: Event) => e.preventDefault()}>Only</lr-navigation-menu-item>
+      </lr-navigation-menu>
+    `);
+    await menu.updateComplete;
+    await nextFrame();
+    document.fonts.dispatchEvent(new Event('loadingdone'));
+    await nextFrame();
+
+    // Adopt into an iframe document, then replace its fonts reference while connected so autoFonts unbinds cleanly.
+    const iframe = await fixture<HTMLIFrameElement>(html`<iframe style="inline-size:480px;block-size:120px"></iframe>`);
+    const frameDoc = iframe.contentDocument!;
+    frameDoc.body.append(menu);
+    await menu.updateComplete;
+    await nextFrame();
+    expect(menu.ownerDocument === frameDoc).to.equal(true);
+    const replacementFonts = new EventTarget();
+    Object.defineProperty(frameDoc, 'fonts', { configurable: true, value: replacementFonts });
+    menu.append(document.createElement('lr-navigation-menu-item'));
+    await menu.updateComplete;
+    await nextFrame();
+    menu.remove();
+
+    // Remove synchronously after firstUpdated queues bindItems so the microtask exits cleanly.
+    const transient = document.createElement('lr-navigation-menu') as LyraNavigationMenu;
+    document.body.append(transient);
+    (transient as unknown as { performUpdate(): void }).performUpdate();
+    transient.remove();
+    await aTimeout(0);
+    expect(transient.isConnected).to.equal(false);
+
+    // Uncollapse from focused toggle when every item is inert so firstNavigableBase returns null.
+    const box = await fixture<HTMLDivElement>(html`
+      <div style="inline-size:180px">
+        <lr-navigation-menu mobile-breakpoint="300px">
+          <lr-navigation-menu-item inert href="#x">Disabled</lr-navigation-menu-item>
+        </lr-navigation-menu>
+      </div>
+    `);
+    const collapsedMenu = box.querySelector<LyraNavigationMenu>('lr-navigation-menu')!;
+    await waitUntil(() => collapsedMenu.collapsed, 'collapses below 300px');
+    const toggle = collapsedMenu.shadowRoot!.querySelector<HTMLButtonElement>('[part~="toggle"]')!;
+    await focusByKeyboard(toggle);
+    box.style.inlineSize = '480px';
+    await waitUntil(() => !collapsedMenu.collapsed, 'expands back above 300px');
+  });
+
+  it('handles unrendered item anchors, non-element pointer/key targets, delayed show guards, body-focus press release, inert sibling arrows, link-first clicks, and windowless adoption', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div style="inline-size:720px">
+        <lr-navigation-menu panel-anchor="item" show-delay="30" hide-delay="20" skip-delay="0">
+          <lr-navigation-menu-item id="first-link" href="#home" @click=${(e: Event) => e.preventDefault()}>
+            Home
+          </lr-navigation-menu-item>
+          <lr-navigation-menu-item id="trig-1">
+            Products
+            <div slot="panel"><a id="p-link" href="#p" @click=${(e: Event) => e.preventDefault()}>Product A</a></div>
+          </lr-navigation-menu-item>
+          <lr-navigation-menu-item id="trig-2">
+            Docs
+            <div slot="panel"><a id="d-link" href="#d" @click=${(e: Event) => e.preventDefault()}>Guide</a></div>
+          </lr-navigation-menu-item>
+        </lr-navigation-menu>
+      </div>
+    `);
+    const menu = wrapper.querySelector<LyraNavigationMenu>('lr-navigation-menu')!;
+    const trig1 = wrapper.querySelector<LyraNavigationMenuItem>('#trig-1')!;
+    const trig2 = wrapper.querySelector<LyraNavigationMenuItem>('#trig-2')!;
+    await Promise.all([menu.updateComplete, trig1.updateComplete, trig2.updateComplete]);
+    await nextFrame();
+
+    // 1) Click inside a later item's panel when a link-only item comes first hits !panel in onClickCapture.
+    baseEl(trig1).click();
+    await waitUntil(() => trig1.open, 'trig-1 opens');
+    wrapper.querySelector<HTMLAnchorElement>('#p-link')!.click();
+    await waitUntil(() => !trig1.open, 'clicking panel link closes trig-1');
+
+    // 2) Pointerover and keydown dispatched on a Text node hit !isElementNode guards.
+    const textNode = document.createTextNode('label');
+    menu.append(textNode);
+    textNode.dispatchEvent(new PointerEvent('pointerover', { pointerType: 'mouse', bubbles: true, composed: true }));
+    textNode.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true }));
+    textNode.remove();
+
+    // 3) Delayed hover show canceled when the target item is removed before show-delay elapses.
+    const removable = document.createElement('lr-navigation-menu-item') as LyraNavigationMenuItem;
+    removable.innerHTML = 'Temp<div slot="panel"><a href="#t">T</a></div>';
+    menu.append(removable);
+    await removable.updateComplete;
+    await aTimeout(0);
+    baseEl(removable).dispatchEvent(new PointerEvent('pointerover', { pointerType: 'mouse', bubbles: true, composed: true }));
+    removable.remove();
+    await aTimeout(50);
+    expect(removable.open).to.equal(false);
+
+    // 4) Delayed hover show aborts when another pre-opened item is inserted and receives focus inside its panel.
+    baseEl(trig2).dispatchEvent(new PointerEvent('pointerover', { pointerType: 'mouse', bubbles: true, composed: true }));
+    const preOpen = document.createElement('lr-navigation-menu-item') as LyraNavigationMenuItem;
+    preOpen.innerHTML = 'Pre<div slot="panel"><a id="pre-link" href="#pre">Pre Link</a></div>';
+    preOpen.open = true;
+    menu.append(preOpen);
+    await preOpen.updateComplete;
+    await aTimeout(0);
+    const preLink = preOpen.querySelector<HTMLAnchorElement>('#pre-link')!;
+    preLink.focus();
+    await aTimeout(50);
+    expect(trig2.open).to.equal(false);
+    preOpen.remove();
+    await aTimeout(0);
+
+    // 5) Clicking while an unrendered item is bound hits !panel in onClickCapture before the item renders.
+    const unrendered = document.createElement('lr-navigation-menu-item') as LyraNavigationMenuItem;
+    menu.prepend(unrendered);
+    menu.shadowRoot!.querySelector<HTMLSlotElement>('[part~="list"] > slot')!.dispatchEvent(new Event('slotchange'));
+    menu.dispatchEvent(new MouseEvent('click', { button: 0, bubbles: true, composed: true }));
+    unrendered.remove();
+    await aTimeout(0);
+
+    // 6) Primary press inside open item followed by blur to body and release hits active === doc.body in reevaluatePress.
+    if (!trig1.open) baseEl(trig1).click();
+    await waitUntil(() => trig1.open, 'trig-1 opens for press release check');
+    baseEl(trig1).dispatchEvent(new PointerEvent('pointerdown', { button: 0, isPrimary: true, bubbles: true, composed: true }));
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    document.dispatchEvent(new PointerEvent('pointerup', { button: 0, isPrimary: true, bubbles: true }));
+    await aTimeout(20);
+    expect(trig1.open).to.equal(true);
+
+    // 7) Arrow key on an item that became inert hits index === -1 in focusSibling.
+    const t1Base = baseEl(trig1);
+    trig1.inert = true;
+    t1Base.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true }));
+    trig1.inert = false;
+
+    // 8) Adopting into a windowless document exercises now() Date.now() fallback, press release without window, and un-upgraded item click.
+    const inertDoc = document.implementation.createHTMLDocument('windowless-nav');
+    const unupgraded = inertDoc.createElement('lr-navigation-menu-item');
+    inertDoc.body.append(menu);
+    menu.append(unupgraded);
+    menu.shadowRoot!.querySelector<HTMLSlotElement>('[part~="list"] > slot')!.dispatchEvent(new Event('slotchange'));
+    unupgraded.dispatchEvent(new MouseEvent('click', { button: 0, bubbles: true, composed: true }));
+
+    menu.dispatchEvent(new PointerEvent('pointerdown', { button: 0, isPrimary: true, bubbles: true, composed: true }));
+    inertDoc.dispatchEvent(new PointerEvent('pointerup', { button: 0, isPrimary: true, bubbles: true }));
+    menu.close();
+    menu.remove();
   });
 });

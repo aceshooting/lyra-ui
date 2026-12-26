@@ -482,9 +482,10 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     this.positionThumbnail();
   };
 
-  private writeThumbnailOffset(thumbnail: HTMLElement): void {
-    const geometry = this.thumbnailGeometry;
-    if (!geometry) return;
+  private writeThumbnailOffset(
+    thumbnail: HTMLElement,
+    geometry: NonNullable<LyraVideo['thumbnailGeometry']>,
+  ): void {
     const { trackLeft, trackWidth, boundsLeft, boundsRight, scale, half } = geometry;
     const centre = trackLeft + (this.thumbnailPosition / 100) * trackWidth;
     const clamped = Math.min(Math.max(centre, boundsLeft + half), Math.max(boundsLeft + half, boundsRight - half));
@@ -503,13 +504,14 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     }
     // Phase 1 (read-only): gather all box, style, and transform measurements before any style
     // mutation so positioning never triggers intermediate forced style/layout flushes.
+    const view = this.ownerDocument?.defaultView;
+    if (!view) return;
     const available = wrapper.clientWidth;
     if (available <= 0) return;
     if (!this.thumbnailResize.active) this.thumbnailResize.observe(wrapper);
     const cueWidth = this.activeThumbnail?.width;
-    const view = this.ownerDocument?.defaultView;
-    const style = view?.getComputedStyle(thumbnail);
-    const parsedMax = parseFloat(style?.maxInlineSize ?? '');
+    const style = view.getComputedStyle(thumbnail);
+    const parsedMax = parseFloat(style.maxInlineSize);
     let cap = parsedMax;
     if (
       this.lastThumbnailAvailable !== undefined &&
@@ -517,15 +519,15 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
       Number.isFinite(parsedMax) &&
       parsedMax <= this.lastThumbnailAvailable + 0.5
     ) {
-      const tokenCap = resolveCssTokenLength(style?.getPropertyValue('--lr-size-16rem').trim() ?? '', {
+      const tokenCap = resolveCssTokenLength(style.getPropertyValue('--lr-size-16rem').trim(), {
         host: thumbnail,
       });
       if (tokenCap !== undefined) cap = tokenCap;
     }
     const maximum = Math.min(available, finiteNumber(cap, available));
     const border =
-      finiteNumber(parseFloat(style?.borderInlineStartWidth ?? ''), 0) +
-      finiteNumber(parseFloat(style?.borderInlineEndWidth ?? ''), 0);
+      finiteNumber(parseFloat(style.borderInlineStartWidth), 0) +
+      finiteNumber(parseFloat(style.borderInlineEndWidth), 0);
     const thumbnailScale =
       cueWidth !== undefined
         ? Math.min(1, Math.max(0, maximum - border) / cueWidth)
@@ -553,7 +555,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     if (width <= 0 || track.width <= 0) return;
     // Rects are visual pixels and offsetWidth/inset are layout pixels: clamp in visual pixels,
     // then divide the offset by the ancestor scale before writing it.
-    this.thumbnailGeometry = {
+    const geometry = {
       trackLeft: track.left,
       trackWidth: track.width,
       boundsLeft: bounds.left,
@@ -561,7 +563,8 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
       scale,
       half: (width * scale) / 2,
     };
-    this.writeThumbnailOffset(thumbnail);
+    this.thumbnailGeometry = geometry;
+    this.writeThumbnailOffset(thumbnail, geometry);
   };
 
   override adoptedCallback(): void {
@@ -1183,7 +1186,12 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   /** Platform capability read from this element's current owner realm, including before refs are
    * populated on first render. Public methods separately re-check their concrete live targets. */
   private canRenderFullscreen(): boolean {
-    return canFullscreenInRealm(this.ownerDocument);
+    const supported = canFullscreenInRealm(this.ownerDocument);
+    if (supported && this.hydratingRender) {
+      this.seedFirstRenderState(() => undefined);
+      return false;
+    }
+    return supported;
   }
 
   /** Picture-in-picture capability read from the current owner realm for the full preset. */
@@ -1192,9 +1200,14 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     const documentRef = this.ownerDocument as (Document & { pictureInPictureEnabled?: boolean }) | null | undefined;
     // An active session keeps its exit control even after the page or user agent withdraws entry.
     if (this.controls === 'full' && this.pictureInPicture) return true;
-    return this.controls === 'full' &&
+    const supported = this.controls === 'full' &&
       typeof ownerWindow?.HTMLVideoElement?.prototype?.requestPictureInPicture === 'function' &&
       documentRef?.pictureInPictureEnabled !== false;
+    if (supported && this.hydratingRender) {
+      this.seedFirstRenderState(() => undefined);
+      return false;
+    }
+    return supported;
   }
 
   private onFullscreenButton = (): void => {
@@ -1414,7 +1427,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     if (!nextCue) return;
     const thumbnail = this.renderRoot.querySelector<HTMLElement>('[part="thumbnail"]');
     if (!thumbnail) return;
-    if (this.thumbnailGeometry) this.writeThumbnailOffset(thumbnail);
+    if (this.thumbnailGeometry) this.writeThumbnailOffset(thumbnail, this.thumbnailGeometry);
     else this.positionThumbnail();
   }
 

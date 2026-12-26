@@ -92,7 +92,6 @@ const WATERFALL_MS_OPTIONS: Intl.NumberFormatOptions = Object.freeze({ maximumFr
 const WATERFALL_SEC_OPTIONS: Intl.NumberFormatOptions = Object.freeze({ maximumFractionDigits: 1 });
 
 interface WaterfallRowRenderContext {
-  readonly firstId: string | undefined;
   readonly msFormat: Intl.NumberFormat;
   readonly secFormat: Intl.NumberFormat;
   readonly zeroMs: string;
@@ -594,7 +593,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
 
   private syncWaterfallScroll(): void {
     const scroller = this.virtualScroller;
-    const count = this.legacyProjection?.spans.length ?? 0;
+    const count = this.legacyProjection!.spans.length;
     const view = this.ownerDocument.defaultView;
     if (!scroller || !view || count <= WATERFALL_VIRTUAL_THRESHOLD) return;
     const isHost = scroller === this;
@@ -757,7 +756,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     const version = this.sourceHost.version;
     const owner = this.ownerDocument;
     const current = () => this.isConnected && this.ownerDocument === owner && this.sourceHost.version === version && this.treeSource === undefined;
-    const rowCount = this.legacyProjection?.spans.length ?? 0;
+    const rowCount = this.legacyProjection!.spans.length;
     if (rowCount > WATERFALL_VIRTUAL_THRESHOLD) {
       this.attachWaterfallScroll();
       if (!this.virtualRowMeasured) {
@@ -782,9 +781,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
       }
     }
     if (this.limitAnnouncementInitialized && this.sortedCacheTruncated && !this.previouslyTruncated) {
-      const message = this.projectionLimitText();
-      if (!current()) return;
-      this.announcements.announcePolite(message);
+      this.announcements.announcePolite(this.projectionLimitText());
       if (!current()) return;
     }
     this.limitAnnouncementInitialized = true;
@@ -796,7 +793,6 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   /** Coalesces content, mount, and ResizeObserver axis-label measurements into the document's
    *  shared read-then-write layout pass. */
   private scheduleAxisLabelFit(knownRtl?: boolean): void {
-    if (!this.isConnected) return;
     requestLayoutPass(this.ownerDocument, this.axisPassKey, () => this.fitAxisLabels(knownRtl));
   }
 
@@ -859,6 +855,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     const labels = ticks.map((tick) => tick.querySelector<HTMLElement>('[part="tick-label"]')!);
     const axisRect = axis.getBoundingClientRect();
     if (axisRect.width <= 0 || ticks.length === 0) return undefined;
+    const view = this.ownerDocument.defaultView!;
     const rtl = knownRtl ?? (this.effectiveDirection === 'rtl');
     // Inline position runs right-to-left under rtl; normalise so start <= end along the inline axis.
     const span = (rect: DOMRect) => (rtl ? { start: -rect.right, end: -rect.left } : { start: rect.left, end: rect.right });
@@ -869,8 +866,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     for (let index = 0; index < labels.length; index += 1) {
       this.lastFittedWidths.set(labels[index]!, labelRects[index]!.width);
     }
-    const sampleStyle = labels[0] ? this.ownerDocument.defaultView?.getComputedStyle(labels[0]) : undefined;
-    const fontSize = finiteNumber(Number.parseFloat(sampleStyle?.fontSize ?? ''), 10);
+    const fontSize = finiteNumber(Number.parseFloat(view.getComputedStyle(labels[0]!).fontSize), 10);
     // Require at least 1.5em between adjacent tick labels so an edge-clamped terminal label and
     // its neighbour inside the same compartment never visually merge into one compound timestamp.
     const minGap = Math.max(0, fontSize * 1.5);
@@ -942,7 +938,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   private renderAxis(view: ViewWindow): TemplateResult {
     const rawTicks = boundedTicks(view.start, view.end, niceStep(view.end - view.start, 5), 8)
       .filter((t) => t >= view.start && t <= view.end);
-    const ticks = rawTicks.length > 0 ? rawTicks : view.start === view.end ? [view.start] : [view.start, view.end];
+    const ticks = rawTicks.length > 0 ? rawTicks : [view.start, view.end];
     return html`
       <div part="axis" aria-hidden="true">
         ${ticks.map((t) => {
@@ -959,11 +955,10 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     `;
   }
 
-  private buildRowRenderContext(firstId: string | undefined): WaterfallRowRenderContext {
+  private buildRowRenderContext(): WaterfallRowRenderContext {
     const locale = this.effectiveLocale;
     const msFormat = getNumberFormat(locale, WATERFALL_MS_OPTIONS);
     return {
-      firstId,
       msFormat,
       secFormat: getNumberFormat(locale, WATERFALL_SEC_OPTIONS),
       zeroMs: this.localize('durationMilliseconds', undefined, { value: msFormat.format(0) }),
@@ -1003,7 +998,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     ctx: WaterfallRowRenderContext,
   ): TemplateResult {
     const isActive = this.activeSpanId === span.id;
-    const tabbable = visible && (this.focusedId === span.id || (this.focusedId == null && ctx.firstId === span.id));
+    const tabbable = visible && this.focusedId === span.id;
     const durationLabel = span.endMs != null ? this.formatDuration(span.endMs - span.startMs, ctx) : '';
     const statusText = (ctx.statusLabels[span.status] ??= this.localize(STATUS_LABEL_KEY[span.status]));
     return html`
@@ -1096,8 +1091,8 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
       </div>`;
     }
     const projection = this.projectLegacyBars();
-    const { spans: rows, view, visible } = projection;
-    const ctx = this.buildRowRenderContext(visible[0]?.id);
+    const { spans: rows, view } = projection;
+    const ctx = this.buildRowRenderContext();
     return html`
       <div
         part="base"

@@ -23,7 +23,7 @@ import {
   SCROLL_OVERFLOW_ATTRIBUTE,
   SCROLL_START_ATTRIBUTE,
 } from '../../../internal/scroll-overflow.js';
-import { isUsableActiveElement, safeDeepActiveElement } from '../../../internal/active-element.js';
+import { safeDeepActiveElement } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -73,8 +73,7 @@ const TIMELINE_MARKER_ALIGNMENT = literalSetConverter<LyraTimelineMarkerAlignmen
 /** Whether focus sits in `container`'s flattened tree, including inside the shadow root of a
  * slotted custom element. A genuine candidate can still become detached between the guard and the
  * walk. */
-function safelyContainsActive(container: Element, candidate: unknown): boolean {
-  if (!isUsableActiveElement(candidate)) return false;
+function safelyContainsActive(container: Element, candidate: Element): boolean {
   try {
     return composedContains(container, candidate);
   } catch {
@@ -682,8 +681,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
    *  template because overflow is measured, not rendered; the static `tabindex` in `render()` is
    *  cloned once and never re-committed, so an imperative write here is stable. */
   private syncScrollTabStop(): void {
-    const base = this.renderRoot.querySelector<HTMLElement>('[part~="base"]');
-    if (!base) return;
+    const base = this.renderRoot.querySelector<HTMLElement>('[part~="base"]')!;
     if (this._effectiveOrientation !== 'horizontal') {
       base.removeAttribute(SCROLL_OVERFLOW_ATTRIBUTE);
       base.removeAttribute(SCROLL_START_ATTRIBUTE);
@@ -1132,8 +1130,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
    * and visible items. */
   private clusterCollisionThreshold(): number {
     if (this.managedClusterRepresentatives.size === 0) return TIMELINE_COLLISION_THRESHOLD;
-    const base = this.renderRoot.querySelector<HTMLElement>('[part~="base"]');
-    if (!base) return TIMELINE_COLLISION_THRESHOLD;
+    const base = this.renderRoot.querySelector<HTMLElement>('[part~="base"]')!;
     const horizontal = this._effectiveOrientation === 'horizontal';
     const axisExtent = horizontal ? base.clientWidth : base.clientHeight;
     if (!Number.isFinite(axisExtent) || axisExtent <= 0) {
@@ -1191,7 +1188,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
       let minTopIdx = 0;
       for (let i = 0; i < visible.length; i++) {
         const item = visible[i]!;
-        const offset = this.itemOffsets.get(item) ?? 0;
+        const offset = this.itemOffsets.get(item)!;
         if (topItems.length < topLimit) {
           topItems.push(item);
           topOffsets.push(offset);
@@ -1209,13 +1206,13 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
     if (this.collision === 'stack') {
       let maxLane = 0;
       for (const item of visible) {
-        const lane = this.itemLanes.get(item) ?? 0;
+        const lane = this.itemLanes.get(item)!;
         if (lane > maxLane) maxLane = lane;
       }
       const floor = Math.max(0, maxLane - 2);
       const highLane: LyraTimelineItem[] = [];
       for (const item of visible) {
-        if ((this.itemLanes.get(item) ?? 0) >= floor) highLane.push(item);
+        if (this.itemLanes.get(item)! >= floor) highLane.push(item);
       }
       if (highLane.length <= 128) return highLane;
       const step = Math.ceil(highLane.length / 128);
@@ -1248,8 +1245,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
     }
     if (this.timeExtentFrame.pending) return;
     this.timeExtentFrame.schedule(() => {
-      const base = this.renderRoot.querySelector<HTMLElement>('[part~="base"]');
-      if (!base) return;
+      const base = this.renderRoot.querySelector<HTMLElement>('[part~="base"]')!;
       // Read phase: gather all layout metrics before mutating any custom properties on base.
       const horizontal = this._effectiveOrientation === 'horizontal';
       let overhang = 0;

@@ -75,20 +75,24 @@ it('upgrades server-rendered video markup and plays a same-task source change at
   </div>`;
   const server = await ssrStaticDocument(template);
   const player = server.querySelector<LyraVideo>('lr-video')!;
-  expect(player.shadowRoot === null).to.equal(true);
+  const serverShadow = player.shadowRoot;
+  expect(serverShadow !== null).to.equal(true);
+  const serverNative = serverShadow!.querySelector('video');
+  expect(serverNative !== null).to.equal(true);
   expect(player.getAttribute('fit')).to.equal('contain');
   expect(player.getAttribute('aspect-ratio')).to.equal('auto');
   expect(player.getAttribute('src')).to.equal(clip);
   expect(player.style.getPropertyValue('--aspect-ratio')).to.equal('1');
 
-  // lr-video is client-rendered. Adopt the actual server fallback into the live fixture using
-  // the built registration, which upgrades it without needing declarative shadow markup.
+  // Adopt the server-rendered declarative shadow host into the live fixture and upgrade it in place.
   const stage = player.parentElement!;
   const container = server.defaultView!.frameElement!.parentElement!;
   await import(videoRegistration);
   container.append(stage);
   await player.updateComplete;
+  expect(player.shadowRoot === serverShadow).to.equal(true);
   const native = player.getVideoElement()!;
+  expect(native === serverNative).to.equal(true);
   expect(native.src).to.equal(clip);
   const initialFrame = native.getBoundingClientRect();
   expect(initialFrame.width).to.be.closeTo(240, 1);
