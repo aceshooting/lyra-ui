@@ -1,4 +1,3 @@
-import type { LyraMessageKey } from '../../../internal/localization-types.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
@@ -15,7 +14,7 @@ import {
   DropSessionController,
   type DropSessionState,
 } from '../../../internal/drop-session-controller.js';
-import { dragInstruction, freezeDetail, handleDrop, rejectionMessages, selectionMessage, type FileIntakeResult } from '../../../internal/file-intake.js';
+import { dragInstruction, freezeDetail, handleDrop, rejectionMessages, selectionMessage, type FileIntakeMessageKey, type FileIntakeResult } from '../../../internal/file-intake.js';
 import { classifyFiles, EMPTY_MIME_TYPES, mimeTypeFilter, snapshotMimeTypes } from '../../../internal/file-accept.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import { styles } from './drop-zone.styles.js';
@@ -504,7 +503,7 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
     );
   }
 
-  private readonly intakeMessage = (key: LyraMessageKey, values?: Record<string, number | string>): string =>
+  private readonly intakeMessage = (key: FileIntakeMessageKey, values?: Record<string, number | string>): string =>
     this.localize(key, undefined, values);
 
   private emitFiles(fileList: File[], additionalRejected: readonly LyraDropZoneRejectedFile[] = []): void {

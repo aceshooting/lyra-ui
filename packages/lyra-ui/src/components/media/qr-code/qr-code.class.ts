@@ -705,7 +705,9 @@ export class LyraQrCode extends LyraElement {
       case 'loading':
         return html`<div part="loading">${this.localize('loading')}</div>`;
       case 'error':
-        return html`<div part="error">${this.localize(this.loadState.key)}</div>`;
+        return html`<div part="error">${this.localize(
+          this.loadState.key === 'qrCodeMissingLibrary' ? 'qrCodeMissingLibrary' : 'qrCodeGenerationFailed'
+        )}</div>`;
       case 'ready':
         return nothing;
     }

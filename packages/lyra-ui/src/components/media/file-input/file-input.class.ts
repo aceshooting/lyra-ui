@@ -1,6 +1,5 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { shouldIgnoreActivationKey } from '../../../internal/key-guards.js';
-import type { LyraMessageKey } from '../../../internal/localization-types.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { describesUnexposedRequired, formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -39,7 +38,7 @@ import {
 } from '../../../internal/variants.js';
 import { closeIcon, fileIcon } from '../../../internal/icons.js';
 import { styles } from './file-input.styles.js';
-import { dragInstruction, freezeDetail, handleDrop, rejectionMessages, selectionMessage, type FileIntakeResult } from '../../../internal/file-intake.js';
+import { dragInstruction, freezeDetail, handleDrop, rejectionMessages, selectionMessage, type FileIntakeMessageKey, type FileIntakeResult } from '../../../internal/file-intake.js';
 import { classifyFiles, EMPTY_MIME_TYPES, mimeTypeFilter, snapshotMimeTypes } from '../../../internal/file-accept.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -963,7 +962,7 @@ export class LyraFileInput extends FormAssociated<
     );
   }
 
-  private readonly intakeMessage = (key: LyraMessageKey, values?: Record<string, number | string>): string =>
+  private readonly intakeMessage = (key: FileIntakeMessageKey, values?: Record<string, number | string>): string =>
     this.localize(key, undefined, values);
 
   private emitFiles(fileList: File[], additionalRejected: readonly LyraFileInputRejectedFile[] = []): void {

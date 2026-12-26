@@ -154,6 +154,16 @@ function uploadImageGlyph(): SVGTemplateResult {
  * @cssprop [--lr-barcode-scanner-reticle-color=var(--lr-color-brand)] - Reticle border and scan-line color.
  * @cssprop [--lr-barcode-scanner-reticle-size=min(68%, var(--lr-size-14rem))] - Inline size of the aiming reticle.
  * @cssprop [--lr-barcode-scanner-scan-duration=var(--lr-duration-ambient)] - Sweep duration of the reticle scan line.
+ * @cssprop [--lr-icon-button-bg=var(--lr-color-surface)] - Resting background of the pause, switch-camera, and torch icon buttons.
+ * @cssprop --lr-icon-button-hover-bg - Hover background of the pause, switch-camera, and torch icon buttons.
+ * @cssprop --lr-icon-button-active-bg - Pressed background of the pause, switch-camera, and torch icon buttons.
+ * @cssprop [--lr-icon-button-border=var(--lr-border-width-thin) solid var(--lr-color-border)] - Resting border of the pause, switch-camera, and torch icon buttons.
+ * @cssprop --lr-icon-button-hover-border - Hover border of the pause, switch-camera, and torch icon buttons.
+ * @cssprop --lr-icon-button-active-border - Pressed border of the pause, switch-camera, and torch icon buttons.
+ * @cssprop [--lr-icon-button-color=var(--lr-color-text)] - Resting foreground color of the pause, switch-camera, and torch icon buttons.
+ * @cssprop --lr-icon-button-hover-color - Hover foreground color of the pause, switch-camera, and torch icon buttons.
+ * @cssprop --lr-icon-button-active-color - Pressed foreground color of the pause, switch-camera, and torch icon buttons.
+ * @cssprop [--lr-icon-button-radius=var(--lr-radius)] - Corner radius of the pause, switch-camera, and torch icon buttons.
  * @status experimental
  * @since unreleased
  */

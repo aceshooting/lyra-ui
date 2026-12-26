@@ -97,12 +97,12 @@ function evidenceText(evidence: RetrievalStageEvidence): string {
 }
 
 /** `this.localize()` key per stage kind. */
-const STAGE_LABEL: Record<RetrievalStageKind, { key: string }> = {
-  'query-rewrite': { key: 'retrievalStageQueryRewrite' },
-  embed: { key: 'retrievalStageEmbed' },
-  retrieve: { key: 'retrievalStageRetrieve' },
-  rerank: { key: 'retrievalStageRerank' },
-  filter: { key: 'retrievalStageFilter' },
+const STAGE_LABEL_KEY: Record<RetrievalStageKind, string> = {
+  'query-rewrite': 'retrievalStageQueryRewrite',
+  embed: 'retrievalStageEmbed',
+  retrieve: 'retrievalStageRetrieve',
+  rerank: 'retrievalStageRerank',
+  filter: 'retrievalStageFilter',
 };
 
 /** Evidence rows rendered at once: the internal waterfall's default 500-bar ceiling, so the
@@ -308,12 +308,14 @@ export class LyraRetrievalTrace extends LyraElement<LyraRetrievalTraceEventMap> 
 
   private stageLabel(stage: RetrievalStage): string {
     if (typeof stage.label === 'string' && stage.label) return stage.label;
-    const entry = typeof stage.kind === 'string' && Object.hasOwn(STAGE_LABEL, stage.kind) ? STAGE_LABEL[stage.kind as RetrievalStageKind] : undefined;
-    if (!entry) devWarnOnce(
+    if (typeof stage.kind === 'string' && Object.hasOwn(STAGE_LABEL_KEY, stage.kind)) {
+      return this.localize(STAGE_LABEL_KEY[stage.kind as RetrievalStageKind]);
+    }
+    devWarnOnce(
       'lr-retrieval-trace:unknown-kind',
       `<lr-retrieval-trace>: unknown stage kind ${JSON.stringify(typeof stage.kind === 'string' ? stage.kind.slice(0, 80) : typeof stage.kind)}; rendering a localized unknown label.`
     );
-    return entry ? this.localize(entry.key) : this.localize('retrievalStageKindUnknown');
+    return this.localize('retrievalStageKindUnknown');
   }
 
   private toSpans(

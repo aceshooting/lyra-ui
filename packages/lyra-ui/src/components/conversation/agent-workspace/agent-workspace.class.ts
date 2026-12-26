@@ -93,6 +93,20 @@ export interface LyraAgentWorkspaceEventMap {
   'lr-render-error': CustomEvent<{ error: unknown }>;
 }
 
+const INPUT_LIMIT_LABELS = {
+  messages: 'agentWorkspaceConversation',
+  tools: 'agentWorkspaceTools',
+  metrics: 'agentWorkspaceRun',
+  retrievalChunks: 'agentWorkspaceRetrieval',
+  selectedRetrievalChunkIds: 'agentWorkspaceRetrieval',
+  citations: 'agentWorkspaceGrounding',
+  contextSegments: 'agentWorkspaceContext',
+} as const;
+
+const INPUT_LIMIT_PROPERTIES = Object.keys(INPUT_LIMIT_LABELS) as ReadonlyArray<
+  keyof typeof INPUT_LIMIT_LABELS
+>;
+
 /**
  * `<lr-agent-workspace>` — a responsive, controlled shell for an AI conversation and its
  * supporting agent state. It renders the transcript and composer in the main pane, and composes
@@ -440,22 +454,12 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
     this.inputNoticeMounted = true;
   }
 
-  private static readonly INPUT_LIMIT_LABELS = {
-    messages: 'agentWorkspaceConversation',
-    tools: 'agentWorkspaceTools',
-    metrics: 'agentWorkspaceRun',
-    retrievalChunks: 'agentWorkspaceRetrieval',
-    selectedRetrievalChunkIds: 'agentWorkspaceRetrieval',
-    citations: 'agentWorkspaceGrounding',
-    contextSegments: 'agentWorkspaceContext',
-  } as const;
-
   private inputLimitMessages(): string[] {
     const format = getNumberFormat(this.effectiveLocale);
-    return Object.entries(LyraAgentWorkspace.INPUT_LIMIT_LABELS).flatMap(([property, label]) => {
+    return INPUT_LIMIT_PROPERTIES.flatMap((property) => {
       const loss = publicCollectionTruncation(this, property);
       return loss ? [this.localize('agentWorkspaceInputLimit', undefined, {
-        collection: this.localize(label), count: format.format(loss.retained), total: format.format(loss.source),
+        collection: this.localize(INPUT_LIMIT_LABELS[property]), count: format.format(loss.retained), total: format.format(loss.source),
       })] : [];
     });
   }

@@ -634,7 +634,13 @@ export class GraphLifecycleController {
     if (!this.hooks.loading() && !this.hooks.loadFailed()) this.#graphAnnouncementsReady = true;
     if (announceGraphText) this.announcements.announcePolite(liveText);
     if (changed.has('loadFailed') && changed.get('loadFailed') !== undefined && this.hooks.loadFailed()) {
-      this.announcements.announceAssertive(this.messages.localize(this.loadFailureMessageKey));
+      this.announcements.announceAssertive(
+        this.messages.localize(
+          this.loadFailureMessageKey === 'graphMissingLibrary'
+            ? 'graphMissingLibrary'
+            : 'graphSourceSceneError',
+        ),
+      );
     }
 
     if (changed.has('fitTo') || changed.has('renderer')) this.viewport.syncHostResizeObserver();

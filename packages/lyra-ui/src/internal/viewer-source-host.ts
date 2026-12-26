@@ -155,11 +155,16 @@ export class ViewerSourceHostController<TSource = unknown> {
   }
 
   /** Transitions the `'load'` live-region announcement for the viewer's fetch state. */
-  announceLoad(state: ViewerLoadAnnouncementState, loadingKey = 'loadingDocument'): void {
+  announceLoad(
+    state: ViewerLoadAnnouncementState,
+    loadingKey: 'loadingDocument' | 'loading' = 'loadingDocument',
+  ): void {
     this.announcements.transition(
       'load',
       state.kind,
-      state.kind === 'error' && state.message ? state.message() : this.options.localize(loadingKey),
+      state.kind === 'error' && state.message
+        ? state.message()
+        : this.options.localize(loadingKey === 'loading' ? 'loading' : 'loadingDocument'),
     );
   }
 

@@ -245,6 +245,12 @@ function isMode(value: unknown): value is LyraMarkdownEditorMode {
  * @cssprop [--lr-icon-button-hover-border=var(--lr-icon-button-border, 0)] - Formatting button border in the hover state.
  * @cssprop [--lr-icon-button-active-border=var(--lr-icon-button-hover-border, var(--lr-icon-button-border, 0))] - Formatting button border in the pressed state.
  * @cssprop [--lr-icon-button-radius=var(--lr-radius)] - Corner radius of the formatting buttons.
+ * @cssprop [--lr-form-control-radius=var(--lr-radius)] - Shared field corner radius, used as the
+ *   fallback for `--lr-markdown-editor-radius`.
+ * @cssprop [--lr-form-control-focus-shadow=none] - Shared field focus halo painted as a
+ *   `box-shadow` while focus is inside the editor.
+ * @cssprop [--lr-form-control-transition=border-color var(--lr-transition-fast)] - Opt-in
+ *   `transition` for the editor frame's border and focus halo; reduced motion always disables it.
  * @cssprop [--lr-form-control-required-content=' *'] - The required-field marker after the label.
  * @cssprop [--lr-form-control-required-color=var(--lr-color-danger)] - Colour of that marker.
  * @cssprop [--lr-form-control-required-offset=0] - Space between the label and the marker.

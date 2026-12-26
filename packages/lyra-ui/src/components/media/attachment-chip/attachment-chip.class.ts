@@ -611,7 +611,11 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
     const authored = normalizeLabel(override);
     return authored
       ? fillMessage(authored, { label: displayName })
-      : this.localize(key, undefined, { label: displayName });
+      : this.localize(
+          key === 'attachmentRetryWithContext' ? 'attachmentRetryWithContext' : 'removeWithContext',
+          undefined,
+          { label: displayName }
+        );
   }
 
   override render(): TemplateResult {

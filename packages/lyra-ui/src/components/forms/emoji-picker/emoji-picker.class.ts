@@ -76,18 +76,18 @@ const MAX_VIRTUAL_COLUMNS = 9;
 // The numeric keys are an implementation detail of the optional emojibase-backed loader, not
 // consumer-authored group metadata. Provenance is tracked separately so a consumer group that
 // happens to use key "0" still renders its caller-owned label verbatim.
-const BUILT_IN_GROUP_LABEL_KEYS: Readonly<Record<string, string>> = Object.freeze(Object.assign(Object.create(null), {
-  0: 'emojiPickerGroupSmileysEmotion',
-  1: 'emojiPickerGroupPeopleBody',
-  2: 'emojiPickerGroupComponent',
-  3: 'emojiPickerGroupAnimalsNature',
-  4: 'emojiPickerGroupFoodDrink',
-  5: 'emojiPickerGroupTravelPlaces',
-  6: 'emojiPickerGroupActivities',
-  7: 'emojiPickerGroupObjects',
-  8: 'emojiPickerGroupSymbols',
-  9: 'emojiPickerGroupFlags',
-}));
+const BUILT_IN_GROUP_LABEL_KEYS = {
+  '0': 'emojiPickerGroupSmileysEmotion',
+  '1': 'emojiPickerGroupPeopleBody',
+  '2': 'emojiPickerGroupComponent',
+  '3': 'emojiPickerGroupAnimalsNature',
+  '4': 'emojiPickerGroupFoodDrink',
+  '5': 'emojiPickerGroupTravelPlaces',
+  '6': 'emojiPickerGroupActivities',
+  '7': 'emojiPickerGroupObjects',
+  '8': 'emojiPickerGroupSymbols',
+  '9': 'emojiPickerGroupFlags',
+} as const;
 
 interface EmojiProjection {
   source: readonly EmojiPickerGroup[];
@@ -890,9 +890,8 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
       const custom = group.label === '' ? '' : normalizeLabel(group.label);
       return custom ?? this.localize('emojiPickerGroupUnknown', undefined, { group: group.key });
     }
-    const labelKey = Object.hasOwn(BUILT_IN_GROUP_LABEL_KEYS, group.key) ? BUILT_IN_GROUP_LABEL_KEYS[group.key] : undefined;
-    return labelKey
-      ? this.localize(labelKey)
+    return Object.hasOwn(BUILT_IN_GROUP_LABEL_KEYS, group.key)
+      ? this.localize(BUILT_IN_GROUP_LABEL_KEYS[group.key as keyof typeof BUILT_IN_GROUP_LABEL_KEYS])
       : this.localize('emojiPickerGroupUnknown', undefined, { group: group.key });
   }
 

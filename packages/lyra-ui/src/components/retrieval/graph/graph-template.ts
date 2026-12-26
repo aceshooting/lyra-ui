@@ -83,7 +83,11 @@ export function renderGraphTemplate(input: GraphRenderInput): TemplateResult {
         >${limitNotices}</div>`;
   }
   if (input.loadFailed) {
-    return html`<div part="base"><div part="error">${messages.localize(input.loadFailureKey)}</div>${limitNotices}</div>`;
+    return html`<div part="base"><div part="error">${messages.localize(
+      input.loadFailureKey === 'graphMissingLibrary'
+        ? 'graphMissingLibrary'
+        : 'graphSourceSceneError',
+    )}</div>${limitNotices}</div>`;
   }
   if (!input.catalog.graphModel.nodes.length) {
     // Programmatically focusable only, so focus that was on a removed last item stays in the graph.

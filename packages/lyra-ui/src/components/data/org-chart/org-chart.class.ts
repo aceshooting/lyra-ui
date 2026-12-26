@@ -152,6 +152,16 @@ const DEFAULT_VIEWPORT_HEIGHT = 480;
  * @cssprop [--lr-org-chart-minimap-bg=var(--lr-color-surface)] - Minimap surface background.
  * @cssprop [--lr-org-chart-minimap-hover-bg=var(--lr-color-brand-quiet)] - Minimap hover background.
  * @cssprop [--lr-org-chart-minimap-viewport-color=var(--lr-color-brand)] - Minimap visible-viewport stroke and tint.
+ * @cssprop --lr-icon-button-bg - Resting background of the toolbar and search-clear icon buttons.
+ * @cssprop --lr-icon-button-hover-bg - Hover background of the toolbar and search-clear icon buttons.
+ * @cssprop --lr-icon-button-active-bg - Pressed background of the toolbar and search-clear icon buttons.
+ * @cssprop --lr-icon-button-border - Resting border of the toolbar and search-clear icon buttons.
+ * @cssprop --lr-icon-button-hover-border - Hover border of the toolbar and search-clear icon buttons.
+ * @cssprop --lr-icon-button-active-border - Pressed border of the toolbar and search-clear icon buttons.
+ * @cssprop --lr-icon-button-color - Resting foreground color of the toolbar and search-clear icon buttons.
+ * @cssprop --lr-icon-button-hover-color - Hover foreground color of the toolbar and search-clear icon buttons.
+ * @cssprop --lr-icon-button-active-color - Pressed foreground color of the toolbar and search-clear icon buttons.
+ * @cssprop [--lr-icon-button-radius=var(--lr-radius)] - Corner radius of the toolbar and search-clear icon buttons.
  * @status experimental
  * @since unreleased
  */

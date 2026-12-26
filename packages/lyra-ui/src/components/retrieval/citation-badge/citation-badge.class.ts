@@ -48,11 +48,9 @@ export interface LyraCitationBadgeEventMap {
 }
 
 /** Localization key for the visible (not just color-coded) status word,
- *  folded into the computed accessible name — `null` for `default` omits the
- *  status clause entirely rather than announcing a meaningless
- *  "Citation 3, Default". */
-const STATUS_MESSAGE_KEY: Record<CitationBadgeStatus, string | null> = {
-  default: null,
+ *  folded into the computed accessible name — `default` omits the status
+ *  clause entirely rather than announcing a meaningless "Citation 3, Default". */
+const STATUS_MESSAGE_KEY: Record<Exclude<CitationBadgeStatus, 'default'>, string> = {
   high: 'citationHighConfidence',
   medium: 'citationMediumConfidence',
   low: 'citationLowConfidence',
@@ -254,13 +252,10 @@ export class LyraCitationBadge extends LyraElement<LyraCitationBadgeEventMap> {
     }
     // An own-key lookup: an arbitrary runtime status (`toString`, `constructor`) must not resolve
     // to an inherited Object.prototype member and reach localize() as a message key.
-    const key = Object.hasOwn(STATUS_MESSAGE_KEY, this.status)
-      ? STATUS_MESSAGE_KEY[this.status]
-      : null;
-    return key
+    return this.status !== 'default' && Object.hasOwn(STATUS_MESSAGE_KEY, this.status)
       ? this.localize('citationWithStatus', undefined, {
           index,
-          status: this.localize(key),
+          status: this.localize(STATUS_MESSAGE_KEY[this.status]),
         })
       : this.localize('citation', undefined, { index });
   }

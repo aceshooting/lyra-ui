@@ -1,5 +1,4 @@
 import { getNumberFormat } from './intl-cache.js';
-import type { LyraMessageKey } from './localization-types.js';
 import type { DropSessionController, DropSessionState } from './drop-session-controller.js';
 import type { FileIntakeRejected, FileIntakeResult } from './file-accept.js';
 export {
@@ -79,7 +78,22 @@ function outcomeText(override: string | undefined, fallback: () => string, count
 /** Most rejection rows rendered and announced at once; the full list stays in the `lr-files` detail. */
 const MAX_RENDERED_REJECTIONS = 20;
 
-type IntakeMessage = (key: LyraMessageKey, values?: Record<string, number | string>) => string;
+export type FileIntakeMessageKey =
+  | 'dropzoneReleaseToAdd'
+  | 'dropzoneRejectedType'
+  | 'fileInputRejectedType'
+  | 'fileInputRejectedSize'
+  | 'fileInputRejectedCount'
+  | 'fileInputFolderRejected'
+  | 'fileInputRejectedRead'
+  | 'fileInputRejectedLimit'
+  | 'fileInputRejectedMaxFiles'
+  | 'fileInputRejectedMaxTotalSize'
+  | 'fileInputRejectionsMore'
+  | 'fileInputAccepted'
+  | 'fileInputRejected';
+
+type IntakeMessage = (key: FileIntakeMessageKey, values?: Record<string, number | string>) => string;
 
 export function dragInstruction(state: DropSessionState, localize: IntakeMessage): string {
   if (state === 'accept') return localize('dropzoneReleaseToAdd');
@@ -91,7 +105,7 @@ const rejectionKeys = {
   type: 'fileInputRejectedType', size: 'fileInputRejectedSize', count: 'fileInputRejectedCount',
   directory: 'fileInputFolderRejected', read: 'fileInputRejectedRead', limit: 'fileInputRejectedLimit',
   maxFiles: 'fileInputRejectedMaxFiles', maxTotalSize: 'fileInputRejectedMaxTotalSize',
-} as const satisfies Record<FileIntakeRejected['reason'], LyraMessageKey>;
+} as const satisfies Record<FileIntakeRejected['reason'], FileIntakeMessageKey>;
 
 export function rejectionMessages(rejected: readonly FileIntakeRejected[], locale: string, localize: IntakeMessage): string[] {
   const shown = rejected.slice(0, MAX_RENDERED_REJECTIONS).map(({ reason, file }) => localize(rejectionKeys[reason], { filename: file.name }));

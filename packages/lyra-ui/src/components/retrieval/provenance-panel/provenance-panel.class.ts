@@ -57,6 +57,12 @@ export interface LyraProvenance {
 }
 
 type Section = 'entities' | 'relationships' | 'communities' | 'chunks';
+const PROVENANCE_SECTION_TITLE_KEY: Record<Section, LyraMessageKey> = {
+  entities: 'provenanceEntities',
+  relationships: 'provenanceRelationships',
+  communities: 'provenanceCommunities',
+  chunks: 'provenanceChunks',
+};
 const MAX_SECTION_ROWS = 500;
 
 function deriveSections(p: Readonly<LyraProvenance> | null) {
@@ -272,7 +278,6 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
 
   private renderSection(
     section: Section,
-    titleKey: LyraMessageKey,
     count: number,
     body: () => TemplateResult
   ) {
@@ -289,7 +294,7 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
           @click=${() => this.toggleSection(section)}
         >
           <span part="toggle" aria-hidden="true">${chevronIcon()}</span>
-          <span>${this.localize(titleKey)}</span>
+          <span>${this.localize(PROVENANCE_SECTION_TITLE_KEY[section])}</span>
           <span part="count">${this.formatLocaleNumber(count)}</span>
         </button>
         <div part="body" id=${bodyId} ?hidden=${!expanded}>
@@ -351,7 +356,6 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
       >
         ${this.renderSection(
           'entities',
-          'provenanceEntities',
           entities.length,
           () => html`<div part="entity-row" class="entity-row">
             ${repeat(sections.limitedEntities, (entity) => entity.id, (entity) => {
@@ -371,7 +375,6 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
         )}
         ${this.renderSection(
           'relationships',
-          'provenanceRelationships',
           relationships.length,
           () => html`<div class="stack">
             ${repeat(sections.relationshipRows, (row) => row.key,
@@ -381,7 +384,6 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
         )}
         ${this.renderSection(
           'communities',
-          'provenanceCommunities',
           communities.length,
           () => html`<div class="stack">
             ${repeat(
@@ -398,7 +400,6 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
         )}
         ${this.renderSection(
           'chunks',
-          'provenanceChunks',
           chunks.length,
           () => html`<lr-chunk-inspector
             size="s"

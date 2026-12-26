@@ -833,7 +833,7 @@ export class LyraSelect<
       activeIndex: () => this.activeIndex,
       setActiveIndex: (v) => { this.activeIndex = v; },
       setSelection: (next, preferred) => this.setSelection(next, preferred),
-      localize: (key) => this.localize(key),
+      localize: (key: 'loading') => this.localize(key),
       emitEvent: (name, detail, init) => self.emit(name as keyof LyraSelectEventMap<boolean>, detail as never, init),
     });
     this.life = new SelectLifecycleController(this, {

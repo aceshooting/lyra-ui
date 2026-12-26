@@ -336,7 +336,9 @@ export type {
   LyraGeoJsonViewerEventMap, LyraHighlightLayerEventMap, LyraHtmlViewerEventMap, LyraIncludeErrorDetail,
   LyraIncludeErrorReason, LyraIncludeEventMap, LyraIncludeMode, LyraModelCamera, LyraModelFormat,
   LyraModelFormatPreference, LyraModelViewerEventMap, LyraNotebookViewerEventMap,
-  LyraNotebookViewerSource, LyraOpenapiViewerEventMap, LyraPageRailEventMap, LyraPageViewerSnapshot, LyraPageViewerStateChangeDetail,
+  LyraNotebookViewerSource, LyraOpenapiHashHistory, LyraOpenapiOperationFetcher,
+  LyraOpenapiOperationParameter, LyraOpenapiOperationRequest, LyraOpenapiViewerEventMap,
+  LyraPageRailEventMap, LyraPageViewerSnapshot, LyraPageViewerStateChangeDetail,
   LyraPageViewerStatus, LyraPdfAnnotation, LyraPdfAnnotationChangeDetail, LyraPdfAnnotationKind,
   LyraPdfAnnotationRequestDetail, LyraPdfAnnotationRequestSource, LyraPdfAnnotationTool,
   LyraPdfFormFieldChangeDetail, LyraPdfFormValue, LyraPdfFormValues, LyraPdfPoint, LyraPdfRect,
@@ -377,7 +379,9 @@ export type {
   LyraTreeSelectEventMap, LyraTreeSelectNode, LyraTreeSelectValueDetail,
 } from './components/forms/tree-select/tree-select-model.js';
 export type {
-  ActionBarClearReason, ActionBarPlacement, LyraActionBarClearDetail, LyraActionBarEventMap,
+  ActionBarClearReason, ActionBarCloseReason, ActionBarPlacement, LyraActionBarClearDetail,
+  LyraActionBarClearReason, LyraActionBarCloseDetail, LyraActionBarCloseReason, LyraActionBarEventMap,
+  LyraActionBarPlacement,
 } from './components/overlays/action-bar/action-bar.class.js';
 export type {
   LyraDiagramFormat, LyraDiagramRenderContext, LyraDiagramRenderer, LyraDiagramResolvedFormat,

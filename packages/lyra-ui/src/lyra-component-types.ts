@@ -71,7 +71,9 @@ export type { LyraFlowControlsEventMap } from './components/data/flow-controls/f
 export type { LyraFunnelStage } from './components/data/funnel/funnel.class.js';
 export type {
   GanttColumn, GanttColumnField, GanttDependency, GanttDependencyType, GanttMoveDetail, GanttResizeDetail,
-  GanttResource, GanttScale, GanttTask, GanttView, LyraGanttEventMap,
+  GanttResource, GanttScale, GanttTask, GanttView, LyraGanttColumn, LyraGanttColumnField,
+  LyraGanttDependency, LyraGanttDependencyType, LyraGanttEventMap, LyraGanttMoveDetail,
+  LyraGanttResizeDetail, LyraGanttResource, LyraGanttScale, LyraGanttTask, LyraGanttView,
 } from './components/data/gantt/gantt.class.js';
 export type {
   GaugeShape, GaugeTargetKind, LyraGaugeThreshold,
@@ -110,14 +112,15 @@ export type {
   LyraSankeyDatum, LyraSankeyEventMap, LyraSankeyLink, LyraSankeyNode,
 } from './components/data/sankey/sankey.class.js';
 export type {
-  LyraSchedulerEventMap, SchedulerChangeDetail, SchedulerCreateDetail, SchedulerEvent, SchedulerView,
+  LyraSchedulerChangeDetail, LyraSchedulerCreateDetail, LyraSchedulerEvent, LyraSchedulerEventMap,
+  LyraSchedulerView, SchedulerChangeDetail, SchedulerCreateDetail, SchedulerEvent, SchedulerView,
 } from './components/data/scheduler/scheduler.class.js';
 export type {
   SequenceStripItem, SequenceStripCategory, LyraSequenceSource, LyraSequenceRangeSummary,
   LyraSequenceStripActivateDetail, LyraSequenceStripEventMap,
 } from './components/data/sequence-strip/sequence-strip.class.js';
 export type {
-  LyraSparklineAppearance, LyraSparklineCurve, LyraSparklineMark, LyraSparklineTrend,
+  LyraSparklineAppearance, LyraSparklineCurve, LyraSparklineFillStyle, LyraSparklineMark, LyraSparklineTrend,
 } from './components/data/sparkline/sparkline.class.js';
 export type {
   StatFillAnchor, StatGoodDirection, StatRow, StatRowWrap, StatOrientation,
@@ -130,12 +133,16 @@ export type {
   TableGroupFooter, TableStackHeader, TableStackLayout, TableStackMode, LyraTableEventMap,
 } from './components/data/table/table.class.js';
 export type {
-  TileMapLayout, TileMapPosition, TileMapRegion,
+  LyraTileMapLayout, LyraTileMapPosition, LyraTileMapRegion, TileMapLayout, TileMapPosition, TileMapRegion,
 } from './components/data/tile-map/tile-map.class.js';
 export type {
-  TimeStripAnnotation, TimeStripBandPlacement, TimeStripEdge, TimeStripHatch, TimeStripKind,
-  TimeStripLaneMode, TimeStripMark, TimeStripMarkLabelPlacement, TimeStripPositionFormatter,
-  TimeStripPositionRole, TimeStripSegment, TimeStripStyle, TimeStripTable, TimeStripTick,
+  LyraTimeStripAnnotation, LyraTimeStripBandPlacement, LyraTimeStripEdge, LyraTimeStripHatch,
+  LyraTimeStripKind, LyraTimeStripLaneMode, LyraTimeStripMark, LyraTimeStripMarkLabelPlacement,
+  LyraTimeStripPositionFormatter, LyraTimeStripPositionRole, LyraTimeStripSegment, LyraTimeStripStyle,
+  LyraTimeStripTable, LyraTimeStripTick, TimeStripAnnotation, TimeStripBandPlacement, TimeStripEdge,
+  TimeStripHatch, TimeStripKind, TimeStripLaneMode, TimeStripMark, TimeStripMarkLabelPlacement,
+  TimeStripPositionFormatter, TimeStripPositionRole, TimeStripSegment, TimeStripStyle, TimeStripTable,
+  TimeStripTick,
 } from './components/data/time-strip/time-strip.class.js';
 export type {
   LyraTimelineOrientation, LyraTimelineScale, LyraTimelineMarkerPlacement, LyraTimelineMarkerAlignment,
@@ -477,8 +484,8 @@ export type {
   LyraSequencePlaybackRateDetail, LyraSequencePlaybackSeekDetail, LyraSequencePlaybackStepDetail,
   LyraVideoAspectRatio, LyraVideoControls, LyraVideoEventMap, LyraVideoFit, LyraVideoPlaylistChangeDetail,
   LyraVideoPlaylistEventMap, LyraVideoPlaylistItem, LyraVideoPlaylistRepeat, LyraVideoPlaylistSource,
-  LyraVideoPlaylistTrack, LyraVideoPlaylistVideo, LyraVideoPreload, LyraZoomableFrameEventMap,
-  LyraZoomableFrameLoading, SequencePlaybackValueFormatter, VideoState,
+  LyraVideoPlaylistTrack, LyraVideoPlaylistVideo, LyraVideoPreload, LyraVideoState,
+  LyraZoomableFrameEventMap, LyraZoomableFrameLoading, SequencePlaybackValueFormatter, VideoState,
 } from './components/media/index.js';
 
 
@@ -512,7 +519,8 @@ export type {
   EffectiveKbdPlatform, KbdKeyLabel, KbdLocalize, KbdPlatform,
 } from './components/overlays/kbd/kbd.class.js';
 export type {
-  LyraNotificationListEventMap, NotificationListItem, NotificationOpenDetail,
+  LyraNotificationListEventMap, LyraNotificationListItem, LyraNotificationOpenDetail,
+  LyraNotificationReadRequestDetail, NotificationListItem, NotificationOpenDetail,
   NotificationReadRequestDetail,
 } from './components/overlays/notification-list/notification-list.class.js';
 export type { LyraDropdownEventMap } from './components/overlays/overlay/dropdown.class.js';
@@ -619,7 +627,9 @@ export type {
 export type {
   BarcodeBarRun, BarcodeEncodeError, BarcodeEncodeOptions, BarcodeEncodeResult,
   BarcodeEncodeSuccess, BarcodeErrorReason, BarcodeFormat,
-  LyraBarcodeErrorEventDetail, LyraBarcodeEventMap,
+  LyraBarcodeBarRun, LyraBarcodeEncodeError, LyraBarcodeEncodeOptions, LyraBarcodeEncodeResult,
+  LyraBarcodeEncodeSuccess, LyraBarcodeErrorEventDetail, LyraBarcodeErrorReason, LyraBarcodeEventMap,
+  LyraBarcodeFormat,
 } from './components/media/barcode/barcode.class.js';
 export type {
   LyraBarcodeScannerCameraChangeDetail, LyraBarcodeScannerDecodeOptions,
@@ -629,10 +639,11 @@ export type {
   LyraBarcodeScannerPoint, LyraBarcodeScannerState, LyraBarcodeScannerStateChangeDetail,
 } from './components/media/barcode-scanner/barcode-scanner.class.js';
 export type {
-  LyraMasonryEventMap, LyraMasonryLayoutDetail,
+  LyraMasonryColumns, LyraMasonryEventMap, LyraMasonryItemPlacement, LyraMasonryLayoutDetail,
+  LyraMasonryLayoutInput, LyraMasonryLayoutResult, LyraMasonryPacking,
   MasonryColumns, MasonryItemPlacement, MasonryLayoutInput, MasonryLayoutResult, MasonryPacking,
 } from './components/layout/masonry/masonry.class.js';
 export type {
-  LyraSheetCloseSource, LyraSheetEventMap, LyraSheetPlacement,
-  LyraSheetRequestCloseDetail, LyraSheetSnapChangeDetail,
+  LyraSheetCloseDetail, LyraSheetCloseReason, LyraSheetCloseSource, LyraSheetEventMap,
+  LyraSheetHideDetail, LyraSheetPlacement, LyraSheetRequestCloseDetail, LyraSheetSnapChangeDetail,
 } from './components/overlays/sheet/sheet.class.js';

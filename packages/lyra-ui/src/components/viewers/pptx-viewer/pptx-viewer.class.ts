@@ -378,6 +378,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     }
   }
 
+  /** Advances to the next search match, wrapping to the first after the last. Resolves `false` when no matches are available or the presentation changes mid-navigation. */
   async searchNext(): Promise<boolean> {
     const viewer = this.isConnected ? this.currentViewer() : undefined;
     if (!viewer || this.pptxSearchMatches.length === 0) return false;
@@ -388,6 +389,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     return generation === this.pptxSearchGeneration && this.isCurrentViewer(viewer);
   }
 
+  /** Moves to the previous search match, wrapping to the last before the first. Resolves `false` when no matches are available or the presentation changes mid-navigation. */
   async searchPrevious(): Promise<boolean> {
     const viewer = this.isConnected ? this.currentViewer() : undefined;
     if (!viewer || this.pptxSearchMatches.length === 0) return false;
@@ -400,6 +402,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     return generation === this.pptxSearchGeneration && this.isCurrentViewer(viewer);
   }
 
+  /** Clears the active search query, matches, and slide highlights, then emits a reset `lr-search-change`. */
   clearSearch(): void {
     this.pptxSearchGeneration++;
     this.pptxSearchQuery = '';

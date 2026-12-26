@@ -72,6 +72,11 @@ export interface LyraMemoryItem {
 
 type MemoryScope = 'short-term' | 'long-term';
 
+const MEMORY_SCOPE_HEADING_KEY: Record<MemoryScope, string> = {
+  'short-term': 'memoryPanelShortTermHeading',
+  'long-term': 'memoryPanelLongTermHeading',
+};
+
 const MAX_PROJECTED_MEMORY_ITEMS = 10_000;
 
 /** Caps how many memory items mount as `[part="item"]` rows PER SECTION (short-term, long-term).
@@ -995,7 +1000,6 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
 
   private renderSection(
     scope: MemoryScope,
-    headingKey: string,
     items: readonly CanonicalMemoryItem[]
   ): TemplateResult {
     const headingId = `${this.idBase}-${scope}-heading`;
@@ -1020,7 +1024,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
     return html`
       <section part="section" data-scope=${scope}>
         <div part="section-header">
-          <div part="heading" id=${headingId} role=${level ? 'heading' : nothing} aria-level=${level ?? nothing}>${this.localize(headingKey)}</div>
+          <div part="heading" id=${headingId} role=${level ? 'heading' : nothing} aria-level=${level ?? nothing}>${this.localize(MEMORY_SCOPE_HEADING_KEY[scope])}</div>
           ${scope === 'long-term' && this.normalizedLongTerm.length > 0
             ? this.renderForgetAllControl()
             : nothing}
@@ -1077,16 +1081,8 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
         tabindex="-1"
         aria-label=${groupLabel ?? nothing}
       >
-        ${this.renderSection(
-          'short-term',
-          'memoryPanelShortTermHeading',
-          shortTerm
-        )}
-        ${this.renderSection(
-          'long-term',
-          'memoryPanelLongTermHeading',
-          longTerm
-        )}
+        ${this.renderSection('short-term', shortTerm)}
+        ${this.renderSection('long-term', longTerm)}
       </div>
     `;
   }
