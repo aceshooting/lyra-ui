@@ -859,4 +859,29 @@ describe('<lr-editable>', () => {
     expect(preview.getAttribute('aria-describedby')).to.include('editable-required');
     expect(preview.getAttribute('aria-describedby')).to.include('editable-error');
   });
+
+  it('applies dir="auto" to preview-text for values and slotted previews, omitting it for placeholders', async () => {
+    const el = await fixture<LyraEditable>(html`
+      <lr-editable dir="rtl" placeholder="أدخل عنواناً"></lr-editable>
+    `);
+    await el.updateComplete;
+    const previewText = () => el.shadowRoot!.querySelector<HTMLElement>('[part="preview-text"]')!;
+
+    expect(previewText().hasAttribute('data-placeholder')).to.equal(true);
+    expect(previewText().hasAttribute('dir')).to.equal(false);
+
+    el.value = 'Project Alpha (v2)!';
+    await el.updateComplete;
+    expect(previewText().hasAttribute('data-placeholder')).to.equal(false);
+    expect(previewText().getAttribute('dir')).to.equal('auto');
+
+    // Slotted custom preview also gets dir="auto" even when value is empty.
+    const slotted = await fixture<LyraEditable>(html`
+      <lr-editable dir="rtl" placeholder="أدخل عنواناً"><span slot="preview">README.md</span></lr-editable>
+    `);
+    await slotted.updateComplete;
+    const slottedPreview = slotted.shadowRoot!.querySelector<HTMLElement>('[part="preview-text"]')!;
+    expect(slottedPreview.hasAttribute('data-placeholder')).to.equal(false);
+    expect(slottedPreview.getAttribute('dir')).to.equal('auto');
+  });
 });

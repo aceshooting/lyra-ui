@@ -722,4 +722,28 @@ describe('<lr-transfer-list> deferred focus and space toggling', () => {
     const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!;
     expect(searchInput.getBoundingClientRect().height).to.be.at.least(36);
   });
+
+  it('isolates pane count ratios left-to-right under RTL', async () => {
+    const el = await fixture<LyraTransferList>(html`
+      <lr-transfer-list
+        dir="rtl"
+        label="الأدوار"
+        .items=${SAMPLE_ITEMS}
+        .value=${['viewer']}
+      ></lr-transfer-list>
+    `);
+    await el.updateComplete;
+
+    const firstAvail = el.shadowRoot!.querySelector<HTMLElement>('[part~="available-list"] [part="item"]')!;
+    firstAvail.click();
+    await el.updateComplete;
+
+    const counts = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="pane-count"]')];
+    expect(counts.length).to.equal(2);
+    for (const countEl of counts) {
+      const style = getComputedStyle(countEl);
+      expect(style.direction).to.equal('ltr');
+      expect(style.unicodeBidi).to.equal('isolate');
+    }
+  });
 });

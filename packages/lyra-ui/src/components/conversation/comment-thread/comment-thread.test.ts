@@ -629,4 +629,30 @@ describe('<lr-comment-thread> core & contracts', () => {
       await setForcedColors('none');
     }
   });
+
+  it('isolates caller-authored author, badge, body, and timestamp runs under RTL', async () => {
+    const el = await fixture<LyraCommentThread>(html`
+      <lr-comment-thread
+        dir="rtl"
+        .comments=${[
+          {
+            id: 'bidi-1',
+            author: 'Ada Lovelace',
+            authorBadge: 'Maintainer',
+            timestamp: new Date('2026-04-12T10:15:00Z'),
+            body: 'Check PR #42 before deploy!',
+          },
+        ]}
+      ></lr-comment-thread>
+    `);
+    await el.updateComplete;
+
+    expect(el.shadowRoot!.querySelector('[part="author"] bdi')?.getAttribute('dir')).to.equal('auto');
+    expect(el.shadowRoot!.querySelector('.author-badge bdi')?.getAttribute('dir')).to.equal('auto');
+    expect(el.shadowRoot!.querySelector('[part="body"]')?.getAttribute('dir')).to.equal('auto');
+    const timestamp = el.shadowRoot!.querySelector<HTMLElement>('[part="timestamp"]')!;
+    const tsStyle = getComputedStyle(timestamp);
+    expect(tsStyle.direction).to.equal('ltr');
+    expect(tsStyle.unicodeBidi).to.equal('isolate');
+  });
 });

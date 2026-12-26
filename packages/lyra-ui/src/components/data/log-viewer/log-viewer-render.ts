@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { live } from 'lit/directives/live.js';
+import { isolateText } from '../../../internal/bidi.js';
 import {
   checkIcon,
   chevronIcon,
@@ -321,7 +322,7 @@ function renderFieldInspector(
                   scope="row"
                   part="field-key"
                   style=${styleMap({ '--_lr-log-field-depth': String(row.depth) })}
-                >${row.key}</th>
+                >${isolateText(row.key, 'ltr')}</th>
                 <td part="field-value" data-value-type=${row.valueKind} dir="auto">${row.valueText}${row.cut
                   ? html`<span part="field-value-truncated">${localize('logViewerValueTruncated', {
                       shown: formatNumber(row.cut.shown),

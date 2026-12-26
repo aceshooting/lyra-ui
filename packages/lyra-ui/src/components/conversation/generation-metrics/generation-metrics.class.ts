@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import { bdi } from '../../../internal/bidi.js';
 import { stopIcon } from '../../../internal/icons.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -427,7 +428,7 @@ export class LyraGenerationMetrics extends LyraElement<LyraGenerationMetricsEven
     const tokenCount = hasTokens ? formatTokenCount(validTokenCount!, locale) : undefined;
     return html`
       <div part="base" tabindex="-1">
-        <span part="elapsed">${elapsedText}</span>
+        <span part="elapsed">${bdi(elapsedText)}</span>
         ${hasTokens
           ? html`<span part="tokens"
               >${this.localize('generationStatusTokens', undefined, {
@@ -438,9 +439,11 @@ export class LyraGenerationMetrics extends LyraElement<LyraGenerationMetricsEven
           : nothing}
         ${hasThroughput
           ? html`<span part="throughput"
-              >${this.localize('generationStatusThroughput', undefined, {
-                rate: formatThroughput(throughput!, locale),
-              })}</span
+              >${bdi(
+                this.localize('generationStatusThroughput', undefined, {
+                  rate: formatThroughput(throughput!, locale),
+                }),
+              )}</span
             >`
           : nothing}
         ${!this.withoutStop && this.status === 'running'

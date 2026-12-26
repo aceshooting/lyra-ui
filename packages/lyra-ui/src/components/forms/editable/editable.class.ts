@@ -844,7 +844,7 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
     const confirmLabel = this.localize('confirm');
     const cancelLabel = this.localize('cancel');
 
-    const previewContent = html`<span id="editable-preview-value" part="preview-text" ?data-placeholder=${isPlaceholder}><slot name="preview">${displayText}</slot></span>`;
+    const previewContent = html`<span id="editable-preview-value" part="preview-text" dir=${!isPlaceholder ? 'auto' : nothing} ?data-placeholder=${isPlaceholder}><slot name="preview">${displayText}</slot></span>`;
 
     const body = this.editing
       ? html`<div part="base" @keydown=${this.onEditorAreaKeyDown}>

@@ -5,7 +5,7 @@ import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { bdi } from '../../../internal/bidi.js';
+import { bdi, isolateText } from '../../../internal/bidi.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { literalSetConverter, trueDefaultBooleanConverter } from '../../../internal/converters.js';
 import {
@@ -734,8 +734,8 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
             const totalCell = this.formatNumber(step.runningTotal, false, step.step);
             return html`<tr data-kind=${step.kind} ?data-selected=${isSelected}>
               <th scope="row">${bdi(step.label)}</th>
-              <td>${deltaCell}</td>
-              <td>${totalCell}</td>
+              <td>${isolateText(deltaCell, 'ltr')}</td>
+              <td>${isolateText(totalCell, 'ltr')}</td>
             </tr>`;
           })}
         </tbody>

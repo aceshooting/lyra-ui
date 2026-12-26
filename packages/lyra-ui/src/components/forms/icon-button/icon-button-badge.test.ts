@@ -116,3 +116,16 @@ it('edges the count indicator under forced colors', async function () {
     expect(getComputedStyle(indicator(el)!).borderTopStyle).to.equal('solid');
   } finally { await setForcedColors('none'); }
 });
+
+it('isolates the overflow count badge while preserving RTL corner placement', async () => {
+  const el = await fixture<LyraIconButton>(html`
+    <lr-icon-button dir="rtl" lang="ar" icon="check" label="الإشعارات" badge="120"></lr-icon-button>
+  `);
+  await el.updateComplete;
+  const badge = indicator(el)!;
+  expect(getComputedStyle(badge).unicodeBidi).to.equal('isolate');
+  expect(badge.getBoundingClientRect().left).to.be.at.most(control(el).getBoundingClientRect().left);
+  const isolated = badge.querySelector('bdi')!;
+  expect(isolated.getAttribute('dir')).to.equal('auto');
+  expect(getComputedStyle(isolated).direction).to.equal('ltr');
+});

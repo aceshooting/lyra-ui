@@ -8,9 +8,9 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   xlsxEditorLabel: 'Editor de foi de calcul',
   xlsxEditorTools: 'Instrumente pentru foi de calcul',
-  xlsxEditorOpen: 'Deschide registrul',
-  xlsxEditorSave: 'Salvează registrul',
-  xlsxEditorDownload: 'Descarcă registrul',
+  xlsxEditorOpen: 'Deschideți registrul',
+  xlsxEditorSave: 'Salvați registrul',
+  xlsxEditorDownload: 'Descărcați registrul',
   xlsxEditorUndo: 'Anulați editarea',
   xlsxEditorRedo: 'Refaceți editarea',
   xlsxEditorGrid: 'Celulele din {sheet}',

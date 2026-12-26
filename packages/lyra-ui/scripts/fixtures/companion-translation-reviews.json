@@ -1973,8 +1973,8 @@
             "sha256": "sha256:997412f19c78751b77ee2db928884904aea5602a04327e94e60982dc6b99c2fd"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1985,8 +1985,8 @@
             "sha256": "sha256:7a80b8c4615976e6bd33a9f74aa3bf149b2c35ab0ef9c6182169804c28668fa8"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -1997,8 +1997,8 @@
             "sha256": "sha256:486302a36ea1c3da9cab0dd4b679309db4114552338d0bde2a2b3cee0426ecd4"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2009,8 +2009,8 @@
             "sha256": "sha256:b6f349c0b58a12932dd2d0111320a6ef22f7da9e151ff6ed1b67510dc048f796"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2021,8 +2021,8 @@
             "sha256": "sha256:0c7b4492ac88feeb3933822be9204bbbfb8e76fe69119df2d787012414c262e5"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2033,8 +2033,8 @@
             "sha256": "sha256:61d857ec59b6878503f9158abb1f8a532438274ff81f92fc1454d0ad23d94875"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2045,8 +2045,8 @@
             "sha256": "sha256:1665305ae23b263bdb4634acc9c543ba7640cde9670cc51cb66777870f32cf1c"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2057,8 +2057,8 @@
             "sha256": "sha256:c2957817086776b2e934b385b6c4d8eb48b29a8f5363d970af10202532b3f66d"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2069,8 +2069,8 @@
             "sha256": "sha256:5b47eae95ab47dc31e94fa955515535fb799a039a4110bd3734c26d3f4436389"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2081,8 +2081,8 @@
             "sha256": "sha256:0f510890675107605931f570e15d6052e1890142bb54eba9bb0fef5ae1306fa5"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked the resolved 50 spreadsheet-editor messages inherited from the parent catalog against the English source for register, placeholders, workbook file extensions, and regional appropriateness."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2093,8 +2093,8 @@
             "sha256": "sha256:99353cb2ec5126673707593f4edb0d502b9d55edee609308cd2ecaf3a652803d"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2105,8 +2105,8 @@
             "sha256": "sha256:ac5fae59c2a0a26415f5a1c56002a57b7cd88487790048f3cd0d4928da94eed0"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked the resolved 50 spreadsheet-editor messages inherited from the parent catalog against the English source for register, placeholders, workbook file extensions, and regional appropriateness."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2117,8 +2117,8 @@
             "sha256": "sha256:fc22bd89ba7fe3ed8e5bfbc445f32aacf1d21f8c0233312cfb54c91b554b4477"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2129,8 +2129,8 @@
             "sha256": "sha256:fc22bd89ba7fe3ed8e5bfbc445f32aacf1d21f8c0233312cfb54c91b554b4477"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked the resolved 50 spreadsheet-editor messages inherited from the parent catalog against the English source for register, placeholders, workbook file extensions, and regional appropriateness."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2141,8 +2141,8 @@
             "sha256": "sha256:a8436f74a0fac5952bb694b9605cdf1acedef794e8286bfa27ca690335d0bdbb"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2153,8 +2153,8 @@
             "sha256": "sha256:125379b3d0e2ea8be4efa4c719587f6709eff70abe160da0677cb36914c66120"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2165,8 +2165,8 @@
             "sha256": "sha256:8cc8c3347e5d39ede59d6f43448e6628ba32418166f687a371c46b40b4979336"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2177,8 +2177,8 @@
             "sha256": "sha256:f0342437e86d8ddc5cba60850257b85df59bb373c14c4ccb7fc46c4269366dce"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2189,8 +2189,8 @@
             "sha256": "sha256:8494804c67d0f4469f5b56e6183c9e64e83ceec03dfbec82830ae684820bda0c"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2201,8 +2201,8 @@
             "sha256": "sha256:8494804c67d0f4469f5b56e6183c9e64e83ceec03dfbec82830ae684820bda0c"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked the resolved 50 spreadsheet-editor messages inherited from the parent catalog against the English source for register, placeholders, workbook file extensions, and regional appropriateness."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2213,8 +2213,8 @@
             "sha256": "sha256:ed53893bb304b49a9e84d26c373dad39d5a8e3d683bf7edf9b37cf407f18bb47"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2225,8 +2225,8 @@
             "sha256": "sha256:54056252f00d5e7230c7c2a1ef7877bd023cf3e50132103209846eb210930cf9"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2237,8 +2237,8 @@
             "sha256": "sha256:caf1e59b20492a44e1dd249babb554dac61156e0c0a2aa3f422fda8777ba0a4c"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2249,8 +2249,8 @@
             "sha256": "sha256:bc65f6f6ce95bf793dbb591823bc28079420f79dec26376406c1b0369a928ccc"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2261,8 +2261,8 @@
             "sha256": "sha256:ca43f7de4243ceb3a056b41c7352751603481c7d71ea9579feb7d28d65e10582"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2273,8 +2273,8 @@
             "sha256": "sha256:2e685d9199f1900517f51b0919337d5cc3eee7f21f2ad7d1d5ee5765758951f6"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2285,8 +2285,8 @@
             "sha256": "sha256:0cc2f5d6b02f4475aa10eaa30bbb322f72dba7a2f30cd0d42a11453614336f04"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2297,8 +2297,8 @@
             "sha256": "sha256:8b77fdbf6a4dc793695ff34e5f71f341a543960f6475608c5c4a2d474ea19230"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2306,11 +2306,11 @@
         "ig": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:d85bd12e5cd66f7cc2c263c6877f911df361ca119d62ea15e615237791a46c62"
+            "sha256": "sha256:f5169d41127428551558d073d00ceadef857c810145f45d0dd4a88c22b253a9e"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2321,8 +2321,8 @@
             "sha256": "sha256:7e54e3e24ae9c24354526fb7776d956d799c4e1116158b58718356fe188e183c"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2333,8 +2333,8 @@
             "sha256": "sha256:bacf87bb94f83bf311c3ad6873af7b73116aacc7c97534ddc8947f24255c2138"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2345,8 +2345,8 @@
             "sha256": "sha256:684a6afb6998b2a16d6f583166a60b4517f86fc17b2b272647f59047c5264a6f"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2357,8 +2357,8 @@
             "sha256": "sha256:ef73cc5de5acc8d1d297b36508673c3e0a8ef2452511f36dc1027d149cbee6fd"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2369,8 +2369,8 @@
             "sha256": "sha256:d2d796f31b7b448fdb76490b0e8ada9399e1ed032e8b7621f758326d9119025e"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2381,8 +2381,8 @@
             "sha256": "sha256:d4c530b7a71e0829426b0ba41a2fc217364dc642c825b4bd934c21e58722c7d0"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2393,8 +2393,8 @@
             "sha256": "sha256:cd30470319c99b8d3a9f27d7945a7a080b2b3146d43822f4cb51eb51706bb642"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2405,8 +2405,8 @@
             "sha256": "sha256:f904c581df4e0a7059decabe4024596f67f0b627f7fcfec741c2293a14618c5b"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2417,8 +2417,8 @@
             "sha256": "sha256:45ff925d54bda3cdf6ca17088b2f5026288e8040a373ce5e75962de4a19d327d"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2429,8 +2429,8 @@
             "sha256": "sha256:fc4e144eb6c1c4ecfd42aee073f766fe85c5e01eaab379f02cdcc0b0970cc927"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2441,8 +2441,8 @@
             "sha256": "sha256:02926797a72bd2d9413b5e177841c0559824cd95a2c0af83379bfdaae6b4580c"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2453,8 +2453,8 @@
             "sha256": "sha256:a35bec72634d820617baaa23ae97547bc2b861508b51c9f4fbbc15158724e977"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2465,8 +2465,8 @@
             "sha256": "sha256:547849678b5356377a0d53ab3c582b348582f67aaf251adcbd0c7c57b2f4ac30"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2477,8 +2477,8 @@
             "sha256": "sha256:41f4ad022ed4976591d41f11dfdb797431359ed50c8ef74ed5aefbb9868b32c0"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2489,8 +2489,8 @@
             "sha256": "sha256:3da6338e0065f0082e5dcdf00e92782f11e8f26d316d04b4f8520e058d0e874f"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2501,8 +2501,8 @@
             "sha256": "sha256:11ef2b818d7cea6a7bd7b106bf17368548f8d5fc582688db05d5a519e10916d5"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2513,8 +2513,8 @@
             "sha256": "sha256:e096a11cd4d61ea15145032022b21968d5f0cc307c1d3d0c927a261a9e7a37fa"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2525,8 +2525,8 @@
             "sha256": "sha256:1a43c9e637f66a2c86dc21300035fc91904c064e83f4f9b137fb12c27689f88d"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2537,8 +2537,8 @@
             "sha256": "sha256:a6aab00a6e96462759c25e5dfaa7af154784071224ffbb3c290c4b61caa0e2cd"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2549,8 +2549,8 @@
             "sha256": "sha256:f1c200e61435672143d9bc59b7bddd21b7d52b9611e5b4b5287d96c914de12e2"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2561,8 +2561,8 @@
             "sha256": "sha256:cacdd03a11cc86b043bd0691b2075a201bb512424598adfeaeeae477ba5c8de7"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2573,8 +2573,8 @@
             "sha256": "sha256:6d1f7b312c72fd26d60655590c9e83cfd446dfb46ddc1c68bb84505dae4c104d"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2585,8 +2585,8 @@
             "sha256": "sha256:ecb2606e13354aadbbbb64a5c31d96db0d15889b46c48bc64824d58ed406b04e"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2597,8 +2597,8 @@
             "sha256": "sha256:0e916bb0302319f52df25a5eb8f4615e3f0a5ece5f452f24665938dd2ec2ed04"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2609,8 +2609,8 @@
             "sha256": "sha256:b2fc26c7e0665204095b4f184a31a16f58139a74f2a447a055c10cb6adbebbc5"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2621,8 +2621,8 @@
             "sha256": "sha256:5573b3b536e94c6ed7239208244786cc9014c08ce106639f74a742749dcf18c1"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2633,8 +2633,8 @@
             "sha256": "sha256:5a7b28eadf35b6758e8cbac9bdfbeff32c0f9ea21ff1bfdcceb8cb29f8db8511"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2645,8 +2645,8 @@
             "sha256": "sha256:17a179f5ea7cd5a913fc3caaac439dace572ddf0809eb2e6d44a9122f2de33bd"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2654,11 +2654,11 @@
         "ro": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:cc7de8ca7bcdd1e80b08d16e4a32219d6d75808a018f21c1089d86ecab003169"
+            "sha256": "sha256:f6663f31ffce9d0cb401ee2fcd515833995e60e6e41f3329eb662e25b2290b68"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2669,8 +2669,8 @@
             "sha256": "sha256:3541c6110b6cce909f1f5106c3ed95391a0831934afc7672a433b87804972af4"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2681,8 +2681,8 @@
             "sha256": "sha256:49fe1eabe977518ac38fd5bce226a8c8654c88511918f28e4e92b60df6a8d46d"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2693,8 +2693,8 @@
             "sha256": "sha256:6d558af1959bc53dae0b65e8f47c5e87719564046610295d54e0fd14ddb28188"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2705,8 +2705,8 @@
             "sha256": "sha256:868e913812d53657b8d4f69ed4e16b9348350701ddf8d8efab2278b1a8e42d63"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2717,8 +2717,8 @@
             "sha256": "sha256:c27410ab9d037aa0cfcd49642d895504c83713bcee4a2fe57b59661a22efc9ba"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2729,8 +2729,8 @@
             "sha256": "sha256:66ef6dac0b361ba9aa1d8326b926fb74b3c5ee10930199eb2cfe6238fd2904c2"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2741,8 +2741,8 @@
             "sha256": "sha256:8b7979e78a6c8eb401ba612a6b84cadab9c01f4cfeefc810fb76452a0094061e"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2753,8 +2753,8 @@
             "sha256": "sha256:277617543aed2941bb7744c92aca288e2b3701e01055e1114452cfb9ac96c071"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2765,8 +2765,8 @@
             "sha256": "sha256:de1f05e744530a0f9f6a81f5fecd597eae4aa9ba39b453f8cd3c2d454abd7882"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2777,8 +2777,8 @@
             "sha256": "sha256:1538ff4eaed34cfb889b06de4d78d513e60c11f577751c3c55f62cdd063adeef"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2789,8 +2789,8 @@
             "sha256": "sha256:8860a4b84ac8ce4eddc127d85c0b945596e66d900a859f81c29d9f209aee9a85"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2801,8 +2801,8 @@
             "sha256": "sha256:0cdaa9be836c3431e2d5160f2a5820dbb06955fb03ecec1e84606db3119fa579"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2813,8 +2813,8 @@
             "sha256": "sha256:4ea809bf541f313f53394a6f0d902b572a28d92aeaacf585332566169882c972"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2825,8 +2825,8 @@
             "sha256": "sha256:3a9c8890d682be07beac98d31ac65e6396475227d7ad45c4b3e4e3390b12e2ae"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2837,8 +2837,8 @@
             "sha256": "sha256:7130d0533df78cb15495aee0964ef0b3dabb4e773898afb7d0c0ecd637032fe9"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2849,8 +2849,8 @@
             "sha256": "sha256:a23b142ecae34f2c64c2562bb5b27ee6d1962bad28e46e16e1fce2d165bee2e6"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2858,11 +2858,11 @@
         "uz": {
           "catalog": {
             "keyCount": 50,
-            "sha256": "sha256:430ca8707d86efae2b0b78da12350cc72d964bb49010f83f35bb2c61971a82bc"
+            "sha256": "sha256:cfd4606f47f539b216754c43a64e5d106bfc5e8252da755813ea66ad00e65400"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2873,8 +2873,8 @@
             "sha256": "sha256:e9e1b5aab447131ed0fc04370f974a42eb9b94ccb5c271a8b2a6855c9bbf450a"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2885,8 +2885,8 @@
             "sha256": "sha256:ebc89de43f10bc0fc2b32f191bbdd50b3aee4290fb4c67cd86abbd966f105a95"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2897,8 +2897,8 @@
             "sha256": "sha256:42969db91828151af3bc050e837367b36987935cd49472e10ffe3b99ae6a10e9"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2909,8 +2909,8 @@
             "sha256": "sha256:d85f2fe0d967a18e44f4e95bce16a4d02a141143e6ecdfd5984b834a63a3cfac"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2921,8 +2921,8 @@
             "sha256": "sha256:d85f2fe0d967a18e44f4e95bce16a4d02a141143e6ecdfd5984b834a63a3cfac"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked the resolved 50 spreadsheet-editor messages inherited from the parent catalog against the English source for register, placeholders, workbook file extensions, and regional appropriateness."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
@@ -2933,8 +2933,8 @@
             "sha256": "sha256:fc22c982c74585cb055beb1b54d456200ab7ae506307f1627cb57c2054b9f323"
           },
           "aiReview": {
-            "status": "not-reviewed",
-            "scope": null
+            "status": "spot-checked",
+            "scope": "Checked all 50 spreadsheet-editor messages against the English source for toolbar and dialog register, script purity, preserved placeholders and workbook file extensions, and punctuation consistency across all 81 locales."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"

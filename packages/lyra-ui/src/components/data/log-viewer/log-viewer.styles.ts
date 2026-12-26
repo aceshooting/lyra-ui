@@ -248,6 +248,8 @@ export const styles = css`
     border-inline-start: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
     border-radius: 0;
     font-family: var(--lr-font-mono);
+    direction: ltr;
+    unicode-bidi: isolate;
   }
 
   [part~='regex-toggle-active'],
@@ -530,6 +532,8 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-xs);
     white-space: nowrap;
+    direction: ltr;
+    unicode-bidi: isolate;
   }
 
   [part~='level'] {

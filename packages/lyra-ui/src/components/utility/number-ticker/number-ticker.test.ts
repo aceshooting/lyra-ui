@@ -613,3 +613,36 @@ it('memoizes the resolved Intl.NumberFormat and reuses tick formatted strings in
     el.remove();
   }
 });
+
+it('isolates formatted values in <bdi dir="auto"> with unicode-bidi: isolate under RTL', async () => {
+  const el = await fixture<LyraNumberTicker>(html`
+    <lr-number-ticker
+      dir="rtl"
+      lang="en-US"
+      eager
+      type="currency"
+      currency="USD"
+      start-value="0"
+      value="-42.5"
+      duration="0"
+    ></lr-number-ticker>
+  `);
+  await el.updateComplete;
+  const valuePart = el.shadowRoot!.querySelector<HTMLElement>('[part="value"]')!;
+  expect(getComputedStyle(valuePart).unicodeBidi).to.equal('isolate');
+  const bdiEl = valuePart.querySelector('bdi');
+  expect(bdiEl?.getAttribute('dir')).to.equal('auto');
+  expect(bdiEl?.textContent).to.equal('-$42.50');
+
+  // Mid-count animated render also wraps shown value in <bdi dir="auto">.
+  el.duration = 60_000;
+  el.easing = 'linear';
+  el.startValue = -100;
+  el.value = -42.5;
+  el.restart();
+  await waitUntil(() => el.matches(':state(counting)'), 'ticker counting');
+  const liveValue = el.shadowRoot!.querySelector<HTMLElement>('[part="value"]')!;
+  expect(getComputedStyle(liveValue).unicodeBidi).to.equal('isolate');
+  expect(liveValue.querySelector('bdi')?.getAttribute('dir')).to.equal('auto');
+  el.remove();
+});

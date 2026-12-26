@@ -5,6 +5,11 @@
     "family": "conversation"
   },
   {
+    "source": "../lyra-gen/src/gen-view-helpers.ts",
+    "export": "LYRA_GEN_EDIT_STRINGS",
+    "family": "conversation"
+  },
+  {
     "source": "../lyra-docs/src/docx/strings.ts",
     "export": "DOCX_EDITOR_STRINGS",
     "family": "docx-editor",

@@ -120,6 +120,11 @@ export const styles = css`
     ${focusRing}
   }
 
+  [part~='breadcrumb-item'] {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
   [part~='breadcrumb-item-current'] {
     font-weight: var(--lr-font-weight-semibold);
     border-color: var(--lr-color-border-strong);
@@ -199,6 +204,12 @@ export const styles = css`
     box-shadow: var(--lr-shadow-s);
     pointer-events: none;
     overflow-wrap: anywhere;
+    unicode-bidi: isolate;
+  }
+
+  [part='tooltip'] strong {
+    direction: ltr;
+    unicode-bidi: isolate;
   }
 
   [part='details'] {
@@ -222,11 +233,14 @@ export const styles = css`
     font-weight: var(--lr-font-weight-semibold);
     min-inline-size: 0;
     overflow-wrap: anywhere;
+    direction: ltr;
+    unicode-bidi: isolate;
   }
 
   .details-metrics {
     color: var(--lr-color-text-quiet);
     overflow-wrap: anywhere;
+    unicode-bidi: isolate;
   }
 
   [part='limit'],
@@ -299,6 +313,8 @@ export const styles = css`
     border-radius: var(--lr-radius-xs);
     cursor: pointer;
     overflow-wrap: anywhere;
+    direction: ltr;
+    unicode-bidi: isolate;
   }
 
   [part='table-row-button']:hover {

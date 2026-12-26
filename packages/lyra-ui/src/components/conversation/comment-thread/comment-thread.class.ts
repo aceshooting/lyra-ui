@@ -7,6 +7,7 @@ import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { boundedAccessibleContext, normalizeLabel } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { bdi } from '../../../internal/bidi.js';
 import {
   collectionSupport,
   publicCollectionTruncation,
@@ -758,9 +759,9 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
       data-depth=${String(depth)}
       style=${styleMap({ '--_lr-comment-depth': String(depth) })}
     ><div class="comment-header"
-        >${this.renderAvatar(comment)}<span part="author">${comment.author}</span
+        >${this.renderAvatar(comment)}<span part="author">${bdi(comment.author)}</span
         >${comment.authorBadge
-          ? html`<span class="author-badge">${comment.authorBadge}</span>`
+          ? html`<span class="author-badge">${bdi(comment.authorBadge)}</span>`
           : nothing}${comment.timestamp
           ? html`<time part="timestamp" datetime=${comment.timestamp.toISOString()}>${formattedTs}</time>`
           : nothing}${comment.edited
@@ -796,7 +797,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
               >${this.localize('commentThreadSave')}</button>
             </div>
           </div>`
-        : html`<div part="body">${comment.body}</div>`}${this.renderReactions(comment)}${showActions
+        : html`<div part="body" dir="auto">${comment.body}</div>`}${this.renderReactions(comment)}${showActions
         ? html`<div part="actions"
             >${showReply
               ? html`<button

@@ -708,4 +708,30 @@ describe('<lr-diagram-viewer>', () => {
       unregisterDiagramRenderer('mermaid');
     }
   });
+
+  it('keeps sequence self-loop labels anchored right of the loop under RTL with plaintext text bidi', async () => {
+    const el = await fixture<LyraDiagramViewer>(html`
+      <lr-diagram-viewer
+        dir="rtl"
+        without-toolbar
+        .code=${'sequenceDiagram\n  A->>A: SelfCheck\n  A->>A: فحص ذاتي'}
+      ></lr-diagram-viewer>
+    `);
+    await waitLoaded(el);
+
+    const svgEl = el.shadowRoot!.querySelector<SVGSVGElement>('[part="svg"] svg')!;
+    expect(getComputedStyle(svgEl).direction).to.equal('ltr');
+
+    const loopPaths = [...svgEl.querySelectorAll<SVGPathElement>('g[data-layer="messages"] path')];
+    const loopLabels = [...svgEl.querySelectorAll<SVGTextElement>('g[data-layer="messages"] text')];
+    expect(loopPaths.length).to.equal(2);
+    expect(loopLabels.length).to.equal(2);
+
+    for (let i = 0; i < loopLabels.length; i += 1) {
+      const label = loopLabels[i]!;
+      const path = loopPaths[i]!;
+      expect(getComputedStyle(label).unicodeBidi).to.equal('plaintext');
+      expect(label.getBoundingClientRect().left).to.be.at.least(path.getBoundingClientRect().right - 1);
+    }
+  });
 });

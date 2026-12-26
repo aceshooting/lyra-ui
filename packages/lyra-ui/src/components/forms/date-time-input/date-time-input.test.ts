@@ -36,7 +36,7 @@ it('submits one local or zoned value and restores defaults across profile change
 it('relays one combined event per edit, validates partial drafts immediately and names the editors', async () => {
   const form = await fixture<HTMLFormElement>(html`<form><lr-date-time-input label="Rendez-vous" name="at" locale="fr"
     time-zone="Europe/Paris" value="2025-01-02T09:30:00Z" required
-    .strings=${{valueInvalid: 'Date ou heure invalide', dateInputMinMessage: 'Après {min}', dateInputMaxMessage: 'Avant {max}'}}
+    .strings=${{dateTimeInputInvalid: 'Date ou heure invalide', dateInputMinMessage: 'Après {min}', dateInputMaxMessage: 'Avant {max}'}}
     ></lr-date-time-input></form>`);
   const el = form.querySelector('lr-date-time-input')!;
   const date = el.shadowRoot!.querySelector('lr-date-input')!;
@@ -521,4 +521,20 @@ it('cascades form.reset() to shadow date/time editors, clearing interaction stat
   expect(timeField.matches(':state(user-invalid)')).to.equal(false);
   expect(dateField.hasAttribute('data-invalid')).to.equal(false);
   expect(dateField.open).to.equal(false);
+});
+
+it('uses dedicated localized dateTimeInputInvalid copy in English, registered catalogs, and .strings', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`
+    <lr-date-time-input label="Meeting" value="2024-03-10T02:30" time-zone="America/New_York"></lr-date-time-input>
+  `);
+  expect(el.validity.badInput).to.equal(true);
+  expect(el.validationMessage).to.equal('Enter a valid date and time.');
+
+  el.locale = 'fr';
+  await el.updateComplete;
+  expect(el.validationMessage).to.equal('Saisissez une date et une heure valides.');
+
+  el.strings = { dateTimeInputInvalid: 'Date et heure non valides.' };
+  await el.updateComplete;
+  expect(el.validationMessage).to.equal('Date et heure non valides.');
 });

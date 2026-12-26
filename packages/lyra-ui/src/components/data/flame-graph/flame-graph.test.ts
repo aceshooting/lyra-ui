@@ -961,4 +961,77 @@ describe('<lr-flame-graph>', () => {
     await graph.updateComplete;
     expect(hovers.at(-1)?.frame).to.equal(null);
   });
+
+  it('isolates code symbols, differential deltas, and numeric table cells under RTL', async () => {
+    const rtlProfile: LyraFlameNode = {
+      id: 'root',
+      name: 'http.server::handleRequest',
+      value: 200,
+      baselineValue: 150,
+      detail: 'handler.ts:42',
+      children: [
+        {
+          id: 'child',
+          name: 'db.pool::query',
+          value: 120,
+          baselineValue: 180,
+          detail: 'pool.ts:19',
+        },
+      ],
+    };
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div style="width: 560px" dir="rtl">
+        <lr-flame-graph
+          dir="rtl"
+          differential
+          focused-id="child"
+          with-data-table
+          .data=${rtlProfile}
+        ></lr-flame-graph>
+      </div>
+    `);
+    const graph = wrap.querySelector<LyraFlameGraph>('lr-flame-graph')!;
+    await graph.updateComplete;
+
+    // Hover child row to render tooltip and inspect the focused child frame.
+    const canvas = graph.shadowRoot!.querySelector<HTMLCanvasElement>('[part="canvas"]')!;
+    const rect = canvas.getBoundingClientRect();
+    canvas.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        clientX: rect.left + 80,
+        clientY: rect.bottom - FLAME_ROW_PITCH - 8,
+      }),
+    );
+    await graph.updateComplete;
+
+    const ltrIsolatedSelectors = [
+      '[part~="breadcrumb-item"]',
+      '.details-name',
+      '[part="tooltip"] strong',
+      '[part="table-row-button"]',
+    ];
+    for (const selector of ltrIsolatedSelectors) {
+      const nodes = [...graph.shadowRoot!.querySelectorAll<HTMLElement>(selector)];
+      expect(nodes.length, selector).to.be.greaterThan(0);
+      for (const node of nodes) {
+        const style = getComputedStyle(node);
+        expect(style.direction, selector).to.equal('ltr');
+        expect(style.unicodeBidi, selector).to.equal('isolate');
+      }
+    }
+
+    const detailsMetrics = graph.shadowRoot!.querySelector<HTMLElement>('.details-metrics')!;
+    const tooltip = graph.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]')!;
+    expect(getComputedStyle(detailsMetrics).unicodeBidi).to.equal('isolate');
+    expect(getComputedStyle(tooltip).unicodeBidi).to.equal('isolate');
+    expect(detailsMetrics.querySelectorAll('bdi[dir="ltr"]').length).to.be.at.least(4);
+    expect(detailsMetrics.querySelector('bdi[dir="auto"]')?.textContent).to.equal('pool.ts:19');
+
+    const tableCells = [...graph.shadowRoot!.querySelectorAll<HTMLTableCellElement>('[part="table"] tbody td:not(:first-child)')];
+    expect(tableCells.length).to.equal(5);
+    for (const cell of tableCells) {
+      expect(cell.querySelector('bdi')?.getAttribute('dir')).to.equal('ltr');
+    }
+  });
 });

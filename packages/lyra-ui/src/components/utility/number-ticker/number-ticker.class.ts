@@ -1,6 +1,7 @@
 import { html, type PropertyDeclaration, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { bdi } from '../../../internal/bidi.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
@@ -496,9 +497,9 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
         ? cached.shownText
         : this.format(shownValue);
     // Settled: the number is rendered once so selecting and copying never duplicates it.
-    if (shown === final) return html`<span part="base"><span part="value">${final}</span></span>`;
+    if (shown === final) return html`<span part="base"><span part="value">${bdi(final)}</span></span>`;
     // No whitespace between the spans so the output is safe inside white-space: pre.
-    return html`<span part="base"><span part="value" aria-hidden="true">${shown}</span><span class="sr-only">${final}</span></span>`;
+    return html`<span part="base"><span part="value" aria-hidden="true">${bdi(shown)}</span><span class="sr-only">${final}</span></span>`;
   }
 }
 

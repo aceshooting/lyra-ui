@@ -293,7 +293,7 @@ export const AuthoredCopy: StoryObj = {
       incomplete-text="Enter the complete contact number."
       invalid-text="Check the contact number."
       .adapter=${demoAdapter}
-      .strings=${{ select: 'Choisir', phoneInputIncomplete: 'Numéro incomplet.', valueInvalid: 'Numéro invalide.' }}
+      .strings=${{ select: 'Choisir', phoneInputIncomplete: 'Numéro incomplet.', phoneInputInvalid: 'Numéro invalide.' }}
     ></lr-phone-input>
   `,
 };

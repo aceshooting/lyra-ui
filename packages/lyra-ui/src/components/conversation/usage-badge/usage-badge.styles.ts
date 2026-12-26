@@ -46,6 +46,12 @@ export const styles = css`
     margin-inline-start: var(--lr-size-0-4em);
     opacity: 0.6;
   }
+  [part='tokens-in'],
+  [part='tokens-out'],
+  [part='cost'],
+  [part='latency'] {
+    unicode-bidi: isolate;
+  }
   [part='cost'] {
     color: var(--lr-color-text);
   }
@@ -93,6 +99,7 @@ export const styles = css`
     overflow-wrap: anywhere;
     font-variant-numeric: tabular-nums;
     font-weight: var(--lr-font-weight-semibold);
+    unicode-bidi: isolate;
   }
   ${forcedColorsHoverOutline(":where([part='base'][tabindex])")}
 `;

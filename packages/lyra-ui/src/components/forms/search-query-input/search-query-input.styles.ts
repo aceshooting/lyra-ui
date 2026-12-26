@@ -155,6 +155,8 @@ export const styles = css`
     color: var(--lr-search-query-input-token-key-color, inherit);
     font-weight: var(--lr-font-weight-semibold);
     white-space: nowrap;
+    direction: ltr;
+    unicode-bidi: isolate;
   }
   [part='token-value'] {
     min-inline-size: 0;
@@ -301,6 +303,8 @@ export const styles = css`
     font-family: var(--lr-font-mono);
     font-size: var(--lr-font-size-xs);
     white-space: nowrap;
+    direction: ltr;
+    unicode-bidi: isolate;
   }
 
   @container ${compactContainerQuery} {

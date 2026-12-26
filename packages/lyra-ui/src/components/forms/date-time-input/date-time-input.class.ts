@@ -21,7 +21,7 @@ import type { LyraTimeInput } from '../input/time-input.class.js';
 import { styles } from './date-time-input.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_timeInputLabel, LYRA_DEFAULT_timeInputStepMessage } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_dateTimeInputInvalid, LYRA_DEFAULT_timeInputLabel, LYRA_DEFAULT_timeInputStepMessage } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_date, LYRA_DEFAULT_dateInputMaxMessage, LYRA_DEFAULT_dateInputMinMessage, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -93,6 +93,7 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
     date: LYRA_DEFAULT_date,
     dateInputMaxMessage: LYRA_DEFAULT_dateInputMaxMessage,
     dateInputMinMessage: LYRA_DEFAULT_dateInputMinMessage,
+    dateTimeInputInvalid: LYRA_DEFAULT_dateTimeInputInvalid,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     timeInputLabel: LYRA_DEFAULT_timeInputLabel,
     timeInputStepMessage: LYRA_DEFAULT_timeInputStepMessage,
@@ -242,7 +243,7 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
     const set = (flags: ValidityStateFlags, message?: () => string) => this[SET_ANCHORED_VALIDITY](flags, message);
     if (isBarredFromValidation(this, this.internals)) return set({});
     const current = readDateTime(super.value, this.timeZone);
-    if (this.partial || (!current && super.value)) return set({ badInput: true }, () => this.localize('valueInvalid'));
+    if (this.partial || (!current && super.value)) return set({ badInput: true }, () => this.localize('dateTimeInputInvalid'));
     if (!current) return this.required ? set({ valueMissing: true }, () => this.localize('fieldRequired')) : set({});
     const min = readDateTime(this.min, this.timeZone);
     const max = readDateTime(this.max, this.timeZone);

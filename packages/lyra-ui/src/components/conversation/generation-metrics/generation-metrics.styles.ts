@@ -32,12 +32,14 @@ export const styles = css`
     color: var(--lr-color-text);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+    unicode-bidi: isolate;
   }
   [part='tokens'],
   [part='throughput'] {
     min-inline-size: 0;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
+    unicode-bidi: isolate;
   }
 
   :is([part='elapsed'], [part='tokens']):has(+ :is([part='tokens'], [part='throughput']))::after {

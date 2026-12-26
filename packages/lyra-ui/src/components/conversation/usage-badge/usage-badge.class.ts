@@ -5,6 +5,7 @@ import { assignedConsumerNodes, hasSlotContent } from '../../../internal/slot-co
 import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
+import { bdi } from '../../../internal/bidi.js';
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { reserveOverlayOrder, type OverlayOrderReservation } from '../../../internal/overlay-order.js';
@@ -453,17 +454,17 @@ export class LyraUsageBadge extends LyraElement {
       ? html`<span part="tokens-in">${this.localize('usageBadgeTokensIn', undefined, { count: this.formatTokenCount(tokensIn) })}</span>`
       : nothing}${tokensOut !== undefined
       ? html`<span part="tokens-out">${this.localize('usageBadgeTokensOut', undefined, { count: this.formatTokenCount(tokensOut) })}</span>`
-      : nothing}${this.hasCost ? html`<span part="cost">${this.costText}</span>` : nothing}${latency !== undefined ? html`<span part="latency">${latency}</span>` : nothing}<span part="summary" ?hidden=${this.hasVisibleContent}><slot name="summary" @slotchange=${this.onSummarySlotChange}>${this.summary}</slot></span>${this.hasTooltipContent
+      : nothing}${this.hasCost ? html`<span part="cost">${bdi(this.costText)}</span>` : nothing}${latency !== undefined ? html`<span part="latency">${bdi(latency)}</span>` : nothing}<span part="summary" ?hidden=${this.hasVisibleContent}><slot name="summary" @slotchange=${this.onSummarySlotChange}>${this.summary}</slot></span>${this.hasTooltipContent
       ? html`<div part="tooltip" id=${this.tooltipId} role="tooltip" ?hidden=${!this.tooltipOpen}>${tokensIn !== undefined
-        ? html`<div class="row"><span>${this.localize('usageBadgeTokensInLabel')}</span><span>${this.formatTokenCountFull(tokensIn)}</span></div>`
+        ? html`<div class="row"><span>${this.localize('usageBadgeTokensInLabel')}</span><span>${bdi(this.formatTokenCountFull(tokensIn))}</span></div>`
         : nothing}${tokensOut !== undefined
-        ? html`<div class="row"><span>${this.localize('usageBadgeTokensOutLabel')}</span><span>${this.formatTokenCountFull(tokensOut)}</span></div>`
+        ? html`<div class="row"><span>${this.localize('usageBadgeTokensOutLabel')}</span><span>${bdi(this.formatTokenCountFull(tokensOut))}</span></div>`
         : nothing}${hasBoth
-        ? html`<div class="row"><span>${this.localize('usageBadgeTotalTokensLabel')}</span><span>${this.formatTokenCountFull(BigInt(tokensIn!) + BigInt(tokensOut!))}</span></div>`
+        ? html`<div class="row"><span>${this.localize('usageBadgeTotalTokensLabel')}</span><span>${bdi(this.formatTokenCountFull(BigInt(tokensIn!) + BigInt(tokensOut!)))}</span></div>`
         : nothing}${this.hasCost
-        ? html`<div class="row"><span>${this.localize('usageBadgeCostLabel')}</span><span>${this.costText}</span></div>`
+        ? html`<div class="row"><span>${this.localize('usageBadgeCostLabel')}</span><span>${bdi(this.costText)}</span></div>`
         : nothing}${latency !== undefined
-        ? html`<div class="row"><span>${this.localize('usageBadgeLatencyLabel')}</span><span>${latency}</span></div>`
+        ? html`<div class="row"><span>${this.localize('usageBadgeLatencyLabel')}</span><span>${bdi(latency)}</span></div>`
         : nothing}<span class="slot-content" inert><slot name="details" @slotchange=${this.onDetailsSlotChange}></slot></span>${this.detailsText ? html`<span class="sr-only">${this.detailsText}</span>` : nothing}</div>`
       : html`<span hidden><slot name="details" @slotchange=${this.onDetailsSlotChange}></slot></span>`}`;
   }

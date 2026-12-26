@@ -657,4 +657,48 @@ describe('<lr-search-query-input>', () => {
     expect(removeRect.top).to.be.at.least(tokenRect.top - 1);
     expect(removeRect.bottom).to.be.at.most(tokenRect.bottom + 1);
   });
+
+  it('isolates token operators, option keys, and caller token values under RTL', async () => {
+    const el = await fixture<LyraSearchQueryInput>(html`
+      <lr-search-query-input
+        dir="rtl"
+        label="بحث"
+        .facets=${[
+          {
+            key: 'status',
+            label: 'الحالة',
+            options: [{ value: 'open', label: 'مفتوح' }],
+          },
+          { key: 'price', label: 'السعر', operators: ['>='] },
+        ]}
+        value="-status:open price:>=100"
+      ></lr-search-query-input>
+    `);
+    await el.updateComplete;
+
+    const tokenKeys = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="token-key"]')];
+    const tokenValues = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="token-value"]')];
+    expect(tokenKeys.length).to.equal(2);
+    expect(tokenValues.length).to.equal(2);
+
+    for (const keyEl of tokenKeys) {
+      const style = getComputedStyle(keyEl);
+      expect(style.direction).to.equal('ltr');
+      expect(style.unicodeBidi).to.equal('isolate');
+    }
+    for (const valEl of tokenValues) {
+      expect(valEl.getAttribute('dir')).to.equal('auto');
+    }
+
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!;
+    el.focus();
+    input.value = 'status:';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await el.updateComplete;
+
+    const optionMeta = el.shadowRoot!.querySelector<HTMLElement>('[part="option-meta"]')!;
+    const metaStyle = getComputedStyle(optionMeta);
+    expect(metaStyle.direction).to.equal('ltr');
+    expect(metaStyle.unicodeBidi).to.equal('isolate');
+  });
 });

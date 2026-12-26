@@ -595,6 +595,85 @@ describe('<lr-waterfall-chart> model, rendering, formatting, localization, and b
     expect(selectedBar?.getAttribute('aria-pressed')).to.equal('true');
     await expect(el).to.be.accessible();
   });
+
+  it('keeps SVG anchors physically aligned and isolates signed numeric readouts under RTL', async () => {
+    const rtlSteps: LyraWaterfallStep[] = [
+      { id: 'open', label: 'الافتتاح', value: 120, kind: 'total' },
+      { id: 'gain', label: 'إيرادات', value: 45 },
+      { id: 'loss', label: 'تكاليف', value: -35 },
+      { id: 'close', label: 'الإغلاق', value: 130, kind: 'total' },
+    ];
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div style="width: 560px" dir="rtl">
+        <lr-waterfall-chart
+          dir="rtl"
+          selected-id="loss"
+          with-data-table
+          .steps=${rtlSteps}
+        ></lr-waterfall-chart>
+      </div>
+    `);
+    const el = wrap.querySelector<LyraWaterfallChart>('lr-waterfall-chart')!;
+    await el.updateComplete;
+
+    // Vertical RTL: SVG plot locks physical LTR so Y-axis ticks stay in the right gutter.
+    const plot = el.shadowRoot!.querySelector<SVGSVGElement>('[part="plot"]')!;
+    expect(getComputedStyle(plot).direction).to.equal('ltr');
+
+    const vBars = [...el.shadowRoot!.querySelectorAll<SVGRectElement>('[part~="bar"] .bar-fill')];
+    const maxVBarRight = Math.max(...vBars.map((bar) => bar.getBoundingClientRect().right));
+    const tickLabels = [...el.shadowRoot!.querySelectorAll<SVGTextElement>('.axis-tick-label')];
+    expect(tickLabels.length).to.be.greaterThan(0);
+    for (const tick of tickLabels) {
+      const style = getComputedStyle(tick);
+      expect(style.direction).to.equal('ltr');
+      expect(style.unicodeBidi).to.equal('isolate');
+      expect(tick.getBoundingClientRect().left).to.be.at.least(maxVBarRight - 1);
+    }
+
+    // Readout & table numeric cells stay LTR-isolated while table cells preserve RTL column direction.
+    const readoutValues = [...el.shadowRoot!.querySelectorAll<HTMLElement>('.readout-value')];
+    expect(readoutValues.length).to.be.greaterThan(0);
+    for (const readoutVal of readoutValues) {
+      const style = getComputedStyle(readoutVal);
+      expect(style.direction).to.equal('ltr');
+      expect(style.unicodeBidi).to.equal('isolate');
+    }
+    const numericCells = [...el.shadowRoot!.querySelectorAll<HTMLTableCellElement>('[part="table"] tbody td')];
+    expect(numericCells.length).to.equal(rtlSteps.length * 2);
+    for (const cell of numericCells) {
+      expect(getComputedStyle(cell).direction).to.equal('rtl');
+      const isolated = cell.querySelector('bdi');
+      expect(isolated?.getAttribute('dir')).to.equal('ltr');
+    }
+
+    // Horizontal RTL: category labels stay in the right gutter and bar values stay outside their bars.
+    el.orientation = 'horizontal';
+    await el.updateComplete;
+
+    const hBarGroups = [...el.shadowRoot!.querySelectorAll<SVGGElement>('[part~="bar"]')];
+    const hFillRects = hBarGroups.map((group) => group.querySelector<SVGRectElement>('.bar-fill')!.getBoundingClientRect());
+    const maxHBarRight = Math.max(...hFillRects.map((rect) => rect.right));
+    const categoryLabels = [...el.shadowRoot!.querySelectorAll<SVGTextElement>('[part="bar-label"]')];
+    expect(categoryLabels.length).to.equal(rtlSteps.length);
+    for (const label of categoryLabels) {
+      expect(getComputedStyle(label).unicodeBidi).to.equal('plaintext');
+      expect(label.getBoundingClientRect().left).to.be.at.least(maxHBarRight - 1);
+    }
+
+    const barValues = [...el.shadowRoot!.querySelectorAll<SVGTextElement>('[part="bar-value"]')];
+    expect(barValues.length).to.equal(rtlSteps.length);
+    for (let i = 0; i < barValues.length; i += 1) {
+      const valEl = barValues[i]!;
+      const style = getComputedStyle(valEl);
+      expect(style.direction).to.equal('ltr');
+      expect(style.unicodeBidi).to.equal('isolate');
+      const valRect = valEl.getBoundingClientRect();
+      const fillRect = hFillRects[i]!;
+      const overlapsBar = valRect.left < fillRect.right - 1 && valRect.right > fillRect.left + 1;
+      expect(overlapsBar, `horizontal RTL bar value ${i} must not overlap its bar`).to.equal(false);
+    }
+  });
 });
 
 it('builds an empty model from steps whose length cannot be read', () => {

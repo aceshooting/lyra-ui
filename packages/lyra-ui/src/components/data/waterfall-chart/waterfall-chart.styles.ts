@@ -128,6 +128,8 @@ export const styles = css`
     inline-size: 100%;
     max-inline-size: 100%;
     block-size: auto;
+    /* Keep SVG text-anchor physical while explicit RTL layout coordinates mirror the plot. */
+    direction: ltr;
   }
 
   :host(:not([orientation='horizontal'])) [part='plot'] {
@@ -152,6 +154,8 @@ export const styles = css`
     fill: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-2xs);
     font-variant-numeric: tabular-nums;
+    direction: ltr;
+    unicode-bidi: isolate;
   }
 
   [part='connector'] {
@@ -233,6 +237,7 @@ export const styles = css`
   [part='bar-label'] {
     fill: var(--lr-color-text);
     font-size: var(--lr-font-size-xs);
+    unicode-bidi: plaintext;
   }
 
   [part='bar-value'] {
@@ -240,6 +245,8 @@ export const styles = css`
     font-size: var(--lr-font-size-2xs);
     font-weight: var(--lr-font-weight-semibold);
     font-variant-numeric: tabular-nums;
+    direction: ltr;
+    unicode-bidi: isolate;
   }
 
   [part='readout'] {
@@ -270,7 +277,8 @@ export const styles = css`
   .readout-value {
     font-variant-numeric: tabular-nums;
     font-weight: var(--lr-font-weight-medium);
-    unicode-bidi: plaintext;
+    direction: ltr;
+    unicode-bidi: isolate;
   }
 
   [part='table-wrap'] {
@@ -313,7 +321,6 @@ export const styles = css`
 
   [part='table'] td {
     font-variant-numeric: tabular-nums;
-    unicode-bidi: plaintext;
   }
 
   [part='table'] tbody tr[data-kind='subtotal'],

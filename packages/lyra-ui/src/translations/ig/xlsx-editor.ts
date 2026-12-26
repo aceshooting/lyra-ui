@@ -34,7 +34,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorMacros: 'A na-edebe macro, a naghị agba ha ọsọ ma ọlị.',
   xlsxEditorDiscardQuestion: 'Tụfuo mgbanwe ndị a na-echekwabeghị?',
   xlsxEditorDiscard: 'Tụfuo mgbanwe',
-  xlsxEditorKeep: 'Gaa n\'ihu na ndezi',
+  xlsxEditorKeep: 'Gaa n’ihu na ndezi',
   xlsxEditorError: 'Enweghị ike imepe ma ọ bụ chekwaa akwụkwọ ọrụ.',
   xlsxEditorErrorTooLarge: 'Akwụkwọ ọrụ buru ibu nke ukwuu. Oke bụ {size}, mkpụrụ ndụ {cells} na ahịrị {rows} kwa mpempe.',
   xlsxEditorErrorFormat: 'Naanị akwụkwọ ọrụ .xlsx, .xlsm, .xltx na .xltm na-enweghị paswọọdụ ka enwere ike imepe.',

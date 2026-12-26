@@ -893,3 +893,32 @@ it('preserves full integer precision for tooltip totals above Number.MAX_SAFE_IN
   );
   expect(fractionalTotalRow?.lastElementChild?.textContent).to.equal('3');
 });
+
+it('isolates inline metrics and tooltip figures in <bdi dir="auto"> with unicode-bidi: isolate under RTL', async () => {
+  const el = await fixture<LyraUsageBadge>(html`
+    <lr-usage-badge
+      dir="rtl"
+      tokens-in="1204"
+      tokens-out="386"
+      cost-text="$0.0042"
+      latency-ms="820"
+    ></lr-usage-badge>
+  `);
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  base.dispatchEvent(new Event('mouseenter'));
+  await el.updateComplete;
+
+  for (const part of ['tokens-in', 'tokens-out', 'cost', 'latency']) {
+    const seg = el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!;
+    expect(getComputedStyle(seg).unicodeBidi, part).to.equal('isolate');
+  }
+  expect(el.shadowRoot!.querySelector('[part="cost"] bdi')?.getAttribute('dir')).to.equal('auto');
+  expect(el.shadowRoot!.querySelector('[part="latency"] bdi')?.getAttribute('dir')).to.equal('auto');
+
+  const tooltipValues = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="tooltip"] .row > span:last-child')];
+  expect(tooltipValues.length).to.equal(5);
+  for (const cell of tooltipValues) {
+    expect(getComputedStyle(cell).unicodeBidi).to.equal('isolate');
+    expect(cell.querySelector('bdi')?.getAttribute('dir')).to.equal('auto');
+  }
+});

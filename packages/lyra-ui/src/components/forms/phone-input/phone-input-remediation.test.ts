@@ -53,7 +53,7 @@ for (const path of ['property', 'attribute'] as const) {
 
   for (const [property, attribute, value, defaultText, key] of [
     ['incompleteText', 'incomplete-text', '12', 'This phone number is incomplete.', 'phoneInputIncomplete'],
-    ['invalidText', 'invalid-text', 'invalid', 'The value is invalid.', 'valueInvalid'],
+    ['invalidText', 'invalid-text', 'invalid', 'Enter a valid phone number.', 'phoneInputInvalid'],
   ] as const) {
     it(`phone-input honors explicit ${attribute} ${path} messages while retaining native invalidity`, async () => {
       const el = await mount();

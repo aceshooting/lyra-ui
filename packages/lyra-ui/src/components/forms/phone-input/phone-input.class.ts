@@ -62,7 +62,7 @@ import {
   trueDefaultSpellcheckConverter as spellcheckConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_countryPickerLabel, LYRA_DEFAULT_phoneInputIncomplete, LYRA_DEFAULT_phoneInputLabel } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_countryPickerLabel, LYRA_DEFAULT_phoneInputIncomplete, LYRA_DEFAULT_phoneInputInvalid, LYRA_DEFAULT_phoneInputLabel } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -251,6 +251,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
     countryPickerLabel: LYRA_DEFAULT_countryPickerLabel,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     phoneInputIncomplete: LYRA_DEFAULT_phoneInputIncomplete,
+    phoneInputInvalid: LYRA_DEFAULT_phoneInputInvalid,
     phoneInputLabel: LYRA_DEFAULT_phoneInputLabel,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
@@ -407,10 +408,10 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
   incompleteText = 'This phone number is incomplete.';
   private incompleteTextAuthored = false;
   /** Validation message for a completed but invalid number. Explicit copy wins over locale strings; omission localizes.
-   * @default 'The value is invalid.'
+   * @default 'Enter a valid phone number.'
    */
   @property({ attribute: 'invalid-text', useDefault: true })
-  invalidText = 'The value is invalid.';
+  invalidText = 'Enter a valid phone number.';
   private invalidTextAuthored = false;
   @property({ useDefault: true }) autocomplete = 'tel';
   @property({ attribute: 'inputmode', useDefault: true }) override inputMode: string = 'tel';
@@ -686,7 +687,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
 
   private get invalidMessage(): string {
     return (this.invalidTextAuthored ? this.invalidText : '') ||
-      this.localize('valueInvalid');
+      this.localize('phoneInputInvalid');
   }
 
   private countryName(row: LyraPhoneCountry): string {

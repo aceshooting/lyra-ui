@@ -933,3 +933,23 @@ it('localizes sub-minute and minute-plus elapsed templates via literal catalog k
   await el.updateComplete;
   expect(elapsedText(el)).to.equal('1 min 5 sec');
 });
+
+it('isolates elapsed, token, and throughput readouts in <bdi dir="auto"> with unicode-bidi: isolate under RTL', async () => {
+  const el = await fixture<LyraGenerationMetrics>(html`
+    <lr-generation-metrics
+      dir="rtl"
+      status="complete"
+      token-count="340"
+      tokens-per-second="42.5"
+      .startedAt=${Date.now() - 83_000}
+    ></lr-generation-metrics>
+  `);
+  await el.updateComplete;
+
+  for (const part of ['elapsed', 'tokens', 'throughput']) {
+    const seg = el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!;
+    expect(getComputedStyle(seg).unicodeBidi, part).to.equal('isolate');
+  }
+  expect(el.shadowRoot!.querySelector('[part="elapsed"] bdi')?.getAttribute('dir')).to.equal('auto');
+  expect(el.shadowRoot!.querySelector('[part="throughput"] bdi')?.getAttribute('dir')).to.equal('auto');
+});

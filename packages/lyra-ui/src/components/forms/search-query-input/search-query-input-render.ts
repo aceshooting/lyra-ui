@@ -67,7 +67,7 @@ function renderTokenChip(
     part="token"
     ?data-negated=${token.negated}
     data-token-index=${String(index)}
-  ><span part="token-key">${keyText}</span><span part="token-value">${token.value}</span><button
+  ><span part="token-key">${keyText}</span><span part="token-value" dir="auto">${token.value}</span><button
       type="button"
       part="token-remove"
       aria-label=${model.removeTokenLabel(token)}

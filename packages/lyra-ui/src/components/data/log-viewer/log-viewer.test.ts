@@ -643,4 +643,40 @@ describe('<lr-log-viewer>', () => {
     expect(activePills()).to.equal(1);
     expect(el.shadowRoot!.querySelector('[part~="level-filter-trace"]')!.part.contains('level-filter-active')).to.equal(false);
   });
+
+  it('isolates regex glyphs, timestamps, and structured field keys left-to-right under RTL', async () => {
+    const el = await fixture<LyraLogViewer>(html`
+      <lr-log-viewer
+        dir="rtl"
+        .entries=${[
+          {
+            id: 'rtl-1',
+            timestamp: 1768471201000,
+            level: 'info',
+            source: 'api.gateway',
+            message: 'Request completed',
+            fields: { http: { status_code: 200 } },
+          },
+        ]}
+      ></lr-log-viewer>
+    `);
+    await elementUpdated(el);
+
+    const regexToggle = el.shadowRoot!.querySelector<HTMLElement>('[part~="regex-toggle"]')!;
+    const timestamp = el.shadowRoot!.querySelector<HTMLElement>('[part="timestamp"]')!;
+    expect(getComputedStyle(regexToggle).direction).to.equal('ltr');
+    expect(getComputedStyle(regexToggle).unicodeBidi).to.equal('isolate');
+    expect(getComputedStyle(timestamp).direction).to.equal('ltr');
+    expect(getComputedStyle(timestamp).unicodeBidi).to.equal('isolate');
+
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="row"]')!.click();
+    await elementUpdated(el);
+
+    const fieldKeys = [...el.shadowRoot!.querySelectorAll<HTMLTableCellElement>('[part="field-key"]')];
+    expect(fieldKeys.length).to.be.greaterThan(0);
+    for (const th of fieldKeys) {
+      expect(getComputedStyle(th).direction).to.equal('rtl');
+      expect(th.querySelector('bdi')?.getAttribute('dir')).to.equal('ltr');
+    }
+  });
 });

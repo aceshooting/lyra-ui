@@ -79,7 +79,7 @@ it('uses string overrides for the country-select label and both validation messa
   el.strings = {
     countryPickerLabel: 'Choisir',
     phoneInputIncomplete: 'Numéro incomplet.',
-    valueInvalid: 'Numéro invalide.',
+    phoneInputInvalid: 'Numéro invalide.',
   };
   await el.updateComplete;
   const select = el.shadowRoot!.querySelector('[part="country-select"]') as HTMLSelectElement;

@@ -860,15 +860,24 @@ export function setLyraLocale(locale: string): void {
     inheritedLocale(host)
   );
   registry.activeLocale = next;
-  const affectedHostListeners = hostSnapshot
-    .filter(
-      (host, index) => inheritedLocale(host) !== previousHostLocales[index]
-    )
-    .map(
-      (host) =>
-        () =>
-          requestContextUpdate(host)
-    );
+  const affectedHosts: HostLocaleTarget[] = [];
+  for (let index = 0; index < hostSnapshot.length; index += 1) {
+    const host = hostSnapshot[index]!;
+    const nextLocale = inheritedLocale(host);
+    const cached = peekLyraLocale(host);
+    if (
+      nextLocale !== previousHostLocales[index] ||
+      (cached !== undefined && cached !== nextLocale)
+    ) {
+      invalidateLyraLocaleCache(host, true, false);
+      affectedHosts.push(host);
+    }
+  }
+  const affectedHostListeners = affectedHosts.map(
+    (host) =>
+      () =>
+        requestContextUpdate(host)
+  );
   deliverLocaleListeners(
     [[...listeners], affectedHostListeners],
     `setLyraLocale(${JSON.stringify(next)})`

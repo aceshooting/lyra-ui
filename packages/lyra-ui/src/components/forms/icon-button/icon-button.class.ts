@@ -4,6 +4,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { property, query, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
+import { bdi } from '../../../internal/bidi.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import {
   syncAriaControlsElements,
@@ -651,7 +652,7 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
       <span id="badge-count" hidden>${fullCount}</span>
       ${label !== nothing ? html`<span id="badge-name" hidden>${label}</span>` : nothing}
       ${keyed(count, html`<span part="badge" aria-hidden="true" ?data-pulse=${this.pulseBadge}
-        @animationend=${this.endBadgePulse}>${count > max ? this.localize('iconButtonBadgeOverflow', undefined, { max: format.format(max) }) : fullCount}</span>`)}
+        @animationend=${this.endBadgePulse}>${bdi(count > max ? this.localize('iconButtonBadgeOverflow', undefined, { max: format.format(max) }) : fullCount)}</span>`)}
     ` : nothing;
     const rotate = finiteNumber(this.rotate, 0);
     // Slotted custom content (and its bare-geometry clone) sits in a wrapper that stays

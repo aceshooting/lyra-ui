@@ -47,6 +47,7 @@ export const composition = {
   timeInputPopup: 'Choose a time',
   timeInputNow: 'Now',
   timeInputInvalid: 'Enter a complete time.',
+  dateTimeInputInvalid: 'Enter a valid date and time.',
   timeInputMinMessage: 'Time must be at or after {min}.',
   timeInputMaxMessage: 'Time must be at or before {max}.',
   timeInputRangeMessage:
@@ -343,6 +344,7 @@ export const composition = {
   matchMismatch: 'The values do not match.',
   phoneInputLabel: 'Phone',
   phoneInputIncomplete: 'This phone number is incomplete.',
+  phoneInputInvalid: 'Enter a valid phone number.',
   otpInputIncomplete: 'Enter all {total} characters.',
   otpInputLabel: 'Verification code',
   numberInputIncrease: 'Increase',

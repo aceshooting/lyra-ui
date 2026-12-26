@@ -133,6 +133,8 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+    direction: ltr;
+    unicode-bidi: isolate;
   }
 
   [part='reorder-actions'] {

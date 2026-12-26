@@ -744,3 +744,60 @@ it('tracks effectiveDirection reads made only in updated() across LTR-RTL-LTR tr
   await probe.updateComplete;
   expect(probe.observedDirections).to.deep.equal(['ltr', 'rtl', 'ltr']);
 });
+
+it('invalidates cached host locales when setLyraLocale() follows a same-task <html lang> change', async () => {
+  const root = document.documentElement;
+  const previousLang = root.getAttribute('lang');
+  const previousActive = getLyraLocale();
+  const locale = uniqueLocale('sametask');
+  registerLyraLocale(locale, { noData: 'Same-task locale' });
+  setLyraLocale('');
+  root.setAttribute('lang', 'en');
+  try {
+    const probe = await fixture<LocalizationRenderProbe>(
+      html`<x-localization-render-probe></x-localization-render-probe>`,
+    );
+    await probe.updateComplete;
+    expect(resolveLyraLocale(probe)).to.equal('en');
+    expect(probeText(probe)).to.equal('No data');
+
+    // Mutate <html lang> and call setLyraLocale() in the same task before MutationObserver fires.
+    root.setAttribute('lang', locale);
+    setLyraLocale(locale);
+    expect(resolveLyraLocale(probe)).to.equal(locale);
+    await probe.updateComplete;
+    expect(probeText(probe)).to.equal('Same-task locale');
+  } finally {
+    setLyraLocale(previousActive);
+    if (previousLang === null) root.removeAttribute('lang');
+    else root.setAttribute('lang', previousLang);
+  }
+});
+
+it('exposes the updated host locale synchronously inside subscribeLyraLocale() callbacks', async () => {
+  const previousActive = getLyraLocale();
+  const initialLocale = uniqueLocale('subbefore');
+  const nextLocale = uniqueLocale('subafter');
+  registerLyraLocale(initialLocale, { noData: 'Before switch' });
+  registerLyraLocale(nextLocale, { noData: 'After switch' });
+  setLyraLocale(initialLocale);
+  const probe = await fixture<LocalizationRenderProbe>(
+    html`<x-localization-render-probe></x-localization-render-probe>`,
+  );
+  await probe.updateComplete;
+  expect(resolveLyraLocale(probe)).to.equal(initialLocale);
+
+  const observedInCallback: string[] = [];
+  const stop = subscribeLyraLocale(() => {
+    observedInCallback.push(resolveLyraLocale(probe));
+  });
+  try {
+    setLyraLocale(nextLocale);
+    expect(observedInCallback).to.deep.equal([nextLocale]);
+    await probe.updateComplete;
+    expect(probeText(probe)).to.equal('After switch');
+  } finally {
+    stop();
+    setLyraLocale(previousActive);
+  }
+});

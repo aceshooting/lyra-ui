@@ -55,7 +55,7 @@ it("restores its nonempty native and validation defaults after attribute removal
   expect(el.size).to.equal("m");
   expect(el.countryLabel).to.equal("Country");
   expect(el.incompleteText).to.equal("This phone number is incomplete.");
-  expect(el.invalidText).to.equal("The value is invalid.");
+  expect(el.invalidText).to.equal("Enter a valid phone number.");
   expect(el.autocomplete).to.equal("tel");
   expect(el.inputmode).to.equal("tel");
 });
@@ -310,7 +310,24 @@ it('gives incomplete and invalid numbers distinct validation messages', async ()
   input.value = '000000';
   input.dispatchEvent(new InputEvent('input', { bubbles: true }));
   input.dispatchEvent(new Event('change', { bubbles: true }));
-  expect(el.internals.validationMessage).to.equal('The value is invalid.');
+  expect(el.internals.validationMessage).to.equal('Enter a valid phone number.');
+});
+
+it('uses the registered phoneInputInvalid catalog message and allows .strings overrides', async () => {
+  const el = await fixture<LyraPhoneInput>(html`
+    <lr-phone-input label="Téléphone" locale="fr" default-country="LU" .adapter=${adapter}></lr-phone-input>
+  `);
+  await el.updateComplete;
+  const input = el.input!;
+
+  input.value = '000000';
+  input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  expect(el.validationMessage).to.equal('Saisissez un numéro de téléphone valide.');
+
+  el.strings = { phoneInputInvalid: 'Format de numéro incorrect.' };
+  await el.updateComplete;
+  expect(el.validationMessage).to.equal('Format de numéro incorrect.');
 });
 
 it('supports international E.164 values without an adapter as a graceful fallback', async () => {

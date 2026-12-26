@@ -3,6 +3,7 @@ import { property, query, state } from 'lit/decorators.js';
 import { nextId } from '../../../internal/a11y.js';
 import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { bdi, isolateText } from '../../../internal/bidi.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
@@ -708,18 +709,18 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     this.withDataTable = !this.withDataTable;
   };
 
-  private renderMetricsText(frame: FlameFrame, totalValue: number): string {
+  private renderMetrics(frame: FlameFrame, totalValue: number): TemplateResult {
     const share = frame.value / totalValue;
-    const parts = [
-      this.formatValue(frame.value),
-      `(${this.formatShare(share)})`,
-      `${this.localize('flameGraphColumnSelf')}: ${this.formatValue(frame.selfValue)}`,
+    const parts: TemplateResult[] = [
+      isolateText(this.formatValue(frame.value), 'ltr'),
+      html`(${isolateText(this.formatShare(share), 'ltr')})`,
+      html`${this.localize('flameGraphColumnSelf')}: ${isolateText(this.formatValue(frame.selfValue), 'ltr')}`,
     ];
     if (this.differential && frame.delta !== undefined) {
-      parts.push(`${this.localize('flameGraphColumnDiff')}: ${this.formatDelta(frame.delta)}`);
+      parts.push(html`${this.localize('flameGraphColumnDiff')}: ${isolateText(this.formatDelta(frame.delta), 'ltr')}`);
     }
-    if (frame.detail) parts.push(frame.detail);
-    return parts.join(' · ');
+    if (frame.detail) parts.push(bdi(frame.detail));
+    return html`${parts.map((part, index) => (index === 0 ? part : html` · ${part}`))}`;
   }
 
   private renderToolbar(tree: FlameTree, view: FlameZoomView): TemplateResult {
@@ -817,12 +818,12 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
                       ${row.name}
                     </button>
                   </td>
-                  <td>${row.depth}</td>
-                  <td>${this.formatValue(row.value)}</td>
-                  <td>${this.formatValue(row.selfValue)}</td>
-                  <td>${this.formatShare(row.share)}</td>
+                  <td>${isolateText(String(row.depth), 'ltr')}</td>
+                  <td>${isolateText(this.formatValue(row.value), 'ltr')}</td>
+                  <td>${isolateText(this.formatValue(row.selfValue), 'ltr')}</td>
+                  <td>${isolateText(this.formatShare(row.share), 'ltr')}</td>
                   ${this.differential
-                    ? html`<td>${row.delta !== undefined ? this.formatDelta(row.delta) : '—'}</td>`
+                    ? html`<td>${row.delta !== undefined ? isolateText(this.formatDelta(row.delta), 'ltr') : '—'}</td>`
                     : nothing}
                 </tr>
               `;
@@ -884,14 +885,14 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
             ? html`
                 <div part="tooltip" aria-hidden="true">
                   <strong>${hoveredFrame.name}</strong>
-                  <span> — ${this.renderMetricsText(hoveredFrame, tree.totalValue)}</span>
+                  <span> — ${this.renderMetrics(hoveredFrame, tree.totalValue)}</span>
                 </div>
               `
             : nothing}
         </div>
         <div part="details">
           <span class="details-name">${detailsFrame.name}</span>
-          <span class="details-metrics">${this.renderMetricsText(detailsFrame, tree.totalValue)}</span>
+          <span class="details-metrics">${this.renderMetrics(detailsFrame, tree.totalValue)}</span>
         </div>
         ${this.renderSummaryTable(tree, view)}
       </div>

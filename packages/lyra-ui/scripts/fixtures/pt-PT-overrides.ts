@@ -45,6 +45,7 @@ const strings: LyraLocaleStrings = {
   genViewLoading: 'A carregar componente…',
   genViewInvalidState: 'O valor deste campo não pode ser utilizado.',
   genViewConfirmationRequired: 'Esta ação necessita de confirmação da aplicação.',
+  genViewEditTitleSave: 'Guardar título',
   genExportUsed: 'Utilizado',
   genExportStatus: 'Estado',
   genExportTime: 'Hora',
@@ -224,6 +225,7 @@ const strings: LyraLocaleStrings = {
   timeInputOpen: 'Abrir o seletor de hora',
   timeInputPopup: 'Escolher uma hora',
   timeInputInvalid: 'Introduza uma hora completa.',
+  dateTimeInputInvalid: 'Introduza uma data e hora válidas.',
   timeInputMinMessage: 'A hora deve ser igual ou posterior a {min}.',
   timeInputMaxMessage: 'A hora deve ser igual ou anterior a {max}.',
   timeInputRangeMessage: 'A hora deve estar entre {min} e {max}, passando pela meia-noite.',
@@ -303,6 +305,7 @@ const strings: LyraLocaleStrings = {
   thoughtFor: 'Raciocinou durante {duration}',
   thinking: 'A raciocinar…',
   toastOverflow: 'Notificações não apresentadas: {count}.',
+  phoneInputInvalid: 'Introduza um número de telefone válido.',
   otpInputIncomplete: 'Introduza todos os {total} caracteres.',
   textareaCharacterCount: {
     one: '{count} carácter',

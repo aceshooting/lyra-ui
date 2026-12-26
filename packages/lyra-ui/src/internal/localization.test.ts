@@ -23,6 +23,9 @@ import '../translations/it.js';
 import '../translations/pt-BR.js';
 import '../translations/pt-PT.js';
 import '../translations/ro.js';
+import '../translations/ro/xlsx-editor.js';
+import '../translations/uz/xlsx-editor.js';
+import '../translations/ig/xlsx-editor.js';
 import '../translations/ca/shared.js';
 import '../translations/ga/shared.js';
 import '../translations/mt/shared.js';
@@ -1135,4 +1138,46 @@ it('reads the default catalog without probing descriptors or freezing plural cop
   }
   expect(resolved).to.deep.equal(expected);
   expect({ probes, freezes }).to.deep.equal({ probes: 0, freezes: 0 });
+});
+
+it('uses polite plural Romanian toolbar verbs and consistent Uzbek/Igbo orthography in xlsx-editor catalogs', async () => {
+  const ro = await localeHost('ro');
+  expect(resolveLyraString(ro, 'xlsxEditorOpen')).to.equal('Deschideți registrul');
+  expect(resolveLyraString(ro, 'xlsxEditorSave')).to.equal('Salvați registrul');
+  expect(resolveLyraString(ro, 'xlsxEditorDownload')).to.equal('Descărcați registrul');
+
+  const uz = await localeHost('uz');
+  const uzGrid = resolveLyraString(uz, 'xlsxEditorGrid', undefined, undefined, { sheet: 'Sheet1' });
+  expect(uzGrid).to.include('ʻ');
+  expect(uzGrid).to.not.include('\u2018');
+
+  const ig = await localeHost('ig');
+  expect(resolveLyraString(ig, 'xlsxEditorKeep')).to.equal('Gaa n’ihu na ndezi');
+});
+
+it('resolves all panel-editing strings in English defaults and registered locale catalogs', async () => {
+  const keys = [
+    'genViewEditToolbar',
+    'genViewEditToolbarNamed',
+    'genViewEditMoveEarlier',
+    'genViewEditMoveLater',
+    'genViewEditTitle',
+    'genViewEditTitleInput',
+    'genViewEditTitleSave',
+    'genViewEditTitleCancel',
+    'genViewEditRemove',
+  ] as const;
+  const en = await localeHost('en');
+  for (const key of keys) {
+    expect(LYRA_DEFAULT_STRINGS[key], key).to.be.a('string').and.not.equal('');
+  }
+  expect(resolveLyraString(en, 'genViewEditToolbarNamed', undefined, undefined, { label: 'Edit panel', title: 'Sales' }))
+    .to.equal('Edit panel: Sales');
+
+  const de = await localeHost('de');
+  const ptBr = await localeHost('pt-BR');
+  const ptPt = await localeHost('pt-PT');
+  expect(resolveLyraString(de, 'genViewEditTitleSave')).to.not.equal(LYRA_DEFAULT_STRINGS.genViewEditTitleSave);
+  expect(resolveLyraString(ptBr, 'genViewEditTitleSave')).to.equal('Salvar título');
+  expect(resolveLyraString(ptPt, 'genViewEditTitleSave')).to.equal('Guardar título');
 });

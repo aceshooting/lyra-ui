@@ -13,6 +13,10 @@ export const styles = css`
     display: inline;
   }
 
+  [part='value'] {
+    unicode-bidi: isolate;
+  }
+
   /* While counting, only the final value is copyable. */
   [aria-hidden='true'] {
     user-select: none;

@@ -29,6 +29,7 @@ export const styles = css`
     line-height: var(--lr-line-height-none);
     color: var(--lr-color-on-brand);
     background: var(--lr-color-brand);
+    unicode-bidi: isolate;
   }
   [part='badge']:where([data-pulse]) {
     animation: var(--_lr-motion-animation, lr-icon-button-badge-pulse var(--lr-duration-base) var(--lr-easing-standard, ease-out));

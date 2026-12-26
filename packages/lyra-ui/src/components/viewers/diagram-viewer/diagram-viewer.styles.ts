@@ -207,6 +207,11 @@ export const styles = css`
   [part='svg'] svg {
     display: block;
     max-inline-size: none;
+    direction: ltr;
+  }
+
+  [part='svg'] svg text {
+    unicode-bidi: plaintext;
   }
 
   [part='source'] {
