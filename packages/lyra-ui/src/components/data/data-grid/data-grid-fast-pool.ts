@@ -1,5 +1,5 @@
 import { shadowFocusTarget } from '../../../internal/active-element.js';
-import { callerFormattedOptionalText } from '../../../internal/caller-format.js';
+import { callerFormatted, callerFormattedOptionalText } from '../../../internal/caller-format.js';
 import { stopChildEvent } from '../../../internal/child-event-containment.js';
 import type { DataGridColumns } from './data-grid-columns.js';
 import { makeColumnReader } from './data-grid-processing.js';
@@ -9,6 +9,7 @@ import {
   arrayHasKey,
   checkableControl,
   displayItemKey,
+  isCellAlignment,
   normalizePinSide,
   safeText,
   type DataDisplayRow,
@@ -30,6 +31,7 @@ interface PoolCol<Row> {
   readonly x: number;
   readonly widthPx: number;
   readonly hasT: boolean;
+  readonly hasA: boolean;
   readonly isLast: boolean;
 }
 
@@ -169,7 +171,7 @@ export class DataGridFastPool<Row> {
   }
 
   /** Patches one mounted plain-text cell in O(1) directly on its pooled `Text` node. */
-  patchCellText(rowPosition: number, columnId: string, text: string, title?: string): boolean {
+  patchCellText(rowPosition: number, columnId: string, text: string, title?: string, align?: string): boolean {
     if (!this.active) return false;
     const slot = this.#byRow.get(rowPosition);
     if (!slot || !slot.el.isConnected) return false;
@@ -185,6 +187,10 @@ export class DataGridFastPool<Row> {
       if (title) cell.el.setAttribute('title', title);
       else cell.el.removeAttribute('title');
       cell.tt = title;
+    }
+    if (align !== undefined && cell.align !== align) {
+      cell.el.setAttribute('data-align', align);
+      cell.align = align;
     }
     return true;
   }
@@ -448,6 +454,7 @@ export class DataGridFastPool<Row> {
         x,
         widthPx,
         hasT: column.cellTitle !== undefined,
+        hasA: column.cellAlign !== undefined,
         isLast: p === n - 1,
       };
       this.#idToPos.set(id, p);
@@ -763,6 +770,14 @@ export class DataGridFastPool<Row> {
         if (title) cell.el.setAttribute('title', title);
         else cell.el.removeAttribute('title');
         cell.tt = title;
+      }
+    }
+    if (col.hasA) {
+      const own = callerFormatted(col.col.cellAlign, [row], () => undefined);
+      const align = isCellAlignment(own) ? own : col.align;
+      if (cell.align !== align) {
+        cell.el.setAttribute('data-align', align);
+        cell.align = align;
       }
     }
   }

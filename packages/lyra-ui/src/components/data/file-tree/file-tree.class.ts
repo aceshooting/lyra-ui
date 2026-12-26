@@ -1,3 +1,5 @@
+import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { optionalSizeConverter, writeOptionalSize, type LyraSize } from '../../../internal/variants.js';
 import { bdi } from '../../../internal/bidi.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
@@ -789,6 +791,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
     const nodes = this.nodes;
     const current = () => this.isConnected && this.ownerDocument === owner && this.sourceModeEpoch === epoch && this.treeSource === undefined && this.nodes === nodes;
     if (!current()) return false;
+    const keepsFocus = captureFocusContinuity(this);
     const treeEl = this.renderRoot.querySelector(tag('tree')) as LyraTree | null;
     if (!treeEl) return false;
     const chain = this.ancestorChain(path);
@@ -815,6 +818,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
         // The owner must bind newly expanded rows before their focus can update its roving tab stop.
         if (!await settled(treeEl.updateComplete)) return false;
       }
+      if (!(keepsFocus() || composedContains(this, deepActiveElementIn(owner)))) return false;
       let focused = false;
       const reveal = treeEl.revealNode(chain[chain.length - 1]!).then((result) => { focused = result; });
       return await settled(reveal) && focused;

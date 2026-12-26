@@ -89,8 +89,8 @@ export class TableGeometry<T> {
       this.#clearMeasurements();
       const visible = this.navigation.activeColKey === null ? [] : this.navigation.visibleHeaders();
       const apply = () => {
-        base?.removeAttribute('data-hide-priority-low');
-        base?.removeAttribute('data-hide-priority-medium');
+        if (base?.hasAttribute('data-hide-priority-low')) base.removeAttribute('data-hide-priority-low');
+        if (base?.hasAttribute('data-hide-priority-medium')) base.removeAttribute('data-hide-priority-medium');
         this.navigation.rehomeColumn(visible);
       };
       writes.push(apply);
@@ -198,7 +198,9 @@ export class TableGeometry<T> {
       this.#hiddenAt.delete(tier);
       if (wasMarked && actuallyHidden) this.#revealedAt.set(tier, allocation);
     }
-    const apply = () => base.toggleAttribute(attribute, hide);
+    const apply = () => {
+      if (base.hasAttribute(attribute) !== hide) base.toggleAttribute(attribute, hide);
+    };
     writes.push(apply);
     return hide;
   }

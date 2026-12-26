@@ -571,9 +571,13 @@ export const styles = css`
     text-align: center;
   }
 
-  [part~="cell"][data-align="right"],
-  [part~="header-cell"][data-align="right"],
-  [part~="footer-cell"][data-align="right"],
+  [part~="cell"][data-align="start"],
+  [part~="header-cell"][data-align="start"],
+  [part~="footer-cell"][data-align="start"] {
+    justify-content: flex-start;
+    text-align: start;
+  }
+
   [part~="cell"][data-align="end"],
   [part~="header-cell"][data-align="end"],
   [part~="footer-cell"][data-align="end"] {
@@ -581,12 +585,57 @@ export const styles = css`
     text-align: end;
   }
 
-  /* The end of the cell, also for text that sets its own direction. */
-  :host(:dir(rtl)) [part~="cell"][data-align="start"] {
+  [part~="cell"][data-align="left"],
+  [part~="header-cell"][data-align="left"],
+  [part~="footer-cell"][data-align="left"] {
+    justify-content: flex-start;
+    /* policy-allow(physical-css): data-align="left" is an explicit physical alignment that stays left under RTL. */
+    text-align: left;
+  }
+
+  [part~="cell"][data-align="right"],
+  [part~="header-cell"][data-align="right"],
+  [part~="footer-cell"][data-align="right"] {
+    justify-content: flex-end;
+    /* policy-allow(physical-css): data-align="right" is an explicit physical alignment that stays right under RTL. */
     text-align: right;
   }
 
-  :host(:dir(rtl)) [part~="cell"][data-align="end"] {
+  /* Physical sides remain physical in RTL, countering flex-row reversal. */
+  :host(:dir(rtl)) [part~="cell"][data-align="left"],
+  :host(:dir(rtl)) [part~="header-cell"][data-align="left"],
+  :host(:dir(rtl)) [part~="footer-cell"][data-align="left"] {
+    justify-content: flex-end;
+  }
+
+  :host(:dir(rtl)) [part~="cell"][data-align="right"],
+  :host(:dir(rtl)) [part~="header-cell"][data-align="right"],
+  :host(:dir(rtl)) [part~="footer-cell"][data-align="right"] {
+    justify-content: flex-start;
+  }
+
+  /* Resolve logical start/end against the grid's direction, even for text that sets its own dir. */
+  :host(:dir(ltr)) [part~="cell"][data-align="start"],
+  :host(:dir(ltr)) [part~="header-cell"][data-align="start"],
+  :host(:dir(ltr)) [part~="footer-cell"][data-align="start"] {
+    text-align: left;
+  }
+
+  :host(:dir(ltr)) [part~="cell"][data-align="end"],
+  :host(:dir(ltr)) [part~="header-cell"][data-align="end"],
+  :host(:dir(ltr)) [part~="footer-cell"][data-align="end"] {
+    text-align: right;
+  }
+
+  :host(:dir(rtl)) [part~="cell"][data-align="start"],
+  :host(:dir(rtl)) [part~="header-cell"][data-align="start"],
+  :host(:dir(rtl)) [part~="footer-cell"][data-align="start"] {
+    text-align: right;
+  }
+
+  :host(:dir(rtl)) [part~="cell"][data-align="end"],
+  :host(:dir(rtl)) [part~="header-cell"][data-align="end"],
+  :host(:dir(rtl)) [part~="footer-cell"][data-align="end"] {
     text-align: left;
   }
 

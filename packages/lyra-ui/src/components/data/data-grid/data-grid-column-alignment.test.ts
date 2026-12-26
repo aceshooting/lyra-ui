@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { alignmentKeyword } from '../../../../test/computed-alignment.js';
 import type { DataGridColumn, LyraDataGrid } from '../../lr-data-grid.js';
 import '../../lr-data-grid.js';
 
@@ -99,4 +100,106 @@ it('aligns one cell with cellAlign and keeps the column alignment without a usab
   await grid.updateComplete;
   expect([...grid.shadowRoot!.querySelectorAll('[role="gridcell"]')].map((cell) => getComputedStyle(cell).textAlign), 'a side, whatever direction the text has')
     .to.deep.equal(['left', 'right', 'left']);
+});
+
+it('keeps the fixed-height fast pool active with cellAlign and updates alignment on patch and scroll', async () => {
+  const bigRows: Row[] = Array.from({ length: 120 }, (_, index) => ({
+    id: `r${index}`,
+    team: `Team ${index}`,
+    value: index,
+  }));
+  const columns: DataGridColumn<Row>[] = [
+    { id: 'team', field: 'team', label: 'Team', width: 160 },
+    {
+      id: 'value',
+      field: 'value',
+      label: 'N',
+      width: 120,
+      align: 'center',
+      valueSetter: (row, value) => ({ ...row, value: Number(value) }),
+      cellAlign: (row) => {
+        if (row.value === 1) throw new Error('unreadable');
+        return row.value % 2 === 0 ? 'end' : undefined;
+      },
+    },
+  ];
+  const grid = await fixture<LyraDataGrid<Row>>(html`<lr-data-grid
+    label="Large mixed"
+    style="inline-size: 400px; --max-height: 240px"
+    .rowKey=${'id'}
+    .columns=${columns}
+    .data=${bigRows}
+  ></lr-data-grid>`);
+  await grid.updateComplete;
+  const pooledRows = [...grid.shadowRoot!.querySelectorAll<HTMLElement>('[data-pool-fast]')];
+  expect(pooledRows.length, 'fixed-height fast pool remains enabled with cellAlign').to.be.greaterThan(0);
+
+  const alignForRow = (index: number) =>
+    grid.shadowRoot!.querySelector<HTMLElement>(`[data-row-position="${index}"][data-column-id="value"]`)?.dataset['align'];
+  expect(alignForRow(0)).to.equal('end');
+  expect(alignForRow(1)).to.equal('center');
+  expect(alignForRow(2)).to.equal('end');
+
+  grid.updateCells([{ rowKey: 'r0', columnId: 'value', value: 3 }]);
+  await grid.updateComplete;
+  expect(alignForRow(0), 'updateCells updates pooled cellAlign').to.equal('center');
+
+  const body = grid.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+  body.scrollTop = 2800;
+  body.dispatchEvent(new Event('scroll'));
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await grid.updateComplete;
+  const visibleValueCells = [...grid.shadowRoot!.querySelectorAll<HTMLElement>('[data-pool-fast] [data-column-id="value"]')];
+  expect(visibleValueCells.length).to.be.greaterThan(0);
+  for (const cell of visibleValueCells) {
+    const pos = Number(cell.dataset['rowPosition']);
+    const expected = pos === 0 ? 'center' : pos % 2 === 0 ? 'end' : 'center';
+    expect(cell.dataset['align'], `scrolled row ${pos}`).to.equal(expected);
+  }
+});
+
+it('keeps physical left/right physical in RTL and resolves logical start/end in LTR for bidi text', async () => {
+  const columns: DataGridColumn<Row>[] = [
+    { id: 'left', field: 'team', label: 'Left', align: 'left' },
+    { id: 'right', field: 'team', label: 'Right', align: 'right' },
+    { id: 'start', field: 'team', label: 'Start', align: 'start' },
+    { id: 'end', field: 'team', label: 'End', align: 'end' },
+  ];
+  const grid = await fixture<LyraDataGrid<Row>>(html`<lr-data-grid
+    label="Directions"
+    dir="ltr"
+    style="inline-size: 640px"
+    .rowKey=${'id'}
+    .columns=${columns}
+    .data=${[rows[0]!]}
+  ></lr-data-grid>`);
+  await grid.updateComplete;
+
+  const cellStyles = (id: string) => {
+    const cell = grid.shadowRoot!.querySelector<HTMLElement>(`[role="gridcell"][data-column-id="${id}"]`)!;
+    const header = grid.shadowRoot!.querySelector<HTMLElement>(`[role="columnheader"][data-column-id="${id}"]`)!;
+    return {
+      cellText: getComputedStyle(cell).textAlign,
+      cellJustify: alignmentKeyword(getComputedStyle(cell).justifyContent),
+      headerText: getComputedStyle(header).textAlign,
+      headerJustify: alignmentKeyword(getComputedStyle(header).justifyContent),
+    };
+  };
+
+  expect(cellStyles('start').cellText, 'LTR start resolves to physical left for bidi children').to.equal('left');
+  expect(cellStyles('end').cellText, 'LTR end resolves to physical right for bidi children').to.equal('right');
+  expect(cellStyles('left').cellText).to.equal('left');
+  expect(cellStyles('right').cellText).to.equal('right');
+
+  grid.dir = 'rtl';
+  await grid.updateComplete;
+
+  expect(cellStyles('left').cellText, 'RTL left stays physical left').to.equal('left');
+  expect(cellStyles('left').cellJustify, 'RTL left flex aligns to physical left edge (flex-end)').to.equal('flex-end');
+  expect(cellStyles('left').headerJustify, 'RTL header left aligns to physical left edge').to.equal('flex-end');
+  expect(cellStyles('right').cellText, 'RTL right stays physical right').to.equal('right');
+  expect(cellStyles('right').cellJustify, 'RTL right flex aligns to physical right edge (flex-start)').to.equal('flex-start');
+  expect(cellStyles('right').headerJustify, 'RTL header right aligns to physical right edge').to.equal('flex-start');
+  expect(cellStyles('start').cellText, 'RTL start resolves to physical right').to.equal('right');
+  expect(cellStyles('end').cellText, 'RTL end resolves to physical left').to.equal('left');
 });

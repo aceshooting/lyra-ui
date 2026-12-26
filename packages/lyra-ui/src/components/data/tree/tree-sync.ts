@@ -1,0 +1,259 @@
+import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
+import { tag } from '../../../internal/prefix.js';
+import type { TreeDataExpansion } from './tree-data-expansion.js';
+import type { LyraTreeItem } from './tree-item.class.js';
+import { applyTreeHierarchyContext, isActiveTreeNodeReachable } from './tree-operations.js';
+import { configureTreeItemOwner, treeItemOwnerContext } from './tree-owner-controller.js';
+import type { TreeNode } from './tree-selection.js';
+import type { LyraTreeNodeData, TreeSelection } from './tree-types.js';
+import { TREE_WINDOW_THRESHOLD, TreeWindow, TreeWindowRow } from './tree-window.js';
+import { interruptMotions } from './tree-window-bulk.js';
+
+export interface TreeSyncHost {
+  readonly element: HTMLElement;
+  readonly data: readonly LyraTreeNodeData[];
+  readonly dataExpansion: TreeDataExpansion;
+  readonly selection: TreeSelection;
+  readonly hasAuthoredItems: boolean;
+  readonly withoutWindowing: boolean;
+  readonly pointerReorderable: boolean;
+  readonly isLargeTree: boolean;
+  readonly eagerIconBudget: { remaining: number };
+  readonly declaredRootCount: number;
+  readonly nodeWalkLimit: number;
+  readonly generatedNodes: WeakSet<LyraTreeItem>;
+  readonly readActiveId: () => string | null;
+  readonly readDeclaredChildCount: (path: string) => number | undefined;
+  readonly requestContextSync: (closedBy?: HTMLElement) => void;
+  readonly onItemFocus: (element: HTMLElement) => void;
+  readonly onWindowExclusion: () => void;
+  window?: TreeWindow;
+  windowUnavailable: boolean;
+  activeId: string | null;
+  activeNode?: LyraTreeItem;
+  lastFocusedNodeId: string | null;
+  pendingFocusId: string | null;
+  dataSyncPending: boolean;
+  selectionSyncPending: boolean;
+  exclusionMutationPending: boolean;
+  rovingResolvePending: boolean;
+  carriedSelection?: ReadonlyMap<string, { item: LyraTreeNodeData; selected: boolean }>;
+  owedMotions?: () => void;
+  nodeElements(): LyraTreeItem[];
+  allNodeElements(): LyraTreeItem[];
+  visibleNodes(): readonly TreeNode[];
+  visibleNodeElements(): LyraTreeItem[];
+  isNavigable(node: LyraTreeItem): boolean;
+  iconSource(name: 'expand-icon' | 'collapse-icon'): Element | null;
+  setActive(node: TreeNode | undefined): void;
+  setActiveNode(node: LyraTreeItem | undefined): void;
+  requestSourceRuntime(shouldApply: () => boolean, onFailed: () => void): void;
+  cancelReordersForModeSwitch(): void;
+  emitWindowRow(name: 'expand' | 'after-expand' | 'collapse' | 'after-collapse', item: LyraTreeItem): void;
+}
+
+/** Configures a top-level `<lr-tree-item>` with its owner hierarchy context. */
+export function configureTreeRootItem(
+  host: TreeSyncHost,
+  node: LyraTreeItem,
+  index: number,
+  setSize: number,
+  expandIcon: Element | null,
+  collapseIcon: Element | null,
+  dataMode: boolean,
+): void {
+  configureTreeItemOwner(node, {
+    ...treeItemOwnerContext(node),
+    activeId: null,
+    activeNodeId: host.readActiveId,
+    ancestry: [],
+    depth: 0,
+    setSize,
+    posInSet: index + 1,
+    selection: host.selection,
+    ownsSelection: true,
+    ...(dataMode
+      ? {
+          dataExpansion: host.dataExpansion,
+          dataPath: String(index),
+          declaredChildCount: host.readDeclaredChildCount,
+          expansionVisible: true,
+        }
+      : {}),
+    expandIcon,
+    collapseIcon,
+    pointerReorderable: host.pointerReorderable,
+    largeTree: host.isLargeTree,
+    eagerIconBudget: host.eagerIconBudget,
+    childRows: undefined,
+    syncOwner: host.requestContextSync,
+    focusOwner: host.onItemFocus,
+  });
+}
+
+/** Pushes hierarchy context to either mounted windowed rows or the nested tree walk. */
+export function applyTreeContextPass(host: TreeSyncHost): void {
+  if (host.window) {
+    host.window.configureMounted();
+    return;
+  }
+  applyTreeHierarchyContext({
+    roots: host.nodeElements(),
+    hasAuthoredItems: host.hasAuthoredItems,
+    declaredRootCount: host.declaredRootCount,
+    declaredChildCount: host.readDeclaredChildCount,
+    nodeWalkLimit: host.nodeWalkLimit,
+    activeId: host.activeId,
+    readActiveId: host.readActiveId,
+    selection: host.selection,
+    dataExpansion: host.dataExpansion,
+    expandIcon: host.iconSource('expand-icon'),
+    collapseIcon: host.iconSource('collapse-icon'),
+    pointerReorderable: host.pointerReorderable,
+    largeTree: host.isLargeTree,
+    eagerIconBudget: host.eagerIconBudget,
+    syncOwner: host.requestContextSync,
+    focusOwner: host.onItemFocus,
+    onActiveMatch: (node) => host.setActiveNode(node),
+  });
+}
+
+/** By-id reconciliation of top-level data items in the nested (non-windowed) form. */
+export function syncTreeDataNodes(host: TreeSyncHost): void {
+  const expandIcon = host.iconSource('expand-icon');
+  const collapseIcon = host.iconSource('collapse-icon');
+  const existingById = new Map<string, LyraTreeItem[]>();
+  for (const node of host.nodeElements()) {
+    if (!node.item) continue;
+    const matches = existingById.get(node.item.id) ?? [];
+    matches.push(node);
+    existingById.set(node.item.id, matches);
+  }
+  let previousSibling: LyraTreeItem | null = null;
+  for (let index = 0; index < host.data.length; index++) {
+    const item = host.data[index]!;
+    const matches = existingById.get(item.id);
+    let node = matches?.shift();
+    if (!node) {
+      node = host.element.ownerDocument.createElement(tag('tree-item')) as LyraTreeItem;
+      host.generatedNodes.add(node);
+    }
+    node.item = item;
+    configureTreeRootItem(host, node, index, host.declaredRootCount, expandIcon, collapseIcon, true);
+    const targetPosition: Element | null = previousSibling
+      ? previousSibling.nextElementSibling
+      : host.element.firstElementChild;
+    if (targetPosition !== node) host.element.insertBefore(node, targetPosition);
+    previousSibling = node;
+  }
+  for (const nodes of existingById.values()) for (const node of nodes) node.remove();
+}
+
+/** Switches between nested and windowed forms based on node count, authored children, and flags. */
+export function syncTreeWindowMode(host: TreeSyncHost): void {
+  const wanted = !host.hasAuthoredItems && !host.withoutWindowing && !host.windowUnavailable &&
+    host.dataExpansion.size > TREE_WINDOW_THRESHOLD && Boolean(host.element.ownerDocument?.defaultView);
+  if (wanted) {
+    host.requestSourceRuntime(
+      () => host.window !== undefined,
+      () => { host.windowUnavailable = true; },
+    );
+  }
+  if (wanted === Boolean(host.window)) return;
+  host.dataSyncPending = true;
+  host.selectionSyncPending = true;
+  host.cancelReordersForModeSwitch();
+  if (wanted) {
+    host.owedMotions = interruptMotions(
+      host.allNodeElements(),
+      (name, item) => host.emitWindowRow(name, item),
+      () => host.element.isConnected && host.window,
+    );
+    host.window = new TreeWindow(host.element, {
+      expansion: host.dataExpansion,
+      declaredChildCount: host.readDeclaredChildCount,
+      activeId: host.readActiveId,
+      created: (element) => host.generatedNodes.add(element),
+      onExclusion: host.onWindowExclusion,
+      context: () => ({
+        activeNodeId: host.readActiveId,
+        selection: host.selection,
+        dataExpansion: host.dataExpansion,
+        expandIcon: host.iconSource('expand-icon'),
+        collapseIcon: host.iconSource('collapse-icon'),
+        pointerReorderable: host.pointerReorderable,
+        syncOwner: host.requestContextSync,
+        focusOwner: host.onItemFocus,
+      }),
+    });
+  } else {
+    const keepRoots = !host.hasAuthoredItems;
+    const retainedRootIds = keepRoots ? new Set(host.data.map((item) => item.id)) : undefined;
+    host.carriedSelection = host.window!.clear(keepRoots, retainedRootIds);
+    host.window = undefined;
+  }
+  host.activeNode = undefined;
+}
+
+/** Re-derives the roving target from the live DOM and queues focus repair for platform exclusions. */
+export function resolveTreeActiveFromDom(host: TreeSyncHost): void {
+  const exclusionMutation = host.exclusionMutationPending;
+  const reconnected = host.rovingResolvePending;
+  host.exclusionMutationPending = false;
+  host.rovingResolvePending = false;
+  const visible = host.visibleNodes();
+  const current = host.window
+    ? host.window.getNavigable(host.activeId)
+    : visible.find((node) => node.nodeId === host.activeId);
+  const displaced = current ? null : host.activeId;
+  host.setActive(current ?? visible[0]);
+  // Detachment drops the remembered roving element, so a reconnect clears any stale stop itself.
+  if (reconnected && !host.window) {
+    for (const node of host.allNodeElements()) {
+      if (node !== host.activeNode && node.tabIndex === 0) node.tabIndex = -1;
+    }
+  }
+  if (current) return;
+  if (!exclusionMutation || host.activeId == null) return;
+  if (displaced == null || displaced !== host.lastFocusedNodeId) return;
+  const ownerDocument = host.element.ownerDocument;
+  const active = deepActiveElementIn(ownerDocument);
+  const strandedOnDisplaced =
+    active?.nodeType === 1 &&
+    active.localName === tag('tree-item') &&
+    (active as LyraTreeItem).nodeId === displaced &&
+    composedContains(host.element, active);
+  if (active !== null && active !== ownerDocument.body && !strandedOnDisplaced) return;
+  host.pendingFocusId = host.activeId;
+}
+
+/** Replaces an unreachable data-tree roving target with the first navigable row. */
+export function repairTreeExcludedActiveNode(host: TreeSyncHost): void {
+  if (host.hasAuthoredItems) return;
+  if (host.window) {
+    if (!host.window.getNavigable(host.activeId)) host.setActive(host.window.navigable[0]);
+    host.window.syncTabStop();
+    return;
+  }
+  if (isActiveTreeNodeReachable(host.element, host.activeNode, host.activeId, (node) => host.isNavigable(node))) return;
+  const visible = host.visibleNodeElements();
+  if (visible.some((node) => node.nodeId === host.activeId)) return;
+  host.setActiveNode(visible[0]);
+}
+
+/** Restores DOM focus displaced by data refresh, exclusion mutation, or bulk collapse. */
+export function restoreTreePendingFocus(host: TreeSyncHost): void {
+  if (host.pendingFocusId == null) return;
+  const id = host.pendingFocusId;
+  host.pendingFocusId = null;
+  if (host.window) {
+    const target = host.window.getNavigable(id) ?? host.window.getNavigable(host.activeId);
+    if (target instanceof TreeWindowRow) void host.window.focus(target);
+    return;
+  }
+  const visible = host.visibleNodes();
+  const target = visible.find((n) => n.nodeId === id) ?? visible.find((n) => n.nodeId === host.activeId);
+  if (target instanceof TreeWindowRow) void host.window!.focus(target);
+  else target?.focus();
+}

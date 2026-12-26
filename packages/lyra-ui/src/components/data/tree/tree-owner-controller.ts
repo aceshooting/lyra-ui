@@ -254,6 +254,9 @@ export const TREE_ITEM_OWN_UPDATE_COMPLETE = Symbol('lr-tree-item-own-update-com
 /** Drops the rendered content of a row the window left; its next connection renders it again. @internal */
 export const TREE_ITEM_RELEASE = Symbol('lr-tree-item-release');
 
+/** Synchronizes a windowed row's internal expanded state without emitting or calling `syncOwner`. @internal */
+export const TREE_ITEM_SYNC_EXPANDED = Symbol('lr-tree-item-sync-expanded');
+
 /** Computed animation properties sampled during a batched bulk motion read phase. @internal */
 export interface TreeBulkMotionStyle {
   readonly duration: number;

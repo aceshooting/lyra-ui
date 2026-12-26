@@ -1,6 +1,7 @@
 import { fixture, expect, html } from '@open-wc/testing';
 import '../../lr-table.js';
 import type { LyraTable } from '../../lr-table.js';
+import { TableRowSlots } from './table-view.js';
 import { installTableTestHooks } from '../../../../test/table.js';
 installTableTestHooks();
 
@@ -117,4 +118,70 @@ it('does not carry expansion or selection over to the row that takes the element
   await el.updateComplete;
   expect(rows(el).findIndex((row) => row.getAttribute('aria-selected') === 'true')).to.equal(1);
   expect(el.shadowRoot!.textContent).to.include('Detail r0');
+});
+
+it('buckets reusable slots by expanded state so expanded rows do not hand off to collapsed rows', async () => {
+  const el = await table({ expandedRowKeys: ['r0'] });
+  const before = rows(el);
+  expect(await secondPage(el)).to.deep.equal([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  expect(rows(el).includes(before[0]!)).to.equal(false);
+
+  // When an entering row is also expanded, the expanded slot matches its bucket and can be reused.
+  el.page = 1;
+  el.expandedRowKeys = ['r0', 'r10'];
+  await el.updateComplete;
+  const page1 = rows(el);
+  expect(await secondPage(el)).to.deep.equal(all);
+  expect(rows(el)[0]).to.equal(page1[0]);
+});
+
+it('never hands over a row whose cell was scrolled or currently holds focus', async () => {
+  const el = await table({}, (row) => html`
+    <div class="scroller" style="height: 24px; overflow: auto">
+      <div style="height: 120px"><b>${row.name}</b></div>
+    </div>
+    <button type="button">Act ${row.id}</button>
+  `);
+  const scroller = rows(el)[2]!.querySelector<HTMLElement>('.scroller')!;
+  scroller.scrollTop = 40;
+  scroller.dispatchEvent(new Event('scroll'));
+
+  const button = rows(el)[5]!.querySelector<HTMLButtonElement>('button')!;
+  button.focus();
+  expect(el.shadowRoot!.activeElement).to.equal(button);
+
+  // Also verify live-focus protection even when no focusin event was captured before the transition.
+  const freshSlots = new TableRowSlots(el);
+  const page1Entries = data.slice(0, 10).map((row, index) => ({ row, index, key: row.id, token: `string:${row.id}` }));
+  const page2Entries = data.slice(10, 20).map((row, index) => ({ row, index, key: row.id, token: `string:${row.id}` }));
+  const initialSlots = freshSlots.assign(page1Entries, new Set(), new Set(), () => true);
+  const focusedSlotId = initialSlots.get('r5');
+  const nextSlots = freshSlots.assign(page2Entries, new Set(), new Set(), () => true);
+  expect([...nextSlots.values()]).to.not.include(focusedSlotId);
+
+  const reused = await secondPage(el);
+  expect(reused).to.not.include(2);
+  expect(reused).to.not.include(5);
+  expect(rows(el)[2]!.querySelector<HTMLElement>('.scroller')!.scrollTop).to.equal(0);
+});
+
+it('skips row-slot reuse checks while rendering skeleton or error branches', async () => {
+  const el = await table();
+  let queries = 0;
+  const orig = el.shadowRoot!.querySelectorAll.bind(el.shadowRoot!);
+  el.shadowRoot!.querySelectorAll = ((selector: string) => {
+    if (selector.includes('tbody *')) queries += 1;
+    return orig(selector);
+  }) as typeof el.shadowRoot.querySelectorAll;
+
+  el.loadingAppearance = 'skeleton';
+  el.loading = true;
+  await el.updateComplete;
+  el.loading = false;
+  el.error = true;
+  await el.updateComplete;
+  el.error = false;
+  el.page = 2;
+  await el.updateComplete;
+  expect(queries, 'never allocates querySelectorAll over tbody *').to.equal(0);
 });

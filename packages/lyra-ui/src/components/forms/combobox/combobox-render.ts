@@ -3,12 +3,18 @@ import { live } from 'lit/directives/live.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { renderDataState } from '../../../internal/data-state-renderer.js';
-import { renderFormControlHintError, type FormControlSupportingState } from '../../../internal/form-control-template.js';
+import {
+  formControlSupportingState,
+  renderFormControlHintError,
+  type FormControlSupportingState,
+} from '../../../internal/form-control-template.js';
 import { chevronIcon, closeIcon, spinnerIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
 import type { LyraElement } from '../../../internal/lyra-element.js';
 import type { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
+import { resolveComboboxStatusText } from './combobox-keyboard.js';
+import type { ComboboxLifecycleController } from './combobox-lifecycle.js';
 import type { ComboboxListbox } from './combobox-listbox.js';
 import type { ComboboxOptionCatalog } from './combobox-option-catalog.js';
 import { renderComboboxRows, renderComboboxTag } from './combobox-options-template.js';
@@ -265,4 +271,142 @@ export function renderComboboxTemplate(p: ComboboxRenderParams): TemplateResult 
       @lr-option-change=${catalog.onOptionChange}
       hidden
     ></slot>`;
+}
+
+export interface ComboboxRenderHost extends LyraElement {
+  readonly label: string;
+  readonly hint: string;
+  readonly helpText: string;
+  readonly errorText: string;
+  readonly placeholder: string;
+  readonly open: boolean;
+  readonly multiple: boolean;
+  readonly required: boolean;
+  readonly readonly: boolean;
+  readonly effectiveDisabled: boolean;
+  readonly clearable: boolean;
+  readonly withClear: boolean;
+  readonly withLabel: boolean;
+  readonly withHint: boolean;
+  readonly withoutExpandIcon: boolean;
+  readonly autocomplete: string;
+  readonly inputMode: string;
+  readonly enterKeyHint: string;
+  readonly spellcheck: boolean;
+  readonly autocapitalize: string;
+  readonly autocorrect: boolean;
+  readonly maxOptionsVisible: number;
+  readonly emptyText?: string;
+  readonly loadingText?: string;
+  readonly overflowText?: string;
+}
+
+/** Derives per-render combobox presentation state and renders the full shadow template. */
+export function buildAndRenderCombobox(
+  host: ComboboxRenderHost,
+  ctrl: ComboboxLifecycleController,
+): TemplateResult {
+  const { catalog, validity, slotPresence, state } = ctrl;
+  const { rows, overflow } = state.listboxRendered ? ctrl.renderedRows : { rows: [], overflow: 0 };
+  ctrl.clickRows = rows;
+  const navigable = catalog.navigableRows(rows);
+  const active = navigable[state.activeIndex];
+  const activeId = active ? `${ctrl.listId}-opt-${rows.indexOf(active)}` : '';
+  const shownTags = host.multiple ? catalog.selected.slice(0, host.maxOptionsVisible) : [];
+  const extraTagCount = host.multiple ? catalog.selected.length - shownTags.length : 0;
+  const hasValue = catalog.selected.length > 0;
+  const singleValueUnknown =
+    !host.multiple &&
+    !host.open &&
+    !ctrl.explicitInputValue &&
+    hasValue &&
+    catalog.isUnknownValue(catalog.selected[0]!);
+  const hasVisibleQuery = state.query !== '' && (host.open || host.multiple);
+  const supporting = formControlSupportingState({
+    presence: slotPresence,
+    idPrefix: 'combobox',
+    hint: host.hint,
+    errorText: host.errorText,
+    withHint: host.withHint,
+    helpText: host.helpText,
+  });
+  const hasLabel = host.withLabel || slotPresence.has('label') || (host.label ?? '').length > 0;
+  const describedBy = (validity.localDescriptionIds = [
+    host.multiple && hasValue ? 'combobox-value' : '',
+    supporting.describedBy,
+  ]
+    .filter(Boolean)
+    .join(' '));
+  const invalid =
+    supporting.hasError ||
+    (!validity.barredFromValidation && state.touched && !state.internals.validity.valid);
+  const pending = ctrl.pending;
+  const sourceErrorShown = ctrl.sourceErrorShown;
+  const showLoadingRow = pending && rows.length === 0;
+  validity.loadingRowShown = state.listboxRendered && host.open && showLoadingRow;
+
+  return renderComboboxTemplate({
+    host,
+    catalog,
+    listbox: ctrl.listbox,
+    slotPresence,
+    listId: ctrl.listId,
+    inputId: ctrl.inputId,
+    label: host.label,
+    hint: host.hint,
+    helpText: host.helpText,
+    errorText: host.errorText,
+    placeholder: host.placeholder,
+    open: host.open,
+    multiple: host.multiple,
+    required: host.required,
+    readonly: host.readonly,
+    effectiveDisabled: host.effectiveDisabled,
+    clearable: host.clearable,
+    withClear: host.withClear,
+    withoutExpandIcon: host.withoutExpandIcon,
+    autocomplete: host.autocomplete,
+    inputMode: host.inputMode,
+    enterKeyHint: host.enterKeyHint,
+    spellcheck: host.spellcheck,
+    autocapitalize: host.autocapitalize,
+    autocorrect: host.autocorrect,
+    effectiveLocale: state.effectiveLocale,
+    query: state.query,
+    displayValue: ctrl.displayValue,
+    hasLabel,
+    hasValue,
+    hasVisibleQuery,
+    singleValueUnknown,
+    shownTags,
+    extraTagCount,
+    describedBy,
+    invalid,
+    pending,
+    sourceErrorShown,
+    hidesStaleSourceResults: ctrl.hidesStaleSourceResults,
+    showLoadingRow,
+    loadingRowShown: validity.loadingRowShown,
+    listboxHidden: state.listboxHidden,
+    listboxPositioned: state.listboxPositioned,
+    listboxRendered: state.listboxRendered,
+    rows,
+    overflow,
+    activeId,
+    rowHtml: state.rowHtml,
+    rowHtmlUnavailable: state.rowHtmlUnavailable,
+    emptyText: host.emptyText,
+    loadingText: host.loadingText,
+    overflowText: host.overflowText,
+    supporting,
+    localize: state.localize,
+    statusText: (key, override, values) => resolveComboboxStatusText(state.localize, key, override, values),
+    onRemoveValueAt: ctrl.removeValueAt,
+    onClear: () => ctrl.selectionActions.clear(),
+    onInput: ctrl.onInput,
+    onKeyDown: ctrl.onKeyDown,
+    onInputBlur: ctrl.onInputBlur,
+    onListboxClick: ctrl.onListboxClick,
+    emitRetryRequest: (detail, init) => state.emitEvent('lr-retry-request', detail, init) as CustomEvent<null>,
+  });
 }

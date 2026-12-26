@@ -11,6 +11,7 @@ import {
   configureTreeItemOwner,
   setTreeItemSelection,
   TREE_ITEM_RELEASE,
+  TREE_ITEM_SYNC_EXPANDED,
   type TreeItemOwnerContextInput,
 } from './tree-owner-controller.js';
 import type { TreeNodeLike, TreeSiblings } from './tree-operations.js';
@@ -37,6 +38,8 @@ export class TreeWindowRow implements TreeNodeLike<TreeWindowRow> {
   path = '';
   /** Position in the displayed list, or -1 below a closed or hidden row. */
   index = -1;
+  /** Whether every ancestor of this row is expanded (including rows with `hidden`). */
+  disclosed = false;
   navigable = false;
   /** Exclusion inherited from an ancestor row, which no longer contains this one in the DOM. */
   inheritedInert = false;
@@ -89,6 +92,7 @@ export interface TreeWindowDeps {
     'activeId' | 'ancestry' | 'depth' | 'setSize' | 'posInSet' | 'ownsSelection' | 'dataPath' | 'expansionVisible' | 'childRows'>;
   readonly activeId: () => string | null;
   readonly created: (element: LyraTreeItem) => void;
+  readonly onExclusion?: () => void;
 }
 
 function exclusionOf(element: Element | undefined): { inert: boolean; hidden: boolean; ariaHidden: boolean } | undefined {
@@ -110,12 +114,16 @@ export class TreeWindow {
   private byId = new Map<string, TreeWindowRow>();
   private readonly byElement = new WeakMap<Element, TreeWindowRow>();
   private displayed: readonly TreeWindowRow[] = [];
+  private disclosed: readonly TreeWindowRow[] = [];
+  private navigableRows: readonly TreeWindowRow[] = [];
+  private navigableIndexById = new Map<string, number>();
   /** The rows the list was last given; it can render once more before a newer array reaches it. */
   private listed: readonly TreeWindowRow[] = [];
   private dirty = true;
   private readonly mounted = new Set<TreeWindowRow>();
   private list?: LyraVirtualList<TreeWindowRow>;
   private scrollers?: ResizeObserver;
+  private readonly observedScrollers = new Set<Element>();
   private jump = 0;
   /** The scroll-then-focus step in progress, awaited by the tree's `updateComplete`. */
   pendingFocus?: Promise<unknown>;
@@ -137,39 +145,111 @@ export class TreeWindow {
   get allRows(): Iterable<TreeWindowRow> { return this.byId.values(); }
   invalidate(): void { this.dirty = true; }
 
-  /** The disclosed rows, top to bottom; a new array whenever the disclosure changed. */
-  get rows(): readonly TreeWindowRow[] {
-    if (!this.dirty) return this.displayed;
+  private ensureRows(): void {
+    if (!this.dirty) return;
     this.dirty = false;
-    for (const row of this.displayed) row.index = -1;
-    const rows: TreeWindowRow[] = [];
-    const stack: Array<{ row: TreeWindowRow; reachable: boolean }> = [];
-    const push = (children: readonly TreeWindowRow[], reachable: boolean, inert: boolean, ariaHidden: boolean): void => {
+    for (const row of this.disclosed) {
+      row.index = -1;
+      row.disclosed = false;
+      row.navigable = false;
+    }
+    const displayed: TreeWindowRow[] = [];
+    const disclosed: TreeWindowRow[] = [];
+    const navigableRows: TreeWindowRow[] = [];
+    const navigableIndexById = new Map<string, number>();
+    const stack: Array<{ row: TreeWindowRow; reachable: boolean; hiddenAncestor: boolean }> = [];
+    const push = (
+      children: readonly TreeWindowRow[],
+      reachable: boolean,
+      inert: boolean,
+      ariaHidden: boolean,
+      hiddenAncestor: boolean,
+    ): void => {
       for (let index = children.length - 1; index >= 0; index--) {
         const row = children[index]!;
         row.inheritedInert = inert;
         row.inheritedAriaHidden = ariaHidden;
-        stack.push({ row, reachable });
+        stack.push({ row, reachable, hiddenAncestor });
       }
     };
-    push(this.roots, true, false, false);
+    push(this.roots, true, false, false, false);
     for (let entry = stack.pop(); entry; entry = stack.pop()) {
       const { row } = entry;
+      row.disclosed = true;
+      disclosed.push(row);
       const own = exclusionOf(row.element);
-      row.navigable = entry.reachable && !row.isDisabled && !own;
-      if (own?.hidden) { row.navigable = false; continue; }
-      row.index = rows.length;
-      rows.push(row);
+      const hidden = entry.hiddenAncestor || Boolean(own?.hidden);
+      row.navigable = !hidden && entry.reachable && !row.isDisabled && !own;
+      if (!hidden) {
+        row.index = displayed.length;
+        displayed.push(row);
+        if (row.navigable) {
+          navigableIndexById.set(row.nodeId, navigableRows.length);
+          navigableRows.push(row);
+        }
+      } else {
+        row.index = -1;
+      }
       const children = row.childItems();
       if (children.length > 0) {
-        push(children, row.navigable, row.inheritedInert || Boolean(own?.inert), row.inheritedAriaHidden || Boolean(own?.ariaHidden));
+        push(
+          children,
+          row.navigable,
+          row.inheritedInert || Boolean(own?.inert),
+          row.inheritedAriaHidden || Boolean(own?.ariaHidden),
+          hidden,
+        );
       }
     }
-    this.displayed = rows;
-    return rows;
+    this.displayed = displayed;
+    this.disclosed = disclosed;
+    this.navigableRows = navigableRows;
+    this.navigableIndexById = navigableIndexById;
   }
 
-  get navigable(): TreeWindowRow[] { return this.rows.filter((row) => row.navigable); }
+  /** The displayed non-hidden rows, top to bottom; a new array whenever disclosure changes. */
+  get rows(): readonly TreeWindowRow[] {
+    this.ensureRows();
+    return this.displayed;
+  }
+
+  /** Every disclosed row in document order, including `hidden` rows for selection parity. */
+  get disclosedRows(): readonly TreeWindowRow[] {
+    this.ensureRows();
+    return this.disclosed;
+  }
+
+  /** Disclosed rows first, then rows below collapsed branches, for single/leaf selection normalization. */
+  *selectionOrderRows(): Iterable<TreeWindowRow> {
+    this.ensureRows();
+    yield* this.disclosed;
+    for (const row of this.byId.values()) {
+      if (!row.disclosed) yield row;
+    }
+  }
+
+  get navigable(): readonly TreeWindowRow[] {
+    this.ensureRows();
+    return this.navigableRows;
+  }
+
+  navigableIndexOf(id: string | null): number {
+    if (id === null) return -1;
+    this.ensureRows();
+    return this.navigableIndexById.get(id) ?? -1;
+  }
+
+  getNavigable(id: string | null): TreeWindowRow | undefined {
+    if (id === null) return undefined;
+    this.ensureRows();
+    const row = this.byId.get(id);
+    return row?.navigable ? row : undefined;
+  }
+
+  isDisclosed(row: TreeWindowRow): boolean {
+    this.ensureRows();
+    return row.disclosed;
+  }
 
   /** Installs `data`, keeping the row and the element of every id that is still present. `carried`
    *  and `nested` hold the selection and the top-level items of a tree that rendered nested rows
@@ -227,7 +307,10 @@ export class TreeWindow {
     for (const [element, item] of refreshed) element.item = item;
     for (const [element] of refreshed) {
       const row = this.byElement.get(element);
-      if (row) row.appliedSelected = element.selected;
+      if (row) {
+        row.appliedSelected = element.selected;
+        element[TREE_ITEM_SYNC_EXPANDED](row.expanded);
+      }
     }
   }
 
@@ -257,7 +340,7 @@ export class TreeWindow {
     element.item = row.item;
     row.element = element;
     // Before the context, so that restoring the state is not reported as a change of it.
-    element.expanded = row.expanded;
+    element[TREE_ITEM_SYNC_EXPANDED](row.expanded);
     this.configure(row, element);
     row.setSelection(selected, indeterminate);
     return element;
@@ -288,9 +371,9 @@ export class TreeWindow {
   }
 
   /** A row that must stay in the document although the window left it: its pending request and its
-   *  `hidden` attribute are only observed there. It has no slot, so it renders no box. */
+   *  exclusion attributes (`hidden`, `inert`, `aria-hidden`) are only observed there. */
   private retained(row: TreeWindowRow): boolean {
-    return Boolean(row.element?.loading || row.element?.hasAttribute('hidden'));
+    return Boolean(row.element?.loading || exclusionOf(row.element));
   }
 
   private slotName(row: TreeWindowRow): string { return `${tag('tree')}-row-${row.nodeId}`; }
@@ -315,7 +398,10 @@ export class TreeWindow {
     for (const row of this.mounted) {
       if (wanted.has(row)) continue;
       this.findText.setMounted(row.nodeId, false);
-      if (this.retained(row)) continue;
+      if (this.retained(row)) {
+        if (slotted && row.element) row.element.slot = this.slotName(row);
+        continue;
+      }
       this.mounted.delete(row);
       row.element!.remove();
       row.element![TREE_ITEM_RELEASE]();
@@ -329,10 +415,13 @@ export class TreeWindow {
       else element.removeAttribute('slot');
       if (element.parentNode !== this.host) {
         this.configure(row, element);
-        element.expanded = row.expanded;
+        element[TREE_ITEM_SYNC_EXPANDED](row.expanded);
         this.host.insertBefore(element, before);
         element.requestUpdate();
-        if (exclusionOf(element)) this.dirty = true;
+        if (exclusionOf(element)) {
+          this.dirty = true;
+          this.deps.onExclusion?.();
+        }
       } else if (before && !element.loading && !element.matches(':focus-within') &&
         element.compareDocumentPosition(before) & 2 /* preceding: refreshed data moved the row */) {
         this.host.insertBefore(element, before);
@@ -348,8 +437,11 @@ export class TreeWindow {
   attach(row: TreeWindowRow): LyraTreeItem {
     const element = this.elementFor(row);
     if (element.parentNode !== this.host) {
+      this.configure(row, element);
+      element[TREE_ITEM_SYNC_EXPANDED](row.expanded);
       element.slot = this.slotName(row);
       this.host.append(element);
+      element.requestUpdate();
       this.mounted.add(row);
     }
     return element;
@@ -373,15 +465,20 @@ export class TreeWindow {
   /** Focuses `row`, first scrolling it into the window when it is not mounted. */
   focus(row: TreeWindowRow): Promise<boolean> {
     const jump = ++this.jump;
-    if (this.isMounted(row) && row.element!.hasUpdated) {
+    this.ensureRows();
+    if (this.byId.get(row.nodeId) !== row || !row.navigable) return Promise.resolve(false);
+    if (this.isMounted(row) && row.element!.hasUpdated && !row.element!.isUpdatePending) {
       row.element!.focus();
       return Promise.resolve(true);
     }
     const doc = this.host.ownerDocument;
     const origin = deepActiveElementIn(doc);
-    const task = this.bringIntoWindow(row, jump).then((ready) => {
+    const task = this.bringIntoWindow(row, jump, doc).then((ready) => {
+      if (!ready || !this.host.isConnected || this.host.ownerDocument !== doc) return false;
+      this.ensureRows();
+      if (this.byId.get(row.nodeId) !== row || !this.isMounted(row) || !row.navigable) return false;
       const active = deepActiveElementIn(doc);
-      if (!ready || (active !== origin && active !== null && active !== doc.body)) return false;
+      if (active !== origin && active !== null && active !== doc.body) return false;
       row.element!.tabIndex = 0;
       row.element!.focus();
       return true;
@@ -390,15 +487,25 @@ export class TreeWindow {
     return task.finally(() => { if (this.pendingFocus === task) this.pendingFocus = undefined; });
   }
 
-  private async bringIntoWindow(row: TreeWindowRow, jump: number): Promise<boolean> {
+  private async bringIntoWindow(row: TreeWindowRow, jump: number, doc: Document): Promise<boolean> {
     for (let attempt = 0; attempt < FOCUS_ATTEMPTS; attempt++) {
       await this.list?.updateComplete;
-      if (jump !== this.jump || !this.host.isConnected || this.byId.get(row.nodeId) !== row) return false;
+      if (jump !== this.jump || !this.host.isConnected || this.host.ownerDocument !== doc || this.byId.get(row.nodeId) !== row) {
+        return false;
+      }
       if (this.isMounted(row)) {
         await row.element!.updateComplete;
-        return jump === this.jump && this.isMounted(row);
+        this.ensureRows();
+        return jump === this.jump &&
+          this.host.isConnected &&
+          this.host.ownerDocument === doc &&
+          this.byId.get(row.nodeId) === row &&
+          this.isMounted(row) &&
+          !row.element!.isUpdatePending &&
+          row.navigable;
       }
-      if (row.index < 0 && !this.dirty) return false;
+      this.ensureRows();
+      if (row.index < 0 || !row.navigable) return false;
       if (this.list && this.listed[row.index] === row) this.list.scrollToIndex(row.index, { align: 'auto', behavior: 'instant' });
       await this.nextFrame();
     }
@@ -470,18 +577,34 @@ export class TreeWindow {
     if (!list?.isConnected || !view) return;
     const doc = this.host.ownerDocument;
     let scroller: Element | Window = view;
-    const observed: Element[] = [list];
+    const observed = new Set<Element>([list]);
     for (let element = composedParentElement(list); element; element = composedParentElement(element)) {
       if (element === doc.body || element === doc.documentElement) break;
       const overflow = view.getComputedStyle(element).overflowY;
-      if (overflow === 'visible' || overflow === 'clip') continue;
-      observed.push(element);
+      if (overflow !== 'auto' && overflow !== 'scroll' && overflow !== 'overlay') continue;
+      observed.add(element);
       // An overflow box that grows with its content never scrolls; an ancestor of it does.
       if (element.scrollHeight - element.clientHeight > 1) { scroller = element; break; }
     }
     list.scrollElement = scroller;
-    if (!this.scrollers && view.ResizeObserver) this.scrollers = new view.ResizeObserver(() => this.followScroller());
-    for (const element of observed) this.scrollers?.observe(element);
+    if (this.scrollers) {
+      for (const prev of this.observedScrollers) {
+        if (!observed.has(prev)) {
+          this.scrollers.unobserve(prev);
+          this.observedScrollers.delete(prev);
+        }
+      }
+    } else if (view.ResizeObserver) {
+      this.scrollers = new view.ResizeObserver(() => this.followScroller());
+    }
+    if (this.scrollers) {
+      for (const element of observed) {
+        if (!this.observedScrollers.has(element)) {
+          this.scrollers.observe(element);
+          this.observedScrollers.add(element);
+        }
+      }
+    }
   };
 
   get scrollElement(): Element | undefined {
@@ -493,19 +616,26 @@ export class TreeWindow {
     this.jump++;
     this.scrollers?.disconnect();
     this.scrollers = undefined;
+    this.observedScrollers.clear();
     this.findText.cancel();
   }
 
   /** Leaves the windowed form and hands back each row's selection. With `keepRoots`, existing
-   *  top-level items stay in the document for the nested form to continue with. */
-  clear(keepRoots: boolean): Map<string, { item: LyraTreeNodeData; selected: boolean }> {
+   *  top-level items that survive in `retainedRootIds` stay in the document for the nested form. */
+  clear(
+    keepRoots: boolean,
+    retainedRootIds?: ReadonlySet<string>,
+  ): Map<string, { item: LyraTreeNodeData; selected: boolean }> {
     const state = new Map<string, { item: LyraTreeNodeData; selected: boolean }>();
     for (const [id, row] of this.byId) {
       state.set(id, { item: row.item, selected: row.selected });
       const { element } = row;
       if (!element) continue;
-      if (!keepRoots || row.parent) { element.remove(); continue; }
-      element.expanded = row.expanded;
+      if (!keepRoots || row.parent || (retainedRootIds && !retainedRootIds.has(id))) {
+        element.remove();
+        continue;
+      }
+      element[TREE_ITEM_SYNC_EXPANDED](row.expanded);
       element.removeAttribute('slot');
       if (element.parentNode !== this.host) {
         this.host.append(element);
@@ -517,7 +647,8 @@ export class TreeWindow {
     this.mounted.clear();
     this.byId = new Map();
     this.roots = [];
-    this.displayed = this.listed = [];
+    this.displayed = this.disclosed = this.navigableRows = this.listed = [];
+    this.navigableIndexById.clear();
     this.dirty = true;
     this.host.shadowRoot?.querySelector('[role="tree"]')?.removeAttribute('tabindex');
     return state;

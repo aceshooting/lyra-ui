@@ -17,6 +17,7 @@ import {
   arrayHasKey,
   boundedEntries,
   freezeSnapshot,
+  isCellAlignment,
   keysEqual,
   MAX_DATA_GRID_KEY_ENTRIES,
   normalizedGroupBy,
@@ -374,7 +375,7 @@ export interface GridCellPatchTarget<Row> {
   readonly model: DataGridProjection<Row>;
   readonly editingCell: DataGridCellAddress | null;
   readonly hasTruncatedSource: boolean;
-  readonly patchCellText: (rowPosition: number, columnId: string, text: string, title?: string) => boolean;
+  readonly patchCellText: (rowPosition: number, columnId: string, text: string, title?: string, align?: string) => boolean;
   readonly recordRowPatch: (key: DataGridKey, nextRow: Row) => void;
   readonly applyFullDataPatch: (updatedRows: ReadonlyMap<DataGridKey, Row>) => void;
   readonly requestRender: () => void;
@@ -457,14 +458,21 @@ export function applyCellPatches<Row>(
     const nextRow = updatedRows.get(rowKey)!;
     const rawValue = columnValue(column, nextRow);
     const formatted = callerFormatted(column.formatter, [rawValue, nextRow], () => safeText(rawValue));
-    if (typeof formatted !== 'string' || column.cellAlign) {
+    if (typeof formatted !== 'string') {
       needsRender = true;
       continue;
     }
     const title = column.cellTitle
       ? (callerFormattedOptionalText(column.cellTitle, [nextRow], () => undefined) ?? '')
       : undefined;
-    target.patchCellText(position, colId, formatted, title);
+    let align: string | undefined;
+    if (column.cellAlign) {
+      const own = callerFormatted(column.cellAlign, [nextRow], () => undefined);
+      align = isCellAlignment(own) ? own : column.align ?? 'start';
+    }
+    if (!target.patchCellText(position, colId, formatted, title, align) && column.cellAlign) {
+      needsRender = true;
+    }
   }
   if (needsRender) target.requestRender();
   return appliedCells.length;

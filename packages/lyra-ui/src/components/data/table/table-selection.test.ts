@@ -1084,3 +1084,34 @@ it('retains the newest keys under a multiple selection cap across pages and bulk
   el.selectedRowKeys = new Set(['a', 'b', 'off-page']);
   expect([...el.selectedRowKeys]).to.deep.equal(['a', 'b', 'off-page']);
 });
+
+it('re-admits the same key array when maxRows or maxSelected is raised before reassignment', async () => {
+  const el = await fixture<LyraTable<Row>>(html`<lr-table .columns=${columns} .rows=${rows}
+    .rowKey=${(row: Row) => row.id} selection-mode="multiple" expansion-mode="multiple"
+    .expandedContent=${(row: Row) => row.name}></lr-table>`);
+
+  const selectedKeys = ['a', 'b', 'c'];
+  el.maxSelected = 1;
+  el.selectedRowKeys = selectedKeys;
+  expect([...el.selectedRowKeys]).to.deep.equal(['c']);
+  el.maxSelected = 3;
+  el.selectedRowKeys = selectedKeys;
+  expect([...el.selectedRowKeys]).to.deep.equal(['a', 'b', 'c']);
+
+  const expandedKeys = ['a', 'b', 'c'];
+  el.maxRows = 1;
+  el.expandedRowKeys = expandedKeys;
+  expect([...el.expandedRowKeys]).to.deep.equal(['a']);
+  el.maxRows = 3;
+  el.expandedRowKeys = expandedKeys;
+  expect([...el.expandedRowKeys]).to.deep.equal(['a', 'b', 'c']);
+
+  const cappedSelected = ['a', 'b', 'c'];
+  el.maxSelected = undefined;
+  el.maxRows = 1;
+  el.selectedRowKeys = cappedSelected;
+  expect([...el.selectedRowKeys]).to.deep.equal(['a']);
+  el.maxRows = 3;
+  el.selectedRowKeys = cappedSelected;
+  expect([...el.selectedRowKeys]).to.deep.equal(['a', 'b', 'c']);
+});

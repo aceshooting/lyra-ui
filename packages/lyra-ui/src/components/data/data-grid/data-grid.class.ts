@@ -1427,7 +1427,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
         model: this.model,
         editingCell: this.editingCell,
         hasTruncatedSource: this.#dataSourceRows !== undefined,
-        patchCellText: (pos, id, text, title) => this.bodyView.patchCellText(pos, id, text, title),
+        patchCellText: (pos, id, text, title, align) => this.bodyView.patchCellText(pos, id, text, title, align),
         recordRowPatch: (key, nextRow) => { (this.#pendingRowPatches ??= new Map()).set(key, nextRow); },
         applyFullDataPatch: (updated) => {
           this.#materializeRowPatches();

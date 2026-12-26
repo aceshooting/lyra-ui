@@ -1038,11 +1038,11 @@ export class DataGridViewport<Row> {
     });
   }
 
-  /** Whether every row shares the uniform fixed row height with no detail panels or per-cell callbacks. */
+  /** Whether every row shares the uniform fixed row height with no detail panels or cell formatters. */
   get isFixedRowHeight(): boolean {
     if (this.host.rowDetail || this.measuredItemHeights.size > 0) return false;
     return this.model.memoize('isFixedRowHeight', [this.model.visibleColumns], () =>
-      !this.model.visibleColumns.some(({ column }) => column.formatter !== undefined || column.cellAlign !== undefined)
+      !this.model.visibleColumns.some(({ column }) => column.formatter !== undefined)
     );
   }
 

@@ -313,7 +313,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   private readonly view = new TableView<T>(
     this, () => this.effectiveLocale, () => this.normalizedPageSize, () => this.appliedPage,
   );
-  readonly #rowSlots = new TableRowSlots();
+  readonly #rowSlots = new TableRowSlots(this);
   readonly #navigation = new TableNavigation<T>(
     this as unknown as TableNavigation<T> extends never ? never : this & { readonly moreFocusTarget?: TableMoreFocusTarget<T, string | number> },
     this.view,
@@ -684,6 +684,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   private _selectedKeys = new Set<string | number>();
   private selectedKeysAssignment = 0;
+  private selectedKeysLimit = 0;
   /** Selected row keys, bounded to `maxRows`. Accepts any iterable and reads back as a frozen detached array. */
   @property({ attribute: false })
   get selectedRowKeys(): readonly K[] {
@@ -691,10 +692,13 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   }
   set selectedRowKeys(value: Iterable<K>) {
     const assignment = ++this.selectedKeysAssignment;
-    if (this.assignedSources.matches('selectedRowKeys', value, storedKeyList(this._selectedKeys))) return;
+    const current = storedKeyList(this._selectedKeys);
+    const limit = Math.min(this.maxRows, this.multipleSelectionLimit);
+    if (value === current || (limit === this.selectedKeysLimit && this.assignedSources.matches('selectedRowKeys', value, current))) return;
     const next = keySet(value ?? [], this.maxRows);
     if (assignment !== this.selectedKeysAssignment) return;
     this.assignedSources.record('selectedRowKeys', value);
+    this.selectedKeysLimit = limit;
     const previous = this._selectedKeys;
     this._selectedKeys = trimKeySetToLimit(next, this.multipleSelectionLimit);
     this.requestUpdate('selectedRowKeys', previous);
@@ -833,6 +837,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   private _expandedKeys = new Set<string | number>();
   private expandedKeysAssignment = 0;
+  private expandedKeysLimit = 0;
   /** Expanded row keys, bounded to `maxRows`. Accepts any iterable and reads back as a frozen detached array. */
   @property({ attribute: false })
   get expandedRowKeys(): readonly K[] {
@@ -840,10 +845,13 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   }
   set expandedRowKeys(value: Iterable<K>) {
     const assignment = ++this.expandedKeysAssignment;
-    if (this.assignedSources.matches('expandedRowKeys', value, storedKeyList(this._expandedKeys))) return;
-    const next = keySet(value ?? [], this.maxRows);
+    const current = storedKeyList(this._expandedKeys);
+    const limit = this.maxRows;
+    if (value === current || (limit === this.expandedKeysLimit && this.assignedSources.matches('expandedRowKeys', value, current))) return;
+    const next = keySet(value ?? [], limit);
     if (assignment !== this.expandedKeysAssignment) return;
     this.assignedSources.record('expandedRowKeys', value);
+    this.expandedKeysLimit = limit;
     const previous = this._expandedKeys;
     this._expandedKeys = next;
     this.requestUpdate('expandedRowKeys', previous);
@@ -968,13 +976,15 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   private syncLayoutGeometry(): void {
     if (this.#geometry.prioritiesStale) this.#geometry.resetPriorities();
+    const wasStacked = this.stacked;
+    this.syncAutoStack();
+    const priorityWrites: (() => void)[] = [];
+    if (!wasStacked || this.stacked) this.#geometry.measurePriorities(priorityWrites, this.stacked);
+    for (const apply of priorityWrites) apply();
     const writes: (() => void)[] = [];
     this.#geometry.syncAutoScrollMode(writes);
     this.#geometry.applyStickyOffsets(writes);
     this.resize.syncResizeHandleValues(writes);
-    const wasStacked = this.stacked;
-    this.syncAutoStack();
-    if (!wasStacked || this.stacked) this.#geometry.measurePriorities(writes, this.stacked);
     for (const apply of writes) apply();
   }
 
@@ -1525,7 +1535,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
             focusedRow,
             editingCell: this.editingCell,
             renderedEntries,
-            rowSlots: this.#rowSlots.assign(renderedEntries, this._selectedKeys, this.rowDomReusable),
+            rowSlots: skeletonLoading || (this.error && !refreshing)
+              ? this.#rowSlots.clear()
+              : this.#rowSlots.assign(renderedEntries, this._selectedKeys, this._expandedKeys, this.rowDomReusable),
             blockRefreshingRowEvent: this.blockRefreshingRowEvent,
             onTableClick: this.#navigation.onClick,
             onTableKeyDown: this.#navigation.onKeyDown,

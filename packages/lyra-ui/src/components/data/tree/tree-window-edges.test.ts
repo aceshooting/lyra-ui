@@ -1,7 +1,9 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-tree.js';
+import '../../lr-file-tree.js';
 import type { LyraTree, LyraTreeNodeData } from './tree.class.js';
+import type { LyraFileTree, FileTreeNode } from '../file-tree/file-tree.class.js';
 import type { LyraTreeItem } from '../../lr-tree-item.js';
 import type { LyraHierarchyQuery, LyraHierarchySource } from '../../../data-sources.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -162,5 +164,161 @@ describe('rows of a windowed tree', () => {
     await settled(tree);
     expect(windowed(tree)).to.equal(false);
     expect(find.childElementCount).to.equal(0);
+  });
+
+  it('syncs detached row expanded state on data refresh so revealNode and expandAll still open it', async () => {
+    const initial = folders(20, 49, { expanded: true });
+    const tree = await mount(initial);
+    const port = tree.parentElement!;
+    // Touch f0 while mounted, then scroll far away so f0 detaches.
+    expect(item(tree, 'f0')!.expanded).to.equal(true);
+    port.scrollTop = 20000;
+    await twoFrames();
+    await settled(tree);
+    expect(item(tree, 'f0')).to.equal(undefined);
+
+    // Refresh data closing f0 while detached.
+    tree.data = folders(20, 49, { expanded: false });
+    await settled(tree);
+
+    // revealNode must reopen f0 and focus f0-5 instead of seeing stale element.expanded === true.
+    expect(await tree.revealNode('f0-5')).to.equal(true);
+    await settled(tree);
+    expect(item(tree, 'f0-5')).to.not.equal(undefined);
+
+    // Scroll away again, refresh closed, and verify expandAll reopens f0.
+    port.scrollTop = 20000;
+    await twoFrames();
+    await settled(tree);
+    tree.data = folders(20, 49, { expanded: false });
+    await settled(tree);
+    await tree.expandAll();
+    await settled(tree);
+    expect(await tree.revealNode('f0-0')).to.equal(true);
+  });
+
+  it('normalizes selection and stops cleanly on data change during windowed expandAll', async () => {
+    const data = folders(20, 30).map((folder, index) => ({
+      ...folder,
+      children: folder.children!.map((leaf, leafIndex) => ({
+        ...leaf,
+        selected: (index === 0 || index === 15) && leafIndex === 0,
+      })),
+    }));
+    const single = await mount(data, { selection: 'single' });
+    await single.expandAll();
+    await settled(single);
+    expect(single.selectedItems.map((row) => row.nodeId)).to.deep.equal(['f0-0']);
+
+    const multi = await mount(data, { selection: 'multiple' });
+    await multi.expandAll();
+    await settled(multi);
+    expect(item(multi, 'f0')!.getAttribute('aria-checked')).to.equal('mixed');
+
+    const replaced = await mount(folders(20, 30));
+    let expands = 0;
+    replaced.addEventListener('lr-expand', () => {
+      expands += 1;
+      replaced.data = flat(2);
+    });
+    await replaced.expandAll();
+    expect(expands).to.equal(1);
+  });
+
+  it('ignores overflow-y: hidden ancestors and binds virtual list scroller to the real scrollport', async () => {
+    const port = await fixture<HTMLElement>(html`
+      <div class="scrollport" style="height: 300px; overflow: auto">
+        <div class="card" style="overflow: hidden; max-height: 20000px">
+          <lr-tree label="Rows" max-nodes="10000" .data=${folders(20, 49, { expanded: true })}></lr-tree>
+        </div>
+      </div>
+    `);
+    const tree = port.querySelector<LyraTree>('lr-tree')!;
+    await settled(tree);
+    const list = tree.shadowRoot!.querySelector('lr-virtual-list') as HTMLElement & { scrollElement?: Element | Window };
+    expect(list.scrollElement).to.equal(port);
+  });
+
+  it('retains inert/aria-hidden branches offscreen without slot leak and keeps hidden rows in selectedItems', async () => {
+    const data = folders(20, 49, { expanded: true }).map((folder, idx) =>
+      idx === 0 ? { ...folder, selected: true } : folder);
+    const tree = await mount(data, { selection: 'multiple' });
+    const port = tree.parentElement!;
+
+    // hidden selected row must remain in selectedItems.
+    const f0 = item(tree, 'f0')!;
+    f0.hidden = true;
+    await settled(tree);
+    expect(tree.selectedItems.some((row) => row.nodeId === 'f0')).to.equal(true);
+    f0.hidden = false;
+    await settled(tree);
+
+    // inert branch scrolled offscreen stays retained, keeps slot isolation, and un-excludes children when cleared.
+    f0.inert = true;
+    await settled(tree);
+    port.scrollTop = 20000;
+    await twoFrames();
+    await settled(tree);
+    expect(f0.parentNode).to.equal(tree);
+    expect(f0.slot).to.not.equal('');
+    expect(f0.assignedSlot).to.equal(null);
+
+    f0.inert = false;
+    await settled(tree);
+    port.scrollTop = 0;
+    await twoFrames();
+    await settled(tree);
+    const childSlot = item(tree, 'f0-0')!.assignedSlot;
+    expect(childSlot?.hasAttribute('inert')).to.equal(false);
+  });
+
+  it('clears stale collapsed selection in single mode when another row becomes selected via property', async () => {
+    const data = folders(20, 30).map((folder, index) =>
+      index === 0
+        ? { ...folder, expanded: false, children: folder.children!.map((leaf, i) => (i === 0 ? { ...leaf, selected: true } : leaf)) }
+        : folder);
+    const tree = await mount(data, { selection: 'single' });
+    item(tree, 'f1')!.selected = true;
+    await settled(tree);
+    expect(tree.selectedItems.map((row) => row.nodeId)).to.deep.equal(['f1']);
+    item(tree, 'f0')!.expand();
+    await settled(tree);
+    expect(tree.selectedItems.map((row) => row.nodeId)).to.deep.equal(['f1']);
+  });
+
+  it('aborts revealNode on same-id data replacement and aborts file-tree revealPath when focus moves away early', async () => {
+    const data1 = folders(20, 30);
+    const data2 = folders(20, 30);
+    const tree = await mount(data1);
+    const reveal = tree.revealNode('f19-10');
+    tree.data = data2;
+    expect(await reveal).to.equal(false);
+
+    const files: FileTreeNode[] = Array.from({ length: 20 }, (_, i) => ({
+      path: `dir-${i}`,
+      kind: 'directory',
+      children: Array.from({ length: 30 }, (_, j) => ({ path: `dir-${i}/file-${j}.ts`, kind: 'file' })),
+    }));
+    const wrap = await fixture<HTMLElement>(html`
+      <div style="height: 300px; overflow: auto">
+        <lr-file-tree label="Files" .nodes=${files}></lr-file-tree>
+        <button id="away">Away</button>
+      </div>
+    `);
+    const fileTree = wrap.querySelector<LyraFileTree>('lr-file-tree')!;
+    const away = wrap.querySelector<HTMLButtonElement>('#away')!;
+    await fileTree.updateComplete;
+    const revealed = fileTree.revealPath('dir-19/file-10.ts');
+    away.focus();
+    expect(await revealed).to.equal(false);
+    expect(document.activeElement).to.equal(away);
+  });
+
+  it('caches navigable rows across reads without allocating per keypress', async () => {
+    const tree = await mount(flat(600));
+    const win = (tree as unknown as { window?: { navigable: readonly unknown[] } }).window!;
+    const first = win.navigable;
+    const second = win.navigable;
+    expect(first).to.equal(second);
   });
 });

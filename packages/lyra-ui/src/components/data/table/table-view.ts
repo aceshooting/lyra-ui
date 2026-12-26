@@ -1,3 +1,4 @@
+import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
 import { foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import { readDateEpochMs } from '../../../internal/dom-guards.js';
 import { getCollator } from '../../../internal/intl-cache.js';
@@ -59,59 +60,137 @@ const STATEFUL_ELEMENT = /-|^(?:audio|canvas|embed|iframe|img|object|video)$/;
 
 /** Whether any body cell, group row or detail panel mounts an element that can carry state of its own. */
 export function hasStatefulContent(root: ParentNode): boolean {
-  for (const element of root.querySelectorAll('[part="table"] > tbody *')) if (STATEFUL_ELEMENT.test(element.localName)) return true;
+  const tbody = root.querySelector('[part="table"] > tbody');
+  if (!tbody) return false;
+  const elements = tbody.getElementsByTagName('*');
+  for (let i = 0; i < elements.length; i++) {
+    if (STATEFUL_ELEMENT.test(elements[i]!.localName)) return true;
+  }
   return false;
 }
 
 /** Interactions after which a row can hold state its templates did not write. */
-export const ROW_INTERACTIONS = ['click', 'focusin', 'input', 'toggle'] as const;
+export const ROW_INTERACTIONS = ['click', 'focusin', 'input', 'scroll', 'toggle'] as const;
+
+type RowSlotBucket = '0' | '1' | '2' | '3';
+const EMPTY_ROW_SLOTS: ReadonlyMap<string | number, number> = new Map();
+
+function rowSlotBucket(selected: boolean, expanded: boolean): RowSlotBucket {
+  return selected ? (expanded ? '3' : '1') : (expanded ? '2' : '0');
+}
+
+function rowTokenInBody(target: Node | null, tbody: Element | null): string | undefined {
+  if (!target || !tbody) return undefined;
+  let current: Element | null = target.nodeType === 1 ? (target as Element) : target.parentElement;
+  while (current && current.parentNode !== tbody) current = composedParentElement(current);
+  if (!current || current.parentNode !== tbody) return undefined;
+  const part = current.getAttribute('part');
+  // A group header belongs to the row below it, a subtotal to the row or detail panel above it.
+  const owner = (
+    part === 'group-row' ? current.nextElementSibling :
+    part === 'group-footer' ? current.previousElementSibling :
+    current
+  ) as HTMLElement | null;
+  return owner?.dataset['rowKey'] ?? owner?.dataset['expandedRowKey'];
+}
 
 /** Hands the DOM of rows that leave the page to rows that enter it. Rows that stay keep their own
- *  DOM. Never handed over: a row the user interacted with or the application holds, and a row whose
- *  selected state differs from the entering row's, whose controls would animate between the two. */
+ *  DOM. Never handed over: a row the user interacted with, currently focused or held by the
+ *  application, or a row whose selected or expanded state differs from the entering row's, whose
+ *  controls would animate between the two. */
 export class TableRowSlots {
   #slots = new Map<string | number, number>();
   #selected: ReadonlySet<string | number> = new Set();
+  #expanded: ReadonlySet<string | number> = new Set();
   #next = 0;
   readonly #kept = new Set<string>();
+
+  constructor(private readonly host?: { readonly ownerDocument: Document; readonly renderRoot: ParentNode }) {}
 
   /** Stops the DOM of the row with this `data-row-key` token from being handed over. */
   keep(token: string): void {
     this.#kept.add(token);
   }
 
+  /** Clears retained slot identity when `<tbody>` leaves row rendering (e.g., skeleton or error). */
+  clear(): ReadonlyMap<string | number, number> {
+    this.#slots.clear();
+    this.#selected = new Set();
+    this.#expanded = new Set();
+    this.#kept.clear();
+    return EMPTY_ROW_SLOTS;
+  }
+
+  #tbody(): Element | null {
+    return this.host?.renderRoot.querySelector('[part="table"] > tbody') ?? null;
+  }
+
+  #focusedToken(): string | undefined {
+    const doc = this.host?.ownerDocument;
+    if (!doc) return undefined;
+    return rowTokenInBody(deepActiveElementIn(doc), this.#tbody());
+  }
+
   /** Capture listener for `ROW_INTERACTIONS` on the table's root. */
   handleEvent(event: Event): void {
-    let row = event.target as HTMLElement | null;
-    // Stop at this table's own rows: a cell can hold a table too.
-    while (row && !(row.parentNode as Element | null)?.matches?.('[part="table"] > tbody')) row = row.parentNode as HTMLElement | null;
-    const part = row?.getAttribute('part');
-    // A group header belongs to the row below it, a subtotal to the row or detail panel above it.
-    const owner = (part === 'group-row' ? row!.nextElementSibling : part === 'group-footer' ? row!.previousElementSibling : row) as HTMLElement | null;
-    const token = owner?.dataset['rowKey'] ?? owner?.dataset['expandedRowKey'];
+    const tbody = this.#tbody();
+    const token = tbody
+      ? rowTokenInBody(event.target as Node | null, tbody)
+      : (() => {
+          let row = event.target as HTMLElement | null;
+          while (row && !(row.parentNode as Element | null)?.matches?.('[part="table"] > tbody')) {
+            row = row.parentNode as HTMLElement | null;
+          }
+          const part = row?.getAttribute('part');
+          const owner = (
+            part === 'group-row' ? row!.nextElementSibling :
+            part === 'group-footer' ? row!.previousElementSibling :
+            row
+          ) as HTMLElement | null;
+          return owner?.dataset['rowKey'] ?? owner?.dataset['expandedRowKey'];
+        })();
     if (token !== undefined) this.keep(token);
   }
 
   /** The DOM identity of each row. `reusable` is asked once, and only when rows leave the page. */
   assign(
-    entries: readonly TableRowEntry<unknown>[], selected: ReadonlySet<string | number>, reusable: () => boolean
+    entries: readonly TableRowEntry<unknown>[],
+    selected: ReadonlySet<string | number>,
+    expanded: ReadonlySet<string | number>,
+    reusable: () => boolean,
   ): ReadonlyMap<string | number, number> {
     const staying = new Set(entries.map((entry) => entry.key));
-    const free: Record<'true' | 'false', number[]> = { true: [], false: [] };
+    const free: Record<RowSlotBucket, number[]> = { '0': [], '1': [], '2': [], '3': [] };
     let reuse: boolean | undefined;
+    let focusedResolved = false;
+    let focusedToken: string | undefined;
     for (const [key, slot] of this.#slots) {
-      if (staying.has(key) || this.#kept.delete(encodeKey(key)) || !(reuse ??= reusable())) continue;
-      free[`${this.#selected.has(key)}`].push(slot);
+      if (staying.has(key)) continue;
+      const token = encodeKey(key);
+      if (this.#kept.delete(token)) continue;
+      if (!focusedResolved) {
+        focusedResolved = true;
+        focusedToken = this.#focusedToken();
+      }
+      if (focusedToken !== undefined && focusedToken === token) continue;
+      if (!(reuse ??= reusable())) continue;
+      free[rowSlotBucket(this.#selected.has(key), this.#expanded.has(key))].push(slot);
     }
     // Slots are taken from the end, so reversing keeps a fully replaced page in its DOM order.
-    free.true.reverse();
-    free.false.reverse();
+    free['0'].reverse();
+    free['1'].reverse();
+    free['2'].reverse();
+    free['3'].reverse();
     const slots = new Map<string | number, number>();
     for (const { key } of entries) {
-      slots.set(key, this.#slots.get(key) ?? free[`${selected.has(key)}`].pop() ?? this.#next++);
+      slots.set(
+        key,
+        this.#slots.get(key) ?? free[rowSlotBucket(selected.has(key), expanded.has(key))].pop() ?? this.#next++,
+      );
     }
     this.#slots = slots;
-    this.#selected = selected;
+    this.#selected = new Set(selected);
+    this.#expanded = new Set(expanded);
     return slots;
   }
 }

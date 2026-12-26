@@ -267,8 +267,10 @@ export class DataGridBody<Row> {
   }
 
   /** Patches one mounted plain-text cell in O(1) without running a full body template diff. */
-  patchCellText(rowPosition: number, columnId: string, text: string, title?: string): boolean {
-    if (this.#fastPool?.patchCellText(rowPosition, columnId, text, title)) return true;
+  patchCellText(rowPosition: number, columnId: string, text: string, title?: string, align?: string): boolean {
+    if (this.#fastPool?.patchCellText(rowPosition, columnId, text, title, align)) return true;
+    // Lit-managed cells cache data-align in their AttributePart, so let the caller schedule a render.
+    if (align !== undefined) return false;
     const key = `${rowPosition}:${columnId}`;
     const handle = this.#cellHandles.get(key);
     if (!handle || !handle.node.isConnected) {

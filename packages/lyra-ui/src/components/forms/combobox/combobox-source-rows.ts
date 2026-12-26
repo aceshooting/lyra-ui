@@ -1,5 +1,11 @@
 import { isElementNode } from '../../../internal/dom-guards.js';
-import type { ComboboxOption, ComboboxSourceResult, ComboboxSourceRow } from './combobox-types.js';
+import type {
+  ComboboxDataSource,
+  ComboboxOption,
+  ComboboxSource,
+  ComboboxSourceResult,
+  ComboboxSourceRow,
+} from './combobox-types.js';
 
 // Turns option elements and source results into the rows `lr-combobox` lists.
 
@@ -202,4 +208,17 @@ export function normalizeSourceResult(input: unknown): {
   }
   const total = Math.max(providerTotal, candidateRows.length);
   return { rows, total, truncated: total > rows.length };
+}
+
+/** Wraps a single-argument `dataSource` callback as the internal `ComboboxSource` contract. */
+export function createComboboxDataSourceAdapter(
+  host: HTMLElement,
+  provider: ComboboxDataSource,
+): ComboboxSource {
+  return (query, { signal }) => {
+    const owner = host.ownerDocument.defaultView ?? window;
+    return Promise.resolve(provider({ query, signal })).then(
+      (result) => dataSourceResultToRows(result, owner) as readonly ComboboxSourceRow[] | ComboboxSourceResult,
+    );
+  };
 }

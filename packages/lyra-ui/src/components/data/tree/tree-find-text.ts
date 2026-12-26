@@ -13,12 +13,26 @@ interface FindRow { readonly nodeId: string; readonly item: LyraTreeNodeData }
  * Browsers without that feature get no elements.
  */
 export class TreeFindText {
-  container?: HTMLElement;
+  private _container?: HTMLElement;
   private readonly entries = new Map<string, { element: HTMLElement; item: LyraTreeNodeData }>();
+  private readonly elementIds = new WeakMap<Element, string>();
   private readonly timer: OwnedTimeout;
 
   constructor(host: HTMLElement, private readonly reveal: (id: string) => number | undefined) {
     this.timer = new OwnedTimeout(host);
+  }
+
+  get container(): HTMLElement | undefined {
+    return this._container;
+  }
+
+  set container(next: HTMLElement | undefined) {
+    if (this._container === next) return;
+    this._container?.removeEventListener('beforematch', this.handleBeforeMatch, true);
+    this._container = next;
+    if (next && 'onbeforematch' in next) {
+      next.addEventListener('beforematch', this.handleBeforeMatch, true);
+    }
   }
 
   schedule(rows: () => readonly FindRow[], mounted: (row: FindRow) => boolean): void {
@@ -44,7 +58,7 @@ export class TreeFindText {
   }
 
   private build(rows: readonly FindRow[], mounted: (row: FindRow) => boolean): void {
-    const { container } = this;
+    const container = this._container;
     if (!container || !('onbeforematch' in container)) return;
     const live = new Set<string>();
     let next = container.firstElementChild;
@@ -55,7 +69,7 @@ export class TreeFindText {
         const element = entry?.element ?? container.ownerDocument.createElement('div');
         const { label, description, badges } = row.item;
         element.textContent = [label, description, ...(badges ?? []).map((badge) => badge.text)].filter(Boolean).join(' ');
-        if (!entry) element.addEventListener('beforematch', () => this.onMatch(row.nodeId, element));
+        this.elementIds.set(element, row.nodeId);
         entry = { element, item: row.item };
         this.entries.set(row.nodeId, entry);
       }
@@ -69,6 +83,13 @@ export class TreeFindText {
       this.entries.delete(id);
     }
   }
+
+  private readonly handleBeforeMatch = (event: Event): void => {
+    const target = event.target as HTMLElement | null;
+    if (!target || target.parentNode !== this._container) return;
+    const id = this.elementIds.get(target);
+    if (id !== undefined) this.onMatch(id, target);
+  };
 
   /** The browser scrolls to the matching element next, so that has to stand where the row will. */
   private onMatch(id: string, element: HTMLElement): void {

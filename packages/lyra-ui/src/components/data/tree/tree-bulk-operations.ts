@@ -1,0 +1,303 @@
+import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
+import { inheritedPreference, preferenceMediaMatches } from '../../../internal/preferences.js';
+import { TREE_ATTACHED_ITEM } from '../../../internal/tree-attached-item.js';
+import type { TreeDataExpansion } from './tree-data-expansion.js';
+import type { LyraTreeItem } from './tree-item.class.js';
+import { firstEnabledTreeId, shouldCollapseBulkInstant, withHoistedTreeMotion } from './tree-operations.js';
+import {
+  createTreeBulkMotionBatch,
+  flushTreeBulkMotionBatch,
+  TREE_BULK_INSTANT_BRANCH_THRESHOLD,
+  TREE_ITEM_OWN_UPDATE_COMPLETE,
+} from './tree-owner-controller.js';
+import type { TreeNode } from './tree-selection.js';
+import { TREE_MAX_RENDER_DEPTH, type LyraTreeNodeData } from './tree-types.js';
+import { collapseTreeWindow, expandTreeWindow } from './tree-window-bulk.js';
+import type { TreeWindow } from './tree-window.js';
+
+export type TreeWindowRowEvent = 'expand' | 'after-expand' | 'collapse' | 'after-collapse';
+
+export interface TreeBulkHost {
+  readonly element: HTMLElement;
+  readonly treeSource: unknown;
+  readonly data: readonly LyraTreeNodeData[];
+  readonly dataExpansion: TreeDataExpansion;
+  readonly hasAuthoredItems: boolean;
+  readonly nodeWalkLimit: number;
+  readonly isUpdatePending: boolean;
+  readonly dataSyncPending: boolean;
+  readonly window?: TreeWindow;
+  readonly updateComplete: Promise<boolean>;
+  largeAuthoredTree: boolean;
+  bulkExpansions: number;
+  bulkExpansionGeneration: number;
+  bulkCollapseGeneration: number;
+  syncRequested: boolean;
+  selectionSyncPending: boolean;
+  pendingFocusId: string | null;
+  activeId: string | null;
+  [TREE_ATTACHED_ITEM](id: string): LyraTreeItem | undefined;
+  nodeElements(): LyraTreeItem[];
+  allNodeElements(): LyraTreeItem[];
+  visibleNodes(): readonly TreeNode[];
+  childrenOf(node: LyraTreeItem): LyraTreeItem[];
+  isNavigable(node: LyraTreeItem): boolean;
+  deepFocusedNode(): LyraTreeItem | null;
+  setActive(node: TreeNode | undefined): void;
+  setActiveNode(node: LyraTreeItem | undefined): void;
+  focusNode(node: TreeNode): boolean | Promise<boolean>;
+  scheduleTreeSync(): void;
+  requestWindowUpdate(): void;
+  revealSourceKey(key: string): Promise<boolean>;
+  emitTreeEvent(name: string, detail: unknown): void;
+}
+
+/** Emits the lifecycle events of an unmounted windowed row from the tree host. */
+export function emitTreeWindowRowEvent(host: TreeBulkHost, name: TreeWindowRowEvent, item: LyraTreeItem): void {
+  if (name === 'expand') host.emitTreeEvent('lr-expand', { item });
+  else if (name === 'after-expand') host.emitTreeEvent('lr-after-expand', { item });
+  else if (name === 'collapse') host.emitTreeEvent('lr-collapse', { item });
+  else host.emitTreeEvent('lr-after-collapse', { item });
+  if (name === 'expand' || name === 'collapse') {
+    host.emitTreeEvent('lr-node-toggle', { nodeId: item.nodeId, expanded: name === 'expand' });
+  }
+}
+
+export function emitTreeBulkToggle(host: TreeBulkHost, expanded: boolean, changed: ReadonlySet<string>): void {
+  if (changed.size > 0) {
+    host.emitTreeEvent('lr-bulk-toggle', Object.freeze({ expanded, nodeIds: Object.freeze([...changed]) }));
+  }
+}
+
+/** Opens the ancestors of data node `id`, scrolls its row into view, and focuses it. */
+export async function revealTreeDataNode(host: TreeBulkHost, id: string): Promise<boolean> {
+  if (host.treeSource !== undefined) return host.revealSourceKey(id);
+  const { data } = host;
+  const owner = host.element.ownerDocument;
+  if (host.hasAuthoredItems) return false;
+  const chain: LyraTreeNodeData[] = [];
+  if (host.window && !host.isUpdatePending && !host.dataSyncPending) {
+    let row = host.window.get(id);
+    if (!row) return false;
+    for (; row; row = row.parent ?? undefined) {
+      if (row.isDisabled) return false;
+      chain.push(row.item);
+    }
+    chain.reverse();
+  } else {
+    const find = (items: readonly LyraTreeNodeData[]): boolean => items.some((item) => {
+      if (item.disabled) return false;
+      chain.push(item);
+      if (item.id === id || (item.children && find(item.children))) return true;
+      chain.pop();
+      return false;
+    });
+    if (!find(data)) return false;
+  }
+  const keepsFocus = captureFocusContinuity(host.element);
+  await host.updateComplete;
+  const current = (): boolean =>
+    host.element.isConnected &&
+    host.element.ownerDocument === owner &&
+    host.treeSource === undefined &&
+    !host.hasAuthoredItems &&
+    host.data === data;
+  for (const item of chain.slice(0, -1)) {
+    if (!current()) return false;
+    const branch = host[TREE_ATTACHED_ITEM](item.id);
+    if (!branch) return false;
+    if (branch.expanded) continue;
+    branch.expand();
+    await host.updateComplete;
+  }
+  if (!current() || !(keepsFocus() || composedContains(host.element, deepActiveElementIn(owner)))) return false;
+  const target = host.window
+    ? host.window.getNavigable(id)
+    : host.visibleNodes().find((node) => node.nodeId === id);
+  return target ? host.focusNode(target) : false;
+}
+
+/** Recursively expands every enabled branch in either nested or windowed mode. */
+export async function expandAllTreeNodes(host: TreeBulkHost): Promise<void> {
+  if (host.treeSource !== undefined) return;
+  const generation = host.bulkExpansionGeneration;
+  host.bulkCollapseGeneration++;
+  const changed = new Set<string>();
+  let level = host.nodeElements().map((node) => ({ node, depth: 0 }));
+  const seen = new Set<LyraTreeItem>();
+  const systemReduced = preferenceMediaMatches(host.element.ownerDocument.defaultView, '(prefers-reduced-motion: reduce)');
+  const motionBatch = createTreeBulkMotionBatch(
+    host.element,
+    systemReduced,
+    systemReduced ? 'reduce' : inheritedPreference(host.element, 'data-lr-motion', 'reduce'),
+    true,
+  );
+  host.bulkExpansions += 1;
+  try {
+    const window = host.window;
+    const data = host.data;
+    if (window) {
+      expandTreeWindow(
+        window,
+        host.dataExpansion,
+        changed,
+        () =>
+          generation === host.bulkExpansionGeneration &&
+          host.window === window &&
+          host.data === data &&
+          host.treeSource === undefined,
+        (name, item) => emitTreeWindowRowEvent(host, name, item),
+      );
+      if (host.window === window && host.treeSource === undefined) {
+        window.invalidate();
+        host.selectionSyncPending = true;
+        host.syncRequested = true;
+        host.requestWindowUpdate();
+      }
+      level = [];
+    }
+    while (level.length > 0 && seen.size < host.nodeWalkLimit && generation === host.bulkExpansionGeneration) {
+      const branchesToAwait: Array<{ node: LyraTreeItem; depth: number }> = [];
+      for (const entry of level) {
+        const { node } = entry;
+        if (generation !== host.bulkExpansionGeneration) break;
+        if (!node.isConnected || seen.has(node) || seen.size >= host.nodeWalkLimit) continue;
+        seen.add(node);
+        if (node.isDisabled) {
+          node.expanded = false;
+          continue;
+        }
+        if (node.hasChildren) {
+          const wasExpanded = node.expanded;
+          withHoistedTreeMotion(node, motionBatch, () => node.expand());
+          if (!wasExpanded && node.expanded) changed.add(node.nodeId);
+          if (node.expanded) branchesToAwait.push(entry);
+        }
+      }
+      if (branchesToAwait.length > 0) {
+        await Promise.all(branchesToAwait.map(({ node }) => node[TREE_ITEM_OWN_UPDATE_COMPLETE]()));
+      }
+      level = [];
+      for (const { node, depth } of branchesToAwait) {
+        if (depth < TREE_MAX_RENDER_DEPTH) {
+          level.push(...host.childrenOf(node).map((child) => ({ node: child, depth: depth + 1 })));
+        }
+      }
+    }
+    if (host.hasAuthoredItems && !host.largeAuthoredTree && seen.size > 100) {
+      host.largeAuthoredTree = true;
+    }
+  } finally {
+    host.bulkExpansions -= 1;
+  }
+  if (host.bulkExpansions === 0 && host.syncRequested) host.scheduleTreeSync();
+  await host.updateComplete;
+  flushTreeBulkMotionBatch(motionBatch);
+  if (generation === host.bulkExpansionGeneration) emitTreeBulkToggle(host, true, changed);
+}
+
+/** Collapses every branch of a windowed tree. */
+async function collapseWindowedTree(
+  host: TreeBulkHost,
+  window: TreeWindow,
+  priorCollapse: number,
+  changed: Set<string>,
+  focused: LyraTreeItem | null,
+): Promise<void> {
+  host.bulkExpansions += 1;
+  try {
+    collapseTreeWindow(
+      window,
+      host.dataExpansion,
+      changed,
+      () => host.window === window && host.treeSource === undefined,
+      (name, item) => emitTreeWindowRowEvent(host, name, item),
+    );
+  } finally {
+    host.bulkExpansions -= 1;
+  }
+  window.invalidate();
+  host.selectionSyncPending = true;
+  host.requestWindowUpdate();
+  const active = window.get(host.activeId);
+  if (!active || active.parent || !active.navigable) {
+    host.setActive(window.roots.find((row) => !row.isDisabled));
+  }
+  if (focused) host.pendingFocusId = host.activeId;
+  const generation = changed.size && priorCollapse === host.bulkCollapseGeneration
+    ? ++host.bulkCollapseGeneration
+    : undefined;
+  await host.updateComplete;
+  if (generation === host.bulkCollapseGeneration && host.element.isConnected && host.treeSource === undefined) {
+    emitTreeBulkToggle(host, false, changed);
+  }
+}
+
+/** Recursively collapses every branch in either nested or windowed mode. */
+export async function collapseAllTreeNodes(host: TreeBulkHost): Promise<void> {
+  if (host.treeSource !== undefined) return;
+  host.bulkExpansionGeneration++;
+  const priorCollapse = host.bulkCollapseGeneration;
+  const changed = new Set<string>();
+  const focused = host.deepFocusedNode();
+  if (host.window) return collapseWindowedTree(host, host.window, priorCollapse, changed, focused);
+  const topLevel = host.nodeElements();
+  const nodes = host.allNodeElements();
+  if (!host.hasAuthoredItems) {
+    // Trust a mounted row's disclosure until it accepts the new lazy data.
+    const mounted = new Set<LyraTreeNodeData>();
+    for (const node of nodes) if (node.item) mounted.add(node.item);
+    host.dataExpansion.closeAll(changed, mounted);
+  }
+  const bulkInstant = shouldCollapseBulkInstant(nodes, TREE_BULK_INSTANT_BRANCH_THRESHOLD);
+  const systemReduced = preferenceMediaMatches(host.element.ownerDocument.defaultView, '(prefers-reduced-motion: reduce)');
+  const motionBatch = createTreeBulkMotionBatch(
+    host.element,
+    systemReduced,
+    systemReduced ? 'reduce' : inheritedPreference(host.element, 'data-lr-motion', 'reduce'),
+    false,
+    bulkInstant,
+  );
+  host.bulkExpansions += 1;
+  try {
+    for (let index = nodes.length - 1; index >= 0; index--) {
+      if (host.treeSource !== undefined) return;
+      const node = nodes[index]!;
+      if (node.isDisabled) node.expanded = false;
+      else {
+        const counted = node.expanded && node.hasChildren;
+        withHoistedTreeMotion(node, motionBatch, () => node.collapse());
+        if (counted && !node.expanded) changed.add(node.nodeId);
+      }
+    }
+  } finally {
+    host.bulkExpansions -= 1;
+  }
+  if (host.bulkExpansions === 0 && host.syncRequested) host.scheduleTreeSync();
+  // Use data only before mount. Live rows reflect DOM exclusions from the tab order.
+  const mountedTopLevel = host.hasAuthoredItems || topLevel.length > 0;
+  const activeTopLevel = mountedTopLevel
+    ? topLevel.some((node) => host.isNavigable(node) && node.nodeId === host.activeId)
+    : host.data.some((item) => !item.disabled && item.id === host.activeId);
+  if (!activeTopLevel) {
+    // Patch the tab stop directly: when no branch toggles, nothing else re-renders the rows.
+    const fallback = topLevel.find((node) => host.isNavigable(node));
+    if (fallback) host.setActiveNode(fallback);
+    else host.activeId = mountedTopLevel ? null : firstEnabledTreeId(host.data);
+  }
+  if (focused) {
+    host.pendingFocusId = host.activeId;
+    host.scheduleTreeSync();
+  }
+  // A repeated no-op collapse should not erase the first effective report.
+  const generation = changed.size && priorCollapse === host.bulkCollapseGeneration
+    ? ++host.bulkCollapseGeneration
+    : undefined;
+  // Resolve after the hierarchy sync has restored any displaced focus, as `expandAll()` does.
+  await host.updateComplete;
+  flushTreeBulkMotionBatch(motionBatch);
+  if (generation === host.bulkCollapseGeneration && host.element.isConnected && host.treeSource === undefined) {
+    emitTreeBulkToggle(host, false, changed);
+  }
+}

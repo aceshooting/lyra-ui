@@ -351,7 +351,7 @@ export function deriveMultipleTreeSelection<N extends TreeNodeLike<N>>(
 /** Keeps at most one selected node, which `'leaf'` mode also requires to be a leaf. */
 export function normalizeSingleTreeSelection<N extends TreeNodeLike<N>>(
   selection: 'single' | 'leaf',
-  nodes: readonly N[],
+  nodes: Iterable<N>,
   setSelection: (target: N, nextSelected: boolean, indeterminate: boolean) => void,
 ): void {
   let kept = false;

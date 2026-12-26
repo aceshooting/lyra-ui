@@ -34,6 +34,7 @@ import {
   fromInteractiveDescendant,
   TREE_ITEM_OWN_UPDATE_COMPLETE,
   TREE_ITEM_RELEASE,
+  TREE_ITEM_SYNC_EXPANDED,
   treeItemBulkMotion,
   treeItemDataExpansion,
   treeItemMotions,
@@ -747,6 +748,11 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   /** @internal */
   [TREE_ITEM_RELEASE](): void {
     if (this.hasUpdated && !this.isConnected) renderTemplate(nothing, this.renderRoot, this.renderOptions);
+  }
+
+  /** @internal */
+  [TREE_ITEM_SYNC_EXPANDED](expanded: boolean): void {
+    if (this.setExpanded(expanded)) this.endLifecycle();
   }
 
   private actualChildItems(): LyraTreeItem[] {

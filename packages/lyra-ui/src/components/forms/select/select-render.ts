@@ -1,5 +1,15 @@
 import { html, nothing, type TemplateResult } from 'lit';
-import { describesUnexposedRequired } from '../../../internal/form-control-template.js';
+import { live } from 'lit/directives/live.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
+import {
+  describesUnexposedRequired,
+  formControlSupportingState,
+  renderFormControlHintError,
+} from '../../../internal/form-control-template.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { resolveCatalogListboxRenderState } from '../../../internal/list-navigation.js';
+import type { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { bdi } from '../../../internal/bidi.js';
 import { chevronIcon, closeIcon } from '../../../internal/icons.js';
@@ -7,10 +17,18 @@ import { renderInertPresentation } from '../../../internal/inert-presentation.js
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import type { OptionAdornmentCache } from '../../../internal/option-catalog-host.js';
 import type { LyraOption } from '../combobox/option.class.js';
-import type {
-  VirtualSelectProjection,
-  VirtualSelectWindow,
+import {
+  computeVirtualSelectWindow,
+  type VirtualSelectProjection,
+  type VirtualSelectWindow,
 } from './select-catalog.js';
+import type { SelectLifecycleController } from './select-lifecycle.js';
+import type { SelectSelectionController } from './select-selection.js';
+import { NO_CUSTOM_TAG } from './select-types.js';
+
+const SELECT_LIST_ID = 'select-list';
+const SELECT_TRIGGER_ID = 'select-trigger';
+const SELECT_VALUE_TEXT_ID = 'select-value';
 
 /** Context shared when rendering listbox option rows. */
 export interface SelectRowRenderContext {
@@ -289,4 +307,262 @@ export function renderSelectClearButton(
   >
     <span aria-hidden="true" inert><slot name="clear-icon">${closeIcon()}</slot></span>
   </button>`;
+}
+
+export interface SelectRenderHost extends HTMLElement {
+  readonly title: string;
+  readonly label: string;
+  readonly placeholder: string;
+  readonly hint: string;
+  readonly helpText: string;
+  readonly errorText: string;
+  readonly withLabel: boolean;
+  readonly withHint: boolean;
+  readonly withClear: boolean;
+  readonly clearable: boolean;
+  readonly loading: boolean;
+  readonly open: boolean;
+  readonly multiple: boolean;
+  readonly required: boolean;
+  readonly autofocus: boolean;
+  readonly virtualize: boolean;
+  readonly maxOptionsVisible: number;
+  readonly effectiveDisabled: boolean;
+}
+
+export interface SelectRenderState {
+  readonly effectiveLocale: string;
+  readonly activeIndex: number;
+  readonly listboxHidden: boolean;
+  readonly listboxRendered: boolean;
+  readonly listboxPositioned: boolean;
+  readonly invalidState: boolean;
+  readonly virtualScrollTop: number;
+  readonly slotPresence: SlotPresenceController;
+  readonly labelFor: (value: string, occurrenceIndex?: number) => string;
+  readonly onClear: (button?: HTMLElement) => void;
+  readonly localize: (
+    key: 'clear' | 'fieldRequired' | 'loading' | 'notInCatalog' | 'removeWithContext' | 'select' | 'selectSelectedOverflow' | 'selectValueMissing',
+    fallback?: string,
+    values?: Record<string, string | number>,
+  ) => string;
+  readonly onTriggerClick: () => void;
+  readonly onKeyDown: (event: KeyboardEvent) => void;
+  readonly onTriggerFocus: (event: FocusEvent) => void;
+  readonly onTriggerBlur: (event: FocusEvent) => void;
+  readonly onListboxMouseDown: (event: MouseEvent) => void;
+  readonly onListboxClick: (event: MouseEvent) => void;
+  readonly onSlotChange: (event: Event) => void;
+}
+
+function renderSelectListboxContent(
+  host: SelectRenderHost,
+  sel: SelectSelectionController,
+  life: SelectLifecycleController,
+  view: SelectRenderState,
+  options: readonly LyraOption[],
+  active: LyraOption | undefined,
+  activeId: string,
+  isAvailable: (option: LyraOption) => boolean,
+): TemplateResult {
+  const ctx: SelectRowRenderContext = {
+    listId: SELECT_LIST_ID,
+    activeId,
+    chosen: new Set(sel.selectedOptions),
+    isAvailable,
+    unknownOptionCache: sel.unknownOptionCache,
+    adornments: sel.adornments,
+    notInCatalogLabel: () => view.localize('notInCatalog'),
+  };
+  if (host.virtualize) {
+    const projection = sel.virtualProjection;
+    const win = computeVirtualSelectWindow(
+      projection.entries.length,
+      view.virtualScrollTop,
+      life.virtualViewportHeight,
+      life.virtualRowHeight,
+    );
+    life.lastVirtualSliceKey = `${win.start}:${win.end}`;
+    const activeEntryIndex = active ? (projection.optionEntryIndex.get(active) ?? -1) : -1;
+    return renderSelectVirtualRows(projection, win, options.length, activeEntryIndex, ctx);
+  }
+  const overflow = sel.optionWindow.overflow;
+  return html`${renderSelectRows(options, ctx)}${overflow > 0
+    ? html`<div part="option-overflow">${view.localize('selectSelectedOverflow', undefined, { n: getNumberFormat(view.effectiveLocale).format(overflow) })}</div>`
+    : nothing}`;
+}
+
+function renderSelectTagItem(
+  host: SelectRenderHost,
+  sel: SelectSelectionController,
+  view: SelectRenderState,
+  value: string,
+  index: number,
+  position: number,
+): unknown {
+  const slot = sel.selectedSlots[index];
+  const option = (slot?.value === value ? slot : undefined) ?? sel.optionIndex.values.get(value);
+  if (option) {
+    const custom = sel.customTag(option, position);
+    if (custom !== NO_CUSTOM_TAG) return custom;
+  }
+  const label = view.labelFor(value, index);
+  const unknown = sel.isUnknownValue(value, index);
+  return renderSelectBuiltInTag({
+    title: option?.title,
+    label,
+    unknown,
+    notInCatalogLabel: unknown ? view.localize('notInCatalog') : '',
+    removeLabel: view.localize('removeWithContext', undefined, { label }),
+    disabled: host.effectiveDisabled,
+    onRemove: (event: Event) => sel.removeTag(value, index, position, event),
+  });
+}
+
+/** Renders the full `<lr-select>` shadow DOM template. */
+export function renderSelectTemplate(
+  host: SelectRenderHost,
+  sel: SelectSelectionController,
+  life: SelectLifecycleController,
+  view: SelectRenderState,
+): TemplateResult {
+  const options = sel.listboxOptions;
+  const renderState = resolveCatalogListboxRenderState({
+    owner: host,
+    options,
+    listId: SELECT_LIST_ID,
+    virtualize: host.virtualize,
+    needsListboxState: host.open || view.activeIndex >= 0 || view.listboxRendered,
+    activeIndex: view.activeIndex,
+    activeOption: sel.activeOption,
+    getNavigable: () => sel.navigableOptions(options),
+  });
+  const active = renderState.active;
+  const activeId = renderState.activeId;
+  const selected = sel.effectiveSelected;
+  const selectedLabel = selected.length > 0 ? view.labelFor(selected[0]!) : '';
+  const hasValue = selected.length > 0;
+  const emptyDisplayText = host.loading ? view.localize('loading') : host.placeholder;
+  const singleValueUnknown = hasValue && !host.multiple && sel.isUnknownValue(selected[0]!);
+  const entries = host.multiple && hasValue ? sel.selectionEntries() : [];
+  const shownEntries = host.maxOptionsVisible > 0 ? entries.slice(0, host.maxOptionsVisible) : entries;
+  const overflow = entries.length - shownEntries.length;
+  const showClear = (host.withClear || host.clearable) && hasValue;
+  const isSingleOption = Boolean(sel.onlyOption);
+  const supporting = formControlSupportingState({
+    presence: view.slotPresence,
+    idPrefix: 'select',
+    hint: host.hint,
+    errorText: host.errorText,
+    withHint: host.withHint,
+    helpText: host.helpText,
+  });
+  const hasNamedLabel = view.slotPresence.has('label') || Boolean(normalizeLabel(host.label));
+  const hasLabel = hasNamedLabel || host.withLabel;
+  const requiredCue = host.required && isSingleOption && view.localize('selectValueMissing');
+  const requiredTextId = selectRequiredTextId(
+    SELECT_TRIGGER_ID,
+    requiredCue,
+    host.errorText,
+    () => view.localize('fieldRequired'),
+  );
+  const describedBy = [
+    requiredTextId,
+    host.multiple && hasValue ? SELECT_VALUE_TEXT_ID : '',
+    supporting.describedBy,
+  ].filter(Boolean).join(' ');
+  life.localDescriptionIds = describedBy;
+
+  return html`<div part="form-control"
+      ><label part="form-control-label" for=${SELECT_TRIGGER_ID} ?hidden=${!hasLabel}
+        ><span part="label">${host.label}<slot name="label"></slot></span
+      ></label
+      >${requiredTextId
+        ? html`<span id=${requiredTextId} class="sr-only">${requiredCue}</span>`
+        : nothing
+      }<div
+        class="control"
+        part="combobox form-control-input"
+        ?data-clearable=${showClear}
+        >${renderSelectTrigger({
+          triggerId: SELECT_TRIGGER_ID,
+          valueTextId: SELECT_VALUE_TEXT_ID,
+          listId: SELECT_LIST_ID,
+          title: host.title,
+          isSingleOption,
+          open: host.open,
+          activeId,
+          ariaLabel: hostAriaLabel(host) ??
+            (hasNamedLabel ? nothing : normalizeLabel(host.placeholder) ?? view.localize('select')),
+          describedBy,
+          required: host.required,
+          invalid: supporting.hasError || view.invalidState,
+          disabled: host.effectiveDisabled,
+          autofocus: host.autofocus,
+          hasStartAdornment: view.slotPresence.has('start') || view.slotPresence.has('prefix'),
+          hasEndAdornment: view.slotPresence.has('end') || view.slotPresence.has('suffix'),
+          multiple: host.multiple,
+          hasValue,
+          singleValueUnknown,
+          selectedLabel,
+          selectedLabels: sel.selectedLabels,
+          emptyDisplayText,
+          notInCatalogLabel: singleValueUnknown ? view.localize('notInCatalog') : '',
+          onClick: view.onTriggerClick,
+          onKeyDown: view.onKeyDown,
+          onFocus: view.onTriggerFocus,
+          onBlur: view.onTriggerBlur,
+        })
+        }${host.multiple && hasValue
+          ? html`<span part="tags"
+              >${shownEntries.map(({ value, index }, position) =>
+                renderSelectTagItem(host, sel, view, value, index, position)
+              )}${overflow > 0
+                ? html`<span
+                    part="tag tag-overflow tag__base"
+                    aria-hidden="true"
+                    ><span part="tag__content" aria-hidden="true"
+                      >${view.localize('selectSelectedOverflow', undefined, {
+                        n: getNumberFormat(view.effectiveLocale).format(overflow),
+                      })}</span
+                    ></span
+                  >`
+                : ''}</span
+            >`
+          : nothing
+        }${showClear
+          ? renderSelectClearButton(host.effectiveDisabled, view.localize('clear'), (e: Event) => {
+              e.stopPropagation();
+              view.onClear(e.currentTarget as HTMLButtonElement);
+            })
+          : ''
+      }</div
+      ><div
+        part="listbox"
+        ?hidden=${view.listboxHidden}
+        ?data-positioned=${live(view.listboxPositioned)}
+        id=${SELECT_LIST_ID}
+        role="listbox"
+        aria-multiselectable=${host.multiple ? 'true' : 'false'}
+        @mousedown=${view.onListboxMouseDown}
+        @click=${view.onListboxClick}
+        @scroll=${life.onListboxScroll}
+        ><span class="glass-scroll-layer" aria-hidden="true"></span
+        >${view.listboxRendered
+          ? renderSelectListboxContent(host, sel, life, view, options, active, activeId, renderState.isAvailable)
+          : nothing
+      }</div
+      >${renderFormControlHintError({
+        ...supporting,
+        idPrefix: 'select',
+        hint: host.hint || host.helpText,
+        errorText: host.errorText,
+        helpTextSlot: true,
+      })
+    }</div
+    ><slot
+      @slotchange=${view.onSlotChange}
+      @lr-option-change=${sel.onOptionChange}
+      hidden
+    ></slot>`;
 }

@@ -966,6 +966,8 @@ export const styles = css`
   }
   [part='cell-label'] {
     color: var(--lr-color-text-quiet);
+    font-family: var(--lr-font);
+    font-variant-numeric: normal;
     font-weight: var(--lr-font-weight-semibold);
     overflow-wrap: anywhere;
   }

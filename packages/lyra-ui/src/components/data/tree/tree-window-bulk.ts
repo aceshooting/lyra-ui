@@ -1,19 +1,20 @@
 import type { LyraTreeItem } from './tree-item.class.js';
 import type { TreeDataExpansion } from './tree-data-expansion.js';
 import type { LyraTreeNodeData } from './tree-types.js';
-import { treeItemMotions } from './tree-owner-controller.js';
+import { TREE_ITEM_SYNC_EXPANDED, treeItemMotions } from './tree-owner-controller.js';
 import type { TreeWindow, TreeWindowRow } from './tree-window.js';
 
 type RowEvent = 'expand' | 'after-expand' | 'collapse' | 'after-collapse';
 type EmitRow = (name: RowEvent, item: LyraTreeItem) => void;
 
 /**
- * Opens every branch, level by level. A mounted row opens itself; an unmounted one only changes its
- * record, and the tree sends its events. A lazy row without children is attached, because its
- * request is state of its element.
+ * Opens every branch, level by level. A mounted row opens itself; an unmounted one writes through
+ * the shared disclosure state and reports its events from the tree. A lazy row without children is
+ * attached, because its request is state of its element.
  */
 export function expandTreeWindow(
   window: TreeWindow,
+  expansion: TreeDataExpansion,
   changed: Set<string>,
   current: () => boolean,
   emit: EmitRow,
@@ -27,9 +28,9 @@ export function expandTreeWindow(
       if (!row.expanded) {
         if (row.children.length === 0 || window.isMounted(row)) window.attach(row).expand();
         else {
-          // The element of an unmounted row writes through to the shared disclosure state.
+          expansion.write(row.item, true);
           const item = window.elementFor(row);
-          item.expanded = true;
+          item[TREE_ITEM_SYNC_EXPANDED](true);
           emit('expand', item);
           if (row.expanded) emit('after-expand', item);
         }
@@ -56,14 +57,14 @@ export function collapseTreeWindow(
   for (const row of open) window.elementFor(row);
   for (const row of rows) if (row.expanded) displayed.add(row.item);
   expansion.closeAll(changed, displayed);
-  for (const row of window.allRows) if (row.index < 0 && row.element) row.element.expanded = false;
+  for (const row of window.allRows) if (row.index < 0 && row.element) row.element[TREE_ITEM_SYNC_EXPANDED](false);
   for (let index = open.length - 1; index >= 0; index--) {
     if (!current()) return;
     const row = open[index]!;
     const item = window.elementFor(row);
     const counted = item.expanded && row.hasChildren && !row.isDisabled;
     if (item.isConnected) item.collapse();
-    else item.expanded = false;
+    else item[TREE_ITEM_SYNC_EXPANDED](false);
     if (!counted || item.expanded) continue;
     changed.add(row.nodeId);
     if (item.isConnected) continue;

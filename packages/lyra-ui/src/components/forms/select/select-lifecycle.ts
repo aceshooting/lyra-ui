@@ -1,0 +1,454 @@
+import type { Placement } from '@floating-ui/dom';
+import type { PropertyValues } from 'lit';
+import {
+  deferredPlaceReady as place,
+  syncTopLayerRelease,
+  topLayerPlacement,
+  waitForDeferredPlacement,
+  type DeferredOperationHandle,
+} from '../../../internal/anchored-overlay-runtime.js';
+import { isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
+import { futureSlotElements } from '../../../internal/initial-slot-collection.js';
+import { acquireNativeControlDescription, type NativeControlDescriptionLease } from '../../../internal/native-control-description.js';
+import {
+  activateNonmodalOverlay,
+  type OverlayHandle,
+} from '../../../internal/nonmodal-overlay-manager.js';
+import { isOptionElement as isLyraOptionElement } from '../../../internal/option-selection.js';
+import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { emitPopupEvent, outsidePressHandler, PopupController } from '../../../internal/popup-controller.js';
+import type { PlaceSync } from '../../../internal/positioner.js';
+import { resolveEffectivePositioningStrategy, type PositioningStrategyState } from '../../../internal/positioning-strategy.js';
+import { rtlAwarePlacement } from '../../../internal/rtl.js';
+import { markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
+import {
+  computeVirtualSelectWindow,
+  VIRTUAL_DEFAULT_ROW_HEIGHT,
+  VIRTUAL_DEFAULT_VIEWPORT_HEIGHT,
+} from './select-catalog.js';
+import {
+  measureSelectAdornmentInsets,
+  measureVirtualListboxGeometry,
+  observeSelectAdornments,
+  revealSelectActiveOption,
+} from './select-overlay.js';
+import type { SelectSelectionController } from './select-selection.js';
+
+export interface SelectLifecycleHost extends HTMLElement {
+  readonly renderRoot: ParentNode;
+  readonly disabled: boolean;
+  readonly effectiveDisabled: boolean;
+  readonly placement: Placement;
+  readonly topLayer: boolean;
+  readonly sync: PlaceSync | undefined;
+  readonly multiple: boolean;
+  readonly virtualize: boolean;
+  readonly hasUpdated: boolean;
+  readonly updateComplete: Promise<boolean>;
+  open: boolean;
+  requestUpdate(name?: PropertyKey, oldValue?: unknown): void;
+}
+
+export interface SelectLifecycleBindings {
+  readonly internals: ElementInternals;
+  readonly strategy: PositioningStrategyState;
+  effectiveDirection(): 'ltr' | 'rtl';
+  triggerElement(): HTMLButtonElement | undefined;
+  touched(): boolean;
+  optionsObserved(): boolean;
+  rawOpen(): boolean;
+  setRawOpen(next: boolean): void;
+  setListboxHidden(next: boolean): void;
+  setListboxRendered(next: boolean): void;
+  listboxPositioned(): boolean;
+  setListboxPositioned(next: boolean): void;
+  virtualScrollTop(): number;
+  setVirtualScrollTop(next: number): void;
+  cleanup(): DeferredOperationHandle | undefined;
+  setCleanup(next: DeferredOperationHandle | undefined): void;
+  settleTransition(event: 'lr-after-show' | 'lr-after-hide'): Promise<void>;
+  seedFirstRenderState(fn: () => void): void;
+}
+
+/** Stateful popup, positioning, virtual-scroll, adornment, and external-description controller for `<lr-select>`. */
+export class SelectLifecycleController {
+  readonly popupController: PopupController;
+  readonly adornmentObserver: OwnedResizeObserver;
+
+  overlayHandle?: OverlayHandle;
+  restoreFocusOnClose = true;
+  positionedDirection?: 'ltr' | 'rtl';
+  placedTopLayer?: boolean;
+  isFirstUpdate = true;
+  openVetoed = false;
+  openStateGeneration = 0;
+  pendingOpenTransitionStart?: boolean;
+  suppressedOpenLifecycleGeneration?: number;
+  virtualViewportHeight = VIRTUAL_DEFAULT_VIEWPORT_HEIGHT;
+  virtualRowHeight = VIRTUAL_DEFAULT_ROW_HEIGHT;
+  lastVirtualSliceKey = '';
+  localDescriptionIds = '';
+  private externalDescriptionLease?: NativeControlDescriptionLease;
+
+  constructor(
+    private readonly host: SelectLifecycleHost,
+    private readonly bind: SelectLifecycleBindings,
+    private readonly sel: SelectSelectionController,
+  ) {
+    this.popupController = new PopupController({
+      host,
+      popup: () => host.renderRoot.querySelector('[part="listbox"]'),
+      emit: (name, cancelable) => emitPopupEvent(host, name, cancelable),
+      onPointer: outsidePressHandler(host, {
+        overlay: () => this.overlayHandle,
+        dismiss: () => {
+          this.restoreFocusOnClose = false;
+          void this.hide();
+        },
+      }),
+    });
+    this.adornmentObserver = new OwnedResizeObserver(host, () =>
+      measureSelectAdornmentInsets(host.renderRoot),
+    );
+  }
+
+  show(): Promise<void> {
+    if (this.host.open || isLiveDisabled(this.host)) return Promise.resolve();
+    const settled = this.popupController.wait(true);
+    this.host.open = true;
+    return settled;
+  }
+
+  hide(): Promise<void> {
+    if (!this.host.open) return Promise.resolve();
+    const settled = this.popupController.wait(false);
+    this.host.open = false;
+    return settled;
+  }
+
+  applyOpenState(next: boolean): void {
+    const old = this.bind.rawOpen();
+    if (this.pendingOpenTransitionStart === undefined) this.pendingOpenTransitionStart = old;
+    this.openStateGeneration++;
+    this.bind.setRawOpen(next);
+    this.host.requestUpdate('open', old);
+  }
+
+  forceCloseOpenState(): void {
+    this.bind.setListboxHidden(true);
+    this.bind.setListboxRendered(false);
+    const isClosing = this.bind.rawOpen() || this.pendingOpenTransitionStart === true;
+    this.popupController.cancel();
+    if (!this.bind.rawOpen()) {
+      if (isClosing) this.suppressedOpenLifecycleGeneration = this.openStateGeneration;
+      if (this.host.hasAttribute('open')) this.host.removeAttribute('open');
+      return;
+    }
+    this.applyOpenState(false);
+    this.suppressedOpenLifecycleGeneration = this.openStateGeneration;
+  }
+
+  syncExternalDescription(): void {
+    if (!this.host.isConnected) return;
+    const target = this.host.renderRoot.querySelector<HTMLElement>('[part="trigger"]');
+    if (!target) return;
+    if (this.externalDescriptionLease) this.externalDescriptionLease.update(target);
+    else {
+      this.externalDescriptionLease = acquireNativeControlDescription(
+        this.host,
+        target,
+        () => this.localDescriptionIds,
+      );
+    }
+  }
+
+  releaseExternalDescription(): void {
+    this.externalDescriptionLease?.release();
+    this.externalDescriptionLease = undefined;
+  }
+
+  connected(): void {
+    if (this.host.hasUpdated) this.syncExternalDescription();
+    if (this.host.hasUpdated && this.host.multiple) this.adornmentObserver.resume();
+    if (this.sel.optionRefreshDeferred) {
+      this.sel.optionRefreshDeferred = false;
+      this.sel.flushOptionRefresh();
+    }
+    this.sel.updateValidity();
+    if (this.host.hasUpdated && this.host.open) {
+      queueMicrotask(() => this.reconnectOpenPopup());
+    }
+  }
+
+  willUpdate(changed: PropertyValues): void {
+    this.isFirstUpdate = !this.host.hasUpdated;
+    if (
+      this.isFirstUpdate &&
+      (this.sel.pendingInitialDefaultValue !== undefined || this.sel.pendingInitialValue !== undefined)
+    ) {
+      this.sel.resolvingPendingInitialSelection = true;
+      try {
+        if (this.sel.pendingInitialDefaultValue !== undefined) {
+          const pending = this.sel.pendingInitialDefaultValue;
+          this.sel.pendingInitialDefaultValue = undefined;
+          this.sel.assignDefaultValue(pending);
+        }
+        if (this.sel.pendingInitialValue !== undefined) {
+          const pending = this.sel.pendingInitialValue;
+          this.sel.pendingInitialValue = undefined;
+          this.sel.assignValue(pending);
+        }
+      } finally {
+        this.sel.resolvingPendingInitialSelection = false;
+      }
+    }
+    this.bind.seedFirstRenderState(() => {
+      const options = futureSlotElements(this.host).filter(isLyraOptionElement);
+      if (options.length && !this.bind.optionsObserved()) this.sel.applyOptions(options);
+    });
+    this.announceOpenTransition(changed);
+    if (changed.has('open') && !this.openVetoed) this.bind.setListboxPositioned(false);
+    if (this.host.open) {
+      this.bind.setListboxHidden(false);
+      this.bind.setListboxRendered(true);
+    }
+    if (changed.has('open') && !this.openVetoed) {
+      const navigable = this.sel.navigableOptions();
+      this.sel.setActiveIndex(
+        this.host.open ? navigable.findIndex((option) => this.sel.selectedIndex.members.has(option)) : -1,
+        navigable,
+      );
+    }
+  }
+
+  private announceOpenTransition(changed: PropertyValues): void {
+    this.openVetoed = false;
+    if (
+      !changed.has('open') ||
+      this.isFirstUpdate ||
+      this.suppressedOpenLifecycleGeneration === this.openStateGeneration
+    ) {
+      return;
+    }
+    if (!this.host.isConnected) {
+      emitPopupEvent(this.host, 'lr-hide', false);
+      return;
+    }
+    this.openVetoed = this.popupController.announce(this.host.open, () => {
+      this.host.open = !this.host.open;
+    });
+  }
+
+  revealActiveOption(): void {
+    if (!this.host.isConnected || !this.host.open || !this.bind.listboxPositioned() || !this.bind.cleanup()) return;
+    const listbox = this.host.renderRoot.querySelector<HTMLElement>('[part="listbox"]');
+    if (this.host.virtualize) {
+      const measured = measureVirtualListboxGeometry(listbox, this.virtualViewportHeight, this.virtualRowHeight);
+      this.virtualViewportHeight = measured.viewportHeight;
+      this.virtualRowHeight = measured.rowHeight;
+    }
+    const nextScroll = revealSelectActiveOption({
+      listbox,
+      activeId: this.bind.triggerElement()?.getAttribute('aria-activedescendant') ?? null,
+      virtualize: this.host.virtualize,
+      activeOption: this.sel.activeOption,
+      projection: this.host.virtualize ? this.sel.virtualProjection : undefined,
+      viewportHeight: this.virtualViewportHeight,
+      rowHeight: this.virtualRowHeight,
+    });
+    if (nextScroll !== null && nextScroll !== this.bind.virtualScrollTop()) {
+      queueMicrotask(() => {
+        if (this.host.isConnected && this.host.open && this.bind.virtualScrollTop() !== nextScroll) {
+          this.bind.setVirtualScrollTop(nextScroll);
+        }
+      });
+    }
+  }
+
+  positionListbox(): void {
+    this.bind.cleanup()?.();
+    this.bind.setCleanup(undefined);
+    this.positionedDirection = this.bind.effectiveDirection();
+    const anchor = this.host.renderRoot.querySelector('[part="trigger"]') as HTMLElement | null;
+    const listbox = this.host.renderRoot.querySelector('[part="listbox"]') as HTMLElement | null;
+    if (!anchor || !listbox) return;
+    this.placedTopLayer = syncTopLayerRelease(listbox, this.placedTopLayer, this.host.topLayer);
+    const operation = place(anchor, listbox, {
+      placement: rtlAwarePlacement(this.host.placement, this.host),
+      ...topLayerPlacement(
+        this.host.topLayer,
+        resolveEffectivePositioningStrategy(this.host, this.bind.strategy.authored, 'absolute'),
+      ),
+      sync: this.host.sync,
+    });
+    this.bind.setCleanup(operation);
+    void operation.ready.then((positioned) => {
+      if (this.bind.cleanup() !== operation || !this.host.open || !this.host.isConnected) return;
+      if (!positioned) {
+        this.restoreFocusOnClose = false;
+        const generation = this.openStateGeneration + 1;
+        this.forceCloseOpenState();
+        emitPopupEvent(this.host, 'lr-hide', false);
+        void this.host.updateComplete.then(() => {
+          if (!this.host.open && this.openStateGeneration === generation) {
+            emitPopupEvent(this.host, 'lr-after-hide', false);
+          }
+        });
+        return;
+      }
+      this.bind.setListboxPositioned(true);
+      this.revealActiveOption();
+    });
+  }
+
+  readonly onListboxScroll = (event: Event): void => {
+    if (!this.host.virtualize) return;
+    const listbox = event.currentTarget as HTMLElement | null;
+    if (!listbox) return;
+    const measured = measureVirtualListboxGeometry(listbox, this.virtualViewportHeight, this.virtualRowHeight);
+    this.virtualViewportHeight = measured.viewportHeight;
+    this.virtualRowHeight = measured.rowHeight;
+    const projection = this.sel.virtualProjection;
+    const nextWindow = computeVirtualSelectWindow(
+      projection.entries.length,
+      listbox.scrollTop,
+      this.virtualViewportHeight,
+      this.virtualRowHeight,
+    );
+    const key = `${nextWindow.start}:${nextWindow.end}`;
+    if (key !== this.lastVirtualSliceKey) {
+      this.lastVirtualSliceKey = key;
+      this.bind.setVirtualScrollTop(listbox.scrollTop);
+    }
+  };
+
+  activateListboxOverlay(): void {
+    this.bind.cleanup()?.();
+    this.bind.setCleanup(undefined);
+    this.overlayHandle?.deactivate({ restoreFocus: false });
+    this.restoreFocusOnClose = true;
+    this.overlayHandle = activateNonmodalOverlay({
+      host: this.host,
+      panel: () => this.host.renderRoot.querySelector('[part="listbox"]') as HTMLElement | null,
+      onEscape: () => void this.hide(),
+      onBackdrop: () => {
+        this.restoreFocusOnClose = false;
+        void this.hide();
+      },
+      restoreFocusTo: this.bind.triggerElement() ?? null,
+    });
+    this.popupController.bindPointer();
+    this.positionListbox();
+  }
+
+  teardownListboxOverlay(restoreFocus = this.restoreFocusOnClose): void {
+    this.bind.cleanup()?.();
+    this.bind.setCleanup(undefined);
+    this.positionedDirection = undefined;
+    this.overlayHandle?.deactivate({ restoreFocus });
+    this.overlayHandle = undefined;
+    this.popupController.unbindPointer();
+    this.restoreFocusOnClose = true;
+  }
+
+  reconnectOpenPopup(): void {
+    if (!this.host.isConnected || !this.host.open) return;
+    this.activateListboxOverlay();
+  }
+
+  settleTransition(event: 'lr-after-show' | 'lr-after-hide'): Promise<void> {
+    return this.popupController.settle(event, {
+      waitForPosition: () => waitForDeferredPlacement(() => this.bind.cleanup()),
+      conceal: () => {
+        this.bind.setListboxHidden(true);
+        this.bind.setListboxRendered(false);
+        this.bind.setVirtualScrollTop(0);
+        this.lastVirtualSliceKey = '';
+      },
+    });
+  }
+
+  updated(changed: PropertyValues): void {
+    this.syncExternalDescription();
+    if (changed.has('multiple')) {
+      if (!this.host.multiple) this.adornmentObserver.clear();
+      else observeSelectAdornments(this.host.renderRoot, this.adornmentObserver);
+    }
+    const suppressOpenLifecycle =
+      changed.has('open') && this.suppressedOpenLifecycleGeneration === this.openStateGeneration;
+    const shouldRefreshPosition =
+      this.host.open &&
+      this.host.isConnected &&
+      (changed.has('placement') ||
+        changed.has('positioningStrategy') ||
+        changed.has('topLayer') ||
+        changed.has('sync') ||
+        this.positionedDirection !== this.bind.effectiveDirection());
+    if (changed.has('open') && !this.openVetoed) {
+      if (this.host.open && this.host.isConnected) {
+        this.activateListboxOverlay();
+        if (!this.isFirstUpdate && !suppressOpenLifecycle) void this.bind.settleTransition('lr-after-show');
+      } else if (!this.host.open) {
+        this.teardownListboxOverlay();
+        if (!this.isFirstUpdate && !suppressOpenLifecycle) void this.bind.settleTransition('lr-after-hide');
+      } else {
+        this.teardownListboxOverlay(false);
+      }
+    } else if (changed.has('open') && this.openVetoed) {
+      this.restoreFocusOnClose = true;
+      if (shouldRefreshPosition) this.positionListbox();
+    } else if (shouldRefreshPosition) {
+      this.positionListbox();
+    }
+    if (changed.has('activeIndex') || changed.has('options')) this.revealActiveOption();
+    this.host.toggleAttribute(
+      'data-invalid',
+      !isBarredFromValidation(this.host, this.bind.internals) &&
+        this.bind.touched() &&
+        !this.bind.internals.validity.valid,
+    );
+    if (changed.has('open')) {
+      this.pendingOpenTransitionStart = undefined;
+      this.suppressedOpenLifecycleGeneration = undefined;
+    }
+  }
+
+  disconnected(): void {
+    this.adornmentObserver.disconnect();
+    this.sel.selectedWrites.clear();
+    markVetoGuardWrite(this.sel.selectionWriteGuard);
+    this.bind.setListboxHidden(true);
+    this.bind.setListboxRendered(false);
+    this.bind.setListboxPositioned(false);
+    this.bind.setVirtualScrollTop(0);
+    this.lastVirtualSliceKey = '';
+    this.releaseExternalDescription();
+    this.popupController.cancel();
+    this.bind.cleanup()?.();
+    this.bind.setCleanup(undefined);
+    this.positionedDirection = undefined;
+    this.sel.typeBuffer.clear();
+    this.overlayHandle?.deactivate({ restoreFocus: false });
+    this.overlayHandle = undefined;
+    this.popupController.unbindPointer();
+    this.host.open = false;
+  }
+
+  adopted(reconnect: () => void): void {
+    markVetoGuardWrite(this.sel.selectionWriteGuard);
+    this.popupController.cancel();
+    this.releaseExternalDescription();
+    if (this.host.hasUpdated) this.syncExternalDescription();
+    this.bind.cleanup()?.();
+    this.bind.setCleanup(undefined);
+    this.positionedDirection = undefined;
+    this.bind.setListboxPositioned(false);
+    this.overlayHandle?.deactivate({ restoreFocus: false });
+    this.overlayHandle = undefined;
+    this.popupController.unbindPointer();
+    this.sel.typeBuffer.clear();
+    this.sel.unknownOptionCache.clear();
+    this.host.requestUpdate();
+    queueMicrotask(reconnect);
+  }
+}

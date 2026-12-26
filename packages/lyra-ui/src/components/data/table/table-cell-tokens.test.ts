@@ -176,4 +176,31 @@ describe('lr-table numeric variant, cell-editor min-inline-size and cell white-s
     expect(cs(el, '[part="cell"][data-col-key="name"]').whiteSpace).to.equal('pre-wrap');
     expect(cs(el, '[part="cell"][data-col-key="truncated"]').whiteSpace, 'truncate still forces single-line nowrap').to.equal('nowrap');
   });
+
+  it('does not leak --lr-table-numeric-font-family or numeric variant onto stacked [part="cell-label"] captions', async () => {
+    const numericCols: TableColumn<Row>[] = [
+      { key: 'name', label: 'Name', cell: (r) => r.name },
+      { key: 'score', label: 'Score', align: 'end', cell: (r) => String(r.score) },
+    ];
+    const el = await make('--lr-table-numeric-font-family: monospace; --lr-table-numeric-variant: lining-nums', numericCols, 'stack="always"', '320px');
+    const scoreCell = el.shadowRoot!.querySelector<HTMLElement>('[part="cell"][data-col-key="score"]')!;
+    const scoreLabel = scoreCell.querySelector<HTMLElement>('[part="cell-label"]')!;
+    const nameLabel = el.shadowRoot!.querySelector<HTMLElement>('[part="cell"][data-col-key="name"] [part="cell-label"]')!;
+    expect(getComputedStyle(scoreCell).fontFamily).to.equal('monospace');
+    expect(getComputedStyle(scoreLabel).fontFamily, 'caption keeps body font instead of numeric monospace').to.equal(getComputedStyle(nameLabel).fontFamily);
+    expect(getComputedStyle(scoreLabel).fontVariantNumeric, 'caption resets numeric variant').to.equal('normal');
+  });
+
+  it('computes sticky column offsets after priority hiding in a single geometry pass', async () => {
+    const stickyCols: TableColumn<Row>[] = [
+      { key: 'low', label: 'Low Sticky Column', sticky: 'start', priority: 'low', width: '140px', cell: (r) => r.name },
+      { key: 'keep', label: 'Always Sticky', sticky: 'start', width: '120px', cell: (r) => r.name },
+      { key: 'wide', label: 'Wide Column', width: '400px', cell: (r) => r.name },
+    ];
+    const el = await make('', stickyCols, '', '300px');
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    expect(base.hasAttribute('data-hide-priority-low')).to.equal(true);
+    const keepHeader = el.shadowRoot!.querySelector<HTMLElement>('th[data-col-key="keep"]')!;
+    expect(keepHeader.style.getPropertyValue('--lr-table-sticky-offset'), 'offset ignores priority-hidden earlier sticky column on first pass').to.equal('0px');
+  });
 });
