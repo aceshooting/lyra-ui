@@ -2,7 +2,7 @@ import { escapeHtml } from '../../../internal/escape-html.js';
 
 /** Pasted text beyond this many characters is ignored past the limit. */
 const DATA_GRID_PASTE_TEXT_LIMIT = 1_000_000;
-/** At most this many pasted cells are read. */
+/** @internal At most this many pasted cells are read. */
 export const DATA_GRID_PASTE_CELL_LIMIT = 100_000;
 
 /**

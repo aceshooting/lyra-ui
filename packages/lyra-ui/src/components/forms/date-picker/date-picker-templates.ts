@@ -35,7 +35,7 @@ interface DatePickerTimes {
   readonly endTime: string;
 }
 
-export interface ResolvedDatePreset {
+interface ResolvedDatePreset {
   readonly from: Date | null;
   readonly to: Date | null;
   readonly startTime: string;

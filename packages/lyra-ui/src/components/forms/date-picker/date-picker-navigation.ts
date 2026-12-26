@@ -59,7 +59,7 @@ export function computeViewPeriods(viewDate: Date, view: DatePickerView): ViewPe
   }).filter((period) => period.start.getFullYear() <= 9999);
 }
 
-export function nextViewInChain(view: DatePickerView): DatePickerView {
+function nextViewInChain(view: DatePickerView): DatePickerView {
   switch (view) {
     case 'days': return 'months';
     case 'months': return 'years';
@@ -143,12 +143,12 @@ export function resolveActiveViewFocus(options: {
   );
 }
 
-export type DayGridKeyResult =
+type DayGridKeyResult =
   | { readonly kind: 'ignore' }
   | { readonly kind: 'activate'; readonly date: Date }
   | { readonly kind: 'move'; readonly date: Date | null };
 
-export function resolveDayGridKey(options: {
+function resolveDayGridKey(options: {
   key: string;
   rtl: boolean;
   current: Date;
@@ -214,12 +214,12 @@ export function resolveDayGridKey(options: {
   }
 }
 
-export type ViewGridKeyResult =
+type ViewGridKeyResult =
   | { readonly kind: 'ignore' }
   | { readonly kind: 'activate'; readonly date: Date }
   | { readonly kind: 'move'; readonly date: Date | null };
 
-export function resolveViewGridKey(options: {
+function resolveViewGridKey(options: {
   key: string;
   rtl: boolean;
   view: DatePickerView;

@@ -23,7 +23,7 @@ const qrCode = /* @__PURE__ */ createOptionalPeerLoader<QrCodeApi>({
   warning: QR_CODE_PEER_WARNING,
 });
 
-/** Uncached worker -- `importQrCode` is injectable for tests. */
+/** @internal Uncached worker -- `importQrCode` is injectable for tests. */
 export function loadQrCode(importQrCode?: () => Promise<unknown>): Promise<QrCodeApi | null> {
   return qrCode.loadWith(importQrCode);
 }

@@ -36,7 +36,7 @@
 import { activeElementIn, deepActiveElementIn } from './active-element.js';
 import { registerInputModalitySupport } from './lyra-element.js';
 
-export type LyraInputModality = 'keyboard' | 'pointer' | 'unknown';
+type LyraInputModality = 'keyboard' | 'pointer' | 'unknown';
 
 const armedViews = /* @__PURE__ */ new WeakSet<Window>();
 const modalities = /* @__PURE__ */ new WeakMap<Document, LyraInputModality>();
@@ -89,7 +89,9 @@ export function trackInputModality(doc: Document | null | undefined): void {
 }
 
 /** Last recorded modality for `doc`: `'unknown'` until a counted key or pointer press, after the
- *  window blurs, or when the window is not armed. */
+ *  window blurs, or when the window is not armed.
+ * @internal
+ */
 export function lastInputModality(doc: Document | null | undefined): LyraInputModality {
   return (doc && modalities.get(doc)) ?? 'unknown';
 }

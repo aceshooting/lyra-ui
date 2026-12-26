@@ -269,7 +269,7 @@ function finishes(animation: Animation): boolean {
   }
 }
 
-/** Waits for the next paint and the popup's current animations without settling a superseded open. */
+/** @internal Waits for the next paint and the popup's current animations without settling a superseded open. */
 export async function awaitPopupAnimations(
   host: HTMLElement,
   popup: () => Element | null,

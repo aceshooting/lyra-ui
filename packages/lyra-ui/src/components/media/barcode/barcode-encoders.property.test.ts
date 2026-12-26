@@ -6,7 +6,7 @@ import {
   computeCode39CheckChar,
   computeGs1CheckDigit,
   encodeBarcode,
-  type BarcodeEncodeSuccess,
+  type LyraBarcodeEncodeSuccess,
 } from './barcode-encoders.js';
 
 const DIGIT_CHARS = '0123456789'.split('');
@@ -19,7 +19,7 @@ function digitString(length: number): fc.Arbitrary<string> {
   return fc.string({ unit: fc.constantFrom(...DIGIT_CHARS), minLength: length, maxLength: length });
 }
 
-function assertValidSymbol(result: BarcodeEncodeSuccess): void {
+function assertValidSymbol(result: LyraBarcodeEncodeSuccess): void {
   expect(result.widths.length % 2).to.equal(1);
   let sum = 0;
   for (const w of result.widths) {

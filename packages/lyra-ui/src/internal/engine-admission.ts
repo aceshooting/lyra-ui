@@ -5,6 +5,7 @@ import { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
 /**
  * Attributes whose change on an element or a composed ancestor can hide, inert or reveal it
  * without changing geometry, so no intersection report follows.
+ * @internal
  */
 export const ENGINE_FENCE_ATTRIBUTES: readonly string[] = /* @__PURE__ */ Object.freeze(['aria-hidden', 'inert', 'hidden', 'style', 'class', 'open']);
 

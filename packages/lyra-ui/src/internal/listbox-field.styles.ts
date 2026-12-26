@@ -46,7 +46,7 @@ export const listboxControlCommon = css`
 `;
 
 /** Shared popup container, width-sync sizing, and base option row layout without size-tier rules. */
-export const listboxPopupChrome = css`
+const listboxPopupChrome = css`
   /* @internalcssprop --lr-overlay-stack-index - Leased by the overlay stack manager.
      @internalcssprop --lr-positioner-available-block-size - Written by the popup positioner.
      @internalcssprop --lr-positioner-available-inline-size - Written by the popup positioner. */

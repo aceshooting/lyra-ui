@@ -44,6 +44,7 @@ function isAsciiXmlSpace(code: number): boolean {
   return code === 32 || code === 9 || code === 10 || code === 13 || code === 12 || code === 11;
 }
 
+/** @internal */
 export function createDocxXmlDepthInspector(maxDepth: number): { write(chunk: Uint8Array): void; close(): void } {
   const decoder = new TextDecoder('utf-8', { fatal: true });
   let depth = 0;

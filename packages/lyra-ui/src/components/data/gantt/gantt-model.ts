@@ -36,9 +36,6 @@ export interface LyraGanttTask {
   readonly data?: unknown;
 }
 
-/** @deprecated Use {@link LyraGanttTask}. */
-export type GanttTask = LyraGanttTask;
-
 /** How a dependency's endpoints relate. */
 export type LyraGanttDependencyType = 'finish-to-start' | 'start-to-start' | 'finish-to-finish' | 'start-to-finish';
 
@@ -63,10 +60,7 @@ export interface LyraGanttResource {
   readonly data?: unknown;
 }
 
-/** @deprecated Use {@link LyraGanttResource}. */
-export type GanttResource = LyraGanttResource;
-
-/** Deepest rendered tree level; deeper tasks attach to their ancestor at this depth. */
+/** @internal Deepest rendered tree level; deeper tasks attach to their ancestor at this depth. */
 export const GANTT_MAX_DEPTH = 32;
 /** Maximum dependency entries inspected and retained from caller input. */
 const GANTT_MAX_DEPENDENCIES = 20_000;
@@ -80,7 +74,7 @@ export interface GanttNode {
   readonly id: string;
   /** `id:<id>`, the stable key a pending proposal follows across new data. */
   readonly rebindKey: string;
-  readonly source: GanttTask;
+  readonly source: LyraGanttTask;
   readonly title: string;
   readonly order: number;
   /** Effective parent after dangling, cyclic and depth repairs. */
@@ -113,7 +107,7 @@ export interface GanttModel {
 
 interface Draft {
   id: string;
-  source: GanttTask;
+  source: LyraGanttTask;
   title: string;
   order: number;
   parent?: string;
@@ -170,7 +164,7 @@ export function normalizeTasks(values: readonly unknown[], offset: ZoneOffset): 
     const parent = readOwnString(value, 'parent');
     drafts.set(id, {
       id,
-      source: value as unknown as GanttTask,
+      source: value as unknown as LyraGanttTask,
       title: readOwnString(value, 'title') ?? '',
       order,
       parent: parent && parent !== id ? parent : undefined,
@@ -301,7 +295,7 @@ export interface GanttRow {
   readonly expanded?: boolean;
 }
 
-/** Visible rows in tree order; children of a collapsed parent are skipped. */
+/** @internal Visible rows in tree order; children of a collapsed parent are skipped. */
 export function flattenRows(model: GanttModel, collapsed: ReadonlySet<string>): GanttRow[] {
   const rows: GanttRow[] = [];
   const stack: { ids: readonly string[]; index: number }[] = [{ ids: model.roots, index: 0 }];
@@ -354,7 +348,7 @@ export function snapshotGanttDependencies(value: unknown): readonly GanttDepende
   return entries.length ? Object.freeze(entries) : EMPTY_DEPENDENCIES;
 }
 
-/** Valid dependencies (both endpoints known, no self-edges, typed), capped at 20,000 inspected entries. */
+/** @internal Valid dependencies (both endpoints known, no self-edges, typed), capped at 20,000 inspected entries. */
 export function normalizeDependencies(values: readonly unknown[], model: GanttModel): GanttEdge[] {
   if (!isRuntimeArray(values)) return [];
   const length = readOwnArrayLength(values);

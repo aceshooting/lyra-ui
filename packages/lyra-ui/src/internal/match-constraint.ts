@@ -14,6 +14,7 @@ export type LyraMatchTarget = string | HTMLElement | null;
  * `getElementById` (an exotic root), or any other unresolved reference all answer `null`, so a
  * `match` constraint that cannot be resolved is silently inert rather than permanently blocking
  * submission.
+ * @internal
  */
 export function resolveMatchConstraintTarget(
   host: Element,
@@ -31,6 +32,7 @@ export function resolveMatchConstraintTarget(
  * Reads the comparable string value off a resolved match target — any element exposing a plain
  * string `.value` (a native `<input>`/`<textarea>`, or a lyra form control). `null` when the
  * target has none, so a constraint pointed at a value-less element never runs.
+ * @internal
  */
 export function readMatchConstraintValue(target: HTMLElement | null): string | null {
   if (!target) return null;

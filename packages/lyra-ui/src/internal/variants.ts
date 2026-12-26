@@ -68,7 +68,7 @@ export type LyraSizeAlias = 'small' | 'medium' | 'large';
 /** Either spelling of a size. */
 export type LyraSize = LyraSizeStep | LyraSizeAlias;
 
-/** Runtime values for {@linkcode LyraAppearance}. */
+/** @internal Runtime values for {@linkcode LyraAppearance}. */
 export const LYRA_APPEARANCE_VALUES: readonly LyraAppearance[] = [
   'accent',
   'filled',
@@ -80,10 +80,10 @@ export const LYRA_APPEARANCE_VALUES: readonly LyraAppearance[] = [
 /** Runtime values for {@linkcode LyraFrame}. */
 export const LYRA_FRAME_VALUES: readonly LyraFrame[] = ['card', 'plain'] as const;
 
-/** Runtime values for {@linkcode LyraLabelDisplay}. */
+/** @internal Runtime values for {@linkcode LyraLabelDisplay}. */
 export const LYRA_LABEL_DISPLAY_VALUES: readonly LyraLabelDisplay[] = ['visible', 'hidden'] as const;
 
-/** Runtime values for {@linkcode LyraLabelPlacement}. */
+/** @internal Runtime values for {@linkcode LyraLabelPlacement}. */
 export const LYRA_LABEL_PLACEMENT_VALUES: readonly LyraLabelPlacement[] = ['top', 'start'] as const;
 
 /** The canonical step a size resolves to, for the rare case a component must branch in JS. */
@@ -105,7 +105,7 @@ const sizeConverters = /* @__PURE__ */ new Map<LyraSize, LiteralSetConverter<Lyr
 const appearanceConverters = /* @__PURE__ */ new Map<LyraAppearance, LiteralSetConverter<LyraAppearance>>();
 const variantConverters = /* @__PURE__ */ new Map<LyraVariant, LiteralSetConverter<LyraVariant>>();
 
-/** Shared closed-set converter for a required `size` property, cached per fallback. */
+/** @internal Shared closed-set converter for a required `size` property, cached per fallback. */
 export function sizeConverter(fallback: LyraSize = 'm'): LiteralSetConverter<LyraSize> {
   let converter = sizeConverters.get(fallback);
   if (!converter) {

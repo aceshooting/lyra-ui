@@ -44,6 +44,7 @@ export function hotkeyAriaKeyShortcuts(parsed: ParsedHotkey | null, isMac: boole
   ].filter(Boolean).join('+');
 }
 
+/** @internal */
 export function isIgnorableKeyEvent(event: Event): boolean {
   const key = event as KeyboardEvent;
   return typeof key.key !== 'string' || key.repeat || key.isComposing || key.keyCode === 229;

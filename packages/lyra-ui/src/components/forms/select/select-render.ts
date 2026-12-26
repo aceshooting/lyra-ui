@@ -31,7 +31,7 @@ const SELECT_TRIGGER_ID = 'select-trigger';
 const SELECT_VALUE_TEXT_ID = 'select-value';
 
 /** Context shared when rendering listbox option rows. */
-export interface SelectRowRenderContext {
+interface SelectRowRenderContext {
   readonly listId: string;
   readonly activeId: string;
   readonly chosen: ReadonlySet<LyraOption>;
@@ -84,7 +84,7 @@ function renderSelectOptionRow(
 }
 
 /** Renders grouped option rows for the standard (non-virtualized) listbox. */
-export function renderSelectRows(
+function renderSelectRows(
   options: readonly LyraOption[],
   ctx: SelectRowRenderContext,
 ): TemplateResult[] {
@@ -117,7 +117,7 @@ export function renderSelectRows(
 }
 
 /** Renders a bounded virtualized slice of options with CSP-safe spacer blocks and `aria-setsize`/`aria-posinset`. */
-export function renderSelectVirtualRows(
+function renderSelectVirtualRows(
   projection: VirtualSelectProjection,
   window: VirtualSelectWindow,
   totalOptionCount: number,
@@ -158,7 +158,7 @@ export function renderSelectVirtualRows(
 }
 
 /** Props for rendering one built-in multi-select tag chip. */
-export interface SelectBuiltInTagProps {
+interface SelectBuiltInTagProps {
   readonly title: string | undefined;
   readonly label: string;
   readonly unknown: boolean;
@@ -169,7 +169,7 @@ export interface SelectBuiltInTagProps {
 }
 
 /** Renders one built-in `[part="tag"]` chip in `multiple` mode. */
-export function renderSelectBuiltInTag(props: SelectBuiltInTagProps): TemplateResult {
+function renderSelectBuiltInTag(props: SelectBuiltInTagProps): TemplateResult {
   return html`<span part="tag tag__base" title=${props.title || nothing} ?data-unknown-value=${props.unknown}>
     <span part="tag-label"
       ><span part="tag__content" aria-hidden="true">${props.label}</span
@@ -192,7 +192,7 @@ export function renderSelectBuiltInTag(props: SelectBuiltInTagProps): TemplateRe
 /** Resolves the hidden required-description ID for single-option `<lr-select>`, suppressing it
  *  when `errorText` already carries either the select's own required message or the generic
  *  `fieldRequired` wording forwarded by a composing catalog picker. */
-export function selectRequiredTextId(
+function selectRequiredTextId(
   triggerId: string,
   requiredCue: string | false,
   errorText: string,
@@ -204,7 +204,7 @@ export function selectRequiredTextId(
 }
 
 /** Props for rendering the trigger button of `<lr-select>`. */
-export interface SelectTriggerRenderProps {
+interface SelectTriggerRenderProps {
   readonly triggerId: string;
   readonly valueTextId: string;
   readonly listId: string;
@@ -234,7 +234,7 @@ export interface SelectTriggerRenderProps {
 }
 
 /** Renders the `[part="trigger"]` button, its inert adornments, display value, and expand icon. */
-export function renderSelectTrigger(props: SelectTriggerRenderProps): TemplateResult {
+function renderSelectTrigger(props: SelectTriggerRenderProps): TemplateResult {
   return html`<button
     id=${props.triggerId}
     part="trigger"
@@ -293,7 +293,7 @@ export function renderSelectTrigger(props: SelectTriggerRenderProps): TemplateRe
 }
 
 /** Renders the `[part="clear-button"]` sibling control when `with-clear`/`clearable` is active. */
-export function renderSelectClearButton(
+function renderSelectClearButton(
   disabled: boolean,
   label: string,
   onClick: (event: Event) => void,

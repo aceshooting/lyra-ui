@@ -42,6 +42,7 @@ import {
   type ExternalLabelHost,
 } from './form-control-label-core.js';
 
+/** @internal */
 export type { ExternalLabelHost } from './form-control-label-core.js';
 
 /**
@@ -55,7 +56,7 @@ export type { ExternalLabelHost } from './form-control-label-core.js';
  * A closed literal union rather than an `enum`: `enum` is nominal, so a consumer could not write
  * the string form, and it would ship a runtime object against the tree-shaking budget.
  */
-export type ExternalLabelActivation = 'focus' | 'activate';
+type ExternalLabelActivation = 'focus' | 'activate';
 
 /** Internal transactions used when the form control host itself owns the role and focus.
  *
@@ -81,7 +82,7 @@ export type ExternalLabelHostSemanticOperation =
 export const EXTERNAL_LABEL_HOST_SEMANTICS = Symbol('lr-external-label-host-semantics');
 
 /** A host-owned semantic control participating in the guarded label-name protocol. */
-export interface ExternalLabelHostSemanticOwner {
+interface ExternalLabelHostSemanticOwner {
   /** @internal */
   [EXTERNAL_LABEL_HOST_SEMANTICS](
     operation: ExternalLabelHostSemanticOperation,
@@ -204,6 +205,7 @@ function isComposedDescendant(host: Node, candidate: Node | null): boolean {
  *
  * Host `aria-label` precedence is absolute: while the host carries one, the bridge applies nothing
  * and lets the component's own forwarding put the host's name on the target.
+ * @internal
  */
 export class ExternalLabelController implements ReactiveController {
   private labels: HTMLLabelElement[] = [];

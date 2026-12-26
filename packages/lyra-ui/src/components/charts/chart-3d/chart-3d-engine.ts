@@ -16,7 +16,7 @@ import {
 import { tag } from '../../../internal/prefix.js';
 import { normalizeChart3dCamera, type Chart3dEngineData, type LyraChart3dCamera } from './chart-3d-data.js';
 
-/** The literal import keeps the optional points renderer in its own lazy chunk. */
+/** @internal The literal import keeps the optional points renderer in its own lazy chunk. */
 export const chart3dPointsLoader = createEngine3dLoader({
   entry: 'points',
   tag: tag('chart-3d'),
@@ -27,6 +27,7 @@ export const chart3dPointsLoader = createEngine3dLoader({
  * Platform seams: WebGL2 capability before any download, and whether the host is exposed to the
  * user (not hidden, inert, aria-hidden or invisible). Whether it is on screen comes from the
  * native intersection observer.
+ * @internal
  */
 export const chart3dEngineEnvironment = {
   available: (document: Document): boolean => webgl2Available(() => document.createElement('canvas')),

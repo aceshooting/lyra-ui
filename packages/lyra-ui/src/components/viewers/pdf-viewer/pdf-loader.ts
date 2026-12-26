@@ -190,6 +190,7 @@ function configurePdfJsWorker(
   if (workerSrc) pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
 }
 
+/** @internal */
 export async function loadPdfJsDeps(
   importPdfjs?: () => Promise<unknown>,
   resolveWorkerModule: WorkerModuleResolver = defaultWorkerModuleResolver,

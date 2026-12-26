@@ -185,6 +185,7 @@ function isD3SelectionApi(value: unknown): value is CallableApi<'select'> {
  * Uncached and dependency-injectable so both the success path and the
  * caught-error warning path are directly testable without needing to
  * actually uninstall any of the four packages.
+ * @internal
  */
 export async function loadD3Modules(
   importForce: () => Promise<unknown> = () => import('d3-force'),
@@ -259,6 +260,7 @@ export function loadD3(): Promise<D3Modules | null> {
 /**
  * Resolves only `d3-zoom` and `d3-selection` for `layout="preset"`, skipping `d3-force` and
  * `d3-drag` entirely. Dependency-injectable for unit testing.
+ * @internal
  */
 export async function loadD3PresetModules(
   importZoom: () => Promise<unknown> = () => import('d3-zoom'),

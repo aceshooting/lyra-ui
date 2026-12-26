@@ -34,6 +34,7 @@ function toNormalizedMimeSet(entries: readonly string[]): ReadonlySet<string> {
  * pattern as a possible match — this is what dragenter preview uses so it
  * doesn't render a false "reject" state for accept lists that are
  * extension-only, when the file may well be accepted once dropped.
+ * @internal
  */
 export function matchesAccept(file: File, accept: string, assumeExtensionMatch = false): boolean {
   const parts = (typeof accept === 'string' ? accept : '')

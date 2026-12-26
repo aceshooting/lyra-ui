@@ -1,15 +1,15 @@
 export const ZIP_LOCAL_FILE_SIGNATURE = 0x04034b50;
 export const ZIP_CENTRAL_FILE_SIGNATURE = 0x02014b50;
 export const ZIP_END_SIGNATURE = 0x06054b50;
-export const ZIP_DATA_DESCRIPTOR_SIGNATURE = 0x08074b50;
+const ZIP_DATA_DESCRIPTOR_SIGNATURE = 0x08074b50;
 export const ZIP_EOCD_BYTES = 22;
-export const ZIP_EOCD_SEARCH_WINDOW = 65_557;
-export const ZIP64_U16 = 0xffff;
-export const ZIP64_U32 = 0xffffffff;
+const ZIP_EOCD_SEARCH_WINDOW = 65_557;
+const ZIP64_U16 = 0xffff;
+const ZIP64_U32 = 0xffffffff;
 export const ZIP_COMPRESSION_STORE = 0;
 export const ZIP_COMPRESSION_DEFLATE = 8;
-export const ZIP_FLAG_ENCRYPTED = 0x0001;
-export const ZIP_FLAG_DATA_DESCRIPTOR = 0x0008;
+const ZIP_FLAG_ENCRYPTED = 0x0001;
+const ZIP_FLAG_DATA_DESCRIPTOR = 0x0008;
 /** General-purpose bit 11: the entry name is UTF-8. */
 export const ZIP_FLAG_UTF8 = 0x0800;
 const ZIP_EXTRA_ZIP64 = 0x0001;

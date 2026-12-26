@@ -172,7 +172,7 @@ function isInert(element: Element): boolean {
   }
 }
 
-/** Whether `element` is a native submitter accepted by `HTMLFormElement.requestSubmit()`. */
+/** @internal Whether `element` is a native submitter accepted by `HTMLFormElement.requestSubmit()`. */
 export function isNativeSubmitter(
   element: Element,
 ): element is HTMLButtonElement | HTMLInputElement {

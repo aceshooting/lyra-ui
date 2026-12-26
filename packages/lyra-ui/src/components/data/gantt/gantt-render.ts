@@ -39,9 +39,6 @@ import {
 /** `'tasks'`: the task tree; `'resources'`: one row per resource with its tasks packed into lanes. */
 export type LyraGanttView = 'tasks' | 'resources';
 
-/** @deprecated Use {@link LyraGanttView}. */
-export type GanttView = LyraGanttView;
-
 /** Time-axis zoom level: the unit of the minor timescale ticks. */
 export type LyraGanttScale = 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year';
 

@@ -18,7 +18,9 @@ import { TEXT_QUOTE_LIMITS, WHITESPACE_CHAR_RE, normalizeQuoteText, type TextQuo
 const MAX_CACHED_MATCHES = 4 * TEXT_QUOTE_LIMITS.maxMatches;
 
 /** Resource ceilings for the opt-in bounded fuzzy quote matcher. Every bound is enforced strictly
- *  so hostile inputs cannot trigger quadratic CPU blowup or unbounded allocations. */
+ *  so hostile inputs cannot trigger quadratic CPU blowup or unbounded allocations.
+ * @internal
+ */
 export const TEXT_QUOTE_FUZZY_LIMITS = Object.freeze({
   /** Maximum folded quote length (UTF-16 code units) eligible for fuzzy fallback. */
   maxQuoteCodeUnits: 256,
@@ -862,7 +864,9 @@ export function createTextQuoteIndex(
 }
 
 /** Resolves within the bounded scope/index. Quotes after a truncated corpus prefix or beyond an
- * occurrence/work ceiling are intentionally unresolved rather than allocating without limit. */
+ * occurrence/work ceiling are intentionally unresolved rather than allocating without limit.
+ * @internal
+ */
 export function resolveTextQuote(
   scope: TextQuoteScope,
   anchor: TextQuoteAnchorInput,
@@ -874,7 +878,9 @@ export function resolveTextQuote(
 }
 
 /** Every retained occurrence of `query` in `scope`, packed as offsets. `matchCountExact=false`
- * makes corpus/match/query/work truncation explicit to search-event callers. */
+ * makes corpus/match/query/work truncation explicit to search-event callers.
+ * @internal
+ */
 export function findTextQuoteMatches(
   scope: TextQuoteScope,
   query: string,

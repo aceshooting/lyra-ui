@@ -9,6 +9,7 @@ import { extendsText } from '../../../internal/text-prefix.js';
  * Markdown mode (which renders plain prose fine); a false negative just
  * renders literal `**`/backticks/etc. as plain text until more of the stream
  * arrives.
+ * @internal
  */
 export const APPEND_MONOTONIC_MARKDOWN_PATTERNS: readonly RegExp[] = [
   /^ {0,3}#{1,6}\s+\S/m, // ATX heading: "# Heading"
@@ -23,6 +24,7 @@ export const APPEND_MONOTONIC_MARKDOWN_PATTERNS: readonly RegExp[] = [
 
 // The trailing boundary may be the current end of a stream. Appending a
 // word character can therefore invalidate a prior match (`_x_` -> `_x_a`).
+/** @internal */
 export const BOUNDARY_SENSITIVE_MARKDOWN_PATTERNS: readonly RegExp[] = [
   /(?:^|[^\w])_[^_\n]+_(?:[^\w]|$)/, // _italic_
 ];

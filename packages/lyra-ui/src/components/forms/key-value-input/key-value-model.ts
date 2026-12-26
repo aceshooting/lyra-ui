@@ -380,6 +380,7 @@ export function parseSerializedValue(
 /**
  * Compiles a bounded, ReDoS-guarded full-string regular expression for `keyPattern`, or returns
  * `null` when unset, empty, over-length, unsafe, or syntactically invalid.
+ * @internal
  */
 export function compileKeyPattern(pattern: string | null | undefined): RegExp | null {
   if (typeof pattern !== 'string' || pattern.length === 0 || pattern.length > MAX_PATTERN_LENGTH) {

@@ -46,6 +46,7 @@ interface EpubRendition {
   on(type: 'selected', callback: (cfiRange: string, contents: EpubContents) => void): void;
 }
 
+/** @internal */
 export interface EpubBook {
   ready: Promise<void>;
   navigation?: { toc?: EpubNavigationItem[] };
@@ -70,6 +71,7 @@ const epub = /* @__PURE__ */ createOptionalPeerLoader<EpubFactory>({
   warning: '<lr-ebook-viewer> could not load its optional epubjs peer.',
 });
 
+/** @internal */
 export function loadEpubJs(importEpub?: () => Promise<unknown>): Promise<EpubFactory | null> {
   return epub.loadWith(importEpub);
 }

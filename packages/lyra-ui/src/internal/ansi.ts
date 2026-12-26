@@ -56,6 +56,7 @@ export interface AnsiStyles {
   bg?: string;
 }
 
+/** @internal */
 export interface AnsiSegment {
   text: string;
   styles: AnsiStyles;

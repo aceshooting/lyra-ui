@@ -18,7 +18,7 @@ import type { DataGridServerController } from './data-grid-server.js';
 import type { DataGridViewport } from './data-grid-viewport.js';
 
 /** Only grids opting into the columns menu render, and so register, its dropdown, items and trigger. */
-export const DATA_GRID_MENU_CHILDREN = {
+const DATA_GRID_MENU_CHILDREN = {
   dropdown: () => import('../../lr-dropdown.js'),
   'dropdown-item': () => import('../../lr-dropdown-item.js'),
   button: () => import('../../lr-button.js'),
@@ -124,7 +124,7 @@ export function shouldUpdateDataGrid<Row>(
 }
 
 /** Ensures all lazily loaded internal controller chunks are started for the current host flags. */
-export function ensureDataGridLazyChunks<Row>(deps: Pick<DataGridShellDeps<Row>, 'bodyView' | 'tracks' | 'headerView' | 'selection'>): void {
+function ensureDataGridLazyChunks<Row>(deps: Pick<DataGridShellDeps<Row>, 'bodyView' | 'tracks' | 'headerView' | 'selection'>): void {
   deps.bodyView.ensureChunks();
   deps.tracks.ensureGestures();
   deps.headerView.ensurePanels();

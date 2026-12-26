@@ -10,6 +10,8 @@ import {
 } from '../../../internal/form-control-template.js';
 import { calendarIcon, chevronIcon, closeIcon } from '../../../internal/icons.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
+
+export type DateInputLocalizeKey = 'date' | 'clear' | 'openCalendar' | 'chooseDate';
 import { nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { tag } from '../../../internal/prefix.js';
@@ -199,7 +201,7 @@ export interface DateInputRenderProps {
   readonly errorText: string;
   readonly hasHint: boolean;
   readonly hasError: boolean;
-  readonly localize: (key: string) => string;
+  readonly localize: (key: DateInputLocalizeKey) => string;
   readonly onInput: (event: InputEvent) => void;
   readonly onInputChange: (event: Event) => void;
   readonly onInputKey: (event: KeyboardEvent) => void;
@@ -446,7 +448,7 @@ export interface DateInputRenderState {
   readonly popupHidden: boolean;
   readonly popupPositioned: boolean;
   readonly renderMessageLocale: string;
-  readonly localize: (key: string) => string;
+  readonly localize: (key: DateInputLocalizeKey) => string;
   readonly onInput: (event: InputEvent) => void;
   readonly onInputChange: (event: Event) => void;
   readonly onInputKey: (event: KeyboardEvent) => void;

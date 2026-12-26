@@ -15,7 +15,7 @@ import { requestThenCommit } from './request-commit.js';
  * host must never flash a stale failure, and a failed host must never fall through to "no results"
  * copy that hides the retry affordance underneath it.
  */
-export type LyraDataStatePrecedence = 'loading' | 'error' | 'empty';
+type LyraDataStatePrecedence = 'loading' | 'error' | 'empty';
 
 /**
  * Which part name each tier's built-in markup publishes.
@@ -152,6 +152,7 @@ const hostApi = (host: DataStateHost): DataStateHostApi =>
  *
  * Pure: it reads nothing but the config, so a host can call it to decide *where* to render (a
  * full-component replacement versus a single row) before calling {@link renderDataState}.
+ * @internal
  */
 export function resolveDataState(
   config: DataStateConfig

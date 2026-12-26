@@ -8,7 +8,7 @@ export const nativeSelectReset = css`
 `;
 
 /** Positioned SVG chevron wrapper declarations aligned to the inline-end edge of a reset native `<select>`. */
-export const nativeSelectChevron = css`
+const nativeSelectChevron = css`
   position: absolute;
   inset-inline-end: var(--lr-space-xs);
   display: inline-flex;

@@ -97,7 +97,9 @@ function createPanoramaLoader(): Engine3dLoader & { create(hostTag?: string): Pr
   };
 }
 
+/** @internal */
 export const panoramaLoader = createPanoramaLoader();
+/** @internal */
 export const panoramaEnvironment = { available: (owner: Document) => webgl2Available(() => owner.createElement('canvas')) };
 
 export function normalizePanoramaCamera(value: unknown): LyraPanoramaCamera {

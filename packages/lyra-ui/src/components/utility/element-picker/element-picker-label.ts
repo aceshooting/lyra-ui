@@ -10,6 +10,7 @@ const ELLIPSIS = '…';
  * Collapses every whitespace run to one space, trims, and cuts the result to at most `max` code
  * points, ending a cut string with an ellipsis that counts toward `max`. Never splits a surrogate
  * pair. A non-positive or non-finite `max` yields an empty string.
+ * @internal
  */
 export function normalizeLabelText(text: string, max: number = ELEMENT_PICKER_LABEL_TEXT_MAX): string {
   if (!Number.isFinite(max) || max < 1) return '';
@@ -21,7 +22,7 @@ export function normalizeLabelText(text: string, max: number = ELEMENT_PICKER_LA
 }
 
 /** The parts a picker label is built from. */
-export interface ElementLabelParts {
+interface ElementLabelParts {
   /** The element's local name. */
   readonly tag: string;
   /** Its accessible name or visible text, already free of form-control values. */
@@ -31,6 +32,7 @@ export interface ElementLabelParts {
 /**
  * The short label of a picked element: its local name, followed by its normalized name or text in
  * quotes when there is any, for example `button "Save draft"`.
+ * @internal
  */
 export function formatElementLabel(parts: ElementLabelParts, max: number = ELEMENT_PICKER_LABEL_TEXT_MAX): string {
   const tag = parts.tag.trim().toLowerCase();

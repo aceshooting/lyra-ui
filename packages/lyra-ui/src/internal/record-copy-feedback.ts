@@ -7,7 +7,7 @@ import {
   type LyraCopyErrorReason,
 } from './clipboard.js';
 
-/** Milliseconds a copy control shows its copied/failed feedback before resetting. */
+/** @internal Milliseconds a copy control shows its copied/failed feedback before resetting. */
 export const COPY_FEEDBACK_MS = 1500;
 
 type CopyStatus = 'rest' | 'success' | 'error';

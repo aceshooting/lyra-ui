@@ -51,7 +51,7 @@ function finiteAggregateValue(value: unknown): number | undefined {
   return undefined;
 }
 
-/** Computes a column group aggregation over a bucket's rows and extracted column values. */
+/** @internal Computes a column group aggregation over a bucket's rows and extracted column values. */
 export function aggregateValues<Row>(
   aggregation: DataGridAggregation<Row>,
   rows: readonly Row[],

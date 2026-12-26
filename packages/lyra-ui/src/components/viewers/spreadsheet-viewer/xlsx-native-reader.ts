@@ -1,7 +1,7 @@
 import { assertTableDimensions, LyraResourceLimitError } from '../../../internal/resource-loader.js';
 import { isZipWorkbook } from './xlsx-signature.js';
 
-/** The ZIP entry facts the `fflate` filter callback reports before it inflates an entry. */
+/** @internal The ZIP entry facts the `fflate` filter callback reports before it inflates an entry. */
 export interface XlsxZipEntryInfo {
   name: string;
   size: number;
@@ -74,7 +74,7 @@ function malformed(): Error {
   return new Error('The spreadsheet archive is not a readable workbook.');
 }
 
-/** Zero-based column index for spreadsheet column letters (`A` = 0), or -1 when not letters. */
+/** @internal Zero-based column index for spreadsheet column letters (`A` = 0), or -1 when not letters. */
 export function columnIndexFromLetters(letters: string): number {
   if (!/^[A-Za-z]{1,3}$/.test(letters)) return -1;
   let index = 0;
@@ -82,7 +82,7 @@ export function columnIndexFromLetters(letters: string): number {
   return index - 1;
 }
 
-/** Spreadsheet column letters for a zero-based column index. */
+/** @internal Spreadsheet column letters for a zero-based column index. */
 export function columnLettersFromIndex(index: number): string {
   let letters = '';
   for (let value = index + 1; value > 0; value = Math.floor((value - 1) / 26)) {
@@ -91,7 +91,7 @@ export function columnLettersFromIndex(index: number): string {
   return letters;
 }
 
-/** Zero-based `{ row, col }` of an `A1`-style reference within sheet bounds; absolute `$` markers allowed. */
+/** @internal Zero-based `{ row, col }` of an `A1`-style reference within sheet bounds; absolute `$` markers allowed. */
 export function parseCellReference(reference: string): { row: number; col: number } | null {
   const match = /^\$?([A-Za-z]{1,3})\$?([1-9]\d{0,6})$/.exec(reference);
   if (!match) return null;
@@ -104,6 +104,7 @@ export function parseCellReference(reference: string): { row: number; col: numbe
  * Whether a number format code displays a date or time. Quoted literals, escaped and fill
  * characters, and bracketed colors, conditions and locales never count; elapsed-time brackets
  * (`[h]`, `[mm]`, `[ss]`) do.
+ * @internal
  */
 export function isDateFormatCode(code: string): boolean {
   const stripped = code
@@ -123,6 +124,7 @@ function isDateNumberFormat(id: number, code: string | undefined): boolean {
  * The date an Excel serial number names, carrying its wall-clock time in UTC fields. The 1900
  * system counts the nonexistent 1900-02-29, so serials before it shift by one day. Out-of-range
  * serials have no date.
+ * @internal
  */
 export function excelSerialToDate(serial: number, date1904 = false): Date | null {
   if (!Number.isFinite(serial) || serial < 0 || serial > MAX_DATE_SERIAL) return null;
@@ -130,7 +132,7 @@ export function excelSerialToDate(serial: number, date1904 = false): Date | null
   return new Date(epoch + Math.round(serial * DAY_MS));
 }
 
-/** Decodes the `_xHHHH_` escapes Office writes for characters XML cannot carry. */
+/** @internal Decodes the `_xHHHH_` escapes Office writes for characters XML cannot carry. */
 export function unescapeOoxmlText(text: string): string {
   if (!text.includes('_x')) return text;
   return text.replace(/_x([0-9A-Fa-f]{4})_/g, (_match, hex: string) => String.fromCharCode(parseInt(hex, 16)));
@@ -139,6 +141,7 @@ export function unescapeOoxmlText(text: string): string {
 /**
  * Resolves a relationship target against the part that declares it, as an archive path with no
  * leading slash and no `.`/`..` segments. A target that climbs above the package root has no part.
+ * @internal
  */
 export function resolvePartTarget(sourcePart: string, target: string): string | null {
   const path = target.split(/[?#]/, 1)[0]!.replace(/\\/g, '/');

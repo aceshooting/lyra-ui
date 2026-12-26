@@ -115,7 +115,7 @@ export interface CommentThreadEntry {
   readonly flattened: boolean;
 }
 
-/** Derives up to two uppercase initials from an explicit override or author display name. */
+/** @internal Derives up to two uppercase initials from an explicit override or author display name. */
 export function extractInitials(author: string, explicit?: string): string {
   if (typeof explicit === 'string') {
     const trimmed = explicit.trim();

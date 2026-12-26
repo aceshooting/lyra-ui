@@ -153,7 +153,7 @@ const PICK_RASTER_GUARD_PX = 2;
 /** How far around the pointer `pickTargetAt()` looks for candidate colors, in backing-store pixels. */
 const PICK_SEARCH_RADIUS_PX = 3;
 
-/** Maximum entries retained in the shared text-width LRU cache. */
+/** @internal Maximum entries retained in the shared text-width LRU cache. */
 export const LABEL_WIDTH_CACHE_MAX = 4096;
 /** World-space grid cell edge length for `LabelGrid` spatial bucketing. */
 const DEFAULT_LABEL_CELL_SIZE = 128;
@@ -165,6 +165,7 @@ const DENSE_LABEL_THRESHOLD = 64;
 /** Bounded LRU text-width cache keyed on `${font}\0${text}`. */
 const labelWidthCache = new Map<string, number>();
 
+/** @internal */
 export function measuredLabelWidth(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -186,11 +187,12 @@ export function measuredLabelWidth(
   return width;
 }
 
-/** Exposes current bounded text-width cache occupancy for diagnostics and tests. */
+/** @internal Exposes current bounded text-width cache occupancy for diagnostics and tests. */
 export function labelWidthCacheSize(): number {
   return labelWidthCache.size;
 }
 
+/** @internal */
 export function clearLabelWidthCache(): void {
   labelWidthCache.clear();
 }

@@ -14,6 +14,7 @@ export function registerSceneAttachmentProvider(host: HTMLElement, attachment: S
   return () => { if (providers.get(host) === provider) providers.delete(host); };
 }
 
+/** @internal */
 export function resolveSceneAttachment(host: HTMLElement, create: CreateSceneFacade): MapSceneSessionAttachment | undefined {
   return providers.get(host)?.attachment(create);
 }

@@ -71,7 +71,7 @@ export interface LyraPivotSort {
 /** The most records one model aggregates. */
 export const PIVOT_MAX_RECORDS = 100_000;
 
-/** The most fields one axis (`rows` or `columns`) nests; later ids are ignored. */
+/** @internal The most fields one axis (`rows` or `columns`) nests; later ids are ignored. */
 export const PIVOT_MAX_AXIS_FIELDS = 32;
 
 /** The most entries read from `fields`, `measures`, `rows`, `columns` or `collapsedKeys`. */
@@ -683,6 +683,7 @@ class MeasureAccumulatorBank {
  * `undefined`, `''`, `NaN`) are skipped by every aggregation; `sum`/`avg`/`min`/`max` read finite
  * numbers only and return `null` when none qualifies. `count` counts present values and
  * `distinct` distinct present values; both return `null` for a cell without records.
+ * @internal
  */
 export function aggregateValues(
   aggregation: LyraPivotAggregation,

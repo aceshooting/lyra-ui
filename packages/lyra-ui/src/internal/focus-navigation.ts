@@ -605,6 +605,7 @@ export function repairComposedFocus(
  * One evaluation, not a poll loop: a return-focus thunk is "ask again once you have had a
  * chance", not "keep asking until you succeed" -- see `deferComposedFocusRepair()`'s own doc
  * comment for the give-up contract that depends on this being a single, bounded wait.
+ * @internal
  */
 export function nextHostUpdateOpportunity(doc?: Document | null): Promise<void> {
   return new Promise((resolve) => {

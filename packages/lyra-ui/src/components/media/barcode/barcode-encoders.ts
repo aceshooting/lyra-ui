@@ -30,9 +30,6 @@ export type LyraBarcodeErrorReason =
   | 'invalid-length'
   | 'invalid-checksum';
 
-/** @deprecated Use {@link LyraBarcodeErrorReason}. */
-export type BarcodeErrorReason = LyraBarcodeErrorReason;
-
 export interface LyraBarcodeBarRun {
   /** Horizontal offset of the dark bar from the start of the symbol, in module units. */
   readonly x: number;
@@ -41,9 +38,6 @@ export interface LyraBarcodeBarRun {
   /** Whether this bar is an EAN/UPC guard bar that extends downward when human-readable text is shown. */
   readonly guard?: boolean;
 }
-
-/** @deprecated Use {@link LyraBarcodeBarRun}. */
-export type BarcodeBarRun = LyraBarcodeBarRun;
 
 export interface LyraBarcodeEncodeOptions {
   /** Appends an optional Modulo-43 check character for `code39`. */
@@ -66,17 +60,11 @@ export interface LyraBarcodeEncodeSuccess {
   readonly normalizedText: string;
 }
 
-/** @deprecated Use {@link LyraBarcodeEncodeSuccess}. */
-export type BarcodeEncodeSuccess = LyraBarcodeEncodeSuccess;
-
 export interface LyraBarcodeEncodeError {
   readonly ok: false;
   readonly format: LyraBarcodeFormat;
   readonly reason: LyraBarcodeErrorReason;
 }
-
-/** @deprecated Use {@link LyraBarcodeEncodeError}. */
-export type BarcodeEncodeError = LyraBarcodeEncodeError;
 
 export type LyraBarcodeEncodeResult = LyraBarcodeEncodeSuccess | LyraBarcodeEncodeError;
 
@@ -233,7 +221,7 @@ interface BitSegment {
   readonly guard?: boolean;
 }
 
-function errorResult(format: BarcodeFormat, reason: BarcodeErrorReason): BarcodeEncodeError {
+function errorResult(format: BarcodeFormat, reason: LyraBarcodeErrorReason): LyraBarcodeEncodeError {
   return Object.freeze({ ok: false, format, reason });
 }
 
@@ -241,8 +229,8 @@ function fromWidths(
   format: BarcodeFormat,
   widths: number[],
   normalizedText: string,
-): BarcodeEncodeSuccess {
-  const bars: BarcodeBarRun[] = [];
+): LyraBarcodeEncodeSuccess {
+  const bars: LyraBarcodeBarRun[] = [];
   let cursor = 0;
   for (let i = 0; i < widths.length; i++) {
     const width = widths[i]!;
@@ -263,9 +251,9 @@ function fromBitSegments(
   format: BarcodeFormat,
   segments: readonly BitSegment[],
   normalizedText: string,
-): BarcodeEncodeSuccess {
+): LyraBarcodeEncodeSuccess {
   const widths: number[] = [];
-  const bars: BarcodeBarRun[] = [];
+  const bars: LyraBarcodeBarRun[] = [];
   let cursor = 0;
 
   for (const { bits, guard } of segments) {
@@ -331,7 +319,7 @@ function validateGs1Digits(
   value: string,
   format: BarcodeFormat,
   baseLength: number,
-): { readonly ok: true; readonly digits: string } | BarcodeEncodeError {
+): { readonly ok: true; readonly digits: string } | LyraBarcodeEncodeError {
   if (value.length === 0) return errorResult(format, 'empty');
   if (!ASCII_DIGITS.test(value)) return errorResult(format, 'invalid-characters');
   if (value.length !== baseLength && value.length !== baseLength + 1) {

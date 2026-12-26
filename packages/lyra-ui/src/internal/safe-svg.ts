@@ -91,9 +91,9 @@ export function isUnsafeSvgPresentationValue(name: string, value: string): boole
 }
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
-/** Nesting kept by {@link cloneSafeSvg}; deeper content is dropped. */
+/** @internal Nesting kept by {@link cloneSafeSvg}; deeper content is dropped. */
 export const MAX_SVG_CLONE_DEPTH = 256;
-/** Elements and text nodes kept by {@link cloneSafeSvg}; the remainder is dropped. */
+/** @internal Elements and text nodes kept by {@link cloneSafeSvg}; the remainder is dropped. */
 export const MAX_SVG_CLONE_NODES = 10_000;
 /** Expanded elements allowed through `<use>` references inside {@link cloneSafeSvg}. */
 const MAX_SVG_CLONE_USE_CLONES = MAX_SVG_CLONE_NODES;

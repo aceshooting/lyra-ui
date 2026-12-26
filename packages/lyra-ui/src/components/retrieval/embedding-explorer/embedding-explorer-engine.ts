@@ -5,11 +5,12 @@ import { observeAdmission } from '../../../internal/engine-admission.js';
 import { resolveEngineStyle, watchEngineStyle, type EngineStyle } from '../../../internal/engine-style.js';
 import type { EmbeddingRows } from './embedding-explorer-data.js';
 
+/** @internal */
 export const embeddingPointsLoader = createEngine3dLoader({
   entry: 'points', tag: tag('embedding-explorer'), load: () => import('@aceshooting/lyra-3d/points'),
 });
 
-/** Platform capability seam; the loader still validates every supplied engine. */
+/** @internal Platform capability seam; the loader still validates every supplied engine. */
 export const embeddingEngineEnvironment = {
   available: (document: Document): boolean => webgl2Available(() => document.createElement('canvas')),
 };

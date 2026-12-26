@@ -1,8 +1,9 @@
 export {
   normalizeShikiLanguage,
   type ShikiHighlighter,
-  type ShikiHighlighterCore,
 } from '../../../internal/shiki/core.js';
+/** @internal */
+export type { ShikiHighlighterCore } from '../../../internal/shiki/core.js';
 
 export {
   loadShikiHighlighter,

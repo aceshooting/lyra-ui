@@ -2,7 +2,7 @@ import { isShadowRootNode } from './dom-guards.js';
 
 export type RenderedStateTarget = HTMLElement | (() => HTMLElement | null);
 
-/** Returns true when `element` is connected and generates at least one CSS layout box. */
+/** @internal Returns true when `element` is connected and generates at least one CSS layout box. */
 export function hasRenderedLayoutBox(element: HTMLElement): boolean {
   if (!element.isConnected) return false;
   // `checkVisibility()` answers from current style; client rects need a layout. Only a `true` is

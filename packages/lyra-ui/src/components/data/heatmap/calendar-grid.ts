@@ -25,8 +25,9 @@ export interface CalendarCell {
 }
 
 const MS_PER_DAY = 86_400_000;
-/** Resource envelope for caller-owned calendar collections and their sparse date span. */
+/** @internal Resource envelope for caller-owned calendar collections and their sparse date span. */
 export const MAX_CALENDAR_INPUT_DAYS = 10_000;
+/** @internal */
 export const MAX_CALENDAR_WEEKS = 530;
 
 /** Parses a `yyyy-mm-dd` string as UTC midnight, avoiding local-timezone day-boundary drift. */

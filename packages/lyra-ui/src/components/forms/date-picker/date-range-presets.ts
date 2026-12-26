@@ -70,7 +70,7 @@ export function normalizeRangeTime(value: unknown): string {
   return typeof value === 'string' && /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/u.test(value) ? value : '';
 }
 
-export function projectPresetBounds(value: object): LyraDateRangePresetBounds | undefined {
+function projectPresetBounds(value: object): LyraDateRangePresetBounds | undefined {
   const bounds: { -readonly [K in keyof LyraDateRangePresetBounds]: string } = {};
   for (const key of ['start', 'end', 'startTime', 'endTime'] as const) {
     const field = getOwnDataDescriptor(value, key);

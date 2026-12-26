@@ -6,7 +6,7 @@ import {
   MAX_MASONRY_COLUMNS,
   MIN_MASONRY_COLUMNS,
   type MasonryColumns,
-  type MasonryPacking,
+  type LyraMasonryPacking,
 } from './masonry-layout.js';
 
 const columnsArb: fc.Arbitrary<MasonryColumns> = fc.oneof(
@@ -14,7 +14,7 @@ const columnsArb: fc.Arbitrary<MasonryColumns> = fc.oneof(
   fc.integer({ min: -4, max: 20 }),
 );
 
-const packingArb: fc.Arbitrary<MasonryPacking> = fc.constantFrom('balanced', 'sequential');
+const packingArb: fc.Arbitrary<LyraMasonryPacking> = fc.constantFrom('balanced', 'sequential');
 
 describe('masonry-layout properties', () => {
   it('never overlaps items in the same column and preserves finite non-negative bounds', () => {

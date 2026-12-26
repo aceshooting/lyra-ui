@@ -32,6 +32,7 @@ export function safeByteUnitStep(unitStep: number): number {
 /**
  * The highest rung `value`'s magnitude reaches, compared against the exact divisors the amount is
  * scaled by (a logarithm can round a boundary onto the wrong rung), capped at `unitCount - 1`.
+ * @internal
  */
 export function byteUnitIndex(value: number, unitStep: number, unitCount: number = INTL_RUNGS): number {
   const step = safeByteUnitStep(unitStep);

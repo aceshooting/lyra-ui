@@ -22,7 +22,7 @@ export interface IngestionItemActionEventDetail {
   readonly actionId: string;
 }
 
-/** Maximum inspected action positions in one row. */
+/** @internal Maximum inspected action positions in one row. */
 export const INGESTION_ITEM_ACTION_LIMIT = 32;
 const MAX_PRESENTATION_TEXT = 65_536;
 const EMPTY_ACTIONS: readonly IngestionQueueAction[] = Object.freeze([]);

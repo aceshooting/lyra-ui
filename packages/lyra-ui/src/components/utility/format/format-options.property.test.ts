@@ -1,7 +1,8 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
-import { byteUnitIndex, resolveDateSource } from './format-options.js';
+import { byteUnitIndex } from '../../../internal/bytes.js';
+import { resolveDateSource } from './format-options.js';
 
 it('preserves native TimeClip semantics for numeric and Date inputs without sharing mutable dates', () => {
   fc.assert(fc.property(fc.oneof(

@@ -98,7 +98,7 @@ export function syncAriaControlsElements(
   else if (control.hasAttribute('aria-controls')) reflected.ariaControlsElements = null;
 }
 
-/** Reflects a host's `aria-describedby` relationship onto its shadow semantic control. */
+/** @internal Reflects a host's `aria-describedby` relationship onto its shadow semantic control. */
 export function syncAriaDescribedByElements(
   host: HTMLElement,
   control: HTMLElement | undefined,

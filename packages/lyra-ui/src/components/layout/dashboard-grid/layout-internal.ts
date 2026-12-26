@@ -264,6 +264,7 @@ export function normalizeLyraDashboardCollisionPolicy(
   return value === 'push' || value === 'overlap' ? value : 'reject';
 }
 
+/** @internal */
 export function overlapsDashboardCells(
   a: DashboardCellRect,
   b: DashboardCellRect

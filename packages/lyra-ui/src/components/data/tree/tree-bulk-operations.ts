@@ -64,7 +64,7 @@ export function emitTreeWindowRowEvent(host: TreeBulkHost, name: TreeWindowRowEv
   }
 }
 
-export function emitTreeBulkToggle(host: TreeBulkHost, expanded: boolean, changed: ReadonlySet<string>): void {
+function emitTreeBulkToggle(host: TreeBulkHost, expanded: boolean, changed: ReadonlySet<string>): void {
   if (changed.size > 0) {
     host.emitTreeEvent('lr-bulk-toggle', Object.freeze({ expanded, nodeIds: Object.freeze([...changed]) }));
   }

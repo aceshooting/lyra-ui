@@ -22,12 +22,12 @@ export function loadDompurify(importer?: () => Promise<unknown>): Promise<HtmlSa
   return importer ? dompurify.loadWith(importer) : dompurify.get();
 }
 
-/** Forgets the shared load (tests, or after an application swaps its DOMPurify build). */
+/** @internal Forgets the shared load (tests, or after an application swaps its DOMPurify build). */
 export function clearDompurifyCache(): void {
   dompurify.clear();
 }
 
-/** Test seam, stripped from the published build: makes the shared DOMPurify import fail (or resolve) like a missing peer. */
+/** @internal Test seam, stripped from the published build: makes the shared DOMPurify import fail (or resolve) like a missing peer. */
 export function __setDompurifyImporterForTesting(importer?: () => Promise<unknown>): void {
   dompurify.override(importer);
 }

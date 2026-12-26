@@ -129,7 +129,7 @@ function snapshotMcpValue(value: unknown): { readonly value: unknown } | null {
   return root;
 }
 
-/** Whether a wire value is bounded plain data; see {@link snapshotMcpValue}. */
+/** @internal Whether a wire value is bounded plain data; see {@link snapshotMcpValue}. */
 export function boundedMcpValue(value: unknown): boolean {
   return snapshotMcpValue(value) !== null;
 }

@@ -5,7 +5,7 @@ export const WIDGET_MAX_PROPS_PER_NODE = 100;
 export const WIDGET_MAX_WARNINGS = 100;
 /** Longest `$bind` pointer resolved; the same ceiling as an authored widget string. */
 export const WIDGET_MAX_POINTER_LENGTH = 16_384;
-/** Maximum reference-token segment count walked in one JSON pointer. */
+/** @internal Maximum reference-token segment count walked in one JSON pointer. */
 export const WIDGET_MAX_POINTER_SEGMENTS = 64;
 
 function decodePointerSegment(raw: string): string | undefined {

@@ -39,6 +39,7 @@ function position(start: number, oldLength: number, newLength: number, direction
   return clamp(start + (oldLength - newLength) * (1 - direction) / 2, 0, 1 - newLength);
 }
 
+/** @internal */
 export function changeCrop(rect: EditorCropRect, handle: Handle, dx: number, dy: number,
   options: Pick<CropOptions, 'ratio' | 'minWidth' | 'minHeight'>): EditorCropRect {
   if (!handle.x && !handle.y) return { ...rect, x: clamp(rect.x + dx, 0, 1 - rect.width), y: clamp(rect.y + dy, 0, 1 - rect.height) };

@@ -3,9 +3,6 @@ import { isRuntimeArray } from '../../../internal/object-guards.js';
 
 export type LyraTileMapLayout = 'europe' | 'world' | 'us-states';
 
-/** @deprecated Use {@link LyraTileMapLayout}. */
-export type TileMapLayout = LyraTileMapLayout;
-
 export type LyraTileMapPosition = readonly [column: number, row: number];
 
 /** @deprecated Use {@link LyraTileMapPosition}. */

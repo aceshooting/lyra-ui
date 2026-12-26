@@ -54,7 +54,7 @@ export function isFiniteCell(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-/** Bounded, first-wins columns with a nonempty trimmed `id`; malformed entries are skipped. */
+/** @internal Bounded, first-wins columns with a nonempty trimmed `id`; malformed entries are skipped. */
 export function normalizeDataViewColumns(value: unknown): readonly LyraDataViewColumn[] {
   if (!isRuntimeArray(value)) return Object.freeze([]);
   const seen = new Set<string>();
@@ -82,7 +82,7 @@ export function normalizeDataViewColumns(value: unknown): readonly LyraDataViewC
 }
 
 /** Options steering which columns a model resolves. */
-export interface DataViewModelOptions {
+interface DataViewModelOptions {
   readonly labelColumn?: string | null | undefined;
   readonly valueColumn?: string | null | undefined;
 }
@@ -233,7 +233,7 @@ export function selectDataViewValueColumn(
   });
 }
 
-/** Resolves column roles and applicability. Reads rows; never writes them. */
+/** @internal Resolves column roles and applicability. Reads rows; never writes them. */
 export function resolveDataViewModel(
   rowsInput: unknown,
   columnsInput: unknown,

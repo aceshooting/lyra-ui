@@ -35,7 +35,7 @@ export function formatAdaptiveShare(locale: string, fraction: number): string {
   return getNumberFormat(locale, magnitude < 0.01 && magnitude > 0 ? SHARE_ONE_DIGIT : SHARE_WHOLE).format(value);
 }
 
-/** The CLDR plural category of `n` in `locale`; a non-finite `n` is treated as 0 (`other`-safe). */
+/** @internal The CLDR plural category of `n` in `locale`; a non-finite `n` is treated as 0 (`other`-safe). */
 export function pluralCategory(locale: string, n: number): Intl.LDMLPluralRule {
   return getPluralRules(locale).select(finiteNumber(n, 0));
 }

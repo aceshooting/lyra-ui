@@ -3,6 +3,7 @@ import { createOptionalPeerLoader } from '../../../internal/optional-peer-capabi
 const PPTX_RENDERER_WARNING_KEY = 'lyra-pptx-viewer-renderer-unavailable';
 const PPTX_RENDERER_WARNING = '<lr-pptx-viewer> could not load its optional @aiden0z/pptx-renderer peer.';
 
+/** @internal */
 export interface PptxViewerApi extends EventTarget {
   slideCount: number;
   currentSlideIndex: number;
@@ -305,6 +306,7 @@ const pptxRenderer = /* @__PURE__ */ createOptionalPeerLoader<PptxRendererModule
   warning: PPTX_RENDERER_WARNING,
 });
 
+/** @internal */
 export function loadPptxRenderer(importer?: () => Promise<unknown>): Promise<PptxRendererModule | null> {
   return pptxRenderer.loadWith(importer);
 }

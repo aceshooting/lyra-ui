@@ -11,7 +11,7 @@ export type LyraMarkdownEditorAction =
   | 'bulleted-list'
   | 'numbered-list';
 
-/** Every action, in the default toolbar order. */
+/** @internal Every action, in the default toolbar order. */
 export const MARKDOWN_EDITOR_ACTIONS: readonly LyraMarkdownEditorAction[] = FORMAT_BASE_ACTIONS;
 
 /** One replacement of `value.slice(from, to)` by `text`, and the selection to restore after it. */
@@ -183,7 +183,7 @@ export function formatMarkdown(value: string, start: number, end: number, action
   return formatLines(value, a, b, action);
 }
 
-/** Applies an edit to a string; the reference result of what the editor writes to its textarea. */
+/** @internal Applies an edit to a string; the reference result of what the editor writes to its textarea. */
 export function applyMarkdownEdit(value: string, edit: MarkdownEdit): string {
   return value.slice(0, edit.from) + edit.text + value.slice(edit.to);
 }

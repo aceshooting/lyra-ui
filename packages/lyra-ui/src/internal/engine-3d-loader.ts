@@ -5,13 +5,14 @@ import { isObjectLike as isPeerObject } from './object-guards.js';
 /**
  * The WebGL engines a component can load from the optional `@aceshooting/lyra-3d` companion, one
  * package entry point each.
+ * @internal
  */
 export type Engine3dEntryPoint = 'graph' | 'points' | 'panorama' | 'model';
 
 /** The engine contract version this library speaks. */
 export const ENGINE_3D_CONTRACT = 1;
 
-/** Keyboard modifiers and click count the engine reports with an activation. */
+/** @internal Keyboard modifiers and click count the engine reports with an activation. */
 export interface Engine3dPickModifiers {
   readonly shift: boolean;
   readonly ctrl: boolean;

@@ -74,7 +74,7 @@ const TREE_SELECT_MAX_INSPECTED = 20_000;
 /** Maximum selected values admitted by a single `values` write. */
 const TREE_SELECT_MAX_VALUES = 10_000;
 
-export const EMPTY_TREE_SELECT_NODES: readonly LyraTreeSelectNode[] = Object.freeze([]);
+const EMPTY_TREE_SELECT_NODES: readonly LyraTreeSelectNode[] = Object.freeze([]);
 export const EMPTY_TREE_SELECT_VALUES: readonly string[] = Object.freeze([]);
 
 /** Normalized internal tree node with precomputed ancestry and public frozen snapshot. */

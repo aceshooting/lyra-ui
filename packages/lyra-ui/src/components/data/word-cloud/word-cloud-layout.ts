@@ -70,16 +70,18 @@ export interface WordCloudLayoutResult {
 
 /** DOM-node/compute-time safety cap — mirrors lr-sparkline's `MAX_POINTS`. */
 export const MAX_WORDS = 150;
-/** Maximum retained omitted records; diagnostics must never become a second unbounded collection. */
+/** @internal Maximum retained omitted records; diagnostics must never become a second unbounded collection. */
 export const MAX_SKIPPED_DIAGNOSTICS = 32;
 /** Largest accepted font size in CSS pixels. This keeps measurement and
  *  placement geometry finite enough for an interactive render even when a
  *  caller supplies an otherwise-valid but impractically large number. */
 export const MAX_FONT_SIZE_PX = 512;
 /** Maximum number of candidate positions tested for any one word. Together
- *  with `MAX_WORDS`, this puts a hard upper bound on spiral-search work. */
+ *  with `MAX_WORDS`, this puts a hard upper bound on spiral-search work.
+ * @internal
+ */
 export const MAX_SPIRAL_ITERATIONS = 4096;
-/** Minimum gap enforced both between placed words and around the returned bounding box. */
+/** @internal Minimum gap enforced both between placed words and around the returned bounding box. */
 export const GAP = 3;
 const ROTATE_PROBABILITY = 0.25;
 const ANGLE_STEP = 0.15;

@@ -76,7 +76,7 @@ export type PlaceAutoSize = 'horizontal' | 'vertical' | 'both';
 /** Which of the anchor's dimensions the popup copies. */
 export type PlaceSync = 'width' | 'height' | 'both';
 
-/** The twelve canonical Floating UI placements. */
+/** @internal The twelve canonical Floating UI placements. */
 export const FLOATING_PLACEMENTS: readonly Placement[] = [
   'top',
   'top-start',
@@ -94,7 +94,7 @@ export const FLOATING_PLACEMENTS: readonly Placement[] = [
 
 const placementConverters = /* @__PURE__ */ new Map<Placement, LiteralSetConverter<Placement>>();
 
-/** Shared closed-set converter for 12-value Floating UI placements, cached per fallback. */
+/** @internal Shared closed-set converter for 12-value Floating UI placements, cached per fallback. */
 export function placementConverter(fallback: Placement = 'bottom'): LiteralSetConverter<Placement> {
   let converter = placementConverters.get(fallback);
   if (!converter) {
@@ -104,14 +104,14 @@ export function placementConverter(fallback: Placement = 'bottom'): LiteralSetCo
   return converter;
 }
 
-/** Shared opt-in converter for {@linkcode PlaceSync}. */
+/** @internal Shared opt-in converter for {@linkcode PlaceSync}. */
 export const optionalPlaceSyncConverter = /* @__PURE__ */ optionalLiteralSetConverter<PlaceSync>([
   'width',
   'height',
   'both',
 ]);
 
-/** Shared opt-in converter for {@linkcode PlaceAutoSize}. */
+/** @internal Shared opt-in converter for {@linkcode PlaceAutoSize}. */
 export const optionalAutoSizeConverter = /* @__PURE__ */ optionalLiteralSetConverter<PlaceAutoSize>([
   'horizontal',
   'vertical',

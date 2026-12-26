@@ -37,7 +37,7 @@ export interface TreeKeyboardReorderHost {
  * Emits a sibling-scoped reorder request for `node`, `delta` slots later (`+1`) or earlier (`-1`)
  * among its own parent's children. Never crosses a subtree boundary.
  */
-export function requestTreeReorder(host: TreeKeyboardReorderHost, node: TreeNode, delta: 1 | -1): void {
+function requestTreeReorder(host: TreeKeyboardReorderHost, node: TreeNode, delta: 1 | -1): void {
   const id = node.nodeId;
   const found = host.siblingsOf(node);
   if (!found) return;

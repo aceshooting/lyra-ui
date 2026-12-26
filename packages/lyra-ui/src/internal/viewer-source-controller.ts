@@ -69,7 +69,7 @@ export class ViewerSourceUrlNotAllowedError extends Error {
   }
 }
 
-/** A non-2xx response; the body is cancelled before this is thrown. */
+/** @internal A non-2xx response; the body is cancelled before this is thrown. */
 export class ViewerSourceHttpError extends Error {
   constructor(readonly status: number, readonly statusText: string) {
     super(`${status} ${statusText}`);

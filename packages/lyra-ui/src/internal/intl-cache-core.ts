@@ -1,9 +1,9 @@
 import { canonicalizeLocaleTag } from './locale-tag.js';
 
 /** Maximum entries kept per cached Intl formatter kind and resolved-locale table. */
-export const MAX_ENTRIES_PER_KIND = 256;
+const MAX_ENTRIES_PER_KIND = 256;
 /** Longer author input still resolves, but is not retained as a cache key. */
-export const MAX_CACHEABLE_LOCALE_LENGTH = 512;
+const MAX_CACHEABLE_LOCALE_LENGTH = 512;
 
 /** Whether a canonical locale is short enough to keep as (part of) a cache key. */
 export function isCacheableLocale(locale: string): boolean {

@@ -102,7 +102,7 @@ const CONTENT_NODE_ATTRIBUTES = [
 const ANCESTOR_ATTRIBUTES = ['aria-hidden', 'class', 'hidden', 'inert', 'open', 'style'];
 
 /** Only `observe` is called, so an owner-realm wrapper such as `OwnedMutationObserver` fits too. */
-export type AccessibleTextObserveTarget = Pick<MutationObserver, 'observe'>;
+type AccessibleTextObserveTarget = Pick<MutationObserver, 'observe'>;
 
 function observeAccessibleTextNode(
   observer: AccessibleTextObserveTarget,
@@ -550,7 +550,7 @@ function collectStructuralObservationTargets(
   };
 }
 
-/** Tracks the resolved and unresolved labels used by a particular text projection. */
+/** @internal Tracks the resolved and unresolved labels used by a particular text projection. */
 export function observeAccessibleTextReferences(
   observer: AccessibleTextObserveTarget,
   host: Element,

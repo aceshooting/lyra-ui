@@ -56,13 +56,13 @@ export function warnNoSpreadsheetReader(): void {
   }
 }
 
-/** Forgets both cached peer loads. */
+/** @internal Forgets both cached peer loads. */
 export function clearNativeXlsxReaderCache(): void {
   fflate.clear();
   saxes.clear();
 }
 
-/** Replaces the peer imports (tests simulating a missing peer); `undefined` restores them. */
+/** @internal Replaces the peer imports (tests simulating a missing peer); `undefined` restores them. */
 export function overrideNativeXlsxPeers(imports: { fflate?: () => Promise<unknown>; saxes?: () => Promise<unknown> } = {}): void {
   fflate.override(imports.fflate);
   saxes.override(imports.saxes);

@@ -246,7 +246,7 @@ function stripCommentsAndBlankLines(code: string): string[] {
   return result;
 }
 
-/** Detects the concrete diagram format from `format` and the first non-comment line of `code`. */
+/** @internal Detects the concrete diagram format from `format` and the first non-comment line of `code`. */
 export function detectDiagramFormat(
   code: string,
   format: LyraDiagramFormat,

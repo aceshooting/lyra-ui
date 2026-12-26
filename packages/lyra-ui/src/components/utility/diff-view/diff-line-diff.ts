@@ -21,7 +21,7 @@ interface MiddleSnake {
   readonly y1: number;
 }
 
-/** Lengths of the identical leading and trailing line runs; they never overlap. */
+/** @internal Lengths of the identical leading and trailing line runs; they never overlap. */
 export function commonAffix(oldLines: readonly string[], newLines: readonly string[]): [head: number, tail: number] {
   const shortest = Math.min(oldLines.length, newLines.length);
   let head = 0;

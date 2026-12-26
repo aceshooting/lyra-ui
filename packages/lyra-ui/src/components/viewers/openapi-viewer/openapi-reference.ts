@@ -6,8 +6,8 @@ export function fields(value: unknown): Fields {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Fields : {};
 }
 
-export const MAX_STRING_FIELD_LENGTH = 8_192;
-export const MAX_TAG_DESCRIPTIONS = 1_000;
+const MAX_STRING_FIELD_LENGTH = 8_192;
+const MAX_TAG_DESCRIPTIONS = 1_000;
 
 /** Shared references can have thousands of entries. Materialize only the visible prefix and report truncation. */
 export function firstEntriesBounded(value: unknown, limit: number): { readonly entries: [string, unknown][]; readonly truncated: boolean } {
@@ -325,7 +325,7 @@ export function exampleCodeResult(example: unknown): { readonly code: string | u
   }
 }
 
-/** Serialize a bounded JSON example. Returning no preview also handles cyclic inline data. */
+/** @internal Serialize a bounded JSON example. Returning no preview also handles cyclic inline data. */
 export function exampleCode(example: unknown): string | undefined {
   return exampleCodeResult(example).code;
 }

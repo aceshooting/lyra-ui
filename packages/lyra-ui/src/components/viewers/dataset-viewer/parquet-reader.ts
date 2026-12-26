@@ -77,7 +77,7 @@ function malformed(message = 'The Parquet file is malformed.'): Error {
   return new Error(message);
 }
 
-/** True when `bytes` begins with the 4-byte `PAR1` Parquet magic signature. */
+/** @internal True when `bytes` begins with the 4-byte `PAR1` Parquet magic signature. */
 export function hasParquetMagic(bytes: Uint8Array): boolean {
   return bytes.length >= 4
     && bytes[0] === PARQUET_MAGIC_0

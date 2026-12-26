@@ -4,7 +4,7 @@ export interface DisconnectableObserver {
   disconnect(): void;
 }
 
-/** Resolves the element targets assigned to an observer wrapper's default slot. */
+/** @internal Resolves the element targets assigned to an observer wrapper's default slot. */
 export function slottedElementTargets(renderRoot: ParentNode): Element[] {
   const slot = renderRoot.querySelector('slot');
   return slot?.assignedElements({ flatten: true }) ?? [];
@@ -25,14 +25,14 @@ export function ownerObserverConstructor<K extends ObserverConstructorName>(
   }
 }
 
-/** One rebuild's observer authority. */
+/** @internal One rebuild's observer authority. */
 export interface SlottedObserverSession {
   readonly ownerDocument: Document;
   /** Whether the rebuild's observer is still current: same generation and owner document, connected. */
   current(): boolean;
 }
 
-/** What one rebuild observes, read from the host while it is configured. */
+/** @internal What one rebuild observes, read from the host while it is configured. */
 export interface SlottedObserverBuild<O extends DisconnectableObserver> {
   /** Runs once connected, before targets are read; `false` keeps the wrapper idle (e.g. a pending root). */
   ready?(): boolean;

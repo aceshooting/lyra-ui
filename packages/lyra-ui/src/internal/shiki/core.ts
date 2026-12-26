@@ -86,7 +86,7 @@ export interface ShikiTransformer {
 
 /** The subset of a Shiki token a `span` hook reads. `explanation` is present only when the
  *  highlight call asks for it (`includeExplanation`). */
-export interface ShikiTransformerToken {
+interface ShikiTransformerToken {
   content: string;
   explanation?: readonly {
     content: string;

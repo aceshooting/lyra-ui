@@ -50,7 +50,7 @@ export interface SankeyLayoutResult {
 }
 
 /** A node's stage and its position within that stage, for counting flow crossings. */
-export interface SankeyRank {
+interface SankeyRank {
   readonly stage: number;
   readonly order: number;
 }
@@ -149,6 +149,7 @@ function inversions(values: number[]): number {
 /**
  * Counts pairs of flows that cross between the same pair of stages: their sources and targets
  * appear in opposite orders. Flows sharing a source or a target never count as crossing.
+ * @internal
  */
 export function countSankeyCrossings(
   links: readonly { readonly source: string; readonly target: string }[],

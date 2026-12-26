@@ -64,7 +64,9 @@ export const BODY_CELL_SELECTOR = ':is(td, th[scope="row"])[data-col-key]';
 
 /** Every CSS part name `<lr-table>` renders or forwards, so a `cellPart(row)` result can be checked
  *  against them: a consumer name equal to one of these is styled by every
- *  `lr-table::part(<name>)` rule the table's own part already receives, and vice versa. */
+ *  `lr-table::part(<name>)` rule the table's own part already receives, and vice versa.
+ * @internal
+ */
 export const TABLE_PART_NAMES: readonly string[] = Object.freeze([
   'bar', 'bar-cell', 'bar-fill', 'bar-value', 'base', 'caption', 'cell', 'cell-content', 'cell-editor',
   'cell-label', 'cell-link', 'empty',
@@ -122,7 +124,9 @@ const DATA_ATTRIBUTE_NAME = /^data-[a-z0-9_.-]+$/;
 /** Whether `name` is an attribute `rowAttributes` may set: a lowercase `data-*` name outside the
  *  table's own row markers and the library's `data-lr-*` namespace, or one of
  *  `TABLE_ROW_ARIA_ATTRIBUTES`. Event handlers (`on*`), `style`, `class`, `id`, `role`, `tabindex`
- *  and every other attribute are refused. */
+ *  and every other attribute are refused.
+ * @internal
+ */
 export function isAllowedRowAttribute(name: string): boolean {
   if (TABLE_ROW_ARIA_SET.has(name)) return true;
   return DATA_ATTRIBUTE_NAME.test(name) && !name.startsWith('data-lr-') && !RESERVED_ROW_DATA_ATTRIBUTES.has(name);

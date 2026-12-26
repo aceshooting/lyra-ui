@@ -30,7 +30,7 @@ export function isMapSceneLayerHandle(value: unknown): value is MapSceneLayerHan
   return typeof value === 'object' && value !== null && handleMethods.every(name => typeof Reflect.get(value, name) === 'function');
 }
 
-/** Validates the optional namespace's custom-layer bridge before it enters the shared cache. */
+/** @internal Validates the optional namespace's custom-layer bridge before it enters the shared cache. */
 export function resolveMapSceneLayerRuntime(namespace: unknown): MapSceneLayerRuntime {
   const runtime = resolveOptionalPeerCapability(namespace, isMapSceneLayerRuntime);
   if (!runtime) throw new TypeError('Map custom layers are unavailable');

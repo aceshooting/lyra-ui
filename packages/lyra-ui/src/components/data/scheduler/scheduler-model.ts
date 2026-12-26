@@ -25,9 +25,6 @@ export interface LyraSchedulerEvent extends CalendarEvent {
   readonly allDay?: boolean;
 }
 
-/** @deprecated Use {@link LyraSchedulerEvent}. */
-export type SchedulerEvent = LyraSchedulerEvent;
-
 /** Time-grid presentations. */
 export type LyraSchedulerView = 'day' | 'week' | 'work-week';
 
@@ -45,9 +42,6 @@ export interface LyraSchedulerCreateDetail {
   readonly endDay?: string;
 }
 
-/** @deprecated Use {@link LyraSchedulerCreateDetail}. */
-export type SchedulerCreateDetail = LyraSchedulerCreateDetail;
-
 /** Proposal carried by `lr-event-move-request` and `lr-event-resize-request`. */
 export interface LyraSchedulerChangeDetail {
   /** The caller's event, by identity. */
@@ -62,9 +56,6 @@ export interface LyraSchedulerChangeDetail {
   /** All-day proposals only: the exclusive ISO end day. */
   readonly endDay?: string;
 }
-
-/** @deprecated Use {@link LyraSchedulerChangeDetail}. */
-export type SchedulerChangeDetail = LyraSchedulerChangeDetail;
 
 export const SCHEDULER_VIEW = literalSetConverter<SchedulerView>(['day', 'week', 'work-week'], 'week');
 export const SLOT_MINUTES = [5, 10, 15, 20, 30, 60] as const;
@@ -82,7 +73,7 @@ export interface SchedulerItem {
   readonly key: string;
   /** A caller ID that was unambiguous in the source collection. */
   readonly rebindKey?: string;
-  readonly source: SchedulerEvent;
+  readonly source: LyraSchedulerEvent;
   readonly title: string;
   readonly color?: string;
   readonly textColor?: string;
@@ -196,7 +187,7 @@ export function projectSchedulerItems(values: readonly unknown[], offset: ZoneOf
     items.push({
       key: count ? `duplicate:${order}` : base,
       rebindKey: base.startsWith('id:') ? base : undefined,
-      source: value as unknown as SchedulerEvent,
+      source: value as unknown as LyraSchedulerEvent,
       title,
       color: readOwnString(value, 'color'),
       textColor: readOwnString(value, 'textColor'),
@@ -233,7 +224,7 @@ export function buildSchedulerDisplayItems(
   if (pending.length === 0 && !preview) {
     return items.map(item => ({ item, preview: false, pending: false }));
   }
-  const overrides = new Map<SchedulerEvent, { proposal: SchedulerProposal; preview: boolean }>();
+  const overrides = new Map<LyraSchedulerEvent, { proposal: SchedulerProposal; preview: boolean }>();
   const created: { proposal: SchedulerProposal; preview: boolean }[] = [];
   for (const proposal of pending) {
     if (proposal.item) overrides.set(proposal.item.source, { proposal, preview: false });
@@ -246,7 +237,7 @@ export function buildSchedulerDisplayItems(
   const toItem = (base: SchedulerItem | undefined, proposal: SchedulerProposal, key: string): SchedulerItem => Object.freeze({
     key,
     rebindKey: base?.rebindKey,
-    source: base?.source ?? ({ date: '', title: '' } as SchedulerEvent),
+    source: base?.source ?? ({ date: '', title: '' } as LyraSchedulerEvent),
     title: base?.title ?? newEventTitle,
     color: base?.color,
     textColor: base?.textColor,

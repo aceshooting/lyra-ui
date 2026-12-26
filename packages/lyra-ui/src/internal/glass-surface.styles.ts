@@ -248,6 +248,7 @@ export function glassSurfaceFor(selector: string, scrolling = false): readonly [
  * Opt-in treatment for a component's chrome surface. Content panels must not compose this sheet.
  * Prefer composing `glassSurfaceSheet` (with `data-lr-glass-surface`) or `glassSurfaceFor(...)`
  * via `CSSResultGroup` so browsers share one `CSSStyleSheet` across components.
+ * @internal
  */
 export function glassSurface(selector: string, fill: CSSResult, restingFill: CSSResult = fill, scrolling = false): CSSResult {
   return css`

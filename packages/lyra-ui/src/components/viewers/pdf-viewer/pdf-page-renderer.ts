@@ -18,7 +18,7 @@ const MAX_PDF_CANVAS_PIXELS = 16_777_216;
 const MAX_PDF_CANVAS_DIMENSION = 16_384;
 const DEFAULT_THUMBNAIL_WIDTH = 96;
 const MAX_THUMBNAIL_WIDTH = 2048;
-/** Maximum page canvases allowed to retain a live GPU/RAM bitmap backing store at once. */
+/** @internal Maximum page canvases allowed to retain a live GPU/RAM bitmap backing store at once. */
 export const MAX_RENDERED_PDF_CANVASES = 12;
 
 /** Clamps a candidate zoom multiplier to `[MIN_ZOOM, MAX_ZOOM]`, defaulting non-finite/`NaN` input

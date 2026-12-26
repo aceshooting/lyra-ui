@@ -47,6 +47,7 @@ export class RenderedTreeTraversalError extends Error {
   }
 }
 
+/** @internal */
 export const DEFAULT_RENDERED_TREE_TRAVERSAL_LIMITS: RenderedTreeTraversalLimits = Object.freeze({
   maxElements: 10_000,
   maxRoots: 2_000,

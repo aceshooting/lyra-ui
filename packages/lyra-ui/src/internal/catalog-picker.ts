@@ -116,6 +116,7 @@ export function normalizeCatalog<T extends LyraCatalogEntry>(catalog: LyraCatalo
  * name a row: it is this family's single "nothing committed" sentinel. Synthesizing a row for it
  * would render an unlabelled option badged "not in catalog", turning an empty field into a fake
  * stale selection.
+ * @internal
  */
 export function withSyntheticCatalogValue<T extends LyraCatalogEntry>(
   catalog: readonly T[],
@@ -128,6 +129,7 @@ export function withSyntheticCatalogValue<T extends LyraCatalogEntry>(
   return entries;
 }
 
+/** @internal */
 export function filterCatalogEntries<T>(
   entries: readonly T[],
   query: string,

@@ -115,6 +115,7 @@ const SUPPORTED_LOCALE_DIRECTORIES: ReadonlySet<string> = new Set(Object.keys(LO
  * `emoji-picker-element-data` locale directory: an exact match (case-insensitive), then the bare
  * base language, else `'en'` -- the peer's own default and this loader's original, locale-blind
  * behavior for anything it doesn't recognize.
+ * @internal
  */
 export function resolveEmojiDataLocale(locale: string): string {
   const lower = locale.toLowerCase();
@@ -212,7 +213,7 @@ export async function loadEmojiDataOutcome(
   return adapted;
 }
 
-/** {@link loadEmojiDataOutcome}, resolving `null` instead of the failure reason. */
+/** @internal {@link loadEmojiDataOutcome}, resolving `null` instead of the failure reason. */
 export async function loadEmojiData(
   locale = 'en',
   importData?: Parameters<typeof loadEmojiDataOutcome>[1],
@@ -236,7 +237,9 @@ export function loadEmojiDataOutcomeCached(
 }
 
 /** {@link loadEmojiDataOutcomeCached}, resolving `null` instead of the failure reason (the same
- *  promise instance for every caller sharing the load). */
+ *  promise instance for every caller sharing the load).
+ * @internal
+ */
 export function loadEmojiDataCached(
   locale = 'en',
   importData?: Parameters<typeof loadEmojiDataOutcome>[1],

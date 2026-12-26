@@ -21,6 +21,7 @@ let shared: Promise<HierarchySourceRuntime> | undefined;
  * Loads the hierarchy source runtime together with the elements its view renders, once per page.
  * Concurrent callers share one attempt; a rejected attempt is forgotten, so the next call retries.
  * `registerElements` registers the virtualized list from the calling component's own graph.
+ * @internal
  */
 export function loadHierarchySourceRuntime(registerElements: () => Promise<unknown>): Promise<HierarchySourceRuntime> {
   if (shared) return shared;
@@ -133,7 +134,7 @@ export type HierarchySourceHostElement = HTMLElement & ReactiveControllerHost & 
   requestUpdate(name?: PropertyKey, oldValue?: unknown): void;
 };
 
-export interface HierarchySourceHostEffectsOptions {
+interface HierarchySourceHostEffectsOptions {
   readonly announce?: (text: string, snapshot: HierarchySummarySourceModule.HierarchySourceEffectSnapshot) => void;
   readonly rowsTransition?: (state: 'error' | 'ready', message: string) => void;
   readonly activeKey?: () => string | null | undefined;
@@ -141,7 +142,7 @@ export interface HierarchySourceHostEffectsOptions {
   readonly onApplied?: (message: string, snapshot: HierarchySummarySourceModule.HierarchySourceEffectSnapshot) => void;
 }
 
-export interface HierarchySourceHostBindingDeduplication {
+interface HierarchySourceHostBindingDeduplication {
   readonly isActiveMode: () => boolean;
   readonly onRebind?: () => void;
 }

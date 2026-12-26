@@ -15,6 +15,7 @@
  * @param emitAlias Dispatches the alias and returns the dispatched event, so its `defaultPrevented`
  *   can be read back. Callers pass the `init` through to `emit()` — `(init) => this.emit('lr-invalid',
  *   undefined, init)` — since only an event dispatched `cancelable` can be cancelled at all.
+ * @internal
  */
 export function installInvalidEventAlias(
   host: EventTarget,

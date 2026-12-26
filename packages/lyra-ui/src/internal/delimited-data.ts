@@ -7,7 +7,9 @@ import {
   LyraResourceLimitError,
 } from './resource-loader.js';
 
+/** @internal */
 export const DEFAULT_MAX_DELIMITED_CELLS = 1_000_000;
+/** @internal */
 export const DEFAULT_MAX_DELIMITED_ERRORS = 100;
 
 export interface DelimitedParseLimits {
@@ -587,7 +589,9 @@ function boundedParse<T>(
 }
 
 /** Parses raw delimited rows with row, column, aggregate-cell, and diagnostic budgets enforced
- * before materialization and again from PapaParse's streaming callback. */
+ * before materialization and again from PapaParse's streaming callback.
+ * @internal
+ */
 export function parseDelimitedGrid(
   parser: PapaParseApi,
   text: string,
@@ -605,7 +609,9 @@ export function parseDelimitedGrid(
 }
 
 /** Parses header-keyed records with row, field, aggregate-cell, and diagnostic budgets enforced
- * before materialization and again from PapaParse's streaming callback. */
+ * before materialization and again from PapaParse's streaming callback.
+ * @internal
+ */
 export function parseDelimitedRecords(
   parser: PapaParseApi,
   text: string,

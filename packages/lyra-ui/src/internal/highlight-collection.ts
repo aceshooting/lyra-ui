@@ -5,7 +5,7 @@ import {
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from './data-descriptors.js';
 
-/** Maximum host-highlight records admitted into one immutable target snapshot. */
+/** @internal Maximum host-highlight records admitted into one immutable target snapshot. */
 export const HIGHLIGHT_SNAPSHOT_LIMIT = 10_000;
 
 const HIGHLIGHT_SNAPSHOT_OVERFLOW = 1;

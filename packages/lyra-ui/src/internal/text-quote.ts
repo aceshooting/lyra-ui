@@ -20,6 +20,7 @@ const NORMALIZATION_SPECIAL_CHAR_RE = /[\s­]/u;
 /** Host-supplied text-quote highlights a viewer resolves and paints in one pass. */
 export const TEXT_QUOTE_PAINT_LIMIT = 100;
 
+/** @internal */
 export const TEXT_QUOTE_TRAVERSAL_ALLOWANCE_MAX = 4096;
 
 export function resolvedLimits(overrides?: Partial<TextQuoteLimits>): TextQuoteLimits {

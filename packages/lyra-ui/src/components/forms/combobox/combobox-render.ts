@@ -20,7 +20,7 @@ import type { ComboboxOptionCatalog } from './combobox-option-catalog.js';
 import { renderComboboxRows, renderComboboxTag } from './combobox-options-template.js';
 import type { ComboboxSourceRow } from './combobox-types.js';
 
-export interface ComboboxRenderParams {
+interface ComboboxRenderParams {
   readonly host: LyraElement & HTMLElement;
   readonly catalog: ComboboxOptionCatalog;
   readonly listbox: ComboboxListbox;
@@ -85,7 +85,7 @@ export interface ComboboxRenderParams {
   readonly emitRetryRequest: (detail: null, init: { cancelable: true }) => CustomEvent<null>;
 }
 
-export function renderComboboxTemplate(p: ComboboxRenderParams): TemplateResult {
+function renderComboboxTemplate(p: ComboboxRenderParams): TemplateResult {
   const {
     host,
     catalog,

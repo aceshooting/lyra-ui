@@ -35,7 +35,7 @@ function errorName(error: unknown): string | undefined {
   }
 }
 
-/** Classifies a platform clipboard failure without relying on an ambient-realm constructor. */
+/** @internal Classifies a platform clipboard failure without relying on an ambient-realm constructor. */
 export function clipboardFailureReason(error: unknown): LyraCopyErrorReason {
   if (error instanceof ClipboardUnavailableError) return 'unsupported';
   const name = errorName(error);

@@ -1,7 +1,9 @@
 /** Perspective projection and screen-space picking for the builtin 3D spatial renderer. */
 import { finiteRange } from '../../../internal/numbers.js';
 import { graphCurvePoint, graphCurveTangent, normalizeGraphCurvature } from './graph-curvature.js';
+/** @internal */
 export { graphCurvePoint, graphCurveExtrema, normalizeGraphCurvature } from './graph-curvature.js';
+/** @internal */
 export { normalizeGraphCamera, spatialNodePosition } from './graph-spatial-model.js';
 import { graphLinkIdentity, type LyraGraphCamera, type LyraGraphEdge, type LyraGraphPosition } from './graph-model.js';
 import {
@@ -17,14 +19,17 @@ import {
   type SpatialViewport,
   type SpatialWorldNode,
 } from './graph-spatial-camera.js';
+/** @internal */
 export {
   fittedGraphCamera,
   panGraphCamera,
   projectSpatialPoint,
-  type SpatialHit,
-  type SpatialScene,
-  type SpatialViewport,
-  type SpatialWorldNode,
+} from './graph-spatial-camera.js';
+export type {
+  SpatialHit,
+  SpatialScene,
+  SpatialViewport,
+  SpatialWorldNode,
 } from './graph-spatial-camera.js';
 
 const EDGE_SEGMENTS = 16;
@@ -143,7 +148,9 @@ export function projectSpatialScene(nodes: readonly SpatialWorldNode[], edges: r
 }
 
 /** Frontmost projected geometry wins. Reciprocal interpolation recovers perspective-correct
- * segment depth at the pointer, even when its endpoints are at very different distances. */
+ * segment depth at the pointer, even when its endpoints are at very different distances.
+ * @internal
+ */
 export function pickSpatialScene(scene: SpatialScene, x: number, y: number): SpatialHit | undefined {
   let result: SpatialHit | undefined;
   let nearest = Infinity;

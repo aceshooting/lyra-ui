@@ -70,7 +70,7 @@ export function hsva(h: number, s: number, v: number, a = 1): LyraColorHsva {
   };
 }
 
-/** HSV (`s`/`v` in percent) to 8-bit RGB channels. */
+/** @internal HSV (`s`/`v` in percent) to 8-bit RGB channels. */
 export function hsvToRgb(h: number, s: number, v: number): { r: number; g: number; b: number } {
   const sector = normalizeHue(h) / 60;
   const saturation = clamp(s, 0, 100) / 100;
@@ -90,7 +90,7 @@ export function hsvToRgb(h: number, s: number, v: number): { r: number; g: numbe
   return { r: (r + base) * 255, g: (g + base) * 255, b: (b + base) * 255 };
 }
 
-/** 8-bit RGB channels to HSV (`s`/`v` in percent). */
+/** @internal 8-bit RGB channels to HSV (`s`/`v` in percent). */
 export function rgbToHsv(r: number, g: number, b: number): { h: number; s: number; v: number } {
   const red = clamp(r, 0, 255) / 255;
   const green = clamp(g, 0, 255) / 255;
@@ -107,7 +107,7 @@ export function rgbToHsv(r: number, g: number, b: number): { h: number; s: numbe
   return { h: normalizeHue(hue), s: max === 0 ? 0 : (chroma / max) * 100, v: max * 100 };
 }
 
-/** HSV to HSL, both with percent-scaled components. */
+/** @internal HSV to HSL, both with percent-scaled components. */
 export function hsvToHsl(h: number, s: number, v: number): { h: number; s: number; l: number } {
   const value = clamp(v, 0, 100) / 100;
   const saturation = clamp(s, 0, 100) / 100;
@@ -120,7 +120,7 @@ export function hsvToHsl(h: number, s: number, v: number): { h: number; s: numbe
   };
 }
 
-/** HSL to HSV, both with percent-scaled components. */
+/** @internal HSL to HSV, both with percent-scaled components. */
 export function hslToHsv(h: number, s: number, l: number): { h: number; s: number; v: number } {
   const lightness = clamp(l, 0, 100) / 100;
   const saturation = clamp(s, 0, 100) / 100;
@@ -435,7 +435,7 @@ export function cssColor(color: LyraColorHsva): string {
   return `rgba(${round(r)}, ${round(g)}, ${round(b)}, ${alphaText(color.a)})`;
 }
 
-/** Whether two colours are the same once rounded to the 8-bit RGBA precision the picker emits. */
+/** @internal Whether two colours are the same once rounded to the 8-bit RGBA precision the picker emits. */
 export function sameColor(left: LyraColorHsva, right: LyraColorHsva): boolean {
   return formatColor(left, 'hexa') === formatColor(right, 'hexa');
 }

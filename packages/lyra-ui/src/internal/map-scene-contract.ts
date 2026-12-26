@@ -25,6 +25,7 @@ export interface SceneRegistryNotice {
   readonly registryRevision: number;
   readonly changedIds: readonly string[];
 }
+/** @internal */
 export interface ScenePadding {
   readonly top: number; readonly bottom: number; readonly left: number; readonly right: number;
 }
@@ -33,6 +34,7 @@ export interface SceneViewportNotice {
   readonly width: number; readonly height: number; readonly pixelRatio: number;
   readonly padding: ScenePadding;
 }
+/** @internal */
 export interface SceneFrameStamp {
   readonly ownerToken: object;
   readonly contextEpoch: number; readonly styleRevision: number;
@@ -88,7 +90,7 @@ export interface MapSceneSessionState {
   /** Invalidates accepted metadata, target facts or allocation; capture supplies current authority. */
   subscribe(invalidated: () => void): () => void;
 }
-/** Replaceable frame capability; it never owns or replaces accepted geographic intent. */
+/** @internal Replaceable frame capability; it never owns or replaces accepted geographic intent. */
 export interface MapSceneSessionBacking {
   readonly connection: object;
   readonly state: MapSceneSessionState;

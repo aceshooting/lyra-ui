@@ -34,7 +34,7 @@ export type LyraCurrencyCode = typeof ISO_CURRENCY_CODES[number];
 /** Frozen full ISO 4217 catalog; membership does not imply exchange-rate provider support. */
 export const CURRENCY_CODES: readonly LyraCurrencyCode[] = ISO_CURRENCY_CODES;
 
-/** Picker defaults exclude the test and no-currency sentinels. */
+/** @internal Picker defaults exclude the test and no-currency sentinels. */
 export const DEFAULT_CURRENCY_CODES: readonly LyraCurrencyCode[] = Object.freeze(
   CURRENCY_CODES.filter((code) => code !== 'XTS' && code !== 'XXX'),
 );

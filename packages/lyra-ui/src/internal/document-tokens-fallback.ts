@@ -51,7 +51,7 @@ export interface TokenSharedStore {
   onceSinceCheckpoint(scope: Document | ShadowRoot): boolean;
 }
 
-export type DocumentCheck = 'connect' | 'load' | 'explicit';
+type DocumentCheck = 'connect' | 'load' | 'explicit';
 
 export interface DocumentTokenRuntime {
   verifyDocument(doc: Document, state: DocumentLayerState, check: DocumentCheck): void;
@@ -78,7 +78,7 @@ const INPUT_REFERENCE = /var\((--lr-theme-(?!size-|terminal-|graph-)[\w-]+|--_lr
  * sentinel last (so another copy's tail look recognises it). Derived once per document from the
  * generated text, whose shape the generator fixes (`@layer` statement, blocks, one rule per line).
  */
-export function shadowRootLayerCss(css: string): string {
+function shadowRootLayerCss(css: string): string {
   let text = css.replace(/@layer [^{;]*;/g, '');
   let unwrapped = '';
   const layerOpen = /@layer [^{;]*\{/y;

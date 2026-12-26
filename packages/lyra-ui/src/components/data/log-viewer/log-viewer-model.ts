@@ -137,6 +137,7 @@ export const MAX_RETAINED_ENTRIES = 10_000;
 export const SNAPSHOT_NODE_CEILING = MAX_RETAINED_ENTRIES * 16;
 export const SNAPSHOT_DEPTH_LIMIT = 16;
 const MAX_REGEX_PATTERN_LENGTH = 256;
+/** @internal */
 export const MAX_MATCHES_PER_LINE = 64;
 const MAX_SEARCH_LINE_LENGTH = 4_096;
 export const DEFAULT_MAX_FIELD_DEPTH = 6;
@@ -353,6 +354,7 @@ function readQuantifier(pattern: string, index: number): QuantifierToken | null 
 /**
  * Linear-time static validator rejecting regex patterns with catastrophic backtracking (ReDoS)
  * structures, lookarounds, backreferences, excessive quantifier bounds, or overlong patterns.
+ * @internal
  */
 export function isSafeRegexPattern(pattern: string): boolean {
   if (pattern.length === 0 || pattern.length > MAX_REGEX_PATTERN_LENGTH) return false;
@@ -572,7 +574,7 @@ function boundedSearchSlice(text: string): string {
   return text.length > MAX_SEARCH_LINE_LENGTH ? text.slice(0, MAX_SEARCH_LINE_LENGTH) : text;
 }
 
-/** Whether `text` matches `matcher`. */
+/** @internal Whether `text` matches `matcher`. */
 export function textMatchesQuery(text: string, matcher: CompiledLogMatcher): boolean {
   if (!matcher.active) return true;
   if (!text) return false;

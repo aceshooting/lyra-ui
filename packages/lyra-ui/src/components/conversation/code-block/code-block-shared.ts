@@ -309,7 +309,9 @@ export async function scrollCodeBlockToAnchor(
 }
 
 /** The one-based gutter line an event originated in, or `null` when it didn't come from a line
- *  button at all. */
+ *  button at all.
+ * @internal
+ */
 export function codeBlockEventLine(e: Event): number | null {
   const target = e.composedPath()[0];
   if (
@@ -384,7 +386,7 @@ function endsBeforeLineContent(lineEl: Element, container: Node, offset: number)
   return probe.toString().length === 0;
 }
 
-/** Resolves a non-collapsed DOM `Range` inside a code block to its 1-based `line-range` anchor. */
+/** @internal Resolves a non-collapsed DOM `Range` inside a code block to its 1-based `line-range` anchor. */
 export function codeBlockLineAnchor(range: Range): LyraAnchor | null {
   if (range.collapsed) return null;
   const startLineEl = lineElementOf(range.startContainer);
@@ -631,6 +633,7 @@ function codeBlockTokenTransformer(): ShikiTransformer {
  * inclusive range, whitespace around commas/dashes tolerated, a reversed range (`"5-3"`)
  * normalized to ascending order. An invalid segment is skipped rather than throwing or discarding
  * the otherwise-valid segments around it.
+ * @internal
  */
 export function parseHighlightLines(
   spec: string,
@@ -677,6 +680,7 @@ interface CodeBlockLineTransformerOptions {
  * highlighted/active line) `data-highlighted`/`data-active` and `part="line-highlight"`. Also
  * strips shiki's own default `tabindex="0"` from `<pre>` — each component's own `[part="body"]`
  * wrapper is the single scrollable/focusable region.
+ * @internal
  */
 export function codeBlockLineTransformer(
   options: CodeBlockLineTransformerOptions

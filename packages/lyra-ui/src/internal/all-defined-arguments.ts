@@ -24,6 +24,7 @@ export type NormalizedAllDefinedArguments =
       readonly timeout: number;
     };
 
+/** @internal */
 export const ALL_DEFINED_DEFAULT_TIMEOUT = 2000;
 
 function isNodeLike(value: unknown): boolean {

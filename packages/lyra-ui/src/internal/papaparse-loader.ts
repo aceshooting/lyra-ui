@@ -21,7 +21,9 @@ const papaParse = /* @__PURE__ */ createOptionalPeerLoader<PapaParseApi>({
 /** Uncached worker, shared by `<lr-csv-viewer>` and `<lr-dataset-viewer>` (both parse delimited
  *  text through the optional `papaparse` peer) — `importPapaParse` is injectable for tests. Tolerates
  *  either a `{ default }` ESM interop shape or the module itself already being the API, so it works
- *  regardless of how a given bundler/test harness resolves the CJS `papaparse` package. */
+ *  regardless of how a given bundler/test harness resolves the CJS `papaparse` package.
+ * @internal
+ */
 export function loadPapaParse(importPapaParse?: () => Promise<unknown>): Promise<PapaParseApi | null> {
   return papaParse.loadWith(importPapaParse);
 }

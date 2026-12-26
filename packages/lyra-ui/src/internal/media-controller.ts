@@ -129,6 +129,7 @@ function hasOwn(value: object, key: PropertyKey): boolean {
  * Only URL-validated `<source>`/`<track>` elements and their native allowlisted attributes cross
  * the boundary. Consumer nodes are never moved or cloned wholesale, so ids, handlers, styles, and
  * arbitrary data attributes cannot leak into the private media tree.
+ * @internal
  */
 export function cloneSafeMediaNodes(
   nodes: Iterable<Node>,

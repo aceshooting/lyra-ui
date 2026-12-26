@@ -5,11 +5,11 @@ import {
   computeCode39CheckChar,
   computeGs1CheckDigit,
   encodeBarcode,
-  type BarcodeEncodeSuccess,
+  type LyraBarcodeEncodeSuccess,
   type BarcodeFormat,
 } from './barcode-encoders.js';
 
-function assertStructuralInvariants(result: BarcodeEncodeSuccess): void {
+function assertStructuralInvariants(result: LyraBarcodeEncodeSuccess): void {
   expect(result.widths.length).to.be.greaterThan(0);
   expect(result.widths.length % 2).to.equal(1);
   let widthSum = 0;

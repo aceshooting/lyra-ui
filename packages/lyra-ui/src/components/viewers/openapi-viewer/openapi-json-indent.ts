@@ -7,6 +7,7 @@ const MAX_LENGTH = 32 * 1024 * 1024;
 /**
  * Indents JSON text by its tokens, so numbers, escapes and repeated keys stay as they were sent.
  * Text that is not JSON, or that would grow past the bounds, is returned unchanged.
+ * @internal
  */
 export function indentJsonText(text: string): string {
   try { JSON.parse(text); } catch { return text; }

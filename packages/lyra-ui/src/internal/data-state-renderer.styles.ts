@@ -134,7 +134,7 @@ export const errorStateStyles = css`
   }
 `;
 
-/** Combined Constructable Stylesheet group covering limit, empty, and error state notices. */
+/** @internal Combined Constructable Stylesheet group covering limit, empty, and error state notices. */
 export const stateNoticeStyles: CSSResultGroup = [
   limitNoticeStyles,
   emptyStateStyles,

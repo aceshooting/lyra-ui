@@ -37,7 +37,9 @@ export function restoreComposedFocus(
 /** Runs `mutate` (disable, hide or remove a control) and, when focus was inside `host` beforehand
  *  and the mutation stranded it, moves focus to `fallback()` or a surviving target. Focus
  *  elsewhere is untouched. For a render that commits later, capture with the same check and call
- *  `restoreComposedFocus` after `updateComplete`. */
+ *  `restoreComposedFocus` after `updateComplete`.
+ * @internal
+ */
 export function preserveFocusAcross(
   host: HTMLElement,
   mutate: () => void,

@@ -34,7 +34,7 @@ function rowFromOptionElement(element: Element): ComboboxOption {
 }
 
 /** Converts a `dataSource` result into the row shape `normalizeSourceResult()` validates. */
-export function dataSourceResultToRows(result: unknown, owner: Window & typeof globalThis): unknown {
+function dataSourceResultToRows(result: unknown, owner: Window & typeof globalThis): unknown {
   if (typeof result === 'string') {
     if (result.length > MAX_DATA_SOURCE_MARKUP_UNITS)
       throw new TypeError('Combobox dataSource markup exceeds the size limit');

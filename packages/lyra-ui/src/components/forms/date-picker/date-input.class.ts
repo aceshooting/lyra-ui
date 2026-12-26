@@ -89,7 +89,7 @@ import {
   DateInputRuntimeObservers,
   evaluateDateInputValidity,
 } from './date-input-validity.js';
-import { DateInputDaySlotObserver, renderDateInputHost } from './date-input-template.js';
+import { DateInputDaySlotObserver, renderDateInputHost, type DateInputLocalizeKey } from './date-input-template.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chooseDate, LYRA_DEFAULT_dateInputFutureDisabled, LYRA_DEFAULT_dateInputPastDisabled, LYRA_DEFAULT_durationInputMaximum, LYRA_DEFAULT_durationInputMinimum, LYRA_DEFAULT_openCalendar } from '../../../internal/default-strings/forms.generated.js';
@@ -1373,7 +1373,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       popupHidden: this.popupHidden,
       popupPositioned: this.popupPositioned,
       renderMessageLocale: this.renderMessageLocale,
-      localize: (key) => this.localize(key),
+      localize: (key: DateInputLocalizeKey) => this.localize(key),
       onInput: this.typedEntry.onInput,
       onInputChange: this.typedEntry.onInputChange,
       onInputKey: this.typedEntry.onInputKey,

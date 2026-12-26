@@ -46,13 +46,13 @@ function granularityAlias(text: string): LyraPeriodGranularity | undefined {
   return Object.hasOwn(ALIASES, key) ? ALIASES[key] : undefined;
 }
 
-/** Days since 1970-01-01 of an ISO day, or `undefined` when it is not a real calendar day. */
+/** @internal Days since 1970-01-01 of an ISO day, or `undefined` when it is not a real calendar day. */
 export function isoDayNumber(iso: string): number | undefined {
   const parts = parseIsoDate(iso);
   return parts ? utcDate(parts.y, parts.m - 1, parts.d).getTime() / DAY_MS : undefined;
 }
 
-/** The ISO day `days` after 1970-01-01, or `null` outside the supported years 0000-9999. */
+/** @internal The ISO day `days` after 1970-01-01, or `null` outside the supported years 0000-9999. */
 export function isoDayFromNumber(days: number): string | null {
   if (!Number.isFinite(days)) return null;
   const date = new Date(days * DAY_MS);
@@ -194,7 +194,7 @@ export function normalizePeriod(value: unknown, firstDayOfWeek = 0): LyraPeriod 
   return granularityAlias(granularity) ? parsePeriodValue(`${granularity}:${start}`, firstDayOfWeek) : null;
 }
 
-/** Inclusive length of a period in days, or `undefined` for an open or `null` period. */
+/** @internal Inclusive length of a period in days, or `undefined` for an open or `null` period. */
 export function periodLengthDays(period: LyraPeriod | null): number | undefined {
   const start = period?.start ? isoDayNumber(period.start) : undefined;
   const end = period?.end ? isoDayNumber(period.end) : undefined;

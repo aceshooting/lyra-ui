@@ -20,14 +20,14 @@ export interface DateSelectionRange {
 
 export type DateRangeTimes = { startTime: string; endTime: string };
 
-export interface DatePickerChangeRequestPayload {
+interface DatePickerChangeRequestPayload {
   readonly startTime?: string;
   readonly endTime?: string;
   readonly value: string;
   readonly previousValue: string;
 }
 
-export type DatePickerValuePayload = Omit<
+type DatePickerValuePayload = Omit<
   DatePickerChangeRequestPayload,
   'value' | 'previousValue'
 > & {

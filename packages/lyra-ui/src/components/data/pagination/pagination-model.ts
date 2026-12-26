@@ -12,7 +12,7 @@ const MAX_PAGE_SLOTS = 101;
 /** Ceiling of `siblingCount` and `boundaryCount`, which keeps the slot budget under `MAX_PAGE_SLOTS`. */
 export const MAX_WINDOW_COUNT = 25;
 
-/** Inclusive integer sequence, empty when the bounds cross. */
+/** @internal Inclusive integer sequence, empty when the bounds cross. */
 export function pageSequence(from: number, to: number): number[] {
   return to < from ? [] : Array.from({ length: to - from + 1 }, (_, offset) => from + offset);
 }

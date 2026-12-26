@@ -252,7 +252,7 @@ export function reflectTrueDefaultBoolean(host: Element, attribute: string, valu
   else host.setAttribute(attribute, 'false');
 }
 
-/** Parse-only variant for a true-defaulting property that is not reflected. */
+/** @internal Parse-only variant for a true-defaulting property that is not reflected. */
 export const trueDefaultBooleanFromAttributeConverter: ComplexAttributeConverter<boolean> = {
   fromAttribute: trueUnlessLiteralFalse,
 };

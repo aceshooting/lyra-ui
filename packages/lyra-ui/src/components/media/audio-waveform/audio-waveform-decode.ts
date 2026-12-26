@@ -48,7 +48,9 @@ class PeakAccumulator {
 }
 
 /** Synchronous summary of decoded channels: the loudest absolute sample of each of at most `bars`
- *  equal intervals across every channel, normalized so the loudest bar is 1. */
+ *  equal intervals across every channel, normalized so the loudest bar is 1.
+ * @internal
+ */
 export function channelPeaks(channels: readonly ArrayLike<number>[], bars: number): number[] {
   const length = channels.reduce((shortest, channel) => Math.min(shortest, channel.length), channels.length ? Infinity : 0);
   const accumulator = new PeakAccumulator(length, bars);

@@ -22,6 +22,7 @@ export type {
   LyraPluralMessage,
 } from './localization-types.js';
 
+/** @internal */
 export {
   registerLyraLocale,
   registerLyraLocaleDelta,

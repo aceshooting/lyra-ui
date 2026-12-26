@@ -3,11 +3,11 @@ import { CSS_NUMBER_SOURCE } from './css-number.js';
 import { OwnedResizeObserver, readInlineSize } from './owned-observer.js';
 
 /** Relative CSS length units whose resolved pixel width can change without resizing a container. */
-export type RelativeBreakpointUnit = 'rem' | 'em' | 'vw' | 'vh';
+type RelativeBreakpointUnit = 'rem' | 'em' | 'vw' | 'vh';
 
 const RELATIVE_UNIT_RE = new RegExp(`^(?:${CSS_NUMBER_SOURCE})(r?em|v[wh])$`, 'i');
 
-/** Returns the relative CSS length unit of a breakpoint expression, or `undefined` when static. */
+/** @internal Returns the relative CSS length unit of a breakpoint expression, or `undefined` when static. */
 export function relativeBreakpointUnit(
   raw: number | string | undefined,
 ): RelativeBreakpointUnit | undefined {

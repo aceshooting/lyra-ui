@@ -126,6 +126,7 @@ function detachedActiveElementThrows(): boolean {
 /**
  * Wraps `proto`'s `activeElement` getter so a TypeError (sibling or detached shadow root) reads as
  * `null`. Returns a restore function, or `undefined` when the getter already behaves.
+ * @internal
  */
 export function guardShadowActiveElement(proto: object, misbehaves: () => boolean): (() => void) | undefined {
   const descriptor = Object.getOwnPropertyDescriptor(proto, 'activeElement');
@@ -177,7 +178,7 @@ function isInScope(source: Element, target: Element): boolean {
   return false;
 }
 
-/** Descriptor for `ariaControlsElements`: explicit references, else ids from `aria-controls`. */
+/** @internal Descriptor for `ariaControlsElements`: explicit references, else ids from `aria-controls`. */
 export function createAriaControlsElementsDescriptor(): PropertyDescriptor {
   const explicit = new WeakMap<Element, { elements: Element[]; attr: string }>();
   return {

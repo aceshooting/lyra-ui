@@ -1,9 +1,5 @@
 import { css, unsafeCSS, type CSSResult } from 'lit';
-export {
-  nativeSelectChevron,
-  nativeSelectChevronStyles,
-  nativeSelectReset,
-} from './native-select-chevron.styles.js';
+export { nativeSelectReset } from './native-select-chevron.styles.js';
 
 /**
  * Unconditionally suppresses native WebKit search input chrome (`::-webkit-search-cancel-button`

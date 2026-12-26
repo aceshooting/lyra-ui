@@ -59,7 +59,7 @@ interface ResolvedScheme {
   readonly scopes: readonly string[];
 }
 
-export type OpenapiTruncationKind =
+type OpenapiTruncationKind =
   | 'parameters'
   | 'responses'
   | 'media-types'
@@ -72,7 +72,7 @@ export type OpenapiTruncationKind =
   | 'strings'
   | 'schema';
 
-export interface OpenapiOperationTruncation {
+interface OpenapiOperationTruncation {
   readonly kind: OpenapiTruncationKind;
   readonly limit: number;
 }
@@ -282,7 +282,7 @@ export function resolveOperationDetail(doc: Fields, item: Operation): ResolvedOp
 /** A header name or authentication scheme as HTTP allows it. */
 export const HTTP_TOKEN = /^[\w!#$%&'*+.^`|~-]+$/;
 
-/** Header that carries a security scheme, with a placeholder for its secret. */
+/** @internal Header that carries a security scheme, with a placeholder for its secret. */
 export function schemeHeader(name: string, scheme: Fields): readonly [string, string] | undefined {
   const secret = `{${/^[\w.-]+$/.test(name) ? name : 'token'}}`;
   switch (scheme['type']) {

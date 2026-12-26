@@ -22,7 +22,7 @@ export interface LyraGraphNodeRenderErrorDetail {
   readonly nodeId?: string;
 }
 
-/** Sanitized failure that never retains an application exception. */
+/** @internal Sanitized failure that never retains an application exception. */
 export class GraphNodeRendererError extends Error {
   constructor(readonly reason: LyraGraphNodeRenderErrorDetail['reason'], readonly nodeId?: string) {
     super('Graph node renderer admission failed');

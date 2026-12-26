@@ -107,7 +107,7 @@ export function assertTableDimensions(rowCount: number, columnCount: number, max
   if (columnCount > maxColumns) throw new LyraResourceLimitError('The table contains too many columns.');
 }
 
-/** Rejects parsed tabular data before it is retained or rendered. */
+/** @internal Rejects parsed tabular data before it is retained or rendered. */
 export function assertTableSize(rows: readonly unknown[][], maxRows = DEFAULT_MAX_TABLE_ROWS, maxColumns = DEFAULT_MAX_TABLE_COLUMNS): void {
   if (rows.length > maxRows) throw new LyraResourceLimitError('The table contains too many rows.');
   if (rows.some((row) => row.length > maxColumns)) throw new LyraResourceLimitError('The table contains too many columns.');

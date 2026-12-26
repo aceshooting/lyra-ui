@@ -293,7 +293,7 @@ function fitChoropleth(
   return colorChoropleth(fitChoroplethGeometry(projected, width, height), palette);
 }
 
-/** Project and fit in one step. */
+/** @internal Project and fit in one step. */
 export function layoutChoropleth(
   regions: readonly ChoroplethRegion[], width = 1, height = 1,
   projection: LyraChoroplethProjection = 'equirectangular',

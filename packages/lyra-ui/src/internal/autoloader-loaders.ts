@@ -47,7 +47,7 @@ export async function autoloaderDefinitionChildren(
     .sort((a, b) => size(a) - size(b));
 }
 
-/** Test seam for rejected-import retry coverage; not exposed through a package export. */
+/** @internal Test seam for rejected-import retry coverage; not exposed through a package export. */
 export function setAutoloaderLoaderForTesting(
   tag: AutoloadableTagName,
   loader: AutoloaderLoader | undefined,
@@ -60,6 +60,7 @@ export function setAutoloaderLoaderForTesting(
 /**
  * Test seam: suites that define stand-in hosts in the global registry turn child definition off so
  * a host's real composed children do not leak into later cases; not exposed through a package export.
+ * @internal
  */
 export function setAutoloaderDefinitionChildrenForTesting(enabled: boolean): void {
   definitionChildrenEnabled = enabled;

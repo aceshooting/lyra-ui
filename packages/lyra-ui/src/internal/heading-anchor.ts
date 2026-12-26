@@ -4,7 +4,7 @@ import { TEXT_QUOTE_LIMITS } from './text-selection.js';
 const XHTML = 'http://www.w3.org/1999/xhtml';
 const HEADING = /^h[1-6]$/u;
 
-/** `smooth` only when motion is allowed and the content's document has a window, else `instant`. */
+/** @internal `smooth` only when motion is allowed and the content's document has a window, else `instant`. */
 export function anchorScrollBehavior(root: Element): ScrollBehavior {
   return root.ownerDocument.defaultView ? motionScrollBehavior(root) : 'instant';
 }

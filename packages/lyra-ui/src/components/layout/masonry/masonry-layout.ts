@@ -31,9 +31,6 @@ const MAX_MASONRY_ITEMS = 10_000;
  */
 export type LyraMasonryPacking = 'balanced' | 'sequential';
 
-/** @deprecated Use {@link LyraMasonryPacking}. */
-export type MasonryPacking = LyraMasonryPacking;
-
 /** Fixed column count (`1..12`) or `'auto'` to compute columns from container inline size. */
 export type LyraMasonryColumns = number | 'auto';
 
@@ -79,9 +76,6 @@ export interface LyraMasonryItemPlacement {
   readonly height: number;
 }
 
-/** @deprecated Use {@link LyraMasonryItemPlacement}. */
-export type MasonryItemPlacement = LyraMasonryItemPlacement;
-
 /** Complete computed layout returned by {@link computeMasonryLayout}. */
 export interface LyraMasonryLayoutResult {
   /** Resolved number of columns (`1..12`). */
@@ -115,7 +109,7 @@ export function normalizeMasonryColumns(value: unknown): MasonryColumns {
 }
 
 /** Normalizes any write for `packing` to `'balanced'` or `'sequential'`. */
-export function normalizeMasonryPacking(value: unknown): MasonryPacking {
+export function normalizeMasonryPacking(value: unknown): LyraMasonryPacking {
   return value === 'sequential' ? 'sequential' : 'balanced';
 }
 
@@ -205,7 +199,7 @@ export function computeMasonryLayout(input: MasonryLayoutInput): MasonryLayoutRe
   const columnHeights = new Float64Array(columns);
   const columnCounts = new Uint32Array(columns);
   const stride = columnWidth + safeColumnGap;
-  const items = new Array<MasonryItemPlacement>(count);
+  const items = new Array<LyraMasonryItemPlacement>(count);
 
   for (let index = 0; index < count; index += 1) {
     const descriptor = getOwnDataDescriptor(rawItemHeights as object, String(index));

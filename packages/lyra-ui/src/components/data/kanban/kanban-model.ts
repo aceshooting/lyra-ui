@@ -83,7 +83,7 @@ function nonBlank(value: string | undefined): value is string {
 
 const modelColumnCounts = new WeakMap<KanbanModel, Map<string, number>>();
 
-/** A finite whole number at or above zero, otherwise no limit. */
+/** @internal A finite whole number at or above zero, otherwise no limit. */
 export function columnLimit(value: unknown): number | null {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
 }

@@ -7,6 +7,7 @@ export type MapCameraFollowTarget =
   | { readonly kind: 'unsupported'; readonly objectKind: 'path' | 'arc' }
   | { readonly kind: 'eligible'; readonly objectKind: 'marker' | 'model'; readonly positionRevision: number;
     readonly center: readonly [number, number]; readonly altitude: number; readonly altitudeReference: 'sea-level' | 'terrain' };
+/** @internal */
 export interface MapCameraFollowStamp {
   readonly owner: object;
   readonly context: number;
@@ -15,6 +16,7 @@ export interface MapCameraFollowStamp {
   readonly position: number;
   readonly placement: number;
 }
+/** @internal */
 export interface MapCameraFollowFrame {
   readonly serial: number;
   readonly stamp: MapCameraFollowStamp;
@@ -24,9 +26,10 @@ export interface MapCameraFollowFrame {
   readonly width: number;
   readonly height: number;
 }
+/** @internal */
 export type MapCameraFollowNotice = { readonly kind: 'target'; readonly objectId: string } |
   { readonly kind: 'viewport'; readonly revision: number };
-/** An injected completed-frame capability; acquiring it never acquires a camera. */
+/** @internal An injected completed-frame capability; acquiring it never acquires a camera. */
 export interface MapCameraFollowScene {
   target(objectId: string): MapCameraFollowTarget;
   subscribeTargets(listener: (notice: MapCameraFollowNotice) => void): () => void;
@@ -36,6 +39,7 @@ export interface MapCameraFollowScene {
   requestFrame(objectId: string): void;
 }
 export type MapCameraFollowTargets = Pick<MapCameraFollowScene, 'target' | 'subscribeTargets'>;
+/** @internal */
 export interface MapCameraFollowDependencies<Scene extends MapCameraFollowTargets = MapCameraFollowScene> {
   current(): boolean;
   capture(): MapViewpoint;

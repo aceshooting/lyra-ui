@@ -160,7 +160,7 @@ export function formatWithFallbacks<Options, Result>(
   return undefined;
 }
 
-export { byteFormat, byteUnitIndex, formatByteAmount } from '../../../internal/bytes.js';
+export { byteFormat, formatByteAmount } from '../../../internal/bytes.js';
 export type { LyraFormatDisplay, LyraFormatBytesPer, LyraFormatBytesUnit, LyraFormatBytesUnitNames } from '../../../internal/bytes.js';
 export {
   RELATIVE_TIME_UNITS, relativeTimeDivisor, relativeTimeFormatOptions, resolveDateSource, resolveRelativeTimeState,

@@ -31,7 +31,7 @@ export type LyraTextWrap = 'hard' | 'soft' | 'off';
 /** Logical block/inline layout axis used by Lyra-original components. */
 export type LyraOrientation = 'horizontal' | 'vertical';
 
-/** Runtime values for {@linkcode LyraOrientation}. */
+/** @internal Runtime values for {@linkcode LyraOrientation}. */
 export const LYRA_ORIENTATION_VALUES: readonly LyraOrientation[] = ['horizontal', 'vertical'] as const;
 
 /** Shared closed-set converter for `orientation` defaulting to `'horizontal'`. */

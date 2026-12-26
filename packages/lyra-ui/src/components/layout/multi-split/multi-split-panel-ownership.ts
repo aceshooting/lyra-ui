@@ -13,7 +13,7 @@ import {
 // draggable `sizes[i]` percent (by design, so there's no visual jump un-floating -- see decorateOwnedPanels()).
 const OWNED_PANEL_STYLE_PROPERTIES = ['flex', 'order', 'inline-size', '--_lr-multi-split-panel-min'] as const;
 /** Marker attributes projected onto panels: the responsive pane's state and the per-panel fold. */
-export const OWNED_PANEL_ATTRIBUTES = ['data-collapse-state', 'data-panel-collapsed'] as const;
+const OWNED_PANEL_ATTRIBUTES = ['data-collapse-state', 'data-panel-collapsed'] as const;
 
 type OwnedPanelAttribute = (typeof OWNED_PANEL_ATTRIBUTES)[number];
 
@@ -39,18 +39,18 @@ const panelOwners = new WeakMap<HTMLElement, { readonly owner: object; readonly 
  * panel came from hears about the move; without the handoff it would record that split's live
  * projection as the author's own values. Call it before `snapshotPanelOwnership()`.
  */
-export function claimPanel(panel: HTMLElement, owner: object, release: () => void): void {
+function claimPanel(panel: HTMLElement, owner: object, release: () => void): void {
   const current = panelOwners.get(panel);
   if (current && current.owner !== owner) current.release();
   panelOwners.set(panel, { owner, release });
 }
 
 /** Ends `owner`'s claim on `panel`; a claim another split has since taken stays. */
-export function releasePanelClaim(panel: HTMLElement, owner: object): void {
+function releasePanelClaim(panel: HTMLElement, owner: object): void {
   if (panelOwners.get(panel)?.owner === owner) panelOwners.delete(panel);
 }
 
-export function snapshotPanelOwnership(panel: HTMLElement): PanelOwnershipSnapshot {
+function snapshotPanelOwnership(panel: HTMLElement): PanelOwnershipSnapshot {
   const styles = new Map<OwnedPanelStyleProperty, InlineStyleValue>();
   for (const property of OWNED_PANEL_STYLE_PROPERTIES) {
     styles.set(property, readInlineStyleValue(panel, property));
@@ -69,7 +69,7 @@ export function snapshotPanelOwnership(panel: HTMLElement): PanelOwnershipSnapsh
 
 /** Detects external writes to the projected styles, visibility and marker attributes.
  * Before projection or release, adopt every change so the latest authored values survive. */
-export function panelProjectionChanged(panel: HTMLElement, snapshot: PanelOwnershipSnapshot, adopt = false): boolean {
+function panelProjectionChanged(panel: HTMLElement, snapshot: PanelOwnershipSnapshot, adopt = false): boolean {
   let changed = false;
   for (const property of OWNED_PANEL_STYLE_PROPERTIES) {
     const current = readInlineStyleValue(panel, property);
@@ -165,7 +165,7 @@ function applyOwnedPanelAttribute(
   snapshot.appliedAttributes.set(name, panel.getAttribute(name));
 }
 
-export function restorePanelOwnership(
+function restorePanelOwnership(
   panel: HTMLElement,
   snapshot: PanelOwnershipSnapshot
 ): void {

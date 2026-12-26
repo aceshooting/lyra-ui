@@ -127,7 +127,7 @@ export const TREE_SELECT_ADORNMENT_INSET_CONFIG: AdornmentInsetConfig = Object.f
   gapValue: 'var(--lr-tree-select-gap, var(--_lr-tree-select-gap))',
 });
 
-/** Measures start/end trigger adornment widths into private CSS insets (all reads before writes). */
+/** @internal Measures start/end trigger adornment widths into private CSS insets (all reads before writes). */
 export function measureTreeSelectAdornmentInsets(renderRoot: ParentNode): void {
   readAdornmentInsets(renderRoot, TREE_SELECT_ADORNMENT_INSET_CONFIG)?.();
 }

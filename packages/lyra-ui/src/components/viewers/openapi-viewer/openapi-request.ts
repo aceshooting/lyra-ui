@@ -1,5 +1,4 @@
 import { fields, firstEntries, stringField, type Fields } from './openapi-reference.js';
-export { DEFAULT_MAX_BODY_LENGTH, MAX_BODY_LENGTH_CEILING } from './openapi-context.js';
 import type { ResolvedMedia, ResolvedOperationDetail, ResolvedParameter, ResolvedSchema } from './openapi-operation.js';
 
 /** One parameter of a request: the text entered, and how the document says to send it. */
@@ -16,9 +15,6 @@ export interface LyraOpenapiOperationParameter {
   /** `explode` of the document, or the default of the style. Absent together with `style`. */
   readonly explode?: boolean;
 }
-
-/** @deprecated Use {@link LyraOpenapiOperationParameter}. */
-export type OpenapiOperationParameter = LyraOpenapiOperationParameter;
 
 /** Input to a host-owned OpenAPI request. The host chooses destinations and credentials. */
 export interface LyraOpenapiOperationRequest {

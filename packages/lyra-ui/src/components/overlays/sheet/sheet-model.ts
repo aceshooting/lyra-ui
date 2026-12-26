@@ -54,13 +54,13 @@ export const SHEET_PLACEMENTS: readonly LyraSheetPlacement[] = Object.freeze([
 /** Default ascending detent fractions (`50%` and `90%` of the active viewport axis). */
 export const DEFAULT_SHEET_DETENTS: readonly number[] = Object.freeze([0.5, 0.9]);
 
-/** Lowest allowed detent fraction (`5%` of the viewport axis). */
+/** @internal Lowest allowed detent fraction (`5%` of the viewport axis). */
 export const MIN_SHEET_DETENT = 0.05;
 
-/** Highest allowed detent fraction (`100%` of the viewport axis). */
+/** @internal Highest allowed detent fraction (`100%` of the viewport axis). */
 export const MAX_SHEET_DETENT = 1;
 
-/** Defensive cap on distinct detents accepted from a single write. */
+/** @internal Defensive cap on distinct detents accepted from a single write. */
 export const MAX_SHEET_DETENTS = 16;
 
 /** Maximum array positions scanned when normalizing caller-supplied detents. */

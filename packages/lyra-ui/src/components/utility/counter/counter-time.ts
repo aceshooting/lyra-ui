@@ -22,7 +22,7 @@ function daysInMonth(year: number, month: number): number {
   return MONTH_DAYS[month]!;
 }
 
-/** Adds calendar months in local time, clamping to the last day of a shorter month. */
+/** @internal Adds calendar months in local time, clamping to the last day of a shorter month. */
 export function addCalendarMonths(date: Date, months: number): Date {
   const result = new Date(date.getTime());
   if (Number.isNaN(result.getTime()) || !Number.isFinite(months)) {

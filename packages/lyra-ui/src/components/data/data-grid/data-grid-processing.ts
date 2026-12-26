@@ -230,6 +230,7 @@ function filterPredicate<Row>(
   return (row) => foldSearchText(comparableText(columnValue(column, row)), intlLocale).includes(needle);
 }
 
+/** @internal */
 export function matchesFilter<Row>(
   row: Row,
   column: DataGridColumn<Row>,

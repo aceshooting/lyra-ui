@@ -216,9 +216,6 @@ export interface LyraGanttMoveDetail {
   readonly endDay?: string;
 }
 
-/** @deprecated Use {@link LyraGanttMoveDetail}. */
-export type GanttMoveDetail = LyraGanttMoveDetail;
-
 export interface LyraGanttResizeDetail {
   readonly task: LyraGanttTask;
   readonly edge: 'start' | 'end';
@@ -229,9 +226,6 @@ export interface LyraGanttResizeDetail {
   readonly startDay?: string;
   readonly endDay?: string;
 }
-
-/** @deprecated Use {@link LyraGanttResizeDetail}. */
-export type GanttResizeDetail = LyraGanttResizeDetail;
 
 interface GanttProgressDetail {
   readonly task: LyraGanttTask;
@@ -248,13 +242,13 @@ export type BuiltGanttProposal =
   }
   | {
     readonly eventName: 'lr-task-resize-request';
-    readonly detail: Readonly<GanttResizeDetail>;
+    readonly detail: Readonly<LyraGanttResizeDetail>;
     readonly patch: Partial<Placement>;
     readonly message: string;
   }
   | {
     readonly eventName: 'lr-task-move-request';
-    readonly detail: Readonly<GanttMoveDetail>;
+    readonly detail: Readonly<LyraGanttMoveDetail>;
     readonly patch: Partial<Placement>;
     readonly message: string;
   };

@@ -86,7 +86,7 @@ function malformed(message = 'The TIFF image is malformed.'): Error {
   return new Error(message);
 }
 
-/** True when `bytes` begins with classic little-endian (`II*\0`) or big-endian (`MM\0*`) TIFF magic. */
+/** @internal True when `bytes` begins with classic little-endian (`II*\0`) or big-endian (`MM\0*`) TIFF magic. */
 export function hasTiffMagic(bytes: Uint8Array): boolean {
   if (bytes.length < 4) return false;
   const isLe = bytes[0] === 0x49 && bytes[1] === 0x49 && bytes[2] === 0x2a && bytes[3] === 0x00;

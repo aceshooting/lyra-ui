@@ -28,7 +28,7 @@ import { readOwnDataValue } from '../../internal/data-descriptors.js';
 
 /** A caller anchor's `cell-range` fields, read as own data so an accessor cannot throw into an
  *  update or answer differently on each read; `undefined` for any other or malformed anchor. */
-export function ownCellRangeAnchor(anchor: unknown): { range: string; sheet?: string } | undefined {
+function ownCellRangeAnchor(anchor: unknown): { range: string; sheet?: string } | undefined {
   if (anchor === null || typeof anchor !== 'object') return undefined;
   // Each descriptor read contains a hostile proxy's trap, so nothing here can throw.
   if (readOwnDataValue(anchor, 'kind') !== 'cell-range') return undefined;
@@ -43,7 +43,7 @@ export const tableViewerScrollMode = literalSetConverter<TableViewerScrollMode>(
 
 const MAX_TABLE_SEARCH_MATCHES = 1_000;
 
-/** Runs a bounded cell search; `scan` calls `visit(text, match)` per cell in order and stops when it returns false. */
+/** @internal Runs a bounded cell search; `scan` calls `visit(text, match)` per cell in order and stops when it returns false. */
 export function collectTableSearchMatches<M>(
   query: string,
   locale: string,
@@ -72,6 +72,7 @@ interface CellHighlightRange {
   sheet?: string;
 }
 
+/** @internal */
 export function tableHighlightsForRow<T extends CellHighlightRange>(
   highlights: readonly T[], rawRow: number, sheet?: string,
 ): T[] {
@@ -82,6 +83,7 @@ export function tableHighlightsForRow<T extends CellHighlightRange>(
     && rawRow - 1 <= entry.parsed.endRow);
 }
 
+/** @internal */
 export function tableHighlightsForColumn<T extends CellHighlightRange>(highlights: readonly T[], col: number): T[] {
   if (!highlights.length) return highlights as T[];
   return highlights.filter((entry) => col >= entry.parsed.startCol && col <= entry.parsed.endCol);
@@ -682,6 +684,7 @@ interface TabularSourceHooks {
 }
 type SourceTableChrome = Pick<TableViewerController<{ row: number; col: number }>, 'announcements' | 'columnWindow' | 'scrollColumns' | 'showColumn' | 'highlightsForRow' | 'renderCell' | 'rowRenderer' | 'revealCell' | 'invalidateGeometry' | 'rowHeight'>;
 
+/** @internal */
 export function formatTabularSourceCell(value: LyraSourceCell, locale: string): string {
   if (value == null) return '';
   if (typeof value === 'number' && Number.isFinite(value)) {

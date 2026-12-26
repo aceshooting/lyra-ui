@@ -5,7 +5,9 @@ import type { LyraGraphEdge, LyraGraphNode } from './graph-model.js';
 import { normalizeGraphCurvature } from './graph-curvature.js';
 
 export type GraphSourceEdge = LyraGraphEdge & { readonly id: string };
+/** @internal */
 export type GraphSceneSource = LyraGraphSource<LyraGraphNode, GraphSourceEdge>;
+/** @internal */
 export type { GraphSceneIntent } from '../../../internal/graph-scene-controller.js';
 const graphSceneDomain: SceneDomain<LyraGraphNode, GraphSourceEdge> = {
   create: reader => ({
