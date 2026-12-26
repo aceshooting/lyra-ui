@@ -1,12 +1,7 @@
-import { shadowFocusTarget } from '../../../internal/active-element.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
-import { OwnedIntersectionObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
-import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
+import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { preparedDataChanged } from '../../../internal/chart-prepared-property.js';
-import { truncatedChartInputs, projectHiddenDatasetIndexes, normalizeChartSeries, projectLegendPosition, projectChartPlugins, projectChartConfiguration } from './chart-input-projection.js';
-import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { projectHiddenDatasetIndexes, normalizeChartSeries, projectChartPlugins, projectChartConfiguration } from './chart-input-projection.js';
 import type { LyraSpatialBounds } from '../../../utilities/data-spatial.js';
-import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import type { LyraChartPreparedData } from './chart-prepared-data.js';
 import type { LyraSeriesPointRef } from '../../../utilities/data-preparation.js';
 import { LazyChartSyncController } from './chart-sync-lazy.js';
@@ -18,7 +13,7 @@ import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js'
 import { nextId } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import type { LyraChartSnapshotOptions } from './chart-snapshot.js';
-import { createReducedMotionWatch, resolveLegendGridPlacement, syncChartHeight } from './chart-surface-shared.js';
+import { resolveLegendGridPlacement } from './chart-surface-shared.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import type { ChartJsModule } from './chart-core-loader.js';
 import { normalizeChartGrid, type LyraChartGrid } from './chart-axis-options.js';
@@ -26,19 +21,16 @@ import { collectInitialSlotAssignment } from '../../../internal/initial-slot-col
 import { styles } from './chart.styles.js';
 import { chartSurfaceStyles } from './chart-surface.styles.js';
 import type { LyraCsvTextOptions } from '../../../internal/csv.js';
-import { finiteNumber } from '../../../internal/numbers.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { ChartTokenCache } from './chart-token-cache.js';
 import { chartDataTableVisible } from './chart-data-table.js';
 import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { type LyraChartLegendKey, emitPreparedSourceSelection as emitSourceSelection, type LyraChartLegendVisibilityChangeDetail } from './chart-legend-visibility.js';
 import { enrichDatasetVisibilityProposal, resolveCanonicalHiddenDatasets } from './chart-keyed-visibility.js';
-import { normalizeChartRecordLimit } from './chart-table-sampling.js';
 import { bidiStyles } from './chart-bidi.js';
-import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import type { LyraChartZoomAxis, LyraChartZoomLimits, LyraChartAnnotation, LyraChartArea, LyraChartInstance, LyraChartConfiguration, LyraChartDatasetConfiguration, LyraChartIndexAxis, LyraChartPlugin, LyraChartPoint, LyraChartSeries } from './chart-types.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
-import { ChartModel, loadChartCanvasRuntime, loadChartPreparedRuntime, type RuntimeChartConfiguration, normalizeChartType } from './chart-model.js';
+import { ChartModel, loadChartPreparedRuntime, type RuntimeChartConfiguration, normalizeChartType } from './chart-model.js';
 import { ChartText } from './chart-text.js';
 import type { ChartPaint } from './chart-paint.js';
 import type { ChartLayout } from './chart-layout.js';
@@ -46,12 +38,18 @@ import type { ChartSpatialPlot } from './chart-spatial-plot.js';
 import type { ChartInteraction } from './chart-interaction.js';
 import type { ChartCanvas } from './chart-canvas.js';
 import type { ChartSurface } from './chart-surface.js';
-import { appendChartCategory, exportChartCsv } from './chart-records.js';
-import type { ChartStreamBuffer } from './chart-stream-buffer.js';
+import { exportChartCsv } from './chart-records.js';
 import type { ChartFeatureController, ChartFeatureState } from './chart-feature-controller.js';
 import type { ChartPreparedController } from './chart-prepared-controller.js';
 import type { ChartCanvasRenderer } from './chart-renderer.js';
-import type { ChartCanvasRuntime } from './chart-canvas-runtime.js';
+import {
+  ChartLifecycleController,
+  collectSlottedChartConfig,
+  hasChartContentChange,
+  normalizeLegendPosition,
+  resolveLegendPositionForConfig,
+  resolveLegendPositionForLayout,
+} from './chart-lifecycle.js';
 import type {
   LyraChartType,
   LyraChartAxes,
@@ -123,36 +121,6 @@ export type {
 } from './chart-types.js';
 export { createSeriesColorScale, seriesPalette, type SeriesColorScale, type SeriesColorScaleOptions } from './chart-colors.js';
 export type { LyraCsvDecimalOption, LyraCsvTextOptions } from '../../../internal/csv.js';
-
-const chartContentKeys = new Set<PropertyKey>([
-  'preparedData', 'preparedView', 'spatialView', 'viewport', 'selectedPointId', 'type',
-  'sampling', 'categoryWindow', 'maxRecords', 'samplingWidth', 'labels', 'datasets', 'hiddenDatasets', 'datasetKeys', 'hiddenDatasetKeys', 'grid',
-  'axes', 'size', 'indexAxis', 'legendPosition', 'min', 'max',
-  'scaleType', 'annotations', 'plugins', 'autoLegendPosition', 'valueFormatter', 'y2ValueFormatter', 'formatter',
-  'tooltipTitleFormatter', 'tooltipFooterFormatter', 'area', 'height', 'xLabel', 'yLabel',
-  'y2Label', 'withoutZeroBaseline', 'stacked', 'stackedAxes', 'withoutAnimation', 'withoutLegend',
-  'withoutTooltip', 'syncGroup', 'dataLabels', 'stackTotals', 'config', 'slottedConfig',
-  'zoomable', 'zoomAxis', 'zoomLimits', 'locale', 'strings', 'loading',
-  'colorScale', 'colorMin', 'colorMax', 'colorMidpoint', 'colorSteps', 'colorLabel', 'selectedPoints', 'pinnedPoints',
-]);
-const preparedDataKeys = new Set<PropertyKey>(['preparedData', 'maxRecords', 'type', 'config', 'slottedConfig', 'scaleType']);
-const chartTableKeys = new Set<PropertyKey>([
-  'preparedData', 'preparedView', 'spatialView', 'viewport', 'selectedPointId', 'datasets', 'labels', 'values', 'bins', 'binLabelFormatter', 'seriesLabel', 'config', 'slottedConfig',
-  'type', 'indexAxis', 'formatter', 'valueFormatter', 'y2ValueFormatter', 'locale', 'strings', 'stacked', 'stackedAxes', 'stackTotals',
-  'xLabel', 'yLabel', 'y2Label', 'withDataTable', 'dataTableToggle', 'dataTableExpandedOverride',
-  'sampling', 'categoryWindow', 'maxRecords', 'samplingWidth', 'loadFailed', LYRA_CONTEXT_UPDATE,
-  'colorScale', 'colorLabel', 'selectedPoints', 'pinnedPoints',
-]);
-
-function normalizeLegendPosition(value: unknown): LyraChartLegendPosition {
-  if (
-    value === 'left' || value === 'top' || value === 'right' || value === 'bottom' ||
-    value === 'center' || value === 'chartArea' || value === 'start' || value === 'end' || value === 'auto'
-  ) {
-    return value;
-  }
-  return projectLegendPosition(value) ?? 'top';
-}
 
 let spatialPlotCtor: typeof ChartSpatialPlot | undefined;
 
@@ -353,8 +321,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   // @renderController LazyChartSyncController
   private readonly chartSync = new LazyChartSyncController(
     this,
-    (label, index) => this.#getCanvasRuntime()?.interaction.syncPresentation(label, index),
-    () => this.#getCanvasRuntime()?.interaction.resetSyncTooltip(),
+    (label, index) => this.lifecycle.getCanvasRuntime()?.interaction.syncPresentation(label, index),
+    () => this.lifecycle.getCanvasRuntime()?.interaction.resetSyncTooltip(),
     (target) => target === this.canvasEl,
   );
 
@@ -370,161 +338,93 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     spatialTools: () => loadChartPreparedRuntime.loaded!.loadedSpatialTools(),
   });
   private readonly text = new ChartText(this, this.model, (point, surface) => this.pointDetailText(point, surface));
+  private readonly lifecycle = this.#createLifecycle();
 
-  #canvasRuntime?: ChartCanvasRuntime;
-  #canvasRuntimeLoad?: Promise<void>;
-  #preparedController?: ChartPreparedController;
-  #preparedRuntimeLoad?: Promise<void>;
-
-  #getCanvasRuntime(): ChartCanvasRuntime | undefined {
-    if (this.#canvasRuntime) return this.#canvasRuntime;
-    const mod = loadChartCanvasRuntime.loaded;
-    if (!mod) return undefined;
+  #createLifecycle(): ChartLifecycleController {
     const host = this;
-    return this.#canvasRuntime = mod.createChartCanvasRuntime({
+    return new ChartLifecycleController({
       element: this,
       host: this,
       model: this.model,
       text: this.text,
       canvasTokens: this.canvasTokens,
+      announcements: this.announcements,
       chartSync: this.chartSync,
-      getSpatialPlot: () => this.spatialPlot,
-      getPrepared: () => this.#getPreparedController(),
-      formatPreparedSummary: () => loadChartPreparedRuntime.loaded?.formatPreparedSeriesSummary,
-      emit: this.emit.bind(this),
       state: {
         get usesChartJs() { return host.usesChartJs; },
         get effectiveDirection() { return host.effectiveDirection; },
         get effectiveLocale() { return host.effectiveLocale; },
-        get zoomed() { return host.zoomed; },
-        localize: (key) => host.localize(key),
-        updateBrowserDerivedState: (fn) => host.updateBrowserDerivedState(fn),
+        get dataTableVisible() { return host.dataTableVisible; },
+        get hasPointDetails() { return host.hasPointDetails; },
+        get hidesRadialTickLabels() { return host.hidesRadialTickLabels; },
+        get slottedConfig() { return host.slottedConfig; },
+        get usesDefaultLibraryLoader() { return host.loadLibrary === host.#defaultLoadLibrary; },
         get loading() { return host.loading; },
         set loading(value) { host.loading = value; },
         get loadFailed() { return host.loadFailed; },
         set loadFailed(value) { host.loadFailed = value; },
         get canvasUnavailable() { return host.canvasUnavailable; },
         set canvasUnavailable(value) { host.canvasUnavailable = value; },
-        get chart() { return host.chart; },
-        set chart(value) { host.chart = value; },
         get chartJsModule() { return host.chartJsModule; },
         set chartJsModule(value) { host.chartJsModule = value; },
         get rendererReady() { return host.rendererReady; },
         set rendererReady(value) { host.rendererReady = value; },
-        get dataTableVisible() { return host.dataTableVisible; },
-        get keyboardDatumAnnouncement() { return host.keyboardDatumAnnouncement; },
+        get zoomed() { return host.zoomed; },
+        set zoomed(value) { host.zoomed = value; },
         get visible() { return host.visible; },
+        set visible(value) { host.visible = value; },
         get samplingWidth() { return host.samplingWidth; },
-        get hasPointDetails() { return host.hasPointDetails; },
-        get hidesRadialTickLabels() { return host.hidesRadialTickLabels; },
-        setZoomed: (value) => { host.zoomed = value; },
-        binColors: () => host.binColors(),
-        decorate: (dataset, type, forced) => host.decoratePointDataset(dataset, type, forced),
-        palette: () => host.seriesPalette(),
-        scaleBounds: () => host.#scaleBounds(),
-        activateBin: (index) => host.binActivation(index),
-        selectSource: (dataset, index) => host.emitPreparedSourceSelection(dataset, index),
-        announce: (value) => { host.keyboardDatumAnnouncement = value; },
+        set samplingWidth(value) { host.samplingWidth = value; },
+        get keyboardDatumAnnouncement() { return host.keyboardDatumAnnouncement; },
+        set keyboardDatumAnnouncement(value) { host.keyboardDatumAnnouncement = value; },
+        localize: this.localize.bind(this),
+        updateBrowserDerivedState: (fn) => host.updateBrowserDerivedState(fn),
+        emit: this.emit.bind(this),
+        requestBaseUpdate: (name, oldValue) => super.requestUpdate(name, oldValue),
+        teardownConnection: () => host.teardownConnection(),
         canvas: () => host.canvasEl,
-        plugins: () => host.ownChartPlugins(),
-        legendPosition: () => host.legendPositionForConfig(),
-        legendLayoutPosition: () => host.legendPositionForLayout(),
-        datasetVisibilityProposal: (detail) => host.datasetVisibilityProposal(detail),
-        commitDatasetVisibility: (detail) => host.commitDatasetVisibility(detail),
-        summary: () => host.preparedSummary(),
-        dependencies: () => host.descriptionDependencies(),
+        spatialPlot: () => host.spatialPlot,
+        ensureSpatialPlot: () => host.#ensureSpatialPlot(),
+        syncSpatialPlot: () => host.#syncSpatialPlot(),
+        importSpatialTools: () => host.importSpatialTools(),
         loadLibrary: (withZoom) => host.loadLibrary(withZoom),
         loadZoomFeature: () => host.loadZoomFeature(),
         loadDataLabelsFeature: () => host.loadDataLabelsFeature(),
         loadAnnotationFeature: () => host.loadAnnotationFeature(),
-        drawIfVisible: () => host.drawIfVisible(),
-        measureWidth: () => host.#measureWidth(),
+        chartContentChanged: (changed) => host.chartContentChanged(changed),
         preparedDataInput: () => host.preparedDataInput(),
         effectiveConfig: () => host.effectiveConfig(),
         canonicalHiddenDatasets: () => host.canonicalHiddenDatasets(),
-        buildConfig: (snapshotCanvas) => host.buildConfig(snapshotCanvas),
-        announceUnavailable: () => host.announcements.announceAssertive(host.localize('chartRenderUnavailable')),
-        resetZoom: () => host.resetZoom(),
+        binColors: () => host.binColors(),
+        decorate: (dataset, type, forced) => host.decoratePointDataset(dataset, type, forced),
+        palette: () => host.seriesPalette(),
+        activateBin: (index) => host.binActivation(index),
+        selectSource: (dataset, index) => host.emitPreparedSourceSelection(dataset, index),
+        plugins: () => host.ownChartPlugins(),
+        legendPosition: () => host.legendPositionForConfig(),
+        legendLayoutPosition: () => host.legendPositionForLayout(),
+        updateAutoLegendPosition: () => host.updateAutoLegendPosition(),
+        datasetVisibilityProposal: (detail) => host.datasetVisibilityProposal(detail),
+        commitDatasetVisibility: (detail) => host.commitDatasetVisibility(detail),
+        summary: () => host.preparedSummary(),
+        dependencies: () => host.descriptionDependencies(),
+        renderSupplement: () => host.renderChartSupplement(),
         toggleDataTable: () => host.#toggleDataTable(),
         inputLimitMessage: () => host.inputLimitMessage(),
-        renderSupplement: () => host.renderChartSupplement(),
         withStreamedTableUpdate: (update) => host.withStreamedTableUpdate(update),
+        drawIfVisible: () => host.drawIfVisible(),
+        buildConfig: (snapshotCanvas) => host.buildConfig(snapshotCanvas),
+        resetZoom: () => host.resetZoom(),
+        rawDatasets: () => host.#datasets,
+        setRawLabels: (labels) => { host.#labels = labels; },
+        setRawDatasets: (datasets) => { host.#datasets = datasets; host.#datasetsSource = datasets; },
+        replaceConfig: (config) => {
+          const previous = host.#config;
+          host.#configSource = host.#config = config;
+          host.requestUpdate('config', previous);
+        },
       },
     });
-  }
-
-  #requireCanvasRuntime(): ChartCanvasRuntime {
-    const runtime = this.#getCanvasRuntime();
-    if (!runtime) throw new Error('Chart canvas runtime is not loaded yet.');
-    return runtime;
-  }
-
-  #ensureCanvasRuntime(): void {
-    const existing = this.#getCanvasRuntime();
-    if (existing) {
-      existing.features.syncRenderer();
-      return;
-    }
-    if (this.#canvasRuntimeLoad) return;
-    if (this.loadLibrary === this.#defaultLoadLibrary) {
-      // Download Chart.js in parallel with the lazy canvas runtime so there is no waterfall.
-      void import('./chart-core-loader.js').then((mod) => mod.loadChartJs(), () => undefined);
-    }
-    const pending = loadChartCanvasRuntime()
-      .then(() => {
-        if (!this.isConnected || !this.usesChartJs) return;
-        this.#getCanvasRuntime()?.features.syncRenderer();
-        this.requestUpdate('canvasRuntime', null);
-      }, () => {
-        if (!this.isConnected || !this.usesChartJs) return;
-        this.loading = false;
-        this.loadFailed = true;
-      })
-      .finally(() => {
-        if (this.#canvasRuntimeLoad === pending) this.#canvasRuntimeLoad = undefined;
-      });
-    this.#canvasRuntimeLoad = pending;
-  }
-
-  #getPreparedController(): ChartPreparedController | undefined {
-    if (this.#preparedController) return this.#preparedController;
-    const mod = loadChartPreparedRuntime.loaded;
-    if (!mod) return undefined;
-    const host = this;
-    return this.#preparedController = mod.createChartPreparedController(
-      this,
-      this,
-      {
-        get rendererReady() { return host.rendererReady; },
-        get effectiveLocale() { return host.effectiveLocale; },
-        preparedDataInput: () => host.preparedDataInput(),
-        canonicalHiddenDatasets: () => host.canonicalHiddenDatasets(),
-        importSpatialTools: () => host.importSpatialTools(),
-        ensureSpatialPlot: () => host.#ensureSpatialPlot(),
-        syncSpatialPlot: () => host.#syncSpatialPlot(),
-        canvasElement: () => host.canvasEl,
-        requestBaseUpdate: (name, oldValue) => super.requestUpdate(name, oldValue),
-        announcePreparedUnavailable: () => host.announcements.announceAssertive(host.localize('chartPreparedUnavailable')),
-      },
-      this.model,
-      () => this.spatialPlot,
-      () => this.#canvasRuntime?.surface,
-      this.announcements,
-    );
-  }
-
-  #ensurePreparedRuntime(): void {
-    if (this.#getPreparedController() || this.#preparedRuntimeLoad) return;
-    const pending = loadChartPreparedRuntime()
-      .then(() => {
-        if (!this.isConnected) return;
-        this.model.dirty = true;
-        this.requestUpdate('preparedRuntime', null);
-      }, () => undefined)
-      .finally(() => {
-        if (this.#preparedRuntimeLoad === pending) this.#preparedRuntimeLoad = undefined;
-      });
-    this.#preparedRuntimeLoad = pending;
   }
 
   // @renderController ChartSpatialPlot
@@ -556,7 +456,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   }
 
   #createSpatialPlot(Ctor: typeof ChartSpatialPlot): ChartSpatialPlot {
-    const runtime = this.#requireCanvasRuntime();
+    const runtime = this.lifecycle.requireCanvasRuntime();
     const plot = new Ctor(this, this.model, this.text, runtime.paint, runtime.layout, {
       emit: this.emit.bind(this),
       visible: () => this.dataTableVisible,
@@ -568,17 +468,17 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   }
 
   private chartJsModule?: ChartJsModule;
-  /** @internal */ protected get paint(): ChartPaint { return this.#requireCanvasRuntime().paint; }
-  /** @internal */ protected get layout(): ChartLayout { return this.#requireCanvasRuntime().layout; }
-  /** @internal */ protected get interaction(): ChartInteraction { return this.#requireCanvasRuntime().interaction; }
-  /** @internal */ protected get canvas(): ChartCanvas { return this.#requireCanvasRuntime().canvas; }
-  /** @internal */ protected get surface(): ChartSurface { return this.#requireCanvasRuntime().surface; }
-  /** @internal */ protected get features(): ChartFeatureController { return this.#requireCanvasRuntime().features; }
-  /** @internal */ protected get canvasRenderer(): ChartCanvasRenderer { return this.#requireCanvasRuntime().canvasRenderer; }
-  /** @internal */ protected get prepared(): ChartPreparedController | undefined { return this.#getPreparedController(); }
+  /** @internal */ protected get paint(): ChartPaint { return this.lifecycle.requireCanvasRuntime().paint; }
+  /** @internal */ protected get layout(): ChartLayout { return this.lifecycle.requireCanvasRuntime().layout; }
+  /** @internal */ protected get interaction(): ChartInteraction { return this.lifecycle.requireCanvasRuntime().interaction; }
+  /** @internal */ protected get canvas(): ChartCanvas { return this.lifecycle.requireCanvasRuntime().canvas; }
+  /** @internal */ protected get surface(): ChartSurface { return this.lifecycle.requireCanvasRuntime().surface; }
+  /** @internal */ protected get features(): ChartFeatureController { return this.lifecycle.requireCanvasRuntime().features; }
+  /** @internal */ protected get canvasRenderer(): ChartCanvasRenderer { return this.lifecycle.requireCanvasRuntime().canvasRenderer; }
+  /** @internal */ protected get prepared(): ChartPreparedController | undefined { return this.lifecycle.getPreparedController(); }
 
   private buildConfig(snapshotCanvas?: HTMLCanvasElement): RuntimeChartConfiguration {
-    return this.#requireCanvasRuntime().buildConfig(this.model, this.spatialPlot, snapshotCanvas);
+    return this.lifecycle.requireCanvasRuntime().buildConfig(this.model, this.spatialPlot, snapshotCanvas);
   }
 
   /** Chart.js chart type (`bar` by default); an unrecognized attribute falls back to `bar`. */
@@ -609,13 +509,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   revealSourcePoint(ref: LyraSeriesPointRef): Promise<boolean>;
   /** Reveals one source point by spatial id or `{ seriesId, sourceIndex }` reference. */
   revealSourcePoint(ref: LyraSeriesPointRef | string): Promise<boolean> {
-    if (!this.isConnected) return Promise.resolve(false);
-    const ready = this.#getPreparedController();
-    if (ready) return ready.revealSourcePoint(ref);
-    return loadChartPreparedRuntime().then(() => {
-      if (!this.isConnected) return false;
-      return this.#getPreparedController()?.revealSourcePoint(ref) ?? false;
-    });
+    return this.lifecycle.revealSourcePoint(ref);
   }
 
   #labels: string[] = [];
@@ -624,12 +518,12 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
    */
   @property({ attribute: false })
   get labels(): string[] {
-    return this.#streamBuffer ? (this.#streamBuffer.materializeLabels() as string[]) : this.#labels;
+    return this.lifecycle.streamBuffer ? (this.lifecycle.streamBuffer.materializeLabels() as string[]) : this.#labels;
   }
   set labels(value: string[]) {
-    if (!this.#streamBuffer && Object.is(value, this.#labels)) return;
-    const previous = this.#streamBuffer ? (this.#streamBuffer.materializeLabels() as string[]) : this.#labels;
-    this.#materializeAndClearStreamBuffer(false, true);
+    if (!this.lifecycle.streamBuffer && Object.is(value, this.#labels)) return;
+    const previous = this.lifecycle.streamBuffer ? (this.lifecycle.streamBuffer.materializeLabels() as string[]) : this.#labels;
+    this.lifecycle.materializeAndClearStreamBuffer(false, true);
     this.#labels = value;
     this.requestUpdate('labels', previous);
   }
@@ -654,12 +548,12 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   /** Simplified chart series. Non-record entries are dropped while valid sibling series remain. */
   @property({ attribute: false })
   get datasets(): readonly LyraChartSeries[] {
-    return this.#streamBuffer ? this.#streamBuffer.materializeDatasets() : this.#datasets;
+    return this.lifecycle.streamBuffer ? this.lifecycle.streamBuffer.materializeDatasets() : this.#datasets;
   }
   set datasets(value: readonly LyraChartSeries[]) {
-    if (!this.#streamBuffer && (Object.is(value, this.#datasetsSource) || Object.is(value, this.#datasets))) return;
-    const previous = this.#streamBuffer ? this.#streamBuffer.materializeDatasets() : this.#datasets;
-    this.#materializeAndClearStreamBuffer(true, false);
+    if (!this.lifecycle.streamBuffer && (Object.is(value, this.#datasetsSource) || Object.is(value, this.#datasets))) return;
+    const previous = this.lifecycle.streamBuffer ? this.lifecycle.streamBuffer.materializeDatasets() : this.#datasets;
+    this.lifecycle.materializeAndClearStreamBuffer(true, false);
     this.#datasets = normalizeChartSeries(value);
     this.#datasetsSource = value;
     this.requestUpdate('datasets', previous);
@@ -840,96 +734,19 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   }
 
   #collectConfigFromSlot(slot: HTMLSlotElement): void {
-    const script = slot
-      .assignedElements({ flatten: true })
-      .find(
-        (element): element is HTMLScriptElement =>
-          element.localName === 'script' &&
-          (element as HTMLScriptElement).type.trim().toLowerCase() === 'application/json'
-      );
-    let next: LyraChartConfiguration | undefined;
-    if (script) {
-      try {
-        const parsed: unknown = JSON.parse(script.textContent!);
-        next = projectChartConfiguration(parsed);
-      } catch {
-        next = undefined;
-      }
-    }
+    const next = collectSlottedChartConfig(slot);
     if (!Object.is(this.slottedConfig, next)) this.slottedConfig = next;
-  }
-
-  #streamBuffer?: ChartStreamBuffer;
-  readonly #streamFrame = new OwnedFrame(this);
-
-  #materializeAndClearStreamBuffer(keepLabels: boolean, keepDatasets: boolean): void {
-    this.#streamFrame.cancel();
-    const buffer = this.#streamBuffer;
-    if (!buffer) return;
-    if (keepLabels) {
-      this.#labels = buffer.materializeLabels() as string[];
-    }
-    if (keepDatasets) {
-      const datasets = buffer.materializeDatasets();
-      this.#datasets = datasets;
-      this.#datasetsSource = datasets;
-    }
-    this.#streamBuffer = undefined;
-  }
-
-  #flushStreamBuffer(): void {
-    const buffer = this.#streamBuffer;
-    if (!buffer || !this.isConnected) return;
-    const runtime = this.#getCanvasRuntime();
-    if (runtime) {
-      runtime.flushStreamBuffer(buffer);
-      return;
-    }
-    this.withStreamedTableUpdate(() => {
-      this.model.changed = true;
-      this.requestUpdate('datasets', undefined);
-    });
   }
 
   /** Appends one streamed category to numeric `data` series and optionally keeps the newest `maxPoints` entries. */
   appendData(label: string, values: (number | null)[], maxPoints: number = 0): void {
-    if (this.preparedDataInput() !== null) return;
-    const runtimeMod = loadChartCanvasRuntime.loaded;
-    const streamCapacity =
-      this.#streamBuffer && !this.model.hasExplicitConfigData() && !this.model.spatialActive && !this.model.preparedActive
-        ? (Number.isFinite(maxPoints) && Math.floor(maxPoints) > 0
-            ? Math.min(Math.floor(maxPoints), 10_000)
-            : 0)
-        : runtimeMod ? runtimeMod.canUseChartStreamBuffer(this, this.model, maxPoints) : 0;
-    if (streamCapacity > 0 && runtimeMod) {
-      let buffer = this.#streamBuffer;
-      if (!buffer) {
-        buffer = new runtimeMod.ChartStreamBuffer(streamCapacity, this.model.canonicalLabels(), this.#datasets);
-        this.#streamBuffer = buffer;
-      } else if (buffer.capacity !== streamCapacity) {
-        buffer = buffer.resize(streamCapacity);
-        this.#streamBuffer = buffer;
-      }
-      buffer.push(label, values);
-      if (this.isConnected && !this.#streamFrame.pending) {
-        this.#streamFrame.schedule(() => this.#flushStreamBuffer());
-      }
-      return;
-    }
-    this.#materializeAndClearStreamBuffer(true, true);
-    this.withStreamedTableUpdate(() => {
-      const next = appendChartCategory(this, this.model, label, values, maxPoints);
-      if (!next) return;
-      const previous = this.#config;
-      this.#configSource = this.#config = next;
-      this.requestUpdate('config', previous);
-    });
+    this.lifecycle.appendData(label, values, maxPoints);
   }
 
   /** Returns a spreadsheet-safe CSV snapshot or the current canvas PNG data URL. */
   exportData(format: LyraChartExportFormat, options: LyraCsvTextOptions = {}): string {
     if (format === 'png') {
-      this.#canvasRuntime?.canvasRenderer.flushPreparedUpdate();
+      this.lifecycle.canvasRuntime?.canvasRenderer.flushPreparedUpdate();
       return this.chart?.toBase64Image?.() ?? '';
     }
     return exportChartCsv(this, this.model, this.text, options);
@@ -940,114 +757,58 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   private canvasUnavailable = false;
   private rendererReady?: Promise<void>;
 
-  readonly #withRuntime = <T>(run: (rt: NonNullable<typeof loadChartCanvasRuntime.loaded>) => Promise<T>): Promise<T> =>
-    loadChartCanvasRuntime.loaded ? run(loadChartCanvasRuntime.loaded) : loadChartCanvasRuntime().then(run);
   readonly #defaultLoadLibrary = (withZoom: boolean): Promise<ChartJsModule | null> =>
-    this.#withRuntime((rt) => (withZoom ? rt.loadChartCoreWithZoom() : rt.loadChartJs()));
+    this.lifecycle.withCanvasRuntime((rt) => (withZoom ? rt.loadChartCoreWithZoom() : rt.loadChartJs()));
   private loadLibrary: (withZoom: boolean) => Promise<ChartJsModule | null> = this.#defaultLoadLibrary;
-  private loadZoomFeature = () => this.#withRuntime((rt) => rt.loadChartZoomFeature());
-  private loadDataLabelsFeature = () => this.#withRuntime((rt) => rt.loadChartDataLabelsFeature());
-  private loadAnnotationFeature = () => this.#withRuntime((rt) => rt.loadChartAnnotationFeature());
+  private loadZoomFeature = () => this.lifecycle.withCanvasRuntime((rt) => rt.loadChartZoomFeature());
+  private loadDataLabelsFeature = () => this.lifecycle.withCanvasRuntime((rt) => rt.loadChartDataLabelsFeature());
+  private loadAnnotationFeature = () => this.lifecycle.withCanvasRuntime((rt) => rt.loadChartAnnotationFeature());
 
   /** @internal */
-  get zoomFeatureState(): ChartFeatureState { return this.#canvasRuntime?.features.zoomFeatureState ?? 'idle'; }
+  get zoomFeatureState(): ChartFeatureState { return this.lifecycle.canvasRuntime?.features.zoomFeatureState ?? 'idle'; }
   /** @internal */
-  get dataLabelsFeatureState(): ChartFeatureState { return this.#canvasRuntime?.features.dataLabelsFeatureState ?? 'idle'; }
+  get dataLabelsFeatureState(): ChartFeatureState { return this.lifecycle.canvasRuntime?.features.dataLabelsFeatureState ?? 'idle'; }
   /** @internal */
-  get annotationFeatureState(): ChartFeatureState { return this.#canvasRuntime?.features.annotationFeatureState ?? 'idle'; }
+  get annotationFeatureState(): ChartFeatureState { return this.lifecycle.canvasRuntime?.features.annotationFeatureState ?? 'idle'; }
   /** @internal */
   syncRenderer(): void {
-    if (this.usesChartJs) this.#ensureCanvasRuntime();
-    else this.#canvasRuntime?.features.syncRenderer();
+    if (this.usesChartJs) this.lifecycle.ensureCanvasRuntime();
+    else this.lifecycle.canvasRuntime?.features.syncRenderer();
   }
   /** @internal */
-  requestZoomFeature(): void { this.#getCanvasRuntime()?.features.requestZoomFeature(); }
+  requestZoomFeature(): void { this.lifecycle.getCanvasRuntime()?.features.requestZoomFeature(); }
   /** @internal */
-  requestDataLabelsFeature(): void { this.#getCanvasRuntime()?.features.requestDataLabelsFeature(); }
+  requestDataLabelsFeature(): void { this.lifecycle.getCanvasRuntime()?.features.requestDataLabelsFeature(); }
   /** @internal */
-  requestAnnotationFeature(): void { this.#getCanvasRuntime()?.features.requestAnnotationFeature(); }
+  requestAnnotationFeature(): void { this.lifecycle.getCanvasRuntime()?.features.requestAnnotationFeature(); }
   /** @internal */
-  featureWarningMessages(): string[] { return this.#canvasRuntime?.features.featureWarningMessages() ?? []; }
+  featureWarningMessages(): string[] { return this.lifecycle.canvasRuntime?.features.featureWarningMessages() ?? []; }
   /** @internal */
   applyDataLabelsPlugin(plugin: Parameters<ChartFeatureController['applyDataLabelsPlugin']>[0]): void {
-    this.#requireCanvasRuntime().features.applyDataLabelsPlugin(plugin);
+    this.lifecycle.requireCanvasRuntime().features.applyDataLabelsPlugin(plugin);
   }
   /** @internal */
   discardChart(announceZoomReset: boolean, preserveZoom = false): void {
-    const runtime = this.#canvasRuntime;
-    if (runtime) {
-      runtime.canvasRenderer.discardChart(announceZoomReset, preserveZoom);
-      return;
-    }
-    this.chart = undefined;
-    if (preserveZoom || !this.zoomed) return;
-    this.zoomed = false;
-    if (announceZoomReset) this.emit('lr-zoom', { zoomed: false });
+    this.lifecycle.discardChart(announceZoomReset, preserveZoom);
   }
   /** @internal */
-  draw(): void { this.#getCanvasRuntime()?.canvasRenderer.draw(); }
+  draw(): void { this.lifecycle.getCanvasRuntime()?.canvasRenderer.draw(); }
 
   @state() private zoomed = false;
   @state() private visible = true;
-  readonly #intersectionObserver = new OwnedIntersectionObserver(this, (entries) => {
-    const wasVisible = this.visible;
-    this.visible = entries.at(-1)?.isIntersecting ?? true;
-    if (this.visible && !wasVisible) this.drawIfVisible();
-  });
-  private readonly reducedMotionWatch = createReducedMotionWatch(this, () => this.drawIfVisible());
 
   @query('canvas') private canvasEl?: HTMLCanvasElement;
   @query('slot.config-slot') private configSlotEl?: HTMLSlotElement;
   /** The current Chart.js instance. Read it only while the element is connected and loaded. */
   chart?: LyraChartInstance;
 
-  private readonly resizeObserver = new OwnedResizeObserver(this, (entries) => {
-    const width = entries[entries.length - 1]?.contentRect.width ?? this.getBoundingClientRect().width;
-    if (
-      Number.isFinite(width) &&
-      this.lastObservedInlineSize !== undefined &&
-      Math.abs(width - this.lastObservedInlineSize) < 0.5
-    ) {
-      return;
-    }
-    this.lastObservedInlineSize = width;
-    const ownerWindow = this.#canvasRuntime ? this.#canvasRuntime.paint.ownerWindow : this.ownerDocument?.defaultView;
-    if (!ownerWindow || this.resizeDraw.pending) return;
-    this.resizeDraw.schedule(() => {
-      if (this.#syncSamplingWidth()) {
-        if (normalizeLegendPosition(this.legendPosition) === 'auto') this.updateAutoLegendPosition();
-        return;
-      }
-      if (normalizeLegendPosition(this.legendPosition) === 'auto' && this.updateAutoLegendPosition()) return;
-      this.drawIfVisible();
-    });
-  });
-  private readonly resizeDraw = new OwnedFrame(this);
+  /** @internal */ protected get reducedMotionWatch() { return this.lifecycle.reducedMotionWatch; }
+  /** @internal */ protected get resizeDraw() { return this.lifecycle.resizeDraw; }
+  /** @internal */ protected get lastObservedInlineSize() { return this.lifecycle.lastObservedInlineSize; }
 
-  #syncSamplingWidth(): boolean {
-    const width = Number.isFinite(this.lastObservedInlineSize) ? Math.max(0, Math.floor(this.lastObservedInlineSize!)) : 0;
-    if (width === this.samplingWidth) return false;
-    this.samplingWidth = width;
-    return true;
-  }
-
-  /** The observer then skips its first delivery, which would redraw the same chart. */
-  #measureWidth(): void {
-    this.resizeDraw.cancel();
-    this.lastObservedInlineSize ??= this.getBoundingClientRect().width;
-    this.#syncSamplingWidth();
-    if (normalizeLegendPosition(this.legendPosition) === 'auto') this.updateAutoLegendPosition();
-  }
-
-  private lastObservedInlineSize?: number;
   @state() private autoLegendPosition: 'right' | 'bottom' = 'right';
   #descriptionId = nextId('chart-description');
   @state() private keyboardDatumAnnouncement = '';
-  #lastDataTruncationAnnouncement = '';
-  #isMounting = true;
-  #announcedFeatureWarnings = new Set<string>();
-  #lastDrawnDirection?: 'ltr' | 'rtl';
-  #lastDrawnLocale?: string;
 
   /** Synchronizes the active category with categorical vertical bar/line charts in the same document. */
   @property({ attribute: 'sync-group' }) syncGroup = '';
@@ -1055,160 +816,37 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   /** A specialized chart may supply its own renderer without requesting canvas peers. */
   protected get usesChartJs(): boolean { return true; }
 
-  #chartJsObserversArmed = false;
-  #resizeObserverArmed = false;
-
-  #syncObservers(): void {
-    const needsChartJs = this.usesChartJs;
-    const needsAutoLegend = normalizeLegendPosition(this.legendPosition) === 'auto';
-    if (needsChartJs && !this.#chartJsObserversArmed) {
-      this.#chartJsObserversArmed = true;
-      this.#getCanvasRuntime()?.features.watchAnnotationRegistration();
-      this.visible = !this.ownerDocument?.defaultView?.IntersectionObserver;
-      this.reducedMotionWatch.arm();
-      this.#intersectionObserver.observe(this);
-      if (!this.#intersectionObserver.active) this.visible = true;
-    } else if (!needsChartJs && this.#chartJsObserversArmed) {
-      this.#chartJsObserversArmed = false;
-      this.#canvasRuntime?.features.unwatchAnnotationRegistration();
-      this.#intersectionObserver.clear();
-      this.reducedMotionWatch.disarm();
-      this.visible = true;
-    } else if (!needsChartJs) {
-      this.visible = true;
-    }
-    const needsResize = needsChartJs || needsAutoLegend;
-    if (needsResize && !this.#resizeObserverArmed) {
-      this.#resizeObserverArmed = true;
-      this.resizeObserver.observe(this);
-    } else if (!needsResize && this.#resizeObserverArmed) {
-      this.#resizeObserverArmed = false;
-      this.resizeObserver.clear();
-      this.resizeDraw.cancel();
-      this.lastObservedInlineSize = undefined;
-    }
-    if (needsAutoLegend) this.updateAutoLegendPosition();
-  }
-
-  readonly #detached = new DeferredTeardown(() => this.teardownConnection());
-
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.#detached.cancel()) {
-      if (this.usesChartJs) {
-        const runtime = this.#getCanvasRuntime();
-        if (runtime) {
-          this.chartSync.update(
-            this.syncGroup,
-            typeof this.syncGroup === 'string' && this.syncGroup.trim() !== '' && runtime.interaction.syncCompatible(),
-          );
-        }
-      }
-      return;
-    }
-    this.model.dirty = true;
-    this.#syncObservers();
-    if (this.usesChartJs) this.#ensureCanvasRuntime();
-    else this.#canvasRuntime?.features.syncRenderer();
+    this.lifecycle.connected();
   }
 
   override disconnectedCallback(): void {
     this.#spatialConnectionGeneration += 1;
     if (this.spatialPlot) this.spatialPlot.connectionGeneration = this.#spatialConnectionGeneration;
     super.disconnectedCallback();
-    this.#canvasRuntime?.canvasRenderer.snapshots.disconnect();
-    this.#detached.schedule();
+    this.lifecycle.disconnected();
   }
 
   /** @internal A genuine disconnect's release, deferred a microtask so a same-task DOM move can cancel it. */
   protected teardownConnection(): void {
-    this.#canvasRuntime?.canvasRenderer.clearPreparedSettle();
-    this.#materializeAndClearStreamBuffer(true, true);
-    this.#preparedController?.teardown();
-    this.chartSync.disconnect();
-    if (this.#canvasRuntime) {
-      this.#canvasRuntime.surface.cancelDeferredTable?.();
-      this.#canvasRuntime.surface.cancelDeferredTable = undefined;
-      this.#canvasRuntime.surface.deferredTableRows = undefined;
-    }
-    this.#lastDataTruncationAnnouncement = '';
-    this.#isMounting = true;
-    this.#announcedFeatureWarnings.clear();
-    this.resizeObserver.clear();
-    this.#resizeObserverArmed = false;
-    this.resizeDraw.cancel();
-    this.lastObservedInlineSize = undefined;
-    if (this.#canvasRuntime) {
-      this.#canvasRuntime.features.teardown();
-      this.#canvasRuntime.canvasRenderer.builtPlugins = [];
-    }
-    this.#intersectionObserver.clear();
-    this.#chartJsObserversArmed = false;
-    this.visible = true;
-    this.reducedMotionWatch.disarm();
+    this.lifecycle.teardown();
   }
 
   override adoptedCallback(): void {
-    this.#detached.flush();
-    this.#preparedController?.adopted();
-    this.chartSync.disconnect();
-    this.canvasTokens.clear();
+    this.lifecycle.beforeAdopted();
     super.adoptedCallback();
-    this.announcements.adopted();
-    this.requestUpdate();
-    this.reducedMotionWatch.disarm();
-    if (this.isConnected && this.#chartJsObserversArmed) this.reducedMotionWatch.arm();
+    this.lifecycle.afterAdopted();
   }
 
   protected override shouldUpdate(changed: PropertyValues): boolean {
-    const should = super.shouldUpdate(changed);
-    if (!should) return false;
-    const directEligible =
-      this.visible &&
-      !this.#isMounting &&
-      this.#lastDrawnDirection === this.effectiveDirection &&
-      this.#lastDrawnLocale === this.effectiveLocale;
-    if (changed.size === 1 && changed.has('preparedData') && this.#canvasRuntime?.canvasRenderer.tryDirectPreparedUpdate(directEligible)) {
-      return false;
-    }
-    this.#canvasRuntime?.canvasRenderer.clearPreparedSettle();
-    return true;
+    if (!super.shouldUpdate(changed)) return false;
+    return this.lifecycle.shouldUpdate(changed);
   }
 
   protected override willUpdate(changed: PropertyValues): void {
-    const { model } = this;
     super.willUpdate(changed);
-    const runtime = this.#getCanvasRuntime();
-    if (this.isConnected) {
-      if (this.usesChartJs) {
-        if (!runtime) this.#ensureCanvasRuntime();
-        else runtime.features.syncRenderer();
-      } else if (runtime?.features.activeCanvasRenderer !== undefined) {
-        runtime.features.syncRenderer();
-      }
-      if (changed.has('legendPosition') || this.#chartJsObserversArmed !== this.usesChartJs) {
-        this.#syncObservers();
-      }
-    }
-    if (this.preparedDataInput() !== null || model.preparedActive) {
-      const prepared = this.#getPreparedController();
-      if (prepared) prepared.refreshPreparedModel();
-      else this.#ensurePreparedRuntime();
-    }
-    if (this.zoomed && ((!this.zoomable && !model.spatialActive) || changed.has('zoomAxis') || changed.has('zoomLimits'))) this.resetZoom();
-    if (model.categoryWindow && (!this.zoomable || this.preparedDataInput() !== null || model.spatialActive ||
-        model.type() !== runtime?.canvasRenderer.builtType || model.categoryAxis() !== 'x' ||
-        model.categoryWindow.startIndex >= model.dataTableSample().rowCount || model.zoomMode === 'y' || changed.has('sampling') || changed.has('plugins'))) {
-      runtime?.layout.setCategoryWindow();
-      this.zoomed = false;
-      this.emit('lr-zoom', { zoomed: false });
-    }
-    if (model.spatialActive) { this.zoomed = this.viewport !== null; return; }
-    if (!this.zoomed) return;
-    if (model.type() !== runtime?.canvasRenderer.builtType) {
-      this.zoomed = false;
-      this.emit('lr-zoom', { zoomed: false });
-    }
+    this.lifecycle.willUpdate(changed);
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
@@ -1220,103 +858,17 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   protected override getUpdateComplete(): Promise<boolean> {
     const base = awaitLazyChildren(this, super.getUpdateComplete());
-    const needsCanvas = this.usesChartJs && loadChartCanvasRuntime.loaded === undefined;
-    const needsPrepared = this.preparedDataInput() !== null && loadChartPreparedRuntime.loaded === undefined;
-    if (!this.#canvasRuntimeLoad && !this.#preparedRuntimeLoad && !needsCanvas && !needsPrepared) return base;
-    return (async () => {
-      let complete = await base;
-      while (this.#canvasRuntimeLoad || this.#preparedRuntimeLoad) {
-        await Promise.all([this.#canvasRuntimeLoad, this.#preparedRuntimeLoad]);
-        complete = await awaitLazyChildren(this, super.getUpdateComplete());
-      }
-      return complete;
-    })();
+    return this.lifecycle.getUpdateComplete(base, () => awaitLazyChildren(this, super.getUpdateComplete()));
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.loading && this.usesChartJs) ensureLazyChildren(this, 'chart');
-    const appliedVisibility = this.model.appliedLegendVisibility;
-    this.model.appliedLegendVisibility = undefined;
-    if (!this.isConnected) return;
-    const runtime = this.#getCanvasRuntime();
-    if (runtime && this.#chartJsObserversArmed) runtime.features.watchAnnotationRegistration();
-    let canvasChanges = changed;
-    if (
-      (changed.has('hiddenDatasets') || changed.has('hiddenDatasetKeys')) && appliedVisibility !== undefined &&
-      appliedVisibility.chart === this.chart &&
-      appliedVisibility.hidden === this.canonicalHiddenDatasets()
-    ) {
-      canvasChanges = new Map(changed);
-      canvasChanges.delete('hiddenDatasets');
-      canvasChanges.delete('hiddenDatasetKeys');
-    }
-    const contentChanged = this.model.changed || this.chartContentChanged(canvasChanges);
-    this.model.changed = false;
-    const categoryVisibilityChanged = changed.has('hiddenDatums') || changed.has('datumKeys') || changed.has('hiddenDatumKeys');
-    const syncDataChanged = contentChanged || changed.has('hiddenDatasets') || changed.has('hiddenDatasetKeys') || categoryVisibilityChanged;
-    if (runtime) {
-      this.chartSync.update(this.syncGroup, typeof this.syncGroup === 'string' && this.syncGroup.trim() !== '' && runtime.interaction.syncCompatible(), syncDataChanged);
-    }
-    const wasMounting = this.#isMounting;
-    this.#isMounting = false;
-    this.#preparedController?.announceTransitions(wasMounting, () => this.localize('chartPreparedUnavailable'));
-
-    if (changed.has('keyboardDatumAnnouncement') && changed.get('keyboardDatumAnnouncement') !== undefined && this.keyboardDatumAnnouncement !== '') {
-      this.announcements.announcePolite(this.keyboardDatumAnnouncement);
-    }
-    if (changed.has('loadFailed') && changed.get('loadFailed') !== undefined && this.loadFailed) {
-      this.announcements.announceAssertive(this.localize('chartMissingLibrary'));
-    }
-    const inputLimit = this.inputLimitMessage();
-    const sampling = runtime?.surface.dataTruncationMessage() ?? '';
-    const dataTruncation = inputLimit && sampling
-      ? [inputLimit, sampling].join(this.localize('chartSummarySeparator'))
-      : inputLimit || sampling;
-    if (wasMounting) this.#lastDataTruncationAnnouncement = dataTruncation;
-    if (!this.loading && !this.loadFailed && runtime) {
-      const featureWarnings = runtime.features.featureWarningMessages();
-      for (const warning of featureWarnings) {
-        if (!this.#announcedFeatureWarnings.has(warning)) this.announcements.announceAssertive(warning);
-      }
-      this.#announcedFeatureWarnings = new Set(featureWarnings);
-      if (!wasMounting && dataTruncation !== this.#lastDataTruncationAnnouncement) {
-        this.#lastDataTruncationAnnouncement = dataTruncation;
-        if (dataTruncation) this.announcements.announcePolite(dataTruncation);
-      }
-    }
-
-    const busy = String(this.loading || this.model.pending);
-    if (this.getAttribute('aria-busy') !== busy) this.setAttribute('aria-busy', busy);
-    if (changed.has('height')) syncChartHeight(this, this.height);
-    if (this.loading || !this.usesChartJs || !runtime) return;
-
-    if (changed.has('zoomable')) runtime.features.requestZoomFeature();
-    if (changed.has('dataLabels') || changed.has('stackTotals')) runtime.features.requestDataLabelsFeature();
-    if (changed.has('annotations')) runtime.features.requestAnnotationFeature();
-    if (!this.visible) return;
-    const effectiveDirection = this.effectiveDirection;
-    const effectiveLocale = this.effectiveLocale;
-    const contextChanged =
-      (this.#lastDrawnDirection !== undefined && this.#lastDrawnDirection !== effectiveDirection) ||
-      (this.#lastDrawnLocale !== undefined && this.#lastDrawnLocale !== effectiveLocale);
-    this.#lastDrawnDirection = effectiveDirection;
-    this.#lastDrawnLocale = effectiveLocale;
-    if (!contentChanged && !contextChanged) {
-      if (categoryVisibilityChanged && this.visible) {
-        runtime.canvasRenderer.withCanvasRenderer(() => { if (this.model.applyDatumVisibility()) this.chart?.update('none'); });
-      }
-      return;
-    }
-    this.drawIfVisible();
+    this.lifecycle.updated(changed);
   }
 
   /** Subclass extension point for derived reactive inputs. */
   protected chartContentChanged(changed: PropertyValues): boolean {
-    for (const name of changed.keys()) {
-      if (chartContentKeys.has(name)) return true;
-    }
-    return false;
+    return hasChartContentChange(changed);
   }
 
   /** @internal Subclass hook over one generated dataset. */
@@ -1342,15 +894,6 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   /** Resolves the categorical series palette (`--lr-color-chart-1..8`) from current computed styles. */
   seriesPalette(): string[] {
     return this.canvasTokens.palette();
-  }
-
-  #scaleBounds(): { min?: number; max?: number } {
-    const min = this.min !== null && Number.isFinite(this.min) ? finiteNumber(this.min, 0) : undefined;
-    const max = this.max !== null && Number.isFinite(this.max) ? finiteNumber(this.max, 0) : undefined;
-    return {
-      ...(min !== undefined ? { min } : {}),
-      ...(max !== undefined ? { max } : {}),
-    };
   }
 
   /** Resolves whether `axisId`'s scale should stack, folding `stackedAxes` over `stacked`. */
@@ -1384,16 +927,11 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   }
 
   private legendPositionForConfig(): LyraChartLayoutPosition {
-    const position = normalizeLegendPosition(this.legendPosition);
-    if (position === 'auto') return this.autoLegendPosition;
-    if (position === 'start') return this.effectiveDirection === 'rtl' ? 'right' : 'left';
-    if (position === 'end') return this.effectiveDirection === 'rtl' ? 'left' : 'right';
-    return position;
+    return resolveLegendPositionForConfig(this.legendPosition, this.autoLegendPosition, this.effectiveDirection);
   }
 
   private legendPositionForLayout(): 'top' | 'right' | 'bottom' | 'left' {
-    const position = this.legendPositionForConfig();
-    return position === 'top' || position === 'right' || position === 'left' ? position : 'bottom';
+    return resolveLegendPositionForLayout(this.legendPosition, this.autoLegendPosition, this.effectiveDirection);
   }
 
   /** @internal The `data-legend-position` token that selects `[part='base']`'s grid template. */
@@ -1407,27 +945,19 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   /** Read-only Chart.js chart-area geometry in canvas-local coordinates. */
   get chartArea(): LyraChartArea | undefined {
-    return this.#canvasRuntime?.layout.resolvedChartArea;
+    return this.lifecycle.canvasRuntime?.layout.resolvedChartArea;
   }
   set chartArea(_value: LyraChartArea | undefined) {
     /* read-only, derived from the live Chart.js instance; direct writes are silently ignored */
   }
 
   private drawIfVisible(): void {
-    if (!this.isConnected || !this.visible || !this.usesChartJs) return;
-    this.#getCanvasRuntime()?.canvasRenderer.draw();
+    this.lifecycle.drawIfVisible();
   }
 
   /** Renders the current plot and theme to a PNG data URL without changing the live canvas. */
-  async snapshotPng(options: LyraChartSnapshotOptions = {}): Promise<string> {
-    if (!this.isConnected) {
-      throw new DOMException('The chart must remain connected to take a snapshot.', 'InvalidStateError');
-    }
-    await loadChartCanvasRuntime();
-    if (!this.isConnected) {
-      throw new DOMException('The chart must remain connected to take a snapshot.', 'InvalidStateError');
-    }
-    return this.#requireCanvasRuntime().canvasRenderer.snapshotPng(this, options);
+  snapshotPng(options: LyraChartSnapshotOptions = {}): Promise<string> {
+    return this.lifecycle.snapshotPng(options);
   }
 
   /** Renders or incrementally updates the current Chart.js instance from effective inputs. */
@@ -1437,19 +967,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   /** Reset any active zoom/pan back to the original view. */
   resetZoom(): void {
-    const hadFocus = shadowFocusTarget(this)?.matches?.('[part="reset-zoom-button"]') === true;
-    const runtime = this.#canvasRuntime;
-    runtime?.layout.setCategoryWindow();
-    if (this.model.spatialActive) this.viewport = null;
-    if (runtime) runtime.layout.suppressZoomComplete = true;
-    try {
-      (this.chart as unknown as { resetZoom?: () => void })?.resetZoom?.();
-    } finally {
-      if (runtime) runtime.layout.suppressZoomComplete = false;
-    }
-    this.zoomed = false;
-    if (hadFocus) void this.updateComplete.then(() => restoreComposedFocus(this, true, this.canvasEl));
-    this.emit('lr-zoom', { zoomed: false });
+    this.lifecycle.resetZoom();
   }
 
   /** Forces a redraw so canvas tokens re-read the current computed styles. */
@@ -1463,48 +981,17 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   protected descriptionDependencies(): readonly unknown[] { return []; }
 
   protected inputLimitMessage(): string {
-    if (this.model.preparedActive) return '';
-    this.model.canonicalLabels();
-    const values = [this.labels, this.datasets, this.config ?? this.slottedConfig];
-    return values.some(value => typeof value === 'object' && value !== null && truncatedChartInputs.has(value))
-      ? this.localize('chartInputLimit') : '';
+    return this.lifecycle.inputLimitMessage();
   }
 
   /** Keep only stream-originated invalidations inside a coalesced table refresh. */
   protected withStreamedTableUpdate(update: () => void): void {
-    const surface = this.#canvasRuntime?.surface;
-    if (!surface) { update(); return; }
-    surface.deferStreamedTable();
-    surface.streamingTableUpdate = true;
-    try { update(); } finally { surface.streamingTableUpdate = false; }
+    this.lifecycle.withStreamedTableUpdate(update);
   }
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
-    const { model } = this;
-    if (!model) return super.requestUpdate(...args);
-    const surface = this.#canvasRuntime?.surface;
-    const key = args[0];
-    if (key === undefined || preparedDataKeys.has(key)) {
-      if (this.#preparedController) this.#preparedController.invalidateForDataChange();
-      else model.dirty = true;
-      if (surface) surface.descriptionMemo = surface.legendMemo = undefined;
-    }
-    if (model.spatialActive && model.spatial) {
-      if (key === 'viewport') model.spatial.configure(this.viewport, normalizeChartRecordLimit(this.maxRecords));
-      if (key === 'selectedPointId') model.spatial.setSelected(this.selectedPointId);
-    }
-    if (key === 'datasetKeys' || key === 'datumKeys' || key === 'hiddenDatasetKeys' || key === 'hiddenDatumKeys' ||
-        key === 'hiddenDatums' || key === 'hiddenDatasets') model.legendDataGeneration = {};
-    if (key === undefined || key === LYRA_CONTEXT_UPDATE) {
-      if (surface) surface.descriptionMemo = surface.legendMemo = undefined;
-    }
-    if (key === undefined || chartTableKeys.has(key)) {
-      model.legendDataGeneration = {};
-      if (surface) {
-        surface.dataTableRows = undefined;
-        if (!surface.streamingTableUpdate || this.dataTableVisible || this.canvasUnavailable) surface.clearDeferredTable();
-      }
-    }
+    if (!this.lifecycle) return super.requestUpdate(...args);
+    this.lifecycle.requestUpdateInvalidation(args[0]);
     super.requestUpdate(...args);
   }
 
@@ -1526,7 +1013,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   /** @internal */
   protected toggleDataset(datasetIndex: number): void {
-    this.#canvasRuntime?.toggleDataset(datasetIndex);
+    this.lifecycle.canvasRuntime?.toggleDataset(datasetIndex);
   }
 
   /** Specialized peer-free presentation, selected by usesChartJs. */
@@ -1534,19 +1021,19 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   override render(): TemplateResult {
     const hasPrepared = this.preparedDataInput() !== null || this.model.preparedActive;
-    const prepared = hasPrepared ? this.#getPreparedController() : undefined;
+    const prepared = hasPrepared ? this.lifecycle.getPreparedController() : undefined;
     if (hasPrepared) {
       if (prepared) prepared.refreshPreparedModel();
       else {
-        this.#ensurePreparedRuntime();
+        this.lifecycle.ensurePreparedRuntime();
         return html`<div part="base"><span class="sr-only">${this.localize('loading')}</span>
           <lr-skeleton shape="rect" .announce=${false} .strings=${this.strings}></lr-skeleton></div>`;
       }
     }
     if (prepared?.preparedInvalid) return html`<div part="base"><div part="error">${this.localize('chartPreparedUnavailable')}</div></div>`;
     if (!this.usesChartJs) return this.renderBuiltinChart();
-    const runtime = this.#getCanvasRuntime();
-    if (!runtime) this.#ensureCanvasRuntime();
+    const runtime = this.lifecycle.getCanvasRuntime();
+    if (!runtime) this.lifecycle.ensureCanvasRuntime();
     const loading = !runtime || this.loading || (prepared?.spatialImport !== undefined && !this.model.spatialActive);
     return html`
       <div
