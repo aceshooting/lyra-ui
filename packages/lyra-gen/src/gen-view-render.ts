@@ -434,7 +434,7 @@ export async function settleChild(element: HTMLElement, signal: AbortSignal): Pr
   for (let cycle = 0; cycle < 32 && !signal.aborted; cycle++) {
     const pending = child.updateComplete;
     if (!pending || typeof pending.then !== 'function') return;
-    let abort: () => void = () => {};
+    let abort!: () => void;
     const interrupted = new Promise<void>(resolve => { abort = resolve; signal.addEventListener('abort', abort, { once: true }); });
     let result: unknown;
     try { result = await Promise.race([pending, interrupted]); }

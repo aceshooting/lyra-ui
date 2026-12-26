@@ -83,9 +83,8 @@ function buildPatchRequest(view: LyraGenView, operation: LyraGenPatchOperation):
 
 const ACTION_PARTS = ['edit-move-earlier', 'edit-move-later', 'edit-title', 'edit-remove'] as const;
 
-function actionPartOf(button: HTMLButtonElement | undefined): string | undefined {
-  if (!button) return undefined;
-  const part = button.getAttribute('part') ?? '';
+function actionPartOf(button: HTMLButtonElement): string | undefined {
+  const part = button.getAttribute('part')!;
   return ACTION_PARTS.find(token => part.split(/\s+/u).includes(token));
 }
 
@@ -214,8 +213,7 @@ export class PanelEditController {
     } else if (removedFocusedIndex >= 0 && targetOrder.length > 0) {
       const neighborIndex = Math.min(removedFocusedIndex, targetOrder.length - 1);
       const neighborId = targetOrder[neighborIndex]!;
-      const neighborBar = this.bars.get(neighborId);
-      const targetButton = neighborBar ? this.activeToolbarButton(neighborBar, neighborId) : undefined;
+      const targetButton = this.activeToolbarButton(this.bars.get(neighborId)!, neighborId);
       targetButton?.focus({ preventScroll: true });
     }
   }
@@ -228,19 +226,16 @@ export class PanelEditController {
     }
   }
 
-  private activeToolbarButton(bar: HTMLElement, id: string): HTMLButtonElement | undefined {
+  private activeToolbarButton(bar: HTMLElement, id: string): HTMLButtonElement {
     const enabled = focusableToolbarButtons(bar);
-    if (!enabled.length) return undefined;
     const saved = this.activeActions.get(id);
-    return (saved ? enabled.find(button => actionPartOf(button) === saved) : undefined) ?? enabled[0];
+    return (saved ? enabled.find(button => actionPartOf(button) === saved) : undefined) ?? enabled[0]!;
   }
 
-  private syncToolbarTabindex(bar: HTMLElement, id: string, preferred?: HTMLButtonElement): HTMLButtonElement | undefined {
+  private syncToolbarTabindex(bar: HTMLElement, id: string, preferred?: HTMLButtonElement): HTMLButtonElement {
     const buttons = [...bar.querySelectorAll<HTMLButtonElement>('button')];
-    const enabled = buttons.filter(button => !button.disabled);
     const chosen = (preferred && !preferred.disabled ? preferred : undefined)
-      ?? this.activeToolbarButton(bar, id)
-      ?? enabled[0];
+      ?? this.activeToolbarButton(bar, id);
     for (const button of buttons) {
       button.tabIndex = button === chosen ? 0 : -1;
     }

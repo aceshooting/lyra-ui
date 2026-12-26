@@ -150,8 +150,6 @@ export function applyJsonPatch(document: JsonValue, operations: unknown, limits?
   return snapshotJson(result, limits);
 }
 
-/** Top-level view members a patch may only `test`; `/revision` may also be replaced by exactly the next revision. */
-const VIEW_MEMBERS = new Set(['version', 'catalog', 'surfaceId', 'revision']);
 const firstSegment = (pointer: string): string | undefined => (parsePointer(pointer) as { value: readonly string[] }).value[0];
 
 type PlainNode = Record<string, unknown>;
@@ -252,7 +250,6 @@ export function jsonPatchToScopedPatch(view: LyraGenView, operations: unknown, l
   const bounds = checkJsonBounds(next as JsonValue, resolved);
   if (bounds) return { ok: false, diagnostics: [bounds] };
   const document = next as PlainNode;
-  for (const key of VIEW_MEMBERS) if (key !== 'revision' && !jsonEqual(document[key], (view as unknown as PlainNode)[key])) return failure('patch.reserved', 'View identity members cannot change.');
   const root = document['root'];
   if (!object(root as JsonValue) || (root as PlainNode)['id'] !== view.root.id) return failure('patch.root', 'The root node must keep its identity.');
   let scoped: LyraGenPatchOperation[];

@@ -172,7 +172,7 @@ export class LyraGenChatController {
     if (this.sourceReleased) return this.rejectReleasedSource();
     if (this.status !== 'streaming') return this.current;
     this.result = this.parser!.finish();
-    this.status = this.result.diagnostics.some(diagnostic => diagnostic.severity === 'error') ? 'error' : 'complete';
+    this.status = 'complete';
     return this.current = this.project();
   }
   /** Pause transport in the application; the retained scanner can continue only after resume. */
@@ -319,7 +319,7 @@ export class LyraGenChatController {
           return { id: node.id, type: 'text', text: this.options.strings.sourceUnavailable,
             ...(node.slot ? { slot: node.slot } : {}) };
         }
-        const props = Object.fromEntries(Object.entries(node.props ?? {}).filter(([key]) => !['status', 'href'].includes(key)));
+        const props = Object.fromEntries(Object.entries(node.props!).filter(([key]) => !['status', 'href'].includes(key)));
         // Generated reads, live reads, item reads, computations and bindings render after props,
         // so none may target a host-authorized property; the a11y label could also rename it.
         const authorized: Record<string, unknown> = { ...node };

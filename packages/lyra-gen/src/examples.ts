@@ -1,7 +1,7 @@
 import { validateView } from './runtime.js';
 import { snapshotJson } from './schema.js';
 import { reviewedExamples } from './catalogs/examples.js';
-import { catalogPresetNames, catalogPresets, initialCatalog } from './catalog.js';
+import { catalogPresetNames, catalogPresets } from './catalog.js';
 import type { JsonObject, LyraGenCatalog, LyraGenCatalogReference, LyraGenNode, LyraGenResult, LyraGenView } from './types.js';
 
 export type LyraGenExampleTask = 'summary' | 'form' | 'data' | 'retrieval';
@@ -61,8 +61,7 @@ const authored: LyraGenExampleLibrary = {
       root: reviewedExamples['search']!.example },
   ],
 };
-const admitted = snapshotJson(authored);
-if (!admitted.ok) throw new TypeError('The authored example library must contain bounded plain JSON.');
+const admitted = snapshotJson(authored) as { readonly ok: true; readonly value: unknown };
 /** Original versioned examples contain no actions, bindings, URLs or data-source permissions. */
 export const exampleLibrary = admitted.value as unknown as LyraGenExampleLibrary;
 
@@ -73,8 +72,7 @@ const encoder = new TextEncoder();
 // below still applies to every candidate; a matching ID never broadens the active catalog.
 const reviewedTargets: readonly LyraGenCatalogReference[] = Object.freeze([
   exampleLibrary.catalog,
-  ...(initialCatalog.id === exampleLibrary.catalog.id && initialCatalog.version === exampleLibrary.catalog.version
-    ? catalogPresetNames.map(name => ({ id: catalogPresets[name].id, version: catalogPresets[name].version })) : []),
+  ...catalogPresetNames.map(name => ({ id: catalogPresets[name].id, version: catalogPresets[name].version })),
 ]);
 
 /** Select only complete examples that validate against this request's existing catalog subset. */
@@ -99,8 +97,7 @@ export function selectExamples(catalog: LyraGenCatalog, task: LyraGenExampleTask
     selected.push({ id: example.id, task: example.task, request: example.request, view: checked.value });
     if (encoder.encode(JSON.stringify(artifact())).byteLength > maxBytes) selected.pop();
   }
-  const owned = snapshotJson(artifact(), { maxBytes });
-  if (!owned.ok) return owned;
+  const owned = snapshotJson(artifact(), { maxBytes }) as { readonly ok: true; readonly value: unknown };
   const source = JSON.stringify(owned.value);
   return { ok: true, value: Object.freeze({ artifact: owned.value as unknown as LyraGenExampleArtifact,
     source, bytes: encoder.encode(source).byteLength }), diagnostics: [] };

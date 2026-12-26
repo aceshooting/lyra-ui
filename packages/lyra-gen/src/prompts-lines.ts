@@ -27,7 +27,6 @@ const headerWord = (value: string): string => /^[A-Za-z0-9][A-Za-z0-9_.:+@-]*$/u
 export function buildLinesPrompt(catalog: LyraGenCatalog, options: LyraGenLinesPromptOptions = {}): string {
   const shared = buildCatalogPrompt(catalog, { profile: options.profile ?? 'signature', format: 'json', examples: false, maxCharacters: Number.MAX_SAFE_INTEGER }).split('\n');
   const start = shared.findIndex(line => line.startsWith(SHARED_RULES_START));
-  if (start < 0) throw new RangeError('The catalog prompt has no content rules to reuse.');
   const header = `${LINES_HEADER} ${headerWord(catalog.id)} ${headerWord(catalog.version)}`;
   const positional = Object.entries(catalog.components).filter(([, component]) => component.required?.length).map(([role, component]) => `${role} ${component.required!.join(' ')}`);
   const lines = [

@@ -111,11 +111,13 @@ export function renderGenSnapshot(input: unknown, catalog: LyraGenCatalog, optio
   const pending = [snapshot.view.root];
   while (pending.length) {
     const node = pending.pop()!;
-    const columns = properties(node, snapshot, catalog)['columns'];
-    if (node.type === 'table' && Array.isArray(columns) && columns.some(column => column !== null && typeof column === 'object' && !Array.isArray(column) && column['format'] !== undefined) && !envelope.locale) return failure('ssr.context', 'Formatted table columns require an explicit host locale.');
-    if (node.type === 'table' && Array.isArray(columns)) for (const column of columns) {
-      const problem = column !== null && typeof column === 'object' && !Array.isArray(column) ? tableFormatProblem(column['format'] as TableValueFormat | undefined) : undefined;
-      if (problem) return failure('ssr.context', problem);
+    if (node.type === 'table') {
+      const columns = properties(node, snapshot, catalog)['columns'] as readonly JsonObject[];
+      if (columns.some(column => column['format'] !== undefined) && !envelope.locale) return failure('ssr.context', 'Formatted table columns require an explicit host locale.');
+      for (const column of columns) {
+        const problem = tableFormatProblem(column['format'] as TableValueFormat | undefined);
+        if (problem) return failure('ssr.context', problem);
+      }
     }
     pending.push(...(node.children ?? []));
   }
@@ -128,11 +130,11 @@ export function renderGenSnapshot(input: unknown, catalog: LyraGenCatalog, optio
     const value = string(props['value']);
     const supporting = html`${props['hint'] ? html`<small id=${hintId}>${props['hint']}</small>` : nothing}${props['errorText'] ? html`<small id=${errorId}>${props['errorText']}</small>` : nothing}`;
     if (node.type === 'checkbox' || node.type === 'switch') return html`<div data-gen-id=${node.id}><label><input type="checkbox" role=${node.type === 'switch' ? 'switch' : nothing} disabled ?checked=${props['checked'] === true} ?required=${props['required'] === true} name=${string(props['name'])} .value=${props['value'] === undefined ? 'on' : value} aria-describedby=${descriptions || nothing}>${node.text}</label>${supporting}</div>`;
-    if (node.type === 'textarea') return html`<div data-gen-id=${node.id}><span>${props['label']}</span><pre role="textbox" aria-multiline="true" aria-readonly="true" aria-disabled="true" aria-label=${name || nothing} aria-describedby=${descriptions || nothing} aria-required=${props['required'] === true ? 'true' : 'false'}>${value}</pre>${supporting}</div>`;
+    if (node.type === 'textarea') return html`<div data-gen-id=${node.id}><span>${props['label']}</span><pre role="textbox" aria-multiline="true" aria-readonly="true" aria-disabled="true" aria-label=${name} aria-describedby=${descriptions || nothing} aria-required=${props['required'] === true ? 'true' : 'false'}>${value}</pre>${supporting}</div>`;
     if (node.type === 'select') {
       const children = node.children ?? [];
       const selected = children.some(option => string(option.props?.['value']) === value);
-      return html`<div data-gen-id=${node.id}><label>${props['label']}<select disabled name=${string(props['name'])} aria-label=${name || nothing} aria-describedby=${descriptions || nothing} ?required=${props['required'] === true}>${!selected ? html`<option value="" selected>${props['placeholder']}</option>` : nothing}${children.map(option => html`<option data-gen-id=${option.id} value=${string(option.props?.['value'])} ?selected=${string(option.props?.['value']) === value} ?disabled=${option.props?.['disabled'] === true}>${option.props?.['label'] ?? option.text}</option>`)}</select></label>${supporting}</div>`;
+      return html`<div data-gen-id=${node.id}><label>${props['label']}<select disabled name=${string(props['name'])} aria-label=${name} aria-describedby=${descriptions || nothing} ?required=${props['required'] === true}>${!selected ? html`<option value="" selected>${props['placeholder']}</option>` : nothing}${children.map(option => html`<option data-gen-id=${option.id} value=${string(option.props?.['value'])} ?selected=${string(option.props?.['value']) === value} ?disabled=${option.props?.['disabled'] === true}>${option.props?.['label'] ?? option.text}</option>`)}</select></label>${supporting}</div>`;
     }
     return html`<div data-gen-id=${node.id}><label>${props['label']}<input disabled readonly type=${string(props['type']) || 'text'} .value=${live(value)} name=${string(props['name'])} aria-label=${name || nothing} aria-describedby=${descriptions || nothing} ?required=${props['required'] === true}></label>${supporting}</div>`;
   };
@@ -143,7 +145,7 @@ export function renderGenSnapshot(input: unknown, catalog: LyraGenCatalog, optio
       case 'stack': case 'row': return html`<div data-gen-id=${node.id} data-gen-type=${node.type}>${children()}</div>`;
       case 'text': return html`<p data-gen-id=${node.id}>${node.text}</p>`;
       case 'heading': return html`<h2 data-gen-id=${node.id}>${node.text}</h2>`;
-      case 'form': return html`<form data-gen-id=${node.id} aria-label=${string(props['ariaLabel']) || string(node.a11y?.label) || nothing}><fieldset disabled>${children()}</fieldset></form>`;
+      case 'form': return html`<form data-gen-id=${node.id} aria-label=${string(props['ariaLabel']) || string(node.a11y?.label)}><fieldset disabled>${children()}</fieldset></form>`;
       case 'button': return html`<button data-gen-id=${node.id} type="button" disabled aria-label=${string(props['accessibleLabel']) || string(node.a11y?.label) || nothing}>${node.text}</button>`;
       case 'table': {
         const columns = props['columns'] as readonly { readonly key: string; readonly label: string; readonly format?: TableValueFormat }[];
@@ -174,7 +176,7 @@ export async function restoreGenSnapshotElement(container: HTMLElement, catalog:
   if (!container.isConnected || container.getAttribute('data-lyra-gen-snapshot') !== GEN_SSR_PROFILE) return failure('ssr.container', 'A connected static snapshot container is required.');
   const templates = [...container.children].filter(child => child.localName === 'template' && child.hasAttribute('data-lyra-gen-state'));
   if (templates.length !== 1) return failure('ssr.state', 'Exactly one inert snapshot payload is required.');
-  const source = templates[0]!.getAttribute('data-lyra-gen-state') ?? '';
+  const source = templates[0]!.getAttribute('data-lyra-gen-state')!;
   const ownerDocument = container.ownerDocument;
   const limits = resolveLimits(options.limits);
   if (source.length > limits.maxBytes || utf8Bytes(source) > limits.maxBytes) return failure('ssr.bytes', 'Serialized snapshot exceeds the byte limit.');

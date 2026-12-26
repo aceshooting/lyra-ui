@@ -587,14 +587,13 @@ export class A2uiV1Processor {
     this.validateValue(block['label']!, { schema: definition.properties[name]!.schema, dynamic: true }, `${path}/label`);
     return true;
   }
-  private validateLiteral(value: JsonValue, path: string, rejectNull: boolean, depth = 0): void {
-    if (depth > this.limits.maxDepth) invalid('Literal nesting exceeds the limit.', path);
+  private validateLiteral(value: JsonValue, path: string, rejectNull: boolean): void {
     if (value === null) {
       if (rejectNull) invalid('Null is not a DynamicValue literal.', path);
       return;
     }
     if (Array.isArray(value)) {
-      value.forEach((item, index) => this.validateLiteral(item, join(path, index), rejectNull, depth + 1));
+      value.forEach((item, index) => this.validateLiteral(item, join(path, index), rejectNull));
       return;
     }
     if (object(value)) {
@@ -602,7 +601,7 @@ export class A2uiV1Processor {
       if (own(value, '@path')) invalid('Nested data bindings are outside this profile.', path);
       for (const [key, item] of Object.entries(value)) {
         if (/^@(?:[^@]|$)/u.test(key)) invalid('Literal objects cannot use reserved @ members.', path);
-        this.validateLiteral(item, join(path, key), rejectNull, depth + 1);
+        this.validateLiteral(item, join(path, key), rejectNull);
       }
     }
   }
@@ -889,9 +888,9 @@ export class A2uiV1Processor {
     const view: LyraGenView = { version: '1', catalog: { id: this.viewCatalog.id, version: this.viewCatalog.version }, surfaceId, revision: surface.revision, root: resolved.root.node };
     const result = validateView(view, this.viewCatalog, { limits: this.limits });
     if (result.ok) return { ...result, diagnostics: [...resolved.diagnostics, ...result.diagnostics] };
-    const first = result.diagnostics.find(diagnostic => diagnostic.severity === 'error') ?? result.diagnostics[0];
-    const path = this.sourcePath(view.root, first?.path ?? '', resolved.root.sources);
-    const message = first?.message ?? 'The surface does not satisfy the view catalog.';
+    const first = result.diagnostics.find(diagnostic => diagnostic.severity === 'error')!;
+    const path = this.sourcePath(view.root, first.path, resolved.root.sources);
+    const message = first.message;
     return { ...result, error: { version: '1.0', error: { code: 'VALIDATION_FAILED', message, surfaceId, path } } };
   }
   /** Map a view diagnostic path onto `/components/<source id>/<member>`. */
@@ -905,7 +904,7 @@ export class A2uiV1Processor {
     }
     const rest = parts.slice(index);
     const member = rest[0] === 'props' && rest[1] !== undefined ? rest[1] : rest[0] === 'text' || rest[0] === 'action' ? rest[0] : undefined;
-    const source = sources.get(node.id) ?? 'root';
+    const source = sources.get(node.id)!;
     return `/components/${pointerSegment(source)}${member !== undefined ? `/${member}` : ''}`;
   }
 }

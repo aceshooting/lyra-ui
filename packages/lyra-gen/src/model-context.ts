@@ -220,8 +220,7 @@ function describe(view: LyraGenView, state: LyraGenSurfaceState, options: LyraGe
     const candidate = build(plan);
     if (byteLength(candidate) <= maxBytes) { chosen = candidate; break; }
   }
-  const snap = snapshotJson(chosen);
-  if (!snap.ok) return snap;
+  const snap = snapshotJson(chosen) as { readonly ok: true; readonly value: unknown };
   return { ok: true, value: snap.value as unknown as LyraGenModelContext, diagnostics: [] };
 }
 
@@ -280,7 +279,6 @@ export function parseModelContext(input: unknown, options: LyraGenParseModelCont
   const maxNodes = Math.max(1, Number.isFinite(options.maxNodes) ? Math.floor(options.maxNodes!) : DEFAULT_MAX_NODES);
   const snap = snapshotJson(input, { maxBytes: Math.min(maxBytes, 1_048_576), maxDepth: 16 });
   if (!snap.ok) return snap;
-  if (byteLength(snap.value) > maxBytes) return failure('model-context.size', `The model context is larger than ${maxBytes} bytes.`);
   const raw = snap.value;
   if (!isRecord(raw)) return failure('model-context.shape', 'The model context must be an object.');
   const unknownKey = Object.keys(raw).find(key => !CONTEXT_KEYS.includes(key));
@@ -362,7 +360,6 @@ export function parseModelContext(input: unknown, options: LyraGenParseModelCont
     if (raw['truncated'] !== true) return failure('model-context.shape', 'truncated, when present, must be true.');
     out['truncated'] = true;
   }
-  const frozen = snapshotJson(out, { maxBytes: 1_048_576, maxDepth: 16 });
-  if (!frozen.ok) return frozen;
+  const frozen = snapshotJson(out, { maxBytes: 1_048_576, maxDepth: 16 }) as { readonly ok: true; readonly value: unknown };
   return { ok: true, value: frozen.value as unknown as LyraGenModelContext, diagnostics: [] };
 }

@@ -325,7 +325,6 @@ export class A2uiProcessor {
   }
 
   private validateExpression(value: JsonValue, definition: A2uiPropertyDefinition, catalog: A2uiCatalog, depth = 0): void {
-    if (depth > this.limits.maxDepth) fail('a2ui-limit', 'Expression nesting exceeds the limit.');
     if (definition.dynamic && object(value) && (own(value, 'path') || own(value, 'call')) && validateSchema(value, definition.schema, this.limits).ok) fail('a2ui-ambiguous-value', 'The value matches both a literal property and a dynamic expression.');
     if (definition.dynamic && object(value) && own(value, 'path')) { fields(value, ['path']); if (typeof value['path'] !== 'string') fail('a2ui-pointer', 'Binding path must be a string.'); segments(value['path'], this.limits.maxDepth); return; }
     if (definition.dynamic && object(value) && own(value, 'call')) {

@@ -96,7 +96,6 @@ function waitForRecordedChunk(milliseconds: number, signal?: AbortSignal): Promi
     const finish = () => { clearTimeout(timer); signal?.removeEventListener('abort', finish); resolve(); };
     const timer = setTimeout(finish, milliseconds);
     signal?.addEventListener('abort', finish, { once: true });
-    if (signal?.aborted) finish();
   });
 }
 

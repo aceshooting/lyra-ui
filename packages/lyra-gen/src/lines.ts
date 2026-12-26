@@ -224,7 +224,7 @@ class LineReader {
   }
   json(text: string, start: number): JsonValue {
     const parsed = parseJson(text, this.valueLimits);
-    if (!parsed.ok) this.fail('lines.json', `Invalid JSON value (${parsed.diagnostics[0]?.code ?? 'json'}).`, start, text.length);
+    if (!parsed.ok) this.fail('lines.json', `Invalid JSON value (${parsed.diagnostics[0]!.code}).`, start, text.length);
     return parsed.value;
   }
   /** One value; a bare word is admitted only when `schema` enumerates it. */
@@ -445,7 +445,7 @@ export function createLinesParser(catalog: LyraGenCatalog, options: LyraGenLines
       attempt(raw);
     }
   };
-  const candidate = (): { root: LyraGenNode; open: Set<string> } | undefined => {
+  const candidate = (): { root: LyraGenNode; open: Set<string> } => {
     const open = new Set<string>();
     let built: LyraGenNode | undefined;
     for (let level = stack.length - 1; level >= 0; level--) {
@@ -454,7 +454,7 @@ export function createLinesParser(catalog: LyraGenCatalog, options: LyraGenLines
       const children = built ? [...entry.children, built] : entry.children;
       built = { ...entry.fields, ...(children.length ? { children } : {}) } as unknown as LyraGenNode;
     }
-    return built ? { root: built, open } : undefined;
+    return { root: built!, open };
   };
   const errorResult = (): LyraGenResult<LyraGenView> => ({ ok: false, diagnostics: failure! });
 

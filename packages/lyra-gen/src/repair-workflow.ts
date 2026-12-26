@@ -140,7 +140,7 @@ export async function repairView(options: LyraGenRepairWorkflowOptions): Promise
       if (merged.diagnostics.some(diagnostic => !selected.some(path => covers(diagnostic.path, path!)))) return failure('repair.scope', 'New diagnostics fall outside the declared repair regions.');
       diagnostics = merged.diagnostics;
       // These diagnostics describe the nodes of this answer, so the next attempt starts from them.
-      const answered = new Map(safeResponse.patch.operations.flatMap(operation => operation.op === 'replace' ? [[operation.nodeId, operation.node] as const] : []));
+      const answered = new Map((safeResponse.patch.operations as readonly { readonly nodeId: string; readonly node: LyraGenNode }[]).map(operation => [operation.nodeId, operation.node] as const));
       const replace = (node: LyraGenNode): LyraGenNode => answered.get(node.id) ?? (node.children ? { ...node, children: node.children.map(replace) } : node);
       candidate = { ...candidate, root: replace(candidate.root) };
       if (session.tokens >= maxTokens) return failure('repair.limit', 'Repair exhausted its token budget.');

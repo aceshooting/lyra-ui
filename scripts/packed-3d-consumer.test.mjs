@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { packed3dGraphFindings, validatePacked3dPreparation, installPacked3dFixture, PACKED_3D_ENTRIES, PEERED_3D_MAJOR } from './packed-3d-consumer.mjs';
+import {
+  packed3dGraphFindings,
+  validatePacked3dPreparation,
+  installPacked3dFixture,
+  verifyZeroThreePacked3dFixture,
+  PACKED_3D_ENTRIES,
+  PACKED_3D_ZERO_THREE_ENTRIES,
+  PEERED_3D_MAJOR,
+  THREE_FIXTURE_RANGE,
+  THREE_PEER_RANGE,
+} from './packed-3d-consumer.mjs';
 
 const companionRoot = '/consumer/node_modules/@aceshooting/lyra-3d';
 const three = '/consumer/node_modules/three/build/three.core.js';
@@ -59,13 +69,31 @@ test('packed 3D root-only import permits parsed-unused engines and rejects emitt
   assert.ok(packed3dGraphFindings({ modules: [], chunks: [] }, options('root')).includes('missing entry diagnostics'));
 });
 
-test('packed 3D preparation validates engine exports and keeps the unpublished accommodation narrow', () => {
-  const manifest = { name: '@aceshooting/lyra-3d', version: '0.0.0', dependencies: { three: '^0.186.1' }, exports: Object.fromEntries(Object.keys(PACKED_3D_ENTRIES).map(engine => [`./${engine}`, { default: `./dist/${engine}/index.js` }])) };
+test('packed 3D preparation validates engine exports, optional three peer, and narrow unpublished accommodation', () => {
+  const allEntries = [...Object.keys(PACKED_3D_ENTRIES), ...Object.keys(PACKED_3D_ZERO_THREE_ENTRIES)];
+  const manifest = {
+    name: '@aceshooting/lyra-3d',
+    version: '0.0.0',
+    peerDependencies: { '@types/three': THREE_PEER_RANGE, three: THREE_PEER_RANGE },
+    peerDependenciesMeta: { '@types/three': { optional: true }, three: { optional: true } },
+    exports: Object.fromEntries(allEntries.map(entry => [`./${entry}`, { default: `./dist/${entry}/index.js` }])),
+  };
   assert.doesNotThrow(() => validatePacked3dPreparation(manifest));
   assert.doesNotThrow(() => validatePacked3dPreparation({ ...manifest, version: `${PEERED_3D_MAJOR}.0.0` }));
   for (const version of ['0.0.1', `${PEERED_3D_MAJOR + 1}.0.0`, `${PEERED_3D_MAJOR - 1}.9.9`, `${PEERED_3D_MAJOR}.0.0-beta.1`]) assert.throws(() => validatePacked3dPreparation({ ...manifest, version }));
+  assert.throws(() => validatePacked3dPreparation({ ...manifest, dependencies: { three: THREE_FIXTURE_RANGE } }));
   assert.throws(() => validatePacked3dPreparation({ ...manifest, dependencies: { three: 'workspace:*' } }));
+  assert.throws(() => validatePacked3dPreparation({ ...manifest, peerDependencies: {} }));
+  assert.throws(() => validatePacked3dPreparation({ ...manifest, peerDependencies: { three: '^0.188.0' } }));
+  assert.throws(() => validatePacked3dPreparation({ ...manifest, peerDependencies: { three: 'workspace:*' } }));
+  assert.throws(() => validatePacked3dPreparation({ ...manifest, peerDependenciesMeta: {} }));
+  assert.throws(() => validatePacked3dPreparation({ ...manifest, peerDependenciesMeta: { three: { optional: false } } }));
   assert.throws(() => validatePacked3dPreparation({ ...manifest, exports: {} }));
+  for (const entry of Object.keys(PACKED_3D_ZERO_THREE_ENTRIES)) {
+    const exports = { ...manifest.exports };
+    delete exports[`./${entry}`];
+    assert.throws(() => validatePacked3dPreparation({ ...manifest, exports }));
+  }
 });
 
 test('packed 3D coverage is wired into the real packed consumer gate', async () => {
@@ -146,15 +174,21 @@ test('3D fixture mutation refreshes a stale lockfile in CI with the exact pnpm p
     const consumer = join(directory, 'consumer');
     const core = join(directory, 'core');
     const companion = join(directory, 'companion');
+    const threePkg = join(directory, 'three');
     await mkdir(consumer);
-    for (const path of [core, companion]) await mkdir(join(path, 'package'), { recursive: true });
+    for (const path of [core, companion, threePkg]) await mkdir(join(path, 'package'), { recursive: true });
     await writeFile(join(core, 'package/package.json'), JSON.stringify({
       name: '@aceshooting/lyra-ui', version: '1.0.0',
       peerDependencies: { '@aceshooting/lyra-3d': '^1.0.0' },
       peerDependenciesMeta: { '@aceshooting/lyra-3d': { optional: true } },
     }));
-    await writeFile(join(companion, 'package/package.json'), JSON.stringify({ name: '@aceshooting/lyra-3d', version: '0.0.0' }));
-    for (const path of [core, companion]) execFileSync('tar', ['-czf', `${path}.tgz`, '-C', path, 'package']);
+    await writeFile(join(companion, 'package/package.json'), JSON.stringify({
+      name: '@aceshooting/lyra-3d', version: '0.0.0',
+      peerDependencies: { three: THREE_PEER_RANGE },
+      peerDependenciesMeta: { three: { optional: true } },
+    }));
+    await writeFile(join(threePkg, 'package/package.json'), JSON.stringify({ name: 'three', version: '0.188.0' }));
+    for (const path of [core, companion, threePkg]) execFileSync('tar', ['-czf', `${path}.tgz`, '-C', path, 'package']);
     await writeFile(join(consumer, 'package.json'), JSON.stringify({
       name: 'packed-3d-ci-regression', private: true,
       dependencies: { '@aceshooting/lyra-ui': `file:${core}.tgz` },
@@ -174,7 +208,8 @@ test('3D fixture mutation refreshes a stale lockfile in CI with the exact pnpm p
     const before = await readFile(join(consumer, 'pnpm-lock.yaml'), 'utf8');
     let installs = 0;
     await installPacked3dFixture({
-      optionalFixture: consumer, engine3dTarball: `${companion}.tgz`, version: '0.0.0', pnpm: 'pnpm',
+      optionalFixture: consumer, engine3dTarball: `${companion}.tgz`, version: '0.0.0',
+      threeRange: `file:${threePkg}.tgz`, pnpm: 'pnpm',
       run: async (_command, args, cwd) => {
         installs++;
         assert.equal(cwd, consumer);
@@ -189,6 +224,7 @@ test('3D fixture mutation refreshes a stale lockfile in CI with the exact pnpm p
     assert.notEqual(after, before);
     assert.match(after, /@aceshooting\/lyra-3d/u);
     assert.equal(JSON.parse(await readFile(join(consumer, 'node_modules/@aceshooting/lyra-3d/package.json'), 'utf8')).version, '0.0.0');
+    assert.equal(JSON.parse(await readFile(join(consumer, 'node_modules/three/package.json'), 'utf8')).version, '0.188.0');
     assert.equal(JSON.parse(await readFile(join(consumer, 'package.json'), 'utf8')).pnpm, undefined);
     assert.equal(await readFile(join(consumer, 'pnpm-workspace.yaml'), 'utf8'),
       "packages: []\nautoInstallPeers: false\noverrides:\n  '@aceshooting/lyra-ui>@aceshooting/lyra-3d:peer': '0.0.0'\n");
@@ -225,13 +261,18 @@ test('preparation peer allowance excludes other versions and dependents and is a
       await writeFile(join(core, 'package/package.json'), JSON.stringify({
         name: scenario.name, version: '1.0.0', peerDependencies: { '@aceshooting/lyra-3d': scenario.range },
       }));
-      await writeFile(join(companion, 'package/package.json'), JSON.stringify({ name: '@aceshooting/lyra-3d', version: scenario.version }));
+      await writeFile(join(companion, 'package/package.json'), JSON.stringify({
+        name: '@aceshooting/lyra-3d', version: scenario.version,
+        peerDependencies: { three: THREE_PEER_RANGE },
+        peerDependenciesMeta: { three: { optional: true } },
+      }));
       for (const path of [core, companion]) execFileSync('tar', ['-czf', `${path}.tgz`, '-C', path, 'package']);
       await writeFile(join(consumer, 'package.json'), JSON.stringify({
         name: 'packed-3d-peer-regression', private: true, dependencies: { [scenario.name]: `file:${core}.tgz` },
       }));
       await installPacked3dFixture({
-        optionalFixture: consumer, engine3dTarball: `${companion}.tgz`, version: scenario.preparation, pnpm: 'pnpm',
+        optionalFixture: consumer, engine3dTarball: `${companion}.tgz`, version: scenario.preparation,
+        threeRange: null, pnpm: 'pnpm',
         run: async (_command, args) => {
           const execute = () => execFileSync('pnpm', [...args, '--offline', '--strict-peer-dependencies'], {
             cwd: consumer, env: { ...process.env, CI: 'true' }, encoding: 'utf8', stdio: 'pipe',
@@ -246,5 +287,75 @@ test('preparation peer allowance excludes other versions and dependents and is a
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  }
+});
+
+test('installPacked3dFixture defaults to adding the lyra-3d devDependency three range', async () => {
+  const { mkdtemp, writeFile, readFile, rm } = await import('node:fs/promises');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const directory = await mkdtemp(join(tmpdir(), 'lyra-3d-three-default-'));
+  try {
+    await writeFile(join(directory, 'package.json'), JSON.stringify({
+      name: 'packed-3d-three-default', private: true, dependencies: {},
+    }));
+    const lyra3dManifest = JSON.parse(await readFile(new URL('../packages/lyra-3d/package.json', import.meta.url), 'utf8'));
+    assert.equal(THREE_FIXTURE_RANGE, lyra3dManifest.devDependencies.three);
+    let ran = false;
+    await installPacked3dFixture({
+      optionalFixture: directory, engine3dTarball: '/fake/lyra-3d.tgz', version: `${PEERED_3D_MAJOR}.0.0`, pnpm: 'pnpm',
+      run: async () => { ran = true; },
+    });
+    assert.equal(ran, true);
+    const updated = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'));
+    assert.equal(updated.dependencies['@aceshooting/lyra-3d'], 'file:/fake/lyra-3d.tgz');
+    assert.equal(updated.dependencies.three, THREE_FIXTURE_RANGE);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('zero-Three packed 3D fixture installs and runs /graph-gl2, /graph-layout, and /xr without three', async () => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const { execFileSync } = await import('node:child_process');
+  const directory = await mkdtemp(join(tmpdir(), 'lyra-3d-zero-three-'));
+  try {
+    const companion = join(directory, 'companion');
+    for (const entry of ['graph-gl2', 'graph-layout', 'xr', 'graph', 'points', 'panorama']) {
+      await mkdir(join(companion, 'package/dist', entry), { recursive: true });
+    }
+    const allEntries = [...Object.keys(PACKED_3D_ENTRIES), ...Object.keys(PACKED_3D_ZERO_THREE_ENTRIES)];
+    await writeFile(join(companion, 'package/package.json'), JSON.stringify({
+      name: '@aceshooting/lyra-3d',
+      version: `${PEERED_3D_MAJOR}.1.0`,
+      type: 'module',
+      peerDependencies: { '@types/three': THREE_PEER_RANGE, three: THREE_PEER_RANGE },
+      peerDependenciesMeta: { '@types/three': { optional: true }, three: { optional: true } },
+      exports: Object.fromEntries(allEntries.map(entry => [`./${entry}`, { default: `./dist/${entry}/index.js` }])),
+    }));
+    await writeFile(join(companion, 'package/dist/graph-gl2/index.js'),
+      'export function createEngine() { return { contract: 1, dispose() {} }; }\n');
+    await writeFile(join(companion, 'package/dist/graph-layout/index.js'),
+      'export function layoutGraphDag() { return { layerCount: 2, positions: new Float32Array(6), ranks: new Uint32Array([0, 1]) }; }\n');
+    await writeFile(join(companion, 'package/dist/xr/index.js'),
+      'export async function isLyra3dXrSupported() { return false; }\n');
+    for (const entry of Object.keys(PACKED_3D_ENTRIES)) {
+      await writeFile(join(companion, 'package/dist', entry, 'index.js'),
+        "import * as THREE from 'three';\nexport function createEngine() { return THREE; }\n");
+    }
+    execFileSync('tar', ['-czf', `${companion}.tgz`, '-C', companion, 'package']);
+    await verifyZeroThreePacked3dFixture({
+      parentDirectory: directory,
+      engine3dTarball: `${companion}.tgz`,
+      pnpm: 'pnpm',
+      run: async (command, args, cwd) => {
+        const finalArgs = command === 'pnpm' ? [...args, '--offline'] : args;
+        execFileSync(command, finalArgs, { cwd, env: { ...process.env, CI: 'true' }, stdio: 'pipe' });
+      },
+    });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
   }
 });

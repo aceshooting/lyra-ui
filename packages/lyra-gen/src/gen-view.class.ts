@@ -356,7 +356,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   private committedBase?: CommittedBaseline;
   private get committed(): { readonly view: LyraGenView; readonly state?: LyraGenSurfaceState } | undefined {
     if (this.acceptedPreview) return this.committedBase;
-    return this.accepted ? { view: this.accepted, ...(this.localState ? { state: this.localState } : {}) } : undefined;
+    return this.accepted && this.localState ? { view: this.accepted, state: this.localState } : undefined;
   }
 
   /** Whether document admission, module loading or child rendering is pending: `status` is `loading`. */
@@ -595,16 +595,14 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       set acceptedCatalog(value) { self.acceptedCatalog = value; },
       get acceptedPreview() { return self.acceptedPreview; },
       set acceptedPreview(value) { self.acceptedPreview = value; },
-      get previewNodes() { return self.previewNodes; },
-      set previewNodes(value) { self.previewNodes = value; },
       get committedBase() { return self.committedBase; },
       set committedBase(value) { self.committedBase = value; },
       get localState() { return self.localState; },
       set localState(value) { self.localState = value; },
       get snapshotRestore() { return self.snapshotRestore; },
       set snapshotRestore(value) { self.snapshotRestore = value; },
-      get reportedCut() { return self.reportedCut; },
-      set reportedCut(value) { self.reportedCut = value; },
+      setPreviewNodes: nodes => { self.previewNodes = nodes; },
+      clearReportedCut: () => { self.reportedCut = undefined; },
       clearFailedNodes: predicate => self.clearFailedNodes(predicate),
       cancelConfirmations: () => self.cancelConfirmations(),
       forgetLiveRefusals: () => self.live.forgetRefusals(),
@@ -617,7 +615,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   }
 
   private get stateValues(): JsonValue {
-    return this.localState?.values ?? {};
+    return this.localState!.values;
   }
 
   private syncQueries(reset: boolean): void {
@@ -1033,7 +1031,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   }
 
   private definitionOf(node: LyraGenNode): LyraGenComponent {
-    return node.type === LYRA_GEN_ISOLATED_TYPE ? ISOLATED_DEFINITION : own(this.acceptedCatalog?.components, node.type) ?? own(this.catalog?.components, node.type)!;
+    return node.type === LYRA_GEN_ISOLATED_TYPE ? ISOLATED_DEFINITION : own(this.acceptedCatalog?.components, node.type)!;
   }
 
   private detachedFailurePlaceholder(node: LyraGenNode, generation: number): PreparedNode {

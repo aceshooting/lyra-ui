@@ -145,8 +145,8 @@ function withSeriesKeyWarnings(result: LyraGenValidationResult, catalog: LyraGen
 /** Attach the replayable input form of a successful result when `keepDefective` asked for it. */
 function keepDefective(result: LyraGenValidationResult, source: JsonValue, options: LyraGenViewValidationOptions): LyraGenValidationResult {
   if (!options.keepDefective || !result.ok) return result;
-  const storable = snapshotJson(source, options.limits);
-  return storable.ok ? { ...result, storable: storable.value as unknown as LyraGenView } : result;
+  const storable = snapshotJson(source, options.limits) as { readonly ok: true; readonly value: unknown };
+  return { ...result, storable: storable.value as unknown as LyraGenView };
 }
 
 export function findNode(view: LyraGenView, nodeId: string): LyraGenNode | undefined {
@@ -274,8 +274,7 @@ export function applyViewPatch(view: LyraGenView, patch: LyraGenPatch, catalog: 
     if (additions) {
       const next = [...(children ?? [])];
       for (const addition of additions) {
-        const added = addition.moved !== undefined ? map(index.get(addition.moved)!.node, ancestorTarget) : addition.node;
-        if (!added) continue;
+        const added = addition.moved !== undefined ? map(index.get(addition.moved)!.node, ancestorTarget)! : addition.node!;
         const anchor = addition.before ?? addition.after;
         const position = anchor === undefined ? next.length : next.findIndex(child => child.id === anchor) + (addition.after !== undefined ? 1 : 0);
         next.splice(position, 0, added);

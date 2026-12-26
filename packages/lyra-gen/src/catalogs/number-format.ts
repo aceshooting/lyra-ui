@@ -188,7 +188,7 @@ export function formattingLocale(locale: string | undefined): string {
   let safe = formattingLocales.get(locale);
   if (safe === undefined) {
     try {
-      safe = Intl.getCanonicalLocales(locale.trim().replaceAll('_', '-'))[0] ?? 'en';
+      safe = Intl.getCanonicalLocales(locale.trim().replaceAll('_', '-'))[0]!;
     } catch {
       safe = 'en';
     }

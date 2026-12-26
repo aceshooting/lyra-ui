@@ -26,9 +26,8 @@ function ownLimitNumber(overrides: object, key: keyof LyraGenLimits): number | u
     : undefined;
 }
 
-function computeLimits(overrides: unknown, base: Readonly<Required<LyraGenLimits>> = DEFAULT_LIMIT_VALUES): Readonly<Required<LyraGenLimits>> {
+function computeLimits(overrides: object, base: Readonly<Required<LyraGenLimits>> = DEFAULT_LIMIT_VALUES): Readonly<Required<LyraGenLimits>> {
   const result = { ...base };
-  if (typeof overrides !== 'object' || overrides === null) return Object.freeze(result);
   for (const key of LIMIT_NAMES) {
     const value = ownLimitNumber(overrides, key);
     if (value !== undefined) result[key] = value;

@@ -157,8 +157,8 @@ export function validateDashboardInput(catalog: LyraGenCatalog, input: unknown, 
   const view = result.value;
   const isolated = (result.isolated ?? []).map(entry => ({ nodeId: entry.nodeId, repair: formatRepairMessage(entry.diagnostics, { maxCharacters: 1000 }) }));
   const warnings = planDashboard(view, catalog).warnings
-    .map((warning): LyraGenDashboardInputWarning => ({ code: warning.code, path: pointerTo(view.root, warning.nodeId, '/root') ?? '', message: warning.message, severity: 'warning', blocking: warning.code === 'layout.last-row' }));
-  return { ok: true, title: trimmed, view, storable: result.storable ?? view, isolated, warnings };
+    .map((warning): LyraGenDashboardInputWarning => ({ code: warning.code, path: pointerTo(view.root, warning.nodeId, '/root')!, message: warning.message, severity: 'warning', blocking: warning.code === 'layout.last-row' }));
+  return { ok: true, title: trimmed, view, storable: result.storable!, isolated, warnings };
 }
 
 /** Options of `describeDashboardInputOutcome()`. */

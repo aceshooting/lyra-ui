@@ -101,7 +101,6 @@ const NO_MARKERS: ReadonlySet<string> = new Set();
 const markersIn = (root: JsonValue | undefined): { readonly nodeId: string; readonly path: string }[] => {
   const found: { nodeId: string; path: string }[] = [];
   const walk = (node: JsonValue | undefined, path: string): void => {
-    if (!object(node as JsonValue)) return;
     const record = node as Record<string, JsonValue>;
     if (record['type'] === LYRA_GEN_ISOLATED_TYPE) { if (typeof record['id'] === 'string') found.push({ nodeId: record['id'], path }); return; }
     const kids = record['children'];
@@ -288,7 +287,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
   /** Returns whether the state path has exactly one owner so far. */
   const claimBinding = (pointer: string, path: string): boolean => {
     const unique = registerBinding(bindings, bindingAncestors, pointer);
-    const nodePath = ownerPattern.exec(path)?.[0] ?? path;
+    const nodePath = ownerPattern.exec(path)![0];
     claimedBindings.push({ pointer, nodePath });
     log?.push({ kind: 'binding', pointer, path, unique });
     if (!unique) raise('identity.binding', path, 'State paths must have exactly one nonoverlapping owner.', () => overlapHint(pointer, path));
@@ -729,21 +728,21 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     const allowed = typeof options.maxIsolated === 'number' && !Number.isNaN(options.maxIsolated) ? Math.max(0, Math.floor(options.maxIsolated)) : 0;
     if (contained.size > allowed) return budgetError('isolation.limit', `${contained.size} components are defective, more than the ${allowed} that may be replaced.`, 'Fix the reported components and return the whole view again.');
   }
-  const sections = object(root as JsonValue) ? (root as Record<string, JsonValue>)['children'] : undefined;
+  const sections = (root as Record<string, JsonValue>)['children'];
   if (options.requireIntactSection && Array.isArray(sections) && sections.length) {
     const affected = (index: number): boolean => [...contained.keys()].some(path => path === `/root/children/${index}` || path.startsWith(`/root/children/${index}/`));
     if (sections.every((_, index) => affected(index))) return budgetError('isolation.no-intact-section', 'Every top-level section contains a defective component.', 'Fix the reported components so at least one top-level section is intact, then return the whole view again.');
   }
-  const replace = (node: JsonValue | undefined, path: string): JsonValue | undefined => {
-    if (!object(node as JsonValue)) return node;
+  const replace = (node: JsonValue, path: string): JsonValue => {
+    if (!object(node)) return node;
     const record = node as Record<string, JsonValue>;
     if (contained.has(path)) return Object.freeze({ id: record['id'] as string, type: LYRA_GEN_ISOLATED_TYPE });
     if (!Array.isArray(record['children'])) return node;
-    const kids = record['children'].map((child, index) => replace(child, `${path}/children/${index}`) ?? child);
+    const kids = record['children'].map((child, index) => replace(child, `${path}/children/${index}`));
     return kids.some((child, index) => child !== (record['children'] as JsonValue[])[index]) ? Object.freeze({ ...record, children: Object.freeze(kids) }) : node;
   };
   const isolationWarnings = [...diagnostics.map(diagnostic => ({ ...diagnostic, severity: 'warning' as const })), ...warnings].slice(0, limits.maxDiagnostics);
-  return finish(replace(root, '/root'), isolationWarnings, contained);
+  return finish(replace(root!, '/root'), isolationWarnings, contained);
 }
 
 /** Whether a label the renderer would copy into the role's accessible-name property fails that property's schema. */

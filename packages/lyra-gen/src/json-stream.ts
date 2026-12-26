@@ -111,7 +111,6 @@ export function createJsonViewStream(options: JsonViewStreamOptions): JsonViewSt
     return shownRoot ? { view: { version, catalog: catalog as unknown as LyraGenView['catalog'], surfaceId, revision, root: shownRoot }, open } : undefined;
   };
   const fail = (code: string, message: string, start = offset, end = start + 1): void => {
-    if (terminal) return;
     terminal = result('error', [{ code, message, path: '', severity: 'error', source: { start, end } }]);
     chunks.length = 0;
     frames.length = 0;
@@ -150,13 +149,10 @@ export function createJsonViewStream(options: JsonViewStreamOptions): JsonViewSt
       else if (tracker) attach(completed.text === 'null' ? null : completed.text === 'true');
       return;
     }
-    let value: unknown;
-    try { value = JSON.parse(completed.text); } catch { fail('json.syntax', 'Invalid JSON string.', completed.start, offset + 1); return; }
-    if (typeof value !== 'string') { fail('json.syntax', 'Expected a string.', completed.start, offset + 1); return; }
+    const value = JSON.parse(completed.text) as string;
     if (value.length > limits.maxStringLength) { fail('limit.string', 'String exceeds the length limit.', completed.start, offset + 1); return; }
     if (completed.key) {
-      const frame = frames.at(-1);
-      if (frame?.kind !== 'object') { fail('json.syntax', 'Unexpected object key.', completed.start, offset + 1); return; }
+      const frame = frames.at(-1) as Extract<Frame, { kind: 'object' }>;
       if (!isSafeKey(value)) { fail('json.key', 'Prototype-related keys are not permitted.', completed.start, offset + 1); return; }
       if (frame.keys.has(value)) { fail('json.duplicate-key', 'Duplicate object properties are not permitted.', completed.start, offset + 1); return; }
       if (frame.keys.size >= limits.maxObjectKeys) { fail('limit.keys', 'Object exceeds the property limit.', completed.start, offset + 1); return; }

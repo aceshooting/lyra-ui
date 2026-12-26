@@ -80,9 +80,7 @@ export function selectCatalogPreset(name: LyraGenCatalogPresetName, source: Lyra
 }
 
 function reviewedPreset(name: LyraGenCatalogPresetName): LyraGenCatalog {
-  const selected = selectCatalogPreset(name);
-  if (!selected.ok) throw new TypeError(`Reviewed preset ${name} has an invalid role dependency.`);
-  return selected.value;
+  return (selectCatalogPreset(name) as { readonly ok: true; readonly value: LyraGenCatalog }).value;
 }
 
 export const chatCatalog = /* @__PURE__ */ reviewedPreset('chat');

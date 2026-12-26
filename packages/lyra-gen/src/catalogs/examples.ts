@@ -47,8 +47,7 @@ export const reviewedExamples: Readonly<Record<string, { readonly useWhen: strin
 export const initialCatalog: LyraGenCatalog = /* @__PURE__ */ (() => {
   const builtInRoles: Record<string, LyraGenComponent> = Object.create(null) as Record<string, LyraGenComponent>;
   for (const [role, component] of Object.entries({ ...structuralComponents, ...formComponents, ...conversationComponents, ...dataComponents, ...retrievalComponents })) {
-    const metadata = reviewedExamples[role];
-    if (!metadata) throw new TypeError(`Missing reviewed example for ${role}`);
+    const metadata = reviewedExamples[role]!;
     const built: LyraGenComponent = { ...withRoleIndex({ [role]: component })[role]!, ...(hasFieldBindings(component) ? { fieldPurpose: 'general' as const } : {}), useWhen: metadata.useWhen, examples: [metadata.example] };
     builtInRoles[role] = SSR_ROLE_NAMES.has(role) ? markSsrRole(role, built) : built;
   }

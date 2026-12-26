@@ -598,7 +598,7 @@ export function exportableNodes(source: ExportSource | LyraGenViewStateSource, s
   const nodes: ExportableNode[] = [];
   for (const table of result.value) {
     if (!table.rows.length) continue;
-    const stem = slug(table.title) || slug(table.role) || 'data';
+    const stem = slug(table.title) || slug(table.role);
     const base = RESERVED_STEM.test(stem) ? `${stem}-data` : stem;
     let count = next.get(base) ?? 1;
     let name = count === 1 ? base : `${base}-${count}`;

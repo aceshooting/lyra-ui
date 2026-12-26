@@ -64,11 +64,11 @@ export interface GenViewAdmissionHost {
   acceptedSource: LyraGenView | undefined;
   acceptedCatalog: LyraGenCatalog | undefined;
   acceptedPreview: boolean;
-  previewNodes: ReadonlySet<string>;
   committedBase: CommittedBaseline | undefined;
   localState: LyraGenSurfaceState | undefined;
   snapshotRestore: SnapshotRestoreEntry | undefined;
-  reportedCut: { readonly surfaceId: string; readonly revision: number } | undefined;
+  setPreviewNodes(nodes: ReadonlySet<string>): void;
+  clearReportedCut(): void;
   clearFailedNodes(predicate: (node: LyraGenNode) => boolean): void;
   cancelConfirmations(): void;
   forgetLiveRefusals(): void;
@@ -219,8 +219,8 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
       for (const [definition, state] of host.loads) if (state.status === 'error') host.loads.delete(definition);
       host.retryFailedQueries();
     }
-    if (changed.has('catalog')) { host.loads.clear(); host.nodes.clear(); host.reportedCut = undefined; }
-    if (changed.has('limits')) host.reportedCut = undefined;
+    if (changed.has('catalog')) { host.loads.clear(); host.nodes.clear(); host.clearReportedCut(); }
+    if (changed.has('limits')) host.clearReportedCut();
     if (!host.viewSource) {
       host.accepted = undefined;
       host.acceptedCatalog = undefined;
@@ -228,7 +228,7 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
       host.committedBase = undefined;
       host.acceptedPreview = false;
       host.invalid = false;
-      host.reportedCut = undefined;
+      host.clearReportedCut();
       return;
     }
     if (!isUsableCatalog(host.catalog)) {
@@ -250,7 +250,7 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
     const base = host.committed;
     const previous = base?.view;
     const preview = host.previewing;
-    host.previewNodes = new Set(preview ? previewNodeIds(host.partial) : []);
+    host.setPreviewNodes(new Set(preview ? previewNodeIds(host.partial) : []));
     if (!preview && conflictsWithRevision(previous, result.value)) {
       host.rejectView([{ code: 'revision.conflict', path: '/revision', message: 'A view revision cannot move backwards.', severity: 'error' }]);
       return;

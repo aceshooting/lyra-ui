@@ -225,11 +225,13 @@ export function createMockQueryProvider(catalog: LyraGenCatalog, options: LyraGe
     const delay = Math.max(0, Math.min(10_000, finite(options.latencyMs, 0)));
     if (delay) {
       let timer: ReturnType<typeof setTimeout> | undefined;
-      let rejectDelay: (reason: unknown) => void = () => {};
-      const onAbort = (): void => { clearTimeout(timer); rejectDelay(new DOMException('Aborted', 'AbortError')); };
-      request.signal?.addEventListener('abort', onAbort, { once: true });
+      let onAbort!: () => void;
       try {
-        await new Promise<void>((resolve, reject) => { rejectDelay = reject; timer = setTimeout(resolve, delay); });
+        await new Promise<void>((resolve, reject) => {
+          onAbort = () => { clearTimeout(timer); reject(new DOMException('Aborted', 'AbortError')); };
+          request.signal?.addEventListener('abort', onAbort, { once: true });
+          timer = setTimeout(resolve, delay);
+        });
       } finally {
         // A delay that completes normally must not leave its listener on a long-lived signal.
         request.signal?.removeEventListener('abort', onAbort);

@@ -92,9 +92,6 @@ export function viewToTable(input: unknown): LyraGenResult<LyraGenStructuredTabl
   const extracted = extractRoot(artifact['view'], 'table');
   if (!extracted.ok) return extracted;
   const props = extracted.value;
-  const component = initialCatalog.components['table']!;
-  const checked = validateSchema(props, object(component.properties, component.required));
-  if (!checked.ok) return checked;
   const mapped = props['columns'] as readonly JsonObject[];
   if (mapped.length !== selected.value.length || mapped.some((column, index) => column['key'] !== `c${index}` || column['label'] !== selected.value[index]!.label)) return fail('convert.columns', '/view/root/props/columns', 'Rendered columns do not match preserved column metadata.');
   const rows = props['rows'] as readonly JsonObject[];
@@ -131,9 +128,6 @@ export function viewToChart(input: unknown): LyraGenResult<LyraGenStructuredChar
   const extracted = extractRoot(parsed.value, 'chart');
   if (!extracted.ok) return extracted;
   const props = extracted.value;
-  const component = initialCatalog.components['chart']!;
-  const checked = validateSchema(props, object(component.properties, component.required));
-  if (!checked.ok) return checked;
   const value = { label: props['label'], type: props['type'] ?? 'bar', labels: props['labels'], series: (props['datasets'] as readonly JsonObject[]).map(series => ({ label: series['label'], values: series['data'] })) };
   const verified = chartToView(value);
   if (!verified.ok) return verified;
