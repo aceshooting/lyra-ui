@@ -1,15 +1,12 @@
 export type {} from '../combobox/option.class.js';
 import { placedAttribute } from '../../../internal/placed-attribute.js';
 import { markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
-import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
-import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { TemplateResult, PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import type { Placement } from '@floating-ui/dom';
 import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
-import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import type { DeferredOperationHandle } from '../../../internal/anchored-overlay-runtime.js';
 import type { PlaceStrategy, PlaceSync } from '../../../internal/positioner.js';
 import { PositioningStrategyState, positioningStrategyConverter } from '../../../internal/positioning-strategy.js';
@@ -18,7 +15,8 @@ import type {
   LyraPickerValue,
 } from '../../../internal/picker-value.js';
 import { srOnly } from '../../../internal/a11y.js';
-import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
+import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
+import { setCustomState } from '../../../internal/custom-states.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import { styles } from './select.styles.js';
@@ -34,16 +32,13 @@ import {
 } from '../../../internal/variants.js';
 import type { LyraOption } from '../combobox/option.class.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
+import { blankNumberConverter } from '../../../internal/converters.js';
 import {
-  omittedEmptyStringConverter,
-  blankNumberConverter,
-} from '../../../internal/converters.js';
-import {
-  getFormOwner,
-  isBarredFromValidation,
+  FormAssociated,
   isLiveDisabled,
-  setFormOwner,
-  type FormOwnerValue,
+  type FormAssociatedElementBase,
+  type FormSubmissionValue,
+  type FormValueAdapter,
 } from '../../../internal/form-associated.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { isOptionElement as isLyraOptionElement } from '../../../internal/option-selection.js';
@@ -65,8 +60,6 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_selectSelectedOverflow, LYRA_DEFAULT_selectValueMissing } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_loading, LYRA_DEFAULT_notInCatalog, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_select, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
-
-installFormControlLabelSupport();
 
 /** Re-exported so a consumer importing only the select subpath can still name the shared
  *  positioning vocabulary `positioningStrategy` uses. */
@@ -116,6 +109,20 @@ export type LyraSelectChangeEvent<Multiple extends boolean = boolean> =
   LyraSelectEventMap<Multiple>['lr-change'];
 export type LyraSelectInputEvent<Multiple extends boolean = boolean> =
   LyraSelectEventMap<Multiple>['lr-input'];
+
+const selectFormValueAdapter: FormValueAdapter<string | string[]> = {
+  empty: '',
+  toFormValue: (value) => (Array.isArray(value) ? null : value),
+  toFormState: (value) => (Array.isArray(value) ? JSON.stringify(value) : value || null),
+  isEmpty: (value) => (Array.isArray(value) ? value.length === 0 : value === ''),
+  fromAttribute: (attribute) => attribute,
+  toAttribute: () => null,
+};
+
+const LyraSelectBase = FormAssociated(
+  LyraElement,
+  selectFormValueAdapter,
+) as unknown as typeof FormAssociatedElementBase;
 
 /**
  * `<lr-select>` — a plain closed-list dropdown: a direct `<lr-*>`
@@ -468,7 +475,7 @@ export type LyraSelectInputEvent<Multiple extends boolean = boolean> =
  */
 export class LyraSelect<
   Multiple extends boolean = boolean,
-> extends LyraFormControlElement<LyraSelectEventMap<Multiple>> {
+> extends LyraSelectBase<LyraSelectEventMap<Multiple>, LyraPickerValue<Multiple>> {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -506,21 +513,12 @@ export class LyraSelect<
       currentValidityValidator('required', 'disabled', 'value', 'multiple'),
     ];
   }
-  static formAssociated = true;
   // Shared form-control sizes supply geometry tokens for both tier spellings.
   static override styles = [LyraElement.styles, sizes, styles, srOnly];
 
   static override properties = {
-    customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
     multiple: { type: Boolean, reflect: true, noAccessor: true },
-    disabled: { type: Boolean, reflect: true, noAccessor: true },
-    required: { type: Boolean, reflect: true, noAccessor: true },
     value: { noAccessor: true },
-    name: {
-      reflect: true,
-      noAccessor: true,
-      converter: omittedEmptyStringConverter,
-    },
     maxOptionsVisible: {
       converter: blankNumberConverter(3),
       attribute: 'max-options-visible',
@@ -817,7 +815,6 @@ export class LyraSelect<
   @state() private virtualScrollTop = 0;
   @state() private options: LyraOption[] = [];
   private optionsObserved = false;
-  @state() private touched = false;
   @state() private listboxHidden = true;
   @state() private listboxRendered = false;
   @placedAttribute('[part="listbox"]', 'data-positioned') private listboxPositioned = false;
@@ -826,20 +823,14 @@ export class LyraSelect<
   @query('[part="trigger"]') private triggerElement?: HTMLButtonElement;
   @query('slot:not([name])') private optionsSlot?: HTMLSlotElement;
 
-  private internals: ElementInternals;
-  private validityController: FormControlController;
   private readonly sel: SelectSelectionController;
   private readonly life: SelectLifecycleController;
   private cleanup?: DeferredOperationHandle;
-  /** Consumer-supplied validation message reflected through `custom-error`.
-   * @default null */
-  declare customError: string | null;
-  private _fieldsetDisabled = false;
   private _multiple = false;
-  private _disabled = false;
-  private _required = false;
-  private _name = '';
   private _maxOptionsVisible = 3;
+
+  private get touched(): boolean { return this.hasInteracted; }
+  private set touched(next: boolean) { this.setInteracted(next); }
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     if (args[0] === undefined && this.sel) this.sel.callbackRefreshEpoch++;
@@ -867,24 +858,18 @@ export class LyraSelect<
 
   constructor() {
     super();
-    this.validityController = new FormControlController(this, {
-      invalid: (init) => this.emit('lr-invalid', null, init),
-      interacted: this.markInteracted,
-      customError: () => this.validityController.customValidityMessage,
-    });
-    this.internals = this.validityController.formInternals;
     new GlassScrollLayer(this, '[part="listbox"]', () => this.open);
     const self = this as unknown as LyraSelect<boolean>;
     this.sel = new SelectSelectionController(this, {
       internals: this.internals,
-      validityController: this.validityController,
       triggerElement: () => this.triggerElement,
       effectiveLocale: () => this.effectiveLocale,
       options: () => this.options,
       setOptions: (v) => { this.options = v; },
       optionsObserved: () => this.optionsObserved,
       setOptionsObserved: (v) => { this.optionsObserved = v; },
-      setTouched: (v) => { this.touched = v; },
+      setInteracted: (v) => { this.touched = v; },
+      updateValidity: () => this.updateValidity(),
       activeIndex: () => this.activeIndex,
       setActiveIndex: (v) => { this.activeIndex = v; },
       setSelection: (next, preferred) => this.setSelection(next, preferred),
@@ -911,23 +896,48 @@ export class LyraSelect<
       settleTransition: (event) => this.settleTransition(event),
       seedFirstRenderState: (fn) => this.seedFirstRenderState(fn),
     }, this.sel);
-    this.sel.syncFormValue();
-  }
-
-  /** Browser-resolved form owner. Assigning a form id string or form element updates the `form`
-   * content attribute while reads remain element-valued.
-   * @attr form ID of an external form owner.
-   * @default null */
-  get form(): HTMLFormElement | null {
-    return getFormOwner(this.internals);
-  }
-  set form(owner: FormOwnerValue) {
-    setFormOwner(this, owner);
+    this.syncValidityStates();
   }
 
   /** @internal */
   [VALIDITY_ANCHOR](): HTMLElement | null {
     return this.renderRoot?.querySelector('[part="trigger"]') ?? null;
+  }
+
+  protected override countsAsInteraction(): boolean {
+    return false;
+  }
+
+  protected override interactionChanged(): void {
+    this.requestUpdate();
+  }
+
+  protected override commitFormValue(): void {
+    if (!this.sel) {
+      this.internals.setFormValue('', null);
+      return;
+    }
+    this.sel.syncFormValue();
+  }
+
+  protected override isMissingValue(): boolean {
+    return !this.sel || this.sel.effectiveSelected.length === 0;
+  }
+
+  protected override updateValidity(): void {
+    if (!this.sel) return;
+    if (this.validationBarred) {
+      this[SET_ANCHORED_VALIDITY]({});
+    } else if (this.required && this.isMissingValue()) {
+      this[SET_ANCHORED_VALIDITY]({ valueMissing: true }, () => this.localize('selectValueMissing'));
+    } else {
+      this[SET_ANCHORED_VALIDITY]({});
+    }
+  }
+
+  protected override publishCustomStates(): void {
+    if (!this.sel) return;
+    setCustomState(this.internals, 'blank', this.sel.effectiveSelected.length === 0);
   }
 
   override connectedCallback(): void {
@@ -960,15 +970,13 @@ export class LyraSelect<
 
   /** Submission name.
    * @default '' */
-  get name(): string {
-    return this._name;
+  override get name(): string {
+    return super.name;
   }
-  set name(next: string | null) {
-    const old = this._name;
-    this._name = next ?? '';
-    reflectFormName(this, this._name);
-    this.sel.syncFormValue();
-    this.requestUpdate('name', old);
+  override set name(next: string | null) {
+    const before = super.name;
+    super.name = next;
+    if (super.name !== before) this.commitFormValue();
   }
 
   /** Whether several options can be selected at once. Flipping it re-shapes `value` (a string
@@ -1000,32 +1008,14 @@ export class LyraSelect<
 
   /** Whether user interaction and form participation are disabled.
    * @default false */
-  get disabled(): boolean {
-    return this._disabled;
+  override get disabled(): boolean {
+    return super.disabled;
   }
-  set disabled(next: boolean) {
-    markVetoGuardWrite(this.sel.selectionWriteGuard);
-    const old = this._disabled;
-    this._disabled = Boolean(next);
-    this.toggleAttribute('disabled', this._disabled);
-    this._fieldsetDisabled =
-      this.validityController?.fieldsetDisabled(this._fieldsetDisabled) ?? this._fieldsetDisabled;
-    if (this._disabled) this.life.forceCloseOpenState();
-    this.sel.updateValidity();
-    this.requestUpdate('disabled', old);
-  }
-
-  /** Whether at least one selected option is required for validity.
-   * @default false */
-  get required(): boolean {
-    return this._required;
-  }
-  set required(next: boolean) {
-    const old = this._required;
-    this._required = Boolean(next);
-    this.toggleAttribute('required', this._required);
-    this.sel.updateValidity();
-    this.requestUpdate('required', old);
+  override set disabled(next: boolean) {
+    if (this.sel) markVetoGuardWrite(this.sel.selectionWriteGuard);
+    const before = super.disabled;
+    super.disabled = next;
+    if (this.disabled && !before) this.life?.forceCloseOpenState();
   }
 
   /** The selected value: a single string outside `multiple` mode (empty when nothing is
@@ -1042,10 +1032,10 @@ export class LyraSelect<
    *  `LyraSelect<true>`; the unnarrowed default resolves to the published union below, which is
    *  why the manifest type is pinned here rather than left to the inferred alias name.
    *  @type {string | string[]} */
-  get value(): LyraPickerValue<Multiple> {
+  override get value(): LyraPickerValue<Multiple> {
     return this.sel.publicValue as LyraPickerValue<Multiple>;
   }
-  set value(next: LyraPickerValue<Multiple> | null | undefined) {
+  override set value(next: LyraPickerValue<Multiple> | null | undefined) {
     this.sel.assignValue(next);
   }
 
@@ -1056,10 +1046,10 @@ export class LyraSelect<
    * `value` setter's doc for the full contract.
    * @default ''
    * @type {string | string[]} */
-  get defaultValue(): LyraPickerValue<Multiple> {
+  override get defaultValue(): LyraPickerValue<Multiple> {
     return this.sel.publicDefaultValue as LyraPickerValue<Multiple>;
   }
-  set defaultValue(next: LyraPickerValue<Multiple> | null | undefined) {
+  override set defaultValue(next: LyraPickerValue<Multiple> | null | undefined) {
     this.sel.assignDefaultValue(next);
   }
 
@@ -1087,18 +1077,11 @@ export class LyraSelect<
     return this.sel.selectedData;
   }
 
-  /** Effective disabled state: this element's own `disabled` OR an ancestor
-   *  `<fieldset disabled>`'s inherited state -- mirrors native `<input>`, whose
-   *  own `disabled` IDL property/attribute is never mutated by a fieldset. */
-  get effectiveDisabled(): boolean {
-    return this.disabled || this._fieldsetDisabled;
-  }
-
-  formResetCallback(): void {
+  override formResetCallback(): void {
     this.sel.formReset();
   }
-  formStateRestoreCallback(
-    state: string | File | FormData | null,
+  override formStateRestoreCallback(
+    state: FormSubmissionValue,
     reason: 'autocomplete' | 'restore',
   ): void {
     void reason;
@@ -1110,55 +1093,12 @@ export class LyraSelect<
    * `effectiveDisabled`) so a consumer's explicit `disabled` survives the
    * fieldset re-enabling instead of being permanently overwritten.
    */
-  formDisabledCallback(disabled: boolean): void {
-    if (this.validityController?.reflectingDisabled) return;
-    markVetoGuardWrite(this.sel.selectionWriteGuard);
+  override formDisabledCallback(disabled: boolean): void {
     const wasDisabled = this.effectiveDisabled;
-    this._fieldsetDisabled = disabled;
+    super.formDisabledCallback(disabled);
     if (wasDisabled === this.effectiveDisabled) return;
-    if (disabled) this.life.forceCloseOpenState();
-    this.sel.updateValidity();
-    this.requestUpdate();
-  }
-  private markInteracted = (): void => {
-    this.touched = true;
-    if (this.sel.hasInteracted) return;
-    this.sel.hasInteracted = true;
-    this.sel.reflectValidityStates();
-  };
-
-  checkValidity(): boolean {
-    return this.validityController.checkValidity(() => this.sel.updateValidity());
-  }
-  reportValidity(): boolean {
-    return this.validityController.reportValidity(() => {
-      this.sel.updateValidity();
-      if (!isBarredFromValidation(this, this.internals)) this.markInteracted();
-    });
-  }
-
-  /**
-   * Sets or clears a consumer-supplied validation error — the standard channel for a rejection no
-   * client-side constraint can express ("that option is no longer available"). A non-empty
-   * `message` raises `customError` and becomes `validationMessage`, so the control fails
-   * `checkValidity()`, blocks submission, and matches `:state(invalid)`; `''` clears it.
-   *
-   * Clearing restores the control's own computed validity rather than forcing it valid: a
-   * `required` select with nothing chosen stays `valueMissing`. The custom error also survives
-   * every intrinsic recomputation in between (each selection/`required` change re-runs
-   * `updateValidity()`) and a `form.reset()` — matching a native control, where only another
-   * `setCustomValidity('')` clears it.
-   *
-   * The message is caller-supplied content, so it is used verbatim and never localized here.
-   */
-  setCustomValidity(message: string): void {
-    this.validityController.setCustomValidity(message);
-    this.sel.reflectValidityStates();
-  }
-
-  /** Clears consumer-supplied validity and restores the current required/selection constraint. */
-  resetValidity(): void {
-    this.setCustomValidity('');
+    if (this.sel) markVetoGuardWrite(this.sel.selectionWriteGuard);
+    if (this.effectiveDisabled) this.life?.forceCloseOpenState();
   }
 
   override disconnectedCallback(): void {
@@ -1222,11 +1162,7 @@ export class LyraSelect<
   };
 
   private onTriggerBlur = (event: FocusEvent): void => {
-    if (!isLiveDisabled(this)) {
-      this.touched = true;
-      this.sel.hasInteracted = true;
-      this.sel.reflectValidityStates();
-    }
+    if (!isLiveDisabled(this)) this.touched = true;
     if (this.open) this.life.restoreFocusOnClose = false;
     void this.hide();
     relayNativeEvent(this, event);
@@ -1276,7 +1212,7 @@ export class LyraSelect<
       listboxHidden: this.listboxHidden,
       listboxRendered: this.listboxRendered,
       listboxPositioned: this.listboxPositioned,
-      invalidState: !isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid,
+      invalidState: !this.validationBarred && this.touched && !this.internals.validity.valid,
       virtualScrollTop: this.virtualScrollTop,
       slotPresence: this.slotPresence,
       labelFor: (value, occurrenceIndex) => this.labelFor(value, occurrenceIndex),

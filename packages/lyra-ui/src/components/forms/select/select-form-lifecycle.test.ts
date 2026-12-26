@@ -1200,3 +1200,203 @@ it("keeps committing values when the engine rejects a custom state name", async 
   await el.updateComplete;
   expect(el.value).to.equal("");
 });
+
+describe('FormAssociated lifecycle', () => {
+  it('tracks defaultValue while pristine, freezes live value while dirty, and restores tracking after form.reset() while preserving customError', async () => {
+    const form = await fixture<HTMLFormElement>(html`
+      <form>
+        <lr-select name="fruit" required default-value="a">
+          <lr-option value="a">Apple</lr-option>
+          <lr-option value="b">Banana</lr-option>
+          <lr-option value="c">Cherry</lr-option>
+        </lr-select>
+      </form>
+    `);
+    const el = form.querySelector<LyraSelect>('lr-select')!;
+    await el.updateComplete;
+    expect(el.value).to.equal('a');
+    expect(new FormData(form).get('fruit')).to.equal('a');
+
+    // Pristine live value follows defaultValue writes.
+    el.defaultValue = 'b';
+    expect(el.value).to.equal('b');
+    expect(new FormData(form).get('fruit')).to.equal('b');
+
+    // Once dirty, live value stays independent of defaultValue changes.
+    el.value = 'c';
+    el.defaultValue = 'a';
+    expect(el.value).to.equal('c');
+    expect(el.defaultValue).to.equal('a');
+
+    el.setCustomValidity('Unavailable in this region.');
+    expect(el.customError).to.equal('Unavailable in this region.');
+    expect(el.getAttribute('custom-error')).to.equal('Unavailable in this region.');
+    expect(el.reportValidity()).to.equal(false);
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(true);
+    expect(trigger(el).getAttribute('aria-invalid')).to.equal('true');
+    if (supportsCustomStates && supportsStateSelector) {
+      expect(el.matches(':state(user-invalid)')).to.equal(true);
+    }
+
+    // Reset restores defaultValue, clears dirty + interacted states, and preserves setCustomValidity().
+    form.reset();
+    await el.updateComplete;
+    expect(el.value).to.equal('a');
+    expect(new FormData(form).get('fruit')).to.equal('a');
+    expect(el.validity.customError).to.equal(true);
+    expect(el.validationMessage).to.equal('Unavailable in this region.');
+    expect(el.customError).to.equal('Unavailable in this region.');
+    expect(el.getAttribute('custom-error')).to.equal('Unavailable in this region.');
+    expect(el.hasAttribute('data-invalid')).to.equal(false);
+    expect(trigger(el).getAttribute('aria-invalid')).to.equal('false');
+    if (supportsCustomStates && supportsStateSelector) {
+      expect(el.matches(':state(user-invalid)')).to.equal(false);
+      expect(el.matches(':state(invalid)')).to.equal(true);
+    }
+
+    // Dirty flag cleared by reset, so a subsequent defaultValue write tracks live again.
+    el.defaultValue = 'c';
+    expect(el.value).to.equal('c');
+    expect(new FormData(form).get('fruit')).to.equal('c');
+
+    el.customError = null;
+    expect(el.validity.customError).to.equal(false);
+    expect(el.hasAttribute('custom-error')).to.equal(false);
+    expect(el.checkValidity()).to.equal(true);
+  });
+
+  it('tracks multi-value defaultValue, FormData re-keying on name changes, empty-value rules, and setFormValue()', async () => {
+    const form = await fixture<HTMLFormElement>(html`
+      <form>
+        <lr-select name="tags" multiple>
+          <lr-option value="">None</lr-option>
+          <lr-option value="a">Apple</lr-option>
+          <lr-option value="b">Banana</lr-option>
+        </lr-select>
+      </form>
+    `);
+    const el = form.querySelector<LyraSelect>('lr-select')!;
+    await el.updateComplete;
+    expect(new FormData(form).getAll('tags')).to.deep.equal([]);
+
+    el.defaultValue = ['a'];
+    expect(el.value).to.deep.equal(['a']);
+    expect(new FormData(form).getAll('tags')).to.deep.equal(['a']);
+
+    // setFormValue() routes through the same synchronous value and FormData path.
+    el.setFormValue(['', 'b']);
+    expect(el.value).to.deep.equal(['', 'b']);
+    expect(new FormData(form).getAll('tags')).to.deep.equal(['', 'b']);
+
+    // Re-keying name updates multi-value FormData synchronously; clearing name omits entries.
+    el.name = 'choices';
+    expect(new FormData(form).getAll('tags')).to.deep.equal([]);
+    expect(new FormData(form).getAll('choices')).to.deep.equal(['', 'b']);
+
+    el.name = '';
+    expect([...new FormData(form).keys()]).to.deep.equal([]);
+
+    el.name = 'choices';
+    form.reset();
+    expect(el.value).to.deep.equal(['a']);
+    expect(new FormData(form).getAll('choices')).to.deep.equal(['a']);
+  });
+
+  it('restores state via formStateRestoreCallback() across autocomplete and restore reasons and marks value dirty', async () => {
+    const form = await fixture<HTMLFormElement>(html`
+      <form>
+        <lr-select name="items" multiple required>
+          <lr-option value="a">Apple</lr-option>
+          <lr-option value="b">Banana</lr-option>
+        </lr-select>
+      </form>
+    `);
+    const el = form.querySelector<LyraSelect>('lr-select')!;
+    await el.updateComplete;
+    expect(el.checkValidity()).to.equal(false);
+
+    el.formStateRestoreCallback('["a","b"]', 'autocomplete');
+    expect(el.value).to.deep.equal(['a', 'b']);
+    expect(new FormData(form).getAll('items')).to.deep.equal(['a', 'b']);
+    expect(el.checkValidity()).to.equal(true);
+
+    // Restored state is dirty: changing defaultValue does not overwrite it until reset.
+    el.defaultValue = ['b'];
+    expect(el.value).to.deep.equal(['a', 'b']);
+    form.reset();
+    expect(el.value).to.deep.equal(['b']);
+    expect(new FormData(form).getAll('items')).to.deep.equal(['b']);
+
+    // Restoring invalid shape fails closed to empty and re-raises valueMissing.
+    el.formStateRestoreCallback(new FormData(), 'restore');
+    expect(el.value).to.deep.equal([]);
+    expect(el.validity.valueMissing).to.equal(true);
+    expect(el.checkValidity()).to.equal(false);
+  });
+
+  it('associates with an external form via form property/attribute and bars required validation under fieldset disabled', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div>
+        <form id="external-select-owner"></form>
+        <fieldset>
+          <lr-select name="fruit" required error-text="Pick a fruit">
+            <lr-option value="a">Apple</lr-option>
+          </lr-select>
+        </fieldset>
+      </div>
+    `);
+    const form = wrapper.querySelector<HTMLFormElement>('#external-select-owner')!;
+    const fieldset = wrapper.querySelector<HTMLFieldSetElement>('fieldset')!;
+    const el = wrapper.querySelector<LyraSelect>('lr-select')!;
+    await el.updateComplete;
+
+    // External form ownership via property and attribute reflection.
+    el.form = form;
+    expect(el.getAttribute('form')).to.equal('external-select-owner');
+    expect(el.form === form).to.equal(true);
+    expect(el.getForm() === form).to.equal(true);
+
+    // errorText drives aria-invalid and [part="error"] even while pristine.
+    expect(trigger(el).getAttribute('aria-invalid')).to.equal('true');
+    expect(el.shadowRoot!.querySelector('[part="error"]')?.textContent?.trim()).to.equal('Pick a fruit');
+    el.errorText = '';
+    await el.updateComplete;
+    expect(trigger(el).getAttribute('aria-invalid')).to.equal('false');
+
+    // Fieldset disablement bars constraint validation, sets :state(disabled), and omits FormData.
+    el.value = 'a';
+    expect(new FormData(form).get('fruit')).to.equal('a');
+    el.value = null;
+    expect(el.checkValidity()).to.equal(false);
+
+    fieldset.disabled = true;
+    await el.updateComplete;
+    expect(el.effectiveDisabled).to.equal(true);
+    expect(el.disabled).to.equal(false);
+    expect(el.checkValidity()).to.equal(true);
+    expect(el.validity.valueMissing).to.equal(false);
+    expect(new FormData(form).has('fruit')).to.equal(false);
+    if (supportsCustomStates && supportsStateSelector) {
+      expect(el.matches(':state(disabled)')).to.equal(true);
+      expect(el.matches(':state(invalid)')).to.equal(false);
+    }
+
+    // Re-enabling restores valueMissing and participation, and form.reset() still works.
+    fieldset.disabled = false;
+    await el.updateComplete;
+    expect(el.effectiveDisabled).to.equal(false);
+    expect(el.validity.valueMissing).to.equal(true);
+    expect(el.checkValidity()).to.equal(false);
+    if (supportsCustomStates && supportsStateSelector) {
+      expect(el.matches(':state(disabled)')).to.equal(false);
+      expect(el.matches(':state(invalid)')).to.equal(true);
+    }
+
+    el.defaultValue = 'a';
+    el.value = null;
+    form.reset();
+    expect(el.value).to.equal('a');
+    expect(new FormData(form).get('fruit')).to.equal('a');
+  });
+});

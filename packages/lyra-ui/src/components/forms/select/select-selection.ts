@@ -1,8 +1,6 @@
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { sameNodes } from '../../../internal/composed-tree.js';
-import { setCustomState, syncValidityStates } from '../../../internal/custom-states.js';
-import { isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
-import type { FormControlController } from '../../../internal/form-control-controller.js';
+import { isLiveDisabled } from '../../../internal/form-associated.js';
 import { getListFormat } from '../../../internal/intl-cache.js';
 import {
   capIndexedOptionWindow,
@@ -76,18 +74,18 @@ export interface SelectSelectionHost extends HTMLElement {
 
 export interface SelectSelectionBindings {
   readonly internals: ElementInternals;
-  readonly validityController: FormControlController;
   triggerElement(): HTMLButtonElement | undefined;
   effectiveLocale(): string;
   options(): LyraOption[];
   setOptions(next: LyraOption[]): void;
   optionsObserved(): boolean;
   setOptionsObserved(next: boolean): void;
-  setTouched(next: boolean): void;
+  setInteracted(next: boolean): void;
+  updateValidity(): void;
   activeIndex(): number;
   setActiveIndex(next: number): void;
   setSelection(next: string[], preferred?: Array<LyraOption | undefined>): void;
-  localize(key: 'loading' | 'selectValueMissing'): string;
+  localize(key: 'loading'): string;
   emitEvent(name: string, detail?: unknown, init?: { cancelable?: boolean }): CustomEvent;
 }
 
@@ -104,7 +102,6 @@ export class SelectSelectionController {
 
   activeOption?: LyraOption;
   callbackRefreshEpoch = 0;
-  hasInteracted = false;
   previousValue: string | string[] = '';
   selected: string[] = [];
   selectedOptions: LyraOption[] = [];
@@ -397,26 +394,8 @@ export class SelectSelectionController {
     if (sameValues && !sameOptions) this.host.requestUpdate();
   }
 
-  reflectValidityStates(): void {
-    syncValidityStates(this.bind.internals, {
-      required: this.host.required,
-      hasInteracted: this.hasInteracted,
-      barred: isBarredFromValidation(this.host, this.bind.internals),
-    });
-    setCustomState(this.bind.internals, 'blank', this.effectiveSelected.length === 0);
-  }
-
   updateValidity(): void {
-    if (isBarredFromValidation(this.host, this.bind.internals)) {
-      this.bind.validityController.setValidity({});
-    } else if (this.host.required && this.effectiveSelected.length === 0) {
-      this.bind.validityController.setValidity({ valueMissing: true }, () =>
-        this.bind.localize('selectValueMissing'),
-      );
-    } else {
-      this.bind.validityController.setValidity({});
-    }
-    this.reflectValidityStates();
+    this.bind.updateValidity();
   }
 
   syncFormValue(): void {
@@ -438,8 +417,7 @@ export class SelectSelectionController {
   formReset(): void {
     this.pendingInitialValue = undefined;
     this.pendingInitialSelectedOptions = undefined;
-    this.bind.setTouched(false);
-    this.hasInteracted = false;
+    this.bind.setInteracted(false);
     this.restoredStateActive = false;
     this.valueDirty = false;
     const options = this.bind.options();
@@ -667,7 +645,7 @@ export class SelectSelectionController {
           ) {
             return;
           }
-          this.hasInteracted = true;
+          this.bind.setInteracted(true);
           this.restoredStateActive = false;
           this.valueDirty = true;
           this.bind.setSelection(values, preferred);

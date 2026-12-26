@@ -356,9 +356,7 @@ export const PENDING_REQUIRED_MARKER = new Set([]);
  *
  * Keyed by the class file's package-relative path.
  */
-export const HAND_ROLLED_FORM_VALUE = new Set([
-  'src/components/forms/select/select.class.ts',
-]);
+export const HAND_ROLLED_FORM_VALUE = new Set();
 
 /**
  * True when this class gets its form plumbing from a shared mixin -- `extends FormAssociated(...)`,

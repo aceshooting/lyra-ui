@@ -687,12 +687,8 @@ export class LyraButtonFixture extends LyraElement {
   assert.deepEqual(result.violations, []);
 });
 
-check('the backlog is a real, non-empty census of shipped paths', () => {
-  // A gate whose allowlist silently emptied would pass vacuously in the other direction: every
-  // hand-rolled control would be flagged, someone would "fix" it by turning the rule off. Assert
-  // the shape instead -- entries are package-relative class-file paths under src/components/.
-  assert.ok(HAND_ROLLED_FORM_VALUE.size > 0, 'the backlog is not empty');
-  for (const entry of HAND_ROLLED_FORM_VALUE) {
-    assert.match(entry, /^src\/components\/[\w-]+\/[\w-]+\/[\w-]+\.class\.ts$/, entry);
-  }
+check('the hand-rolled form-value backlog is permanently empty', () => {
+  // Every value-carrying form-associated control has been migrated onto the shared FormAssociated
+  // mixin; keep the backlog empty so no new hand-rolled ElementInternals dance can be added.
+  assert.equal(HAND_ROLLED_FORM_VALUE.size, 0, 'the hand-rolled form-value backlog must stay empty');
 });
