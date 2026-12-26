@@ -18,6 +18,9 @@ ignored while it is set), `src: string = ''`, `maxBytes: number = 26214400` (att
 `hashHistory: OpenapiHashHistory = 'replace'` (attribute `hash-history`; `'replace' | 'push'`),
 `indentJson: boolean = false` (attribute `indent-json` — shows a complete JSON answer with line breaks
 and indentation; its values and a saved file stay as sent, and cut or invalid JSON is shown as it arrived),
+`links: LyraViewerLinks = 'event'` (`'event' | 'off' | 'native'` — external HTTP(S) hyperlink policy
+inside Markdown descriptions: `'event'` emits cancelable `lr-link-activate`, `'off'` keeps links
+passive, and `'native'` opens uncanceled links in a new browsing context with `noopener,noreferrer`),
 `withNavigation: boolean = false` (attribute `with-navigation`, reflected — shows a tag navigation
 sidebar marking the entry in view), `maxResponseBytes: number = 65536` (attribute `max-response-bytes`; 1 byte
 through 16 MiB), `maxBodyLength: number = 16384` (attribute `max-body-length`; 1 through 1,048,576 characters),
@@ -37,8 +40,9 @@ and `nav-operation` are the tag, show-operations and operation buttons in it. `c
 main search and operations column, `search-input` is the search field, `tag-link` is the link of a tag heading, `tag-description` holds
 the description of a tag, `error` shows the localized load error, `spinner` exposes the
 loading indicator, and `operation` contains the selected endpoint. Inside it, `security` holds the
-authorization line, `headers` the documented headers of a response, and `schema-more` is the button for the
-next part of a large schema. `response` holds a **Try it** result, with `response-note` (cut notice),
+authorization line, `headers` the documented headers of a response, `schema-more` is the button for the
+next part of a large schema, and `limit` shows the localized notice when a display cap omits
+additional specification items. `response` holds a **Try it** result, with `response-note` (cut notice),
 `response-save` (download button) and `response-headers`.
 
 **CSS custom properties:** `--lr-openapi-viewer-scroll-offset` (default `0px`) is the space kept free
@@ -59,7 +63,8 @@ An operation's own `security` replaces the document's; an empty array shows that
 required. Several entries are listed as alternatives, and schemes of one entry are joined with `+`.
 Schemes resolve from `components.securitySchemes`. The viewer never collects or sends credentials.
 Descriptions of tags, operations, parameters, headers, bodies and responses that contain Markdown use the
-same sanitized `<lr-markdown-core>` as `info.description`; plain sentences stay plain paragraphs. The
+same sanitized `<lr-markdown-core>` as `info.description` with `withoutImages` enabled (blocking
+remote images) and the `links` external-link policy; plain sentences stay plain paragraphs. The
 first 200 tags take Markdown.
 
 A host `aria-label` names the viewer, which is then exposed as a region; without one, `[part="base"]` exposes a region named by the document title or the localized viewer fallback. Composed events from the
@@ -148,10 +153,15 @@ The Python sample uses `requests`. Other languages require an authored sample. W
   details when you expand an operation. Local reference chains stop after 16 hops, and pointers
   longer than 4,096 characters remain literal.
 
-**Events:** `lr-error` fires once after a source failure renders its localized message. It bubbles,
-is composed and is noncancelable. `event.detail.reason` is `'size-limit'` for a source limit above or
-`'load-error'` for other failures such as invalid JSON or a disallowed URL. **Try it** failures and
-display limits below do not trigger this event.
+**Events:**
+
+- `lr-error` fires once after a source failure renders its localized message. It bubbles,
+  is composed and is noncancelable. `event.detail.reason` is `'size-limit'` for a source limit above or
+  `'load-error'` for other failures such as invalid JSON or a disallowed URL. **Try it** failures and
+  display limits below do not trigger this event.
+- `lr-link-activate` — cancelable, bubbling, composed; `detail: { href: string }`. Fired when an
+  external HTTP(S) hyperlink inside a Markdown description is activated while `links` is `'event'`
+  or `'native'`. Calling `preventDefault()` stops `'native'` mode from opening a new browsing context.
 
 ### Display limits
 

@@ -71,7 +71,9 @@ through an activatable gutter reuses the source lines and updates the previous a
   focus, focus follows the clamped surviving line; moving focus elsewhere during that update wins.
 - `highlights: readonly LyraHighlight[] = []` (attribute: false) — host-supplied highlights to paint over the
   code (the shared anchor-target `LyraHighlight` contract from `internal/document-anchors.ts`). Only
-  `line-range` anchors are meaningful here — every other `LyraAnchor` kind is ignored.
+  `line-range` anchors are meaningful here — every other `LyraAnchor` kind is ignored. Reassigning
+  the same array reference after mutating it in place is ignored; assign a new array to update
+  highlights.
 - `activeHighlightId: string | null = null` (attribute `active-highlight-id`) — the `highlights`
   entry, if any, currently treated as active (`data-active` on its lines).
 - `anchorKinds: LyraAnchor['kind'][] = ['line-range']` — readonly, for the shared anchor-target

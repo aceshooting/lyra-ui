@@ -34,7 +34,13 @@ npm install @aceshooting/lyra-live @aceshooting/lyra-ui @aceshooting/lyra-gen
   [upgrade v36 to v37](./llms/shared/v36-to-v37-migration.md).
 - For v38, review the link policy for [presentations](./llms/components/lr-pptx-viewer.md)
   and [notebooks](./llms/components/lr-notebook-viewer.md).
+- For v39, run `npx lyra-ui-migrate --origin=lyra-v38` and read the
+  [v38→v39 migration guide](./llms/migration.md#migrating-from-lyra-38-to-lyra-39---originlyra-v38).
 - [Events and TypeScript contracts](./llms/shared/events-and-types.md).
+- [Data, preparation and AI contracts](./llms/shared/data-and-ai-contracts.md) covers collection
+  sources, data preparation helpers and `@aceshooting/lyra-ui/ai` types.
+- [Runtime, theme, testing and component contracts](./llms/shared/runtime-and-component-contracts.md)
+  covers autoloader, framework declarations, SSR, testing helpers, theme APIs and component contracts.
 - [Forms and accessibility](./llms/shared/forms-and-accessibility.md) covers native controls,
   accessible names and form chrome.
 - [Styles and tokens](./llms/shared/styles-and-tokens.md) covers theme scopes, surfaces, density,
@@ -51,12 +57,13 @@ npm install @aceshooting/lyra-live @aceshooting/lyra-ui @aceshooting/lyra-gen
 - [Shared utilities](./llms/shared/utilities.md) covers helpers, simulation time and map integrations.
 - `@aceshooting/*` companions at this version: `lyra-translations` (locales), `lyra-ide` (editor
   data), `lyra-cdn` (script-tag build). Own versions: `lyra-map`, `lyra-3d`, `lyra-gen` (generated
-  views), `lyra-live` (model chat with live dashboards), `lyra-docs` (DOCX editor), `lyra-flags`.
+  views), `lyra-live` (model chat with live dashboards), `lyra-docs` (DOCX and XLSX editors), `lyra-flags`.
 - [llms/tokens.md](./llms/tokens.md): every design token, including its theme input and fallback or
   its derived value, as applicable.
 - [llms/peers.md](./llms/peers.md): which optional peer dependency each component needs.
-- [llms/migration.md](./llms/migration.md): every pinned `wa-*`/`sl-*` mapping's
-  exact/rewritten/warning/conceptual/unsupported decision and safe codemod rules.
+- [llms/migration.md](./llms/migration.md): pinned `wa-*`/`sl-*` mappings and Lyra major upgrade
+  profiles (including `--origin=lyra-v38`), with exact/rewritten/warning/conceptual/unsupported
+  decisions and safe codemod rules.
 - [CHANGELOG.md](./CHANGELOG.md): chronological release notes, including breaking changes and
   post-major minor/patch additions and fixes — read it before upgrading.
 - [README.md](./README.md): install, catalog, theming, accessibility, commands.

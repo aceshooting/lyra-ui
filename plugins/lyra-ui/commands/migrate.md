@@ -14,9 +14,10 @@ otherwise use the plugin copy.
 <!-- plugin-only:end -->
 
 Upgrading between Lyra majors is a separate task for `/lyra-ui:update`: run
-`npx lyra-ui-migrate --origin=lyra-v31 --check <path>` for Lyra 31 to 32, `--origin=lyra-v32` for Lyra 32 to 33 (`--help` lists every profile).
-The [upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading) lists what breaks in every
-major from v28 to the latest and which majors have a migration command; v34 and later are manual.
+`npx lyra-ui-migrate --origin=lyra-v38 --check <path>` for Lyra 38 to 39 (`--help` lists earlier
+profiles such as `--origin=lyra-v31` and `--origin=lyra-v32`). The
+[upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading)
+lists breaking changes and migration commands or guides from v28 onward.
 
 Migration is best-effort for both ecosystems. Resolve each occurrence against the source prefix and
 the installed package version that supplied it (installing both libraries does not change an

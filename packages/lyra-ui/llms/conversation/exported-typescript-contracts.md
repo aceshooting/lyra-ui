@@ -142,7 +142,7 @@ These named interfaces and helper signatures are available to typed integrations
     readonly katexState: MarkdownKatexState;
   }`
 
-- **`components-conversation-markdown-markdown-loader-contracts`** — Supporting data types and helpers for this component family.
+- **`components-conversation-markdown-parser-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/lr-markdown.js` or
   `@aceshooting/lyra-ui/components/lr-markdown-core.js`; also exported from the package root.
   The type of the readonly `marked` property.

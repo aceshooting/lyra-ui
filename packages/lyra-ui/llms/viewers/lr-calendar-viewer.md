@@ -3,7 +3,7 @@
 For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
 requires `connect-src blob:`.
 
-`maxEvents` (attribute `max-events`) limits the number of events admitted per document (default 250, maximum 2,500). Changing it reloads the current source.
+`maxEvents` (attribute `max-events`) limits the number of events admitted per document (default 250, maximum 2,500). Changing it re-applies the limit to the already-loaded source without issuing a new network request (a new fetch runs only if the previous load failed or was refused as over-limit).
 
 Fetches and parses `.ics` calendars with the optional `ical.js` peer and renders each VEVENT as
 plain text, including its title, start/end time, location, and description. RFC 5545 `DATE` values

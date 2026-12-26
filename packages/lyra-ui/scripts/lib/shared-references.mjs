@@ -62,6 +62,17 @@ export function assembleSharedGuides(readGuide) {
   for (const [name, title, mode] of SHARED_TOPICS) {
     if (mode) continue;
     let source = read(name, title);
+    if (name === 'events-and-types') {
+      const contracts = SHARED_TOPICS
+        .filter(([, , route]) => route === 'contract-subsections')
+        .map(([guide, label]) => read(guide, label))
+        .join('\n\n');
+      source = replacePointer(
+        source,
+        'exported-contracts',
+        `## Exported TypeScript contracts\n\nThese public interfaces and helpers are grouped by capability.\n\n${contracts}`,
+      );
+    }
     if (name === 'styles-and-tokens') {
       source = replacePointer(source, 'native-styles');
       for (const [guide, label, route] of SHARED_TOPICS) {
@@ -85,6 +96,6 @@ export function assembleSharedGuides(readGuide) {
   return [...SHARED_COMPAT_ORDER.map(title => sections.get(title)), styles, access]
     .join('\n')
     .replace(/\n{3,}/gu, '\n\n')
-    .replace(/\]\(\.\/(?:styles-and-tokens|token-contracts|theme-runtime|utilities)\.md#/gu, '](#')
+    .replace(/\]\(\.\/(?:styles-and-tokens|token-contracts|theme-runtime|utilities|data-and-ai-contracts|runtime-and-component-contracts)\.md#/gu, '](#')
     .trimEnd();
 }

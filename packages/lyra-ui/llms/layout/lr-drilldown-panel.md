@@ -13,7 +13,8 @@ source-card, document-preview, and entity-card primitives.
   removes or disables the focused control, focus moves once the composed children have settled: to
   the current crumb for the breadcrumb, the active tab for the tab strip, else the first focusable
   control in the content, else the panel itself. Focus a listener already moved outside the panel is
-  left alone. A revoked proxy anywhere in the path reads as an empty collection.
+  left alone. A revoked proxy anywhere in the path reads as an empty collection. Reassigning the
+  same array reference after mutating it in place is ignored; assign a new array to update the path.
 - `activeCategory: LyraDrilldownCategory | '' = ''` (attribute `active-category`, reflected) —
   controlled category authority. Empty or unavailable values resolve to the first populated
   category without mutating the property; an unknown value is stored as `''` and a present attribute
@@ -21,7 +22,8 @@ source-card, document-preview, and entity-card primitives.
   accepts it by assigning `event.detail.category`.
 - `types: readonly LyraNodeTypeStyle[] = []` (attribute: false) — shared node-type badge styles
   forwarded to composed entity cards. The shape is structurally identical to the graph/entity
-  node-style vocabulary.
+  node-style vocabulary. Reassigning the same array reference after mutating it in place is
+  ignored; assign a new array to update type styles.
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — names the nested tab group or
   sole category region. `null` leaves a tab strip unnamed and falls back to the sole category
   label; an explicit empty string is preserved. A non-empty host `aria-label` attribute wins over an

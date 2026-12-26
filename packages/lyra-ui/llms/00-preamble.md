@@ -21,10 +21,11 @@ Read it end to end only if you genuinely need everything. Otherwise:
 | theme it | `llms/tokens.md` |
 | opt into native CSS or utility classes | `llms/shared/native-styles-and-utilities.md` |
 | know what to `npm install` | `llms/peers.md` |
-| port `wa-*`/`sl-*` markup | `llms/migration.md` (per-tag classification, safe rewrites, and warnings) |
+| port `wa-*`/`sl-*` markup or run a Lyra upgrade profile | `llms/migration.md` (per-tag classification, safe rewrites, Lyra `--origin=lyra-v*` profiles, and warnings) |
 | upgrade Lyra v29 to v30 | `llms/shared/v29-to-v30-migration.md` (identity collections: assign a new array to update) |
 | upgrade Lyra v36 to v37 | `llms/shared/v36-to-v37-migration.md` (closed theme and translation paths, lazy dialogs, empty copy strings, stricter Markdown) |
 | upgrade Lyra v37 to v38 | `llms/components/lr-pptx-viewer.md` and `llms/components/lr-notebook-viewer.md` (external links now emit an event by default) |
+| upgrade Lyra v38 to v39 | `llms/migration.md` (`--origin=lyra-v38`) and `CHANGELOG.md` (unified request events, row reuse, tree windowing, progressive streaming, closed peer loader subpaths) |
 
 Prefer stable tag-shaped registration imports such as
 `@aceshooting/lyra-ui/components/lr-input.js`; each registers its tag as a side effect without

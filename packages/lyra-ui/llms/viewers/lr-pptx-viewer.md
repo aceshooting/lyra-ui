@@ -203,10 +203,13 @@ property, which writes this token inline. `--lr-pptx-viewer-notes-max-height` (d
 pressed fill.
 
 **Optional peer dependency:** install `@aiden0z/pptx-renderer` with
-`pnpm add @aiden0z/pptx-renderer`. The registry matches the official PPTX MIME type and `.pptx`
-filenames, declaring `{ anchors: ['text-quote', 'fragment', 'page'], search: true, textSelect: true }`
-capabilities and forwarding `anchor`/`highlights` to the mounted viewer. That forwarding preserves
-the request across the registry hop; it does not create stable fragment ids in renderer output.
+`pnpm add @aiden0z/pptx-renderer` for `.pptx` files (PowerPoint 97–2003 binary `.ppt`/`.pps`/`.pot`
+presentations use the built-in reader). The registry matches both the official PPTX MIME type
+(`application/vnd.openxmlformats-officedocument.presentationml.presentation`) with `.pptx` filenames
+and `application/vnd.ms-powerpoint` with `.ppt`, `.pps`, and `.pot` filenames, declaring
+`{ anchors: ['text-quote', 'fragment', 'page'], search: true, textSelect: true }` capabilities and
+forwarding `anchor`/`highlights` to the mounted viewer. That forwarding preserves the request across
+the registry hop; it does not create stable fragment ids in renderer output.
 
 Importing `components/lr-pptx-viewer.js` (this component's own registration entry) loads `<lr-pptx-viewer>`'s
 class module immediately. A granular consumer (not importing the `all.js` compatibility bundle) who

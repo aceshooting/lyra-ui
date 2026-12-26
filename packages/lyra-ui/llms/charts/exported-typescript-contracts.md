@@ -55,7 +55,7 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/charts/chart/chart-colors.js`.
   `translucentAreaColor(scope: Element, color: string): string`
 
-- **`components-charts-chart-chart-core-loader-contracts`** — Supporting data types and helpers for this component family.
+- **`components-charts-chart-chartjs-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/charts/chart/box-plot.class.js`; also exported from the package root.
   The value `loadBoxPlotAndRegister()` takes from its `loadChart` callback.
   `ChartJsModule {

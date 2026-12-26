@@ -23,21 +23,20 @@ this skill for yourself at the installed package's own version; it prints what t
 loads it. Humans: `npm i @aceshooting/lyra-ui && npx lyra-ui init-agents` (a terminal prompts for agents).
 <!-- plugin-only:end -->
 
-## Look up the exact API before writing any `lr-*` markup
+## Look up the exact API before writing `lr-*` markup
 
-Never infer attributes, slots, events, parts or CSS custom properties from memory or from a
-similarly named component in another library.
+Never infer attributes, slots, events, parts or CSS custom properties from memory or another library.
 
 | Need | Read |
 |---|---|
 | Find a component by need | Search `references/index.md` |
 | A known tag's API, import, peers, snippet and gotchas | `references/components/<tag>.md` (e.g. `lr-table`) |
-| Component contracts | `references/shared/imports-and-registration.md`, `events-and-types.md`, `forms-and-accessibility.md`, `localization-and-rtl.md` |
+| Component contracts | `references/shared/imports-and-registration.md`, `events-and-types.md`, `data-and-ai-contracts.md`, `runtime-and-component-contracts.md`, `forms-and-accessibility.md`, `localization-and-rtl.md` |
 | Themes, CSS layers and CSP | `references/shared/styles-and-tokens.md`, `token-contracts.md`, `theme-runtime.md`, `native-styles-and-utilities.md` |
 | Integration, testing and helpers | `references/shared/frameworks-and-ssr.md`, `ai-and-peers.md`, `testing-and-utilities.md`, `utilities.md` |
 | Design tokens / optional peers | `references/tokens.md` / `references/peers.md` |
 | One `wa-*`/`sl-*` tag | That tag's section in `references/migration.md` |
-| Version upgrades | The package `CHANGELOG.md`; [upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading) (v28 onward); `references/shared/v36-to-v37-migration.md`, `references/shared/v29-to-v30-migration.md` |
+| Version upgrades | `CHANGELOG.md`; [upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading) (v28+); `references/migration.md` (`--origin=lyra-v38`); `references/shared/v36-to-v37-migration.md`, `v29-to-v30-migration.md` |
 
 <!-- plugin-only:start -->
 If the project has lyra-ui installed, prefer `node_modules/@aceshooting/lyra-ui/llms/`: the same

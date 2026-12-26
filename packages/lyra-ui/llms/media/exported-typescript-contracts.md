@@ -226,7 +226,7 @@ These named interfaces and helper signatures are available to typed integrations
     previousItem: LyraLightboxItem | null;
   }`
 
-- **`components-media-map-map-loader-contracts`** — Supporting data types and helpers for this component family.
+- **`components-media-map-feature-diff-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/lr-map.js`.
   `LyraMapFeatureRequirements {
     readonly sources?: Readonly<Record<string, unknown>>;

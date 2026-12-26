@@ -127,14 +127,14 @@ export type LyraXmlViewerSource = LyraViewerSource<string>;
 class LyraXmlViewerBase extends LyraElement<LyraXmlViewerEventMap> {}
 
 /**
- * Property-only `treeSource` takes display precedence over `xml`/`src` without parsing provider
- * records. The `xml` setter still parses synchronously; readonly `source` reports the current
- * legacy text source. Removing `treeSource` restores current inline XML or normal `src` loading.
- *
  * `<lr-xml-viewer>` — collapsible, copyable, `DOMParser`-based tree view for XML documents,
  * supporting elements with attributes, text, comments, CDATA sections, and processing instructions
  * in their original mixed-child source order. Every document type declaration is rejected before
  * `DOMParser`.
+ *
+ * Property-only `treeSource` takes display precedence over `xml`/`src` without parsing provider
+ * records. The `xml` setter still parses synchronously; readonly `source` reports the current
+ * legacy text source. Removing `treeSource` restores current inline XML or normal `src` loading.
  *
  * @csspart source-list - Source-only bounded virtual scroller.
  * @csspart source-row - Source-only flat tree item with logical hierarchy metadata.

@@ -230,16 +230,13 @@ It never steals initial focus from real content: an `[autofocus]` element wins, 
 focusable control _inside_ the body, and the body itself is used only when there is nothing else to
 focus. So a dialog full of form controls focuses its first control, and a dialog full of text is scrollable with the arrow keys, Page Up/Down and Home/End once Tab reaches it.
 
-**Border reaches the close button the same way background/color/radius do.** This
-component paints no resting border of its own, so it relays no `--_lr-icon-button-border-default`
-into the close control's private fallback tier — but that absence is not a gap. The public
-`--lr-icon-button-border` (and its `-hover`/`-active` variants) is the FIRST arm of the token
-chain, resolved by ordinary custom-property inheritance regardless of whether this component
-relays a default for that same property, so setting it on this element or an ancestor reaches the
-close control exactly as the background/color/radius tokens do. A component with no resting
-border simply has no default to relay, which is different from border theming being broken. Size
-remains the one exception that does not cross this way: set `--lr-icon-button-size-scope` (or the
-application-wide `--lr-theme-icon-button-size`) on this element or an ancestor, never
+**Border reaches the close button the same way background/color/radius do.** The native `<button>`
+close control paints no resting border by default (`transparent`), and reads `--lr-icon-button-border`
+(plus its `-hover` and `-active` variants) first in its fallback chain before `--lr-dialog-close-border*`.
+Setting those custom properties on this element or an ancestor therefore styles the close control's
+border directly through ordinary inheritance, the same way background, color and radius tokens do.
+Size remains the one exception that does not cross this way: set `--lr-icon-button-size-scope` (or
+the application-wide `--lr-theme-icon-button-size`) on this element or an ancestor, never
 `--lr-icon-button-size`, which every Lyra element re-declares on its own host.
 
 The close button reads `--lr-icon-button-radius`, `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`,

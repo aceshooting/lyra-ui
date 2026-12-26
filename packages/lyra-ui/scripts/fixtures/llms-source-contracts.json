@@ -3609,7 +3609,7 @@
       "family": "charts",
       "locator": {
         "kind": "utility",
-        "name": "components-charts-chart-chart-core-loader-contracts",
+        "name": "components-charts-chart-chartjs-contracts",
         "declaration": "ChartJsModule"
       }
     },
@@ -4841,7 +4841,7 @@
       "family": "conversation",
       "locator": {
         "kind": "utility",
-        "name": "components-conversation-markdown-markdown-loader-contracts",
+        "name": "components-conversation-markdown-parser-contracts",
         "declaration": "LyraMarkedParser"
       }
     },
@@ -4862,7 +4862,7 @@
       "family": "conversation",
       "locator": {
         "kind": "utility",
-        "name": "components-conversation-markdown-markdown-loader-contracts",
+        "name": "components-conversation-markdown-parser-contracts",
         "declaration": "MarkdownDeps"
       }
     },
@@ -4885,7 +4885,7 @@
       "family": "conversation",
       "locator": {
         "kind": "utility",
-        "name": "components-conversation-markdown-markdown-loader-contracts",
+        "name": "components-conversation-markdown-parser-contracts",
         "declaration": "MarkedExtension"
       }
     },
@@ -4906,7 +4906,7 @@
       "family": "conversation",
       "locator": {
         "kind": "utility",
-        "name": "components-conversation-markdown-markdown-loader-contracts",
+        "name": "components-conversation-markdown-parser-contracts",
         "declaration": "MarkedModule"
       }
     },
@@ -4929,7 +4929,7 @@
       "family": "conversation",
       "locator": {
         "kind": "utility",
-        "name": "components-conversation-markdown-markdown-loader-contracts",
+        "name": "components-conversation-markdown-parser-contracts",
         "declaration": "MarkedParserContext"
       }
     },
@@ -4952,7 +4952,7 @@
       "family": "conversation",
       "locator": {
         "kind": "utility",
-        "name": "components-conversation-markdown-markdown-loader-contracts",
+        "name": "components-conversation-markdown-parser-contracts",
         "declaration": "MarkedRenderer"
       }
     },
@@ -4973,7 +4973,7 @@
       "family": "conversation",
       "locator": {
         "kind": "utility",
-        "name": "components-conversation-markdown-markdown-loader-contracts",
+        "name": "components-conversation-markdown-parser-contracts",
         "declaration": "preloadMarkdown"
       }
     },
@@ -14020,7 +14020,7 @@
       "family": "media",
       "locator": {
         "kind": "utility",
-        "name": "components-media-map-map-loader-contracts",
+        "name": "components-media-map-feature-diff-contracts",
         "declaration": "LyraMapFeatureRequirements"
       }
     },
@@ -14038,7 +14038,7 @@
       "family": "media",
       "locator": {
         "kind": "utility",
-        "name": "components-media-map-map-loader-contracts",
+        "name": "components-media-map-feature-diff-contracts",
         "declaration": "MapLibreGeoJsonDiff"
       }
     },
@@ -14059,7 +14059,7 @@
       "family": "media",
       "locator": {
         "kind": "utility",
-        "name": "components-media-map-map-loader-contracts",
+        "name": "components-media-map-feature-diff-contracts",
         "declaration": "MapLibreSourceDataDiff"
       }
     },
@@ -19278,7 +19278,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19297,7 +19297,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19316,7 +19316,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19335,7 +19335,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19354,7 +19354,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19373,7 +19373,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19392,7 +19392,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19411,7 +19411,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19430,7 +19430,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19449,7 +19449,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19468,7 +19468,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19487,7 +19487,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19506,7 +19506,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19525,7 +19525,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19544,7 +19544,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19563,7 +19563,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19582,7 +19582,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19601,7 +19601,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19620,7 +19620,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19639,7 +19639,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19658,7 +19658,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19677,7 +19677,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19696,7 +19696,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19715,7 +19715,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19734,7 +19734,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19760,7 +19760,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19786,7 +19786,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19812,7 +19812,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19838,7 +19838,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19864,7 +19864,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19883,7 +19883,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19902,7 +19902,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19921,7 +19921,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19943,7 +19943,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -19962,7 +19962,7 @@
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -25418,7 +25418,7 @@
       "routes": [
         "src/theme/theme.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/runtime-and-component-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -25504,7 +25504,7 @@
       "routes": [
         "src/theme/theme.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/runtime-and-component-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -25961,7 +25961,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -25987,7 +25987,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26007,7 +26007,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26027,7 +26027,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26047,7 +26047,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26067,7 +26067,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26108,7 +26108,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26152,7 +26152,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26175,7 +26175,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26198,7 +26198,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26221,7 +26221,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26244,7 +26244,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26285,7 +26285,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26308,7 +26308,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26331,7 +26331,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26351,7 +26351,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26374,7 +26374,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26394,7 +26394,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26414,7 +26414,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26434,7 +26434,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26454,7 +26454,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26474,7 +26474,7 @@
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/events-and-types.md",
+      "document": "llms/shared/data-and-ai-contracts.md",
       "family": "shared",
       "locator": {
         "kind": "utility",

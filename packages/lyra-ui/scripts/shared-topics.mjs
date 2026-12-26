@@ -5,6 +5,8 @@ export const SHARED_TOPICS = Object.freeze([
   ['v29-to-v30-migration', 'Upgrading from v29 to v30', 'index-only'],
   ['v36-to-v37-migration', 'Upgrading from v36 to v37', 'index-only'],
   ['events-and-types', 'Events and TypeScript'],
+  ['data-and-ai-contracts', 'Data, preparation and AI contracts', 'contract-subsections'],
+  ['runtime-and-component-contracts', 'Runtime, theme, testing and component contracts', 'contract-subsections'],
   ['forms-and-accessibility', 'Forms and accessibility'],
   ['styles-and-tokens', 'Styles and tokens'],
   ['token-contracts', 'Token contracts and cascade layers', 'style-subsections'],

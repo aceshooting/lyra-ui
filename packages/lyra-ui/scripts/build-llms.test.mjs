@@ -1047,6 +1047,7 @@ assert.match(focusedStyles, /^### Optional native styles and CSS utilities$/mu,
 assert.match(focusedStyles, /\]\(\.\/native-styles-and-utilities\.md#optional-native-styles-and-css-utilities\)/u);
 assert.match(nativeStyles, /^## Optional native styles and CSS utilities$/mu);
 const focusedTesting = readFileSync(new URL('../llms/shared/testing-and-utilities.md', import.meta.url), 'utf8');
+const focusedEvents = readFileSync(new URL('../llms/shared/events-and-types.md', import.meta.url), 'utf8');
 for (const [guide, destination, heading, anchor] of [
   [focusedStyles, 'token-contracts', '### The colour ramp and the semantic grid', 'the-colour-ramp-and-the-semantic-grid'],
   [focusedStyles, 'theme-runtime', '### Style runtime — @aceshooting/lyra-ui/theme.js', 'style-runtime--aceshootinglyra-uithemejs'],
@@ -1056,6 +1057,16 @@ for (const [guide, destination, heading, anchor] of [
   assert.ok(guide.includes(`](./${destination}.md#${anchor})`), `link to the focused ${destination} guide`);
   assert.equal(sharedReference.split(`\n${heading}\n`).length, 2, `keep exactly one ${heading} on the combined route`);
   assert.ok(!sharedReference.includes(`/${destination}.md#`), `keep ${destination} anchors local in the combined guide`);
+}
+assert.ok(focusedEvents.includes('\n## Exported TypeScript contracts\n'), 'retain the exported contracts heading on events-and-types.md');
+for (const [destination, firstContract] of [
+  ['data-and-ai-contracts', '- **`data-sources-contracts`**'],
+  ['runtime-and-component-contracts', '- **`autoloader-contracts`**'],
+]) {
+  assert.ok(focusedEvents.includes(`](./${destination}.md)`), `events-and-types.md must link to ${destination}.md`);
+  assert.ok(!focusedEvents.includes(firstContract), `events-and-types.md must not duplicate ${firstContract}`);
+  assert.ok(sharedReference.includes(firstContract), `combined llms/shared.md must retain ${firstContract}`);
+  assert.ok(!sharedReference.includes(`./${destination}.md`), `combined llms/shared.md must not leave ${destination}.md pointers`);
 }
 assert.doesNotMatch(sharedReference, /<!-- focused-[a-z-]+:(?:start|end) -->/u);
 assert.ok(sharedReference.indexOf('## Theming and design tokens') <
@@ -1168,6 +1179,28 @@ assert.match(tokens, /## Derived and fixed tokens \(82\)/);
 assert.match(tokens, /\*\*Palette outputs\.\*\* `theme\.css` and `theme-core\.css` also declare the chart roles/);
 // A --lr-theme-* hook that only a component custom property reads is still listed.
 assert.match(tokens, /## Component theme inputs \(\d+\)/);
+assert.ok(tokens.includes('`--lr-form-control-font-size`') && tokens.includes('outside the document token layer'),
+  'llms/tokens.md must document that the eight --lr-form-control-* outputs resolve on hosts rather than :root');
+const hostReadSection = tokens.slice(
+  tokens.indexOf('## Inputs read on the host'),
+  tokens.indexOf('## Component theme inputs'),
+);
+for (const hostInput of [
+  '--lr-theme-font-weight-light',
+  '--lr-theme-heading-letter-spacing',
+  '--lr-theme-scroll-region-hover-outline-color',
+  '--lr-theme-scroll-region-hover-outline-width',
+  '--lr-theme-scrollbar-color',
+  '--lr-theme-scrollbar-gutter',
+  '--lr-theme-scrollbar-width',
+  '--lr-theme-surface-blur',
+  '--lr-theme-surface-glass-dark-share',
+  '--lr-theme-surface-highlight',
+  '--lr-theme-surface-opacity',
+  '--lr-theme-surface-saturation',
+]) {
+  assert.ok(hostReadSection.includes(`\`${hostInput}\``), `Inputs read on the host must include ${hostInput}`);
+}
 assert.ok(tokens.includes('| `--lr-theme-icon-stroke-width` | `lr-icon` | `--lr-icon-stroke-width` |'));
 assert.ok(tokens.includes('| `--lr-theme-progress-ring-track-width` | `lr-progress-ring` | `--lr-progress-ring-track-width` |'));
 // The effective Shadcn defaults keep decorative edges separate from control borders.

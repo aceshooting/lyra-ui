@@ -13,7 +13,7 @@ the whole install: no build step and no import map. Only the chunks of the compo
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@aceshooting/lyra-cdn@VERSION/dist/theme.css">
 <script type="module" src="https://cdn.jsdelivr.net/npm/@aceshooting/lyra-cdn@VERSION/dist/lyra-ui.loader.js"></script>
 
-<lr-button variant="primary">Save</lr-button>
+<lr-button variant="brand">Save</lr-button>
 <lr-chart type="bar" label="Sales"></lr-chart>
 <lr-pdf-viewer src="/report.pdf"></lr-pdf-viewer>
 ```

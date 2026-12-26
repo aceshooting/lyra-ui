@@ -117,9 +117,11 @@ first arrives are replayed when it does, so pages that never use external labels
 - **Who uses the mixin.** These controls take it directly or through a shared base class — `lr-input`,
   `lr-number-input`, `lr-recurrence-input`, `lr-native-time-input`, `lr-time-input`,
   `lr-duration-input`, `lr-textarea`, `lr-markdown-editor`, `lr-rich-text-editor`,
-  `lr-code-editor`, `lr-otp-input`, `lr-color-picker`, `lr-emoji-picker`, `lr-date-input`,
-  `lr-date-time-input`, `lr-phone-input`, `lr-country-picker`, `lr-currency-picker`,
-  `lr-time-zone-picker`, `lr-unit-picker`, `lr-chat-composer`, and `lr-known-date`. Controls with non-string values or markup-derived defaults hand-roll an
+  `lr-code-editor`, `lr-editable`, `lr-key-value-input`, `lr-search-query-input`,
+  `lr-transfer-list`, `lr-tree-select`, `lr-checkbox`, `lr-radio`, `lr-switch`, `lr-otp-input`,
+  `lr-color-picker`, `lr-emoji-picker`, `lr-date-input`, `lr-date-time-input`, `lr-phone-input`,
+  `lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker`, `lr-unit-picker`,
+  `lr-chat-composer`, and `lr-known-date`. Controls with non-string values or markup-derived defaults hand-roll an
   equivalent with the same `setValidity`/default-capture behavior — `lr-slider` because its value
   is numeric (and its range submission has two entries), `lr-combobox` because its value
   can be an array in `multiple` mode, `lr-select` because its default comes from a `selected`
@@ -143,10 +145,11 @@ The display choice affects the `form-control-label` part only: hint/error text, 
 relationships, required semantics and validation are unchanged. It does not hide the whole control.
 The default is `'visible'` on `lr-input`, `lr-number-input`, `lr-recurrence-input`,
 `lr-native-time-input`, `lr-time-input`, `lr-duration-input`, `lr-textarea`, `lr-markdown-editor`,
-`lr-rich-text-editor`, `lr-code-editor`, `lr-otp-input`, `lr-signature-pad`, `lr-slider`,
-`lr-checkbox-group`, `lr-radio-group`, `lr-select`, `lr-combobox`, `lr-date-input`, `lr-phone-input`, `lr-token-input`, `lr-locale-picker`,
-`lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker`, `lr-unit-picker`, `lr-model-select`
-and `lr-voice-picker`. `lr-segmented` uses the same vocabulary but defaults to `'hidden'`; set
+`lr-rich-text-editor`, `lr-code-editor`, `lr-key-value-input`, `lr-search-query-input`,
+`lr-transfer-list`, `lr-tree-select`, `lr-otp-input`, `lr-signature-pad`, `lr-slider`,
+`lr-checkbox-group`, `lr-radio-group`, `lr-select`, `lr-combobox`, `lr-date-input`, `lr-phone-input`,
+`lr-token-input`, `lr-locale-picker`, `lr-country-picker`, `lr-currency-picker`,
+`lr-time-zone-picker`, `lr-unit-picker`, `lr-model-select`, `lr-voice-picker`, and `lr-chip`. `lr-segmented` uses the same vocabulary but defaults to `'hidden'`; set
 `label-display="visible"` to add its field caption. Supporting text follows each component's own
 hint/error API; `lr-segmented` provides a hint, not form validation or an error field.
 
@@ -177,10 +180,11 @@ Hints and errors align under the field when the column has a length or percentag
 `auto` they start at the row’s inline-start edge. With a hidden or absent label the field
 uses the full row. Placement preserves the native label association.
 
-Input (including number, recurrence and native-time input), textarea, select, combobox, date, time,
-duration, phone, token and OTP inputs, code editor, signature pad, color, emoji and file pickers,
-locale and catalog pickers (country, currency, time zone and unit), model select and voice
-picker support start placement. The horizontal slider includes its readout in the label column
+Input (including number, recurrence and native-time input), textarea, select, combobox, tree
+select, transfer list, key-value input, search query input, date, time, duration, phone, token and
+OTP inputs, code editor, signature pad, color, emoji and file pickers, locale and catalog pickers
+(country, currency, time zone and unit), model select and voice picker support start placement. The
+horizontal slider includes its readout in the label column
 with `value-placement="label"`. Checkbox and radio groups put their legend in the column and
 their toolbar below the options. Segmented controls keep their label above.
 

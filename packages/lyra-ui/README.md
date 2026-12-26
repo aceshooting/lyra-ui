@@ -50,7 +50,7 @@ Integration guides: [frameworks](https://github.com/aceshooting/lyra-ui/blob/mai
 [migrating from Web Awesome or Shoelace](#migrating-from-web-awesome-or-shoelace) ·
 [Changelog](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/CHANGELOG.md)
 
-Add `@aceshooting/lyra-docs` for DOCX editing or `@aceshooting/lyra-map` for the map renderer.
+Add `@aceshooting/lyra-docs` for DOCX and XLSX editing or `@aceshooting/lyra-map` for the map renderer.
 
 ## Quick Start
 
@@ -339,13 +339,13 @@ npm install @aceshooting/lyra-ui
 ```
 
 No build step? The companion `@aceshooting/lyra-cdn` loads Lyra from one script tag with every dependency bundled: the optional peers, the
-locale catalogs and the lyra-gen, lyra-docs, lyra-map, lyra-3d and lyra-flags companions, no import map needed. Only the
+locale catalogs and the lyra-gen, lyra-docs, lyra-live, lyra-map, lyra-3d and lyra-flags companions, no import map needed. Only the
 components the page uses are fetched:
 
 ```html
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@aceshooting/lyra-cdn@VERSION/dist/theme.css">
 <script type="module" src="https://cdn.jsdelivr.net/npm/@aceshooting/lyra-cdn@VERSION/dist/lyra-ui.loader.js"></script>
-<lr-button variant="primary">Save</lr-button>
+<lr-button variant="brand">Save</lr-button>
 ```
 
 Options and the opt-out attribute:
@@ -575,8 +575,7 @@ analyzers) find `custom-elements.slim.json` (also the `@aceshooting/lyra-ui/cust
 with its attributes, public members, events, slots, CSS parts, CSS properties and CSS states, flattened across superclasses
 and pointing at the shipped `dist/` modules, without descriptions, status or deprecation records.
 
-A per-tag entry can register several elements (`components/lr-table.js` also defines `<lr-empty>`, `<lr-pagination>`,
-`<lr-skeleton>` and `<lr-spinner>`); tooling reads `registrations.json` (`entries[].registers`; `pnpm run registration-graph`).
+A per-tag entry can register several elements eagerly or on demand (`components/lr-table.js` defines `<lr-empty>` and `<lr-spinner>` eagerly, and lazily registers `<lr-number-input>`, `<lr-pagination>` and `<lr-skeleton>`); tooling reads `registrations.json` (`entries[].registers` and `entries[].lazyRegisters`; `pnpm run registration-graph`).
 
 ## Components
 
@@ -711,10 +710,13 @@ direction listens for `lr-text-select` on the viewer and hands `detail.anchor` t
 
 - `<lr-map>` requires an explicit `mapStyle` (no implicit tile-provider request); `<lr-file-input>` paste support
   depends on `clipboardData.files`, which some browsers populate only for images.
-- Viewers that fetch a remote resource cap what they read at 25 MB (enforced while streaming) and, for the tabular
-  viewers (`<lr-csv-viewer>`, `<lr-dataset-viewer>`, `<lr-spreadsheet-viewer>`), 10,000 rows and 1,000 columns; the
-  localized `documentPreviewResourceTooLarge` message replaces the document and caps are not overridable.
-  `<lr-document-preview>` caps only its text/JSON fetch, not the `image` path.
+- Viewers that fetch a remote resource default to a 25 MiB ceiling (enforced while streaming) and, for the tabular
+  viewers (`<lr-csv-viewer>`, `<lr-dataset-viewer>`, `<lr-spreadsheet-viewer>`), 10,000 rows and 1,000 columns;
+  exceeding a ceiling replaces the document with the localized `documentPreviewResourceTooLarge` message. The tabular
+  viewers expose overridable `max-bytes` (up to 250 MiB), `max-rows` (up to 100,000), and `max-columns` (up to 10,000)
+  attributes, and changing limits on an already-loaded `src` re-applies them to the retained bytes locally without
+  refetching (unless a previous load failed or was refused as too large). `<lr-document-preview>` caps only its
+  text/JSON fetch, not the `image` path.
 
 ## Development
 

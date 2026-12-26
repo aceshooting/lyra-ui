@@ -391,7 +391,10 @@ surfaces. Custom palettes must preserve both kinds of pairing.
 private `--_lr-*` names. **Not in the document layer (`tokens-root.css` / adopted layer):**
 `--lr-ramp-*` (tooling-only), `--lr-color-chart-*` (declared at document and colour scopes by
 `theme.css` and `theme-core.css`, and per host on chart components), the graph and terminal
-palettes (per host, on the components that draw with them), the form-control ladder, and the
+palettes (per host, on the components that draw with them), the eight form-control outputs
+(`--lr-form-control-font-size`, `--lr-form-control-height-2xs`, `--lr-form-control-height-xs`,
+`--lr-form-control-height-s`, `--lr-form-control-height-m`, `--lr-form-control-height-l`,
+`--lr-form-control-height-xl`, and `--lr-form-control-radius`, resolved on form-control hosts), and the
 per-element names `--lr-icon-button-size`, `--lr-radius-button`, `--lr-safe-area-inline-start` and
 `--lr-safe-area-inline-end`. If you need one of these, ask for it to be added to the stable subset
 rather than reading it from the document.
@@ -454,9 +457,14 @@ and the mode it sees. The list is closed: `:root`; the mode scopes `.lr-light`, 
   `applyLyraStyleScope(el, { accent: '#7c3aed' })`, which writes the `data-lr-accent="custom"`
   boundary, or set the `--lr-theme-color-neutral-*-loud` inputs on the region too.
 - **Which inputs need a scope.** Only the `--lr-theme-*` inputs the layer consumes (listed in
-  `llms/tokens.md`). Inputs read on the host itself keep working on any element: the chart,
-  graph and terminal palettes, the form-control heights and radius, the icon-button size, the
-  button radius, scrollbar and progress-ring inputs.
+  `llms/tokens.md`). Inputs read directly on component hosts or utilities keep working on any
+  element without a theme scope: the chart, graph and terminal palettes, the form-control heights,
+  font size and radius, the icon-button size, the button radius, scrollbar inputs
+  (`--lr-theme-scrollbar-*`), scroll-region hover outline inputs
+  (`--lr-theme-scroll-region-hover-outline-*`), glass surface inputs (`--lr-theme-surface-*`),
+  utility typography hooks (`--lr-theme-heading-letter-spacing`, `--lr-theme-font-weight-light`),
+  and the component theme inputs (`--lr-theme-icon-stroke-width`,
+  `--lr-theme-progress-ring-track-width`, `--lr-theme-swatch-picker-fill-size`).
 
 **Application shadow roots.** Custom properties inherit across shadow boundaries; selectors do not.
 A scope _inside_ your own component's shadow root therefore needs the layer adopted in that root.

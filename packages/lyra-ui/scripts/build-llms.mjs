@@ -444,15 +444,16 @@ export function buildTokens() {
       .map((mode) => `${mode}: \`${token.values[mode]}\``)
       .join('<br>') || '—';
   const consumed = new Set(THEME_SCOPE_VOCABULARY.consumedInputs);
-  const hostReadInputs = [...new Set(rows.map((token) => token.themeInput))]
-    .filter((name) => typeof name === 'string' && !consumed.has(name))
-    .sort();
   // A --lr-theme-* hook no shared token reads, which only a component custom property falls back to.
   const known = new Set(input.tokens.flatMap((token) => [token.name, token.themeInput]));
   const componentInputs = new Map();
+  const cemThemeInputs = new Set();
   for (const module of JSON.parse(read('custom-elements.json')).modules ?? []) {
     for (const declaration of module.declarations ?? []) {
       for (const property of declaration.cssProperties ?? []) {
+        if (typeof property.name === 'string' && property.name.startsWith('--lr-theme-')) {
+          cemThemeInputs.add(property.name);
+        }
         for (const [, name] of String(property.default ?? '').matchAll(/var\(\s*(--lr-theme-[\w-]+)/g)) {
           if (!known.has(name)) componentInputs.set(`${name} ${declaration.tagName} ${property.name}`, [name, declaration.tagName, property.name]);
         }
@@ -460,6 +461,24 @@ export function buildTokens() {
     }
   }
   const componentInputRows = [...componentInputs].sort(([a], [b]) => a.localeCompare(b)).map(([, row]) => row);
+  const componentInputNames = new Set(componentInputRows.map(([name]) => name));
+  const extraHostReadInputs = new Set([
+    ...input.tokens
+      .filter((token) => token.scope === 'theme-input' && typeof token.name === 'string' && token.name.startsWith('--lr-theme-'))
+      .map((token) => token.name),
+    ...cemThemeInputs,
+  ]);
+  for (const rel of ['src/internal/glass-surface.styles.ts', 'src/styles/utilities.css']) {
+    for (const [, name] of read(rel).matchAll(/var\(\s*(--lr-theme-[a-z0-9-]+)/g)) {
+      extraHostReadInputs.add(name);
+    }
+  }
+  const hostReadInputs = [...new Set([
+    ...rows.map((token) => token.themeInput),
+    ...extraHostReadInputs,
+  ])]
+    .filter((name) => typeof name === 'string' && !consumed.has(name) && !componentInputNames.has(name))
+    .sort();
   const body = [
     GENERATED('scripts/fixtures/token-docs.generated.json'),
     '',
@@ -504,7 +523,13 @@ export function buildTokens() {
     '`--lr-radius-button` (it reads the form-control radius a control declares on itself) and the',
     'logical `--lr-safe-area-inline-*` aliases (mirrored under each element\'s own direction) are',
     're-declared on every host, so an ancestor value for them is replaced at the first component.',
-    'Every other shared output inherits. The focus ring (`--lr-focus-ring` and its three parts) is',
+    'The eight form-control outputs (`--lr-form-control-font-size`,',
+    '`--lr-form-control-height-2xs`, `--lr-form-control-height-xs`, `--lr-form-control-height-s`,',
+    '`--lr-form-control-height-m`, `--lr-form-control-height-l`, `--lr-form-control-height-xl`, and',
+    '`--lr-form-control-radius`) are also outside the document token layer (`:root` / `tokens-root.css`):',
+    'form controls resolve them on their own host from the matching `--lr-theme-form-control-*` inputs',
+    '(or an ancestor `--lr-form-control-*` override), alongside per-size `--lr-form-control-height`.',
+    'Every other shared output inherits from the document layer. The focus ring (`--lr-focus-ring` and its three parts) is',
     'part of the document layer: `outline: var(--lr-focus-ring)` works on any application element',
     'once the layer applies.',
     '',
