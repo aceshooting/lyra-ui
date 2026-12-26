@@ -14,8 +14,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 export type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 import { styles } from './agent-trace.styles.js';
-import type { LyraSpan } from '../trace-tree/span.js';
-import { projectLyraSpans } from '../trace-tree/span-projection.js';
+import { projectLyraSpans, type LyraSpan } from '../../../internal/trace-span.js';
 import type { LyraTraceTree, TraceTreeSource } from '../trace-tree/trace-tree.class.js';
 export type { TraceTreeSource } from '../trace-tree/trace-tree.class.js';
 import type { LyraGraphLegendVisibilityDetail } from '../../retrieval/graph-legend/graph-legend.class.js';
@@ -28,7 +27,7 @@ import { LYRA_DEFAULT_handoffFromToAgent, LYRA_DEFAULT_handoffLabel, LYRA_DEFAUL
 
 
 const AGENT_TRACE_FRAME = literalSetConverter<LyraFrame>(LYRA_FRAME_VALUES, 'plain');
-export type { LyraSpan } from '../trace-tree/span.js';
+export type { LyraSpan } from '../../../internal/trace-span.js';
 
 const EMPTY_SPANS: readonly LyraSpan[] = Object.freeze([]);
 const EMPTY_KINDS: readonly LyraSpan['kind'][] = Object.freeze([]);

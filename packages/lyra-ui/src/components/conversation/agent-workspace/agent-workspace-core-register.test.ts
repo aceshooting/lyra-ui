@@ -41,3 +41,20 @@ it('forwards fenceRenderers to lr-markdown-core and bubbles lr-render-error', as
   await waitUntil(() => errors.includes(boom));
   expect(errors).to.include(boom);
 });
+
+it('forwards per-instance .strings overrides onto lr-markdown-core', async () => {
+  const el = await fixture<LyraAgentWorkspace>(html`<lr-agent-workspace
+    .strings=${{ markdownTableRegion: 'Custom table region' }}
+    .messages=${[{ id: 'tbl', role: 'assistant', text: '| A | B |\n| - | - |\n| 1 | 2 |' }]}
+  ></lr-agent-workspace>`);
+  await el.updateComplete;
+  const body = el.shadowRoot!.querySelector('lr-markdown-core')!;
+  expect(body.strings).to.deep.equal({ markdownTableRegion: 'Custom table region' });
+  await waitUntil(() => body.shadowRoot?.querySelector('[part="table-wrapper"]')?.getAttribute('aria-label') === 'Custom table region');
+  expect(body.shadowRoot!.querySelector('[part="table-wrapper"]')!.getAttribute('aria-label')).to.equal('Custom table region');
+
+  el.strings = { markdownTableRegion: 'Updated table region' };
+  await el.updateComplete;
+  await waitUntil(() => body.shadowRoot?.querySelector('[part="table-wrapper"]')?.getAttribute('aria-label') === 'Updated table region');
+  expect(body.shadowRoot!.querySelector('[part="table-wrapper"]')!.getAttribute('aria-label')).to.equal('Updated table region');
+});

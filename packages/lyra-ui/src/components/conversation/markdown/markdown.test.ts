@@ -8,9 +8,8 @@ import { assertMarkdownTemplateWhitespace } from '../../../../test/contracts/mar
 import { supportsCustomHighlights } from '../../../internal/text-highlights.js';
 import { scopeFromElement } from '../../../internal/text-quote.js';
 import { createTextQuoteIndex } from '../../../internal/text-quote-index.js';
+import { applyMarkdownFragmentAnchor, applyMarkdownTextQuoteAnchor } from './markdown-quote-runtime.js';
 import {
-  applyMarkdownFragmentAnchor,
-  applyMarkdownTextQuoteAnchor,
   internalLinkHrefFrom,
   MarkdownOwnedAnimationFrameController,
   type PendingHighlight,

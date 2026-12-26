@@ -1,4 +1,5 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { resetMouse } from '../../../../test/wtr-mouse.js';
 import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -236,5 +237,91 @@ describe('<lr-bottom-nav>', () => {
     } finally {
       iframe.remove();
     }
+  });
+
+  it('supports sequential Tab and Shift+Tab keyboard traversal, disabled skips, and Enter/Space activation', async () => {
+    const activated: string[] = [];
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div>
+        <button type="button" id="before">Before</button>
+        <lr-bottom-nav inline>
+          <lr-app-rail-item id="nav-home" href="#home" current @click=${(e: Event) => { e.preventDefault(); activated.push('home'); }}><span slot="start">H</span>Home</lr-app-rail-item>
+          <lr-app-rail-item id="nav-disabled" disabled><span slot="start">D</span>Disabled</lr-app-rail-item>
+          <lr-app-rail-item id="nav-action" @click=${() => activated.push('action')}><span slot="start">A</span>Action</lr-app-rail-item>
+          <lr-app-rail-item id="nav-more" @click=${() => activated.push('more')}><span slot="start">M</span>More</lr-app-rail-item>
+        </lr-bottom-nav>
+        <button type="button" id="after">After</button>
+      </div>
+    `);
+    const nav = wrap.querySelector<LyraBottomNav>('lr-bottom-nav')!;
+    await settled(nav);
+    const before = wrap.querySelector<HTMLButtonElement>('#before')!;
+    const after = wrap.querySelector<HTMLButtonElement>('#after')!;
+    const home = wrap.querySelector<LyraAppRailItem>('#nav-home')!;
+    const action = wrap.querySelector<LyraAppRailItem>('#nav-action')!;
+    const more = wrap.querySelector<LyraAppRailItem>('#nav-more')!;
+
+    await focusByKeyboard(before);
+    await sendKeys({ press: 'Tab' });
+    expect(document.activeElement === home).to.equal(true);
+    await sendKeys({ press: 'Enter' });
+    expect(activated).to.deep.equal(['home']);
+
+    // Disabled item is skipped cleanly during Tab traversal.
+    await sendKeys({ press: 'Tab' });
+    expect(document.activeElement === action).to.equal(true);
+    await sendKeys({ press: ' ' });
+    expect(activated).to.deep.equal(['home', 'action']);
+
+    await sendKeys({ press: 'Tab' });
+    expect(document.activeElement === more).to.equal(true);
+    await sendKeys({ press: 'Enter' });
+    expect(activated).to.deep.equal(['home', 'action', 'more']);
+
+    // Tab exits to #after, and Shift+Tab traverses backwards skipping the disabled item.
+    await sendKeys({ press: 'Tab' });
+    expect(document.activeElement === after).to.equal(true);
+    await sendKeys({ press: 'Shift+Tab' });
+    expect(document.activeElement === more).to.equal(true);
+    await sendKeys({ press: 'Shift+Tab' });
+    expect(document.activeElement === action).to.equal(true);
+    await sendKeys({ press: 'Shift+Tab' });
+    expect(document.activeElement === home).to.equal(true);
+  });
+
+  it('orders items right-to-left without overflow and preserves keyboard traversal and a11y under dir="rtl"', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div dir="rtl" style="inline-size: 320px;">
+        <lr-bottom-nav inline>
+          <lr-app-rail-item id="rtl-home" href="#home" current><span slot="start">H</span>الرئيسية</lr-app-rail-item>
+          <lr-app-rail-item id="rtl-search" href="#search"><span slot="start">S</span>بحث</lr-app-rail-item>
+          <lr-app-rail-item id="rtl-inbox" href="#inbox"><span slot="start">I</span>الوارد<span slot="meta">5</span></lr-app-rail-item>
+          <lr-app-rail-item id="rtl-more"><span slot="start">M</span>المزيد</lr-app-rail-item>
+        </lr-bottom-nav>
+      </div>
+    `);
+    const nav = wrap.querySelector<LyraBottomNav>('lr-bottom-nav')!;
+    await settled(nav);
+
+    expect(nav.scrollWidth).to.be.at.most(320);
+    const items = itemsOf(nav);
+    const rects = items.map((item) => part(item, 'base').getBoundingClientRect());
+    for (let index = 0; index < rects.length; index++) {
+      expect(rects[index]!.width).to.be.closeTo(80, 0.5);
+      expect(rects[index]!.height).to.be.at.least(44);
+      if (index > 0) {
+        expect(rects[index - 1]!.left).to.be.greaterThan(rects[index]!.left);
+      }
+    }
+
+    await focusByKeyboard(part(items[0]!, 'base'));
+    expect(document.activeElement === items[0]).to.equal(true);
+    await sendKeys({ press: 'Tab' });
+    expect(document.activeElement === items[1]).to.equal(true);
+    await sendKeys({ press: 'Tab' });
+    expect(document.activeElement === items[2]).to.equal(true);
+    await sendKeys({ press: 'Tab' });
+    expect(document.activeElement === items[3]).to.equal(true);
+    await expect(nav).to.be.accessible();
   });
 });

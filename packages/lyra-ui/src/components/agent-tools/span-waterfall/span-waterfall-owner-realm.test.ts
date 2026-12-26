@@ -89,3 +89,47 @@ it('stays usable while adopted into a document without a window', async () => {
     el.remove();
   }
 });
+
+it('handles clicks, keyboard navigation, and shadow-ancestor scrolling inside a same-origin iframe', async () => {
+  const iframe = await fixture<HTMLIFrameElement>(html`<iframe style="inline-size: 600px; block-size: 360px"></iframe>`);
+  const frameDoc = iframe.contentDocument!;
+  const scroller = frameDoc.createElement('div');
+  scroller.style.blockSize = '240px';
+  scroller.style.overflow = 'auto';
+  const shadowHost = frameDoc.createElement('div');
+  const shadow = shadowHost.attachShadow({ mode: 'open' });
+  scroller.append(shadowHost);
+  frameDoc.body.append(scroller);
+
+  const el = document.createElement('lr-span-waterfall') as LyraSpanWaterfall;
+  el.maxNodes = 5_000;
+  el.spans = spans(400);
+  shadow.append(el);
+  await nextFrame();
+  await el.updateComplete;
+
+  const selected: string[] = [];
+  el.addEventListener('lr-span-select', (event: Event) => {
+    selected.push((event as CustomEvent<{ spanId: string }>).detail.spanId);
+  });
+
+  const firstBar = bar(el, 's0')!;
+  expect(scroller instanceof HTMLElement).to.equal(false);
+  expect(el.ownerDocument === frameDoc).to.equal(true);
+  firstBar.click();
+  await el.updateComplete;
+  expect(selected).to.deep.equal(['s0']);
+
+  firstBar.focus();
+  press(firstBar, 'ArrowDown');
+  await el.updateComplete;
+  expect((el.shadowRoot!.activeElement as HTMLElement | null)?.dataset['id']).to.equal('s1');
+
+  scroller.scrollTop = scroller.scrollHeight;
+  scroller.dispatchEvent(new iframe.contentWindow!.Event('scroll'));
+  await waitUntil(() => {
+    scroller.scrollTop = scroller.scrollHeight;
+    return bar(el, 's399') !== null;
+  }, 'iframe shadow-ancestor scroll did not reach last row', { timeout: 5000 });
+  expect(bar(el, 's399') !== null).to.equal(true);
+});

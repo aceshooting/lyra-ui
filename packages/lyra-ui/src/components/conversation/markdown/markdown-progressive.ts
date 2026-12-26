@@ -1,7 +1,10 @@
-import { markdownFenceClosePattern, parseMarkdownFenceOpener } from './markdown-fence.js';
+import {
+  markdownFenceClosePattern,
+  parseMarkdownFenceOpener,
+  type MarkdownCodeBlockRecord,
+} from './markdown-fence.js';
 import { Slugger } from '../../../internal/slugger.js';
 import { extendsText, ownText } from '../../../internal/text-prefix.js';
-import type { MarkdownCodeBlockRecord } from './markdown-code-header.js';
 import type { MarkdownParserCapabilities, MarkdownLexicalState, MarkdownDefinition, MarkdownLexToken, MarkdownHeadingItem, PendingHighlight } from './markdown-shared.js';
 
 const MARKDOWN_PROGRESSIVE_GROUP_TARGET = 2048;
@@ -205,6 +208,31 @@ function cloneDefinitions(source: Definitions): Definitions {
   return copy;
 }
 
+function definitionsEqual(left: Definitions, right: Definitions): boolean {
+  if (left === right) return true;
+  const leftKeys = Object.keys(left);
+  const rightKeys = Object.keys(right);
+  if (leftKeys.length !== rightKeys.length) return false;
+  for (let index = 0; index < leftKeys.length; index++) {
+    const key = leftKeys[index]!;
+    if (!Object.hasOwn(right, key)) return false;
+    const a = left[key]!;
+    const b = right[key]!;
+    if (a.href !== b.href || (a.title ?? null) !== (b.title ?? null)) return false;
+  }
+  return true;
+}
+
+function headingsEqual(left: readonly MarkdownHeadingItem[], right: readonly MarkdownHeadingItem[]): boolean {
+  if (left.length !== right.length) return false;
+  for (let index = 0; index < left.length; index++) {
+    const a = left[index]!;
+    const b = right[index]!;
+    if (a.id !== b.id || a.label !== b.label || a.level !== b.level) return false;
+  }
+  return true;
+}
+
 /** A conservative HTML tokenizer used before sanitizing independently-rendered groups. */
 export function markdownHtmlBalanced(html: string): boolean {
   const stack: string[] = [];
@@ -314,6 +342,8 @@ export class MarkdownProgressiveSession {
   private frozen = false;
   private eof = false;
   private recomputeFrom?: number;
+  private propagatingSlug = false;
+  private propagatingState = false;
   private slugger = new Slugger();
   private sluggerDirty = false;
   private readonly invalidated = new Set<number>();
@@ -360,18 +390,56 @@ export class MarkdownProgressiveSession {
   get headings(): MarkdownHeadingItem[] { this.project(); return this.projectedHeadings; }
   get pending(): boolean { return !this.frozen && (!this.waitForInput && this.planIndex < this.plan.length || this.recomputeFrom !== undefined || this.highlightQueue.size > 0); }
 
+  private ensureSlugger(upTo = this.blocks.length): void {
+    this.slugger = new Slugger();
+    const end = Math.min(upTo, this.blocks.length);
+    for (let index = 0; index < end; index++) {
+      for (const heading of this.blocks[index]!.headings) this.slugger.slug(heading.label);
+    }
+    this.sluggerDirty = false;
+  }
+
+  private advanceRecompute(index: number): void {
+    if (this.propagatingSlug || this.propagatingState) {
+      this.recomputeFrom = index + 1 < this.blocks.length ? index + 1 : undefined;
+      return;
+    }
+    let nextInvalidated = Infinity;
+    for (const candidate of this.invalidated) {
+      if (candidate > index && candidate < this.blocks.length && candidate < nextInvalidated) {
+        nextInvalidated = candidate;
+      }
+    }
+    if (nextInvalidated === Infinity) {
+      this.recomputeFrom = undefined;
+      if (index + 1 < this.blocks.length) this.sluggerDirty = true;
+      return;
+    }
+    for (let cursor = index + 1; cursor < nextInvalidated; cursor++) {
+      for (const heading of this.blocks[cursor]!.headings) this.slugger.slug(heading.label);
+    }
+    this.recomputeFrom = nextInvalidated;
+  }
+
   update(source: string): void {
     this.restoreSource();
     if (source === this.source) return;
     if (!extendsText(source, this.source)) {
-      const previousDefinitions = JSON.stringify(this.definitions);
+      const previousDefinitions = this.definitions;
       let low = 0, high = Math.min(source.length, this.source.length) + 1;
       while (low + 1 < high) {
         const middle = (low + high) >>> 1;
         if (source.slice(0, middle) === this.source.slice(0, middle)) low = middle; else high = middle;
       }
       const keep = this.blocks.findIndex((block) => block.evidenceEnd > low);
-      if (keep >= 0) { this.blocks.length = keep; this.changed(keep); }
+      if (keep >= 0) {
+        this.blocks.length = keep;
+        this.changed(keep);
+        for (const index of [...this.invalidated]) if (index >= keep) this.invalidated.delete(index);
+        if (this.recomputeFrom !== undefined && this.recomputeFrom >= keep) this.recomputeFrom = undefined;
+      }
+      this.propagatingSlug = false;
+      this.propagatingState = false;
       this.committedEnd = this.blocks.at(-1)?.end ?? 0;
       this.sluggerDirty = true;
       this.normalized = new NormalizedSource(this.options.tabSize);
@@ -389,7 +457,7 @@ export class MarkdownProgressiveSession {
         if (!Object.hasOwn(this.definitions, ownedLabel)) this.definitions[ownedLabel] = ownDefinition(value);
       }
       Object.assign(this.committedDefinitions, this.definitions);
-      if (previousDefinitions !== JSON.stringify(this.definitions)) {
+      if (!definitionsEqual(previousDefinitions, this.definitions)) {
         this.blocks.forEach((block, index) => { if (block.mayReference) this.invalidate(index); });
       }
       this.plan = [];
@@ -404,15 +472,22 @@ export class MarkdownProgressiveSession {
   resume(): void {
     this.restoreSource();
     const eofIndex = this.blocks.findIndex((block) => block.eofOnly);
-    if (eofIndex >= 0) { this.blocks.length = eofIndex; this.changed(eofIndex); }
+    if (eofIndex >= 0) {
+      this.blocks.length = eofIndex;
+      this.changed(eofIndex);
+      for (const index of [...this.invalidated]) if (index >= eofIndex) this.invalidated.delete(index);
+      if (this.recomputeFrom !== undefined && this.recomputeFrom >= eofIndex) this.recomputeFrom = undefined;
+    }
+    this.propagatingSlug = false;
+    this.propagatingState = false;
     this.committedEnd = this.blocks.at(-1)?.end ?? 0;
     if (eofIndex >= 0) {
-      const previousDefinitions = JSON.stringify(this.definitions);
+      const previousDefinitions = this.definitions;
       const lexer = this.lexer();
       lexer.blockTokens(this.normalized.text.slice(0, this.committedEnd), lexer.tokens);
       this.committedDefinitions = cloneDefinitions(lexer.tokens.links);
       this.definitions = cloneDefinitions(this.committedDefinitions);
-      if (previousDefinitions !== JSON.stringify(this.definitions)) {
+      if (!definitionsEqual(previousDefinitions, this.definitions)) {
         this.blocks.forEach((block, index) => { if (block.mayReference) this.invalidate(index); });
       }
     }
@@ -498,7 +573,7 @@ export class MarkdownProgressiveSession {
         return;
       }
     }
-    if (!eof && !justClosed && size > 16_384 && size < this.lastLexSize * 1.25 && size - this.lastLexSize < 16_384 && !hint) return;
+    if (!eof && !justClosed && size > 2_048 && size < this.lastLexSize * 1.25 && size - this.lastLexSize < 16_384 && !hint) return;
     this.lastCompleteEnd = completeEnd;
     this.lastDecisive = isDecisive;
     this.lastLexEnd = end;
@@ -549,19 +624,25 @@ export class MarkdownProgressiveSession {
     if (eof && groupStart < source.length) plan.push({ start: groupStart, end: source.length, evidenceEnd: source.length, eofOnly: true });
     // Definitions in the unsettled suffix are provisional: a title may begin on its next line.
     // Only a definition inside a committed group wins permanently over later duplicates.
-    const nextLinks = cloneDefinitions(this.committedDefinitions);
     let links = tokens.links;
     if (definitionBoundary !== undefined && !eof) {
       const prefixLexer = this.lexer();
       prefixLexer.blockTokens(tail.slice(0, definitionBoundary), prefixLexer.tokens);
       links = prefixLexer.tokens.links;
     }
-    for (const [label, value] of Object.entries(links)) {
-      const ownedLabel = ownText(label);
-      if (!Object.hasOwn(nextLinks, ownedLabel)) nextLinks[ownedLabel] = ownDefinition(value);
+    const linkEntries = Object.entries(links);
+    let nextLinks: Definitions;
+    if (linkEntries.length === 0) {
+      nextLinks = this.committedDefinitions;
+    } else {
+      nextLinks = cloneDefinitions(this.committedDefinitions);
+      for (const [label, value] of linkEntries) {
+        const ownedLabel = ownText(label);
+        if (!Object.hasOwn(nextLinks, ownedLabel)) nextLinks[ownedLabel] = ownDefinition(value);
+      }
     }
-    if (JSON.stringify(nextLinks) !== JSON.stringify(this.definitions)) {
-      this.definitions = nextLinks;
+    if (!definitionsEqual(nextLinks, this.definitions)) {
+      this.definitions = nextLinks === this.committedDefinitions ? cloneDefinitions(this.committedDefinitions) : nextLinks;
       this.memo.clear();
       this.definitionChanges++;
       if (eof || this.definitionChanges <= MARKDOWN_PROGRESSIVE_REF_RECOMPUTE_MAX) {
@@ -591,38 +672,49 @@ export class MarkdownProgressiveSession {
     try {
       if (this.planIndex >= this.plan.length) this.preparePlan(eof);
       if (this.sluggerDirty) {
-        this.slugger = new Slugger();
         // An edit can truncate the committed groups after a recompute was queued behind them.
-        const end = Math.min(this.recomputeFrom ?? this.blocks.length, this.blocks.length);
-        for (let index = 0; index < end; index++) {
-          for (const heading of this.blocks[index]!.headings) this.slugger.slug(heading.label);
-        }
-        this.sluggerDirty = false;
+        this.ensureSlugger(Math.min(this.recomputeFrom ?? this.blocks.length, this.blocks.length));
       }
       while (this.recomputeFrom !== undefined && rendered < limit) {
         const index = this.recomputeFrom;
-        this.recomputeFrom = index + 1 < this.blocks.length ? index + 1 : undefined;
         const old = this.blocks[index];
-        if (!old) continue;
+        if (!old) {
+          this.recomputeFrom = undefined;
+          break;
+        }
         const previous = this.blocks[index - 1];
         const state = previous?.state ?? { inLink: false, inRawBlock: false };
         const slugger = this.slugger;
         let changedSlug = false;
-        const replay = slugger.clone();
-        for (const heading of old.headings) if (replay.slug(heading.label) !== heading.id) changedSlug = true;
+        let replay: Slugger | undefined;
+        if (old.headings.length > 0) {
+          replay = slugger.clone();
+          for (const heading of old.headings) if (replay.slug(heading.label) !== heading.id) changedSlug = true;
+        }
         const changedState = old.seedState.inLink !== state.inLink || old.seedState.inRawBlock !== state.inRawBlock;
         if (!this.invalidated.delete(index) && !changedSlug && !changedState) {
-          this.slugger = replay;
+          if (replay) this.slugger = replay;
+          this.advanceRecompute(index);
           continue;
         }
         const prefix = this.recordOffset(index);
         const result = this.options.render(ownText(this.normalized.text.slice(old.start, old.end)), this.rawSlice(old.start, old.end), this.definitions, state, slugger, prefix);
         const { rawHtml: _rawHtml, pendingKeys, ...retained } = result;
         this.blocks[index] = { ...old, ...retained, pendingKeys: pendingKeys.map(({ key }) => ({ key })), seedState: { ...state } };
+        if (!headingsEqual(old.headings, retained.headings)) this.propagatingSlug = true;
+        if (old.state.inLink !== retained.state.inLink || old.state.inRawBlock !== retained.state.inRawBlock) {
+          this.propagatingState = true;
+        }
         this.changed(index);
         rendered++;
         this.stats.groupRenders++;
         this.stats.recomputes++;
+        this.advanceRecompute(index);
+      }
+      if (this.recomputeFrom === undefined) {
+        this.propagatingSlug = false;
+        this.propagatingState = false;
+        if (this.sluggerDirty && this.planIndex < this.plan.length) this.ensureSlugger(this.blocks.length);
       }
       while (this.planIndex < this.plan.length && rendered < limit && this.committedEnd < untilEnd) {
         if (this.blocks.length >= MARKDOWN_PROGRESSIVE_BLOCK_MAX) { this.frozen = true; break; }
@@ -708,6 +800,7 @@ export class MarkdownProgressiveSession {
     if (last?.source === source && last.start === this.committedEnd && last.links === this.definitions) return last.result;
     if (!source.trim()) return { html: '', codeBlocks: [] };
     const state = this.blocks.at(-1)?.state ?? { inLink: false, inRawBlock: false };
+    if (this.sluggerDirty) this.ensureSlugger(this.blocks.length);
     try {
       const ownedSource = ownText(source);
       const result = this.options.render(ownedSource, ownedSource, this.definitions, state, this.slugger.clone(), this.records.length, true);
@@ -720,7 +813,19 @@ export class MarkdownProgressiveSession {
     const tail = this.normalized.text.slice(this.committedEnd);
     if (!tail || this.eof) return null;
     const opening = !this.frozen && parseMarkdownFenceOpener(tail);
-    const closed = this.fenceScan?.start === this.committedEnd ? this.fenceScan.closed : hasFenceClose(tail);
+    let closed = false;
+    if (opening) {
+      if (this.fenceScan?.start === this.committedEnd) {
+        closed = this.fenceScan.closed || (
+          this.normalized.completeEnd > this.fenceScan.end &&
+          markdownFenceClosePattern(opening).test(
+            this.normalized.text.slice(this.fenceScan.end, this.normalized.completeEnd).replace(/[^\n]*$/, ''),
+          )
+        );
+      } else {
+        closed = hasFenceClose(tail);
+      }
+    }
     if (opening && !closed) {
       let text = tail.slice(opening.end);
       if (opening.indent) text = text.replace(new RegExp(`^ {0,${opening.indent}}`, 'gm'), '');

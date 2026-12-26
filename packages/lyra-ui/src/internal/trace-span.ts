@@ -2,14 +2,93 @@ import {
   getOwnDataDescriptor,
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
-} from '../../../internal/data-descriptors.js';
-import { finiteCount, finiteRange } from '../../../internal/numbers.js';
-import {
-  MAX_RENDERED_LYRA_SPANS,
-  normalizeLyraSpanKind,
-  normalizeLyraSpanStatus,
-  type LyraSpan,
-} from './span-shared.js';
+} from './data-descriptors.js';
+import { finiteCount, finiteRange } from './numbers.js';
+import type { LyraToolStatus } from './shared-unions.js';
+
+export type LyraSpanKind = 'agent' | 'llm' | 'tool' | 'retriever' | 'embedding' | 'other';
+
+/** The shared tool lifecycle plus `incomplete` for an interrupted span and neutral `unknown` for
+ *  an explicitly unrecognized provider status. */
+export type LyraSpanStatus = LyraToolStatus | 'incomplete' | 'unknown';
+
+/** Normalizes foreign provider data before it reaches closed span-kind maps. */
+export function normalizeLyraSpanKind(value: unknown): LyraSpanKind {
+  switch (value) {
+    case 'agent':
+    case 'llm':
+    case 'tool':
+    case 'retriever':
+    case 'embedding':
+    case 'other':
+      return value;
+    default:
+      return 'other';
+  }
+}
+
+/** Normalizes foreign provider data before it reaches closed span-status maps. */
+export function normalizeLyraSpanStatus(value: unknown): LyraSpanStatus {
+  switch (value) {
+    case 'pending':
+    case 'running':
+    case 'success':
+    case 'error':
+    case 'denied':
+    case 'incomplete':
+    case 'unknown':
+      return value;
+    default:
+      return value == null ? 'pending' : 'unknown';
+  }
+}
+
+/**
+ * One span in an agent/LLM trace. The same flat `LyraSpan[]` array powers
+ * both `<lr-trace-tree>` (hierarchy projection, via `parentId`) and
+ * `<lr-span-waterfall>` (timeline projection, via `startMs`/`endMs`) — two
+ * views of one trace, never two separate data shapes.
+ */
+export interface LyraSpan {
+  /** Nonblank stable identity. Surrounding whitespace in a nonblank ID is preserved. */
+  id: string;
+  /** A span whose `parentId` is missing or doesn't resolve to another span in the same array renders as a root — never dropped. */
+  parentId?: string;
+  name: string;
+  kind: LyraSpanKind;
+  /** Milliseconds relative to the trace start (not a wall-clock timestamp). */
+  startMs: number;
+  /** Milliseconds relative to the trace start. Absent while the span is still running. */
+  endMs?: number;
+  /** Tool-lifecycle status plus `incomplete`; unrecognized provider values become neutral `unknown`, while absent values become `pending`. */
+  status: LyraSpanStatus;
+  tokensIn?: number;
+  tokensOut?: number;
+  /** Preformatted by the host (e.g. `"$0.0012"`) — rendered verbatim, never parsed or summed. */
+  costText?: string;
+  /** Secondary text rendered under/after the span's name. */
+  detail?: string;
+}
+
+export const MAX_RENDERED_LYRA_SPANS = 500;
+
+export interface LyraSpanProjection {
+  spans: LyraSpan[];
+  byId: Map<string, LyraSpan>;
+  truncated: boolean;
+  /**
+   * The greatest trace-relative end across every span in the source array, measured BEFORE the
+   * `MAX_RENDERED_LYRA_SPANS` cap drops anything — never below `0`. A maximum, not the last
+   * element's end: `normalizeLyraSpans()` preserves input order, so an unsorted `spans` can put
+   * the latest-ending span anywhere in the array.
+   *
+   * A timeline view has to scale to this, not to `spans`'s own extent: the cap keeps the first
+   * spans, so on a trace whose long tail is truncated the surviving extent collapses and every
+   * remaining bar stretches to fill the track. Truncating the ROWS is
+   * a resource bound; rescaling the AXIS underneath them is a misreport.
+   */
+  extentEndMs: number;
+}
 
 /** A source span remains an opaque identity after its admitted data fields have been copied. */
 interface CanonicalLyraSpan {
@@ -19,7 +98,10 @@ interface CanonicalLyraSpan {
 
 const normalizedSpanCache = new WeakMap<readonly unknown[], readonly CanonicalLyraSpan[]>();
 
-function readSafeDescriptorValue(value: object, property: PropertyKey): { readonly unsafe: boolean; readonly value: unknown } {
+function readSafeDescriptorValue(
+  value: object,
+  property: PropertyKey,
+): { readonly unsafe: boolean; readonly value: unknown } {
   const descriptor = getOwnDataDescriptor(value, property);
   if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) return { unsafe: true, value: undefined };
   if (descriptor === MISSING_OWN_DATA_DESCRIPTOR) return { unsafe: false, value: undefined };
@@ -128,14 +210,18 @@ function canonicalLyraSpans(values: readonly unknown[]): readonly CanonicalLyraS
 }
 
 /** Stable component-owned projection; public callers receive independent mutable containers. @internal */
-interface InternalLyraSpanProjection {
+export interface InternalLyraSpanProjection {
   readonly spans: readonly LyraSpan[];
   readonly byId: ReadonlyMap<string, LyraSpan>;
   readonly truncated: boolean;
   readonly extentEndMs: number;
 }
 
-function protectedSpanProjection(spans: LyraSpan[], sourceCount: number, extentEndMs: number): InternalLyraSpanProjection {
+function protectedSpanProjection(
+  spans: LyraSpan[],
+  sourceCount: number,
+  extentEndMs: number,
+): InternalLyraSpanProjection {
   const backing = new Map<string, LyraSpan>();
   for (let index = 0; index < spans.length; index += 1) {
     const span = spans[index]!;
@@ -149,7 +235,10 @@ function protectedSpanProjection(spans: LyraSpan[], sourceCount: number, extentE
     keys: () => backing.keys(),
     values: () => backing.values(),
     [Symbol.iterator]: () => backing[Symbol.iterator](),
-    forEach(callback: (value: LyraSpan, key: string, map: ReadonlyMap<string, LyraSpan>) => void, thisArg?: unknown) {
+    forEach(
+      callback: (value: LyraSpan, key: string, map: ReadonlyMap<string, LyraSpan>) => void,
+      thisArg?: unknown,
+    ) {
       backing.forEach((value, key) => callback.call(thisArg, value, key, byId));
     },
   });
@@ -161,7 +250,7 @@ interface SpanModel {
   byId: Map<string, LyraSpan>;
   extentEndMs: number;
   projections: Map<number, InternalLyraSpanProjection>;
-  reservation?: {active: string | null; limit: number; projection: InternalLyraSpanProjection};
+  reservation?: { active: string | null; limit: number; projection: InternalLyraSpanProjection };
 }
 const spanModels = new WeakMap<readonly CanonicalLyraSpan[], SpanModel>();
 
@@ -189,7 +278,7 @@ export function projectLyraSpans(
       if (end > extentEndMs) extentEndMs = end;
       if (span.startMs > extentEndMs) extentEndMs = span.startMs;
     }
-    model = {spans, byId, extentEndMs, projections: new Map()};
+    model = { spans, byId, extentEndMs, projections: new Map() };
     spanModels.set(canonical, model);
   }
   const count = Math.max(1, Math.min(5000, finiteCount(limit, MAX_RENDERED_LYRA_SPANS)));
@@ -201,7 +290,9 @@ export function projectLyraSpans(
     model.projections.clear();
     model.projections.set(count, base);
   }
-  if (model.reservation?.active === activeSpanId && model.reservation.limit === count) return model.reservation.projection;
+  if (model.reservation?.active === activeSpanId && model.reservation.limit === count) {
+    return model.reservation.projection;
+  }
   const chosenIds = new Set<string>();
   let current = activeSpanId ? model.byId.get(activeSpanId) : undefined;
   let contained = true;
@@ -215,9 +306,20 @@ export function projectLyraSpans(
     if (chosenIds.size >= count) break;
     chosenIds.add(span.id);
   }
-  const spans = model.spans.filter(span => chosenIds.has(span.id));
+  const spans = model.spans.filter((span) => chosenIds.has(span.id));
   const projection = protectedSpanProjection(spans, model.spans.length, model.extentEndMs);
-  model.reservation = {active: activeSpanId, limit: count, projection};
+  model.reservation = { active: activeSpanId, limit: count, projection };
   return projection;
 }
 
+/** Runtime-safe projection with independent mutable result containers. The default is 500 rows;
+ * an optional limit permits 1..5000. A resolved active span and its nearest ancestors reserve
+ * positions before ordinary input-order rows. Invalid records and later duplicate ids are omitted. */
+export function normalizeLyraSpans(
+  values: readonly unknown[],
+  activeSpanId: string | null = null,
+  limit: number = MAX_RENDERED_LYRA_SPANS,
+): LyraSpanProjection {
+  const projection = projectLyraSpans(values, activeSpanId, limit);
+  return { ...projection, spans: [...projection.spans], byId: new Map(projection.byId) };
+}

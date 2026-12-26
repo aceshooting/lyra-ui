@@ -1,7 +1,7 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import '../../lr-toast.js';
 import type { LyraToast, LyraToastOverflowDetail } from '../../lr-toast.js';
-import { getToastRegion } from './toast-region.js';
+import { getToastRegion } from '../../../internal/toast-region.js';
 
 describe('lr-toast remediation', () => {
   it('never lets an overflow flush scheduled before a reconnect consume a later burst', async function () {

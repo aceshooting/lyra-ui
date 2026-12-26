@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
-import { projectLyraSpans } from './span-projection.js';
+import { projectLyraSpans } from '../../../internal/trace-span.js';
 import type { LyraSpan } from './span.js';
 
 const span = (id: string, startMs = 0) => ({ id, name: id, kind: 'tool', status: 'success', startMs });

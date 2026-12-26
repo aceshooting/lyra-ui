@@ -9,13 +9,13 @@ import type {
   LyraToastPlacement,
 } from '../../lr-toast.js';
 import type { LyraToastItem } from '../../lr-toast-item.js';
-import { getToastRegion } from './toast-region.js';
+import { getToastRegion } from '../../../internal/toast-region.js';
 import {
   TOAST_REGION_ENQUEUE,
   TOAST_REGION_EVICT,
   TOAST_REGION_REJECT,
   TOAST_REGION_SET_ACTIVE,
-} from './toast-region-protocol.js';
+} from '../../../internal/toast-region-protocol.js';
 
 afterEach(() => {
   for (const region of document.querySelectorAll('body > lr-toast')) region.remove();
@@ -856,8 +856,8 @@ it('keeps a queued finite toast progress ring aligned with its remaining 1000ms 
 });
 
 it('uses realm-stable protocol keys across independently evaluated module instances', async () => {
-  const independentUrl = new URL('./toast-region-protocol.ts?independent-instance', import.meta.url).href;
-  const independent = await import(independentUrl) as typeof import('./toast-region-protocol.js');
+  const independentUrl = new URL('../../../internal/toast-region-protocol.ts?independent-instance', import.meta.url).href;
+  const independent = await import(independentUrl) as typeof import('../../../internal/toast-region-protocol.js');
 
   expect(independent.TOAST_REGION_ENQUEUE === TOAST_REGION_ENQUEUE).to.equal(true);
   expect(independent.TOAST_REGION_SET_ACTIVE === TOAST_REGION_SET_ACTIVE).to.equal(true);
@@ -1274,4 +1274,32 @@ it('refuses foreign entries and repairs membership for stale or duplicate enqueu
   region[TOAST_REGION_ENQUEUE](item);
   await item.updateComplete;
   expect(region.querySelectorAll('lr-toast-item').length).to.equal(1);
+});
+
+it('aborts toast-item dismissal cleanly when removed inside lr-hide or lr-close-request', async () => {
+  const region = await fixture<LyraToast>(html`<lr-toast></lr-toast>`);
+  const item1 = await region.create('Remove during hide', { duration: 0 });
+  await waitUntil(() => item1.hasAttribute('data-visible'));
+  const events1: string[] = [];
+  for (const name of ['lr-hide', 'lr-close-request', 'lr-close', 'lr-after-hide'] as const) {
+    item1.addEventListener(name, () => events1.push(name));
+  }
+  item1.addEventListener('lr-hide', () => {
+    void item1.hide();
+    item1.remove();
+  }, { once: true });
+  await item1.hide();
+  expect(events1).to.deep.equal(['lr-hide']);
+  expect(item1.hasAttribute('data-hiding')).to.equal(false);
+
+  const item2 = await region.create('Remove during close-request', { duration: 0 });
+  await waitUntil(() => item2.hasAttribute('data-visible'));
+  const events2: string[] = [];
+  for (const name of ['lr-hide', 'lr-close-request', 'lr-close', 'lr-after-hide'] as const) {
+    item2.addEventListener(name, () => events2.push(name));
+  }
+  item2.addEventListener('lr-close-request', () => { item2.remove(); }, { once: true });
+  await item2.hide();
+  expect(events2).to.deep.equal(['lr-hide', 'lr-close-request']);
+  expect(item2.hasAttribute('data-hiding')).to.equal(false);
 });

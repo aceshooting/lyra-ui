@@ -31,7 +31,8 @@ import {
 import { contextualSizes } from '../../../internal/contextual-vocabulary.styles.js';
 import { semanticVariantConverter, type SemanticVariant } from '../../../internal/semantic-variant.js';
 import { variants } from '../../../internal/variants.styles.js';
-import { getToastRegion } from '../toast/toast-region.js';
+import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
+import { getToastRegion } from '../../../internal/toast-region.js';
 import {
   AutoDismissTimerController,
   TOAST_REGION_ENQUEUE,
@@ -41,7 +42,7 @@ import {
   toastRegionControllerFor,
   type NotificationDismissReason,
   type ToastRegionController,
-} from '../toast/toast-region-protocol.js';
+} from '../../../internal/toast-region-protocol.js';
 import { styles } from './alert.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -177,8 +178,10 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
   }
 
   private requestOpenState(normalized: boolean, reason: NotificationDismissReason = 'programmatic'): boolean {
+    if (this.preflight.coalesce(normalized)) return this.openRequest?.target === normalized;
     if (normalized === this._open) return true;
-    if (this.openRequest) return this.openRequest.target === normalized;
+    const wasConnected = this.isConnected;
+    const startDocument = this.ownerDocument;
     const repair = normalized
       ? null
       : captureComposedFocusRepair(this, () => nearestExternalFocusTarget(this));
@@ -197,18 +200,37 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
       // observes and awaits this exact request instead of starting a second veto point.
       this.openRequest = request;
       this.transitionPromise = completion;
-      if (this.emit(normalized ? 'lr-show' : 'lr-hide', null, { cancelable: true }).defaultPrevented ||
-          (!normalized && this.emit('lr-close-request', { reason }, { cancelable: true }).defaultPrevented)) {
-        // A veto that arrived through the reflected attribute would otherwise leave the attribute
-        // disagreeing with the property.
+      this.preflight.begin(normalized);
+      const abort = (): false => {
+        this.preflight.finish();
+        // A veto or superseding write that arrived through the reflected attribute would otherwise
+        // leave the attribute disagreeing with the property.
         this.toggleAttribute('open', this._open);
         if (this.openRequest === request) this.openRequest = undefined;
-        this.cancelTransition(request);
-        // The vetoed request never became the transition; a show() or hide() awaiting afterwards
+        this.cancelTransition(request!);
+        // The aborted request never became the transition; a show() or hide() awaiting afterwards
         // must still wait for the one that is running.
         this.transitionPromise = this.transitionRequest?.completion ?? Promise.resolve();
         return false;
+      };
+      const interrupted = (): boolean =>
+        this.openRequest !== request ||
+        this.preflight.superseded(normalized) ||
+        (wasConnected && (!this.isConnected || this.ownerDocument !== startDocument));
+      if (
+        this.emit(normalized ? 'lr-show' : 'lr-hide', null, { cancelable: true }).defaultPrevented ||
+        interrupted()
+      ) {
+        return abort();
       }
+      if (
+        !normalized &&
+        (this.emit('lr-close-request', { reason }, { cancelable: true }).defaultPrevented ||
+          interrupted())
+      ) {
+        return abort();
+      }
+      this.preflight.finish();
     }
     if (this.transitionRequest) this.cancelTransition(this.transitionRequest);
     const previous = this._open;
@@ -305,6 +327,7 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
   private transitionToken = 0;
   private readonly frameWaiter = new OwnerAnimationFrameWaiter(this);
   private transitionPromise: Promise<void> = Promise.resolve();
+  private readonly preflight = new ModalOpenRequest();
   private openRequest?: AlertTransitionRequest;
   private transitionRequest?: AlertTransitionRequest;
   private readonly autoHide = new AutoDismissTimerController(this, {
@@ -463,14 +486,14 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
     // baseline render exists so it runs the lifecycle instead of being mistaken for silent
     // initial declarative state.
     if (!this.hasUpdated) await this.updateComplete;
-    if (!this.open && !this.requestOpenState(true)) return;
+    if (!this.requestOpenState(true)) return;
     await this.transitionPromise;
   }
 
   /** Hide the alert and resolve after hide motion and `lr-after-hide` complete. */
   async hide(): Promise<void> {
     if (!this.hasUpdated) await this.updateComplete;
-    if (this.open && !this.requestOpenState(false)) return;
+    if (!this.requestOpenState(false)) return;
     await this.transitionPromise;
   }
 

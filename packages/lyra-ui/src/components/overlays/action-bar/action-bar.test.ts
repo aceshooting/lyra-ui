@@ -871,3 +871,70 @@ it('keeps one arrow-key tab stop where mutations cannot be observed', async () =
     expect([archive!.tabIndex, move!.tabIndex]).to.deep.equal([-1, 0]);
   } finally { window.MutationObserver = native; }
 });
+
+it('exposes blur() matching focus(), emits lr-after-show/lr-after-hide, and guards requestClear() against reentrancy, reopen, and disconnect', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <button type="button" id="outside">Outside</button>
+      <lr-action-bar count="3" data-lr-motion="reduce">
+        <button type="button" id="act-one">Archive</button>
+      </lr-action-bar>
+    </div>
+  `);
+  const outside = wrapper.querySelector<HTMLButtonElement>('#outside')!;
+  const el = wrapper.querySelector<LyraActionBar>('lr-action-bar')!;
+  const actOne = wrapper.querySelector<HTMLButtonElement>('#act-one')!;
+  await el.updateComplete;
+
+  // Show lifecycle emits lr-show then lr-after-show.
+  const order: string[] = [];
+  for (const name of ['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide'] as const) {
+    el.addEventListener(name, () => order.push(name));
+  }
+  const afterShow = oneEvent(el, 'lr-after-show');
+  el.open = true;
+  await afterShow;
+  expect(order).to.deep.equal(['lr-show', 'lr-after-show']);
+
+  // focus() enters the toolbar; blur() blurs active slotted or shadow controls without disturbing unrelated focus.
+  el.focus();
+  expect(deepActiveElementIn(document) === actOne).to.equal(true);
+  el.blur();
+  expect(deepActiveElementIn(document) === actOne).to.equal(false);
+
+  const clearButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!;
+  clearButton.focus();
+  expect(deepActiveElementIn(document) === clearButton).to.equal(true);
+  el.blur();
+  expect(deepActiveElementIn(document) === clearButton).to.equal(false);
+
+  outside.focus();
+  el.blur();
+  expect(deepActiveElementIn(document) === outside).to.equal(true);
+
+  // Reentrant clear() inside lr-clear emits once and does not double-clear.
+  let clearEvents = 0;
+  el.addEventListener('lr-clear', () => {
+    clearEvents += 1;
+    el.clear();
+    el.open = true; // explicit reopen inside listener must not be clobbered to false
+  }, { once: true });
+  expect(el.clear()).to.equal(false);
+  expect(clearEvents).to.equal(1);
+  expect(el.open).to.equal(true);
+
+  // Disconnect inside lr-clear aborts cleanly without closing or emitting lr-after-hide.
+  const afterHidePromise = oneEvent(el, 'lr-after-hide');
+  el.open = false;
+  await afterHidePromise;
+  expect(order).to.deep.equal(['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide']);
+
+  el.open = true;
+  await oneEvent(el, 'lr-after-show');
+  let detachedHideCount = 0;
+  el.addEventListener('lr-hide', () => { detachedHideCount += 1; });
+  el.addEventListener('lr-clear', () => { el.remove(); }, { once: true });
+  expect(el.clear()).to.equal(false);
+  expect(el.open).to.equal(true);
+  expect(detachedHideCount).to.equal(0);
+});

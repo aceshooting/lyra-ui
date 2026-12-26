@@ -18,9 +18,14 @@ import { chevronIcon, iconFrame } from '../../../internal/icons.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import { styles } from './trace-tree.styles.js';
-import { normalizeLyraSpanKind, normalizeLyraSpanStatus, type LyraSpan } from './span.js';
-import { projectLyraSpans } from './span-projection.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import {
+  normalizeLyraSpanKind,
+  normalizeLyraSpanStatus,
+  projectLyraSpans,
+  type LyraSpan,
+} from '../../../internal/trace-span.js';
+import { composedParentElement, shadowFocusTarget } from '../../../internal/active-element.js';
+import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import type { LyraHierarchySource, LyraHierarchyQuery, LyraTraceSourceSummary } from '../../../data-sources.js';
 import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
 import { HierarchySourceRuntimeGate, type HierarchySourceRuntime } from '../../../internal/lazy-hierarchy-source.js';
@@ -34,7 +39,7 @@ import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_collapse, LYRA_DEFA
 
 
 const TRACE_TREE_FRAME = literalSetConverter<LyraFrame>(LYRA_FRAME_VALUES, 'plain');
-export type { LyraSpan } from './span.js';
+export type { LyraSpan } from '../../../internal/trace-span.js';
 
 /** Immutable provider preorder with the complete trace timing extent. */
 export type TraceTreeSource = LyraHierarchySource<LyraSpan, LyraHierarchyQuery, LyraTraceSourceSummary>;
@@ -435,6 +440,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   override disconnectedCallback(): void {
     this.renderRoot?.removeEventListener('focus', this.onRenderRootFocus, true);
     this.detachVirtualScroll();
+    this.virtualRowHeightMeasured = false;
     this.sourceVersion++;
     this.sourceReveal = undefined;
     this.sourceAnnouncement = undefined;
@@ -604,6 +610,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.announcements.adopted();
+    this.virtualRowHeightMeasured = false;
     this.sourceVersion++;
     this.sourceReveal = undefined;
     this.sourceAnnouncement = undefined;
@@ -873,7 +880,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   private readonly onRenderRootFocus = (e: Event): void => {
     if (!this.isConnected || this.treeSource !== undefined) return;
     const target = e.target;
-    if (!(target instanceof HTMLElement)) return;
+    if (!isHtmlElement(target)) return;
     if (target.getAttribute('part') === 'row' && target.dataset['id'] !== undefined) {
       this.focusedId = target.dataset['id'];
     }
@@ -881,7 +888,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
 
   private readonly onBaseMouseDown = (e: MouseEvent): void => {
     const target = e.target;
-    if (target instanceof Element && target.closest('[part="toggle"]')) {
+    if (isElementNode(target) && target.closest('[part="toggle"]')) {
       e.preventDefault();
     }
   };
@@ -890,12 +897,12 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     if (
       !this.isConnected ||
       this.treeSource !== undefined ||
-      !(e.currentTarget instanceof Element) ||
+      !isElementNode(e.currentTarget) ||
       !e.currentTarget.isConnected ||
       e.currentTarget !== this.renderRoot.querySelector('[part="base"]')
     ) return;
     const target = e.target;
-    if (!(target instanceof Element)) return;
+    if (!isElementNode(target)) return;
     const toggle = target.closest<HTMLButtonElement>('[part="toggle"]');
     if (toggle) {
       e.stopPropagation();
@@ -913,15 +920,10 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   private resolveVirtualScrollTarget(): HTMLElement | Window | null {
     const ownerWindow = this.ownerDocument.defaultView;
     if (!ownerWindow) return null;
-    const isScrollable = (el: HTMLElement): boolean => {
-      const overflowY = ownerWindow.getComputedStyle(el).overflowY;
-      return overflowY === 'auto' || overflowY === 'scroll';
-    };
-    if (isScrollable(this)) return this;
-    let parent: Element | null = this.parentElement;
-    while (parent instanceof HTMLElement) {
-      if (isScrollable(parent)) return parent;
-      parent = parent.parentElement;
+    for (let node: Element | null = this; node !== null; node = composedParentElement(node)) {
+      if (!isHtmlElement(node)) continue;
+      const overflowY = ownerWindow.getComputedStyle(node).overflowY;
+      if (overflowY === 'auto' || overflowY === 'scroll') return node;
     }
     return ownerWindow;
   }
@@ -936,7 +938,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     if (target === this) {
       scrollTop = this.scrollTop;
       viewportHeight = this.clientHeight || VIRTUAL_DEFAULT_VIEWPORT_HEIGHT;
-    } else if (target instanceof HTMLElement) {
+    } else if (isHtmlElement(target)) {
       const hostRect = this.getBoundingClientRect();
       const targetRect = target.getBoundingClientRect();
       scrollTop = Math.max(0, targetRect.top - hostRect.top);

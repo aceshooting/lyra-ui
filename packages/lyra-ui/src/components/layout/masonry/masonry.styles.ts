@@ -1,12 +1,9 @@
 import { css } from 'lit';
-import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
-    ${inlineSizeContainer}
-    min-inline-size: 0;
-    max-inline-size: 100%;
+    ${blockHost}
   }
 
   /* Before client measurement (including SSR Declarative Shadow DOM), fall back to a responsive
@@ -48,6 +45,23 @@ export const styles = css`
   [part='base'][data-ready] {
     display: block;
     block-size: var(--_lr-masonry-height, auto);
+  }
+
+  /* Keep shrink-to-fit parents from collapsing to 0px once items become position: absolute,
+     while max-inline-size: 100% lets definite, flex, and grid parents shrink freely. */
+  [part='base'][data-ready]::before {
+    content: '';
+    display: block;
+    inline-size: var(
+      --_lr-masonry-intrinsic-inline-size,
+      var(
+        --lr-masonry-min-column-width,
+        var(--_lr-masonry-min-column-width, var(--lr-size-15rem))
+      )
+    );
+    max-inline-size: 100%;
+    block-size: 0;
+    pointer-events: none;
   }
 
   [part='base'] ::slotted(*) {

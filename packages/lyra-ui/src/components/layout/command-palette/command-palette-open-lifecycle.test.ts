@@ -262,3 +262,75 @@ it('opens from a property set before the first update', async () => {
     el.remove();
   }
 });
+
+it('aborts opening when lr-show disconnects the palette or reentrantly closes it', async () => {
+  const host = await fixture<HTMLDivElement>(html`<div></div>`);
+  const disconnected = document.createElement('lr-command-palette') as LyraCommandPalette;
+  disconnected.commands = [{ commandId: 'a', label: 'A' }];
+  host.append(disconnected);
+  await disconnected.updateComplete;
+  let afterShows = 0;
+  disconnected.addEventListener('lr-show', () => { disconnected.remove(); });
+  disconnected.addEventListener('lr-after-show', () => { afterShows += 1; });
+  disconnected.openPalette();
+  await disconnected.updateComplete;
+  expect(disconnected.open).to.equal(false);
+  expect(disconnected.isConnected).to.equal(false);
+  expect(afterShows).to.equal(0);
+
+  const superseded = document.createElement('lr-command-palette') as LyraCommandPalette;
+  superseded.commands = [{ commandId: 'b', label: 'B' }];
+  host.append(superseded);
+  await superseded.updateComplete;
+  let supersededAfterShows = 0;
+  superseded.addEventListener('lr-show', () => { superseded.open = false; });
+  superseded.addEventListener('lr-after-show', () => { supersededAfterShows += 1; });
+  superseded.openPalette();
+  await superseded.updateComplete;
+  expect(superseded.open).to.equal(false);
+  expect(supersededAfterShows).to.equal(0);
+});
+
+it('aborts closing when lr-close-request or lr-hide disconnects or reentrantly reopens the palette', async () => {
+  const host = await fixture<HTMLDivElement>(html`<div></div>`);
+
+  const onCloseReq = document.createElement('lr-command-palette') as LyraCommandPalette;
+  onCloseReq.commands = [{ commandId: 'a', label: 'A' }];
+  host.append(onCloseReq);
+  onCloseReq.openPalette();
+  await onCloseReq.updateComplete;
+  const reqEvents: string[] = [];
+  onCloseReq.addEventListener('lr-close-request', () => { reqEvents.push('close-request'); onCloseReq.remove(); });
+  onCloseReq.addEventListener('lr-hide', () => { reqEvents.push('hide'); });
+  onCloseReq.addEventListener('lr-close', () => { reqEvents.push('close'); });
+  onCloseReq.close('api');
+  await onCloseReq.updateComplete;
+  expect(reqEvents).to.deep.equal(['close-request']);
+
+  const onHideDisconnect = document.createElement('lr-command-palette') as LyraCommandPalette;
+  onHideDisconnect.commands = [{ commandId: 'b', label: 'B' }];
+  host.append(onHideDisconnect);
+  onHideDisconnect.openPalette();
+  await onHideDisconnect.updateComplete;
+  const hideEvents: string[] = [];
+  onHideDisconnect.addEventListener('lr-hide', () => { hideEvents.push('hide'); onHideDisconnect.remove(); });
+  onHideDisconnect.addEventListener('lr-close', () => { hideEvents.push('close'); });
+  onHideDisconnect.addEventListener('lr-after-hide', () => { hideEvents.push('after-hide'); });
+  onHideDisconnect.close('api');
+  await onHideDisconnect.updateComplete;
+  expect(hideEvents).to.deep.equal(['hide']);
+
+  const onHideReopen = document.createElement('lr-command-palette') as LyraCommandPalette;
+  onHideReopen.commands = [{ commandId: 'c', label: 'C' }];
+  host.append(onHideReopen);
+  onHideReopen.openPalette();
+  await onHideReopen.updateComplete;
+  let closes = 0;
+  onHideReopen.addEventListener('lr-hide', () => { onHideReopen.open = true; });
+  onHideReopen.addEventListener('lr-close', () => { closes += 1; });
+  onHideReopen.close('api');
+  await onHideReopen.updateComplete;
+  expect(onHideReopen.open).to.equal(true);
+  expect(closes).to.equal(0);
+  onHideReopen.remove();
+});

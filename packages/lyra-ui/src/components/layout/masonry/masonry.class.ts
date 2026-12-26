@@ -287,6 +287,7 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
       base.removeAttribute('data-ready');
       base.removeAttribute('data-animated');
       base.style.removeProperty('--_lr-masonry-height');
+      base.style.removeProperty('--_lr-masonry-intrinsic-inline-size');
     }
   }
 
@@ -568,6 +569,7 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
       base.removeAttribute('data-ready');
       base.removeAttribute('data-animated');
       base.style.removeProperty('--_lr-masonry-height');
+      base.style.removeProperty('--_lr-masonry-intrinsic-inline-size');
       this.emitLayoutIfChanged(colCount, 0, 0);
       return;
     }
@@ -580,6 +582,8 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
 
     // Phase 2 (Batch Write — width & positioning shell only when changed).
     if (!wasReady) {
+      const intrinsicInlineSize = Math.max(effectiveMinWidth, containerWidth);
+      base.style.setProperty('--_lr-masonry-intrinsic-inline-size', `${intrinsicInlineSize}px`);
       this.ready = true;
       base.setAttribute('data-ready', '');
     }

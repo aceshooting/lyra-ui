@@ -6,6 +6,7 @@ import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
+import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { syncInputLimit } from '../../../internal/input-limit-announcement.js';
@@ -449,7 +450,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   }
   set open(next: boolean) {
     const normalized = Boolean(next);
-    if (normalized === this._open) return;
+    if (!this.openRequest.active && normalized === this._open) return;
     if (!this.hasUpdated) {
       this.commitOpen(normalized);
       return;
@@ -537,7 +538,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   private resultModelRowPitch?: number;
   private resultModelGroupPitch?: number;
   private resultModelCache?: CommandResultModel;
-  private openRequestTarget?: boolean;
+  private readonly openRequest = new ModalOpenRequest();
   private panelPressed = false;
   /** One controller for result and input-limit announcements: both use the polite channel, which
    *  is mounted when the palette opens so it is observed before its first message arrives. */
@@ -829,29 +830,34 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   }
 
   private requestOpen(next: boolean, reason: LyraCommandPaletteCloseReason = 'api'): boolean {
-    if (next === this._open || this.openRequestTarget === next) return false;
-    this.openRequestTarget = next;
-    let prevented: boolean;
-    if (next) {
-      const showPrevented = this.emit('lr-show', null, { cancelable: true }).defaultPrevented;
-      prevented = showPrevented;
-    } else {
-      prevented = this.emit('lr-close-request', { reason }, { cancelable: true }).defaultPrevented;
-    }
-    if (prevented) {
-      this.openRequestTarget = undefined;
+    if (this.openRequest.coalesce(next)) return false;
+    if (next === this._open) return false;
+    const wasConnected = this.isConnected;
+    const startDocument = this.ownerDocument;
+    this.openRequest.begin(next);
+    const abort = (): false => {
+      this.openRequest.finish();
       this.toggleAttribute('open', this._open);
       return false;
-    }
+    };
+    const interrupted = (): boolean =>
+      this.openRequest.superseded(next) ||
+      (wasConnected && (!this.isConnected || this.ownerDocument !== startDocument));
+    const prevented = next
+      ? this.emit('lr-show', null, { cancelable: true }).defaultPrevented
+      : this.emit('lr-close-request', { reason }, { cancelable: true }).defaultPrevented;
+    if (prevented || interrupted()) return abort();
     // The request stays pending through lr-hide and the commit, so a listener that closes (or
     // reopens) the palette from lr-hide cannot start a second, duplicate lifecycle.
-    if (next) this.resetResultPosition();
-    else {
+    if (next) {
+      this.resetResultPosition();
+    } else {
       this.emit('lr-hide', { reason });
+      if (interrupted()) return abort();
       this.query = '';
     }
     this.commitOpen(next);
-    this.openRequestTarget = undefined;
+    this.openRequest.finish();
     if (!next) this.emit('lr-close', { reason });
     return true;
   }

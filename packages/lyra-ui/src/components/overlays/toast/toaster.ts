@@ -1,6 +1,6 @@
-import type { LyraToastOptions } from './toast.class.js';
+import type { LyraToast, LyraToastOptions } from './toast.class.js';
 import type { LyraToastItem } from './toast-item.class.js';
-import { getToastRegion } from './toast-region.js';
+import { getToastRegion } from '../../../internal/toast-region.js';
 import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import { defineElement, tag } from '../../../internal/prefix.js';
 
@@ -50,7 +50,7 @@ export function toast(input: LyraToastOptions | string): ToastHandle {
     if (!registry?.get(tag('toast')) || !registry.get(tag('toast-item'))) {
       throw new TypeError('Toast elements are not registered in the requested owner document.');
     }
-    return getToastRegion(opts.placement, ownerDocument).create(normalized);
+    return getToastRegion<LyraToast>(opts.placement, ownerDocument).create(normalized);
   });
   // Contains a fire-and-forget failure; awaiting `item` still rejects.
   item.catch(() => undefined);

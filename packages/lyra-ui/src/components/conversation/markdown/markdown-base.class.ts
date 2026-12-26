@@ -1,5 +1,5 @@
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
-import type { PropertyValues, TemplateResult } from 'lit';
+import type { PropertyDeclaration, PropertyValues, TemplateResult } from 'lit';
 import { resolveIsDarkTheme } from '../../../internal/shiki/dark-theme.js';
 import { normalizeShikiLanguage } from '../code-block/shiki-types.js';
 import { property, state } from 'lit/decorators.js';
@@ -8,28 +8,31 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { parseLinkSchemes } from '../../../internal/safe-url.js';
 import {
-  DocumentAnchorTarget,
+  DocumentAnchorTargetBase,
   type LyraAnchorTargetEventMap,
-} from '../../../internal/anchor-target.js';
-import { buildQuoteAnchor, scopeFromElement, IncrementalTextQuoteScope, TEXT_QUOTE_LIMITS, type TextQuoteScope } from '../../../internal/text-quote.js';
+} from '../../../internal/anchor-target-base.js';
+import { observeTextSelection } from '../../../internal/text-selection-observer.js';
+import type { IncrementalTextQuoteScope, TextQuoteScope } from '../../../internal/text-quote.js';
 import type { TextQuoteIndex } from '../../../internal/text-quote-index.js';
-
-import {
-  acquireHighlightHandle,
-  paintResolvedHighlights,
-  type ResolvedHighlightRange,
-  supportsCustomHighlights,
-  type HighlightHandle,
+import type {
+  ResolvedHighlightRange,
+  HighlightHandle,
 } from '../../../internal/text-highlights.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import type { Slugger } from '../../../internal/slugger.js';
 import type { LyraClipboardWriteSuccess, LyraClipboardWriteFailure } from '../../../internal/clipboard.js';
-import { MARKDOWN_CODE_HEADER_MAX, MarkdownCodeHeaderController, renderMarkdownCodeHeader, sanitizeCodeLanguageLabel, type MarkdownCodeBlockRecord } from './markdown-code-header.js';
+import type { MarkdownCodeHeaderController } from './markdown-code-header.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { MarkdownFallbackCodeScanner } from './markdown-fallback-code.js';
-import { matchMarkdownFenceLine } from './markdown-fence.js';
-import { MarkdownFenceController } from './markdown-fence-controller.js';
+import {
+  MARKDOWN_CODE_HEADER_MAX,
+  markdownFenceLanguages,
+  matchMarkdownFenceLine,
+  sanitizeCodeLanguageLabel,
+  type MarkdownCodeBlockRecord,
+} from './markdown-fence.js';
+import type { MarkdownFenceController } from './markdown-fence-controller.js';
 import type { MarkdownFenceRenderers, MarkdownMathFilter } from '../../../internal/markdown-render-types.js';
 import type {
   LyraAnchor,
@@ -41,18 +44,14 @@ import type {
   MarkdownDeps,
   MarkedModule,
 } from './markdown-loader.js';
-import { MarkdownProgressiveSession, markdownProgressiveEligible, type MarkdownProgressiveStats, type MarkdownTail } from './markdown-progressive.js';
-import { completeStreamingMarkdown } from './markdown-tail-completion.js';
+import type { MarkdownProgressiveSession, MarkdownProgressiveStats, MarkdownTail } from './markdown-progressive.js';
 import type { MarkdownLiveView } from '../../../internal/markdown-live-blocks.js';
 import {
   addFailedHighlightKey,
   applyMarkdownAriaBusy,
-  applyMarkdownFragmentAnchor,
-  applyMarkdownTextQuoteAnchor,
   beginMarkdownDepsLoad,
   clearCachedHighlights,
   getCachedHighlight,
-  hitTestHighlightRanges,
   HIGHLIGHT_CACHE_MAX,
   internalLinkHrefFrom,
   markdownAnchorFromTarget,
@@ -90,11 +89,20 @@ import { LYRA_DEFAULT_codeRegion, LYRA_DEFAULT_codeRegionIndexed, LYRA_DEFAULT_c
 import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_copiedToClipboard, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_markdownTableRegion } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-type TextQuoteIndexModule = typeof import('../../../internal/text-quote-index.js');
-// Search, highlight and text-quote anchor resolution need the occurrence index; selection anchors
-// need only the scope. The index loads once per page, the first time a view resolves a quote.
-let textQuoteIndexModule: TextQuoteIndexModule | undefined;
-let textQuoteIndexLoad: Promise<TextQuoteIndexModule> | undefined;
+type MarkdownProgressiveRuntime = typeof import('./markdown-progressive-runtime.js');
+type MarkdownQuoteRuntime = typeof import('./markdown-quote-runtime.js');
+type MarkdownCodeHeaderModule = typeof import('./markdown-code-header.js');
+type MarkdownFenceControllerModule = typeof import('./markdown-fence-controller.js');
+
+let progressiveRuntime: MarkdownProgressiveRuntime | undefined;
+let progressiveRuntimeLoad: Promise<MarkdownProgressiveRuntime> | undefined;
+let quoteRuntime: MarkdownQuoteRuntime | undefined;
+let quoteRuntimeLoad: Promise<MarkdownQuoteRuntime> | undefined;
+let codeHeaderModule: MarkdownCodeHeaderModule | undefined;
+let codeHeaderModuleLoad: Promise<MarkdownCodeHeaderModule> | undefined;
+let fenceControllerModule: MarkdownFenceControllerModule | undefined;
+let fenceControllerModuleLoad: Promise<MarkdownFenceControllerModule> | undefined;
+
 interface MarkdownTextQuoteEntry {
   readonly root: Element;
   readonly locale: string;
@@ -102,12 +110,37 @@ interface MarkdownTextQuoteEntry {
   index?: TextQuoteIndex;
   mappingDirty: boolean;
 }
-function loadTextQuoteIndex(): Promise<TextQuoteIndexModule> {
-  textQuoteIndexLoad ??= import('../../../internal/text-quote-index.js').then(
-    (module) => (textQuoteIndexModule = module),
-    (error: unknown) => { textQuoteIndexLoad = undefined; throw error; },
+
+function loadProgressiveRuntime(): Promise<MarkdownProgressiveRuntime> {
+  progressiveRuntimeLoad ??= import('./markdown-progressive-runtime.js').then(
+    (module) => (progressiveRuntime = module),
+    (error: unknown) => { progressiveRuntimeLoad = undefined; throw error; },
   );
-  return textQuoteIndexLoad;
+  return progressiveRuntimeLoad;
+}
+
+function loadQuoteRuntime(): Promise<MarkdownQuoteRuntime> {
+  quoteRuntimeLoad ??= import('./markdown-quote-runtime.js').then(
+    (module) => (quoteRuntime = module),
+    (error: unknown) => { quoteRuntimeLoad = undefined; throw error; },
+  );
+  return quoteRuntimeLoad;
+}
+
+function loadCodeHeaderModule(): Promise<MarkdownCodeHeaderModule> {
+  codeHeaderModuleLoad ??= import('./markdown-code-header.js').then(
+    (module) => (codeHeaderModule = module),
+    (error: unknown) => { codeHeaderModuleLoad = undefined; throw error; },
+  );
+  return codeHeaderModuleLoad;
+}
+
+function loadFenceControllerModule(): Promise<MarkdownFenceControllerModule> {
+  fenceControllerModuleLoad ??= import('./markdown-fence-controller.js').then(
+    (module) => (fenceControllerModule = module),
+    (error: unknown) => { fenceControllerModuleLoad = undefined; throw error; },
+  );
+  return fenceControllerModuleLoad;
 }
 
 
@@ -228,7 +261,7 @@ function highlightGrammarKey(languages: object | undefined, key: string): string
  * and render lifecycle. Concrete tags own source and grammar configuration, with the full language
  * table loaded only from the full variant.
  */
-export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
+export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
   LyraMarkdownRuntimeElement
 ) {
   abstract content: string;
@@ -433,7 +466,15 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   private headingTree: MarkdownHeadingItem[] = [];
   private highlightHandle?: HighlightHandle;
   private textQuoteIndexCache?: MarkdownTextQuoteEntry;
-  private textQuoteIndexPending?: Promise<unknown>;
+  private quoteRuntimePending?: Promise<unknown>;
+  private progressiveRuntimePending?: Promise<unknown>;
+  private codeHeaderPending?: Promise<unknown>;
+  private fencesPending?: Promise<unknown>;
+  private fencesLoadFailed = false;
+  private markdownSelectionCleanup?: () => void;
+  private markdownSelectionRoot?: Element;
+  private instanceNonce?: string;
+  private untypedUpdateGeneration = 0;
   private textQuoteLocale?: string;
   private markdownTextScopeBuilds = 0;
   private resolvedHighlightRanges: ResolvedHighlightRange[] = [];
@@ -455,8 +496,8 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   private progressiveRebuild = false;
   private progressiveInputGeneration = 0;
   private rememberedFocus?: { node: HTMLElement; index: number; selector: string };
-  private readonly codeHeader: MarkdownCodeHeaderController;
-  private readonly fences: MarkdownFenceController;
+  private codeHeader?: MarkdownCodeHeaderController;
+  private fences?: MarkdownFenceController;
   private codeBlocks: MarkdownCodeBlockRecord[] = [];
   private renderGeneration = 0;
 
@@ -472,21 +513,69 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   constructor() {
     super();
     new ThemeWatcher(this, () => this.refreshTheme());
-    this.codeHeader = new MarkdownCodeHeaderController(this, {
+  }
+
+  override requestUpdate(name?: PropertyKey, oldValue?: unknown, options?: PropertyDeclaration): void {
+    if (name === undefined) this.untypedUpdateGeneration++;
+    super.requestUpdate(name, oldValue, options);
+  }
+
+  private ensureInstanceNonce(): string {
+    if (!this.instanceNonce) {
+      const values = new Uint32Array(4);
+      if (typeof globalThis.crypto?.getRandomValues === 'function') globalThis.crypto.getRandomValues(values);
+      else for (let i = 0; i < values.length; i++) values[i] = Math.floor(Math.random() * 0x100000000);
+      this.instanceNonce = Array.from(values, (value) => value.toString(16).padStart(8, '0')).join('');
+    }
+    return this.instanceNonce;
+  }
+
+  private createCodeHeaderController(mod: MarkdownCodeHeaderModule): MarkdownCodeHeaderController {
+    const controller = new mod.MarkdownCodeHeaderController(this, {
+      nonce: () => this.ensureInstanceNonce(),
       isEnabled: () => this.codeBlockHeader,
       getChangedRoots: () => this.changedMarkdownRoots(),
       contentVersion: () => this.progressiveSession ? this.progressiveRevision + this.provisionalCodeRevision : this.renderedHtml,
       getContentRoot: () => this.contentRoot(),
-      localize: this.boundLocalize,
+      localize: (key, fallback, values) => this.localize(key as Parameters<LyraElement['localize']>[0], fallback, values),
       formatIndex: (index) => getNumberFormat(this.effectiveLocale).format(index),
-      buildHeader: (frame, language) => renderMarkdownCodeHeader(frame, language),
+      buildHeader: (frame, language) => mod.renderMarkdownCodeHeader(frame, language),
       emit: (name, detail) => {
         if (name === 'lr-copy') this.emit('lr-copy', detail as LyraClipboardWriteSuccess);
         else this.emit('lr-copy-error', detail as LyraClipboardWriteFailure);
       },
+      getLocale: () => this.effectiveLocale,
+      getStrings: () => this.strings,
+      getLocalizationGeneration: () => this.untypedUpdateGeneration,
     });
-    this.fences = new MarkdownFenceController(this, {
-      nonce: () => this.codeHeader.nonce,
+    if (this.progressiveSession) {
+      controller.setBlocks(this.progressiveSession.records);
+      if (this.provisionalCode.length) controller.setProvisional(this.progressiveSession.records.length, this.provisionalCode);
+    } else if (this.codeBlocks.length) {
+      controller.setBlocks(this.codeBlocks);
+    }
+    return controller;
+  }
+
+  private ensureCodeHeader(): void {
+    if (!this.codeBlockHeader || this.codeHeader) return;
+    if (codeHeaderModule) {
+      this.codeHeader = this.createCodeHeaderController(codeHeaderModule);
+      return;
+    }
+    this.codeHeaderPending ??= loadCodeHeaderModule().then((mod) => {
+      this.codeHeaderPending = undefined;
+      if (!this.codeBlockHeader || this.codeHeader) return;
+      this.codeHeader = this.createCodeHeaderController(mod);
+      if (this.isConnected) this.requestUpdate();
+    }, () => {
+      this.codeHeaderPending = undefined;
+    });
+  }
+
+  private createFenceController(mod: MarkdownFenceControllerModule): MarkdownFenceController {
+    const controller = new mod.MarkdownFenceController(this, {
+      nonce: () => this.ensureInstanceNonce(),
       getChangedRoots: () => this.changedMarkdownRoots(),
       contentVersion: () => this.progressiveSession ? this.progressiveRevision : this.renderedHtml,
       getContentRoot: () => this.contentRoot() as HTMLElement | null,
@@ -497,6 +586,56 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       failed: (error) => this.reportRenderError(error),
       hasHeldMarkup: () => Boolean(this.progressiveSession?.hasHeldMarkup),
     });
+    controller.setRenderers(this.fenceRenderers);
+    return controller;
+  }
+
+  private ensureFences(): void {
+    if (!this.fenceLanguages || this.fences || this.fencesLoadFailed) return;
+    if (fenceControllerModule) {
+      this.fences = this.createFenceController(fenceControllerModule);
+      return;
+    }
+    this.fencesPending ??= loadFenceControllerModule().then((mod) => {
+      this.fencesPending = undefined;
+      if (!this.fenceLanguages || this.fences) return;
+      this.fences = this.createFenceController(mod);
+      if (!this.isConnected || !this.deps) return;
+      if (this.streaming && normalizeMarkdownStreamingRender(this.streamingRender) === 'progressive') {
+        this.progressiveRebuild = Boolean(this.progressiveSession);
+        this.scheduleStreamingRender();
+      } else {
+        this.renderMarkdown();
+      }
+    }, () => {
+      this.fencesPending = undefined;
+      this.fencesLoadFailed = true;
+      if (this.isConnected && this.deps) this.renderMarkdown();
+    });
+  }
+
+  private ensureProgressiveRuntime(): MarkdownProgressiveRuntime | undefined {
+    if (progressiveRuntime) return progressiveRuntime;
+    this.progressiveRuntimePending ??= loadProgressiveRuntime().then(() => {
+      this.progressiveRuntimePending = undefined;
+      if (this.isConnected && this.deps && this.streaming && normalizeMarkdownStreamingRender(this.streamingRender) === 'progressive') {
+        this.scheduleStreamingRender();
+      }
+    }, () => {
+      this.progressiveRuntimePending = undefined;
+    });
+    return undefined;
+  }
+
+  private ensureQuoteRuntime(): MarkdownQuoteRuntime | undefined {
+    if (quoteRuntime) return quoteRuntime;
+    this.quoteRuntimePending ??= loadQuoteRuntime().then(() => {
+      this.quoteRuntimePending = undefined;
+      if (this.isConnected && this.highlights.length > 0) this.repaintHighlights();
+    }, () => {
+      this.quoteRuntimePending = undefined;
+    });
+    return undefined;
   }
 
   /** This instance's configurable parser, once the optional parser peer is available. */
@@ -562,6 +701,10 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     }
     const moved = this.teardown.cancel();
     this.syncFenceRenderers();
+    if (this.codeBlockHeader) this.ensureCodeHeader();
+    if (this.streaming && normalizeMarkdownStreamingRender(this.streamingRender) === 'progressive') {
+      this.ensureProgressiveRuntime();
+    }
     beginMarkdownDepsLoad(this, (resolved) => {
       const retained = moved && this.deps === resolved;
       this.deps = resolved;
@@ -609,8 +752,8 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       this.progressiveChangedFrom = 0;
       this.renderedBlocks.length = 0;
       this.inFlightHighlightKeys.clear();
-      this.codeHeader.setBlocks([]);
-      this.fences.reset();
+      this.codeHeader?.setBlocks([]);
+      this.fences?.reset();
       liveMarkdownInstances.delete(this);
       if (liveMarkdownInstances.size === 0) clearCachedHighlights(sharedHighlightCache);
     }
@@ -620,7 +763,10 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     this.teardown.cancel();
     this.releaseHighlightState();
     super.adoptedCallback();
-    this.codeHeader.hostAdopted();
+    if (this.markdownSelectionCleanup && this.markdownSelectionRoot) {
+      this.bindTextSelection(this.markdownSelectionRoot);
+    }
+    this.codeHeader?.hostAdopted();
     this.cancelStreamingRender();
     if (this.isConnected && this.streaming && this.progressiveSession) this.scheduleStreamingRender();
   }
@@ -635,17 +781,54 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     }
   }
 
+  protected override bindTextSelection(contentRoot: Element): void {
+    this.unbindTextSelection();
+    this.markdownSelectionRoot = contentRoot;
+    this.markdownSelectionCleanup = observeTextSelection(
+      this,
+      contentRoot,
+      (range, text, rects) => {
+        if (quoteRuntime) {
+          const anchor = this.computeSelectionAnchor(range, text);
+          this.emit('lr-text-select', { text, anchor, rects });
+          return;
+        }
+        const snapshot = range.cloneRange();
+        void loadQuoteRuntime().then(
+          () => {
+            if (!this.isConnected || this.contentRoot() !== contentRoot) return;
+            const anchor = this.computeSelectionAnchor(snapshot, text);
+            this.emit('lr-text-select', { text, anchor, rects });
+          },
+          () => {
+            if (this.isConnected) this.emit('lr-text-select', { text, anchor: null, rects });
+          },
+        );
+      },
+      () => this.selectionShadowRoots(contentRoot),
+    );
+  }
+
+  protected override unbindTextSelection(): void {
+    this.markdownSelectionCleanup?.();
+    this.markdownSelectionCleanup = undefined;
+    this.markdownSelectionRoot = undefined;
+    super.unbindTextSelection();
+  }
+
   private syncFenceRenderers(): boolean {
-    this.fences.setRenderers(this.fenceRenderers);
-    const next = MarkdownFenceController.languages(this.fenceRenderers);
-    if (next === this.fenceLanguages) return false;
+    const next = markdownFenceLanguages(this.fenceRenderers);
+    const changed = next !== this.fenceLanguages;
     this.fenceLanguages = next;
-    return true;
+    this.fences?.setRenderers(this.fenceRenderers);
+    if (next) this.ensureFences();
+    return changed;
   }
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this.seedFirstRenderState(() => this.refreshTheme());
+    if (this.codeBlockHeader) this.ensureCodeHeader();
     const active = shadowFocusTarget(this) as HTMLElement | null;
     const selector = '[part~="code-block"], [part~="table-wrapper"]';
     if (active?.matches(selector)) {
@@ -674,8 +857,10 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       if (this.progressiveAdopted) { this.progressiveSession?.resume(); this.progressiveAdopted = false; }
       this.progressiveSession?.update(this.content ?? '');
       if (this.progressiveSession) this.syncProgressiveMarkdown();
-      if (progressive) this.scheduleStreamingRender();
-      else {
+      if (progressive) {
+        this.ensureProgressiveRuntime();
+        this.scheduleStreamingRender();
+      } else {
         this.cancelStreamingRender();
         this.renderMarkdown();
       }
@@ -722,14 +907,30 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
 
   protected override async getUpdateComplete(): Promise<boolean> {
     await super.getUpdateComplete();
-    await this.textQuoteIndexPending;
     const generation = this.progressiveInputGeneration;
     const remaining = (this.content?.length ?? 0) - (this.progressiveSession?.end ?? 0);
     const cap = Math.ceil(Math.max(0, remaining) / 65_536) + 2 + Math.min(PREVIEW_WAIT_MAX, Math.floor(remaining / PREVIEW_UNITS_PER_FRAME));
-    for (let frames = 0; frames < cap && this.streamingRenderRaf !== undefined; frames++) {
-      await this.streamingRenderFrames.settled;
-      await super.getUpdateComplete();
-      if (generation !== this.progressiveInputGeneration) break;
+    let frames = 0;
+    for (let round = 0; round < cap + 6; round++) {
+      const pending = [
+        this.progressiveRuntimePending,
+        this.quoteRuntimePending,
+        this.codeHeaderPending,
+        this.fencesPending,
+      ].filter((item): item is Promise<unknown> => item !== undefined);
+      if (pending.length > 0) {
+        await Promise.allSettled(pending);
+        await super.getUpdateComplete();
+        continue;
+      }
+      if (frames < cap && this.streamingRenderRaf !== undefined) {
+        frames++;
+        await this.streamingRenderFrames.settled;
+        await super.getUpdateComplete();
+        if (generation !== this.progressiveInputGeneration) break;
+        continue;
+      }
+      break;
     }
     return super.getUpdateComplete();
   }
@@ -854,12 +1055,16 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       this.renderedHtml = null;
       this.resetProgressiveMarkdown();
       this.headingTree = [];
-      this.codeHeader.setBlocks([]);
+      this.codeHeader?.setBlocks([]);
       if (!this.withoutSyntaxHighlighting && this.isConnected) this.warmStreamingFenceLanguages();
       return;
     }
     const deps = this.deps;
     if (!deps) return;
+    if (this.fenceLanguages && !this.fences && !this.fencesLoadFailed) {
+      this.ensureFences();
+      if (!this.fences) return;
+    }
     const mode = normalizeMarkdownHtmlMode(this.htmlMode);
     const session = this.progressiveSession;
     this.usedHighlights = new Map();
@@ -894,7 +1099,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     if (outcome.status === 'fallback') {
       this.renderedHtml = null;
       this.resetProgressiveMarkdown();
-      this.codeHeader.setBlocks([]);
+      this.codeHeader?.setBlocks([]);
       this.reportRenderError(outcome.error);
       return;
     }
@@ -905,7 +1110,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     else this.resetProgressiveMarkdown();
     this.renderedHtml = outcome.html;
     this.completedHighlights = new Map();
-    this.codeHeader.setBlocks(this.codeBlocks);
+    this.codeHeader?.setBlocks(this.codeBlocks);
     if (adopt) session.suspend();
     if (outcome.mathFailed) this.reportMathFailure();
     this.requestHighlights(outcome.pendingKeys);
@@ -944,7 +1149,10 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     this.clearTail();
   }
 
-  private createProgressiveSession(previous?: MarkdownProgressiveSession): MarkdownProgressiveSession | undefined {
+  private createProgressiveSession(
+    runtime: MarkdownProgressiveRuntime,
+    previous?: MarkdownProgressiveSession,
+  ): MarkdownProgressiveSession | undefined {
     const deps = this.deps;
     const mode = normalizeMarkdownHtmlMode(this.htmlMode);
     if (!deps?.marked || mode === 'sanitize' && !deps.DOMPurify) return undefined;
@@ -956,7 +1164,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     const claimFence = baseOptions.claimFence;
     if (claimFence) baseOptions.claimFence = (...fence) => this.previewing ? undefined : claimFence(...fence);
     const context = createMarkdownRenderContext(baseOptions);
-    if (!markdownProgressiveEligible(context.instance, !this.withoutGfm)) {
+    if (!runtime.markdownProgressiveEligible(context.instance, !this.withoutGfm)) {
       devWarnOnce('lyra-markdown-progressive-unavailable', '<lr-markdown>: this parser configuration uses plain streaming.');
       return undefined;
     }
@@ -965,7 +1173,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     const policy = markdownSanitizerPolicy({ htmlMode: mode, math: this.math });
     // The block a preview settles into often renders to the very markup sanitized for that preview.
     let clean: { html: string; hasRawHtml: boolean; result: string } | undefined;
-    const session = new MarkdownProgressiveSession({
+    const session = new runtime.MarkdownProgressiveSession({
       parser: context.instance, gfm: !this.withoutGfm, tabSize: finiteInteger(this.tabSize, 4, 1, 32),
       render: (source, rawSource, links, state, slugger, prefix, preview = false) => {
         this.previewing = preview;
@@ -995,10 +1203,16 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   }
 
   private renderProgressiveMarkdown(): void {
+    const runtime = this.ensureProgressiveRuntime();
+    if (!runtime) return;
+    if (this.fenceLanguages && !this.fences && !this.fencesLoadFailed) {
+      this.ensureFences();
+      if (!this.fences) return;
+    }
     this.usedHighlights = new Map();
     const previous = this.progressiveSession;
     if (!previous || this.progressiveRebuild) {
-      this.progressiveSession = this.createProgressiveSession(previous);
+      this.progressiveSession = this.createProgressiveSession(runtime, previous);
       this.progressiveRebuild = false;
       this.preview = undefined;
     }
@@ -1008,7 +1222,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       this.renderedBlocks = [];
       this.clearTail();
       this.headingTree = [];
-      this.codeHeader.setBlocks([]);
+      this.codeHeader?.setBlocks([]);
       return;
     }
     session.update(this.content ?? '');
@@ -1034,8 +1248,8 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       this.renderedBlocks.length = session.blocks.length;
       this.progressiveRevision++;
       this.headingTree = session.headings;
-      this.codeHeader.setBlocks(session.records, session.recordOffset(start));
-      if (this.provisionalCode.length) this.codeHeader.setProvisional(session.records.length, this.provisionalCode);
+      this.codeHeader?.setBlocks(session.records, session.recordOffset(start));
+      if (this.provisionalCode.length) this.codeHeader?.setProvisional(session.records.length, this.provisionalCode);
     }
     this.syncTail(session, session.tail, inFrame);
   }
@@ -1049,7 +1263,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
 
   private setProvisional(next: MarkdownLiveView['provisional'], code: readonly MarkdownCodeBlockRecord[], follow = false): void {
     const settled = this.progressiveSession?.records.length ?? 0;
-    if (code.length || this.provisionalCode.length) this.codeHeader.setProvisional(settled, code);
+    if (code.length || this.provisionalCode.length) this.codeHeader?.setProvisional(settled, code);
     if (!follow && (code.length || this.provisionalCode.length)) this.provisionalCodeRevision++;
     this.provisionalCode = code;
     if (next === this.liveView.provisional) return;
@@ -1068,7 +1282,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       const source = text.replace(/\n$/, '');
       const index = session.records.length;
       const framed = this.codeBlockHeader && source.length > 0 && index < MARKDOWN_CODE_HEADER_MAX;
-      const frame = framed ? `${this.codeHeader.nonce}:${index}` : undefined;
+      const frame = framed ? `${this.ensureInstanceNonce()}:${index}` : undefined;
       const previous = shown && 'fence' in shown ? shown.fence : undefined;
       const follow = previous !== undefined && previous.frame === frame && previous.language === language;
       if (follow && previous.text === text && this.provisionalCode.length === (framed ? 1 : 0)) return;
@@ -1096,7 +1310,10 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       }
     }
     this.previewWaiting = false;
-    const result = session.preview((source) => completeStreamingMarkdown(source, { gfm: !this.withoutGfm, math: this.math }));
+    const runtime = progressiveRuntime;
+    const result = runtime
+      ? session.preview((source) => runtime.completeStreamingMarkdown(source, { gfm: !this.withoutGfm, math: this.math }))
+      : undefined;
     if (!result) {
       this.clearTail();
       this.streamingTail = tail.text;
@@ -1244,16 +1461,17 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
 
   private parseMarkdown(marked: MarkedModule, pendingKeys: PendingHighlight[], headingTreeOut: MarkdownHeadingItem[]): { html: string; hadMathFallback: boolean } {
     const source = this.content ?? '';
-    this.fences.beginDocument();
+    this.fences?.beginDocument();
     const parsed = parseMarkdownDocument(this.markdownParseOptions(marked,
       normalizeMarkdownLeadingTabs(source, finiteInteger(this.tabSize, 4, 1, 32)), pendingKeys, headingTreeOut, undefined, this.codeBlocks, source));
-    this.fences.endDocument();
+    this.fences?.endDocument();
     return parsed;
   }
 
   private markdownParseOptions(marked: MarkedModule, content: string, pendingKeys: PendingHighlight[], headingTreeOut: MarkdownHeadingItem[],
     slugger?: Slugger, codeBlocksOut: MarkdownCodeBlockRecord[] = [], rawContent = content): ParseMarkdownOptions {
     const variant = this.markdownVariant;
+    const fences = this.fences;
     return {
       marked, slugger, content, pendingKeys, headingTreeOut, codeBlocksOut, rawContent,
       markedConfigurations: [variant.sharedParser.get(marked)?.defaults, this.marked?.defaults],
@@ -1264,11 +1482,11 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       linkSchemesOption: parseLinkSchemes(this.linkSchemes),
       urlOwner: this,
       codeBlockHeaderOption: this.codeBlockHeader,
-      codeFrameNonce: this.codeBlockHeader ? this.codeHeader.nonce : undefined, tabSize: finiteInteger(this.tabSize, 4, 1, 32),
+      codeFrameNonce: this.codeBlockHeader ? this.ensureInstanceNonce() : undefined, tabSize: finiteInteger(this.tabSize, 4, 1, 32),
       highlightCodeOption: !this.withoutSyntaxHighlighting && !this.streaming,
       getCachedHighlight: (key) => this.getCachedHighlight(key), failedHighlightKeys: this.failedHighlightKeys,
       headingAnchorsOption: this.headingAnchors, mathOption: this.math, mathFilterOption: typeof this.mathFilter === 'function' ? this.mathFilter : undefined,
-      claimFence: this.fenceLanguages ? (language, source, closed) => this.fences.claim(language, source, closed) : undefined,
+      claimFence: this.fenceLanguages && fences ? (language, source, closed) => fences.claim(language, source, closed) : undefined,
       cachedKatex: this.math ? variant.katexState.getIfLoaded() : null,
     };
   }
@@ -1287,27 +1505,31 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     const root = this.contentRoot();
     if (!root) return false;
     if (anchor.kind === 'fragment') {
-      return applyMarkdownFragmentAnchor(root, anchor, this.headingTree);
+      const runtime = quoteRuntime ?? await loadQuoteRuntime();
+      if (this.contentRoot() !== root) return false;
+      return runtime.applyMarkdownFragmentAnchor(root, anchor, this.headingTree);
     }
     if (anchor.kind === 'text-quote') {
-      if (!textQuoteIndexModule) {
-        await loadTextQuoteIndex();
-        if (this.contentRoot() !== root) return false;
-      }
-      const index = this.markdownTextIndex(root)!;
-      return applyMarkdownTextQuoteAnchor(root, anchor, index);
+      const runtime = quoteRuntime ?? await loadQuoteRuntime();
+      if (this.contentRoot() !== root) return false;
+      const index = this.markdownTextIndex(root, runtime);
+      return runtime.applyMarkdownTextQuoteAnchor(root, anchor, index);
     }
     return false;
   }
 
-  protected override computeSelectionAnchor(range: Range): LyraAnchor | null {
+  protected override computeSelectionAnchor(range: Range, _text?: string): LyraAnchor | null {
     const root = this.contentRoot();
     if (!root) return null;
-    return buildQuoteAnchor(range, this.markdownTextScope(root).scope);
+    if (!quoteRuntime) {
+      this.ensureQuoteRuntime();
+      return null;
+    }
+    return quoteRuntime.buildQuoteAnchor(range, this.markdownTextScope(root, quoteRuntime).scope);
   }
 
-  private ensureHighlightHandle(): HighlightHandle {
-    this.highlightHandle ??= acquireHighlightHandle(this, this.ownerDocument, { part: 'highlight' });
+  private ensureHighlightHandle(runtime: MarkdownQuoteRuntime): HighlightHandle {
+    this.highlightHandle ??= runtime.acquireHighlightHandle(this, this.ownerDocument, { part: 'highlight' });
     return this.highlightHandle;
   }
 
@@ -1330,7 +1552,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   }
 
   /** The cached scope entry for the rendered content, rebuilt after a content or locale change. */
-  private markdownTextScope(root: Element): MarkdownTextQuoteEntry {
+  private markdownTextScope(root: Element, runtime: MarkdownQuoteRuntime): MarkdownTextQuoteEntry {
     const locale = this.effectiveLocale;
     const cached = this.textQuoteIndexCache;
     if (cached?.root === root && cached.locale === locale && !cached.mappingDirty) {
@@ -1341,13 +1563,13 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       if (this.quoteScope?.root !== root) {
         this.quoteScope?.builder.disconnect();
         // At most 2,000 settled groups and the unsettled end, with two Lit markers each, and fixed markers.
-        this.quoteScope = { root, builder: new IncrementalTextQuoteScope(root, { maxTraversalNodes: TEXT_QUOTE_LIMITS.maxTraversalNodes + 4010 }) };
+        this.quoteScope = { root, builder: new runtime.IncrementalTextQuoteScope(root, { maxTraversalNodes: runtime.TEXT_QUOTE_LIMITS.maxTraversalNodes + 4010 }) };
       }
       scope = this.quoteScope.builder.update(
         this.streamingTail !== null ? root.lastElementChild : this.liveView.provisional ? this.liveView.provisionalStart : null);
     } else {
       this.quoteScope?.builder.disconnect(); this.quoteScope = undefined;
-      scope = scopeFromElement(root);
+      scope = runtime.scopeFromElement(root);
     }
     this.markdownTextScopeBuilds++;
     if (
@@ -1364,19 +1586,11 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     return entry;
   }
 
-  /** The occurrence index over the rendered content, or undefined while its module loads; the
-   *  load then repaints the highlights. */
-  private markdownTextIndex(root: Element): TextQuoteIndex | undefined {
-    const entry = this.markdownTextScope(root);
+  /** The occurrence index over the rendered content. */
+  private markdownTextIndex(root: Element, runtime: MarkdownQuoteRuntime): TextQuoteIndex {
+    const entry = this.markdownTextScope(root, runtime);
     if (entry.index) return entry.index;
-    if (!textQuoteIndexModule) {
-      this.textQuoteIndexPending ??= loadTextQuoteIndex().then(() => {
-        this.textQuoteIndexPending = undefined;
-        if (this.isConnected) this.repaintHighlights();
-      }, () => { this.textQuoteIndexPending = undefined; });
-      return undefined;
-    }
-    entry.index = textQuoteIndexModule.createTextQuoteIndex(entry.scope, entry.locale);
+    entry.index = runtime.createTextQuoteIndex(entry.scope, entry.locale);
     return entry.index;
   }
 
@@ -1402,7 +1616,9 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       this.highlightHandle = undefined;
       return;
     }
-    if (this.streaming && this.progressiveSession && !supportsCustomHighlights(this.ownerDocument)) {
+    const runtime = this.ensureQuoteRuntime();
+    if (!runtime) return;
+    if (this.streaming && this.progressiveSession && !runtime.supportsCustomHighlights(this.ownerDocument)) {
       if (this.highlightHandle?.prepareRepaint() && this.textQuoteIndexCache) {
         this.textQuoteIndexCache.mappingDirty = true;
       }
@@ -1410,32 +1626,33 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       this.highlightHandle = undefined;
       return;
     }
-    const handle = this.ensureHighlightHandle();
+    const handle = this.ensureHighlightHandle(runtime);
     if (handle.prepareRepaint() && this.textQuoteIndexCache) {
       this.textQuoteIndexCache.mappingDirty = true;
     }
-    const index = this.markdownTextIndex(root);
-    if (!index) return;
-    this.resolvedHighlightRanges = paintResolvedHighlights({
+    const index = this.markdownTextIndex(root, runtime);
+    this.resolvedHighlightRanges = runtime.paintResolvedHighlights({
       handle,
       highlights: this.highlights,
       activeHighlightId: this.activeHighlightId,
       index,
     });
-    if (!supportsCustomHighlights(this.ownerDocument) && this.textQuoteIndexCache) {
+    if (!runtime.supportsCustomHighlights(this.ownerDocument) && this.textQuoteIndexCache) {
       this.textQuoteIndexCache.mappingDirty = true;
     }
   }
 
   private readonly onContentClick = (event: MouseEvent): void => {
-    if (this.codeHeader.handleClick(event)) return;
+    if (this.codeHeader?.handleClick(event)) return;
     const href = internalLinkHrefFrom(event, this.internalLinkPrefix);
     if (href !== null) event.preventDefault();
-    const highlightId = hitTestHighlightRanges(
-      this.resolvedHighlightRanges,
-      event.clientX,
-      event.clientY
-    ) ?? keyboardHighlightIdFrom(this.resolvedHighlightRanges, event);
+    const highlightId = this.resolvedHighlightRanges.length > 0 && quoteRuntime
+      ? quoteRuntime.hitTestHighlightRanges(
+          this.resolvedHighlightRanges,
+          event.clientX,
+          event.clientY,
+        ) ?? keyboardHighlightIdFrom(this.resolvedHighlightRanges, event)
+      : null;
     if (highlightId) this.emit('lr-highlight-activate', { highlightId });
     if (href !== null) {
       this.emit('lr-link-activate', { href });
@@ -1443,8 +1660,9 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   };
 
   override render(): TemplateResult {
+    const runtime = progressiveRuntime;
     const progressiveRendering =
-      Boolean(this.progressiveSession && (this.streaming || this.progressiveAdopted));
+      Boolean(this.progressiveSession && runtime && (this.streaming || this.progressiveAdopted));
     this.progressiveRendering = progressiveRendering;
     const changedFrom = this.progressiveChangedFrom; this.progressiveChangedFrom = Infinity;
     return renderMarkdownContent({
@@ -1453,7 +1671,16 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       renderedHtml: this.renderedHtml,
       fallbackSegments: !progressiveRendering && this.renderedHtml === null
         ? this.fallbackCode.segments(this.content ?? '') : this.fallbackCode.reset(),
-      progressive: progressiveRendering ? { blocks: this.renderedBlocks, tail: this.streamingTail, view: this.liveView, revision: this.progressiveRevision, changedFrom } : null,
+      progressive: progressiveRendering && runtime
+        ? {
+            blocks: this.renderedBlocks,
+            renderBlocks: runtime.progressiveMarkdownBlocks,
+            tail: this.streamingTail,
+            view: this.liveView,
+            revision: this.progressiveRevision,
+            changedFrom,
+          }
+        : null,
       hostAriaLabel: this.getAttribute('aria-label'),
       isDarkTheme: this.isDarkTheme,
       onClick: this.onContentClick,

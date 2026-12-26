@@ -1,13 +1,16 @@
-import { getActiveNativeModal, getNativeModalMountTarget } from '../../../internal/native-modal-context.js';
-import { nativePopoverSupported } from '../../../internal/native-popover.js';
-import { tag } from '../../../internal/prefix.js';
-import type { LyraToast, LyraToastPlacement } from './toast.class.js';
-import { TOAST_PLACEMENT } from './toast-region-protocol.js';
+import { getActiveNativeModal, getNativeModalMountTarget } from './native-modal-context.js';
+import { nativePopoverSupported } from './native-popover.js';
+import { tag } from './prefix.js';
+import {
+  TOAST_PLACEMENT,
+  type LyraToastPlacement,
+  type ToastRegionElement,
+} from './toast-region-protocol.js';
 
 const DEFAULT_PLACEMENT: LyraToastPlacement = 'top-end';
-const regions = new WeakMap<HTMLElement, Map<LyraToastPlacement, LyraToast>>();
+const regions = new WeakMap<HTMLElement, Map<LyraToastPlacement, ToastRegionElement>>();
 /** Removes a modal-owned region's modal listeners without touching the region itself. */
-const modalListenerDisposers = new WeakMap<LyraToast, () => void>();
+const modalListenerDisposers = new WeakMap<ToastRegionElement, () => void>();
 
 /**
  * Return the page-level toast region for one logical placement. This module intentionally has no
@@ -17,10 +20,10 @@ const modalListenerDisposers = new WeakMap<LyraToast, () => void>();
  * in the interaction context that created it and never jumps browsing contexts. An unrecognized
  * placement shares the `top-end` region.
  */
-export function getToastRegion(
+export function getToastRegion<T extends ToastRegionElement = ToastRegionElement>(
   requestedPlacement: LyraToastPlacement = DEFAULT_PLACEMENT,
   ownerDocument: Document = document,
-): LyraToast {
+): T {
   const placement = TOAST_PLACEMENT.normalize(requestedPlacement);
   const modal = getActiveNativeModal(ownerDocument);
   // A document parsed only as far as its head, or one built without a body, still has a root; the
@@ -42,7 +45,7 @@ export function getToastRegion(
       modalListenerDisposers.get(region)?.();
       modalListenerDisposers.delete(region);
     }
-    region = ownerDocument.createElement(tag('toast')) as LyraToast;
+    region = ownerDocument.createElement(tag('toast')) as ToastRegionElement;
     region.placement = placement;
     if (nativePopoverSupported() && typeof region.showPopover === 'function') region.popover = 'manual';
     parent.appendChild(region);
@@ -84,5 +87,5 @@ export function getToastRegion(
       // fixed in-flow layer it already is rather than failing the notification.
     }
   }
-  return region;
+  return region as T;
 }

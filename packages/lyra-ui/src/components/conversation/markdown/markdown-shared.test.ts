@@ -3,9 +3,10 @@ import { render as litRender } from 'lit';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { loadMarkdownDeps } from './markdown-loader.js';
 import type { MarkdownDeps, MarkedModule } from './markdown-loader.js';
+import { hitTestHighlightRanges } from '../../../internal/text-highlights.js';
+import { applyMarkdownFragmentAnchor } from './markdown-quote-runtime.js';
 import {
   addFailedHighlightKey,
-  applyMarkdownFragmentAnchor,
   clearCachedHighlights,
   createMarkdownParser,
   createMarkdownRenderContext,
@@ -14,7 +15,6 @@ import {
   getCachedHighlight,
   HIGHLIGHT_CACHE_MAX,
   HIGHLIGHT_CACHE_MAX_BYTES,
-  hitTestHighlightRanges,
   internalLinkHrefFrom,
   labelMarkdownTableWrappers,
   markdownHasTableWrappers,

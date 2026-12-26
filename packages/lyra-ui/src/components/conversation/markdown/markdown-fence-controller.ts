@@ -7,10 +7,15 @@ import type {
   MarkdownFenceRenderer,
   MarkdownFenceRenderers,
 } from '../../../internal/markdown-render-types.js';
+import {
+  MARKDOWN_FENCE_ATTRIBUTE,
+  markdownFenceLanguages,
+  markdownFenceOutputFor,
+} from './markdown-fence.js';
 
 /** Fences past this count in one document keep the ordinary code block. */
 const MARKDOWN_FENCE_RENDER_MAX = 200;
-export const MARKDOWN_FENCE_ATTRIBUTE = 'data-lr-fence';
+export { MARKDOWN_FENCE_ATTRIBUTE, markdownFenceOutputFor };
 
 type FenceRecord = Omit<MarkdownFence, 'host'>;
 type FenceHost = HTMLElement & ReactiveControllerHost;
@@ -86,22 +91,7 @@ export class MarkdownFenceController implements ReactiveController {
 
   /** The claimed languages; a change of this set needs a reparse, a change of renderer does not. */
   static languages(renderers: MarkdownFenceRenderers | undefined): string {
-    if (!renderers || (typeof renderers !== 'object' && typeof renderers !== 'function')) return '';
-    let keys: string[];
-    try {
-      keys = Object.keys(renderers);
-    } catch {
-      return '';
-    }
-    const claimed: string[] = [];
-    for (const key of keys) {
-      try {
-        if (typeof renderers[key] === 'function') claimed.push(key);
-      } catch {
-        // Ignore hostile or throwing getters.
-      }
-    }
-    return claimed.sort().join('\n');
+    return markdownFenceLanguages(renderers);
   }
 
   setRenderers(renderers: MarkdownFenceRenderers | undefined): void { this.renderers = renderers; }
@@ -287,11 +277,4 @@ export class MarkdownFenceController implements ReactiveController {
     mount.output.remove();
     mount.part?.setConnected(false);
   }
-}
-
-/** The output standing in for the code block that holds `node`, if a renderer replaced it. */
-export function markdownFenceOutputFor(node: Node | null): Element | null {
-  const element = node?.nodeType === 1 ? (node as Element) : node?.parentElement;
-  const output = element?.closest('pre[hidden]')?.nextElementSibling;
-  return output?.hasAttribute('data-lr-fence-output') ? output : null;
 }

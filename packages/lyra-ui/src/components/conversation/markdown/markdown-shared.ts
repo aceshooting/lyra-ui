@@ -1,11 +1,15 @@
 import type { MarkdownHtmlMode, MarkdownMathFilter, MarkdownStreamingRender } from '../../../internal/markdown-render-types.js';
-import { isMarkdownFenceClosed } from './markdown-fence.js';
-import { MARKDOWN_FENCE_ATTRIBUTE, markdownFenceOutputFor } from './markdown-fence-controller.js';
+import {
+  isMarkdownFenceClosed,
+  MARKDOWN_CODE_HEADER_MAX,
+  MARKDOWN_FENCE_ATTRIBUTE,
+  sanitizeCodeLanguageLabel,
+  type MarkdownCodeBlockRecord,
+} from './markdown-fence.js';
 import { escapeHtml } from '../../../internal/escape-html.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { progressiveMarkdownBlocks, type MarkdownLiveView } from '../../../internal/markdown-live-blocks.js';
+import type { MarkdownLiveView, progressiveMarkdownBlocks } from '../../../internal/markdown-live-blocks.js';
 import { streamingTailText } from '../../../internal/markdown-streaming-tail.js';
-import { MARKDOWN_CODE_HEADER_MAX, sanitizeCodeLanguageLabel, type MarkdownCodeBlockRecord } from './markdown-code-header.js';
 /**
  * Pure parsing, rendering, cache, anchor, and highlight helpers shared by `<lr-markdown>` and
  * `<lr-markdown-core>`. Their common reactive lifecycle and DOM orchestration live in
@@ -24,14 +28,10 @@ import { styleMap } from '../../../internal/style-map.js';
 import { Slugger } from '../../../internal/slugger.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
-import { scrollToHeadingAnchor, scrollToResolvedRange } from '../../../internal/heading-anchor.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
-import { rangeFromTextQuoteMatch } from '../../../internal/text-quote.js';
-import type { TextQuoteIndex } from '../../../internal/text-quote-index.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { safeLinkHref, safeLinkHrefWithin, safeMediaSrcFor, type UrlOwner } from '../../../internal/safe-url.js';
-import type { LyraAnchor } from '../../../internal/document-anchors.js';
 import { normalizeShikiLanguage, SHIKI_THEMES, type ShikiHighlighter } from '../code-block/shiki-types.js';
 import type { ShikiTransformer } from '../code-block/shiki-types.js';
 import {
@@ -1485,43 +1485,6 @@ export function applyMarkdownAriaBusy(host: Element, busy: boolean): void {
   else host.removeAttribute('aria-busy');
 }
 
-// -- anchors ------------------------------------------------------------------------------------
-
-/**
- * Scrolls a `fragment` anchor's heading into view. `headingAnchors` may be off, so the target
- * heading might carry no `id` attribute in the DOM at all -- and even with it on, DOMPurify's
- * DOM-clobbering protection strips a slug colliding with a real `document` property name. Both
- * cases fall back to re-deriving the same slug order `getHeadingTree()` was built in and matching
- * by position instead of by attribute.
- */
-export function applyMarkdownFragmentAnchor(
-  root: Element,
-  anchor: Extract<LyraAnchor, { kind: 'fragment' }>,
-  headingTree: readonly MarkdownHeadingItem[],
-): boolean {
-  return scrollToHeadingAnchor(root, headingTree, anchor.id);
-}
-
-/** Scrolls a `text-quote` anchor's resolved range into view, centered. */
-export function applyMarkdownTextQuoteAnchor(
-  root: Element,
-  anchor: Extract<LyraAnchor, { kind: 'text-quote' }>,
-  /** The occurrence index over `root`'s rendered text, built for the component's resolved locale:
-   *  matching case-folds, and under `lang="tr"` an unlocalized fold never matches "İSTANBUL". */
-  index: TextQuoteIndex,
-): boolean {
-  const match = index.resolve(anchor);
-  const range = match ? rangeFromTextQuoteMatch(index.scope, match) : null;
-  if (!range) return false;
-  // A fence shown through a host renderer hides its source; its output stands at the same place.
-  const output = markdownFenceOutputFor(range.startContainer);
-  if (output) range.setStart(output, 0);
-  scrollToResolvedRange(root, range);
-  return true;
-}
-
-export { hitTestHighlightRanges } from '../../../internal/text-highlights.js';
-
 // -- rendering ------------------------------------------------------------------------------------
 
 const nativeElementGetAttribute =
@@ -1613,6 +1576,7 @@ interface MarkdownContentOptions {
    *  plain text in `tail` when it cannot be. */
   progressive?: {
     blocks: readonly { html: string }[];
+    renderBlocks?: typeof progressiveMarkdownBlocks;
     revision?: number;
     changedFrom?: number;
     view?: MarkdownLiveView;
@@ -1659,7 +1623,9 @@ export function renderMarkdownContent(options: MarkdownContentOptions): Template
         style=${styleMap(sanitizedMaxHeight ? { '--lr-markdown-max-height': sanitizedMaxHeight } : {})}
         @click=${options.onClick}
       >${options.progressive
-        ? html`${progressiveMarkdownBlocks(options.progressive.blocks, options.progressive.revision ?? 0, options.progressive.changedFrom ?? 0, options.progressive.view)}${!tail ? nothing
+        ? html`${options.progressive.renderBlocks
+            ? options.progressive.renderBlocks(options.progressive.blocks, options.progressive.revision ?? 0, options.progressive.changedFrom ?? 0, options.progressive.view)
+            : options.progressive.blocks.map((block) => unsafeHTML(block.html))}${!tail ? nothing
             : html`<div part="streaming-tail">${streamingTailText(tail)}</div>`}`
         : isFallback ? options.fallbackSegments?.map((segment) => segment.kind === 'prose' ? streamingTailText(segment.text)
           : segment.kind === 'block' ? html`<span class="fallback-code">${streamingTailText(segment.text)}</span>`

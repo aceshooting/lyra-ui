@@ -739,13 +739,22 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   }
 
   private ending = false;
+  private transitioningStep = false;
 
   /** Requests an ordinary end, then closes and publishes the accepted reason. */
   end(reason: LyraTourEndReason = 'api'): void {
     if (!this.open || this.ending) return;
+    const wasConnected = this.isConnected;
+    const startDocument = this.ownerDocument;
     this.ending = true;
     try {
-      if (this.emit('lr-tour-end-request', { reason }, { cancelable: true }).defaultPrevented || !this.open) return;
+      if (
+        this.emit('lr-tour-end-request', { reason }, { cancelable: true }).defaultPrevented ||
+        !this.open ||
+        (wasConnected && (!this.isConnected || this.ownerDocument !== startDocument))
+      ) {
+        return;
+      }
     } finally {
       this.ending = false;
     }
@@ -758,18 +767,35 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   }
 
   private transitionTo(index: number, via: StepNavigation): void {
+    if (this.transitioningStep) return;
     // A same-turn raw assignment is reported as the step willUpdate() will clamp it to.
     const rawIndex = this.activeIndex;
     const previousIndex = this.clampIndex(rawIndex);
     const open = this.open;
+    const wasConnected = this.isConnected;
+    const startDocument = this.ownerDocument;
     // next(), back() and goToStep() only pass an index already clamped into the non-empty list.
     const step = this.steps[index]!;
-    const request = this.emit(
-      'lr-tour-step-change-request',
-      Object.freeze({ index, previousIndex, step, via }),
-      { cancelable: true },
-    );
-    if (request.defaultPrevented || this.open !== open || !Object.is(this.activeIndex, rawIndex) || this.steps[index] !== step) return;
+    this.transitioningStep = true;
+    let prevented: boolean;
+    try {
+      prevented = this.emit(
+        'lr-tour-step-change-request',
+        Object.freeze({ index, previousIndex, step, via }),
+        { cancelable: true },
+      ).defaultPrevented;
+    } finally {
+      this.transitioningStep = false;
+    }
+    if (
+      prevented ||
+      (wasConnected && (!this.isConnected || this.ownerDocument !== startDocument)) ||
+      this.open !== open ||
+      !Object.is(this.activeIndex, rawIndex) ||
+      this.steps[index] !== step
+    ) {
+      return;
+    }
     this.activeIndex = index;
     this.stepVia = via;
   }

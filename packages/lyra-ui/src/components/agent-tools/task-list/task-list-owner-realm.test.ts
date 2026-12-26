@@ -51,3 +51,41 @@ it('keeps reorder keys and scrolling harmless when rows leave the page or the wi
     el.remove();
   }
 });
+
+it('handles keyboard navigation, reorder shortcuts, and shadow-ancestor scrolling inside a same-origin iframe', async () => {
+  const iframe = await fixture<HTMLIFrameElement>(html`<iframe style="inline-size: 600px; block-size: 360px"></iframe>`);
+  const frameDoc = iframe.contentDocument!;
+  const scroller = frameDoc.createElement('div');
+  scroller.style.blockSize = '240px';
+  scroller.style.overflow = 'auto';
+  const shadowHost = frameDoc.createElement('div');
+  const shadow = shadowHost.attachShadow({ mode: 'open' });
+  scroller.append(shadowHost);
+  frameDoc.body.append(scroller);
+
+  const el = document.createElement('lr-task-list') as LyraTaskList;
+  el.reorderable = true;
+  el.maxNodes = 5_000;
+  el.items = items(300);
+  shadow.append(el);
+  await nextFrame();
+  await el.updateComplete;
+
+  const firstItem = rows(el)[0]!;
+  expect(scroller instanceof HTMLElement).to.equal(false);
+  expect(el.ownerDocument === frameDoc).to.equal(true);
+  let reorders = 0;
+  el.addEventListener('lr-reorder', () => { reorders += 1; });
+  firstItem.focus();
+  firstItem.dispatchEvent(new iframe.contentWindow!.KeyboardEvent('keydown', {
+    key: 'ArrowDown', ctrlKey: true, bubbles: true, composed: true, cancelable: true,
+  }));
+  await el.updateComplete;
+  expect(reorders).to.equal(1);
+
+  scroller.scrollTop = scroller.scrollHeight;
+  scroller.dispatchEvent(new iframe.contentWindow!.Event('scroll'));
+  await nextFrame();
+  await el.updateComplete;
+  expect(rows(el).length).to.be.greaterThan(0);
+});

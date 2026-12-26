@@ -24,7 +24,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { composedParentElement, shadowFocusTarget } from '../../../internal/active-element.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -771,6 +771,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   override disconnectedCallback(): void {
     this.renderRoot.removeEventListener('focus', this.onRenderRootFocus, true);
     this.detachVirtualScroll();
+    this.virtualItemHeight = 0;
     this.sourceVersion++;
     this.sourceAnnouncement = undefined;
     super.disconnectedCallback();
@@ -791,6 +792,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.limitAnnouncements.adopted();
+    this.virtualItemHeight = 0;
     this.sourceVersion++;
     this.sourceAnnouncement = undefined;
     this.provider?.adopted();
@@ -1039,15 +1041,10 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   private resolveVirtualScrollTarget(): HTMLElement | Window | null {
     const ownerWindow = this.ownerDocument.defaultView;
     if (!ownerWindow) return null;
-    const isScrollable = (el: HTMLElement): boolean => {
-      const overflowY = ownerWindow.getComputedStyle(el).overflowY;
-      return overflowY === 'auto' || overflowY === 'scroll';
-    };
-    if (isScrollable(this)) return this;
-    let parent: Element | null = this.parentElement;
-    while (parent instanceof HTMLElement) {
-      if (isScrollable(parent)) return parent;
-      parent = parent.parentElement;
+    for (let node: Element | null = this; node !== null; node = composedParentElement(node)) {
+      if (!isHtmlElement(node)) continue;
+      const overflowY = ownerWindow.getComputedStyle(node).overflowY;
+      if (overflowY === 'auto' || overflowY === 'scroll') return node;
     }
     return ownerWindow;
   }
@@ -1063,7 +1060,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     if (target === this) {
       scrollTop = this.scrollTop;
       viewportHeight = this.clientHeight || 600;
-    } else if (target instanceof HTMLElement) {
+    } else if (isHtmlElement(target)) {
       const hostRect = this.getBoundingClientRect();
       const targetRect = target.getBoundingClientRect();
       scrollTop = Math.max(0, targetRect.top - hostRect.top);

@@ -49,7 +49,7 @@ import {
   toastRegionControllerFor,
   type NotificationDismissReason,
   type ToastRegionController,
-} from './toast-region-protocol.js';
+} from '../../../internal/toast-region-protocol.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -316,6 +316,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
   private hideGeneration = 0;
   private afterHideEmitted = false;
   private hideRequest?: Promise<void>;
+  private hideRequestGeneration = 0;
   @state() private messageText = '';
   @state() private messageTextTruncated = false;
   @state() private hiding = false;
@@ -730,6 +731,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     this.messageObserver = undefined;
     this.messageUpgrades.disconnect();
     if (this.hiding && !this.afterHideEmitted) this.hideGeneration++;
+    this.hideRequestGeneration += 1;
     this.cancelPendingShow();
     this.cancelHideAnimation?.();
     this.cancelHideAnimation = undefined;
@@ -1019,6 +1021,9 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
   private requestHide(reason: NotificationDismissReason): Promise<void> {
     if (this.hideRequest) return this.hideRequest;
     if (this.hiding) return Promise.resolve();
+    const generation = ++this.hideRequestGeneration;
+    const wasConnected = this.isConnected;
+    const startDocument = this.ownerDocument;
     let resolve!: () => void;
     let reject!: (reason?: unknown) => void;
     const completion = new Promise<void>(
@@ -1028,12 +1033,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
       }
     );
     this.hideRequest = completion;
-    // Emitted before any teardown so a veto leaves the item exactly as it was -- still visible,
-    // instead of half-dismissed. A timeout has no remaining countdown once its callback runs, so
-    // restart it from the full current duration after a veto; repeated vetoes therefore retry at
-    // deterministic intervals instead of making the toast immortal.
-    if (this.emit('lr-hide', null, { cancelable: true }).defaultPrevented ||
-        this.emit('lr-close-request', { reason }, { cancelable: true }).defaultPrevented) {
+    const abortVeto = (): Promise<void> => {
       if (reason === 'timeout') {
         this.dismissTimer.resetElapsed();
         // Recreate the SVG animation in the same transaction as the timer reset. Merely changing
@@ -1046,7 +1046,29 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
       if (this.hideRequest === completion) this.hideRequest = undefined;
       resolve();
       return completion;
+    };
+    const abortInterrupted = (): Promise<void> => {
+      if (this.hideRequest === completion) this.hideRequest = undefined;
+      resolve();
+      return completion;
+    };
+    const interrupted = (): boolean =>
+      this.hideRequest !== completion ||
+      this.hideRequestGeneration !== generation ||
+      this.hiding ||
+      (wasConnected && (!this.isConnected || this.ownerDocument !== startDocument));
+    // Emitted before any teardown so a veto leaves the item exactly as it was -- still visible,
+    // instead of half-dismissed. A timeout has no remaining countdown once its callback runs, so
+    // restart it from the full current duration after a veto; repeated vetoes therefore retry at
+    // deterministic intervals instead of making the toast immortal.
+    if (this.emit('lr-hide', null, { cancelable: true }).defaultPrevented) {
+      return abortVeto();
     }
+    if (interrupted()) return abortInterrupted();
+    if (this.emit('lr-close-request', { reason }, { cancelable: true }).defaultPrevented) {
+      return abortVeto();
+    }
+    if (interrupted()) return abortInterrupted();
     this.hiding = true;
     this.showGeneration += 1;
     this.showFrame.cancel();

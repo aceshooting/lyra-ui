@@ -1,3 +1,45 @@
+import type { MarkdownFenceRenderers } from '../../../internal/markdown-render-types.js';
+
+export const MARKDOWN_CODE_HEADER_MAX = 200;
+export const MARKDOWN_FENCE_ATTRIBUTE = 'data-lr-fence';
+
+export interface MarkdownCodeBlockRecord {
+  language: string;
+  source: string;
+  ordinal: number;
+}
+
+export function sanitizeCodeLanguageLabel(language: string): string {
+  return Array.from(language.replace(/[\p{Cc}\p{Cf}]/gu, '')).slice(0, 32).join('');
+}
+
+/** The output standing in for the code block that holds `node`, if a renderer replaced it. */
+export function markdownFenceOutputFor(node: Node | null): Element | null {
+  const element = node?.nodeType === 1 ? (node as Element) : node?.parentElement;
+  const output = element?.closest('pre[hidden]')?.nextElementSibling;
+  return output?.hasAttribute('data-lr-fence-output') ? output : null;
+}
+
+/** The claimed languages; a change of this set needs a reparse, a change of renderer does not. */
+export function markdownFenceLanguages(renderers: MarkdownFenceRenderers | undefined): string {
+  if (!renderers || (typeof renderers !== 'object' && typeof renderers !== 'function')) return '';
+  let keys: string[];
+  try {
+    keys = Object.keys(renderers);
+  } catch {
+    return '';
+  }
+  const claimed: string[] = [];
+  for (const key of keys) {
+    try {
+      if (typeof renderers[key] === 'function') claimed.push(key);
+    } catch {
+      // Ignore hostile or throwing getters.
+    }
+  }
+  return claimed.sort().join('\n');
+}
+
 export interface MarkdownFenceLine {
   readonly char: '`' | '~';
   readonly length: number;

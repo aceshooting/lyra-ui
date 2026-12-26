@@ -19,7 +19,7 @@ import { nextId } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import type { RetrievalChunk } from '../../../ai/types.js';
 import type { LyraChunk, LyraChunkInspectorEventMap } from '../chunk-inspector/chunk-inspector.class.js';
-import type { LyraSpan } from '../../agent-tools/trace-tree/span.js';
+import type { LyraSpan } from '../../../internal/trace-span.js';
 import {
   firstByRetrievalIdentity,
   isRecord,

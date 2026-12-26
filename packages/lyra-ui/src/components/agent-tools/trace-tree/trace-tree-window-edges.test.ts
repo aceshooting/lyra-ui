@@ -1,7 +1,7 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import '../../lr-trace-tree.js';
 import type { LyraTraceTree } from '../../lr-trace-tree.js';
-import { projectLyraSpans } from './span-projection.js';
+import { projectLyraSpans } from '../../../internal/trace-span.js';
 import type { LyraSpan } from './span.js';
 
 const spans = (count: number): LyraSpan[] => Array.from({ length: count }, (_, index) => ({

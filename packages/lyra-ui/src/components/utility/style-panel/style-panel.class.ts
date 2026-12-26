@@ -6,11 +6,12 @@ import { literalSetConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
 import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { collectFocusableElements } from '../../../internal/focus-navigation.js';
 import { BUILDER_CHILD_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import { getDisplayNames, getNumberFormat } from '../../../internal/intl-cache.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -42,6 +43,14 @@ import type { LyraSegmentedItem } from '../../layout/segmented/segmented.class.j
 import type { SwatchPickerItem } from '../../forms/swatch-picker/swatch-picker.class.js';
 import type { LyraLocaleChangeDetail } from '../../forms/locale-picker/locale-picker.class.js';
 import { styles } from './style-panel.styles.js';
+import {
+  applyOwnerDocumentStyle,
+  isForeignStyleDocument,
+  readOwnerDocumentStyle,
+  rememberOwnerDocumentStyle,
+  selectOwnerDocumentLookChange,
+  selectOwnerDocumentStyleChange,
+} from './style-panel-owner-document.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -109,7 +118,7 @@ const AXIS_FIELDS: Readonly<Record<LyraStylePanelAxis, readonly LyraStyleField[]
 
 const STYLE_PANEL_CHILDREN = {
   'color-picker': () => import('../../lr-color-picker.js'),
-  'icon-button': () => import('../../lr-icon-button.js'),
+  'icon-button': () => import('../../forms/icon-button/icon-button-register.js'),
   'locale-picker': () => import('../../lr-locale-picker.js'),
   popover: () => import('../../lr-popover.js'),
   tooltip: () => import('../../lr-tooltip.js'),
@@ -538,12 +547,15 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   private readonly slotPresence = new SlotPresenceController(this, { namedOnly: true });
   private lightDomObserver?: MutationObserver;
   private lightDomObserverSubtree = false;
-  private childRegistration?: Promise<boolean>;
+  private styleChangeView?: Window;
   private gemstoneStyleDocument?: Document;
   private gemstoneStylesLoading = false;
 
-  private readonly onStyleChange = (event: CustomEvent<LyraStyleChangeDetail>): void => {
-    this.current = event.detail.style;
+  private readonly onStyleChange = (event: Event): void => {
+    const style = (event as CustomEvent<LyraStyleChangeDetail>).detail?.style;
+    if (!style) return;
+    if (isForeignStyleDocument(this.ownerDocument)) rememberOwnerDocumentStyle(this.ownerDocument, style);
+    this.current = style;
   };
 
   /** The owner window's operating-system scheme, which an unset mode follows without a style event. */
@@ -553,14 +565,35 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     if (this.current.resolvedMode === null) this.requestUpdate();
   };
 
+  private readCurrentStyle(): Readonly<LyraStyle> {
+    return isForeignStyleDocument(this.ownerDocument)
+      ? readOwnerDocumentStyle(this.ownerDocument)
+      : getLyraStyle();
+  }
+
+  private bindOwnerStyleListeners(): void {
+    this.unbindOwnerStyleListeners();
+    const ownerView = this.ownerDocument.defaultView;
+    if (!ownerView) return;
+    this.styleChangeView = ownerView;
+    ownerView.addEventListener('lr-style-change', this.onStyleChange);
+    this.systemScheme = ownerView.matchMedia?.(SYSTEM_DARK_QUERY);
+    this.systemScheme?.addEventListener?.('change', this.onSystemSchemeChange);
+  }
+
+  private unbindOwnerStyleListeners(): void {
+    this.styleChangeView?.removeEventListener('lr-style-change', this.onStyleChange);
+    this.styleChangeView = undefined;
+    this.systemScheme?.removeEventListener?.('change', this.onSystemSchemeChange);
+    this.systemScheme = undefined;
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     this.syncLightDomObserver();
-    window.addEventListener('lr-style-change', this.onStyleChange);
-    // A move between documents disconnects first, so this always binds the current window.
-    this.systemScheme = this.ownerDocument.defaultView?.matchMedia?.(SYSTEM_DARK_QUERY);
-    this.systemScheme?.addEventListener?.('change', this.onSystemSchemeChange);
-    this.updateBrowserDerivedState(() => { this.current = getLyraStyle(); });
+    // A move between documents disconnects first, so this always binds the current owner view.
+    this.bindOwnerStyleListeners();
+    this.updateBrowserDerivedState(() => { this.current = this.readCurrentStyle(); });
     if (this.hasUpdated) {
       this.loadOptionalControls();
       this.ensureGemstoneGlowStyles();
@@ -571,10 +604,18 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     this.lightDomObserver?.disconnect();
     this.lightDomObserver = undefined;
     this.lightDomObserverSubtree = false;
-    window.removeEventListener('lr-style-change', this.onStyleChange);
-    this.systemScheme?.removeEventListener?.('change', this.onSystemSchemeChange);
-    this.systemScheme = undefined;
+    this.unbindOwnerStyleListeners();
     super.disconnectedCallback();
+  }
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    if (this.isConnected) {
+      this.bindOwnerStyleListeners();
+      this.current = this.readCurrentStyle();
+    } else {
+      this.unbindOwnerStyleListeners();
+    }
   }
 
   /** Observes only direct child additions while empty; upgrades to subtree slot watching once a child exists. */
@@ -635,14 +676,29 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
     const target = this.firstControl();
-    if (target) target.focus(options);
-    else if (this.isUpdatePending) {
-      // Focus that moves elsewhere, or a disconnect, before the pending render is a newer intent.
+    const undefinedCustomElement = Boolean(
+      target &&
+      target.localName.includes('-') &&
+      !this.ownerDocument.defaultView?.customElements.get(target.localName),
+    );
+    if (target && !undefinedCustomElement) target.focus(options);
+    else if (this.isUpdatePending || undefinedCustomElement) {
+      // Focus that moves elsewhere, or a disconnect, before the pending render or lazy upgrade
+      // settles is a newer intent.
       const mayFocus = captureFocusContinuity(this);
       void this.updateComplete.then(() => {
         if (mayFocus()) this.firstControl()?.focus(options);
       });
     }
+  }
+
+  /** Removes focus from the active control inside the style panel, if any. */
+  override blur(): void {
+    const active = deepActiveElementIn(this.ownerDocument);
+    if (isHtmlElement(active) && composedContains(this, active)) {
+      active.blur();
+    }
+    super.blur();
   }
 
   private firstControl(): HTMLElement | null {
@@ -678,32 +734,41 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     return null;
   }
 
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const settled = await super.getUpdateComplete();
-    await this.childRegistration;
-    return settled;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   private loadOptionalControls(): void {
-    if (this.isConnected && (this.layout === 'launcher' || parseAxes(this.axes).includes('custom-accent'))) {
-      this.childRegistration = loadLazyChildren(STYLE_PANEL_CHILDREN, this.renderRoot) ?? this.childRegistration;
+    if (!this.isConnected) return;
+    if (
+      this.layout !== 'launcher' ||
+      this.designBuilt ||
+      this.modeBuilt ||
+      this.accentBuilt ||
+      (this.launcherCollapse === 'compact' && this.launcherTrigger === 'button')
+    ) {
+      ensureLazyChildren(this, 'style-panel');
+    }
+    if (this.layout === 'launcher' || parseAxes(this.axes).includes('custom-accent')) {
+      ensureLazyChildren(this, STYLE_PANEL_CHILDREN);
     }
   }
 
-  /** Runs one style write and re-emits the window change it caused as this panel's `lr-change`. */
+  /** Runs one style write and re-emits the owner-view change it caused as this panel's `lr-change`. */
   private commit(write: () => void): void {
     if (this.disabled) return;
     let detail: LyraStyleChangeDetail | undefined;
-    const capture = (event: CustomEvent<LyraStyleChangeDetail>): void => {
-      detail = event.detail;
+    const capture = (event: Event): void => {
+      detail = (event as CustomEvent<LyraStyleChangeDetail>).detail;
     };
-    window.addEventListener('lr-style-change', capture);
+    const ownerView = this.ownerDocument.defaultView;
+    ownerView?.addEventListener('lr-style-change', capture);
     try {
       write();
     } finally {
-      window.removeEventListener('lr-style-change', capture);
+      ownerView?.removeEventListener('lr-style-change', capture);
     }
-    if (detail && detail.changed.length > 0) this.emit('lr-change', detail);
+    if (detail && detail.changed.length > 0 && this.isConnected) this.emit('lr-change', detail);
   }
 
   /** Per failure axis, the generation of its newest pick; a rejection from an older one is stale. */
@@ -726,6 +791,12 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     this.startPick(Object.keys(choices));
     // A direct write (the custom accent controls) is a newer pick of the failure axes it names.
     this.forgetFailures(Object.keys(choices));
+    if (isForeignStyleDocument(this.ownerDocument)) {
+      const detail = applyOwnerDocumentStyle(this.ownerDocument, choices);
+      this.current = detail.style;
+      if (detail.changed.length > 0 && this.isConnected) this.emit('lr-change', detail);
+      return;
+    }
     this.commit(() => setLyraStyle(choices));
   }
 
@@ -739,10 +810,13 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     const newest = this.startPick(axes);
     this.forgetFailures(axes);
     const finish = (detail: LyraStyleChangeDetail | null): void => {
+      if (detail) this.current = detail.style;
       if (detail?.changed.length && this.isConnected) this.emit('lr-change', detail);
       else this.requestUpdate();
     };
-    const result = selectLyraStyleChange(selection);
+    const result = isForeignStyleDocument(this.ownerDocument)
+      ? selectOwnerDocumentStyleChange(this.ownerDocument, selection)
+      : selectLyraStyleChange(selection);
     if (isThenable(result)) {
       void result.then(finish, (error: unknown) => {
         const named = (error as { axis?: unknown } | null)?.axis;
@@ -825,7 +899,9 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     const fail = (error: unknown): void => {
       if (newest('look')) this.reportFailure('look', value, error, () => this.selectLook(value));
     };
-    const result = selectLyraLookChange(value, () => fail(new Error('Could not load the look stylesheet.')));
+    const result = isForeignStyleDocument(this.ownerDocument)
+      ? selectOwnerDocumentLookChange(this.ownerDocument, value, () => fail(new Error('Could not load the look stylesheet.')))
+      : selectLyraLookChange(value, () => fail(new Error('Could not load the look stylesheet.')));
     if (isThenable(result)) {
       void result.then(notify, (error: unknown) => {
         fail(error);

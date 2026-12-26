@@ -1,7 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import '../../lr-alert.js';
 import '../../lr-toast-item.js';
-import { TOAST_REGION_EVICT, TOAST_REGION_SET_ACTIVE, type ToastRegionController, type ToastRegionEntry } from './toast-region-protocol.js';
+import { TOAST_REGION_EVICT, TOAST_REGION_SET_ACTIVE, type ToastRegionController, type ToastRegionEntry } from '../../../internal/toast-region-protocol.js';
 
 describe('toast entries addressed by a region that does not own them', () => {
   for (const tag of ['lr-toast-item', 'lr-alert'] as const) {

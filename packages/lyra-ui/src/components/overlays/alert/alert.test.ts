@@ -5,7 +5,7 @@ import type { LyraAlert } from '../../lr-alert.js';
 import '../../lr-alert.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { TOAST_REGION_ENQUEUE } from '../toast/toast-region-protocol.js';
+import { TOAST_REGION_ENQUEUE } from '../../../internal/toast-region-protocol.js';
 import { motionless } from '../../../../test/alert-fixtures.js';
 
 afterEach(() => {
@@ -880,4 +880,47 @@ it('keeps plaintext-isolated Latin messages aligned beside the leading icon unde
   const textRect = range.getBoundingClientRect();
   const messageRect = message.getBoundingClientRect();
   expect(messageRect.right - textRect.right).to.be.at.most(4);
+});
+
+it('honors reentrant supersession and disconnect during lr-show, lr-hide, and lr-close-request', async () => {
+  // 1. Reentrant hide() inside lr-show supersedes opening and keeps alert closed.
+  const el = await fixture<LyraAlert>(html`<lr-alert>Saved</lr-alert>`);
+  let afterShowCount = 0;
+  el.addEventListener('lr-after-show', () => { afterShowCount += 1; });
+  el.addEventListener('lr-show', () => { void el.hide(); }, { once: true });
+  await el.show();
+  await el.updateComplete;
+  expect(el.open).to.equal(false);
+  expect(el.hasAttribute('open')).to.equal(false);
+  expect(afterShowCount).to.equal(0);
+
+  // 2. Reentrant show() inside lr-hide supersedes closing before lr-close-request fires.
+  await el.show();
+  expect(el.open).to.equal(true);
+  let closeRequests = 0;
+  let closes = 0;
+  el.addEventListener('lr-close-request', () => { closeRequests += 1; });
+  el.addEventListener('lr-close', () => { closes += 1; });
+  el.addEventListener('lr-hide', () => { void el.show(); }, { once: true });
+  await el.hide();
+  await el.updateComplete;
+  expect(el.open).to.equal(true);
+  expect(closeRequests).to.equal(0);
+  expect(closes).to.equal(0);
+
+  // 3. Disconnect inside lr-hide aborts before lr-close-request and lr-close.
+  el.addEventListener('lr-hide', () => { el.remove(); }, { once: true });
+  await el.hide();
+  expect(el.open).to.equal(true);
+  expect(closeRequests).to.equal(0);
+  expect(closes).to.equal(0);
+
+  // 4. Disconnect inside lr-close-request aborts before committing open=false and emitting lr-close.
+  const el2 = await fixture<LyraAlert>(html`<lr-alert open>Saved 2</lr-alert>`);
+  let el2Closes = 0;
+  el2.addEventListener('lr-close', () => { el2Closes += 1; });
+  el2.addEventListener('lr-close-request', () => { el2.remove(); }, { once: true });
+  await el2.hide();
+  expect(el2.open).to.equal(true);
+  expect(el2Closes).to.equal(0);
 });

@@ -18,9 +18,15 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { durationMessageValue } from '../../../internal/duration.js';
 import { rowWindow } from '../../../internal/row-window.js';
+import { composedParentElement } from '../../../internal/active-element.js';
+import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { styles } from './span-waterfall.styles.js';
-import { normalizeLyraSpanKind, normalizeLyraSpanStatus, type LyraSpan } from '../trace-tree/span.js';
-import { projectLyraSpans } from '../trace-tree/span-projection.js';
+import {
+  normalizeLyraSpanKind,
+  normalizeLyraSpanStatus,
+  projectLyraSpans,
+  type LyraSpan,
+} from '../../../internal/trace-span.js';
 import type { TraceTreeSource } from '../trace-tree/trace-tree.class.js';
 import type { LyraHierarchySource, LyraHierarchyQuery, LyraTraceSourceSummary } from '../../../data-sources.js';
 import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
@@ -35,7 +41,7 @@ import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_collapse, LYRA_DEFA
 
 
 const SPAN_WATERFALL_FRAME = literalSetConverter<LyraFrame>(LYRA_FRAME_VALUES, 'plain');
-export type { LyraSpan } from '../trace-tree/span.js';
+export type { LyraSpan } from '../../../internal/trace-span.js';
 export type { TraceTreeSource } from '../trace-tree/trace-tree.class.js';
 
 const SOURCE_QUERY: LyraHierarchyQuery = Object.freeze({ search: '', hiddenKinds: Object.freeze([]) });
@@ -461,6 +467,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   override disconnectedCallback(): void {
     this.renderRoot?.removeEventListener('focus', this.onRenderRootFocus, true);
     this.detachWaterfallScroll();
+    this.virtualRowMeasured = false;
     this.sourceVersion++;
     this.sourceReveal = undefined;
     this.sourceAnnouncement = undefined;
@@ -476,6 +483,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.announcements.adopted();
+    this.virtualRowMeasured = false;
     this.sourceVersion++;
     this.sourceReveal = undefined;
     this.sourceAnnouncement = undefined;
@@ -624,12 +632,12 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     if (
       !this.isConnected ||
       this.treeSource !== undefined ||
-      !(event.currentTarget instanceof Element) ||
+      !isElementNode(event.currentTarget) ||
       !event.currentTarget.isConnected ||
       event.currentTarget !== this.renderRoot.querySelector('[part="base"]')
     ) return;
     const target = event.target;
-    if (!(target instanceof Element)) return;
+    if (!isElementNode(target)) return;
     const bar = target.closest<HTMLButtonElement>('button[part="bar"]');
     const id = bar?.dataset['id'];
     if (id !== undefined) this.selectRow(id);
@@ -638,7 +646,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   private readonly onRenderRootFocus = (event: Event): void => {
     if (!this.isConnected || this.treeSource !== undefined) return;
     const target = event.target;
-    if (!(target instanceof HTMLElement) || !target.isConnected) return;
+    if (!isHtmlElement(target) || !target.isConnected) return;
     if (target.getAttribute('part') === 'bar' && target.dataset['id'] !== undefined) {
       this.syncTabStop(target.dataset['id']);
     }
@@ -647,7 +655,8 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   private findWaterfallScroller(): HTMLElement | Window | null {
     const view = this.ownerDocument.defaultView;
     if (!view) return null;
-    for (let node: Element | null = this; node instanceof HTMLElement; node = node.parentElement) {
+    for (let node: Element | null = this; node !== null; node = composedParentElement(node)) {
+      if (!isHtmlElement(node)) continue;
       const overflowY = view.getComputedStyle(node).overflowY;
       if (overflowY === 'auto' || overflowY === 'scroll') return node;
     }
@@ -660,15 +669,16 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     const view = this.ownerDocument.defaultView;
     if (!scroller || !view || count <= WATERFALL_VIRTUAL_THRESHOLD) return;
     const isHost = scroller === this;
+    const scrollerElement = !isHost && isHtmlElement(scroller) ? scroller : null;
     const viewport = isHost
       ? this.clientHeight || WATERFALL_DEFAULT_VIEWPORT
-      : scroller instanceof HTMLElement
-        ? scroller.clientHeight || WATERFALL_DEFAULT_VIEWPORT
+      : scrollerElement
+        ? scrollerElement.clientHeight || WATERFALL_DEFAULT_VIEWPORT
         : view.innerHeight || WATERFALL_DEFAULT_VIEWPORT;
     const scrollTop = isHost
       ? this.scrollTop
-      : scroller instanceof HTMLElement
-        ? Math.max(0, scroller.getBoundingClientRect().top - this.getBoundingClientRect().top)
+      : scrollerElement
+        ? Math.max(0, scrollerElement.getBoundingClientRect().top - this.getBoundingClientRect().top)
         : Math.max(0, -this.getBoundingClientRect().top);
     this.virtualViewportSize = viewport;
     const maxOffset = Math.max(0, count * this.virtualRowSize - viewport);

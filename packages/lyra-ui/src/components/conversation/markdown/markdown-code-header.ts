@@ -4,12 +4,17 @@ import { render } from 'lit';
 import { checkIcon, copyIcon, warningIcon } from '../../../internal/icons.js';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import {
+  MARKDOWN_CODE_HEADER_MAX,
+  sanitizeCodeLanguageLabel,
+  type MarkdownCodeBlockRecord,
+} from './markdown-fence.js';
 
-export const MARKDOWN_CODE_HEADER_MAX = 200;
-export interface MarkdownCodeBlockRecord { language: string; source: string; ordinal: number }
+export { MARKDOWN_CODE_HEADER_MAX, sanitizeCodeLanguageLabel, type MarkdownCodeBlockRecord };
 type Status = 'rest' | 'success' | 'error';
 type HeaderHost = HTMLElement & ReactiveControllerHost;
 interface HeaderOptions {
+  nonce?: () => string;
   isEnabled(): boolean;
   contentVersion(): unknown;
   getContentRoot(): ParentNode | null;
@@ -19,10 +24,9 @@ interface HeaderOptions {
   formatIndex(index: number): string;
   buildHeader(frame: HTMLElement, language: string): HTMLButtonElement;
   emit: Parameters<typeof reportCopyOutcome>[0]['emit'];
-}
-
-export function sanitizeCodeLanguageLabel(language: string): string {
-  return Array.from(language.replace(/[\p{Cc}\p{Cf}]/gu, '')).slice(0, 32).join('');
+  getLocale?: () => string;
+  getStrings?: () => unknown;
+  getLocalizationGeneration?: () => number;
 }
 
 function partNode<K extends keyof HTMLElementTagNameMap>(
@@ -81,6 +85,12 @@ export class MarkdownCodeHeaderController implements ReactiveController {
   private readonly painted = new WeakMap<Element, Status>();
   private liveButtons = new Map<number, HTMLButtonElement>();
   private liveFrames = new Map<number, HTMLElement>();
+  private readonly dirtyButtons = new Set<number>();
+  private allMetadataDirty = true;
+  private lastMultiple?: boolean;
+  private lastLocale?: string;
+  private lastStrings?: unknown;
+  private lastLocalizationGeneration?: number;
   private contentVersion: unknown;
   private contentRoot: ParentNode | null = null;
   private remembered?: { button: Element; index: number };
@@ -92,6 +102,7 @@ export class MarkdownCodeHeaderController implements ReactiveController {
   }
 
   get nonce(): string {
+    if (this.options.nonce) return this.options.nonce();
     if (!this.nonceValue) {
       const values = new Uint32Array(4);
       if (typeof globalThis.crypto?.getRandomValues === 'function') globalThis.crypto.getRandomValues(values);
@@ -102,10 +113,19 @@ export class MarkdownCodeHeaderController implements ReactiveController {
   }
 
   setBlocks(next: readonly MarkdownCodeBlockRecord[], start = 0): void {
+    const previousMultiple = this.records.length > 1;
+    const nextMultiple = next.length > 1;
+    if (previousMultiple !== nextMultiple) this.allMetadataDirty = true;
     for (let i = start; i < Math.max(this.records.length, next.length); i++) {
       const previous = this.records[i];
       const current = next[i];
-      if (previous?.language !== current?.language || previous?.source !== current?.source) this.resetIndex(i);
+      if (previous?.language !== current?.language || previous?.source !== current?.source) {
+        const hadFeedback = this.feedback.has(i);
+        this.resetIndex(i);
+        if (hadFeedback || previous?.language !== current?.language || previous === undefined || current === undefined) {
+          this.dirtyButtons.add(i);
+        }
+      }
     }
     for (let index = start; index < next.length; index++) this.records[index] = { ...next[index]! };
     this.records.length = next.length;
@@ -113,12 +133,21 @@ export class MarkdownCodeHeaderController implements ReactiveController {
 
   /** Records of the code blocks that are still arriving, behind the settled ones. A copy takes what is there. */
   setProvisional(settled: number, records: readonly MarkdownCodeBlockRecord[]): void {
+    const previousMultiple = this.records.length > 1;
     const nextLength = settled + records.length;
+    const nextMultiple = nextLength > 1;
+    if (previousMultiple !== nextMultiple) this.allMetadataDirty = true;
     const end = Math.max(this.records.length, nextLength);
     for (let i = settled; i < end; i++) {
       const previous = this.records[i];
       const current = i < nextLength ? records[i - settled] : undefined;
-      if (previous?.language !== current?.language || previous?.source !== current?.source) this.resetIndex(i);
+      if (previous?.language !== current?.language || previous?.source !== current?.source) {
+        const hadFeedback = this.feedback.has(i);
+        this.resetIndex(i);
+        if (hadFeedback || previous?.language !== current?.language || previous === undefined || current === undefined) {
+          this.dirtyButtons.add(i);
+        }
+      }
     }
     this.records.length = settled;
     for (const record of records) this.records.push({ ...record });
@@ -130,6 +159,7 @@ export class MarkdownCodeHeaderController implements ReactiveController {
     this.feedback.delete(index);
     feedback.reset();
     this.host.removeController(feedback);
+    this.dirtyButtons.add(index);
   }
 
   private release(): void {
@@ -137,6 +167,12 @@ export class MarkdownCodeHeaderController implements ReactiveController {
     this.sink.disconnect();
     this.remembered = undefined;
     this.contentRoot = null;
+    this.dirtyButtons.clear();
+    this.allMetadataDirty = true;
+    this.lastMultiple = undefined;
+    this.lastLocale = undefined;
+    this.lastStrings = undefined;
+    this.lastLocalizationGeneration = undefined;
   }
 
   hostConnected(): void {
@@ -151,6 +187,29 @@ export class MarkdownCodeHeaderController implements ReactiveController {
     if (active && index !== undefined) this.remembered = { button: active, index };
   }
 
+  private syncButtonMetadata(index: number, button: HTMLButtonElement): void {
+    const record = this.records[index];
+    const frame = this.liveFrames.get(index);
+    if (!record || !frame) return;
+    const { localize } = this.options;
+    // Several blocks each carry their ordinal so their regions and copy buttons stay distinct.
+    const ordinal = this.records.length > 1 ? this.options.formatIndex(index + 1) : undefined;
+    const group = ordinal === undefined
+      ? record.language ? localize('codeRegionWithLanguage', undefined, { language: record.language }) : localize('codeRegion')
+      : record.language
+        ? localize('codeRegionWithLanguageIndexed', undefined, { language: record.language, index: ordinal })
+        : localize('codeRegionIndexed', undefined, { index: ordinal });
+    if (frame.getAttribute('aria-label') !== group) frame.setAttribute('aria-label', group);
+    const status = this.feedback.get(index)?.status ?? 'rest';
+    const label = status === 'success' ? localize('copiedToClipboard') : status === 'error' ? localize('copyFailed')
+      : ordinal === undefined ? localize('copyCode') : localize('copyCodeIndexed', undefined, { index: ordinal });
+    for (const name of ['aria-label', 'title']) if (button.getAttribute(name) !== label) button.setAttribute(name, label);
+    const part = status === 'success' ? 'code-block-copy code-block-copy-success'
+      : status === 'error' ? 'code-block-copy code-block-copy-error' : 'code-block-copy';
+    if (button.getAttribute('part') !== part) button.setAttribute('part', part);
+    if (this.painted.get(button) !== status) { glyph(button, status); this.painted.set(button, status); }
+  }
+
   hostUpdated(): void {
     if (!this.options.isEnabled()) { this.sink.disconnect(); this.contentRoot = null; return; }
     if (!this.host.isConnected) return;
@@ -162,11 +221,20 @@ export class MarkdownCodeHeaderController implements ReactiveController {
       const roots = root === this.contentRoot ? this.options.getChangedRoots() : [root];
       this.contentRoot = root;
       this.contentVersion = version;
-      if (roots.includes(root)) { this.liveButtons.clear(); this.liveFrames.clear(); }
-      else for (const [index, frame] of this.liveFrames) if (!frame.isConnected) {
-        this.liveFrames.delete(index); this.liveButtons.delete(index);
+      if (roots.includes(root)) {
+        this.liveButtons.clear();
+        this.liveFrames.clear();
+        this.allMetadataDirty = true;
+      } else {
+        for (const [index, frame] of this.liveFrames) {
+          if (!frame.isConnected) {
+            this.liveFrames.delete(index);
+            this.liveButtons.delete(index);
+          }
+        }
       }
-      const selector = `[data-lr-code-frame^="${this.nonce}:"]`;
+      const nonce = this.nonce;
+      const selector = `[data-lr-code-frame^="${nonce}:"]`;
       const frames = roots.flatMap(candidate => [
         ...(candidate.nodeType === 1 && (candidate as Element).matches(selector) ? [candidate as HTMLElement] : []),
         ...candidate.querySelectorAll<HTMLElement>(selector),
@@ -174,9 +242,9 @@ export class MarkdownCodeHeaderController implements ReactiveController {
       let visited = 0;
       for (const frame of frames) {
         if (visited++ >= this.records.length) break;
-        const index = Number(frame.getAttribute('data-lr-code-frame')?.slice(this.nonce.length + 1));
+        const index = Number(frame.getAttribute('data-lr-code-frame')?.slice(nonce.length + 1));
         const record = this.records[index];
-        if (!record || frame.getAttribute('data-lr-code-frame') !== `${this.nonce}:${index}`) continue;
+        if (!record || frame.getAttribute('data-lr-code-frame') !== `${nonce}:${index}`) continue;
         let button = this.frames.get(frame);
         if (!button) {
           frame.setAttribute('role', 'group');
@@ -184,32 +252,49 @@ export class MarkdownCodeHeaderController implements ReactiveController {
           button = this.options.buildHeader(frame, record.language);
           this.frames.set(frame, button);
           this.buttons.set(button, index);
+          this.dirtyButtons.add(index);
+        } else if (this.liveButtons.get(index) !== button || this.liveFrames.get(index) !== frame) {
+          this.dirtyButtons.add(index);
         }
         this.liveButtons.set(index, button);
         this.liveFrames.set(index, frame);
       }
     }
-    for (const [index, button] of this.liveButtons) {
-      const record = this.records[index];
-      const frame = this.liveFrames.get(index);
-      if (!record || !frame) continue;
-      const { localize } = this.options;
-      // Several blocks each carry their ordinal so their regions and copy buttons stay distinct.
-      const ordinal = this.records.length > 1 ? this.options.formatIndex(index + 1) : undefined;
-      const group = ordinal === undefined
-        ? record.language ? localize('codeRegionWithLanguage', undefined, { language: record.language }) : localize('codeRegion')
-        : record.language
-          ? localize('codeRegionWithLanguageIndexed', undefined, { language: record.language, index: ordinal })
-          : localize('codeRegionIndexed', undefined, { index: ordinal });
-      if (frame.getAttribute('aria-label') !== group) frame.setAttribute('aria-label', group);
-      const status = this.feedback.get(index)?.status ?? 'rest';
-      const label = status === 'success' ? localize('copiedToClipboard') : status === 'error' ? localize('copyFailed')
-        : ordinal === undefined ? localize('copyCode') : localize('copyCodeIndexed', undefined, { index: ordinal });
-      for (const name of ['aria-label', 'title']) if (button.getAttribute(name) !== label) button.setAttribute(name, label);
-      const part = status === 'success' ? 'code-block-copy code-block-copy-success'
-        : status === 'error' ? 'code-block-copy code-block-copy-error' : 'code-block-copy';
-      if (button.getAttribute('part') !== part) button.setAttribute('part', part);
-      if (this.painted.get(button) !== status) { glyph(button, status); this.painted.set(button, status); }
+    let feedbackChanged = false;
+    for (const [index, fb] of this.feedback) {
+      const button = this.liveButtons.get(index);
+      if (button && this.painted.get(button) !== fb.status) {
+        this.dirtyButtons.add(index);
+        feedbackChanged = true;
+      }
+    }
+    const multiple = this.records.length > 1;
+    const locale = this.options.getLocale?.();
+    const strings = this.options.getStrings?.();
+    const localizationGeneration = this.options.getLocalizationGeneration?.();
+    if (
+      this.lastMultiple !== multiple ||
+      this.lastLocale !== locale ||
+      this.lastStrings !== strings ||
+      (!feedbackChanged && this.lastLocalizationGeneration !== localizationGeneration)
+    ) {
+      this.allMetadataDirty = true;
+    }
+    this.lastMultiple = multiple;
+    this.lastLocale = locale;
+    this.lastStrings = strings;
+    this.lastLocalizationGeneration = localizationGeneration;
+
+    if (this.allMetadataDirty) {
+      for (const [index, button] of this.liveButtons) this.syncButtonMetadata(index, button);
+      this.allMetadataDirty = false;
+      this.dirtyButtons.clear();
+    } else if (this.dirtyButtons.size > 0) {
+      for (const index of this.dirtyButtons) {
+        const button = this.liveButtons.get(index);
+        if (button) this.syncButtonMetadata(index, button);
+      }
+      this.dirtyButtons.clear();
     }
     const remembered = this.remembered;
     this.remembered = undefined;
@@ -243,6 +328,7 @@ export class MarkdownCodeHeaderController implements ReactiveController {
       }, outcome, () => this.feedback.get(index) === feedback && this.options.isEnabled());
     });
     this.feedback.set(index, feedback);
+    this.dirtyButtons.add(index);
     return feedback.write(record.source);
   }
 }

@@ -10,6 +10,7 @@ import {
   trueDefaultBooleanConverter,
 } from '../../../internal/converters.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
+import { isHtmlElement } from '../../../internal/dom-guards.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
@@ -21,6 +22,7 @@ import {
 import { isEditableKeyEventTarget } from '../../../internal/hotkey.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { prefersReducedMotion } from '../../../internal/motion.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import {
   activateOverlay,
@@ -56,7 +58,9 @@ export interface LyraActionBarClearDetail {
 export interface LyraActionBarEventMap {
   'lr-clear': CustomEvent<LyraActionBarClearDetail>;
   'lr-show': CustomEvent<null>;
+  'lr-after-show': CustomEvent<null>;
   'lr-hide': CustomEvent<null>;
+  'lr-after-hide': CustomEvent<null>;
 }
 
 const ACTION_BAR_PLACEMENT = literalSetConverter<ActionBarPlacement>(
@@ -119,8 +123,12 @@ function insideComposite(element: Element, root: Element): boolean {
  *   to keep the bar open.
  * @event {CustomEvent<null>} lr-show - Noncancelable notification emitted when `open` transitions
  *   from `false` to `true` after initial mount.
+ * @event {CustomEvent<null>} lr-after-show - Noncancelable notification emitted after the bar's
+ *   show animation completes (or immediately under reduced motion).
  * @event {CustomEvent<null>} lr-hide - Noncancelable notification emitted when `open` transitions
  *   from `true` to `false` after initial mount.
+ * @event {CustomEvent<null>} lr-after-hide - Noncancelable notification emitted after the bar
+ *   finishes hiding.
  * @csspart toolbar - The floating or sticky `role="toolbar"` container.
  * @csspart count - The selection summary wrapper holding the `count` slot or default count text.
  * @csspart actions - The flex-wrap wrapper around the default slot's bulk actions.
@@ -174,8 +182,22 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     escapeClears: ['withoutEscapeClears', (value) => !value, (value) => !value],
   };
 
-  /** Whether the action bar is visible and active. Reflects to the `open` attribute. */
-  @property({ type: Boolean, reflect: true }) open = false;
+  private _open = false;
+
+  /** Whether the action bar is visible and active. Reflects to the `open` attribute.
+   * @default false */
+  @property({ type: Boolean, reflect: true })
+  get open(): boolean {
+    return this._open;
+  }
+  set open(next: boolean) {
+    const normalized = Boolean(next);
+    this.clearGeneration += 1;
+    const previous = this._open;
+    if (previous === normalized) return;
+    this._open = normalized;
+    this.requestUpdate('open', previous);
+  }
 
   /**
    * Number of selected items displayed in the default count summary and announced on change.
@@ -246,6 +268,9 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
   private activeStopIndex = 0;
   private lifecycleGeneration = 0;
   private rovingGeneration = 0;
+  private motionGeneration = 0;
+  private clearGeneration = 0;
+  private clearing = false;
   private wasOpen = false;
   private lastAnnouncedCount?: number;
 
@@ -263,6 +288,15 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     target?.focus(options);
   }
 
+  /** Removes focus from the active control inside the action bar, if any. */
+  override blur(): void {
+    const active = deepActiveElement(this.ownerDocument);
+    if (isHtmlElement(active) && composedContains(this, active)) {
+      active.blur();
+    }
+    super.blur();
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.hasUpdated) {
@@ -273,6 +307,8 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
 
   override disconnectedCallback(): void {
     this.lifecycleGeneration += 1;
+    this.motionGeneration += 1;
+    this.clearGeneration += 1;
     this.teardownRovingStops();
     this.overlay?.suspend();
     super.disconnectedCallback();
@@ -283,6 +319,8 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     this.announcements.adopted();
     this.hostDescription.adopted();
     this.lifecycleGeneration += 1;
+    this.motionGeneration += 1;
+    this.clearGeneration += 1;
     this.teardownRovingStops();
     this.deactivateOverlay(false);
   }
@@ -317,14 +355,17 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
 
     if (openChanged) {
       this.wasOpen = this.open;
+      const motionGen = ++this.motionGeneration;
       if (this.open) {
         this.emit('lr-show', null);
         const count = this.safeCount;
         this.lastAnnouncedCount = count;
         if (count > 0) this.announcements.announcePolite(this.formatCountSummary(count));
+        void this.completeShowTransition(motionGen);
       } else {
         this.lastAnnouncedCount = undefined;
         this.emit('lr-hide', null);
+        void this.completeHideTransition(motionGen);
       }
       return;
     }
@@ -380,10 +421,49 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     active.deactivate({ restoreFocus });
   }
 
+  private async completeShowTransition(generation: number): Promise<void> {
+    const toolbar = this.toolbar;
+    const view = this.ownerDocument.defaultView;
+    if (toolbar && view && !prefersReducedMotion(this)) {
+      void view.getComputedStyle(toolbar).opacity;
+      const animations = toolbar.getAnimations({ subtree: true }).filter((animation) => {
+        const end = animation.effect?.getComputedTiming().endTime;
+        return typeof end === 'number' && Number.isFinite(end);
+      });
+      await Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));
+    } else {
+      await Promise.resolve();
+    }
+    if (generation !== this.motionGeneration || !this.isConnected || !this.open) return;
+    this.emit('lr-after-show', null);
+  }
+
+  private async completeHideTransition(generation: number): Promise<void> {
+    await Promise.resolve();
+    if (generation !== this.motionGeneration || !this.isConnected || this.open) return;
+    this.emit('lr-after-hide', null);
+  }
+
   private requestClear(reason: ActionBarClearReason): boolean {
-    if (!this.open || !this.isConnected) return false;
-    const event = this.emit('lr-clear', Object.freeze({ reason }), { cancelable: true });
-    if (event.defaultPrevented || !this.isConnected) return false;
+    if (!this.open || !this.isConnected || this.clearing) return false;
+    const generation = ++this.clearGeneration;
+    const startDocument = this.ownerDocument;
+    this.clearing = true;
+    let prevented: boolean;
+    try {
+      prevented = this.emit('lr-clear', Object.freeze({ reason }), { cancelable: true }).defaultPrevented;
+    } finally {
+      this.clearing = false;
+    }
+    if (
+      prevented ||
+      !this.isConnected ||
+      this.ownerDocument !== startDocument ||
+      !this.open ||
+      this.clearGeneration !== generation
+    ) {
+      return false;
+    }
     this.announcements.announcePolite(this.localize('actionBarSelectionCleared'));
     this.lastAnnouncedCount = 0;
     this.open = false;

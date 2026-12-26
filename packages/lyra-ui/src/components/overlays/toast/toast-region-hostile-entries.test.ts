@@ -1,8 +1,8 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import '../../lr-toast.js';
 import type { LyraToast } from '../../lr-toast.js';
-import { getToastRegion } from './toast-region.js';
-import { TOAST_REGION_ENQUEUE, TOAST_REGION_EVICT, TOAST_REGION_SET_ACTIVE, type ToastRegionController } from './toast-region-protocol.js';
+import { getToastRegion } from '../../../internal/toast-region.js';
+import { TOAST_REGION_ENQUEUE, TOAST_REGION_EVICT, TOAST_REGION_SET_ACTIVE, type ToastRegionController } from '../../../internal/toast-region-protocol.js';
 
 /** A third-party entry that speaks the region protocol but moves nodes while the region works. */
 class HostileToastEntry extends HTMLElement {

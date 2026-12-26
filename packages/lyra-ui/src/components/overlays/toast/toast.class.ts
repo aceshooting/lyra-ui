@@ -20,9 +20,10 @@ import {
   TOAST_REGION_EVICT,
   TOAST_REGION_REJECT,
   TOAST_REGION_SET_ACTIVE,
+  type LyraToastPlacement,
   type ToastRegionController,
   type ToastRegionEntry,
-} from './toast-region-protocol.js';
+} from '../../../internal/toast-region-protocol.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_toastOverflow, LYRA_DEFAULT_toastRegion } from '../../../internal/default-strings/overlays.generated.js';
@@ -31,13 +32,7 @@ import { LYRA_DEFAULT_toastOverflow, LYRA_DEFAULT_toastRegion } from '../../../i
 const MAX_VISIBLE_TOASTS = 3;
 const MAX_QUEUED_TOASTS = 20;
 
-export type LyraToastPlacement =
-  | 'top-start'
-  | 'top-center'
-  | 'top-end'
-  | 'bottom-start'
-  | 'bottom-center'
-  | 'bottom-end';
+export type { LyraToastPlacement };
 
 export type LyraToastIconContent = string | Node | TemplateResult;
 export type LyraToastIcon =

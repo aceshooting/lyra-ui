@@ -8,7 +8,7 @@ import {
   TOAST_REGION_SET_ACTIVE,
   type ToastRegionController,
   type ToastRegionEntry,
-} from '../toast/toast-region-protocol.js';
+} from '../../../internal/toast-region-protocol.js';
 
 const motionless = '--lr-transition-fast:0ms;--lr-transition-medium:0ms;--lr-duration-fast:0ms;';
 

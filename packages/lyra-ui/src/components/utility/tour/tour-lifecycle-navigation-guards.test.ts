@@ -327,4 +327,47 @@ describe('<lr-tour> lifecycle and navigation guards', () => {
       tour.end('api');
     }
   });
+
+  it('aborts end() and step transitions on disconnect or reentrancy inside request listeners', async () => {
+    const root = await fixture<HTMLElement>(html`<div>
+      ${targetButtons(3)}
+      <lr-tour .steps=${makeSteps(3)}></lr-tour>
+    </div>`);
+    const tour = root.querySelector<LyraTour>('lr-tour')!;
+    tour.start(0);
+    await tour.updateComplete;
+
+    // Reentrant next() inside lr-tour-step-change-request does not dispatch duplicate requests.
+    let stepRequests = 0;
+    tour.addEventListener('lr-tour-step-change-request', () => {
+      stepRequests += 1;
+      if (stepRequests === 1) tour.next();
+    }, { once: true });
+    tour.next();
+    await tour.updateComplete;
+    expect(stepRequests).to.equal(1);
+    expect(tour.activeIndex).to.equal(1);
+
+    // Disconnect inside lr-tour-step-change-request aborts without changing activeIndex.
+    tour.addEventListener('lr-tour-step-change-request', () => { tour.remove(); }, { once: true });
+    tour.next();
+    expect(tour.activeIndex).to.equal(1);
+
+    // Disconnect inside lr-tour-end-request aborts without committing open=false or emitting lr-tour-end synchronously.
+    const root2 = await fixture<HTMLElement>(html`<div>
+      ${targetButtons(2)}
+      <lr-tour .steps=${makeSteps(2)}></lr-tour>
+    </div>`);
+    const tour2 = root2.querySelector<LyraTour>('lr-tour')!;
+    tour2.start(0);
+    await tour2.updateComplete;
+    const endReasons: string[] = [];
+    tour2.addEventListener('lr-tour-end', (event) => {
+      endReasons.push((event as CustomEvent<{ reason: string }>).detail.reason);
+    });
+    tour2.addEventListener('lr-tour-end-request', () => { tour2.remove(); }, { once: true });
+    tour2.end('skip');
+    expect(endReasons).to.deep.equal([]);
+    expect(tour2.open).to.equal(true);
+  });
 });

@@ -83,3 +83,53 @@ it('cancels pending scroll work and survives adoption into a document without a 
     el.remove();
   }
 });
+
+it('handles row selection, toggles, and shadow-ancestor scrolling inside a same-origin iframe', async () => {
+  const iframe = await fixture<HTMLIFrameElement>(html`<iframe style="inline-size: 600px; block-size: 360px"></iframe>`);
+  const frameDoc = iframe.contentDocument!;
+  const scroller = frameDoc.createElement('div');
+  scroller.style.blockSize = '240px';
+  scroller.style.overflow = 'auto';
+  const shadowHost = frameDoc.createElement('div');
+  const shadow = shadowHost.attachShadow({ mode: 'open' });
+  scroller.append(shadowHost);
+  frameDoc.body.append(scroller);
+
+  const el = document.createElement('lr-trace-tree') as LyraTraceTree;
+  el.maxNodes = 5_000;
+  el.spans = spans(300);
+  shadow.append(el);
+  await nextFrame();
+  await el.updateComplete;
+
+  const selected: string[] = [];
+  el.addEventListener('lr-span-select', (event: Event) => {
+    selected.push((event as CustomEvent<{ spanId: string }>).detail.spanId);
+  });
+
+  const firstRow = rows(el)[0]!;
+  expect(scroller instanceof HTMLElement).to.equal(false);
+  expect(el.ownerDocument === frameDoc).to.equal(true);
+  firstRow.click();
+  await el.updateComplete;
+  expect(selected).to.deep.equal(['s0']);
+
+  const toggle = el.shadowRoot!.querySelector<HTMLElement>('[part="toggle"]')!;
+  const down = new iframe.contentWindow!.MouseEvent('mousedown', { bubbles: true, composed: true, cancelable: true });
+  toggle.dispatchEvent(down);
+  expect(down.defaultPrevented).to.equal(true);
+  toggle.click();
+  await el.updateComplete;
+  expect(rows(el).some((row) => row.dataset['id'] === 's1')).to.equal(false);
+  toggle.click();
+  await el.updateComplete;
+  expect(rows(el).some((row) => row.dataset['id'] === 's1')).to.equal(true);
+
+  scroller.scrollTop = scroller.scrollHeight;
+  scroller.dispatchEvent(new iframe.contentWindow!.Event('scroll'));
+  await waitUntil(() => {
+    scroller.scrollTop = scroller.scrollHeight;
+    return rows(el).some((row) => row.dataset['id'] === 's299');
+  }, 'iframe shadow-ancestor scroll did not reach last trace row', { timeout: 5000 });
+  expect(rows(el).some((row) => row.dataset['id'] === 's299')).to.equal(true);
+});

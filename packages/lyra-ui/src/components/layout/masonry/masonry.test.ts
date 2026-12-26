@@ -795,4 +795,21 @@ describe('<lr-masonry>', () => {
       el.shadowRoot!.append = origAppend;
     }
   });
+
+  it('does not collapse shrink-to-fit hosts to 20rem via unqueried container-type: inline-size', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div style="display: flex; inline-size: 720px;">
+        <lr-masonry columns="2" gap="10px" style="inline-size: fit-content;">
+          <div style="inline-size: 260px; block-size: 60px;">Wide card 1</div>
+          <div style="inline-size: 260px; block-size: 60px;">Wide card 2</div>
+        </lr-masonry>
+      </div>
+    `);
+    const el = wrap.querySelector<LyraMasonry>('lr-masonry')!;
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    await waitUntil(() => base.hasAttribute('data-ready'));
+
+    expect(getComputedStyle(el).containerType).to.equal('normal');
+    expect(el.getBoundingClientRect().width).to.be.greaterThan(400);
+  });
 });

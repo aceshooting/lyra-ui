@@ -19,6 +19,7 @@ export class LyraAgentWorkspace extends Workspace {
     const contents = texts.length ? texts : [message.text ?? ''];
     return html`${contents.map(content => html`<lr-markdown-core
       .content=${content}
+      .strings=${this.strings}
       .streamingRender=${this.streamingRender}
       .fenceRenderers=${this.fenceRenderers}
       @lr-highlight-activate=${this.stopOwnedEvent}
