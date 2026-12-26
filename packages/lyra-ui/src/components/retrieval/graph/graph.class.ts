@@ -1,44 +1,63 @@
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import type { LyraGraphNodeRenderer, LyraGraphNodeRenderErrorDetail } from './graph-node-renderer.js';
 import { ENGINE_3D_PREFERENCE, type Engine3dPreference, type Engine3dFallbackDetail } from '../../../internal/engine-3d.js';
 import type { LyraGraphColumns } from '../../../internal/typed-columns.js';
 import { admitGraphEngineColumns, type GraphEngineColumns } from './graph-engine-columns.js';
 import { normalizeSourcePage, normalizeSourcePageSize } from '../../../internal/source-paging.js';
-import {
-  collectionSupport,
-  collectionTruncationWarningKey,
-  snapshotPublicCollection,
-  type CollectionTruncation,
-} from '../../../internal/collection-snapshot.js';
-import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
+import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
-import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { graphTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { srOnly } from '../../../internal/a11y.js';
-import { prefersReducedMotion } from '../../../internal/motion.js';
-import { literalSetConverter, optionalLiteralSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter } from '../../../internal/converters.js';
 import { styles } from './graph.styles.js';
-import type { D3AnyModules, D3Modules, D3PresetModules } from './graph-loader.js';
+import type { D3Modules, D3PresetModules } from './graph-loader.js';
 import { graphWebglCamera, normalizeGraphCamera } from './graph-spatial-model.js';
 import { finiteRange, finiteInteger, finiteNumber } from '../../../internal/numbers.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { graphLengthConverter, type LyraGraphCamera, type LyraGraphPosition, type LyraGraphView, type LyraGraphCommunity, type LyraGraphEdge, type LyraGraphNode } from './graph-model.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { GraphScene, type SimNode, type SimLink, HULL_PADDING } from './graph-scene.js';
+import { GraphScene, type SimNode, type SimLink } from './graph-scene.js';
 import { GraphViewport } from './graph-viewport.js';
 import { GraphCanvasSurface } from './graph-canvas-surface.js';
 import { GraphSvgSurface } from './graph-svg-surface.js';
 import { GraphSourceNavigator } from './graph-source-navigator.js';
 import { GraphSpatialBridge } from './graph-spatial-bridge.js';
-import type { Graph2dReconciler } from './graph-2d-reconciler.js';
-import type { GraphMessages, GraphSource, LyraGraphNodeLabelsMode } from './graph-host.js';
-export type { GraphSource, LyraGraphPickKind, LyraGraphNodeLabelsMode } from './graph-host.js';
+import {
+  assignOwnedGraphCollection,
+  defaultLoadD3,
+  defaultLoadD3Preset,
+  EMPTY_GRAPH_COLLECTION,
+  GRAPH_FIT,
+  GRAPH_LAYOUT,
+  GRAPH_NODE_LABELS,
+  GRAPH_RENDERER,
+  GRAPH_SELECTION_MODE,
+  GRAPH_VIEW,
+  type GraphMessages,
+  type GraphSource,
+  type LyraGraphFit,
+  type LyraGraphLayout,
+  type LyraGraphNodeLabelsMode,
+  type LyraGraphRenderer,
+  type LyraGraphSelectionMode,
+  type OwnedGraphCollectionState,
+} from './graph-host.js';
+export type {
+  GraphSource,
+  LyraGraphFit,
+  LyraGraphLayout,
+  LyraGraphNodeLabelsMode,
+  LyraGraphPickKind,
+  LyraGraphRenderer,
+  LyraGraphSelectionMode,
+} from './graph-host.js';
 import { GraphActions } from './graph-actions.js';
+import { GraphLifecycleController } from './graph-lifecycle-controller.js';
+import { renderGraphTemplate } from './graph-template.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_graphCommunity, LYRA_DEFAULT_graphCustomNodesError, LYRA_DEFAULT_graphCustomNodesUnavailable, LYRA_DEFAULT_graphDataList, LYRA_DEFAULT_graphDataListLimit, LYRA_DEFAULT_graphDiagram, LYRA_DEFAULT_graphEdgeLimit, LYRA_DEFAULT_graphExpandableItem, LYRA_DEFAULT_graphFit, LYRA_DEFAULT_graphGlowUnavailable, LYRA_DEFAULT_graphItemAnnouncement, LYRA_DEFAULT_graphLink, LYRA_DEFAULT_graphMissingLibrary, LYRA_DEFAULT_graphNode, LYRA_DEFAULT_graphNodeFocused, LYRA_DEFAULT_graphNodeLimit, LYRA_DEFAULT_graphNodesHidden, LYRA_DEFAULT_graphOrbitDown, LYRA_DEFAULT_graphOrbitLeft, LYRA_DEFAULT_graphOrbitRight, LYRA_DEFAULT_graphOrbitUp, LYRA_DEFAULT_graphSelectionCount, LYRA_DEFAULT_graphSpatialControls, LYRA_DEFAULT_graphSpatialInstructions, LYRA_DEFAULT_graphSpatialPage, LYRA_DEFAULT_graphSpatialUnavailable, LYRA_DEFAULT_graphTypedNode, LYRA_DEFAULT_graphView3d, LYRA_DEFAULT_graphViewList } from '../../../internal/default-strings/retrieval.generated.js';
@@ -57,51 +76,6 @@ export type {
   LyraGraphEdge,
   LyraGraphNode,
 } from './graph-model.js';
-// Source navigation registers the pager the first time it renders.
-const GRAPH_CHILDREN = { pagination: () => import('../../lr-pagination.js') };
-/** Entries kept per assignment; graphs commonly hold about twice as many edges as nodes. */
-const GRAPH_COLLECTION_ENTRY_LIMITS = { nodes: 10_000, edges: 20_000 } as const;
-/** Raised value-node budget so full arrays of multi-field records never truncate under the 50k default. */
-const GRAPH_COLLECTION_VALUE_CEILING = 160_000;
-
-interface OwnedGraphCollectionState<T> {
-  source?: WeakRef<object> | { readonly primitive: unknown };
-  retained: readonly T[];
-  truncation?: CollectionTruncation;
-}
-
-function hasD3ForceModules(modules: D3AnyModules | undefined): modules is D3Modules {
-  return Boolean(
-    modules &&
-      typeof (modules as Partial<D3Modules>).forceSimulation === 'function' &&
-      typeof (modules as Partial<D3Modules>).forceLink === 'function' &&
-      typeof (modules as Partial<D3Modules>).forceManyBody === 'function',
-  );
-}
-
-const defaultLoadD3 = (): Promise<D3Modules | null> =>
-  import('./graph-loader.js').then((mod) => mod.loadD3());
-const defaultLoadD3Preset = (): Promise<D3PresetModules | null> =>
-  import('./graph-loader.js').then((mod) => mod.loadD3Preset());
-const EMPTY_GRAPH_COLLECTION: readonly never[] = Object.freeze([]);
-export type LyraGraphLayout = 'force' | 'layered' | 'preset';
-
-const GRAPH_LAYOUT = literalSetConverter<LyraGraphLayout>(
-  ['force', 'layered', 'preset'],
-  'force'
-);
-const GRAPH_VIEW = literalSetConverter<LyraGraphView>(['2d', '3d', 'list'], '2d');
-export type LyraGraphRenderer = 'svg' | 'canvas';
-export type LyraGraphSelectionMode = 'none' | 'single' | 'multiple';
-
-/** See `fitTo`'s own doc. `'none'` keeps the numeric `width`/`height` as the drawing space;
- *  `'container'` measures the host's own content box instead. */
-export type LyraGraphFit = 'none' | 'container';
-const GRAPH_RENDERER = literalSetConverter<LyraGraphRenderer>(['svg', 'canvas'], 'svg');
-const GRAPH_SELECTION_MODE = literalSetConverter<LyraGraphSelectionMode>(['none', 'single', 'multiple'], 'none');
-const GRAPH_FIT = literalSetConverter<LyraGraphFit>(['none', 'container'], 'none');
-const GRAPH_NODE_LABELS = optionalLiteralSetConverter<LyraGraphNodeLabelsMode>(['always', 'zoom', 'none']);
-
 export type { LyraScoreThresholds } from '../../../internal/score-tiers.js';
 
 export interface LyraGraphEventMap {
@@ -445,7 +419,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     modelChanged: () => { this.sourceModelVersion++; },
     clearPositions: () => this.scene.lastPositionById.clear(),
     stopLayout: () => { this.viewport.cancelCameraTween(); this.scene.simulation?.stop(); },
-    focusSceneNode: (id, options, current) => this.#focusSceneNode(id, options, current),
+    focusSceneNode: (id, options, current) => this.#lifecycle.focusSceneNode(id, options, current),
     isSelected: (kind, id) => this.scene.isSelected(kind, id),
     emitSelectionIntent: (kind, id, toggle) => this.actions.emitSelectionIntent(kind, id, toggle),
   });
@@ -494,7 +468,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     repaint: () => this.#paintGraph(),
     engineColumns: () => this.#engineColumns,
     engineColumnsInvalid: () => this.#engineColumnsInvalid,
-    d3LoadFailed: () => this.#d3LoadFailed,
+    d3LoadFailed: () => this.#lifecycle.d3LoadFailed,
     setLoading: (value) => { this.loading = value; },
     setLoadFailed: (value) => { this.loadFailed = value; },
     announceAssertive: (message) => this.announcements.announceAssertive(message),
@@ -505,80 +479,54 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     emitViewChange: (view) => this.emit('lr-graph-view-change', { view }),
     afterUpdate: (callback, key) => this.scheduleAfterUpdate(callback, key),
   });
-  #reconciler?: Graph2dReconciler;
-  #reconcilerLoad?: Promise<void>;
+  /** The shadow live text remains an inspection mirror of document-level announcements. */
+  private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
+  readonly #lifecycle = new GraphLifecycleController(
+    this,
+    this.viewport,
+    this.scene,
+    this.actions,
+    this.catalog,
+    this.canvasSurface,
+    this.svgSurface,
+    this.bridge,
+    this.announcements,
+    this.messages,
+    {
+      loadLibrary: () => this.loadLibrary(),
+      loadPresetLibrary: () => this.loadPresetLibrary(),
+      isDefaultLoadLibrary: () => this.loadLibrary === defaultLoadD3,
+      superUpdateComplete: () => super.getUpdateComplete(),
+      updateBrowserDerivedState: (fn) => this.updateBrowserDerivedState(fn),
+      scheduleAfterUpdate: (callback, key) => this.scheduleAfterUpdate(callback, key),
+      connect2d: () => this.connect2d(),
+      paintGraph: () => this.#paintGraph(),
+      focusNode: (id, options) => this.focusNode(id, options),
+      graphColumnsBlocked: () => this.#graphColumnsBlocked,
+      syncGraphHostRole: () => this.#syncGraphHostRole(),
+      loading: () => this.loading,
+      setLoading: (value) => { this.loading = value; },
+      loadFailed: () => this.loadFailed,
+      setLoadFailed: (value) => { this.loadFailed = value; },
+      containerSize: () => this.containerSize,
+      setContainerSize: (size) => { this.containerSize = size; },
+      simNodes: () => this.simNodes,
+      setSimNodes: (nodes) => { this.simNodes = nodes; },
+      setSimLinks: (links) => { this.simLinks = links; },
+      setActiveGraphItem: (index) => { this.activeGraphItem = index; },
+      graphLiveText: () => this.graphLiveText,
+      setGraphLiveText: (text) => { this.graphLiveText = text; },
+      canvasEl: () => this.canvasEl,
+      clearSvgTemplate: () => { this.#svgTemplate = undefined; },
+      consumeExplicitRefresh: () => {
+        const value = this.explicitRefresh;
+        this.explicitRefresh = false;
+        return value;
+      },
+    },
+  );
   readonly #nodesState: OwnedGraphCollectionState<LyraGraphNode> = { retained: EMPTY_GRAPH_COLLECTION };
   readonly #edgesState: OwnedGraphCollectionState<LyraGraphEdge> = { retained: EMPTY_GRAPH_COLLECTION };
-
-  #assignOwnedGraphCollection<T>(
-    property: 'nodes' | 'edges',
-    value: readonly T[],
-    state: OwnedGraphCollectionState<T>,
-  ): void {
-    if (
-      state.source &&
-      (('primitive' in state.source
-        ? Object.is(value, state.source.primitive)
-        : value !== undefined && Object.is(value, state.source.deref())) ||
-        Object.is(value, state.retained))
-    ) {
-      return;
-    }
-    const previous = state.retained;
-    let truncation: CollectionTruncation | undefined;
-    const snapshot = snapshotPublicCollection(value, this.ownerDocument?.defaultView, {
-      ceilings: { entries: GRAPH_COLLECTION_ENTRY_LIMITS[property], nodes: GRAPH_COLLECTION_VALUE_CEILING },
-      onTruncate: (report) => { truncation = report; },
-    }) as readonly T[];
-    state.truncation = truncation;
-    if (truncation && DEV_DIAGNOSTICS) {
-      devWarnOnce(
-        collectionTruncationWarningKey(this.localName, property),
-        `<${this.localName}>: '${property}' kept ${truncation.retained} of ${truncation.source} entries, the ` +
-          `${truncation.kept}; an assignment keeps at most ${GRAPH_COLLECTION_ENTRY_LIMITS[property]} ${property} and ` +
-          `${GRAPH_COLLECTION_VALUE_CEILING} values, and drops values it cannot copy.`,
-      );
-    }
-    state.source =
-      (typeof value === 'object' && value !== null) || typeof value === 'function'
-        ? new WeakRef(value as object)
-        : { primitive: value };
-    state.retained = snapshot;
-    this.requestUpdate(property, previous);
-  }
-
-  #ensure2dRuntime(): Promise<void> {
-    if (this.#reconciler) return Promise.resolve();
-    if (this.#reconcilerLoad) return this.#reconcilerLoad;
-    const pending = Promise.all([
-      this.scene.ensure2dLoaded(),
-      import('./graph-2d-reconciler.js'),
-    ]).then(([, { createGraph2dReconciler }]) => {
-      if (!this.#reconciler) {
-        this.#reconciler = createGraph2dReconciler(
-          this,
-          this.viewport,
-          this.scene,
-          this.actions,
-          this.catalog,
-          this.canvasSurface,
-          this.svgSurface,
-          this.messages,
-          {
-            setActiveGraphItem: (index) => { this.activeGraphItem = index; },
-            setGraphLiveText: (text) => { this.graphLiveText = text; },
-            lastAppliedFocusNodeId: () => this.lastAppliedFocusNodeId,
-            setLastAppliedFocusNodeId: (id) => { this.lastAppliedFocusNodeId = id; },
-            focusNode: (id) => { void this.focusNode(id); },
-          },
-        );
-      }
-    }).finally(() => {
-      if (this.#reconcilerLoad === pending) this.#reconcilerLoad = undefined;
-    });
-    this.#reconcilerLoad = pending;
-    return pending;
-  }
 
   /** Full host-owned graph. Node keys are node:<id>; edge keys are edge:<id> with explicit edge IDs.
    * Takes precedence over nodes/edges; undefined restores legacy arrays. Reassign even the same
@@ -609,12 +557,12 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    * @default [] */
   @property({ attribute: false })
   get nodes(): readonly LyraGraphNode[] { return this.#nodesState.retained; }
-  set nodes(value: readonly LyraGraphNode[]) { this.#assignOwnedGraphCollection('nodes', value, this.#nodesState); }
+  set nodes(value: readonly LyraGraphNode[]) { assignOwnedGraphCollection(this, 'nodes', value, this.#nodesState); }
   /** Directed or undirected connections between node ids in `nodes`.
    * @default [] */
   @property({ attribute: false })
   get edges(): readonly LyraGraphEdge[] { return this.#edgesState.retained; }
-  set edges(value: readonly LyraGraphEdge[]) { this.#assignOwnedGraphCollection('edges', value, this.#edgesState); }
+  set edges(value: readonly LyraGraphEdge[]) { assignOwnedGraphCollection(this, 'edges', value, this.#edgesState); }
   /** Declares each `LyraGraphNode.type` value's legend label, fill color, and shape. A typed node with
    *  no matching entry here renders as untyped (default circle, token fill) but still participates
    *  in `hiddenTypes` filtering by its raw `type` string. */
@@ -667,21 +615,6 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   /** Columns that cannot render here (invalid, or in the 2D view) show the error part instead. */
   get #graphColumnsBlocked(): boolean {
     return !this.catalog.sourceMode && this.graphColumns !== undefined && (this.#engineColumnsInvalid || this.view === '2d');
-  }
-  #graphColumnsAnnounced?: LyraGraphColumns;
-  /**
-   * Announce a newly blocked columns value once after rendering its error, regardless of which
-   * input blocked it.
-   */
-  #announceBlockedColumns(): void {
-    const value = this.graphColumns;
-    if (!this.#graphColumnsBlocked) { this.#graphColumnsAnnounced = undefined; return; }
-    if (this.#graphColumnsAnnounced === value) return;
-    this.#graphColumnsAnnounced = value;
-    this.scheduleAfterUpdate(() => {
-      if (this.isConnected && this.graphColumns === value && this.#graphColumnsBlocked)
-        this.announcements.announceAssertive(this.localize('largeDataInvalid', undefined, { column: 'graphColumns' }));
-    }, 'graph-columns-error');
   }
   private _view: LyraGraphView = '2d';
   /** Default '2d' preserves existing SVG/canvas layouts. '3d' uses perspective and true x/y/z
@@ -875,12 +808,6 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   // Tests can substitute the loader before connection.
   private loadLibrary: () => Promise<D3Modules | null> = defaultLoadD3;
   private loadPresetLibrary: () => Promise<D3PresetModules | null> = defaultLoadD3Preset;
-  #detachReleaseTimer?: ReturnType<typeof globalThis.setTimeout>;
-  #detachedReleased = false;
-  #libraryLoad?: Promise<void>;
-
-  // Ignore imports from a previous connection.
-  #loadGeneration = 0;
 
   /**
    * Whole CSS pixels for the SVG viewBox. Clear on leaving container mode so re-entry measures
@@ -893,28 +820,17 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   /** One roving tab stop across all nodes and links; nodes are the initial entry order. */
   @state() private activeGraphItem = 0;
   @state() private graphLiveText = '';
-  /** The shadow live text remains an inspection mirror of document-level announcements. */
-  private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
-  /** Suppress the default item and initial hidden-node count until the first successful render. */
-  #graphAnnouncementsReady = false;
-  /** Never announce the initial selection as a live change. */
-  private isMounting = true;
   /**
    * A named host owns the graph role. Preserve authored roles when toggling the default group
    * role.
    */
   #authorRole: string | null = null;
   #syncingGraphHostRole = false;
-  /** Reactive graph inputs consumed by Lit while detached need one connected pass to reach d3. */
-  #detachedGraphChanges = new Map<PropertyKey, unknown>();
-  /** Declarative focus applies once per value, until that value is cleared. */
-  private lastAppliedFocusNodeId: string | null = null;
   @query('[part="canvas"]') private canvasEl?: HTMLCanvasElement;
-  #intersectionObserver?: IntersectionObserver;
-  private reducedMotion = false;
-  #d3LoadFailed = false;
 
   private get spatial() { return this.bridge.spatial; }
+  /** @internal */
+  protected get lastAppliedFocusNodeId(): string | null { return this.#lifecycle.lastAppliedFocusNodeId; }
   private loadSpatialController() { return GraphSpatialBridge.loadDefaultSpatial(); }
   private loadLayeredLayout() { return GraphSpatialBridge.loadDefaultLayered(); }
 
@@ -924,7 +840,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     const pending = [
       this.bridge.pendingLoad(),
       this.catalog.pendingLoad(),
-      this.view === '2d' ? this.#reconcilerLoad : undefined,
+      this.view === '2d' ? this.#lifecycle.reconcilerLoad : undefined,
       this.svgSurface.pendingLoad(),
       this.canvasSurface.pendingLoad(),
     ].filter((load): load is Promise<void> => load !== undefined);
@@ -941,23 +857,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     super();
     // Accessor defaults must appear in the first update so observers are armed.
     for (const name of ['renderer', 'fitTo', 'selectionMode'] as const) this.requestUpdate(name, undefined);
-    new ThemeWatcher(this, () => {
-      const reduced = prefersReducedMotion(this);
-      if (reduced !== this.reducedMotion) {
-        this.reducedMotion = reduced;
-        if (reduced) {
-          this.scene.stopLargeForceLoop();
-          this.scene.simulation?.stop();
-        } else if (this.viewport.visible && this.view === '2d' && this.scene.safeSeed == null) {
-          if (this.simNodes.length >= 1500) this.scene.resumeLargeForceLoop();
-          else this.scene.simulation?.restart();
-        }
-      }
-      this.#invalidateStyleCaches();
-      this.viewport.refreshRelativeSize();
-      if (this.view !== '2d') this.spatial?.invalidate();
-      else if (this.renderer === 'canvas') this.canvasSurface.markCanvasDirty();
-    }, ['(prefers-reduced-motion: reduce)']);
+    new ThemeWatcher(this, () => this.#lifecycle.onThemeChange(), ['(prefers-reduced-motion: reduce)']);
   }
 
   override attributeChangedCallback(
@@ -986,196 +886,24 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     }
   }
 
-  /**
-   * Reparenting, adoption and themes can change inherited colors, visibility and text metrics
-   * without a property update.
-   */
-  #invalidateStyleCaches(): void {
-    this.scene.linkPaintVisibilityCache.clear();
-    this.scene.resolvedCssColorCache.clear();
-    this.scene.edgeLabelWidthCache.clear();
-    this.scene.navigableLinksCache = undefined;
-    this.canvasSurface.canvasScene = undefined;
-    this.canvasSurface.pickDirty = true;
-  }
-
   override connectedCallback(): void {
-    if (this.#detachReleaseTimer !== undefined) {
-      globalThis.clearTimeout(this.#detachReleaseTimer);
-      this.#detachReleaseTimer = undefined;
-    }
     super.connectedCallback();
-    if (this.#detachedReleased) {
-      this.#detachedReleased = false;
-      if (this.view === '2d' && this.viewport.d3) {
-        this.scene.rebuildSimulation();
-        this.requestUpdate();
-      }
-    }
-    if (this.hasUpdated) { this.#invalidateStyleCaches(); this.viewport.refreshRelativeSize(); }
-    this.catalog.sourceInputs = undefined; this.catalog.syncGraphSource();
-    // Detached property changes can replace the render node even if their values round-trip.
-    // Rebind d3 on reconnect.
-    if (this.#detachedGraphChanges.size) {
-      for (const [key, previous] of this.#detachedGraphChanges)
-        this.requestUpdate(key as keyof this, previous as this[keyof this]);
-      this.#detachedGraphChanges.clear();
-      this.#paintGraph();
-    }
-    this.reducedMotion = prefersReducedMotion(this);
-    // A reparent can change container size without a property update. Re-arm both renderers
-    // independently of d3. measureHostBox sets requested height itself because first mount
-    // precedes willUpdate.
-    if (this.fitTo === 'container') {
-      this.viewport.syncHostResizeObserver();
-      this.viewport.measureHostBox();
-    }
-    if (this.view === '2d') this.connect2d();
-    else { this.loading = false; void this.bridge.ensureSpatial(); this.#paintGraph(); }
-  }
-
-  #setGraphVisibility(visible: boolean): void {
-    const wasVisible = this.viewport.visible;
-    this.viewport.visible = visible;
-    if (!visible) {
-      this.scene.stopLargeForceLoop();
-      this.scene.simulation?.stop();
-    } else if (!wasVisible) {
-      if (!this.reducedMotion && this.scene.safeSeed == null && this.view === '2d' &&
-        this.scene.simulation && this.scene.simulation.alpha() > this.scene.simulation.alphaMin()) {
-        if (this.simNodes.length >= 1500) this.scene.resumeLargeForceLoop();
-        else this.scene.simulation.restart();
-      }
-      if (this.canvasSurface.canvasDrawPending) { this.canvasSurface.canvasDrawPending = false; this.canvasSurface.scheduleCanvasDraw(); }
-    }
+    this.#lifecycle.onConnected();
   }
 
   private connect2d(): void {
-    // Observe the host on entry to 2D, including reconnects, before loading d3.
-    const Observer = this.viewport.ownerWindow?.IntersectionObserver;
-    if (!this.#intersectionObserver && Observer) {
-      this.#intersectionObserver = new Observer((entries) => {
-        this.#setGraphVisibility(entries.at(-1)?.isIntersecting ?? true);
-      });
-      this.#intersectionObserver.observe(this);
-    }
-    // Restart an interrupted layered load before callers can read a settled updateComplete.
-    if (this.hasUpdated && !this.loadFailed) void this.bridge.ensureLayered();
-    // Preload the active 2D surface in parallel with d3.
-    if (this.renderer === 'canvas') void this.canvasSurface.ensureLoaded();
-    else void this.svgSurface.ensureLoaded();
-    // Synchronous reparenting preserves the DOM and stopped simulation. Resume in place to keep
-    // settled positions and avoid restarting the full animation.
-    const needsForce = this.layout === 'force';
-    const d3Ready = this.viewport.d3 && (!needsForce || hasD3ForceModules(this.viewport.d3));
-    if (d3Ready && this.#reconciler) {
-      if (this.viewport.visible && !this.reducedMotion && this.scene.safeSeed == null) {
-        if (this.simNodes.length >= 1500) this.scene.resumeLargeForceLoop();
-        else this.scene.simulation?.restart();
-      }
-      // The canvas survives reparenting but its resize and DPR watchers do not. Re-arm them
-      // without waiting for a property change.
-      if (
-        this.renderer === 'canvas' &&
-        this.canvasEl &&
-        this.canvasEl === this.viewport.zoomedEl
-      ) {
-        this.canvasSurface.ensureCanvasOwnerRealm();
-        this.viewport.syncHostResizeObserver();
-        this.canvasSurface.watchCanvasDpr();
-        this.canvasSurface.markCanvasDirty();
-      }
-      return;
-    }
-    const generation = ++this.#loadGeneration;
-    const usePresetOnly = this.layout === 'preset' && this.loadLibrary === defaultLoadD3;
-    const loaderPromise = usePresetOnly ? this.loadPresetLibrary() : this.loadLibrary();
-    const runtimePromise = this.#ensure2dRuntime();
-    const pending = Promise.all([loaderPromise, runtimePromise]).then(async ([mods]) => {
-      // Keep the server loading branch until Lit claims the hydration markers. A cached d3
-      // import could otherwise replace the shadow tree. Client-only mounts need just the first
-      // update.
-      try {
-        await super.getUpdateComplete();
-      } catch {
-        return;
-      }
-      await new Promise<void>((resolve) =>
-        this.updateBrowserDerivedState(resolve)
-      );
-      if (generation !== this.#loadGeneration || !this.isConnected) return;
-      this.loading = false;
-      // Only a missing d3 module warrants a visible error and light-DOM alert. A disconnect does
-      // not.
-      if (!mods) {
-        this.#d3LoadFailed = true;
-        this.loadFailed = true;
-        return;
-      }
-      this.#d3LoadFailed = false;
-      this.loadFailed = false;
-      this.viewport.d3 = mods;
-      this.scene.rebuildSimulation();
-    }).finally(() => { if (this.#libraryLoad === pending) this.#libraryLoad = undefined; });
-    this.#libraryLoad = pending;
-  }
-
-  #releaseDetachedResources(): void {
-    this.#detachedReleased = true;
-    this.scene.releaseDetachedState();
-    this.viewport.detachZoom();
-    this.canvasSurface.releaseDetachedResources();
-    this.svgSurface.releaseDetachedDom();
-    this.actions.svgCursorItems = [];
-    this.simNodes = [];
-    this.simLinks = [];
-    this.#svgTemplate = undefined;
+    this.#lifecycle.connect2d();
   }
 
   override disconnectedCallback(): void {
-    this.viewport.finishDeferredCamera(false);
-    this.catalog.disconnect();
+    this.#lifecycle.onDisconnectedBeforeSuper();
     super.disconnectedCallback();
-    this.bridge.disconnect();
-    this.#loadGeneration += 1;
-    this.scene.stopLargeForceLoop();
-    this.scene.simulation?.stop();
-    this.scene.edgeLabelWidthCache.clear();
-    this.scene.linkPaintVisibilityCache.clear();
-    this.scene.resolvedCssColorCache.clear();
-    this.scene.visibleCommunitiesCache = undefined;
-    this.scene.navigableLinksCache = undefined;
-    this.canvasSurface.cancelGestures();
-    this.canvasSurface.releaseOffscreenResources();
-    // Retiring the tween also settles pending focusNode() and fit() calls.
-    this.viewport.cancelCameraTween();
-    this.#intersectionObserver?.disconnect();
-    this.#intersectionObserver = undefined;
-    this.viewport.stopObservingSize();
-    this.canvasSurface.stopDprWatch();
-    this.canvasSurface.cancelFrames();
-    this.actions.retireSvgHover();
-    this.canvasSurface.canvasTooltipEl?.setAttribute('hidden', '');
-    this.#reconciler?.clearPendingFocus();
-    this.viewport.viewportChangeFrame.cancel();
-    // Preserve simulation identity across synchronous reparents and single-microtask detached
-    // updates, then release all retained simulation/d3-zoom/position references once confirmed
-    // disconnected on the next task so detached graphs never leak memory.
-    if (this.#detachReleaseTimer !== undefined) globalThis.clearTimeout(this.#detachReleaseTimer);
-    this.#detachReleaseTimer = globalThis.setTimeout(() => {
-      this.#detachReleaseTimer = undefined;
-      if (!this.isConnected) this.#releaseDetachedResources();
-    }, 0);
+    this.#lifecycle.onDisconnectedAfterSuper();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.viewport.cancelCameraTween();
-    this.catalog.sourceRestoreFocus = null;
-    this.announcements.adopted();
-    this.catalog.adopted();
-    this.#invalidateStyleCaches();
-    this.canvasSurface.ensureCanvasOwnerRealm();
+    this.#lifecycle.onAdopted();
   }
 
   /** Animates the camera so `id` centers in the viewport (the `width` x `height` viewBox), at
@@ -1184,42 +912,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    *  to center on. Announces `graphNodeFocused` through the shared light-DOM sink. Does not move DOM
    *  focus -- this is a camera operation, not a roving-focus one. */
   async focusNode(id: string, options?: { zoom?: number | undefined }): Promise<boolean> {
-    if (this.catalog.sourceMode) {
-      if (typeof id !== 'string' || !id.length || id.length + 5 > 65_536) return false;
-      if (this.catalog.sourceList) return this.catalog.revealSourceRecord(`node:${id}`, false);
-      this.catalog.sourceNavigation++; const current = this.catalog.sourceAuthority();
-      if (!await this.catalog.ensureSourceScene(`node:${id}`, current) || !current()) return false;
-      return this.#focusSceneNode(id, options, current);
-    }
-    if (this.#graphColumnsBlocked) return false;
-    return this.#focusSceneNode(id, options);
-  }
-
-  async #focusSceneNode(id: string, options?: { zoom?: number }, currentSource: () => boolean = () => true): Promise<boolean> {
-    if (this.catalog.sourceMode && this.view === '2d' && this.#libraryLoad) {
-      await this.#libraryLoad;
-      if (!currentSource() || !this.isConnected || this.view !== '2d') return false;
-      await this.updateComplete;
-      if (!currentSource() || !this.isConnected || this.view !== '2d') return false;
-    }
-    if (this.view !== '2d') return this.bridge.focusNodeSpatial(id, options?.zoom, currentSource);
-    if (!this.#reconciler) {
-      if (this.loadFailed || !(await this.viewport.when2dReady())) return false;
-      if (!currentSource() || !this.isConnected || this.view !== '2d') return false;
-    }
-    return this.viewport.focusNode2d({
-      id,
-      zoom: options?.zoom,
-      loadFailed: this.loadFailed,
-      currentSource,
-      findNode: () => this.simNodes.find((n) => n.id === id),
-      isSameNode: (node) => this.scene.simNodeById.get(node.id) === node,
-      onArrived: (node) => {
-        this.graphLiveText = this.localize('graphNodeFocused', undefined, {
-          label: this.scene.nodeAccessibleText(node as SimNode),
-        });
-      },
-    });
+    return this.#lifecycle.focusNode(id, options);
   }
 
   /** Animates the camera to frame the bounding box of every currently visible node position (plus
@@ -1227,33 +920,10 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    *  `padding` viewport-px on each side (clamped to `[minZoom, maxZoom]`). Silent -- no data
    *  changed, so no announcement. A no-op with no visible nodes. */
   fit(options?: { padding?: number | undefined }): void {
-    if (this.#graphColumnsBlocked) return;
-    if (this.view !== '2d') {
-      this.bridge.fitSpatial(options?.padding);
-      return;
-    }
-    if (!this.#reconciler) {
-      if (!this.loadFailed) {
-        void this.viewport.when2dReady().then((ready) => { if (ready && this.isConnected) this.fit(options); });
-      }
-      return;
-    }
-    this.viewport.fit2d({
-      padding: options?.padding,
-      loadFailed: this.loadFailed,
-      scene: {
-        simNodes: this.simNodes,
-        nodeRadius: (node) => this.scene.nodeRadius(node as SimNode),
-        visibleCommunityHulls: () => this.scene.visibleCommunities().map((entry) => this.scene.communityHull(entry.members)),
-        hullPadding: HULL_PADDING,
-      },
-      retry: () => this.fit(options),
-    });
+    this.#lifecycle.fit(options);
   }
 
   private explicitRefresh = false;
-  #cursorUpdate = false;
-  #paintUpdate = true;
   #svgTemplate?: TemplateResult;
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
@@ -1267,144 +937,12 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     const sourceSceneChanged = this.catalog.prepare(changed, this.announcements);
     this.bridge.syncWillUpdate(changed);
     super.willUpdate(changed);
-    if (changed.has('view') && this.isConnected) {
-      if (this.view !== '2d') {
-        this.#loadGeneration += 1;
-        this.scene.simulation?.stop();
-        this.viewport.cancelCameraTween();
-        this.canvasSurface.cancelGestures();
-        this.canvasSurface.cancelFrames();
-        // SVG hover belongs to the 2D surface being left; returning starts from no hover.
-        this.actions.retireSvgHover();
-        this.viewport.viewportChangeFrame.cancel();
-        this.canvasSurface.stopDprWatch();
-        this.#intersectionObserver?.disconnect();
-        this.#intersectionObserver = undefined;
-        this.viewport.zoomedEl = undefined;
-        this.svgSurface.gEl = undefined;
-        this.scene.boundNodeEls = new WeakSet();
-        this.viewport.syncHostResizeObserver();
-      } else if (changed.get('view') !== undefined) {
-        this.spatial?.disconnect();
-        this.connect2d();
-        if (this.viewport.d3) this.scene.rebuildSimulation();
-      }
-    }
-    if (changed.has('renderer') && changed.get('renderer') !== undefined) {
-      this.canvasSurface.cancelGestures();
-      if (this.renderer !== 'canvas') {
-        this.canvasSurface.retire();
-      }
-    }
-    if (this.view === '2d') {
-      if (this.renderer === 'canvas') void this.canvasSurface.ensureLoaded();
-      else void this.svgSurface.ensureLoaded();
-    }
-    if (changed.has('layout') && this.view === '2d' && this.isConnected && this.layout === 'force' && !hasD3ForceModules(this.viewport.d3)) {
-      this.connect2d();
-    }
-    // Blocked columns render only the error part, which waits on no optional module.
-    const needsForce = this.layout === 'force' && !hasD3ForceModules(this.viewport.d3);
-    this.loading = this.view === '2d' && !this.loadFailed && !this.#graphColumnsBlocked &&
-      (!this.viewport.d3 || !this.#reconciler || needsForce || (this.layout === 'layered' && !this.bridge.layeredEngine));
-    this.#announceBlockedColumns();
-    if (changed.has('height') || changed.has('width')) this.viewport.syncRequestedHeightVar();
-    if (changed.has('fitTo') && this.fitTo !== 'container') this.containerSize = null;
-    if (this.fitTo === 'container' && !this.containerSize) this.viewport.measureHostBox();
-    const cursorOnly = !this.explicitRefresh && changed.size > 0 && [...changed.keys()].every(
-      (key) => key === 'activeGraphItem' || key === 'graphLiveText',
-    );
-    this.#paintUpdate = this.explicitRefresh || ![...changed.keys()].every((key) => [
-      'activeGraphItem', 'graphLiveText', 'selectedNodeIds', 'selectedEdgeIds',
-      'dimmedNodeIds', 'dimmedEdgeIds', 'minZoom', 'maxZoom', 'camera', 'focusNodeId', 'selectionMode',
-    ].includes(String(key)));
-    this.#cursorUpdate = cursorOnly;
-    if (this.#paintUpdate) {
-      const geometryOnly = !this.explicitRefresh && [...changed.keys()].every((key) =>
-        ['width', 'height', 'containerSize', 'fitTo'].includes(String(key)));
-      if (geometryOnly) {
-        for (const value of this.scene.resolvedCssColorCache.keys()) {
-          if (!/^(?:#[\da-f]{3,8}|(?:rgb|hsl)a?\([\d\s.,%+/-]+\))$/i.test(value)) {
-            this.scene.resolvedCssColorCache.delete(value);
-          }
-        }
-      } else this.scene.resolvedCssColorCache.clear();
-    }
-    this.explicitRefresh = false;
-    if (this.#paintUpdate) this.scene.navigableLinksCache = undefined;
-    this.#syncGraphHostRole();
-    if (!this.isMounting && this.view === '2d' && (changed.has('nodeRenderer') || changed.has('view')) && this.nodeRenderer != null) {
-      this.scheduleAfterUpdate(() => {
-        if (this.isConnected && this.view === '2d' && this.nodeRenderer != null) {
-          this.announcements.announceAssertive(this.localize('graphCustomNodesUnavailable'));
-        }
-      }, 'graph-custom-nodes-unavailable');
-    }
-    if (!this.isMounting && this.view === '2d' && (changed.has('glow') || changed.has('view')) && this.glow === true) {
-      this.scheduleAfterUpdate(() => {
-        if (this.isConnected && this.view === '2d' && this.glow === true) {
-          this.announcements.announceAssertive(this.localize('graphGlowUnavailable'));
-        }
-      }, 'graph-glow-unavailable');
-    }
-    if (this.view !== '2d') {
-      this.spatial?.prepare();
-      if (this.focusNodeId == null) this.lastAppliedFocusNodeId = null;
-      else if (!this.catalog.sourceMode && this.focusNodeId !== this.lastAppliedFocusNodeId && this.spatial?.focusNode(this.focusNodeId)) {
-        this.lastAppliedFocusNodeId = this.focusNodeId;
-      }
-      this.isMounting = false;
-      return;
-    }
-    const wasMounting = this.isMounting;
-    this.isMounting = false;
-    this.#reconciler?.reconcileWillUpdate(changed, sourceSceneChanged, wasMounting);
-  }
-
-  #loadFailureMessageKey(): 'graphMissingLibrary' | 'graphSourceSceneError' {
-    return this.bridge.optionalLoadFailure === 'layered' && !this.#d3LoadFailed
-      ? 'graphSourceSceneError'
-      : 'graphMissingLibrary';
+    this.#lifecycle.willUpdate(changed, sourceSceneChanged);
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.loadFailed || this.view !== '2d') this.viewport.finishDeferredCamera(false);
-    if (this.catalog.sourceMode) ensureLazyChildren(this, GRAPH_CHILDREN);
-    this.catalog.afterUpdate();
-    if (this.catalog.sourceMode && this.focusNodeId && this.focusNodeId !== this.lastAppliedFocusNodeId && (!this.loading || this.view !== '2d')) {
-      this.scheduleAfterUpdate(() => {
-        const id = this.focusNodeId;
-        if (this.catalog.sourceMode && id && id !== this.lastAppliedFocusNodeId && (!this.loading || this.view !== '2d')) {
-          this.lastAppliedFocusNodeId = id;
-          void this.focusNode(id);
-        }
-      }, 'graph-source-focus');
-    }
-    if (!this.isConnected) {
-      for (const [key, previous] of changed) {
-        if (!this.#detachedGraphChanges.has(key)) this.#detachedGraphChanges.set(key, previous);
-      }
-      return;
-    }
-    if (this.view !== '2d') {
-      this.setAttribute('aria-busy', 'false');
-      this.spatial?.update(this.#paintUpdate);
-      return;
-    }
-    this.setAttribute('aria-busy', String(this.loading));
-
-    const announceGraphText = this.#graphAnnouncementsReady
-      && changed.has('graphLiveText')
-      && this.graphLiveText !== '';
-    if (!this.loading && !this.loadFailed) this.#graphAnnouncementsReady = true;
-    if (announceGraphText) this.announcements.announcePolite(this.graphLiveText);
-    if (changed.has('loadFailed') && changed.get('loadFailed') !== undefined && this.loadFailed) {
-      this.announcements.announceAssertive(this.localize(this.#loadFailureMessageKey()));
-    }
-
-    if (changed.has('fitTo') || changed.has('renderer')) this.viewport.syncHostResizeObserver();
-    this.#reconciler?.reconcileUpdated(changed, this.#cursorUpdate, this.#paintUpdate);
+    this.#lifecycle.updated(changed);
   }
 
   /**
@@ -1454,54 +992,36 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   override render(): TemplateResult {
     if (this.catalog.navigatorOnly) return html`<div class="source-layout source-list">${this.catalog.renderSourceNavigator()}</div>`;
     const svg = this.view === '2d' && this.renderer === 'svg';
-    const result = svg && this.#cursorUpdate && this.#svgTemplate
-      ? this.#svgTemplate : this.#renderGraph();
+    const result = svg && this.#lifecycle.cursorUpdate && this.#svgTemplate
+      ? this.#svgTemplate
+      : renderGraphTemplate({
+          view: this.view,
+          renderer: this.renderer,
+          loading: this.loading,
+          loadFailed: this.loadFailed,
+          graphColumnsBlocked: this.#graphColumnsBlocked,
+          hasGraphColumns: this.graphColumns !== undefined,
+          hasNodeRenderer: this.nodeRenderer != null,
+          glow: this.glow === true,
+          nodeLimit: this.#nodesState.truncation,
+          edgeLimit: this.#edgesState.truncation,
+          strings: this.strings,
+          hostOwnsGraphSemantics: this.#hostOwnsGraphSemantics(),
+          graphLiveText: this.graphLiveText,
+          loadFailureKey: this.#lifecycle.loadFailureMessageKey,
+          messages: this.messages,
+          viewport: this.viewport,
+          catalog: this.catalog,
+          bridge: this.bridge,
+          canvasSurface: this.canvasSurface,
+          svgSurface: this.svgSurface,
+        });
     this.#svgTemplate = svg ? result : undefined;
     const content = this.catalog.renderWithDiagram(result);
     return html`${content}${svg ? html`<div part="live-region" class="sr-only" aria-hidden="true">${
       this.graphLiveText || (this.scene.normalizedGraphItem() >= 0
         ? this.scene.graphItemAnnouncement(this.scene.normalizedGraphItem()) : '')
     }</div>` : nothing}`;
-  }
-
-  #renderGraph(): TemplateResult {
-    if (this.#graphColumnsBlocked) return html`<div part="base"><p part="error">${this.localize('largeDataInvalid', undefined, { column: 'graphColumns' })}</p></div>`;
-    const nodeLimit = this.catalog.sourceMode || this.graphColumns !== undefined ? undefined : this.#nodesState.truncation;
-    const edgeLimit = this.catalog.sourceMode || this.graphColumns !== undefined ? undefined : this.#edgesState.truncation;
-    const limitNotices = html`${this.view === '2d' && this.nodeRenderer != null ? html`<p part="custom-node-notice">${this.localize('graphCustomNodesUnavailable')}</p>` : nothing}${this.view === '2d' && this.glow === true ? html`<p part="glow-notice">${this.localize('graphGlowUnavailable')}</p>` : nothing}${nodeLimit ? html`<p part="limit" role="note">${this.localize('graphNodeLimit', undefined, {
-      shown: getNumberFormat(this.effectiveLocale).format(nodeLimit.retained),
-      total: getNumberFormat(this.effectiveLocale).format(nodeLimit.source),
-    })}</p>` : nothing}${edgeLimit ? html`<p part="limit" role="note">${this.localize('graphEdgeLimit', undefined, {
-      shown: getNumberFormat(this.effectiveLocale).format(edgeLimit.retained),
-      total: getNumberFormat(this.effectiveLocale).format(edgeLimit.source),
-    })}</p>` : nothing}`;
-    if (this.view !== '2d') {
-      const rendered = this.bridge.renderSpatial(limitNotices);
-      if (rendered) return rendered;
-      return html`<div part="base"><span part=${this.loadFailed ? 'error' : 'loading'}>${this.localize(this.loadFailed ? 'graphSpatialUnavailable' : 'loading')}</span>${limitNotices}</div>`;
-    }
-    if (this.loading) {
-      return html`<div part="base"
-          ><lr-skeleton
-            shape="rect"
-            .announce=${false}
-            .strings=${this.strings}
-            style=${styleMap({ '--lr-skeleton-w': `min(100%, ${this.viewport.safeWidth}px)`, '--lr-skeleton-h': `${this.viewport.safeHeight}px` })}
-          ></lr-skeleton
-          ><span class="sr-only loading-label">${this.localize('loading')}</span
-          >${limitNotices}</div>`;
-    }
-    if (this.loadFailed) {
-      return html`<div part="base"><div part="error">${this.localize(this.#loadFailureMessageKey())}</div>${limitNotices}</div>`;
-    }
-    if (!this.catalog.graphModel.nodes.length) {
-      // Programmatically focusable only, so focus that was on a removed last item stays in the graph.
-      return html`<div part="base" tabindex="-1"><div part="empty">${this.localize('noData')}</div>${limitNotices}</div>`;
-    }
-    if (this.renderer === 'canvas') {
-      return this.canvasSurface.render(limitNotices, this.#hostOwnsGraphSemantics(), this.graphLiveText);
-    }
-    return this.svgSurface.render(limitNotices, this.#hostOwnsGraphSemantics());
   }
 }
 

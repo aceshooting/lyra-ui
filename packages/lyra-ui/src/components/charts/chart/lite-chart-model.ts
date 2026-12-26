@@ -418,19 +418,28 @@ export class LiteChartModel {
     if (!series) return undefined;
     let totals = this.#sliceTotals.get(series);
     if (!totals) {
-      // Scaled by the largest slice, so that the sum cannot overflow.
+      // Scaled by the largest positive slice so the sum cannot overflow and matches plot/legend.
       let maximum = 0;
       let total = 0;
       for (const entry of series.data) {
-        if (typeof entry === 'number' && Number.isFinite(entry)) maximum = Math.max(maximum, Math.abs(entry));
+        if (typeof entry === 'number' && Number.isFinite(entry) && entry > 0) {
+          maximum = Math.max(maximum, entry);
+        }
       }
       for (const entry of series.data) {
-        if (maximum && typeof entry === 'number' && Number.isFinite(entry)) total += Math.abs(entry) / maximum;
+        if (maximum && typeof entry === 'number' && Number.isFinite(entry) && entry > 0) {
+          total += entry / maximum;
+        }
       }
       totals = { maximum, total };
       this.#sliceTotals.set(series, totals);
     }
-    return { percentage: totals.total ? Math.abs(value) / totals.maximum / totals.total : 0 };
+    return {
+      percentage:
+        totals.total && Number.isFinite(value) && value > 0
+          ? value / totals.maximum / totals.total
+          : 0,
+    };
   }
 
   /** Dispatches to the host-provided `pointText` formatter when set, otherwise `undefined` (the

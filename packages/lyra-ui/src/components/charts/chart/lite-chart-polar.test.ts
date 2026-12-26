@@ -225,16 +225,92 @@ it('gives a formatter the share of a slice on the plot, in the table and in the 
     seen.set(surface, [...(seen.get(surface) ?? []), percentage]);
     return `${value} (${percentage})`;
   };
-  const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="pie" .labels=${['A', 'B', 'C']} .formatter=${formatter}
+  const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="pie" with-legend legend-display="percentage" .labels=${['A', 'B', 'C']} .formatter=${formatter}
     .datasets=${[{ label: 'Share', data: [1, 3, -4] }]}></lr-lite-chart>`);
   await waitUntil(() => slices(el).length === 2);
   expect([...el.shadowRoot!.querySelector('tbody')!.rows].map(row => row.cells[1]!.textContent!.replace(/[\u2066-\u2069]/gu, '').trim()))
-    .to.deep.equal(['1 (0.125)', '3 (0.375)', '-4 (0.5)']);
-  expect(slices(el)[1]!.querySelector('title')?.textContent).to.include('0.375');
+    .to.deep.equal(['1 (0.25)', '3 (0.75)', '-4 (0)']);
+  expect(slices(el)[0]!.querySelector('title')?.textContent).to.include('0.25');
+  expect(slices(el)[1]!.querySelector('title')?.textContent).to.include('0.75');
+  expect([...el.shadowRoot!.querySelectorAll('[part="legend-text"]')].map(n => n.textContent!.trim()))
+    .to.deep.equal(['25%', '75%']);
   await focusByKeyboard(slices(el)[0]!);
-  await waitUntil(() => seen.get('spoken')?.includes(0.125));
+  await waitUntil(() => seen.get('spoken')?.includes(0.25));
   seen.clear();
   el.type = 'bar';
   await el.updateComplete;
   expect([...seen.values()].flat().every(share => share === undefined), 'no share without slices').to.equal(true);
+});
+
+it('aligns sliceShare percentages with positive-only pie and doughnut plot and legend shares across edge inputs', async () => {
+  const seen = new Map<string, Array<number | undefined>>();
+  const formatter = ({ surface, percentage }: LyraChartFormatterContext): string => {
+    seen.set(surface, [...(seen.get(surface) ?? []), percentage]);
+    return `${Math.round((percentage ?? 0) * 100)}%`;
+  };
+  const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="doughnut" with-legend legend-display="value-percentage"
+    .labels=${['Pos1', 'Pos2', 'Neg', 'Zero']}
+    .formatter=${formatter}
+    .datasets=${[{ label: 'Share', data: [50, 50, -100, 0] }]}></lr-lite-chart>`);
+  await waitUntil(() => slices(el).length === 2);
+  const tableCells = [...el.shadowRoot!.querySelector('tbody')!.rows].map(
+    (row) => row.cells[1]!.textContent!.replace(/[\u2066-\u2069]/gu, '').trim(),
+  );
+  expect(tableCells).to.deep.equal(['50%', '50%', '0%', '0%']);
+  expect([...el.shadowRoot!.querySelectorAll('[part="legend-text"]')].map((n) => n.textContent!.trim()))
+    .to.deep.equal(['50% (50%)', '50% (50%)']);
+  expect(slices(el)[0]!.querySelector('title')?.textContent).to.include('50%');
+  expect(slices(el)[1]!.querySelector('title')?.textContent).to.include('50%');
+
+  // Extreme finite positive values scale without overflowing, while negative entries still contribute 0.
+  seen.clear();
+  el.labels = ['Big1', 'Big2', 'NegBig'];
+  el.datasets = [{ label: 'Huge', data: [1e308, 1e308, -1e308] }];
+  await el.updateComplete;
+  await waitUntil(() => slices(el).length === 2);
+  const hugeCells = [...el.shadowRoot!.querySelector('tbody')!.rows].map(
+    (row) => row.cells[1]!.textContent!.replace(/[\u2066-\u2069]/gu, '').trim(),
+  );
+  expect(hugeCells).to.deep.equal(['50%', '50%', '0%']);
+
+  // All-non-positive data yields 0% rather than NaN.
+  el.labels = ['Neg1', 'Zero'];
+  el.datasets = [{ label: 'None', data: [-10, 0] }];
+  await el.updateComplete;
+  const noneCells = [...el.shadowRoot!.querySelector('tbody')!.rows].map(
+    (row) => row.cells[1]!.textContent!.replace(/[\u2066-\u2069]/gu, '').trim(),
+  );
+  expect(noneCells).to.deep.equal(['0%', '0%']);
+});
+
+it('computes LiteChartModel.sliceShare directly from finite positive values only', async () => {
+  const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="pie"
+    .labels=${['A', 'B', 'C', 'D', 'E', 'F']}
+    .datasets=${[{ label: 'Mix', data: [1, 3, -4, 0, Number.NaN, Number.POSITIVE_INFINITY] }]}></lr-lite-chart>`);
+  await el.updateComplete;
+  const model = (el as unknown as {
+    model: { sliceShare(datasetIndex: number, value: number): { percentage: number } | undefined };
+  }).model;
+  expect(model.sliceShare(0, 1)).to.deep.equal({ percentage: 0.25 });
+  expect(model.sliceShare(0, 3)).to.deep.equal({ percentage: 0.75 });
+  expect(model.sliceShare(0, -4)).to.deep.equal({ percentage: 0 });
+  expect(model.sliceShare(0, 0)).to.deep.equal({ percentage: 0 });
+  expect(model.sliceShare(0, Number.NaN)).to.deep.equal({ percentage: 0 });
+  expect(model.sliceShare(0, Number.POSITIVE_INFINITY)).to.deep.equal({ percentage: 0 });
+
+  el.labels = ['Big1', 'Big2', 'NegBig'];
+  el.datasets = [{ label: 'Huge', data: [1e308, 1e308, -1e308] }];
+  await el.updateComplete;
+  expect(model.sliceShare(0, 1e308)).to.deep.equal({ percentage: 0.5 });
+  expect(model.sliceShare(0, -1e308)).to.deep.equal({ percentage: 0 });
+
+  el.labels = ['Neg', 'Zero'];
+  el.datasets = [{ label: 'Empty', data: [-5, 0] }];
+  await el.updateComplete;
+  expect(model.sliceShare(0, -5)).to.deep.equal({ percentage: 0 });
+  expect(model.sliceShare(0, 5)).to.deep.equal({ percentage: 0 });
+
+  el.type = 'bar';
+  await el.updateComplete;
+  expect(model.sliceShare(0, 1)).to.equal(undefined);
 });

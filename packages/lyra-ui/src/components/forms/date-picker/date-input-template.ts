@@ -1,17 +1,28 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { stopChildEvent } from '../../../internal/child-event-containment.js';
-import { renderFormControlHintError } from '../../../internal/form-control-template.js';
+import { isBarredFromValidation } from '../../../internal/form-associated.js';
+import {
+  formControlSupportingState,
+  renderFormControlHintError,
+} from '../../../internal/form-control-template.js';
 import { calendarIcon, chevronIcon, closeIcon } from '../../../internal/icons.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { tag } from '../../../internal/prefix.js';
+import type { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import type { LyraSize } from '../../../internal/variants.js';
-import { normalizeWeekdayFormat, type WeekdayFormat } from './calendar-core.js';
+import {
+  normalizeCalendarMonths,
+  normalizeWeekdayFormat,
+  type WeekdayFormat,
+} from './calendar-core.js';
 import { normalizeDateInputPageBy } from './date-input-format.js';
 import type {
+  LyraDatePicker,
   LyraDatePickerDayContent,
   LyraDatePickerDisabledDates,
   LyraDatePickerFirstDayOfWeek,
@@ -20,7 +31,65 @@ import type {
   LyraDatePickerPresetsPlacement,
   LyraDateRangePreset,
 } from './date-picker.class.js';
+import { SYNC_DAY_SLOTS } from './date-picker-templates.js';
 import type { LyraDatePickerGranularity } from './date-selection-period.js';
+
+/** Observes light-DOM `slot="day-YYYY-MM-DD"` children so late day slots forward into the open picker. */
+export class DateInputDaySlotObserver {
+  observer?: MutationObserver;
+  private rendered = '';
+  private lastSynced = '';
+
+  constructor(
+    private readonly host: HTMLElement,
+    private readonly onChanged: () => void,
+  ) {}
+
+  collectNames(): string[] {
+    const names = [
+      ...new Set(
+        Array.from(this.host.children ?? [])
+          .map((child) => child.getAttribute('slot') ?? '')
+          .filter((name) => /^day-\d{4}-\d{2}-\d{2}$/.test(name)),
+      ),
+    ];
+    this.rendered = names.join(' ');
+    return names;
+  }
+
+  syncNestedPicker(renderRoot: HTMLElement | DocumentFragment, open: boolean): void {
+    if (!open) {
+      this.lastSynced = '';
+      return;
+    }
+    if (this.rendered === this.lastSynced) return;
+    const picker = renderRoot.querySelector<LyraDatePicker>('[part="date-picker"]');
+    if (!picker) return;
+    this.lastSynced = this.rendered;
+    picker[SYNC_DAY_SLOTS]?.();
+  }
+
+  connect(): void {
+    const Observer = this.host.ownerDocument.defaultView?.MutationObserver;
+    if (this.observer || !Observer) return;
+    this.observer = new Observer(() => {
+      const current = [
+        ...new Set(
+          Array.from(this.host.children ?? [])
+            .map((child) => child.getAttribute('slot') ?? '')
+            .filter((name) => /^day-\d{4}-\d{2}-\d{2}$/.test(name)),
+        ),
+      ].join(' ');
+      if (current !== this.rendered) this.onChanged();
+    });
+    this.observer.observe(this.host, { childList: true, subtree: true, attributeFilter: ['slot'] });
+  }
+
+  disconnect(): void {
+    this.observer?.disconnect();
+    this.observer = undefined;
+  }
+}
 
 /** The nested picker's quick-range parts under their own names, plus every picker part under the
  *  `date-picker__` prefix Web Awesome's date input forwards. */
@@ -304,4 +373,195 @@ export function renderDateInputTemplate(p: DateInputRenderProps): TemplateResult
       </div>
     </div>
   `;
+}
+
+export interface DateInputRenderHost extends HTMLElement {
+  readonly value: string;
+  readonly months: 1 | 2;
+  readonly hint: string;
+  readonly errorText: string;
+  readonly withHint: boolean;
+  readonly withLabel: boolean;
+  readonly label: string;
+  readonly placeholder: string;
+  readonly required: boolean;
+  readonly open: boolean;
+  readonly spellcheck: boolean;
+  readonly autocapitalize: string;
+  readonly autocorrect: boolean;
+  readonly name: string;
+  readonly autocomplete: string;
+  readonly inputMode: string;
+  readonly enterKeyHint: string;
+  readonly effectiveDisabled: boolean;
+  readonly readonly: boolean;
+  readonly clearable: boolean;
+  readonly withClear: boolean;
+  readonly clearLabel: string;
+  readonly openLabel: string;
+  readonly dialogLabel: string;
+  readonly mode: 'single' | 'range';
+  readonly granularity: LyraDatePickerGranularity;
+  readonly min: string;
+  readonly max: string;
+  readonly size: LyraSize;
+  readonly strings?: Readonly<LyraLocaleStrings>;
+  readonly disabledDates: LyraDatePickerDisabledDates;
+  readonly disabledDaysOfWeek: string;
+  readonly isDateDisabled?: (date: Date) => boolean;
+  readonly dayContent?: LyraDatePickerDayContent;
+  readonly disablePast: boolean;
+  readonly disableFuture: boolean;
+  readonly minRange: number;
+  readonly maxRange: number;
+  readonly pageBy: LyraDatePickerPageBy;
+  readonly today: string;
+  readonly timeZone: string;
+  readonly withOutsideDays: boolean;
+  readonly withWeekNumbers: boolean;
+  readonly firstDayOfWeek: LyraDatePickerFirstDayOfWeek;
+  readonly weekdayFormat: WeekdayFormat;
+  readonly presets: readonly LyraDateRangePreset[];
+  readonly presetsPlacement: LyraDatePickerPresetsPlacement;
+  readonly allowOpenBounds: boolean;
+  readonly presetCommit: LyraDatePickerPresetCommit;
+}
+
+export interface DateInputRenderState {
+  readonly inputId: string;
+  readonly popupId: string;
+  readonly slotPresence: SlotPresenceController;
+  readonly internals: ElementInternals;
+  readonly touched: boolean;
+  readonly setLocalDescriptionIds: (ids: string) => void;
+  readonly daySlots: DateInputDaySlotObserver;
+  readonly entryPlaceholder: string;
+  readonly displayText: string;
+  readonly explicitFormat: boolean;
+  readonly clearLabelAuthored: boolean;
+  readonly openLabelAuthored: boolean;
+  readonly dialogLabelAuthored: boolean;
+  readonly hasSidePresets: boolean;
+  readonly popupHidden: boolean;
+  readonly popupPositioned: boolean;
+  readonly renderMessageLocale: string;
+  readonly localize: (key: string) => string;
+  readonly onInput: (event: InputEvent) => void;
+  readonly onInputChange: (event: Event) => void;
+  readonly onInputKey: (event: KeyboardEvent) => void;
+  readonly onInputFocus: (event: FocusEvent) => void;
+  readonly onInputBlur: (event: FocusEvent) => void;
+  readonly onClearClick: () => void;
+  readonly onTogglePopup: () => void;
+  readonly onPickerInput: (event: InputEvent) => void;
+  readonly onPickerChange: (event: Event) => void;
+}
+
+export function renderDateInputHost(
+  host: DateInputRenderHost,
+  state: DateInputRenderState,
+): TemplateResult {
+  const hasValue = host.value.length > 0;
+  const months = normalizeCalendarMonths(host.months);
+  const { hasHint, hasError, describedBy: supportingDescribedBy } = formControlSupportingState({
+    presence: state.slotPresence,
+    idPrefix: 'date-input',
+    hint: host.hint,
+    errorText: host.errorText,
+    withHint: host.withHint,
+    helpTextSlot: false,
+  });
+  const hasLabel =
+    host.withLabel || state.slotPresence.has('label') || (host.label ?? '').length > 0;
+  // A disabled or readonly field is barred from validation, so a custom error never marks it.
+  const invalid =
+    hasError ||
+    (!isBarredFromValidation(host, state.internals) &&
+      state.touched &&
+      !state.internals.validity.valid);
+  const describedBy = supportingDescribedBy ?? '';
+  state.setLocalDescriptionIds(describedBy);
+  const dynamicDaySlots = state.daySlots.collectNames();
+  const showClear = (host.clearable || host.withClear) && hasValue;
+  return renderDateInputTemplate({
+    host,
+    inputId: state.inputId,
+    popupId: state.popupId,
+    label: host.label,
+    hasLabel,
+    hasStartSlot: state.slotPresence.has('start'),
+    startTextless: state.slotPresence.textless('start'),
+    hasEndSlot: state.slotPresence.has('end'),
+    endTextless: state.slotPresence.textless('end'),
+    hostLabel: hostAriaLabel(host),
+    placeholder: host.placeholder,
+    entryPlaceholder: state.entryPlaceholder,
+    describedBy,
+    required: host.required,
+    invalid,
+    open: host.open,
+    spellcheck: host.spellcheck,
+    autocapitalize: host.autocapitalize,
+    autocorrect: host.autocorrect,
+    name: host.name,
+    autocomplete: host.autocomplete,
+    inputMode: host.inputMode,
+    enterKeyHint: host.enterKeyHint,
+    displayText: state.displayText,
+    explicitFormat: state.explicitFormat,
+    effectiveDisabled: host.effectiveDisabled,
+    readonly: host.readonly,
+    showClear,
+    clearLabel: showClear
+      ? (state.clearLabelAuthored ? host.clearLabel : state.localize('clear'))
+      : '',
+    openLabel: state.openLabelAuthored ? host.openLabel : state.localize('openCalendar'),
+    dialogLabel: state.dialogLabelAuthored ? host.dialogLabel : state.localize('chooseDate'),
+    months,
+    hasSidePresets: state.hasSidePresets,
+    popupHidden: state.popupHidden,
+    popupPositioned: state.popupPositioned,
+    value: host.value,
+    mode: host.mode,
+    granularity: host.granularity,
+    min: host.min,
+    max: host.max,
+    size: host.size,
+    renderMessageLocale: state.renderMessageLocale,
+    strings: host.strings,
+    disabledDates: host.disabledDates,
+    disabledDaysOfWeek: host.disabledDaysOfWeek,
+    isDateDisabled: host.isDateDisabled,
+    dayContent: host.dayContent,
+    disablePast: host.disablePast,
+    disableFuture: host.disableFuture,
+    minRange: host.minRange,
+    maxRange: host.maxRange,
+    pageBy: host.pageBy,
+    today: host.today,
+    timeZone: host.timeZone,
+    withOutsideDays: host.withOutsideDays,
+    withWeekNumbers: host.withWeekNumbers,
+    firstDayOfWeek: host.firstDayOfWeek,
+    weekdayFormat: host.weekdayFormat,
+    presets: host.presets,
+    presetsPlacement: host.presetsPlacement,
+    allowOpenBounds: host.allowOpenBounds,
+    presetCommit: host.presetCommit,
+    dynamicDaySlots,
+    hint: host.hint,
+    errorText: host.errorText,
+    hasHint,
+    hasError,
+    localize: state.localize,
+    onInput: state.onInput,
+    onInputChange: state.onInputChange,
+    onInputKey: state.onInputKey,
+    onInputFocus: state.onInputFocus,
+    onInputBlur: state.onInputBlur,
+    onClearClick: state.onClearClick,
+    onTogglePopup: state.onTogglePopup,
+    onPickerInput: state.onPickerInput,
+    onPickerChange: state.onPickerChange,
+  });
 }

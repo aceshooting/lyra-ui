@@ -19,10 +19,92 @@ import {
   type LyraGraphEdge,
   type LyraGraphNode,
   type LyraGraphPosition,
+  type LyraGraphView,
   type NormalizedGraphModel,
 } from './graph-model.js';
-import type { LyraGraphNodeRenderErrorDetail } from './graph-node-renderer.js';
+import type { LyraGraphNodeRenderErrorDetail, LyraGraphNodeRenderer } from './graph-node-renderer.js';
 import type { GraphBuiltin3dPaint, SpatialHit, SpatialViewport, SpatialWorldNode } from './graph-spatial-camera.js';
+import { spatialNodePosition } from './graph-spatial-model.js';
+
+export interface GraphSpatialHost extends HTMLElement {
+  readonly renderRoot: HTMLElement | DocumentFragment;
+  readonly accessibleLabel: string | null;
+  readonly label: string | null;
+  readonly camera?: LyraGraphCamera;
+  readonly engine?: string;
+  readonly nodeRenderer?: LyraGraphNodeRenderer | null;
+  readonly glow?: boolean;
+  view: LyraGraphView;
+  readonly hiddenTypes: readonly string[];
+  readonly selectedNodeIds: readonly string[];
+  readonly selectedEdgeIds: readonly string[];
+  readonly dimmedNodeIds: readonly string[];
+  readonly dimmedEdgeIds: readonly string[];
+  readonly focusNodeId: string | null;
+  readonly selectionMode: string;
+  readonly nodeLabels?: string;
+  readonly withEdgeLabels: boolean;
+  readonly edgeLabelMinZoom: number;
+  readonly minZoom: number;
+  readonly maxZoom: number;
+}
+
+export type SpatialListItem =
+  | { readonly kind: 'node'; readonly node: LyraGraphNode }
+  | { readonly kind: 'link'; readonly edge: LyraGraphEdge }
+  | { readonly kind: 'community'; readonly community: LyraGraphCommunity };
+
+export interface SpatialWorldScene {
+  readonly world: SpatialWorldNode[];
+  readonly worldById: Map<string, SpatialWorldNode>;
+  readonly nodeIndexById: Map<string, number>;
+  readonly edges: readonly LyraGraphEdge[];
+  readonly communityCounts: Map<string, number>;
+  readonly items: SpatialListItem[];
+}
+
+/** Projects a normalized graph model into visible spatial nodes, edges, communities, and list rows. */
+export function buildSpatialWorldScene(
+  model: NormalizedGraphModel,
+  hiddenTypes: readonly string[],
+  nodeShape: (node: LyraGraphNode) => SpatialWorldNode['shape'],
+): SpatialWorldScene {
+  const hidden = new Set(hiddenTypes);
+  const allIds = new Set(model.nodes.map((node) => node.id));
+  const world: SpatialWorldNode[] = model.nodes
+    .filter((node) => node.type == null || !hidden.has(node.type))
+    .map((node) => ({
+      node,
+      position: spatialNodePosition(node),
+      radius: finiteRange(node.radius ?? 15, 15, 6, 24),
+      shape: nodeShape(node),
+    }));
+  const worldById = new Map(world.map((node) => [node.node.id, node]));
+  const nodeIndexById = new Map(world.map((node, index) => [node.node.id, index]));
+  const edges = model.links.filter(
+    (edge) => worldById.has(edge.source) && (worldById.has(edge.target) || !allIds.has(edge.target)),
+  );
+  const communityMembers = new Map<string, Set<string>>();
+  for (const { node } of world) {
+    if (!node.communityId) continue;
+    let members = communityMembers.get(node.communityId);
+    if (!members) communityMembers.set(node.communityId, (members = new Set()));
+    members.add(node.id);
+  }
+  const communityCounts = new Map<string, number>();
+  const communities = model.communities.filter((community) => {
+    const members = communityMembers.get(community.id) ?? new Set<string>();
+    for (const id of community.memberIds) if (worldById.has(id)) members.add(id);
+    communityCounts.set(community.id, members.size);
+    return members.size > 0;
+  });
+  const items: SpatialListItem[] = [
+    ...world.map(({ node }): SpatialListItem => ({ kind: 'node', node })),
+    ...edges.map((edge): SpatialListItem => ({ kind: 'link', edge })),
+    ...communities.map((community): SpatialListItem => ({ kind: 'community', community })),
+  ];
+  return { world, worldById, nodeIndexById, edges, communityCounts, items };
+}
 
 export interface GraphSpatialOptions {
   readonly repaint: () => void;

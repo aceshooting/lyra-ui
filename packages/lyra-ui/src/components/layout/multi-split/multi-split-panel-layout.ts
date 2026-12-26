@@ -1,6 +1,48 @@
 // Identity-based panel layouts use the same ordering for live membership changes and storage.
 import { resolveCssLength } from '../../../internal/css-length.js';
 import { readPersistedState } from '../../../internal/persisted-state.js';
+import type { LyraOrientation } from '../../../internal/shared-unions.js';
+
+/** Which pane (if any) participates in responsive collapse (see `collapse`). */
+export type LyraMultiSplitCollapseMode = 'start' | 'end' | 'none';
+
+/** The collapsing pane's current responsive state — `'wide'` is the normal
+ *  drag-resizable percent layout (identical to `collapse="none"`); `'rail'`
+ *  clamps it to `railWidth`; `'floating'` lifts it out of the flex flow as an
+ *  overlay above the other pane. */
+export type LyraMultiSplitCollapseState = 'wide' | 'rail' | 'floating';
+
+/** What can be *assigned* to `collapseState` -- `'auto'` is a write-only
+ *  sentinel; see the `collapseState` accessor doc. */
+export type LyraMultiSplitCollapseStateInput = LyraMultiSplitCollapseState | 'auto';
+
+export interface LyraMultiSplitCollapseChangeDetail {
+  readonly state: LyraMultiSplitCollapseState;
+}
+
+export interface LyraMultiSplitPanelCollapseChangeDetail {
+  /** The `panel-id` of the panel that was folded or unfolded. */
+  readonly panelId: string;
+  /** Whether that panel is now collapsed to its rail. */
+  readonly collapsed: boolean;
+  /** Every currently collapsed panel's `panel-id`, in DOM order. */
+  readonly collapsedPanels: readonly string[];
+  /** The settled `sizes` after the freed or reclaimed share was redistributed. */
+  readonly sizes: readonly number[];
+}
+
+export interface LyraMultiSplitToggleDetail {
+  /** Whether the floating drawer is (or, on a cancelable proposal, would be) open. */
+  readonly expanded: boolean;
+}
+
+export interface LyraMultiSplitResizeDetail {
+  readonly sizes: readonly number[];
+}
+
+export interface LyraMultiSplitOrientationChangeDetail {
+  readonly orientation: LyraOrientation;
+}
 
 interface PersistedPanelSize {
   readonly panelId: string;

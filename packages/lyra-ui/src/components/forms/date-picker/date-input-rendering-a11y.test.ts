@@ -14,7 +14,7 @@ import '../../../translations/fa/shared.js';
 
 function expectSingleLineDate(picker: LyraDatePicker, description: string): void {
   const day = picker.shadowRoot!.querySelector('[data-date="2026-07-15"]')!;
-  const label = day.querySelector('slot')!;
+  const label = day.querySelector('[part="day-label"]')!;
   const range = day.ownerDocument.createRange();
   range.selectNodeContents(label);
   const glyphs = [...range.getClientRects()];
@@ -57,7 +57,7 @@ it('fits localized two-digit dates in a narrow standalone RTL picker with week n
   await picker.updateComplete;
   expectSingleLineDate(picker, 'Arabic RTL');
   const day = picker.shadowRoot!.querySelector('[data-date="2026-07-15"]')!;
-  expect(day.querySelector('slot')?.textContent).to.equal(new Intl.NumberFormat('ar').format(15));
+  expect(day.querySelector('[part="day-label"]')?.textContent).to.equal(new Intl.NumberFormat('ar').format(15));
   expect(day.getBoundingClientRect().width).to.be.at.least(24);
 });
 

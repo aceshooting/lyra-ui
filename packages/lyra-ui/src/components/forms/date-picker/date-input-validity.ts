@@ -1,6 +1,11 @@
 import type { IntrinsicValidityMessage } from '../../../internal/anchored-validity.js';
-import { runFormValidators } from '../../../internal/form-validator-runtime.js';
+import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
+import { observeValidatorAttributes, runFormValidators } from '../../../internal/form-validator-runtime.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
+import {
+  acquireNativeControlDescription,
+  type NativeControlDescriptionLease,
+} from '../../../internal/native-control-description.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { calendarAnchor } from '../../../internal/zoned-calendar-day.js';
 import { formatISO, localDate, resolveFirstDayOfWeek } from './calendar-core.js';
@@ -8,13 +13,21 @@ import {
   extractDateInputDates,
   isIncompleteRangeValue,
 } from './date-input-format.js';
-import { inclusiveDayCount } from './date-picker-disabled-dates.js';
+import {
+  inclusiveDayCount,
+  isSafeArray,
+  parseDisabledWeekdays,
+  projectDisabledDateKeys,
+} from './date-picker-disabled-dates.js';
 import {
   selectionWeekEnd,
   selectionWeekStart,
   type LyraDateFirstDayOfWeek,
   type LyraDatePickerGranularity,
 } from './date-selection-period.js';
+
+/** `assumeInteractionOn` names a handful of events; listeners stop well past any real list. */
+const MAX_INTERACTION_EVENT_NAMES = 64;
 
 export interface DateInputValidityContext {
   readonly host: unknown;
@@ -183,4 +196,195 @@ export function evaluateDateInputValidity(
   else if (flags.rangeOverflow) message = overflowMessage;
   else if (flags.valueMissing) message = () => ctx.localize('fieldRequired');
   return { flags, message };
+}
+
+export interface DateInputObserversElement extends HTMLElement {
+  readonly renderRoot: HTMLElement | DocumentFragment;
+  readonly disablePast: boolean;
+  readonly disableFuture: boolean;
+  readonly disabledDates: string | string[] | Date[];
+  readonly disabledDaysOfWeek: string;
+  readonly isDateDisabled?: (date: Date) => boolean;
+  readonly validators: unknown;
+  readonly assumeInteractionOn: unknown;
+}
+
+export interface DateInputObserversHooks {
+  getLocalDescriptionIds(): string;
+  updateValidity(): void;
+  bumpValidityRevision(): void;
+  setInteracted(interacted: boolean): void;
+  syncCustomStates(): void;
+}
+
+/**
+ * Manages cached disabled date/weekday sets, tab-visibility temporal revalidation,
+ * `assumeInteractionOn` listeners, validator attribute observers, and external `aria-describedby`
+ * forwarding for `<lr-date-input>`.
+ */
+export class DateInputRuntimeObservers {
+  private disabledDateKeysCache?: [unknown, ReadonlySet<string>];
+  private disabledWeekdaysCache?: [string, ReadonlySet<number>];
+  visibilityListenerDocument?: Document;
+  visibilityListener?: () => void;
+  readonly interactionListeners = new Map<string, EventListener>();
+  private disposeValidatorObserver?: () => void;
+  private externalDescription?: NativeControlDescriptionLease;
+
+  constructor(
+    private readonly host: DateInputObserversElement,
+    private readonly hooks: DateInputObserversHooks,
+  ) {}
+
+  get disabledWeekdays(): ReadonlySet<number> {
+    const source = this.host.disabledDaysOfWeek;
+    if (!this.disabledWeekdaysCache || this.disabledWeekdaysCache[0] !== source) {
+      this.disabledWeekdaysCache = [source, parseDisabledWeekdays(source)];
+    }
+    return this.disabledWeekdaysCache[1];
+  }
+
+  get disabledDateKeys(): ReadonlySet<string> {
+    const source = this.host.disabledDates;
+    if (!this.disabledDateKeysCache || this.disabledDateKeysCache[0] !== source) {
+      this.disabledDateKeysCache = [source, new Set(projectDisabledDateKeys(source))];
+    }
+    return this.disabledDateKeysCache[1];
+  }
+
+  connect(): void {
+    this.syncExternalDescription();
+    this.bindVisibilityListener();
+    this.syncInteractionListeners();
+    this.syncValidatorAttributeObserver();
+  }
+
+  /**
+   * Unbinds listeners/observers and returns a deferred release callback for the external
+   * description lease so `super.disconnectedCallback()` runs before DOM mutations.
+   */
+  prepareDisconnect(): () => void {
+    const externalDescription = this.externalDescription;
+    this.externalDescription = undefined;
+    this.unbindVisibilityListener();
+    this.disposeValidatorObserver?.();
+    this.disposeValidatorObserver = undefined;
+    for (const [name, listener] of this.interactionListeners) {
+      this.host.removeEventListener(name, listener);
+    }
+    this.interactionListeners.clear();
+    return () => { externalDescription?.release(); };
+  }
+
+  adopt(): void {
+    const externalDescription = this.externalDescription;
+    this.externalDescription = undefined;
+    this.unbindVisibilityListener();
+    this.disposeValidatorObserver?.();
+    this.disposeValidatorObserver = undefined;
+    externalDescription?.release();
+    if (this.host.isConnected) {
+      this.syncExternalDescription();
+      this.bindVisibilityListener();
+      this.syncValidatorAttributeObserver();
+    }
+  }
+
+  syncExternalDescription(): void {
+    if (!this.host.isConnected) return;
+    const input = this.host.renderRoot?.querySelector<HTMLInputElement>('input') ?? null;
+    if (this.externalDescription) this.externalDescription.update(input);
+    else {
+      this.externalDescription = acquireNativeControlDescription(
+        this.host as never,
+        input,
+        () => this.hooks.getLocalDescriptionIds(),
+      );
+    }
+  }
+
+  syncInteractionListeners(): void {
+    const requested = new Set<string>();
+    const names = this.host.assumeInteractionOn;
+    const length = isSafeArray(names) ? readOwnArrayLength(names) : undefined;
+    // Own data entries only, so an accessor or proxy trap cannot run, and a bounded count.
+    for (let index = 0; index < Math.min(length ?? 0, MAX_INTERACTION_EVENT_NAMES); index += 1) {
+      const name = readOwnDataValue(names as object, String(index));
+      if (typeof name === 'string' && name.length > 0) requested.add(name);
+    }
+    for (const [name, listener] of this.interactionListeners) {
+      if (requested.has(name)) continue;
+      this.host.removeEventListener(name, listener);
+      this.interactionListeners.delete(name);
+    }
+    for (const name of requested) {
+      if (this.interactionListeners.has(name)) continue;
+      const listener: EventListener = () => {
+        this.hooks.setInteracted(true);
+        this.hooks.syncCustomStates();
+      };
+      this.host.addEventListener(name, listener);
+      this.interactionListeners.set(name, listener);
+    }
+  }
+
+  syncValidatorAttributeObserver(): void {
+    this.disposeValidatorObserver?.();
+    this.disposeValidatorObserver = observeValidatorAttributes(
+      this.host,
+      this.host.validators,
+      () => {
+        this.hooks.updateValidity();
+        this.hooks.bumpValidityRevision();
+      },
+    );
+  }
+
+  private onVisibilityChange(): void {
+    if (this.host.ownerDocument.visibilityState !== 'visible') return;
+    // Only these constraints can read the current day; a return to the tab cannot change the rest.
+    const validators = this.host.validators;
+    if (
+      !this.host.disablePast &&
+      !this.host.disableFuture &&
+      !this.host.isDateDisabled &&
+      !(isSafeArray(validators) && validators.length > 0)
+    ) {
+      return;
+    }
+    this.hooks.updateValidity();
+    this.hooks.bumpValidityRevision();
+  }
+
+  private bindVisibilityListener(): void {
+    if (!this.host.isConnected) return;
+    const ownerDocument = this.host.ownerDocument;
+    if (this.visibilityListenerDocument === ownerDocument && this.visibilityListener) return;
+    this.unbindVisibilityListener();
+    const listener = (): void => {
+      if (
+        this.visibilityListener !== listener ||
+        this.visibilityListenerDocument !== ownerDocument ||
+        !this.host.isConnected ||
+        this.host.ownerDocument !== ownerDocument
+      ) {
+        return;
+      }
+      this.onVisibilityChange();
+    };
+    this.visibilityListenerDocument = ownerDocument;
+    this.visibilityListener = listener;
+    ownerDocument.addEventListener('visibilitychange', listener);
+  }
+
+  private unbindVisibilityListener(): void {
+    if (this.visibilityListenerDocument && this.visibilityListener) {
+      this.visibilityListenerDocument.removeEventListener(
+        'visibilitychange',
+        this.visibilityListener,
+      );
+    }
+    this.visibilityListenerDocument = undefined;
+    this.visibilityListener = undefined;
+  }
 }

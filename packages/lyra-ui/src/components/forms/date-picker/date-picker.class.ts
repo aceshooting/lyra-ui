@@ -11,10 +11,6 @@ import {
   type LyraDatePickerGranularity,
 } from './date-selection-period.js';
 export type { LyraDatePickerGranularity } from './date-selection-period.js';
-import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
-import { isElementNode } from '../../../internal/dom-guards.js';
-import { emitValueEvents } from '../../../internal/value-events.js';
-import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { observeReactivePropertyWrites } from '../../../internal/reactive-property-writes.js';
 import { BUILDER_CHILD_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
@@ -28,19 +24,14 @@ import {
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
-import { isRtl } from '../../../internal/rtl.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { finiteCount } from '../../../internal/numbers.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
-import { observeScrollOverflow } from '../../../internal/scroll-overflow.js';
+import { observeScrollOverflow, type ScrollOverflowController } from '../../../internal/scroll-overflow.js';
 import { scrollOverflowFadeStyles } from '../../../internal/scroll-overflow.styles.js';
 import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
-import { dispatchNativeInputEvent } from '../../../internal/native-event-relay.js';
-import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
-import type { LyraTimeInput } from '../input/time-input.class.js';
 import {
   frameConverter,
   requiredSizeConverter,
@@ -49,46 +40,60 @@ import {
   type LyraSize,
 } from '../../../internal/variants.js';
 import { styles } from './date-picker.styles.js';
+import { DatePickerAvailability } from './date-picker-availability.js';
 import {
+  admitsRangeTimes,
+  commitDatePickerSelection,
+  computeWeekPreviewSpan,
+  computeWeekSpan,
+  editDatePickerTime,
+  requestDatePickerCommit,
+  selectDatePickerDay,
+  selectDatePickerPeriod,
+  selectDatePickerWeekRow,
+  serializeDateSelection,
+  type DatePickerSelectionHost,
+  type DateRangeTimes,
+} from './date-picker-selection.js';
+import {
+  applyDateRangePreset,
   canonicalDateRangePresets,
   normalizeRangeTime,
   presetCommitConverter,
-  projectPresetBounds,
-  type CanonicalDateRangePreset,
+  resolveDateRangePreset,
   type LyraDatePickerPresetCommit,
   type LyraDateRangePreset,
-  type LyraDateRangePresetBounds,
 } from './date-range-presets.js';
 import {
+  advanceDatePickerView,
   clampViewAnchorDate,
   computeViewPeriods,
-  findFirstEnabledViewPeriod,
-  nextViewInChain,
+  granularityView,
+  handleDayGridKey,
+  handleViewGridKey,
+  moveDatePickerCaption,
+  pickDatePickerViewItem,
   resolveActiveViewFocus,
-  resolveDayGridKey,
-  resolveViewGridKey,
   slideViewDateForFocus,
-  viewPeriodMonths,
   viewPeriodStart,
   viewStepMonths,
+  type DatePickerNavigationHost,
   type ViewPeriod,
 } from './date-picker-navigation.js';
 import {
+  DatePickerDaySlotTracker,
   installDatePickerDelegation,
   renderDatePickerMonth,
   renderDatePickerPresets,
   renderDatePickerTimes,
   renderDatePickerView,
-  type ResolvedDatePreset,
+  SYNC_DAY_SLOTS,
   type WeekRenderContext,
 } from './date-picker-templates.js';
 import {
   isSafeArray,
   copyNativeDate,
-  projectDisabledDateKeys,
-  parseDisabledWeekdays,
   dateRangeValue,
-  inclusiveDayCount,
 } from './date-picker-disabled-dates.js';
 export { projectDisabledDateKeys, parseDisabledWeekdays, inclusiveDayCount } from './date-picker-disabled-dates.js';
 import {
@@ -119,12 +124,6 @@ export interface DateRange {
   from: Date | null;
   to: Date | null;
 }
-
-// A decade is the widest selectable period; ten 366-day years safely bounds the scan.
-const MAX_VIEW_PERIOD_DAYS = 366 * 10;
-
-// Hover previews, roving focus and the shown month leave period availability unchanged.
-const AVAILABILITY_NEUTRAL_KEYS: ReadonlySet<PropertyKey> = new Set(['rangePreview', 'focusedDate', 'viewDate']);
 
 export type LyraDatePickerPageBy = 'months' | 'single';
 export type LyraDatePickerView = 'days' | 'months' | 'years' | 'decades';
@@ -181,11 +180,6 @@ const captionLayoutConverter: ComplexAttributeConverter<LyraDatePickerCaptionLay
 
 const VIEW_ORDER: readonly LyraDatePickerView[] = ['days', 'months', 'years', 'decades'];
 
-/** The finest view a granularity can show: picking in it commits instead of drilling down. */
-function granularityView(granularity: LyraDatePickerGranularity): LyraDatePickerView {
-  return granularity === 'year' ? 'years' : granularity === 'month' ? 'months' : 'days';
-}
-
 /** Detail of `lr-change-request`. */
 export interface LyraDatePickerChangeRequestDetail {
   /** Proposed time bounds when the day-range time controls are enabled. */
@@ -223,8 +217,6 @@ export type {
 } from './date-range-presets.js';
 
 export type LyraDatePickerPresetsPlacement = LyraLabelPlacement;
-
-type DateRangeTimes = { startTime: string; endTime: string };
 
 /**
  * `<lr-date-picker>` — an inline month-grid calendar for picking a single date
@@ -619,60 +611,12 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     return this._appliedPreset;
   }
 
-  /**
-   * Resolves a preset's bounds, treating an omitted/empty `start` or `end` as open and falling back
-   * to `min`/`max`. When `allowOpen` is false, an open bound without a corresponding `min`/`max`
-   * returns null so its button renders disabled; when `allowOpen` is true, omitted bounds stay open.
-   */
-  private resolvePresetRange(
-    preset: LyraDateRangePresetBounds,
-    allowOpen = this.allowOpenBounds,
-  ): ResolvedDatePreset | null {
-    const bound = (own: string | undefined, fallback: string): Date | null | 'invalid' => {
-      const trimmed = typeof own === 'string' ? own.trim() : '';
-      if (trimmed) return parseISO(trimmed) ?? 'invalid';
-      return fallback ? (parseISO(fallback) ?? null) : null;
-    };
-    const min = parseISO(this.min);
-    const max = parseISO(this.max);
-    if (min && max && min > max) return null;
-    const start = bound(preset.start, this.min);
-    const end = bound(preset.end, this.max);
-    if (start === 'invalid' || end === 'invalid') return null;
-    if (!start || !end) {
-      if (!allowOpen) return null;
-      const today = this.resolvedToday();
-      if (!start && !end) {
-        return { from: null, to: null, startTime: '', endTime: '', openBounds: true };
-      }
-      if (start) {
-        const from = clampDate(start, min, max);
-        if (this.isDisabled(from, min, max, today, false)) return null;
-        const startTime = isSameDay(from, start) ? normalizeRangeTime(preset.startTime) : '';
-        return { from, to: null, startTime, endTime: '', openBounds: true };
-      }
-      const to = clampDate(end!, min, max);
-      if (this.isDisabled(to, min, max, today, false)) return null;
-      const endTime = isSameDay(to, end!) ? normalizeRangeTime(preset.endTime) : '';
-      return { from: null, to, startTime: '', endTime, openBounds: true };
-    }
-    let from = clampDate(start, min, max);
-    let to = clampDate(end, min, max);
-    let startTime = isSameDay(from, start) ? normalizeRangeTime(preset.startTime) : '';
-    let endTime = isSameDay(to, end) ? normalizeRangeTime(preset.endTime) : '';
-    if (to < from) {
-      [from, to] = [to, from];
-      [startTime, endTime] = [endTime, startTime];
-    }
-    const times = { startTime, endTime };
-    return this.admitsRange(from, to, min, max, this.resolvedToday()) && this.admitsTimes(from, to, times)
-      ? { from, to, ...times, openBounds: false }
-      : null;
-  }
   /** Minimum range length in inclusive days; `0` means no minimum. Day ranges only. */
+  // numeric-guard-exempt: DatePickerAvailability in date-picker-availability.ts clamps via finiteCount().
   @property({ converter: blankNumberConverter(0), attribute: 'min-range', reflect: true })
   minRange = 0;
   /** Maximum range length in inclusive days; `0` means no maximum. Day ranges only. */
+  // numeric-guard-exempt: DatePickerAvailability in date-picker-availability.ts clamps via finiteCount().
   @property({ converter: blankNumberConverter(0), attribute: 'max-range', reflect: true })
   maxRange = 0;
   /** Whether the previous/next buttons move by the number of visible `months` or by a single month. */
@@ -715,12 +659,10 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   private viewFocusPending = false;
   private restoringViewFocus = false;
   private readonly internals = attachInternalsSafely(this);
-  private disabledDatesCacheSource?: LyraDatePickerDisabledDates;
-  private disabledDatesCache = new Set<string>();
-  private disabledWeekdaysCacheSource?: string;
-  private disabledWeekdaysCache = new Set<number>();
-  // Cache period availability within the reactive update because any date constraint can change it.
-  private viewPeriodAvailabilityCache = new Map<string, boolean>();
+  private readonly availability: DatePickerAvailability = this.#createAvailability();
+  private readonly daySlots = new DatePickerDaySlotTracker(this, () => this.requestUpdate());
+  private firstMonthOverflow?: ScrollOverflowController;
+  private secondMonthOverflow?: ScrollOverflowController;
   // Two stable IDs suffice to label the one or two visible month grids.
   private readonly titleIds = [
     nextId('date-picker-title'),
@@ -759,23 +701,9 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     return attributes;
   }
 
-  constructor() {
-    super();
-    // Each visible month can overflow independently and needs its own scroll controller.
-    observeScrollOverflow(
-      this,
-      () =>
-        this.renderRoot.querySelectorAll('.calendar-scroll')[0] as
-          | HTMLElement
-          | undefined
-    );
-    observeScrollOverflow(
-      this,
-      () =>
-        this.renderRoot.querySelectorAll('.calendar-scroll')[1] as
-          | HTMLElement
-          | undefined
-    );
+  /** @internal */
+  [SYNC_DAY_SLOTS](): void {
+    if (this.daySlots.sync()) this.requestUpdate();
   }
 
   /** The caption selects and time fields are internal; their own events never pose as the picker's. */
@@ -786,21 +714,34 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
       readonly: this.readonly, disabled: this.disabled, value: this.value, effectiveMode: this.effectiveMode,
       effectiveGranularity: this.effectiveGranularity, selection: this.selection, rangePreview: this.rangePreview,
       presets: this.presets, setRangePreview: (d) => { this.rangePreview = d; },
-      selectDate: (d) => this.selectDate(d), onDayFocus: (d) => this.onDayFocus(d),
-      onDaySlotChange: this.onDaySlotChange, selectWeekRow: (w) => this.selectWeekRow(w),
-      pickViewItem: (d) => this.pickViewItem(d), onViewItemFocus: (d) => this.onViewItemFocus(d),
-      applyPresetIndex: (i) => { const p = canonicalDateRangePresets(this.presets)[i]; if (p) this.applyPreset(p); },
+      selectDate: (d) => selectDatePickerDay(this.selectionHost(), d),
+      onDayFocus: (d) => this.onDayFocus(d),
+      onDaySlotChange: (event) => this.daySlots.onSlotChange(event),
+      selectWeekRow: (w) => selectDatePickerWeekRow(this.selectionHost(), w),
+      pickViewItem: (d) => this.pickViewItem(d),
+      onViewItemFocus: (d) => this.onViewItemFocus(d),
+      applyPresetIndex: (i) => {
+        const p = canonicalDateRangePresets(this.presets)[i];
+        if (p) applyDateRangePreset(this.presetApplyHost(), p);
+      },
     }));
     return root;
   }
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.daySlots.connect();
+  }
+
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.daySlots.connect();
     this.pageAnnouncements.adopted();
   }
 
   override disconnectedCallback(): void {
     // Hover previews, queued focus repairs and page announcements expire on disconnect.
+    this.daySlots.disconnect();
     if (this.rangePreview) this.rangePreview = null;
     this.focusPending = false;
     this.viewFocusPending = false;
@@ -881,10 +822,15 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
       return;
     }
     if (this.effectiveGranularity === 'week') {
-      this.value = this.serialize(this.weekStart(date), this.weekEnd(date));
+      this.value = serializeDateSelection(
+        this.effectiveGranularity,
+        this.effectiveMode,
+        selectionWeekStart(date, this.fdow),
+        selectionWeekEnd(date, this.fdow),
+      );
       return;
     }
-    this.value = this.serialize(date, null);
+    this.value = serializeDateSelection(this.effectiveGranularity, this.effectiveMode, date, null);
   }
 
   /** The value at UTC midnight, like a native date input's `valueAsDate`. */
@@ -933,7 +879,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
       const adopted = this.serverToday;
       if (!adopted) return;
       this.serverToday = null;
-      this.viewPeriodAvailabilityCache.clear();
+      this.availability.clearPeriodCache();
       // A calendar that opened on the server's month follows the browser's unless it has moved.
       if (!this.value && !this.focusedDate && this.viewDate.getFullYear() === adopted.getFullYear() &&
           this.viewDate.getMonth() === adopted.getMonth()) {
@@ -969,13 +915,14 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (!this.hasUpdated) this.adoptServerToday();
+    if (!this.hasUpdated) {
+      this.adoptServerToday();
+      this.seedFirstRenderState(() => {
+        if (this.daySlots.sync() && this.hasUpdated) this.requestUpdate();
+      });
+    }
     if ((this.readonly || this.disabled) && this.rangePreview) this.rangePreview = null;
-    // The value only changes availability through a pending day range (minRange/maxRange).
-    const valueNeutral = this.effectiveMode !== 'range' || this.effectiveGranularity !== 'day';
-    if (changed.size === 0 || [...changed.keys()].some((key) =>
-      !AVAILABILITY_NEUTRAL_KEYS.has(key) && !(key === 'value' && valueNeutral)))
-      this.viewPeriodAvailabilityCache.clear();
+    this.availability.invalidatePeriodCacheIfNeeded(changed);
     if ((changed.has('timeZone') || changed.has('today')) && !this.value && !this.focusedDate) {
       const today = this.resolvedToday();
       this.viewDate = localDate(today.getFullYear(), today.getMonth(), 1);
@@ -999,21 +946,21 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
 
     if (changed.has('focusedDate')) {
       const focused = this.focusedDateValue;
-      if (focused && !this.isVisibleDate(focused)) {
-        this.viewDate = this.viewDateForFocus(focused);
+      if (focused && !this.availability.isVisibleDate(focused)) {
+        this.viewDate = slideViewDateForFocus(this.viewDate, focused, this.visibleMonths);
       }
     }
 
     const min = parseISO(this.min);
     const max = parseISO(this.max);
     const today = this.resolvedToday();
-    this.viewDate = this.clampViewAnchor(this.viewDate);
-    this.normalizeFocusedDate(min, max, today);
-    this.clampViewDateToEnabledPeriod();
+    this.viewDate = clampViewAnchorDate(this.viewDate, this.visibleMonths);
+    this.availability.normalizeFocusedDate(min, max, today);
+    this.availability.clampViewDateToEnabledPeriod();
     this.syncCustomStates();
 
     if (activeViewStart && this.effectiveView !== 'days') {
-      const next = this.resolveViewFocus(this.viewPeriods());
+      const next = this.resolveViewFocus(computeViewPeriods(this.viewDate, this.effectiveView));
       if (next && !isSameDay(activeViewStart, next)) {
         this.setFocusedViewStart(next);
         this.viewFocusPending = true;
@@ -1037,60 +984,36 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     if (previous !== granularity && this.view === granularityView(previous)) this.view = 'days';
   }
 
-  /** First day of the week containing `date`, under the effective first day of the week. */
-  private weekStart(date: Date): Date {
-    return selectionWeekStart(date, this.fdow);
-  }
-
-  /** Last day of the week containing `date`. */
-  private weekEnd(date: Date): Date {
-    return selectionWeekEnd(date, this.fdow);
-  }
-
-  /** The whole weeks a week-granularity selection covers. */
-  private weekSpan(selection: DateRange): DateRange {
-    const { from, to } = selection;
-    return from ? { from: this.weekStart(from), to: this.weekEnd(to ?? from) } : { from: null, to: null };
-  }
-
-  /** The weeks a hover would select: the hovered row, or the pending start week through it. */
-  private weekPreviewSpan(selection: DateRange): ViewPeriod | null {
-    if (!this.rangePreview) return null;
-    let start = this.weekStart(this.rangePreview);
-    let end = this.weekEnd(this.rangePreview);
-    const { from, to } = selection;
-    if (this.effectiveMode === 'range' && from && !to) {
-      const pendingStart = this.weekStart(from);
-      const pendingEnd = this.weekEnd(from);
-      if (pendingStart < start) start = pendingStart;
-      if (pendingEnd > end) end = pendingEnd;
-    }
-    return { start, end };
-  }
-
-  private get fdow(): number {
-    return resolveFirstDayOfWeek(this.firstDayOfWeek, this.effectiveLocale);
-  }
-
-  private get disabledDateKeys(): ReadonlySet<string> {
-    if (this.disabledDatesCacheSource === this.disabledDates)
-      return this.disabledDatesCache;
-    this.disabledDatesCacheSource = this.disabledDates;
-    this.disabledDatesCache = new Set(projectDisabledDateKeys(this.disabledDates));
-    return this.disabledDatesCache;
-  }
-
-  private get disabledWeekdays(): ReadonlySet<number> {
-    if (this.disabledWeekdaysCacheSource === this.disabledDaysOfWeek)
-      return this.disabledWeekdaysCache;
-    this.disabledWeekdaysCacheSource = this.disabledDaysOfWeek;
-    this.disabledWeekdaysCache = parseDisabledWeekdays(this.disabledDaysOfWeek);
-    return this.disabledWeekdaysCache;
-  }
-
-  /** O(1) answer for a calendar where no day can ever be selected. */
-  private get allDatesDisabled(): boolean {
-    return this.disabled || this.disabledWeekdays.size >= 7;
+  #createAvailability(): DatePickerAvailability {
+    const picker = this;
+    return new DatePickerAvailability({
+      hostElement: this,
+      get disabled() { return picker.disabled; },
+      get min() { return picker.min; },
+      get max() { return picker.max; },
+      get disablePast() { return picker.disablePast; },
+      get disableFuture() { return picker.disableFuture; },
+      get disabledDates() { return picker.disabledDates; },
+      get disabledDaysOfWeek() { return picker.disabledDaysOfWeek; },
+      get isDateDisabled() { return picker.isDateDisabled; },
+      get minRange() { return picker.minRange; },
+      get maxRange() { return picker.maxRange; },
+      get effectiveMode() { return picker.effectiveMode; },
+      get effectiveGranularity() { return picker.effectiveGranularity; },
+      get effectiveView() { return picker.effectiveView; },
+      get visibleMonths() { return picker.visibleMonths; },
+      get value() { return picker.value; },
+      get selection() { return picker.selection; },
+      get focusedDateValue() { return picker.focusedDateValue; },
+      get viewDate() { return picker.viewDate; },
+      resolvedToday: () => picker.resolvedToday(),
+      setFocusedDate: (date) => picker.setFocusedDate(date),
+      setViewDate: (date) => { picker.viewDate = date; },
+      setFocusPending: (pending) => { picker.focusPending = pending; },
+      setConstraintFocusOwner: (owner) => { picker.constraintFocusOwner = owner; },
+      checkDisabled: (d, min, max, today, pendingRange) =>
+        picker.isDisabled(d, min, max, today, pendingRange),
+    });
   }
 
   private isDisabled(
@@ -1098,331 +1021,125 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     min: Date | null,
     max: Date | null,
     today: Date,
-    pendingRange = true
+    pendingRange = true,
   ): boolean {
-    if (!Number.isFinite(d.getTime()) || d.getFullYear() < 0 || d.getFullYear() > 9999) return true;
-    // readonly days stay reachable; selectDate() ignores them.
-    if (this.disabled) return true;
-    if (min && d < min) return true;
-    if (max && d > max) return true;
-    if (this.disablePast && d < today) return true;
-    if (this.disableFuture && d > today) return true;
-    if (this.disabledDateKeys.has(formatISO(d))) return true;
-    if (this.disabledWeekdays.has(d.getDay())) return true;
-    try {
-      if (this.isDateDisabled?.(new Date(d.getTime()))) return true;
-    } catch {
-      // A consumer predicate is advisory. A thrown predicate must not make the calendar unusable.
-    }
-    if (pendingRange && this.effectiveMode === 'range' && this.effectiveGranularity === 'day') {
-      const { from, to } = this.selection;
-      if (from && !to && !isSameDay(from, d)) {
-        const length = inclusiveDayCount(from, d);
-        const minimum = finiteCount(this.minRange, 0);
-        const maximum = finiteCount(this.maxRange, 0);
-        if (minimum > 0 && length < minimum) return true;
-        if (maximum > 0 && length > maximum) return true;
-      }
-    }
-    return false;
+    return this.availability.evaluateDisabled(d, min, max, today, pendingRange);
   }
 
-  /**
-   * Finds the closest enabled date around an invalid roving-focus anchor.
-   * Constraints can move the first valid date outside the current month, so
-   * the search deliberately isn't limited to the visible grid.
-   */
-  private nearestEnabledDate(
-    anchor: Date,
-    min: Date | null,
-    max: Date | null,
-    today: Date
-  ): Date | null {
-    if (this.allDatesDisabled) return null;
-    let lower = min ?? localDate(0);
-    let upper = max ?? localDate(9999, 11, 31);
-    if (this.disablePast && today > lower) lower = today;
-    if (this.disableFuture && today < upper) upper = today;
-    if (lower > upper) return null;
-    anchor = clampDate(anchor, lower, upper);
-    if (!this.isDisabled(anchor, min, max, today))
-      return new Date(anchor.getTime());
-    for (let distance = 1; distance <= 732; distance++) {
-      const before = localDate(
-        anchor.getFullYear(),
-        anchor.getMonth(),
-        anchor.getDate() - distance
-      );
-      if (!this.isDisabled(before, min, max, today)) return before;
-      const after = localDate(
-        anchor.getFullYear(),
-        anchor.getMonth(),
-        anchor.getDate() + distance
-      );
-      if (!this.isDisabled(after, min, max, today)) return after;
-    }
-    return null;
+  private pickViewItem(start: Date): void {
+    pickDatePickerViewItem(this.navigationHost(), start);
   }
 
-  private isVisibleDate(date: Date): boolean {
-    const start = localDate(
-      this.viewDate.getFullYear(),
-      this.viewDate.getMonth(),
-      1
-    );
-    const end = addMonths(start, this.visibleMonths);
-    return date >= start && date < end;
-  }
-
-  /**
-   * Keeps the grid's single `tabindex="0"` cell usable when a selected or
-   * previously focused date becomes disabled through a live constraint
-   * update. An all-disabled calendar intentionally has no focusable day.
-   */
-  private normalizeFocusedDate(
-    min: Date | null,
-    max: Date | null,
-    today: Date
-  ): void {
-    const anchor = this.focusedDateValue ?? this.selection.from ??
-      (this.effectiveView === 'days' ? this.viewDate : null);
-    if (!anchor) return;
-
-    const disabled = this.isDisabled(anchor, min, max, today);
-    if (!disabled && this.isVisibleDate(anchor)) return;
-
-    const next = disabled
-      ? this.nearestEnabledDate(anchor, min, max, today)
-      : this.firstEnabledDate(min, max, today);
-    if (!next) {
-      this.setFocusedDate(null);
-      this.focusPending = false;
-      return;
-    }
-
-    this.setFocusedDate(next);
-    this.viewDate = this.viewDateForFocus(next);
-    // Only repair DOM focus when constraints invalidate the focused cell. Navigation alone must
-    // preserve focus outside the grid. Keyboard paths set focusPending explicitly.
-const active = shadowFocusTarget(this);
-    if (disabled && active?.matches('[part~="day"]')) {
-      this.constraintFocusOwner = active;
-      this.focusPending = true;
-    }
-  }
-
-  /** The first enabled day at/after the first visible month's start, scanning
-   *  forward across all visible months -- used as the sole focusable day when
-   *  there's no selection and no prior keyboard focus, so the empty-grid case
-   *  never defaults to a possibly-disabled day 1. Returns null if every
-   *  visible day is disabled (pathological but possible with a very narrow
-   *  min/max window). */
-  private firstEnabledDate(
-    min: Date | null,
-    max: Date | null,
-    today: Date
-  ): Date | null {
-    if (this.allDatesDisabled) return null;
-    let d = localDate(this.viewDate.getFullYear(), this.viewDate.getMonth(), 1);
-    const lastVisibleMonth = addMonths(d, this.visibleMonths - 1);
-    const boundEnd = localDate(
-      lastVisibleMonth.getFullYear(),
-      lastVisibleMonth.getMonth() + 1,
-      0
-    );
-    for (let i = 0; i < 732 && d <= boundEnd; i++) {
-      if (!this.isDisabled(d, min, max, today)) return d;
-      d = localDate(d.getFullYear(), d.getMonth(), d.getDate() + 1);
-    }
-    return null;
-  }
-
-  /** Completed ranges admit endpoints and inclusive length independently of a pending start. */
-  private admitsRange(from: Date, to: Date, min: Date | null, max: Date | null, today: Date): boolean {
-    if (this.isDisabled(from, min, max, today, false) || this.isDisabled(to, min, max, today, false)) return false;
-    const length = inclusiveDayCount(from, to);
-    const minimum = finiteCount(this.minRange, 0);
-    const maximum = finiteCount(this.maxRange, 0);
-    return (minimum === 0 || length >= minimum) && (maximum === 0 || length <= maximum);
-  }
-
-  private serialize(from: Date | null, to: Date | null, openBounds = false): string {
-    const granularity = this.effectiveGranularity;
-    if (granularity === 'day' && this.effectiveMode === 'range' && openBounds) {
-      // Open bounds always leave at least one side empty.
-      if (from) return `${formatISO(from)}/`;
-      return to ? `/${formatISO(to)}` : '';
-    }
-    if (!from) return '';
-    if (granularity === 'year') return formatISO(from).slice(0, 4);
-    if (granularity === 'month') return formatISO(from).slice(0, 7);
-    if (granularity === 'week') return to ? `${formatISO(from)}/${formatISO(to)}` : formatISO(from);
-    return this.effectiveMode === 'range' && to ? `${formatISO(from)}/${formatISO(to)}` : formatISO(from);
-  }
-
-  private admitsTimes(from: Date | null, to: Date | null, times: DateRangeTimes): boolean {
-    return !this.timeEnabled || !from || !to || !isSameDay(from, to) ||
-      !times.startTime || !times.endTime || times.startTime <= times.endTime;
+  private get fdow(): number {
+    return resolveFirstDayOfWeek(this.firstDayOfWeek, this.effectiveLocale);
   }
 
   private get rangeTimes(): DateRangeTimes {
     return { startTime: normalizeRangeTime(this.startTime), endTime: normalizeRangeTime(this.endTime) };
   }
 
-  /** Routes a user pick through the cancelable request; `before` runs only when it commits. */
-  private requestCommit(
-    from: Date | null,
-    to: Date | null,
-    fire: boolean,
-    before: () => void,
-    pickedDay: Date | null = from,
-    times?: DateRangeTimes,
-    openBounds = false,
-  ): void {
-    const mode = this.effectiveMode;
-    const granularity = this.effectiveGranularity;
-    const timeEnabled = this.timeEnabled;
-    const timeDetail = timeEnabled ? (times ?? this.rangeTimes) : undefined;
-    if (timeDetail && !this.admitsTimes(from, to, timeDetail)) return;
-    requestThenCommit({
-      requestDetail: { value: this.serialize(from, to, openBounds), previousValue: this.value, ...timeDetail },
-      emitRequest: (request, init: { cancelable: true }) =>
-        this.emit('lr-change-request', request, init),
-      guard: this.selectGuard,
-      commit: () => {
-        if (this.disabled || this.readonly || mode !== this.effectiveMode ||
-          granularity !== this.effectiveGranularity || timeEnabled !== this.timeEnabled) return;
-        const min = parseISO(this.min);
-        const max = parseISO(this.max);
-        const today = this.resolvedToday();
-        if (openBounds) {
-          if (min && max && min > max) return;
-          if (from) {
-            if (this.isDisabled(from, min, max, today, false)) return;
-          } else if (to) {
-            if (this.isDisabled(to, min, max, today, false)) return;
-          }
-        } else if (granularity === 'month' || granularity === 'year') {
-          if (!from) return;
-          const months = granularity === 'month' ? 1 : 12;
-          const end = localDate(from.getFullYear(), from.getMonth() + months, 0);
-          this.viewPeriodAvailabilityCache.delete(`${formatISO(from)}/${formatISO(end)}`);
-          if (this.viewPeriodDisabled(from, end)) return;
-        } else if (granularity === 'day' && from && to) {
-          if (!this.admitsRange(from, to, min, max, today)) return;
-        } else if (!pickedDay || this.isDisabled(pickedDay, min, max, today)) return;
-        if (timeDetail && !this.admitsTimes(from, to, times ?? this.rangeTimes)) return;
-        before();
-        this.commit(from, to, fire, times, openBounds);
-      },
-    });
+  private selectionHost(): DatePickerSelectionHost {
+    const picker = this;
+    return {
+      hostElement: this,
+      availability: this.availability,
+      selectGuard: this.selectGuard,
+      get disabled() { return picker.disabled; },
+      get readonly() { return picker.readonly; },
+      get min() { return picker.min; },
+      get max() { return picker.max; },
+      get effectiveMode() { return picker.effectiveMode; },
+      get effectiveGranularity() { return picker.effectiveGranularity; },
+      get timeEnabled() { return picker.timeEnabled; },
+      get fdow() { return picker.fdow; },
+      get selection() { return picker.selection; },
+      get rangeTimes() { return picker.rangeTimes; },
+      get value() { return picker.value; },
+      set value(next: string) { picker.value = next; },
+      get startTime() { return picker.startTime; },
+      set startTime(next: string) { picker.startTime = next; },
+      get endTime() { return picker.endTime; },
+      set endTime(next: string) { picker.endTime = next; },
+      resolvedToday: () => this.resolvedToday(),
+      setCommittedValue: (value) => { this.committedValue = value; },
+      setAppliedPreset: (preset) => { this._appliedPreset = preset; },
+      setFocusedDate: (date) => this.setFocusedDate(date),
+      setFocusedViewStart: (date) => this.setFocusedViewStart(date),
+      emitChangeRequest: (detail) => this.emit('lr-change-request', detail, { cancelable: true }),
+      emitInput: (detail) => { this.emit('lr-input', detail); },
+      emitChange: (detail) => { this.emit('lr-change', detail); },
+    };
   }
 
-  private commit(
-    from: Date | null,
-    to: Date | null,
-    fire: boolean,
-    times?: DateRangeTimes,
-    openBounds = false,
-  ): void {
-    const next = this.serialize(from, to, openBounds);
-    // Only flag a changed value because willUpdate consumes the flag on a value change.
-    if (this.timeEnabled && times) {
-      this.startTime = times.startTime;
-      this.endTime = times.endTime;
-    }
-    const detail = { value: next, previousValue: this.value, ...(this.timeEnabled ? this.rangeTimes : undefined) };
-    if (next !== this.value) this.committedValue = next;
-    this.value = next;
-    dispatchNativeInputEvent(this);
-    this.emit('lr-input', { ...detail });
-    if (fire) {
-      emitValueEvents(this, 'change', detail, value => this.emit('lr-change', value));
-    }
+  private navigationHost(): DatePickerNavigationHost {
+    const picker = this;
+    return {
+      hostElement: this,
+      get disabled() { return picker.disabled; },
+      get min() { return picker.min; },
+      get max() { return picker.max; },
+      get effectiveView() { return picker.effectiveView; },
+      get effectiveGranularity() { return picker.effectiveGranularity; },
+      get visibleMonths() { return picker.visibleMonths; },
+      get allDatesDisabled() { return picker.availability.allDatesDisabled; },
+      get viewDate() { return picker.viewDate; },
+      get focusedDateValue() { return picker.focusedDateValue; },
+      get selectionFrom() { return picker.selection.from; },
+      resolvedToday: () => this.resolvedToday(),
+      isDisabled: (d, lo, hi, td) => this.availability.isDisabled(d, lo, hi, td),
+      firstEnabledDate: (lo, hi, td) => this.availability.firstEnabledDate(lo, hi, td),
+      viewPeriodDisabled: (start, end) => this.availability.viewPeriodDisabled(start, end),
+      resolveViewFocus: (periods) => this.resolveViewFocus(periods),
+      setFocusedDate: (date) => this.setFocusedDate(date),
+      setViewDate: (date) => { this.viewDate = date; },
+      setFocusPending: (pending) => { this.focusPending = pending; },
+      focusViewPeriod: (date, view) => this.focusViewPeriod(date, view),
+      setView: (next, date) => this.setView(next, date),
+      emitViewChange: (view, date) => { this.emit('lr-view-change', { view, date }); },
+      selectDate: (date) => selectDatePickerDay(this.selectionHost(), date),
+      selectPeriod: (start) => selectDatePickerPeriod(this.selectionHost(), start),
+    };
   }
 
-  private selectDate(date: Date): void {
-    if (this.readonly) return;
-    const min = parseISO(this.min);
-    const max = parseISO(this.max);
-    const today = this.resolvedToday();
-    if (this.isDisabled(date, min, max, today)) return;
-    if (this.effectiveGranularity === 'week') {
-      this.selectWeek(date);
-      return;
-    }
-    const pending = this.selection;
-    const hasPendingStart = Boolean(pending.from && !pending.to && !this.value.endsWith('/'));
-    if (this.effectiveMode === 'range' && hasPendingStart &&
-      !this.admitsRange(pending.from!, date, min, max, today)) return;
-    // A manually selected range has no appliedPreset even if its dates match one.
-    const forgetPreset = (): void => { this._appliedPreset = undefined; };
-    this.setFocusedDate(date);
-    if (this.effectiveMode === 'range') {
-      if (!hasPendingStart) {
-        this.requestCommit(date, null, false, forgetPreset);
-      } else {
-        let a = pending.from!;
-        let b = date;
-        if (b < a) [a, b] = [b, a];
-        const times = this.rangeTimes;
-        this.requestCommit(a, b, true, forgetPreset, date,
-          this.admitsTimes(a, b, times) ? undefined : { startTime: times.startTime, endTime: '' });
-      }
-    } else {
-      this.requestCommit(date, null, true, forgetPreset);
-    }
-  }
-
-  /** Commits the week containing an enabled day; in range mode, a first pick proposes the start
-   * week's first day and a second pick spans both weeks. */
-  private selectWeek(date: Date): void {
-    const forgetPreset = (): void => { this._appliedPreset = undefined; };
-    this.setFocusedDate(date);
-    const start = this.weekStart(date);
-    const end = this.weekEnd(date);
-    if (this.effectiveMode !== 'range') {
-      this.requestCommit(start, end, true, forgetPreset, date);
-      return;
-    }
-    const { from, to } = this.selection;
-    if (!from || to) {
-      this.requestCommit(start, null, false, forgetPreset, date);
-      return;
-    }
-    const pendingStart = this.weekStart(from);
-    const pendingEnd = this.weekEnd(from);
-    this.requestCommit(
-      pendingStart < start ? pendingStart : start,
-      pendingEnd > end ? pendingEnd : end,
-      true,
-      forgetPreset,
-      date
-    );
-  }
-
-  /** A week-number click picks its row through the row's first enabled day. */
-  private selectWeekRow(week: readonly Date[]): void {
-    if (this.effectiveGranularity !== 'week' || this.readonly) return;
-    const min = parseISO(this.min);
-    const max = parseISO(this.max);
-    const today = this.resolvedToday();
-    const day = week.find((date) => !this.isDisabled(date, min, max, today));
-    if (day) this.selectDate(day);
-  }
-
-  /** Commits a month or year from its selection view. */
-  private selectPeriod(start: Date): void {
-    if (this.readonly) return;
-    this.setFocusedViewStart(start);
-    this.requestCommit(start, null, true, () => { this._appliedPreset = undefined; });
+  private presetApplyHost() {
+    const picker = this;
+    return {
+      get min() { return picker.min; },
+      get max() { return picker.max; },
+      get allowOpenBounds() { return picker.allowOpenBounds; },
+      get disabled() { return picker.disabled; },
+      get readonly() { return picker.readonly; },
+      get effectiveMode() { return picker.effectiveMode; },
+      get effectiveGranularity() { return picker.effectiveGranularity; },
+      get timeZone() { return picker.timeZone; },
+      get today() { return picker.today; },
+      get presetCommit() { return picker.presetCommit; },
+      resolvedToday: () => this.resolvedToday(),
+      isDisabled: (d: Date, lo: Date | null, hi: Date | null, td: Date, pending?: boolean) =>
+        this.availability.isDisabled(d, lo, hi, td, pending),
+      admitsRange: (from: Date, to: Date, lo: Date | null, hi: Date | null, td: Date) =>
+        this.availability.admitsRange(from, to, lo, hi, td),
+      admitsTimes: (from: Date | null, to: Date | null, times: DateRangeTimes) =>
+        admitsRangeTimes(this.timeEnabled, from, to, times),
+      setFocusedDate: (date: Date | null) => this.setFocusedDate(date),
+      setAppliedPreset: (preset: LyraDateRangePreset | undefined) => { this._appliedPreset = preset; },
+      requestCommit: (
+        from: Date | null,
+        to: Date | null,
+        fire: boolean,
+        before: () => void,
+        pickedDay: Date | null,
+        times: DateRangeTimes,
+        openBounds: boolean,
+      ) => requestDatePickerCommit(this.selectionHost(), from, to, fire, before, pickedDay, times, openBounds),
+    };
   }
 
   /** Clear the selection (`input`, `change`, `lr-clear`); inert while blank, disabled or readonly. */
   clear(): void {
     if (!this.value || this.disabled || this.readonly) return;
     this._appliedPreset = undefined;
-    this.commit(null, null, true, { startTime: '', endTime: '' });
+    commitDatePickerSelection(this.selectionHost(), null, null, true, { startTime: '', endTime: '' });
     this.emit('lr-clear');
   }
 
@@ -1443,17 +1160,13 @@ const active = shadowFocusTarget(this);
     this.focusPending = true;
   }
 
-  private clampViewAnchor(date: Date): Date {
-    return clampViewAnchorDate(date, this.visibleMonths);
-  }
-
   private readonly pageAnnouncements = new AnnouncementSinkController(this);
   private announcePage = false;
 
   private nav(delta: number): void {
     this.announcePage = true;
     const page = this.pageBy === 'single' ? 1 : this.visibleMonths;
-    this.viewDate = this.clampViewAnchor(addMonths(this.viewDate, delta * page));
+    this.viewDate = clampViewAnchorDate(addMonths(this.viewDate, delta * page), this.visibleMonths);
   }
 
   /** The current roving-tabindex target: the day cell (day view) or view-item (years/decades
@@ -1486,41 +1199,8 @@ const active = shadowFocusTarget(this);
     this.rovingTarget?.click();
   }
 
-  private viewPeriodMonths(view = this.effectiveView): number {
-    return viewPeriodMonths(view);
-  }
-
   private viewPeriodStart(date: Date, view = this.effectiveView): Date {
     return viewPeriodStart(date, view);
-  }
-
-  private viewPeriods(view = this.effectiveView): ViewPeriod[] {
-    return computeViewPeriods(this.viewDate, view);
-  }
-
-  /** Keeps an all-disabled selection page on a page with an enabled period. */
-  private clampViewDateToEnabledPeriod(view = this.effectiveView): Date | null {
-    if (view === 'days' || this.allDatesDisabled) return null;
-    const periods = this.viewPeriods(view);
-    if (periods.some((period) => !this.viewPeriodDisabled(period.start, period.end))) return null;
-
-    const first = periods[0]!;
-    const last = periods[periods.length - 1]!;
-    const span = this.viewPeriodMonths(view);
-    const min = parseISO(this.min);
-    const max = parseISO(this.max);
-    const forward = min && last.end < min;
-    const backward = max && first.start > max;
-    const next = forward
-      ? this.firstEnabledViewPeriod(this.viewPeriodStart(min), 1)
-      : backward
-        ? this.firstEnabledViewPeriod(this.viewPeriodStart(max), -1)
-        : this.firstEnabledViewPeriod(addMonths(last.start, span), 1) ??
-          this.firstEnabledViewPeriod(addMonths(first.start, -span), -1);
-    if (!next) return null;
-
-    this.viewDate = localDate(next.getFullYear(), next.getMonth(), 1);
-    return next;
   }
 
   private resolveViewFocus(periods: readonly ViewPeriod[]): Date | null {
@@ -1530,7 +1210,7 @@ const active = shadowFocusTarget(this);
       focusedViewStart: parseISO(this.focusedViewStart),
       selectionFrom: this.selection.from,
       viewDate: this.viewDate,
-      isPeriodDisabled: (start, end) => this.viewPeriodDisabled(start, end),
+      isPeriodDisabled: (start, end) => this.availability.viewPeriodDisabled(start, end),
     });
   }
 
@@ -1539,7 +1219,7 @@ const active = shadowFocusTarget(this);
     view = this.effectiveView,
     requestUpdate = false
   ): void {
-    const next = formatISO(this.viewPeriodStart(date, view));
+    const next = formatISO(viewPeriodStart(date, view));
     if (this.focusedViewStart === next) return;
     this.focusedViewStart = next;
     if (requestUpdate) this.requestUpdate();
@@ -1550,54 +1230,13 @@ const active = shadowFocusTarget(this);
       this.setFocusedViewStart(start, this.effectiveView, true);
   }
 
-  private firstEnabledViewPeriod(start: Date, direction: -1 | 1): Date | null {
-    return findFirstEnabledViewPeriod({
-      start,
-      direction,
-      view: this.effectiveView,
-      allDatesDisabled: this.allDatesDisabled,
-      isPeriodDisabled: (s, e) => this.viewPeriodDisabled(s, e),
-    });
-  }
-
   private focusViewPeriod(date: Date, view = this.effectiveView): void {
     this.setFocusedViewStart(date, view);
     this.viewFocusPending = true;
   }
 
   private onViewGridKey = (event: KeyboardEvent): void => {
-    if (shouldIgnoreNavigationKey(event)) return;
-    const view = this.effectiveView;
-    if (view === 'days') return;
-    const periods = this.viewPeriods(view);
-    const source = event
-      .composedPath()
-      .find(
-        (node): node is Element => isElementNode(node) && node.hasAttribute('data-view-start')
-      );
-    const currentSource =
-      parseISO(source?.getAttribute('data-view-start') ?? '') ??
-      this.resolveViewFocus(periods);
-    if (!currentSource) return;
-    const current = this.viewPeriodStart(currentSource, view);
-    const action = resolveViewGridKey({
-      key: event.key,
-      rtl: isRtl(this),
-      view,
-      current,
-      periods,
-      allDatesDisabled: this.allDatesDisabled,
-      isPeriodDisabled: (start, end) => this.viewPeriodDisabled(start, end),
-    });
-    if (action.kind === 'ignore') return;
-    event.preventDefault();
-    if (action.kind === 'activate') {
-      if (!isRepeatedActivationKey(event)) this.pickViewItem(action.date);
-      return;
-    }
-    if (!action.date) return;
-    this.viewDate = localDate(action.date.getFullYear(), action.date.getMonth(), 1);
-    this.focusViewPeriod(action.date, view);
+    handleViewGridKey(this.navigationHost(), event);
   };
 
   private setView(next: LyraDatePickerView, date = this.viewDate): void {
@@ -1606,72 +1245,14 @@ const active = shadowFocusTarget(this);
     this.emit('lr-view-change', { view: next, date: new Date(date.getTime()) });
   }
 
-  private advanceView(): void {
-    const current = this.effectiveView;
-    const nextView = nextViewInChain(current);
-    if (nextView === current) return;
-
-    const focused =
-      current === 'days'
-        ? this.focusedDateValue ?? this.selection.from ?? this.viewDate
-        : this.resolveViewFocus(this.viewPeriods(current)) ?? this.viewDate;
-    this.focusViewPeriod(focused, nextView);
-    this.setView(nextView);
-  }
-
-  /** ISO dates whose `day-YYYY-MM-DD` slot has assigned content. Tracked from `slotchange`, not
-   *  read from the light DOM during render, so the server and the hydrating render agree. */
-  private slottedDays = new Set<string>();
-
-  /** A day slot gaining or losing content switches that cell between its full-date label and
-   *  content naming (see `renderDay()`). */
-  private onDaySlotChange = (event: Event): void => {
-    const slot = event.target as HTMLSlotElement;
-    const iso = slot.name.slice('day-'.length);
-    const filled = slot.assignedNodes().length > 0;
-    if (filled === this.slottedDays.has(iso)) return;
-    if (filled) this.slottedDays.add(iso);
-    else this.slottedDays.delete(iso);
-    this.requestUpdate();
-  };
-
   private onDayFocus(date: Date): void {
     this.setFocusedDate(date);
     this.emit('lr-focus-day', { date: new Date(date.getTime()) });
   }
 
   private onGridKey = (e: KeyboardEvent): void => {
-    if (shouldIgnoreNavigationKey(e)) return;
-    const min = parseISO(this.min);
-    const max = parseISO(this.max);
-    const today = this.resolvedToday();
-    const current =
-      this.focusedDateValue ??
-      this.selection.from ??
-      this.firstEnabledDate(min, max, today) ??
-      localDate(this.viewDate.getFullYear(), this.viewDate.getMonth(), 1);
-    const action = resolveDayGridKey({
-      key: e.key,
-      rtl: isRtl(this),
-      current,
-      allDatesDisabled: this.allDatesDisabled,
-      isDayDisabled: (date) => this.isDisabled(date, min, max, today),
-    });
-    if (action.kind === 'ignore') return;
-    e.preventDefault();
-    if (action.kind === 'activate') {
-      if (!isRepeatedActivationKey(e)) this.selectDate(action.date);
-      return;
-    }
-    if (!action.date) return;
-    this.setFocusedDate(action.date);
-    this.viewDate = this.viewDateForFocus(action.date);
-    this.focusPending = true;
+    handleDayGridKey(this.navigationHost(), e);
   };
-
-  private viewDateForFocus(next: Date): Date {
-    return slideViewDateForFocus(this.viewDate, next, this.visibleMonths);
-  }
 
   private timeRegistration?: Promise<boolean>;
 
@@ -1683,6 +1264,22 @@ const active = shadowFocusTarget(this);
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.effectiveView === 'days') {
+      if (!this.firstMonthOverflow) {
+        this.firstMonthOverflow = observeScrollOverflow(
+          this,
+          () => this.renderRoot.querySelector<HTMLElement>('.calendar-scroll'),
+        );
+        this.firstMonthOverflow.hostUpdated();
+      }
+      if (this.visibleMonths === 2 && !this.secondMonthOverflow) {
+        this.secondMonthOverflow = observeScrollOverflow(
+          this,
+          () => this.renderRoot.querySelectorAll<HTMLElement>('.calendar-scroll')[1],
+        );
+        this.secondMonthOverflow.hostUpdated();
+      }
+    }
     if (this.timeEnabled) {
       this.timeRegistration = loadLazyChildren('date-picker', this.renderRoot) ?? this.timeRegistration;
     }
@@ -1747,10 +1344,11 @@ const active = shadowFocusTarget(this);
         value: this.value,
         rangePreview: this.rangePreview,
         focusedDateValue: this.focusedDateValue,
-        slottedDays: this.slottedDays,
+        daySlotNames: this.daySlots.mountedDays,
+        slottedDays: this.daySlots.slottedDays,
         dayContent: this.dayContent,
-        isDisabled: (d, lo, hi, td) => this.isDisabled(d, lo, hi, td),
-        isVisibleDate: (d) => this.isVisibleDate(d),
+        isDisabled: (d, lo, hi, td) => this.availability.isDisabled(d, lo, hi, td),
+        isVisibleDate: (d) => this.availability.isVisibleDate(d),
         viewDate: this.viewDate,
         visibleMonths: this.visibleMonths,
         titleIds: this.titleIds,
@@ -1765,10 +1363,10 @@ const active = shadowFocusTarget(this);
         nextLabel: this.nextLabel,
         nextLabelAuthored: this.nextLabelAuthored,
         localize: (key) => this.localize(key),
-        viewPeriodDisabled: (start, end) => this.viewPeriodDisabled(start, end),
+        viewPeriodDisabled: (start, end) => this.availability.viewPeriodDisabled(start, end),
         onNav: (delta) => this.nav(delta),
-        onAdvanceView: () => this.advanceView(),
-        onMoveCaption: (event, year) => this.moveCaption(event, year),
+        onAdvanceView: () => advanceDatePickerView(this.navigationHost()),
+        onMoveCaption: (event, year) => moveDatePickerCaption(this.navigationHost(), event, year),
         onGridKey: this.onGridKey,
       },
       offset,
@@ -1784,116 +1382,17 @@ const active = shadowFocusTarget(this);
     );
   }
 
-  /** A caption select moves the visible month; the value never changes. */
-  private moveCaption(event: Event, year: boolean): void {
-    const select = event.target as HTMLSelectElement;
-    const current = this.viewDate;
-    // Restore the caption select after a no-op pick because no render will restore it.
-    const restore = (): void => {
-      select.value = String(year ? current.getFullYear() : current.getMonth());
-    };
-    const picked = Number.parseInt(select.value, 10);
-    if (this.disabled || !Number.isInteger(picked)) {
-      restore();
-      return;
-    }
-    const next = this.clampViewAnchor(
-      year ? localDate(picked, current.getMonth(), 1) : localDate(current.getFullYear(), picked, 1)
-    );
-    if (next.getFullYear() === current.getFullYear() && next.getMonth() === current.getMonth()) {
-      restore();
-      return;
-    }
-    this.viewDate = next;
-    this.emit('lr-view-change', { view: this.effectiveView, date: new Date(next.getTime()) });
-  }
-
-  /** Returns whether a selection period contains at least one selectable day. */
-  private viewPeriodHasEnabledDate(start: Date, end: Date): boolean {
-    if (this.allDatesDisabled) return false;
-    const key = `${formatISO(start)}/${formatISO(end)}`;
-    const cached = this.viewPeriodAvailabilityCache.get(key);
-    if (cached !== undefined) return cached;
-
-    const min = parseISO(this.min);
-    const max = parseISO(this.max);
-    const today = this.resolvedToday();
-    let first = min && min > start ? min : start;
-    let last = max && max < end ? max : end;
-    // Past/future limits bound the scan too, so a long run of unavailable periods stays cheap.
-    if (this.disablePast && today > first) first = today;
-    if (this.disableFuture && today < last) last = today;
-    // A pending range start admits only days within maxRange of it, so the scan stays in that window.
-    const maximum = finiteCount(this.maxRange, 0);
-    const pending = maximum > 0 && this.effectiveMode === 'range' && this.effectiveGranularity === 'day'
-      ? this.selection
-      : null;
-    if (pending?.from && !pending.to && !this.value.endsWith('/')) {
-      const { from } = pending;
-      const earliest = localDate(from.getFullYear(), from.getMonth(), from.getDate() - (maximum - 1));
-      const latest = localDate(from.getFullYear(), from.getMonth(), from.getDate() + (maximum - 1));
-      if (earliest > first) first = earliest;
-      if (latest < last) last = latest;
-    }
-    if (first > last) {
-      this.viewPeriodAvailabilityCache.set(key, false);
-      return false;
-    }
-
-    let date = localDate(first.getFullYear(), first.getMonth(), first.getDate());
-    const lastTime = localDate(last.getFullYear(), last.getMonth(), last.getDate()).getTime();
-    for (let days = 0; days < MAX_VIEW_PERIOD_DAYS && date.getTime() <= lastTime; days++) {
-      if (!this.isDisabled(date, min, max, today)) {
-        this.viewPeriodAvailabilityCache.set(key, true);
-        return true;
-      }
-      date = localDate(date.getFullYear(), date.getMonth(), date.getDate() + 1);
-    }
-
-    this.viewPeriodAvailabilityCache.set(key, false);
-    return false;
-  }
-
-  private viewPeriodDisabled(start: Date, end: Date): boolean {
-    return !this.viewPeriodHasEnabledDate(start, end);
-  }
-
-  private pickViewItem(date: Date): void {
-    if (this.disabled) return;
-    const start = this.viewPeriodStart(date);
-    const span = this.viewPeriodMonths();
-    const end = localDate(start.getFullYear(), start.getMonth() + span, 0);
-    if (this.viewPeriodDisabled(start, end)) return;
-    this.viewDate = localDate(date.getFullYear(), date.getMonth(), 1);
-    const granularity = this.effectiveGranularity;
-    if ((granularity === 'month' || granularity === 'year') && this.effectiveView === granularityView(granularity)) {
-      this.selectPeriod(start);
-    } else if (this.effectiveView === 'months') {
-      this.setView('days', date);
-      const firstEnabled = this.firstEnabledDate(
-        parseISO(this.min),
-        parseISO(this.max),
-        this.resolvedToday()
-      );
-      this.setFocusedDate(firstEnabled);
-      this.focusPending = firstEnabled != null;
-    } else if (this.effectiveView === 'years') {
-      this.setView('months', date);
-      this.focusViewPeriod(date, 'months');
-    } else if (this.effectiveView === 'decades') {
-      this.setView('years', date);
-      this.focusViewPeriod(date, 'years');
-    }
-  }
-
   private navView(delta: number): void {
     this.announcePage = true;
-    this.viewDate = this.clampViewAnchor(addMonths(this.viewDate, delta * viewStepMonths(this.effectiveView)));
+    this.viewDate = clampViewAnchorDate(
+      addMonths(this.viewDate, delta * viewStepMonths(this.effectiveView)),
+      this.visibleMonths,
+    );
   }
 
   private renderView(today: Date): TemplateResult {
     const view = this.effectiveView;
-    const periods = this.viewPeriods(view);
+    const periods = computeViewPeriods(this.viewDate, view);
     return renderDatePickerView(
       {
         effectiveView: view,
@@ -1908,9 +1407,9 @@ const active = shadowFocusTarget(this);
         periods,
         focused: this.resolveViewFocus(periods),
         localize: (key) => this.localize(key),
-        viewPeriodDisabled: (start, end) => this.viewPeriodDisabled(start, end),
+        viewPeriodDisabled: (start, end) => this.availability.viewPeriodDisabled(start, end),
         onNavView: (delta) => this.navView(delta),
-        onAdvanceView: () => this.advanceView(),
+        onAdvanceView: () => advanceDatePickerView(this.navigationHost()),
         onViewGridKey: this.onViewGridKey,
       },
       today,
@@ -1922,6 +1421,7 @@ const active = shadowFocusTarget(this);
     const presets = canonicalDateRangePresets(this.presets);
     if (this.effectiveMode !== 'range' || this.effectiveGranularity !== 'day' || presets.length === 0)
       return nothing;
+    const presetHost = this.presetApplyHost();
     return renderDatePickerPresets({
       presets,
       presetsPlacement: this.presetsPlacement,
@@ -1930,63 +1430,17 @@ const active = shadowFocusTarget(this);
       value: this.value,
       appliedPreset: this.appliedPreset,
       rangeTimes: this.timeEnabled ? this.rangeTimes : undefined,
-      resolvePreset: (preset) => this.resolvePresetRange(preset, this.allowOpenBounds || preset.openBounds),
-      serializePreset: (resolved) => this.serialize(resolved.from, resolved.to, resolved.openBounds),
+      resolvePreset: (preset) =>
+        resolveDateRangePreset(presetHost, preset, this.allowOpenBounds || preset.openBounds),
+      serializePreset: (resolved) =>
+        serializeDateSelection(
+          this.effectiveGranularity,
+          this.effectiveMode,
+          resolved.from,
+          resolved.to,
+          resolved.openBounds,
+        ),
     });
-  }
-
-  /**
-   * Commits a preset through the same `commit()` path a two-click range selection uses, so the
-   * event pair, the ISO serialization and the min/max clamping are identical -- a consumer's
-   * change handler cannot tell the two apart, which is the point.
-   */
-  private applyPreset(preset: CanonicalDateRangePreset): void {
-    if (this.disabled || this.readonly || this.effectiveMode !== 'range' || this.effectiveGranularity !== 'day') return;
-    // Ignore malformed presets to preserve the current selection.
-    let bounds: LyraDateRangePresetBounds | undefined = preset;
-    if (preset.resolve) {
-      try {
-        const anchor = calendarAnchor(new Date(), this.timeZone);
-        const override = parseISO(this.today);
-        if (override) anchor.setFullYear(override.getFullYear(), override.getMonth(), override.getDate());
-        const resolved = preset.resolve(anchor);
-        bounds = isSafeNonArrayObject(resolved) ? projectPresetBounds(resolved) : undefined;
-      } catch {
-        return;
-      }
-    }
-    if (!bounds || this.effectiveMode !== 'range' || this.effectiveGranularity !== 'day') return;
-    const resolved = this.resolvePresetRange(bounds, this.allowOpenBounds || preset.openBounds);
-    if (!resolved) return;
-    const focusAnchor = resolved.from ?? resolved.to;
-    if (focusAnchor) this.setFocusedDate(focusAnchor);
-    // Set appliedPreset before commit dispatches the change so
-    // listeners see the new preset. A veto retains the previous one.
-    const { from, to, startTime, endTime, openBounds } = resolved;
-    const fire = this.presetCommit !== 'staged';
-    this.requestCommit(
-      from,
-      to,
-      fire,
-      () => { this._appliedPreset = preset.source; },
-      focusAnchor,
-      { startTime, endTime },
-      openBounds,
-    );
-  }
-
-  private editTime(event: CustomEvent<{ value: string }>, field: keyof DateRangeTimes): void {
-    event.stopPropagation();
-    const input = event.currentTarget as LyraTimeInput;
-    const { from, to } = this.selection;
-    const times = this.rangeTimes;
-    if (from && this.timeEnabled && !this.disabled && !this.readonly) {
-      const proposed = { ...times, [field]: normalizeRangeTime(event.detail.value) };
-      if (proposed[field] !== times[field]) {
-        this.requestCommit(from, to, to !== null, () => { this._appliedPreset = undefined; }, from, proposed);
-      }
-    }
-    input.value = this.rangeTimes[field];
   }
 
   private renderTimes(selection: DateRange): TemplateResult | typeof nothing {
@@ -1999,7 +1453,7 @@ const active = shadowFocusTarget(this);
       locale: this.renderMessageLocale,
       strings: this.strings,
       localize: (key) => this.localize(key),
-      onEditTime: (event, field) => this.editTime(event, field),
+      onEditTime: (event, field) => editDatePickerTime(this.selectionHost(), event, field),
     });
   }
 
@@ -2023,15 +1477,17 @@ const active = shadowFocusTarget(this);
     const fallbackFocusDate =
       this.focusedDateValue || selection.from
         ? null
-        : this.firstEnabledDate(min, max, today);
+        : this.availability.firstEnabledDate(min, max, today);
     const week = this.effectiveGranularity === 'week';
     const weekContext: WeekRenderContext = {
       numberFormat: getNumberFormat(this.effectiveLocale),
       week,
       anchor: selection.from,
-      preview: week ? this.weekPreviewSpan(selection) : null,
+      preview: week
+        ? computeWeekPreviewSpan(this.rangePreview, selection, this.effectiveMode, fdow)
+        : null,
     };
-    const shown = week ? this.weekSpan(selection) : selection;
+    const shown = week ? computeWeekSpan(selection, fdow) : selection;
     const monthEls: TemplateResult[] = [];
     if (this.effectiveView === 'days') {
       for (let i = 0; i < this.visibleMonths; i++) {

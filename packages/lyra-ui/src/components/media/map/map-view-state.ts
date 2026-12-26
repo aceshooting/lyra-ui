@@ -1,6 +1,7 @@
 import type { Feature } from 'geojson';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { literalSetConverter } from '../../../internal/converters.js';
+import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import type { LyraEmitArgs, LyraEmittedEvent } from '../../../internal/lyra-element.js';
 import type { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -12,6 +13,7 @@ import type { loadMaplibre } from './map-loader.js';
 import type { NormalizedMapControlOptions } from './map-control-options.js';
 import type { LyraMapDrawingMode, MapDrawingError } from './map-drawing.js';
 import { EMPTY_LEGEND_GRADIENT_TICKS, EMPTY_MAP_LEGEND } from './map-legend-model.js';
+import { loadedHoverReadoutModule, loadHoverReadoutModule } from './map-presentation.js';
 import { ownerWindow } from './map-readers.js';
 import { snapshotMapStyle } from './map-style-input.js';
 import type {
@@ -57,6 +59,60 @@ import type {
   LyraMapTerrainChangeDetail,
   LyraMapViewChangeDetail,
 } from './map-types.js';
+
+export interface MapViewEventMap {
+  'lr-map-scene-state': CustomEvent<LyraMapSceneStateDetail>;
+  'lr-map-scene-activate': CustomEvent<LyraMapSceneActivateDetail>;
+  'lr-map-projection-change': CustomEvent<LyraMapProjectionChangeDetail>;
+  'lr-map-terrain-change': CustomEvent<LyraMapTerrainChangeDetail>;
+  'lr-map-camera-interrupt': CustomEvent<LyraMapCameraInterruptDetail>;
+  'lr-map-projection-change-request': CustomEvent<LyraMapProjectionChangeDetail>;
+  'lr-map-terrain-change-request': CustomEvent<LyraMapTerrainChangeDetail>;
+  'lr-map-pick-cancel-request': CustomEvent<Readonly<{ source: 'control' }>>;
+  'lr-map-pick-cancel': CustomEvent<Readonly<{ source: 'control' }>>;
+  'lr-map-anchor-disconnect': CustomEvent<LyraMapAnchorDisconnectDetail>;
+  'lr-map-anchor-close-request': CustomEvent<LyraMapAnchorCloseDetail>;
+  'lr-map-anchor-close': CustomEvent<LyraMapAnchorCloseDetail>;
+  'lr-map-draw-start': CustomEvent<LyraMapDrawingSnapshot>;
+  'lr-map-draw-change': CustomEvent<LyraMapDrawingSnapshot>;
+  'lr-map-draw-complete': CustomEvent<LyraMapDrawingSnapshot>;
+  'lr-map-draw-cancel': CustomEvent<LyraMapDrawingCancelDetail>;
+  'lr-map-draw-vertex-end': CustomEvent<LyraMapDrawingVertexEndDetail>;
+  'lr-map-feature-enter': CustomEvent<LyraMapInteractionDetail>;
+  'lr-map-feature-leave': CustomEvent<LyraMapInteractionDetail>;
+  'lr-map-pointer-move': CustomEvent<LyraMapPointerDetail>;
+  'lr-map-pointer-leave': CustomEvent<null>;
+  'lr-map-coordinate-copy': CustomEvent<LyraMapCoordinateCopyDetail>;
+  'lr-map-contextmenu': CustomEvent<LyraMapInteractionDetail>;
+  'lr-map-pick': CustomEvent<LyraMapPickDetail>;
+  'lr-map-playback-progress': CustomEvent<LyraMapPlaybackProgressDetail>;
+  'lr-map-playback-ended': CustomEvent<LyraMapPlaybackProgressDetail>;
+  'lr-map-load': CustomEvent<null>;
+  'lr-map-geolocate': CustomEvent<LyraMapGeolocateDetail>;
+  'lr-map-geolocate-error': CustomEvent<LyraMapGeolocateErrorDetail>;
+  'lr-map-geolocate-out-of-bounds': CustomEvent<LyraMapGeolocateOutOfBoundsDetail>;
+  'lr-map-attribution-toggle': CustomEvent<LyraMapAttributionToggleDetail>;
+  'lr-map-export-error': CustomEvent<LyraMapImageExportErrorDetail>;
+  'lr-map-style-load': CustomEvent<LyraMapReadinessDetail>;
+  'lr-map-idle': CustomEvent<LyraMapReadinessDetail>;
+  'lr-map-marker-activate': CustomEvent<LyraMapMarkerActivationDetail>;
+  'lr-map-legend-toggle-request': CustomEvent<LyraMapLegendToggleDetail>;
+  'lr-map-layer-change': CustomEvent<LyraMapLayerChangeDetail>;
+  'lr-map-legend-panel-toggle-request': CustomEvent<LyraMapLegendPanelToggleDetail>;
+  'lr-map-view-change': CustomEvent<LyraMapViewChangeDetail>;
+  'lr-map-move': CustomEvent<LyraMapMoveDetail>;
+  'lr-map-click': CustomEvent<LyraMapInteractionPosition & {
+    readonly lngLat: readonly [number, number];
+    readonly feature: Feature | undefined;
+    readonly origin: LyraMapFeatureOrigin | 'cluster' | undefined;
+    readonly hit?: LyraMapFeatureHit;
+    readonly target?: LyraMapResolvedFeatureStateTarget;
+    readonly sourceId: string | undefined;
+    readonly sourceLayer?: string;
+    readonly noData?: true;
+    readonly trigger?: 'keyboard';
+  }>;
+}
 
 export type MapFailureReason =
   | 'missing-peer'
@@ -115,60 +171,6 @@ const ALWAYS_CHANGED = Object.freeze({ hasChanged: () => true });
 
 export interface MapViewStateHost {
   requestUpdate(name?: PropertyKey, oldValue?: unknown, options?: { hasChanged?: () => boolean }): void;
-}
-
-interface MapViewEventMap {
-  'lr-map-scene-state': CustomEvent<LyraMapSceneStateDetail>;
-  'lr-map-scene-activate': CustomEvent<LyraMapSceneActivateDetail>;
-  'lr-map-projection-change': CustomEvent<LyraMapProjectionChangeDetail>;
-  'lr-map-terrain-change': CustomEvent<LyraMapTerrainChangeDetail>;
-  'lr-map-camera-interrupt': CustomEvent<LyraMapCameraInterruptDetail>;
-  'lr-map-projection-change-request': CustomEvent<LyraMapProjectionChangeDetail>;
-  'lr-map-terrain-change-request': CustomEvent<LyraMapTerrainChangeDetail>;
-  'lr-map-pick-cancel-request': CustomEvent<Readonly<{ source: 'control' }>>;
-  'lr-map-pick-cancel': CustomEvent<Readonly<{ source: 'control' }>>;
-  'lr-map-anchor-disconnect': CustomEvent<LyraMapAnchorDisconnectDetail>;
-  'lr-map-anchor-close-request': CustomEvent<LyraMapAnchorCloseDetail>;
-  'lr-map-anchor-close': CustomEvent<LyraMapAnchorCloseDetail>;
-  'lr-map-draw-start': CustomEvent<LyraMapDrawingSnapshot>;
-  'lr-map-draw-change': CustomEvent<LyraMapDrawingSnapshot>;
-  'lr-map-draw-complete': CustomEvent<LyraMapDrawingSnapshot>;
-  'lr-map-draw-cancel': CustomEvent<LyraMapDrawingCancelDetail>;
-  'lr-map-draw-vertex-end': CustomEvent<LyraMapDrawingVertexEndDetail>;
-  'lr-map-feature-enter': CustomEvent<LyraMapInteractionDetail>;
-  'lr-map-feature-leave': CustomEvent<LyraMapInteractionDetail>;
-  'lr-map-pointer-move': CustomEvent<LyraMapPointerDetail>;
-  'lr-map-pointer-leave': CustomEvent<null>;
-  'lr-map-coordinate-copy': CustomEvent<LyraMapCoordinateCopyDetail>;
-  'lr-map-contextmenu': CustomEvent<LyraMapInteractionDetail>;
-  'lr-map-pick': CustomEvent<LyraMapPickDetail>;
-  'lr-map-playback-progress': CustomEvent<LyraMapPlaybackProgressDetail>;
-  'lr-map-playback-ended': CustomEvent<LyraMapPlaybackProgressDetail>;
-  'lr-map-load': CustomEvent<null>;
-  'lr-map-geolocate': CustomEvent<LyraMapGeolocateDetail>;
-  'lr-map-geolocate-error': CustomEvent<LyraMapGeolocateErrorDetail>;
-  'lr-map-geolocate-out-of-bounds': CustomEvent<LyraMapGeolocateOutOfBoundsDetail>;
-  'lr-map-attribution-toggle': CustomEvent<LyraMapAttributionToggleDetail>;
-  'lr-map-export-error': CustomEvent<LyraMapImageExportErrorDetail>;
-  'lr-map-style-load': CustomEvent<LyraMapReadinessDetail>;
-  'lr-map-idle': CustomEvent<LyraMapReadinessDetail>;
-  'lr-map-marker-activate': CustomEvent<LyraMapMarkerActivationDetail>;
-  'lr-map-legend-toggle-request': CustomEvent<LyraMapLegendToggleDetail>;
-  'lr-map-layer-change': CustomEvent<LyraMapLayerChangeDetail>;
-  'lr-map-legend-panel-toggle-request': CustomEvent<LyraMapLegendPanelToggleDetail>;
-  'lr-map-view-change': CustomEvent<LyraMapViewChangeDetail>;
-  'lr-map-move': CustomEvent<LyraMapMoveDetail>;
-  'lr-map-click': CustomEvent<LyraMapInteractionPosition & {
-    readonly lngLat: readonly [number, number];
-    readonly feature: Feature | undefined;
-    readonly origin: LyraMapFeatureOrigin | 'cluster' | undefined;
-    readonly hit?: LyraMapFeatureHit;
-    readonly target?: LyraMapResolvedFeatureStateTarget;
-    readonly sourceId: string | undefined;
-    readonly sourceLayer?: string;
-    readonly noData?: true;
-    readonly trigger?: 'keyboard';
-  }>;
 }
 
 export type MapViewEmit = <K extends keyof MapViewEventMap>(
@@ -430,4 +432,129 @@ export function attachMapThemeWatcher(
     session.legend.isLine = session.legend.describesLine();
     if (!coordinated) session.drawing.controller?.repaint();
   });
+}
+
+export interface MapViewSessionRefs {
+  readonly anchors: { readonly safeAnchorGap: number };
+  readonly engine: { readonly safeInitializationDelay: number | undefined };
+  readonly camera: {
+    readonly safeZoom: number;
+    readonly zoomLimits: readonly [number, number];
+    readonly zoomLimitsRequested: boolean;
+  };
+  readonly playback: { followTrackHead(): void };
+}
+
+export interface MapViewPrivateRefs {
+  readonly getAnnouncements: () => AnnouncementSinkController;
+  readonly getHostDescription: () => HostDescriptionController;
+  readonly getHoverReadout: () => MapHoverReadout<LyraMapHoverReadoutDetail> | undefined;
+  readonly getAnchorBoundaryEl: () => HTMLElement | undefined;
+  readonly getAnchorEl: () => HTMLElement | undefined;
+  readonly getContainerEl: () => HTMLElement | undefined;
+  readonly getEffectiveDirection: () => 'ltr' | 'rtl';
+  readonly getEffectiveLocale: () => string;
+  readonly getLoadLibrary: () => (engine: LyraMapEngine) => ReturnType<typeof loadMaplibre>;
+  readonly emit: MapViewEmit;
+  readonly localize: MapViewCapabilities['localize'];
+  readonly formatLocaleNumber: MapViewCapabilities['formatLocaleNumber'];
+  readonly scheduleAfterUpdate: MapViewCapabilities['scheduleAfterUpdate'];
+}
+
+export interface MapViewHostBridge extends MapViewStateHost {
+  readonly renderRoot: HTMLElement | DocumentFragment;
+}
+
+export function createMapViewState(
+  host: MapViewHostBridge,
+  getSession: () => MapViewSessionRefs,
+  privates: MapViewPrivateRefs,
+): MapViewState {
+  return new MapViewState(host, {
+    ...privates,
+    getRenderRoot: () => host.renderRoot,
+    getSafeAnchorGap: () => getSession().anchors.safeAnchorGap,
+    getSafeInitializationDelay: () => getSession().engine.safeInitializationDelay,
+    getSafeZoom: () => getSession().camera.safeZoom,
+    getZoomLimits: () => getSession().camera.zoomLimits,
+    getZoomLimitsRequested: () => getSession().camera.zoomLimitsRequested,
+    followTrackHead: () => getSession().playback.followTrackHead(),
+  });
+}
+
+export function attachMapHoverReadout(
+  host: HTMLElement,
+  session: { trackUiLoad(promise: Promise<unknown>): void },
+  hasFormatter: () => boolean,
+  getReadout: () => MapHoverReadout<LyraMapHoverReadoutDetail> | undefined,
+  setReadout: (readout: MapHoverReadout<LyraMapHoverReadoutDetail>) => void,
+  bumpRevision: () => void,
+): void {
+  if (getReadout()) return;
+  const loaded = loadedHoverReadoutModule();
+  if (loaded) {
+    setReadout(new loaded.MapHoverReadout<LyraMapHoverReadoutDetail>(host as never, bumpRevision));
+    return;
+  }
+  session.trackUiLoad(loadHoverReadoutModule().then((mod) => {
+    if (!mod || !hasFormatter() || getReadout()) return;
+    setReadout(new mod.MapHoverReadout<LyraMapHoverReadoutDetail>(host as never, bumpRevision));
+  }));
+}
+
+export function applyReflectedMapProperty<T extends string>(
+  host: Element & MapViewStateHost,
+  converter: { normalizeReflected(host: Element, attr: string, value: unknown): T },
+  attr: string,
+  prop: string,
+  current: T,
+  next: T,
+  write: (value: T) => void,
+): void {
+  const normalized = converter.normalizeReflected(host, attr, next);
+  if (current === normalized) return;
+  write(normalized);
+  host.requestUpdate(prop, current);
+}
+
+export async function awaitMapUpdateComplete(
+  host: HTMLElement,
+  session: { readonly model: { readonly load?: Promise<unknown> }; readonly uiLoads: ReadonlySet<Promise<unknown>> },
+  getSuperUpdateComplete: () => Promise<boolean>,
+): Promise<boolean> {
+  const { model, uiLoads } = session;
+  let complete = await awaitLazyChildren(host as never, getSuperUpdateComplete());
+  while (model.load || uiLoads.size > 0) {
+    if (model.load) await model.load;
+    if (uiLoads.size > 0) await Promise.all([...uiLoads]);
+    complete = await awaitLazyChildren(host as never, getSuperUpdateComplete());
+  }
+  return complete;
+}
+
+export function assignMapSceneValue<T>(
+  host: MapViewStateHost,
+  scene: { value?: T; geographicSceneOwner?: { assign(v: T | undefined): void }; connection?: unknown; start(): void },
+  value: T | undefined,
+): void {
+  const previous = scene.value;
+  if (Object.is(previous, value)) return;
+  scene.value = value;
+  host.requestUpdate('scene', previous);
+  if (scene.geographicSceneOwner) scene.geographicSceneOwner.assign(value);
+  else if (scene.connection) scene.start();
+}
+
+export function assignMapPlaybackPaint<T>(
+  host: MapViewStateHost,
+  playback: { paint: T; paintTrack(): void },
+  project: (value: T | undefined) => T,
+  value: T | undefined,
+): void {
+  const previous = playback.paint;
+  const paint = project(value);
+  if (paint === previous) return;
+  playback.paint = paint;
+  playback.paintTrack();
+  host.requestUpdate('playbackPaint', previous);
 }

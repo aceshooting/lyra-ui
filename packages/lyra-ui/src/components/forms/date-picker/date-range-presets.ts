@@ -5,6 +5,9 @@ import {
   getOwnDataDescriptor,
 } from '../../../internal/data-descriptors.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
+import { calendarAnchor } from '../../../internal/zoned-calendar-day.js';
+import { clampDate, isSameDay, parseISO, type CalendarMode } from './calendar-core.js';
+import type { LyraDatePickerGranularity } from './date-selection-period.js';
 
 /** Whether clicking a quick-range preset commits immediately or stages a draft edit. */
 export type LyraDatePickerPresetCommit = 'immediate' | 'staged';
@@ -125,4 +128,161 @@ export function canonicalDateRangePresets(
   const snapshot = Object.freeze(projected);
   canonicalPresetSnapshots.set(values, snapshot);
   return snapshot;
+}
+
+export interface ResolvedDateRangePreset {
+  readonly from: Date | null;
+  readonly to: Date | null;
+  readonly startTime: string;
+  readonly endTime: string;
+  readonly openBounds: boolean;
+}
+
+export interface DateRangePresetResolutionHost {
+  readonly min: string;
+  readonly max: string;
+  readonly allowOpenBounds: boolean;
+  readonly resolvedToday: () => Date;
+  readonly isDisabled: (
+    d: Date,
+    min: Date | null,
+    max: Date | null,
+    today: Date,
+    pendingRange?: boolean,
+  ) => boolean;
+  readonly admitsRange: (
+    from: Date,
+    to: Date,
+    min: Date | null,
+    max: Date | null,
+    today: Date,
+  ) => boolean;
+  readonly admitsTimes: (
+    from: Date | null,
+    to: Date | null,
+    times: { startTime: string; endTime: string },
+  ) => boolean;
+}
+
+export interface DateRangePresetApplyHost extends DateRangePresetResolutionHost {
+  readonly disabled: boolean;
+  readonly readonly: boolean;
+  readonly effectiveMode: CalendarMode;
+  readonly effectiveGranularity: LyraDatePickerGranularity;
+  readonly timeZone: string;
+  readonly today: string;
+  readonly presetCommit: LyraDatePickerPresetCommit;
+  readonly setFocusedDate: (date: Date | null) => void;
+  readonly setAppliedPreset: (preset: LyraDateRangePreset | undefined) => void;
+  readonly requestCommit: (
+    from: Date | null,
+    to: Date | null,
+    fire: boolean,
+    before: () => void,
+    pickedDay: Date | null,
+    times: { startTime: string; endTime: string },
+    openBounds: boolean,
+  ) => void;
+}
+
+/**
+ * Resolves a preset's bounds, treating an omitted/empty `start` or `end` as open and falling back
+ * to `min`/`max`. When `allowOpen` is false, an open bound without a corresponding `min`/`max`
+ * returns null so its button renders disabled; when `allowOpen` is true, omitted bounds stay open.
+ */
+export function resolveDateRangePreset(
+  host: DateRangePresetResolutionHost,
+  preset: LyraDateRangePresetBounds,
+  allowOpen = host.allowOpenBounds,
+): ResolvedDateRangePreset | null {
+  const bound = (own: string | undefined, fallback: string): Date | null | 'invalid' => {
+    const trimmed = typeof own === 'string' ? own.trim() : '';
+    if (trimmed) return parseISO(trimmed) ?? 'invalid';
+    return fallback ? (parseISO(fallback) ?? null) : null;
+  };
+  const min = parseISO(host.min);
+  const max = parseISO(host.max);
+  if (min && max && min > max) return null;
+  const start = bound(preset.start, host.min);
+  const end = bound(preset.end, host.max);
+  if (start === 'invalid' || end === 'invalid') return null;
+  if (!start || !end) {
+    if (!allowOpen) return null;
+    const today = host.resolvedToday();
+    if (!start && !end) {
+      return { from: null, to: null, startTime: '', endTime: '', openBounds: true };
+    }
+    if (start) {
+      const from = clampDate(start, min, max);
+      if (host.isDisabled(from, min, max, today, false)) return null;
+      const startTime = isSameDay(from, start) ? normalizeRangeTime(preset.startTime) : '';
+      return { from, to: null, startTime, endTime: '', openBounds: true };
+    }
+    const to = clampDate(end!, min, max);
+    if (host.isDisabled(to, min, max, today, false)) return null;
+    const endTime = isSameDay(to, end!) ? normalizeRangeTime(preset.endTime) : '';
+    return { from: null, to, startTime: '', endTime, openBounds: true };
+  }
+  let from = clampDate(start, min, max);
+  let to = clampDate(end, min, max);
+  let startTime = isSameDay(from, start) ? normalizeRangeTime(preset.startTime) : '';
+  let endTime = isSameDay(to, end) ? normalizeRangeTime(preset.endTime) : '';
+  if (to < from) {
+    [from, to] = [to, from];
+    [startTime, endTime] = [endTime, startTime];
+  }
+  const times = { startTime, endTime };
+  return host.admitsRange(from, to, min, max, host.resolvedToday()) &&
+    host.admitsTimes(from, to, times)
+    ? { from, to, ...times, openBounds: false }
+    : null;
+}
+
+/**
+ * Commits a preset through the same `requestCommit()` path a two-click range selection uses, so
+ * the event pair, ISO serialization and min/max clamping match manual selection identically.
+ */
+export function applyDateRangePreset(
+  host: DateRangePresetApplyHost,
+  preset: CanonicalDateRangePreset,
+): void {
+  if (
+    host.disabled ||
+    host.readonly ||
+    host.effectiveMode !== 'range' ||
+    host.effectiveGranularity !== 'day'
+  ) {
+    return;
+  }
+  // Ignore malformed presets to preserve the current selection.
+  let bounds: LyraDateRangePresetBounds | undefined = preset;
+  if (preset.resolve) {
+    try {
+      const anchor = calendarAnchor(new Date(), host.timeZone);
+      const override = parseISO(host.today);
+      if (override) anchor.setFullYear(override.getFullYear(), override.getMonth(), override.getDate());
+      const resolved = preset.resolve(anchor);
+      bounds = isSafeNonArrayObject(resolved) ? projectPresetBounds(resolved) : undefined;
+    } catch {
+      return;
+    }
+  }
+  if (!bounds || host.effectiveMode !== 'range' || host.effectiveGranularity !== 'day') return;
+  const resolved = resolveDateRangePreset(host, bounds, host.allowOpenBounds || preset.openBounds);
+  if (!resolved) return;
+  const focusAnchor = resolved.from ?? resolved.to;
+  if (focusAnchor) host.setFocusedDate(focusAnchor);
+  // Set appliedPreset before commit dispatches the change so
+  // listeners see the new preset. A veto retains the previous one.
+  const { from, to, startTime, endTime, openBounds } = resolved;
+  const fire = host.presetCommit !== 'staged';
+  host.requestCommit(
+    from,
+    to,
+    fire,
+    () => { host.setAppliedPreset(preset.source); },
+    focusAnchor,
+    { startTime, endTime },
+    openBounds,
+  );
 }

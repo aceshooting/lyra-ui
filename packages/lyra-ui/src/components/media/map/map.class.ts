@@ -1,71 +1,56 @@
-import { markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
-import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import type { TemplateResult, PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import type { Feature } from 'geojson';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
-import type { MapHoverReadout } from './map-hover-readout.js';
-import { finiteRange } from '../../../internal/numbers.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { MAP_ANCHOR_SEAM, type MapAnchorChild, type MapAnchorOwnerOperation } from './map-anchor-seam.js';
 import { loadMaplibre, loadModularMap } from './map-loader.js';
 import { styles } from './map.styles.js';
-import { projectTrackPlaybackPaint } from './map-track-playback.js';
-import { admitMapTerrain, normalizeMapProjection } from './map-readers.js';
-import type { LyraMapLayerChangeDetail } from './map-layers-control.js';
-import { isRuntimeArray, normalizeMapLegendGradient } from './map-descriptor-values.js';
-import {
-  normalizeMapLegendGradientTicks,
-  normalizeMapLegend,
-  EMPTY_HIDDEN_CATEGORIES,
-  normalizeMapHiddenCategories,
-} from './map-legend-model.js';
+import { normalizeMapProjection } from './map-readers.js';
 import { MapSession } from './map-engine-session.js';
-import { loadedHoverReadoutModule, loadHoverReadoutModule } from './map-presentation.js';
-import { snapshotCenter, sameCenterValue } from './map-camera-controller.js';
+import { MapHostPropertyStore } from './map-host-props.js';
+import type { LyraMapLayerChangeDetail } from './map-layers-control.js';
 import {
   ANCHOR_CLOSE_APPEARANCE,
   attachMapThemeWatcher,
-  createMapStyleSnapshot,
+  awaitMapUpdateComplete,
+  createMapViewState,
   DRAW_MODE,
   DRAWING_COMPLETE_BEHAVIOR,
   DRAWING_FINISH_BEHAVIOR,
-  EMPTY_GRADIENT_TICKS_STATE,
-  EMPTY_LEGEND_GRADIENT,
-  EMPTY_LEGEND_STATE,
   HASH_FORMAT,
   LEGEND_CLEARANCE,
   LEGEND_CONTROL_ROLE,
   LEGEND_FLOW,
   LEGEND_PLACEMENT,
   MAP_ENGINE,
-  MapViewState,
 } from './map-view-state.js';
 import type {
-  LyraMapAnchorAvoidObstacle, LyraMapAnchorBoundary, LyraMapAnchorCloseAppearance, LyraMapAnchorCloseDetail,
-  LyraMapAnchorDisconnectDetail, LyraMapAnchorSafeArea, LyraMapAttributionToggleDetail, LyraMapBasemapInteraction,
-  LyraMapBounds, LyraMapCameraInterruptDetail, LyraMapCameraOptions, LyraMapCanvasTarget, LyraMapChoroplethLayer,
-  LyraMapControls, LyraMapCoordinateCopyDetail, LyraMapDataLayer, LyraMapDrawingCancelDetail,
-  LyraMapDrawingCompleteBehavior, LyraMapDrawingFinishBehavior, LyraMapDrawingMode, LyraMapDrawingSnapshot,
-  LyraMapDrawingVertexEndDetail, LyraMapEngine, LyraMapFeatureHit, LyraMapFeatureOrigin, LyraMapFeatureState,
-  LyraMapFeatureStateTarget, LyraMapFitBoundsOptions, LyraMapGeolocateDetail, LyraMapGeolocateErrorDetail,
-  LyraMapGeolocateOutOfBoundsDetail, LyraMapHashFormat, LyraMapHoverReadoutDetail, LyraMapHoverReadoutFormatter,
-  LyraMapImage, LyraMapImageExportErrorDetail, LyraMapImageExportOptions, LyraMapImageProvider, LyraMapInitialization,
+  LyraMapAnchorAvoidObstacle, LyraMapAnchorBoundary, LyraMapAnchorCloseAppearance,
+  LyraMapAnchorCloseDetail, LyraMapAnchorDisconnectDetail, LyraMapAnchorSafeArea,
+  LyraMapAttributionToggleDetail, LyraMapBasemapInteraction, LyraMapBounds, LyraMapCameraInterruptDetail,
+  LyraMapCameraOptions, LyraMapCanvasTarget, LyraMapChoroplethLayer, LyraMapControls,
+  LyraMapCoordinateCopyDetail, LyraMapDataLayer, LyraMapDrawingCancelDetail, LyraMapDrawingCompleteBehavior,
+  LyraMapDrawingFinishBehavior, LyraMapDrawingMode, LyraMapDrawingSnapshot, LyraMapDrawingVertexEndDetail,
+  LyraMapEngine, LyraMapFeatureHit, LyraMapFeatureOrigin, LyraMapFeatureState, LyraMapFeatureStateTarget,
+  LyraMapFitBoundsOptions, LyraMapGeolocateDetail, LyraMapGeolocateErrorDetail,
+  LyraMapGeolocateOutOfBoundsDetail, LyraMapHashFormat, LyraMapHoverReadoutFormatter, LyraMapImage,
+  LyraMapImageExportErrorDetail, LyraMapImageExportOptions, LyraMapImageProvider, LyraMapInitialization,
   LyraMapInstance, LyraMapInteractionDetail, LyraMapInteractionPosition, LyraMapLegendAvoidTarget,
-  LyraMapLegendClearance, LyraMapLegendControlRole, LyraMapLegendEntry, LyraMapLegendFlow, LyraMapLegendGradientTick,
-  LyraMapLegendPanelToggleDetail, LyraMapLegendPlacement, LyraMapLegendProjection, LyraMapLegendToggleDetail,
-  LyraMapMarker, LyraMapMarkerActivationDetail, LyraMapMoveDetail, LyraMapOverlayGroup, LyraMapOverlayGroupOptions,
-  LyraMapOverlays, LyraMapPadding, LyraMapPickDetail, LyraMapPlaybackPaint, LyraMapPlaybackProgressDetail,
-  LyraMapPlaybackTrackOptions, LyraMapPoint, LyraMapPointerDetail, LyraMapProjection, LyraMapProjectionChangeDetail,
-  LyraMapReadinessDetail, LyraMapResolvedFeatureStateTarget, LyraMapScene, LyraMapSceneActivateDetail,
-  LyraMapSceneStateDetail, LyraMapSourceDataDiff, LyraMapStyleLayer, LyraMapStyleOverride, LyraMapStyleSource,
-  LyraMapStyleSpecification, LyraMapTerrain, LyraMapTerrainChangeDetail, LyraMapTrackPoint, LyraMapViewChangeDetail,
-  LyraMapVisibleBoundsOptions,
+  LyraMapLegendClearance, LyraMapLegendControlRole, LyraMapLegendEntry, LyraMapLegendFlow,
+  LyraMapLegendGradientTick, LyraMapLegendPanelToggleDetail, LyraMapLegendPlacement, LyraMapLegendProjection,
+  LyraMapLegendToggleDetail, LyraMapMarker, LyraMapMarkerActivationDetail, LyraMapMoveDetail,
+  LyraMapOverlayGroup, LyraMapOverlayGroupOptions, LyraMapOverlays, LyraMapPadding, LyraMapPickDetail,
+  LyraMapPlaybackPaint, LyraMapPlaybackProgressDetail, LyraMapPlaybackTrackOptions, LyraMapPoint,
+  LyraMapPointerDetail, LyraMapProjection, LyraMapProjectionChangeDetail, LyraMapReadinessDetail,
+  LyraMapResolvedFeatureStateTarget, LyraMapScene, LyraMapSceneActivateDetail, LyraMapSceneStateDetail,
+  LyraMapSourceDataDiff, LyraMapStyleLayer, LyraMapStyleOverride, LyraMapStyleSource,
+  LyraMapStyleSpecification, LyraMapTerrain, LyraMapTerrainChangeDetail, LyraMapTrackPoint,
+  LyraMapViewChangeDetail, LyraMapVisibleBoundsOptions,
 } from './map-types.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -634,7 +619,11 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   // oxlint-disable-next-line no-unused-private-class-members -- read via changed.has.
   @state() private hoverReadoutRevision = 0;
-  private hoverReadout?: MapHoverReadout<LyraMapHoverReadoutDetail>;
+  readonly #props = new MapHostPropertyStore(
+    this,
+    () => this.session,
+    () => { this.hoverReadoutRevision++; },
+  );
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['assertive'] });
   private readonly hostDescription = new HostDescriptionController(
     this,
@@ -651,26 +640,20 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   @query('[part="anchor"]') private anchorEl?: HTMLElement;
   @query('.anchor-boundary') private anchorBoundaryEl?: HTMLElement;
 
+  // @renderController MapSession
+  private readonly session = new MapSession(this, this.createMapView());
+
   private createMapView() {
-    return new MapViewState(this, {
+    return createMapViewState(this, () => this.session, {
       getAnnouncements: () => this.announcements, getHostDescription: () => this.hostDescription,
-      getHoverReadout: () => this.hoverReadout, getAnchorBoundaryEl: () => this.anchorBoundaryEl,
+      getHoverReadout: () => this.#props.hoverReadout, getAnchorBoundaryEl: () => this.anchorBoundaryEl,
       getAnchorEl: () => this.anchorEl, getContainerEl: () => this.containerEl,
       getEffectiveDirection: () => this.effectiveDirection, getEffectiveLocale: () => this.effectiveLocale,
-      getLoadLibrary: () => this.loadLibrary, getRenderRoot: () => this.renderRoot,
-      getSafeAnchorGap: () => this.session.anchors.safeAnchorGap,
-      getSafeInitializationDelay: () => this.session.engine.safeInitializationDelay,
-      getSafeZoom: () => this.session.camera.safeZoom, getZoomLimits: () => this.session.camera.zoomLimits,
-      getZoomLimitsRequested: () => this.session.camera.zoomLimitsRequested,
-      followTrackHead: () => this.session.playback.followTrackHead(),
-      emit: this.emit.bind(this),
+      getLoadLibrary: () => this.loadLibrary, emit: this.emit.bind(this),
       localize: this.localize.bind(this), formatLocaleNumber: this.formatLocaleNumber.bind(this),
       scheduleAfterUpdate: this.scheduleAfterUpdate.bind(this),
     });
   }
-
-  // @renderController MapSession
-  private readonly session = new MapSession(this, this.createMapView());
 
   /** Starts the optional-peer import early without constructing a map; resolves `false` if unavailable. */
   static preload(engine: LyraMapEngine = 'modular'): Promise<boolean> {
@@ -682,90 +665,33 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     attachMapThemeWatcher(this, this.session);
   }
 
-  private setReflected<T extends string>(
-    converter: { normalizeReflected(host: Element, attr: string, value: unknown): T },
-    attr: string, prop: string, current: T, next: T, write: (value: T) => void,
-  ): void {
-    const normalized = converter.normalizeReflected(this, attr, next);
-    if (current === normalized) return;
-    write(normalized);
-    this.requestUpdate(prop, current);
-  }
-
   /** Geographic objects with an accessible text alternative; connected writes snapshot synchronously. */
   @property({ attribute: false })
   get scene(): LyraMapScene | undefined { return this.session.scene.value; }
-  set scene(value: LyraMapScene | undefined) {
-    const session = this.session;
-    const previous = session.scene.value;
-    if (Object.is(previous, value)) return;
-    session.scene.value = value;
-    this.requestUpdate('scene', previous);
-    if (session.scene.geographicSceneOwner) session.scene.geographicSceneOwner.assign(value);
-    else if (session.scene.connection) session.scene.start();
-  }
+  set scene(value: LyraMapScene | undefined) { this.#props.setScene(value); }
 
-  private hoverFormatter?: LyraMapHoverReadoutFormatter;
   /** Formats a cursor-following plain-text readout at the pointer or map center; off by default. */
   @property({ attribute: false })
-  get hoverReadoutFormatter(): LyraMapHoverReadoutFormatter | undefined { return this.hoverFormatter; }
-  set hoverReadoutFormatter(value: LyraMapHoverReadoutFormatter | undefined) {
-    const previous = this.hoverFormatter;
-    const formatter = typeof value === 'function' ? value : undefined;
-    if (previous === formatter) return;
-    this.hoverFormatter = formatter;
-    this.hoverReadout?.clear();
-    if (formatter && !this.hoverReadout) {
-      const loaded = loadedHoverReadoutModule();
-      if (loaded) {
-        this.hoverReadout = new loaded.MapHoverReadout<LyraMapHoverReadoutDetail>(this, () => { this.hoverReadoutRevision++; });
-      } else {
-        this.session.trackUiLoad(loadHoverReadoutModule().then(mod => {
-          if (!mod || !this.hoverFormatter || this.hoverReadout) return;
-          this.hoverReadout = new mod.MapHoverReadout<LyraMapHoverReadoutDetail>(this, () => { this.hoverReadoutRevision++; });
-        }));
-      }
-    }
-    this.requestUpdate('hoverReadoutFormatter', previous);
-  }
+  get hoverReadoutFormatter(): LyraMapHoverReadoutFormatter | undefined { return this.#props.hoverFormatter; }
+  set hoverReadoutFormatter(value: LyraMapHoverReadoutFormatter | undefined) { this.#props.setHoverReadoutFormatter(value); }
 
-  private _projection?: LyraMapProjection;
   /** Optional projection override; unset follows the active `mapStyle`. */
   @property({ reflect: true, hasChanged: () => true, converter: {
     fromAttribute: (value: string | null) => normalizeMapProjection(value),
     toAttribute: (value: LyraMapProjection | undefined) => value ?? null,
   } })
-  get projection(): LyraMapProjection | undefined { return this._projection; }
-  set projection(value: LyraMapProjection | undefined) {
-    markVetoGuardWrite(this.session.controls.projectionGuard);
-    const old = this._projection;
-    this._projection = normalizeMapProjection(value);
-    this.requestUpdate('projection', old);
-  }
+  get projection(): LyraMapProjection | undefined { return this.#props.projection; }
+  set projection(value: LyraMapProjection | undefined) { this.#props.setProjection(value); }
 
-  private _terrain?: LyraMapTerrain | null;
   /** Optional terrain override using a raster-DEM source in `mapStyle`; `null` disables, `undefined` restores style terrain. */
   @property({ attribute: false, hasChanged: () => true })
-  get terrain(): LyraMapTerrain | null | undefined { return this._terrain; }
-  set terrain(value: LyraMapTerrain | null | undefined) {
-    const { controls } = this.session;
-    markVetoGuardWrite(controls.terrainGuard);
-    const old = this._terrain;
-    try { this._terrain = admitMapTerrain(value); controls.terrainInvalid = false; }
-    catch { this._terrain = undefined; controls.terrainInvalid = true; }
-    this.requestUpdate('terrain', old);
-  }
+  get terrain(): LyraMapTerrain | null | undefined { return this.#props.terrain; }
+  set terrain(value: LyraMapTerrain | null | undefined) { this.#props.setTerrain(value); }
 
   /** Initial and controlled map center `[longitude, latitude]`, compared by value against the last assignment. @default [0, 0] */
   @property({ type: Array })
   get center(): readonly [number, number] { return this.session.camera._center; }
-  set center(value: readonly [number, number]) {
-    const { camera } = this.session;
-    if (camera.hasAssignedCenter && sameCenterValue(value, camera.assignedCenter)) return;
-    camera.hasAssignedCenter = true;
-    camera.assignedCenter = snapshotCenter(value);
-    camera._center = value;
-  }
+  set center(value: readonly [number, number]) { this.#props.setCenter(value); }
 
   /** Initial and controlled map zoom level, clamped into `[minZoom, maxZoom]` (default `[0, 22]`). */
   // numeric-guard-exempt: normalized via finiteRange() in map-camera-controller.ts.
@@ -810,13 +736,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   /** Adds a localized close button and nonmodal Escape dismissal to the `anchor` slot. */
   @property({ type: Boolean, attribute: 'anchor-closable' }) anchorClosable = false;
 
-  private _anchorCloseAppearance: LyraMapAnchorCloseAppearance = 'text';
   /** Close action style for `anchorClosable` (`'text'` or `'icon'`). */
   @property({ converter: ANCHOR_CLOSE_APPEARANCE, attribute: 'anchor-close-appearance', reflect: true })
-  get anchorCloseAppearance(): LyraMapAnchorCloseAppearance { return this._anchorCloseAppearance; }
-  set anchorCloseAppearance(next: LyraMapAnchorCloseAppearance) {
-    this.setReflected(ANCHOR_CLOSE_APPEARANCE, 'anchor-close-appearance', 'anchorCloseAppearance', this._anchorCloseAppearance, next, v => { this._anchorCloseAppearance = v; });
-  }
+  get anchorCloseAppearance(): LyraMapAnchorCloseAppearance { return this.#props.anchorCloseAppearance; }
+  set anchorCloseAppearance(next: LyraMapAnchorCloseAppearance) { this.#props.setAnchorCloseAppearance(next); }
 
   /** Turns `anchor-body` into a non-scrolling flex column so a slotted card fills and scrolls itself. */
   @property({ type: Boolean, attribute: 'anchor-fill', reflect: true }) anchorFill = false;
@@ -826,74 +749,50 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   // numeric-guard-exempt: normalized via finiteDuration() in map-engine-connection.ts.
   @property({ converter: blankNumberConverter(undefined), attribute: 'initialization-delay' }) initializationDelay?: number;
 
-  readonly #mapStyle = createMapStyleSnapshot(this);
   /** Required MapLibre style URL or peer-neutral style specification. */
   @property({ attribute: false })
-  get mapStyle(): Readonly<LyraMapStyleSpecification> | string | undefined { return this.#mapStyle.read(); }
-  set mapStyle(value: Readonly<LyraMapStyleSpecification> | string | undefined) {
-    if (this.#mapStyle.assign(this, 'mapStyle', value)) this.session.engine.selectBasemap();
-  }
+  get mapStyle(): Readonly<LyraMapStyleSpecification> | string | undefined { return this.#props.mapStyle; }
+  set mapStyle(value: Readonly<LyraMapStyleSpecification> | string | undefined) { this.#props.setMapStyle(value); }
 
-  readonly #mapStyleDark = createMapStyleSnapshot(this);
   /** Optional dark-scheme basemap URL or style specification paired with `mapStyle`. */
   @property({ attribute: false })
-  get mapStyleDark(): Readonly<LyraMapStyleSpecification> | string | undefined { return this.#mapStyleDark.read(); }
-  set mapStyleDark(value: Readonly<LyraMapStyleSpecification> | string | undefined) {
-    if (this.#mapStyleDark.assign(this, 'mapStyleDark', value)) this.session.engine.selectBasemap();
-  }
+  get mapStyleDark(): Readonly<LyraMapStyleSpecification> | string | undefined { return this.#props.mapStyleDark; }
+  set mapStyleDark(value: Readonly<LyraMapStyleSpecification> | string | undefined) { this.#props.setMapStyleDark(value); }
 
-  readonly #legend = new SnapshotProperty(EMPTY_LEGEND_STATE, (value) => normalizeMapLegend(value));
   /** Immutable, bounded entries rendered in the optional map legend. */
   @property({ attribute: false })
-  get legend(): readonly LyraMapLegendEntry[] { return this.#legend.read().entries; }
-  set legend(value: readonly LyraMapLegendEntry[]) {
-    if (value === this.#legend.read().entries) { this.#legend.assign(this, 'legend', this.#legend.read()); return; }
-    if (this.#legend.assign(this, 'legend', value)) this.session.legend.grouped = this.#legend.read().grouped;
-  }
+  get legend(): readonly LyraMapLegendEntry[] { return this.#props.legend; }
+  set legend(value: readonly LyraMapLegendEntry[]) { this.#props.setLegend(value); }
 
-  readonly #legendGradient = new SnapshotProperty(EMPTY_LEGEND_GRADIENT, (value) => normalizeMapLegendGradient(value));
   /** Continuous `[value, color]` gradient stops rendered in the legend (matches `choropleth.stops`). */
   @property({ attribute: false })
-  get legendGradient(): readonly (readonly [number, string])[] { return this.#legendGradient.read(); }
-  set legendGradient(value: readonly (readonly [number, string])[]) {
-    this.#legendGradient.assign(this, 'legendGradient', value);
-  }
+  get legendGradient(): readonly (readonly [number, string])[] { return this.#props.legendGradient; }
+  set legendGradient(value: readonly (readonly [number, string])[]) { this.#props.setLegendGradient(value); }
 
   /** Overrides the low endpoint label of `legendGradient`. */
   @property({ attribute: 'legend-gradient-lo-label' }) legendGradientLoLabel: string | null = null;
   /** Overrides the high endpoint label of `legendGradient`. */
   @property({ attribute: 'legend-gradient-hi-label' }) legendGradientHiLabel: string | null = null;
 
-  readonly #legendGradientTicks = new SnapshotProperty(EMPTY_GRADIENT_TICKS_STATE, (value) => ({
-    ticks: normalizeMapLegendGradientTicks(value),
-    assigned: isRuntimeArray(value),
-  }));
   /** Labelled marks positioned along the legend gradient bar (up to 16). */
   @property({ attribute: false })
-  get legendGradientTicks(): readonly LyraMapLegendGradientTick[] { return this.#legendGradientTicks.read().ticks; }
-  set legendGradientTicks(value: readonly (number | LyraMapLegendGradientTick)[]) {
-    if (this.#legendGradientTicks.assign(this, 'legendGradientTicks', value)) {
-      this.session.view._legendGradientTicksAssigned = this.#legendGradientTicks.read().assigned;
-    }
-  }
+  get legendGradientTicks(): readonly LyraMapLegendGradientTick[] { return this.#props.legendGradientTicks; }
+  set legendGradientTicks(value: readonly (number | LyraMapLegendGradientTick)[]) { this.#props.setLegendGradientTicks(value); }
 
   /** Derives the legend swatches or gradient bar from `choropleth`. */
   @property({ type: Boolean, attribute: 'choropleth-legend', reflect: true }) choroplethLegend = false;
 
   /** Read-only counts from the latest bounded legend normalization. */
-  get legendProjection(): LyraMapLegendProjection { return this.#legend.read().projection; }
+  get legendProjection(): LyraMapLegendProjection { return this.#props.legendProjection; }
   set legendProjection(_: LyraMapLegendProjection) {}
 
   /** Turns keyed legend rows into keyboard-operable visibility toggles. */
   @property({ type: Boolean, attribute: 'legend-interactive', reflect: true }) legendInteractive = false;
 
-  private _legendControlRole: LyraMapLegendControlRole = 'button';
   /** Assistive-tech control role for interactive legend rows (`'button'` or `'checkbox'`). */
   @property({ converter: LEGEND_CONTROL_ROLE, attribute: 'legend-control-role', reflect: true })
-  get legendControlRole(): LyraMapLegendControlRole { return this._legendControlRole; }
-  set legendControlRole(next: LyraMapLegendControlRole) {
-    this.setReflected(LEGEND_CONTROL_ROLE, 'legend-control-role', 'legendControlRole', this._legendControlRole, next, v => { this._legendControlRole = v; });
-  }
+  get legendControlRole(): LyraMapLegendControlRole { return this.#props.legendControlRole; }
+  set legendControlRole(next: LyraMapLegendControlRole) { this.#props.setLegendControlRole(next); }
 
   /** Adds a disclosure button inside the legend panel to collapse and expand the key. */
   @property({ type: Boolean, attribute: 'legend-collapsible', reflect: true }) legendCollapsible = false;
@@ -902,49 +801,30 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   /** Floating page elements or viewport rectangles that the legend clears automatically. */
   @property({ attribute: false }) legendAvoidElements?: readonly LyraMapLegendAvoidTarget[];
 
-  private _legendPlacement: LyraMapLegendPlacement = 'bottom-start';
   /** Logical corner or centered edge placement of the legend panel. */
   @property({ converter: LEGEND_PLACEMENT, attribute: 'legend-placement', reflect: true })
-  get legendPlacement(): LyraMapLegendPlacement { return this._legendPlacement; }
-  set legendPlacement(next: LyraMapLegendPlacement) {
-    this.setReflected(LEGEND_PLACEMENT, 'legend-placement', 'legendPlacement', this._legendPlacement, next, v => { this._legendPlacement = v; });
-  }
+  get legendPlacement(): LyraMapLegendPlacement { return this.#props.legendPlacement; }
+  set legendPlacement(next: LyraMapLegendPlacement) { this.#props.setLegendPlacement(next); }
 
-  private _legendClearance: LyraMapLegendClearance = 'row';
   /** Which native control corners the legend clears (`'row'`, `'corner'`, or `'none'`). */
   @property({ converter: LEGEND_CLEARANCE, attribute: 'legend-clearance', reflect: true })
-  get legendClearance(): LyraMapLegendClearance { return this._legendClearance; }
-  set legendClearance(next: LyraMapLegendClearance) {
-    this.setReflected(LEGEND_CLEARANCE, 'legend-clearance', 'legendClearance', this._legendClearance, next, v => { this._legendClearance = v; });
-  }
+  get legendClearance(): LyraMapLegendClearance { return this.#props.legendClearance; }
+  set legendClearance(next: LyraMapLegendClearance) { this.#props.setLegendClearance(next); }
 
-  private _legendFlow: LyraMapLegendFlow = 'row';
   /** Order legend rows fill `--lr-map-legend-columns` (`'row'` or `'column'`). */
   @property({ converter: LEGEND_FLOW, attribute: 'legend-flow', reflect: true })
-  get legendFlow(): LyraMapLegendFlow { return this._legendFlow; }
-  set legendFlow(next: LyraMapLegendFlow) {
-    this.setReflected(LEGEND_FLOW, 'legend-flow', 'legendFlow', this._legendFlow, next, v => { this._legendFlow = v; });
-  }
+  get legendFlow(): LyraMapLegendFlow { return this.#props.legendFlow; }
+  set legendFlow(next: LyraMapLegendFlow) { this.#props.setLegendFlow(next); }
 
-  private _legendOpen = true;
   /** Controlled expanded state for `legendCollapsible` (defaults `true`). */
   @property({ attribute: 'legend-open', reflect: true, converter: trueDefaultBooleanConverter })
-  get legendOpen(): boolean { return this._legendOpen; }
-  set legendOpen(value: boolean) {
-    markVetoGuardWrite(this.session.legend.openGuard);
-    const previous = this._legendOpen;
-    this._legendOpen = value;
-    this.requestUpdate('legendOpen', previous);
-  }
+  get legendOpen(): boolean { return this.#props.legendOpen; }
+  set legendOpen(value: boolean) { this.#props.setLegendOpen(value); }
 
-  readonly #hiddenCategories = new SnapshotProperty(EMPTY_HIDDEN_CATEGORIES, (value) => normalizeMapHiddenCategories(value));
   /** Controlled set of muted legend category keys (bounded to 100 unique non-empty strings). */
   @property({ attribute: false })
-  get hiddenCategories(): readonly string[] { return this.#hiddenCategories.read(); }
-  set hiddenCategories(value: readonly string[]) {
-    markVetoGuardWrite(this.session.legend.categoriesGuard);
-    this.#hiddenCategories.assign(this, 'hiddenCategories', value);
-  }
+  get hiddenCategories(): readonly string[] { return this.#props.hiddenCategories; }
+  set hiddenCategories(value: readonly string[]) { this.#props.setHiddenCategories(value); }
 
   /** Optional GeoJSON choropleth layer and value-to-color configuration. */
   @property({ attribute: false }) choropleth?: Readonly<LyraMapChoroplethLayer>;
@@ -971,7 +851,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   /** Immutable paint, layout, and placement overrides for existing basemap style layers. */
   @property({ attribute: false }) styleOverrides: readonly LyraMapStyleOverride[] = [];
 
-  private trackRate = 1;
   /** Timestamped WGS84 observations for route playback (up to 16,384 points). */
   @property({ attribute: false })
   get playbackTrack(): readonly LyraMapTrackPoint[] { return this.session.playback.points; }
@@ -983,27 +862,15 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   }
 
   /** Playback speed multiplier clamped to `[0.0625, 64]`. */
+  // numeric-guard-exempt: MapHostPropertyStore.setPlaybackSpeed in map-host-props.ts clamps via finiteRange().
   @property({ attribute: 'playback-speed', converter: blankNumberConverter(1) })
-  get playbackSpeed(): number { return this.trackRate; }
-  set playbackSpeed(value: number) {
-    const previous = this.trackRate;
-    this.trackRate = finiteRange(value, 1, 1 / 16, 64);
-    this.session.playback.player?.setRate(this.trackRate);
-    this.requestUpdate('playbackSpeed', previous);
-  }
+  get playbackSpeed(): number { return this.#props.trackRate; }
+  set playbackSpeed(value: number) { this.#props.setPlaybackSpeed(value); }
 
   /** Trail and head paint styling for route playback. */
   @property({ attribute: false })
   get playbackPaint(): LyraMapPlaybackPaint { return this.session.playback.paint; }
-  set playbackPaint(value: LyraMapPlaybackPaint | undefined) {
-    const { playback } = this.session;
-    const previous = playback.paint;
-    const paint = projectTrackPlaybackPaint(value);
-    if (paint === previous) return;
-    playback.paint = paint;
-    playback.paintTrack();
-    this.requestUpdate('playbackPaint', previous);
-  }
+  set playbackPaint(value: LyraMapPlaybackPaint | undefined) { this.#props.setPlaybackPaint(value); }
 
   /** Shows route playback controls below the map canvas. */
   @property({ attribute: 'playback-controls', type: Boolean, reflect: true }) playbackControls = false;
@@ -1042,15 +909,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     return this.session.model.removeOverlayGroup(key);
   }
 
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const { model, uiLoads } = this.session;
-    let complete = await awaitLazyChildren(this, super.getUpdateComplete());
-    while (model.load || uiLoads.size > 0) {
-      if (model.load) await model.load;
-      if (uiLoads.size > 0) await Promise.all([...uiLoads]);
-      complete = await awaitLazyChildren(this, super.getUpdateComplete());
-    }
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitMapUpdateComplete(this, this.session, () => super.getUpdateComplete());
   }
 
   /** Accessible name for the focusable map canvas (a host `aria-label` wins). */
@@ -1064,16 +924,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   /** Optional external maps URL template with `{lat}` and `{lng}` placeholders. */
   @property({ attribute: 'maps-url-template' }) mapsUrlTemplate = '';
 
-  private _pickMode = false;
   /** Enables coordinate picking via pointer click or the localized center-pick button. */
   @property({ type: Boolean, attribute: 'pick-mode' })
-  get pickMode(): boolean { return this._pickMode; }
-  set pickMode(value: boolean) {
-    markVetoGuardWrite(this.session.pointer.pickGuard);
-    const previous = this._pickMode;
-    this._pickMode = value;
-    this.requestUpdate('pickMode', previous);
-  }
+  get pickMode(): boolean { return this.#props.pickMode; }
+  set pickMode(value: boolean) { this.#props.setPickMode(value); }
 
   /** Enables unmodified Enter/Space feature activation at the view center while the canvas is focused. */
   @property({ type: Boolean, attribute: 'keyboard-activation' }) keyboardActivation = false;
@@ -1082,21 +936,15 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   /** Shows localized great-circle length and area labels while drawing or editing. */
   @property({ type: Boolean, attribute: 'drawing-measurements', reflect: true }) drawingMeasurements = false;
 
-  private _drawingCompleteBehavior: LyraMapDrawingCompleteBehavior = 'clear';
   /** Behavior after completing a new drawing (`'clear'` or `'edit'`). */
   @property({ attribute: 'drawing-complete-behavior', converter: DRAWING_COMPLETE_BEHAVIOR, reflect: true })
-  get drawingCompleteBehavior(): LyraMapDrawingCompleteBehavior { return this._drawingCompleteBehavior; }
-  set drawingCompleteBehavior(next: LyraMapDrawingCompleteBehavior) {
-    this.setReflected(DRAWING_COMPLETE_BEHAVIOR, 'drawing-complete-behavior', 'drawingCompleteBehavior', this._drawingCompleteBehavior, next, v => { this._drawingCompleteBehavior = v; });
-  }
+  get drawingCompleteBehavior(): LyraMapDrawingCompleteBehavior { return this.#props.drawingCompleteBehavior; }
+  set drawingCompleteBehavior(next: LyraMapDrawingCompleteBehavior) { this.#props.setDrawingCompleteBehavior(next); }
 
-  private _drawingFinishBehavior: LyraMapDrawingFinishBehavior = 'clear';
   /** Behavior after finishing an edit session (`'clear'` or `'keep'`). */
   @property({ attribute: 'drawing-finish-behavior', converter: DRAWING_FINISH_BEHAVIOR, reflect: true })
-  get drawingFinishBehavior(): LyraMapDrawingFinishBehavior { return this._drawingFinishBehavior; }
-  set drawingFinishBehavior(next: LyraMapDrawingFinishBehavior) {
-    this.setReflected(DRAWING_FINISH_BEHAVIOR, 'drawing-finish-behavior', 'drawingFinishBehavior', this._drawingFinishBehavior, next, v => { this._drawingFinishBehavior = v; });
-  }
+  get drawingFinishBehavior(): LyraMapDrawingFinishBehavior { return this.#props.drawingFinishBehavior; }
+  set drawingFinishBehavior(next: LyraMapDrawingFinishBehavior) { this.#props.setDrawingFinishBehavior(next); }
 
   /** Keeps `drawMode` armed after user completion or cancellation so the next shape starts immediately. */
   @property({ type: Boolean, attribute: 'drawing-sticky', reflect: true }) drawingSticky = false;
@@ -1163,7 +1011,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   override disconnectedCallback(): void {
     this.session.pointer.dismissCoordinateMenu();
-    this.hoverReadout?.clear();
+    this.#props.hoverReadout?.clear();
     super.disconnectedCallback();
     this.session.engine.detached.schedule();
   }

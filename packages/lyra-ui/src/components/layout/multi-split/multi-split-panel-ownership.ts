@@ -1,4 +1,5 @@
 import { finiteRange } from '../../../internal/numbers.js';
+import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { readInlineStyleValue, sameInlineStyleValue, type InlineStyleValue } from '../../../internal/style-property-lease.js';
 import {
   cssBound,
@@ -333,6 +334,118 @@ export function decorateOwnedPanels(input: DecorateOwnedPanelsInput): void {
     }
   } else {
     host.removeAttribute('data-collapse-state');
+  }
+}
+
+export interface PanelMembershipHost extends HTMLElement {
+  readonly hasUpdated: boolean;
+  requestUpdate(name?: PropertyKey, oldValue?: unknown): void;
+}
+
+export interface PanelMembershipHooks {
+  readonly helperMount: () => Element | null | undefined;
+  readonly getPanelCount: () => number;
+  readonly setPanelCount: (count: number) => void;
+  readonly reconcileSizesByPanelId: (
+    previous: readonly HTMLElement[],
+    next: readonly HTMLElement[],
+  ) => number[] | null;
+  readonly onMembershipChanged: (
+    previousCount: number,
+    countChanged: boolean,
+    reconcileSizes: boolean,
+    identitySizes: number[] | null,
+  ) => void;
+}
+
+/**
+ * Tracks direct light-DOM panel elements owned by `<lr-multi-split>`, claiming/restoring panel
+ * inline styles and collapse attributes across moves and re-renders.
+ */
+export class MultiSplitPanelMembership {
+  ownedPanels: HTMLElement[] = [];
+  readonly ownership = new Map<HTMLElement, PanelOwnershipSnapshot>();
+  readonly #observer: OwnedMutationObserver;
+
+  constructor(
+    private readonly host: PanelMembershipHost,
+    private readonly hooks: PanelMembershipHooks,
+  ) {
+    this.#observer = new OwnedMutationObserver(host as never, (records) => {
+      const changed = records.some((record) => {
+        const panel = record.target as HTMLElement;
+        const snapshot = this.ownership.get(panel);
+        return snapshot !== undefined && panelProjectionChanged(panel, snapshot);
+      });
+      if (changed) this.host.requestUpdate();
+    });
+  }
+
+  currentLightPanels(): HTMLElement[] {
+    const helper = this.hooks.helperMount();
+    return [...this.host.children].filter((child) => child !== helper) as HTMLElement[];
+  }
+
+  samePanelSequence(next: readonly HTMLElement[]): boolean {
+    return (
+      next.length === this.ownedPanels.length &&
+      next.every((panel, index) => panel === this.ownedPanels[index])
+    );
+  }
+
+  observeOwnedPanels(): void {
+    this.#observer.clear();
+    for (const panel of this.ownedPanels) {
+      this.#observer.observe(panel, {
+        attributes: true,
+        attributeFilter: ['style', 'hidden', ...OWNED_PANEL_ATTRIBUTES],
+      });
+    }
+  }
+
+  sync(reconcileSizes = true): void {
+    const next = this.currentLightPanels();
+    // A panel another split claimed and gave back within one turn is listed but no longer owned.
+    if (this.samePanelSequence(next) && next.every((panel) => this.ownership.has(panel))) return;
+
+    const previousPanels = this.ownedPanels;
+    const identitySizes = reconcileSizes
+      ? this.hooks.reconcileSizesByPanelId(previousPanels, next)
+      : null;
+    const nextSet = new Set(next);
+    for (const panel of this.ownedPanels) {
+      if (nextSet.has(panel)) continue;
+      this.releaseOwnedPanel(panel);
+    }
+    for (const panel of next) {
+      if (!this.ownership.has(panel)) {
+        // The split a moved panel came from may not have seen it leave yet.
+        claimPanel(panel, this.host, () => this.releaseOwnedPanel(panel));
+        this.ownership.set(panel, snapshotPanelOwnership(panel));
+      }
+    }
+
+    const previousCount = this.hooks.getPanelCount();
+    const countChanged = next.length !== previousCount;
+    this.ownedPanels = next;
+    this.hooks.setPanelCount(next.length);
+    this.hooks.onMembershipChanged(previousCount, countChanged, reconcileSizes, identitySizes);
+    this.observeOwnedPanels();
+    if (this.host.hasUpdated) this.host.requestUpdate();
+  }
+
+  releaseOwnedPanel(panel: HTMLElement): void {
+    const snapshot = this.ownership.get(panel);
+    if (!snapshot) return;
+    restorePanelOwnership(panel, snapshot);
+    this.ownership.delete(panel);
+    releasePanelClaim(panel, this.host);
+  }
+
+  releaseAll(): void {
+    this.#observer.clear();
+    for (const panel of this.ownedPanels) this.releaseOwnedPanel(panel);
+    this.ownedPanels = [];
   }
 }
 

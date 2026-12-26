@@ -8,8 +8,6 @@ import {
   normalizeGranularity,
   type LyraDatePickerGranularity,
 } from './date-selection-period.js';
-import { observeValidatorAttributes } from '../../../internal/form-validator-runtime.js';
-import { formControlSupportingState } from '../../../internal/form-control-template.js';
 import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
 import { AutocorrectState, installNativeInputModeAliases, installNativeSelectionAccessors, setNativeRangeText } from '../../../internal/native-text-control.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -29,33 +27,13 @@ import {
   SET_ANCHORED_VALIDITY,
   VALIDITY_ANCHOR,
 } from '../../../internal/anchored-validity.js';
-import {
-  deferredPlaceReady as place,
-  syncTopLayerRelease,
-  topLayerPlacement,
-  waitForDeferredPlacement,
-  type DeferredOperationHandle,
-} from '../../../internal/anchored-overlay-runtime.js';
-import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
-import { rtlAwarePlacement } from '../../../internal/rtl.js';
-import { PopupController, emitPopupEvent, outsidePressHandler } from '../../../internal/popup-controller.js';
-import { acquireNativeControlDescription, type NativeControlDescriptionLease } from '../../../internal/native-control-description.js';
-import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
-import { isPopupOpenShortcut } from '../../../internal/list-navigation.js';
-import {
-  activateNonmodalOverlay,
-  composedContains,
-  deepActiveElement,
-  type OverlayHandle,
-} from '../../../internal/nonmodal-overlay-manager.js';
+import { nextId } from '../../../internal/a11y.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { finiteNumber } from '../../../internal/numbers.js';
 import {
   formatISO,
   localDate,
   utcDate,
   resolveFirstDayOfWeek,
-  normalizeCalendarMonths,
   type WeekdayFormat,
 } from './calendar-core.js';
 import { sizes } from '../../../internal/sizes.styles.js';
@@ -75,24 +53,14 @@ import type {
   LyraDatePickerFirstDayOfWeek, LyraDatePickerPageBy, LyraDatePickerPresetCommit,
   LyraDatePickerPresetsPlacement, LyraDateRangePreset,
 } from './date-picker.class.js';
-import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { canonicalDateRangePresets, presetCommitConverter } from './date-range-presets.js';
-import { copyNativeDate, dateRangeValue, isSafeArray, parseDisabledWeekdays, projectDisabledDateKeys } from './date-picker-disabled-dates.js';
+import { copyNativeDate, dateRangeValue, isSafeArray } from './date-picker-disabled-dates.js';
 import {
   autocorrectConverter,
   spellcheckFromAttributeConverter as spellcheckConverter,
   blankNumberConverter,
 } from '../../../internal/converters.js';
-import {
-  isImplicitSubmission,
-  submitOnEnter,
-} from '../../../internal/submit-on-enter.js';
-import {
-  dispatchNativeEvent,
-  dispatchNativeInputEvent,
-  relayNativeEvent,
-} from '../../../internal/native-event-relay.js';
 import {
   DATE_INPUT_APPEARANCE as APPEARANCE,
   DATE_INPUT_FORMAT as DATE_FORMAT,
@@ -103,7 +71,6 @@ import {
   isCoarseGranularity,
   isIncompleteRangeValue,
   monthsConverter,
-  normalizeDateInputPlacement,
   normalizeDateInputValue,
   pageByConverter,
   parseDateInputFieldText,
@@ -116,15 +83,18 @@ import {
   type LyraDateInputFormat,
   type LyraDateInputPlacement,
 } from './date-input-format.js';
-import { evaluateDateInputValidity } from './date-input-validity.js';
-import { renderDateInputTemplate } from './date-input-template.js';
+import { DateInputPopupManager } from './date-input-popup-controller.js';
+import { DateInputTypedEntry } from './date-input-typed-entry.js';
+import {
+  DateInputRuntimeObservers,
+  evaluateDateInputValidity,
+} from './date-input-validity.js';
+import { DateInputDaySlotObserver, renderDateInputHost } from './date-input-template.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chooseDate, LYRA_DEFAULT_dateInputFutureDisabled, LYRA_DEFAULT_dateInputPastDisabled, LYRA_DEFAULT_durationInputMaximum, LYRA_DEFAULT_durationInputMinimum, LYRA_DEFAULT_openCalendar } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_date, LYRA_DEFAULT_dateInputInvalid, LYRA_DEFAULT_dateInputMaxMessage, LYRA_DEFAULT_dateInputMinMessage, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
-/** `assumeInteractionOn` names a handful of events; listeners stop well past any real list. */
-const MAX_INTERACTION_EVENT_NAMES = 64;
 
 export type { LyraDateInputFormat, LyraDateInputPlacement } from './date-input-format.js';
 
@@ -456,7 +426,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     return this._open;
   }
   set open(next: boolean) {
-    void this.changeOpen(Boolean(next), false);
+    void this.popup.changeOpen(Boolean(next), false);
   }
   /** Shows the clear action while there is a value; same as `withClear`. */
   @property({ type: Boolean, reflect: true }) clearable = false;
@@ -576,6 +546,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     this._dateFormat = DATE_FORMAT.normalize(next);
   }
   /** Number of months shown side by side, `1` or `2`. */
+  // numeric-guard-exempt: normalizeCalendarMonths() in calendar-core.ts normalizes months to 1 or 2.
   @property({ converter: monthsConverter, reflect: true }) months: 1 | 2 = 1;
   private _firstDayOfWeek: LyraDateInputFirstDayOfWeek = 'auto';
   /** First weekday column: `sun`..`sat`, or `auto` to follow the effective locale. */
@@ -688,6 +659,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   /** ISO date (`YYYY-MM-DD`) that overrides what counts as today; empty uses the system date. */
   @property({ reflect: true }) today = '';
   /** Gap in pixels between the field and the calendar popover. */
+  // numeric-guard-exempt: normalized via finiteNumber() in date-input-popup-controller.ts.
   @property({ converter: blankNumberConverter(0), reflect: true }) distance = 0;
   /** Popover placement relative to the field (`top`, `right`, `bottom`, `left`, each with optional `-start`/`-end`). */
   @property({ converter: placementConverter, reflect: true })
@@ -708,8 +680,6 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
    * @default false
    */
   @property({ type: Boolean, attribute: 'top-layer', reflect: true }) topLayer = false;
-  /** Whether the last placement forced the top layer, so turning `topLayer` off demotes. */
-  private placedTopLayer?: boolean;
   /** Event names that mark the control as user-interacted, alongside leaving the field, a clear and a
    * reported failure. The one flag drives `aria-invalid`, `data-invalid` and `:state(user-*)`; only
    * the array's own string entries count (the first 64). */
@@ -745,35 +715,6 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   @query('input[part="input"]') private inputElement?: HTMLInputElement;
   private validationTargetOverride?: HTMLElement;
-  /** Remember the Enter commit so the browser’s native change cannot emit a second event pair. */
-  private enterCommittedText: string | null = null;
-  /** Set while the field's own text commits; that text is already on screen. */
-  private committingTypedText = false;
-  private requestingOpen = false;
-  private transitionCompletion?: { opening: boolean; promise: Promise<void> };
-  private forcingClose = false;
-  /** Generate an InputEvent only for edits committed without a preceding native input event. */
-  private inputRelayedSinceCommit = false;
-  /** Uncommitted user-typed text kept across intermediate re-renders so live() never wipes a draft. */
-  private typedDraft: string | null = null;
-  private previousCalendarValue?: string;
-
-  private cleanupFn?: DeferredOperationHandle;
-  private notifyPopupSettlement = false;
-  private readonly popupController = new PopupController({
-    host: this,
-    popup: () => this.renderRoot.querySelector('[part="popup"]'),
-    emit: (name, cancelable) => this.notifyPopupSettlement && emitPopupEvent(this, name, cancelable),
-    // A press in a higher overlay must leave this popup open.
-    onPointer: outsidePressHandler(this, {
-      overlay: () => this.overlayHandle,
-      dismiss: () => void this.hide(false),
-    }),
-  });
-  private visibilityListenerDocument?: Document;
-  private visibilityListener?: () => void;
-  private overlayHandle?: OverlayHandle;
-  private restorePopupFocusOnClose = false;
   /**
    * Hide after closing to prevent scroll overflow. Unhide in willUpdate() before placement
    * measures the popup.
@@ -784,20 +725,71 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
    * have a painted starting state.
    */
   @placedAttribute('[part="popup"]', 'data-positioned') private popupPositioned = false;
-  private interactionListeners = new Map<string, EventListener>();
-  private daySlotObserver?: MutationObserver;
-  private disabledDateKeysCache?: [unknown, ReadonlySet<string>];
-  private disabledWeekdaysCache?: [string, ReadonlySet<number>];
-  private renderedDaySlots = '';
-  private disposeValidatorObserver?: () => void;
   private localDescriptionIds = '';
-  private externalDescription?: NativeControlDescriptionLease;
   private inputId = nextId('date-input');
   private popupId = nextId('date-popup');
+  private readonly daySlots = new DateInputDaySlotObserver(this, () => this.requestUpdate());
+  private readonly popup = new DateInputPopupManager(this, {
+    isDisabled: () => isLiveDisabled(this),
+    getOpen: () => this._open,
+    setOpen: (next) => { this._open = next; },
+    setPopupHidden: (hidden) => { this.popupHidden = hidden; },
+    setPopupPositioned: (positioned) => { this.popupPositioned = positioned; },
+    hide: () => this.hide(),
+    emitShowHide: (name, cancelable) => this.emit(name, null, { cancelable }),
+  });
+  private readonly typedEntry = new DateInputTypedEntry(this, {
+    isDisabled: () => isLiveDisabled(this),
+    getInputElement: () => this.inputElement,
+    getDisplayText: () => this.#displayText,
+    replaceValue: (next) => this[REPLACE_VALUE](next),
+    parseFieldText: (text) => this.#parseFieldText(text),
+    setTypedBadInput: (next) => this.#setTypedBadInput(next),
+    updateValidity: () => this.updateValidity(),
+    setInteracted: (interacted) => this.setInteracted(interacted),
+    setAppliedPreset: (preset) => { this._appliedPreset = preset; },
+    showPopup: () => this.show(),
+    hidePopup: (restoreFocus) => this.hide(restoreFocus),
+    emitInput: (detail) => { this.emit('lr-input', detail); },
+    emitChange: (detail) => { this.emit('lr-change', detail); },
+    emitClear: () => { this.emit('lr-clear'); },
+  });
+  private readonly observers = new DateInputRuntimeObservers(this, {
+    getLocalDescriptionIds: () => this.localDescriptionIds,
+    updateValidity: () => this.updateValidity(),
+    bumpValidityRevision: () => { this.validityRevision++; },
+    setInteracted: (interacted) => this.setInteracted(interacted),
+    syncCustomStates: () => this.syncCustomStates(),
+  });
   // Share interaction state across aria-invalid, data-invalid and user-validity states.
   private get touched(): boolean {
     return this.hasInteracted;
   }
+
+  /** @internal */
+  protected get cleanupFn() { return this.popup.cleanupFn; }
+  protected set cleanupFn(value) { this.popup.cleanupFn = value; }
+  /** @internal */
+  protected get overlayHandle() { return this.popup.overlayHandle; }
+  protected set overlayHandle(value) { this.popup.overlayHandle = value; }
+  /** @internal */
+  protected get popupController() { return this.popup.popupController; }
+  /** @internal */
+  protected reconnectOpenPopup(): void { this.popup.reconnectOpenPopup(); }
+  /** @internal */
+  protected get inputRelayedSinceCommit(): boolean { return this.typedEntry.inputRelayedSinceCommit; }
+  protected set inputRelayedSinceCommit(value: boolean) { this.typedEntry.inputRelayedSinceCommit = value; }
+  /** @internal */
+  protected get interactionListeners() { return this.observers.interactionListeners; }
+  /** @internal */
+  protected get visibilityListener() { return this.observers.visibilityListener; }
+  protected set visibilityListener(value) { this.observers.visibilityListener = value; }
+  /** @internal */
+  protected get visibilityListenerDocument() { return this.observers.visibilityListenerDocument; }
+  protected set visibilityListenerDocument(value) { this.observers.visibilityListenerDocument = value; }
+  /** @internal */
+  protected get daySlotObserver() { return this.daySlots.observer; }
+  protected set daySlotObserver(value) { this.daySlots.observer = value; }
 
   protected override interactionChanged(): void {
     this.requestUpdate();
@@ -849,9 +841,6 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   // The slot child prevents :empty from matching. Hide empty parts explicitly, including the
   // label box that owns the required marker.
   private readonly slotPresence = new SlotPresenceController(this);
-  private get hasLabelSlot(): boolean { return this.slotPresence.has('label'); }
-  private get hasStartSlot(): boolean { return this.slotPresence.has('start'); }
-  private get hasEndSlot(): boolean { return this.slotPresence.has('end'); }
   // oxlint-disable-next-line no-unused-private-class-members -- each bump schedules a render; tests read the count to prove revalidation ran.
   @state() private validityRevision = 0;
 
@@ -984,7 +973,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     const old = this._readonly;
     this._readonly = Boolean(next);
     this.toggleAttribute('readonly', this._readonly);
-    if (this._readonly) this.forceClose();
+    if (this._readonly) this.popup.forceClose();
     this.updateValidity();
     this.requestUpdate('readonly', old);
   }
@@ -995,7 +984,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   override set disabled(next: boolean) {
     super.disabled = next;
-    if (next) this.forceClose();
+    if (next) this.popup.forceClose();
     this.syncCustomStates();
   }
 
@@ -1046,7 +1035,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     const normalized = this.#normalizeCommittedValue(next ?? '');
     const echo = unlessEcho && isEditEcho(this, normalized);
     if (!echo) {
-      this.previousCalendarValue = undefined;
+      this.typedEntry.previousCalendarValue = undefined;
       this.#setTypedBadInput(false);
     }
     super.value = normalized;
@@ -1056,21 +1045,8 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     );
     this.syncCustomStates();
     // Only a value change also ends Enter suppression.
-    if (normalized !== old) this.valueReplaced();
-    else if (!echo) this.discardTypedDraft();
-  }
-
-  /** Ends the Enter commit window and shows a value that did not come from the typed text. */
-  private valueReplaced(): void {
-    this.enterCommittedText = null;
-    this.discardTypedDraft();
-  }
-
-  private discardTypedDraft(): void {
-    if (this.committingTypedText) return;
-    this.typedDraft = null;
-    this.inputRelayedSinceCommit = false;
-    if (this.inputElement) this.inputElement.value = this.#displayText;
+    if (normalized !== old) this.typedEntry.valueReplaced();
+    else if (!echo) this.typedEntry.discardTypedDraft();
   }
 
   /** The value as a `Date` in single mode, or `null` for an empty/invalid value or in range mode; setting a valid `Date` writes its ISO date to `value`, anything else clears it. */
@@ -1175,22 +1151,6 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     );
   }
 
-  private get disabledWeekdays(): ReadonlySet<number> {
-    const source = this.disabledDaysOfWeek;
-    if (!this.disabledWeekdaysCache || this.disabledWeekdaysCache[0] !== source) {
-      this.disabledWeekdaysCache = [source, parseDisabledWeekdays(source)];
-    }
-    return this.disabledWeekdaysCache[1];
-  }
-
-  private get disabledDateKeys(): ReadonlySet<string> {
-    const source = this.disabledDates;
-    if (!this.disabledDateKeysCache || this.disabledDateKeysCache[0] !== source) {
-      this.disabledDateKeysCache = [source, new Set(projectDisabledDateKeys(source))];
-    }
-    return this.disabledDateKeysCache[1];
-  }
-
   protected override updateValidity(): void {
     if (isBarredFromValidation(this, this.internals)) {
       this[SET_ANCHORED_VALIDITY]({});
@@ -1215,8 +1175,8 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       effectiveLocale: this.effectiveLocale,
       minRange: this.minRange,
       maxRange: this.maxRange,
-      disabledDateKeys: this.disabledDateKeys,
-      disabledWeekdays: this.disabledWeekdays,
+      disabledDateKeys: this.observers.disabledDateKeys,
+      disabledWeekdays: this.observers.disabledWeekdays,
       isDateDisabled: this.isDateDisabled,
       validators: this.validators,
       parseStrictISO: (text) => this.parseStrictISO(text),
@@ -1234,52 +1194,6 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   override reportValidity(): boolean {
     this.updateValidity();
     return super.reportValidity();
-  }
-
-  private onVisibilityChange = (): void => {
-    if (this.ownerDocument.visibilityState !== 'visible') return;
-    // Only these constraints can read the current day; a return to the tab cannot change the rest.
-    const validators = this.validators;
-    if (!this.disablePast && !this.disableFuture && !this.isDateDisabled &&
-      !(isSafeArray(validators) && validators.length > 0)) return;
-    this.updateValidity();
-    this.validityRevision++;
-  };
-
-  private bindVisibilityListener(): void {
-    if (!this.isConnected) return;
-    const ownerDocument = this.ownerDocument;
-    if (
-      this.visibilityListenerDocument === ownerDocument &&
-      this.visibilityListener
-    )
-      return;
-    this.unbindVisibilityListener();
-    const listener = (): void => {
-      if (
-        this.visibilityListener !== listener ||
-        this.visibilityListenerDocument !== ownerDocument ||
-        !this.isConnected ||
-        this.ownerDocument !== ownerDocument
-      ) {
-        return;
-      }
-      this.onVisibilityChange();
-    };
-    this.visibilityListenerDocument = ownerDocument;
-    this.visibilityListener = listener;
-    ownerDocument.addEventListener('visibilitychange', listener);
-  }
-
-  private unbindVisibilityListener(): void {
-    if (this.visibilityListenerDocument && this.visibilityListener) {
-      this.visibilityListenerDocument.removeEventListener(
-        'visibilitychange',
-        this.visibilityListener
-      );
-    }
-    this.visibilityListenerDocument = undefined;
-    this.visibilityListener = undefined;
   }
 
   #displayDate(date: Date): string {
@@ -1317,218 +1231,31 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     } else {
       this.reconciledWeekStart = undefined;
     }
-    if (changed.has('open')) {
-      if (this.open && this.isConnected) {
-        this.popupController.bindPointer();
-      } else {
-        this.popupController.unbindPointer();
-      }
-      this.popupPositioned = false;
-    }
-    if (this.open) this.popupHidden = false;
+    this.popup.willUpdate(changed);
   }
 
   /** Open the calendar popover, unless the cancelable `lr-show` request is vetoed. */
   show(): Promise<void> {
-    return this.changeOpen(true, true);
+    return this.popup.changeOpen(true, true);
   }
   /** Close the calendar popover, unless the cancelable `lr-hide` request is vetoed. */
   hide(restoreFocus: boolean = false): Promise<void> {
-    return this.changeOpen(false, true, restoreFocus);
-  }
-
-  private changeOpen(next: boolean, notify: boolean, restoreFocus = false): Promise<void> {
-    const old = this._open;
-    const opening = next && !this.readonly && !isLiveDisabled(this);
-    if (notify && this.transitionCompletion?.opening === opening && (opening === old || this.requestingOpen)) {
-      return this.transitionCompletion.promise;
-    }
-    if (opening === old || (notify && this.requestingOpen)) {
-      if (next !== old) this.toggleAttribute('open', old);
-      return Promise.resolve();
-    }
-    const live = this.hasUpdated && this.isConnected;
-    const previous = this.transitionCompletion;
-    let finish!: (transition?: Promise<void>) => void;
-    const settled = new Promise<void>(resolve => { finish = resolve; });
-    this.transitionCompletion = { opening, promise: settled };
-    if (live && notify) {
-      this.requestingOpen = true;
-      try {
-        const request = opening
-          ? this.emit('lr-show', null, { cancelable: true })
-          : this.emit('lr-hide', null, { cancelable: !this.forcingClose });
-        const blocked = this.readonly || isLiveDisabled(this);
-        if (!this.isConnected || this._open !== old || (opening ? blocked || request.defaultPrevented : !blocked && request.defaultPrevented)) {
-          this.toggleAttribute('open', this._open);
-          if (this.transitionCompletion?.promise === settled) this.transitionCompletion = previous;
-          finish();
-          return settled;
-        }
-      } finally {
-        this.requestingOpen = false;
-      }
-    }
-    // Only an accepted reversal supersedes the earlier direction's waiters.
-    finish(live ? this.popupController.wait(opening) : undefined);
-    this.notifyPopupSettlement = notify;
-    this.restorePopupFocusOnClose ||= restoreFocus;
-    this._open = opening;
-    this.requestUpdate('open', old);
-    if (live) void this.settleTransition(opening ? 'lr-after-show' : 'lr-after-hide');
-    return settled;
-  }
-
-  /** Closes with a non-cancelable `lr-hide`: a disabled or readonly field cannot stay open. */
-  private forceClose(): void {
-    this.forcingClose = true;
-    try {
-      void this.hide();
-    } finally {
-      this.forcingClose = false;
-    }
-  }
-
-  private reconnectOpenPopup(): void {
-    if (!this.isConnected || !this.open) return;
-    this.popupController.bindPointer();
-    this.cleanupFn?.();
-    const anchor = this.renderRoot.querySelector(
-      '[part="input-wrapper"]'
-    ) as HTMLElement | null;
-    const popup = this.renderRoot.querySelector(
-      '[part="popup"]'
-    ) as HTMLElement | null;
-    if (!anchor || !popup) return;
-    this.placedTopLayer = syncTopLayerRelease(popup, this.placedTopLayer, this.topLayer);
-    this.cleanupFn = place(anchor, popup, {
-      placement: rtlAwarePlacement(normalizeDateInputPlacement(this.placement), this),
-      offset: finiteNumber(this.distance, 0),
-      ...topLayerPlacement(this.topLayer, resolveEffectivePositioningStrategy(this, undefined, 'fixed')),
-    });
-    this.watchPopupPlacement(this.cleanupFn);
-    this.overlayHandle?.deactivate({ restoreFocus: false });
-    this.overlayHandle = activateNonmodalOverlay({
-      host: this,
-      panel: () =>
-        this.renderRoot.querySelector('[part="popup"]') as HTMLElement | null,
-      onEscape: () => {
-        void this.hide(true);
-      },
-      onBackdrop: () => void this.hide(false),
-    });
-  }
-
-  private watchPopupPlacement(operation: DeferredOperationHandle): void {
-    void operation.ready.then((positioned) => {
-      if (this.cleanupFn !== operation || !this.open || !this.isConnected) return;
-      this.popupPositioned = positioned;
-      if (!positioned) {
-        this.popupController.release('lr-after-show');
-        this.forceClose();
-        this.popupHidden = true;
-      }
-    });
-  }
-
-  private settleTransition(event: 'lr-after-show' | 'lr-after-hide'): Promise<void> {
-    return this.popupController.settle(event, {
-      waitForPosition: async (stale) => {
-        const positioned = await waitForDeferredPlacement(() => this.cleanupFn);
-        if (stale() || !this.open) return false;
-        return positioned;
-      },
-      conceal: () => { this.popupHidden = true; },
-    });
+    return this.popup.changeOpen(false, true, restoreFocus);
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.observeDaySlots();
-    this.syncExternalDescription();
-    this.bindVisibilityListener();
-    this.syncInteractionListeners();
-    this.syncValidatorAttributeObserver();
+    this.daySlots.connect();
+    this.observers.connect();
     this.syncCustomStates();
-    if (this.hasUpdated && this.open)
-      queueMicrotask(() => this.reconnectOpenPopup());
+    if (this.hasUpdated && this.open) {
+      queueMicrotask(() => this.popup.reconnectOpenPopup());
+    }
   }
-
-  private daySlotNames(): string[] {
-    return [
-      ...new Set(
-        Array.from(this.children ?? [])
-          .map((child) => child.getAttribute('slot') ?? '')
-          .filter((name) => /^day-\d{4}-\d{2}-\d{2}$/.test(name))
-      ),
-    ];
-  }
-
-  /** Re-renders when day content changes, so late day slots get forwarded. */
-  private observeDaySlots(): void {
-    const Observer = this.ownerDocument.defaultView?.MutationObserver;
-    if (this.daySlotObserver || !Observer) return;
-    this.daySlotObserver = new Observer(() => {
-      if (this.daySlotNames().join(' ') !== this.renderedDaySlots) this.requestUpdate();
-    });
-    this.daySlotObserver.observe(this, { childList: true, subtree: true, attributeFilter: ['slot'] });
-  }
-
-  /** Unlike `clear()`, the clear button returns focus to the field. */
-  private onClearClick = (): void => {
-    this.clear();
-    this.inputElement?.focus();
-  };
 
   /** Clear the value (`input`, `change`, `lr-clear`); inert while blank, disabled or readonly. */
   clear(): void {
-    if (!this.value || isLiveDisabled(this) || this.readonly) return;
-    // Clearing counts as interaction so required errors appear before blur.
-    this.setInteracted(true);
-    // Clear the preset before listeners read it.
-    this._appliedPreset = undefined;
-    const detail = { value: '', previousValue: this.value };
-    this.typedDraft = null;
-    this.value = '';
-    this.inputRelayedSinceCommit = false;
-    dispatchNativeInputEvent(this, { inputType: 'deleteContentBackward' });
-    this.emit('lr-input', detail);
-    dispatchNativeEvent(this, 'change');
-    this.emit('lr-change', detail);
-    this.emit('lr-clear');
-  }
-
-  private syncInteractionListeners(): void {
-    const requested = new Set<string>();
-    const names: unknown = this.assumeInteractionOn;
-    const length = isSafeArray(names) ? readOwnArrayLength(names) : undefined;
-    // Own data entries only, so an accessor or proxy trap cannot run, and a bounded count.
-    for (let index = 0; index < Math.min(length ?? 0, MAX_INTERACTION_EVENT_NAMES); index += 1) {
-      const name = readOwnDataValue(names as object, String(index));
-      if (typeof name === 'string' && name.length > 0) requested.add(name);
-    }
-    for (const [name, listener] of this.interactionListeners) {
-      if (requested.has(name)) continue;
-      this.removeEventListener(name, listener);
-      this.interactionListeners.delete(name);
-    }
-    for (const name of requested) {
-      if (this.interactionListeners.has(name)) continue;
-      const listener: EventListener = () => {
-        this.setInteracted(true);
-        this.syncCustomStates();
-      };
-      this.addEventListener(name, listener);
-      this.interactionListeners.set(name, listener);
-    }
-  }
-
-  private syncValidatorAttributeObserver(): void {
-    this.disposeValidatorObserver?.();
-    this.disposeValidatorObserver = observeValidatorAttributes(this, this.validators, () => {
-      this.updateValidity();
-      this.validityRevision++;
-    });
+    this.typedEntry.clear();
   }
 
   private syncCustomStates(): void {
@@ -1539,28 +1266,10 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   }
 
   override disconnectedCallback(): void {
-    this.popupHidden = true;
-    this.daySlotObserver?.disconnect();
-    this.daySlotObserver = undefined;
-    const externalDescription = this.externalDescription;
-    this.externalDescription = undefined;
-    this.popupController.cancel();
-    const cleanup = this.cleanupFn;
-    this.cleanupFn = undefined;
-    const overlayHandle = this.overlayHandle;
-    this.overlayHandle = undefined;
-    this.unbindVisibilityListener();
-    this.popupController.unbindPointer();
-    this.disposeValidatorObserver?.();
-    this.disposeValidatorObserver = undefined;
-    this.restorePopupFocusOnClose = false;
-    for (const [name, listener] of this.interactionListeners)
-      this.removeEventListener(name, listener);
-    this.interactionListeners.clear();
-    // A stale Enter marker could swallow the first change after reconnect.
-    this.enterCommittedText = null;
-    this.typedDraft = null;
-    this.inputRelayedSinceCommit = false;
+    this.daySlots.disconnect();
+    const releaseObservers = this.observers.prepareDisconnect();
+    const releasePopup = this.popup.prepareDisconnect();
+    this.typedEntry.resetOnDisconnect();
     // Reset open so the next opening rebinds positioning to the relocated anchor.
     const wasOpen = this._open;
     this._open = false;
@@ -1568,42 +1277,16 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     super.disconnectedCallback();
     // Release DOM leases last. Attribute or popover mutations can synchronously trigger adoption
     // and connection callbacks during a cross-document move.
-    externalDescription?.release();
-    cleanup?.();
-    overlayHandle?.deactivate({ restoreFocus: false });
+    releaseObservers();
+    releasePopup();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.daySlotObserver?.disconnect();
-    this.daySlotObserver = undefined;
-    const externalDescription = this.externalDescription;
-    this.externalDescription = undefined;
-    this.popupController.cancel();
-    const cleanup = this.cleanupFn;
-    this.cleanupFn = undefined;
-    const overlayHandle = this.overlayHandle;
-    this.overlayHandle = undefined;
-    this.unbindVisibilityListener();
-    this.popupController.unbindPointer();
-    this.disposeValidatorObserver?.();
-    this.disposeValidatorObserver = undefined;
-    externalDescription?.release();
-    cleanup?.();
-    overlayHandle?.deactivate({ restoreFocus: false });
-    if (this.isConnected) {
-      this.observeDaySlots();
-      this.syncExternalDescription();
-      this.bindVisibilityListener();
-      this.syncValidatorAttributeObserver();
-    }
-  }
-
-  private syncExternalDescription(): void {
-    if (!this.isConnected) return;
-    const input = this.renderRoot?.querySelector<HTMLInputElement>('input') ?? null;
-    if (this.externalDescription) this.externalDescription.update(input);
-    else this.externalDescription = acquireNativeControlDescription(this, input, () => this.localDescriptionIds);
+    this.daySlots.disconnect();
+    this.popup.releaseForAdoption();
+    this.observers.adopt();
+    if (this.isConnected) this.daySlots.connect();
   }
 
   private pickerRegistration?: Promise<boolean>;
@@ -1620,7 +1303,8 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.open) this.pickerRegistration = loadLazyChildren('date-input', this.renderRoot) ?? this.pickerRegistration;
-    this.syncExternalDescription();
+    this.daySlots.syncNestedPicker(this.renderRoot, this.open);
+    this.observers.syncExternalDescription();
     if (
       changed.has('dateFormat') ||
       changed.has('disabledDates') ||
@@ -1633,69 +1317,9 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     ) {
       this.updateValidity();
     }
-    if (
-      changed.has('open') ||
-      (this.open && (changed.has('placement') || changed.has('distance') || changed.has('topLayer')))
-    ) {
-      this.cleanupFn?.();
-      this.cleanupFn = undefined;
-      if (this.open && this.isConnected) {
-        const anchor = this.renderRoot.querySelector(
-          '[part="input-wrapper"]'
-        ) as HTMLElement | null;
-        const popup = this.renderRoot.querySelector(
-          '[part="popup"]'
-        ) as HTMLElement | null;
-        if (anchor && popup) {
-          this.placedTopLayer = syncTopLayerRelease(popup, this.placedTopLayer, this.topLayer);
-          this.cleanupFn = place(anchor, popup, {
-            placement: rtlAwarePlacement(normalizeDateInputPlacement(this.placement), this),
-            offset: finiteNumber(this.distance, 0),
-            ...topLayerPlacement(this.topLayer, resolveEffectivePositioningStrategy(this, undefined, 'fixed')),
-          });
-          this.watchPopupPlacement(this.cleanupFn);
-        }
-      }
-    }
-    if (changed.has('open')) {
-      if (this.open && this.isConnected) {
-        const popup = this.renderRoot.querySelector(
-          '[part="popup"]'
-        ) as HTMLElement | null;
-        if (popup) {
-          this.overlayHandle?.deactivate({ restoreFocus: false });
-          this.overlayHandle = activateNonmodalOverlay({
-            host: this,
-            panel: () =>
-              this.renderRoot.querySelector(
-                '[part="popup"]'
-              ) as HTMLElement | null,
-            onEscape: () => {
-              void this.hide(true);
-            },
-            onBackdrop: () => void this.hide(false),
-          });
-        }
-      } else if (!this.open) {
-        // Direct `open = false` bypasses hide(true). Check focus before deactivation and style
-        // recalculation hide the calendar and strand focus on the body. For outside presses, this
-        // microtask precedes the default focus action in Chromium, Firefox and WebKit, so the
-        // pressed target still wins after a brief return to the trigger.
-        const popup = this.renderRoot.querySelector(
-          '[part="popup"]'
-        ) as HTMLElement | null;
-        const focusWasInsidePopup =
-          popup !== null &&
-          composedContains(popup, deepActiveElement(this.ownerDocument));
-        this.overlayHandle?.deactivate({
-          restoreFocus: this.restorePopupFocusOnClose || focusWasInsidePopup,
-        });
-        this.overlayHandle = undefined;
-        this.restorePopupFocusOnClose = false;
-      }
-    }
-    if (changed.has('assumeInteractionOn')) this.syncInteractionListeners();
-    if (changed.has('validators')) this.syncValidatorAttributeObserver();
+    this.popup.updated(changed);
+    if (changed.has('assumeInteractionOn')) this.observers.syncInteractionListeners();
+    if (changed.has('validators')) this.observers.syncValidatorAttributeObserver();
     this.syncCustomStates();
     this.toggleAttribute(
       'data-invalid',
@@ -1705,160 +1329,12 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   /** @internal Current single-date edit before the native change commits it. */
   [DATE_INPUT_DRAFT](): string | null {
-    const raw = this.inputElement?.value.trim();
-    return raw === undefined ? this.value : raw ? this.#parseFieldText(raw) : '';
+    return this.typedEntry.draftValue();
   }
-
-  private commitTypedValue(next: string): void {
-    this.committingTypedText = true;
-    try {
-      this[REPLACE_VALUE](next);
-    } finally {
-      this.committingTypedText = false;
-    }
-  }
-
-  /**
-   * Native change and setRangeText() share parsing and validity updates. Revert invalid drafts to
-   * the committed display. Return success so only a committed user edit emits events.
-   */
-  private applyTypedText(raw: string): boolean {
-    // The Enter path re-arms this marker after committing.
-    this.enterCommittedText = null;
-    this.typedDraft = null;
-    const trimmed = raw.trim();
-    if (!trimmed) {
-      // Only a changed manual value supersedes a preset. Invalid or equivalent edits keep it.
-      if (this.value !== '') this._appliedPreset = undefined;
-      // The value setter clears stale badInput during validation.
-      this.commitTypedValue('');
-      return true;
-    }
-    const parsed = this.#parseFieldText(trimmed);
-    if (parsed) {
-      if (parsed !== this.value) this._appliedPreset = undefined;
-      // An ISO paste can denote the current value, so Lit may have no changed value to render.
-      if (parsed === this.value && this.inputElement) {
-        const formatted = this.#displayText;
-        if (this.inputElement.value !== formatted) this.inputElement.value = formatted;
-      }
-      this.commitTypedValue(parsed);
-      return true;
-    }
-    // Revert malformed text. Parseable out-of-bounds dates commit above with range errors.
-    if (this.inputElement) this.inputElement.value = this.#displayText;
-    this.#setTypedBadInput(true);
-    this.updateValidity();
-    return false;
-  }
-
-  private onInputChange = (e: Event): void => {
-    // Replace the shadow change with one host event only if the text commits.
-    e.stopPropagation();
-    if (isLiveDisabled(this)) return;
-    this.commitInputChange((e.target as HTMLInputElement).value, e);
-  };
-
-  private commitInputChange(raw: string, source?: Event): void {
-    // After Enter, native change can report the raw text and later the formatted text on blur.
-    // Keep the marker across both no-ops until applyTypedText() handles a different edit.
-    if (
-      this.enterCommittedText !== null &&
-      (raw === this.enterCommittedText || raw === this.#displayText)
-    ) {
-      return;
-    }
-    this.enterCommittedText = null;
-    const previousValue = this.value;
-    const committed = this.applyTypedText(raw);
-    if (committed) {
-      const value = this.value;
-      if (!this.inputRelayedSinceCommit) {
-        dispatchNativeInputEvent(this, { inputType: 'insertReplacementText' });
-        this.emit('lr-input', { value, previousValue });
-      }
-      this.inputRelayedSinceCommit = false;
-      if (source) relayNativeEvent(this, source);
-      else dispatchNativeEvent(this, 'change');
-      this.emit('lr-change', { value, previousValue });
-    } else {
-      this.inputRelayedSinceCommit = false;
-    }
-  }
-
-  private onInput = (event: InputEvent): void => {
-    event.stopPropagation();
-    if (isLiveDisabled(this) || this.readonly) {
-      this.typedDraft = null;
-      if (this.inputElement) this.inputElement.value = this.#displayText;
-      return;
-    }
-    this.enterCommittedText = null;
-    this.typedDraft = (event.target as HTMLInputElement).value;
-    this.inputRelayedSinceCommit = true;
-    const value = this.value;
-    relayNativeEvent(this, event);
-    this.emit('lr-input', { value, previousValue: value });
-  };
 
   #parseFieldText(text: string): string | null {
     return parseDateInputFieldText(text, this.value, this.#displayText, this.#formatContext);
   }
-
-  private onInputKey = (e: KeyboardEvent): void => {
-    // A disabled or readonly field cannot open or commit, so it leaves every key to the platform.
-    if (isLiveDisabled(this) || this.readonly) return;
-    if (isPopupOpenShortcut(e)) {
-      e.preventDefault();
-      void this.show();
-      return;
-    }
-    if (!isImplicitSubmission(e)) return;
-    // Submission reads ElementInternals synchronously. Commit before the native change that
-    // follows this key handler so the form gets the typed date.
-    const input = this.inputElement;
-    if (input && input.value !== this.#displayText) {
-      const raw = input.value;
-      const previousValue = this.value;
-      if (this.applyTypedText(raw)) {
-        const value = this.value;
-        if (!this.inputRelayedSinceCommit) {
-          dispatchNativeInputEvent(this, {
-            inputType: 'insertReplacementText',
-          });
-          this.emit('lr-input', { value, previousValue });
-        }
-        this.inputRelayedSinceCommit = false;
-        dispatchNativeEvent(this, 'change');
-        this.emit('lr-change', { value, previousValue });
-      } else {
-        this.inputRelayedSinceCommit = false;
-      }
-      // Set after the commit, since `applyTypedText()` clears the token itself.
-      this.enterCommittedText = raw;
-    }
-    submitOnEnter(this, e);
-  };
-
-  private onInputBlur = (event: FocusEvent): void => {
-    // After reset, retyping the browser’s last value can skip change on blur. Flush only pending
-    // edits because a native change clears the flag.
-    if (!isLiveDisabled(this) && this.inputRelayedSinceCommit && this.inputElement) {
-      this.commitInputChange(this.inputElement.value);
-    }
-    // Disabling a focused control can force a blur during a Lit update. Marking interaction there
-    // would reenter the update.
-    if (!isLiveDisabled(this)) this.setInteracted(true);
-    relayNativeEvent(this, event);
-  };
-
-  private onInputFocus = (event: FocusEvent): void => {
-    if (isLiveDisabled(this)) {
-      event.stopPropagation();
-      return;
-    }
-    relayNativeEvent(this, event);
-  };
 
   /** Activate the internal date text input unless the form control is effectively disabled. */
   override click(): void {
@@ -1907,7 +1383,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     if (!input) return;
     setNativeRangeText(input, replacement, start, end, selectMode);
     // Programmatic edits share parsing and validity updates but emit no events.
-    this.applyTypedText(input.value);
+    this.typedEntry.applyTypedText(input.value);
   }
 
   override formStateRestoreCallback(
@@ -1920,147 +1396,46 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   override formResetCallback(): void {
     super.formResetCallback();
     // Like a native field, a reset discards uncommitted typed text.
-    this.valueReplaced();
-    // Restoring defaultValue ends the user’s preset selection.
+    this.typedEntry.valueReplaced();
+    // Restoring defaultValue ends the user's preset selection.
     this._appliedPreset = undefined;
   }
 
   override formDisabledCallback(disabled: boolean): void {
     super.formDisabledCallback(disabled);
-    if (disabled) this.forceClose();
+    if (disabled) this.popup.forceClose();
     this.syncCustomStates();
   }
 
-  // Stop the picker’s composed, bubbling input event before relaying it once from the host.
-  private onPickerInput = (e: InputEvent): void => {
-    e.stopPropagation();
-    if (isLiveDisabled(this) || this.readonly) return;
-    const picker = e.target as LyraDatePicker;
-    const previousValue = this.value;
-    this.typedDraft = null;
-    this[REPLACE_VALUE](picker.value);
-    this.previousCalendarValue = previousValue;
-    // Mirror the preset or its removal before listeners read appliedPreset on the host.
-    this._appliedPreset = picker.appliedPreset;
-    this.inputRelayedSinceCommit = false;
-    const value = this.value;
-    relayNativeEvent(this, e);
-    this.emit('lr-input', { value, previousValue });
-  };
-
-  private onPickerChange = (e: Event): void => {
-    e.stopPropagation();
-    if (isLiveDisabled(this) || this.readonly) return;
-    const picker = e.target as LyraDatePicker;
-    const previousValue = this.previousCalendarValue ?? this.value;
-    this.previousCalendarValue = undefined;
-    this.typedDraft = null;
-    this[REPLACE_VALUE](picker.value);
-    this._appliedPreset = picker.appliedPreset;
-    const value = this.value;
-    relayNativeEvent(this, e);
-    this.emit('lr-change', { value, previousValue });
-    // Picker change finalizes a single date or the second range endpoint.
-    void this.hide(true);
-  };
-
   override render(): TemplateResult {
-    const hasValue = this.value.length > 0;
-    const months = normalizeCalendarMonths(this.months);
-    const { hasHint, hasError, describedBy: supportingDescribedBy } = formControlSupportingState({
-      presence: this.slotPresence,
-      idPrefix: 'date-input',
-      hint: this.hint,
-      errorText: this.errorText,
-      withHint: this.withHint,
-      helpTextSlot: false,
-    });
-    const hasLabel =
-      this.withLabel || this.hasLabelSlot || (this.label ?? '').length > 0;
-    // A disabled or readonly field is barred from validation, so a custom error never marks it.
-    const invalid = hasError ||
-      (!isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid);
-    const describedBy = this.localDescriptionIds = supportingDescribedBy ?? '';
-    const dynamicDaySlots = this.daySlotNames();
-    this.renderedDaySlots = dynamicDaySlots.join(' ');
-    return renderDateInputTemplate({
-      host: this,
+    return renderDateInputHost(this, {
       inputId: this.inputId,
       popupId: this.popupId,
-      label: this.label,
-      hasLabel,
-      hasStartSlot: this.hasStartSlot,
-      startTextless: this.slotPresence.textless('start'),
-      hasEndSlot: this.hasEndSlot,
-      endTextless: this.slotPresence.textless('end'),
-      hostLabel: hostAriaLabel(this),
-      placeholder: this.placeholder,
+      slotPresence: this.slotPresence,
+      internals: this.internals,
+      touched: this.touched,
+      setLocalDescriptionIds: (ids) => { this.localDescriptionIds = ids; },
+      daySlots: this.daySlots,
       entryPlaceholder: this.#entryPlaceholder,
-      describedBy,
-      required: this.required,
-      invalid,
-      open: this.open,
-      spellcheck: this.spellcheck,
-      autocapitalize: this.autocapitalize,
-      autocorrect: this.autocorrect,
-      name: this.name,
-      autocomplete: this.autocomplete,
-      inputMode: this.inputMode,
-      enterKeyHint: this.enterKeyHint,
-      displayText: this.typedDraft ?? this.#displayText,
+      displayText: this.typedEntry.typedDraft ?? this.#displayText,
       explicitFormat: this.#coarsePeriod || this.dateFormat !== 'auto',
-      effectiveDisabled: this.effectiveDisabled,
-      readonly: this.readonly,
-      showClear: (this.clearable || this.withClear) && hasValue,
-      clearLabel: (this.clearable || this.withClear) && hasValue ? (this.clearLabelAuthored ? this.clearLabel : this.localize('clear')) : '',
-      openLabel: this.openLabelAuthored ? this.openLabel : this.localize('openCalendar'),
-      dialogLabel: this.dialogLabelAuthored ? this.dialogLabel : this.localize('chooseDate'),
-      months,
+      clearLabelAuthored: this.clearLabelAuthored,
+      openLabelAuthored: this.openLabelAuthored,
+      dialogLabelAuthored: this.dialogLabelAuthored,
       hasSidePresets: this.#hasSidePresets,
       popupHidden: this.popupHidden,
       popupPositioned: this.popupPositioned,
-      value: this.value,
-      mode: this.mode,
-      granularity: this.granularity,
-      min: this.min,
-      max: this.max,
-      size: this.size,
       renderMessageLocale: this.renderMessageLocale,
-      strings: this.strings,
-      disabledDates: this.disabledDates,
-      disabledDaysOfWeek: this.disabledDaysOfWeek,
-      isDateDisabled: this.isDateDisabled,
-      dayContent: this.dayContent,
-      disablePast: this.disablePast,
-      disableFuture: this.disableFuture,
-      minRange: this.minRange,
-      maxRange: this.maxRange,
-      pageBy: this.pageBy,
-      today: this.today,
-      timeZone: this.timeZone,
-      withOutsideDays: this.withOutsideDays,
-      withWeekNumbers: this.withWeekNumbers,
-      firstDayOfWeek: this.firstDayOfWeek,
-      weekdayFormat: this.weekdayFormat,
-      presets: this.presets,
-      presetsPlacement: this.presetsPlacement,
-      allowOpenBounds: this.allowOpenBounds,
-      presetCommit: this.presetCommit,
-      dynamicDaySlots,
-      hint: this.hint,
-      errorText: this.errorText,
-      hasHint,
-      hasError,
       localize: (key) => this.localize(key),
-      onInput: this.onInput,
-      onInputChange: this.onInputChange,
-      onInputKey: this.onInputKey,
-      onInputFocus: this.onInputFocus,
-      onInputBlur: this.onInputBlur,
-      onClearClick: this.onClearClick,
+      onInput: this.typedEntry.onInput,
+      onInputChange: this.typedEntry.onInputChange,
+      onInputKey: this.typedEntry.onInputKey,
+      onInputFocus: this.typedEntry.onInputFocus,
+      onInputBlur: this.typedEntry.onInputBlur,
+      onClearClick: this.typedEntry.onClearClick,
       onTogglePopup: () => { void (this.open ? this.hide() : this.show()); },
-      onPickerInput: this.onPickerInput,
-      onPickerChange: this.onPickerChange,
+      onPickerInput: this.typedEntry.onPickerInput,
+      onPickerChange: this.typedEntry.onPickerChange,
     });
   }
 }

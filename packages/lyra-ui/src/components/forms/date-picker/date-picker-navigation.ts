@@ -1,11 +1,16 @@
+import { isElementNode } from '../../../internal/dom-guards.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRtl } from '../../../internal/rtl.js';
 import {
   addMonths,
   addMonthsClampingDay,
   clampDate,
   isSameDay,
   localDate,
+  parseISO,
 } from './calendar-core.js';
 import { inclusiveDayCount } from './date-picker-disabled-dates.js';
+import type { LyraDatePickerGranularity } from './date-selection-period.js';
 
 export type DatePickerView = 'days' | 'months' | 'years' | 'decades';
 
@@ -265,4 +270,176 @@ export function resolveViewGridKey(options: {
     default:
       return { kind: 'ignore' };
   }
+}
+
+export interface DatePickerNavigationHost {
+  readonly hostElement: HTMLElement;
+  readonly disabled: boolean;
+  readonly min: string;
+  readonly max: string;
+  readonly effectiveView: DatePickerView;
+  readonly effectiveGranularity: LyraDatePickerGranularity;
+  readonly visibleMonths: 1 | 2;
+  readonly allDatesDisabled: boolean;
+  readonly viewDate: Date;
+  readonly focusedDateValue: Date | null;
+  readonly selectionFrom: Date | null;
+  readonly resolvedToday: () => Date;
+  readonly isDisabled: (date: Date, min: Date | null, max: Date | null, today: Date) => boolean;
+  readonly firstEnabledDate: (min: Date | null, max: Date | null, today: Date) => Date | null;
+  readonly viewPeriodDisabled: (start: Date, end: Date) => boolean;
+  readonly resolveViewFocus: (periods: readonly ViewPeriod[]) => Date | null;
+  readonly setFocusedDate: (date: Date | null) => void;
+  readonly setViewDate: (date: Date) => void;
+  readonly setFocusPending: (pending: boolean) => void;
+  readonly focusViewPeriod: (date: Date, view?: DatePickerView) => void;
+  readonly setView: (next: DatePickerView, date?: Date) => void;
+  readonly emitViewChange: (view: DatePickerView, date: Date) => void;
+  readonly selectDate: (date: Date) => void;
+  readonly selectPeriod: (start: Date) => void;
+}
+
+/** The finest view a granularity can show: picking in it commits instead of drilling down. */
+export function granularityView(granularity: LyraDatePickerGranularity): DatePickerView {
+  return granularity === 'year' ? 'years' : granularity === 'month' ? 'months' : 'days';
+}
+
+export function handleDayGridKey(host: DatePickerNavigationHost, event: KeyboardEvent): void {
+  if (shouldIgnoreNavigationKey(event)) return;
+  const min = parseISO(host.min);
+  const max = parseISO(host.max);
+  const today = host.resolvedToday();
+  const current =
+    host.focusedDateValue ??
+    host.selectionFrom ??
+    host.firstEnabledDate(min, max, today) ??
+    localDate(host.viewDate.getFullYear(), host.viewDate.getMonth(), 1);
+  const action = resolveDayGridKey({
+    key: event.key,
+    rtl: isRtl(host.hostElement),
+    current,
+    allDatesDisabled: host.allDatesDisabled,
+    isDayDisabled: (date) => host.isDisabled(date, min, max, today),
+  });
+  if (action.kind === 'ignore') return;
+  event.preventDefault();
+  if (action.kind === 'activate') {
+    if (!isRepeatedActivationKey(event)) host.selectDate(action.date);
+    return;
+  }
+  if (!action.date) return;
+  host.setFocusedDate(action.date);
+  host.setViewDate(slideViewDateForFocus(host.viewDate, action.date, host.visibleMonths));
+  host.setFocusPending(true);
+}
+
+export function handleViewGridKey(host: DatePickerNavigationHost, event: KeyboardEvent): void {
+  if (shouldIgnoreNavigationKey(event)) return;
+  const view = host.effectiveView;
+  if (view === 'days') return;
+  const periods = computeViewPeriods(host.viewDate, view);
+  const source = event
+    .composedPath()
+    .find(
+      (node): node is Element => isElementNode(node) && node.hasAttribute('data-view-start'),
+    );
+  const currentSource =
+    parseISO(source?.getAttribute('data-view-start') ?? '') ??
+    host.resolveViewFocus(periods);
+  if (!currentSource) return;
+  const current = viewPeriodStart(currentSource, view);
+  const action = resolveViewGridKey({
+    key: event.key,
+    rtl: isRtl(host.hostElement),
+    view,
+    current,
+    periods,
+    allDatesDisabled: host.allDatesDisabled,
+    isPeriodDisabled: (start, end) => host.viewPeriodDisabled(start, end),
+  });
+  if (action.kind === 'ignore') return;
+  event.preventDefault();
+  if (action.kind === 'activate') {
+    if (!isRepeatedActivationKey(event)) pickDatePickerViewItem(host, action.date);
+    return;
+  }
+  if (!action.date) return;
+  host.setViewDate(localDate(action.date.getFullYear(), action.date.getMonth(), 1));
+  host.focusViewPeriod(action.date, view);
+}
+
+export function pickDatePickerViewItem(host: DatePickerNavigationHost, date: Date): void {
+  if (host.disabled) return;
+  const view = host.effectiveView;
+  const start = viewPeriodStart(date, view);
+  const span = viewPeriodMonths(view);
+  const end = localDate(start.getFullYear(), start.getMonth() + span, 0);
+  if (host.viewPeriodDisabled(start, end)) return;
+  host.setViewDate(localDate(date.getFullYear(), date.getMonth(), 1));
+  const granularity = host.effectiveGranularity;
+  if (
+    (granularity === 'month' || granularity === 'year') &&
+    view === granularityView(granularity)
+  ) {
+    host.selectPeriod(start);
+  } else if (view === 'months') {
+    host.setView('days', date);
+    const firstEnabled = host.firstEnabledDate(
+      parseISO(host.min),
+      parseISO(host.max),
+      host.resolvedToday(),
+    );
+    host.setFocusedDate(firstEnabled);
+    host.setFocusPending(firstEnabled != null);
+  } else if (view === 'years') {
+    host.setView('months', date);
+    host.focusViewPeriod(date, 'months');
+  } else if (view === 'decades') {
+    host.setView('years', date);
+    host.focusViewPeriod(date, 'years');
+  }
+}
+
+export function advanceDatePickerView(host: DatePickerNavigationHost): void {
+  const current = host.effectiveView;
+  const nextView = nextViewInChain(current);
+  if (nextView === current) return;
+
+  const focused =
+    current === 'days'
+      ? host.focusedDateValue ?? host.selectionFrom ?? host.viewDate
+      : host.resolveViewFocus(computeViewPeriods(host.viewDate, current)) ?? host.viewDate;
+  host.focusViewPeriod(focused, nextView);
+  host.setView(nextView);
+}
+
+/** A caption select moves the visible month; the value never changes. */
+export function moveDatePickerCaption(
+  host: DatePickerNavigationHost,
+  event: Event,
+  year: boolean,
+): void {
+  const select = event.target as HTMLSelectElement;
+  const current = host.viewDate;
+  // Restore the caption select after a no-op pick because no render will restore it.
+  const restore = (): void => {
+    select.value = String(year ? current.getFullYear() : current.getMonth());
+  };
+  const picked = Number.parseInt(select.value, 10);
+  if (host.disabled || !Number.isInteger(picked)) {
+    restore();
+    return;
+  }
+  const next = clampViewAnchorDate(
+    year
+      ? localDate(picked, current.getMonth(), 1)
+      : localDate(current.getFullYear(), picked, 1),
+    host.visibleMonths,
+  );
+  if (next.getFullYear() === current.getFullYear() && next.getMonth() === current.getMonth()) {
+    restore();
+    return;
+  }
+  host.setViewDate(next);
+  host.emitViewChange(host.effectiveView, new Date(next.getTime()));
 }

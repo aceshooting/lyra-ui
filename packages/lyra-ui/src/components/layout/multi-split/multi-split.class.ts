@@ -1,32 +1,21 @@
 import {
-  OWNED_PANEL_ATTRIBUTES,
-  claimPanel,
   decorateOwnedPanels,
-  releasePanelClaim,
-  snapshotPanelOwnership,
-  panelProjectionChanged,
-  restorePanelOwnership,
-  type PanelOwnershipSnapshot,
+  MultiSplitPanelMembership,
 } from './multi-split-panel-ownership.js';
-import {
-  collapsedPanelIndexes,
-  loadPersistedPanelLayout,
-  NO_COLLAPSED_PANELS,
-  panelIdsFor,
-  persistedPanelLayout,
-  rebalancePanelSizes,
-  reconcileIdentitySizes,
-  redistributePanelSizes,
-  resolveDefaultPanelSizes,
-  targetCollapsedPanelIds,
+import type {
+  LyraMultiSplitCollapseChangeDetail,
+  LyraMultiSplitCollapseMode,
+  LyraMultiSplitCollapseState,
+  LyraMultiSplitCollapseStateInput,
+  LyraMultiSplitOrientationChangeDetail,
+  LyraMultiSplitPanelCollapseChangeDetail,
+  LyraMultiSplitResizeDetail,
+  LyraMultiSplitToggleDetail,
 } from './multi-split-panel-layout.js';
 import {
-  clampMultiSplitPair,
-  computeDividerValueRange,
   hasMinPxConstraint,
   hasPixelConstraint,
   MultiSplitGutterObserver,
-  resolveMultiSplitConstraintBounds,
   type ConstraintResolution,
   type LyraMultiSplitConstraintIssueDetail,
   type LyraMultiSplitPanelConstraint,
@@ -35,7 +24,9 @@ import {
   MultiSplitFloatingDrawerController,
   type LyraMultiSplitCollapsePaneOptions,
 } from './multi-split-floating-drawer.js';
-import { KEYBOARD_STEP, MultiSplitResizeController } from './multi-split-resize.js';
+import { MultiSplitCollapseController } from './multi-split-collapse-controller.js';
+import { MultiSplitSizingEngine } from './multi-split-sizing.js';
+import { MultiSplitResizeController } from './multi-split-resize.js';
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
@@ -43,18 +34,10 @@ import { html, nothing, type TemplateResult, type PropertyDeclaration, type Prop
 import { styleMap } from '../../../internal/style-map.js';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { finiteRange } from '../../../internal/numbers.js';
-import { OwnedMutationObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import {
-  CollapseBreakpointController,
-  OrientationBreakpointController,
-  type BreakpointBasis,
-} from '../../../internal/orientation-breakpoint.js';
-import { writePersistedState } from '../../../internal/persisted-state.js';
+import type { BreakpointBasis } from '../../../internal/orientation-breakpoint.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import { literalSetConverter, blankNumberConverter, type LiteralSetConverter } from '../../../internal/converters.js';
-import { layoutAxisExtent } from '../../../internal/layout-scale.js';
 import { styles } from './multi-split.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -67,63 +50,16 @@ export type {
   LyraMultiSplitPanelConstraint,
 } from './multi-split-constraints.js';
 export type { LyraMultiSplitCollapsePaneOptions } from './multi-split-floating-drawer.js';
-
-const DEFAULT_RAIL_WIDTH = '3.5rem';
-
-/** A collection property's value, or a frozen empty array for anything that is not an array
- *  (`null`, `undefined`, a record, a `Map`/`Set`): every reader indexes and iterates it. */
-function arrayOrEmpty<T>(value: unknown): readonly T[] {
-  return Array.isArray(value) ? (value as readonly T[]) : Object.freeze([]);
-}
-
-/** Which pane (if any) participates in responsive collapse (see `collapse`). */
-export type LyraMultiSplitCollapseMode = 'start' | 'end' | 'none';
-
-// Removing an attribute, or an unknown attribute value, restores the declared default.
-const ORIENTATION = literalSetConverter<LyraOrientation>(['horizontal', 'vertical'], 'horizontal');
-const NARROW_ORIENTATION = literalSetConverter<LyraOrientation>(['horizontal', 'vertical'], 'vertical');
-const BREAKPOINT_BASIS = literalSetConverter<BreakpointBasis>(['container', 'viewport'], 'container');
-const COLLAPSE_MODE = literalSetConverter<LyraMultiSplitCollapseMode>(['start', 'end', 'none'], 'none');
-
-/** The collapsing pane's current responsive state — `'wide'` is the normal
- *  drag-resizable percent layout (identical to `collapse="none"`); `'rail'`
- *  clamps it to `railWidth`; `'floating'` lifts it out of the flex flow as an
- *  overlay above the other pane. */
-export type LyraMultiSplitCollapseState = 'wide' | 'rail' | 'floating';
-
-/** What can be *assigned* to `collapseState` -- `'auto'` is a write-only
- *  sentinel; see the `collapseState` accessor doc. */
-export type LyraMultiSplitCollapseStateInput =
-  | LyraMultiSplitCollapseState
-  | 'auto';
-
-export interface LyraMultiSplitCollapseChangeDetail {
-  readonly state: LyraMultiSplitCollapseState;
-}
-
-export interface LyraMultiSplitPanelCollapseChangeDetail {
-  /** The `panel-id` of the panel that was folded or unfolded. */
-  readonly panelId: string;
-  /** Whether that panel is now collapsed to its rail. */
-  readonly collapsed: boolean;
-  /** Every currently collapsed panel's `panel-id`, in DOM order. */
-  readonly collapsedPanels: readonly string[];
-  /** The settled `sizes` after the freed or reclaimed share was redistributed. */
-  readonly sizes: readonly number[];
-}
-
-export interface LyraMultiSplitToggleDetail {
-  /** Whether the floating drawer is (or, on a cancelable proposal, would be) open. */
-  readonly expanded: boolean;
-}
-
-export interface LyraMultiSplitResizeDetail {
-  readonly sizes: readonly number[];
-}
-
-export interface LyraMultiSplitOrientationChangeDetail {
-  readonly orientation: LyraOrientation;
-}
+export type {
+  LyraMultiSplitCollapseChangeDetail,
+  LyraMultiSplitCollapseMode,
+  LyraMultiSplitCollapseState,
+  LyraMultiSplitCollapseStateInput,
+  LyraMultiSplitOrientationChangeDetail,
+  LyraMultiSplitPanelCollapseChangeDetail,
+  LyraMultiSplitResizeDetail,
+  LyraMultiSplitToggleDetail,
+};
 
 export interface LyraMultiSplitEventMap {
   'lr-resize-request': CustomEvent<LyraEventDetailSnapshot<LyraMultiSplitResizeDetail>>;
@@ -136,6 +72,20 @@ export interface LyraMultiSplitEventMap {
   'lr-multi-split-constraints-invalid': CustomEvent<LyraMultiSplitConstraintIssueDetail>;
   'lr-multi-split-orientation-change': CustomEvent<LyraMultiSplitOrientationChangeDetail>;
 }
+
+const DEFAULT_RAIL_WIDTH = '3.5rem';
+
+/** A collection property's value, or a frozen empty array for anything that is not an array
+ *  (`null`, `undefined`, a record, a `Map`/`Set`): every reader indexes and iterates it. */
+function arrayOrEmpty<T>(value: unknown): readonly T[] {
+  return Array.isArray(value) ? (value as readonly T[]) : Object.freeze([]);
+}
+
+// Removing an attribute, or an unknown attribute value, restores the declared default.
+const ORIENTATION = literalSetConverter<LyraOrientation>(['horizontal', 'vertical'], 'horizontal');
+const NARROW_ORIENTATION = literalSetConverter<LyraOrientation>(['horizontal', 'vertical'], 'vertical');
+const BREAKPOINT_BASIS = literalSetConverter<BreakpointBasis>(['container', 'viewport'], 'container');
+const COLLAPSE_MODE = literalSetConverter<LyraMultiSplitCollapseMode>(['start', 'end', 'none'], 'none');
 /**
  * `<lr-multi-split>` — resizable panels for dashboard layouts. Direct light-DOM
  * children are the panels; a divider is auto-inserted between each pair. Give every panel a
@@ -318,10 +268,6 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
   protected static override readonly ownedCollectionProperties = Object.freeze(['sizes', 'defaultSizes', 'panelConstraints', 'collapsedPanels']);
 
   static override styles = [LyraElement.styles, nativeModalCarrierStyles, styles];
-  // Count writes to catch proposal listeners that change a value and then restore it.
-  private toggleProposalDepth = 0;
-  private toggleProposalMutationVersion = 0;
-  #forcedCloseVersion = 0;
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-resize-request',
     'lr-resize',
@@ -370,6 +316,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
   #defaultSizesValue: readonly (number | string)[] = [];
   /** Minimum size of each panel, in percent of the container; a non-finite value falls back to
    *  `10` and a negative one clamps to `0`. */
+  // numeric-guard-exempt: MultiSplitSizingEngine.safeMin in multi-split-sizing.ts clamps via finiteRange().
   @property({ converter: blankNumberConverter(10) }) min = 10;
   /** Direction the panels are laid out: `horizontal` places them side by side, `vertical` stacks
    *  them. An unsupported attribute value or property write falls back to `horizontal`, and the
@@ -646,75 +593,117 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
   @property({ type: Boolean, reflect: true }) disabled = false;
 
   /** Seed property-driven SSR and hydration consistently until assigned children are observable. */
+  // numeric-guard-exempt: validated with Number.isSafeInteger() and non-negative fallback in willUpdate().
   @property({ converter: blankNumberConverter(0), attribute: 'data-lr-panel-count', reflect: true })
   private panelCount = 0;
-  #sizesReconciledForMembership = false;
-  /** The `panel-id`s whose fold is currently baked into `sizes` (each such entry is `0`). */
-  #appliedCollapsed: readonly string[] = [];
-  /** The share each collapsed panel returns to when expanded, keyed by `panel-id`. */
-  readonly #expandedSizes = new Map<string, number>();
-  private _collapseState: LyraMultiSplitCollapseState = 'wide';
-  // A forced `collapseState` suspends automatic tracking.
-  #forced = false;
-  // A pin survives remeasurement in its original band even with `releasePinOnBreakpoint`.
-  #pinnedBand?: LyraMultiSplitCollapseState;
-  #preferredCollapseFocusTarget?: HTMLElement | null;
+  @query('[part="base"]') private baseEl?: HTMLElement;
   readonly #floatingDrawer = new MultiSplitFloatingDrawerController(this, {
     panelCount: () => this.panelCount,
     baseEl: () => this.baseEl,
-    collapsingIndex: () => this.#collapsingIndex,
+    collapsingIndex: () => this.collapseCtrl.collapsingIndex,
     collapseState: () => this.collapseState,
-    paneExpanded: () => this.#paneExpanded,
-    ownedPanels: () => this.#ownedPanels,
-    isDividerDisabled: (index) => this.#isDividerDisabled(index),
-    requestClose: () => this.#setOpen(false),
+    paneExpanded: () => this.collapseCtrl.paneExpanded,
+    ownedPanels: () => this.#membership.ownedPanels,
+    isDividerDisabled: (index) => this.#sizing.isDividerDisabled(index),
+    requestClose: () => this.collapseCtrl.setOpen(false),
+  });
+  private readonly collapseCtrl = new MultiSplitCollapseController(this, {
+    baseEl: () => this.baseEl,
+    panelCount: () => this.panelCount,
+    endDragGestures: () => this.#resize.endAll(),
+    decorateOwnedPanels: () => this.#decorateOwnedPanels(),
+    relocateFocusOutOfCollapsingPanel: (next, preferredTarget) =>
+      this.#floatingDrawer.relocateFocusOutOfCollapsingPanel(next, preferredTarget),
+    setPendingDrawerCloseOptions: (options) => this.#floatingDrawer.setPendingCloseOptions(options),
+    clearPendingDrawerCloseOptions: () => this.#floatingDrawer.clearPendingCloseOptions(),
+    emitCollapseChange: (state) => { this.emit('lr-multi-split-collapse-change', { state }); },
+    emitOrientationChange: (orientation) => {
+      this.emit('lr-multi-split-orientation-change', { orientation });
+    },
+    emitToggleRequest: (expanded) =>
+      this.emit('lr-toggle-request', { expanded }, { cancelable: true }),
+    emitToggle: (expanded) => { this.emit('lr-toggle', { expanded }); },
+  });
+  readonly #sizing = new MultiSplitSizingEngine(this, {
+    baseEl: () => this.baseEl,
+    getContainerSize: () => this.getContainerSize(),
+    persist: () => this.persist(),
+    panelCount: () => this.panelCount,
+    ownedPanels: () => this.#membership.ownedPanels,
+    currentLightPanels: () => this.#membership.currentLightPanels(),
+    samePanelSequence: (next) => this.#membership.samePanelSequence(next),
+    effectiveOrientation: () => this.effectiveOrientation,
+    effectiveDirection: () => this.effectiveDirection,
+    effectiveLocale: () => this.effectiveLocale,
+    localize: (key, fallback, values) => this.localize(key, fallback, values),
+    collapsingIndex: () => this.collapseCtrl.collapsingIndex,
+    collapseActive: () => this.collapseCtrl.collapseActive,
+    collapsedPanelsAssigned: () => this.#collapsedPanelsAssigned,
+    endDragGestures: () => this.#resize.endAll(),
+    decorateOwnedPanels: () => this.#decorateOwnedPanels(),
+    emitResizeRequest: (sizes) =>
+      this.emit('lr-resize-request', { sizes }, { cancelable: true }),
+    emitResize: (sizes) => { this.emit('lr-resize', { sizes }); },
+    emitResizeChange: (sizes) => { this.emit('lr-resize-change', { sizes }); },
+    emitPanelCollapseChange: (detail) => {
+      this.emit('lr-multi-split-panel-collapse-change', detail);
+    },
+    emitConstraintIssue: (issue) => {
+      this.emit('lr-multi-split-constraints-invalid', issue);
+    },
+  });
+  readonly #membership = new MultiSplitPanelMembership(this, {
+    helperMount: () => this.#floatingDrawer.helperMount,
+    getPanelCount: () => this.panelCount,
+    setPanelCount: (count) => { this.panelCount = count; },
+    reconcileSizesByPanelId: (previous, next) =>
+      this.#sizing.reconcileSizesByPanelId(previous, next),
+    onMembershipChanged: (previousCount, countChanged, reconcileSizes, identitySizes) => {
+      const previousEffective = this.collapseCtrl.effectiveCollapseStateFor(
+        this.collapse,
+        previousCount,
+      );
+      this.collapseCtrl.reclassifyAfterMembershipChange(previousEffective);
+      if (identitySizes) {
+        this.#sizing.sizesReconciledForMembership = true;
+        this.sizes = identitySizes;
+      } else if (countChanged && reconcileSizes) {
+        this.#sizing.sizesReconciledForMembership = true;
+        this.#sizing.ensureSizes();
+      }
+    },
   });
   readonly #resize = new MultiSplitResizeController(this, {
     baseEl: () => this.baseEl,
     sizes: () => this.sizes,
     effectiveOrientation: () => this.effectiveOrientation,
-    isDividerDisabled: (index) => this.#isDividerDisabled(index),
-    dividerPair: (index) => this.#dividerPair(index),
+    isDividerDisabled: (index) => this.#sizing.isDividerDisabled(index),
+    dividerPair: (index) => this.#sizing.dividerPair(index),
     clampPair: (sizes, i, j, delta, containerSize) =>
-      this.#clampPair(sizes, i, j, delta, containerSize),
-    dividerValueRange: (index) => this.#dividerValueRange(index),
-    requestResize: (next, commit, index) => this.#requestResize(next, commit, index),
-    applyDelta: (index, delta) => this.#applyDelta(index, delta),
-    settle: () => this.#settle(),
+      this.#sizing.clampPair(sizes, i, j, delta, containerSize),
+    dividerValueRange: (index) => this.#sizing.dividerValueRange(index),
+    requestResize: (next, commit, index) => this.#sizing.requestResize(next, commit, index),
+    applyDelta: (index, delta) => this.#sizing.applyDelta(index, delta),
+    settle: () => this.#sizing.settle(),
   });
-  #ownedPanels: HTMLElement[] = [];
-  readonly #panelOwnership = new Map<HTMLElement, PanelOwnershipSnapshot>();
-  readonly #panelOwnershipObserver = new OwnedMutationObserver(this, records => {
-    const changed = records.some((record) => {
-      const panel = record.target as HTMLElement;
-      const snapshot = this.#panelOwnership.get(panel);
-      return snapshot !== undefined && panelProjectionChanged(panel, snapshot);
-    });
-    if (changed) this.requestUpdate();
-  });
-  #constraintIssueKey = '';
-  #constraintConfigVersion = 0;
-  #renderConstraintBounds: Array<{ min: number; max: number }> = [];
-  #initializedSizes = false;
-  #measuredInlineSize = Number.POSITIVE_INFINITY;
-  #effectiveOrientation: LyraOrientation = 'horizontal';
-  @query('[part="base"]') private baseEl?: HTMLElement;
-  readonly #collapseResizeObserver = new OwnedResizeObserver(this, (entries) =>
-    this.#onCollapseResize(entries));
-  #collapseObservedElement?: HTMLElement;
-  #collapseObserverOwnerDocument?: Document;
   readonly #gutterObserver = new MultiSplitGutterObserver(this, {
     baseEl: () => this.baseEl,
     effectiveOrientation: () => this.effectiveOrientation,
     getContainerSize: () => this.getContainerSize(),
   });
-  private orientationBreakpoints = new OrientationBreakpointController(
-    this,
-    () => this.#updateEffectiveOrientation(this.#measuredInlineSize, true)
-  );
-  #collapseBreakpoints = new CollapseBreakpointController(this, () =>
-    this.#updateCollapseState(this.#measuredInlineSize, true)
-  );
+
+  /** @internal */
+  protected get orientationBreakpoints() {
+    return this.collapseCtrl.orientationBreakpoints;
+  }
+
+  private getContainerSize(): number {
+    return this.#sizing.readContainerSize();
+  }
+
+  private persist(): void {
+    this.#sizing.persist();
+  }
 
   constructor() {
     super();
@@ -730,145 +719,57 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
   override connectedCallback(): void {
     this.#connectionSerial += 1;
     super.connectedCallback();
-    if (this.hasUpdated && this.#responsiveObservationEnabled) this.#seedInlineSize();
-    this.seedFirstRenderState(() => this.#syncPanelMembership(false));
-    if (this.hasUpdated) this.#syncPanelMembership(false);
-    if (this.#initializedSizes) this.#ensureSizes();
-    if (this.#responsiveObservationEnabled) this.#armCollapseObserver();
+    if (this.hasUpdated && this.collapseCtrl.responsiveObservationEnabled) {
+      this.collapseCtrl.seedInlineSize();
+    }
+    this.seedFirstRenderState(() => this.#membership.sync(false));
+    if (this.hasUpdated) this.#membership.sync(false);
+    if (this.#sizing.initializedSizes) this.#sizing.ensureSizes();
+    if (this.collapseCtrl.responsiveObservationEnabled) this.collapseCtrl.armObserver();
     this.#floatingDrawer.onConnected();
-  }
-
-  #seedInlineSize(): void {
-    const hostWidth = layoutAxisExtent(this, 'width').size;
-    if (hostWidth > 0) this.#measuredInlineSize = hostWidth;
   }
 
   override disconnectedCallback(): void {
     const serial = this.#connectionSerial;
     this.#floatingDrawer.onDisconnected();
     super.disconnectedCallback();
-    this.#endDragGestures();
-    this.#resetCollapseObserver();
+    this.#resize.endAll();
+    this.collapseCtrl.resetObserver();
     this.#gutterObserver.reset();
-    this.#releaseOwnedPanels();
+    this.#membership.releaseAll();
     if (this.isConnected && this.#connectionSerial !== serial) this.connectedCallback();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.#floatingDrawer.onAdopted();
-    this.#endDragGestures();
-    this.#resetCollapseObserver();
+    this.#resize.endAll();
+    this.collapseCtrl.resetObserver();
     this.#gutterObserver.reset();
-    this.#releaseOwnedPanels();
+    this.#membership.releaseAll();
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
-    if (this.#responsiveObservationEnabled) this.#armCollapseObserver();
+    if (this.collapseCtrl.responsiveObservationEnabled) this.collapseCtrl.armObserver();
   }
 
-  /** Setting a reactive property from `updated()`/
-   *  `firstUpdated()` schedules a *second* update on top of the one that
-   *  just finished, which Lit's dev-mode console flags ("scheduled an
-   *  update ... after an update completed"). The
-   *  `collapse !== 'none'` re-arm path in `syncCollapseObserver()` still
-   *  needs a freshly measured container width and stays in `updated()` --
-   *  see `armCollapseObserver()`'s own doc comment for why *that* one is the
-   *  documented exception instead. */
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (!Number.isSafeInteger(this.panelCount) || this.panelCount < 0) {
-      this.panelCount = this.#ownedPanels.length;
+      this.panelCount = this.#membership.ownedPanels.length;
     }
     if (!this.ownerDocument && this.panelCount === 0) {
       this.panelCount = Math.max(
         this.sizes.length,
         this.defaultSizes.length,
-        this.panelConstraints.length
+        this.panelConstraints.length,
       );
     }
-    if (
-      changed.has('orientationBreakpoint') ||
-      changed.has('orientationBreakpointBasis')
-    ) {
-      this.orientationBreakpoints.configure(
-        this.orientationBreakpoint,
-        this.orientationBreakpointBasis
-      );
-    }
-    // Read host width after bindings commit, only when responsive layout needs it.
-    if (!this.hasUpdated && this.isConnected && this.#responsiveObservationEnabled)
-      this.#seedInlineSize();
-    if (
-      changed.has('orientation') ||
-      changed.has('narrowOrientation') ||
-      changed.has('orientationBreakpoint') ||
-      changed.has('orientationBreakpointBasis')
-    ) {
-      // Viewport queries are fresh after `configure()`. Container measurements may be stale, so
-      // defer their event to ResizeObserver. Lit lists initial assignments as changes even though
-      // the first axis is silent.
-      this.#updateEffectiveOrientation(
-        this.#measuredInlineSize,
-        this.hasUpdated && this.orientationBreakpointBasis === 'viewport'
-      );
-    }
+    this.collapseCtrl.willUpdateOrientation(changed);
     // Resolve the axis before measuring the container and validating panel floors.
-    if (!this.#initializedSizes) {
-      this.#initializeSizes();
-      this.#initializedSizes = true;
-    } else if (changed.has('sizes')) {
-      const previous = changed.get('sizes');
-      if (this.#sizesReconciledForMembership) {
-        this.#sizesReconciledForMembership = false;
-      } else if (!this.#validLiveSizes(this.sizes) && !this.#acceptFoldedSizes(previous)) {
-        if (Array.isArray(previous) && this.#validLiveSizes(previous)) {
-          this.sizes = [...previous];
-        } else {
-          this.sizes = [];
-          this.#ensureSizes();
-        }
-      }
-    } else if (this.sizes.length === 0) {
-      this.#ensureSizes();
-    }
-    this.#syncCollapsedLayout();
-    const collapseInputsChanged =
-      changed.has('collapse') ||
-      changed.has('railBreakpoint') ||
-      changed.has('floatBreakpoint') ||
-      changed.has('collapseBreakpointBasis');
-    if (collapseInputsChanged) {
-      const previousEffective = changed.has('collapse')
-        ? this.effectiveCollapseStateFor(
-            (changed.get('collapse') as
-              | LyraMultiSplitCollapseMode
-              | undefined) ?? 'none'
-          )
-        : this.collapseState;
-      // Switching edges can disable a different divider without changing `collapseState`.
-      if (changed.has('collapse') && previousEffective !== 'wide') {
-        this.#endDragGestures();
-      }
-      this.#collapseBreakpoints.configure(
-        this.railBreakpoint,
-        this.floatBreakpoint,
-        this.collapseBreakpointBasis
-      );
-      // Classify before first paint using the live viewport queries or the host width seeded above.
-      // As with orientation, the initial state is silent.
-      if (this.#collapsingIndex !== -1 && !this.#forced) {
-        this._collapseState = this.#collapseBreakpoints.classify(
-          this.#measuredInlineSize
-        );
-      }
-      this.#applyEffectiveCollapseTransition(
-        previousEffective,
-        this.collapseState,
-        this.hasUpdated
-      );
-    }
+    this.#sizing.willUpdateSizes(changed);
+    this.collapseCtrl.willUpdateCollapse(changed);
     if (
       changed.has('open') ||
       changed.has('collapseState') ||
@@ -877,10 +778,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     ) {
       this.#floatingDrawer.syncOpenTransition();
     }
-    const constraintContainerSize = hasPixelConstraint(this.panelConstraints)
-      ? this.#sizingContainerSize()
-      : this.getContainerSize();
-    this.#renderConstraintBounds = this.resolveConstraintBounds(constraintContainerSize).bounds;
+    this.#sizing.prepareRenderBounds();
   }
 
   /** @internal */
@@ -893,47 +791,23 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     return this.#floatingDrawer.currentOverlayReturnTarget;
   }
 
-  #repairingCollapseStateAttr = false;
-
-  #repairCollapseStateAttribute(): void {
-    const effective = this.collapseState;
-    if (!this.hasAttribute('collapse-state') || this.getAttribute('collapse-state') === effective) return;
-    this.#repairingCollapseStateAttr = true;
-    try {
-      this.setAttribute('collapse-state', effective);
-    } finally {
-      this.#repairingCollapseStateAttr = false;
-    }
-  }
-
   /**
    * The collapsing pane's effective responsive state. Always one of the three
    * real states — never `'auto'` — and always `'wide'` while collapse is
    * disabled or fewer than two panels exist.
    */
   get collapseState(): LyraMultiSplitCollapseState {
-    return this.effectiveCollapseStateFor(this.collapse);
+    return this.collapseCtrl.collapseState;
   }
   set collapseState(next: LyraMultiSplitCollapseStateInput) {
-    if (this.#repairingCollapseStateAttr) return;
-    if (next !== 'wide' && next !== 'rail' && next !== 'floating') {
-      // Removal and unknown values release the pin just like `'auto'`.
-      this.#releaseCollapsePin();
-      this.#updateCollapseState(this.#pinMeasurementWidth());
-      if (this.hasUpdated) this.#repairCollapseStateAttribute();
-      return;
-    }
-    this.#forced = true;
-    this.#pinnedBand = this.#collapseBreakpoints.classify(this.#pinMeasurementWidth());
-    this.#setRequestedCollapseState(next);
-    if (this.hasUpdated) this.#repairCollapseStateAttribute();
+    this.collapseCtrl.setCollapseState(next);
   }
 
   /**
    * Expands the collapsing pane through whichever mechanism its current band provides.
    */
   expandPane(): void {
-    this.#applyPaneIntent(true);
+    this.collapseCtrl.expandPane();
   }
 
   /**
@@ -943,17 +817,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
    * or redirect focus restoration when closing an open floating drawer.
    */
   collapsePane(options?: LyraMultiSplitCollapsePaneOptions): void {
-    const closingOpenDrawer = this.collapseState === 'floating' && this.open;
-    if (closingOpenDrawer) this.#floatingDrawer.setPendingCloseOptions(options);
-    this.#preferredCollapseFocusTarget = options?.returnFocusTo;
-    try {
-      this.#applyPaneIntent(false);
-    } finally {
-      this.#preferredCollapseFocusTarget = undefined;
-    }
-    if (closingOpenDrawer && this.collapseState === 'floating' && this.open) {
-      this.#floatingDrawer.clearPendingCloseOptions();
-    }
+    this.collapseCtrl.collapsePane(options);
   }
 
   /**
@@ -966,7 +830,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
    * component's pane-selection property, mirroring `<lr-page>`'s `showNavigation()` trio.
    */
   togglePane(): void {
-    this.#applyPaneIntent(!this.#paneExpanded);
+    this.collapseCtrl.togglePane();
   }
 
   /**
@@ -981,184 +845,19 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
    * `collapsePane()`, which drives the single responsive `collapse` pane.
    */
   collapsePanel(panel: string | HTMLElement): boolean {
-    return this.#setPanelCollapsed(panel, true);
+    return this.#sizing.setPanelCollapsed(panel, true);
   }
 
   /** Unfolds a collapsed panel back to the share it had when it folded, taken from the open
    *  panels' room above their minimums. Same identity, persistence and event rules as
    *  `collapsePanel()`. */
   expandPanel(panel: string | HTMLElement): boolean {
-    return this.#setPanelCollapsed(panel, false);
+    return this.#sizing.setPanelCollapsed(panel, false);
   }
 
   /** Collapses an open panel or expands a collapsed one; see `collapsePanel()`. */
   togglePanel(panel: string | HTMLElement): boolean {
-    const panelId = this.#panelIdOf(panel);
-    if (panelId === null) return false;
-    this.#syncCollapsedLayout();
-    return this.#setPanelCollapsed(panelId, !this.#appliedCollapsed.includes(panelId));
-  }
-
-  #panelIdOf(panel: string | HTMLElement): string | null {
-    if (typeof panel === 'string') return panel;
-    return this.#ownedPanels.includes(panel) ? panel.getAttribute('panel-id') : null;
-  }
-
-  #setPanelCollapsed(panel: string | HTMLElement, collapsed: boolean): boolean {
-    const panelId = this.#panelIdOf(panel);
-    const ids = panelIdsFor(this.#ownedPanels);
-    if (panelId === null || !ids || ids.length < 2 || !ids.includes(panelId)) return false;
-    const requested = this.collapsedPanels.filter((id) => typeof id === 'string');
-    const next = collapsed
-      ? [...requested.filter((id) => id !== panelId), panelId]
-      : requested.filter((id) => id !== panelId);
-    if (!this.#initializedSizes) {
-      if (requested.includes(panelId) === collapsed) return false;
-      this.collapsedPanels = next;
-      return true;
-    }
-    this.#syncCollapsedLayout();
-    if (this.#appliedCollapsed.includes(panelId) === collapsed) return false;
-    if (collapsed && !this.#targetCollapsedIds(ids, next).includes(panelId)) return false;
-    this.collapsedPanels = next;
-    this.#syncCollapsedLayout();
-    this.persist();
-    this.#decorateOwnedPanels();
-    this.emit('lr-multi-split-panel-collapse-change', {
-      panelId,
-      collapsed,
-      collapsedPanels: [...this.#appliedCollapsed],
-      sizes: [...this.sizes],
-    });
-    return true;
-  }
-
-  #targetCollapsedIds(
-    ids: readonly string[] | null,
-    requested: readonly string[] = this.collapsedPanels,
-  ): string[] {
-    return targetCollapsedPanelIds(ids, requested);
-  }
-
-  /** Indexes of the panels whose fold is baked into the live `sizes`. */
-  #collapsedIndexes(): ReadonlySet<number> {
-    if (this.#appliedCollapsed.length === 0) return NO_COLLAPSED_PANELS;
-    return collapsedPanelIndexes(
-      this.#ownedPanels.map((panel) => panel.getAttribute('panel-id') ?? ''),
-      this.#appliedCollapsed
-    );
-  }
-
-  /**
-   * Redistribute folded shares, restore remembered ones on expansion and drop departed panels. Skip
-   * identity reads when no folds are requested or applied.
-   */
-  #syncCollapsedLayout(): void {
-    if (this.collapsedPanels.length === 0 && this.#appliedCollapsed.length === 0) return;
-    const ids = panelIdsFor(this.#ownedPanels);
-    if (!ids) {
-      // Without panel identities, zero shares can no longer be attributed safely.
-      if (this.#appliedCollapsed.length > 0) {
-        this.#appliedCollapsed = [];
-        this.#expandedSizes.clear();
-        this.#endDragGestures();
-        this.sizes = [];
-        this.#ensureSizes();
-      }
-      return;
-    }
-    const present = new Set(ids);
-    const applied = this.#appliedCollapsed.filter((id) => present.has(id));
-    for (const id of [...this.#expandedSizes.keys()]) {
-      if (!present.has(id)) this.#expandedSizes.delete(id);
-    }
-    const target = this.#targetCollapsedIds(ids);
-    const unchanged =
-      applied.length === target.length && applied.every((id, index) => id === target[index]);
-    if (unchanged && this.#validLiveSizes(this.sizes, collapsedPanelIndexes(ids, applied))) {
-      this.#appliedCollapsed = applied;
-      return;
-    }
-    this.#endDragGestures();
-    this.sizes = this.#foldSizes(ids, applied, target);
-    this.#appliedCollapsed = target;
-  }
-
-  /** Moves shares between panels for a change of the collapsed set from `from` to `to`. */
-  #foldSizes(
-    ids: readonly string[],
-    from: readonly string[],
-    to: readonly string[]
-  ): number[] {
-    const next = ids.map((_, index) => this.sizes[index] ?? 0);
-    const closed = new Set(collapsedPanelIndexes(ids, from));
-    const toIndexes = collapsedPanelIndexes(ids, to);
-    const bounds = this.resolveConstraintBounds(this.getContainerSize(), toIndexes).bounds;
-    const floor = this.#normalizedDefaultMin();
-    redistributePanelSizes(ids, next, closed, toIndexes, this.#expandedSizes, bounds, floor);
-    if (this.#validLiveSizes(next, toIndexes)) return next;
-    // Fall back to equal open shares when their minimums leave no room to redistribute.
-    const openCount = ids.length - toIndexes.size;
-    return ids.map((_, index) => (toIndexes.has(index) ? 0 : 100 / openCount));
-  }
-
-  /**
-   * Nearest open pair across the divider, skipping folded and responsively collapsed panels. Return
-   * `null` if either side has none.
-   */
-  #dividerPair(
-    index: number,
-    collapsed: ReadonlySet<number> = this.#collapsedIndexes()
-  ): [number, number] | null {
-    if (collapsed.size === 0) return [index, index + 1];
-    const held = this.#collapseActive ? this.#collapsingIndex : -1;
-    const closed = (panel: number): boolean => collapsed.has(panel) || panel === held;
-    let leading = index;
-    while (leading >= 0 && closed(leading)) leading--;
-    let trailing = index + 1;
-    while (trailing < this.panelCount && closed(trailing)) trailing++;
-    return leading >= 0 && trailing < this.panelCount ? [leading, trailing] : null;
-  }
-
-  get #paneExpanded(): boolean {
-    const state = this.collapseState;
-    if (state === 'floating') return this.open;
-    return state === 'wide';
-  }
-
-  #applyPaneIntent(expanded: boolean): void {
-    if (this.#collapsingIndex === -1) return;
-    const band = this.#collapseBreakpoints.classify(this.#pinMeasurementWidth());
-    if (band === 'floating') {
-      // Use the drawer in the floating band. Assigning `collapseState` would pin the state that
-      // automatic tracking already supplies.
-      if (this.collapseState !== 'floating') {
-        this.#releaseCollapsePin();
-        this.#setRequestedCollapseState('floating');
-      }
-      this.open = expanded;
-      return;
-    }
-    const target: LyraMultiSplitCollapseState = expanded ? 'wide' : 'rail';
-    if (this.collapseState === target) return;
-    if (target === band) {
-      // Release the conflicting pin when the band supplies the requested state.
-      this.#releaseCollapsePin();
-      this.#setRequestedCollapseState(target);
-      return;
-    }
-    this.collapseState = target;
-  }
-
-  #releaseCollapsePin(): void {
-    this.#forced = false;
-    this.#pinnedBand = undefined;
-  }
-
-  #pinMeasurementWidth(): number {
-    // Before the first render, use the seeded width so a pin starts in the right band.
-    const live = this.baseEl?.clientWidth ?? 0;
-    return live > 0 ? live : this.#measuredInlineSize;
+    return this.#sizing.togglePanel(panel);
   }
 
   /** The live layout and resize axis after applying `orientationBreakpoint` — identical to
@@ -1168,115 +867,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
    *  only-present-while-active contract) so CSS can
    *  target the live axis directly instead of every consumer duplicating this fallback. */
   get effectiveOrientation(): LyraOrientation {
-    return this.#effectiveOrientation;
-  }
-
-  /**
-   * Viewport orientation uses `matchMedia` alone. Even viewport collapse keeps measuring the base
-   * for `'auto'` release and any container-based orientation breakpoint.
-   */
-  get #responsiveObservationEnabled(): boolean {
-    return (
-      this.collapse !== 'none' ||
-      this.orientationBreakpoints.containerObservationEnabled
-    );
-  }
-
-  /**
-   * Announce axis transitions only on fresh ResizeObserver or viewport query reads. Reclassifying a
-   * cached width in `willUpdate()` is silent. Lit still has a pending update there, so
-   * `requestUpdate()` cannot schedule another pass.
-   */
-  #updateEffectiveOrientation(width: number, shouldEmit: boolean): void {
-    const next: LyraOrientation = this.orientationBreakpoints.isBelow(width)
-      ? this.narrowOrientation
-      : this.orientation;
-    if (next === this.#effectiveOrientation) return;
-    // A live gesture's start coordinates belong to the previous axis.
-    this.#endDragGestures();
-    this.#effectiveOrientation = next;
-    this.requestUpdate();
-    if (shouldEmit) {
-      this.emit('lr-multi-split-orientation-change', {
-        orientation: next,
-      });
-    }
-    // An axis change can invalidate a pin even within the same band. Announce the resulting
-    // collapse after orientation. Only initial render suppresses the release effects. An observer
-    // confirming this axis will never repeat the release, so deferring it would lose the focus
-    // repair, decoration and collapse event.
-    if (this.#forced && this.releasePinOnBreakpoint) {
-      this.#releaseCollapsePin();
-      this.#updateCollapseState(width, this.hasUpdated);
-    }
-  }
-
-  /** Remember a forced state while disabled, but reflect `wide` until a pane can collapse. */
-  private effectiveCollapseStateFor(
-    collapse: LyraMultiSplitCollapseMode
-  ): LyraMultiSplitCollapseState {
-    return collapse !== 'none' && this.panelCount >= 2
-      ? this._collapseState
-      : 'wide';
-  }
-
-  /** Limit focus, scroll lock, backdrop and event changes to effective transitions. */
-  #applyEffectiveCollapseTransition(
-    previous: LyraMultiSplitCollapseState,
-    next: LyraMultiSplitCollapseState,
-    shouldEmit = true
-  ): void {
-    if (previous === next) return;
-    this.#endDragGestures();
-    this.requestUpdate('collapseState', previous);
-    const forceClose = previous === 'floating' && next !== 'floating' && this.open;
-    const forcedCloseVersion = this.#forcedCloseVersion;
-    if (shouldEmit) {
-      // Move focus before hiding the pane or focus falls to the body and repair skips it. Decorate
-      // before emitting so synchronous listeners see the new visibility, state and sizes.
-      this.#floatingDrawer.relocateFocusOutOfCollapsingPanel(
-        next,
-        this.#preferredCollapseFocusTarget,
-      );
-      this.#decorateOwnedPanels();
-      this.emit('lr-multi-split-collapse-change', { state: next });
-    }
-    if (
-      forceClose &&
-      this.#forcedCloseVersion === forcedCloseVersion &&
-      this.collapseState !== 'floating'
-    ) {
-      this.#setOpen(false, { force: true });
-    }
-  }
-
-  #setOpen(next: boolean, options?: { force?: boolean }): void {
-    if (options?.force) {
-      this.open = next;
-      this.#forcedCloseVersion += 1;
-      this.emit('lr-toggle', { expanded: next });
-      return;
-    }
-    if (this.open === next) return;
-    const collapseState = this.collapseState;
-    const open = this.open;
-    const mutationVersion = this.toggleProposalMutationVersion;
-    this.toggleProposalDepth += 1;
-    try {
-      const event = this.emit('lr-toggle-request', { expanded: next }, { cancelable: true });
-      if (
-        event.defaultPrevented ||
-        this.toggleProposalMutationVersion !== mutationVersion ||
-        this.collapseState !== collapseState ||
-        this.open !== open
-      ) {
-        return;
-      }
-    } finally {
-      this.toggleProposalDepth -= 1;
-    }
-    this.open = next;
-    this.emit('lr-toggle', { expanded: next });
+    return this.collapseCtrl.effectiveOrientation;
   }
 
   override requestUpdate(
@@ -1284,532 +875,35 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     oldValue?: unknown,
     options?: PropertyDeclaration,
   ): void {
-    if (
-      this.toggleProposalDepth > 0 &&
-      (
-        (name === 'open' && oldValue !== this.open) ||
-        (name === 'collapse' && oldValue !== this.collapse) ||
-        (name === 'collapseState' && oldValue !== this.collapseState)
-      )
-    ) {
-      this.toggleProposalMutationVersion += 1;
-    }
+    this.collapseCtrl?.noteRequestUpdate(name, oldValue);
     super.requestUpdate(name, oldValue, options);
   }
 
-  #setRequestedCollapseState(
-    next: LyraMultiSplitCollapseState,
-    shouldEmit = true
-  ): void {
-    const previousEffective = this.collapseState;
-    if (next === this._collapseState) {
-      if (this.getAttribute('collapse-state') !== previousEffective) {
-        this.requestUpdate('collapseState', next);
-      }
-      return;
-    }
-    this._collapseState = next;
-    const nextEffective = this.collapseState;
-    this.#applyEffectiveCollapseTransition(
-      previousEffective,
-      nextEffective,
-      shouldEmit
-    );
-    // When collapse is disabled, restore `collapse-state` to `wide` even without a transition.
-    if (previousEffective === nextEffective && next !== nextEffective) {
-      this.requestUpdate('collapseState', next);
-    }
-  }
-
-  get #storageFullKey(): string | undefined {
-    return this.storageKey
-      ? `lr-multi-split:${this.storageKey}:panels`
-      : undefined;
-  }
-
-  #reconcileSizesByPanelId(
-    previousPanels: readonly HTMLElement[],
-    nextPanels: readonly HTMLElement[]
-  ): number[] | null {
-    if (previousPanels.length !== this.sizes.length || nextPanels.length === 0)
-      return null;
-    const previousIds = panelIdsFor(previousPanels);
-    const nextIds = panelIdsFor(nextPanels);
-    if (!previousIds || !nextIds) return null;
-    return reconcileIdentitySizes(previousIds, this.sizes, nextIds);
-  }
-
-  /** Folded shares live with open panels, so their own entries must be exactly zero. */
-  #validInitialSizes(
-    value: readonly number[],
-    collapsed: ReadonlySet<number> = this.#collapsedIndexes()
-  ): boolean {
-    return this.#validPanelSizes(value, collapsed, this.#safeMin);
-  }
-
-  /** Post-mount assignments use the feasible floor even when the requested minimum is too large. */
-  #validLiveSizes(value: readonly number[], collapsed = this.#collapsedIndexes()): boolean {
-    return this.#validPanelSizes(value, collapsed, this.#normalizedDefaultMin());
-  }
-
-  /**
-   * Accept feasible per-panel minima below `floor` so drag and keyboard layouts survive rebinding
-   * and storage round-trips.
-   */
-  #validPanelSizes(value: readonly number[], collapsed: ReadonlySet<number>, floor: number): boolean {
-    if (!Array.isArray(value) || value.length !== this.panelCount) return false;
-    const resolution = this.panelConstraints.length > 0
-      ? this.resolveConstraintBounds(this.#sizingContainerSize(), collapsed)
-      : undefined;
-    const bounds = resolution?.usePanelConstraints ? resolution.bounds : undefined;
-    return value.every((size, index) => collapsed.has(index)
-      ? size === 0
-      : Number.isFinite(size) && size >= Math.min(floor, bounds?.[index]?.min ?? floor)) &&
-      Math.abs(value.reduce((sum, size) => sum + size, 0) - 100) < 0.01;
-  }
-
-  /** Before first render the host stands in for the base, which fills it. */
-  #sizingContainerSize(): number {
-    const live = this.getContainerSize();
-    if (live > 0 || this.baseEl || !this.isConnected) return live;
-    return layoutAxisExtent(this, this.effectiveOrientation === 'vertical' ? 'height' : 'width').size;
-  }
-
-  #resolveDefaultSizes(): number[] | null {
-    return resolveDefaultPanelSizes(
-      this,
-      this.defaultSizes,
-      () => this.#sizingContainerSize(),
-      (sizes) => this.#validInitialSizes(sizes),
-    );
-  }
-
-  /**
-   * A simultaneous `sizes` binding can already include the new folds. Remember previous shares for
-   * expansion without folding twice.
-   */
-  #acceptFoldedSizes(previous: unknown): boolean {
-    const ids = panelIdsFor(this.#ownedPanels);
-    const target = this.#targetCollapsedIds(ids);
-    if (!ids || target.length === 0 || !this.#validLiveSizes(this.sizes, collapsedPanelIndexes(ids, target)))
-      return false;
-    ids.forEach((panelId, index) => {
-      if (!target.includes(panelId) || this.#appliedCollapsed.includes(panelId)) return;
-      const share = Array.isArray(previous) ? (previous as readonly unknown[])[index] : undefined;
-      if (typeof share === 'number' && share > 0) this.#expandedSizes.set(panelId, share);
-    });
-    this.#appliedCollapsed = target;
-    return true;
-  }
-
-  #initializeSizes(): void {
-    // A valid explicit binding takes precedence over storage. See `storageKey`.
-    if (this.#validInitialSizes(this.sizes)) return;
-    // An explicit binding can already include the requested folds.
-    const panelIds = panelIdsFor(this.#ownedPanels);
-    const target = this.#targetCollapsedIds(panelIds);
-    if (
-      panelIds &&
-      target.length > 0 &&
-      this.#validInitialSizes(this.sizes, collapsedPanelIndexes(panelIds, target))
-    ) {
-      this.#appliedCollapsed = target;
-      return;
-    }
-    if (this.#loadPersisted()) return;
-    const resolved = this.#resolveDefaultSizes();
-    if (resolved) {
-      this.sizes = resolved;
-      return;
-    }
-    this.sizes = [];
-    this.#ensureSizes();
-  }
-
-  #loadPersisted(): boolean {
-    const loaded = loadPersistedPanelLayout(
-      this,
-      this.#storageFullKey,
-      panelIdsFor(this.#ownedPanels),
-      (sizes, collapsed) => this.#validInitialSizes(sizes, collapsed),
-    );
-    if (!loaded) return false;
-    this.sizes = loaded.sizes;
-    this.#appliedCollapsed = loaded.collapsed;
-    for (const panelId of loaded.collapsed) {
-      const expandedSize = loaded.expandedSizes.get(panelId);
-      if (expandedSize !== undefined) this.#expandedSizes.set(panelId, expandedSize);
-    }
-    if (loaded.collapsed.length > 0 && !this.#collapsedPanelsAssigned) {
-      this.collapsedPanels = loaded.collapsed;
-    }
-    return true;
-  }
-
-  private persist(): void {
-    const panelIds = panelIdsFor(this.#ownedPanels);
-    if (!panelIds || panelIds.length !== this.sizes.length) return;
-    const layout = persistedPanelLayout(panelIds, this.sizes, this.#appliedCollapsed, this.#expandedSizes);
-    writePersistedState(this.#storageFullKey, layout, this);
-  }
-
-  #ensureSizes(): void {
-    if (this.panelCount === this.sizes.length) return;
-    this.sizes = rebalancePanelSizes(this.sizes, this.panelCount);
-  }
-
-  #observeOwnedPanels(): void {
-    this.#panelOwnershipObserver.clear();
-    for (const panel of this.#ownedPanels) {
-      this.#panelOwnershipObserver.observe(panel, {
-        attributes: true,
-        attributeFilter: ['style', 'hidden', ...OWNED_PANEL_ATTRIBUTES],
-      });
-    }
-  }
-
-  #samePanelSequence(next: readonly HTMLElement[]): boolean {
-    return (
-      next.length === this.#ownedPanels.length &&
-      next.every((panel, index) => panel === this.#ownedPanels[index])
-    );
-  }
-
-  #syncPanelMembership(reconcileSizes = true): void {
-    const next = [...this.children].filter(child => child !== this.#floatingDrawer.helperMount) as HTMLElement[];
-    // A panel another split claimed and gave back within one turn is listed but no longer owned.
-    if (this.#samePanelSequence(next) && next.every((panel) => this.#panelOwnership.has(panel))) return;
-
-    const previousPanels = this.#ownedPanels;
-    const identitySizes = reconcileSizes
-      ? this.#reconcileSizesByPanelId(previousPanels, next)
-      : null;
-    const previousEffective = this.collapseState;
-    const nextSet = new Set(next);
-    for (const panel of this.#ownedPanels) {
-      if (nextSet.has(panel)) continue;
-      this.#releaseOwnedPanel(panel);
-    }
-    for (const panel of next) {
-      if (!this.#panelOwnership.has(panel)) {
-        // The split a moved panel came from may not have seen it leave yet.
-        claimPanel(panel, this, () => this.#releaseOwnedPanel(panel));
-        this.#panelOwnership.set(panel, snapshotPanelOwnership(panel));
-      }
-    }
-
-    const countChanged = next.length !== this.panelCount;
-    this.#ownedPanels = next;
-    this.panelCount = next.length;
-    if (this.#collapsingIndex !== -1 && !this.#forced) {
-      this._collapseState = this.#collapseBreakpoints.classify(
-        this.#pinMeasurementWidth()
-      );
-    }
-    this.#applyEffectiveCollapseTransition(
-      previousEffective,
-      this.collapseState,
-      this.hasUpdated
-    );
-    if (identitySizes) {
-      this.#sizesReconciledForMembership = true;
-      this.sizes = identitySizes;
-    } else if (countChanged && reconcileSizes) {
-      this.#sizesReconciledForMembership = true;
-      this.#ensureSizes();
-    }
-    this.#observeOwnedPanels();
-    if (this.hasUpdated) this.requestUpdate();
-  }
-
-  #releaseOwnedPanel(panel: HTMLElement): void {
-    const snapshot = this.#panelOwnership.get(panel);
-    if (!snapshot) return;
-    restorePanelOwnership(panel, snapshot);
-    this.#panelOwnership.delete(panel);
-    releasePanelClaim(panel, this);
-  }
-
-  #releaseOwnedPanels(): void {
-    this.#panelOwnershipObserver.clear();
-    for (const panel of this.#ownedPanels) this.#releaseOwnedPanel(panel);
-    this.#ownedPanels = [];
-  }
-
   #onSlotChange = (): void => {
-    this.updateBrowserDerivedState(() => this.#syncPanelMembership());
+    this.updateBrowserDerivedState(() => this.#membership.sync());
   };
-
-  /** Read the live resize-axis extent in pixels on each call. */
-  private getContainerSize(): number {
-    if (!this.baseEl) return 0;
-    return this.effectiveOrientation === 'vertical'
-      ? this.baseEl.clientHeight
-      : this.baseEl.clientWidth;
-  }
-
-  /**
-   * Flex order already places panel 0 at logical start, on the right in RTL. Mirror drag and
-   * keyboard deltas only. Return `-1` if collapse is off or fewer than two panels exist.
-   */
-  get #collapsingIndex(): number {
-    if (this.collapse === 'none' || this.panelCount < 2) return -1;
-    return this.collapse === 'start' ? 0 : this.panelCount - 1;
-  }
-
-  get #collapseActive(): boolean {
-    return this.#collapsingIndex !== -1 && this.collapseState !== 'wide';
-  }
-
-  /** The divider adjacent to a rail or drawer has no resizable pair. */
-  #isDividerDisabled(
-    index: number,
-    pair?: [number, number] | null
-  ): boolean {
-    if (this.disabled) return true;
-    if (this.#collapseActive) {
-      const adjacent = this.#collapsingIndex === 0 ? 0 : this.panelCount - 2;
-      if (index === adjacent) return true;
-    }
-    return (pair === undefined ? this.#dividerPair(index) : pair) === null;
-  }
-
-  /**
-   * Reclassify on resize or `'auto'` release. Viewport basis reads both media queries instead of
-   * the width. Initial classification is silent.
-   */
-  #updateCollapseState(width: number, shouldEmit = true): void {
-    if (this.collapse === 'none') return;
-    const classified = this.#collapseBreakpoints.classify(width);
-    if (this.#forced) {
-      // A pin survives measurements in its original band.
-      if (!this.releasePinOnBreakpoint || classified === this.#pinnedBand) return;
-      this.#releaseCollapsePin();
-    }
-    this.#setRequestedCollapseState(classified, shouldEmit);
-  }
-
-  /**
-   * Share a base observer for collapse and orientation. Read in its callback to avoid reactive
-   * writes and redundant updates in `firstUpdated()` or `updated()`.
-   */
-  #armCollapseObserver(): void {
-    const observedElement = this.baseEl;
-    if (!this.isConnected || !observedElement) return;
-    const ownerDocument = this.ownerDocument;
-    if (
-      this.#collapseResizeObserver.active &&
-      this.#collapseObservedElement === observedElement &&
-      this.#collapseObserverOwnerDocument === ownerDocument
-    ) {
-      return;
-    }
-
-    this.#resetCollapseObserver();
-    this.#collapseObservedElement = observedElement;
-    this.#collapseObserverOwnerDocument = ownerDocument;
-    this.#collapseResizeObserver.observe(observedElement);
-  }
-
-  #onCollapseResize(entries: readonly ResizeObserverEntry[]): void {
-    const observedElement = this.#collapseObservedElement;
-    if (!observedElement || this.baseEl !== observedElement) return;
-    const box = entries[0]?.contentBoxSize?.[0];
-    const width = box
-      ? box.inlineSize
-      : observedElement.getBoundingClientRect().width;
-    this.#measuredInlineSize = width;
-    this.#updateCollapseState(width);
-    this.#updateEffectiveOrientation(width, true);
-  }
-
-  #resetCollapseObserver(): void {
-    this.#collapseResizeObserver.clear();
-    this.#collapseObservedElement = undefined;
-    this.#collapseObserverOwnerDocument = undefined;
-  }
-
-  /**
-   * Toggle observation on live property changes. `willUpdate()` resets disabled collapse before
-   * stale styles can paint.
-   */
-  #syncCollapseObserver(): void {
-    if (!this.#responsiveObservationEnabled) {
-      this.#resetCollapseObserver();
-      return;
-    }
-    this.#armCollapseObserver();
-  }
-
-  /** Invalid `min` values would corrupt every panel bound and persisted-size check. */
-  get #safeMin(): number {
-    return finiteRange(this.min, 10, 0);
-  }
-
-  /** Reduce an infeasible shared minimum proportionally. */
-  #normalizedDefaultMin(): number {
-    if (this.panelCount <= 0) return 0;
-    const requested = this.#safeMin;
-    // Reserve one keyboard step so an equal layout stays resizable.
-    const available = Math.max(0, 100 - KEYBOARD_STEP);
-    return Math.min(requested, available / this.panelCount);
-  }
-
-  private resolveConstraintBounds(
-    containerSize: number,
-    collapsed: ReadonlySet<number> = this.#collapsedIndexes()
-  ): ConstraintResolution {
-    return resolveMultiSplitConstraintBounds(
-      this.panelCount,
-      this.panelConstraints,
-      this.#safeMin,
-      this.#normalizedDefaultMin(),
-      containerSize,
-      collapsed,
-    );
-  }
-
-  #clampPair(
-    sizes: readonly number[],
-    i: number,
-    j: number,
-    delta: number,
-    containerSize = 0
-  ): number[] {
-    return clampMultiSplitPair(
-      sizes,
-      this.resolveConstraintBounds(containerSize).bounds,
-      i,
-      j,
-      delta,
-    );
-  }
-
-  /**
-   * Only user interactions propose changes. A veto precedes persistence and the non-cancelable
-   * `lr-resize` notification.
-   */
-  #requestResize(next: number[], commit: boolean, index: number): boolean {
-    if (
-      next.length === this.sizes.length &&
-      next.every((size, index) => Math.abs(size - this.sizes[index]!) <= 1e-9)
-    ) {
-      return false;
-    }
-    const before = this.sizes;
-    const constraints = this.panelConstraints;
-    const minimum = this.min;
-    const collapsed = this.collapsedPanels;
-    const containerSize = this.getContainerSize();
-    const orientation = this.orientation;
-    const axis = this.effectiveOrientation;
-    const direction = this.effectiveDirection;
-    const request = this.emit(
-      'lr-resize-request',
-      { sizes: [...next] },
-      { cancelable: true }
-    );
-    if (
-      request.defaultPrevented ||
-      !this.isConnected ||
-      this.sizes !== before ||
-      this.panelConstraints !== constraints || this.min !== minimum ||
-      this.collapsedPanels !== collapsed || this.#isDividerDisabled(index) ||
-      this.getContainerSize() !== containerSize ||
-      !this.#samePanelSequence([...this.children].filter(child => child !== this.#floatingDrawer.helperMount) as HTMLElement[]) ||
-      this.panelCount !== next.length ||
-      this.orientation !== orientation || this.effectiveOrientation !== axis || this.effectiveDirection !== direction
-    ) return false;
-    this.sizes = next;
-    this.emit('lr-resize', { sizes: [...this.sizes] });
-    if (commit) this.#settle();
-    return true;
-  }
-
-  #settle(): void {
-    this.persist();
-    this.emit('lr-resize-change', { sizes: [...this.sizes] });
-  }
-
-  #applyDelta(index: number, delta: number): void {
-    const pair = this.#dividerPair(index)!;
-    const next = this.#clampPair(
-      this.sizes,
-      pair[0],
-      pair[1],
-      delta,
-      this.getContainerSize()
-    );
-    this.#requestResize(next, true, index);
-  }
-
-  #endDragGestures(): void {
-    this.#resize.endAll();
-  }
-
-  #dividerName(
-    index: number,
-    pair: [number, number] | null = this.#dividerPair(index),
-    formatter: Intl.NumberFormat = getNumberFormat(this.effectiveLocale)
-  ): string {
-    let label: unknown;
-    try {
-      label = this.dividerLabel?.(index, this.panelCount);
-    } catch {
-      // A throwing callback falls back to the localized default below.
-    }
-    if (typeof label === 'string' && label.trim()) return label;
-    // Beside a folded panel the divider resizes the nearest open panels, so it names those.
-    const [leading, trailing] = pair ?? [index, index + 1];
-    return this.localize('resizeDivider', undefined, {
-      a: formatter.format(leading + 1),
-      b: formatter.format(trailing + 1),
-    });
-  }
-
-  #dividerValueRange(
-    index: number,
-    bounds: ConstraintResolution['bounds'] = this.resolveConstraintBounds(
-      this.getContainerSize()
-    ).bounds,
-    pair: [number, number] | null = this.#dividerPair(index)
-  ): { min: number; max: number } {
-    return computeDividerValueRange(this.sizes, bounds, index, pair);
-  }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.#repairCollapseStateAttribute();
-    if (changed.has('disabled') && this.disabled) this.#endDragGestures();
+    this.collapseCtrl.repairCollapseStateAttribute();
+    if (changed.has('disabled') && this.disabled) this.#resize.endAll();
     if (
       changed.has('collapse') ||
       changed.has('orientationBreakpoint') ||
       changed.has('orientationBreakpointBasis')
     ) {
-      this.#syncCollapseObserver();
+      this.collapseCtrl.syncObserver();
     }
     // Gate the CSS marker on `active`. Viewport queries have no resolved container width.
-    if (this.orientationBreakpoints.active) {
-      this.setAttribute(
-        'data-effective-orientation',
-        this.#effectiveOrientation
-      );
+    if (this.collapseCtrl.orientationBreakpoints.active) {
+      this.setAttribute('data-effective-orientation', this.effectiveOrientation);
     } else {
       this.removeAttribute('data-effective-orientation');
     }
-    if (changed.has('panelConstraints') || changed.has('min')) this.#constraintConfigVersion += 1;
-    const constraintResolution = this.resolveConstraintBounds(
-      this.getContainerSize()
-    );
-    const issue = constraintResolution.issue;
-    const issueKey = issue
-      ? `${issue.reason}:${issue.panelCount}:${this.#constraintConfigVersion}`
-      : '';
-    if (issueKey !== this.#constraintIssueKey) {
-      this.#constraintIssueKey = issueKey;
-      if (issue) this.emit('lr-multi-split-constraints-invalid', issue);
-    }
-    const collapsingIndex = this.#collapseActive ? this.#collapsingIndex : -1;
+    const constraintResolution = this.#sizing.reportConstraintIssues(changed);
+    const collapsingIndex = this.collapseCtrl.collapseActive
+      ? this.collapseCtrl.collapsingIndex
+      : -1;
     const observePixels = collapsingIndex === -1 && hasPixelConstraint(this.panelConstraints);
     const observeMinPx = hasMinPxConstraint(this.panelConstraints);
     this.#gutterObserver.sync(observePixels, observeMinPx);
@@ -1818,47 +912,43 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
   }
 
   #decorateOwnedPanels(
-    constraintResolution: ConstraintResolution = this.resolveConstraintBounds(
-      this.getContainerSize()
-    )
+    constraintResolution: ConstraintResolution = this.#sizing.resolveConstraintBounds(
+      this.getContainerSize(),
+    ),
   ): void {
     decorateOwnedPanels({
       host: this,
-      panels: this.#ownedPanels,
-      ownership: this.#panelOwnership,
+      panels: this.#membership.ownedPanels,
+      ownership: this.#membership.ownership,
       sizes: this.sizes,
       panelCount: this.panelCount,
       panelConstraints: this.panelConstraints,
       constraintResolution,
-      collapsingIndex: this.#collapseActive ? this.#collapsingIndex : -1,
+      collapsingIndex: this.collapseCtrl.collapseActive ? this.collapseCtrl.collapsingIndex : -1,
       collapseState: this.collapseState,
       open: this.open,
       railWidth: this.railWidth,
-      collapsed: this.#collapsedIndexes(),
-      expandedSizes: this.#expandedSizes,
+      collapsed: this.#sizing.collapsedIndexes(),
+      expandedSizes: this.#sizing.expandedSizes,
     });
   }
 
   override render(): TemplateResult {
     const dividers: TemplateResult[] = [];
-    const bounds = this.#renderConstraintBounds;
-    const collapsed = this.#collapsedIndexes();
+    const bounds = this.#sizing.renderConstraintBounds;
+    const collapsed = this.#sizing.collapsedIndexes();
     const formatter = getNumberFormat(this.effectiveLocale);
     for (let i = 0; i < this.panelCount - 1; i++) {
-      const pair = this.#dividerPair(i, collapsed);
+      const pair = this.#sizing.dividerPair(i, collapsed);
       // Both panels bound the range. Keep max >= min even for inconsistent initial sizes.
-      const { min: valueMin, max: valueMax } = this.#dividerValueRange(
-        i,
-        bounds,
-        pair
-      );
-      const disabled = this.#isDividerDisabled(i, pair);
+      const { min: valueMin, max: valueMax } = this.#sizing.dividerValueRange(i, bounds, pair);
+      const disabled = this.#sizing.isDividerDisabled(i, pair);
       const leading = pair?.[0] ?? i;
       const value = Math.round(this.sizes[leading] ?? 0);
       dividers.push(html`<div
         part="divider"
         role="separator"
-        aria-label=${this.#dividerName(i, pair, formatter)}
+        aria-label=${this.#sizing.dividerName(i, pair, formatter)}
         aria-orientation=${this.effectiveOrientation === 'vertical'
           ? 'horizontal'
           : 'vertical'}

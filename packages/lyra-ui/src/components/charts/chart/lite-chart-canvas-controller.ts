@@ -1,0 +1,268 @@
+import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
+import { finiteRange } from '../../../internal/numbers.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
+import type { CanvasHitResult, LiteChartCanvasFast, LiteChartCanvasGeometry } from './lite-chart-canvas-fast.js';
+import { canDirectStreamLiteCanvas, isLiteChartCanvasEligible } from './lite-chart-eligibility.js';
+import type { LiteChartHost } from './lite-chart-host.js';
+import { loadLiteChartStreamBuffer, type LiteChartInputs } from './lite-chart-inputs.js';
+import type { LiteChartModel } from './lite-chart-model.js';
+import { pointerSvgPosition } from './lite-chart-plot.js';
+import type { LiteChartTable } from './lite-chart-table.js';
+import type { LiteChartZoom } from './lite-chart-zoom.js';
+
+const BAR_GROUP_GAP = 0.2;
+
+// The ring buffer comes along: a canvas chart paints an appended point straight from it.
+const loadCanvasFast = /* @__PURE__ */ mapFeatureLoader(async () => {
+  const [canvas] = await Promise.all([import('./lite-chart-canvas-fast.js'), loadLiteChartStreamBuffer()]);
+  return canvas;
+});
+
+/** `requestUpdate()` arguments for a streamed point. Without the new value Lit reads `datasets`, which copies every point. */
+export const LITE_CHART_STREAM_UPDATE = ['datasets', undefined, undefined, true, true] as const;
+
+export interface LiteChartCanvasControllerHooks {
+  readonly svgEl: () => SVGSVGElement | undefined;
+  readonly canvasEl: () => HTMLCanvasElement | undefined;
+  readonly crosshairEl: () => HTMLElement | undefined;
+  readonly zoom: () => LiteChartZoom | undefined;
+  readonly preparedInvalid: () => boolean;
+  readonly dataTableVisible: () => boolean;
+  readonly effectiveMaxBarWidth: () => number | undefined;
+  readonly effectiveMinBarHeight: () => number | undefined;
+  readonly resolvedDirection: () => 'ltr' | 'rtl';
+  readonly effectiveLocale: () => string;
+  readonly localize: (key: string, fallback?: string, values?: Record<string, string | number>) => string;
+  readonly emitPoint: (datasetIndex: number, index: number) => void;
+  readonly announce: (text: string) => void;
+  readonly requestStreamUpdate: () => void;
+}
+
+/**
+ * Coordinates the lazy Canvas 2D fast-path renderer, direct canvas stream repaints, hover/click
+ * hit-testing, and keyboard cursor navigation for dense `<lr-lite-chart>` plots.
+ */
+export type LiteChartCanvasHost = LiteChartHost & {
+  readonly loading: boolean;
+  readonly withLegend: boolean;
+  readonly barGapRatio?: number;
+};
+
+export class LiteChartCanvasController {
+  #canvasFast?: LiteChartCanvasFast;
+  #geometry?: LiteChartCanvasGeometry;
+  #pendingPaint?: Promise<void>;
+  #lastHit?: CanvasHitResult;
+  #cursorIndex = 0;
+  readonly #streamFrame: OwnedFrame;
+  #cancelStreamSettle?: () => void;
+
+  constructor(
+    private readonly host: LiteChartCanvasHost,
+    private readonly model: LiteChartModel,
+    private readonly inputs: LiteChartInputs,
+    private readonly table: LiteChartTable,
+    private readonly hooks: LiteChartCanvasControllerHooks,
+  ) {
+    this.#streamFrame = new OwnedFrame(host as never);
+  }
+
+  get geometry(): LiteChartCanvasGeometry | undefined {
+    return this.#geometry;
+  }
+
+  set geometry(value: LiteChartCanvasGeometry | undefined) {
+    this.#geometry = value;
+  }
+
+  get pendingPaint(): Promise<void> | undefined {
+    return this.#pendingPaint;
+  }
+
+  get streamPending(): boolean {
+    return this.#streamFrame.pending;
+  }
+
+  isEligible(): boolean {
+    return isLiteChartCanvasEligible(
+      this.host,
+      this.model,
+      this.hooks.preparedInvalid(),
+      this.inputs.hasTypedArrayData,
+    );
+  }
+
+  preloadIfEligible(): void {
+    if (this.isEligible()) void loadCanvasFast().catch(() => {});
+  }
+
+  canDirectStream(): boolean {
+    return canDirectStreamLiteCanvas(
+      this.host,
+      this.model,
+      this.#geometry,
+      this.hooks.canvasEl(),
+      this.hooks.preparedInvalid(),
+      this.hooks.dataTableVisible(),
+    );
+  }
+
+  scheduleDirectStream(): void {
+    if (!this.#streamFrame.pending) this.#streamFrame.schedule(() => this.flushStream());
+    this.scheduleStreamSettle();
+  }
+
+  cancelStreamRepaint(): void {
+    this.#streamFrame.cancel();
+    this.#cancelStreamSettle?.();
+    this.#cancelStreamSettle = undefined;
+  }
+
+  private scheduleStreamSettle(): void {
+    this.#cancelStreamSettle?.();
+    this.#cancelStreamSettle = undefined;
+    const view = this.host.ownerDocument?.defaultView;
+    if (!this.host.isConnected || !view) return;
+    const settle = (): void => {
+      this.#cancelStreamSettle = undefined;
+      if (!this.host.isConnected || !this.inputs.streamBuffer) return;
+      this.table.rows = undefined;
+      this.table.listMemo = undefined;
+      this.table.sampledListMemo = undefined;
+      this.hooks.requestStreamUpdate();
+    };
+    const handle = view.setTimeout(settle, 250);
+    this.#cancelStreamSettle = () => view.clearTimeout(handle);
+  }
+
+  flushStream(): void {
+    this.#streamFrame.cancel();
+    const buffer = this.inputs.streamBuffer;
+    const geom = this.#geometry;
+    const canvas = this.hooks.canvasEl();
+    if (!buffer || !geom || !canvas || !this.host.isConnected) return;
+    const next = buffer.canvasGeometry(
+      geom,
+      this.model.seriesVisibility().indexes,
+      this.host.withoutZeroBaseline,
+    );
+    this.#geometry = next.geometry;
+    if (this.#canvasFast) {
+      this.#canvasFast.paintStream(canvas, this.#geometry, buffer, this.model, this.host, this.paintOptions());
+    } else {
+      this.syncPaint();
+    }
+    if (next.domainChanged) this.hooks.requestStreamUpdate();
+  }
+
+  paintOptions() {
+    return {
+      groupGap: finiteRange(this.host.barGapRatio ?? BAR_GROUP_GAP, BAR_GROUP_GAP, 0, 1),
+      maxBarWidth: this.hooks.effectiveMaxBarWidth(),
+      minBarHeight: this.hooks.effectiveMinBarHeight(),
+      pointRadius: 4,
+    };
+  }
+
+  paint(): void {
+    const geom = this.#geometry;
+    const canvas = this.hooks.canvasEl();
+    if (!geom || !canvas || !this.#canvasFast) return;
+    this.#canvasFast.paint(canvas, geom, this.model, this.host, this.paintOptions());
+  }
+
+  syncPaint(): void {
+    const canvas = this.hooks.canvasEl();
+    if (!this.#geometry || !canvas) {
+      this.#lastHit = undefined;
+      this.#canvasFast?.hideCrosshair(this.hooks.crosshairEl());
+      return;
+    }
+    if (this.#canvasFast) {
+      this.paint();
+      return;
+    }
+    if (loadCanvasFast.loaded) {
+      this.#canvasFast = new loadCanvasFast.loaded.LiteChartCanvasFast(this.host);
+      this.paint();
+      return;
+    }
+    const pending = loadCanvasFast().then(({ LiteChartCanvasFast: Ctor }) => {
+      if (!this.host.isConnected || !this.#geometry || !this.hooks.canvasEl()) return;
+      this.#canvasFast ??= new Ctor(this.host);
+      this.paint();
+    }, () => {});
+    const settled = pending.finally(() => {
+      if (this.#pendingPaint === settled) this.#pendingPaint = undefined;
+    });
+    this.#pendingPaint = settled;
+  }
+
+  hasThemeChanged(): boolean {
+    return this.#canvasFast?.hasThemeChanged() ?? false;
+  }
+
+  clearThemeCache(): void {
+    this.#canvasFast?.clearThemeCache();
+  }
+
+  hideCrosshair(): void {
+    this.#canvasFast?.hideCrosshair(this.hooks.crosshairEl());
+  }
+
+  dispose(): void {
+    this.#lastHit = undefined;
+    this.#geometry = undefined;
+    this.#canvasFast?.dispose();
+    this.#canvasFast = undefined;
+  }
+
+  onPointerMove(event: PointerEvent): void {
+    if (this.#streamFrame.pending) this.flushStream();
+    const geom = this.#geometry;
+    if (!geom || !this.#canvasFast) return;
+    const zoom = this.hooks.zoom();
+    if (this.host.zoomable && this.model.zoomSupported) zoom?.onPointerMove(event);
+    if (zoom?.drag) return;
+    const pos = pointerSvgPosition(this.hooks.svgEl(), event);
+    if (!pos) return;
+    this.#lastHit = this.#canvasFast.hoverAt(pos.x, pos.y, geom, this.model, this.hooks.crosshairEl());
+  }
+
+  onPointerLeave(): void {
+    this.#lastHit = undefined;
+    this.#canvasFast?.hideCrosshair(this.hooks.crosshairEl());
+  }
+
+  onClick(event: MouseEvent): void {
+    if (this.#streamFrame.pending) this.flushStream();
+    const geom = this.#geometry;
+    if (!geom || !this.#canvasFast) return;
+    const pos = pointerSvgPosition(this.hooks.svgEl(), event);
+    const hit = pos
+      ? this.#canvasFast.hoverAt(pos.x, pos.y, geom, this.model, this.hooks.crosshairEl())
+      : this.#lastHit;
+    if (!hit) return;
+    this.#lastHit = hit;
+    this.hooks.emitPoint(hit.datasetIndex, hit.index);
+  }
+
+  onKeyDown(event: KeyboardEvent): void {
+    if (this.#streamFrame.pending) this.flushStream();
+    const geom = this.#geometry;
+    if (!geom || !this.#canvasFast) return;
+    const next = this.#canvasFast.handleKeyDown(event, geom, this.model, this.hooks.crosshairEl(), {
+      cursorIndex: this.#cursorIndex,
+      lastHit: this.#lastHit,
+      effectiveDirection: this.hooks.resolvedDirection(),
+      locale: this.hooks.effectiveLocale(),
+      emitPoint: this.hooks.emitPoint,
+      announce: this.hooks.announce,
+      localize: this.hooks.localize,
+    });
+    if (next) {
+      this.#cursorIndex = next.cursorIndex;
+      this.#lastHit = next.lastHit;
+    }
+  }
+}

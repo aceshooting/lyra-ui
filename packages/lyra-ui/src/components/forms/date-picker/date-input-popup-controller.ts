@@ -1,0 +1,266 @@
+import type { PropertyValues } from 'lit';
+import {
+  deferredPlaceReady as place,
+  syncTopLayerRelease,
+  topLayerPlacement,
+  waitForDeferredPlacement,
+  type DeferredOperationHandle,
+} from '../../../internal/anchored-overlay-runtime.js';
+import {
+  activateNonmodalOverlay,
+  composedContains,
+  deepActiveElement,
+  type OverlayHandle,
+} from '../../../internal/nonmodal-overlay-manager.js';
+import { finiteNumber } from '../../../internal/numbers.js';
+import { PopupController, emitPopupEvent, outsidePressHandler } from '../../../internal/popup-controller.js';
+import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
+import { rtlAwarePlacement } from '../../../internal/rtl.js';
+import { normalizeDateInputPlacement, type LyraDateInputPlacement } from './date-input-format.js';
+
+export interface DateInputPopupElement extends HTMLElement {
+  readonly hasUpdated: boolean;
+  readonly renderRoot: HTMLElement | DocumentFragment;
+  readonly readonly: boolean;
+  readonly placement: LyraDateInputPlacement;
+  readonly distance: number;
+  readonly topLayer: boolean;
+  requestUpdate(name?: PropertyKey, oldValue?: unknown): void;
+}
+
+export interface DateInputPopupHooks {
+  isDisabled(): boolean;
+  getOpen(): boolean;
+  setOpen(next: boolean): void;
+  setPopupHidden(hidden: boolean): void;
+  setPopupPositioned(positioned: boolean): void;
+  hide(): Promise<void>;
+  emitShowHide(name: 'lr-show' | 'lr-hide', cancelable: boolean): CustomEvent<null>;
+}
+
+/**
+ * Coordinates the calendar popup's open/close veto lifecycle, Floating UI placement, top-layer
+ * promotion, nonmodal overlay registration, and cross-document disconnect/adopt teardown.
+ */
+export class DateInputPopupManager {
+  cleanupFn?: DeferredOperationHandle;
+  overlayHandle?: OverlayHandle;
+  private placedTopLayer?: boolean;
+  private notifyPopupSettlement = false;
+  private requestingOpen = false;
+  private transitionCompletion?: { opening: boolean; promise: Promise<void> };
+  private forcingClose = false;
+  private restorePopupFocusOnClose = false;
+  readonly popupController: PopupController;
+
+  constructor(
+    private readonly host: DateInputPopupElement,
+    private readonly hooks: DateInputPopupHooks,
+  ) {
+    this.popupController = new PopupController({
+      host: host as never,
+      popup: () => host.renderRoot.querySelector('[part="popup"]'),
+      emit: (name, cancelable) =>
+        this.notifyPopupSettlement && emitPopupEvent(host as never, name, cancelable),
+      // A press in a higher overlay must leave this popup open.
+      onPointer: outsidePressHandler(host, {
+        overlay: () => this.overlayHandle,
+        dismiss: () => { void this.changeOpen(false, true, false); },
+      }),
+    });
+  }
+
+  changeOpen(next: boolean, notify: boolean, restoreFocus = false): Promise<void> {
+    const old = this.hooks.getOpen();
+    const opening = next && !this.host.readonly && !this.hooks.isDisabled();
+    if (
+      notify &&
+      this.transitionCompletion?.opening === opening &&
+      (opening === old || this.requestingOpen)
+    ) {
+      return this.transitionCompletion.promise;
+    }
+    if (opening === old || (notify && this.requestingOpen)) {
+      if (next !== old) this.host.toggleAttribute('open', old);
+      return Promise.resolve();
+    }
+    const live = this.host.hasUpdated && this.host.isConnected;
+    const previous = this.transitionCompletion;
+    let finish!: (transition?: Promise<void>) => void;
+    const settled = new Promise<void>((resolve) => { finish = resolve; });
+    this.transitionCompletion = { opening, promise: settled };
+    if (live && notify) {
+      this.requestingOpen = true;
+      try {
+        const request = opening
+          ? this.hooks.emitShowHide('lr-show', true)
+          : this.hooks.emitShowHide('lr-hide', !this.forcingClose);
+        const blocked = this.host.readonly || this.hooks.isDisabled();
+        if (
+          !this.host.isConnected ||
+          this.hooks.getOpen() !== old ||
+          (opening ? blocked || request.defaultPrevented : !blocked && request.defaultPrevented)
+        ) {
+          this.host.toggleAttribute('open', this.hooks.getOpen());
+          if (this.transitionCompletion?.promise === settled) this.transitionCompletion = previous;
+          finish();
+          return settled;
+        }
+      } finally {
+        this.requestingOpen = false;
+      }
+    }
+    // Only an accepted reversal supersedes the earlier direction's waiters.
+    finish(live ? this.popupController.wait(opening) : undefined);
+    this.notifyPopupSettlement = notify;
+    this.restorePopupFocusOnClose ||= restoreFocus;
+    this.hooks.setOpen(opening);
+    this.host.requestUpdate('open', old);
+    if (live) void this.settleTransition(opening ? 'lr-after-show' : 'lr-after-hide');
+    return settled;
+  }
+
+  /** Closes with a non-cancelable `lr-hide`: a disabled or readonly field cannot stay open. */
+  forceClose(): void {
+    this.forcingClose = true;
+    try {
+      void this.hooks.hide();
+    } finally {
+      this.forcingClose = false;
+    }
+  }
+
+  willUpdate(changed: PropertyValues): void {
+    if (changed.has('open')) {
+      if (this.hooks.getOpen() && this.host.isConnected) {
+        this.popupController.bindPointer();
+      } else {
+        this.popupController.unbindPointer();
+      }
+      this.hooks.setPopupPositioned(false);
+    }
+    if (this.hooks.getOpen()) this.hooks.setPopupHidden(false);
+  }
+
+  updated(changed: PropertyValues): void {
+    const open = this.hooks.getOpen();
+    if (
+      changed.has('open') ||
+      (open && (changed.has('placement') || changed.has('distance') || changed.has('topLayer')))
+    ) {
+      this.cleanupFn?.();
+      this.cleanupFn = undefined;
+      if (open && this.host.isConnected) {
+        this.positionPopup();
+      }
+    }
+    if (changed.has('open')) {
+      if (open && this.host.isConnected) {
+        const popup = this.host.renderRoot.querySelector('[part="popup"]') as HTMLElement | null;
+        if (popup) this.activateOverlay();
+      } else if (!open) {
+        // Direct `open = false` bypasses hide(true). Check focus before deactivation and style
+        // recalculation hide the calendar and strand focus on the body. For outside presses, this
+        // microtask precedes the default focus action in Chromium, Firefox and WebKit, so the
+        // pressed target still wins after a brief return to the trigger.
+        const popup = this.host.renderRoot.querySelector('[part="popup"]') as HTMLElement | null;
+        const focusWasInsidePopup =
+          popup !== null &&
+          composedContains(popup, deepActiveElement(this.host.ownerDocument));
+        this.overlayHandle?.deactivate({
+          restoreFocus: this.restorePopupFocusOnClose || focusWasInsidePopup,
+        });
+        this.overlayHandle = undefined;
+        this.restorePopupFocusOnClose = false;
+      }
+    }
+  }
+
+  reconnectOpenPopup(): void {
+    if (!this.host.isConnected || !this.hooks.getOpen()) return;
+    this.popupController.bindPointer();
+    this.cleanupFn?.();
+    if (!this.positionPopup()) return;
+    this.activateOverlay();
+  }
+
+  /**
+   * Cancels transitions and captures DOM leases so the caller can release them after
+   * `super.disconnectedCallback()`, avoiding synchronous adoption reentrancy.
+   */
+  prepareDisconnect(): () => void {
+    this.hooks.setPopupHidden(true);
+    this.popupController.cancel();
+    const cleanup = this.cleanupFn;
+    this.cleanupFn = undefined;
+    const overlayHandle = this.overlayHandle;
+    this.overlayHandle = undefined;
+    this.popupController.unbindPointer();
+    this.restorePopupFocusOnClose = false;
+    return () => {
+      cleanup?.();
+      overlayHandle?.deactivate({ restoreFocus: false });
+    };
+  }
+
+  releaseForAdoption(): void {
+    this.popupController.cancel();
+    const cleanup = this.cleanupFn;
+    this.cleanupFn = undefined;
+    const overlayHandle = this.overlayHandle;
+    this.overlayHandle = undefined;
+    this.popupController.unbindPointer();
+    cleanup?.();
+    overlayHandle?.deactivate({ restoreFocus: false });
+  }
+
+  private positionPopup(): boolean {
+    const anchor = this.host.renderRoot.querySelector('[part="input-wrapper"]') as HTMLElement | null;
+    const popup = this.host.renderRoot.querySelector('[part="popup"]') as HTMLElement | null;
+    if (!anchor || !popup) return false;
+    this.placedTopLayer = syncTopLayerRelease(popup, this.placedTopLayer, this.host.topLayer);
+    this.cleanupFn = place(anchor, popup, {
+      placement: rtlAwarePlacement(normalizeDateInputPlacement(this.host.placement), this.host),
+      offset: finiteNumber(this.host.distance, 0),
+      ...topLayerPlacement(
+        this.host.topLayer,
+        resolveEffectivePositioningStrategy(this.host, undefined, 'fixed'),
+      ),
+    });
+    this.watchPopupPlacement(this.cleanupFn);
+    return true;
+  }
+
+  private activateOverlay(): void {
+    this.overlayHandle?.deactivate({ restoreFocus: false });
+    this.overlayHandle = activateNonmodalOverlay({
+      host: this.host,
+      panel: () => this.host.renderRoot.querySelector('[part="popup"]') as HTMLElement | null,
+      onEscape: () => { void this.changeOpen(false, true, true); },
+      onBackdrop: () => { void this.changeOpen(false, true, false); },
+    });
+  }
+
+  private watchPopupPlacement(operation: DeferredOperationHandle): void {
+    void operation.ready.then((positioned) => {
+      if (this.cleanupFn !== operation || !this.hooks.getOpen() || !this.host.isConnected) return;
+      this.hooks.setPopupPositioned(positioned);
+      if (!positioned) {
+        this.popupController.release('lr-after-show');
+        this.forceClose();
+        this.hooks.setPopupHidden(true);
+      }
+    });
+  }
+
+  private settleTransition(event: 'lr-after-show' | 'lr-after-hide'): Promise<void> {
+    return this.popupController.settle(event, {
+      waitForPosition: async (stale) => {
+        const positioned = await waitForDeferredPlacement(() => this.cleanupFn);
+        if (stale() || !this.hooks.getOpen()) return false;
+        return positioned;
+      },
+      conceal: () => { this.hooks.setPopupHidden(true); },
+    });
+  }
+}

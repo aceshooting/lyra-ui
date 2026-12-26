@@ -174,6 +174,100 @@ export function installDatePickerDelegation(
   });
 }
 
+/** Internal hook allowing `<lr-date-input>` to sync dynamic day slots synchronously before awaiting updateComplete. */
+export const SYNC_DAY_SLOTS = Symbol('lyra.datePicker.syncDaySlots');
+
+const DAY_SLOT_RE = /^day-\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Tracks direct light-DOM children declaring `slot="day-YYYY-MM-DD"` so `<lr-date-picker>` mounts
+ * named `<slot>` elements only for dates with slotted content instead of 42–84 empty slots.
+ */
+export class DatePickerDaySlotTracker {
+  readonly mountedDays = new Set<string>();
+  readonly slottedDays = new Set<string>();
+  private observer?: MutationObserver;
+  private observedChildren = new Set<Element>();
+
+  constructor(
+    private readonly host: HTMLElement,
+    private readonly onChange: () => void,
+  ) {}
+
+  sync(): boolean {
+    const next = new Set<string>();
+    const children = this.host.children;
+    if (children) {
+      for (let i = 0; i < children.length; i += 1) {
+        const slotName = children[i]!.getAttribute('slot') ?? '';
+        if (DAY_SLOT_RE.test(slotName)) next.add(slotName.slice(4));
+      }
+    }
+    let changed = next.size !== this.mountedDays.size;
+    if (!changed) {
+      for (const iso of next) {
+        if (!this.mountedDays.has(iso)) {
+          changed = true;
+          break;
+        }
+      }
+    }
+    if (!changed) return false;
+    this.mountedDays.clear();
+    for (const iso of next) this.mountedDays.add(iso);
+    for (const iso of [...this.slottedDays]) {
+      if (!this.mountedDays.has(iso)) this.slottedDays.delete(iso);
+    }
+    return true;
+  }
+
+  onSlotChange(event: Event): void {
+    const slot = event.target as HTMLSlotElement;
+    const iso = slot.name.slice('day-'.length);
+    const filled = slot.assignedNodes().length > 0;
+    if (filled === this.slottedDays.has(iso)) return;
+    if (filled) this.slottedDays.add(iso);
+    else this.slottedDays.delete(iso);
+    this.onChange();
+  }
+
+  connect(): void {
+    const Observer = this.host.ownerDocument.defaultView?.MutationObserver;
+    if (!Observer) return;
+    this.disconnect();
+    this.observer = new Observer(() => {
+      this.observeDirectChildren();
+      if (this.sync()) this.onChange();
+    });
+    this.observer.observe(this.host, { childList: true });
+    this.observeDirectChildren();
+  }
+
+  disconnect(): void {
+    this.observer?.disconnect();
+    this.observer = undefined;
+    this.observedChildren.clear();
+  }
+
+  private observeDirectChildren(): void {
+    const observer = this.observer;
+    if (!observer) return;
+    const children = this.host.children;
+    if (!children) return;
+    for (let i = 0; i < children.length; i += 1) {
+      const child = children[i]!;
+      if (this.observedChildren.has(child)) continue;
+      this.observedChildren.add(child);
+      observer.observe(child, { attributes: true, attributeFilter: ['slot'] });
+    }
+    if (this.observedChildren.size > children.length) {
+      for (const prev of [...this.observedChildren]) {
+        if (prev.parentNode !== this.host) this.observedChildren.delete(prev);
+      }
+    }
+  }
+}
+
 interface DatePickerDayTemplateHost {
   readonly withOutsideDays: boolean;
   readonly readonly: boolean;
@@ -182,6 +276,7 @@ interface DatePickerDayTemplateHost {
   readonly value: string;
   readonly rangePreview: Date | null;
   readonly focusedDateValue: Date | null;
+  readonly daySlotNames: ReadonlySet<string>;
   readonly slottedDays: ReadonlySet<string>;
   readonly dayContent?: (date: Date) => unknown;
   readonly isDisabled: (date: Date, min: Date | null, max: Date | null, today: Date) => boolean;
@@ -328,8 +423,22 @@ function renderDatePickerDay(
     // Keep the localized built-in digit projection when caller content fails.
   }
   const iso = formatISO(date);
-  customContent ||= host.slottedDays.has(iso);
+  const hasDaySlot = host.daySlotNames.has(iso);
+  customContent ||= hasDaySlot && host.slottedDays.has(iso);
   const fullDate = dayLabelFmt.format(date);
+
+  if (!hasDaySlot && !customContent) {
+    return html`<button
+      part=${parts.join(' ')}
+      role="gridcell"
+      data-date=${iso}
+      aria-current=${isToday && !outsideDuplicate ? 'date' : nothing}
+      aria-selected=${selected || inSpan ? 'true' : 'false'}
+      aria-label=${fullDate}
+      tabindex=${focused ? '0' : '-1'}
+      ?disabled=${disabled}
+    ><span part="day-label">${content}</span></button>`;
+  }
 
   return html`<button
     part=${parts.join(' ')}
@@ -340,13 +449,9 @@ function renderDatePickerDay(
     aria-label=${customContent ? nothing : fullDate}
     tabindex=${focused ? '0' : '-1'}
     ?disabled=${disabled}
-  >
-    <span part="day-label"
-      ><slot name=${`day-${iso}`}
-        >${content}</slot
-      ></span
-    >${customContent ? html` <span class="sr-only">${fullDate}</span>` : nothing}
-  </button>`;
+  ><span part="day-label">${hasDaySlot
+    ? html`<slot name=${`day-${iso}`}>${content}</slot>`
+    : content}</span>${customContent ? html` <span class="sr-only">${fullDate}</span>` : nothing}</button>`;
 }
 
 function renderDatePickerCaption(
@@ -479,22 +584,18 @@ export function renderDatePickerMonth(
       </slot>
     </div>
     <div class="calendar-scroll">
-      <div part="weekdays">
-        ${labels.map((label) => html`<span part="weekday">${label}</span>`)}
-      </div>
+      <div part="weekdays">${labels.map((label) => html`<span part="weekday">${label}</span>`)}</div>
       <div class="calendar-body">
         ${host.withWeekNumbers
-          ? html`<div part="weeknumbers" aria-hidden="true">
-              ${matrix.map((week) => {
-                const selectable = weekContext.week && !host.readonly && !host.disabled &&
-                  week.some((date) => !host.isDisabled(date, min, max, today));
-                return html`<span part="weeknumber"
-                    data-week-start=${formatISO(week[0]!)}
-                    ?data-selectable=${selectable}
-                    >${weekContext.numberFormat.format(isoWeekNumber(week[0]!.getFullYear(), week[0]!.getMonth() + 1, week[0]!.getDate()))}</span
-                  >`;
-              })}
-            </div>`
+          ? html`<div part="weeknumbers" aria-hidden="true">${matrix.map((week) => {
+              const selectable = weekContext.week && !host.readonly && !host.disabled &&
+                week.some((date) => !host.isDisabled(date, min, max, today));
+              return html`<span part="weeknumber"
+                  data-week-start=${formatISO(week[0]!)}
+                  ?data-selectable=${selectable}
+                  >${weekContext.numberFormat.format(isoWeekNumber(week[0]!.getFullYear(), week[0]!.getMonth() + 1, week[0]!.getDate()))}</span
+                >`;
+            })}</div>`
           : nothing}
         <div
           part="grid"
@@ -502,28 +603,24 @@ export function renderDatePickerMonth(
           aria-labelledby=${titleId}
           aria-readonly=${host.readonly ? 'true' : 'false'}
           @keydown=${host.onGridKey}
-        >
-          ${matrix.map((week) => {
-            const rowHasVisibleDay = week.some((d) => d.getMonth() === month);
-            return html`<div part="week" role="row">
-              ${week.map((d) =>
-                renderDatePickerDay(
-                  host,
-                  d,
-                  month,
-                  selection,
-                  min,
-                  max,
-                  today,
-                  rowHasVisibleDay,
-                  fallbackFocusDate,
-                  dayLabelFmt,
-                  weekContext,
-                ),
-              )}
-            </div>`;
-          })}
-        </div>
+        >${matrix.map((week) => {
+          const rowHasVisibleDay = week.some((d) => d.getMonth() === month);
+          return html`<div part="week" role="row">${week.map((d) =>
+            renderDatePickerDay(
+              host,
+              d,
+              month,
+              selection,
+              min,
+              max,
+              today,
+              rowHasVisibleDay,
+              fallbackFocusDate,
+              dayLabelFmt,
+              weekContext,
+            ),
+          )}</div>`;
+        })}</div>
       </div>
     </div>
   </div>`;

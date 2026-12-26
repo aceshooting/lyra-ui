@@ -1449,3 +1449,83 @@ describe("selection-view paging names and year ranges", () => {
     });
   }
 });
+
+describe("on-demand day slots and lazy overflow observers", () => {
+  it("mounts zero day slots and keeps the shadow tree lean when no day-YYYY-MM-DD children exist", async () => {
+    const el = (await fixture(
+      html`<lr-date-picker value="2026-07-15" locale="en-US"></lr-date-picker>`
+    )) as LyraDatePicker;
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    expect(root.querySelectorAll('slot[name^="day-"]').length).to.equal(0);
+    // Count shadow elements and all nodes (elements + text + Lit markers) to guard empty-mount DOM cost.
+    expect(root.querySelectorAll('*').length, "lean single-month shadow elements").to.be.below(130);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ALL);
+    let nodeCount = 0;
+    while (walker.nextNode()) nodeCount++;
+    expect(nodeCount, "lean single-month shadow tree").to.be.below(400);
+  });
+
+  it("mounts, moves, and removes day slots dynamically as light-DOM children change", async () => {
+    const el = (await fixture(
+      html`<lr-date-picker value="2026-07-15" locale="en-US"></lr-date-picker>`
+    )) as LyraDatePicker;
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    expect(root.querySelectorAll('slot[name^="day-"]').length).to.equal(0);
+
+    const badge = document.createElement("span");
+    badge.slot = "day-2026-07-20";
+    badge.textContent = "Holiday";
+    el.append(badge);
+    await waitUntil(() => root.querySelector('slot[name="day-2026-07-20"]') !== null);
+    expect(root.querySelectorAll('slot[name^="day-"]').length).to.equal(1);
+    const slot20 = root.querySelector<HTMLSlotElement>('slot[name="day-2026-07-20"]')!;
+    expect(slot20.assignedElements().length).to.equal(1);
+    expect(slot20.assignedElements()[0] === badge).to.be.true;
+
+    badge.slot = "day-2026-07-21";
+    await waitUntil(() => root.querySelector('slot[name="day-2026-07-21"]') !== null);
+    expect(root.querySelector('slot[name="day-2026-07-20"]') === null).to.be.true;
+    expect(root.querySelectorAll('slot[name^="day-"]').length).to.equal(1);
+    const slot21 = root.querySelector<HTMLSlotElement>('slot[name="day-2026-07-21"]')!;
+    expect(slot21.assignedElements().length).to.equal(1);
+    expect(slot21.assignedElements()[0] === badge).to.be.true;
+
+    badge.remove();
+    await waitUntil(() => root.querySelectorAll('slot[name^="day-"]').length === 0);
+    expect(root.querySelector('[data-date="2026-07-21"] [part="day-label"]')!.textContent).to.include("21");
+  });
+
+  it("attaches ResizeObserver only for rendered day-grid scroll containers", async () => {
+    const OriginalResizeObserver = window.ResizeObserver;
+    let created = 0;
+    class CountingResizeObserver extends OriginalResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        super(callback);
+        created++;
+      }
+    }
+    window.ResizeObserver = CountingResizeObserver;
+    try {
+      const monthOnly = (await fixture(
+        html`<lr-date-picker granularity="month" value="2026-07"></lr-date-picker>`
+      )) as LyraDatePicker;
+      await monthOnly.updateComplete;
+      expect(created, "month granularity creates no day-grid overflow observers").to.equal(0);
+
+      created = 0;
+      const single = (await fixture(
+        html`<lr-date-picker value="2026-07-15"></lr-date-picker>`
+      )) as LyraDatePicker;
+      await single.updateComplete;
+      expect(created, "single-month days view creates one overflow observer").to.equal(1);
+
+      single.months = 2;
+      await single.updateComplete;
+      expect(created, "two-month days view creates the second overflow observer on demand").to.equal(2);
+    } finally {
+      window.ResizeObserver = OriginalResizeObserver;
+    }
+  });
+});
