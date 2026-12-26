@@ -452,7 +452,7 @@ it('batches concurrent ResizeObserver deliveries so all geometry reads finish be
     }
   } finally {
     for (const dispose of disposes) dispose();
-    for (const region of regions) delete (region as Partial<Record<string, unknown>>)['scrollHeight'];
+    for (const region of regions) Reflect.deleteProperty(region, 'scrollHeight');
     window.ResizeObserver = OriginalRO;
   }
 });

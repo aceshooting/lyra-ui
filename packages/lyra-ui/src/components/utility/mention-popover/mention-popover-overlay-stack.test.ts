@@ -29,7 +29,7 @@ describe('lr-mention-popover overlay stack integration', () => {
     const nested = wrapper.querySelector<LyraDialog>('#nested')!;
     const input = wrapper.querySelector<HTMLTextAreaElement>('#input')!;
     const popover = wrapper.querySelector<LyraMentionPopover>('#mentions')!;
-    popover.forElement = input;
+    popover.anchor = input;
 
     try {
       await outer.show();

@@ -100,10 +100,11 @@ describe('composed-tree walkers', () => {
     expect(composedContains(document.body, field)).to.equal(true);
     expect(composedContains(field, form)).to.equal(false);
     expect(ownerView(form) === window).to.equal(true);
-    expect(field.effectiveLocale).to.equal('en-GB');
+    const effectiveLocaleOf = (el: LyraInput): string => (el as unknown as { effectiveLocale: string }).effectiveLocale;
+    expect(effectiveLocaleOf(field)).to.equal('en-GB');
 
     form.setAttribute('lang', 'en-US');
-    await waitUntil(() => field.effectiveLocale === 'en-US', 'live lang updates propagate past shadowed form');
+    await waitUntil(() => effectiveLocaleOf(field) === 'en-US', 'live lang updates propagate past shadowed form');
 
     // focusout whose relatedTarget is the shadowed <form> must neither hang nor throw.
     field.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: form }));

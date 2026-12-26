@@ -54,7 +54,7 @@ export async function forgedExpansionZip(name: string): Promise<ArrayBuffer> {
   return source;
 }
 
-export async function expectResourceLimit(operation: () => void | Promise<void>): Promise<void> {
+export async function expectResourceLimit(operation: () => unknown): Promise<void> {
   let caught: unknown;
   try { await operation(); } catch (error) { caught = error; }
   expect(caught).to.be.instanceOf(LyraResourceLimitError);

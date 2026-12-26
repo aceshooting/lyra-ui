@@ -69,8 +69,8 @@ it('retains hot dependency-list separator entries via single-entry LRU eviction 
   const b = makeNode('b', 1);
   const c = makeNode('c', 2);
   const edges: GanttEdge[] = [
-    { from: 'a', to: 'b', type: 'finish-to-start' },
-    { from: 'a', to: 'c', type: 'finish-to-start' },
+    { source: { from: 'a', to: 'b', type: 'finish-to-start' }, from: 'a', to: 'b', type: 'finish-to-start' },
+    { source: { from: 'a', to: 'c', type: 'finish-to-start' }, from: 'a', to: 'c', type: 'finish-to-start' },
   ];
   const model: GanttModel = { nodes: new Map([['a', a], ['b', b], ['c', c]]), roots: ['a'], reRooted: 0 };
   const byTask = new Map<string, GanttEdge[]>([['a', edges]]);

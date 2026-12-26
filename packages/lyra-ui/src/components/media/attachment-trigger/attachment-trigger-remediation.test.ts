@@ -154,7 +154,9 @@ it('keeps the capability menu closed while disabled, even through the composed d
     const d = el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>('[part="menu"]');
     return Boolean(d?.open);
   });
-  const dropdown = el.shadowRoot!.querySelector<HTMLElement & { open: boolean; disabled: boolean; show(): Promise<void> }>('[part="menu"]')!;
+  const dropdown = el.shadowRoot!.querySelector<
+    HTMLElement & { open: boolean; disabled: boolean; updateComplete: Promise<boolean>; show(): Promise<void> }
+  >('[part="menu"]')!;
   el.disabled = true;
   await el.updateComplete;
   await dropdown.updateComplete;

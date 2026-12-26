@@ -316,7 +316,7 @@ describe('lr-signature-pad focus relay and SSR export guard', () => {
     `);
     Object.defineProperty(el, 'ownerDocument', { configurable: true, get: () => undefined });
     try {
-      expect(el.exportPng()).to.equal('');
+      expect((el as unknown as { exportPng(): string }).exportPng()).to.equal('');
     } finally {
       Reflect.deleteProperty(el, 'ownerDocument');
     }

@@ -1228,7 +1228,7 @@ it('recovers when a document rejects promotion of the toast region to the top la
     throw new DOMException('Document is inactive', 'InvalidStateError');
   };
   try {
-    const item = await getToastRegion('bottom-center').create('Saved locally', { duration: 0 });
+    const item = await getToastRegion<LyraToast>('bottom-center').create('Saved locally', { duration: 0 });
     expect(attempts).to.equal(1);
     expect(item.parentElement === region).to.equal(true);
     expect(item.textContent).to.include('Saved locally');

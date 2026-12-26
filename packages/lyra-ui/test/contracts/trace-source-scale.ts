@@ -15,7 +15,7 @@ import { focusByKeyboard } from '../wtr-focus.js';
 export type TraceScaleSource = LyraHierarchySource<LyraSpan, LyraHierarchyQuery, LyraTraceSourceSummary>;
 
 export type TraceSourceScaleHost = LyraElement & {
-  spans: LyraSpan[];
+  spans: readonly LyraSpan[];
   treeSource: TraceScaleSource | null | undefined;
   revealSourceKey(key: string): Promise<boolean>;
 };
@@ -126,12 +126,12 @@ export function describeTraceSourceScaleContracts<T extends TraceSourceScaleHost
 
   async function mountHost(config?: {
     treeSource?: TraceScaleSource | null;
-    spans?: LyraSpan[];
+    spans?: readonly LyraSpan[];
     activeSpanId?: string;
     strings?: Record<string, string>;
     height?: string;
   }): Promise<T> {
-    const host = document.createElement(tagName) as T;
+    const host = document.createElement(tagName) as unknown as T;
     if (config?.activeSpanId !== undefined) host.setAttribute('active-span-id', config.activeSpanId);
     if (config?.height !== undefined) host.style.height = config.height;
     if (config?.spans !== undefined) host.spans = config.spans;

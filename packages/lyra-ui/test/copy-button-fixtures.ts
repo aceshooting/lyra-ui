@@ -47,6 +47,7 @@ export type TooltipElement = HTMLElement & {
   hoist: boolean;
   open: boolean;
   placement: string;
+  positioningStrategy: string;
   trigger: string;
   updateComplete: Promise<unknown>;
   show(): Promise<void>;

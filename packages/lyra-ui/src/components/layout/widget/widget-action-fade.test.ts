@@ -282,7 +282,7 @@ it('defers action-slot overflow measurement and batches ResizeObserver reads ahe
     first.append(extra);
     await new Promise<void>((resolve) => queueMicrotask(resolve));
     expect(syncReads, 'slotchange schedules a layout pass instead of reading synchronously').to.equal(0);
-    delete (firstActions as Partial<Record<string, unknown>>)['scrollWidth'];
+    Reflect.deleteProperty(firstActions, 'scrollWidth');
     await layoutPassDone();
 
     // Concurrent ResizeObserver deliveries across all widgets batch every read before the first write.
@@ -322,7 +322,7 @@ it('defers action-slot overflow measurement and batches ResizeObserver reads ahe
     await layoutPassDone();
     expect(firstActions.hasAttribute('data-scroll-overflow')).to.equal(true);
   } finally {
-    for (const actions of tracks) delete (actions as Partial<Record<string, unknown>>)['scrollWidth'];
+    for (const actions of tracks) Reflect.deleteProperty(actions, 'scrollWidth');
     window.ResizeObserver = OriginalRO;
   }
 });

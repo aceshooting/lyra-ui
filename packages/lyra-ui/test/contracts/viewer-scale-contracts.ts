@@ -6,6 +6,7 @@ import type {
   LyraHierarchySource,
   LyraInspectionNode,
 } from '../../src/data-sources.js';
+import type { LyraLocaleStrings } from '../../src/internal/localization.js';
 import type { LyraVirtualList } from '../../src/components/layout/virtual-list/virtual-list.class.js';
 import { expectDevWarning } from '../expected-dev-warnings.js';
 import { recordScaleMeasurement } from '../scale-budgets.js';
@@ -25,7 +26,7 @@ export interface InspectionSourceHost extends HTMLElement {
   treeSource: InspectionSource | undefined;
   maxHeight: string;
   copyable: boolean;
-  strings: Record<string, string>;
+  strings: LyraLocaleStrings;
   readonly updateComplete: Promise<boolean>;
   revealSourceKey(key: string): Promise<boolean>;
   searchNext(): Promise<boolean>;

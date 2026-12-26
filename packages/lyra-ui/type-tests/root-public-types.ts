@@ -1411,8 +1411,8 @@ void [editorMode, editorSelection, editorAction];
 
 declare const schedulerEvents: LyraSchedulerEventMap;
 const scheduledEvent: SchedulerEvent = schedulerEvents['lr-event-select'].detail.event;
-const schedulerCreation: SchedulerCreateDetail = schedulerEvents['lr-event-create'].detail;
-const schedulerMove: SchedulerChangeDetail = schedulerEvents['lr-event-move'].detail;
+const schedulerCreation: SchedulerCreateDetail = schedulerEvents['lr-event-create-request'].detail;
+const schedulerMove: SchedulerChangeDetail = schedulerEvents['lr-event-move-request'].detail;
 const schedulerView: SchedulerView = 'work-week';
 void [scheduledEvent, schedulerCreation, schedulerMove, schedulerView];
 

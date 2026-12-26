@@ -425,14 +425,16 @@ describe('LyraElement automatic normalizeReflected() on finalized reactive prope
 
     // Undecorated `override get/set` on a subclass (e.g. locked input `type`) is left untouched.
     const lockedCalls: unknown[] = [];
-    class LockedSubclassProbe extends BaseProbe {
-      override get size(): LyraSize {
+    class LockedSubclassProbe extends BaseProbe {}
+    Object.defineProperty(LockedSubclassProbe.prototype, 'size', {
+      configurable: true,
+      get(): LyraSize {
         return 'l';
-      }
-      override set size(next: LyraSize) {
+      },
+      set(next: LyraSize) {
         lockedCalls.push(next);
-      }
-    }
+      },
+    });
 
     installDeprecatedAliases();
     class AliasProbe extends LyraElement {

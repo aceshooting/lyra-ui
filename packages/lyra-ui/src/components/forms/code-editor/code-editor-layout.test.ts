@@ -687,7 +687,7 @@ describe('unsized host in a stretched grid row', () => {
       expect(gutterWrites, '10 scroll events in one turn coalesce into a single gutter write').to.equal(1);
       expect(order.lastIndexOf('read'), 'scroll geometry reads finish before gutter writes').to.be.lessThan(order.indexOf('write'));
     } finally {
-      delete (editor as Partial<Record<string, unknown>>)['scrollLeft'];
+      Reflect.deleteProperty(editor, 'scrollLeft');
       gutter.style.setProperty = origSetProp;
     }
   });

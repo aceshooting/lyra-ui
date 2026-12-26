@@ -247,9 +247,9 @@ it('reads all unread-divider geometry before writing the unread boundary attribu
     expect(order.filter((step) => step === 'write').length).to.be.at.least(1);
     expect(order.lastIndexOf('read'), 'all unread-divider geometry reads precede boundary DOM mutation').to.be.lessThan(order.indexOf('write'));
   } finally {
-    delete (target as Partial<Record<string, unknown>>)['getBoundingClientRect'];
-    delete (previous as Partial<Record<string, unknown>>)['getBoundingClientRect'];
-    delete (content as Partial<Record<string, unknown>>)['getBoundingClientRect'];
+    Reflect.deleteProperty(target, 'getBoundingClientRect');
+    Reflect.deleteProperty(previous, 'getBoundingClientRect');
+    Reflect.deleteProperty(content, 'getBoundingClientRect');
     el.insertBefore = origInsertBefore;
   }
 });

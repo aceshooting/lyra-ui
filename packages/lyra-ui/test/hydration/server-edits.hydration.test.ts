@@ -1,5 +1,6 @@
 import { html, ssrFixture, ssrStaticDocument } from '../wtr-ssr-fixture.js';
 import { expect } from '@open-wc/testing';
+import type { LyraVirtualList } from '../../src/components/layout/virtual-list/virtual-list.class.js';
 
 interface Host extends HTMLElement {
   value: string;
@@ -9,7 +10,7 @@ interface Host extends HTMLElement {
 }
 type Template = Parameters<typeof ssrFixture>[0];
 
-const settled = async (host: Host): Promise<void> => {
+const settled = async (host: { updateComplete: Promise<boolean> }): Promise<void> => {
   await host.updateComplete;
   await new Promise((resolve) => setTimeout(resolve, 20));
   await host.updateComplete;
@@ -172,7 +173,7 @@ describe('text entered before hydration', () => {
         areas[1]!.value = '';
       },
       (page) => {
-        (page.querySelector('lr-prompt-studio') as HTMLElement & { messages: typeof editMessages }).messages = editMessages;
+        page.querySelector('lr-prompt-studio')!.messages = editMessages;
       },
     );
     const liveAreas = [...form.querySelector('lr-prompt-studio')!.shadowRoot!.querySelectorAll('textarea')];
@@ -267,7 +268,7 @@ describe('data assigned before the hydrating update', () => {
 
   it('recovers when an application renderer throws during the first client render', async () => {
     let failing = true;
-    let list!: Host & { renderItem: (item: unknown) => unknown };
+    let list!: LyraVirtualList;
     // Lit reports the failed update again once the next one is requested, and the test runner logs it.
     const error = console.error;
     const suppress = (event: PromiseRejectionEvent): void => event.preventDefault();
@@ -285,7 +286,7 @@ describe('data assigned before the hydrating update', () => {
       }).catch((reason: Error) => { failure = reason.message; });
       expect(failure).to.equal('application renderer');
       failing = false;
-      (list as unknown as { requestUpdate(): void }).requestUpdate();
+      list.requestUpdate();
       await settled(list);
       expect([...list.shadowRoot!.querySelectorAll('b')].map((node) => node.textContent)).to.deep.equal(['Alpha', 'Beta']);
     } finally {

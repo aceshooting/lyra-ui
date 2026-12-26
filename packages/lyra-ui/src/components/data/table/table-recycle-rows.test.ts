@@ -168,11 +168,12 @@ it('never hands over a row whose cell was scrolled or currently holds focus', as
 it('skips row-slot reuse checks while rendering skeleton or error branches', async () => {
   const el = await table();
   let queries = 0;
-  const orig = el.shadowRoot!.querySelectorAll.bind(el.shadowRoot!);
-  el.shadowRoot!.querySelectorAll = ((selector: string) => {
+  const root = el.shadowRoot!;
+  const orig = root.querySelectorAll.bind(root);
+  root.querySelectorAll = ((selector: string) => {
     if (selector.includes('tbody *')) queries += 1;
     return orig(selector);
-  }) as typeof el.shadowRoot.querySelectorAll;
+  }) as typeof root.querySelectorAll;
 
   el.loadingAppearance = 'skeleton';
   el.loading = true;

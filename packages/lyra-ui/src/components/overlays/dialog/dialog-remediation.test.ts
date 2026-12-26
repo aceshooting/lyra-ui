@@ -186,7 +186,7 @@ it('announces drawer removal once with non-cancelable unmount events and release
   await Promise.resolve();
   await Promise.resolve();
   const released = (drawer as unknown as { overlay?: unknown }).overlay === undefined;
-  const closedAfterRemoval = drawer.open === false;
+  const closedAfterRemoval = Object.is(drawer.open, false);
   host.append(drawer);
   await drawer.show();
   const reactivated = (drawer as unknown as { overlay?: { isActive(): boolean } }).overlay?.isActive() === true;

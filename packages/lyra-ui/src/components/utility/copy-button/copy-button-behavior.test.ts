@@ -534,7 +534,7 @@ describe('lr-copy-button', () => {
 
   it('syncs positioning-strategy and hoist with the composed tooltip and honors --lr-positioning-strategy when unset', async () => {
     const el = await fixture<LyraCopyButton>(html`<lr-copy-button value="hello"></lr-copy-button>`);
-    const tip = tooltip(el) as HTMLElement & { hoist: boolean; positioningStrategy: string; updateComplete: Promise<unknown> };
+    const tip = tooltip(el);
     expect([el.positioningStrategy, el.hoist, tip.positioningStrategy, tip.hoist]).to.deep.equal([
       'absolute', false, 'absolute', false,
     ]);
@@ -566,7 +566,7 @@ describe('lr-copy-button', () => {
     const fromAttr = await fixture<LyraCopyButton>(
       html`<lr-copy-button value="hello" positioning-strategy="fixed"></lr-copy-button>`,
     );
-    const fromAttrTip = tooltip(fromAttr) as HTMLElement & { hoist: boolean; positioningStrategy: string };
+    const fromAttrTip = tooltip(fromAttr);
     expect([fromAttr.positioningStrategy, fromAttr.hoist, fromAttrTip.positioningStrategy, fromAttrTip.hoist]).to.deep.equal([
       'fixed', true, 'fixed', true,
     ]);

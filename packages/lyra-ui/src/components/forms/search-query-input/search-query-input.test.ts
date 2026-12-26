@@ -720,7 +720,7 @@ describe('<lr-search-query-input>', () => {
     try {
       expect(() => {
         el.facets = [{ key: 'status', label: 'Status' }];
-        el.tokens = [{ kind: 'facet', key: 'status', operator: ':', value: 'open', negated: false }];
+        el.tokens = [{ kind: 'facet', key: 'status', operator: ':', value: 'open', negated: false, raw: 'status:open' }];
       }).to.not.throw();
       expect(el.facets.length).to.equal(1);
       expect(el.tokens.length).to.equal(1);

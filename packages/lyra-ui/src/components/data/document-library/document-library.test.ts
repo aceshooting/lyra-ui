@@ -5,7 +5,12 @@ import { fixture, expect, html, oneEvent, waitUntil } from "@open-wc/testing";
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-document-library.js';
-import type { LyraDocumentLibrary, LibraryDocument, DocumentLibraryCursorSource } from '../../lr-document-library.js';
+import type {
+  LyraDocumentLibrary,
+  LibraryDocument,
+  DocumentLibrarySource,
+  DocumentLibraryCursorSource,
+} from '../../lr-document-library.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from "../../../internal/announcer.js";
 import { docs, findCheckbox } from '../../../../test/document-library-fixtures.js';
 
@@ -913,6 +918,23 @@ describe('sort-key and sort-dir normalization', () => {
     await clientLib.updateComplete;
     expect(sinkTexts().at(-1)).to.equal(`other:${deFmt.format(1_236)}`);
 
+    const pageSource: DocumentLibrarySource = {
+      revision: 'r-loc',
+      async query(request) {
+        const count = Math.min(request.pageSize, Math.max(0, 1_234 - request.page * request.pageSize));
+        return {
+          rows: Array.from({ length: count }, (_, index) => ({
+            key: `d-${request.page}-${index}`,
+            order: request.page * request.pageSize + index,
+            value: { id: `d-${request.page}-${index}`, name: `Alpha ${index}` },
+          })),
+          total: 1_234,
+          tags: { total: 0, values: [], unavailableSelected: [] },
+        };
+      },
+      lookup: async () => [],
+      locate: async () => null,
+    };
     const pageLib = await fixture<LyraDocumentLibrary>(html`
       <lr-document-library
         lang="ar-EG"
@@ -927,23 +949,7 @@ describe('sort-key and sort-dir normalization', () => {
             other: 'other:{count}',
           },
         }}
-        .dataSource=${{
-          revision: 'r-loc',
-          async query(request) {
-            const count = Math.min(request.pageSize, Math.max(0, 1_234 - request.page * request.pageSize));
-            return {
-              rows: Array.from({ length: count }, (_, index) => ({
-                key: `d-${request.page}-${index}`,
-                order: request.page * request.pageSize + index,
-                value: { id: `d-${request.page}-${index}`, name: `Alpha ${index}` },
-              })),
-              total: 1_234,
-              tags: { total: 0, values: [], unavailableSelected: [] },
-            };
-          },
-          lookup: async () => [],
-          locate: async () => null,
-        }}
+        .dataSource=${pageSource}
       ></lr-document-library>
     `);
     const pageTable = pageLib.shadowRoot!.querySelector<HTMLElement & { rows: unknown[] }>('lr-table')!;

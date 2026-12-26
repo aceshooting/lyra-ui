@@ -50,7 +50,7 @@ describe('OpenAPI request starting values', () => {
       note: { type: 'string' }, data: { type: 'object' }, file: { type: 'string', format: 'binary' }, empty: { type: 'string' },
     } });
     const detail: ResolvedOperationDetail = { description: '', security: undefined, parameters: [], requestBodyRequired: false,
-      responses: [], authoredSamples: [], requestBody: {} as ResolvedOperationDetail['requestBody'] };
+      responses: [], authoredSamples: [], truncations: [], requestBody: {} as ResolvedOperationDetail['requestBody'] };
     const form = new FormData();
     form.append('b0', '  ');
     form.append('b1', '  ');

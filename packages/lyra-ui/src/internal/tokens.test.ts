@@ -1,5 +1,5 @@
 import { fixture, expect, html } from '@open-wc/testing';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { enterForcedColors, setColorScheme, setForcedColors } from '../../test/wtr-media.js';
 import { forceCoarsePointer } from '../../test/coarse-pointer-media.js';
 import { tag } from './prefix.js';
@@ -985,10 +985,16 @@ it('names only theme inputs that a component token layer actually reads', async 
   const utilityResponse = await fetch(new URL('../styles/utilities.css', import.meta.url));
   expect(utilityResponse.ok).to.equal(true);
   // Scroll-region outlines read shared theme inputs directly inside shadow styles.
-  const regionStyles = [thinkingPanelStyles, toolSelectDialogStyles, chartSurfaceStyles, carouselStyles,
+  const cssTextOf = (sheet: CSSResultGroup): string =>
+    Array.isArray(sheet)
+      ? sheet.map(cssTextOf).join('\n')
+      : sheet instanceof CSSStyleSheet
+        ? Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n')
+        : sheet.cssText;
+  const regionStyles: CSSResultGroup[] = [thinkingPanelStyles, toolSelectDialogStyles, chartSurfaceStyles, carouselStyles,
     scrollerStyles, tabGroupStyles, virtualListStyles];
   const read = [...regionStyles, tokens, palette, specialistTokens, sizes, contextualSizes, glassSurface('[part="probe"]', css`var(--lr-color-surface-overlay)`)]
-    .map((sheet) => sheet.cssText)
+    .map(cssTextOf)
     .join('\n');
   const consumers = read + await utilityResponse.text();
   // The runtime exposes the requested accent seed independently of its derived palette.

@@ -105,7 +105,7 @@ it('fires input and lr-input on every keystroke with live per-field text, even w
   const [nativeInput, lrInput] = await Promise.all([nativeInputPromise, lrInputPromise]);
 
   expect(Object.hasOwn(nativeInput, 'detail')).to.equal(false);
-  expect((nativeInput as UIEvent).detail).to.equal(0);
+  expect((nativeInput as unknown as UIEvent).detail).to.equal(0);
   expect((lrInput as CustomEvent).detail.value).to.equal('');
   expect((lrInput as CustomEvent).detail.day).to.equal('5');
   expect((lrInput as CustomEvent).detail.month).to.equal('');

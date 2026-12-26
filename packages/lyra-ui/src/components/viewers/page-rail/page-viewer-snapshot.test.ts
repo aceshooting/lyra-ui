@@ -27,8 +27,8 @@ describe('PageViewerSnapshotController', () => {
     expect(Object.isFrozen(source)).to.equal(true);
     expect(source.count).to.equal(3);
     expect(source.itemAt(0)).to.equal(1);
-    expect(source.keyAt(2)).to.equal(3);
-    expect(source.indexOfKey(2)).to.equal(1);
-    expect(source.indexOfKey('2')).to.equal(-1);
+    expect(source.keyAt?.(2)).to.equal(3);
+    expect(source.indexOfKey?.(2)).to.equal(1);
+    expect(source.indexOfKey?.('2')).to.equal(-1);
   });
 });

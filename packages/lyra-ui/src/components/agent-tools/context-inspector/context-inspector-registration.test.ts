@@ -24,7 +24,7 @@ describe('lr-context-inspector lazy sub-tag registration', () => {
         label: 'Chunk',
         text: 'Evidence text.',
         tokens: 24,
-        citation: { sourceId: 'doc-1', label: 'Doc 1' },
+        citation: { id: 'c1', sourceId: 'doc-1', label: 'Doc 1' },
       },
     ];
     await el.updateComplete;

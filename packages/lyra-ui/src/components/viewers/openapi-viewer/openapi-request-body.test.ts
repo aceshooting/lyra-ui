@@ -12,6 +12,7 @@ cyclic['self'] = cyclic;
 
 const detail: ResolvedOperationDetail = {
   description: '', security: undefined, parameters: [], requestBodyRequired: false, responses: [], authoredSamples: [],
+  truncations: [],
   requestBody: {} as ResolvedOperationDetail['requestBody'],
 };
 const build = (body: ResolvedMedia, fill: (form: FormData) => void) => {

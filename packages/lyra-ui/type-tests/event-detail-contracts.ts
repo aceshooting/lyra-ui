@@ -44,11 +44,17 @@ type _KnownDateInputIsNative = AssertTrue<
 type _KnownDateChangeIsNative = AssertTrue<
   LyraKnownDateEventMap['change'] extends Event ? true : false
 >;
-type _KnownDateInputKeepsCompatibilityDetail = AssertTrue<
-  LyraKnownDateEventMap['input']['detail'] extends LyraKnownDateEventDetail ? true : false
+type _KnownDateInputUsesNativeConstructor = AssertFalse<
+  LyraKnownDateEventMap['input'] extends CustomEvent<unknown> ? true : false
 >;
-type _KnownDateChangeKeepsCompatibilityDetail = AssertTrue<
-  LyraKnownDateEventMap['change']['detail'] extends LyraKnownDateEventDetail ? true : false
+type _KnownDateChangeUsesNativeConstructor = AssertFalse<
+  LyraKnownDateEventMap['change'] extends CustomEvent<unknown> ? true : false
+>;
+type _KnownDateLrInputCarriesDetail = AssertTrue<
+  LyraKnownDateEventMap['lr-input']['detail'] extends LyraKnownDateEventDetail ? true : false
+>;
+type _KnownDateLrChangeCarriesDetail = AssertTrue<
+  LyraKnownDateEventMap['lr-change']['detail'] extends LyraKnownDateEventDetail ? true : false
 >;
 type _RealtimeSessionIncludesCaptureEvents = AssertTrue<
   LyraRealtimeSessionEventMap extends LyraPushToTalkEventMap ? true : false
@@ -90,8 +96,10 @@ export type EventDetailContractAssertions =
   | _VoiceBlurAliasIsAbsent
   | _KnownDateInputIsNative
   | _KnownDateChangeIsNative
-  | _KnownDateInputKeepsCompatibilityDetail
-  | _KnownDateChangeKeepsCompatibilityDetail
+  | _KnownDateInputUsesNativeConstructor
+  | _KnownDateChangeUsesNativeConstructor
+  | _KnownDateLrInputCarriesDetail
+  | _KnownDateLrChangeCarriesDetail
   | _RealtimeSessionIncludesCaptureEvents
   | _ToolResultMaximizeIsNamed
   | _ToolResultMaximizeIsNotPrimitive

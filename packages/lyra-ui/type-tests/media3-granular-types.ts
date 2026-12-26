@@ -15,7 +15,7 @@ import type {
   LyraMediaCardOpenDetail,
 } from '../src/components/lr-media-card.js';
 import type { LyraZoomableFrameLoading } from '../src/components/lr-zoomable-frame.js';
-import type { VideoState } from '../src/components/lr-video.js';
+import type { LyraVideoState, VideoState } from '../src/components/lr-video.js';
 import type { LyraImageFit as ImageViewerFit } from '../src/components/lr-image-viewer.js';
 import type { LyraImageFit as LightboxFit } from '../src/components/lr-lightbox.js';
 import type { LyraImageFit as PanZoomFit } from '../src/components/lr-pan-zoom.js';
@@ -34,6 +34,7 @@ declare const canonicalMediaTypes: [
   LyraMediaCardKind,
   LyraMediaCardOpenDetail,
   LyraZoomableFrameLoading,
+  LyraVideoState,
   VideoState,
   ImageViewerFit,
   LightboxFit,
@@ -78,8 +79,6 @@ import type { MediaCardFrame } from '../src/components/lr-media-card.js';
 import type { MediaCardOpenDetail } from '../src/components/lr-media-card.js';
 // @ts-expect-error ZoomableFrameLoading was removed in favor of LyraZoomableFrameLoading.
 import type { ZoomableFrameLoading } from '../src/components/lr-zoomable-frame.js';
-// @ts-expect-error LyraVideoState was removed in favor of the mirrored VideoState.
-import type { LyraVideoState } from '../src/components/lr-video.js';
 // @ts-expect-error safeMediaSrc is an internal implementation detail of lr-media-card.
 import { safeMediaSrc as removedSafeMediaSrc } from '../src/components/lr-media-card.js';
 // @ts-expect-error safeLinkHref is an internal implementation detail of lr-media-card.
@@ -101,8 +100,7 @@ declare const removedMediaTypes: [
   MediaCardKind,
   MediaCardFrame,
   MediaCardOpenDetail,
-  ZoomableFrameLoading,
-  LyraVideoState
+  ZoomableFrameLoading
 ];
 void removedMediaTypes;
 void removedSafeMediaSrc;

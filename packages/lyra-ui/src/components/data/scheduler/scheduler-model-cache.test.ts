@@ -3,12 +3,15 @@ import { formatSchedulerItemTime, type SchedulerItem } from './scheduler-model.j
 
 function timedItem(id: number, minuteOffset: number): SchedulerItem {
   const start = Date.UTC(2026, 5, 1, 0, 0) + minuteOffset * 60_000;
+  const end = start + 30 * 60_000;
   return {
     key: `item-${id}`,
+    source: { id: `item-${id}`, date: start, end, title: `Event ${id}` },
     title: `Event ${id}`,
     start,
-    end: start + 30 * 60_000,
+    end,
     allDay: false,
+    order: id,
   };
 }
 

@@ -476,7 +476,7 @@ it('coalesces intra-cue thumbnail pointermove bursts without extra Lit renders a
       expect(order.lastIndexOf('read'), 'all thumbnail reads finish before any style write').to.be.lessThan(order.indexOf('write'));
     } finally {
       window.getComputedStyle = origGetComputedStyle;
-      delete (timeline as Partial<Record<string, unknown>>)['getBoundingClientRect'];
+      Reflect.deleteProperty(timeline, 'getBoundingClientRect');
       thumbnail.style.setProperty = origSetProp;
       el.requestUpdate = origRequestUpdate;
     }

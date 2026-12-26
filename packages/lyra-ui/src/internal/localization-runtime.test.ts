@@ -680,8 +680,9 @@ it('retains hot locale identities across the 256-entry LRU bound without flushin
 });
 
 it('invalidates cached host locales before delivering synchronous setLyraLocale listeners', () => {
-  const host = document.createElement('div') as HTMLElement & { requestUpdate(): void };
-  host.requestUpdate = () => undefined;
+  const host = Object.assign(document.createElement('div'), {
+    requestUpdate: () => undefined,
+  });
   document.body.append(host);
   enableLyraLocaleCache(host);
   const previous = getLyraLocale();

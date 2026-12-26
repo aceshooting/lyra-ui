@@ -702,7 +702,7 @@ describe('scrollEdgePosition', () => {
       }
     } finally {
       for (const host of hosts) host.disconnect();
-      for (const el of tracks) delete (el as Partial<Record<string, unknown>>)['scrollWidth'];
+      for (const el of tracks) Reflect.deleteProperty(el, 'scrollWidth');
       window.ResizeObserver = OriginalRO;
     }
   });
