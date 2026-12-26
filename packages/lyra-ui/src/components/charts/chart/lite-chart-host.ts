@@ -103,15 +103,12 @@ export type LyraLiteChartLayout = 'fit' | 'scroll';
 /** `exportData()` formats: spreadsheet-safe CSV, the serialized SVG markup, or a PNG data URL. */
 export type LyraLiteChartExportFormat = 'csv' | 'svg' | 'png';
 
-/** `lr-data-view`'s `exportData()` options: the shared CSV text options plus the SVG
- *  serialization mode (`lr-lite-chart` exposes the standalone form as `exportStandaloneSvg()`). */
+/** SVG and CSV export options shared by `<lr-lite-chart>` and `<lr-data-view>`. */
 export interface LyraLiteChartExportOptions extends LyraCsvTextOptions {
-  /** `'svg'` only. `true` returns a standalone SVG document that renders the same in isolation:
-   *  the live computed paint (fill, stroke, opacity, stroke width and dashes) and typography (font
-   *  family, size, weight, text fill and anchor) are written onto every element as concrete
-   *  presentation attributes, `style` attributes and their `var()` references are dropped, and the
-   *  root carries `xmlns`, its rendered `width`/`height` and a `viewBox`. Defaults to `false`: the
-   *  raw rendered markup, which keeps token references and depends on the component stylesheet. */
+  /** `'svg'` only. Defaults to `true`: returns a standalone SVG document with concrete paint,
+   *  typography, gradient stops, normalized fragment references, composited Canvas overlay marks,
+   *  and materialized center-slot text without `style` attributes or `var()` references. Set to
+   *  `false` to serialize the raw rendered shadow-DOM SVG markup instead. */
   readonly standalone?: boolean | undefined;
 }
 

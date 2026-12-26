@@ -161,11 +161,24 @@ export function renderLiteChartTemplate(ctx: LiteChartTemplateContext): Template
       ? nothing
       : zoom.renderOverview(model.recordCount(), zoom.bounds.x, zoom.bounds.width);
   const zoomRange = model.zoomWindow();
+  const legend = host.withLegend
+    ? renderLiteChartLegend(host, model, {
+        direction,
+        locale: ctx.locale,
+        legendDisplay: host.legendDisplay,
+        legendText: host.legendText,
+        marks: marksForA11y,
+        legendIndexes: recordSample.legendIndexes,
+        focusMark: ctx.onFocusMark,
+        toggleDatasets: ctx.onToggleDatasets,
+        localize: ctx.localize,
+      })
+    : nothing;
 
   return html`
     <div
       part="base"
-      data-legend-position=${host.withLegend ? chartChromeLegendPlacement(host.legendPosition) : nothing}
+      data-legend-position=${legend !== nothing ? chartChromeLegendPlacement(host.legendPosition) : nothing}
       ?data-table-toggle=${host.dataTableToggle}
       ?data-overview=${overview !== nothing}
       ?data-zoom-chrome=${(host.zoomable || host.withOverview) && model.zoomSupported}
@@ -274,19 +287,7 @@ export function renderLiteChartTemplate(ctx: LiteChartTemplateContext): Template
                 ${ctx.table.renderDataList()}
               </ul>`}
       </div>
-      ${host.withLegend
-        ? renderLiteChartLegend(host, model, {
-            direction,
-            locale: ctx.locale,
-            legendDisplay: host.legendDisplay,
-            legendText: host.legendText,
-            marks: marksForA11y,
-            legendIndexes: recordSample.legendIndexes,
-            focusMark: ctx.onFocusMark,
-            toggleDatasets: ctx.onToggleDatasets,
-            localize: ctx.localize,
-          })
-        : nothing}
+      ${legend}
     </div>
   `;
 }

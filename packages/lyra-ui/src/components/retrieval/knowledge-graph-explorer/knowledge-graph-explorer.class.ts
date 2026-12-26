@@ -3,6 +3,7 @@ export type {} from '../graph-legend/graph-legend.class.js';
 export type {} from '../../overlays/overlay/popover.class.js';
 export type {} from '../../forms/input/input.class.js';
 export type {} from '../../forms/button/button.class.js';
+import { awaitLazyChildren, ensureLazyChildren, loadLazyChildren } from '../../../internal/lazy-children.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { isRovingTargetAvailable, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { ENGINE_3D_PREFERENCE, type Engine3dPreference, type Engine3dFallbackDetail } from '../../../internal/engine-3d.js';
@@ -267,6 +268,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   private readonly detailController = new KnowledgeGraphDetailController(this, {
     graphEl: () => this.graphEl,
     popoverEl: () => this.popoverEl,
+    ensurePopover: () => loadLazyChildren('knowledge-graph-explorer-popover', this.renderRoot),
     isVisibleNode: (id) => this.index.isVisibleNode(id, this.hiddenTypes),
     canActivateNode: (id) => this.index.canActivateNode(id, this.hasUpdated, this.#indexInputs()),
     entityLabel: (id) => this.index.entityFor(id, this.#indexInputs())?.label || '',
@@ -566,7 +568,10 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
-    return this.optionalChildren.awaitUpdateComplete(super.getUpdateComplete(), () => this.getUpdateComplete());
+    return awaitLazyChildren(
+      this,
+      this.optionalChildren.awaitUpdateComplete(super.getUpdateComplete(), () => this.getUpdateComplete()),
+    );
   }
 
   override connectedCallback(): void {
@@ -635,6 +640,14 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.isConnected) {
+      const hasPinned = this.canonicalPinnedNodeIds.length > 0;
+      const hasDetails = this.graphSource !== undefined
+        ? Boolean(this.sourceController.sourceEntity && this.sourceController.sourceDetailsOpen)
+        : Boolean(this.selectedNodeId && this.index.nodeById.has(this.selectedNodeId));
+      if (hasPinned || hasDetails) ensureLazyChildren(this, 'knowledge-graph-explorer');
+      if (hasDetails) ensureLazyChildren(this, 'knowledge-graph-explorer-popover');
+    }
     if (this.graphSource !== undefined) {
       this.bindSourceChild(this.graphEl);
       return;

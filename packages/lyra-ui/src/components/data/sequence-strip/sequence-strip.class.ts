@@ -917,11 +917,12 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
    *  assistive technology as well would read the same scheme twice, so the whole subtree is
    *  `aria-hidden` — it is a decorative duplicate rendered outside the list, and hiding it removes
    *  nothing from the inspectable sequence. */
-  private renderLegend(): TemplateResult {
+  private renderLegend(): TemplateResult | typeof nothing {
     const renderedCategories = this.categories.slice(0, MAX_RENDERED_CATEGORIES);
     const categoryMap = this.categoryMap();
     const number = getNumberFormat(this.effectiveLocale);
     const markerLabel = normalizeLabel(this.markerLabel);
+    if (renderedCategories.length === 0 && markerLabel === undefined) return nothing;
     return html`
       <div part="legend" aria-hidden="true">
         ${renderedCategories.map(

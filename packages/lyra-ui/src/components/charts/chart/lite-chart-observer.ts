@@ -55,11 +55,12 @@ export function resolvedValueAxisGutter(
   font: string,
   valueAxisHidden = false,
 ): number {
-  const defaultGutter = valueAxisHidden ? PAD_RIGHT : PAD_LEFT;
+  const hasVisibleTicks = ticks.some((tick) => tick.label.trim() !== '');
+  const defaultGutter = valueAxisHidden || (ticks.length > 0 && !hasVisibleTicks) ? PAD_RIGHT : PAD_LEFT;
   if (typeof valueAxisGutter === 'number') {
     return finiteRange(valueAxisGutter, defaultGutter, 0, MAX_SCROLL_CONTENT_WIDTH);
   }
-  if (valueAxisHidden || ticks.length === 0) return defaultGutter;
+  if (valueAxisHidden || ticks.length === 0 || !hasVisibleTicks) return defaultGutter;
   const auto = valueAxisGutter === 'auto';
   if (!auto && valueAxisGutter !== undefined && valueAxisGutter !== null) return PAD_LEFT;
 

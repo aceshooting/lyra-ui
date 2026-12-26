@@ -2,6 +2,7 @@ import { accessibleName } from '../../../../test/accessible-name.js';
 import { fixture, expect, html, waitUntil, aTimeout } from '@open-wc/testing';
 import '../../lr-lite-chart.js';
 import { LyraLiteChart } from '../../lr-lite-chart.js';
+import { prepareLyraSeriesData } from '../../../utilities/data-preparation.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { mount, categoryAxisLabels, textGeometryBox, BAR_LABELS, BAR_DATASETS } from '../../../../test/lite-chart-fixtures.js';
@@ -802,5 +803,97 @@ describe('scale-type="logarithmic"', () => {
     );
     expect(gridYs.length, 'gridlines render').to.be.greaterThan(1);
     expect(gridYs.every((y) => Number.isFinite(y)), 'no NaN gridline geometry').to.be.true;
+  });
+});
+
+describe('axis band and empty legend layout compaction', () => {
+  it('collapses the left value-axis gutter when all y-axis tick labels are suppressed', async () => {
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart
+      type="bar"
+      style="inline-size: 360px; block-size: 200px"
+      .labels=${['A', 'B']}
+      .datasets=${[{ label: 'Sales', data: [10, 20] }]}
+      .formatter=${({ axis, value }: { axis?: string; value: number }) => (axis === 'y' ? '' : String(value))}
+    ></lr-lite-chart>`);
+    await el.updateComplete;
+    await aTimeout(0);
+    await el.updateComplete;
+    const grid = el.shadowRoot!.querySelector<SVGLineElement>('[part="grid-line"]')!;
+    expect(Number.parseFloat(grid.getAttribute('x1') ?? 'NaN')).to.equal(8);
+  });
+
+  it('does not reserve phantom title or tick bands for blank labels and prepared series without calendar ticks', async () => {
+    const prepared = await prepareLyraSeriesData([{
+      id: 's0',
+      label: 'Throughput',
+      input: {
+        revision: 'r1',
+        count: 3,
+        read: () => [{ x: 0, y: 10 }, { x: 1, y: 15 }, { x: 2, y: 20 }],
+      },
+    }]);
+    const baseline = await fixture<LyraLiteChart>(html`<lr-lite-chart
+      type="line"
+      style="inline-size: 360px; block-size: 200px"
+      .preparedData=${prepared}
+    ></lr-lite-chart>`);
+    const blankTitled = await fixture<LyraLiteChart>(html`<lr-lite-chart
+      type="line"
+      x-label="   "
+      y-label="   "
+      style="inline-size: 360px; block-size: 200px"
+      .preparedData=${prepared}
+    ></lr-lite-chart>`);
+    await waitUntil(() => baseline.shadowRoot!.querySelectorAll('[part="grid-line"]').length > 0 && blankTitled.shadowRoot!.querySelectorAll('[part="grid-line"]').length > 0);
+    const gridBottom = (chartEl: LyraLiteChart) => Math.max(
+      ...Array.from(chartEl.shadowRoot!.querySelectorAll('[part="grid-line"]'), (l) => Number.parseFloat(l.getAttribute('y1') ?? '0')),
+    );
+    expect(gridBottom(blankTitled)).to.equal(gridBottom(baseline));
+    // Bottom band collapses to the compact 10px edge padding instead of reserving 30px for missing ticks.
+    expect(200 - gridBottom(baseline)).to.be.at.most(14);
+  });
+
+  it('does not reserve title bands on scatter charts when x-label and y-label are whitespace', async () => {
+    const plain = await fixture<LyraLiteChart>(html`<lr-lite-chart
+      type="scatter"
+      style="inline-size: 360px; block-size: 200px"
+      .datasets=${[{ label: 'Pts', data: [], points: [{ x: 1, y: 2 }, { x: 4, y: 8 }] }]}
+    ></lr-lite-chart>`);
+    const blank = await fixture<LyraLiteChart>(html`<lr-lite-chart
+      type="scatter"
+      x-label="   "
+      y-label="   "
+      style="inline-size: 360px; block-size: 200px"
+      .datasets=${[{ label: 'Pts', data: [], points: [{ x: 1, y: 2 }, { x: 4, y: 8 }] }]}
+    ></lr-lite-chart>`);
+    await waitUntil(() => plain.shadowRoot!.querySelectorAll('[part="grid-line"]').length > 0 && blank.shadowRoot!.querySelectorAll('[part="grid-line"]').length > 0);
+    const plainGrid = plain.shadowRoot!.querySelector('[part="grid-line"]')!;
+    const blankGrid = blank.shadowRoot!.querySelector('[part="grid-line"]')!;
+    expect(blankGrid.getAttribute('x1')).to.equal(plainGrid.getAttribute('x1'));
+    expect(blankGrid.getAttribute('y1')).to.equal(plainGrid.getAttribute('y1'));
+  });
+
+  it('omits [part="legend"] and data-legend-position when with-legend has zero renderable items', async () => {
+    const emptyBar = await fixture<LyraLiteChart>(html`<lr-lite-chart
+      type="bar"
+      with-legend
+      legend-position="bottom"
+      .labels=${['A']}
+      .datasets=${[]}
+    ></lr-lite-chart>`);
+    await emptyBar.updateComplete;
+    expect(emptyBar.shadowRoot!.querySelector('[part="legend"]') === null).to.equal(true);
+    expect(emptyBar.shadowRoot!.querySelector('[part="base"]')!.hasAttribute('data-legend-position')).to.equal(false);
+
+    const emptyPie = await fixture<LyraLiteChart>(html`<lr-lite-chart
+      type="pie"
+      with-legend
+      legend-position="right"
+      .labels=${[]}
+      .datasets=${[{ label: 'Share', data: [] }]}
+    ></lr-lite-chart>`);
+    await emptyPie.updateComplete;
+    expect(emptyPie.shadowRoot!.querySelector('[part="legend"]') === null).to.equal(true);
+    expect(emptyPie.shadowRoot!.querySelector('[part="base"]')!.hasAttribute('data-legend-position')).to.equal(false);
   });
 });

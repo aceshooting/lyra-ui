@@ -3,6 +3,28 @@ import { loadMapDrawingRuntime } from './map-feature-loader.js';
 import type { LyraMapInteractionDetail } from './map-types.js';
 import type { MapHost, MapServices } from './map-session-context.js';
 
+type ActionBarsStylesModule = typeof import('./map-action-bars.styles.js');
+let actionBarsStylesModule: ActionBarsStylesModule | undefined;
+let actionBarsStylesPromise: Promise<ActionBarsStylesModule | undefined> | undefined;
+
+function ensureActionBarStyles(host: MapHost, session: Pick<MapServices, 'trackUiLoad'>): void {
+  const root = host.shadowRoot;
+  if (!root) return;
+  if (actionBarsStylesModule) {
+    actionBarsStylesModule.adoptMapActionBarStyles(root);
+    return;
+  }
+  if (!actionBarsStylesPromise) {
+    actionBarsStylesPromise = import('./map-action-bars.styles.js').then(
+      mod => { actionBarsStylesModule = mod; return mod; },
+      () => { actionBarsStylesPromise = undefined; return undefined; },
+    );
+  }
+  session.trackUiLoad(actionBarsStylesPromise.then(mod => {
+    if (mod && host.isConnected && host.shadowRoot) mod.adoptMapActionBarStyles(host.shadowRoot);
+  }));
+}
+
 type CoordinateMenuModule = typeof import('./map-coordinate-menu.js');
 let coordinateMenuModule: CoordinateMenuModule | undefined;
 let coordinateMenuPromise: Promise<CoordinateMenuModule | undefined> | undefined;
@@ -102,6 +124,9 @@ export class MapPresentation {
     const drawingOverlays = drawing && (drawing.labels.length > 0 || drawing.handles.length > 0)
       ? loadMapDrawingRuntime.loaded!.renderDrawingOverlays(this.session, this.host, drawing)
       : nothing;
+    const showPickBar = host.pickMode && !view.failure && !view.loading;
+    const showDrawingBar = (host.drawMode === 'line' || host.drawMode === 'polygon' || drawing?.editing) && !host.pickMode && !view.failure && !view.loading;
+    if (showPickBar || showDrawingBar) ensureActionBarStyles(host, session);
     return html`<div part="base" aria-busy=${String(engine.constructionBusy)}>${
         view.failure
           ? html`<div part="error">${engine.failureMessage()}</div>`
@@ -120,9 +145,9 @@ export class MapPresentation {
           view.dataLayerIssue || view.styleIssue ? html`<div part="configuration-error">${view.localize('mapInitializationFailed')}</div>` : nothing}${
           view.featureStateIssue ? html`<div part="configuration-error">${view.localize('mapFeatureStateUnavailable')}</div>` : nothing}${
           view.drawingIssue ? html`<div part="configuration-error">${session.drawing.errorMessage()}</div>` : nothing}</div>` : nothing}${
-        host.pickMode && !view.failure && !view.loading ? html`<div part="pick-controls"><button type="button" part="pick-center" ?disabled=${view.interactionBlocked} @click=${pointer.pickMapCenter}>${view.localize('mapPickAtCenter')}</button><button
+        showPickBar ? html`<div part="pick-controls"><button type="button" part="pick-center" ?disabled=${view.interactionBlocked} @click=${pointer.pickMapCenter}>${view.localize('mapPickAtCenter')}</button><button
           type="button" part="pick-cancel" ?disabled=${view.interactionBlocked} @click=${pointer.cancelMapPick}>${view.localize('mapCancelPick')}</button></div>` : nothing}${
-        (host.drawMode === 'line' || host.drawMode === 'polygon' || drawing?.editing) && !host.pickMode && !view.failure && !view.loading ? html`<div part="drawing-controls" role="group" aria-label=${view.localize('mapDrawingControls')}><button
+        showDrawingBar ? html`<div part="drawing-controls" role="group" aria-label=${view.localize('mapDrawingControls')}><button
           type="button" part="drawing-add" ?disabled=${view.interactionBlocked || !drawing?.active || drawing.editing} @click=${session.drawing.drawMapCenter}>${view.localize('mapDrawAtCenter')}</button><button
           type="button" part="drawing-undo" ?disabled=${view.interactionBlocked || !drawing?.snapshot?.vertices.length || drawing.editing} @click=${() => host.undoDrawing()}>${view.localize('mapUndoDrawing')}</button><button
           type="button" part="drawing-complete" ?disabled=${view.interactionBlocked || !drawing?.active} @click=${() => host.completeDrawing()}>${view.localize('mapCompleteDrawing')}</button><button

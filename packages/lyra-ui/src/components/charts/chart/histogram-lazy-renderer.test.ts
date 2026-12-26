@@ -3,6 +3,7 @@ import { oncePerPage } from '../../../../test/once-per-page.js';
 import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import { defineLazyChildren } from '../../../internal/lazy-children.js';
 import { sinkTexts } from '../../../../test/announcements.js';
+import { fetchedModule } from '../../../../test/resource-entries.js';
 import '../../lr-histogram.js';
 import type { LyraHistogram } from './histogram.class.js';
 
@@ -18,6 +19,10 @@ it('rejects a snapshot if the builtin renderer fails to register', async () => {
       expect(el.shadowRoot!.querySelector('[part="error"]') !== null).to.equal(true);
       const outcome = await el.snapshotPng().then(() => 'resolved', (error: unknown) => error);
       expect(outcome).to.be.instanceOf(DOMException).with.property('name', 'NotSupportedError');
+      expect(
+        fetchedModule(/\/chart-canvas-runtime\.(?:ts|js)$/, { control: '/lr-histogram.ts' }),
+        'builtin histogram must not fetch the Chart.js canvas runtime',
+      ).to.equal(false);
     });
     expect(warnings).to.have.length(1);
     expect(warnings[0]).to.contain('<lr-lite-chart> could not be registered');

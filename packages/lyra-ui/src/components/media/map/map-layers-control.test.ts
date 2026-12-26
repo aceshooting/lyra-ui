@@ -3,6 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
+import { activateNonmodalOverlay } from '../../../internal/nonmodal-overlay-manager.js';
 import { ControlMapEngine, type FakeMapControl } from '../../../../test/map-control-engine.js';
 import '../../lr-map.js';
 import { projectMapLayers } from './map-layers-control.js';
@@ -421,4 +422,47 @@ it('keeps the layers panel open for an Escape that is already handled, composing
   expect(escape({ isComposing: true })).to.equal(true);
   expect(escape({ ctrlKey: true })).to.equal(true);
   expect(escape({})).to.equal(false);
+});
+
+it('defers outside presses and Escape to a higher overlay and closes on Escape from the map canvas', async () => {
+  const map = await mount(layers);
+  const root = map.shadowRoot!;
+  const details = root.querySelector<HTMLDetailsElement>('[part="layers-control"] > details')!;
+  const opened = oneEvent(details, 'toggle');
+  root.querySelector<HTMLElement>('[part="layers-trigger"]')!.click();
+  await opened;
+  expect(details.open).to.equal(true);
+
+  const upperHost = document.createElement('div');
+  const upperPanel = document.createElement('div');
+  upperHost.append(upperPanel);
+  document.body.append(upperHost);
+  let upperEscaped = 0;
+  const upper = activateNonmodalOverlay({
+    host: upperHost,
+    panel: () => upperPanel,
+    onEscape: () => { upperEscaped += 1; upper.deactivate({ restoreFocus: false }); },
+    restoreFocusTo: null,
+  });
+  try {
+    // Clicking inside a higher overlay does not close the layers panel underneath.
+    upperPanel.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    expect(details.open).to.equal(true);
+    // Escape routes to the higher overlay first without closing the layers panel.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }));
+    expect(upperEscaped).to.equal(1);
+    expect(details.open).to.equal(true);
+  } finally {
+    upper.deactivate({ restoreFocus: false });
+    upperHost.remove();
+  }
+
+  // With the layers panel topmost again, Escape from the map canvas outside <details> closes it.
+  const canvas = map.map!.getCanvas();
+  canvas.tabIndex = 0;
+  canvas.focus();
+  const closed = oneEvent(details, 'toggle');
+  canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }));
+  expect(details.open).to.equal(false);
+  await closed;
 });

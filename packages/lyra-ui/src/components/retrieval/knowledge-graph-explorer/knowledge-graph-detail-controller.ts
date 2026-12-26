@@ -19,6 +19,7 @@ export interface KnowledgeGraphDetailHost extends HTMLElement {
 export interface KnowledgeGraphDetailHooks {
   readonly graphEl: () => LyraGraph | undefined;
   readonly popoverEl: () => LyraPopover | undefined;
+  readonly ensurePopover: () => Promise<boolean> | undefined;
   readonly isVisibleNode: (id: string) => boolean;
   readonly canActivateNode: (id: string) => boolean;
   readonly entityLabel: (id: string) => string;
@@ -203,8 +204,21 @@ export class KnowledgeGraphDetailController implements ReactiveController {
   openDetailAt(id: string, rect: { x: number; y: number; width?: number; height?: number }): void {
     const popover = this.hooks.popoverEl();
     if (!popover) return;
-    popover.accessibleLabel = this.hooks.entityLabel(id);
-    popover.showAt(rect);
+    if (typeof popover.showAt === 'function') {
+      popover.accessibleLabel = this.hooks.entityLabel(id);
+      popover.showAt(rect);
+      return;
+    }
+    const pending = this.hooks.ensurePopover();
+    if (!pending) return;
+    const generation = this.activationGeneration;
+    void pending.then(() => {
+      if (generation !== this.activationGeneration || !this.host.isConnected) return;
+      const current = this.hooks.popoverEl();
+      if (!current || typeof current.showAt !== 'function') return;
+      current.accessibleLabel = this.hooks.entityLabel(id);
+      current.showAt(rect);
+    });
   }
 
   resolveDirectClickAnchor(event: MouseEvent): { x: number; y: number; width: number; height: number } {
@@ -296,7 +310,7 @@ export class KnowledgeGraphDetailController implements ReactiveController {
   readonly onGraphViewportChange = (): void => {
     const graph = this.hooks.graphEl();
     const popover = this.hooks.popoverEl();
-    if (graph?.view === '3d' && this.host.selectedNodeId && popover?.open) {
+    if (graph?.view === '3d' && this.host.selectedNodeId && popover?.open && typeof popover.showAt === 'function') {
       const point = graph.getNodeScreenPosition(this.host.selectedNodeId);
       if (point) {
         const rect = graph.getBoundingClientRect();
@@ -305,7 +319,7 @@ export class KnowledgeGraphDetailController implements ReactiveController {
       return;
     }
     const el = this.trackedNodeEl;
-    if (!el?.isConnected || !popover?.open) return;
+    if (!el?.isConnected || !popover?.open || typeof popover.showAt !== 'function') return;
     const rect = el.getBoundingClientRect();
     popover.showAt({ x: rect.left + rect.width / 2, y: rect.top, width: rect.width, height: rect.height });
   };

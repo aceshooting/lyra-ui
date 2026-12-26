@@ -594,6 +594,7 @@ export class GraphLifecycleController {
 
   updated(changed: PropertyValues): void {
     if (this.hooks.loadFailed() || this.host.view !== '2d') this.viewport.finishDeferredCamera(false);
+    if (this.host.isConnected && this.hooks.loading() && this.host.view === '2d') ensureLazyChildren(this.host, 'graph');
     if (this.catalog.sourceMode) ensureLazyChildren(this.host, GRAPH_CHILDREN);
     this.catalog.afterUpdate();
     if (

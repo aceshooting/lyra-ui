@@ -2,6 +2,8 @@ import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testi
 import { ControlMapEngine } from '../../../../test/map-control-engine.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { syncMapControlRows } from './map-control-chrome.js';
+import { adoptStyles } from '../../../internal/adopted-styles.js';
+import { mapMarkerRuntimeStyles } from './map-marker-runtime.styles.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { LyraMap, LYRA_MAP_EMPTY_STYLE } from '../../lr-map.js';
@@ -459,6 +461,7 @@ describe('lr-map public native control chrome', () => {
     try {
       if (!matchMedia('(forced-colors: active)').matches) this.skip();
       const { root } = await mount();
+      adoptStyles(root, mapMarkerRuntimeStyles.cssText);
       const close = document.createElement('button');
       close.className = 'maplibregl-popup-close-button'; close.setAttribute('aria-label', 'Close');
       close.style.cssText = 'position:fixed;left:0;top:0;z-index:10;pointer-events:auto;transition:none';

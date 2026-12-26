@@ -7,53 +7,13 @@ import { styles } from './box-plot.styles.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import type { LyraSkeleton } from '../../overlays/skeleton/skeleton.class.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
-import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { registerBoxPlotTestLocaleFallbacks } from './fixtures/chart-test-setup.js';
 import { rearmDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import { politeTexts, fakeChartModule, fakeBoxPlotModule, mediaQueryList } from '../../../../test/box-plot-fixtures.js';
 
 beforeEach(() => rearmDevWarnings('lr-chart-peer:'));
 
-// Locale formatting and RTL fixtures deliberately retain the unregistered English messages.
-expectLocaleFallback('de-DE', [
-  'chartLegend',
-  'boxPlot',
-  'boxPlotData',
-  'boxPlotMax',
-  'boxPlotMedian',
-  'boxPlotMin',
-  'boxPlotQ1',
-  'boxPlotQ3',
-  'boxPlotSeriesSummary',
-  'boxPlotSummaryEmpty',
-  'boxPlotSummaryWithData',
-  'chartCategory',
-  'chartPointLabel',
-  'chartSeriesLabel',
-  'chartSummarySeparator',
-  'chartTrendFlat',
-  'chartTrendIncreasing',
-  'loading',
-]);
-
-expectLocaleFallback('ar-EG', [
-  'chartLegend',
-  'boxPlot',
-  'boxPlotData',
-  'boxPlotMax',
-  'boxPlotMedian',
-  'boxPlotMin',
-  'boxPlotQ1',
-  'boxPlotQ3',
-  'boxPlotSeriesSummary',
-  'boxPlotSummaryEmpty',
-  'boxPlotSummaryWithData',
-  'chartCategory',
-  'chartPointLabel',
-  'chartSeriesLabel',
-  'chartSummarySeparator',
-  'chartTrendFlat',
-  'loading',
-]);
+registerBoxPlotTestLocaleFallbacks();
 
 function assertiveSink(doc: Document = document): HTMLElement | null {
   return doc.querySelector<HTMLElement>(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="assertive"]`);
@@ -1283,4 +1243,11 @@ it('keeps slotted and generated data available when the rendering peer fails', a
   plot.append(custom);
   await waitUntil(() => root.querySelector('table') === null);
   expect(root.querySelector<HTMLSlotElement>('slot[name="data-table"]')?.assignedElements().includes(custom)).to.equal(true);
+});
+
+it('omits [part="legend"] and data-legend-position when with-legend has zero series', async () => {
+  const el = await fixture<LyraBoxPlot>(html`<lr-box-plot with-legend legend-position="right"></lr-box-plot>`);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="legend"]') === null).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="base"]')!.hasAttribute('data-legend-position')).to.equal(false);
 });

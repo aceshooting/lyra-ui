@@ -3,8 +3,8 @@ import type { LyraChartTimeUnit } from './lite-chart-calendar-ticks.js';
 import { projectChartAnnotations } from './chart-input-projection.js';
 import type { LyraChartAnnotation } from './chart-types.js';
 import type { LyraChartCategoryRange } from './chart-category-zoom.js';
-import { polarBoundaries, polarSampleRows } from './lite-chart-polar.js';
-import { resolveMissingCategories } from './lite-chart-category-bands.js';
+export type LiteChartPolarModule = typeof import('./lite-chart-polar.js');
+export type LiteChartCategoryBandsModule = typeof import('./lite-chart-category-bands.js');
 import { normalizeHiddenDatasets } from './chart-legend-visibility.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { PreparedChartModel } from './chart-prepared-data.js';
@@ -106,6 +106,8 @@ export class LiteChartModel {
       localize(key: string, fallback?: string, values?: Record<string, string | number>): string;
       width(): number;
       stream?(): LiteChartStreamBuffer | undefined;
+      polarModule?(): LiteChartPolarModule | undefined;
+      categoryBandsModule?(): LiteChartCategoryBandsModule | undefined;
     },
   ) {}
   dirty = true;
@@ -115,16 +117,18 @@ export class LiteChartModel {
   preparedActive = false;
   baseModel?: PreparedChartModel;
   prepared?: PreparedChartModel;
-  preparedCache?: { model: PreparedChartModel; colors: LyraLiteChartSeriesColors; datasets: readonly LyraLiteChartSeries[]; missing: ReadonlySet<number> };
+  preparedCache?: { model: PreparedChartModel; colors: LyraLiteChartSeriesColors; hasBands: boolean; datasets: readonly LyraLiteChartSeries[]; missing: ReadonlySet<number> };
 
   get datasets(): readonly LyraLiteChartSeries[] {
     if (!this.preparedActive) return this.host.datasets;
     const model = this.prepared;
     if (!model) return [];
-    if (this.preparedCache?.model === model && this.preparedCache.colors === this.host.seriesColors) return this.preparedCache.datasets;
+    const bandsMod = this.view.categoryBandsModule?.();
+    const hasBands = Boolean(bandsMod);
+    if (this.preparedCache?.model === model && this.preparedCache.colors === this.host.seriesColors && this.preparedCache.hasBands === hasBands) return this.preparedCache.datasets;
     // Missing prepared categories can have numeric aggregates. Exclude them from domains and totals too.
-    const missing = model.kind === 'categories' && this.type === 'bar' && this.host.missingCategories?.length
-      ? resolveMissingCategories(this.host.missingCategories, model.categoryIds, model.categoryIds.map((_, index) => index),
+    const missing = model.kind === 'categories' && this.type === 'bar' && this.host.missingCategories?.length && bandsMod
+      ? bandsMod.resolveMissingCategories(this.host.missingCategories, model.categoryIds, model.categoryIds.map((_, index) => index),
           index => model.categoryCounts[index] === 0)
       : new Set<number>();
     const colors = new Map<string, string>();
@@ -137,7 +141,7 @@ export class LiteChartModel {
       ...(colors.has(series.id) ? { color: colors.get(series.id) } : {}),
       data: model.kind === 'series' ? Object.freeze(series.samples.map(point => point?.y ?? null))
         : missing.size ? Object.freeze(series.values.map((value, index) => missing.has(index) ? null : value)) : series.values }));
-    this.preparedCache = { model, colors: this.host.seriesColors, datasets, missing };
+    this.preparedCache = { model, colors: this.host.seriesColors, hasBands, datasets, missing };
     return datasets;
   }
   get labels(): readonly string[] {
@@ -369,7 +373,9 @@ export class LiteChartModel {
   polarScale?: { series: LyraLiteChartSeries; boundaries: number[] };
 
   sliceBoundaries(series: LyraLiteChartSeries): number[] {
-    if (this.polarScale?.series !== series) this.polarScale = { series, boundaries: polarBoundaries(series.data) };
+    const polarMod = this.view.polarModule?.();
+    if (!polarMod) return [];
+    if (this.polarScale?.series !== series) this.polarScale = { series, boundaries: polarMod.polarBoundaries(series.data) };
     return this.polarScale.boundaries;
   }
 
@@ -506,11 +512,15 @@ export class LiteChartModel {
     const polar = this.polar;
     const scatter = this.type === 'scatter';
     const missingCategories = polar || scatter ? undefined : this.host.missingCategories;
+    const polarMod = polar ? this.view.polarModule?.() : undefined;
+    const bandsMod = missingCategories?.length ? this.view.categoryBandsModule?.() : undefined;
+    const hasPolarMod = Boolean(polarMod);
+    const hasBandsMod = Boolean(bandsMod);
     // A zoomed x window samples only its own categories; every index stays an original one.
     const zoom = this.zoomWindow();
     const windowStart = zoom?.start ?? 0;
     const windowEnd = zoom?.end ?? -1;
-    if (memo?.labels === labelsKey && memo.streamGen === streamGen && memo.missingCategories === missingCategories && memo.polar === polar && memo.scatter === scatter && memo.visibility === visibility && memo.limit === limit && memo.width === width &&
+    if (memo?.labels === labelsKey && memo.streamGen === streamGen && memo.missingCategories === missingCategories && memo.polar === polar && memo.scatter === scatter && memo.hasPolarMod === hasPolarMod && memo.hasBandsMod === hasBandsMod && memo.visibility === visibility && memo.limit === limit && memo.width === width &&
       memo.windowStart === windowStart && memo.windowEnd === windowEnd) return memo.value;
     const rowCount = zoom ? zoom.end - zoom.start + 1 : this.recordCount();
     const seriesCount = visibility.indexes.length;
@@ -522,8 +532,8 @@ export class LiteChartModel {
             this.seriesExtrema(visibility.indexes[series]!, start + windowStart, end + windowStart, -windowStart),
         });
     const sample = zoom ? { ...windowed, rowIndexes: windowed.rowIndexes.map(index => index + windowStart) } : windowed;
-    const rowIndexes = polar && seriesCount === 1 && !stream && this.datasets.length === 1 && sample.rowIndexes.length < rowCount
-      ? polarSampleRows(sample.rowIndexes, this.sliceBoundaries(this.datasets[0]!)) : sample.rowIndexes;
+    const rowIndexes = polar && polarMod && seriesCount === 1 && !stream && this.datasets.length === 1 && sample.rowIndexes.length < rowCount
+      ? polarMod.polarSampleRows(sample.rowIndexes, this.sliceBoundaries(this.datasets[0]!)) : sample.rowIndexes;
     const seriesIndexes = this.preparedActive || !visibility.hidden.size ? sample.seriesIndexes
       : sample.seriesIndexes.map(index => visibility.indexes[index]!);
     const totalSeriesCount = stream ? stream.seriesCount : this.datasets.length;
@@ -532,9 +542,9 @@ export class LiteChartModel {
       ? Array.from({ length: totalSeriesCount }, (_, index) => index)
       : sampleChartTableIndexes(rowCount, totalSeriesCount, { maxRecords: limit, ceiling: MAX_LITE_CHART_RECORDS, width }).seriesIndexes;
     const missing = this.preparedCache?.missing ?? (
-      !missingCategories?.length
+      !missingCategories?.length || !bandsMod
         ? EMPTY_MISSING_SET
-        : resolveMissingCategories(
+        : bandsMod.resolveMissingCategories(
             missingCategories,
             this.labels,
             sample.rowIndexes,
@@ -549,7 +559,7 @@ export class LiteChartModel {
           )
     );
     const value = { rowCount, seriesCount, rowIndexes, seriesIndexes, legendIndexes, missing };
-    const next = { labels: labelsKey, streamGen, visibility, limit, width, missingCategories, polar, scatter, windowStart, windowEnd, value };
+    const next = { labels: labelsKey, streamGen, visibility, limit, width, missingCategories, polar, scatter, hasPolarMod, hasBandsMod, windowStart, windowEnd, value };
     if (table) this.tableSampleMemo = next;
     else this.recordSampleMemo = next;
     return value;
@@ -565,6 +575,8 @@ export class LiteChartModel {
     visibility: ReturnType<LiteChartModel['seriesVisibility']>;
     polar: boolean;
     scatter: boolean;
+    hasPolarMod: boolean;
+    hasBandsMod: boolean;
     missingCategories: readonly (number | string)[] | undefined;
     windowStart: number;
     windowEnd: number;

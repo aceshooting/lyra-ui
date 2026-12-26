@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
+import { adoptMapActionBarStyles } from './map-action-bars.styles.js';
 import type { createMapSceneOwner, SceneOwnerView } from './map-scene-owner.js';
 import type { AdmittedSceneObject } from './map-scene-admission.js';
 import type { LyraMapSceneActivateDetail } from './map-scene-types.js';
@@ -30,7 +31,10 @@ export function renderScenePanel(
 ): TemplateResult | typeof nothing {
   const owner = scene.geographicSceneOwner, view = owner?.captureView();
   if (!owner || !view?.active) return nothing;
-  if (host.shadowRoot) adoptStyles(host.shadowRoot, mapScenePanelStyles.cssText);
+  if (host.shadowRoot) {
+    adoptMapActionBarStyles(host.shadowRoot);
+    adoptStyles(host.shadowRoot, mapScenePanelStyles.cssText);
+  }
   const { objects, acceptedSceneRevision } = view.accepted;
   const blocked = session.view.interactionBlocked;
   const pages = Math.max(1, Math.ceil(objects.length / 100)), page = Math.min(session.view.scenePage, pages - 1);

@@ -10,6 +10,7 @@ import type { LyraMapImage } from './map-image-admission.js';
 import type { CanonicalMapChoropleth, CanonicalMapDataLayer, CanonicalMapExternalLayer } from './map-data-layer-model.js';
 import type { LyraMapStyleOverride } from './map-style-override-admission.js';
 import { type CanonicalMapMarker, EMPTY_CANONICAL_MAP_MARKERS, projectMapMarkers } from './map-marker-projection.js';
+import type { GeoJsonProjectionCache } from './map-geojson-diff.js';
 import type { LyraMapOverlays, LyraMapOverlayGroup, LyraMapOverlayGroupOptions } from './map-types.js';
 import type { MapHost, MapServices } from './map-session-context.js';
 
@@ -65,6 +66,7 @@ export class MapLayerInputs {
 
   geoJsonRefreshRequested = false;
   refreshingGeoJson = false;
+  geoJsonCache?: GeoJsonProjectionCache;
   readonly overlayGroups = new Map<string | symbol, { readonly order: number; readonly sequence: number; readonly group: LyraMapOverlayGroup }>();
   #overlayGroupSequence = 0;
   #overlayGroupRevision = 0;
@@ -194,7 +196,8 @@ export class MapLayerInputs {
     const runtime = loadMapDataLayerRuntime.loaded;
     if (!runtime && isSafeNonArrayObject(source)) { this.#requestRuntime(); return undefined; }
     this.#choroplethSource = source;
-    this.choropleth = runtime?.projectMapChoropleth(source);
+    if (runtime) this.geoJsonCache ??= runtime.createGeoJsonProjectionCache();
+    this.choropleth = runtime?.projectMapChoropleth(source, this.geoJsonCache);
     return this.choropleth;
   }
 
@@ -210,7 +213,8 @@ export class MapLayerInputs {
     if (!runtime && listRequested(source)) { this.#requestRuntime(); return EMPTY_CANONICAL_MAP_DATA_LAYERS; }
     this.dataLayersSource = source;
     this.#dataLayersBase = base; this.#dataLayersOrigin = origin;
-    const model = runtime?.projectMapDataLayers(source, base, origin) ?? { ok: true, geojson: EMPTY_CANONICAL_MAP_DATA_LAYERS, external: [] };
+    if (runtime) this.geoJsonCache ??= runtime.createGeoJsonProjectionCache();
+    const model = runtime?.projectMapDataLayers(source, base, origin, this.geoJsonCache) ?? { ok: true, geojson: EMPTY_CANONICAL_MAP_DATA_LAYERS, external: [] };
     this.invalidModel = !model.ok;
     if (model.ok) {
       this.dataLayers = model.geojson;

@@ -1,6 +1,8 @@
 import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-map.js';
 import type { LyraMap } from '../../lr-map.js';
+import { adoptStyles } from '../../../internal/adopted-styles.js';
+import { mapMarkerRuntimeStyles } from './map-marker-runtime.styles.js';
 import { loadMapDataLayerRuntime } from './map-feature-loader.js';
 
 // The private paint seams below run synchronously, so the on-demand projection runtime loads first.
@@ -13,6 +15,7 @@ async function connectedMap(): Promise<{ wrapper: HTMLElement; el: LyraMap }> {
   (el as unknown as { loadLibrary(): Promise<unknown> }).loadLibrary = () => new Promise(() => {});
   wrapper.append(el);
   await el.updateComplete;
+  adoptStyles(el.shadowRoot!, mapMarkerRuntimeStyles.cssText);
   return { wrapper, el };
 }
 

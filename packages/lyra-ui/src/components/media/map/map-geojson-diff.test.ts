@@ -2,8 +2,10 @@ import { expect } from '@open-wc/testing';
 import {
   buildGeoJsonUpdateDiff,
   buildProjectedGeoJsonPropertyDiff,
+  createGeoJsonProjectionCache,
   projectAdmittedGeoJson,
   projectGeoJson,
+  resetGeoJsonProjectionCache,
 } from './map-geojson-diff.js';
 
 type Id = string | number;
@@ -90,5 +92,58 @@ describe('GeoJSON geometry diffs by stable feature id', () => {
     expect(buildProjectedGeoJsonPropertyDiff(beforeProjection, projectAdmittedGeoJson(collection(feature('a', point(4))), true))).to.equal(null);
     const replaced = buildProjectedGeoJsonPropertyDiff(beforeProjection, projectAdmittedGeoJson(collection(feature('a', point(4)))));
     expect(replaced?.update.map((entry) => entry.id)).to.deep.equal(['a']);
+  });
+
+  it('preserves incremental GeoJSON diffing for 20,000 point features', () => {
+    const features = Array.from({ length: 20_000 }, (_, id) => feature(id, point(id * 0.001), { score: 1 }));
+    const before = collection(...features);
+    const updated = features.slice();
+    updated[15_000] = feature(15_000, point(99), { score: 2 });
+    const after = collection(...updated);
+    const cache = createGeoJsonProjectionCache();
+    const prev = projectAdmittedGeoJson(before, false, cache);
+    const next = projectAdmittedGeoJson(after, false, cache);
+    const diff = buildProjectedGeoJsonPropertyDiff(prev, next);
+    expect(diff).not.to.equal(null);
+    expect(diff!.update).to.have.length(1);
+    expect(diff!.update[0]).to.deep.equal({
+      id: 15_000,
+      newGeometry: point(99),
+      addOrUpdateProperties: [{ key: 'score', value: 2 }],
+      removeProperties: [],
+    });
+  });
+
+  it('memoizes unchanged immutable Feature objects and isolates per-instance cache refresh', () => {
+    let reads = 0;
+    const stableFeature = new Proxy(feature('stable', point(1), { score: 10 }), {
+      getOwnPropertyDescriptor(target, key) {
+        reads++;
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    const cacheA = createGeoJsonProjectionCache();
+    const cacheB = createGeoJsonProjectionCache();
+    const colA1 = collection(stableFeature, feature('a', point(2), { score: 1 }));
+    const colB1 = collection(stableFeature, feature('b', point(3), { score: 2 }));
+
+    projectAdmittedGeoJson(colA1, false, cacheA);
+    projectAdmittedGeoJson(colB1, false, cacheB);
+    reads = 0;
+
+    // Replacing a sibling feature in cacheA reuses the cached projection for stableFeature without reading it again.
+    const colA2 = collection(stableFeature, feature('a', point(2), { score: 9 }));
+    const projA2 = projectAdmittedGeoJson(colA2, false, cacheA);
+    expect(projA2.collection?.ordered.length).to.equal(2);
+    expect(reads, 'unchanged feature object is not re-reflected').to.equal(0);
+
+    // Refreshing cacheA must not evict cacheB's cached feature or geometry snapshots.
+    resetGeoJsonProjectionCache(cacheA);
+    projectAdmittedGeoJson(colA2, true, cacheA);
+    reads = 0;
+    const colB2 = collection(stableFeature, feature('b', point(4), { score: 3 }));
+    const projB2 = projectAdmittedGeoJson(colB2, false, cacheB);
+    expect(projB2.collection?.ordered.length).to.equal(2);
+    expect(reads, 'refreshing Map A does not evict Map B cache').to.equal(0);
   });
 });

@@ -1,76 +1,17 @@
 import { renderedChartTextBox as renderedBox } from '../../../../test/chart-rendered-box.js';
-import { testLegendVisibilityEvents } from '../../../../test/chart-legend-visibility.js';
 import { fixture, expect, html, waitUntil, aTimeout } from '@open-wc/testing';
 import { render } from 'lit';
 import '../../lr-chart.js';
 import '../../lr-doughnut-chart.js';
 import { LyraChart } from '../../lr-chart.js';
-import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
-import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { loadChartJs } from './chart-core-loader.js';
+import { registerChartTestLocaleFallbacks } from './fixtures/chart-test-setup.js';
 
-// Locale formatting and RTL fixtures deliberately retain the unregistered English messages.
-expectLocaleFallback('de-DE', [
-  'chartLegend',
-  'chart',
-  'chartCategory',
-  'chartData',
-  'chartPointLabel',
-  'chartSummary',
-  'chartSummaryEmpty',
-  'chartSummarySeparator',
-  'chartSummaryWithData',
-  'chartTrendIncreasing',
-  'chartTypeBar',
-  'loading',
-]);
-
-expectLocaleFallback('ar', [
-  'chartLegend',
-  'chart',
-  'chartCategory',
-  'chartData',
-  'chartSummary',
-  'chartSummarySeparator',
-  'chartSummaryWithData',
-  'chartTrendIncreasing',
-  'chartTypeBar',
-  'chartValueLabel',
-  'liteChartMarkSummary',
-  'loading',
-]);
-
-expectLocaleFallback('ar-EG', [
-  'chartLegend',
-  'chart',
-  'chartCategory',
-  'chartData',
-  'chartPointLabel',
-  'chartSummary',
-  'chartSummaryEmpty',
-  'chartSummarySeparator',
-  'chartSummaryWithData',
-  'chartTrendFlat',
-  'chartTypeBar',
-  'loading',
-]);
-
-// Unsupported-attribute regression tests below deliberately author these; see the helper.
-expectStaleAttribute('lr-chart', 'horizontal');
-
-expectStaleAttribute('lr-chart', 'annotations');
-
-testLegendVisibilityEvents('chart', async (controlledHidden = false) => {
-  const element = (await fixture(html`<lr-chart type="bar"></lr-chart>`)) as LyraChart;
-  element.labels = ['A'];
-  element.datasets = [{ label: 'Revenue', data: [1] }];
-  element.hiddenDatasets = controlledHidden ? [0] : undefined;
-  await element.updateComplete;
-  return element;
-});
+registerChartTestLocaleFallbacks();
 
 describe('bounded chart fallback paths', () => {
   it('requests annotation support during initial connection when annotations are already present', async () => {
-    const mod = await import('chart.js');
+    const mod = (await loadChartJs())!;
     const el = document.createElement('lr-chart') as LyraChart;
     el.annotations = [{ value: 1 }];
     let requests = 0;
@@ -555,8 +496,6 @@ describe('bidi isolation of formatted labels', () => {
   const PDF = '\u202c';
   const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
   const rate = (value: number) => `${value} MiB/s`;
-
-
 
   interface RuntimeScale {
     position: string;

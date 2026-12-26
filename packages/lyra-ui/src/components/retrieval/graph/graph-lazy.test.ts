@@ -3,10 +3,12 @@ import { LyraGraph } from '../../lr-graph.js';
 import { fetchedModule } from '../../../../test/resource-entries.js';
 void LyraGraph;
 
-it('does not instantiate spatial machinery for the default 2D view', async () => {
+it('does not eagerly register lr-skeleton and upgrades it lazily when the 2D loading surface renders', async () => {
+  expect(customElements.get('lr-skeleton') === undefined).to.equal(true);
   const graph = await fixture<LyraGraph>(html`<lr-graph></lr-graph>`);
   expect((graph as unknown as { spatial?: unknown }).spatial === undefined).to.equal(true);
   expect(fetchedModule(/\/(?:graph-spatial-controller|graph-spatial|layered-layout|graph-canvas|graph-source-runtime)\.(?:ts|js)$/, { control: '/lr-graph.ts' })).to.equal(false);
+  await waitUntil(() => customElements.get('lr-skeleton') !== undefined, 'lr-skeleton registered lazily');
 });
 
 it('settles the spatial view through updateComplete and preserves synchronous world positions', async () => {

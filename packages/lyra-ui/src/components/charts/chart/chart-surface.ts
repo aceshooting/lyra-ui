@@ -11,7 +11,7 @@ import { normalizeHiddenDatasets } from './chart-legend-visibility.js';
 import { type IsolatableMessage, isolatedMessage, type ChartTextDirection, isolateHtml } from './chart-bidi.js';
 import type { LyraChartDatasetConfiguration, LyraChartPoint } from './chart-types.js';
 import { chartDatasetValues, chartDatumNumericValue, chartDatasetValue } from './chart-dataset-values.js';
-import { formatPreparedSeriesSummary } from './chart-prepared-data.js';
+import type { formatPreparedSeriesSummary } from './chart-prepared-data.js';
 import type { ChartHost, LyraChartFormatterMetadata } from './chart-host.js';
 import { type ChartModel, type ChartDatum, type EffectiveChartData, normalizedChartPoint, labelText, chartDatasetBoolean, chartDatasetAxis } from './chart-model.js';
 import type { ChartText } from './chart-text.js';
@@ -48,6 +48,7 @@ export class ChartSurface {
       toggleDatum(index: number): void;
       summary(): string | undefined;
       dependencies(): readonly unknown[];
+      formatPreparedSummary?: () => typeof formatPreparedSeriesSummary | undefined;
     },
   ) {}
 
@@ -79,7 +80,9 @@ export class ChartSurface {
     if (this.model.prepared) {
       const specialized = this.controls.summary();
       if (specialized !== undefined) return specialized;
-      return formatPreparedSeriesSummary({
+      const formatSummary = this.controls.formatPreparedSummary?.();
+      if (!formatSummary) return '';
+      return formatSummary({
         model: this.model.prepared,
         baseModel: this.model.baseModel,
         localize: (key, fallback, values) => this.model.view.localize(key, fallback, values),

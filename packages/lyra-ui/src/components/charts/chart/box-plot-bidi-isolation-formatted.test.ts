@@ -1,67 +1,17 @@
 import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
 import { renderedChartTextBox as renderedBox } from '../../../../test/chart-rendered-box.js';
-import { testLegendVisibilityEvents } from '../../../../test/chart-legend-visibility.js';
 import { fixture, expect, html, waitUntil, aTimeout } from '@open-wc/testing';
 import '../../lr-box-plot.js';
 import type { LyraBoxPlot, LyraBoxPlotSummary } from '../../lr-box-plot.js';
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { loadBoxPlotAndRegister } from './box-plot.class.js';
-import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { registerBoxPlotTestLocaleFallbacks } from './fixtures/chart-test-setup.js';
 import { rearmDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import { fakeChartModule, fakeBoxPlotModule } from '../../../../test/box-plot-fixtures.js';
 
 beforeEach(() => rearmDevWarnings('lr-chart-peer:'));
 
-// Locale formatting and RTL fixtures deliberately retain the unregistered English messages.
-expectLocaleFallback('de-DE', [
-  'chartLegend',
-  'boxPlot',
-  'boxPlotData',
-  'boxPlotMax',
-  'boxPlotMedian',
-  'boxPlotMin',
-  'boxPlotQ1',
-  'boxPlotQ3',
-  'boxPlotSeriesSummary',
-  'boxPlotSummaryEmpty',
-  'boxPlotSummaryWithData',
-  'chartCategory',
-  'chartPointLabel',
-  'chartSeriesLabel',
-  'chartSummarySeparator',
-  'chartTrendFlat',
-  'chartTrendIncreasing',
-  'loading',
-]);
-
-expectLocaleFallback('ar-EG', [
-  'chartLegend',
-  'boxPlot',
-  'boxPlotData',
-  'boxPlotMax',
-  'boxPlotMedian',
-  'boxPlotMin',
-  'boxPlotQ1',
-  'boxPlotQ3',
-  'boxPlotSeriesSummary',
-  'boxPlotSummaryEmpty',
-  'boxPlotSummaryWithData',
-  'chartCategory',
-  'chartPointLabel',
-  'chartSeriesLabel',
-  'chartSummarySeparator',
-  'chartTrendFlat',
-  'loading',
-]);
-
-testLegendVisibilityEvents('box-plot', async (controlledHidden = false) => {
-  const element = (await fixture(html`<lr-box-plot with-legend></lr-box-plot>`)) as LyraBoxPlot;
-  element.labels = ['A'];
-  element.datasets = [{ label: 'Range', data: [{ min: 1, q1: 2, median: 3, q3: 4, max: 5 }] }];
-  element.hiddenDatasets = controlledHidden ? [0] : undefined;
-  await element.updateComplete;
-  return element;
-});
+registerBoxPlotTestLocaleFallbacks();
 
 describe('bounded box-plot fallback paths', () => {
   const point = { min: 1, q1: 2, median: 3, q3: 4, max: 5 };
@@ -232,6 +182,7 @@ describe('data-table disclosure', () => {
       },
     ];
     await el.updateComplete;
+    await waitUntil(() => (el as any).chart != null, undefined, { timeout: 5000 });
     return el;
   }
 
@@ -348,8 +299,6 @@ describe('bidi isolation of formatted labels', () => {
   const summary = (median: number): LyraBoxPlotSummary => ({
     min: median - 2, q1: median - 1, median, q3: median + 1, max: median + 2,
   });
-
-
 
   type Runtime = {
     scales: Record<string, { position: string; ticks: { label: unknown }[] }>;

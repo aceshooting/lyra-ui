@@ -1,3 +1,4 @@
+import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import { MAX_CHART_INPUT_ENTRIES, MAX_CHART_CONFIGURATION_DEPTH, admitChartArray, canonicalChartDatasetValues, canonicalChartLabelSnapshots, canonicalSeriesData, canonicalSeriesLower, canonicalSeriesPoints, chartRecordValue, projectChartPoint, projectChartDatum, projectChartStrings, projectChartAnnotations, isSafeChartConfigurationRecord, projectChartDataConfiguration } from './chart-input-projection.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { SpatialSourceController } from '../../../internal/spatial-source-controller.js';
@@ -18,6 +19,12 @@ import {
   deepMerge,
 } from './chart-config-merge.js';
 import type { ChartHost, LyraChartType } from './chart-host.js';
+
+/** Lazy loader for the Chart.js canvas runtime (never downloaded by `<lr-histogram renderer="builtin">`). */
+export const loadChartCanvasRuntime = /* @__PURE__ */ mapFeatureLoader(() => import('./chart-canvas-runtime.js'));
+
+/** Lazy loader for the prepared-data and spatial source controller (only loaded when `preparedData` is supplied). */
+export const loadChartPreparedRuntime = /* @__PURE__ */ mapFeatureLoader(() => import('./chart-prepared-controller.js'));
 
 export interface RuntimeChartConfiguration extends LyraChartConfiguration {
   type: string;

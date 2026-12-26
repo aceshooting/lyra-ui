@@ -166,11 +166,19 @@ export class HeatmapPainter {
   private measureColLabelHeight(cs: CSSStyleDeclaration): number {
     const labels = this.cells.matrix.colLabels;
     if (labels.length === 0) return PAD_TOP;
+    const interval = this.options.columnInterval();
+    let hasVisibleLabel = false;
+    for (let index = 0; index < labels.length; index += interval) {
+      if ((labels[index] ?? '').trim() !== '') {
+        hasVisibleLabel = true;
+        break;
+      }
+    }
+    if (!hasVisibleLabel) return 0;
     const ctx = getScratchCtx(this.host.ownerDocument);
     if (!ctx) return PAD_TOP;
     ctx.font = readToken(cs, 'label-font', FALLBACK_LABEL_FONT);
     let widest = 0;
-    const interval = this.options.columnInterval();
     for (let index = 0; index < labels.length; index += interval) {
       widest = Math.max(widest, this.labelWidth(ctx, labels[index] ?? ''));
     }
@@ -189,6 +197,7 @@ export class HeatmapPainter {
   private measureRowLabelWidth(cs: CSSStyleDeclaration): number {
     const labels = this.cells.matrix.rowLabels;
     if (labels.length === 0) return PAD_LEFT;
+    if (!labels.some((label) => (label ?? '').trim() !== '')) return 0;
     const ctx = getScratchCtx(this.host.ownerDocument);
     if (!ctx) return PAD_LEFT;
     ctx.font = readToken(cs, 'label-font', FALLBACK_LABEL_FONT);

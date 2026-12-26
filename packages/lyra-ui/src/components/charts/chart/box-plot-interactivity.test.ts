@@ -1,56 +1,15 @@
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { testLegendVisibilityEvents } from '../../../../test/chart-legend-visibility.js';
 import { fixture, expect, html, waitUntil, aTimeout } from '@open-wc/testing';
 import '../../lr-box-plot.js';
 import type { LyraBoxPlot, LyraBoxPlotSummary } from '../../lr-box-plot.js';
 import { resolveLyraLocale } from '../../../localization.js';
-import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { registerBoxPlotTestLocaleFallbacks } from './fixtures/chart-test-setup.js';
 import { rearmDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import { politeTexts, mediaQueryList } from '../../../../test/box-plot-fixtures.js';
 
 beforeEach(() => rearmDevWarnings('lr-chart-peer:'));
 
-// Locale formatting and RTL fixtures deliberately retain the unregistered English messages.
-expectLocaleFallback('de-DE', [
-  'chartLegend',
-  'boxPlot',
-  'boxPlotData',
-  'boxPlotMax',
-  'boxPlotMedian',
-  'boxPlotMin',
-  'boxPlotQ1',
-  'boxPlotQ3',
-  'boxPlotSeriesSummary',
-  'boxPlotSummaryEmpty',
-  'boxPlotSummaryWithData',
-  'chartCategory',
-  'chartPointLabel',
-  'chartSeriesLabel',
-  'chartSummarySeparator',
-  'chartTrendFlat',
-  'chartTrendIncreasing',
-  'loading',
-]);
-
-expectLocaleFallback('ar-EG', [
-  'chartLegend',
-  'boxPlot',
-  'boxPlotData',
-  'boxPlotMax',
-  'boxPlotMedian',
-  'boxPlotMin',
-  'boxPlotQ1',
-  'boxPlotQ3',
-  'boxPlotSeriesSummary',
-  'boxPlotSummaryEmpty',
-  'boxPlotSummaryWithData',
-  'chartCategory',
-  'chartPointLabel',
-  'chartSeriesLabel',
-  'chartSummarySeparator',
-  'chartTrendFlat',
-  'loading',
-]);
+registerBoxPlotTestLocaleFallbacks();
 
 describe('box-plot family-contract regressions', () => {
   it('drops dataset entries without array data while retaining a valid rendered sibling', async () => {
@@ -276,15 +235,6 @@ describe('box-plot family-contract regressions', () => {
       'every spoken summary value names the scale it was measured on',
     ).to.deep.equal(['y', 'y']);
   });
-});
-
-testLegendVisibilityEvents('box-plot', async (controlledHidden = false) => {
-  const element = (await fixture(html`<lr-box-plot with-legend></lr-box-plot>`)) as LyraBoxPlot;
-  element.labels = ['A'];
-  element.datasets = [{ label: 'Range', data: [{ min: 1, q1: 2, median: 3, q3: 4, max: 5 }] }];
-  element.hiddenDatasets = controlledHidden ? [0] : undefined;
-  await element.updateComplete;
-  return element;
 });
 
 describe('box-plot robustness regressions', () => {

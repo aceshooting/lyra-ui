@@ -691,6 +691,18 @@ describe('lr-map interaction and retained state integration', () => {
     expect(element.getFeatureState(address())).to.deep.equal({ selected: true });
     expect(requests).to.be.greaterThan(1);
   });
+  it('coalesces triggerRepaint across a burst of 1,000 setFeatureState writes', async () => {
+    const { element, peer } = await mount(el => { el.dataLayers = [row()]; });
+    let repaints = 0;
+    peer.triggerRepaint = () => { repaints++; };
+    for (let id = 0; id < 1_000; id++) {
+      expect(element.setFeatureState(address(id), { selected: true })).to.equal(true);
+    }
+    await Promise.resolve();
+    await idle(element, peer);
+    expect(repaints, 'burst writes coalesce repaints rather than repainting 1,000 times').to.be.at.most(2);
+    expect(element.getFeatureState(address(999))).to.deep.equal({ selected: true });
+  });
 
   it('invalidates semantic state before the native source-removal callback runs', async () => {
     const { element, peer } = await mount(el => { el.dataLayers = [row()]; }); element.setFeatureState(address(), { selected: true }); let removals = 0;

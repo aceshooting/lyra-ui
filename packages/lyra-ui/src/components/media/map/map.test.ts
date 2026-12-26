@@ -9,6 +9,8 @@ import { toRgba } from '../../../../test/color-contrast.js';
 import '../../../translations/ar.js';
 import '../../../translations/fr.js';
 import { requireWebgl2 } from '../../../../test/webgl2.js';
+import { adoptStyles } from '../../../internal/adopted-styles.js';
+import { mapMarkerRuntimeStyles } from './map-marker-runtime.styles.js';
 import { type LyraMap, setCanvasGetContext, LOCAL_STYLE, choropleth } from '../../../../test/map-fixtures.js';
 import { connectedMapWithoutMaplibre } from '../../../../test/map-fixtures.js';
 
@@ -32,6 +34,7 @@ it('preloads the optional map peer without constructing a map', async () => {
 
 it('floors an empty peer-owned marker target to 24px in both axes without WebGL', async () => {
   const { el } = await connectedMapWithoutMaplibre();
+  adoptStyles(el.shadowRoot!, mapMarkerRuntimeStyles.cssText);
   const marker = document.createElement('span');
   marker.className = 'maplibregl-marker';
   marker.setAttribute('part', 'marker');
@@ -61,6 +64,7 @@ it('draws popup and legend edges in the subtle border tier but keeps the control
   const { el } = await connectedMapWithoutMaplibre(
     '--lr-theme-color-surface-border-subtle: rgb(1, 2, 3); --lr-theme-color-surface-border: rgb(7, 8, 9)',
   );
+  adoptStyles(el.shadowRoot!, mapMarkerRuntimeStyles.cssText);
   el.setAttribute('data-lr-surface', 'solid');
   el.legend = Array.from({ length: 101 }, (_, index) => ({
     color: '#ff0000',
@@ -89,6 +93,7 @@ it('draws popup and legend edges in the subtle border tier but keeps the control
 
 it('caps marker popup content to the map height and scrolls the overflow', async () => {
   const { el } = await connectedMapWithoutMaplibre();
+  adoptStyles(el.shadowRoot!, mapMarkerRuntimeStyles.cssText);
   el.style.blockSize = '200px';
   const container = document.createElement('div');
   container.setAttribute('part', 'container');
@@ -116,6 +121,7 @@ for (const treatment of ['solid', 'glass'] as const) {
     const { el } = await connectedMapWithoutMaplibre(
       '--lr-theme-focus-ring-width: 5px; --lr-theme-color-focus: rgb(9, 8, 7)',
     );
+    adoptStyles(el.shadowRoot!, mapMarkerRuntimeStyles.cssText);
     el.setAttribute('data-lr-surface', treatment);
     if (treatment === 'glass') el.style.setProperty('--lr-focus-ring-color', 'rgb(9, 8, 7)');
     const marker = document.createElement('div');

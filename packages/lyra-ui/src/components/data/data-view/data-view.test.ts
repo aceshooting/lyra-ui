@@ -757,16 +757,18 @@ describe('<lr-data-view>', () => {
     expect(parsed.querySelector('[part="bar"]')!.getAttribute('fill')).to.equal(getComputedStyle(bar).fill);
   });
 
-  it('keeps the synchronous SVG export raw unless standalone is requested', async () => {
+  it('returns standalone SVG from exportData(\'svg\') by default and raw markup when standalone is false', async () => {
     const el = await mount();
     await showView(el, 'bar');
     await waitUntil(() => chart(el)!.shadowRoot?.querySelector('[part="bar"]') != null, 'bars rendered');
     await chart(el)!.updateComplete;
-    const raw = el.exportData('svg');
-    expect(raw).to.equal(chart(el)!.exportData('svg'));
+    const standalone = el.exportData('svg');
+    expect(standalone).to.equal(chart(el)!.exportStandaloneSvg());
+    expect(standalone.includes('var(')).to.equal(false);
+    expect(el.exportData('svg', { standalone: true })).to.equal(standalone);
+    const raw = el.exportData('svg', { standalone: false });
+    expect(raw).to.equal(chart(el)!.exportData('svg', { standalone: false }));
     expect(raw.includes('var(')).to.equal(true);
-    expect(el.exportData('svg', { standalone: false })).to.equal(raw);
-    expect(el.exportData('svg', { standalone: true })).to.equal(chart(el)!.exportStandaloneSvg());
   });
 
   it('downloads the chart PNG data URL and fails closed when the chart returns no PNG', async () => {

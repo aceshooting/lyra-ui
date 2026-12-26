@@ -1,7 +1,10 @@
 import { expect } from '@open-wc/testing';
 import '../../lr-line-chart.js';
 import type { LyraChart, LyraChartSeries } from './chart.class.js';
+import { loadChartCanvasRuntime } from './chart-model.js';
 import { sampleChartTableIndexes } from './chart-table-sampling.js';
+
+before(() => loadChartCanvasRuntime());
 
 interface DataProjection {
   labels: unknown[];

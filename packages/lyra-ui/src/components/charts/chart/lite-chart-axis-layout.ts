@@ -1,3 +1,4 @@
+import { getSegmenter } from '../../../internal/intl-cache.js';
 import { finiteCount, finiteRange } from '../../../internal/numbers.js';
 
 export type CategoryLabelGrowth = 'middle' | 'left' | 'right';
@@ -13,6 +14,33 @@ export interface CategoryLabelSelectionBounds {
 /** Whether a category tick's resolved text paints anything. */
 export function hasCategoryLabelText(label: unknown): boolean {
   return typeof label === 'string' && label.trim() !== '';
+}
+
+/** The first position in a sorted sample whose source index is at least `value`. */
+export function sampledPosition(sample: readonly number[], value: number): number {
+  let lo = 0;
+  let hi = sample.length;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (sample[mid]! < value) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** Keep the cut before the first incomplete grapheme (or code point without Segmenter). */
+export function categoryBandLabelPrefix(label: string, end: number, locale: string | undefined): string {
+  if (typeof Intl.Segmenter === 'function') {
+    const cluster = getSegmenter(locale, { granularity: 'grapheme' }).segment(label).containing(end);
+    return label.slice(0, cluster?.index ?? end);
+  }
+  const final = label.charCodeAt(end - 1);
+  return label.slice(0, final >= 0xd800 && final <= 0xdbff ? end - 1 : end);
+}
+
+/** Clamps a centered label horizontal coordinate inside `[left, right]` given its `width`. */
+export function categoryBandLabelX(center: number, left: number, right: number, width: number): number {
+  return Math.max(left + width / 2, Math.min(center, right - width / 2));
 }
 
 /** Visual side a category label grows toward from its tick. */

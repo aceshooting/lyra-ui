@@ -25,7 +25,7 @@ import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessi
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { setMapCanvasReadyCallback } from '../../../internal/map-canvas-ready.js';
-import { loadMaplibre } from '../../media/map/map-loader.js';
+import { loadMaplibre } from '../../../internal/maplibre-loader.js';
 import type {
   LyraMapEventMap,
   LyraMapGeoJsonDataLayer,

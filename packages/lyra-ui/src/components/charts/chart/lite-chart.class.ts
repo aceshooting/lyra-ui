@@ -22,7 +22,6 @@ import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { nextId, srOnly } from '../../../internal/a11y.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
-import type { LyraCsvTextOptions } from '../../../internal/csv.js';
 import type { PngSnapshotController, LyraChartSnapshotOptions } from '../../../internal/png-snapshot.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import { styles } from './lite-chart.styles.js';
@@ -40,8 +39,9 @@ import type { LiteChartZoom } from './lite-chart-zoom.js';
 import { LiteChartPlot } from './lite-chart-plot.js';
 import { LiteChartInputs } from './lite-chart-inputs.js';
 import { LiteChartLabelFit } from './lite-chart-label-fit.js';
+import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import { LiteChartTable } from './lite-chart-table.js';
-import { exportLiteChartData, exportLiteChartStandaloneSvg } from './lite-chart-export.js';
+import { exportLiteChartCsv } from './lite-chart-export-csv.js';
 import { LiteChartObserver, resolvedValueAxisGutter } from './lite-chart-observer.js';
 import { LiteChartCanvasController, LITE_CHART_STREAM_UPDATE } from './lite-chart-canvas-controller.js';
 import { LiteChartPreparedController } from './lite-chart-prepared-controller.js';
@@ -65,6 +65,7 @@ import type {
   LyraLiteChartScale,
   LyraLiteChartLayout,
   LyraLiteChartExportFormat,
+  LyraLiteChartExportOptions,
   LyraLiteChartTableCellFormatter,
   LyraLiteChartEventMap,
 } from './lite-chart-host.js';
@@ -118,6 +119,8 @@ const liteTableKeys = new Set<PropertyKey>([
   'withDataTable', 'dataTableToggle', 'dataTableExpandedOverride', LYRA_CONTEXT_UPDATE,
 ]);
 const liteLabelKeys = new Set<PropertyKey>(['strings', 'locale', LYRA_CONTEXT_UPDATE]);
+const loadLiteChartExportSvg = /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-export.js'));
+const loadLiteChartExportPng = /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-export-png.js'));
 const liteActivationKeys = new Set<PropertyKey>(['barInteraction', 'missingCategories', 'hiddenDatasets', 'datasets', 'labels', 'preparedData', 'preparedView', 'type', 'maxRecords', 'stacked']);
 
 const LITE_CHART_LAYOUT = literalSetConverter<LyraLiteChartLayout>(['fit', 'scroll'], 'fit');
@@ -338,6 +341,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     localize: this.localize.bind(this),
     width: () => this.plotWidth,
     stream: () => this.inputs.streamBuffer,
+    polarModule: () => this.plot?.polarModule,
+    categoryBandsModule: () => this.plot?.categoryBandsModule,
   });
 
   private readonly inputs = new LiteChartInputs(this, this.model);
@@ -791,21 +796,66 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     });
   }
 
-  /** Returns a CSV snapshot, raw SVG markup, or synchronous PNG data URL. */
-  exportData(format: LyraLiteChartExportFormat, options: LyraCsvTextOptions = {}): string {
-    if (format === 'png' && this.canvasCtrl.streamPending) this.canvasCtrl.flushStream();
-    return exportLiteChartData(this, this.model, format, options, {
-      locale: this.effectiveLocale,
+  #pendingExportLoad?: Promise<void>;
+
+  #ensureExportRuntimes(): void {
+    if (loadLiteChartExportSvg.loaded && loadLiteChartExportPng.loaded) return;
+    if (this.#pendingExportLoad) return;
+    const pending = Promise.all([
+      loadLiteChartExportSvg.loaded ? undefined : loadLiteChartExportSvg().catch(() => undefined),
+      loadLiteChartExportPng.loaded ? undefined : loadLiteChartExportPng().catch(() => undefined),
+    ]).then(() => undefined).finally(() => {
+      if (this.#pendingExportLoad === pending) this.#pendingExportLoad = undefined;
+    });
+    this.#pendingExportLoad = pending;
+  }
+
+  #svgExportReady(): boolean {
+    return !this.isUpdatePending && !this.awaitingFitMeasurement() && Boolean(this.svgEl) &&
+      !this.loading && !this.model.pending && !this.model.failed;
+  }
+
+  /** Returns a CSV snapshot, standalone SVG markup (or raw SVG when `options.standalone === false`), or synchronous PNG data URL. */
+  exportData(format: LyraLiteChartExportFormat, options: LyraLiteChartExportOptions = {}): string {
+    if (format === 'csv') {
+      return exportLiteChartCsv(this, this.model, options, {
+        locale: this.effectiveLocale,
+        refreshPreparedModel: () => this.prepared.refreshModel(),
+      });
+    }
+    if (format === 'svg') {
+      if (options.standalone === false) {
+        const XMLSerializerCtor = this.ownerDocument?.defaultView?.XMLSerializer;
+        if (!this.svgEl || typeof XMLSerializerCtor !== 'function') return '';
+        return new XMLSerializerCtor().serializeToString(this.svgEl);
+      }
+      return this.exportStandaloneSvg();
+    }
+    if (this.canvasCtrl.streamPending) this.canvasCtrl.flushStream();
+    const pngMod = loadLiteChartExportPng.loaded;
+    if (!pngMod) {
+      this.#ensureExportRuntimes();
+      return '';
+    }
+    return pngMod.exportLiteChartPng(this, this.model, {
       svgEl: this.svgEl,
       canvasEl: this.canvasCtrl.geometry ? this.canvasEl : undefined,
       awaitingFitMeasurement: this.awaitingFitMeasurement(),
-      refreshPreparedModel: () => this.prepared.refreshModel(),
     });
   }
 
-  /** Returns the rendered plot as a standalone SVG document, materializing assigned `slot="center"` text. */
+  /** Returns the rendered plot as a standalone SVG document, compositing Canvas overlay marks and materializing `slot="center"` text. */
   exportStandaloneSvg(): string {
-    return exportLiteChartStandaloneSvg(this.svgEl, this.ownerDocument);
+    if (!this.#svgExportReady()) return '';
+    if (this.canvasCtrl.streamPending) this.canvasCtrl.flushStream();
+    const svgMod = loadLiteChartExportSvg.loaded;
+    if (!svgMod) {
+      this.#ensureExportRuntimes();
+      return '';
+    }
+    return svgMod.exportLiteChartStandaloneSvg(this.svgEl, this.ownerDocument, {
+      canvasEl: this.canvasCtrl.geometry ? this.canvasEl : undefined,
+    });
   }
 
   override attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
@@ -904,6 +954,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.prepared.refreshModel();
     if (this.#needsZoom()) this.#ensureZoom();
     if (model.type === 'scatter') this.plot.ensureScatter(() => { if (this.isConnected) this.requestUpdate(); });
+    if (model.polar) this.plot.ensurePolar(() => { if (this.isConnected) this.requestUpdate(); });
+    if (this.categoryBands.length > 0 || this.missingCategories.length > 0) {
+      this.plot.ensureCategoryBands(() => { if (this.isConnected) this.requestUpdate(); });
+    }
     if (this.annotations.length > 0) this.plot.ensureAnnotations(() => { if (this.isConnected) this.requestUpdate(); });
     if (this.preparedData !== null || this.timeAxis !== undefined || this.timeComparison !== undefined) void this.prepared.ensureModule(true);
     const shouldSync = !this.loading && !this.prepared.invalid && model.prepared?.kind !== 'series' && this.isConnected && typeof this.syncGroup === 'string' && this.syncGroup.trim() !== '';
@@ -967,6 +1021,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const dataChanged = syncKeys.some(name => changed.has(name));
     this.chartSync.update(this.syncGroup, !this.loading && !this.prepared.invalid && this.model.prepared?.kind !== 'series', dataChanged);
     this.canvasCtrl.syncPaint();
+    if (this.isConnected && this.svgEl && !this.awaitingFitMeasurement()) this.#ensureExportRuntimes();
   }
 
   protected override async getUpdateComplete(): Promise<boolean> {
@@ -975,15 +1030,21 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.#zoomPendingLoad ||
       this.prepared.pendingLoad ||
       this.plot.pendingScatterLoad ||
+      this.plot.pendingPolarLoad ||
+      this.plot.pendingCategoryBandsLoad ||
       this.plot.pendingAnnotationsLoad ||
-      this.canvasCtrl.pendingPaint
+      this.canvasCtrl.pendingPaint ||
+      this.#pendingExportLoad
     ) {
       await Promise.all([
         this.#zoomPendingLoad,
         this.prepared.pendingLoad,
         this.plot.pendingScatterLoad,
+        this.plot.pendingPolarLoad,
+        this.plot.pendingCategoryBandsLoad,
         this.plot.pendingAnnotationsLoad,
         this.canvasCtrl.pendingPaint,
+        this.#pendingExportLoad,
       ]);
       complete = await super.getUpdateComplete();
     }

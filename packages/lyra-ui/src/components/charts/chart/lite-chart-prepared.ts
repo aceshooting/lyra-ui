@@ -5,6 +5,7 @@ import { nearestTimeSample, type LyraLiteChartTimeComparison } from './lite-char
 import type { LiteChartModel } from './lite-chart-model.js';
 
 export { SourceRequestController } from '../../../internal/source-request-controller.js';
+export { formatPreparedSeriesSummary } from './chart-prepared-data.js';
 export { revealSeriesPoint } from './chart-prepared-reveal.js';
 export { calendarTicks, resolveChartTimeZone } from './lite-chart-calendar-ticks.js';
 export { timeBandPath } from './lite-chart-time-comparison.js';

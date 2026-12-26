@@ -1,63 +1,12 @@
-import { testLegendVisibilityEvents } from '../../../../test/chart-legend-visibility.js';
 import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import '../../lr-chart.js';
 import '../../lr-doughnut-chart.js';
 import { LyraChart, type LyraChartAnnotation, type LyraChartSeries } from '../../lr-chart.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
-import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
-import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { registerChartTestLocaleFallbacks } from './fixtures/chart-test-setup.js';
 
-// Locale formatting and RTL fixtures deliberately retain the unregistered English messages.
-expectLocaleFallback('de-DE', [
-  'chartLegend',
-  'chart',
-  'chartCategory',
-  'chartData',
-  'chartPointLabel',
-  'chartSummary',
-  'chartSummaryEmpty',
-  'chartSummarySeparator',
-  'chartSummaryWithData',
-  'chartTrendIncreasing',
-  'chartTypeBar',
-  'loading',
-]);
-
-expectLocaleFallback('ar', [
-  'chartLegend',
-  'chart',
-  'chartCategory',
-  'chartData',
-  'chartSummary',
-  'chartSummarySeparator',
-  'chartSummaryWithData',
-  'chartTrendIncreasing',
-  'chartTypeBar',
-  'chartValueLabel',
-  'liteChartMarkSummary',
-  'loading',
-]);
-
-expectLocaleFallback('ar-EG', [
-  'chartLegend',
-  'chart',
-  'chartCategory',
-  'chartData',
-  'chartPointLabel',
-  'chartSummary',
-  'chartSummaryEmpty',
-  'chartSummarySeparator',
-  'chartSummaryWithData',
-  'chartTrendFlat',
-  'chartTypeBar',
-  'loading',
-]);
-
-// Unsupported-attribute regression tests below deliberately author these; see the helper.
-expectStaleAttribute('lr-chart', 'horizontal');
-
-expectStaleAttribute('lr-chart', 'annotations');
+registerChartTestLocaleFallbacks();
 
 describe('bounded chart surface regressions', () => {
   it('drops malformed simplified dataset entries while retaining valid rendered series', async () => {
@@ -898,11 +847,3 @@ describe('bounded chart surface regressions', () => {
   });
 });
 
-testLegendVisibilityEvents('chart', async (controlledHidden = false) => {
-  const element = (await fixture(html`<lr-chart type="bar"></lr-chart>`)) as LyraChart;
-  element.labels = ['A'];
-  element.datasets = [{ label: 'Revenue', data: [1] }];
-  element.hiddenDatasets = controlledHidden ? [0] : undefined;
-  await element.updateComplete;
-  return element;
-});

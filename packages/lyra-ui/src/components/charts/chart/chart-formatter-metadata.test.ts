@@ -5,6 +5,9 @@ import type {
   LyraChart,
   LyraChartFormatterContext,
 } from './chart.class.js';
+import { loadChartCanvasRuntime } from './chart-model.js';
+
+before(() => loadChartCanvasRuntime());
 
 type ScaleTicks = { callback?: (value: unknown) => unknown };
 type Scale = { ticks?: ScaleTicks };

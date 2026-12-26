@@ -1106,3 +1106,9 @@ it('shows hover and active outlines on interactive legend rows under forced colo
     await setForcedColors('none');
   }
 });
+
+it('omits [part="legend"] when with-legend has no segments', async () => {
+  const el = await fixture<LyraContextMeter>(html`<lr-context-meter with-legend total="100"></lr-context-meter>`);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="legend"]') === null).to.equal(true);
+});

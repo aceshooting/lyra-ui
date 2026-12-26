@@ -51,6 +51,9 @@ export class MapFeatureBindings {
   readonly sourceIdentities = new Map<string, { readonly data: unknown; readonly shape: string; readonly token: object }>();
   styleLayers: readonly LyraMapStyleLayer[] = EMPTY_STYLE_LAYERS;
   styleSources: readonly LyraMapStyleSource[] = EMPTY_STYLE_SOURCES;
+  #repaintScheduled = false;
+  #repaintDeferred = false;
+  #repaintToken = 0;
 
   setFeatureState(target: LyraMapFeatureStateTarget, patch: LyraMapFeatureState): boolean {
     if (!this.#canWrite()) return false;
@@ -108,12 +111,30 @@ export class MapFeatureBindings {
     const { pointer, readiness } = this.session;
     const map = this.session.map, generation = pointer.generation;
     if (!map) return;
-    readiness.invalidate();
-    this.replayFeatureStates(map, () => this.host.isConnected && this.session.map === map && generation === pointer.generation && !this.host.isUpdatePending);
-    readiness.check();
+    const isCurrent = () => this.host.isConnected && this.session.map === map && generation === pointer.generation && !this.host.isUpdatePending;
+    if (!this.#repaintScheduled) {
+      readiness.invalidate();
+      this.replayFeatureStates(map, isCurrent, undefined, false);
+      readiness.check();
+      this.#repaintScheduled = true;
+      const token = ++this.#repaintToken;
+      queueMicrotask(() => {
+        if (token !== this.#repaintToken) return;
+        this.#repaintScheduled = false;
+        if (!this.#repaintDeferred) return;
+        this.#repaintDeferred = false;
+        if (!isCurrent()) return;
+        try { map.triggerRepaint?.(); } catch {
+          if (isCurrent()) { this.session.view.featureStateIssue = true; readiness.fail(); }
+        }
+        readiness.check();
+      });
+      return;
+    }
+    this.replayFeatureStates(map, isCurrent, undefined, true);
   }
 
-  replayFeatureStates(map: MapLibreMapCapability, current: () => boolean, signal?: AbortSignal): void {
+  replayFeatureStates(map: MapLibreMapCapability, current: () => boolean, signal?: AbortSignal, deferRepaint = false): void {
     const { view, readiness } = this.session;
     if (!this.requested || !current()) return;
     if (!this.routingAvailable) { view.featureStateIssue = true; readiness.fail(); return; }
@@ -125,7 +146,15 @@ export class MapFeatureBindings {
     }
     view.featureStateIssue = false;
     if (result.applied) {
-      try { map.triggerRepaint?.(); } catch { if (current()) { view.featureStateIssue = true; readiness.fail(); } }
+      if (deferRepaint) {
+        if (!this.#repaintDeferred) {
+          this.#repaintDeferred = true;
+          readiness.invalidate();
+        }
+      } else {
+        this.#repaintDeferred = false;
+        try { map.triggerRepaint?.(); } catch { if (current()) { view.featureStateIssue = true; readiness.fail(); } }
+      }
     }
   }
 
@@ -152,6 +181,9 @@ export class MapFeatureBindings {
   }
 
   clearEmptyInteractions(): void {
+    this.#repaintScheduled = false;
+    this.#repaintDeferred = false;
+    this.#repaintToken += 1;
     this.routingAvailable = true;
     for (const old of this.stateRoutes) this.routes?.invalidateNative(old.origin, old.nativeSource);
     this.sourceIdentities.clear();

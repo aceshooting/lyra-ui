@@ -8,7 +8,7 @@ import type {
   MapCustomLayerCallbacks,
   MapCustomLayerLease,
 } from '../../../internal/map-custom-layer-attachment.js';
-import { createMapSceneOwner, type SceneOwnerView } from './map-scene-owner.js';
+import { createMapSceneOwnerCore, type SceneOwnerView } from './map-scene-owner-core.js';
 import type { MapSceneRenderController } from './map-scene-render-controller.js';
 import { countSceneMembers, summarizeSceneRender, type SceneDrawOutcome } from './map-scene-status.js';
 import type { LyraMapScene, LyraMapSceneActivateDetail } from './map-scene-types.js';
@@ -31,7 +31,7 @@ export class MapGeographicScene {
   constructor(private readonly session: Session, private readonly host: MapHost) {}
 
   value?: LyraMapScene;
-  geographicSceneOwner?: ReturnType<typeof createMapSceneOwner>;
+  geographicSceneOwner?: ReturnType<typeof createMapSceneOwnerCore>;
   private facade?: MapSceneSessionFacade;
   #unregister?: () => void;
   renderer?: MapSceneRenderController;
@@ -65,10 +65,11 @@ export class MapGeographicScene {
 
   start(): void {
     const document = this.host.ownerDocument, generation = this.session.connection;
-    const owner = createMapSceneOwner({ element: this.host, connection: this.connection!,
+    const owner = createMapSceneOwnerCore({ element: this.host, connection: this.connection!,
       isCurrentConnection: () => this.host.isConnected && this.host.ownerDocument === document &&
         this.session.connection === generation && this.geographicSceneOwner === owner,
       changed: () => this.changed(owner),
+      getRenderInput: () => loadMapSceneRenderRuntime.loaded?.sceneRenderInputHelpers,
     });
     this.geographicSceneOwner = owner;
     if (this.facade && !this.facade.bindState(owner.state)) { this.close(); return; }
@@ -88,7 +89,7 @@ export class MapGeographicScene {
     facade?.close(); unregister?.(); owner?.close();
   }
 
-  private changed(owner: ReturnType<typeof createMapSceneOwner>): void {
+  private changed(owner: ReturnType<typeof createMapSceneOwnerCore>): void {
     const { host, session } = this;
     if (!host.isConnected || this.geographicSceneOwner !== owner) return;
     const view = owner.captureView();
@@ -192,7 +193,7 @@ export class MapGeographicScene {
         this.#renderAttempt = undefined;
         this.syncStatus();
       },
-      () => { if (this.#renderAttempt === attempt) this.#renderAttempt = undefined; },
+      () => { if (!this.renderer && this.#renderAttempt === attempt) this.#renderAttempt = undefined; },
     );
   }
 

@@ -6,60 +6,10 @@ import '../../lr-doughnut-chart.js';
 import { LyraChart } from '../../lr-chart.js';
 import { loadChartJs } from './chart-core-loader.js';
 import type { LyraSkeleton } from '../../overlays/skeleton/skeleton.class.js';
-import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
-import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { registerChartTestLocaleFallbacks } from './fixtures/chart-test-setup.js';
 import { announcementSink, announcementTexts } from '../../../../test/chart-fixtures.js';
 
-// Locale formatting and RTL fixtures deliberately retain the unregistered English messages.
-expectLocaleFallback('de-DE', [
-  'chartLegend',
-  'chart',
-  'chartCategory',
-  'chartData',
-  'chartPointLabel',
-  'chartSummary',
-  'chartSummaryEmpty',
-  'chartSummarySeparator',
-  'chartSummaryWithData',
-  'chartTrendIncreasing',
-  'chartTypeBar',
-  'loading',
-]);
-
-expectLocaleFallback('ar', [
-  'chartLegend',
-  'chart',
-  'chartCategory',
-  'chartData',
-  'chartSummary',
-  'chartSummarySeparator',
-  'chartSummaryWithData',
-  'chartTrendIncreasing',
-  'chartTypeBar',
-  'chartValueLabel',
-  'liteChartMarkSummary',
-  'loading',
-]);
-
-expectLocaleFallback('ar-EG', [
-  'chartLegend',
-  'chart',
-  'chartCategory',
-  'chartData',
-  'chartPointLabel',
-  'chartSummary',
-  'chartSummaryEmpty',
-  'chartSummarySeparator',
-  'chartSummaryWithData',
-  'chartTrendFlat',
-  'chartTypeBar',
-  'loading',
-]);
-
-// Unsupported-attribute regression tests below deliberately author these; see the helper.
-expectStaleAttribute('lr-chart', 'horizontal');
-
-expectStaleAttribute('lr-chart', 'annotations');
+registerChartTestLocaleFallbacks();
 
 it('shows a loading skeleton and aria-busy while chart.js loads, then swaps to the canvas', async () => {
   const container = await fixture(html`<div></div>`);

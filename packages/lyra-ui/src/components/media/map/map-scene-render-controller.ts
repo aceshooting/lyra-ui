@@ -10,8 +10,20 @@ import type { SceneLineRequest } from './map-scene-line-layer.js';
 import { sceneLineDataFrom, sceneLineGrounded, traceSceneLines } from './map-scene-lines.js';
 import type { SceneLineObject } from './map-scene-lines.js';
 import type { createMapSceneOwner, SceneAcceptedSnapshot } from './map-scene-owner.js';
+import {
+  buildSceneRenderInput,
+  snapshotScenePresentation,
+  snapshotSceneViewport,
+} from './map-scene-render-input.js';
+import type { SceneRenderInputHelpers } from './map-scene-owner-core.js';
 import type { SceneRenderInput, SceneRenderPublication, SceneResolvedPresentation, SceneViewportInput } from './map-scene-render-contract.js';
 import type { SceneDrawOutcome } from './map-scene-status.js';
+
+export const sceneRenderInputHelpers: SceneRenderInputHelpers = {
+  buildSceneRenderInput,
+  snapshotScenePresentation,
+  snapshotSceneViewport,
+};
 
 type SceneOwner = ReturnType<typeof createMapSceneOwner>;
 type Rgba = readonly [number, number, number, number];

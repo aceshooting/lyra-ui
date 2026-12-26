@@ -2,6 +2,8 @@ import { fixture, fixtureCleanup, expect, html, waitUntil } from '@open-wc/testi
 import '../../lr-map.js';
 import { type LyraMapMarker, type LyraMapStyleSpecification } from '../../lr-map.js';
 import { loadMapDataLayerRuntime } from './map-feature-loader.js';
+import { adoptStyles } from '../../../internal/adopted-styles.js';
+import { mapMarkerRuntimeStyles } from './map-marker-runtime.styles.js';
 import { MapMarkerRuntime } from './map-marker-runtime.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../../translations/ar.js';
@@ -34,6 +36,7 @@ it('keeps popup anchor tip alignment tied to the physical MapLibre anchor class,
       new Promise(() => {});
     wrapper.append(el);
     await el.updateComplete;
+    adoptStyles(el.shadowRoot!, mapMarkerRuntimeStyles.cssText);
     const popup = document.createElement('div');
     popup.className = `maplibregl-popup ${anchorClass}`;
     el.shadowRoot!.append(popup);

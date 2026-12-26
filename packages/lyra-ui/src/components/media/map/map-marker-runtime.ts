@@ -1,8 +1,10 @@
+import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import type { MapLibreMarkerCapability, MapLibrePopupCapability, MaplibreModule } from './map-loader.js';
 import type { CanonicalMapMarker } from './map-marker-projection.js';
 import type { LyraMapMarker, LyraMapMarkerActivationSource, LyraMapMarkerActivationDetail } from './map-types.js';
+import { mapMarkerRuntimeStyles } from './map-marker-runtime.styles.js';
 import type { MapHost, MapServices } from './map-session-context.js';
 
 interface MapMarkerCollectionOwner {
@@ -80,6 +82,7 @@ export class MapMarkerRuntime {
   ) {}
 
   apply(): void {
+    if (this.host.shadowRoot) adoptStyles(this.host.shadowRoot, mapMarkerRuntimeStyles.cssText);
     const map = this.session.map;
     const mod = this.session.library;
     if (!map || !mod) return;
@@ -313,6 +316,7 @@ export class MapMarkerRuntime {
   }
 
   syncSemantics(): void {
+    if (this.host.shadowRoot) adoptStyles(this.host.shadowRoot, mapMarkerRuntimeStyles.cssText);
     const { view } = this.session;
     for (const [key, marker] of this.owner.instances) {
       const markerElement = marker.getElement?.() as HTMLElement | undefined;

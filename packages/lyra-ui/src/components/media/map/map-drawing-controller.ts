@@ -619,13 +619,18 @@ export class MapDrawingController {
 type DrawingSessionContext = Pick<MapServices, 'connection' | 'map' | 'styleGeneration' | 'styleLoaded'
   | 'updating' | 'model' | 'paint' | 'pointer' | 'readiness' | 'resources' | 'view'>;
 
+interface MapDrawingAnnouncer {
+  announce(message: string): void;
+  cancel(): void;
+}
+
 interface MapDrawingSessionOwner {
   epoch: number;
   resetting: boolean;
   suppressDrawingClick: boolean;
   progressState: [string | undefined, string | undefined];
   readonly controller?: MapDrawingController;
-  readonly announcers: readonly { announce(message: string): void; cancel(): void }[];
+  readonly announcers: readonly MapDrawingAnnouncer[];
   actionAllowed(): boolean;
   showError(error?: MapDrawingError): void;
   resetMode(): void;
@@ -692,11 +697,12 @@ export function announceDrawingProgress(
     if (count !== undefined) for (const announcer of owner.announcers) announcer.cancel();
     return;
   }
+  const announcers = owner.announcers;
   if (count !== undefined && count !== next[0]) {
-    owner.announcers[0]!.announce(view.localize('mapDrawingVertices', undefined, {
+    announcers[0]!.announce(view.localize('mapDrawingVertices', undefined, {
       count: view.formatLocaleNumber(vertices.length),
     }));
   }
   const summary = host.drawingMeasurements ? drawingSummary(session, drawing?.snapshot) : undefined;
-  if (summary && signature !== undefined && signature !== next[1]) owner.announcers[1]!.announce(summary);
+  if (summary && signature !== undefined && signature !== next[1]) announcers[1]!.announce(summary);
 }

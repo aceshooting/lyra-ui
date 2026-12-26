@@ -1,75 +1,16 @@
-import { testLegendVisibilityEvents } from '../../../../test/chart-legend-visibility.js';
 import { fixture, expect, html, waitUntil, aTimeout } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-chart.js';
 import '../../lr-doughnut-chart.js';
 import { LyraChart } from '../../lr-chart.js';
-import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
-import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { loadChartJs } from './chart-core-loader.js';
+import { registerChartTestLocaleFallbacks } from './fixtures/chart-test-setup.js';
 import { announcementTexts, mediaQueryList } from '../../../../test/chart-fixtures.js';
 
-// Locale formatting and RTL fixtures deliberately retain the unregistered English messages.
-expectLocaleFallback('de-DE', [
-  'chartLegend',
-  'chart',
-  'chartCategory',
-  'chartData',
-  'chartPointLabel',
-  'chartSummary',
-  'chartSummaryEmpty',
-  'chartSummarySeparator',
-  'chartSummaryWithData',
-  'chartTrendIncreasing',
-  'chartTypeBar',
-  'loading',
-]);
-
-expectLocaleFallback('ar', [
-  'chartLegend',
-  'chart',
-  'chartCategory',
-  'chartData',
-  'chartSummary',
-  'chartSummarySeparator',
-  'chartSummaryWithData',
-  'chartTrendIncreasing',
-  'chartTypeBar',
-  'chartValueLabel',
-  'liteChartMarkSummary',
-  'loading',
-]);
-
-expectLocaleFallback('ar-EG', [
-  'chartLegend',
-  'chart',
-  'chartCategory',
-  'chartData',
-  'chartPointLabel',
-  'chartSummary',
-  'chartSummaryEmpty',
-  'chartSummarySeparator',
-  'chartSummaryWithData',
-  'chartTrendFlat',
-  'chartTypeBar',
-  'loading',
-]);
-
-// Unsupported-attribute regression tests below deliberately author these; see the helper.
-expectStaleAttribute('lr-chart', 'horizontal');
-
-expectStaleAttribute('lr-chart', 'annotations');
-
-testLegendVisibilityEvents('chart', async (controlledHidden = false) => {
-  const element = (await fixture(html`<lr-chart type="bar"></lr-chart>`)) as LyraChart;
-  element.labels = ['A'];
-  element.datasets = [{ label: 'Revenue', data: [1] }];
-  element.hiddenDatasets = controlledHidden ? [0] : undefined;
-  await element.updateComplete;
-  return element;
-});
+registerChartTestLocaleFallbacks();
 
 it('keeps the core chart usable and renders a localized warning when an optional zoom peer is unavailable', async () => {
-  const mod = await import('chart.js');
+  const mod = (await loadChartJs())!;
   const el = document.createElement('lr-chart') as LyraChart;
   el.zoomable = true;
   el.zoomAxis = 'xy';
@@ -95,7 +36,7 @@ it('keeps the core chart usable and renders a localized warning when an optional
 });
 
 it('keeps the core chart usable and announces localized data-label and stack-total warnings when their peer is unavailable', async () => {
-  const mod = await import('chart.js');
+  const mod = (await loadChartJs())!;
   const el = document.createElement('lr-chart') as LyraChart;
   el.type = 'bar';
   el.stacked = true;

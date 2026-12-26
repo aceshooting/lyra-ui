@@ -5,7 +5,7 @@ import { booleanProperty } from '../../../internal/native-boolean-property.js';
 import { pauseIcon, playIcon } from '../../../internal/icons.js';
 import { formatMediaTime, formatPlaybackRate, withCurrentRate } from '../../../internal/media-time.js';
 import { isSliderKey } from '../../../internal/numbers.js';
-import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
 import {
   preserveRangeKeyboardShortcut,
   resolveTimeRangeKeyboardTarget,

@@ -1,6 +1,18 @@
-import { css } from 'lit';
+import { css, html, type TemplateResult } from 'lit';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
-import { mapAnchorSurface, mapOverlayPanel, mapOverlayPanelLayer } from '../../../internal/map-overlay-panel.styles.js';
+import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
+import { closeIcon } from '../../../internal/icons.js';
+import { activeFill, disabledControl, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import {
+  mapAnchorClosePlacement,
+  mapAnchorSurface,
+  mapOverlayCloseButton,
+  mapOverlayCloseButtonActive,
+  mapOverlayCloseButtonHover,
+  mapOverlayPanel,
+  mapOverlayPanelLayer,
+} from '../../../internal/map-overlay-panel.styles.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { deferredPlaceSession as place, type DeferredPlacementSession } from '../../../internal/anchored-overlay-runtime.js';
@@ -22,7 +34,7 @@ import type { MapLibreMapCapability } from './map-loader.js';
 import { mapOwnValue, renderedSizeKey } from './map-readers.js';
 import type { MapHost, MapServices } from './map-session-context.js';
 
-const mapAnchorSurfaceStyles = css`
+export const mapAnchorSurfaceStyles = css`
   [part='anchor'] {
     ${mapOverlayPanelLayer}
     ${mapOverlayPanel}
@@ -49,6 +61,76 @@ const mapAnchorSurfaceStyles = css`
   :host([anchor-fill]) [part='anchor-body'] ::slotted(*) {
     flex: 1 1 auto;
     min-block-size: 0;
+  }
+  /* no-transition-needed: text anchor close keeps the instant action-bar response; icon close transitions below. */
+  [part='anchor-close'] {
+    ${iconHitTarget}
+    display: block;
+    flex: none;
+    position: relative;
+    ${mapAnchorClosePlacement}
+    pointer-events: auto;
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    margin-inline: var(--lr-map-anchor-close-margin, auto 0);
+    margin-block: var(--lr-map-anchor-close-margin, var(--lr-space-xs) 0);
+    padding: var(--lr-space-xs) var(--lr-space-s);
+    border: var(--lr-border-width-thin) solid var(--lr-color-border);
+    border-radius: var(--lr-radius-button);
+    background: var(--lr-color-surface);
+    color: var(--lr-color-text);
+    font: inherit;
+    cursor: pointer;
+  }
+  [part='anchor-close']:focus-visible { ${focusRing} }
+  [part='anchor-close']:where(:disabled) { ${disabledControl} }
+  ${glassSurface('[part="anchor-close"]:not([data-appearance="icon"])', css`var(--_lr-map-action-fill, var(--lr-color-surface))`)}
+  [part='anchor-close']:where(:not(:disabled):hover) {
+    --_lr-map-action-fill: var(--lr-map-popup-close-button-hover-bg, var(--lr-map-action-hover-bg, var(--lr-color-brand-quiet)));
+    color: var(--lr-map-popup-close-button-hover-color, var(--lr-color-brand));
+  }
+  [part='anchor-close']:where(:not(:disabled):active) {
+    --_lr-map-action-fill: var(--lr-map-popup-close-button-active-bg, var(--lr-map-action-active-bg, ${activeFill('var(--lr-map-popup-close-button-hover-bg, var(--lr-map-action-hover-bg, var(--lr-color-brand-quiet)))')}));
+    color: var(--lr-map-popup-close-button-active-color, var(--lr-color-brand));
+  }
+  /* anchorCloseAppearance='icon': the same borderless icon button lr-map-anchor renders, outside the
+     glass action material, painting hover and press from the popup close-button properties. */
+  [part='anchor-close'][data-appearance='icon'] {
+    display: inline-flex;
+    min-inline-size: max(var(--lr-size-24px), var(--lr-map-anchor-close-inline-size, var(--lr-icon-button-size)));
+    min-block-size: max(var(--lr-size-24px), var(--lr-map-anchor-close-block-size, var(--lr-icon-button-size)));
+    ${mapOverlayCloseButton}
+    border-radius: var(--lr-map-anchor-close-radius, var(--lr-radius));
+    color: var(--lr-map-anchor-close-color, var(--lr-color-text-quiet));
+    transition: var(--lr-transition-interactive);
+    ${iconCentring}
+  }
+  [part='anchor-close'][data-appearance='icon']:where(:hover) {
+    ${mapOverlayCloseButtonHover}
+  }
+  [part='anchor-close'][data-appearance='icon']:where(:active) {
+    ${mapOverlayCloseButtonActive}
+  }
+  [part='anchor-close-icon'] {
+    display: inline-flex;
+    font-size: var(--lr-font-size-lg);
+  }
+  @media (forced-colors: active) {
+    /* Forced colors flatten the icon close button's hover and pressed fills, so give it a system edge. */
+    [part='anchor-close'][data-appearance='icon']:where(:hover:not(:focus-visible)) {
+      outline: var(--lr-border-width-thin) dashed Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    /* The whole edge is set, so a keyboard or touch press without hover still draws it inside. */
+    [part='anchor-close'][data-appearance='icon']:where(:active:not(:focus-visible)) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+    [part='anchor-close']:not([data-appearance='icon']):where(:not(:disabled):not(:focus-visible)):is(:hover, :active) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
   }
 `;
 
@@ -876,4 +958,17 @@ export function createChildAnchors(
     engineReady: () => session.styleLoaded || session.engine.mapLoadEmitted,
     canvas: () => { try { return (session.map?.getCanvas?.() as HTMLCanvasElement | undefined) ?? null; } catch { return null; } },
   }, placement.childSet);
+}
+
+/** The `anchorClosable` action: localized text, or an icon button named by the same string. */
+export function renderAnchorClose(
+  host: MapHost,
+  view: Pick<MapServices['view'], 'localize'>,
+  onClose: () => void,
+): TemplateResult {
+  if (host.shadowRoot) adoptStyles(host.shadowRoot, mapAnchorSurfaceStyles.cssText);
+  return host.anchorCloseAppearance === 'icon'
+    ? html`<button type="button" part="anchor-close" data-appearance="icon" aria-label=${view.localize('close')} @click=${onClose}
+        ><span part="anchor-close-icon" aria-hidden="true"><slot name="anchor-close-icon">${closeIcon()}</slot></span></button>`
+    : html`<button type="button" part="anchor-close" @click=${onClose}>${view.localize('close')}</button>`;
 }

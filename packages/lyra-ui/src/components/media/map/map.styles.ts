@@ -1,9 +1,7 @@
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, focusRingInset, focusRingShorthandInward, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { mapAnchorClosePlacement, mapOverlayPanel, mapOverlayCloseButton, mapOverlayCloseButtonHover, mapOverlayCloseButtonActive } from '../../../internal/map-overlay-panel.styles.js';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
-import { iconCentring } from '../../../internal/icon-centring.styles.js';
 
 export const styles = css`
   :host {
@@ -74,78 +72,11 @@ export const styles = css`
     display: var(--lr-map-scale-display, block);
     margin: var(--lr-map-scale-margin, var(--lr-map-control-gap, var(--lr-space-xs)));
   }
-  [part='pick-controls'], [part='drawing-controls'] {
-    position: relative;
-    grid-area: 3 / 1;
-    margin-inline: var(--lr-space-s);
-    z-index: calc(var(--lr-layer-content) + 1);
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--lr-space-xs);
-    pointer-events: none;
-  }
-  /* no-transition-needed: the drawing and pick controls are the one map surface that stays free of animation under every motion preference. */
-  [part='pick-center'], [part='pick-cancel'], [part='drawing-add'], [part='drawing-undo'], [part='drawing-complete'], [part='drawing-cancel'], [part='anchor-close'], [part='scene-toggle'], button[part='scene-item'], [part='scene-pagination'] button {
-    ${iconHitTarget}
-    position: relative;
-    pointer-events: auto;
-    max-inline-size: 100%;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    padding: var(--lr-space-xs) var(--lr-space-s);
-    border: var(--lr-border-width-thin) solid var(--lr-color-border);
-    border-radius: var(--lr-radius-button);
-    background: var(--lr-color-surface);
-    color: var(--lr-color-text);
-    font: inherit;
-    cursor: pointer;
-  }
-  :is([part='pick-center'], [part='pick-cancel'], [part='drawing-add'], [part='drawing-undo'], [part='drawing-complete'], [part='drawing-cancel'], [part='anchor-close'], [part='scene-toggle'], button[part='scene-item'], [part='scene-pagination'] button):where(:not(:disabled):hover) {
-    --_lr-map-action-fill: var(--lr-map-action-hover-bg, var(--lr-color-surface-raised));
-  }
-  :is([part='pick-center'], [part='pick-cancel'], [part='drawing-add'], [part='drawing-undo'], [part='drawing-complete'], [part='drawing-cancel'], [part='anchor-close'], [part='scene-toggle'], button[part='scene-item'], [part='scene-pagination'] button):where(:not(:disabled):active) {
-    --_lr-map-action-fill: var(--lr-map-action-active-bg, ${activeFill('var(--lr-map-action-hover-bg, var(--lr-color-surface-raised))')});
-  }
-  :is([part='pick-center'], [part='pick-cancel'], [part='drawing-add'], [part='drawing-undo'], [part='drawing-complete'], [part='drawing-cancel'], [part='anchor-close'], [part='scene-toggle'], button[part='scene-item'], [part='scene-pagination'] button):focus-visible { ${focusRing} }
-  :is([part='pick-center'], [part='pick-cancel'], [part='drawing-add'], [part='drawing-undo'], [part='drawing-complete'], [part='drawing-cancel'], [part='anchor-close'], [part='scene-toggle'], button[part='scene-item'], [part='scene-pagination'] button):where(:disabled) { ${disabledControl} }
-  [part='drawing-summary'], [part='drawing-status'], [part='drawing-measurement'] {
-    color: var(--lr-color-text);
-    background: var(--lr-color-surface);
-    font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums);
-  }
-  [part='drawing-summary'] { position: relative; align-self: center; unicode-bidi: plaintext; padding: var(--lr-space-xs) var(--lr-space-s); border-radius: var(--lr-radius-button); }
-  [part='drawing-status'] { position: relative; border-radius: var(--lr-radius-button); padding: var(--lr-space-xs); overflow-wrap: anywhere; }
   [part='base'] {
     position: relative;
     inline-size: 100%;
     block-size: 100%;
   }
-  /* Pick and drawing bars and the scene panel all join one grid that reserves the native corner
-     control rows, so none of them paints over attribution, scale, zoom or the legend. */
-  [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel'])) {
-    box-sizing: border-box;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) fit-content(60%) auto;
-    row-gap: var(--lr-space-xs);
-    padding-block: calc(var(--lr-space-s) + var(--_lr-map-controls-top, 0px) + var(--_lr-map-controls-inset-block-start, var(--lr-map-controls-inset-block-start, 0px)))
-      calc(var(--lr-space-s) + var(--_lr-map-controls-bottom, 0px) + var(--_lr-map-controls-inset-block-end, var(--lr-map-controls-inset-block-end, 0px)));
-    padding-inline: calc(var(--_lr-map-controls-inset-inline-start, var(--lr-map-controls-inset-inline-start, 0px))) calc(var(--_lr-map-controls-inset-inline-end, var(--lr-map-controls-inset-inline-end, 0px)));
-  }
-  [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel']))
-    > :is([part='legend'], [part='legend-stack'], [part='scene-panel']) {
-    position: relative;
-    inset: auto;
-    grid-column: 1;
-    align-self: end;
-    margin-inline: var(--lr-space-s);
-    min-block-size: 0;
-    max-block-size: 100%;
-  }
-  [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel'])) > :is([part='legend'], [part='legend-stack']):where([data-placement^='top']) { align-self: start; }
-  [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel'])) > :is([part='legend'], [part='legend-stack']):where([data-placement='start'], [data-placement='end']) { align-self: center; }
-  [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel'])) > :is([part='legend'], [part='legend-stack']):where([data-placement$='-end'], [data-placement='end']) { justify-self: end; }
-  [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel'])) > :is([part='legend'], [part='legend-stack']):where([data-placement='top'], [data-placement='bottom']) { justify-self: center; }
   lr-skeleton {
     --lr-skeleton-w: 100%;
     --lr-skeleton-h: 100%;
@@ -190,132 +121,6 @@ export const styles = css`
   .maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan .maplibregl-canvas {
     touch-action: none;
   }
-  .maplibregl-marker {
-    color: var(--lr-color-brand);
-    position: absolute;
-    top: 0;
-    /* policy-allow(physical-css): MapLibre projects marker transforms from the canvas top-left. */
-    left: 0;
-    inline-size: max-content;
-    min-inline-size: var(--lr-size-1-5rem);
-    min-block-size: var(--lr-size-1-5rem);
-    box-sizing: border-box;
-    will-change: transform;
-  }
-  .maplibregl-marker > svg {
-    color: var(--_marker-color, inherit);
-  }
-  /* Interactive markers get role="button"/tabindex in configureMarkerInteraction() -- filter
-     (not transform, which MapLibre owns inline for positioning) and outline keep the hover/focus
-     affordance from fighting the marker's own placement. */
-  .maplibregl-marker[role='button'] {
-    cursor: pointer;
-  }
-  /* A halo, not brightness(): multiplying every channel leaves a pure black or white marker
-     unchanged, while a drop-shadow follows any marker silhouette in any colour. */
-  .maplibregl-marker:where([aria-current='location']),
-  .maplibregl-marker[role='button']:hover {
-    filter: drop-shadow(0 0 var(--lr-size-2px) var(--lr-map-marker-hover-halo-color, var(--lr-color-brand)));
-  }
-  .maplibregl-marker[role='button']:active {
-    filter: drop-shadow(0 0 calc(2 * var(--lr-size-2px)) var(--lr-map-marker-hover-halo-color, var(--lr-color-brand)));
-  }
-  .maplibregl-marker:where([aria-current='location'])::after {
-    content: '';
-    position: absolute;
-    inset: calc(-1 * var(--lr-size-2px));
-    border: var(--lr-size-2px) solid var(--lr-color-brand);
-    border-radius: var(--lr-radius-pill);
-    box-shadow: 0 0 0 var(--lr-size-2px) var(--lr-color-surface);
-    pointer-events: none;
-  }
-  .maplibregl-marker[role='button']:focus-visible {
-    ${focusRingShorthandInward}
-  }
-  .maplibregl-popup {
-    position: absolute;
-    top: 0;
-    /* policy-allow(physical-css): popup transforms share the peer's physical projection origin. */
-    left: 0;
-    z-index: var(--lr-layer-content);
-    display: flex;
-    will-change: transform;
-    pointer-events: none;
-    color: var(--lr-color-text);
-    font-family: var(--lr-font);
-    font-size: var(--lr-font-size-sm);
-    line-height: var(--lr-line-height-normal);
-  }
-  .maplibregl-popup-anchor-top,
-  .maplibregl-popup-anchor-top-left,
-  .maplibregl-popup-anchor-top-right {
-    flex-direction: column;
-  }
-  .maplibregl-popup-anchor-bottom,
-  .maplibregl-popup-anchor-bottom-left,
-  .maplibregl-popup-anchor-bottom-right {
-    flex-direction: column-reverse;
-  }
-  .maplibregl-popup-anchor-left {
-    flex-direction: row;
-  }
-  .maplibregl-popup-anchor-right {
-    flex-direction: row-reverse;
-  }
-  /* MapLibre chooses anchors in physical viewport coordinates. Only the decorative tip needs a fixed direction. */
-  :host(:dir(rtl)) :is(.maplibregl-popup-anchor-left, .maplibregl-popup-anchor-right) > .maplibregl-popup-tip { order: 1; }
-  .maplibregl-popup-tip {
-    direction: ltr;
-    inline-size: 0;
-    block-size: 0;
-    border: var(--lr-size-0-625rem) solid transparent;
-    z-index: var(--lr-layer-content);
-  }
-  :is(.maplibregl-popup-anchor-top, .maplibregl-popup-anchor-top-left, .maplibregl-popup-anchor-top-right) .maplibregl-popup-tip {
-    border-block-start: none;
-    border-block-end-color: var(--lr-color-surface-overlay);
-  }
-  :is(.maplibregl-popup-anchor-bottom, .maplibregl-popup-anchor-bottom-left, .maplibregl-popup-anchor-bottom-right) .maplibregl-popup-tip {
-    border-block-end: none;
-    border-block-start-color: var(--lr-color-surface-overlay);
-  }
-  :is(.maplibregl-popup-anchor-top, .maplibregl-popup-anchor-bottom, .maplibregl-popup-anchor-left, .maplibregl-popup-anchor-right) .maplibregl-popup-tip { align-self: center; }
-  :is(.maplibregl-popup-anchor-top-left, .maplibregl-popup-anchor-bottom-left) .maplibregl-popup-tip { align-self: self-start; border-inline-start: none; }
-  :is(.maplibregl-popup-anchor-top-right, .maplibregl-popup-anchor-bottom-right) .maplibregl-popup-tip { align-self: self-end; border-inline-end: none; }
-  .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-inline-start: none; border-inline-end-color: var(--lr-color-surface-overlay); }
-  .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-inline-end: none; border-inline-start-color: var(--lr-color-surface-overlay); }
-  .maplibregl-popup-content {
-    ${mapOverlayPanel}
-    position: relative;
-    inline-size: auto;
-    max-inline-size: 100%;
-    max-block-size: calc(100cqb - var(--lr-space-s) - var(--lr-space-s));
-    overflow: auto;
-    min-inline-size: var(--lr-icon-button-size);
-    padding: var(--lr-space-m);
-    padding-inline-end: calc(var(--lr-icon-button-size) + var(--lr-space-xs));
-    pointer-events: auto;
-  }
-  .maplibregl-popup-close-button {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-end: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    ${iconHitTarget}
-    ${mapOverlayCloseButton}
-    transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
-  }
-  .maplibregl-popup-close-button:where(:hover) {
-    ${mapOverlayCloseButtonHover}
-  }
-  .maplibregl-popup-close-button:where(:active) {
-    ${mapOverlayCloseButtonActive}
-  }
-  .maplibregl-popup-close-button:where(:focus-visible) {
-    ${focusRingShorthandInward}
-  }
   /* Mirrors docx-viewer.styles.ts's identical [part='error'] treatment for the same
      missing-optional-peer-dependency failure shape. */
   [part='error'], [part='configuration-error'] {
@@ -350,13 +155,6 @@ export const styles = css`
      covered by them. Its size never depends on the placement's published available-size variables:
      the placement observes this element, and a size that tracked them would loop. */
   .anchor-boundary { position: absolute; inset: 0; pointer-events: none; }
-  [part='anchor-close'] {
-    ${mapAnchorClosePlacement}
-    display: block;
-    flex: none;
-    margin-inline: var(--lr-map-anchor-close-margin, auto 0);
-    margin-block: var(--lr-map-anchor-close-margin, var(--lr-space-xs) 0);
-  }
   /* Placement and close state must survive consumer display rules on the public part. */
   [part='anchor']:where([hidden]) { display: none !important; }
 
@@ -737,10 +535,8 @@ export const styles = css`
     content: '';
   }
 
-  /* One material for chrome and actions: only the action parts set the private action fill, and no
-     chrome surface sits inside an action, so the chrome resolves the plain surface fill. */
-  ${glassSurface('.maplibregl-ctrl-group, .maplibregl-ctrl-scale, .maplibregl-ctrl-attrib, .map-layers-control, [part~="initialization-control"], [part="drawing-summary"], [part="drawing-status"], [part="drawing-measurement"], [part="pick-center"], [part="pick-cancel"], [part="drawing-add"], [part="drawing-undo"], [part="drawing-complete"], [part="drawing-cancel"], [part="anchor-close"]:not([data-appearance="icon"]), [part="scene-toggle"], button[part="scene-item"], [part="scene-pagination"] button', css`var(--_lr-map-action-fill, var(--_lr-map-control-fill, var(--lr-color-surface)))`)}
-  /* Only the control chrome reads the public control fill; actions keep the action fill. */
+  /* One material for chrome: only control surfaces read the public control fill. */
+  ${glassSurface('.maplibregl-ctrl-group, .maplibregl-ctrl-scale, .maplibregl-ctrl-attrib, .map-layers-control, [part~="initialization-control"]', css`var(--_lr-map-control-fill, var(--lr-color-surface))`)}
   .maplibregl-ctrl-group, .maplibregl-ctrl-scale, .maplibregl-ctrl-attrib, .map-layers-control, [part~='initialization-control'] {
     --_lr-map-control-fill: var(--lr-map-control-bg, var(--lr-color-surface));
   }
@@ -750,55 +546,7 @@ export const styles = css`
   .maplibregl-ctrl-scale {
     --_lr-map-control-fill: var(--lr-map-scale-bg, var(--lr-map-control-bg, var(--lr-color-surface)));
   }
-  [part='anchor-close']:where(:hover) {
-    --_lr-map-action-fill: var(--lr-map-popup-close-button-hover-bg, var(--lr-map-action-hover-bg, var(--lr-color-brand-quiet)));
-    color: var(--lr-map-popup-close-button-hover-color, var(--lr-color-brand));
-  }
-  [part='anchor-close']:where(:active) {
-    --_lr-map-action-fill: var(--lr-map-popup-close-button-active-bg, var(--lr-map-action-active-bg, ${activeFill('var(--lr-map-popup-close-button-hover-bg, var(--lr-map-action-hover-bg, var(--lr-color-brand-quiet)))')}));
-    color: var(--lr-map-popup-close-button-active-color, var(--lr-color-brand));
-  }
-  /* anchorCloseAppearance='icon': the same borderless icon button lr-map-anchor renders, outside the
-     glass action material, painting hover and press from the popup close-button properties. */
-  [part='anchor-close'][data-appearance='icon'] {
-    display: inline-flex;
-    min-inline-size: max(var(--lr-size-24px), var(--lr-map-anchor-close-inline-size, var(--lr-icon-button-size)));
-    min-block-size: max(var(--lr-size-24px), var(--lr-map-anchor-close-block-size, var(--lr-icon-button-size)));
-    ${mapOverlayCloseButton}
-    border-radius: var(--lr-map-anchor-close-radius, var(--lr-radius));
-    color: var(--lr-map-anchor-close-color, var(--lr-color-text-quiet));
-    transition: var(--lr-transition-interactive);
-    ${iconCentring}
-  }
-  [part='anchor-close'][data-appearance='icon']:where(:hover) {
-    ${mapOverlayCloseButtonHover}
-  }
-  [part='anchor-close'][data-appearance='icon']:where(:active) {
-    ${mapOverlayCloseButtonActive}
-  }
-  [part='anchor-close-icon'] {
-    display: inline-flex;
-    font-size: var(--lr-font-size-lg);
-  }
   @media (forced-colors: active) {
-    /* Forced colors flatten the icon close button's hover and pressed fills, so give it a system edge. */
-    [part='anchor-close'][data-appearance='icon']:where(:hover:not(:focus-visible)),
-    .maplibregl-popup-close-button:where(:hover:not(:focus-visible)) {
-      outline: var(--lr-border-width-thin) dashed Highlight;
-      outline-offset: calc(-1 * var(--lr-border-width-thin));
-    }
-    /* The whole edge is set, so a keyboard or touch press without hover still draws it inside. */
-    [part='anchor-close'][data-appearance='icon']:where(:active:not(:focus-visible)),
-    .maplibregl-popup-close-button:where(:active:not(:focus-visible)) {
-      outline: var(--lr-border-width-medium) double Highlight;
-      outline-offset: calc(-1 * var(--lr-border-width-medium));
-    }
-  }
-  @media (forced-colors: active) {
-    .maplibregl-marker:where([aria-current='location'])::after {
-      border-color: Highlight;
-      box-shadow: none;
-    }
     .maplibregl-ctrl-attrib-button {
       color: ButtonText;
     }
@@ -807,19 +555,7 @@ export const styles = css`
     }
     .maplibregl-ctrl-group button:where(:not(:disabled):not(:focus-visible)):is(:hover, :active),
     .maplibregl-ctrl-attrib-button:where(:not(:focus-visible)):is(:hover, :active),
-    :is(
-      [part='scene-toggle'],
-      button[part='scene-item'],
-      [part='scene-pagination'] button,
-      [part='initialization-activate'],
-      [part='pick-center'],
-      [part='pick-cancel'],
-      [part='drawing-add'],
-      [part='drawing-undo'],
-      [part='drawing-complete'],
-      [part='drawing-cancel'],
-      [part='anchor-close']:not([data-appearance='icon'])
-    ):where(:not(:disabled):not(:focus-visible)):is(:hover, :active) {
+    [part='initialization-activate']:where(:not(:disabled):not(:focus-visible)):is(:hover, :active) {
       outline: var(--lr-border-width-thin) solid Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }

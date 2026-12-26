@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
+import { adoptMapActionBarStyles } from './map-action-bars.styles.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { chartValueFractionDigits } from '../../../internal/chart-number-format.js';
@@ -69,7 +70,10 @@ export function drawingErrorMessage(session: DrawingUiSession, host: MapHost, co
 }
 
 export function adoptDrawingUiStyles(host: MapHost): void {
-  if (host.shadowRoot) adoptStyles(host.shadowRoot, mapDrawingUiStyles.cssText);
+  if (host.shadowRoot) {
+    adoptMapActionBarStyles(host.shadowRoot);
+    adoptStyles(host.shadowRoot, mapDrawingUiStyles.cssText);
+  }
 }
 
 export function renderDrawingOverlays(

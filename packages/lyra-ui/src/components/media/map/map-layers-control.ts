@@ -1,10 +1,13 @@
 import { html, noChange, nothing, render, type TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { activeElementIn } from '../../../internal/active-element.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { isPlainDataRecord, readOwnDataValue, readOwnArrayLength } from '../../../internal/data-descriptors.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
+import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -234,16 +237,6 @@ function selectedValue<K extends 'basemap' | 'value'>(entry: Record<string, unkn
   return value === undefined ? {} : { [key]: value } as Record<K, string>;
 }
 
-function closeDisclosure(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || shouldIgnoreNavigationKey(event)) return;
-  const details = event.currentTarget as HTMLDetailsElement;
-  if (!details.open) return;
-  event.preventDefault();
-  event.stopPropagation();
-  details.open = false;
-  details.querySelector('summary')?.focus({ preventScroll: true });
-}
-
 /** Decorative glyph or color swatch before a choice label; the label carries the meaning. */
 function choiceGlyph(choice: Choice): TemplateResult | typeof nothing {
   const icon = choice.icon;
@@ -263,6 +256,7 @@ export class MapLayersControl {
   private root?: HTMLDivElement;
   private configuration?: Layers;
   private outsideDocument?: Document;
+  private overlayHandle?: OverlayHandle;
 
   constructor(private readonly host: HTMLElement, private readonly change: (detail: LyraMapLayerChangeDetail) => void) {}
 
@@ -277,7 +271,7 @@ export class MapLayersControl {
   }
 
   onRemove(): void {
-    this.watchOutside(false);
+    this.syncOverlay(false);
     this.root?.remove();
     this.root = undefined;
   }
@@ -287,20 +281,71 @@ export class MapLayersControl {
     this.render();
   }
 
+  private details(): HTMLDetailsElement | null {
+    return this.root?.querySelector<HTMLDetailsElement>(':scope > details') ?? null;
+  }
+
   /** A press outside the open control closes it without moving focus, like a dropdown menu. */
   private readonly closeOnOutsidePress = (event: Event): void => {
     const root = this.root;
-    const details = root?.querySelector<HTMLDetailsElement>(':scope > details');
-    if (!root || !details?.open) { this.watchOutside(false); return; }
-    if (!event.composedPath().includes(root)) details.open = false;
+    const details = this.details();
+    if (!root || !details?.open) { this.syncOverlay(false); return; }
+    if (this.overlayHandle && !this.overlayHandle.isTopmost()) return;
+    if (!event.composedPath().includes(root)) {
+      details.open = false;
+      this.syncOverlay(false);
+    }
   };
 
-  private watchOutside(open: boolean): void {
-    const doc = open ? this.root?.ownerDocument : undefined;
-    if (this.outsideDocument === doc) return;
-    this.outsideDocument?.removeEventListener('pointerdown', this.closeOnOutsidePress, true);
-    this.outsideDocument = doc;
-    doc?.addEventListener('pointerdown', this.closeOnOutsidePress, true);
+  private handleEscape(): void {
+    const details = this.details();
+    if (!details?.open) { this.syncOverlay(false); return; }
+    const active = activeElementIn(this.host.shadowRoot);
+    const innerPicker = active?.closest<HTMLDetailsElement>('details.map-layers-picker[open]');
+    if (innerPicker && details.contains(innerPicker)) {
+      innerPicker.open = false;
+      innerPicker.querySelector('summary')?.focus({ preventScroll: true });
+      return;
+    }
+    const focusInside = composedContains(details, active);
+    details.open = false;
+    this.syncOverlay(false);
+    if (focusInside) details.querySelector('summary')?.focus({ preventScroll: true });
+  }
+
+  /** Registers synchronously before a queued `toggle` event if `details.open = true` precedes Escape. */
+  private readonly onDetailsKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || shouldIgnoreNavigationKey(event)) return;
+    const details = this.details();
+    if (details?.open && !this.overlayHandle) this.syncOverlay(true);
+  };
+
+  private syncOverlay(open: boolean): void {
+    const details = open ? this.details() : null;
+    const doc = details ? this.root?.ownerDocument : undefined;
+    if (doc && details) {
+      if (!this.overlayHandle) {
+        this.overlayHandle = activateNonmodalOverlay({
+          host: this.host,
+          panel: () => this.details(),
+          onEscape: () => this.handleEscape(),
+          restoreFocusTo: null,
+        });
+      }
+      if (this.outsideDocument !== doc) {
+        this.outsideDocument?.removeEventListener('pointerdown', this.closeOnOutsidePress, true);
+        this.outsideDocument = doc;
+        doc.addEventListener('pointerdown', this.closeOnOutsidePress, true);
+      }
+      return;
+    }
+    const handle = this.overlayHandle;
+    this.overlayHandle = undefined;
+    handle?.deactivate({ restoreFocus: false });
+    if (this.outsideDocument) {
+      this.outsideDocument.removeEventListener('pointerdown', this.closeOnOutsidePress, true);
+      this.outsideDocument = undefined;
+    }
   }
 
   private notify(detail: LyraMapLayerChangeDetail): void {
@@ -337,7 +382,7 @@ export class MapLayersControl {
       this.notify({ kind: 'picker', id: entry.id, value: choice.id, selected, values: Object.freeze(values) });
     };
     return html`<details class="map-layers-picker" ?data-standalone=${entry.toggle === false}
-      ?data-disabled=${disabled} .open=${disabled ? live(false) : noChange} @keydown=${closeDisclosure}>
+      ?data-disabled=${disabled} .open=${disabled ? live(false) : noChange}>
       <summary aria-disabled=${disabled ? 'true' : 'false'} tabindex=${disabled ? '-1' : '0'}
         @click=${(event: MouseEvent) => { if (disabled) event.preventDefault(); }}><span>${picker.label}</span>${current
         ? html`<span class="map-layers-picker-value">${current.label}</span>` : nothing}</summary>
@@ -363,10 +408,11 @@ export class MapLayersControl {
   private render(): void {
     const config = this.configuration;
     if (!this.root || !config) return;
+    if (config.disabled) this.syncOverlay(false);
     // A control disabled while open closes, like a disabled picker, instead of leaving an inert
     // panel over the map.
-    render(html`<details ?inert=${config.disabled} .open=${config.disabled ? live(false) : noChange} @keydown=${closeDisclosure}
-      @toggle=${(event: Event) => { if (event.target === event.currentTarget) this.watchOutside((event.currentTarget as HTMLDetailsElement).open); }}>
+    render(html`<details ?inert=${config.disabled} .open=${config.disabled ? live(false) : noChange} @keydown=${this.onDetailsKeyDown}
+      @toggle=${(event: Event) => { if (event.target === event.currentTarget) this.syncOverlay((event.currentTarget as HTMLDetailsElement).open); }}>
       <summary part="layers-trigger" aria-label=${config.label}><span class="map-layers-trigger-icon" aria-hidden="true"></span><span class="map-layers-trigger-label">${config.label}</span></summary>
       <div part="layers-panel">
         ${config.basemaps.length ? html`<fieldset>

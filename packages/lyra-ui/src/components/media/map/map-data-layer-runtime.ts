@@ -23,7 +23,10 @@ import {
   type CanonicalPointOptions,
   type NormalizedClusterOptions,
 } from './map-data-layer-model.js';
-import { projectAdmittedGeoJson } from './map-geojson-diff.js';
+import {
+  projectAdmittedGeoJson,
+  type GeoJsonProjectionCache,
+} from './map-geojson-diff.js';
 import { stringMatchExpression, type MapDataLayerPointRadius } from './map-data-layers.js';
 import {
   boundedOwnArrayLength,
@@ -38,7 +41,12 @@ import {
 // module, its descriptor model or its GeoJSON projection and diffing.
 
 export { buildMapLabelLayer } from './map-label-layer.js';
-export { buildProjectedGeoJsonPropertyDiff, projectAdmittedGeoJson } from './map-geojson-diff.js';
+export {
+  buildProjectedGeoJsonPropertyDiff,
+  createGeoJsonProjectionCache,
+  projectAdmittedGeoJson,
+  resetGeoJsonProjectionCache,
+} from './map-geojson-diff.js';
 export { mapLayerEngine as layerEngine } from './map-resource-engine.js';
 
 function mapTone(value: unknown) {
@@ -54,7 +62,11 @@ function mapTone(value: unknown) {
   }
 }
 
-function projectMapDataLayer(value: unknown, kindDescriptor: OwnDataDescriptorResult): CanonicalMapDataLayer | undefined {
+function projectMapDataLayer(
+  value: unknown,
+  kindDescriptor: OwnDataDescriptorResult,
+  geoJsonCache?: GeoJsonProjectionCache,
+): CanonicalMapDataLayer | undefined {
   if (!isSafeNonArrayObject(value)) return undefined;
   const sourceIdDescriptor = getOwnDataDescriptor(value, 'sourceId');
   const geojsonDescriptor = getOwnDataDescriptor(value, 'geojson');
@@ -102,7 +114,7 @@ function projectMapDataLayer(value: unknown, kindDescriptor: OwnDataDescriptorRe
     // GeoJSON is deliberately retained as one opaque identity. MapLibre owns its validation and
     // may accept a runtime payload broader than this component's type declaration.
     geojson: geojson as unknown as Feature | FeatureCollection,
-    geojsonProjection: projectAdmittedGeoJson(geojson),
+    geojsonProjection: projectAdmittedGeoJson(geojson, false, geoJsonCache),
     tone,
     color: typeof colorValue === 'string' ? colorValue : undefined,
     strokeColor: typeof strokeColorValue === 'string' ? strokeColorValue : undefined,
@@ -444,7 +456,7 @@ function choroplethInterpolation(value: unknown) {
   return value === 'logarithmic' || value === 'step' ? value : 'linear';
 }
 
-export function projectMapChoropleth(value: unknown): CanonicalMapChoropleth | undefined {
+export function projectMapChoropleth(value: unknown, geoJsonCache?: GeoJsonProjectionCache): CanonicalMapChoropleth | undefined {
   if (!isSafeNonArrayObject(value)) return undefined;
   const sourceIdDescriptor = getOwnDataDescriptor(value, 'sourceId');
   const geojsonDescriptor = getOwnDataDescriptor(value, 'geojson');
@@ -478,7 +490,7 @@ export function projectMapChoropleth(value: unknown): CanonicalMapChoropleth | u
   return Object.freeze({
     sourceId: sourceId.trim(), ...projectMapInteractionOptions(value),
     geojson: geojson as unknown as FeatureCollection,
-    geojsonProjection: projectAdmittedGeoJson(geojson),
+    geojsonProjection: projectAdmittedGeoJson(geojson, false, geoJsonCache),
     field: field.trim(),
     stops: normalizedSteps(optionalDescriptorValue(stopsDescriptor), isColorOutput),
     interpolation,
@@ -502,7 +514,12 @@ function ownerDocumentLocation(ownerOrigin: string): SafeUrlDocumentLocation | n
 }
 
 /** One immutable projection of a `dataLayers` assignment, resolved against the owner document. */
-export function projectMapDataLayers(source: unknown, baseUrl: string, ownerOrigin: string) {
+export function projectMapDataLayers(
+  source: unknown,
+  baseUrl: string,
+  ownerOrigin: string,
+  geoJsonCache?: GeoJsonProjectionCache,
+) {
   return projectMapDataLayerModel(source, { baseUrl, ownerOrigin, documentLocation: ownerDocumentLocation(ownerOrigin),
-    projectGeoJson: projectMapDataLayer });
+    projectGeoJson: (value, kindDescriptor) => projectMapDataLayer(value, kindDescriptor, geoJsonCache) });
 }

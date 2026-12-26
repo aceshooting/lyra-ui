@@ -117,12 +117,104 @@ describe('lr-lite-chart standalone SVG export', () => {
     expect(new XMLSerializer().serializeToString(plot(el))).to.equal(before);
   });
 
-  it('keeps exportData(\'svg\') the raw rendered markup', async () => {
+  it('returns standalone SVG from exportData(\'svg\') by default and raw markup when standalone is false', async () => {
     const el = await bar();
+    const standalone = el.exportStandaloneSvg();
     const raw = new XMLSerializer().serializeToString(plot(el));
-    expect(el.exportData('svg')).to.equal(raw);
-    expect(el.exportData('svg', {})).to.equal(raw);
+    expect(el.exportData('svg')).to.equal(standalone);
+    expect(el.exportData('svg', {})).to.equal(standalone);
+    expect(el.exportData('svg', { standalone: true })).to.equal(standalone);
+    expect(standalone.includes('var(')).to.equal(false);
+    expect(el.exportData('svg', { standalone: false })).to.equal(raw);
     expect(raw.includes('var(--lr-chart-color-1')).to.equal(true);
+  });
+
+  it('composites Canvas 2D overlay marks into standalone SVG export for canvas-mode charts', async () => {
+    const count = 600;
+    const labels = Array.from({ length: count }, (_, index) => `p${index}`);
+    const data = Array.from({ length: count }, (_, index) => Math.sin(index / 25) * 50 + 60);
+    const el = await settle(await fixture<LyraLiteChart>(html`<lr-lite-chart
+      type="line"
+      renderer="canvas"
+      style="inline-size: 480px; block-size: 240px; --lr-chart-color-1: rgb(25, 110, 210);"
+      .labels=${labels}
+      .datasets=${[{ label: 'Signal', data }]}
+    ></lr-lite-chart>`));
+    const canvas = el.shadowRoot!.querySelector<HTMLCanvasElement>('[part="plot-canvas"]');
+    expect(canvas !== null && canvas.width > 0 && canvas.height > 0).to.equal(true);
+
+    const markup = el.exportStandaloneSvg();
+    expect(markup.startsWith('<svg')).to.equal(true);
+    expect(markup.includes('var(')).to.equal(false);
+    expect(el.exportData('svg')).to.equal(markup);
+
+    const parsed = new DOMParser().parseFromString(markup, 'image/svg+xml');
+    expect(parsed.getElementsByTagName('parsererror').length).to.equal(0);
+    const overlay = parsed.querySelector('image[part="plot-canvas-overlay"]');
+    expect(overlay !== null, 'canvas overlay image must be composited into standalone SVG').to.equal(true);
+    expect(overlay!.getAttribute('href')?.startsWith('data:image/png;base64,')).to.equal(true);
+    const viewBox = (parsed.documentElement.getAttribute('viewBox') ?? '').split(/\s+/).map(Number);
+    expect(Number(overlay!.getAttribute('x'))).to.equal(viewBox[0]);
+    expect(Number(overlay!.getAttribute('y'))).to.equal(viewBox[1]);
+    expect(Number(overlay!.getAttribute('width'))).to.equal(viewBox[2]);
+    expect(Number(overlay!.getAttribute('height'))).to.equal(viewBox[3]);
+  });
+
+  it('returns an empty standalone SVG while loading or pending an update', async () => {
+    const el = await bar();
+    el.loading = true;
+    await el.updateComplete;
+    expect(el.exportStandaloneSvg()).to.equal('');
+    expect(el.exportData('svg')).to.equal('');
+    el.loading = false;
+    await settle(el);
+    expect(el.exportStandaloneSvg().startsWith('<svg')).to.equal(true);
+  });
+
+  it('resolves gradient stop colors and preserves same-document fragment URLs in standalone SVG', async () => {
+    const el = await bar();
+    const liveSvg = plot(el);
+    const svgNs = 'http://www.w3.org/2000/svg';
+    const defs = document.createElementNS(svgNs, 'defs');
+    const grad = document.createElementNS(svgNs, 'linearGradient');
+    grad.setAttribute('id', 'test-export-grad');
+    const stop = document.createElementNS(svgNs, 'stop');
+    stop.setAttribute('offset', '0%');
+    stop.style.setProperty('stop-color', 'var(--lr-chart-color-1)');
+    stop.style.setProperty('stop-opacity', '0.5');
+    grad.append(stop);
+    const clip = document.createElementNS(svgNs, 'clipPath');
+    clip.setAttribute('id', 'test-export-clip');
+    const clipRect = document.createElementNS(svgNs, 'rect');
+    clipRect.setAttribute('width', '100');
+    clipRect.setAttribute('height', '100');
+    clip.append(clipRect);
+    defs.append(grad, clip);
+    const probe = document.createElementNS(svgNs, 'rect');
+    probe.setAttribute('part', 'fragment-probe');
+    probe.setAttribute('width', '20');
+    probe.setAttribute('height', '20');
+    probe.style.setProperty('fill', 'url(#test-export-grad)');
+    probe.style.setProperty('clip-path', 'url(#test-export-clip)');
+    liveSvg.append(defs, probe);
+    try {
+      const markup = el.exportStandaloneSvg();
+      expect(markup.includes('var(')).to.equal(false);
+      const isolated = isolate(markup);
+      try {
+        const exportedStop = isolated.svg.querySelector('#test-export-grad stop')!;
+        expect(exportedStop.getAttribute('stop-color')).to.equal('rgb(222, 50, 100)');
+        expect(Number(exportedStop.getAttribute('stop-opacity'))).to.be.closeTo(0.5, 0.01);
+        const exportedProbe = isolated.svg.querySelector('[part="fragment-probe"]')!;
+        expect(exportedProbe.getAttribute('fill')).to.equal('url(#test-export-grad)');
+        expect(exportedProbe.getAttribute('clip-path')).to.equal('url(#test-export-clip)');
+      } finally {
+        isolated.remove();
+      }
+    } finally {
+      defs.remove();
+      probe.remove();
+    }
   });
 
   it('materializes assigned slot="center" content into concrete SVG <text> nodes in exportStandaloneSvg()', async () => {

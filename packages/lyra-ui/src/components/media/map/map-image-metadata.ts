@@ -1,3 +1,4 @@
+import { crc32 } from '../../../internal/crc32.js';
 import { MAP_IMAGE_MAX_DIMENSION, MAP_IMAGE_MAX_ENCODED_BYTES, MAP_IMAGE_MAX_PIXELS } from './map-image-admission.js';
 
 export { MAP_IMAGE_MAX_ENCODED_BYTES };
@@ -25,15 +26,6 @@ function dimensions(mime: MapImageRasterMime, width: number, height: number): Ma
   return Object.freeze({ ok: true, mime, width, height });
 }
 
-function crc32(data: Uint8Array, start: number, end: number): number {
-  let crc = 0xffffffff;
-  for (let index = start; index < end; index += 1) {
-    crc ^= data[index]!;
-    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
-
 /** PNG chunk framing, IHDR and CRC follow the PNG specification, sections 5 and 11. */
 function png(data: Uint8Array): MapImageMetadataResult {
   if (data.length < 8 || text(data, 0, 8) !== '\x89PNG\r\n\x1a\n') return issue('malformed');
@@ -58,7 +50,7 @@ function png(data: Uint8Array): MapImageMetadataResult {
     const start = offset + 8;
     const end = start + length;
     if (type === 'acTL' || type === 'fcTL' || type === 'fdAT') return issue('animated');
-    if (crc32(data, offset + 4, end) !== be32(data, end)) return issue('malformed');
+    if (crc32(data.subarray(offset + 4, end)) !== be32(data, end)) return issue('malformed');
     if (count === 1 && type !== 'IHDR') return issue('malformed');
     if (type === 'IHDR') {
       if (count !== 1 || length !== 13) return issue('malformed');

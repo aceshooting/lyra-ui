@@ -72,10 +72,33 @@ describe('map retained feature state', () => {
     store.dispose(); expect(store.set(target(), {}).code).to.equal('disposed');
   });
   it('caps retained entries and rejects invalid source replacement without clearing state', () => {
-    const { store } = fixture(); for (let id = 0; id < 1024; id++) expect(store.set(target(id), { a: 1 }).accepted).to.equal(true);
+    const store = new MapFeatureStateStore({ maxEntries: 1024 });
+    store.setSources([{ source: 'roads', identity: 'dataset-a' }]);
+    for (let id = 0; id < 1024; id++) expect(store.set(target(id), { a: 1 }).accepted).to.equal(true);
     expect(store.set(target(1024), { a: 1 }).code).to.equal('limit');
     expect(store.setSources([{ source: 'roads', identity: 1 }, { source: 'roads', identity: 2 }]).accepted).to.equal(false);
     expect(store.get(target())).to.deep.equal({ a: 1 });
+  });
+  it('retains more than 1,024 feature states by default and replays only dirty entries', () => {
+    const { store, peer, calls } = fixture();
+    for (let id = 0; id < 2_500; id++) expect(store.set(target(id), { selected: true }).accepted).to.equal(true);
+    expect(store.replay(peer, 1).applied).to.equal(2_500);
+    expect(store.get(target(2_499))).to.deep.equal({ selected: true });
+    calls.length = 0;
+    const originalEntries = Map.prototype[Symbol.iterator];
+    let mapIterCalls = 0;
+    Map.prototype[Symbol.iterator] = function (this: Map<unknown, unknown>) {
+      mapIterCalls++;
+      return originalEntries.call(this);
+    } as typeof originalEntries;
+    try {
+      expect(store.set(target(10), { selected: false }).accepted).to.equal(true);
+      expect(store.replay(peer, 1).applied).to.equal(1);
+    } finally {
+      Map.prototype[Symbol.iterator] = originalEntries;
+    }
+    expect(mapIterCalls, 'dirty replay does not scan all retained entries').to.equal(0);
+    expect(calls.length).to.equal(1);
   });
   it('keeps tombstones after cancellation of the same style and retries missing sources', () => {
     const { store, peer, calls } = fixture(); store.set(target(), { selected: true, hover: true }); store.replay(peer, 1);
@@ -225,7 +248,8 @@ describe('map retained feature state budget', () => {
     expect(store.set(target(9999), big(9999)).accepted, 'a removal frees its share').to.equal(true);
     expect(store.set(target(9999), big(1)).accepted, 'replacing an entry charges only the difference').to.equal(true);
     store.dispose();
-    const fresh = fixture().store;
+    const fresh = new MapFeatureStateStore({ maxEntries: 1024 });
+    fresh.setSources([{ source: 'roads', identity: 'dataset-a' }]);
     for (let id = 0; id < 1024; id++) expect(fresh.set(target(id), { v: id }).accepted).to.equal(true);
     expect(fresh.set(target(2000), { v: 1 }).accepted, 'the entry cap').to.equal(false);
   });

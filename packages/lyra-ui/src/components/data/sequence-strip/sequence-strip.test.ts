@@ -936,3 +936,9 @@ it('clears pending focus restoration state when entering source mode via invalid
   expect(state.sourceModuleFailed).to.equal(false);
   expect(document.activeElement === outside).to.equal(true);
 });
+
+it('omits [part="legend"] when with-legend has no categories or marker label', async () => {
+  const el = await fixture<LyraSequenceStrip>(html`<lr-sequence-strip with-legend></lr-sequence-strip>`);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="legend"]') === null).to.equal(true);
+});

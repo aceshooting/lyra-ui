@@ -139,7 +139,9 @@ export function renderScatterPlot(
   const padLeft = controls.gutter(formattedYTicks, measuredWidth, tickSize, tickFont, valueAxisHidden);
   const tickOffset = Math.max(24, 2.4 * tickSize);
   const titleSpace = Math.max(14, titleSize * 1.6);
-  const axisGutter = padLeft + (showY && host.yLabel ? titleSpace : 0);
+  const yLabel = normalizeLabel(host.yLabel);
+  const xLabel = normalizeLabel(host.xLabel);
+  const axisGutter = padLeft + (showY && yLabel ? titleSpace : 0);
   const rtl = model.view.direction() === 'rtl';
   const axisPlotX = rtl ? PAD_RIGHT : axisGutter;
   const w = measuredWidth;
@@ -160,9 +162,12 @@ export function renderScatterPlot(
           formatScatterTick(value, model.view.locale()),
       }));
   const edge = Math.max(6, tickSize * 0.6);
-  const padBottom = showX && (host.xLabel || formattedXTicks.some((tick) => hasCategoryLabelText(tick.label)))
-    ? tickOffset + edge + (host.xLabel ? titleSpace : 0)
-    : edge;
+  const hasXTickLabels = showX && formattedXTicks.some((tick) => hasCategoryLabelText(tick.label));
+  const padBottom = hasXTickLabels
+    ? tickOffset + edge + (xLabel ? titleSpace : 0)
+    : showX && xLabel
+      ? edge + titleSpace
+      : edge;
   const xAnnotationAxis = {
     min: xDomain.lo,
     max: xDomain.hi,
@@ -347,19 +352,19 @@ export function renderScatterPlot(
       ${xTickLabels}
       ${marks}
       ${annotations}
-      ${!awaitingFitMeasurement && showY && host.yLabel
+      ${!awaitingFitMeasurement && showY && yLabel
         ? svg`<text
             part="axis-title"
-            aria-label=${host.yLabel}
+            aria-label=${yLabel}
             data-title-extent=${plotH}
             x=${rtl ? w - 12 : 12}
             y=${plotY + plotH / 2}
             text-anchor="middle"
             transform="rotate(${rtl ? 90 : -90}, ${rtl ? w - 12 : 12}, ${plotY + plotH / 2})"
-          >${host.yLabel}</text>`
+          >${yLabel}</text>`
         : nothing}
-      ${!awaitingFitMeasurement && showX && host.xLabel
-        ? svg`<text part="axis-title" aria-label=${host.xLabel} data-title-extent=${plotW} x=${plotX + plotW / 2} y=${plotY + plotH + padBottom - Math.max(2, titleSize * 0.35)} text-anchor="middle">${host.xLabel}</text>`
+      ${!awaitingFitMeasurement && showX && xLabel
+        ? svg`<text part="axis-title" aria-label=${xLabel} data-title-extent=${plotW} x=${plotX + plotW / 2} y=${plotY + plotH + padBottom - Math.max(2, titleSize * 0.35)} text-anchor="middle">${xLabel}</text>`
         : nothing}
     `,
   };

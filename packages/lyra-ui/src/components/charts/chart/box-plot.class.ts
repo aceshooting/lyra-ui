@@ -1479,6 +1479,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
       ? undefined
       : new Set(controlledHidden);
     const sample = this.dataTableSample();
+    if (sample.seriesIndexes.length === 0) return nothing;
     return html`
       <div part="legend" role="group" aria-label=${this.localize('chartLegend')}>
         ${sample.seriesIndexes.map((index) => {
@@ -1535,10 +1536,11 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     const description = this.boxPlotDescription();
     const hasCustomDataTable = this.#hasCustomDataTable();
     const truncation = this.#dataTruncationMessage();
+    const legend = unavailable ? nothing : this.renderLegend();
     return html`
       <div
         part="base"
-        data-legend-position=${!unavailable && this.withLegend
+        data-legend-position=${legend !== nothing
           ? chartChromeLegendPlacement(this.legendPosition)
           : nothing}
       >
@@ -1558,7 +1560,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
             @keydown=${this.#onCanvasKeyDown}
           ></canvas>
         </div>`}
-        ${unavailable ? nothing : this.renderLegend()}
+        ${legend}
         <p part="description" id=${this.#descriptionId} class="sr-only">${description}</p>
         <p class="sr-only" aria-hidden="true">${this.keyboardDatumAnnouncement}</p>
         ${renderChartDataTruncation(truncation)}

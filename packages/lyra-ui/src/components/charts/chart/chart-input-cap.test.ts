@@ -4,6 +4,7 @@ import '../../lr-histogram.js';
 import '../../lr-lite-chart.js';
 import '../../lr-box-plot.js';
 import type { LyraChart } from './chart.class.js';
+import { loadChartCanvasRuntime } from './chart-model.js';
 import type { LyraHistogram } from './histogram.class.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
 import type { LyraBoxPlot } from './box-plot.class.js';
@@ -11,6 +12,7 @@ import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 
 const CAP = 10_000;
+before(() => loadChartCanvasRuntime());
 const range = (length: number, value: (index: number) => number = (index) => index): number[] =>
   Array.from({ length }, (_, index) => value(index));
 const labelsOf = (length: number): string[] => Array.from({ length }, (_, index) => `t${index}`);

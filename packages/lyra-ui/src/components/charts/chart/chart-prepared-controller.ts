@@ -3,7 +3,8 @@ import type { AnnouncementSinkController } from '../../../internal/announcer.js'
 import { SourceRequestController } from '../../../internal/source-request-controller.js';
 import type { LyraSpatialBounds, LyraSpatialChartSource } from '../../../utilities/data-spatial.js';
 import type { LyraSeriesPointRef } from '../../../utilities/data-preparation.js';
-import { prepareChartModel, type LyraChartPreparedData } from './chart-prepared-data.js';
+import { formatPreparedSeriesSummary, prepareChartModel, type LyraChartPreparedData } from './chart-prepared-data.js';
+export { formatPreparedSeriesSummary };
 import { revealSeriesPoint } from './chart-prepared-reveal.js';
 import type { ChartModel } from './chart-model.js';
 import type { ChartSpatialPlot } from './chart-spatial-plot.js';
@@ -17,7 +18,7 @@ export function loadedSpatialTools(): typeof import('./chart-spatial-data.js') {
   return spatialTools!;
 }
 
-export interface ChartPreparedHost {
+export interface ChartPreparedPublicHost {
   readonly isConnected: boolean;
   readonly updateComplete: Promise<boolean>;
   readonly ownerDocument: Document;
@@ -26,9 +27,12 @@ export interface ChartPreparedHost {
   readonly selectedPointId: string;
   readonly maxRecords: number;
   readonly scaleType: LyraChartScaleType;
+  requestUpdate(name?: PropertyKey, oldValue?: unknown): void;
+}
+
+export interface ChartPreparedHooks {
   readonly rendererReady?: Promise<void>;
   readonly effectiveLocale: string;
-  requestUpdate(name?: PropertyKey, oldValue?: unknown): void;
   preparedDataInput(): LyraChartPreparedData | null;
   canonicalHiddenDatasets(): readonly number[] | undefined;
   importSpatialTools(): Promise<typeof import('./chart-spatial-data.js')>;
@@ -37,6 +41,42 @@ export interface ChartPreparedHost {
   canvasElement(): HTMLCanvasElement | undefined;
   requestBaseUpdate(name?: PropertyKey, oldValue?: unknown): void;
   announcePreparedUnavailable(): void;
+}
+
+export interface ChartPreparedHost extends ChartPreparedPublicHost, ChartPreparedHooks {}
+
+export function createChartPreparedController(
+  element: LyraElement,
+  publicHost: ChartPreparedPublicHost,
+  hooks: ChartPreparedHooks,
+  model: ChartModel,
+  spatialPlot: () => ChartSpatialPlot | undefined,
+  surface: () => ChartSurface | undefined,
+  announcements: AnnouncementSinkController,
+): ChartPreparedController {
+  const host: ChartPreparedHost = {
+    get isConnected() { return publicHost.isConnected; },
+    get updateComplete() { return publicHost.updateComplete; },
+    get ownerDocument() { return publicHost.ownerDocument; },
+    get renderRoot() { return publicHost.renderRoot; },
+    get viewport() { return publicHost.viewport; },
+    set viewport(value) { publicHost.viewport = value; },
+    get selectedPointId() { return publicHost.selectedPointId; },
+    get maxRecords() { return publicHost.maxRecords; },
+    get scaleType() { return publicHost.scaleType; },
+    requestUpdate: (name, oldValue) => publicHost.requestUpdate(name, oldValue),
+    get rendererReady() { return hooks.rendererReady; },
+    get effectiveLocale() { return hooks.effectiveLocale; },
+    preparedDataInput: () => hooks.preparedDataInput(),
+    canonicalHiddenDatasets: () => hooks.canonicalHiddenDatasets(),
+    importSpatialTools: () => hooks.importSpatialTools(),
+    ensureSpatialPlot: () => hooks.ensureSpatialPlot(),
+    syncSpatialPlot: () => hooks.syncSpatialPlot(),
+    canvasElement: () => hooks.canvasElement(),
+    requestBaseUpdate: (name, oldValue) => hooks.requestBaseUpdate(name, oldValue),
+    announcePreparedUnavailable: () => hooks.announcePreparedUnavailable(),
+  };
+  return new ChartPreparedController(element, host, model, spatialPlot, surface, announcements);
 }
 
 /** Coordinates prepared-data models, spatial sources, and point reveal requests for `<lr-chart>`. */
@@ -55,7 +95,7 @@ export class ChartPreparedController {
     private readonly host: ChartPreparedHost,
     private readonly model: ChartModel,
     private readonly spatialPlot: () => ChartSpatialPlot | undefined,
-    private readonly surface: ChartSurface,
+    private readonly surface: () => ChartSurface | undefined,
     private readonly announcements: AnnouncementSinkController,
   ) {
     this.requests = new SourceRequestController(element, {
@@ -189,8 +229,11 @@ export class ChartPreparedController {
     if (typeof ref === 'string') return this.#revealSpatialPoint(ref);
     return revealSeriesPoint(this.host, this.model, this.requests, ref, () => {
       this.model.preparedCache = undefined;
-      this.surface.descriptionMemo = this.surface.legendMemo = undefined;
-      this.surface.dataTableRows = undefined;
+      const surface = this.surface();
+      if (surface) {
+        surface.descriptionMemo = surface.legendMemo = undefined;
+        surface.dataTableRows = undefined;
+      }
     }, () => {
       this.announcedPreparedRequestFailed = true;
       this.host.announcePreparedUnavailable();
@@ -221,8 +264,11 @@ export class ChartPreparedController {
     model.pending = model.spatial.loading;
     model.failed = model.spatial.error;
     model.spatialEffective = undefined;
-    this.surface.descriptionMemo = this.surface.legendMemo = undefined;
-    this.surface.dataTableRows = undefined;
+    const surface = this.surface();
+    if (surface) {
+      surface.descriptionMemo = surface.legendMemo = undefined;
+      surface.dataTableRows = undefined;
+    }
     this.host.requestBaseUpdate('spatialView', null);
     if (!model.spatial.loading || model.spatial.error) this.wakeSpatialWaiters();
   }

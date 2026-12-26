@@ -1,9 +1,9 @@
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { normalizeChartGrid } from './chart-axis-options.js';
-import { renderCategoryBands, resolveCategoryBands, sampledPosition } from './lite-chart-category-bands.js';
 import { svg, nothing } from 'lit';
 import { callerFormatterResult } from '../../../internal/chart-number-format.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { categoryLabelGrowth, hasCategoryLabelText, sparseCategoryLabelExtent } from './lite-chart-axis-layout.js';
+import { categoryLabelGrowth, hasCategoryLabelText, sampledPosition, sparseCategoryLabelExtent } from './lite-chart-axis-layout.js';
 import { MAX_SCROLL_CONTENT_WIDTH } from './lite-chart-model.js';
 import { renderBars, renderLines } from './lite-chart-marks.js';
 import type { LiteChartCanvasGeometry } from './lite-chart-canvas-fast.js';
@@ -45,7 +45,9 @@ export function renderCartesianPlot(
   const padLeft = controls.gutter(formattedTicks, measuredWidth, tickSize, tickFont, valueAxisHidden);
   const tickOffset = Math.max(24, 2.4 * tickSize);
   const titleSpace = Math.max(14, titleSize * 1.6);
-  const axisGutter = padLeft + (showY && host.yLabel ? titleSpace : 0);
+  const yLabel = normalizeLabel(host.yLabel);
+  const xLabel = normalizeLabel(host.xLabel);
+  const axisGutter = padLeft + (showY && yLabel ? titleSpace : 0);
   const rtl = model.view.direction() === 'rtl';
   const reversed = model.categoriesReversed && model.prepared?.kind !== 'series';
   const axisPlotX = rtl ? PAD_RIGHT : axisGutter;
@@ -54,7 +56,8 @@ export function renderCartesianPlot(
     host.layout !== 'scroll' && model.prepared?.kind !== 'series';
   const bandCentered = (model.type === 'bar' && !barEdgeAligned) || (model.prepared?.kind !== 'series' &&
     (host.categoryAlignment === 'band' || (host.categoryAlignment !== 'edge' && syncedCategories)));
-  const bands = plot.bandRanges = model.prepared?.kind === 'series' || !host.categoryBands?.length ? [] : resolveCategoryBands(
+  const bandsMod = plot.categoryBandsModule;
+  const bands = plot.bandRanges = model.prepared?.kind === 'series' || !host.categoryBands?.length || !bandsMod ? [] : bandsMod.resolveCategoryBands(
     host.categoryBands, model.prepared?.categoryIds ?? model.labels, totalCount,
     zoom || ((bandCentered || barEdgeAligned) && (host.layout === 'scroll' || (model.type === 'bar' && host.barX))) ? recordSample.rowIndexes : undefined,
   );
@@ -170,9 +173,16 @@ export function renderCartesianPlot(
   // Release the category band when nothing would paint in it: hidden x axis, or every tick
   // suppressed with no title. Lines keep a stroke margin; bars reach the bottom edge.
   const edge = Math.max(6, tickSize * 0.6);
-  const padBottom = showX && (host.xLabel || model.prepared?.kind === 'series' || !n || tickFullLabels.some(hasCategoryLabelText))
-    ? tickOffset + edge + (host.xLabel ? titleSpace : 0)
-    : model.type === 'bar' ? 0 : edge;
+  const hasCalendarTicks = model.prepared?.kind === 'series'
+    && model.type === 'line'
+    && (host.timeAxis === 'hour' || host.timeAxis === 'day' || host.timeAxis === 'month')
+    && model.prepared.series.some((series) => series.xDomain !== undefined);
+  const hasXTickLabels = showX && (hasCalendarTicks || tickFullLabels.some(hasCategoryLabelText));
+  const padBottom = hasXTickLabels
+    ? tickOffset + edge + (xLabel ? titleSpace : 0)
+    : showX && xLabel
+      ? edge + titleSpace
+      : model.type === 'bar' ? 0 : edge;
   const xAnnotationAxis = model.prepared?.kind === 'series' || n === 0 ? undefined : {
     min: offset, max: offset + n - 1,
     ...(bandCentered ? { band: slot / 2 } : {}),
@@ -313,7 +323,7 @@ export function renderCartesianPlot(
     const b = categoryLabelX(end);
     return [Math.max(plotX, Math.min(a, b) - half), Math.min(plotX + plotW, Math.max(a, b) + half)] as const;
   };
-  const bandLayers = !bands.length || awaitingFitMeasurement ? nothing : renderCategoryBands(bands, categoryBounds,
+  const bandLayers = !bands.length || !bandsMod || awaitingFitMeasurement ? nothing : bandsMod.renderCategoryBands(bands, categoryBounds,
     plot.descriptionId, plotX, plotW, plotY, plotH, stripHeight, tickSize, model.view.locale(),
     controls.sync.enabled ? (event, start, end) => plot.hoverBand(event, start, end) : undefined);
   const missingLayers = awaitingFitMeasurement ? nothing : [...recordSample.missing].map(index => {
@@ -341,19 +351,19 @@ export function renderCartesianPlot(
         ${marks}
         ${annotations}
         ${zoomSelection}
-        ${!awaitingFitMeasurement && showY && host.yLabel
+        ${!awaitingFitMeasurement && showY && yLabel
           ? svg`<text
               part="axis-title"
-              aria-label=${host.yLabel}
+              aria-label=${yLabel}
               data-title-extent=${plotH}
               x=${rtl ? w - 12 : 12}
               y=${plotY + plotH / 2}
               text-anchor="middle"
               transform="rotate(${rtl ? 90 : -90}, ${rtl ? w - 12 : 12}, ${plotY + plotH / 2})"
-            >${host.yLabel}</text>`
+            >${yLabel}</text>`
           : nothing}
-        ${!awaitingFitMeasurement && showX && host.xLabel
-          ? svg`<text part="axis-title" aria-label=${host.xLabel} data-title-extent=${plotW} x=${plotX + plotW / 2} y=${plotY + plotH + padBottom - Math.max(2, titleSize * 0.35)} text-anchor="middle">${host.xLabel}</text>`
+        ${!awaitingFitMeasurement && showX && xLabel
+          ? svg`<text part="axis-title" aria-label=${xLabel} data-title-extent=${plotW} x=${plotX + plotW / 2} y=${plotY + plotH + padBottom - Math.max(2, titleSize * 0.35)} text-anchor="middle">${xLabel}</text>`
           : nothing}
   ` };
 }

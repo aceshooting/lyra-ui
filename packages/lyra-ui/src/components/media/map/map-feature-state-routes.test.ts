@@ -128,7 +128,9 @@ describe('map feature-state logical routing', () => {
     expect(native).to.deep.equal({ selected: 'caller-owned' }); routes.dispose();
   });
   it('preflights retirement capacity atomically and permits retry after pending removals settle', () => {
-    const { routes, peer } = fixture(); routes.configure([route()]);
+    const routes = new MapFeatureStateRoutes({ maxEntries: 1024 });
+    const { peer } = fixture();
+    routes.configure([route()]);
     for (let id = 0; id < 1024; id++) expect(routes.set(target({ id }), { selected: true }).accepted).to.equal(true);
     routes.replay(peer, 1); routes.invalidateNative('data-layer', 'private-1'); routes.configure([route({ identity: 'next' })]);
     expect(routes.set(target({ id: 1024 }), { selected: true }).accepted).to.equal(true);
@@ -264,5 +266,26 @@ describe('map feature-state routing boundaries', () => {
       expect(routes.replay(peer, 1).applied, phase).to.equal(0);
       expect(calls.filter(row => row[0] === 'set' && (row[1] as LyraMapFeatureIdentifier).id === 1).length, phase).to.equal(0);
     }
+  });
+  it('replays 1,000 sequential feature-state writes in linear time without quadratic target rescans', () => {
+    const { routes, peer } = fixture();
+    routes.configure([route()]);
+    const originalStringify = JSON.stringify;
+    let stringifyCalls = 0;
+    JSON.stringify = ((...args: Parameters<typeof JSON.stringify>) => {
+      stringifyCalls++;
+      return originalStringify(...args);
+    }) as typeof JSON.stringify;
+    try {
+      for (let id = 0; id < 1_000; id++) {
+        expect(routes.set(target({ id }), { selected: true }).accepted).to.equal(true);
+        expect(routes.replay(peer, 1).applied).to.equal(1);
+      }
+    } finally {
+      JSON.stringify = originalStringify;
+    }
+    // Linear O(M): ~3 stringify calls per write (target key + state text + route key), never O(M^2) (~500k).
+    expect(stringifyCalls).to.be.below(6_000);
+    routes.dispose();
   });
 });

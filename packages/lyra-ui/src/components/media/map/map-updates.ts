@@ -297,12 +297,18 @@ export class MapUpdates {
     this.#captureActionBarFocus();
     if (model.refreshingGeoJson) {
       const choropleth = model.canonicalChoropleth;
-      if (choropleth) model.choropleth = {
-        ...choropleth, geojsonProjection: layerRuntime().projectAdmittedGeoJson(choropleth.geojson, true),
-      };
-      model.dataLayers = model.canonicalDataLayers.map(layer => ({
-        ...layer, geojsonProjection: layerRuntime().projectAdmittedGeoJson(layer.geojson, true),
-      }));
+      const dataLayers = model.canonicalDataLayers;
+      if (choropleth || dataLayers.length) {
+        const runtime = layerRuntime();
+        if (model.geoJsonCache) runtime.resetGeoJsonProjectionCache(model.geoJsonCache);
+        else model.geoJsonCache = runtime.createGeoJsonProjectionCache();
+        if (choropleth) model.choropleth = {
+          ...choropleth, geojsonProjection: runtime.projectAdmittedGeoJson(choropleth.geojson, true, model.geoJsonCache),
+        };
+        model.dataLayers = dataLayers.map(layer => ({
+          ...layer, geojsonProjection: runtime.projectAdmittedGeoJson(layer.geojson, true, model.geoJsonCache),
+        }));
+      }
     }
     if (changed.has('legendGradient') || changed.has('dataLayers')) {
       legend.isLine = legend.describesLine();

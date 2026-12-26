@@ -23,7 +23,7 @@ type Session = Pick<MapServices, 'connection' | 'map' | 'pendingLoads' | 'styleG
 export class MapDrawingSession {
   constructor(private readonly session: Session, private readonly host: MapHost) {}
 
-  readonly announcers = [0, 1].map(() => new Announcer({
+  readonly announcers: Announcer[] = [0, 1].map(() => new Announcer({
     onFlush: (text) => { this.session.view.announcements.announcePolite(text); },
   }));
 

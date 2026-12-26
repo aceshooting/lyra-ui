@@ -143,16 +143,20 @@ describe('lr-knowledge-graph-explorer', () => {
     expect(group().getAttribute('role')).to.equal('group');
   });
 
-  it('registers composed custom elements before use', async () => {
+  it('registers composed custom elements lazily on first use', async () => {
     // Importing a *.class.js module alone never calls defineElement() -- only the barrel (*.js)
-    // does; the path child is registered when path data first needs it.
+    // does; optional interaction children register only when their UI branch first mounts.
     const el = await fixture<LyraKnowledgeGraphExplorer>(
       html`<lr-knowledge-graph-explorer></lr-knowledge-graph-explorer>`
     );
     expect(customElements.get('lr-path-strip') === undefined).to.equal(true);
+    expect(customElements.get('lr-chip') === undefined).to.equal(true);
+    expect(customElements.get('lr-button') === undefined).to.equal(true);
+    expect(customElements.get('lr-popover') === undefined).to.equal(true);
     el.path = [{ kind: 'node', node: { id: 'a', label: 'A' } }];
-    // The entity card and neighbor list load when an entity is first selected.
-    el.nodes = [{ id: 'a', label: 'A' }];
+    // Entity details, popover, chip and button load when pinned nodes / selection first mount.
+    el.nodes = [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }];
+    el.pinnedNodeIds = ['a', 'b'];
     el.selectedNodeId = 'a';
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('lr-path-strip') !== null).to.equal(true);

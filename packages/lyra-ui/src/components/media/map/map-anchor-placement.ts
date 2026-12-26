@@ -1,7 +1,6 @@
-import { html, type TemplateResult } from 'lit';
+import { nothing, type TemplateResult } from 'lit';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { finiteNumber } from '../../../internal/numbers.js';
-import { closeIcon } from '../../../internal/icons.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import type { LyraMapAnchorSafeArea } from './map-anchor-options.js';
 import type { MapAnchorChildren, MapAnchorController } from './map-anchor-controller.js';
@@ -122,7 +121,10 @@ export class MapAnchorPlacement {
       loadMapAnchorRuntime(),
       () => {
         this.load = undefined;
-        if (this.host.isConnected) this.scheduleSync();
+        if (this.host.isConnected) {
+          if (this.host.anchorClosable) this.host.requestUpdate('anchorClosable', null);
+          this.scheduleSync();
+        }
       },
       (error: unknown) => {
         this.load = 'failed';
@@ -162,13 +164,10 @@ export class MapAnchorPlacement {
   };
 
   /** The `anchorClosable` action: localized text, or an icon button named by the same string. */
-  renderClose(): TemplateResult {
-    const { view } = this.session;
-    const onClick = (): void => { this.controller?.close('close-button'); };
-    return this.host.anchorCloseAppearance === 'icon'
-      ? html`<button type="button" part="anchor-close" data-appearance="icon" aria-label=${view.localize('close')} @click=${onClick}
-          ><span part="anchor-close-icon" aria-hidden="true"><slot name="anchor-close-icon">${closeIcon()}</slot></span></button>`
-      : html`<button type="button" part="anchor-close" @click=${onClick}>${view.localize('close')}</button>`;
+  renderClose(): TemplateResult | typeof nothing {
+    const runtime = loadMapAnchorRuntime.loaded;
+    if (!runtime) return nothing;
+    return runtime.renderAnchorClose(this.host, this.session.view, () => { this.controller?.close('close-button'); });
   }
 
   get safeAnchorGap(): number {

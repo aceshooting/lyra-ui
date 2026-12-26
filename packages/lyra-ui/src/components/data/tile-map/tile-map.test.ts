@@ -246,3 +246,16 @@ it('flips the legend ramp under dir="rtl" so low values stay at the inline start
   expect(await rampTransform('ltr')).to.equal('none');
   expect(await rampTransform('rtl')).to.equal('matrix(-1, 0, 0, 1, 0, 0)');
 });
+
+it('omits the empty heading span inside [part="legend"] when value-label is explicitly empty', async () => {
+  const map = await fixture<LyraTileMap>(html`<lr-tile-map
+    value-label=""
+    .regions=${[{ code: 'FR', value: 1 }, { code: 'DE', value: 5 }]}
+  ></lr-tile-map>`);
+  await map.updateComplete;
+  const legend = map.shadowRoot!.querySelector('[part="legend"]')!;
+  const spans = Array.from(legend.querySelectorAll('span'));
+  expect(spans.length).to.equal(1);
+  expect(spans[0]!.classList.contains('ramp')).to.equal(true);
+  expect(Array.from(legend.querySelectorAll('bdi'), (node) => node.textContent?.trim())).to.deep.equal(['1', '5']);
+});

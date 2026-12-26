@@ -1,3 +1,5 @@
+import { adoptStyles } from '../../../internal/adopted-styles.js';
+import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { finiteDuration, finiteRange } from '../../../internal/numbers.js';
 import { registerMapCameraSession } from '../../../internal/map-camera-session.js';
@@ -21,6 +23,8 @@ import type { MapFailureReason } from './map-view-state.js';
 import { FIT_EVENT_KEY, COMMAND_EVENT_KEY, ZERO_CAMERA_PADDING } from './map-camera-controller.js';
 import { SESSION_COMMAND_EVENT_KEY } from './map-camera-ownership.js';
 import { EMPTY_STYLE_LAYERS, EMPTY_STYLE_SOURCES } from './map-feature-bindings.js';
+
+const loadMapMarkerRuntimeStyles = /* @__PURE__ */ mapFeatureLoader(() => import('./map-marker-runtime.styles.js'));
 
 /** Probes for a real WebGL2 context without ever touching maplibre-gl's own (unreliable) failure
  *  path -- see the call site in `tryConstructMap()`. */
@@ -180,6 +184,7 @@ export class MapEngineConnection {
       }
       return;
     }
+    void loadMapMarkerRuntimeStyles().catch(() => undefined);
     session.pendingLoads.observe(
       libraryLoad,
       (mod) => {
@@ -205,9 +210,27 @@ export class MapEngineConnection {
         this.webglReady = true;
         // `[part="container"]` only exists once `loading` flips to `false` and
         // Lit re-renders — wait for that render to land before querying it.
+        const finishReady = (markerStyles?: { readonly mapMarkerRuntimeStyles: { readonly cssText: string } }): void => {
+          if (generation !== session.connection || !view.containerEl || !host.isConnected) return;
+          // Adopt the lazy peer/marker stylesheet before constructing the map so ThemeWatcher never
+          // observes a mid-flight stylesheet mutation after scene layers are installed.
+          if (markerStyles && host.shadowRoot) {
+            adoptStyles(host.shadowRoot, markerStyles.mapMarkerRuntimeStyles.cssText);
+          }
+          this.constructionScheduler?.setReady(true);
+        };
         session.pendingLoads.observe(host.updateComplete, () => {
           if (generation !== session.connection || !view.containerEl || !host.isConnected) return;
-          this.constructionScheduler?.setReady(true);
+          const loadedStyles = loadMapMarkerRuntimeStyles.loaded;
+          if (loadedStyles) {
+            finishReady(loadedStyles);
+            return;
+          }
+          session.pendingLoads.observe(
+            loadMapMarkerRuntimeStyles(),
+            (loaded) => finishReady(loaded),
+            () => finishReady(undefined),
+          );
         });
       },
       () => {

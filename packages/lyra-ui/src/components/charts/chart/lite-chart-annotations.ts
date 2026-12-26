@@ -2,7 +2,7 @@ import { nothing, svg, type TemplateResult } from 'lit';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { styleMap } from '../../../internal/style-map.js';
 import type { LyraChartAnnotation } from './chart-types.js';
-import { categoryBandLabelPrefix, categoryBandLabelX } from './lite-chart-category-bands.js';
+import { categoryBandLabelPrefix, categoryBandLabelX } from './lite-chart-axis-layout.js';
 
 type AxisProjection = {
   min: number;

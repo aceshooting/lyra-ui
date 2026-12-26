@@ -120,7 +120,7 @@ export class ChartCanvasRenderer {
     private readonly canvasTokens: ChartTokenCache,
     private readonly chartSync: LazyChartSyncController,
     private readonly features: ChartFeatureController,
-    private readonly prepared: ChartPreparedController,
+    private readonly getPrepared: () => ChartPreparedController | undefined,
   ) {
     this.#directFrame = new OwnedFrame(owner);
     this.withCanvasRenderer = guardCanvasRenderer(() => {
@@ -233,7 +233,7 @@ export class ChartCanvasRenderer {
       model.spatialActive ||
       model.pending ||
       model.failed ||
-      this.prepared.preparedInvalid ||
+      this.getPrepared()?.preparedInvalid ||
       !model.preparedActive ||
       model.prepared?.kind !== 'series' ||
       (typeof host.syncGroup === 'string' && host.syncGroup.trim() !== '')
@@ -257,8 +257,10 @@ export class ChartCanvasRenderer {
       this.#directWaiting = true;
       return true;
     }
-    this.prepared.refreshPreparedModel();
-    if (this.prepared.preparedInvalid) return false;
+    const prepared = this.getPrepared();
+    if (!prepared) return false;
+    prepared.refreshPreparedModel();
+    if (prepared.preparedInvalid) return false;
     const styleKey = model.preparedFastStyleKey(
       this.canvasTokens.generation,
       this.paint.hasExplicitScaleBounds(),
@@ -366,9 +368,10 @@ export class ChartCanvasRenderer {
 
   #drawCanvas(): void {
     const { host, model } = this;
+    const prepared = this.getPrepared();
     if (
-      (this.prepared.spatialImport && !model.spatialActive) ||
-      this.prepared.preparedInvalid ||
+      (prepared?.spatialImport && !model.spatialActive) ||
+      prepared?.preparedInvalid ||
       (model.spatialActive && model.spatial.error)
     ) {
       // The spatial viewport retains zoom across peer loss.
@@ -462,10 +465,10 @@ export class ChartCanvasRenderer {
       if (!host.usesChartJs) return undefined;
       await host.rendererReady;
       await host.updateComplete;
-      await this.prepared.awaitSpatialReady();
+      await this.getPrepared()?.awaitSpatialReady();
       await this.features.awaitFeaturePlugins();
       await host.updateComplete;
-      if (this.prepared.preparedInvalid || (model.spatialActive && (model.spatial.loading || model.spatial.error))) {
+      if (this.getPrepared()?.preparedInvalid || (model.spatialActive && (model.spatial.loading || model.spatial.error))) {
         throw new DOMException('Chart data is unavailable for the snapshot.', 'InvalidStateError');
       }
       return host.usesChartJs && !host.loadFailed ? host.chartJsModule : undefined;

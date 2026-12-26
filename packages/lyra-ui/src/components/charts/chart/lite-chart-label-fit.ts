@@ -1,8 +1,7 @@
-import { categoryBandLabelPrefix, categoryBandLabelX } from './lite-chart-category-bands.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { forcedColorsActive } from './chart-forced-colors.js';
-import { hasCategoryLabelText } from './lite-chart-axis-layout.js';
+import { categoryBandLabelPrefix, categoryBandLabelX, hasCategoryLabelText } from './lite-chart-axis-layout.js';
 import type { LiteChartHost, LiteChartPlotMetrics } from './lite-chart-host.js';
 import { type LiteChartModel, MAX_SCROLL_CONTENT_WIDTH } from './lite-chart-model.js';
 import { BAR_CORNER_RADIUS } from './lite-chart-model.js';

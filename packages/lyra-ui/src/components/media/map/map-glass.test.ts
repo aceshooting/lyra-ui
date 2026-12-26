@@ -5,6 +5,8 @@ import { setForcedColors } from '../../../../test/wtr-media.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { mapScenePanelStyles } from './map-scene-panel.styles.js';
 import { mapDrawingUiStyles } from './map-drawing-ui.styles.js';
+import { mapActionBarsStyles } from './map-action-bars.styles.js';
+import { mapAnchorSurfaceStyles } from './map-anchor-controller.js';
 import '../../lr-map.js';
 import type { LyraMap } from '../../lr-map.js';
 
@@ -27,6 +29,8 @@ async function chromeFixture(look = 'shadcn', mode = 'light', treatment = 'glass
     return element;
   });
   const legend = host.shadowRoot!.querySelector<HTMLElement>('[part="legend"]')!;
+  adoptStyles(host.shadowRoot!, mapActionBarsStyles.cssText);
+  adoptStyles(host.shadowRoot!, mapAnchorSurfaceStyles.cssText);
   return { host, controls, legend, surfaces: [...controls, legend] };
 }
 

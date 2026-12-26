@@ -168,7 +168,7 @@ interface ChartExporter {
   readonly isUpdatePending: boolean;
   snapshotPng?(): Promise<string>;
   readonly updateComplete: Promise<unknown>;
-  exportData(format: string): unknown;
+  exportData(format: string, options?: LyraLiteChartExportOptions): unknown;
   exportStandaloneSvg(): unknown;
 }
 
@@ -416,15 +416,14 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   /**
    * Synchronous export. `'csv'` returns every row and column as spreadsheet-safe CSV with raw cell
    * values (`options.delimiter` default `,`, `options.lineEnding` default CRLF); `'svg'` returns the
-   * active chart's raw SVG markup, or `''` while the table shows. `options.standalone: true`
-   * returns the chart as a standalone SVG document with its live colors and fonts resolved, the
-   * form the built-in SVG download saves.
+   * active chart as a standalone SVG document with its live colors, fonts, and marks resolved, or
+   * `''` while the table shows. Pass `options.standalone: false` for the raw shadow-DOM SVG markup.
    */
   exportData(format: 'csv' | 'svg', options: LyraLiteChartExportOptions = {}): string {
     if (format === 'svg') {
       const chart = this.chartElement();
       if (this.isUpdatePending || chart?.isUpdatePending) return '';
-      const svg = options.standalone === true ? chart?.exportStandaloneSvg?.() : chart?.exportData?.('svg');
+      const svg = options.standalone === false ? chart?.exportData?.('svg', { standalone: false }) : chart?.exportStandaloneSvg?.();
       return typeof svg === 'string' ? svg : '';
     }
     const model = this.model;

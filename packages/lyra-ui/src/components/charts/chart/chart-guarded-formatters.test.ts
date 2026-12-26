@@ -4,7 +4,10 @@ import '../../lr-lite-chart.js';
 import '../../lr-box-plot.js';
 import type { LyraBoxPlot } from '../../lr-box-plot.js';
 import type { LyraChart, LyraChartFormatter, LyraChartValueFormatter } from './chart.class.js';
+import { loadChartCanvasRuntime } from './chart-model.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
+
+before(() => loadChartCanvasRuntime());
 
 const throwing = (() => {
   throw new Error('formatter failed');

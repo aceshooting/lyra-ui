@@ -782,7 +782,8 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
    *  screen reader announcing the same scheme twice is worse than not announcing the duplicate at
    *  all. Same stance, and the same `legend`/`legend-item`/`legend-swatch`/`legend-label` part
    *  names, as `<lr-sequence-strip>`'s legend. */
-  private renderLegend(ratios: RatioSegment[]): TemplateResult {
+  private renderLegend(ratios: RatioSegment[]): TemplateResult | typeof nothing {
+    if (this.effectiveSegments.length === 0) return nothing;
     const display = this.mode === 'proportion'
       ? 'label-value-percent'
       : CONTEXT_METER_LEGEND_DISPLAY.normalize(this.legendDisplay);

@@ -177,9 +177,10 @@ export function renderLiteChartLegend(
   host: LiteChartHost,
   model: LiteChartModel,
   options: LiteChartLegendOptions,
-): TemplateResult {
+): TemplateResult | typeof nothing {
   const { direction, locale, legendDisplay, legendText, marks, legendIndexes, focusMark, toggleDatasets, localize } = options;
   if (model.polar) {
+    if (!model.datasets[0] || marks.length === 0) return nothing;
     return html`<div part="legend" role="group" aria-label=${localize('chartLegend')}>
       ${renderLiteChartSliceLegend(host, model, { direction, locale, legendDisplay, legendText, marks, focusMark })}
     </div>`;
@@ -225,6 +226,8 @@ export function renderLiteChartLegend(
       </span>`);
     }
   }
+
+  if (groups.length === 0 && bandItems.length === 0) return nothing;
 
   return html`<div part="legend" role="group" aria-label=${localize('chartLegend')}>
     ${groups.map((group, ordinal) => {

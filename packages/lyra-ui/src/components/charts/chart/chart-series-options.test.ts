@@ -1,74 +1,14 @@
 import { setForcedColors } from '../../../../test/wtr-media.js';
-import { testLegendVisibilityEvents } from '../../../../test/chart-legend-visibility.js';
 import { fixture, expect, html, waitUntil, aTimeout } from '@open-wc/testing';
 import '../../lr-chart.js';
 import '../../lr-doughnut-chart.js';
 import { LyraChart } from '../../lr-chart.js';
 import { loadChartJsWithZoomResult } from './chart-feature-loader.js';
 import { loadChartJs } from './chart-core-loader.js';
-import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
-import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { registerChartTestLocaleFallbacks } from './fixtures/chart-test-setup.js';
 import { announcementTexts } from '../../../../test/chart-fixtures.js';
 
-// Locale formatting and RTL fixtures deliberately retain the unregistered English messages.
-expectLocaleFallback('de-DE', [
-  'chartLegend',
-  'chart',
-  'chartCategory',
-  'chartData',
-  'chartPointLabel',
-  'chartSummary',
-  'chartSummaryEmpty',
-  'chartSummarySeparator',
-  'chartSummaryWithData',
-  'chartTrendIncreasing',
-  'chartTypeBar',
-  'loading',
-]);
-
-expectLocaleFallback('ar', [
-  'chartLegend',
-  'chart',
-  'chartCategory',
-  'chartData',
-  'chartSummary',
-  'chartSummarySeparator',
-  'chartSummaryWithData',
-  'chartTrendIncreasing',
-  'chartTypeBar',
-  'chartValueLabel',
-  'liteChartMarkSummary',
-  'loading',
-]);
-
-expectLocaleFallback('ar-EG', [
-  'chartLegend',
-  'chart',
-  'chartCategory',
-  'chartData',
-  'chartPointLabel',
-  'chartSummary',
-  'chartSummaryEmpty',
-  'chartSummarySeparator',
-  'chartSummaryWithData',
-  'chartTrendFlat',
-  'chartTypeBar',
-  'loading',
-]);
-
-// Unsupported-attribute regression tests below deliberately author these; see the helper.
-expectStaleAttribute('lr-chart', 'horizontal');
-
-expectStaleAttribute('lr-chart', 'annotations');
-
-testLegendVisibilityEvents('chart', async (controlledHidden = false) => {
-  const element = (await fixture(html`<lr-chart type="bar"></lr-chart>`)) as LyraChart;
-  element.labels = ['A'];
-  element.datasets = [{ label: 'Revenue', data: [1] }];
-  element.hiddenDatasets = controlledHidden ? [0] : undefined;
-  await element.updateComplete;
-  return element;
-});
+registerChartTestLocaleFallbacks();
 
 it('no longer exposes a `horizontal` alias, and a stray horizontal attribute cannot flip the axis', async () => {
   const el = (await fixture(html`<lr-chart horizontal></lr-chart>`)) as LyraChart;

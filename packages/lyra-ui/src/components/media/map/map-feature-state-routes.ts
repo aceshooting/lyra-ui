@@ -2,16 +2,26 @@ import { getInheritedPropertyDescriptor } from '../../../internal/data-descripto
 import { admitMapFeatureStateRoutes, resolveMapFeatureStateTarget, type LyraMapFeatureOrigin,
   type LyraMapResolvedFeatureStateTarget, type MapFeatureStateRoute } from './map-feature-state-router.js';
 import { MapFeatureStateStore, type LyraMapFeatureState, type MapFeatureStatePeer, type LyraMapFeatureIdentifier,
-  type MapFeatureStateResult, type MapFeatureStateReplayResult, type MapFeatureStateIssue, type MapFeatureStateRetirement } from './map-feature-state.js';
+  type MapFeatureStateResult, type MapFeatureStateReplayResult, type MapFeatureStateIssue, type MapFeatureStateRetirement,
+  type MapFeatureStateStoreOptions } from './map-feature-state.js';
 
 export type { MapFeatureStateRoute } from './map-feature-state-router.js';
+const DEFAULT_MAX_ENTRIES = 24_576;
 const failure = (code: MapFeatureStateIssue): MapFeatureStateResult => Object.freeze({ accepted: false, code });
 interface NativeRetirement extends MapFeatureStateRetirement { readonly sourceHandle: unknown; }
 interface ReplayContext { readonly peer: MapFeatureStatePeer; readonly epoch: number; readonly current: () => boolean; readonly signal?: AbortSignal; }
 
 /** Logical state routing over the bounded desired-state store; native handles are never public. */
 export class MapFeatureStateRoutes {
-  readonly #store = new MapFeatureStateStore();
+  readonly #store: MapFeatureStateStore;
+  readonly #maxEntries: number;
+  constructor(options?: MapFeatureStateStoreOptions) {
+    this.#store = new MapFeatureStateStore(options);
+    const requested = options?.maxEntries;
+    this.#maxEntries = typeof requested === 'number' && Number.isSafeInteger(requested) && requested > 0
+      ? requested
+      : DEFAULT_MAX_ENTRIES;
+  }
   #routes = new Map<string, MapFeatureStateRoute>();
   readonly #adapters = new WeakMap<object, MapFeatureStatePeer>();
   #epoch = 0;
@@ -19,6 +29,7 @@ export class MapFeatureStateRoutes {
   #disposed = false;
   #replayContext?: ReplayContext;
   readonly #targets = new Map<string, LyraMapFeatureIdentifier>();
+  readonly #pendingPrune = new Set<string>();
   readonly #refresh = new Set<string>();
   #retirements = new Map<string, NativeRetirement>();
   readonly #nativeSources = new Map<string, unknown>();
@@ -39,7 +50,7 @@ export class MapFeatureStateRoutes {
       const keys = Object.freeze([...new Set([...(previous && previous.sourceHandle === entry.sourceHandle ? previous.keys : []), ...entry.keys])]);
       next.set(key, Object.freeze({ ...entry, keys }));
     }
-    if (next.size > 1024) return false;
+    if (next.size > this.#maxEntries) return false;
     let text = 0, keys = 0;
     for (const [key, entry] of next) { text += key.length + entry.keys.join('').length; keys += entry.keys.length; }
     if (text > 1048576 || keys > 65536) return false;
@@ -48,7 +59,7 @@ export class MapFeatureStateRoutes {
   }
   #targetKey(target: LyraMapFeatureIdentifier): string { return JSON.stringify([target.source, target.sourceLayer ?? null, target.id]); }
   #dirtySource(source: string): void {
-    for (const target of this.#targets.values()) if (target.source === source) this.#store.set(target, this.#store.get(target) ?? {});
+    this.#store.dirtySource(source);
   }
 
   #run<T>(fallback: (code: MapFeatureStateIssue) => T, action: () => T): T {
@@ -72,7 +83,10 @@ export class MapFeatureStateRoutes {
       if (!accepted.accepted) return accepted;
       for (const [key, target] of this.#targets) {
         const route = next.get(target.source), previous = this.#routes.get(target.source);
-        if (!route || !previous || !Object.is(route.identity, previous.identity)) this.#targets.delete(key);
+        if (!route || !previous || !Object.is(route.identity, previous.identity)) {
+          this.#targets.delete(key);
+          this.#pendingPrune.delete(key);
+        }
       }
       for (const source of this.#refresh) if (!next.has(source)) this.#refresh.delete(source);
       let changed = next.size !== this.#routes.size;
@@ -110,7 +124,13 @@ export class MapFeatureStateRoutes {
       const epoch = this.#epoch, resolved = this.#resolveTarget(input); if (epoch !== this.#epoch || this.#disposed) return failure('cancelled');
       if (!resolved) return failure('unknown-source');
       const result = this.#store.set(resolved.logical, patch);
-      if (result.accepted && this.#store.get(resolved.logical)) this.#targets.set(this.#targetKey(resolved.logical), resolved.logical);
+      if (result.accepted) {
+        const key = this.#targetKey(resolved.logical);
+        if (this.#store.hasStateKey(key)) {
+          this.#targets.set(key, resolved.logical);
+          this.#pendingPrune.delete(key);
+        }
+      }
       return result;
     });
   }
@@ -118,7 +138,14 @@ export class MapFeatureStateRoutes {
     return this.#run(() => undefined, () => { const epoch = this.#epoch, resolved = this.#resolveTarget(input); return epoch === this.#epoch && !this.#disposed && resolved ? this.#store.get(resolved.logical) : undefined; });
   }
   remove(input: unknown, property?: string): MapFeatureStateResult {
-    return this.#run(failure, () => { const epoch = this.#epoch, resolved = this.#resolveTarget(input); if (epoch !== this.#epoch || this.#disposed) return failure('cancelled'); return resolved ? this.#store.remove(resolved.logical, property) : failure('unknown-source'); });
+    return this.#run(failure, () => {
+      const epoch = this.#epoch, resolved = this.#resolveTarget(input);
+      if (epoch !== this.#epoch || this.#disposed) return failure('cancelled');
+      if (!resolved) return failure('unknown-source');
+      const result = this.#store.remove(resolved.logical, property);
+      if (result.accepted) this.#pendingPrune.add(this.#targetKey(resolved.logical));
+      return result;
+    });
   }
 
   /** Semantic source retirement only; cancel() preserves desired state for physical replacement. */
@@ -129,7 +156,10 @@ export class MapFeatureStateRoutes {
     for (const [key] of retiring) {
       this.#routes.delete(key); this.#store.invalidateSource(key);
       this.#refresh.delete(key);
-      for (const [targetKey, target] of this.#targets) if (target.source === key) this.#targets.delete(targetKey);
+      for (const [targetKey, target] of this.#targets) if (target.source === key) {
+        this.#targets.delete(targetKey);
+        this.#pendingPrune.delete(targetKey);
+      }
     }
   }
   /** Physical replacement under the same native ID retains desired state and key tombstones. */
@@ -140,7 +170,7 @@ export class MapFeatureStateRoutes {
     return Object.freeze({ accepted: true });
   }
   cancel(): void { this.#epoch++; this.#store.cancel(); }
-  dispose(): void { this.cancel(); this.#disposed = true; this.#routes.clear(); this.#targets.clear(); this.#refresh.clear(); this.#retirements.clear(); this.#nativeSources.clear(); this.#nativePeer = undefined; this.#nativeGeneration = undefined; this.#store.dispose(); this.#replayContext = undefined; }
+  dispose(): void { this.cancel(); this.#disposed = true; this.#routes.clear(); this.#targets.clear(); this.#pendingPrune.clear(); this.#refresh.clear(); this.#retirements.clear(); this.#nativeSources.clear(); this.#nativePeer = undefined; this.#nativeGeneration = undefined; this.#store.dispose(); this.#replayContext = undefined; }
 
   #check(): ReplayContext {
     const context = this.#replayContext;
@@ -190,7 +220,8 @@ export class MapFeatureStateRoutes {
       this.#replayContext = { peer, epoch: this.#epoch, current, ...(signal ? { signal } : {}) };
       try {
         this.#check();
-        if (this.#nativePeer !== peer || !Object.is(this.#nativeGeneration, generation)) { this.#retirements.clear(); this.#nativeSources.clear(); }
+        const generationChanged = this.#nativePeer !== peer || !Object.is(this.#nativeGeneration, generation);
+        if (generationChanged) { this.#retirements.clear(); this.#nativeSources.clear(); }
         this.#nativePeer = peer; this.#nativeGeneration = generation;
         let retired = 0;
         try {
@@ -206,8 +237,18 @@ export class MapFeatureStateRoutes {
         for (const source of this.#refresh) this.#dirtySource(source);
         this.#refresh.clear();
         const result = this.#store.replay(this.#adapter(peer), generation, signal);
-        if (result.accepted && result.diagnostics.length === 0) for (const [key, target] of this.#targets) {
-          if (!this.#store.get(target)) this.#targets.delete(key);
+        if (result.accepted && result.diagnostics.length === 0) {
+          if (generationChanged) {
+            for (const key of this.#targets.keys()) {
+              if (!this.#store.hasStateKey(key)) this.#targets.delete(key);
+            }
+            this.#pendingPrune.clear();
+          } else if (this.#pendingPrune.size > 0) {
+            for (const key of this.#pendingPrune) {
+              if (!this.#store.hasStateKey(key)) this.#targets.delete(key);
+            }
+            this.#pendingPrune.clear();
+          }
         }
         const diagnostics = result.diagnostics.map(issue => {
           const route = issue.target ? this.#routes.get(issue.target.source) : undefined;

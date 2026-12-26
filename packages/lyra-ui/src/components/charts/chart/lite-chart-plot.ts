@@ -1,9 +1,8 @@
-import { polarSector } from './lite-chart-polar.js';
-import { categoryBandName, resolveCategoryBands } from './lite-chart-category-bands.js';
 import { isSvgElement } from '../../../internal/dom-guards.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { ChartSyncPresentation } from './chart-sync.js';
 import type { LazyChartSyncController } from './chart-sync-lazy.js';
+import type { resolveCategoryBands } from './lite-chart-category-bands.js';
 import { nativeSvgTitle } from '../../../internal/svg-title.js';
 import { svg, nothing, noChange } from 'lit';
 import { Directive, directive, type ChildPart } from 'lit/directive.js';
@@ -24,7 +23,9 @@ import {
   pointerSvgPosition,
   type FormattedValueAxisTick,
   type LineHitPoint,
+  type LiteChartCategoryBandsModule,
   type LiteChartModel,
+  type LiteChartPolarModule,
   MAX_SCROLL_CONTENT_WIDTH,
   type InteractiveMark,
 } from './lite-chart-model.js';
@@ -33,6 +34,8 @@ export {
   pointerSvgPosition,
   type FormattedValueAxisTick,
   type LineHitPoint,
+  type LiteChartCategoryBandsModule,
+  type LiteChartPolarModule,
 };
 import type { LiteChartZoom } from './lite-chart-zoom.js';
 import type { LiteChartCanvasGeometry } from './lite-chart-canvas-fast.js';
@@ -42,6 +45,8 @@ type LiteChartAnnotationsModule = typeof import('./lite-chart-annotations.js');
 
 const loadScatter = /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-scatter.js'));
 const loadAnnotations = /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-annotations.js'));
+const loadPolar = /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-polar.js'));
+const loadCategoryBands = /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-category-bands.js'));
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -149,8 +154,18 @@ export class LiteChartPlot {
     return loadAnnotations.loaded;
   }
 
+  get polarModule(): LiteChartPolarModule | undefined {
+    return loadPolar.loaded;
+  }
+
+  get categoryBandsModule(): LiteChartCategoryBandsModule | undefined {
+    return loadCategoryBands.loaded;
+  }
+
   pendingScatterLoad?: Promise<void>;
   pendingAnnotationsLoad?: Promise<void>;
+  pendingPolarLoad?: Promise<void>;
+  pendingCategoryBandsLoad?: Promise<void>;
   plotBounds = { x: 0, y: 0, width: 0, height: 0 };
 
   setZoomGeometry(
@@ -182,6 +197,26 @@ export class LiteChartPlot {
         if (this.pendingAnnotationsLoad === pending) this.pendingAnnotationsLoad = undefined;
       });
     this.pendingAnnotationsLoad = pending;
+  }
+
+  ensurePolar(onReady: () => void): void {
+    if (loadPolar.loaded || this.pendingPolarLoad) return;
+    const pending = loadPolar()
+      .then(() => { onReady(); }, () => undefined)
+      .finally(() => {
+        if (this.pendingPolarLoad === pending) this.pendingPolarLoad = undefined;
+      });
+    this.pendingPolarLoad = pending;
+  }
+
+  ensureCategoryBands(onReady: () => void): void {
+    if (loadCategoryBands.loaded || this.pendingCategoryBandsLoad) return;
+    const pending = loadCategoryBands()
+      .then(() => { onReady(); }, () => undefined)
+      .finally(() => {
+        if (this.pendingCategoryBandsLoad === pending) this.pendingCategoryBandsLoad = undefined;
+      });
+    this.pendingCategoryBandsLoad = pending;
   }
 
   renderScatterPlot(
@@ -316,8 +351,10 @@ export class LiteChartPlot {
   }
 
   bandContext(index: number): string[] {
+    const mod = loadCategoryBands.loaded;
+    if (!mod) return [];
     return this.bandRanges.filter(range => range.start <= index && index <= range.end)
-      .map(range => categoryBandName(range.band));
+      .map(range => mod.categoryBandName(range.band));
   }
 
   withBandContext(text: string, index: number): string {
@@ -613,6 +650,8 @@ export class LiteChartPlot {
   }
 
   renderPolarPlot(width: number, height: number) {
+    const polarMod = loadPolar.loaded;
+    if (!polarMod) return nothing;
     const { model } = this;
     const cx = width / 2, cy = height / 2;
     const outer = Math.min(cx, cy) * 0.96;
@@ -635,7 +674,7 @@ export class LiteChartPlot {
     const halfCaption = (inner || outer / 2) / Math.SQRT2;
     return svg`${marks.map((mark, ordinal) => {
       const { index, label, value } = mark;
-      const sector = polarSector(bounds[index]!, bounds[index + 1]!, cx, cy, outer, inner);
+      const sector = polarMod.polarSector(bounds[index]!, bounds[index + 1]!, cx, cy, outer, inner);
       if (this.host.syncGroup) this.syncCategoryPositions.set(index, sector.x);
       const color = model.sliceColor(index, series);
       const text = model.resolvePointText(label, value!, 0, index) ?? model.view.localize('liteChartBarLabel', undefined, {

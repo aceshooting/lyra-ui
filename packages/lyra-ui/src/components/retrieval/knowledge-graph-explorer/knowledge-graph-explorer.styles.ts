@@ -162,6 +162,12 @@ export const styles = css`
       var(--_lr-graph-requested-height, var(--lr-size-24rem))
     );
   }
+  [part='detail-popover'] {
+    position: absolute;
+  }
+  [part='detail-popover']:not(:defined) {
+    display: none;
+  }
   [part='detail-card'] {
     max-inline-size: min(
       var(--_lr-knowledge-graph-explorer-detail-clamp),

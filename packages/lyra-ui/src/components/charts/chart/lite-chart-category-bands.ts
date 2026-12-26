@@ -1,7 +1,8 @@
 import { svg, nothing } from 'lit';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
-import { getSegmenter } from '../../../internal/intl-cache.js';
 import { nativeSvgTitle } from '../../../internal/svg-title.js';
+import { categoryBandLabelPrefix, categoryBandLabelX, sampledPosition } from './lite-chart-axis-layout.js';
+export { categoryBandLabelPrefix, categoryBandLabelX, sampledPosition };
 
 /** An inclusive range of categories. Numeric endpoints are zero-based indices;
  * string endpoints match the first exact label (or category ID for prepared category data).
@@ -51,19 +52,6 @@ export function resolveMissingCategories(
   return result;
 }
 
-/** The first position in a sorted sample whose source index is at least `value`. The chart's
- * sorted sample can pack source rows into adjacent slots in a scrolling plot. */
-export function sampledPosition(sample: readonly number[], value: number): number {
-  let lo = 0;
-  let hi = sample.length;
-  while (lo < hi) {
-    const mid = Math.floor((lo + hi) / 2);
-    if (sample[mid]! < value) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
-}
-
 export function resolveCategoryBands(
   bands: readonly LyraLiteChartCategoryBand[], keys: readonly string[], count: number,
   sample?: readonly number[],
@@ -82,20 +70,6 @@ export function resolveCategoryBands(
     }
   }
   return ranges;
-}
-
-/** Keep the cut before the first incomplete grapheme (or code point without Segmenter). */
-export function categoryBandLabelPrefix(label: string, end: number, locale: string | undefined): string {
-  if (typeof Intl.Segmenter === 'function') {
-    const cluster = getSegmenter(locale, { granularity: 'grapheme' }).segment(label).containing(end);
-    return label.slice(0, cluster?.index ?? end);
-  }
-  const final = label.charCodeAt(end - 1);
-  return label.slice(0, final >= 0xd800 && final <= 0xdbff ? end - 1 : end);
-}
-
-export function categoryBandLabelX(center: number, left: number, right: number, width: number): number {
-  return Math.max(left + width / 2, Math.min(center, right - width / 2));
 }
 
 export function renderCategoryBands(

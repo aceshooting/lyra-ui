@@ -1,5 +1,4 @@
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { testLegendVisibilityEvents } from '../../../../test/chart-legend-visibility.js';
 import { fixture, expect, html, waitUntil, aTimeout } from '@open-wc/testing';
 import '../../lr-chart.js';
 import '../../lr-doughnut-chart.js';
@@ -7,69 +6,10 @@ import { LyraChart } from '../../lr-chart.js';
 import { loadChartJsWithDataLabelsResult, loadChartJsWithZoomResult } from './chart-feature-loader.js';
 import { loadChartJs } from './chart-core-loader.js';
 import { type AnnouncementSinkController } from '../../../internal/announcer.js';
-import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
-import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { registerChartTestLocaleFallbacks } from './fixtures/chart-test-setup.js';
 import { mediaQueryList } from '../../../../test/chart-fixtures.js';
 
-// Locale formatting and RTL fixtures deliberately retain the unregistered English messages.
-expectLocaleFallback('de-DE', [
-  'chartLegend',
-  'chart',
-  'chartCategory',
-  'chartData',
-  'chartPointLabel',
-  'chartSummary',
-  'chartSummaryEmpty',
-  'chartSummarySeparator',
-  'chartSummaryWithData',
-  'chartTrendIncreasing',
-  'chartTypeBar',
-  'loading',
-]);
-
-expectLocaleFallback('ar', [
-  'chartLegend',
-  'chart',
-  'chartCategory',
-  'chartData',
-  'chartSummary',
-  'chartSummarySeparator',
-  'chartSummaryWithData',
-  'chartTrendIncreasing',
-  'chartTypeBar',
-  'chartValueLabel',
-  'liteChartMarkSummary',
-  'loading',
-]);
-
-expectLocaleFallback('ar-EG', [
-  'chartLegend',
-  'chart',
-  'chartCategory',
-  'chartData',
-  'chartPointLabel',
-  'chartSummary',
-  'chartSummaryEmpty',
-  'chartSummarySeparator',
-  'chartSummaryWithData',
-  'chartTrendFlat',
-  'chartTypeBar',
-  'loading',
-]);
-
-// Unsupported-attribute regression tests below deliberately author these; see the helper.
-expectStaleAttribute('lr-chart', 'horizontal');
-
-expectStaleAttribute('lr-chart', 'annotations');
-
-testLegendVisibilityEvents('chart', async (controlledHidden = false) => {
-  const element = (await fixture(html`<lr-chart type="bar"></lr-chart>`)) as LyraChart;
-  element.labels = ['A'];
-  element.datasets = [{ label: 'Revenue', data: [1] }];
-  element.hiddenDatasets = controlledHidden ? [0] : undefined;
-  await element.updateComplete;
-  return element;
-});
+registerChartTestLocaleFallbacks();
 
 describe('coverage: resize/animation-frame and lifecycle defensive branches', () => {
   it('resolves resize width defensively (no entries) and gates its animation-frame draw on owner-window/connection state', async () => {
@@ -97,6 +37,8 @@ describe('coverage: resize/animation-frame and lifecycle defensive branches', ()
       el.labels = ['A'];
       el.datasets = [{ label: 'x', data: [1] }];
       await el.updateComplete;
+      await waitUntil(() => (el as any).chart != null, undefined, { timeout: 5000 });
+      rafCallbacks.length = 0;
       expect(captured).to.exist;
 
       // Empty entries fall back to the bounding rect, which is the width already drawn.

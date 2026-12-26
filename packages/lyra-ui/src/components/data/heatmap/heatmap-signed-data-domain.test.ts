@@ -660,6 +660,24 @@ describe('matrix column-label band', () => {
     expect(canvasHeight(el)).to.equal(20);
   });
 
+  it('collapses auto row and column bands to zero when every provided label is blank', async () => {
+    const el = (await fixture(html`<lr-heatmap
+      cell-size="20"
+      row-label-width="auto"
+      col-label-height="auto"
+    ></lr-heatmap>`)) as LyraHeatmap;
+    setMatrixData(el, {
+      rowLabels: ['', '   '],
+      colLabels: ['', '  '],
+      values: [[1, 2], [3, 4]],
+    });
+    await el.updateComplete;
+    await aTimeout(0);
+
+    expect(el.matrixGeometry).to.deep.equal({ padLeft: 0, padTop: 0, cellSize: 20 });
+    expect(canvasHeight(el)).to.equal(2 * 20);
+  });
+
   it('still honours an explicit numeric band, and ignores a malformed one', async () => {
     const pinned = await matrixWith({ 'col-label-height': '70' });
     expect(pinned.colLabelHeight).to.equal(70);

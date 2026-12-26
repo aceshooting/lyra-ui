@@ -72,4 +72,23 @@ describe('lr-map dataLayers geometry updates', () => {
       expect(writes[1]!.value === unsafe).to.equal(true);
     } finally { el.remove(); }
   });
+
+  it('uses updateData instead of setData for a 20,000-feature collection update', async () => {
+    const { el, writes } = await mountWithRecordingSource();
+    try {
+      const baseFeatures: PointFeature[] = Array.from({ length: 20_000 }, (_, i) => ({
+        type: 'Feature', id: `f-${i}`, geometry: point(i * 0.001), properties: { score: 1 },
+      }));
+      el.dataLayers = [{ sourceId: 'fleet', geojson: { type: 'FeatureCollection', features: baseFeatures } }];
+      await el.updateComplete;
+      expect(writes.map((w) => w.kind)).to.deep.equal(['add']);
+      const nextFeatures = baseFeatures.slice();
+      nextFeatures[12_345] = { type: 'Feature', id: 'f-12345', geometry: point(42), properties: { score: 9 } };
+      el.dataLayers = [{ sourceId: 'fleet', geojson: { type: 'FeatureCollection', features: nextFeatures } }];
+      await el.updateComplete;
+      expect(writes.map((w) => w.kind)).to.deep.equal(['add', 'update']);
+      const diff = writes[1]!.value as { update: { id: string }[] };
+      expect(diff.update.map((u) => u.id)).to.deep.equal(['f-12345']);
+    } finally { el.remove(); }
+  });
 });

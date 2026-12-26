@@ -2,6 +2,8 @@ import { aTimeout, fixture, fixtureCleanup, expect, html, waitUntil } from '@ope
 import '../../lr-map.js';
 import { type LyraMapMarkerActivationDetail, type LyraMapStyleSpecification } from '../../lr-map.js';
 import { loadMaplibre } from './map-loader.js';
+import { adoptStyles } from '../../../internal/adopted-styles.js';
+import { mapMarkerRuntimeStyles } from './map-marker-runtime.styles.js';
 import { loadMapDataLayerRuntime } from './map-feature-loader.js';
 import { MapMarkerRuntime } from './map-marker-runtime.js';
 import { setMapCanvasReadyCallback } from '../../../internal/map-canvas-ready.js';
@@ -785,6 +787,7 @@ it('provides shadow-local layout for MapLibre canvas, markers, and popups withou
 
 it('lets inherited CSS properties theme popup-close-button hover and active states without changing their defaults', async () => {
   const { wrapper, el } = await connectedMapWithoutMaplibre();
+  adoptStyles(el.shadowRoot!, mapMarkerRuntimeStyles.cssText);
   const popup = document.createElement('div');
   const close = document.createElement('button');
   popup.className = 'maplibregl-popup-content';

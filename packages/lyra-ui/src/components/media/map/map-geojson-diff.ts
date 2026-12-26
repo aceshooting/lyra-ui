@@ -11,7 +11,7 @@ import { isRuntimeArray } from './map-descriptor-values.js';
 
 
 /** Automatic diff ceiling; larger collections can use an explicit caller-authored source diff. */
-const GEOJSON_DIFF_FEATURE_LIMIT = 10_000;
+const GEOJSON_DIFF_FEATURE_LIMIT = 50_000;
 /** Maximum values traversed while proving retained GeoJSON geometry unchanged. */
 const GEOJSON_DIFF_VALUE_LIMIT = 50_000;
 const GEOJSON_DIFF_VALUES_PER_FEATURE = 4_096;
@@ -34,6 +34,41 @@ function geometryWorkLimit(features: number): number {
 const GEOJSON_PROJECTION_DEPTH_LIMIT = 100;
 const INVALID_GEOJSON_PROJECTION_VALUE = /* @__PURE__ */ Symbol('invalid-geojson-projection-value');
 
+interface CachedProjectedFeature {
+  readonly diagnostic: Readonly<{
+    readonly id: string | number | undefined;
+    readonly properties: ReadonlyMap<string, unknown>;
+  }>;
+  readonly feature: Omit<CanonicalGeoJsonFeature, 'index'>;
+  readonly hasUntileableProperties: boolean;
+}
+
+/** Per-map projection cache for immutable GeoJSON objects, geometries, and individual features. */
+export interface GeoJsonProjectionCache {
+  comparableValues: WeakMap<object, unknown>;
+  aliasedSnapshots: WeakSet<object>;
+  features: WeakMap<object, CachedProjectedFeature>;
+  collections: WeakMap<object, CanonicalGeoJsonProjection>;
+}
+
+/** Allocates an isolated projection cache so refreshing one map never evicts sibling maps. */
+export function createGeoJsonProjectionCache(): GeoJsonProjectionCache {
+  return {
+    comparableValues: new WeakMap(),
+    aliasedSnapshots: new WeakSet(),
+    features: new WeakMap(),
+    collections: new WeakMap(),
+  };
+}
+
+/** Clears one instance's projection cache before re-projecting explicitly refreshed mutable data. */
+export function resetGeoJsonProjectionCache(cache: GeoJsonProjectionCache): void {
+  cache.comparableValues = new WeakMap();
+  cache.aliasedSnapshots = new WeakSet();
+  cache.features = new WeakMap();
+  cache.collections = new WeakMap();
+}
+
 interface GeoJsonProjectionBudget {
   remaining: number;
   readonly seen: WeakMap<object, unknown>;
@@ -43,6 +78,8 @@ interface GeoJsonProjectionBudget {
   readonly visitStamp: WeakMap<object, number>;
   /** Projected snapshots known to contain internal object aliases. */
   readonly aliasedSnapshots: WeakSet<object>;
+  /** Immutable per-feature cache avoiding redundant descriptor reflection on unchanged features. */
+  readonly featureCache: WeakMap<object, CachedProjectedFeature> | undefined;
   stamp: number;
   aliased: boolean;
   hasUntileableProperties: boolean;
@@ -274,16 +311,29 @@ function projectGeoJsonFeature(
   readonly feature: CanonicalGeoJsonFeature | undefined;
 } | undefined {
   if (!isSafeNonArrayObject(value)) return undefined;
+  const cached = budget.featureCache?.get(value);
+  if (cached) {
+    if (!spendGeoJsonProjectionWork(budget)) return undefined;
+    if (cached.hasUntileableProperties) budget.hasUntileableProperties = true;
+    return {
+      diagnostic: Object.freeze({ id: cached.diagnostic.id, index, properties: cached.diagnostic.properties }),
+      feature: { ...cached.feature, index },
+    };
+  }
   const type = projectedGeoJsonOwnValue(value, 'type', budget);
   const id = projectedGeoJsonOwnValue(value, 'id', budget);
   const geometry = projectedGeoJsonOwnValue(value, 'geometry', budget);
   const bbox = projectedGeoJsonOwnValue(value, 'bbox', budget);
   const properties = projectedGeoJsonOwnValue(value, 'properties', budget);
   if (properties === INVALID_GEOJSON_PROJECTION_VALUE) return undefined;
+  const hadUntileableBefore = budget.hasUntileableProperties;
+  budget.hasUntileableProperties = false;
   const projectedProperties = projectGeoJsonProperties(
     properties === MISSING_OWN_DATA_DESCRIPTOR ? undefined : properties,
     budget,
   );
+  const featureHasUntileable = budget.hasUntileableProperties;
+  budget.hasUntileableProperties = hadUntileableBefore || featureHasUntileable;
   if (!projectedProperties) return undefined;
   const diagnostic: CanonicalGeoJsonDiagnosticFeature = Object.freeze({
     id: typeof id === 'string' || typeof id === 'number' ? id : undefined,
@@ -322,20 +372,27 @@ function projectGeoJsonFeature(
     if (comparableBbox === INVALID_GEOJSON_PROJECTION_VALUE)
       return { diagnostic, feature: undefined };
   }
+  const featureBase: Omit<CanonicalGeoJsonFeature, 'index'> = {
+    id,
+    feature: value as unknown as Feature,
+    geometryIdentity: geometry,
+    bboxIdentity: bbox,
+    geometry: comparableGeometry,
+    bbox: comparableBbox,
+    geometryAliased,
+    bboxAliased,
+    properties: projectedProperties,
+  };
+  if (budget.featureCache && !geometryAliased && !bboxAliased) {
+    budget.featureCache.set(value, {
+      diagnostic: { id: diagnostic.id, properties: projectedProperties },
+      feature: featureBase,
+      hasUntileableProperties: featureHasUntileable,
+    });
+  }
   return {
     diagnostic,
-    feature: {
-      id,
-      index,
-      feature: value as unknown as Feature,
-      geometryIdentity: geometry,
-      bboxIdentity: bbox,
-      geometry: comparableGeometry,
-      bbox: comparableBbox,
-      geometryAliased,
-      bboxAliased,
-      properties: projectedProperties,
-    },
+    feature: { ...featureBase, index },
   };
 }
 
@@ -347,6 +404,7 @@ export function projectGeoJson(
   value: unknown,
   comparableValues = new WeakMap<object, unknown>(),
   aliasedSnapshots = new WeakSet<object>(),
+  featureCache?: WeakMap<object, CachedProjectedFeature>,
 ): CanonicalGeoJsonProjection {
   try {
     if (!isSafeNonArrayObject(value)) return emptyCanonicalProjection();
@@ -356,6 +414,7 @@ export function projectGeoJson(
       active: new WeakSet(),
       visitStamp: new WeakMap(),
       aliasedSnapshots,
+      featureCache,
       stamp: 0,
       aliased: false,
       hasUntileableProperties: false,
@@ -641,32 +700,36 @@ export function buildProjectedGeoJsonPropertyDiff(
   };
 }
 
-let admittedComparableValues: WeakMap<object, unknown> | undefined;
-let admittedAliasedSnapshots: WeakSet<object> | undefined;
-let admittedGeoJson: WeakMap<object, CanonicalGeoJsonProjection> | undefined;
+let defaultAdmittedCache: GeoJsonProjectionCache | undefined;
 
 /** Reuse admitted immutable GeoJSON, or reproject it after an explicit mutable-source refresh. */
-export function projectAdmittedGeoJson(value: unknown, refresh = false): CanonicalGeoJsonProjection {
+export function projectAdmittedGeoJson(
+  value: unknown,
+  refresh = false,
+  cache?: GeoJsonProjectionCache,
+): CanonicalGeoJsonProjection {
   if (!isSafeNonArrayObject(value)) return projectGeoJson(value);
-  admittedGeoJson ??= new WeakMap();
+  const targetCache = cache ?? (defaultAdmittedCache ??= createGeoJsonProjectionCache());
   if (refresh) {
-    admittedComparableValues = new WeakMap();
-    admittedAliasedSnapshots = new WeakSet();
+    // Re-project with fresh maps without wiping unrelated caches or sibling map instances.
+    const freshComparable = new WeakMap<object, unknown>();
+    const freshAliased = new WeakSet<object>();
     const projection = Object.freeze({
-      ...projectGeoJson(value, admittedComparableValues, admittedAliasedSnapshots),
+      ...projectGeoJson(value, freshComparable, freshAliased),
       refreshed: true,
     });
-    admittedGeoJson.set(value, projection);
+    targetCache.collections.set(value, projection);
     return projection;
   }
-  let projection = admittedGeoJson.get(value);
+  let projection = targetCache.collections.get(value);
   if (!projection) {
-    admittedComparableValues ??= new WeakMap();
-    admittedAliasedSnapshots ??= new WeakSet();
-    admittedGeoJson.set(
+    projection = projectGeoJson(
       value,
-      (projection = projectGeoJson(value, admittedComparableValues, admittedAliasedSnapshots)),
+      targetCache.comparableValues,
+      targetCache.aliasedSnapshots,
+      targetCache.features,
     );
+    targetCache.collections.set(value, projection);
   }
   return projection;
 }
