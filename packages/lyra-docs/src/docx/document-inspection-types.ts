@@ -1,4 +1,4 @@
-import type { DocxRevision } from './types.js';
+import type { DocxRevision } from './core-types.js';
 
 /** A copied body heading. Level 1 is Word's outline level zero. IDs are revision scoped. */
 export interface DocxOutlineItem {

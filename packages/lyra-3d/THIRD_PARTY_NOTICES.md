@@ -1,11 +1,12 @@
 # Third-party notices
 
-Lyra 3D is distributed under the MIT License in `LICENSE`. Its engines render with three.js, which
-this package declares as a regular dependency and imports at runtime; a package manager installs
-it beside this package with its own license file. Lyra 3D's published modules contain no three.js
-source. The three.js license is reproduced here for applications that bundle both.
+Lyra 3D is distributed under the MIT License in `LICENSE`. Its Three.js-backed engines render with
+three.js, which this package declares as an optional peer dependency so applications using only
+zero-Three entry points (`graph-gl2`, `graph-layout`, `xr`) avoid installing it, and applications
+that also use three.js share one copy across minor releases. Lyra 3D's published modules contain no
+three.js source. The three.js license is reproduced here for applications that bundle both.
 
-## three ^0.188.0
+## three >=0.188.0 <1
 
 License: MIT
 

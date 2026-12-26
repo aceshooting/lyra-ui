@@ -6,7 +6,11 @@ import type {
   InterleavedBuffer,
   InterleavedBufferAttribute,
   Line,
+  LineBasicMaterial,
+  LineSegments,
   Material,
+  Mesh,
+  MeshPhongMaterial,
   Object3D,
   PerspectiveCamera,
   Points,
@@ -52,6 +56,22 @@ export function isThreePointsMaterial(value: unknown): value is PointsMaterial {
 
 export function isThreeLine(value: unknown): value is Line {
   return hasBrand(value, 'isLine');
+}
+
+export function isThreeLineSegments(value: unknown): value is LineSegments {
+  return hasBrand(value, 'isLineSegments');
+}
+
+export function isThreeLineBasicMaterial(value: unknown): value is LineBasicMaterial {
+  return hasBrand(value, 'isLineBasicMaterial');
+}
+
+export function isThreeMesh(value: unknown): value is Mesh {
+  return hasBrand(value, 'isMesh');
+}
+
+export function isThreeMeshPhongMaterial(value: unknown): value is MeshPhongMaterial {
+  return hasBrand(value, 'isMeshPhongMaterial');
 }
 
 export function isThreeColor(value: unknown): value is Color {

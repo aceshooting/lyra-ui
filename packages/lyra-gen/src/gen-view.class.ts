@@ -13,7 +13,7 @@ import { isUsableCatalog, LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
 import { resolveLimits } from './schema.js';
 import { notifyFailureCategories, type LyraGenFailureCallback } from './diagnostics.js';
 import { EXPORT_HEADING_KEYS, LYRA_GEN_STRINGS } from './localization.js';
-import type { DataExportHeadings } from './data-export.js';
+import type { DataExportHeadings } from './data-export-types.js';
 import { loadCatalogComponent, markCatalogComponentWarmed } from './preload.js';
 import { styles } from './gen-view.styles.js';
 import type { LyraGenFunctionRegistry } from './functions.js';

@@ -1,9 +1,9 @@
 import { DOCX_LIMITS } from './docx-limits.js';
-import type { DocxAction, DocxCommand, DocxHighlight, DocxResult, DocxTableAction, DocxImageAction } from './types.js';
+import type { DocxCommand, DocxHighlight, DocxResult, DocxTableAction, DocxImageAction } from './core-types.js';
 import { isSafeDocxHyperlink } from './hyperlink-policy.js';
 import { isDocxXmlText } from './xml-text.js';
 import { ownDataRecord } from '../shared/own-data-record.js';
-import { normalizeDocxReviewAction } from './review-types.js';
+import { normalizeDocxReviewAction, type DocxAction } from './review-types.js';
 
 export { DOCX_LIMITS };
 const invalid = Object.freeze({ ok: false, code: 'invalid-option' } as const);

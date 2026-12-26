@@ -2,7 +2,7 @@ import { batchRefusal } from './document-operations.js';
 import type {
   DocxAlignment, DocxBatchEdit, DocxBatchStep, DocxCommand, DocxCommandAvailability, DocxHighlight,
   DocxMoveBlocksEdit, DocxRefusalCode, DocxResult, DocxRevision,
-} from './types.js';
+} from './core-types.js';
 
 export type DocxEditPreviewKind = 'move-blocks' | 'paragraph-format' | 'text-format';
 

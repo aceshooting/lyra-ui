@@ -1,4 +1,4 @@
-import type { DocxAction, DocxResult, DocxRevision } from './types.js';
+import type { DocxCommand, DocxEdit, DocxResult, DocxRevision } from './core-types.js';
 import { ownDataRecord } from '../shared/own-data-record.js';
 import { isDocxXmlText } from './xml-text.js';
 
@@ -31,6 +31,8 @@ export type DocxReviewAction =
   | Readonly<{ type: 'reply-comment'; id: string; text: string; author: string }>
   | Readonly<{ type: 'review-decision'; id: string; decision: DocxReviewDecision }>
   | Readonly<{ type: 'track-changes'; enabled: boolean; author: string }>;
+
+export type DocxAction = DocxCommand | DocxEdit | DocxReviewAction;
 
 export const DOCX_REVIEW_LIMITS = Object.freeze({ author: 128, text: 4096, id: 256, items: 100 });
 /** Discriminator for actions already copied by the public normalizer. */

@@ -10,7 +10,7 @@ import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import type { LiveModelInfo } from './connector.js';
 import { readNdjson } from './ndjson.js';
 import { orAborted } from './time-limit.js';
-import type { LiveCatalogSource, LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transports.js';
+import type { LiveCatalogSource, LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transport-types.js';
 import type { JsonValue, LiveEffort, LiveErrorCode, LiveToolApprovalHandler, LiveWireEvent } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
 import { readBoundedResponseText, statusErrorCode, utf8Bytes } from './utf8.js';

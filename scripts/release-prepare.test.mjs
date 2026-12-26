@@ -329,6 +329,19 @@ test('fixed-group release orders lyra-ui before lyra-translations and builds lyr
   assert.ok(uiBuild >= 0 && translationsBuild > uiBuild, 'lyra-ui builds before lyra-translations');
   assert.ok(liveBuild >= 0 && cdnBuild > liveBuild, 'lyra-live builds before lyra-cdn');
   assert.ok(translationsBuild < cdnBuild, 'lyra-translations builds before lyra-cdn');
+  const cdnManifest = JSON.parse(readFileSync(join(repoRoot, 'packages/lyra-cdn/package.json'), 'utf8'));
+  for (const dep of [
+    '@aceshooting/lyra-ui',
+    '@aceshooting/lyra-translations',
+    '@aceshooting/lyra-gen',
+    '@aceshooting/lyra-docs',
+    '@aceshooting/lyra-live',
+    '@aceshooting/lyra-map',
+    '@aceshooting/lyra-3d',
+    '@aceshooting/lyra-flags',
+  ]) {
+    assert.equal(cdnManifest.devDependencies?.[dep], 'workspace:*', `lyra-cdn devDependencies must declare ${dep}`);
+  }
 });
 
 test('companion workspace:^ peer jumps fail closed on non-breaking companion bumps', () => {

@@ -13,7 +13,7 @@ import { runAgentTurn, type LiveLimits } from './loop.js';
 import { resolvePreset, type LivePresetId, type LiveProviderPreset } from './presets.js';
 import { askStore, PAGE_STORE_TIMEOUT_MS, withTimeLimit } from './time-limit.js';
 import type { LiveTool } from './tools.js';
-import type { LiveCatalogSource, LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transports.js';
+import type { LiveCatalogSource, LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transport-types.js';
 import type { JsonValue, LiveErrorCode, LiveToolApprovalHandler, LiveUsage, LiveWireEvent } from './types.js';
 import { utf8Bytes } from './utf8.js';
 

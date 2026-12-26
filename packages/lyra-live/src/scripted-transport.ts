@@ -17,7 +17,7 @@ import {
   type LyraGenScriptedTree,
 } from '@aceshooting/lyra-gen/scripted-conversation.js';
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
-import type { LiveSendRequest, LiveTransport } from './transports.js';
+import type { LiveSendRequest, LiveTransport } from './transport-types.js';
 import type { JsonValue, LiveErrorCode, LiveMessage, LiveWireEvent } from './types.js';
 
 /** What the host's `step` function receives besides the path and the controls. */

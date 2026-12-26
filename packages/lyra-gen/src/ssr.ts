@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit';
+import { live } from 'lit/directives/live.js';
 import { tableFormatProblem, tableValueFormatter, type TableValueFormat } from './catalogs/formatting.js';
 import { isReviewedSsrRole } from './catalog-trust.js';
 import { restoreSnapshot, type LyraGenSnapshot } from './runtime.js';
@@ -133,7 +134,7 @@ export function renderGenSnapshot(input: unknown, catalog: LyraGenCatalog, optio
       const selected = children.some(option => string(option.props?.['value']) === value);
       return html`<div data-gen-id=${node.id}><label>${props['label']}<select disabled name=${string(props['name'])} aria-label=${name || nothing} aria-describedby=${descriptions || nothing} ?required=${props['required'] === true}>${!selected ? html`<option value="" selected>${props['placeholder']}</option>` : nothing}${children.map(option => html`<option data-gen-id=${option.id} value=${string(option.props?.['value'])} ?selected=${string(option.props?.['value']) === value} ?disabled=${option.props?.['disabled'] === true}>${option.props?.['label'] ?? option.text}</option>`)}</select></label>${supporting}</div>`;
     }
-    return html`<div data-gen-id=${node.id}><label>${props['label']}<input disabled readonly type=${string(props['type']) || 'text'} .value=${value} name=${string(props['name'])} aria-label=${name || nothing} aria-describedby=${descriptions || nothing} ?required=${props['required'] === true}></label>${supporting}</div>`;
+    return html`<div data-gen-id=${node.id}><label>${props['label']}<input disabled readonly type=${string(props['type']) || 'text'} .value=${live(value)} name=${string(props['name'])} aria-label=${name || nothing} aria-describedby=${descriptions || nothing} ?required=${props['required'] === true}></label>${supporting}</div>`;
   };
   const renderNode = (node: LyraGenNode): TemplateResult => {
     const props = properties(node, snapshot, catalog);

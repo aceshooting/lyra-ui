@@ -40,6 +40,7 @@ for (const [label, mutate] of [
   ['older node floor', (f) => { f['packages/lyra-cdn/package.json'].engines.node = '>=20'; }],
   ['runtime dependency', (f) => { f['packages/lyra-cdn/package.json'].dependencies = { lit: '^3' }; }],
   ['phantom esbuild devDependency', (f) => { f['packages/lyra-cdn/package.json'].devDependencies.esbuild = '^0.25.0'; }],
+  ['missing lyra-live workspace devDependency', (f) => { delete f['packages/lyra-cdn/package.json'].devDependencies['@aceshooting/lyra-live']; }],
   ['version drift from lyra-ui', (f) => { f['packages/lyra-cdn/package.json'].version = '0.0.1'; }],
   ['missing exports field', (f) => { delete f['packages/lyra-cdn/package.json'].exports; }],
   ['missing stylesheet export', (f) => { delete f['packages/lyra-cdn/package.json'].exports['./theme.css']; }],

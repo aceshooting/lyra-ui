@@ -113,10 +113,10 @@
         "DashboardUpdatePolicy": "persistence.d.ts#DashboardUpdatePolicy",
         "DashboardWriteResult": "persistence.d.ts#DashboardWriteResult",
         "dataCatalog": "catalog.d.ts#dataCatalog",
-        "DataExportCell": "data-export.d.ts#DataExportCell",
-        "DataExportHeadings": "data-export.d.ts#DataExportHeadings",
+        "DataExportCell": "data-export-types.d.ts#DataExportCell",
+        "DataExportHeadings": "data-export-types.d.ts#DataExportHeadings",
         "DataExportOptions": "data-export.d.ts#DataExportOptions",
-        "DataExportTable": "data-export.d.ts#DataExportTable",
+        "DataExportTable": "data-export-types.d.ts#DataExportTable",
         "DEFAULT_DASHBOARD_MAX_HISTORY": "persistence.d.ts#DEFAULT_DASHBOARD_MAX_HISTORY",
         "DEFAULT_LIMITS": "schema.d.ts#DEFAULT_LIMITS",
         "DEFAULT_PARTIAL_INTERVAL": "partial-view.d.ts#DEFAULT_PARTIAL_INTERVAL",
@@ -806,10 +806,10 @@
         "CsvBundleOptions": "data-export-csv.d.ts#CsvBundleOptions",
         "CsvBundleTable": "data-export-csv.d.ts#CsvBundleTable",
         "CsvOptions": "data-export-csv.d.ts#CsvOptions",
-        "DataExportCell": "data-export.d.ts#DataExportCell",
-        "DataExportHeadings": "data-export.d.ts#DataExportHeadings",
+        "DataExportCell": "data-export-types.d.ts#DataExportCell",
+        "DataExportHeadings": "data-export-types.d.ts#DataExportHeadings",
         "DataExportOptions": "data-export.d.ts#DataExportOptions",
-        "DataExportTable": "data-export.d.ts#DataExportTable",
+        "DataExportTable": "data-export-types.d.ts#DataExportTable",
         "ExportableNode": "data-export.d.ts#ExportableNode",
         "exportableNodes": "data-export.d.ts#exportableNodes",
         "exportableRoles": "data-export.d.ts#exportableRoles",
@@ -1100,10 +1100,10 @@
         "DashboardUpdatePolicy": "persistence.d.ts#DashboardUpdatePolicy",
         "DashboardWriteResult": "persistence.d.ts#DashboardWriteResult",
         "dataCatalog": "catalog.d.ts#dataCatalog",
-        "DataExportCell": "data-export.d.ts#DataExportCell",
-        "DataExportHeadings": "data-export.d.ts#DataExportHeadings",
+        "DataExportCell": "data-export-types.d.ts#DataExportCell",
+        "DataExportHeadings": "data-export-types.d.ts#DataExportHeadings",
         "DataExportOptions": "data-export.d.ts#DataExportOptions",
-        "DataExportTable": "data-export.d.ts#DataExportTable",
+        "DataExportTable": "data-export-types.d.ts#DataExportTable",
         "DEFAULT_DASHBOARD_MAX_HISTORY": "persistence.d.ts#DEFAULT_DASHBOARD_MAX_HISTORY",
         "DEFAULT_LIMITS": "schema.d.ts#DEFAULT_LIMITS",
         "DEFAULT_PARTIAL_INTERVAL": "partial-view.d.ts#DEFAULT_PARTIAL_INTERVAL",
@@ -2830,7 +2830,7 @@
       "profile": "supported"
     },
     "data-export-csv.d.ts#CsvBundleTable": {
-      "hash": "9608649f44635b328043f821e39fc26054fe59e33abc6dc83874db948c7c850c",
+      "hash": "f48aab7f0a0932cf77151baaa0318437563f39f4f5bd44e6ec98398edb7d4c27",
       "profile": "supported"
     },
     "data-export-csv.d.ts#CsvOptions": {
@@ -2838,7 +2838,7 @@
       "profile": "supported"
     },
     "data-export-csv.d.ts#global": {
-      "hash": "9a943a33909e8763c26a6637605c812300009b062e1ab438b4c10e04c065fb97",
+      "hash": "121feb3028bc9103106466c8ed3c7d7aa74e2332f7f66db4b489a9c3c1056c87",
       "profile": "supported"
     },
     "data-export-csv.d.ts#neutralizeCsvFormula": {
@@ -2846,31 +2846,31 @@
       "profile": "supported"
     },
     "data-export-csv.d.ts#toCsv": {
-      "hash": "65181154994ddae4f9cbf7f051da585367295695a3b30851e4aaeb8db622a21c",
+      "hash": "b44fde8663eaa22d95e58d8e4d60cf9a46468b96dfd8abc055f7b3c1d617ecb7",
       "profile": "supported"
     },
     "data-export-csv.d.ts#toCsvBundle": {
       "hash": "860740382ce3b4993804c3e5e4b7afaa562ac95878c20144d25784158a9729f3",
       "profile": "supported"
     },
+    "data-export-types.d.ts#DataExportCell": {
+      "hash": "70c9eeac90cef3e563ee0ffdb4803525c9c0d78c39fb82bd1939d170c044d944",
+      "profile": "supported"
+    },
+    "data-export-types.d.ts#DataExportHeadings": {
+      "hash": "29c422563b06b7bfe72c223308aad90bd217575a70197b6e22df3546d87005a5",
+      "profile": "supported"
+    },
+    "data-export-types.d.ts#DataExportTable": {
+      "hash": "ab8acb1185e6dbc9b538068dce1c8645cc1c2c3c0af1ef02b7f10b835d3f84cb",
+      "profile": "supported"
+    },
     "data-export.d.ts#canExportNode": {
       "hash": "a86bcb0d637a2c62581ec902d011280f7ecddc5ea491d180134f379cbcc5e0f5",
       "profile": "supported"
     },
-    "data-export.d.ts#DataExportCell": {
-      "hash": "c03518a16b8bcd0aceadc31964c2fa3718e78db293730d879470592de0d8af41",
-      "profile": "supported"
-    },
-    "data-export.d.ts#DataExportHeadings": {
-      "hash": "144471c9ba5378dbd4457dd7f5e3851a4fdf310b80c70671ce8edaa30ccfb045",
-      "profile": "supported"
-    },
     "data-export.d.ts#DataExportOptions": {
-      "hash": "4e362a0f95cec67f68ee11ec5234ae5127e038780c5350f30ff4d5ddc7269e93",
-      "profile": "supported"
-    },
-    "data-export.d.ts#DataExportTable": {
-      "hash": "3cac394431e62cdeaf77b20ae2c41a7bbc13fef4313531c7246463e24048e35c",
+      "hash": "a3119cde901e4ba6ced55b66430262d728176980ac699ee08d2f688560e30d82",
       "profile": "supported"
     },
     "data-export.d.ts#ExportableNode": {
@@ -2886,7 +2886,7 @@
       "profile": "supported"
     },
     "data-export.d.ts#ExportableViewElement": {
-      "hash": "df595e74e94b802de0e822c80ea54c1715c844e988bd7a901ea163cb0e4e63a4",
+      "hash": "b028b5ff074e3e93ecc13b30495921b31de285042859f32b983202262f41832e",
       "profile": "supported"
     },
     "data-export.d.ts#exportPrintableHtml": {
@@ -2898,15 +2898,15 @@
       "profile": "supported"
     },
     "data-export.d.ts#exportViewData": {
-      "hash": "531e90e5da76678a2d6449f2650c41c69be812212b6b30321d2cf0ce9e1c2278",
+      "hash": "bf9d6ab1b12fb54bce4a08937342c8ab181a25ae29ad794c3dbca94baaa278ea",
       "profile": "supported"
     },
     "data-export.d.ts#global": {
-      "hash": "4abd5e856f4b7e50679fe689f0af7e6e932efbc0c1d8badc2a33bc32221e2039",
+      "hash": "a82e3823d3fe41f99e86746332cbfbb18a2cceed13c5f32d65efae372fea319d",
       "profile": "supported"
     },
     "data-export.d.ts#PrintableHtmlOptions": {
-      "hash": "924ddd0c681d1df9d11f6f36cebc1276b5a0f740f47a6ab58423b5b70565b98c",
+      "hash": "05155df0452600fcf0e5241886b1138ff180c0e8059da96ad899ad53e53bf5d0",
       "profile": "supported"
     },
     "devtools-strings.d.ts#LYRA_GEN_DEVTOOLS_STRINGS": {
@@ -3186,7 +3186,7 @@
       "profile": "supported"
     },
     "gen-view.class.d.ts#global": {
-      "hash": "0a8a1ca9f4d1c89e0816ecaf2450ed6b21e95e349e4250f86875c4198a07dcbc",
+      "hash": "8909ed8624f292eb4c1ac12831398f8e154eef46b70198e20d832d5065450e10",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenConfirmation": {
@@ -3214,7 +3214,7 @@
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewElement": {
-      "hash": "4ff976cdb9dab6a4262526a615891ebd5d566728d6cf3a006add419872be7b52",
+      "hash": "6416e27d3c4d1f0d9320c980db7a1fc96930a83c8f4770d201da535d17af02a1",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewEventMap": {
@@ -3230,7 +3230,7 @@
       "profile": "supported"
     },
     "index.d.ts#global": {
-      "hash": "6d4a2ac81feaee741d72703f44ee63eecac5cb07adc0d93bd087ed6994922c9f",
+      "hash": "de5ffeeb236925c2ccf6ad832f8b772960b10ca76399553b3db8018246996817",
       "profile": "supported"
     },
     "islands.d.ts#createIslandParser": {

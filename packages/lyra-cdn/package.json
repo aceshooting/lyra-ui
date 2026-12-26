@@ -87,6 +87,7 @@
     "@aceshooting/lyra-docs": "workspace:*",
     "@aceshooting/lyra-flags": "workspace:*",
     "@aceshooting/lyra-gen": "workspace:*",
+    "@aceshooting/lyra-live": "workspace:*",
     "@aceshooting/lyra-map": "workspace:*",
     "@aceshooting/lyra-translations": "workspace:*",
     "@aceshooting/lyra-ui": "workspace:*",

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from '../../lyra-ui/scripts/is-main-module.mjs';
-import { CDN_STYLESHEETS } from './build.mjs';
+import { CDN_COMPANIONS, CDN_STYLESHEETS } from './build.mjs';
 
 const defaultRepoRoot = path.resolve(fileURLToPath(new URL('../', import.meta.url)), '../..');
 
@@ -29,6 +29,13 @@ export function checkCdnPackage(repoRoot = defaultRepoRoot) {
   assert.equal(manifest.version, ui.version, 'Versions move with lyra-ui through the changeset fixed group');
   assert.equal(manifest.dependencies, undefined, 'The CDN build bundles its runtime dependencies into dist');
   assert.equal(manifest.devDependencies?.esbuild, undefined, 'Reuses workspace esbuild without declaring a separate copy');
+  for (const name of ['lyra-ui', 'lyra-flags', ...CDN_COMPANIONS]) {
+    assert.equal(
+      manifest.devDependencies?.[`@aceshooting/${name}`],
+      'workspace:*',
+      `devDependencies must declare @aceshooting/${name}: workspace:* so recursive workspace builds order it before lyra-cdn`,
+    );
+  }
   const uiCssExports = Object.entries(ui.exports ?? {})
     .filter(([specifier]) => specifier.endsWith('.css'))
     .map(([specifier, target]) => [String(target).replace(/^\.\/dist\//u, ''), specifier.slice(2)])

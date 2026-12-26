@@ -2,7 +2,7 @@
  * CSV serialization of exported tables: RFC 4180 records, spreadsheet formula neutralization,
  * spreadsheet-readable localized numbers and a size bound. Re-exported by `data-export.js`.
  */
-import type { DataExportCell, DataExportTable } from './data-export.js';
+import type { DataExportCell, DataExportTable } from './data-export-types.js';
 import type { LyraGenDiagnostic, LyraGenResult } from './types.js';
 
 export interface CsvOptions {

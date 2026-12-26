@@ -1,6 +1,7 @@
 import { html, type TemplateResult } from 'lit';
 import { html as staticHtml } from 'lit/static-html.js';
 import type { AnnouncementSink } from '@aceshooting/lyra-ui/utilities/announcer.js';
+import type { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
 import { AvailabilityMemo } from './availability-memo.js';
 import { returnFocusAfterHide, trackDeferredFocusReturn } from './deferred-focus-return.js';
 import { internalDocxLeaseActive } from './session-bridge.js';
@@ -8,9 +9,34 @@ import type {
   DocxCommand, DocxEdit, DocxRefusalCode, DocxResult, DocxRevision, DocxSelectionLease, DocxSession,
   DocxCommandAvailability, DocxSnapshot,
 } from './types.js';
-import type { LyraDocxEditor } from './docx-editor.class.js';
 import { permanentTooltipNames, toolIcons, type ToolIcon, type FileTool } from './editor-icons.js';
 import { tooltipTag } from './editor-tags.js';
+
+/** Narrow host surface shared by DOCX editor controllers without importing `LyraDocxEditor`. */
+export type EditorToolsHost = Pick<
+  LyraElement,
+  'isConnected' | 'shadowRoot' | 'renderRoot' | 'ownerDocument' | 'updateComplete' | 'strings' | 'requestUpdate'
+> & Pick<
+  DocxSession,
+  | 'can'
+  | 'canInsertImage'
+  | 'canReplaceImage'
+  | 'execute'
+  | 'replaceImage'
+  | 'selectImage'
+  | 'paragraphStyles'
+  | 'fontFamilies'
+  | 'outline'
+  | 'inspectDocument'
+  | 'review'
+  | 'find'
+  | 'selectMatch'
+  | 'replaceMatch'
+  | 'save'
+> & {
+  focusEditor(): DocxResult<void>;
+  openCommands(): void;
+};
 
 export const isToolActivationKey = (event: KeyboardEvent): boolean =>
   (event.key === 'Enter' || event.key === ' ') && !event.isComposing && event.keyCode !== 229;
@@ -49,7 +75,7 @@ export interface ToolDocument {
 const draftOptions = { state: true, attribute: false } as const;
 export function toolState(prototype: object, name: string): void {
   const key = Symbol(name);
-  type Owner = { host: LyraDocxEditor; [key]: unknown };
+  type Owner = { host: EditorToolsHost; [key]: unknown };
   Object.defineProperty(prototype, name, {
     configurable: true,
     enumerable: true,
@@ -69,7 +95,7 @@ export async function settleCommand(operation: () => Promise<DocxResult<DocxRevi
 
 /** Shared toolbar availability, tooltips and focus ownership across transient editor surfaces. */
 export class EditorTools {
-  constructor(readonly host: LyraDocxEditor, readonly doc: ToolDocument) {}
+  constructor(readonly host: EditorToolsHost, readonly doc: ToolDocument) {}
 
   @toolState toolbarKey = 'bold';
   cancelDocumentPanelFocus: (() => void) | null = null;

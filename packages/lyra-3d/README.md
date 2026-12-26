@@ -9,11 +9,19 @@ selection, events, keyboard handling, localization, accessibility and their list
 engines only render, lay out and pick.
 
 ```sh
+# Zero-Three entries only (/graph-gl2, /graph-layout, /xr):
 pnpm add @aceshooting/lyra-3d
+
+# With Three.js-backed engines (/core, /graph, /points, /panorama, /model, /map):
+pnpm add @aceshooting/lyra-3d three
 ```
 
-`three` is a regular dependency with a caret range, so an application that also uses three.js
-resolves one shared copy.
+`three` (`>=0.188.0 <1`) is an optional peer dependency, so applications using only the
+zero-Three entries (`@aceshooting/lyra-3d/graph-gl2`, `@aceshooting/lyra-3d/graph-layout`,
+`@aceshooting/lyra-3d/xr`) do not install three.js, and applications that also use three.js share
+one copy across minor releases without duplicate bundling. Public boundaries inspect Three.js
+objects using their structural brand flags (`isObject3D`, `isBufferGeometry`, `isMaterial`,
+`isBufferAttribute`, and friends) rather than same-copy `instanceof` checks.
 
 ## Entry points
 

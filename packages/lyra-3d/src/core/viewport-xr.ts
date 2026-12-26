@@ -1,6 +1,6 @@
 import { Lyra3dXrError } from '../xr/types.js';
 import type { ViewportResourceRecord } from './viewport-resources.js';
-import type { Lyra3dViewport } from './viewport.js';
+import type { Lyra3dViewport } from './viewport-types.js';
 
 /** Internal snapshot identity; its discriminator alone never grants ownership. */
 export interface ViewportXrPreparation { readonly kind: 'viewport-xr-preparation' }

@@ -3,7 +3,14 @@ import { checkJsonBounds, resolveLimitValues } from './json-admission.js';
 import { parsePointer } from './references.js';
 import { snapshotJson } from './schema.js';
 import type { JsonValue, LyraGenLimits, LyraGenResult } from './types.js';
-import type { LyraGenSurfaceState } from './runtime.js';
+
+interface SurfaceStateLike {
+  readonly surfaceId: string;
+  readonly revision: number;
+  readonly values: JsonValue;
+  readonly dirty: readonly string[];
+  readonly owners: Readonly<Record<string, unknown>>;
+}
 
 /** Apply several pointer writes on one copy-on-write draft, freezing each copied container once; the result preserves write order. */
 export function writePointers(root: JsonValue, writes: readonly (readonly [string, JsonValue])[]): JsonValue {
@@ -40,13 +47,13 @@ export function writePointers(root: JsonValue, writes: readonly (readonly [strin
 
 export const freezeDirtyPaths = (paths: readonly string[]): readonly string[] => Object.freeze([...new Set(paths)]);
 
-export function setSurfaceStateWithLimits(
-  state: LyraGenSurfaceState,
+export function setSurfaceStateWithLimits<T extends SurfaceStateLike>(
+  state: T,
   pointer: string,
   value: JsonValue,
   expectedRevision: number,
   limits?: Partial<LyraGenLimits>,
-): LyraGenResult<LyraGenSurfaceState> {
+): LyraGenResult<T> {
   if (state.revision !== expectedRevision) return failure('revision.conflict', 'The state revision has advanced.');
   if (!Object.hasOwn(state.owners, pointer)) return failure('state.unauthorized', 'Only bound state paths may be edited.');
   const admitted = snapshotJson(value, limits);

@@ -3,6 +3,7 @@ import { html as staticHtml } from 'lit/static-html.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { live } from 'lit/directives/live.js';
 import type { LyraTextarea } from '@aceshooting/lyra-ui/components/forms/textarea/textarea.class.js';
+import type { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
 import { ownDataRecord } from '../shared/own-data-record.js';
 import { xlsxCellName } from './address.js';
 import type { Localize } from './editor-chrome.js';
@@ -13,7 +14,16 @@ import { columnOf, SheetView, type GridPosition, type GridRow, type SheetGrid } 
 import { dataGridTag, tabGroupTag, tabTag, textareaTag } from './editor-tags.js';
 import { refused, XLSX_LIMITS, type SessionLimits } from './limits.js';
 import type { XlsxCellValue, XlsxEditResult, XlsxRange, XlsxRefusalCode, XlsxResult, XlsxRevision, XlsxSession, XlsxSnapshot } from './types.js';
-import type { LyraXlsxEditor } from './xlsx-editor.class.js';
+
+/** Narrow element surface required by `EditorCells` without importing `LyraXlsxEditor`. */
+export type CellsElement = Pick<
+  LyraElement,
+  'isConnected' | 'ownerDocument' | 'renderRoot' | 'shadowRoot' | 'updateComplete' | 'strings' | 'requestUpdate'
+> & {
+  activeSheet: number;
+  readonly readOnly: boolean;
+  readonly withoutFormulaBar: boolean;
+};
 
 export type XlsxCellEditSource = 'editor' | 'formula-bar' | 'paste' | 'cut' | 'clear';
 export interface XlsxCellChange extends GridPosition {
@@ -68,7 +78,7 @@ export class EditorCells {
   private announceTimer: { readonly view: Window; readonly id: number } | null = null;
   private clickTimer: { readonly view: Window; readonly id: number } | null = null;
 
-  constructor(private readonly element: LyraXlsxEditor, private readonly host: CellsHost) {}
+  constructor(private readonly element: CellsElement, private readonly host: CellsHost) {}
 
   reset(): void {
     this.unfollow();

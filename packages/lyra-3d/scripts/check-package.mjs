@@ -63,10 +63,16 @@ assert.deepEqual(manifest.imports, {
     default: './dist/graph-layout/signal-brand-browser.js',
   },
 });
-assert.deepEqual(Object.keys(manifest.dependencies), ['three']);
-assert.match(manifest.dependencies.three, /^\^0\.\d+\.\d+$/u, 'three is one caret range so applications dedupe it');
-assert.deepEqual(manifest.peerDependencies, { '@types/three': manifest.devDependencies['@types/three'] });
-assert.deepEqual(manifest.peerDependenciesMeta, { '@types/three': { optional: true } });
+assert.equal(manifest.dependencies, undefined, 'three is an optional peer so zero-Three subpaths do not force a three install');
+assert.deepEqual(Object.keys(manifest.peerDependencies ?? {}).sort(), ['@types/three', 'three']);
+assert.match(manifest.peerDependencies.three, /^>=0\.\d+\.\d+ <1$/u, 'three uses an optional multi-minor peer range so applications dedupe cleanly');
+assert.equal(manifest.peerDependencies['@types/three'], manifest.peerDependencies.three, '@types/three matches the three optional peer range');
+assert.deepEqual(manifest.peerDependenciesMeta, {
+  '@types/three': { optional: true },
+  three: { optional: true },
+});
+assert.match(manifest.devDependencies.three, /^\^0\.\d+\.\d+$/u, 'three is installed as a devDependency for local build and test');
+assert.match(manifest.devDependencies['@types/three'], /^\^0\.\d+\.\d+$/u);
 assert(!JSON.parse(readFileSync(path.join(repoRoot, '.changeset/config.json'), 'utf8')).fixed.flat().includes(manifest.name),
   'The 3D package versions independently of the fixed Lyra UI group');
 
@@ -75,7 +81,7 @@ const threeRoot = path.join(packageRoot, 'node_modules', 'three');
 const three = JSON.parse(readFileSync(path.join(threeRoot, 'package.json'), 'utf8'));
 const notices = read('THIRD_PARTY_NOTICES.md');
 assert.equal(three.license, 'MIT');
-assert(notices.includes(`## three ${manifest.dependencies.three}`), 'THIRD_PARTY_NOTICES.md names the declared three range');
+assert(notices.includes(`## three ${manifest.peerDependencies.three}`), 'THIRD_PARTY_NOTICES.md names the declared three peer range');
 assert(notices.includes(readFileSync(path.join(threeRoot, 'LICENSE'), 'utf8').trim()), 'THIRD_PARTY_NOTICES.md carries the three.js license text');
 assert(read('LICENSE').startsWith('MIT License'), 'LICENSE is the MIT license');
 assert(/^# @aceshooting\/lyra-3d\s/u.test(read('CHANGELOG.md')));

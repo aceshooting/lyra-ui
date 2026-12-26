@@ -358,10 +358,6 @@ importers:
         version: 8.4.6(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
 
   packages/lyra-3d:
-    dependencies:
-      three:
-        specifier: ^0.188.0
-        version: 0.188.0
     devDependencies:
       '@types/node':
         specifier: ^22.20.8
@@ -375,6 +371,9 @@ importers:
       playwright:
         specifier: ^1.66.1
         version: 1.66.1
+      three:
+        specifier: ^0.188.0
+        version: 0.188.0
       typescript:
         specifier: ^7.1.2
         version: 7.1.2
@@ -396,6 +395,9 @@ importers:
       '@aceshooting/lyra-gen':
         specifier: workspace:*
         version: link:../lyra-gen
+      '@aceshooting/lyra-live':
+        specifier: workspace:*
+        version: link:../lyra-live
       '@aceshooting/lyra-map':
         specifier: workspace:*
         version: link:../lyra-map

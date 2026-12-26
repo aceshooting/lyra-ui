@@ -97,14 +97,15 @@
     "test:browser": "node scripts/browser-test.mjs",
     "test:coverage": "node scripts/coverage.mjs"
   },
-  "dependencies": {
-    "three": "^0.188.0"
-  },
   "peerDependencies": {
-    "@types/three": "^0.188.0"
+    "@types/three": ">=0.188.0 <1",
+    "three": ">=0.188.0 <1"
   },
   "peerDependenciesMeta": {
     "@types/three": {
+      "optional": true
+    },
+    "three": {
       "optional": true
     }
   },
@@ -113,6 +114,7 @@
     "@types/three": "^0.188.0",
     "fast-check": "^5.0.1",
     "playwright": "^1.66.1",
+    "three": "^0.188.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   },
