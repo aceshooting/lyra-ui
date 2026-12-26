@@ -617,8 +617,10 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   /** Declarative reference lines (`value`) and shaded bands (`from`/`to`) on an axis. */
   @property({ attribute: false }) annotations: readonly LyraChartAnnotation[] = [];
   /** Maximum value-axis bound. Non-finite values are ignored. */
+  // numeric-guard-exempt: resolveChartScaleBounds() in chart-lifecycle.ts normalizes bounds through finiteNumber().
   @property({ converter: blankNumberConverter(null) }) max: number | null = null;
   /** Minimum value-axis bound. Non-finite values are ignored. */
+  // numeric-guard-exempt: resolveChartScaleBounds() in chart-lifecycle.ts normalizes bounds through finiteNumber().
   @property({ converter: blankNumberConverter(null) }) min: number | null = null;
 
   #plugins: readonly LyraChartPlugin[] = Object.freeze([]);

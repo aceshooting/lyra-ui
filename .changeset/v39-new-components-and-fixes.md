@@ -10,6 +10,7 @@ Added:
 - `<lr-barcode-scanner>` (`@status experimental`): peer-free live camera and image-file barcode scanner with native `BarcodeDetector` support, a pluggable async `decoder` callback, built-in image upload and drag-and-drop fallback, and torch and camera-switch controls.
 - `<lr-org-chart>` (`@status experimental`): peer-free organization and reporting chart supporting hierarchical, flat `parentId`, and multi-root forest data, vertical and RTL-mirrored horizontal layouts, branch-shoulder assistant nodes, dotted-line reporting links, search filtering, bounded zoom/pan/fit controls, and an optional click-to-pan minimap.
 - Opt-in Media Session API integration (`mediaSession`) across `<lr-av-player>`, `<lr-video>`, `<lr-video-playlist>`, and `<lr-audio-player>`: disabled by default (`null`) with zero `navigator.mediaSession` writes until opted in via `true` or a `LyraMediaSessionConfig`, publishing sanitized metadata, finite position state, hardware/lock-screen action handlers, and coordinated ownership handoff.
+- `<lr-audio-waveform>`: added external host-owned `media` (`HTMLMediaElement | null`) binding that never pauses or modifies host media on swap or disconnect, controlled/presentational mode via writable `duration` and `currentTime` (`current-time`) with a cancelable `lr-seek` event, and `without-controls` to hide built-in playback chrome.
 
 Fixed:
 
