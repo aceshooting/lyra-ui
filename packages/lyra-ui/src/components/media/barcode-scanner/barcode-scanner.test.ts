@@ -1401,4 +1401,219 @@ describe('lr-barcode-scanner', () => {
       }
     }
   });
+
+  it('handles viewless document adoption, mount-time announcement guard, sessions without deviceId, and facing changes during startup', async () => {
+    // 1. Adopting into a viewless HTMLDocument falls back safely when ownerDocument.defaultView is null.
+    const viewlessDoc = document.implementation.createHTMLDocument('viewless');
+    expect(viewlessDoc.defaultView).to.equal(null);
+    const adoptedEl = await fixture<LyraBarcodeScanner>(html`<lr-barcode-scanner></lr-barcode-scanner>`);
+    try {
+      viewlessDoc.adoptNode(adoptedEl);
+      viewlessDoc.body.append(adoptedEl);
+      expect(adoptedEl.ownerDocument === viewlessDoc).to.equal(true);
+      expect(adoptedEl.ownerDocument.defaultView).to.equal(null);
+      expect(adoptedEl.state).to.equal('idle');
+    } finally {
+      adoptedEl.remove();
+    }
+
+    // 2. Mount-time announcement guard suppresses live-region announcements before initial update completes.
+    const restoreNoDetector = stubBarcodeDetector(undefined);
+    const earlyEl = document.createElement('lr-barcode-scanner') as LyraBarcodeScanner;
+    try {
+      const beforeAssertive = announcements('assertive').length;
+      document.body.append(earlyEl);
+      const errPromise = oneEvent(earlyEl, 'lr-error') as Promise<CustomEvent<LyraBarcodeScannerErrorDetail>>;
+      const canvas = document.createElement('canvas');
+      expect((await earlyEl.scanImage(canvas)).length).to.equal(0);
+      expect((await errPromise).detail.code).to.equal('decoder-unavailable');
+      expect(announcements('assertive').length).to.equal(beforeAssertive);
+    } finally {
+      earlyEl.remove();
+      restoreNoDetector();
+    }
+
+    // 3. Starting via active, toggling paused, resuming, and round-trip switchCamera when track omits deviceId and enumerateDevices is absent.
+    const noIdTracks: MockTrackRecord[] = [];
+    const restoreNoEnumMedia = stubMediaDevices({
+      getUserMedia: async () => {
+        const rec = createMockTrack({ label: 'Anonymous Cam' });
+        rec.track.getSettings = () => ({}) as MediaTrackSettings;
+        noIdTracks.push(rec);
+        return createMockStream([rec.track]);
+      },
+    });
+    try {
+      const el = await fixture<LyraBarcodeScanner>(html`<lr-barcode-scanner></lr-barcode-scanner>`);
+      el.decoder = () => [];
+
+      const activeCamera = oneEvent(el, 'lr-camera-change');
+      el.active = true;
+      await activeCamera;
+      await el.updateComplete;
+      expect(el.state).to.equal('scanning');
+      expect(el.activeDeviceId).to.equal('');
+      expect(el.devices).to.deep.equal([]);
+
+      const pausedState = oneEvent(el, 'lr-state-change');
+      el.paused = true;
+      await pausedState;
+      expect(el.state).to.equal('paused');
+
+      const unpausedCamera = oneEvent(el, 'lr-camera-change');
+      el.paused = false;
+      await unpausedCamera;
+      expect(el.state).to.equal('scanning');
+      expect(el.activeDeviceId).to.equal('');
+
+      el.pause();
+      expect(el.state).to.equal('paused');
+      expect(await el.resume()).to.equal(true);
+      expect(el.state).to.equal('scanning');
+
+      // Single-camera switchCamera toggles environment -> user -> environment cleanly.
+      expect(await el.switchCamera()).to.equal(true);
+      expect(el.facing).to.equal('user');
+      expect(await el.switchCamera()).to.equal(true);
+      expect(el.facing).to.equal('environment');
+
+      el.stop();
+      expect(noIdTracks.every((t) => t.stopCalls === 1)).to.equal(true);
+    } finally {
+      restoreNoEnumMedia();
+    }
+
+    // 4. Changing facing while camera startup is still pending cancels the first request and opens with the new facing.
+    let resolvePendingMedia!: (stream: MediaStream) => void;
+    const staleTrack = createMockTrack({ deviceId: 'cam-stale', label: 'Stale Rear' });
+    const freshTrack = createMockTrack({ deviceId: 'cam-fresh', label: 'Fresh Front', facingMode: 'user' });
+    const seenConstraints: MediaStreamConstraints[] = [];
+    let callCount = 0;
+    const restoreStartupMedia = stubMediaDevices({
+      getUserMedia: (constraints) => {
+        seenConstraints.push(constraints ?? {});
+        callCount += 1;
+        if (callCount === 1) {
+          return new Promise<MediaStream>((resolve) => {
+            resolvePendingMedia = resolve;
+          });
+        }
+        return Promise.resolve(createMockStream([freshTrack.track]));
+      },
+      enumerateDevices: async () => [],
+    });
+    try {
+      const el = await fixture<LyraBarcodeScanner>(html`<lr-barcode-scanner></lr-barcode-scanner>`);
+      el.decoder = () => [];
+      const firstStart = el.start();
+      await el.updateComplete;
+      expect(el.state).to.equal('starting');
+
+      const switchedCamera = oneEvent(el, 'lr-camera-change') as Promise<
+        CustomEvent<LyraBarcodeScannerCameraChangeDetail>
+      >;
+      el.facing = 'user';
+      const camEvent = await switchedCamera;
+      expect(el.state).to.equal('scanning');
+      expect(camEvent.detail.facing).to.equal('user');
+      expect(seenConstraints.length).to.equal(2);
+      expect((seenConstraints[1]!.video as MediaTrackConstraints).facingMode).to.deep.equal({ ideal: 'user' });
+
+      resolvePendingMedia(createMockStream([staleTrack.track]));
+      expect(await firstStart).to.equal(false);
+      expect(staleTrack.stopCalls).to.equal(1);
+      el.stop();
+      expect(freshTrack.stopCalls).to.equal(1);
+    } finally {
+      restoreStartupMedia();
+    }
+  });
+
+  it('handles overlapping scanImage cancellation, Blob decode failures, minimal stream shims, empty deviceIds, and stale rAF callbacks', async () => {
+    const el = await fixture<LyraBarcodeScanner>(html`<lr-barcode-scanner></lr-barcode-scanner>`);
+
+    // 1. Starting a second scanImage while an earlier decode is pending aborts the first scan and ignores its stale rejection.
+    let rejectFirst!: (reason?: unknown) => void;
+    let firstAborted = false;
+    let decodeIndex = 0;
+    el.decoder = (_source, { signal }) => {
+      decodeIndex += 1;
+      if (decodeIndex === 1) {
+        signal.addEventListener('abort', () => {
+          firstAborted = true;
+        });
+        return new Promise<readonly []>((_resolve, reject) => {
+          rejectFirst = reject;
+        });
+      }
+      return [{ value: 'SECOND-IMAGE', format: 'qr_code' }];
+    };
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 4;
+    canvas.height = 4;
+    const firstScan = el.scanImage(canvas);
+    const secondScan = el.scanImage(canvas);
+    expect(firstAborted).to.equal(true);
+    expect((await secondScan).map((d) => d.value)).to.deep.equal(['SECOND-IMAGE']);
+
+    let unexpectedError = false;
+    el.addEventListener('lr-error', () => {
+      unexpectedError = true;
+    });
+    rejectFirst(new Error('late non-abort rejection after superseding scan'));
+    expect((await firstScan).length).to.equal(0);
+    expect(unexpectedError).to.equal(false);
+
+    // 2. A valid PNG Blob whose decoder throws emits decode-failed (not image-load-failed).
+    const validPng = await createValidPngFile('throw-decode.png');
+    el.decoder = async () => {
+      throw new Error('decoder failed after image load');
+    };
+    const blobErrPromise = oneEvent(el, 'lr-error') as Promise<CustomEvent<LyraBarcodeScannerErrorDetail>>;
+    expect((await el.scanImage(validPng)).length).to.equal(0);
+    expect((await blobErrPromise).detail.code).to.equal('decode-failed');
+
+    // 3. Minimal stream shim (no getVideoTracks/getTracks), empty enumerated deviceId, and stale rAF callback after stop().
+    const restoreMinimalMedia = stubMediaDevices({
+      getUserMedia: async () => ({}) as unknown as MediaStream,
+      enumerateDevices: async () => [
+        { kind: 'videoinput', deviceId: '', label: '' } as MediaDeviceInfo,
+      ],
+    });
+    const origRaf = window.requestAnimationFrame;
+    const origCancelRaf = window.cancelAnimationFrame;
+    const capturedRafCallbacks: FrameRequestCallback[] = [];
+    try {
+      window.requestAnimationFrame = (cb: FrameRequestCallback) => {
+        capturedRafCallbacks.push(cb);
+        return capturedRafCallbacks.length;
+      };
+      window.cancelAnimationFrame = () => {};
+
+      let liveDecodeCalls = 0;
+      el.decoder = () => {
+        liveDecodeCalls += 1;
+        return [];
+      };
+
+      expect(await el.start()).to.equal(true);
+      await el.updateComplete;
+      expect(el.state).to.equal('scanning');
+      expect(el.devices.length).to.equal(1);
+      expect(el.devices[0]!.deviceId).to.equal('');
+      expect(capturedRafCallbacks.length).to.equal(1);
+
+      // Stop scanner, then fire the stale animation-frame callback -> must return immediately without decoding.
+      el.stop();
+      capturedRafCallbacks[0]!(0);
+      await Promise.resolve();
+      expect(liveDecodeCalls).to.equal(0);
+      expect(el.state).to.equal('idle');
+    } finally {
+      window.requestAnimationFrame = origRaf;
+      window.cancelAnimationFrame = origCancelRaf;
+      restoreMinimalMedia();
+    }
+  });
 });

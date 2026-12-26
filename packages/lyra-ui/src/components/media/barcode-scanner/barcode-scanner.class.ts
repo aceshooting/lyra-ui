@@ -611,13 +611,11 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
       }
       return detections;
     } catch (error) {
-      if (isAbortError(error) || generation !== this.imageGeneration || !this.isConnected) {
-        return Object.freeze([]);
+      if (!isAbortError(error) && generation === this.imageGeneration && this.isConnected) {
+        const code: LyraBarcodeScannerErrorCode =
+          source instanceof Blob && !revokeUrl ? 'image-load-failed' : 'decode-failed';
+        this.reportError(code, error, false);
       }
-      const code: LyraBarcodeScannerErrorCode =
-        source instanceof Blob && !revokeUrl ? 'image-load-failed' : 'decode-failed';
-      this.reportError(code, error, false);
-      return Object.freeze([]);
     } finally {
       if (revokeUrl) {
         this.pendingObjectUrlRevokers.delete(revokeUrl);
@@ -627,6 +625,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
         this.activeImageController = null;
       }
     }
+    return Object.freeze([]);
   }
 
   private async startCameraSession(deviceId?: string): Promise<boolean> {
