@@ -15,6 +15,16 @@ import {
  * deferred-init and server-rendered maps do not ship or adopt `.maplibregl-*` rules upfront.
  */
 export const mapEngineChromeStyles = css`
+  :host {
+    --_lr-map-engine-gap: var(--lr-map-control-gap, var(--lr-space-xs));
+    --_lr-map-engine-ctl-size: var(--lr-map-control-size, var(--lr-icon-button-size));
+    --_lr-map-engine-ctl-color: var(--lr-map-control-color, var(--lr-color-text));
+    --_lr-map-engine-ctl-pressed: var(--lr-map-control-pressed-color, var(--lr-color-brand));
+    --_lr-map-engine-toggle-size: var(--lr-map-attribution-toggle-size, var(--_lr-map-engine-ctl-size));
+    --_lr-map-engine-toggle-icon: var(--lr-map-attribution-toggle-icon-size, var(--lr-size-1rem));
+    --_lr-map-engine-scale-pad-b: var(--lr-map-scale-padding-block, var(--lr-space-2xs));
+    --_lr-map-engine-scale-pad-i: var(--lr-map-scale-padding-inline, var(--lr-space-xs));
+  }
   /* MapLibre creates these nodes inside the container above, so inside this shadow root: page-level
      peer CSS cannot reach them, and the wrapper owns their layout and interaction rules. */
   .maplibregl-canvas-container {
@@ -115,14 +125,13 @@ export const mapEngineChromeStyles = css`
     padding-inline-end: calc(var(--lr-map-controls-bottom-right-inset-inline, 0px));
   }
   .maplibregl-ctrl {
-    box-sizing: border-box;
     /* The corner shrinks to fit, so this percentage resolves against the control's own width.
        The floor keeps a control at least as wide as its content when a part changes its margin;
        wrapping controls such as attribution still narrow to the map. */
     min-inline-size: min-content;
-    max-inline-size: calc(100% - 2 * var(--lr-map-control-gap, var(--lr-space-xs)));
+    max-inline-size: calc(100% - 2 * var(--_lr-map-engine-gap));
     flex-shrink: 0;
-    margin: var(--lr-map-control-gap, var(--lr-space-xs));
+    margin: var(--_lr-map-engine-gap);
     pointer-events: auto;
     transform: translate(0);
   }
@@ -141,8 +150,8 @@ export const mapEngineChromeStyles = css`
   }
   /* The shared control ceiling stays the outer bound, so a wide token never escapes the map. */
   .maplibregl-ctrl.maplibregl-ctrl-attrib {
-    margin: var(--lr-map-attribution-margin, var(--lr-map-control-gap, var(--lr-space-xs)));
-    max-inline-size: min(var(--lr-map-attribution-max-inline-size, 100%), calc(100% - 2 * var(--lr-map-control-gap, var(--lr-space-xs))));
+    margin: var(--lr-map-attribution-margin, var(--_lr-map-engine-gap));
+    max-inline-size: min(var(--lr-map-attribution-max-inline-size, 100%), calc(100% - 2 * var(--_lr-map-engine-gap)));
   }
   .maplibregl-ctrl-group {
     position: relative;
@@ -154,23 +163,23 @@ export const mapEngineChromeStyles = css`
     border-radius: var(--lr-map-control-group-radius, var(--lr-map-control-radius, var(--lr-radius)));
     box-shadow: var(--lr-map-control-group-shadow, var(--lr-map-control-shadow, var(--lr-shadow)));
     backdrop-filter: var(--lr-map-control-backdrop-filter, none);
-    color: var(--lr-map-control-color, var(--lr-color-text));
+    color: var(--_lr-map-engine-ctl-color);
   }
   .maplibregl-ctrl[part~='navigation'] {
     display: var(--lr-map-navigation-display, flex);
-    margin: var(--lr-map-navigation-margin, var(--lr-map-control-gap, var(--lr-space-xs)));
+    margin: var(--lr-map-navigation-margin, var(--_lr-map-engine-gap));
   }
   .maplibregl-ctrl[part~='geolocate-control'] {
     display: var(--lr-map-geolocate-display, flex);
-    margin: var(--lr-map-geolocate-margin, var(--lr-map-control-gap, var(--lr-space-xs)));
+    margin: var(--lr-map-geolocate-margin, var(--_lr-map-engine-gap));
   }
   .maplibregl-ctrl-group button {
     display: grid;
     place-items: center;
     /* An explicit --lr-map-control-size is the exact size, below the icon-button floor too, so every
        native control in a group and the geolocate button beside it match. */
-    min-inline-size: var(--lr-map-control-size, var(--lr-icon-button-size));
-    min-block-size: var(--lr-map-control-size, var(--lr-icon-button-size));
+    min-inline-size: var(--_lr-map-engine-ctl-size);
+    min-block-size: var(--_lr-map-engine-ctl-size);
     inline-size: var(--lr-map-control-size, auto);
     block-size: var(--lr-map-control-size, auto);
     padding: var(--lr-space-xs);
@@ -224,16 +233,16 @@ export const mapEngineChromeStyles = css`
   .maplibregl-ctrl-group button:where([aria-pressed='true'], [aria-pressed='mixed']) {
     --_map-scene-control-fill: var(--lr-map-control-pressed-bg, var(--lr-color-brand-quiet));
     background: var(--_map-scene-control-fill);
-    color: var(--lr-map-control-pressed-color, var(--lr-color-brand));
+    color: var(--_lr-map-engine-ctl-pressed);
   }
   /* The pressed text colour outranks the resting hover colour, so a hovered pressed control keeps it. */
   .maplibregl-ctrl-group button:where([aria-pressed='true'], [aria-pressed='mixed']):hover:where(:not(:disabled)) {
     background: var(--lr-map-control-hover-bg, ${hoverFill('var(--_map-scene-control-fill)')});
-    color: var(--lr-map-control-pressed-color, var(--lr-color-brand));
+    color: var(--_lr-map-engine-ctl-pressed);
   }
   .maplibregl-ctrl-group button:where([aria-pressed='true'], [aria-pressed='mixed']):active:where(:not(:disabled)) {
     background: var(--lr-map-control-active-bg, ${activeFill('var(--_map-scene-control-fill)')});
-    color: var(--lr-map-control-pressed-color, var(--lr-color-brand));
+    color: var(--_lr-map-engine-ctl-pressed);
   }
   .maplibregl-ctrl-icon {
     position: relative;
@@ -270,14 +279,13 @@ export const mapEngineChromeStyles = css`
   }
   .maplibregl-ctrl-scale {
     position: relative;
-    box-sizing: border-box;
     display: var(--lr-map-scale-display, inline-flex);
     flex-direction: column;
     align-items: center;
     justify-content: center;
     min-inline-size: var(--lr-map-scale-min-inline-size, max-content);
-    padding-block: var(--lr-map-scale-padding-block, var(--lr-space-2xs));
-    padding-inline: var(--lr-map-scale-padding-inline, var(--lr-space-xs));
+    padding-block: var(--_lr-map-engine-scale-pad-b);
+    padding-inline: var(--_lr-map-engine-scale-pad-i);
     border: var(--lr-map-scale-border, none);
     border-radius: var(--lr-map-scale-radius, 0);
     background: var(--lr-color-surface);
@@ -293,7 +301,7 @@ export const mapEngineChromeStyles = css`
     white-space: nowrap;
   }
   .maplibregl-ctrl.maplibregl-ctrl-scale {
-    margin: var(--lr-map-scale-margin, var(--lr-map-control-gap, var(--lr-space-xs)));
+    margin: var(--lr-map-scale-margin, var(--_lr-map-engine-gap));
   }
   /* The ruler sits in flow below the label, pulled over the block-end and inline padding to the
      padding box edge, so hiding it (display: none) also removes the room it needed. */
@@ -301,10 +309,9 @@ export const mapEngineChromeStyles = css`
     content: '';
     display: var(--lr-map-scale-bar-display, block);
     align-self: flex-start;
-    margin-block: var(--lr-map-scale-padding-block, var(--lr-space-2xs)) calc(-1 * var(--lr-map-scale-padding-block, var(--lr-space-2xs)));
-    margin-inline-start: calc(-1 * var(--lr-map-scale-padding-inline, var(--lr-space-xs)));
-    box-sizing: border-box;
-    inline-size: var(--_lr-map-scale-width, calc(100% + 2 * var(--lr-map-scale-padding-inline, var(--lr-space-xs))));
+    margin-block: var(--_lr-map-engine-scale-pad-b) calc(-1 * var(--_lr-map-engine-scale-pad-b));
+    margin-inline-start: calc(-1 * var(--_lr-map-engine-scale-pad-i));
+    inline-size: var(--_lr-map-scale-width, calc(100% + 2 * var(--_lr-map-engine-scale-pad-i)));
     block-size: var(--lr-space-xs);
     border: var(--lr-border-width-medium) solid currentColor;
     border-block-start: 0;
@@ -338,13 +345,13 @@ export const mapEngineChromeStyles = css`
     position: absolute;
     inset-block-start: 0;
     inset-inline-end: 0;
-    inline-size: var(--lr-map-attribution-toggle-size, var(--lr-map-control-size, var(--lr-icon-button-size)));
-    block-size: var(--lr-map-attribution-toggle-size, var(--lr-map-control-size, var(--lr-icon-button-size)));
+    inline-size: var(--_lr-map-engine-toggle-size);
+    block-size: var(--_lr-map-engine-toggle-size);
     padding: 0;
     border: 0;
     border-radius: var(--lr-map-attribution-toggle-radius, var(--lr-map-control-radius, var(--lr-radius-pill)));
     background: transparent;
-    color: var(--lr-map-control-color, var(--lr-color-text));
+    color: var(--_lr-map-engine-ctl-color);
     cursor: pointer;
     place-items: center;
     ${interactiveTransition}
@@ -352,8 +359,8 @@ export const mapEngineChromeStyles = css`
   .maplibregl-ctrl-attrib-button::before {
     content: '';
     display: block;
-    inline-size: var(--lr-map-attribution-toggle-icon-size, var(--lr-size-1rem));
-    block-size: var(--lr-map-attribution-toggle-icon-size, var(--lr-size-1rem));
+    inline-size: var(--_lr-map-engine-toggle-icon);
+    block-size: var(--_lr-map-engine-toggle-icon);
     background: currentColor;
     mask: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"%3E%3Ccircle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/%3E%3Cpath d="M12 10v7m0-10v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/%3E%3C/svg%3E') center / contain no-repeat;
   }
@@ -361,14 +368,14 @@ export const mapEngineChromeStyles = css`
     position: relative;
     display: var(--lr-map-attribution-compact-display, block);
     align-items: center;
-    min-block-size: var(--lr-map-attribution-toggle-size, var(--lr-map-control-size, var(--lr-icon-button-size)));
+    min-block-size: var(--_lr-map-engine-toggle-size);
     padding: var(--lr-map-attribution-compact-padding, var(--lr-map-attribution-padding, 0 var(--lr-space-xs)));
-    padding-inline-end: var(--lr-map-attribution-compact-padding-inline-end, var(--lr-map-attribution-toggle-size, var(--lr-map-control-size, var(--lr-icon-button-size))));
+    padding-inline-end: var(--lr-map-attribution-compact-padding-inline-end, var(--_lr-map-engine-toggle-size));
   }
   .maplibregl-ctrl-attrib.maplibregl-compact:where(.maplibregl-compact-show) {
     gap: var(--lr-map-attribution-compact-gap, 0);
     padding: var(--lr-map-attribution-expanded-padding, var(--lr-map-attribution-compact-padding, var(--lr-map-attribution-padding, 0 var(--lr-space-xs))));
-    padding-inline-end: var(--lr-map-attribution-expanded-padding-inline-end, var(--lr-map-attribution-compact-padding-inline-end, var(--lr-map-attribution-toggle-size, var(--lr-map-control-size, var(--lr-icon-button-size)))));
+    padding-inline-end: var(--lr-map-attribution-expanded-padding-inline-end, var(--lr-map-attribution-compact-padding-inline-end, var(--_lr-map-engine-toggle-size)));
   }
   .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-inner {
     display: none;

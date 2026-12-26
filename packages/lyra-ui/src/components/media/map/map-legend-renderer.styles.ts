@@ -3,15 +3,22 @@ import { activeFill, disabledControl, focusRing, hoverFill, iconHitTarget } from
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 
 export const mapLegendRendererStyles = css`
+  :host {
+    --_lr-map-legend-gap: var(--lr-map-legend-gap, var(--lr-space-xs));
+    --_lr-map-legend-row-gap: var(--lr-map-legend-row-gap, var(--_lr-map-legend-gap));
+    --_lr-map-legend-inset-i: var(--lr-map-legend-inset-inline, var(--lr-space-s));
+    --_lr-map-legend-inset-b: var(--lr-map-legend-inset-block, var(--lr-space-s));
+    --_lr-map-legend-swatch: var(--lr-map-legend-swatch-size, var(--lr-size-0-75rem));
+  }
   [part='legend'],
   [part='legend-stack'] {
     /* Each edge offset folds the panel inset, the measured native control rows, the authored
        control insets, and any observed legend obstacles together, so the panel clears them in every
        placement. */
-    --_lr-map-legend-block-start: calc(var(--lr-map-legend-inset-block, var(--lr-space-s)) + var(--_lr-map-legend-controls-top, var(--_lr-map-controls-top, 0px)) + var(--_lr-map-controls-inset-block-start, var(--lr-map-controls-inset-block-start, 0px)) + var(--_lr-map-legend-avoid-block-start, 0px));
-    --_lr-map-legend-block-end: calc(var(--lr-map-legend-inset-block, var(--lr-space-s)) + var(--_lr-map-legend-controls-bottom, var(--_lr-map-controls-bottom, 0px)) + var(--_lr-map-controls-inset-block-end, var(--lr-map-controls-inset-block-end, 0px)) + var(--_lr-map-legend-avoid-block-end, 0px));
-    --_lr-map-legend-inline-start: calc(var(--lr-map-legend-inset-inline, var(--lr-space-s)) + var(--_lr-map-controls-inset-inline-start, var(--lr-map-controls-inset-inline-start, 0px)) + var(--_lr-map-legend-avoid-inline-start, 0px));
-    --_lr-map-legend-inline-end: calc(var(--lr-map-legend-inset-inline, var(--lr-space-s)) + var(--_lr-map-controls-inset-inline-end, var(--lr-map-controls-inset-inline-end, 0px)) + var(--_lr-map-legend-avoid-inline-end, 0px));
+    --_lr-map-legend-block-start: calc(var(--_lr-map-legend-inset-b) + var(--_lr-map-legend-controls-top, var(--_lr-map-controls-top, 0px)) + var(--_lr-map-controls-inset-block-start, var(--lr-map-controls-inset-block-start, 0px)) + var(--_lr-map-legend-avoid-block-start, 0px));
+    --_lr-map-legend-block-end: calc(var(--_lr-map-legend-inset-b) + var(--_lr-map-legend-controls-bottom, var(--_lr-map-controls-bottom, 0px)) + var(--_lr-map-controls-inset-block-end, var(--lr-map-controls-inset-block-end, 0px)) + var(--_lr-map-legend-avoid-block-end, 0px));
+    --_lr-map-legend-inline-start: calc(var(--_lr-map-legend-inset-i) + var(--_lr-map-controls-inset-inline-start, var(--lr-map-controls-inset-inline-start, 0px)) + var(--_lr-map-legend-avoid-inline-start, 0px));
+    --_lr-map-legend-inline-end: calc(var(--_lr-map-legend-inset-i) + var(--_lr-map-controls-inset-inline-end, var(--lr-map-controls-inset-inline-end, 0px)) + var(--_lr-map-legend-avoid-inline-end, 0px));
     position: absolute;
     grid-row: 1;
     justify-self: start;
@@ -24,7 +31,6 @@ export const mapLegendRendererStyles = css`
     inline-size: var(--lr-map-legend-inline-size, auto);
     max-inline-size: var(--lr-map-legend-max-inline-size, calc(100% - var(--_lr-map-legend-inline-start) - var(--_lr-map-legend-inline-end)));
     max-block-size: var(--lr-map-legend-max-block-size, calc(100% - var(--_lr-map-legend-block-start) - var(--_lr-map-legend-block-end)));
-    box-sizing: border-box;
   }
   [part='legend'] {
     overflow: auto;
@@ -33,7 +39,7 @@ export const mapLegendRendererStyles = css`
     scrollbar-gutter: var(--lr-theme-scrollbar-gutter, stable);
     scrollbar-width: var(--lr-theme-scrollbar-width, auto);
     scrollbar-color: var(--lr-theme-scrollbar-color, auto);
-    gap: var(--lr-map-legend-gap, var(--lr-space-xs));
+    gap: var(--_lr-map-legend-gap);
     padding: var(--lr-map-legend-padding, var(--lr-space-xs) var(--lr-space-s));
     --_lr-glass-surface-fill: var(--lr-map-legend-bg, var(--lr-color-surface));
     color: var(--lr-map-legend-color, var(--lr-color-text));
@@ -60,10 +66,10 @@ export const mapLegendRendererStyles = css`
   /* legendClearance='none': the legend insets and explicit legendAvoidElements place the panel
      from the map edge, with no measured control rows and no authored control insets folded in. */
   :is([part='legend'], [part='legend-stack']):where([data-clearance='none']) {
-    --_lr-map-legend-block-start: calc(var(--lr-map-legend-inset-block, var(--lr-space-s)) + var(--_lr-map-legend-avoid-block-start, 0px));
-    --_lr-map-legend-block-end: calc(var(--lr-map-legend-inset-block, var(--lr-space-s)) + var(--_lr-map-legend-avoid-block-end, 0px));
-    --_lr-map-legend-inline-start: calc(var(--lr-map-legend-inset-inline, var(--lr-space-s)) + var(--_lr-map-legend-avoid-inline-start, 0px));
-    --_lr-map-legend-inline-end: calc(var(--lr-map-legend-inset-inline, var(--lr-space-s)) + var(--_lr-map-legend-avoid-inline-end, 0px));
+    --_lr-map-legend-block-start: calc(var(--_lr-map-legend-inset-b) + var(--_lr-map-legend-avoid-block-start, 0px));
+    --_lr-map-legend-block-end: calc(var(--_lr-map-legend-inset-b) + var(--_lr-map-legend-avoid-block-end, 0px));
+    --_lr-map-legend-inline-start: calc(var(--_lr-map-legend-inset-i) + var(--_lr-map-legend-avoid-inline-start, 0px));
+    --_lr-map-legend-inline-end: calc(var(--_lr-map-legend-inset-i) + var(--_lr-map-legend-avoid-inline-end, 0px));
   }
   :is([part='legend'], [part='legend-stack']):where([data-placement^='top']) { inset-block-start: var(--_lr-map-legend-block-start); inset-block-end: auto; }
   :is([part='legend'], [part='legend-stack']):where([data-placement$='-end'], [data-placement='end']) { inset-inline-start: auto; inset-inline-end: var(--_lr-map-legend-inline-end); }
@@ -114,18 +120,14 @@ export const mapLegendRendererStyles = css`
   .legend-list {
     display: grid;
     grid-template-columns: repeat(var(--lr-map-legend-columns, 1), minmax(0, 1fr));
-    gap: var(--lr-map-legend-row-gap, var(--lr-map-legend-gap, var(--lr-space-xs))) var(--lr-map-legend-gap, var(--lr-space-xs));
+    gap: var(--_lr-map-legend-row-gap) var(--_lr-map-legend-gap);
     min-inline-size: 0;
-  }
-  [part='legend'] [hidden] {
-    display: none;
   }
   button[part='legend-disclosure'] {
     display: flex;
     align-items: center;
     align-self: flex-start;
     gap: var(--lr-space-xs);
-    box-sizing: border-box;
     ${iconHitTarget}
     min-block-size: max(var(--lr-size-24px), var(--lr-map-legend-disclosure-min-height, var(--lr-icon-button-size)));
     max-inline-size: 100%;
@@ -236,13 +238,13 @@ export const mapLegendRendererStyles = css`
   .legend-section-list {
     display: flex;
     flex-direction: column;
-    gap: var(--lr-map-legend-gap, var(--lr-space-xs));
+    gap: var(--_lr-map-legend-gap);
     min-inline-size: 0;
   }
   .legend-section-list {
     display: grid;
     grid-template-columns: repeat(var(--lr-map-legend-group-columns, 1), minmax(0, 1fr));
-    gap: var(--lr-map-legend-row-gap, var(--lr-map-legend-gap, var(--lr-space-xs))) var(--lr-map-legend-gap, var(--lr-space-xs));
+    gap: var(--_lr-map-legend-row-gap) var(--_lr-map-legend-gap);
   }
   [part='legend-group-heading'] {
     min-inline-size: 0;
@@ -264,22 +266,21 @@ export const mapLegendRendererStyles = css`
   }
   :host([legend-flow='column']) .legend-list:not([role='list']) {
     grid-template-columns: minmax(0, 1fr);
-    row-gap: var(--lr-map-legend-gap, var(--lr-space-xs));
+    row-gap: var(--_lr-map-legend-gap);
   }
   :host([legend-flow='column']) :is(.legend-list[role='list']:not([hidden]), .legend-section-list) {
     display: block;
     columns: var(--lr-map-legend-columns, 1);
-    column-gap: var(--lr-map-legend-gap, var(--lr-space-xs));
+    column-gap: var(--_lr-map-legend-gap);
   }
   :host([legend-flow='column']) .legend-row {
     break-inside: avoid;
-    margin-block-end: var(--lr-map-legend-row-gap, var(--lr-map-legend-gap, var(--lr-space-xs)));
+    margin-block-end: var(--_lr-map-legend-row-gap);
   }
   button[part~='legend-toggle'] {
     display: flex;
     align-items: center;
     gap: var(--lr-map-legend-toggle-gap, var(--lr-space-xs));
-    box-sizing: border-box;
     ${iconHitTarget}
     min-block-size: max(var(--lr-size-24px), var(--lr-map-legend-toggle-min-height, var(--lr-icon-button-size)));
     inline-size: var(--lr-map-legend-toggle-inline-size, auto);
@@ -322,9 +323,8 @@ export const mapLegendRendererStyles = css`
   [part='legend-swatch'] {
     position: relative;
     overflow: hidden;
-    inline-size: var(--lr-map-legend-swatch-size, var(--lr-size-0-75rem));
-    block-size: var(--lr-map-legend-swatch-size, var(--lr-size-0-75rem));
-    box-sizing: border-box;
+    inline-size: var(--_lr-map-legend-swatch);
+    block-size: var(--_lr-map-legend-swatch);
     border: var(--lr-border-width-thin) solid currentColor;
     border-radius: var(--lr-size-2px);
     flex: 0 0 auto;
@@ -380,7 +380,7 @@ export const mapLegendRendererStyles = css`
   }
   ${glassScrollLayerStyles}
   [part='legend'] > .glass-scroll-layer {
-    margin-block-end: calc(-1 * var(--lr-map-legend-gap, var(--lr-space-xs)));
+    margin-block-end: calc(-1 * var(--_lr-map-legend-gap));
   }
   @media (forced-colors: active) {
     [part='legend-swatch'] {

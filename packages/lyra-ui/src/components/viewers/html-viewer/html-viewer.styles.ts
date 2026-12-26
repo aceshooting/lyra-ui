@@ -10,7 +10,6 @@ export const styles = css`
   [part="body"] {
     min-block-size: var(--lr-size-10rem);
     max-block-size: var(--lr-html-viewer-max-height, none);
-    box-sizing: border-box;
     overflow: auto;
     padding: var(--lr-space-m);
   }

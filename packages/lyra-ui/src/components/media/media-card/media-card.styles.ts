@@ -1,5 +1,5 @@
 import { plainFrameBase } from '../../../internal/layout-fragments.styles.js';
-import { activeFill, disabledControl, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRingShorthand, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 
@@ -11,12 +11,18 @@ export const styles = css`
        and contract as lr-document-preview's --lr-document-preview-max-height. Width already caps at
        100% of whatever the host message body allows. */
     --_lr-media-card-max-height: var(--lr-size-20rem);
+    --_lr-media-card-max-h: var(--lr-media-card-max-height, var(--_lr-media-card-max-height));
+    --_lr-media-card-bg: var(--lr-media-card-bg, var(--lr-color-surface));
+    --_lr-media-card-hover-border: var(--lr-media-card-hover-border-color, var(--lr-color-brand));
+    --_lr-media-card-active-border: var(
+      --lr-media-card-active-border-color,
+      ${activeFill('var(--lr-color-brand)')}
+    );
   }
 
   /* -- base: shared chrome for every kind's root element (button/div/a/span) */
   [part="base"] {
     display: block;
-    box-sizing: border-box;
     max-inline-size: 100%;
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius-container);
@@ -24,7 +30,7 @@ export const styles = css`
        -- the default tier a card actually sits at all day was the only one with no lever, so
        retinting one attachment card meant a ::part(base) rule or an app-wide --lr-color-surface
        change. frame="plain" still wins below: it opts out of card chrome entirely. */
-    background: var(--lr-media-card-bg, var(--lr-color-surface));
+    background: var(--_lr-media-card-bg);
     overflow: hidden;
     font: inherit;
     color: var(--lr-color-text);
@@ -43,7 +49,7 @@ export const styles = css`
     cursor: var(--lr-media-card-cursor, pointer);
     padding: 0;
     -webkit-tap-highlight-color: transparent;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   @media (hover: none), (pointer: coarse) {
     button[part="base"],
@@ -54,19 +60,16 @@ export const styles = css`
   }
   button[part="base"]:not(:disabled):hover,
   a[part="base"]:not([aria-disabled="true"]):hover {
-    border-color: var(--lr-media-card-hover-border-color, var(--lr-color-brand));
+    border-color: var(--_lr-media-card-hover-border);
   }
   /* Pressed deepens both the border the hover rule tints and the card's own fill; frame="plain"
      opts out of card chrome, pressed included. */
   :host(:not([frame="plain"])) button[part="base"]:not(:disabled):active,
   :host(:not([frame="plain"])) a[part="base"]:not([aria-disabled="true"]):active {
-    border-color: var(
-      --lr-media-card-active-border-color,
-      ${activeFill('var(--lr-color-brand)')}
-    );
+    border-color: var(--_lr-media-card-active-border);
     background: var(
       --lr-media-card-active-bg,
-      ${activeFill('var(--lr-media-card-bg, var(--lr-color-surface))')}
+      ${activeFill('var(--_lr-media-card-bg)')}
     );
   }
   /* frame="plain" has no border to tint, so its hover and pressed cues are an outline in the same
@@ -75,14 +78,11 @@ export const styles = css`
      ring for the thin hover outline. */
   :host([frame="plain"]) button[part="base"]:where(:not(:disabled):not(:focus-visible)):hover,
   :host([frame="plain"]) a[part="base"]:where(:not([aria-disabled="true"]):not(:focus-visible)):hover {
-    outline: var(--lr-border-width-thin) solid var(--lr-media-card-hover-border-color, var(--lr-color-brand));
+    outline: var(--lr-border-width-thin) solid var(--_lr-media-card-hover-border);
   }
   :host([frame="plain"]) button[part="base"]:where(:not(:disabled):not(:focus-visible)):active,
   :host([frame="plain"]) a[part="base"]:where(:not([aria-disabled="true"]):not(:focus-visible)):active {
-    outline: var(--lr-border-width-medium, var(--lr-border-width-thin)) solid var(
-      --lr-media-card-active-border-color,
-      ${activeFill('var(--lr-color-brand)')}
-    );
+    outline: var(--lr-border-width-medium, var(--lr-border-width-thin)) solid var(--_lr-media-card-active-border);
   }
   [part="base"]:focus-visible {
     ${focusRingShorthand}
@@ -121,10 +121,7 @@ export const styles = css`
   img[part="media"] {
     display: block;
     max-inline-size: 100%;
-    max-block-size: var(
-      --lr-media-card-max-height,
-      var(--_lr-media-card-max-height)
-    );
+    max-block-size: var(--_lr-media-card-max-h);
     object-fit: contain;
   }
   [part="media-error"] {
@@ -136,17 +133,13 @@ export const styles = css`
   /* A failed video keeps its floating open-button, so the message reserves the button's corner:
      the inline end clears the button and its inset, and the block size fits the button whole. */
   div[part="base"] [part="media-error"] {
-    box-sizing: border-box;
     min-block-size: calc(var(--lr-icon-button-size) + 2 * var(--lr-space-s));
     padding-inline-end: calc(var(--lr-icon-button-size) + var(--lr-space-s) + var(--lr-space-m));
   }
   video[part="media"] {
     display: block;
     max-inline-size: 100%;
-    max-block-size: var(
-      --lr-media-card-max-height,
-      var(--_lr-media-card-max-height)
-    );
+    max-block-size: var(--_lr-media-card-max-h);
   }
 
   /* -- video: base is a plain non-interactive wrapper around the video plus its own separate
@@ -172,7 +165,7 @@ export const styles = css`
     color: var(--lr-color-text);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }
   [part="open-button"]:not(:disabled):hover {
@@ -246,13 +239,5 @@ export const styles = css`
     font-weight: var(--lr-font-weight-semibold);
     font-size: var(--lr-font-size-sm);
     color: var(--lr-color-text);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    button[part="base"],
-    a[part="base"],
-    [part="open-button"] {
-      transition: none !important;
-    }
   }
 `;

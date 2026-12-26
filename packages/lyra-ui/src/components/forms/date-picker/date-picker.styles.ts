@@ -1,10 +1,11 @@
 import { nativeSelectOption } from '../../../internal/native-control-surface.styles.js';
 import { activeFill, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { formControlPresetButton } from '../../../internal/form-control/preset-button.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host {
     --_lr-preset-hover-bg: var(--lr-date-picker-preset-hover-bg);
     --_lr-preset-hover-border-color: var(--lr-date-picker-preset-hover-border-color);
@@ -27,10 +28,17 @@ export const styles = css`
     );
     display: inline-block;
     --_lr-cell-size: var(--lr-size-2-25rem);
+    --_lr-date-picker-cell-size: var(--lr-date-picker-cell-size, var(--_lr-cell-size));
     --_lr-date-picker-title-size: var(--lr-size-0-9375rem);
     --_lr-date-picker-month-gap: var(--lr-space-l);
+    --_lr-date-picker-resolved-month-gap: var(--lr-date-picker-month-gap, var(--_lr-date-picker-month-gap));
     --_lr-date-picker-header-gap: var(--lr-space-s);
+    --_lr-date-picker-resolved-header-gap: var(--lr-date-picker-header-gap, var(--_lr-date-picker-header-gap));
     --_lr-date-picker-radius: var(--lr-radius);
+    --_lr-date-picker-resolved-radius: var(--lr-date-picker-radius, var(--_lr-date-picker-radius));
+    --_lr-date-picker-disabled-opacity: var(--lr-date-picker-disabled-opacity, var(--lr-opacity-disabled));
+    --_lr-date-picker-selected-color: var(--lr-date-picker-selected-color, var(--lr-color-on-brand));
+    --_lr-date-picker-bg: var(--lr-date-picker-bg, var(--lr-color-surface));
   }
   /* Day cells are grid squares, not form-control rows: the shared --lr-form-control-height's
      2xs/xs steps would drop a tappable cell under 24px. Both tier spellings match, as in
@@ -65,11 +73,11 @@ export const styles = css`
     /* months="2" renders two fixed-width month grids side by side (~520px total); in anything
        narrower, wrapping the second month onto its own line beats overflowing the allocation. */
     flex-wrap: wrap;
-    gap: var(--lr-date-picker-month-gap, var(--_lr-date-picker-month-gap));
+    gap: var(--_lr-date-picker-resolved-month-gap);
     padding: var(--lr-date-picker-padding, var(--lr-space-s));
-    background: var(--lr-date-picker-bg, var(--lr-color-surface));
+    background: var(--_lr-date-picker-bg);
     border: var(--lr-border-width-thin) solid var(--lr-date-picker-border-color, var(--lr-color-border));
-    border-radius: var(--lr-date-picker-radius, var(--_lr-date-picker-radius));
+    border-radius: var(--_lr-date-picker-resolved-radius);
   }
   /* frame='plain' dissolves the container into whatever frames it (a popover, a card, a drawer),
      so only one frame is drawn. It still reads --lr-date-picker-padding, with its own 0 fallback;
@@ -97,7 +105,7 @@ export const styles = css`
     flex-wrap: wrap;
     min-inline-size: 0;
     max-inline-size: 100%;
-    gap: var(--lr-date-picker-month-gap, var(--_lr-date-picker-month-gap));
+    gap: var(--_lr-date-picker-resolved-month-gap);
   }
   [part="month"] {
     min-inline-size: 0;
@@ -107,14 +115,14 @@ export const styles = css`
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--lr-date-picker-header-gap, var(--_lr-date-picker-header-gap));
+    gap: var(--_lr-date-picker-resolved-header-gap);
     margin-block-end: var(--lr-space-xs);
   }
   [part="nav"] {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--lr-date-picker-header-gap, var(--_lr-date-picker-header-gap));
+    gap: var(--_lr-date-picker-resolved-header-gap);
     inline-size: 100%;
   }
   [part="title"] {
@@ -141,7 +149,7 @@ export const styles = css`
     );
     border-radius: var(
       --lr-date-picker-title-active-radius,
-      var(--lr-date-picker-radius, var(--_lr-date-picker-radius))
+      var(--_lr-date-picker-resolved-radius)
     );
   }
   :where([part="title"]):focus-visible {
@@ -177,8 +185,8 @@ export const styles = css`
     max-inline-size: 100%;
     padding-inline: var(--lr-space-xs);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
-    border-radius: var(--lr-date-picker-radius, var(--_lr-date-picker-radius));
-    background: var(--lr-date-picker-bg, var(--lr-color-surface));
+    border-radius: var(--_lr-date-picker-resolved-radius);
+    background: var(--_lr-date-picker-bg);
     color: inherit;
     cursor: pointer;
     font: inherit;
@@ -197,7 +205,7 @@ export const styles = css`
   }
   :where([part="month-select"], [part="year-select"]):disabled {
     cursor: not-allowed;
-    opacity: var(--lr-date-picker-disabled-opacity, var(--lr-opacity-disabled));
+    opacity: var(--_lr-date-picker-disabled-opacity);
   }
   :where([part="month-select"], [part="year-select"]):focus-visible {
     ${focusRing}
@@ -212,7 +220,7 @@ export const styles = css`
     color: var(--lr-color-text);
     font-size: var(--lr-size-1-1rem);
     padding: var(--lr-space-xs);
-    border-radius: var(--lr-date-picker-radius, var(--_lr-date-picker-radius));
+    border-radius: var(--_lr-date-picker-resolved-radius);
     /* Hover/active below only repaint background, so that is all this needs; without it these
        buttons' fill snaps while lr-button/lr-icon-button ease. */
     ${interactiveTransition}
@@ -271,11 +279,11 @@ export const styles = css`
   }
   [part="weekdays"] {
     display: grid;
-    grid-template-columns: repeat(7, var(--lr-date-picker-cell-size, var(--_lr-cell-size)));
+    grid-template-columns: repeat(7, var(--_lr-date-picker-cell-size));
   }
   :host([with-week-numbers]) [part="weekdays"] {
     margin-inline-start: calc(
-      var(--lr-date-picker-cell-size, var(--_lr-cell-size)) + var(--lr-border-width-thin)
+      var(--_lr-date-picker-cell-size) + var(--lr-border-width-thin)
     );
   }
   [part="weekday"] {
@@ -286,7 +294,7 @@ export const styles = css`
   }
   [part="grid"] {
     display: grid;
-    grid-template-columns: repeat(7, var(--lr-date-picker-cell-size, var(--_lr-cell-size)));
+    grid-template-columns: repeat(7, var(--_lr-date-picker-cell-size));
   }
   .calendar-body {
     display: flex;
@@ -294,22 +302,22 @@ export const styles = css`
   }
   [part="weeknumbers"] {
     display: grid;
-    grid-template-rows: repeat(6, var(--lr-date-picker-cell-size, var(--_lr-cell-size)));
+    grid-template-rows: repeat(6, var(--_lr-date-picker-cell-size));
     border-inline-end: var(--lr-border-width-thin) solid var(--lr-color-border);
   }
   [part="weeknumber"] {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-inline-size: var(--lr-date-picker-cell-size, var(--_lr-cell-size));
-    block-size: var(--lr-date-picker-cell-size, var(--_lr-cell-size));
+    min-inline-size: var(--_lr-date-picker-cell-size);
+    block-size: var(--_lr-date-picker-cell-size);
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-xs);
   }
   /* Week granularity: a week number picks its row (pointer shortcut; keyboard picks any day). */
   [part="weeknumber"][data-selectable] {
     cursor: pointer;
-    border-radius: var(--lr-date-picker-radius, var(--_lr-date-picker-radius));
+    border-radius: var(--_lr-date-picker-resolved-radius);
     ${interactiveTransition}
   }
   /* no-pressed-state: a pointer-only shortcut outside the accessibility tree; the press commits
@@ -322,14 +330,14 @@ export const styles = css`
     display: contents;
   }
   [part~="day"] {
-    inline-size: var(--lr-date-picker-cell-size, var(--_lr-cell-size));
-    block-size: var(--lr-date-picker-cell-size, var(--_lr-cell-size));
+    inline-size: var(--_lr-date-picker-cell-size);
+    block-size: var(--_lr-date-picker-cell-size);
     border: none;
     background: none;
     cursor: pointer;
     color: var(--lr-color-text);
     font: inherit;
-    border-radius: var(--lr-date-picker-radius, var(--_lr-date-picker-radius));
+    border-radius: var(--_lr-date-picker-resolved-radius);
     /* Hover/active below only repaint background, so that is all this needs; without it this
        cell's fill snaps while lr-button/lr-icon-button ease. */
     ${interactiveTransition}
@@ -359,8 +367,8 @@ export const styles = css`
     color: var(--lr-date-picker-range-color, var(--lr-color-text));
   }
   [part="day-placeholder"] {
-    inline-size: var(--lr-date-picker-cell-size, var(--_lr-cell-size));
-    block-size: var(--lr-date-picker-cell-size, var(--_lr-cell-size));
+    inline-size: var(--_lr-date-picker-cell-size);
+    block-size: var(--_lr-date-picker-cell-size);
   }
   [part~="day-today"] {
     outline: var(--lr-border-width-thin) solid
@@ -398,7 +406,7 @@ export const styles = css`
   [part~="day-range-start"],
   [part~="day-range-end"] {
     background: var(--lr-date-picker-selected-bg, var(--lr-color-brand));
-    color: var(--lr-date-picker-selected-color, var(--lr-color-on-brand));
+    color: var(--_lr-date-picker-selected-color);
     /* Hover/active below only repaint background-color (the re-asserted color value below is
        unchanged), so that is all this needs; without it this cell's fill snaps while
        lr-button/lr-icon-button ease. */
@@ -406,7 +414,7 @@ export const styles = css`
   }
   :where([part~="day-selected"], [part~="day-range-start"], [part~="day-range-end"]):hover:not(:disabled),
   :where([part~="day-selected"], [part~="day-range-start"], [part~="day-range-end"]):active:not(:disabled) {
-    color: var(--lr-date-picker-selected-color, var(--lr-color-on-brand));
+    color: var(--_lr-date-picker-selected-color);
   }
   :where([part~="day-selected"], [part~="day-range-start"], [part~="day-range-end"]):hover:not(:disabled) {
     background-color: var(--lr-date-picker-day-hover-bg, var(--lr-date-picker-selected-bg, var(--lr-color-brand)));
@@ -427,7 +435,7 @@ export const styles = css`
   }
   [part~="day"]:disabled {
     color: var(--lr-date-picker-disabled-color, var(--lr-color-text-quiet));
-    opacity: var(--lr-date-picker-disabled-opacity, var(--lr-opacity-disabled));
+    opacity: var(--_lr-date-picker-disabled-opacity);
     cursor: not-allowed;
   }
   [part~="day"]:focus-visible {
@@ -446,7 +454,7 @@ export const styles = css`
     inline-size: 100%;
     min-block-size: var(--lr-icon-button-size);
     border: none;
-    border-radius: var(--lr-date-picker-radius, var(--_lr-date-picker-radius));
+    border-radius: var(--_lr-date-picker-resolved-radius);
     background: none;
     color: var(--lr-color-text);
     cursor: pointer;
@@ -539,12 +547,13 @@ export const styles = css`
     flex: 1 1 var(--lr-size-8rem);
     min-inline-size: 0;
   }
-  ${formControlPresetButton}
-  [part~="preset-button"] {
+`,
+  formControlPresetButton,
+  css`  [part~="preset-button"] {
     font-size: var(--lr-font-size-xs);
     min-block-size: var(--lr-icon-button-size);
     padding: var(--lr-size-0-15rem) var(--lr-size-0-5rem);
-    border-radius: var(--lr-date-picker-radius, var(--_lr-date-picker-radius));
+    border-radius: var(--_lr-date-picker-resolved-radius);
     white-space: normal;
     overflow-wrap: anywhere;
     min-inline-size: 0;
@@ -655,4 +664,5 @@ export const styles = css`
       outline-offset: var(--lr-border-width-thin);
     }
   }
-`;
+`,
+];

@@ -90,7 +90,6 @@ export const styles = css`
   }
   [part='expand-toggle'] {
     align-self: flex-start;
-    box-sizing: border-box;
     ${iconHitTarget}
     padding: 0;
     border: none;
@@ -117,9 +116,6 @@ export const styles = css`
     padding-block-start: var(--lr-space-xs);
     border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
   }
-  [part='item-body'][hidden] {
-    display: none;
-  }
   [part='item-actions'] {
     display: flex;
     flex-wrap: wrap;
@@ -132,7 +128,6 @@ export const styles = css`
   [part='add-button'],
   [part='remove-button'],
   [part='forget-all-button'] {
-    box-sizing: border-box;
     ${iconHitTarget}
     padding-inline: var(--lr-space-s);
     padding-block: var(--lr-space-2xs);

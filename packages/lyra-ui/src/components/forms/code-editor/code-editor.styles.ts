@@ -1,5 +1,5 @@
 import { formControlAppearance } from '../../../internal/form-control/appearance.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import {
   formControlLabelTypography,
@@ -11,13 +11,16 @@ import {
 } from '../../../internal/form-control.styles.js';
 import { focusRingInwardOffset } from '../../../internal/interactive-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
-export const styles = css`
-  ${formControlAppearance}
-  :host {
+export const styles: CSSResultGroup = [
+  formControlAppearance,
+  css`  :host {
     ${blockHost}
     --_lr-code-editor-min-block-size: var(--lr-size-8rem);
-    --_lr-code-editor-line-height: 1.5;
+    --_lr-code-editor-resolved-min-block: var(--lr-code-editor-min-block-size, var(--_lr-code-editor-min-block-size));
+    --_lr-code-editor-line-height: var(--lr-code-editor-line-height, 1.5);
     --_lr-code-editor-tab-size: 2;
+    --_lr-code-editor-font-family: var(--lr-code-editor-font-family, var(--lr-font-mono));
+    --_lr-code-editor-font-size: var(--lr-code-editor-font-size, var(--lr-form-control-font-size));
     --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
   }
   :host,
@@ -54,8 +57,9 @@ export const styles = css`
     /* --lr-form-control-label-gap replaces the row gap under the label; unset, the margin is zero. */
     margin-block-end: calc(var(--lr-form-control-label-gap, var(--lr-space-xs)) - var(--lr-space-xs));
   }
-  ${formControlRequiredMarker}
-  /* The editor frame is the one scroll viewport. A private text measurement layer sizes the
+`,
+  formControlRequiredMarker,
+  css`  /* The editor frame is the one scroll viewport. A private text measurement layer sizes the
      content track, then the real textarea fills that track instead of retaining its own native
      scroll range. That keeps caret, wheel, API scrolling, and the gutter on one coordinate system. */
   [part='editor'] {
@@ -69,10 +73,7 @@ export const styles = css`
     /* Size containment ignores the text, so a shrink-to-fit allocation reads this width instead of
        collapsing the frame to its border; the host never grows past its container. */
     contain-intrinsic-inline-size: var(--lr-size-20rem);
-    contain-intrinsic-block-size: var(
-      --lr-code-editor-min-block-size,
-      var(--_lr-code-editor-min-block-size)
-    );
+    contain-intrinsic-block-size: var(--_lr-code-editor-resolved-min-block);
     overflow: auto;
     /* Opt-in theme-level scrollbar hooks -- each reads --lr-theme-scrollbar-* directly, with this
        scrollport's own previous literal ('auto') as the fallback, so a consumer who never sets the
@@ -80,10 +81,7 @@ export const styles = css`
     scrollbar-width: var(--lr-theme-scrollbar-width, auto);
     scrollbar-gutter: var(--lr-theme-scrollbar-gutter, auto);
     scrollbar-color: var(--lr-theme-scrollbar-color, auto);
-    min-block-size: var(
-      --lr-code-editor-min-block-size,
-      var(--_lr-code-editor-min-block-size)
-    );
+    min-block-size: var(--_lr-code-editor-resolved-min-block);
     border: var(--lr-border-width-thin) solid
       var(--lr-code-editor-border, var(--_lr-form-control-border-color));
     border-radius: var(--lr-code-editor-radius, var(--lr-form-control-radius));
@@ -105,7 +103,6 @@ export const styles = css`
     padding-inline-end: var(--lr-code-editor-padding-inline-end, var(--_lr-code-editor-padding));
   }
   [part='gutter'] {
-    box-sizing: border-box;
     grid-area: 1 / 1;
     min-block-size: 100%;
     align-self: start;
@@ -123,21 +120,14 @@ export const styles = css`
     white-space: pre;
     user-select: none;
     font: inherit;
-    font-family: var(--lr-code-editor-font-family, var(--lr-font-mono));
-    font-size: var(
-      --lr-code-editor-font-size,
-      var(--lr-form-control-font-size)
-    );
-    line-height: var(
-      --lr-code-editor-line-height,
-      var(--_lr-code-editor-line-height)
-    );
+    font-family: var(--_lr-code-editor-font-family);
+    font-size: var(--_lr-code-editor-font-size);
+    line-height: var(--_lr-code-editor-line-height);
   }
   .editor-content {
     grid-area: 1 / 2;
     position: relative;
     align-self: start;
-    box-sizing: border-box;
     inline-size: max-content;
     min-inline-size: 100%;
     block-size: 100%;
@@ -150,21 +140,14 @@ export const styles = css`
   .editor-measure {
     direction: ltr;
     display: block;
-    box-sizing: border-box;
     inline-size: max-content;
     block-size: max-content;
     min-inline-size: 100%;
     color: transparent;
     font: inherit;
-    font-family: var(--lr-code-editor-font-family, var(--lr-font-mono));
-    font-size: var(
-      --lr-code-editor-font-size,
-      var(--lr-form-control-font-size)
-    );
-    line-height: var(
-      --lr-code-editor-line-height,
-      var(--_lr-code-editor-line-height)
-    );
+    font-family: var(--_lr-code-editor-font-family);
+    font-size: var(--_lr-code-editor-font-size);
+    line-height: var(--_lr-code-editor-line-height);
     tab-size: var(--lr-code-editor-tab-size, var(--_lr-code-editor-tab-size));
     white-space: pre;
     pointer-events: none;
@@ -188,19 +171,12 @@ export const styles = css`
     position: absolute;
     direction: ltr;
     display: block;
-    box-sizing: border-box;
     overflow: hidden;
     color: var(--lr-color-text);
     font: inherit;
-    font-family: var(--lr-code-editor-font-family, var(--lr-font-mono));
-    font-size: var(
-      --lr-code-editor-font-size,
-      var(--lr-form-control-font-size)
-    );
-    line-height: var(
-      --lr-code-editor-line-height,
-      var(--_lr-code-editor-line-height)
-    );
+    font-family: var(--_lr-code-editor-font-family);
+    font-size: var(--_lr-code-editor-font-size);
+    line-height: var(--_lr-code-editor-line-height);
     tab-size: var(--lr-code-editor-tab-size, var(--_lr-code-editor-tab-size));
     white-space: pre;
     pointer-events: none;
@@ -274,7 +250,6 @@ export const styles = css`
     inset-block-start: 50%;
     inline-size: var(--lr-size-0-5rem);
     block-size: var(--lr-size-0-5rem);
-    box-sizing: border-box;
     transform: translateY(-50%);
     pointer-events: auto;
   }
@@ -332,7 +307,7 @@ export const styles = css`
   }
   [part='diagnostic-line'] {
     flex: 0 0 auto;
-    font-family: var(--lr-code-editor-font-family, var(--lr-font-mono));
+    font-family: var(--_lr-code-editor-font-family);
     font-variant-numeric: tabular-nums;
     font-weight: var(--lr-font-weight-semibold);
   }
@@ -377,7 +352,6 @@ export const styles = css`
     display: block;
     position: absolute;
     inset: 0;
-    box-sizing: border-box;
     inline-size: 100%;
     min-inline-size: 0;
     block-size: 100%;
@@ -389,15 +363,9 @@ export const styles = css`
     background: transparent;
     color: var(--lr-color-text);
     font: inherit;
-    font-family: var(--lr-code-editor-font-family, var(--lr-font-mono));
-    font-size: var(
-      --lr-code-editor-font-size,
-      var(--lr-form-control-font-size)
-    );
-    line-height: var(
-      --lr-code-editor-line-height,
-      var(--_lr-code-editor-line-height)
-    );
+    font-family: var(--_lr-code-editor-font-family);
+    font-size: var(--_lr-code-editor-font-size);
+    line-height: var(--_lr-code-editor-line-height);
     tab-size: var(--lr-code-editor-tab-size, var(--_lr-code-editor-tab-size));
   }
   [part='textarea']:focus-visible {
@@ -422,8 +390,9 @@ export const styles = css`
   :host(:not(:disabled)) [part='editor']:hover {
     border-color: var(--lr-code-editor-hover-border-color, var(--lr-color-brand));
   }
-  ${formControlSupportingTone}
-  :host(:state(user-invalid)) [part='editor'],
+`,
+  formControlSupportingTone,
+  css`  :host(:state(user-invalid)) [part='editor'],
   :host([data-invalid]) [part='editor'] {
     border-color: var(--lr-code-editor-invalid-border-color, var(--lr-form-control-invalid-border-color, var(--lr-color-danger)));
   }
@@ -443,6 +412,7 @@ export const styles = css`
   [part='error'] {
     ${formControlTextWrap}
   }
-  ${formControlLabelDisplay}
-  ${formControlLabelPlacement}
-`;
+`,
+  formControlLabelDisplay,
+  formControlLabelPlacement,
+];

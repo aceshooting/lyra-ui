@@ -1,8 +1,9 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { formControlLabelDisplay, formControlLabelTypography, formControlRequiredMarker, formControlSupportingTone } from '../../../internal/form-control.styles.js';
 
-export const groupStyles = css`
+export const groupStyles: CSSResultGroup = [
+  css`
   :host {
     /* The group's own chrome rides the shared size ladder (internal/sizes.styles.ts): the row gap
        and the option gap are fractions of the tier's control height, not fixed space tokens, so
@@ -27,14 +28,10 @@ export const groupStyles = css`
         var(--lr-radio-group-row-gap, var(--_lr-radio-group-row-gap))
     );
   }
-  [part~="label"][hidden],
-  [part~="hint"][hidden],
-  [part="error"][hidden] {
-    display: none;
-  }
-  ${formControlLabelDisplay}
-  ${formControlRequiredMarker}
-  [part~='radios'] {
+`,
+  formControlLabelDisplay,
+  formControlRequiredMarker,
+  css`  [part~='radios'] {
     display: flex;
     flex-direction: column;
     gap: var(--lr-radio-group-option-gap, var(--_lr-radio-group-option-gap));
@@ -44,9 +41,10 @@ export const groupStyles = css`
     flex-wrap: wrap;
     align-items: center;
   }
-  ${formControlSupportingTone}
-  ${formControlLabelPlacement}
-  /* label-placement="start": the toolbar is a full-width data-form-control-row (aligned under the
+`,
+  formControlSupportingTone,
+  formControlLabelPlacement,
+  css`  /* label-placement="start": the toolbar is a full-width data-form-control-row (aligned under the
      field by the shared placement sheet) that follows the options, ahead of the hint and error. */
   :host([label-placement='start']) [part='toolbar'] { order: 1; }
   :host([label-placement='start']) [part='form-control'] > :is([part~='hint'], [part='error']) { order: 2; }
@@ -71,4 +69,5 @@ export const groupStyles = css`
     max-inline-size: 100%;
     overflow-wrap: break-word;
   }
-`;
+`,
+];

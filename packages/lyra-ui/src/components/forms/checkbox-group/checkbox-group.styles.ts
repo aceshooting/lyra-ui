@@ -1,8 +1,9 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { formControlLabelDisplay, formControlLabelTypography, formControlRequiredMarker, formControlSupportingTone } from '../../../internal/form-control.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host {
     /* The group's chrome rides the shared size ladder (internal/sizes.styles.ts). Both gaps are
        fractions of the tier's control height rather than fixed space tokens, so they stay in
@@ -32,9 +33,10 @@ export const styles = css`
     /* The rendered legend sits outside the flex gap, so the label gap is its whole margin. */
     margin-block-end: var(--lr-form-control-label-gap, 0);
   }
-  ${formControlLabelDisplay}
-  ${formControlRequiredMarker}
-  [part~='options'] {
+`,
+  formControlLabelDisplay,
+  formControlRequiredMarker,
+  css`  [part~='options'] {
     display: flex;
     flex-direction: column;
     --_lr-checkbox-group-gap: var(
@@ -49,9 +51,10 @@ export const styles = css`
     flex-wrap: wrap;
     align-items: center;
   }
-  ${formControlSupportingTone}
-  ${formControlLabelPlacement}
-  /* label-placement="start": the toolbar leaves the label row and follows the options, ahead of the
+`,
+  formControlSupportingTone,
+  formControlLabelPlacement,
+  css`  /* label-placement="start": the toolbar leaves the label row and follows the options, ahead of the
      hint and error. It is a data-form-control-row, so the shared placement rules give it a full row
      aligned under the field column. (The label is a plain element in this mode; see render().) */
   :host([label-placement='start']) [part='toolbar'] { order: 1; }
@@ -80,4 +83,5 @@ export const styles = css`
   :host(:disabled) [part="error"] {
     opacity: var(--lr-opacity-disabled);
   }
-`;
+`,
+];

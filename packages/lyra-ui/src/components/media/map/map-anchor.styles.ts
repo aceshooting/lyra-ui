@@ -9,9 +9,6 @@ export const styles = css`
   :host {
     display: contents !important;
   }
-  :host([hidden]) {
-    display: none !important;
-  }
   /* The safe-area fence of this anchor inside the map allocation; placement writes its insets. */
   .fence {
     position: absolute;
@@ -25,19 +22,18 @@ export const styles = css`
     ${mapOverlayPanelLayer}
     ${mapOverlayPanel}
     ${mapAnchorSurface}
+    --_lr-map-anchor-avail-i: var(--lr-positioner-available-inline-size, calc(100% - var(--lr-space-s) - var(--lr-space-s)));
+    --_lr-map-anchor-avail-b: var(--lr-positioner-available-block-size, calc(100% - var(--lr-space-s) - var(--lr-space-s)));
     inline-size: var(--lr-map-anchor-inline-size, max-content);
-    min-inline-size: min(var(--lr-map-anchor-min-inline-size, 0px), var(--lr-positioner-available-inline-size, calc(100% - var(--lr-space-s) - var(--lr-space-s))));
-    max-inline-size: min(var(--lr-map-anchor-max-inline-size, var(--lr-positioner-available-inline-size, calc(100% - var(--lr-space-s) - var(--lr-space-s)))), var(--lr-positioner-available-inline-size, calc(100% - var(--lr-space-s) - var(--lr-space-s))));
-    max-block-size: min(var(--lr-map-anchor-max-block-size, var(--lr-positioner-available-block-size, calc(100% - var(--lr-space-s) - var(--lr-space-s)))), var(--lr-positioner-available-block-size, calc(100% - var(--lr-space-s) - var(--lr-space-s))));
+    min-inline-size: min(var(--lr-map-anchor-min-inline-size, 0px), var(--_lr-map-anchor-avail-i));
+    max-inline-size: min(var(--lr-map-anchor-max-inline-size, var(--_lr-map-anchor-avail-i)), var(--_lr-map-anchor-avail-i));
+    max-block-size: min(var(--lr-map-anchor-max-block-size, var(--_lr-map-anchor-avail-b)), var(--_lr-map-anchor-avail-b));
     backdrop-filter: var(--lr-map-anchor-backdrop-filter, none);
     -webkit-backdrop-filter: var(--lr-map-anchor-backdrop-filter, none);
     display: flex;
     overflow: var(--lr-map-anchor-overflow, hidden);
   }
   /* Placement and close state must survive consumer display rules on the public part. */
-  [part~='base']:where([hidden]) {
-    display: none !important;
-  }
   [part~='base']:where([data-arrow]) {
     overflow: visible;
   }
@@ -94,18 +90,19 @@ export const styles = css`
     clip-path: polygon(50% 0, 100% 100%, 0 100%);
   }
   [part~='body'] {
+    --_lr-map-anchor-pad: var(--lr-map-anchor-padding, var(--lr-space-m));
     flex: 1 1 auto;
     min-inline-size: 0;
     overflow: var(--lr-map-anchor-body-overflow, auto);
     overscroll-behavior: contain;
-    padding: var(--lr-map-anchor-padding, var(--lr-space-m));
-    padding-inline-end: calc(var(--lr-map-anchor-padding, var(--lr-space-m)) + var(--lr-map-anchor-close-reservation, 0px));
+    padding: var(--_lr-map-anchor-pad);
+    padding-inline-end: calc(var(--_lr-map-anchor-pad) + var(--lr-map-anchor-close-reservation, 0px));
   }
   :host([fill]) [part~='body'] {
     display: flex;
     flex-direction: column;
     overflow: var(--lr-map-anchor-body-overflow, clip);
-    padding-inline-end: var(--lr-map-anchor-padding, var(--lr-space-m));
+    padding-inline-end: var(--_lr-map-anchor-pad);
   }
   :host([fill]) [part~='body'] ::slotted(*) {
     flex: 1 1 auto;

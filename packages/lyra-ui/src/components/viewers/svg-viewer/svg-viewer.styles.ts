@@ -1,18 +1,18 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { focusRingShorthandInset } from '../../../internal/interactive-control.styles.js';
 import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
 import { regionHighlightStyles } from '../region-highlight.styles.js';
 
 const svgRegionHighlights = regionHighlightStyles('svg-viewer', {
   action: css`
-    box-sizing: border-box;
     padding: var(--lr-space-2xs) var(--lr-space-xs);
     overflow-wrap: anywhere;
     text-align: start;
   `,
 });
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host {
     display: block;
     /* Lets the host shrink below the rendered SVG's intrinsic inline size in a narrower flex/grid
@@ -28,7 +28,6 @@ export const styles = css`
     justify-content: safe center;
     min-block-size: var(--lr-size-10rem);
     max-block-size: var(--lr-svg-viewer-max-height, none);
-    box-sizing: border-box;
     overflow: auto;
     padding: var(--lr-space-m);
   }
@@ -56,6 +55,8 @@ export const styles = css`
   [part="error"] {
     color: var(--lr-color-danger);
   }
-  ${svgRegionHighlights}
-  ${viewerFillStyles('[part="body"]')}
-`;
+`,
+  svgRegionHighlights,
+  css`  ${viewerFillStyles('[part="body"]')}
+`,
+];

@@ -1,20 +1,20 @@
 import { outlinedActionStyles } from '../../../internal/icon-action.styles.js';
 import { formControlAppearance } from '../../../internal/form-control/appearance.styles.js';
 import { activeFill, disabledControl, focusRing, hoverFill } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { formControlChrome, formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { formControlInvalidBorder, formControlRequiredMarker } from '../../../internal/form-control.styles.js';
 
-export const styles = css`
-  ${formControlAppearance}
-  :host {
+export const styles: CSSResultGroup = [
+  formControlAppearance,
+  css`  :host {
     display: block;
     overflow-wrap: anywhere;
   }
-
-  ${formControlChrome}
-  ${formControlRequiredMarker}
-
+`,
+  formControlChrome,
+  formControlRequiredMarker,
+  css`
   [part='base'] {
     display: grid;
     gap: var(--lr-space-xs);
@@ -22,7 +22,6 @@ export const styles = css`
 
   [part='surface'] {
     position: relative;
-    box-sizing: border-box;
     aspect-ratio: var(--lr-signature-pad-aspect-ratio, 3 / 1);
     overflow: hidden;
     border: var(--lr-border-width-thin) solid var(--lr-signature-pad-border-color, var(--_lr-form-control-border-color));
@@ -65,7 +64,6 @@ export const styles = css`
 
   [part='cursor'] {
     position: absolute;
-    box-sizing: border-box;
     inline-size: var(--lr-space-s);
     block-size: var(--lr-space-s);
     translate: -50% -50%;
@@ -87,6 +85,6 @@ export const styles = css`
     hoverBackground: `var(--lr-signature-pad-clear-hover-bg, ${hoverFill('var(--lr-color-surface)').cssText})`,
     activeBackground: `var(--lr-signature-pad-clear-active-bg, ${activeFill('var(--lr-signature-pad-clear-hover-bg, var(--lr-color-surface))').cssText})`,
   })}
-
-  ${formControlLabelPlacement}
-`;
+`,
+  formControlLabelPlacement,
+];

@@ -1,7 +1,7 @@
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { dropzoneSizeLadder, dropzoneVerdictForcedColors } from '../../../internal/dropzone.styles.js';
 import {
@@ -13,15 +13,20 @@ import {
   formControlSupportingColor,
 } from '../../../internal/form-control.styles.js';
 
-export const styles = css`
-  ${dropzoneSizeLadder}
-  :host {
+export const styles: CSSResultGroup = [
+  dropzoneSizeLadder,
+  css`  :host {
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
     max-inline-size: 100%;
     --_lr-file-input-font-size: var(--lr-form-control-font-size);
     --_lr-file-input-detail-font-size: var(--lr-font-size-sm);
+    --_lr-fi-font: var(--lr-file-input-font-size, var(--_lr-file-input-font-size));
+    --_lr-fi-detail-font: var(--lr-file-input-detail-font-size, var(--_lr-file-input-detail-font-size));
+    --_lr-fi-dz-font: var(--lr-file-input-dropzone-font-size, var(--_lr-dropzone-font-size));
+    --_lr-fi-dz-pad: var(--lr-file-input-dropzone-padding, var(--_lr-dropzone-padding));
+    --_lr-fi-thumb: var(--lr-file-input-thumbnail-size, var(--lr-icon-button-size));
     --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
   }
   :host([size="2xs"]),
@@ -49,20 +54,16 @@ export const styles = css`
        host height with labels, selected files and feedback before growing the dropzone. */
   }
   [part~="form-control-label"] {
-    ${formControlLabelTypography({ size: css`var(--lr-file-input-font-size, var(--_lr-file-input-font-size))` })}
+    ${formControlLabelTypography({ size: css`var(--_lr-fi-font)` })}
     display: block;
     min-inline-size: 0;
     margin-block-end: var(--lr-form-control-label-gap, var(--lr-space-xs));
     overflow-wrap: anywhere;
   }
-  [part~="form-control-label"][hidden],
-  [part="hint"][hidden],
-  [part="error"][hidden] {
-    display: none;
-  }
-  ${formControlLabelDisplay}
-  ${formControlRequiredMarker}
-  .dropzone {
+`,
+  formControlLabelDisplay,
+  formControlRequiredMarker,
+  css`  .dropzone {
     position: relative;
     display: grid;
     flex: 1;
@@ -72,23 +73,16 @@ export const styles = css`
     grid-area: 1 / 1;
     inline-size: 100%;
     ${iconHitTarget}
-    box-sizing: border-box;
     font: inherit;
     cursor: pointer;
     appearance: none;
-    padding: var(
-      --lr-file-input-dropzone-padding,
-      var(--_lr-dropzone-padding)
-    );
+    padding: var(--_lr-fi-dz-pad);
     border: var(--lr-border-width-medium) dashed
       var(--lr-file-input-dropzone-border-color, var(--lr-color-border));
     border-radius: var(--lr-file-input-radius, var(--lr-radius));
     background: var(--lr-file-input-dropzone-fill, var(--lr-color-surface));
     color: var(--lr-color-text-quiet);
-    font-size: var(
-      --lr-file-input-dropzone-font-size,
-      var(--_lr-dropzone-font-size)
-    );
+    font-size: var(--_lr-fi-dz-font);
     ${interactiveTransition}
   }
   .dropzone-content {
@@ -96,22 +90,15 @@ export const styles = css`
     z-index: var(--lr-layer-content);
     min-inline-size: 0;
     max-inline-size: 100%;
-    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: var(--lr-file-input-gap, var(--lr-space-xs));
-    padding: var(
-      --lr-file-input-dropzone-padding,
-      var(--_lr-dropzone-padding)
-    );
+    padding: var(--_lr-fi-dz-pad);
     color: var(--lr-color-text-quiet);
     text-align: center;
-    font-size: var(
-      --lr-file-input-dropzone-font-size,
-      var(--_lr-dropzone-font-size)
-    );
+    font-size: var(--_lr-fi-dz-font);
     overflow-wrap: anywhere;
     pointer-events: none;
   }
@@ -203,7 +190,7 @@ export const styles = css`
     max-inline-size: 100%;
     margin-block: var(--lr-space-2xs) 0;
     color: var(--lr-color-danger);
-    font-size: var(--lr-file-input-detail-font-size, var(--_lr-file-input-detail-font-size));
+    font-size: var(--_lr-fi-detail-font);
     text-align: start;
     overflow-wrap: anywhere;
   }
@@ -219,7 +206,7 @@ export const styles = css`
   [part="file-more"] {
     min-inline-size: 0;
     color: var(--lr-color-text-quiet);
-    font-size: var(--lr-file-input-detail-font-size, var(--_lr-file-input-detail-font-size));
+    font-size: var(--_lr-fi-detail-font);
     overflow-wrap: anywhere;
   }
   [part="file"] {
@@ -237,8 +224,8 @@ export const styles = css`
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    inline-size: var(--lr-file-input-thumbnail-size, var(--lr-icon-button-size));
-    block-size: var(--lr-file-input-thumbnail-size, var(--lr-icon-button-size));
+    inline-size: var(--_lr-fi-thumb);
+    block-size: var(--_lr-fi-thumb);
     overflow: hidden;
     border-radius: var(--lr-file-input-thumbnail-radius, var(--lr-radius-xs));
     color: var(--lr-color-text-quiet);
@@ -262,14 +249,11 @@ export const styles = css`
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--lr-color-text);
-    font-size: var(--lr-file-input-font-size, var(--_lr-file-input-font-size));
+    font-size: var(--_lr-fi-font);
   }
   [part="file-size"] {
     color: var(--lr-color-text-quiet);
-    font-size: var(
-      --lr-file-input-detail-font-size,
-      var(--_lr-file-input-detail-font-size)
-    );
+    font-size: var(--_lr-fi-detail-font);
   }
   [part~="remove-button"] {
     display: inline-flex;
@@ -297,19 +281,18 @@ export const styles = css`
   [part~="remove-button"]:disabled {
     ${disabledControl}
   }
-  ${formControlSupportingColor}
-  [part="hint"],
+`,
+  formControlSupportingColor,
+  css`  [part="hint"],
   [part="error"] {
     min-inline-size: 0;
     margin-block-start: var(--lr-space-xs);
-    font-size: var(
-      --lr-file-input-detail-font-size,
-      var(--_lr-file-input-detail-font-size)
-    );
+    font-size: var(--_lr-fi-detail-font);
     overflow-wrap: anywhere;
   }
-  ${formControlLabelPlacement}
-  @media (forced-colors: active) {
+`,
+  formControlLabelPlacement,
+  css`  @media (forced-colors: active) {
     :host(:not(:disabled)) [part~='file-input'][data-drag-state='default']:where(:not(:focus-visible)):hover,
     :host(:not(:disabled)) .dropzone:hover [part~='file-input'][data-drag-state='default']:where(:not(:focus-visible)) {
       border-color: Highlight;
@@ -324,4 +307,5 @@ export const styles = css`
     }
   }
   ${forcedColorsInteractiveOutline("[part~='remove-button']:not(:disabled)")}
-`;
+`,
+];

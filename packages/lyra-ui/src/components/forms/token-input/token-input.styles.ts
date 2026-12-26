@@ -1,18 +1,17 @@
 import { formControlAppearance } from '../../../internal/form-control/appearance.styles.js';
 import { formControlActionRow, activeFill, focusRing, focusRingInsetOffset, focusRingOutlineFrom, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { formControlTextDirection, formControlFieldTransition, formControlFocusHalo, formControlInvalidBorder, formControlLabelDisplay, formControlLabelTypography, formControlRequiredMarker, formControlSupportingTone, formControlTextWrap, formControlTouchFontFloor } from '../../../internal/form-control.styles.js';
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
-export const styles = css`
-  ${formControlTextDirection}
-  ${formControlAppearance}
-  :host {
+export const styles: CSSResultGroup = [
+  formControlTextDirection,
+  formControlAppearance,
+  css`  :host {
     ${blockHost}
-    box-sizing: border-box;
     --_lr-token-input-min-input-inline-size: var(--lr-size-4rem);
     /* Two-value shorthand, block axis first: inline half is this component's denser ladder
        (per-tier blocks below), block half the shared form-control ladder so it cannot outgrow the
@@ -22,9 +21,12 @@ export const styles = css`
     --_lr-token-input-font-size: var(--lr-theme-form-control-font-size, var(--lr-font-size-md-sm));
     --_lr-token-input-token-padding: var(--lr-space-2xs) var(--lr-space-xs);
     --_lr-token-input-gap: var(--lr-space-xs);
+    --_lr-token-input-resolved-gap: var(--lr-token-input-gap, var(--_lr-token-input-gap));
     --_lr-token-input-token-gap: var(--lr-space-2xs);
     --_lr-token-input-radius: var(--lr-form-control-radius);
+    --_lr-token-input-resolved-radius: var(--lr-token-input-radius, var(--_lr-token-input-radius));
     --_lr-token-input-token-radius: var(--lr-radius);
+    --_lr-token-input-placeholder: var(--lr-token-input-placeholder-color, var(--lr-color-text-quiet));
     /* The row's height floor is the one shared form-control ladder (internal/sizes.styles.ts), so
        --lr-theme-form-control-height-* retunes this control and every sibling field together; it
        matches both tier spellings, so size="small" needs no alias rule. */
@@ -38,11 +40,6 @@ export const styles = css`
     --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
     /* The shared opt-in field transition, resolved the same way as lr-input's. */
     --_lr-form-control-transition: var(--lr-form-control-transition, none);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :host {
-      --_lr-form-control-transition: none;
-    }
   }
   :host([pill]) {
     --_lr-token-input-radius: var(--lr-radius-pill);
@@ -89,21 +86,22 @@ export const styles = css`
     display: grid;
     min-inline-size: 0;
     max-inline-size: 100%;
-    gap: var(--lr-token-input-gap, var(--_lr-token-input-gap));
+    gap: var(--_lr-token-input-resolved-gap);
   }
   [part="form-control-label"] {
     ${formControlLabelTypography({ size: css`inherit`, color: css`var(--lr-color-text)` })}
     /* --lr-form-control-label-gap replaces the row gap under the label; unset, the margin is zero. */
     margin-block-end: calc(
-      var(--lr-form-control-label-gap, var(--lr-token-input-gap, var(--_lr-token-input-gap))) -
-        var(--lr-token-input-gap, var(--_lr-token-input-gap))
+      var(--lr-form-control-label-gap, var(--_lr-token-input-resolved-gap)) -
+        var(--_lr-token-input-resolved-gap)
     );
   }
   /* The required marker comes from the one shared sheet (internal/form-control.styles.ts), keeping
      its glyph, colour and spacing consumer-settable. */
-  ${formControlRequiredMarker}
-  ${formControlLabelDisplay}
-  /* min-block-size is a FLOOR on a border-box, so it sets the height only while content stays
+`,
+  formControlRequiredMarker,
+  formControlLabelDisplay,
+  css`  /* min-block-size is a FLOOR on a border-box, so it sets the height only while content stays
      under it -- and the content is the draft input, whose line-height: normal box is an
      ambient-font metric varying by machine. Hence shared-ladder block padding, not the denser
      inline one: with it and the zeroed input padding below, content is <= lr-input's at every tier
@@ -117,7 +115,7 @@ export const styles = css`
     overflow-x: hidden;
     overflow-y: auto;
     align-items: center;
-    gap: var(--lr-token-input-gap, var(--_lr-token-input-gap));
+    gap: var(--_lr-token-input-resolved-gap);
     min-block-size: var(
       --lr-token-input-control-height,
       var(
@@ -135,7 +133,7 @@ export const styles = css`
        :root value still wins -- the same quartet lr-input/lr-textarea already publish. */
     border: var(--lr-border-width-thin) solid
       var(--lr-token-input-border-color, var(--_lr-form-control-border-color));
-    border-radius: var(--lr-token-input-radius, var(--_lr-token-input-radius));
+    border-radius: var(--_lr-token-input-resolved-radius);
     background: var(--lr-token-input-fill, var(--_lr-form-control-fill));
     ${formControlFieldTransition}
   }
@@ -173,7 +171,7 @@ export const styles = css`
     font: inherit;
   }
   [part="input"]::placeholder {
-    color: var(--lr-token-input-placeholder-color, var(--lr-color-text-quiet));
+    color: var(--_lr-token-input-placeholder);
   }
   /* Mirrors lr-combobox's [part='start']/[part='end'] wrappers: the span is always present so JS
      can toggle hidden -- and an author display rule beats the UA's [hidden] rule at any
@@ -185,10 +183,6 @@ export const styles = css`
     align-items: center;
     color: var(--lr-color-text-quiet);
   }
-  [part="start"][hidden],
-  [part="end"][hidden] {
-    display: none;
-  }
   /* The tokens stay direct flex items of the row; a consumer may override display to box them. */
   [part="tags"] {
     display: contents;
@@ -197,11 +191,10 @@ export const styles = css`
   [part="clear-button"] {
     display: inline-flex;
     flex: 0 0 auto;
-    box-sizing: border-box;
     ${iconHitTarget}
     padding: var(--lr-space-2xs);
     border: 0;
-    border-radius: var(--lr-token-input-radius, var(--_lr-token-input-radius));
+    border-radius: var(--_lr-token-input-resolved-radius);
     background: transparent;
     color: var(--lr-color-text-quiet);
     font: inherit;
@@ -318,7 +311,7 @@ export const styles = css`
   [part~="token-label"] {
     align-content: center;
     ${iconHitTarget}
-    border-radius: var(--lr-token-input-radius, var(--_lr-token-input-radius));
+    border-radius: var(--_lr-token-input-resolved-radius);
     cursor: pointer;
     /* Hover/active below only repaint background, so that is all this needs; without it this
        token's fill snaps while lr-button/lr-icon-button ease. */
@@ -354,10 +347,11 @@ export const styles = css`
     font: inherit;
   }
   [part="token-editor"]::placeholder {
-    color: var(--lr-token-input-placeholder-color, var(--lr-color-text-quiet));
+    color: var(--_lr-token-input-placeholder);
   }
-  ${formControlSupportingTone}
-  /* :host(:disabled), not :host([disabled]) -- only the pseudo-class matches an ancestor
+`,
+  formControlSupportingTone,
+  css`  /* :host(:disabled), not :host([disabled]) -- only the pseudo-class matches an ancestor
      <fieldset disabled> cascade (see effectiveDisabled in token-input.class.ts), which the
      attribute selector misses. Mirrors lr-select/lr-combobox. */
   :host(:disabled) {
@@ -401,5 +395,6 @@ export const styles = css`
       color: GrayText;
     }
   }
-  ${formControlLabelPlacement}
-`;
+`,
+  formControlLabelPlacement,
+];

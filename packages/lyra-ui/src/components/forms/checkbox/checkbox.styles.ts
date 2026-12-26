@@ -1,8 +1,9 @@
 import { disabledControl, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { formControlSupportingTone } from '../../../internal/form-control.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host {
     /* 70% of the tier's control height on the shared size ladder (internal/sizes.styles.ts), so the
        box lines up with a same-size lr-input/lr-select/lr-button. The --lr-icon-button-size cap
@@ -11,6 +12,7 @@ export const styles = css`
       var(--lr-icon-button-size),
       calc(var(--lr-form-control-height) * 0.7)
     );
+    --_lr-checkbox-box: var(--lr-checkbox-box-size, var(--_lr-checkbox-box-size));
     display: inline-block;
     max-inline-size: 100%;
     /* Private default for the public label-indent hook: the box's floor plus the label gap, the
@@ -18,9 +20,10 @@ export const styles = css`
        never on a sibling -- custom properties inherit down, not sideways, so a sibling <p> computes
        the formula from --lr-theme-icon-button-size and --lr-theme-space-s. */
     --_lr-checkbox-label-indent: calc(
-      var(--lr-checkbox-box-size, var(--_lr-checkbox-box-size)) +
+      var(--_lr-checkbox-box) +
         var(--lr-space-s)
     );
+    --_lr-checkbox-indent: var(--lr-checkbox-label-indent, var(--_lr-checkbox-label-indent));
   }
   .checkbox-layout {
     display: inline-flex;
@@ -65,13 +68,12 @@ export const styles = css`
     align-items: center;
     justify-content: center;
     flex: 0 0 auto;
-    box-sizing: border-box;
     /* The inline icon-affordance sizing convention of lr-combobox's clear-button and lr-select's
        toggle: --lr-icon-button-size capped at the tier's own share of the control height -- a real
        touch target without ballooning to the full --lr-icon-button-size meant for standalone icon-only
        buttons. */
-    min-inline-size: var(--lr-checkbox-box-size, var(--_lr-checkbox-box-size));
-    min-block-size: var(--lr-checkbox-box-size, var(--_lr-checkbox-box-size));
+    min-inline-size: var(--_lr-checkbox-box);
+    min-block-size: var(--_lr-checkbox-box);
     /* The glyph is drawn at 1em, so the box owns the font size that scales it. Pinned to the ladder
        rather than inherited, the checkmark stays proportional to the box at every tier; at "m" it
        resolves to the same 1rem the surrounding text carries by default. */
@@ -83,7 +85,7 @@ export const styles = css`
     );
     background: var(--lr-checkbox-bg, var(--lr-color-surface));
     color: var(--lr-color-on-brand);
-    transition: var(--lr-transition-interactive), box-shadow var(--lr-transition-fast);
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive), box-shadow var(--lr-transition-fast));
   }
   :host(:not(:disabled)) .checkbox-layout:not([data-disabled]):hover [part~="box"] {
     border-color: var(--lr-checkbox-hover-border-color, var(--lr-color-brand));
@@ -129,10 +131,10 @@ export const styles = css`
      hasLabelSlot is false. */
   [part="label"] {
     margin-inline-start: calc(
-      var(--lr-checkbox-label-indent, var(--_lr-checkbox-label-indent)) -
+      var(--_lr-checkbox-indent) -
         max(
           var(--lr-icon-button-size),
-          var(--lr-checkbox-box-size, var(--_lr-checkbox-box-size))
+          var(--_lr-checkbox-box)
         )
     );
     font-size: var(--lr-checkbox-label-font-size, var(--lr-font-size-md-sm));
@@ -141,27 +143,16 @@ export const styles = css`
 
   [part~="hint"] {
     margin-block-start: var(--lr-space-xs);
-    margin-inline-start: var(
-      --lr-checkbox-label-indent,
-      var(--_lr-checkbox-label-indent)
-    );
-  }
-  [part~="hint"][hidden] {
-    display: none;
+    margin-inline-start: var(--_lr-checkbox-indent);
   }
 
   [part="error"] {
     margin-block-start: var(--lr-space-xs);
-    margin-inline-start: var(
-      --lr-checkbox-label-indent,
-      var(--_lr-checkbox-label-indent)
-    );
+    margin-inline-start: var(--_lr-checkbox-indent);
   }
-  ${formControlSupportingTone}
-  [part="error"][hidden] {
-    display: none;
-  }
-
+`,
+  formControlSupportingTone,
+  css`
   [part="form-control"],
   [part="label"],
   [part~="hint"],
@@ -226,10 +217,5 @@ export const styles = css`
       color: Canvas;
     }
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    [part~="box"] {
-      transition: none !important;
-    }
-  }
-`;
+`,
+];

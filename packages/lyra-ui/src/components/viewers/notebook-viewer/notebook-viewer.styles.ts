@@ -103,7 +103,6 @@ export const styles = css`
     direction: ltr;
     unicode-bidi: isolate;
     text-align: start;
-    box-sizing: border-box;
     ${iconHitTarget}
     max-inline-size: 100%;
     overflow: auto;

@@ -65,7 +65,6 @@ export const styles = css`
        baseline while the target extends evenly above and below. */
     align-items: center;
     justify-content: center;
-    box-sizing: border-box;
     ${iconHitTarget}
     /* The target keeps its full size but contributes only one line to the surrounding prose. */
     margin-block: min(0px, calc((1lh - var(--lr-icon-button-size)) / 2));

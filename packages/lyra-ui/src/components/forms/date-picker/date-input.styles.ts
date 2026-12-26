@@ -23,8 +23,10 @@ export const styles: CSSResultGroup = [css`
     --_lr-date-input-padding-block: var(--lr-form-control-padding-block);
     --_lr-date-input-padding-inline: var(--lr-form-control-padding-inline);
     --_lr-date-input-font-size: var(--lr-form-control-font-size);
+    --_lr-date-input-resolved-font-size: var(--lr-date-input-font-size, var(--_lr-date-input-font-size));
     --_lr-date-input-gap: var(--lr-space-xs);
     --_lr-date-input-radius: var(--lr-form-control-radius);
+    --_lr-date-input-resolved-radius: var(--lr-date-input-radius, var(--_lr-date-input-radius));
     /* Fill/border pair swapped per appearance, as in lr-input/lr-textarea/lr-otp-input/
        lr-time-input. Re-points a :host property, not a repaint from
        :host([appearance='…']) [part='input-wrapper']: at (0,3,0) that out-ranks the (0,2,0)
@@ -58,19 +60,18 @@ export const styles: CSSResultGroup = [css`
   [part="base"] {
     ${blockHost}
   }
-  ${formControlAppearance}
-  ${formControlChrome}
-  ${formControlLabelPlacement}
-
-  ${formControlRequiredMarker}
-  [part='input-wrapper'] {
+`,
+  formControlAppearance,
+  formControlChrome,
+  formControlLabelPlacement,
+  formControlRequiredMarker,
+  css`  [part='input-wrapper'] {
     display: flex;
     align-items: center;
     gap: var(--lr-date-input-gap, var(--_lr-date-input-gap));
     inline-size: 100%;
     min-inline-size: 0;
     max-inline-size: 100%;
-    box-sizing: border-box;
     min-block-size: var(
       --lr-date-input-control-height,
       var(
@@ -88,7 +89,7 @@ export const styles: CSSResultGroup = [css`
        shadowed. */
     border: var(--lr-border-width-thin) solid
       var(--lr-date-input-border-color, var(--_lr-date-input-border-color));
-    border-radius: var(--lr-date-input-radius, var(--_lr-date-input-radius));
+    border-radius: var(--_lr-date-input-resolved-radius);
     background: var(--lr-date-input-fill, var(--_lr-date-input-fill));
     color: var(--lr-date-input-color, var(--_lr-date-input-text-color));
   }
@@ -116,7 +117,7 @@ export const styles: CSSResultGroup = [css`
     background: transparent;
     color: inherit;
     font: inherit;
-    font-size: var(--lr-date-input-font-size, var(--_lr-date-input-font-size));
+    font-size: var(--_lr-date-input-resolved-font-size);
   }
   /* Keep the authored numeric order visible with Arabic-Indic digits and neutral separators. */
   [part="input"]:where([data-explicit-format]:not(:placeholder-shown)) {
@@ -168,10 +169,6 @@ export const styles: CSSResultGroup = [css`
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  [part="start"][hidden],
-  [part="end"][hidden] {
-    display: none;
-  }
   [part="clear-button"],
   [part="expand-button"] {
     flex: 0 0 auto;
@@ -183,8 +180,9 @@ export const styles: CSSResultGroup = [css`
     padding: var(--lr-space-xs);
     /* Inline actions fit inside the selected control's border box. Keep a physical 24px floor
        even when the smallest tier, or an exact-height override, is shorter than that target. */
-    min-inline-size: max(var(--lr-size-24px), min(var(--lr-icon-button-size), calc(var(--lr-form-control-height) - 2 * var(--lr-border-width-thin))));
-    min-block-size: max(var(--lr-size-24px), min(var(--lr-icon-button-size), calc(var(--lr-form-control-height) - 2 * var(--lr-border-width-thin))));
+    --_lr-date-input-action-size: max(var(--lr-size-24px), min(var(--lr-icon-button-size), calc(var(--lr-form-control-height) - 2 * var(--lr-border-width-thin))));
+    min-inline-size: var(--_lr-date-input-action-size);
+    min-block-size: var(--_lr-date-input-action-size);
     font-size: var(--lr-font-size-m);
     ${iconCentring}
     ${interactiveTransition}
@@ -200,7 +198,7 @@ export const styles: CSSResultGroup = [css`
     background: var(--lr-date-input-action-hover-bg, transparent);
     border-radius: var(
       --lr-date-input-action-hover-radius,
-      var(--lr-date-input-radius, var(--_lr-date-input-radius))
+      var(--_lr-date-input-resolved-radius)
     );
   }
   /* Hover already spent the colour step (quiet -> full text), so the press is a background pad
@@ -218,7 +216,7 @@ export const styles: CSSResultGroup = [css`
     );
     border-radius: var(
       --lr-date-input-action-active-radius,
-      var(--lr-date-input-radius, var(--_lr-date-input-radius))
+      var(--_lr-date-input-resolved-radius)
     );
   }
   [part="clear-button"]:focus-visible,
@@ -252,9 +250,6 @@ export const styles: CSSResultGroup = [css`
   :host([readonly]:not(:disabled)) [part="clear-button"],
   :host([readonly]:not(:disabled)) [part="expand-button"] {
     cursor: default;
-  }
-  [part="popup"][hidden] {
-    display: none;
   }
   [part="popup"] {
     position: fixed;
@@ -310,5 +305,5 @@ export const styles: CSSResultGroup = [css`
   }
 
   ${formControlInvalidBorder(css`[part="input-wrapper"]`)}
-  ${formControlTouchFontFloor(css`[part="input"]`, css`var(--lr-date-input-font-size, var(--_lr-date-input-font-size))`)}
+  ${formControlTouchFontFloor(css`[part="input"]`, css`var(--_lr-date-input-resolved-font-size)`)}
 `, glassScrollLayerStyles, glassIndependentRootStyles, ...glassSurfaceSheet];

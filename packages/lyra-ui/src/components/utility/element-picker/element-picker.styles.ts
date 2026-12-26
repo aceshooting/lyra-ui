@@ -19,27 +19,24 @@ export const styles = css`
     block-size: auto;
   }
 
-  .layer[hidden] {
-    display: none;
-  }
 
   [part='outline'] {
     position: fixed;
-    box-sizing: border-box;
     pointer-events: none;
     border: var(--lr-border-width-medium) solid var(--lr-element-picker-outline-color, var(--lr-color-brand));
     border-radius: var(--lr-radius-xs);
     background: var(--lr-element-picker-fill, color-mix(in srgb, var(--lr-color-brand) 12%, transparent));
-    transition:
+    transition: var(
+      --_lr-motion-animation,
       inset-block-start var(--lr-transition-fast),
       inset-inline-start var(--lr-transition-fast),
       inline-size var(--lr-transition-fast),
-      block-size var(--lr-transition-fast);
+      block-size var(--lr-transition-fast)
+    );
   }
 
   [part='tooltip'] {
     position: fixed;
-    box-sizing: border-box;
     pointer-events: none;
     margin-block-start: var(--lr-space-2xs);
     max-inline-size: min(var(--lr-size-20rem), calc(100vw - 2 * var(--lr-space-s)));
@@ -60,12 +57,6 @@ export const styles = css`
   [part='tooltip'][data-placement='above'] {
     margin-block-start: 0;
     translate: 0 calc(-100% - var(--lr-space-2xs));
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    [part='outline'] {
-      transition: none;
-    }
   }
 
   @media (forced-colors: active) {

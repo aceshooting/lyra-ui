@@ -1,15 +1,17 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { dropzoneSizeLadder, dropzoneVerdictForcedColors } from '../../../internal/dropzone.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host {
     display: block;
     position: relative;
     min-inline-size: 0;
   }
-  ${dropzoneSizeLadder}
-  [part="base"] {
+`,
+  dropzoneSizeLadder,
+  css`  [part="base"] {
     display: contents;
   }
   [part="overlay"] {
@@ -21,7 +23,6 @@ export const styles = css`
     align-items: center;
     justify-content: center;
     gap: var(--lr-drop-zone-overlay-gap, var(--lr-space-xs));
-    box-sizing: border-box;
     padding: var(--lr-drop-zone-overlay-padding, var(--_lr-dropzone-padding));
     border: var(--lr-border-width-medium) dashed
       var(--lr-drop-zone-overlay-border-color, var(--lr-color-brand));
@@ -33,9 +34,6 @@ export const styles = css`
     overflow: hidden;
     pointer-events: none;
     ${interactiveTransition}
-  }
-  [part="overlay"][hidden] {
-    display: none;
   }
   /* Attached to a for/target element: the zone adds no box of its own, and the overlay is a fixed
      box laid over the visible part of the target's border box from script (drop-zone.class.ts
@@ -80,4 +78,5 @@ export const styles = css`
     margin: 0;
     padding-inline-start: var(--lr-space-m);
   }
-`;
+`,
+];

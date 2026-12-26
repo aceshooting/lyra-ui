@@ -61,7 +61,6 @@ export const styles = css`
   }
   [part='base'] {
     display: inline-flex;
-    box-sizing: border-box;
     align-items: center;
     justify-content: center;
     inline-size: var(--size, var(--lr-avatar-size, var(--_lr-avatar-size)));
@@ -101,9 +100,6 @@ export const styles = css`
   }
   /* The native [hidden] UA rule alone would lose to [part='icon']'s own 'display: inline-flex'
      above at equal specificity -- same fix as lr-chip's and lr-stat's [part='icon'][hidden]. */
-  [part='icon'][hidden] {
-    display: none;
-  }
   [part='image'] {
     inline-size: 100%;
     block-size: 100%;

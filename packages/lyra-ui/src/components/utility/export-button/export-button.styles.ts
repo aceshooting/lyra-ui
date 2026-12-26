@@ -136,7 +136,6 @@ export const styles: CSSResultGroup = [css`
     display: contents;
   }
   :host([icon-only]) [part~='trigger'] {
-    box-sizing: border-box;
     inline-size: var(--_lr-export-button-icon-size);
     block-size: var(--_lr-export-button-icon-size);
     padding: 0;
@@ -152,9 +151,6 @@ export const styles: CSSResultGroup = [css`
      entirely, so a stale placed box can no longer inflate whatever ancestor establishes this
      menu's CSS containing block. Matches lr-select's/lr-combobox's own [part='listbox']
      handling. */
-  [part='menu'][hidden] {
-    display: none;
-  }
   [part='menu'] {
     /* Closed state: invisible and slightly raised. visibility, not display:none, so opacity and
        transform can transition; hit-testing and a11y exposure stay off. visibility is
@@ -167,7 +163,6 @@ export const styles: CSSResultGroup = [css`
     ${anchoredPopupReveal}
     position: fixed;
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-dropdown));
-    box-sizing: border-box;
     inline-size: max-content;
     min-inline-size: min(
       var(--lr-popover-viewport-clamp),
@@ -188,7 +183,7 @@ export const styles: CSSResultGroup = [css`
     ${overlaySurface}
     /* Anchored overlay: a positioner-placed menu floating over page content, not a modal layer. */
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
-    transition-property: opacity, transform;
+    transition: var(--_lr-motion-animation, opacity var(--lr-transition-fast), transform var(--lr-transition-fast));
   }
   /* 'visibility' alone, unconditional on 'open' -- updated() focuses the first menu item
      synchronously right after 'open' flips, which needs 'visibility: visible' already true in
@@ -204,18 +199,12 @@ export const styles: CSSResultGroup = [css`
     ${anchoredPopupOpen}
     transform: none;
   }
-  @media (prefers-reduced-motion: reduce) {
-    [part='menu'] {
-      transition: none;
-    }
-  }
   [part='menu-item'] {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: var(--lr-size-1px);
-    box-sizing: border-box;
     inline-size: 100%;
     ${iconHitTarget}
     text-align: center;

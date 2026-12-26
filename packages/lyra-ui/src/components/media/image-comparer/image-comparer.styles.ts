@@ -14,10 +14,12 @@ export const styles = css`
       --divider-width,
       var(--lr-size-1px)
     );
+    --_lr-image-comparer-divider-w: var(--lr-image-comparer-divider-width, var(--_lr-image-comparer-divider-width));
     --_lr-image-comparer-handle-size: var(
       --handle-size,
       var(--lr-icon-button-size)
     );
+    --_lr-image-comparer-handle-s: var(--lr-image-comparer-handle-size, var(--_lr-image-comparer-handle-size));
   }
   [part~="base"] {
     position: relative;
@@ -75,10 +77,7 @@ export const styles = css`
     z-index: var(--lr-layer-popover);
     inset-block: 0;
     inset-inline-start: var(--lr-comparer-position, 50%);
-    inline-size: var(
-      --lr-image-comparer-divider-width,
-      var(--_lr-image-comparer-divider-width)
-    );
+    inline-size: var(--_lr-image-comparer-divider-w);
     background: var(--lr-image-comparer-divider-color, var(--lr-color-surface));
     /* Card step, not the overlay step: the shadow only keeps a hairline legible against arbitrary
        imagery on both sides -- a wider blur reads as a smudge along the seam. */
@@ -91,10 +90,7 @@ export const styles = css`
     inset-inline: 0;
     inset-block-start: var(--lr-comparer-position, 50%);
     inline-size: auto;
-    block-size: var(
-      --lr-image-comparer-divider-width,
-      var(--_lr-image-comparer-divider-width)
-    );
+    block-size: var(--_lr-image-comparer-divider-w);
   }
   [part="handle"] {
     position: absolute;
@@ -134,14 +130,8 @@ export const styles = css`
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    inline-size: var(
-      --lr-image-comparer-handle-size,
-      var(--_lr-image-comparer-handle-size)
-    );
-    block-size: var(
-      --lr-image-comparer-handle-size,
-      var(--_lr-image-comparer-handle-size)
-    );
+    inline-size: var(--_lr-image-comparer-handle-s);
+    block-size: var(--_lr-image-comparer-handle-s);
     border: var(--lr-border-width-thin) solid var(--lr-image-comparer-handle-border-color, var(--lr-color-border));
     border-radius: var(--lr-radius-pill);
     background: var(--lr-image-comparer-handle-bg, var(--lr-color-surface));

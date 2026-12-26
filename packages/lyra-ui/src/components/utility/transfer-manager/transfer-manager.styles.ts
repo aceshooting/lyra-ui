@@ -18,7 +18,6 @@ export const styles = css`
     z-index: var(--lr-transfer-manager-z-index, var(--lr-layer-popover));
   }
   [part='base'] {
-    box-sizing: border-box;
     min-inline-size: 0;
     max-block-size: inherit;
     overflow-wrap: anywhere;
@@ -141,15 +140,12 @@ export const styles = css`
     flex: 0 0 auto;
   }
   [part='action'], [part='disclosure'] {
-    box-sizing: border-box;
     max-inline-size: 100%;
     overflow-wrap: anywhere;
     text-align: start;
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   @container ${mediumContainerQuery} {
     [part='item'] { grid-template-columns: minmax(0, 1fr); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [part='action'], [part='disclosure'] { transition: none; }
   }
 `;

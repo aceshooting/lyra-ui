@@ -13,7 +13,6 @@ export const styles = css`
     gap: var(--lr-space-xs);
     min-inline-size: 0;
     block-size: 100%;
-    box-sizing: border-box;
     padding: var(--lr-space-s);
     border: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
     border-radius: var(--lr-radius-container);
@@ -40,7 +39,6 @@ export const styles = css`
   }
   [part='title'] {
     align-self: flex-start;
-    box-sizing: border-box;
     ${iconHitTarget}
     max-inline-size: 100%;
     overflow-wrap: anywhere;
@@ -82,12 +80,8 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
     line-height: var(--lr-line-height-1-4);
   }
-  [part='excerpt'][hidden] {
-    display: none;
-  }
   [part='toggle'] {
     align-self: flex-start;
-    box-sizing: border-box;
     ${iconHitTarget}
     max-inline-size: 100%;
     overflow-wrap: anywhere;
@@ -118,9 +112,6 @@ export const styles = css`
     color: var(--lr-color-text);
     font-size: var(--lr-font-size-sm);
     line-height: var(--lr-line-height-1-4);
-  }
-  [part='full'][hidden] {
-    display: none;
   }
   /* Every branch adds one qualifier over the resting rule it overrides, so the not-allowed cursor
      wins on specificity rather than on source order; the hover/pressed rules above instead carry

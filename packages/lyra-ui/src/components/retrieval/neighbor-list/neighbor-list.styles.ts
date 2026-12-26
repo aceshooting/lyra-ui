@@ -52,7 +52,6 @@ export const styles = css`
     display: flex;
     align-items: baseline;
     gap: var(--lr-space-xs);
-    box-sizing: border-box;
     ${iconHitTarget}
     padding: var(--lr-size-2px) 0;
     border: none;

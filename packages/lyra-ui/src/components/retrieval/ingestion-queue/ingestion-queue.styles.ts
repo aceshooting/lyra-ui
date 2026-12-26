@@ -7,16 +7,16 @@ export const styles = css`
   :host {
     ${blockHost}
     --_lr-ingestion-queue-max-height: none;
+    --_lr-ingestion-queue-action-hover: var(--lr-ingestion-queue-action-hover-color, var(--lr-color-brand));
+    --_lr-ingestion-queue-cancel-hover: var(--lr-ingestion-queue-cancel-hover-color, var(--lr-color-danger));
   }
   [part="base"] {
     display: block;
-    box-sizing: border-box;
     min-inline-size: 0;
   }
   [part="list"] {
     display: flex;
     flex-direction: column;
-    box-sizing: border-box;
     max-block-size: var(
       --lr-ingestion-queue-max-height,
       var(--_lr-ingestion-queue-max-height)
@@ -48,7 +48,6 @@ export const styles = css`
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-xs);
-    box-sizing: border-box;
     padding: var(--lr-space-s) var(--lr-space-m);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
   }
@@ -121,7 +120,6 @@ export const styles = css`
     display: inline-flex;
     align-items: center;
     gap: var(--lr-size-0-35em);
-    box-sizing: border-box;
     ${iconHitTarget}
     padding: var(--lr-size-0-25rem) var(--lr-space-s);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
@@ -140,8 +138,8 @@ export const styles = css`
   lr-virtual-list::part(retry-button):hover:not(:disabled),
   [part='item-action-button']:hover:where(:not(:disabled)),
   lr-virtual-list::part(item-action-button):hover:not(:disabled) {
-    border-color: var(--lr-ingestion-queue-action-hover-color, var(--lr-color-brand));
-    color: var(--lr-ingestion-queue-action-hover-color, var(--lr-color-brand));
+    border-color: var(--_lr-ingestion-queue-action-hover);
+    color: var(--_lr-ingestion-queue-action-hover);
   }
   /* Pressed keeps the hover's retinted border and label and adds the fill the hover has none of --
      the button's own --lr-color-surface base mixed toward --lr-color-mix-partner. */
@@ -150,19 +148,19 @@ export const styles = css`
   lr-virtual-list::part(retry-button):active:not(:disabled),
   [part='item-action-button']:active:where(:not(:disabled)),
   lr-virtual-list::part(item-action-button):active:not(:disabled) {
-    border-color: var(--lr-ingestion-queue-action-hover-color, var(--lr-color-brand));
-    color: var(--lr-ingestion-queue-action-hover-color, var(--lr-color-brand));
+    border-color: var(--_lr-ingestion-queue-action-hover);
+    color: var(--_lr-ingestion-queue-action-hover);
     background: var(--lr-ingestion-queue-action-active-bg, ${activeFill('var(--lr-color-surface)')});
   }
   [part="cancel-button"]:hover:where(:not(:disabled)),
   lr-virtual-list::part(cancel-button):hover:not(:disabled) {
-    border-color: var(--lr-ingestion-queue-cancel-hover-color, var(--lr-color-danger));
-    color: var(--lr-ingestion-queue-cancel-hover-color, var(--lr-color-danger));
+    border-color: var(--_lr-ingestion-queue-cancel-hover);
+    color: var(--_lr-ingestion-queue-cancel-hover);
   }
   [part="cancel-button"]:active:where(:not(:disabled)),
   lr-virtual-list::part(cancel-button):active:not(:disabled) {
-    border-color: var(--lr-ingestion-queue-cancel-hover-color, var(--lr-color-danger));
-    color: var(--lr-ingestion-queue-cancel-hover-color, var(--lr-color-danger));
+    border-color: var(--_lr-ingestion-queue-cancel-hover);
+    color: var(--_lr-ingestion-queue-cancel-hover);
     background: var(--lr-ingestion-queue-cancel-active-bg, ${activeFill('var(--lr-color-surface)')});
   }
   [part="source-retry"]:focus-visible,

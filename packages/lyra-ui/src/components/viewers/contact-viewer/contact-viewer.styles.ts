@@ -1,8 +1,9 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { focusRingShorthandInset } from '../../../internal/interactive-control.styles.js';
 import { viewerEmptyNoteStyles, viewerErrorStyles } from '../viewer-frame.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host {
     display: block;
   }
@@ -10,7 +11,6 @@ export const styles = css`
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-m);
-    box-sizing: border-box;
     overflow: auto;
     max-block-size: var(--lr-contact-viewer-max-height, none);
     padding: var(--lr-space-m);
@@ -62,11 +62,13 @@ export const styles = css`
     flex-wrap: wrap;
     gap: var(--lr-space-2xs);
   }
-  ${viewerEmptyNoteStyles}
-  ${viewerErrorStyles}
-  /* The body's own padding insets these notes, so they add none of their own. */
+`,
+  viewerEmptyNoteStyles,
+  viewerErrorStyles,
+  css`  /* The body's own padding insets these notes, so they add none of their own. */
   .empty-note,
   [part="error"] {
     padding: 0;
   }
-`;
+`,
+];

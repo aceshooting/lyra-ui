@@ -32,7 +32,6 @@ export const styles = css`
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    box-sizing: border-box;
     /* Key names are LTR notation: isolate so Latin glyphs and punctuation keep their order under dir=rtl. */
     direction: ltr;
     unicode-bidi: isolate;

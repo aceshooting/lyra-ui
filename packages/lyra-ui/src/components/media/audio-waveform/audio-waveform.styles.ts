@@ -17,9 +17,7 @@ export const styles = css`
     display: block;
     min-inline-size: 0;
     max-inline-size: 100%;
-  }
-  :host([hidden]) {
-    display: none;
+    --_lr-aw-handle: var(--lr-audio-waveform-handle-color, var(--lr-color-brand));
   }
   [part='base'] {
     display: flex;
@@ -116,7 +114,7 @@ export const styles = css`
      handle's own background, so hover and press repaint the handle itself. */
   [part='trim-start'],
   [part='trim-end'] {
-    --_lr-audio-waveform-grip: var(--lr-audio-waveform-handle-color, var(--lr-color-brand));
+    --_lr-audio-waveform-grip: var(--_lr-aw-handle);
     --_lr-audio-waveform-handle-time: calc(var(--_lr-audio-waveform-handle-ratio) * 100cqi);
     position: absolute;
     inset-block: 0;
@@ -160,17 +158,17 @@ export const styles = css`
   [part='trim-end']:hover:where(:not([aria-disabled='true'])) {
     --_lr-audio-waveform-grip: var(
       --lr-audio-waveform-handle-hover-color,
-      ${hoverFill('var(--lr-audio-waveform-handle-color, var(--lr-color-brand))')}
+      ${hoverFill('var(--_lr-aw-handle)')}
     );
-    background-color: ${hoverTint('var(--lr-audio-waveform-handle-color, var(--lr-color-brand))')};
+    background-color: ${hoverTint('var(--_lr-aw-handle)')};
   }
   [part='trim-start']:active:where(:not([aria-disabled='true'])),
   [part='trim-end']:active:where(:not([aria-disabled='true'])) {
     --_lr-audio-waveform-grip: var(
       --lr-audio-waveform-handle-active-color,
-      ${activeFill('var(--lr-audio-waveform-handle-color, var(--lr-color-brand))')}
+      ${activeFill('var(--_lr-aw-handle)')}
     );
-    background-color: ${activeTint('var(--lr-audio-waveform-handle-color, var(--lr-color-brand))')};
+    background-color: ${activeTint('var(--_lr-aw-handle)')};
   }
   [part='trim-start']:focus-visible,
   [part='trim-end']:focus-visible {

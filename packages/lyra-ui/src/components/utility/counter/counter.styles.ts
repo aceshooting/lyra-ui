@@ -69,7 +69,4 @@ export const styles = css`
     display: contents;
   }
 
-  [part='finished'][hidden] {
-    display: none;
-  }
 `;

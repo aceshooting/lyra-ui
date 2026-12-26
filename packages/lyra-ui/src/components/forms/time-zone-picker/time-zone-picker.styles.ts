@@ -24,7 +24,6 @@ export const timeZonePickerStyles = css`
 
   [part='compact-trigger'] {
     display: inline-flex;
-    box-sizing: border-box;
     ${iconHitTarget}
     ${iconCentring}
     padding: var(--lr-space-2xs);

@@ -27,7 +27,6 @@ export const styles = css`
     flex-direction: column;
     gap: var(--lr-space-2xs);
     min-inline-size: 0;
-    box-sizing: border-box;
     max-block-size: calc(var(--lr-openapi-viewer-navigation-max-block-size, 100dvh) - var(--lr-openapi-viewer-scroll-offset, 0px));
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -88,7 +87,7 @@ export const styles = css`
   [part='schema-more'], [part='response-save'] { justify-self: start; }
   textarea { resize: vertical; }
   input[type='file'] { padding-block: var(--lr-space-2xs); }
-  input, textarea, select, button { font: inherit; color: inherit; background: var(--lr-color-surface); border: var(--lr-border-width-thin) solid var(--lr-color-border); border-radius: var(--lr-radius); min-block-size: var(--lr-icon-button-size); max-inline-size: 100%; box-sizing: border-box; padding-inline: var(--lr-space-s); ${interactiveTransition} }
+  input, textarea, select, button { font: inherit; color: inherit; background: var(--lr-color-surface); border: var(--lr-border-width-thin) solid var(--lr-color-border); border-radius: var(--lr-radius); min-block-size: var(--lr-icon-button-size); max-inline-size: 100%; padding-inline: var(--lr-space-s); ${interactiveTransition} }
   button { text-align: start; min-inline-size: var(--lr-icon-button-size); cursor: pointer; }
   button:hover:not(:disabled), input:hover, textarea:hover, select:hover { border-color: var(--lr-color-brand); }
   button:active:not(:disabled) { background: ${activeFill('var(--lr-color-surface)')}; }

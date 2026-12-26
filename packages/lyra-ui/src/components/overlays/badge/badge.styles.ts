@@ -45,10 +45,12 @@ export const styles = css`
     /* --- Attention: the opt-in attention-seeking animation. ----------------------------------
        Duration and easing are separate custom properties, not one compound transition token, so the
        'animation' shorthand below expands to exactly one timing function. */
-    --_lr-badge-attention-duration: var(--lr-duration-ambient, 1.8s);
-    --_lr-badge-attention-easing: var(--lr-easing-emphasized, ease-in-out);
+    --_lr-badge-attention-duration: var(--lr-badge-attention-duration, var(--lr-duration-ambient));
+    --_lr-badge-attention-easing: var(--lr-badge-attention-easing, var(--lr-easing-emphasized));
+    --_lr-badge-pulse-anim: var(--_lr-motion-animation, lr-badge-pulse var(--_lr-badge-attention-duration) var(--_lr-badge-attention-easing) infinite);
     --_lr-badge-pulse-spread: var(--lr-size-0-25rem);
     --_lr-badge-bounce-distance: var(--lr-size-0-1875rem);
+    --_lr-badge-dot-size: var(--lr-badge-dot-size, var(--lr-size-0-5rem));
     /* The status dot uses quiet text for neutral so a passive status indicator reads softly rather
        than as full-contrast body ink; non-neutral variants re-point --_lr-badge-dot-ink to their
        loud fill below, and appearance="accent" re-points --_lr-badge-dot-color to on-solid. */
@@ -66,7 +68,6 @@ export const styles = css`
     gap: var(--lr-badge-gap, var(--_lr-badge-gap));
     max-inline-size: 100%;
     min-block-size: var(--lr-badge-min-height, var(--_lr-badge-min-height));
-    box-sizing: border-box;
     padding-block: var(--lr-badge-padding-block, 0);
     padding-inline: var(--lr-badge-padding-inline, var(--_lr-badge-padding-inline));
     border: var(--lr-badge-border-width, var(--lr-border-width-thin)) solid var(--lr-badge-border, var(--lr-badge-stroke, var(--_lr-badge-stroke)));
@@ -100,12 +101,6 @@ export const styles = css`
     overflow: hidden;
     align-items: center;
   }
-  /* Defeats the display:inline-flex above -- the UA [hidden] rule alone loses to it at equal
-     specificity. Same fix as <lr-chip>'s [part='icon'][hidden] override. */
-  [part='start'][hidden],
-  [part='end'][hidden] {
-    display: none;
-  }
   [part='start'] ::slotted(*),
   [part='end'] ::slotted(*) {
     ${blockHost}
@@ -134,14 +129,11 @@ export const styles = css`
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  [part='content'][hidden] {
-    display: none;
-  }
 
   [part='dot'] {
     flex: none;
-    inline-size: var(--lr-badge-dot-size, var(--lr-size-0-5rem));
-    block-size: var(--lr-badge-dot-size, var(--lr-size-0-5rem));
+    inline-size: var(--_lr-badge-dot-size);
+    block-size: var(--_lr-badge-dot-size);
     border-radius: var(--lr-radius-pill);
     /* currentColor is the dot colour, so the shared pulse ring below takes the dot's colour. */
     color: var(--lr-badge-dot-color, var(--_lr-badge-dot-color));
@@ -229,8 +221,7 @@ export const styles = css`
   }
   :host([pulse]:not([attention])) [part~='base'],
   :host([attention='pulse']) [part~='base'] {
-    animation: var(--_lr-motion-animation, lr-badge-pulse var(--lr-badge-attention-duration, var(--_lr-badge-attention-duration)) var(--lr-badge-attention-easing, var(--_lr-badge-attention-easing))
-      infinite);
+    animation: var(--_lr-badge-pulse-anim);
   }
   /* A dot badge pulses the dot itself rather than the whole surface. */
   :host([dot][pulse]:not([attention])) [part~='base'],
@@ -239,12 +230,10 @@ export const styles = css`
   }
   :host([dot][pulse]:not([attention])) [part='dot'],
   :host([dot][attention='pulse']) [part='dot'] {
-    animation: var(--_lr-motion-animation, lr-badge-pulse var(--lr-badge-attention-duration, var(--_lr-badge-attention-duration)) var(--lr-badge-attention-easing, var(--_lr-badge-attention-easing))
-      infinite);
+    animation: var(--_lr-badge-pulse-anim);
   }
   :host([attention='bounce']) [part~='base'] {
-    animation: var(--_lr-motion-animation, lr-badge-bounce var(--lr-badge-attention-duration, var(--_lr-badge-attention-duration)) var(--lr-badge-attention-easing, var(--_lr-badge-attention-easing))
-      infinite);
+    animation: var(--_lr-motion-animation, lr-badge-bounce var(--_lr-badge-attention-duration) var(--_lr-badge-attention-easing) infinite);
   }
 
   @keyframes lr-badge-pulse {

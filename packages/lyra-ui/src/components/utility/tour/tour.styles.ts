@@ -39,7 +39,6 @@ export const styles: CSSResultGroup = [css`
   }
   [part="spotlight"] {
     position: fixed;
-    box-sizing: border-box;
     pointer-events: none;
     border: var(
         --lr-tour-spotlight-ring-width,
@@ -52,12 +51,8 @@ export const styles: CSSResultGroup = [css`
       var(--_lr-tour-spotlight-radius)
     );
   }
-  [part="spotlight"][hidden] {
-    display: none;
-  }
   [part="popover"] {
     position: fixed;
-    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
@@ -79,7 +74,6 @@ export const styles: CSSResultGroup = [css`
     overflow: clip;
   }
   .popover-content {
-    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-m);

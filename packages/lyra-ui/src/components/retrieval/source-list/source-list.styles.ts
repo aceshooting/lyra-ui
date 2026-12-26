@@ -35,7 +35,6 @@ export const styles = css`
   [part='header'] {
     ${disclosureHeader}
 
-    box-sizing: border-box;
     ${iconHitTarget}
 
     font-weight: var(--lr-font-weight-semibold);
@@ -72,9 +71,6 @@ export const styles = css`
     border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border);
     min-inline-size: 0;
     overflow-wrap: anywhere;
-  }
-  [part='list'][hidden] {
-    display: none;
   }
   ${forcedColorsInteractiveOutline("[part='header']")}
 `;

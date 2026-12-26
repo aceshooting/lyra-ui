@@ -1,4 +1,4 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import {
   formControlFocusHalo,
@@ -14,7 +14,8 @@ import { formControlAppearance } from '../../../internal/form-control/appearance
 import { activeFill, disabledControl, focusRingInset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host {
     ${blockHost}
     --_lr-phone-input-padding-block-default: var(--lr-form-control-padding-block);
@@ -23,6 +24,8 @@ export const styles = css`
     --_lr-phone-input-glyph-size-default: var(--lr-font-size-md-sm);
     --_lr-phone-input-gap-default: var(--lr-space-xs);
     --_lr-phone-input-radius-default: var(--lr-form-control-radius);
+    --_lr-pi-font: var(--lr-phone-input-font-size, var(--_lr-phone-input-font-size-default));
+    --_lr-pi-radius: var(--lr-phone-input-radius, var(--_lr-phone-input-radius-default));
     /* The floor's six values come from the ONE shared form-control ladder
        (internal/sizes.styles.ts), not a private copy, so retuning
        --lr-theme-form-control-height-* moves this control and every sibling field together. The
@@ -40,8 +43,9 @@ export const styles = css`
     --_lr-phone-input-fill-default: var(--_lr-form-control-fill);
     --_lr-phone-input-border-color-default: var(--_lr-form-control-border-color);
   }
-  ${formControlAppearance}
-  :host([pill]) {
+`,
+  formControlAppearance,
+  css`  :host([pill]) {
     --_lr-phone-input-radius-default: var(--lr-radius-pill);
   }
   /* What remains per tier is this component's own glyph geometry: padding follows the shared
@@ -84,30 +88,23 @@ export const styles = css`
     display: block;
     margin-block-end: var(--lr-form-control-label-gap, var(--lr-space-xs));
   }
-
-  [part='form-control-label'][hidden],
-  [part='country-prefix'][hidden],
-  [part='end'][hidden] {
-    display: none;
-  }
-
-  ${formControlRequiredMarker}
-  ${formControlLabelDisplay}
-
+`,
+  formControlRequiredMarker,
+  formControlLabelDisplay,
+  css`
   [part='input-wrapper'] {
     display: flex;
     align-items: center;
-    box-sizing: border-box;
     min-inline-size: 0;
     inline-size: 100%;
     min-block-size: var(--lr-phone-input-control-height, var(--lr-phone-input-control-min-height, var(--_lr-phone-input-control-min-height-default)));
     block-size: var(--lr-phone-input-control-height, auto);
-    font-size: var(--lr-phone-input-font-size, var(--_lr-phone-input-font-size-default));
+    font-size: var(--_lr-pi-font);
     /* Resting edge and fill as inline var() fallbacks, never :host declarations, so an ancestor or
        :root value still wins -- the same quartet lr-input/lr-textarea already publish. */
     border: var(--lr-border-width-thin) solid
       var(--lr-phone-input-border-color, var(--_lr-phone-input-border-color-default));
-    border-radius: var(--lr-phone-input-radius, var(--_lr-phone-input-radius-default));
+    border-radius: var(--_lr-pi-radius);
     background: var(--lr-phone-input-fill, var(--_lr-phone-input-fill-default));
     color: var(--lr-color-text);
   }
@@ -180,8 +177,8 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-phone-input-gap, var(--_lr-phone-input-gap-default));
     padding-inline: var(--lr-space-s);
-    border-start-start-radius: var(--lr-phone-input-radius, var(--_lr-phone-input-radius-default));
-    border-end-start-radius: var(--lr-phone-input-radius, var(--_lr-phone-input-radius-default));
+    border-start-start-radius: var(--_lr-pi-radius);
+    border-end-start-radius: var(--_lr-pi-radius);
     ${interactiveTransition}
   }
 
@@ -208,7 +205,7 @@ export const styles = css`
   }
 
   [part='country-code'] {
-    font-size: var(--lr-phone-input-font-size, var(--_lr-phone-input-font-size-default));
+    font-size: var(--_lr-pi-font);
     font-weight: var(--lr-font-weight-semibold);
   }
 
@@ -250,7 +247,7 @@ export const styles = css`
     padding-inline-start: var(--lr-space-s);
     color: var(--lr-color-text-quiet);
     direction: ltr;
-    font-size: var(--lr-phone-input-font-size, var(--_lr-phone-input-font-size-default));
+    font-size: var(--_lr-pi-font);
     unicode-bidi: isolate;
   }
 
@@ -277,9 +274,9 @@ export const styles = css`
     align-items: center;
     padding-inline-end: var(--lr-space-s);
   }
-
-  ${formControlSupportingText}
-
+`,
+  formControlSupportingText,
+  css`
   @media (forced-colors: active) {
     /* Forced colors flattens the background tint to Canvas, so the invisible select's hover/press
        target needs a geometry cue and system color to stay distinguishable. */
@@ -306,5 +303,6 @@ export const styles = css`
   }
   ${formControlInvalidBorder(css`[part='input-wrapper']`, css`--lr-phone-input-invalid-border-color`)}
   ${formControlTouchFontFloor(css`[part='input']`)}
-  ${formControlLabelPlacement}
-`;
+`,
+  formControlLabelPlacement,
+];

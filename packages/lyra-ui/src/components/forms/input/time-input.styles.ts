@@ -25,6 +25,9 @@ export const styles: CSSResultGroup = [css`
     --_lr-time-input-fill-default: var(--_lr-form-control-fill);
     --_lr-time-input-color-default: var(--lr-color-text);
     --_lr-time-input-control-min-height-default: var(--lr-form-control-height);
+    --_lr-time-input-action-inline-size: var(--lr-time-input-action-inline-size, var(--lr-icon-button-size));
+    --_lr-time-input-action-color: var(--lr-time-input-action-color, var(--lr-color-text-quiet));
+    --_lr-time-input-column-item-height: var(--column-item-height, calc(var(--lr-size-1em) * 2.25));
     /* --lr-time-input-control-height is deliberately NOT declared here: it is read only through
        the two var() fallbacks on [part~='time-input'] below, and declaring any value (even 'auto')
        would make those arms unreachable, turning --lr-time-input-control-min-height into dead
@@ -41,16 +44,13 @@ export const styles: CSSResultGroup = [css`
     margin-block-end: var(--lr-form-control-label-gap, var(--lr-space-xs));
     overflow-wrap: anywhere;
   }
-  [part~='form-control-label'][hidden] {
-    display: none;
-  }
-  ${formControlRequiredMarker}
-  ${formControlLabelDisplay}
-
+`,
+  formControlRequiredMarker,
+  formControlLabelDisplay,
+  css`
   [part~='time-input'] {
     display: flex;
     align-items: center;
-    box-sizing: border-box;
     inline-size: 100%;
     min-block-size: var(
       --lr-time-input-control-height,
@@ -73,8 +73,9 @@ export const styles: CSSResultGroup = [css`
     font: inherit;
     font-size: var(--lr-form-control-font-size);
   }
-  ${formControlAppearance}
-  :host([pill]) [part~='time-input'] {
+`,
+  formControlAppearance,
+  css`  :host([pill]) [part~='time-input'] {
     border-radius: var(--lr-time-input-radius, var(--lr-radius-pill));
   }
   :host([open]) [part~='time-input'],
@@ -116,10 +117,6 @@ export const styles: CSSResultGroup = [css`
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  [part='start'][hidden],
-  [part='end'][hidden] {
-    display: none;
   }
 
   [part='input'] {
@@ -167,7 +164,7 @@ export const styles: CSSResultGroup = [css`
     background: var(--lr-time-input-segment-focus-bg, var(--lr-time-input-segment-hover-bg, var(--lr-color-brand-quiet)));
   }
   [part='segment'][data-empty] {
-    color: var(--lr-time-input-placeholder-color, var(--lr-time-input-action-color, var(--lr-color-text-quiet)));
+    color: var(--lr-time-input-placeholder-color, var(--_lr-time-input-action-color));
   }
   :host(:disabled) [part='segment'] {
     cursor: not-allowed;
@@ -181,14 +178,13 @@ export const styles: CSSResultGroup = [css`
   [part='expand-button'] {
     flex: 0 0 auto;
     display: inline-flex;
-    box-sizing: border-box;
-    min-inline-size: var(--lr-time-input-action-inline-size, var(--lr-icon-button-size));
+    min-inline-size: var(--_lr-time-input-action-inline-size);
     min-block-size: var(--lr-icon-button-size);
     padding: var(--lr-space-2xs);
     border: none;
     border-radius: var(--lr-form-control-radius);
     background: transparent;
-    color: var(--lr-time-input-action-color, var(--lr-color-text-quiet));
+    color: var(--_lr-time-input-action-color);
     cursor: pointer;
     font: inherit;
     ${interactiveTransition}
@@ -197,7 +193,7 @@ export const styles: CSSResultGroup = [css`
   [part='expand-button'] {
     min-inline-size: var(
       --lr-time-input-expand-button-size,
-      var(--lr-time-input-action-inline-size, var(--lr-icon-button-size))
+      var(--_lr-time-input-action-inline-size)
     );
     min-block-size: var(--lr-time-input-expand-button-size, var(--lr-icon-button-size));
   }
@@ -233,14 +229,11 @@ export const styles: CSSResultGroup = [css`
   /* Retain layout during the outgoing [data-hidden] transition. Once it settles, [hidden]
      removes the closed popup from layout so its stale fixed-position box cannot enlarge an
      ancestor's scrollable overflow. */
-  [part='popup'][hidden] {
-    display: none;
-  }
   [part='popup'] {
     position: fixed;
-    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--lr-color-surface-raised));
+    --_lr-time-input-popup-surface: var(--lr-overlay-surface, var(--lr-color-surface-raised));
+    --_lr-glass-surface-fill: var(--_lr-time-input-popup-surface);
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-dropdown));
-    box-sizing: border-box;
     inline-size: max-content;
     max-inline-size: var(--lr-positioner-available-inline-size);
     max-block-size: var(--lr-positioner-available-block-size);
@@ -260,7 +253,7 @@ export const styles: CSSResultGroup = [css`
     border: var(--lr-border-width-thin) solid
       var(--lr-overlay-border, var(--lr-color-border));
     border-radius: var(--lr-overlay-radius, var(--lr-radius-container));
-    background: var(--lr-overlay-surface, var(--lr-color-surface-raised));
+    background: var(--_lr-time-input-popup-surface);
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
     color: var(--lr-color-text);
     ${anchoredPopupReveal}
@@ -289,7 +282,7 @@ export const styles: CSSResultGroup = [css`
     flex-direction: column;
     flex: none;
     inline-size: var(--column-width, calc(var(--lr-size-1em) * 3));
-    max-block-size: calc(var(--column-item-height, calc(var(--lr-size-1em) * 2.25)) * 6);
+    max-block-size: calc(var(--_lr-time-input-column-item-height) * 6);
     overflow-block: auto;
     overflow-inline: hidden;
     overscroll-behavior: contain;
@@ -301,11 +294,10 @@ export const styles: CSSResultGroup = [css`
     scrollbar-color: var(--lr-theme-scrollbar-color, auto);
   }
   [part~='column-item'] {
-    flex: 0 0 var(--column-item-height, calc(var(--lr-size-1em) * 2.25));
+    flex: 0 0 var(--_lr-time-input-column-item-height);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-sizing: border-box;
     min-inline-size: var(--column-width, var(--lr-icon-button-size));
     min-block-size: var(--column-item-height, var(--lr-icon-button-size));
     padding-inline: var(--lr-space-xs);
@@ -393,18 +385,9 @@ export const styles: CSSResultGroup = [css`
   [part='now-button']:disabled {
     ${disabledControl}
   }
-
-  ${formControlSupportingText}
-
-  @media (prefers-reduced-motion: reduce) {
-    [part='popup'],
-    [part='popup']:not([data-hidden]),
-    [part='expand-icon'] {
-      transition-duration: var(--_lr-motion-duration, var(--lr-duration-fast));
-    }
-  }
-
-`, glassScrollLayerStyles, glassIndependentRootStyles, ...glassSurfaceFor('[part~="popup"]', true), css`
+`,
+  formControlSupportingText,
+  glassScrollLayerStyles, glassIndependentRootStyles, ...glassSurfaceFor('[part~="popup"]', true), css`
   ${formControlInvalidBorder(css`[part~='time-input']`)}
   ${forcedColorsInteractiveOutline("[part='clear-button']:not(:disabled), [part='expand-button']:not(:disabled), [part='now-button']:not(:disabled), :host(:not(:disabled)) [part='segment'], [part~='column-item']:not([part~='column-item-selected'])")}
   @media (forced-colors: active) {
@@ -423,5 +406,5 @@ export const styles: CSSResultGroup = [css`
       border-color: GrayText;
     }
   }
-  ${formControlLabelPlacement}
-`];
+`,
+  formControlLabelPlacement];

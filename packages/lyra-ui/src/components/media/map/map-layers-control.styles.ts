@@ -27,7 +27,6 @@ export const mapLayersControlStyles = css`
     align-items: center;
     justify-content: center;
     gap: var(--lr-space-xs);
-    box-sizing: border-box;
     padding-inline: var(--lr-map-layers-trigger-padding-inline, var(--lr-space-s));
     border-radius: inherit;
     list-style: none;
@@ -77,7 +76,6 @@ export const mapLayersControlStyles = css`
   [part='layers-panel'] {
     display: grid;
     position: var(--lr-map-layers-panel-position, static);
-    box-sizing: border-box;
     min-inline-size: 100%;
     inline-size: var(--lr-map-layers-panel-inline-size, max-content);
     max-inline-size: var(--lr-map-layers-panel-max-inline-size, min(var(--lr-size-16rem), calc(100cqi - var(--lr-space-l) - var(--lr-border-width-thin) - var(--lr-border-width-thin))));

@@ -4,7 +4,6 @@ import { blockHost, wrapGuard, limitNote } from '../../../internal/layout-fragme
 export const styles = css`
   :host {
     ${blockHost}
-    box-sizing: border-box;
     inline-size: 100%;
   }
   [part="base"] {

@@ -18,16 +18,12 @@ export const styles = css`
   canvas {
     display: block;
   }
-  canvas[hidden] {
-    display: none;
-  }
   [part='empty'],
   [part='loading'],
   [part='error'] {
     display: flex;
     align-items: center;
     justify-content: center;
-    box-sizing: border-box;
     inline-size: 100%;
     block-size: 100%;
     padding-inline: var(--lr-space-s);

@@ -11,10 +11,16 @@ export const styles = css`
     /* Active tier min-height floor; :host([size=...]) rules below retune this so the per-tier
        --lr-button-size-* override points stay live while defaulting to --lr-form-control-height. */
     --_lr-button-min-height: var(--lr-button-size-m, var(--lr-form-control-height));
+    --_lr-button-resolved-height: var(--lr-button-height, var(--lr-button-min-height, var(--_lr-button-min-height)));
+    --_lr-button-pad-block: var(--lr-button-padding-block, var(--lr-form-control-padding-block));
     --_lr-button-radius: var(--lr-radius-button);
     /* Neutral (default) uses body text for chrome-less appearances so plain/outlined/link stay
        legible; chromatic variants override --_lr-button-accent to their loud fill below. */
     --_lr-button-accent: var(--lr-color-text);
+    --_lr-button-resolved-accent: var(--lr-button-accent, var(--_lr-button-accent));
+    --_lr-button-quiet-fill: var(--lr-button-fill, var(--lr-color-fill-quiet));
+    --_lr-button-quiet-on-fill: var(--lr-button-on-fill, var(--lr-color-on-quiet));
+    --_lr-button-outlined-border: var(--lr-button-outlined-border, var(--lr-color-border-strong));
     /* Private resolved paint slots default to the default "accent" appearance, so [part~="base"]
        and pointer states read one unified set of vars without duplicating appearance matrices. */
     --_lr-button-accent-fill: var(--lr-button-accent-fill, var(--lr-color-fill-loud));
@@ -28,8 +34,8 @@ export const styles = css`
     --_lr-button-accent: var(--_lr-button-glass-chromatic, var(--_lr-button-glass-accent, var(--lr-color-fill-loud)));
   }
   :host([appearance='filled']) {
-    --_lr-button-bg: var(--lr-button-fill, var(--lr-color-fill-quiet));
-    --_lr-button-resolved-color: var(--lr-button-on-fill, var(--lr-color-on-quiet));
+    --_lr-button-bg: var(--_lr-button-quiet-fill);
+    --_lr-button-resolved-color: var(--_lr-button-quiet-on-fill);
     --_lr-button-resolved-border: var(--lr-button-border, var(--lr-color-border-normal));
   }
   /* Shoelace's boolean outline surface is an additive alias ordered before filled-outlined,
@@ -37,19 +43,19 @@ export const styles = css`
   :host([appearance='outlined']),
   :host([outline]) {
     --_lr-button-bg: var(--lr-button-outlined-fill, transparent);
-    --_lr-button-resolved-color: var(--lr-button-accent, var(--_lr-button-accent));
-    --_lr-button-resolved-border: var(--lr-button-outlined-border, var(--lr-color-border-strong));
+    --_lr-button-resolved-color: var(--_lr-button-resolved-accent);
+    --_lr-button-resolved-border: var(--_lr-button-outlined-border);
     --_lr-button-hover-base: var(--lr-color-surface);
   }
   :host([appearance='filled-outlined']) {
-    --_lr-button-bg: var(--lr-button-fill, var(--lr-color-fill-quiet));
-    --_lr-button-resolved-color: var(--lr-button-on-fill, var(--lr-color-on-quiet));
-    --_lr-button-resolved-border: var(--lr-button-outlined-border, var(--lr-color-border-strong));
-    --_lr-button-hover-base: var(--lr-button-fill, var(--lr-color-fill-quiet));
+    --_lr-button-bg: var(--_lr-button-quiet-fill);
+    --_lr-button-resolved-color: var(--_lr-button-quiet-on-fill);
+    --_lr-button-resolved-border: var(--_lr-button-outlined-border);
+    --_lr-button-hover-base: var(--_lr-button-quiet-fill);
   }
   :host([appearance='plain']) {
     --_lr-button-bg: var(--lr-button-plain-bg, transparent);
-    --_lr-button-resolved-color: var(--lr-button-accent, var(--_lr-button-accent));
+    --_lr-button-resolved-color: var(--_lr-button-resolved-accent);
     --_lr-button-resolved-border: transparent;
     --_lr-button-hover-base: var(--lr-color-surface);
   }
@@ -73,17 +79,16 @@ export const styles = css`
   [part~='base'] {
     display: inline-flex;
     position: relative;
-    box-sizing: border-box;
     inline-size: var(--lr-button-width, 100%);
     min-inline-size: var(--lr-button-min-inline-size, var(--lr-size-1-5rem));
     max-inline-size: 100%;
-    min-block-size: var(--lr-button-height, var(--lr-button-min-height, var(--_lr-button-min-height)));
+    min-block-size: var(--_lr-button-resolved-height);
     block-size: var(--lr-button-height, auto);
     align-items: center;
     justify-content: var(--lr-button-justify, center);
     gap: var(--lr-button-gap, var(--lr-form-control-gap));
     padding-inline: var(--lr-button-padding-inline, var(--lr-form-control-padding-inline));
-    padding-block: var(--lr-button-padding-block, var(--lr-form-control-padding-block));
+    padding-block: var(--_lr-button-pad-block);
     border-radius: var(--lr-button-radius, var(--_lr-button-radius));
     border: var(--lr-button-border-width, var(--lr-border-width-thin)) solid var(--_lr-button-resolved-border);
     background: var(--_lr-button-bg);
@@ -102,7 +107,7 @@ export const styles = css`
     ${disabledControl}
   }
   [part~='base']:not(:disabled, [aria-disabled='true']) {
-    transition: var(--lr-transition-interactive), transform var(--lr-transition-fast);
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive), transform var(--lr-transition-fast));
   }
   [part~='base']:not(:disabled, [aria-disabled='true']):hover {
     background: var(--lr-button-hover-bg, ${hoverFill('var(--lr-button-hover-base, var(--_lr-button-hover-base, var(--_lr-button-bg)))')});
@@ -116,14 +121,6 @@ export const styles = css`
     );
     color: var(--lr-button-hover-color, var(--_lr-button-active-color, var(--_lr-button-resolved-color)));
     transform: var(--_lr-motion-transform, scale(var(--lr-button-active-scale, 0.9875)));
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [part~='base']:not(:disabled, [aria-disabled='true']) {
-      transition: none;
-    }
-    [part~='base']:not(:disabled, [aria-disabled='true']):active {
-      transform: none;
-    }
   }
   [part~='base']:focus-visible {
     ${focusRing}
@@ -169,16 +166,12 @@ export const styles = css`
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  [part~='start'][hidden],
-  [part~='end'][hidden] {
-    display: none;
-  }
   :host([circle]) [part~='base'],
   [part~='base'][data-icon-button] {
-    inline-size: var(--lr-button-height, var(--lr-button-min-height, var(--_lr-button-min-height)));
+    inline-size: var(--_lr-button-resolved-height);
     ${iconHitTarget}
     aspect-ratio: 1;
-    padding-inline: var(--lr-button-padding-block, var(--lr-form-control-padding-block));
+    padding-inline: var(--_lr-button-pad-block);
   }
   [part~='base'][data-icon-button] [part='label'] {
     overflow: visible;
@@ -220,7 +213,7 @@ export const styles = css`
     block-size: auto;
     border-radius: 0;
     background: transparent;
-    color: var(--lr-button-accent, var(--_lr-button-accent));
+    color: var(--_lr-button-resolved-accent);
     font: inherit;
     font-family: var(--lr-button-font-family, inherit);
     line-height: var(--lr-button-line-height, inherit);
@@ -230,12 +223,12 @@ export const styles = css`
   }
   :host([appearance='link']) [part~='base']:not(:disabled, [aria-disabled='true']):hover {
     background: transparent;
-    color: var(--lr-button-link-hover-color, ${hoverFill('var(--lr-button-accent, var(--_lr-button-accent))')});
+    color: var(--lr-button-link-hover-color, ${hoverFill('var(--_lr-button-resolved-accent)')});
     text-decoration: var(--lr-button-link-hover-text-decoration, underline);
   }
   :host([appearance='link']) [part~='base']:not(:disabled, [aria-disabled='true']):active {
     background: transparent;
-    color: var(--lr-button-link-active-color, ${activeFill('var(--lr-button-accent, var(--_lr-button-accent))')});
+    color: var(--lr-button-link-active-color, ${activeFill('var(--_lr-button-resolved-accent)')});
   }
   [part='spinner'] {
     display: inline-flex;

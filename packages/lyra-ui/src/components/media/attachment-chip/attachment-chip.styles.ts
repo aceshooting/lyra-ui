@@ -23,6 +23,9 @@ export const styles = css`
     --_lr-attachment-chip-compact-padding: var(--lr-size-0-125rem) var(--lr-space-xs);
     --_lr-attachment-chip-padding: var(--lr-space-xs) var(--lr-space-s);
     --_lr-attachment-chip-compact-thumbnail-only-padding: var(--lr-size-0-125rem);
+    --_lr-ac-accent: var(--lr-attachment-chip-accent, var(--_lr-attachment-chip-accent));
+    --_lr-ac-thumb: var(--lr-attachment-chip-thumbnail-size, var(--lr-icon-button-size));
+    --_lr-ac-compact-thumb: var(--lr-attachment-chip-compact-thumbnail-size, var(--_lr-attachment-chip-compact-thumbnail-size));
   }
 
   /* Small density uses size s and the steps below it. Each spelling keeps equal specificity. */
@@ -40,8 +43,8 @@ export const styles = css`
   :host([size='xs']) [part='thumbnail'],
   :host([size='s']) [part='thumbnail'],
   :host([size='small']) [part='thumbnail'] {
-    inline-size: var(--lr-attachment-chip-compact-thumbnail-size, var(--_lr-attachment-chip-compact-thumbnail-size));
-    block-size: var(--lr-attachment-chip-compact-thumbnail-size, var(--_lr-attachment-chip-compact-thumbnail-size));
+    inline-size: var(--_lr-ac-compact-thumb);
+    block-size: var(--_lr-ac-compact-thumb);
   }
   /* Action buttons keep the shared hit-area floor at the compact density, though the thumbnail
      shrinks. */
@@ -58,9 +61,6 @@ export const styles = css`
   :host([size='s']) [part='remove-button'],
   :host([size='small']) [part='remove-button'] {
     ${iconHitTarget}
-  }
-  [part='meta'][hidden] {
-    display: none;
   }
   /* Keyed off [part='meta'][hidden] via :has(), not just the compact density plus thumbnail-only:
      thumbnail-only only actually hides [part='meta'] for an image-mime attachment at the compact
@@ -94,7 +94,6 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-s);
     max-inline-size: 100%;
-    box-sizing: border-box;
     padding: var(--lr-attachment-chip-padding, var(--_lr-attachment-chip-padding));
     border: var(--lr-border-width-thin) solid var(--lr-attachment-chip-border, var(--_lr-attachment-chip-border));
     border-radius: var(--lr-radius);
@@ -110,12 +109,12 @@ export const styles = css`
     flex: 0 0 auto;
     align-items: center;
     justify-content: center;
-    inline-size: var(--lr-attachment-chip-thumbnail-size, var(--lr-icon-button-size));
-    block-size: var(--lr-attachment-chip-thumbnail-size, var(--lr-icon-button-size));
+    inline-size: var(--_lr-ac-thumb);
+    block-size: var(--_lr-ac-thumb);
     overflow: hidden;
     border-radius: var(--lr-attachment-chip-thumbnail-radius, calc(var(--lr-radius) * 0.6));
     background: var(--lr-attachment-chip-thumbnail-bg, var(--lr-color-surface));
-    color: var(--lr-attachment-chip-accent, var(--_lr-attachment-chip-accent));
+    color: var(--_lr-ac-accent);
   }
   [part='thumbnail'] img {
     inline-size: 100%;
@@ -150,7 +149,7 @@ export const styles = css`
     font-variant-numeric: tabular-nums;
   }
   [part='status-text'] {
-    color: var(--lr-attachment-chip-accent, var(--_lr-attachment-chip-accent));
+    color: var(--_lr-ac-accent);
     font-weight: var(--lr-font-weight-semibold);
   }
 
@@ -165,8 +164,8 @@ export const styles = css`
   [part='progress-fill'] {
     block-size: 100%;
     border-radius: inherit;
-    background: var(--lr-attachment-chip-accent, var(--_lr-attachment-chip-accent));
-    transition: inline-size var(--lr-transition-base);
+    background: var(--_lr-ac-accent);
+    transition: var(--_lr-motion-animation, inline-size var(--lr-transition-base));
   }
 
   [part='spinner'] {
@@ -176,7 +175,7 @@ export const styles = css`
     block-size: var(--lr-size-1rem);
     border-radius: 50%;
     border: var(--lr-border-width-medium) solid var(--lr-color-border);
-    border-block-start-color: var(--lr-attachment-chip-accent, var(--_lr-attachment-chip-accent));
+    border-block-start-color: var(--_lr-ac-accent);
     animation: var(--_lr-motion-animation, lr-attachment-chip-spin var(--lr-attachment-chip-spinner-duration, var(--_lr-attachment-chip-spinner-duration)) infinite);
   }
 
@@ -245,9 +244,6 @@ export const styles = css`
   }
   /* The interactive transition token already flattens under reduced motion. */
   @media (prefers-reduced-motion: reduce) {
-    [part='progress-fill'] {
-      transition: none !important;
-    }
     [part='spinner'] {
       animation: none !important;
     }

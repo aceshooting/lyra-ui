@@ -140,13 +140,6 @@ export const styles = css`
     max-inline-size: 100%;
   }
 
-  /* A slot is itself an element child, so :empty never identifies an unassigned wrapper; the
-     slot-presence controller reflects real emptiness through hidden instead. */
-  [part='start'][hidden],
-  [part='end'][hidden] {
-    display: none;
-  }
-
   /* Last, so each rule here is at least as specific as the one it overrides. Pressed states keep
      system colours under the pointer, unpressed hover and press get outline affordances because
      the user agent replaces their backgrounds, and disabled reads as GrayText at full opacity. The

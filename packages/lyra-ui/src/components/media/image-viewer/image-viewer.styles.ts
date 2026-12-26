@@ -9,7 +9,6 @@ export const styles = css`
   .panorama-stack { display: contents; }
   .panorama-stack:where([data-panorama]) { display: grid; flex: 1 1 auto; min-block-size: var(--lr-size-20rem); min-inline-size: 0; }
   .panorama-stack:where([data-panorama]) > * { grid-area: 1 / 1; }
-  [part='frame'][hidden], [part='toolbar'][hidden] { display: none; }
 
   :host {
     ${blockHost}
@@ -238,7 +237,6 @@ export const styles = css`
      The accessible target floor lives on the transparent ::after below, centred on the box. */
   [part="highlight"] {
     position: absolute;
-    box-sizing: border-box;
     /* The border can never exceed half the box on its axis (--_lr-image-viewer-highlight-w/-h are the
        region's own percentages, set inline), so the border box stays exactly the region even when
        the region is thinner than two border widths. */

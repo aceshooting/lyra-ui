@@ -1,6 +1,6 @@
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { activeWash, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeWash, disabledControl, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
 /**
@@ -46,7 +46,7 @@ export const styles = css`
     font-size: var(--lr-size-0-75em);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }
   [part~='remove-button']:not(:disabled):hover {
@@ -73,10 +73,5 @@ export const styles = css`
     display: block;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part~='remove-button'] {
-      transition: none !important;
-    }
-  }
   ${forcedColorsInteractiveOutline("[part~='remove-button']:not(:disabled)")}
 `;

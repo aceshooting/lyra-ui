@@ -8,7 +8,6 @@ export const styles = css`
   }
 
   [part~='base'] {
-    box-sizing: border-box;
     display: flex;
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -126,11 +125,6 @@ export const styles = css`
     color: var(--lr-option-checked-icon-color, var(--lr-color-brand));
   }
 
-  [part~='checked-icon'][hidden],
-  [part~='start'][hidden],
-  [part~='end'][hidden] {
-    display: none;
-  }
 
   [part~='label'] {
     flex: 1 1 auto;

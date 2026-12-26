@@ -1,4 +1,4 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import {
   formControlFieldTransition,
   formControlFocusHalo,
@@ -21,14 +21,18 @@ import {
   iconHitTarget,
 } from '../../../internal/interactive-control.styles.js';
 
-export const styles = css`
-  ${formControlTextDirection}
-
+export const styles: CSSResultGroup = [
+  formControlTextDirection,
+  css`
   :host {
     display: block;
     min-inline-size: 0;
     max-inline-size: 100%;
     --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
+    --_lr-editable-pad: var(--lr-editable-padding, var(--lr-space-xs) var(--lr-space-s));
+    --_lr-editable-radius: var(--lr-editable-radius, var(--lr-radius));
+    --_lr-editable-placeholder: var(--lr-editable-placeholder-color, var(--lr-color-text-quiet));
+    --_lr-editable-focus-border: var(--lr-editable-focus-border-color, var(--lr-color-brand));
     --_lr-form-control-transition: var(
       --_lr-motion-animation,
       var(--lr-form-control-transition, border-color var(--lr-transition-fast))
@@ -41,11 +45,11 @@ export const styles = css`
     min-inline-size: 0;
     max-inline-size: 100%;
   }
-
-  ${formControlChrome}
-  ${formControlLabelPlacement}
-  ${formControlRequiredMarker}
-
+`,
+  formControlChrome,
+  formControlLabelPlacement,
+  formControlRequiredMarker,
+  css`
   [part='base'] {
     display: flex;
     flex-wrap: wrap;
@@ -62,11 +66,10 @@ export const styles = css`
     flex: 1 1 auto;
     min-inline-size: var(--lr-icon-button-size);
     max-inline-size: 100%;
-    box-sizing: border-box;
     margin: 0;
-    padding: var(--lr-editable-padding, var(--lr-space-xs) var(--lr-space-s));
+    padding: var(--_lr-editable-pad);
     border: var(--lr-border-width-thin) solid var(--lr-editable-preview-border-color, transparent);
-    border-radius: var(--lr-editable-radius, var(--lr-radius));
+    border-radius: var(--_lr-editable-radius);
     background: var(--lr-editable-preview-bg, transparent);
     color: var(--lr-color-text);
     font: inherit;
@@ -112,7 +115,7 @@ export const styles = css`
   }
 
   [part='preview-text'][data-placeholder] {
-    color: var(--lr-editable-placeholder-color, var(--lr-color-text-quiet));
+    color: var(--_lr-editable-placeholder);
   }
 
   [part='input'],
@@ -123,11 +126,10 @@ export const styles = css`
     inline-size: 100%;
     max-inline-size: 100%;
     min-block-size: var(--lr-icon-button-size);
-    box-sizing: border-box;
     margin: 0;
-    padding: var(--lr-editable-padding, var(--lr-space-xs) var(--lr-space-s));
+    padding: var(--_lr-editable-pad);
     border: var(--lr-border-width-thin) solid var(--lr-editable-input-border-color, var(--lr-color-border));
-    border-radius: var(--lr-editable-radius, var(--lr-radius));
+    border-radius: var(--_lr-editable-radius);
     background: var(--lr-editable-input-bg, var(--lr-color-surface));
     color: var(--lr-color-text);
     font: inherit;
@@ -142,12 +144,12 @@ export const styles = css`
 
   [part='input']::placeholder,
   [part='textarea']::placeholder {
-    color: var(--lr-editable-placeholder-color, var(--lr-color-text-quiet));
+    color: var(--_lr-editable-placeholder);
   }
 
   [part='input']:focus,
   [part='textarea']:focus {
-    border-color: var(--lr-editable-focus-border-color, var(--lr-color-brand));
+    border-color: var(--_lr-editable-focus-border);
     outline: var(--lr-border-width-medium) solid transparent;
     ${formControlFocusHalo}
   }
@@ -155,7 +157,7 @@ export const styles = css`
   /* no-pressed-state: pressing inside a text surface places a caret rather than actuating an action; focus is the active state. */
   :host(:where(:not(:disabled))) [part='input']:hover:where(:not(:focus)),
   :host(:where(:not(:disabled))) [part='textarea']:hover:where(:not(:focus)) {
-    border-color: var(--lr-editable-focus-border-color, var(--lr-color-brand));
+    border-color: var(--_lr-editable-focus-border);
   }
 
   [part='input']:disabled,
@@ -201,18 +203,6 @@ export const styles = css`
   ${formControlTouchFontFloor(css`[part='input']`, css`var(--lr-font-size-m)`)}
   ${formControlTouchFontFloor(css`[part='textarea']`, css`var(--lr-font-size-m)`)}
 
-  @media (prefers-reduced-motion: reduce) {
-    :host {
-      --_lr-form-control-transition: none;
-    }
-    [part='preview'],
-    [part='edit-button'],
-    [part='submit-button'],
-    [part='cancel-button'] {
-      transition: none;
-    }
-  }
-
   ${forcedColorsInteractiveOutline("[part='preview']:where(:not(:disabled):not([aria-readonly='true']))")}
 
   @media (forced-colors: active) {
@@ -221,4 +211,5 @@ export const styles = css`
       border-color: GrayText;
     }
   }
-`;
+`,
+];

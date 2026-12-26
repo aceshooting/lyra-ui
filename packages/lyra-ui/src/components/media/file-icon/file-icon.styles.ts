@@ -11,7 +11,6 @@ export const styles = css`
     min-inline-size: 0;
     max-inline-size: 100%;
     inline-size: 100%;
-    box-sizing: border-box;
   }
   :host([mode='label']) [part='base'] {
     display: grid;
@@ -25,7 +24,6 @@ export const styles = css`
     justify-content: center;
     inline-size: var(--_lr-file-icon-size);
     block-size: var(--_lr-file-icon-size);
-    box-sizing: border-box;
     overflow: hidden;
     border: var(--lr-border-width-thin) solid var(--lr-file-icon-border-color, var(--lr-color-border-subtle));
     border-radius: var(--lr-file-icon-radius, var(--lr-radius));

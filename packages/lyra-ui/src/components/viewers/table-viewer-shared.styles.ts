@@ -27,7 +27,6 @@ export function delimitedGridStyles(maxHeightToken: CSSResult, stickyHeaderOffse
     min-inline-size: 0;
   }
   [part='body'] {
-    box-sizing: border-box;
     overflow-y: auto;
     overflow-x: hidden;
     max-block-size: var(${maxHeightToken}, none);
@@ -142,7 +141,6 @@ export function tableCellHighlightStyles({
   [part='cell-highlight-action'],
   lr-virtual-list::part(cell-highlight-action) {
     all: unset;
-    box-sizing: border-box;
     display: block;
     inline-size: 100%;
     ${iconHitTarget}

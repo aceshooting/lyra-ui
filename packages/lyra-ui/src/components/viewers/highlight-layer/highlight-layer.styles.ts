@@ -8,6 +8,7 @@ export const styles = css`
     inset: 0;
     display: block;
     pointer-events: none;
+    --_lr-hl-active-w: var(--lr-highlight-layer-active-outline-width, var(--lr-border-width-thick));
   }
   [part='base'] {
     position: absolute;
@@ -27,7 +28,6 @@ export const styles = css`
     );
     position: absolute;
     pointer-events: none;
-    box-sizing: border-box;
     border-radius: var(--lr-radius-xs);
     background: var(--_lr-highlight-layer-background);
     outline: var(--_lr-highlight-layer-width) solid var(--_lr-highlight-layer-outline);
@@ -36,7 +36,6 @@ export const styles = css`
   [part='rect-target'] {
     position: absolute;
     z-index: var(--lr-layer-content);
-    box-sizing: border-box;
     pointer-events: auto;
     cursor: pointer;
     transform: translate(-50%, -50%);
@@ -92,7 +91,7 @@ export const styles = css`
     );
   }
   [part='rect']:where([data-active]) {
-    --_lr-highlight-layer-width: var(--lr-highlight-layer-active-outline-width, var(--lr-border-width-thick));
+    --_lr-highlight-layer-width: var(--_lr-hl-active-w);
   }
   [part='rect-target']:focus-visible {
     ${focusRingShorthand}
@@ -156,13 +155,13 @@ export const styles = css`
   [part='rect']:where([data-flash='reduced']) {
     animation: none;
     background: var(--_lr-highlight-layer-background);
-    --_lr-highlight-layer-width: var(--lr-highlight-layer-active-outline-width, var(--lr-border-width-thick));
+    --_lr-highlight-layer-width: var(--_lr-hl-active-w);
   }
   @media (prefers-reduced-motion: reduce) {
     [part='rect']:where([data-flash]) {
       animation: none;
       background: var(--_lr-highlight-layer-background);
-      --_lr-highlight-layer-width: var(--lr-highlight-layer-active-outline-width, var(--lr-border-width-thick));
+      --_lr-highlight-layer-width: var(--_lr-hl-active-w);
     }
   }
   @media (forced-colors: active) {
@@ -174,7 +173,7 @@ export const styles = css`
     [part='rect']:where([data-flash]) {
       animation: none;
       outline-style: dashed;
-      --_lr-highlight-layer-width: var(--lr-highlight-layer-active-outline-width, var(--lr-border-width-thick));
+      --_lr-highlight-layer-width: var(--_lr-hl-active-w);
     }
   }
 `;

@@ -3,13 +3,14 @@ import { css } from 'lit';
 export const styles = css`
   :host {
     display: block;
+    --_lr-style-panel-gap: var(--lr-style-panel-gap, var(--lr-space-m));
+    --_lr-style-panel-col-min: var(--lr-style-panel-column-min-inline-size, var(--lr-size-12rem));
   }
 
   /* The launcher's design dialog lays its controls out on the same column grid as the panel, so
      the column tokens mean the same in both layouts. */
   [part='base'],
   .design-popover > .controls {
-    --_lr-style-panel-gap: var(--lr-style-panel-gap, var(--lr-space-m));
     display: grid;
     gap: var(--_lr-style-panel-gap);
     min-inline-size: 0;
@@ -18,7 +19,7 @@ export const styles = css`
        minimum and at most one share of the requested count, so auto-fit drops columns as the
        allocation narrows, down to one; min() keeps a lone track inside a very narrow host. */
     grid-template-columns: repeat(auto-fit, minmax(min(100%, max(
-      var(--lr-style-panel-column-min-inline-size, var(--lr-size-12rem)),
+      var(--_lr-style-panel-col-min),
       (100% - (var(--lr-style-panel-columns) - 1) * var(--_lr-style-panel-gap)) / var(--lr-style-panel-columns)
     )), 1fr));
   }
@@ -36,33 +37,28 @@ export const styles = css`
   }
 
   [part='base'].launchers {
+    --_lr-style-panel-launcher-size: var(
+      --lr-style-panel-launcher-size,
+      var(--lr-icon-button-size-scope, var(--_lr-touch-target-min))
+    );
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: var(--lr-style-panel-launcher-justify, flex-start);
     gap: var(--lr-space-xs);
-    --lr-locale-picker-trigger-height: var(
-      --lr-style-panel-launcher-size,
-      var(--lr-icon-button-size-scope, var(--_lr-touch-target-min))
-    );
+    --lr-locale-picker-trigger-height: var(--_lr-style-panel-launcher-size);
   }
 
   [part='base'].launchers > lr-icon-button,
   [part='base'].launchers > lr-popover > lr-icon-button[slot='trigger'] {
-    --lr-icon-button-size: var(
-      --lr-style-panel-launcher-size,
-      var(--lr-icon-button-size-scope, var(--_lr-touch-target-min))
-    );
+    --lr-icon-button-size: var(--_lr-style-panel-launcher-size);
   }
 
   @media (hover: none), (pointer: coarse) {
     [part='base'].launchers > lr-icon-button,
     [part='base'].launchers > lr-popover > lr-icon-button[slot='trigger'] {
       --lr-icon-button-size: max(
-        var(
-          --lr-style-panel-launcher-size,
-          var(--lr-icon-button-size-scope, var(--_lr-touch-target-min))
-        ),
+        var(--_lr-style-panel-launcher-size),
         var(--_lr-touch-target-min)
       );
     }
@@ -107,7 +103,7 @@ export const styles = css`
     /* Keep the dialog cap from affecting popovers inside its controls or slotted actions. */
     --_lr-overlay-max-inline-size-default: initial;
     inline-size: calc(
-      var(--lr-style-panel-columns) * var(--lr-style-panel-column-min-inline-size, var(--lr-size-12rem))
+      var(--lr-style-panel-columns) * var(--_lr-style-panel-col-min)
       + (var(--lr-style-panel-columns) - 1) * var(--_lr-style-panel-gap)
     );
   }
@@ -119,7 +115,7 @@ export const styles = css`
 
   .controls {
     display: grid;
-    gap: var(--lr-style-panel-gap, var(--lr-space-m));
+    gap: var(--_lr-style-panel-gap);
     min-inline-size: 0;
     max-inline-size: 100%;
   }
@@ -133,10 +129,6 @@ export const styles = css`
     min-inline-size: 0;
   }
 
-  .design-actions[hidden],
-  .axis-actions[hidden] {
-    display: none;
-  }
 
   [part='accent'] {
     display: grid;
@@ -159,7 +151,6 @@ export const styles = css`
   }
 
   [part='accent-picker'] {
-    box-sizing: border-box;
     padding: var(--lr-space-xs);
     max-inline-size: 100%;
   }

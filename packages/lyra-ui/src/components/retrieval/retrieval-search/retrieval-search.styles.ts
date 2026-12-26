@@ -31,7 +31,6 @@ export const styles = css`
   }
   [part='submit'] {
     flex: 0 0 auto;
-    box-sizing: border-box;
     min-inline-size: var(--lr-icon-button-size);
     /* The tappable-target floor stays underneath the knob, so neither a consumer override nor the
        size tier below can shrink this button past the shared WCAG minimum. */
@@ -91,13 +90,11 @@ export const styles = css`
   }
   [part='filters'] {
     display: flex;
-    box-sizing: border-box;
     inline-size: 100%;
     min-inline-size: 0;
     max-inline-size: 100%;
   }
   [part='filters']::part(base) {
-    box-sizing: border-box;
     inline-size: 100%;
     min-inline-size: 0;
     max-inline-size: 100%;

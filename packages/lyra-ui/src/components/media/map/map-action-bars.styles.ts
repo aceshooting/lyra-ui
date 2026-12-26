@@ -50,7 +50,6 @@ export const mapActionBarsStyles = css`
   /* Pick and drawing bars and the scene panel all join one grid that reserves the native corner
      control rows, so none of them paints over attribution, scale, zoom or the legend. */
   [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel'])) {
-    box-sizing: border-box;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) fit-content(60%) auto;

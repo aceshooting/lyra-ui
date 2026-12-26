@@ -133,7 +133,6 @@ export const styles = css`
     overflow: hidden;
     border-radius: var(--lr-radius-xs);
   }
-  [part='engine'][hidden] { display: none; }
   [part='engine'] canvas { display: block; inline-size: 100%; block-size: 100%; }
   [part='engine-notice'] { color: var(--lr-color-text-quiet); overflow-wrap: anywhere; }
   [part='engine-notice'] p { margin: 0; }

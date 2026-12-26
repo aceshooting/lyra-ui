@@ -39,7 +39,6 @@ export const styles: CSSResultGroup = [css`
     display: inline-flex;
     align-items: center;
     ${iconHitTarget}
-    box-sizing: border-box;
     border: none;
     border-radius: var(--_lr-period-picker-radius);
     background: none;
@@ -132,7 +131,6 @@ export const styles: CSSResultGroup = [css`
     flex-wrap: wrap;
     align-items: flex-start;
     gap: var(--lr-space-s);
-    box-sizing: border-box;
     padding: var(--lr-space-s);
     inline-size: max-content;
     max-inline-size: min(

@@ -10,7 +10,6 @@ export const styles = css`
   }
 
   [part="body"] {
-    box-sizing: border-box;
     overflow: auto;
     max-block-size: var(--lr-docx-viewer-max-height, none);
     padding: var(--lr-space-l);

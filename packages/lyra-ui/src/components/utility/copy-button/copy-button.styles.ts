@@ -20,6 +20,8 @@ export const styles = css`
       --lr-icon-button-hover-color,
       var(--lr-icon-button-color, var(--lr-color-text))
     );
+    --_lr-copy-success: var(--success-color, var(--lr-color-success));
+    --_lr-copy-error: var(--error-color, var(--lr-color-danger));
   }
   [part='copy-button'] {
     display: inline-flex;
@@ -71,14 +73,14 @@ export const styles = css`
      Each re-points the hover and press colours too: keyboard activation raises :active with no
      :hover, and the failure colour must not be repainted away by either. */
   [part~='base'][part~='base-success'] {
-    --lr-icon-button-color: var(--success-color, var(--lr-color-success));
-    --lr-icon-button-hover-color: var(--success-color, var(--lr-color-success));
-    --lr-icon-button-active-color: var(--success-color, var(--lr-color-success));
+    --lr-icon-button-color: var(--_lr-copy-success);
+    --lr-icon-button-hover-color: var(--_lr-copy-success);
+    --lr-icon-button-active-color: var(--_lr-copy-success);
   }
   [part~='base'][part~='base-error'] {
-    --lr-icon-button-color: var(--error-color, var(--lr-color-danger));
-    --lr-icon-button-hover-color: var(--error-color, var(--lr-color-danger));
-    --lr-icon-button-active-color: var(--error-color, var(--lr-color-danger));
+    --lr-icon-button-color: var(--_lr-copy-error);
+    --lr-icon-button-hover-color: var(--_lr-copy-error);
+    --lr-icon-button-active-color: var(--_lr-copy-error);
   }
   [part~='copy-icon'],
   [part~='success-icon'],

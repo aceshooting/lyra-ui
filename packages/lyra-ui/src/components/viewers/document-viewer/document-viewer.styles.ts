@@ -25,7 +25,6 @@ export const styles = css`
   }
 
   :host([inline][fill]) [part="body"] {
-    box-sizing: border-box;
     flex: 1 1 auto;
     min-block-size: 0;
     max-block-size: none;

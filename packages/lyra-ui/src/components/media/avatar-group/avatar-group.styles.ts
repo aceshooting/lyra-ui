@@ -14,6 +14,12 @@ export const styles = css`
     --_lr-avatar-group-badge-bg: var(--lr-color-neutral-fill-quiet);
     --_lr-avatar-group-badge-color: var(--lr-color-text);
     --_lr-avatar-group-badge-font-size: var(--lr-font-size-m);
+    --_lr-ag-size: var(--lr-avatar-group-avatar-size, var(--_lr-avatar-group-avatar-size));
+    --_lr-ag-overlap: var(--lr-avatar-group-overlap, var(--_lr-avatar-group-overlap));
+    --_lr-ag-ring-color: var(--lr-avatar-group-ring-color, var(--_lr-avatar-group-ring-color));
+    --_lr-ag-ring-width: var(--lr-avatar-group-ring-width, var(--_lr-avatar-group-ring-width));
+    --_lr-ag-badge-bg: var(--lr-avatar-group-badge-bg, var(--_lr-avatar-group-badge-bg));
+    --_lr-ag-hover-ring: var(--lr-avatar-group-badge-hover-ring-color, var(--lr-color-brand));
   }
 
   :host([size='2xs']) {
@@ -69,11 +75,11 @@ export const styles = css`
   }
 
   ::slotted(lr-avatar) {
-    margin-inline-start: var(--lr-avatar-group-overlap, var(--_lr-avatar-group-overlap));
+    margin-inline-start: var(--_lr-ag-overlap);
     border-radius: var(--lr-avatar-group-radius, var(--lr-radius-pill));
     box-shadow: 0 0 0
-      var(--lr-avatar-group-ring-width, var(--_lr-avatar-group-ring-width))
-      var(--lr-avatar-group-ring-color, var(--_lr-avatar-group-ring-color));
+      var(--_lr-ag-ring-width)
+      var(--_lr-ag-ring-color);
   }
   ::slotted(lr-avatar[data-lr-avatar-group-first]) {
     margin-inline-start: 0;
@@ -96,7 +102,6 @@ export const styles = css`
     flex: 0 0 auto;
     align-items: center;
     justify-content: flex-start;
-    box-sizing: border-box;
     ${iconHitTarget}
     margin: 0;
     padding: 0;
@@ -113,15 +118,14 @@ export const styles = css`
     flex: 0 0 auto;
     align-items: center;
     justify-content: center;
-    box-sizing: border-box;
-    inline-size: var(--lr-avatar-group-avatar-size, var(--_lr-avatar-group-avatar-size));
-    block-size: var(--lr-avatar-group-avatar-size, var(--_lr-avatar-group-avatar-size));
-    margin-inline-start: var(--lr-avatar-group-overlap, var(--_lr-avatar-group-overlap));
+    inline-size: var(--_lr-ag-size);
+    block-size: var(--_lr-ag-size);
+    margin-inline-start: var(--_lr-ag-overlap);
     border-radius: var(--lr-avatar-group-radius, var(--lr-radius-pill));
     box-shadow: 0 0 0
-      var(--lr-avatar-group-ring-width, var(--_lr-avatar-group-ring-width))
-      var(--lr-avatar-group-ring-color, var(--_lr-avatar-group-ring-color));
-    background: var(--lr-avatar-group-badge-bg, var(--_lr-avatar-group-badge-bg));
+      var(--_lr-ag-ring-width)
+      var(--_lr-ag-ring-color);
+    background: var(--_lr-ag-badge-bg);
     color: var(--lr-avatar-group-badge-color, var(--_lr-avatar-group-badge-color));
     font-size: var(--lr-avatar-group-badge-font-size, var(--_lr-avatar-group-badge-font-size));
     font-weight: var(--lr-font-weight-semibold);
@@ -141,14 +145,14 @@ export const styles = css`
   }
   [part='overflow-badge']:hover [part='overflow-badge-visual'] {
     box-shadow: 0 0 0
-      var(--lr-avatar-group-ring-width, var(--_lr-avatar-group-ring-width))
-      var(--lr-avatar-group-badge-hover-ring-color, var(--lr-color-brand));
+      var(--_lr-ag-ring-width)
+      var(--_lr-ag-hover-ring);
   }
   [part='overflow-badge']:active [part='overflow-badge-visual'] {
     box-shadow: 0 0 0
-      var(--lr-avatar-group-ring-width, var(--_lr-avatar-group-ring-width))
-      var(--lr-avatar-group-badge-hover-ring-color, var(--lr-color-brand));
-    background: ${activeFill('var(--lr-avatar-group-badge-bg, var(--_lr-avatar-group-badge-bg))')};
+      var(--_lr-ag-ring-width)
+      var(--_lr-ag-hover-ring);
+    background: ${activeFill('var(--_lr-ag-badge-bg)')};
   }
   [part='overflow-badge']:focus-visible {
     ${focusRingShorthand}

@@ -1,10 +1,9 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { regionHighlightStyles } from '../region-highlight.styles.js';
 import { viewerDownloadLinkStyles, viewerEmptyNoteStyles } from '../viewer-frame.js';
 
 const previewRegionHighlights = regionHighlightStyles('document-preview', {
   actions: css`
-    box-sizing: border-box;
     padding: var(--lr-space-xs);
   `,
 });
@@ -14,13 +13,13 @@ const previewDownloadLink = viewerDownloadLinkStyles(
   css`
     gap: var(--lr-space-xs);
     padding: var(--lr-space-xs) var(--lr-space-m);
-    box-sizing: border-box;
     font-size: var(--lr-font-size-sm);
     cursor: pointer;
   `,
 );
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host {
     display: block;
     --_lr-document-preview-font: var(--lr-font-mono);
@@ -34,9 +33,6 @@ export const styles = css`
     padding: var(--lr-space-s) var(--lr-space-m);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
     background: var(--lr-color-surface);
-  }
-  [part="header"][hidden] {
-    display: none;
   }
   [part="filename"] {
     overflow: hidden;
@@ -56,7 +52,6 @@ export const styles = css`
     /* Consumer-tunable scroll cap -- 'none' grows with the content until a caller opts into an
        internal scrollbar, the same contract as lr-json-viewer's --lr-json-viewer-max-height. */
     max-block-size: var(--lr-document-preview-max-height, none);
-    box-sizing: border-box;
     overflow: auto;
     flex: 1 1 auto;
   }
@@ -65,7 +60,6 @@ export const styles = css`
      No syntax highlighting -- the class doc says why it is out of scope. */
   pre.text {
     align-self: stretch;
-    box-sizing: border-box;
     margin: 0;
     padding: var(--lr-space-m);
     font-family: var(
@@ -96,10 +90,10 @@ export const styles = css`
     max-block-size: 100%;
     object-fit: contain;
   }
-  ${previewRegionHighlights}
-
-  ${viewerEmptyNoteStyles}
-
+`,
+  previewRegionHighlights,
+  viewerEmptyNoteStyles,
+  css`
   /* -- generic download fallback ------------------------------------- */
   .fallback {
     display: flex;
@@ -122,8 +116,9 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-md-sm);
   }
-  ${previewDownloadLink}
-  [part="download-link"] svg {
+`,
+  previewDownloadLink,
+  css`  [part="download-link"] svg {
     display: block;
   }
 
@@ -200,4 +195,5 @@ export const styles = css`
       );
     }
   }
-`;
+`,
+];

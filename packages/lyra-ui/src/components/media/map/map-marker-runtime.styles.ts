@@ -17,7 +17,6 @@ export const mapMarkerRuntimeStyles = css`
     inline-size: max-content;
     min-inline-size: var(--lr-size-1-5rem);
     min-block-size: var(--lr-size-1-5rem);
-    box-sizing: border-box;
     will-change: transform;
   }
   .maplibregl-marker > svg {

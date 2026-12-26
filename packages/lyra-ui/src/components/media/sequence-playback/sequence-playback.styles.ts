@@ -36,7 +36,6 @@ export const styles = css`
     margin: 0;
     inline-size: 100%;
     min-inline-size: 0;
-    box-sizing: border-box;
   }
   [part="value"] {
     grid-column: 2;
@@ -78,7 +77,6 @@ export const styles = css`
     min-inline-size: min(100%, var(--lr-icon-button-size));
     min-block-size: var(--lr-icon-button-size);
     max-inline-size: 100%;
-    box-sizing: border-box;
     appearance: none;
     padding-inline: var(--lr-space-s) var(--lr-space-l);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);

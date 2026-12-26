@@ -14,11 +14,14 @@ import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 export const styles: CSSResultGroup = [css`
   :host {
     display: none;
-    box-sizing: border-box;
     min-inline-size: 0;
     container-type: inline-size;
     contain-intrinsic-inline-size: var(--lr-size-20rem);
     pointer-events: none;
+    --_lr-action-bar-inset-i: var(--lr-action-bar-inset-inline, var(--lr-space-m));
+    --_lr-action-bar-offset-fixed: var(--lr-action-bar-offset, var(--lr-space-l));
+    --_lr-action-bar-offset-sticky: var(--lr-action-bar-offset, var(--lr-space-m));
+    --_lr-action-bar-sub-gap: var(--lr-action-bar-gap, var(--lr-space-xs));
   }
 
   :host([open]) {
@@ -28,33 +31,21 @@ export const styles: CSSResultGroup = [css`
 
   :host([open]:not([sticky])) {
     position: fixed;
-    inset-inline-start: max(
-      var(--lr-action-bar-inset-inline, var(--lr-space-m)),
-      var(--lr-safe-area-inline-start)
-    );
-    inset-inline-end: max(
-      var(--lr-action-bar-inset-inline, var(--lr-space-m)),
-      var(--lr-safe-area-inline-end)
-    );
-    inset-block-end: max(
-      var(--lr-action-bar-offset, var(--lr-space-l)),
-      var(--lr-safe-area-bottom)
-    );
+    inset-inline-start: max(var(--_lr-action-bar-inset-i), var(--lr-safe-area-inline-start));
+    inset-inline-end: max(var(--_lr-action-bar-inset-i), var(--lr-safe-area-inline-end));
+    inset-block-end: max(var(--_lr-action-bar-offset-fixed), var(--lr-safe-area-bottom));
     inset-block-start: auto;
     z-index: var(--lr-action-bar-z-index, var(--lr-layer-popover));
   }
 
   :host([open][placement='top']:not([sticky])) {
     inset-block-end: auto;
-    inset-block-start: max(
-      var(--lr-action-bar-offset, var(--lr-space-l)),
-      var(--lr-safe-area-top)
-    );
+    inset-block-start: max(var(--_lr-action-bar-offset-fixed), var(--lr-safe-area-top));
   }
 
   :host([open][sticky]) {
     position: sticky;
-    inset-block-end: var(--lr-action-bar-offset, var(--lr-space-m));
+    inset-block-end: var(--_lr-action-bar-offset-sticky);
     inset-block-start: auto;
     z-index: var(--lr-action-bar-z-index, var(--lr-layer-sticky));
     padding-inline: var(--lr-action-bar-inset-inline, var(--lr-space-s));
@@ -62,7 +53,7 @@ export const styles: CSSResultGroup = [css`
 
   :host([open][sticky][placement='top']) {
     inset-block-end: auto;
-    inset-block-start: var(--lr-action-bar-offset, var(--lr-space-m));
+    inset-block-start: var(--_lr-action-bar-offset-sticky);
   }
 
   [part='toolbar'] {
@@ -71,7 +62,6 @@ export const styles: CSSResultGroup = [css`
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    box-sizing: border-box;
     inline-size: fit-content;
     max-inline-size: min(100%, var(--lr-action-bar-max-inline-size, var(--lr-size-48rem)));
     min-inline-size: 0;
@@ -115,7 +105,7 @@ export const styles: CSSResultGroup = [css`
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--lr-action-bar-gap, var(--lr-space-xs));
+    gap: var(--_lr-action-bar-sub-gap);
     min-inline-size: 0;
     max-inline-size: 100%;
   }
@@ -124,15 +114,12 @@ export const styles: CSSResultGroup = [css`
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--lr-action-bar-gap, var(--lr-space-xs));
+    gap: var(--_lr-action-bar-sub-gap);
     margin-inline-start: auto;
     min-inline-size: 0;
     max-inline-size: 100%;
   }
 
-  [part='end'][hidden] {
-    display: none !important;
-  }
 
   ::slotted(*) {
     max-inline-size: 100%;
@@ -140,17 +127,20 @@ export const styles: CSSResultGroup = [css`
 
   [part='clear-button'] {
     --_lr-clear-bg: var(--lr-icon-button-bg, transparent);
+    --_lr-clear-surface: var(--lr-icon-button-bg, var(--lr-overlay-surface, var(--lr-color-surface-container-high)));
+    --_lr-clear-hover-border: var(--lr-icon-button-hover-border, var(--lr-icon-button-border, 0));
+    --_lr-clear-hover-color: var(--lr-icon-button-hover-color, var(--lr-color-text));
     --_lr-clear-hover-bg: var(
       --lr-icon-button-hover-bg,
       var(
         --lr-action-bar-clear-hover-bg,
-        ${hoverFill('var(--lr-icon-button-bg, var(--lr-overlay-surface, var(--lr-color-surface-container-high)))')}
+        ${hoverFill('var(--_lr-clear-surface)')}
       )
     );
     --_lr-clear-active-bg: var(
       --lr-icon-button-active-bg,
       ${activeFill(
-        'var(--lr-icon-button-hover-bg, var(--lr-action-bar-clear-hover-bg, var(--lr-icon-button-bg, var(--lr-overlay-surface, var(--lr-color-surface-container-high)))))',
+        'var(--lr-icon-button-hover-bg, var(--lr-action-bar-clear-hover-bg, var(--_lr-clear-surface)))',
       )}
     );
     flex: 0 0 auto;
@@ -170,18 +160,15 @@ export const styles: CSSResultGroup = [css`
   }
 
   [part='clear-button']:where(:not(:disabled):not([aria-disabled='true'])):hover {
-    border: var(--lr-icon-button-hover-border, var(--lr-icon-button-border, 0));
+    border: var(--_lr-clear-hover-border);
     background: var(--_lr-clear-hover-bg);
-    color: var(--lr-icon-button-hover-color, var(--lr-color-text));
+    color: var(--_lr-clear-hover-color);
   }
 
   [part='clear-button']:where(:not(:disabled):not([aria-disabled='true'])):active {
-    border: var(
-      --lr-icon-button-active-border,
-      var(--lr-icon-button-hover-border, var(--lr-icon-button-border, 0))
-    );
+    border: var(--lr-icon-button-active-border, var(--_lr-clear-hover-border));
     background: var(--_lr-clear-active-bg);
-    color: var(--lr-icon-button-active-color, var(--lr-icon-button-hover-color, var(--lr-color-text)));
+    color: var(--lr-icon-button-active-color, var(--_lr-clear-hover-color));
   }
 
   [part='clear-button']:focus-visible {

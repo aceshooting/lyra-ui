@@ -17,7 +17,6 @@ export const styles = css`
     display: inline-flex;
     align-items: center;
     gap: var(--lr-space-xs);
-    box-sizing: border-box;
     min-inline-size: 0;
     max-inline-size: 100%;
     padding: var(--lr-size-2px) var(--lr-space-xs);
@@ -30,7 +29,6 @@ export const styles = css`
     line-height: var(--lr-line-height-snug);
   }
   button[part~='item'] {
-    box-sizing: border-box;
     ${iconHitTarget}
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;

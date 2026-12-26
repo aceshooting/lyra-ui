@@ -1,8 +1,9 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { formControlChrome, formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { formControlRequiredMarker, formControlTextWrap } from '../../../internal/form-control.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host { display: block; min-inline-size: 0; }
   [part='form-control'] { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
   [part='form-control-label'] { ${formControlTextWrap} }
@@ -16,7 +17,8 @@ export const styles = css`
   :host(:state(user-invalid)) [part='time'] {
     --lr-time-input-border-color: var(--lr-form-control-invalid-border-color, var(--lr-color-danger));
   }
-  ${formControlChrome}
-  ${formControlLabelPlacement}
-  ${formControlRequiredMarker}
-`;
+`,
+  formControlChrome,
+  formControlLabelPlacement,
+  formControlRequiredMarker,
+];

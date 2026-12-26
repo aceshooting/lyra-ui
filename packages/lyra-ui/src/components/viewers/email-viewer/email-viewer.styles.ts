@@ -1,9 +1,10 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRingShorthand, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { viewerEmptyNoteStyles } from '../viewer-frame.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host {
     display: block;
   }
@@ -36,7 +37,6 @@ export const styles = css`
     overflow-wrap: anywhere;
   }
   [part="body"] {
-    box-sizing: border-box;
     overflow: auto;
     max-block-size: var(--lr-email-viewer-max-height, none);
     padding: var(--lr-space-m);
@@ -103,7 +103,6 @@ export const styles = css`
     flex: 1;
     min-inline-size: 0;
     min-block-size: var(--lr-icon-button-size);
-    box-sizing: border-box;
     align-items: center;
     justify-content: space-between;
     gap: var(--lr-space-s);
@@ -137,7 +136,6 @@ export const styles = css`
   }
   [part="quote-toggle"] {
     ${iconHitTarget}
-    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -171,5 +169,6 @@ export const styles = css`
     }
   }
   ${forcedColorsInteractiveOutline('[part="attachment-button"], [part="quote-toggle"]')}
-  ${viewerEmptyNoteStyles}
-`;
+`,
+  viewerEmptyNoteStyles,
+];

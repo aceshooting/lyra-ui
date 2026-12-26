@@ -40,7 +40,6 @@ export function regionHighlightStyles(
     [part="region-highlight"] {
       ${colorVar}: var(${accentToken}, var(--lr-color-brand));
       position: absolute;
-      box-sizing: border-box;
       pointer-events: none;
       border: var(--lr-border-width-thick) solid var(${colorVar});
       border-radius: var(--lr-radius-xs);
@@ -49,7 +48,6 @@ export function regionHighlightStyles(
     [part="region-highlight-target"] {
       position: absolute;
       z-index: var(--lr-layer-content);
-      box-sizing: border-box;
       pointer-events: auto;
       cursor: pointer;
       transform: translate(-50%, -50%);

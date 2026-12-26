@@ -1,7 +1,10 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { focusRingShorthandInset } from '../../../internal/interactive-control.styles.js';
+import { viewerErrorStyles } from '../viewer-frame.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  viewerErrorStyles,
+  css`
   :host {
     display: block;
     min-inline-size: 0;
@@ -15,19 +18,13 @@ export const styles = css`
     overflow-x: hidden;
   }
 
-  /* The danger tone every sibling document viewer gives its own failure text (lr-docx-viewer,
-     lr-email-viewer, lr-html-viewer, lr-archive-viewer). Without it the text inherits the plain
-     body colour, leaving a sighted user no signal that a parse or fetch failed. */
-  .empty-note,
-  [part='error'] {
+  .empty-note {
     margin: 0;
     padding: var(--lr-space-l);
-    color: var(--lr-color-danger);
+    color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-md-sm);
     text-align: center;
   }
-
-  .empty-note { color: var(--lr-color-text-quiet); }
 
   /* A missing optional peer is a degraded-but-working state, not a failure -- the JSON fallback
      below it still renders the data -- so it takes the warning tone rather than danger. */
@@ -55,7 +52,6 @@ export const styles = css`
     direction: ltr;
     unicode-bidi: isolate;
     text-align: start;
-    box-sizing: border-box;
     display: block;
     inline-size: 100%;
     max-inline-size: 100%;
@@ -74,4 +70,5 @@ export const styles = css`
   [part='metadata']:focus-visible {
     ${focusRingShorthandInset}
   }
-`;
+`,
+];

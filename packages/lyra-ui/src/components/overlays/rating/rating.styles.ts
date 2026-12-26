@@ -12,25 +12,27 @@ export const styles = css`
        unset size and size="m" resolve identically, while an inherited or direct public size stays
        authoritative. A type ramp, not the shared --lr-form-control-* ladder: a rating has no
        control box for text, only glyphs whose size IS the control. */
-    --_lr-rating-size: var(--symbol-size, var(--lr-font-size-xl));
+    --_lr-rating-size-tier: var(--lr-font-size-xl);
+    --_lr-rating-size: var(--symbol-size, var(--_lr-rating-size-tier));
+    --_lr-rating-symbol-size: var(--lr-rating-size, var(--_lr-rating-size));
   }
   :host([data-effective-size="2xs"]) {
-    --_lr-rating-size: var(--symbol-size, var(--lr-font-size-sm));
+    --_lr-rating-size-tier: var(--lr-font-size-sm);
   }
   :host([data-effective-size="xs"]) {
-    --_lr-rating-size: var(--symbol-size, var(--lr-font-size-m));
+    --_lr-rating-size-tier: var(--lr-font-size-m);
   }
   :host([data-effective-size="s"]) {
-    --_lr-rating-size: var(--symbol-size, var(--lr-font-size-lg));
+    --_lr-rating-size-tier: var(--lr-font-size-lg);
   }
   :host([data-effective-size="m"]) {
-    --_lr-rating-size: var(--symbol-size, var(--lr-font-size-xl));
+    --_lr-rating-size-tier: var(--lr-font-size-xl);
   }
   :host([data-effective-size="l"]) {
-    --_lr-rating-size: var(--symbol-size, var(--lr-font-size-2xl));
+    --_lr-rating-size-tier: var(--lr-font-size-2xl);
   }
   :host([data-effective-size="xl"]) {
-    --_lr-rating-size: var(--symbol-size, var(--lr-font-size-3xl));
+    --_lr-rating-size-tier: var(--lr-font-size-3xl);
   }
   /* justify-content pairs with the min-inline-size hit-area floor below: a low-max rating (a
      single star, say) is narrower than that floor, and the default (normal => flex-start) would
@@ -55,7 +57,7 @@ export const styles = css`
         --symbol-spacing,
         max(
           var(--lr-space-xs),
-          calc(var(--lr-size-1-5rem) - var(--lr-rating-size, var(--_lr-rating-size)))
+          calc(var(--lr-size-1-5rem) - var(--_lr-rating-symbol-size))
         )
       )
     );
@@ -96,15 +98,15 @@ export const styles = css`
   [part="star"] {
     position: relative;
     display: inline-flex;
-    flex: 1 1 var(--lr-rating-size, var(--_lr-rating-size));
+    flex: 1 1 var(--_lr-rating-symbol-size);
     min-inline-size: 0;
-    max-inline-size: var(--lr-rating-size, var(--_lr-rating-size));
+    max-inline-size: var(--_lr-rating-symbol-size);
     overflow: hidden;
     color: var(
       --lr-rating-empty-color,
       var(--symbol-color, var(--lr-color-border))
     );
-    font-size: var(--lr-rating-size, var(--_lr-rating-size));
+    font-size: var(--_lr-rating-symbol-size);
     line-height: var(--lr-line-height-none);
     transition: color var(--lr-transition-fast);
   }
@@ -159,7 +161,7 @@ export const styles = css`
           --symbol-spacing,
           max(
             var(--lr-space-xs),
-            calc(var(--_lr-touch-target-min) - var(--lr-rating-size, var(--_lr-rating-size)))
+            calc(var(--_lr-touch-target-min) - var(--_lr-rating-symbol-size))
           )
         )
       );

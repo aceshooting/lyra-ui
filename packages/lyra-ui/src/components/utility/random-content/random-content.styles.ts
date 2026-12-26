@@ -74,6 +74,10 @@ export const styles = css`
       --animation-easing,
       var(--lr-animation-easing, var(--lr-random-content-animation-easing, ease))
     );
+    --_lr-random-content-translate: var(
+      --animation-translate,
+      var(--lr-animation-translate, var(--lr-random-content-animation-translate, var(--lr-size-0-5em)))
+    );
   }
   /* The declaration above beats the UA stylesheet's "[hidden] { display: none }" -- author origin
      wins over user-agent origin -- so without this a candidate carrying hidden and
@@ -119,12 +123,7 @@ export const styles = css`
   @keyframes lr-random-content-fade-in-up {
     from {
       opacity: 0;
-      transform: translateY(
-        var(
-          --animation-translate,
-          var(--lr-animation-translate, var(--lr-random-content-animation-translate, var(--lr-size-0-5em)))
-        )
-      );
+      transform: translateY(var(--_lr-random-content-translate));
     }
     to {
       opacity: 1;
@@ -134,11 +133,7 @@ export const styles = css`
   @keyframes lr-random-content-fade-in-down {
     from {
       opacity: 0;
-      transform: translateY(
-        calc(
-          -1 * var(--animation-translate, var(--lr-animation-translate, var(--lr-random-content-animation-translate, var(--lr-size-0-5em))))
-        )
-      );
+      transform: translateY(calc(-1 * var(--_lr-random-content-translate)));
     }
     to {
       opacity: 1;
@@ -150,12 +145,7 @@ export const styles = css`
   @keyframes lr-random-content-fade-in-left {
     from {
       opacity: 0;
-      transform: translateX(
-        var(
-          --animation-translate,
-          var(--lr-animation-translate, var(--lr-random-content-animation-translate, var(--lr-size-0-5em)))
-        )
-      );
+      transform: translateX(var(--_lr-random-content-translate));
     }
     to {
       opacity: 1;
@@ -165,11 +155,7 @@ export const styles = css`
   @keyframes lr-random-content-fade-in-right {
     from {
       opacity: 0;
-      transform: translateX(
-        calc(
-          -1 * var(--animation-translate, var(--lr-animation-translate, var(--lr-random-content-animation-translate, var(--lr-size-0-5em))))
-        )
-      );
+      transform: translateX(calc(-1 * var(--_lr-random-content-translate)));
     }
     to {
       opacity: 1;

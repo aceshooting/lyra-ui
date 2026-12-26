@@ -58,7 +58,6 @@ export const styles = css`
   @media (forced-colors: active) {
     [part='indicator'] {
       border: var(--lr-border-width-thin) solid CanvasText;
-      box-sizing: border-box;
     }
   }
   ${iconActionStyles("[part='pause-button']", {

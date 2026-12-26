@@ -38,7 +38,6 @@ export const styles = css`
     display: flex;
     align-items: center;
     gap: var(--lr-space-xs);
-    box-sizing: border-box;
     ${iconHitTarget}
     inline-size: 100%;
     padding: var(--lr-space-xs) var(--lr-space-s);
@@ -83,9 +82,6 @@ export const styles = css`
     gap: var(--lr-space-s);
     padding: var(--lr-space-s);
     padding-block-start: 0;
-  }
-  [part='evidence-body'][hidden] {
-    display: none;
   }
 
   [part='evidence-text'] {

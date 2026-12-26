@@ -51,7 +51,6 @@ export const styles = css`
     inline-size: 100%;
     max-inline-size: 100%;
     min-inline-size: 0;
-    box-sizing: border-box;
     overflow: hidden;
     padding: var(--_lr-alert-padding);
     border: var(--lr-border-width-thin) solid var(--lr-alert-border-color, var(--_lr-alert-border, var(--lr-color-border-normal)));
@@ -61,9 +60,11 @@ export const styles = css`
     box-shadow: var(--lr-alert-shadow, var(--lr-shadow-s));
     opacity: 1;
     transform: none;
-    transition:
-      opacity var(--lr-duration-fast) var(--lr-easing-standard),
-      transform var(--lr-duration-fast) var(--lr-easing-standard);
+    transition: var(
+      --_lr-motion-animation,
+      opacity var(--lr-transition-fast),
+      transform var(--lr-transition-fast)
+    );
   }
 
   :host([appearance='accent']) {
@@ -83,15 +84,6 @@ export const styles = css`
   :host(:is([appearance='outlined'], [appearance='plain'])) {
     --_lr-alert-fill: transparent;
     --_lr-alert-text: var(--_lr-alert-ink);
-  }
-
-  /* A queued alert renders its base with both hidden and inert. inert is platform-enforced, but
-     hidden did nothing: the display: grid above is author origin and beats the UA
-     "[hidden] { display: none }" whatever their specificities, leaving the surface laid out. The
-     queue path also hides the host from <lr-toast>'s side, so nothing looked wrong; this keeps the
-     alert's own half of the contract true, matching the [part='icon'][hidden] guard below. */
-  [part='base'][hidden] {
-    display: none;
   }
 
   /* Size tiers, from the explicit-only ladder in
@@ -149,9 +141,6 @@ export const styles = css`
     max-inline-size: 100%;
   }
 
-  [part='icon'][hidden] {
-    display: none;
-  }
 
   /* One flex-wrap row for the message and the actions: actions at the inline end while the message
      keeps its minimum size, below it otherwise. Intrinsic wrapping, so the host needs no size
@@ -174,9 +163,6 @@ export const styles = css`
     align-self: center;
     gap: var(--lr-alert-actions-gap, var(--lr-space-s));
     margin-inline-start: auto;
-  }
-  [part='actions'][hidden] {
-    display: none;
   }
   /* Beside a close control (its hit area less the pull-out on both block edges) or actions the row
      is at least that control tall. The message stretches to its line and centres its single block,
@@ -249,6 +235,7 @@ export const styles = css`
       ${hoverFill('transparent')});
     --_lr-icon-button-background-active-default: var(--lr-alert-close-active-bg,
       ${activeFill('var(--lr-alert-close-hover-bg, transparent)')});
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }
 
@@ -280,11 +267,6 @@ export const styles = css`
   ${forcedColorsDivider('.countdown')}
 
   @media (prefers-reduced-motion: reduce) {
-    [part='base'],
-    [part~='close-button'] {
-      transition: none;
-    }
-
     .countdown {
       display: none;
     }

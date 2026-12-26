@@ -1,7 +1,8 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host {
     position: fixed;
     /* The region's distance from the viewport edges. Each placement is its own region element, so
@@ -76,6 +77,6 @@ export const styles = css`
   :host(:not([placement="top-start"], [placement="bottom-start"], [placement="top-center"], [placement="bottom-center"])) [part="stack"] {
     justify-self: end;
   }
-
-  ${glassIndependentRootStyles}
-`;
+`,
+  glassIndependentRootStyles,
+];

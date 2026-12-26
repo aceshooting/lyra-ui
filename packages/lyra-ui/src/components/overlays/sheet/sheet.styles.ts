@@ -23,6 +23,12 @@ export const styles: CSSResultGroup = [css`
     /* @internalcssprop --lr-overlay-stack-index - Leased by the overlay stack manager. */
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-modal));
     pointer-events: none;
+    --_lr-sheet-radius: var(--lr-sheet-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
+    --_lr-sheet-border: var(--lr-sheet-border-color, var(--lr-overlay-border, var(--lr-color-border-subtle)));
+    --_lr-sheet-spacing: var(--lr-sheet-spacing, var(--lr-space-l));
+    --_lr-sheet-spacing-block: var(--lr-sheet-spacing-block, var(--lr-space-m));
+    --_lr-sheet-handle-width: var(--lr-sheet-handle-width, var(--lr-size-2-5rem));
+    --_lr-sheet-handle-height: var(--lr-sheet-handle-height, var(--lr-size-4px));
   }
 
   :host([open]),
@@ -34,7 +40,6 @@ export const styles: CSSResultGroup = [css`
     display: none;
     position: fixed;
     inset: 0;
-    box-sizing: border-box;
     margin: 0;
     padding: 0;
     border: none;
@@ -91,9 +96,6 @@ export const styles: CSSResultGroup = [css`
     );
   }
 
-  [part='backdrop'][hidden] {
-    display: none !important;
-  }
 
   :host([data-dragging]) [part='backdrop'],
   :host([data-closing]) [part='backdrop'] {
@@ -108,7 +110,6 @@ export const styles: CSSResultGroup = [css`
     position: relative;
     display: flex;
     flex-direction: column;
-    box-sizing: border-box;
     inline-size: 100%;
     block-size: var(--_lr-sheet-drag-size, var(--_lr-sheet-size, 50%));
     max-inline-size: 100%;
@@ -126,12 +127,9 @@ export const styles: CSSResultGroup = [css`
       var(--lr-overlay-surface, var(--lr-color-surface-container-highest))
     );
     color: var(--lr-sheet-color, var(--lr-overlay-color, inherit));
-    border-color: var(
-      --lr-sheet-border-color,
-      var(--lr-overlay-border, var(--lr-color-border-subtle))
-    );
-    border-start-start-radius: var(--lr-sheet-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
-    border-start-end-radius: var(--lr-sheet-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
+    border-color: var(--_lr-sheet-border);
+    border-start-start-radius: var(--_lr-sheet-radius);
+    border-start-end-radius: var(--_lr-sheet-radius);
     border-end-start-radius: 0;
     border-end-end-radius: 0;
     border-block-end-width: 0;
@@ -141,12 +139,11 @@ export const styles: CSSResultGroup = [css`
     pointer-events: auto;
     padding-block-end: var(--lr-safe-area-bottom);
     padding-inline: var(--lr-safe-area-inline-start) var(--lr-safe-area-inline-end);
+    --_lr-sheet-duration: var(--_lr-motion-duration, var(--lr-sheet-duration, var(--lr-duration-base)));
     transition: var(
       --_lr-motion-animation,
-      block-size var(--_lr-motion-duration, var(--lr-sheet-duration, var(--lr-duration-base)))
-        var(--lr-easing-standard),
-      inline-size var(--_lr-motion-duration, var(--lr-sheet-duration, var(--lr-duration-base)))
-        var(--lr-easing-standard)
+      block-size var(--_lr-sheet-duration) var(--lr-easing-standard),
+      inline-size var(--_lr-sheet-duration) var(--lr-easing-standard)
     );
   }
 
@@ -161,8 +158,8 @@ export const styles: CSSResultGroup = [css`
   :host([placement='top']) [part='panel'] {
     border-start-start-radius: 0;
     border-start-end-radius: 0;
-    border-end-start-radius: var(--lr-sheet-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
-    border-end-end-radius: var(--lr-sheet-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
+    border-end-start-radius: var(--_lr-sheet-radius);
+    border-end-end-radius: var(--_lr-sheet-radius);
     border-block-start-width: 0;
     border-block-end-width: var(--lr-border-width-thin);
     padding-block-start: var(--lr-safe-area-top);
@@ -180,16 +177,16 @@ export const styles: CSSResultGroup = [css`
   :host([placement='start']) [part='panel'] {
     border-start-start-radius: 0;
     border-end-start-radius: 0;
-    border-start-end-radius: var(--lr-sheet-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
-    border-end-end-radius: var(--lr-sheet-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
+    border-start-end-radius: var(--_lr-sheet-radius);
+    border-end-end-radius: var(--_lr-sheet-radius);
     border-inline-start-width: 0;
     border-block-end-width: var(--lr-border-width-thin);
     padding-inline: var(--lr-safe-area-inline-start) 0;
   }
 
   :host([placement='end']) [part='panel'] {
-    border-start-start-radius: var(--lr-sheet-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
-    border-end-start-radius: var(--lr-sheet-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
+    border-start-start-radius: var(--_lr-sheet-radius);
+    border-end-start-radius: var(--_lr-sheet-radius);
     border-start-end-radius: 0;
     border-end-end-radius: 0;
     border-inline-end-width: 0;
@@ -211,7 +208,6 @@ export const styles: CSSResultGroup = [css`
     align-items: center;
     justify-content: center;
     flex: 0 0 auto;
-    box-sizing: border-box;
     ${iconHitTarget}
     padding: var(--lr-space-xs);
     background: transparent;
@@ -240,16 +236,16 @@ export const styles: CSSResultGroup = [css`
   [part='handle-bar'] {
     display: block;
     flex: 0 0 auto;
-    inline-size: var(--lr-sheet-handle-width, var(--lr-size-2-5rem));
-    block-size: var(--lr-sheet-handle-height, var(--lr-size-4px));
+    inline-size: var(--_lr-sheet-handle-width);
+    block-size: var(--_lr-sheet-handle-height);
     border-radius: var(--lr-radius-pill);
     background: var(--lr-sheet-handle-color, var(--lr-color-border-strong));
   }
 
   :host([placement='start']) [part='handle-bar'],
   :host([placement='end']) [part='handle-bar'] {
-    inline-size: var(--lr-sheet-handle-height, var(--lr-size-4px));
-    block-size: var(--lr-sheet-handle-width, var(--lr-size-2-5rem));
+    inline-size: var(--_lr-sheet-handle-height);
+    block-size: var(--_lr-sheet-handle-width);
   }
 
   [part='header'] {
@@ -259,10 +255,10 @@ export const styles: CSSResultGroup = [css`
     gap: var(--lr-space-s);
     min-inline-size: 0;
     max-inline-size: 100%;
-    padding: var(--lr-sheet-spacing-block, var(--lr-space-m))
-      var(--lr-sheet-spacing, var(--lr-space-l));
+    padding: var(--_lr-sheet-spacing-block)
+      var(--_lr-sheet-spacing);
     border-block-end: var(--lr-border-width-thin) solid
-      var(--lr-sheet-border-color, var(--lr-overlay-border, var(--lr-color-border-subtle)));
+      var(--_lr-sheet-border);
   }
 
   [part='title'] {
@@ -333,7 +329,7 @@ export const styles: CSSResultGroup = [css`
     min-inline-size: 0;
     min-block-size: 0;
     max-inline-size: 100%;
-    padding: var(--lr-sheet-spacing, var(--lr-space-l));
+    padding: var(--_lr-sheet-spacing);
     overflow: auto;
     overflow-wrap: anywhere;
   }
@@ -351,10 +347,10 @@ export const styles: CSSResultGroup = [css`
     gap: var(--lr-space-s);
     min-inline-size: 0;
     max-inline-size: 100%;
-    padding: var(--lr-sheet-spacing-block, var(--lr-space-m))
-      var(--lr-sheet-spacing, var(--lr-space-l));
+    padding: var(--_lr-sheet-spacing-block)
+      var(--_lr-sheet-spacing);
     border-block-start: var(--lr-border-width-thin) solid
-      var(--lr-sheet-border-color, var(--lr-overlay-border, var(--lr-color-border-subtle)));
+      var(--_lr-sheet-border);
     overflow-wrap: anywhere;
   }
 
@@ -363,20 +359,6 @@ export const styles: CSSResultGroup = [css`
     max-inline-size: 100%;
     overflow-wrap: anywhere;
   }
-
-  [part='footer'][hidden] {
-    display: none !important;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    [part='panel'],
-    [part='backdrop'],
-    [part='handle'],
-    [part='close-button'] {
-      transition: none;
-    }
-  }
-
 `, glassIndependentRootStyles, css`
   dialog[part='base']:modal {
     --_lr-glass-parent-opacity: initial !important;

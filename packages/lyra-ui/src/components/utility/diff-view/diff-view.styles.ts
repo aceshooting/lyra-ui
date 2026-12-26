@@ -18,8 +18,10 @@ export const styles = css`
     --_lr-diff-view-font: var(--lr-font-mono);
     --_lr-diff-view-add-background: var(--lr-color-success-quiet);
     --_lr-diff-view-add-color: var(--lr-color-success);
+    --_lr-diff-view-add-fg: var(--lr-diff-view-add-color, var(--_lr-diff-view-add-color));
     --_lr-diff-view-remove-background: var(--lr-color-danger-quiet);
     --_lr-diff-view-remove-color: var(--lr-color-danger);
+    --_lr-diff-view-remove-fg: var(--lr-diff-view-remove-color, var(--_lr-diff-view-remove-color));
     --_lr-diff-view-fold-background: var(--lr-color-surface-raised);
     --_lr-diff-view-fold-color: var(--lr-color-text-quiet);
   }
@@ -93,7 +95,6 @@ export const styles = css`
     white-space: pre-wrap;
     /* The base/side owns horizontal scrolling while each line owns its change-state background.
        Grow that painted box with an unbroken line, but keep short lines filling the scrollport. */
-    box-sizing: border-box;
     inline-size: max-content;
     min-inline-size: 100%;
   }
@@ -128,22 +129,22 @@ export const styles = css`
       --lr-diff-view-add-bg,
       var(--_lr-diff-view-add-background)
     );
-    color: var(--lr-diff-view-add-color, var(--_lr-diff-view-add-color));
+    color: var(--_lr-diff-view-add-fg);
   }
   [part="line"][data-type="remove"] { /* policy-allow(cross-root-part): row-projection="light" */
     background: var(
       --lr-diff-view-remove-bg,
       var(--_lr-diff-view-remove-background)
     );
-    color: var(--lr-diff-view-remove-color, var(--_lr-diff-view-remove-color));
+    color: var(--_lr-diff-view-remove-fg);
   }
   [part="inline-add"] {
-    background: color-mix(in srgb, var(--lr-diff-view-add-color, var(--_lr-diff-view-add-color)) 18%, transparent);
+    background: color-mix(in srgb, var(--_lr-diff-view-add-fg) 18%, transparent);
     color: var(--lr-color-text);
     border-radius: var(--lr-size-0-125rem);
   }
   [part="inline-remove"] {
-    background: color-mix(in srgb, var(--lr-diff-view-remove-color, var(--_lr-diff-view-remove-color)) 18%, transparent);
+    background: color-mix(in srgb, var(--_lr-diff-view-remove-fg) 18%, transparent);
     color: var(--lr-color-text);
     border-radius: var(--lr-size-0-125rem);
   }

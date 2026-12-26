@@ -47,6 +47,11 @@ export const styles = css`
        fixed-width popover panel whose height must not shift) by setting a real value such as
        nowrap. A public custom property, not an attribute, so it inherits through wrappers. */
     --_lr-swatch-picker-wrap: wrap;
+    --_lr-swatch-fill: var(--lr-swatch-picker-fill-size, var(--_lr-swatch-picker-fill-size));
+    --_lr-swatch-hit: var(--lr-swatch-picker-hit-size, var(--_lr-swatch-picker-hit-size));
+    --_lr-swatch-sel-color: var(--lr-swatch-picker-selected-color, var(--_lr-swatch-picker-selected-color));
+    --_lr-swatch-sel-blur: var(--lr-swatch-picker-selected-blur, var(--_lr-swatch-picker-selected-blur));
+    --_lr-swatch-shine: var(--lr-swatch-picker-shine-duration, var(--_lr-swatch-picker-shine-duration));
   }
   /* A swatch is a square tap target in a wrapping grid, not a form-control row, so it has its own
      ladder rather than --lr-form-control-height: the shared 2xs/xs steps (20/24px) would land at or
@@ -114,7 +119,6 @@ export const styles = css`
     gap: var(--lr-swatch-picker-gap, var(--_lr-swatch-picker-gap));
   }
   [part~="swatch"] {
-    box-sizing: border-box;
     /* The hit target is sized by --lr-swatch-picker-hit-size (default --lr-size-2-5rem, per tier
        below, floored at 24px for WCAG 2.5.8); the VISIBLE fill by --lr-swatch-picker-fill-size
        (default --lr-size-1-5rem, also per tier) on the separate
@@ -124,14 +128,8 @@ export const styles = css`
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-inline-size: var(
-      --lr-swatch-picker-hit-size,
-      var(--_lr-swatch-picker-hit-size)
-    );
-    min-block-size: var(
-      --lr-swatch-picker-hit-size,
-      var(--_lr-swatch-picker-hit-size)
-    );
+    min-inline-size: var(--_lr-swatch-hit);
+    min-block-size: var(--_lr-swatch-hit);
     padding: 0;
     border: none;
     border-radius: 50%;
@@ -142,26 +140,19 @@ export const styles = css`
     cursor: pointer;
     scroll-margin-inline: var(--lr-swatch-picker-swatch-scroll-margin-inline, 0);
     filter: var(--lr-swatch-picker-swatch-filter, none);
-    transition: transform var(--lr-transition-fast);
+    transition: var(--_lr-motion-animation, transform var(--lr-transition-fast));
   }
   [part="swatch-fill"] {
-    box-sizing: border-box;
     display: block;
-    inline-size: var(
-      --lr-swatch-picker-fill-size,
-      var(--_lr-swatch-picker-fill-size)
-    );
-    block-size: var(
-      --lr-swatch-picker-fill-size,
-      var(--_lr-swatch-picker-fill-size)
-    );
+    inline-size: var(--_lr-swatch-fill);
+    block-size: var(--_lr-swatch-fill);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: 50%;
     /* Per-swatch fill from the option's color, set inline by swatch-picker.class.ts. Read through a
        var(), not an inline background-color, so a consumer's ::part(swatch-fill) rule can still
        win. */
     background-color: var(--lr-swatch-color);
-    transition: transform var(--lr-transition-fast);
+    transition: var(--_lr-motion-animation, transform var(--lr-transition-fast));
     /* The fill is the option's data, not chrome: keep it while the button and its focus/selection
        affordances use system colors in forced-colors mode. */
     forced-color-adjust: none;
@@ -170,22 +161,13 @@ export const styles = css`
     display: flex;
     align-items: center;
     justify-content: center;
-    inline-size: var(
-      --lr-swatch-picker-fill-size,
-      var(--_lr-swatch-picker-fill-size)
-    );
-    block-size: var(
-      --lr-swatch-picker-fill-size,
-      var(--_lr-swatch-picker-fill-size)
-    );
+    inline-size: var(--_lr-swatch-fill);
+    block-size: var(--_lr-swatch-fill);
     /* Sets the em from the visible fill token: gemstoneGlyph() -- and any em-sized consumer icon --
        has a 1em intrinsic box, which would otherwise inherit the browser's smaller default button
        font-size. */
-    font-size: var(
-      --lr-swatch-picker-fill-size,
-      var(--_lr-swatch-picker-fill-size)
-    );
-    transition: transform var(--lr-transition-fast);
+    font-size: var(--_lr-swatch-fill);
+    transition: var(--_lr-motion-animation, transform var(--lr-transition-fast));
     forced-color-adjust: none;
   }
   /* Keys off the button's own native :disabled, which is what render() binds, so the swatch that is
@@ -223,20 +205,11 @@ export const styles = css`
   }
   [part~="swatch"][aria-checked="true"] [part="swatch-fill"] {
     box-shadow: 0 0
-      var(
-        --lr-swatch-picker-selected-blur,
-        var(--_lr-swatch-picker-selected-blur)
-      )
+      var(--_lr-swatch-sel-blur)
       var(--lr-border-width-thick)
-      var(
-        --lr-swatch-picker-selected-color,
-        var(--_lr-swatch-picker-selected-color)
-      );
+      var(--_lr-swatch-sel-color);
     animation: var(--_lr-motion-animation, lr-swatch-picker-shine
-      var(
-        --lr-swatch-picker-shine-duration,
-        var(--_lr-swatch-picker-shine-duration)
-      )
+      var(--_lr-swatch-shine)
       infinite);
   }
   @keyframes lr-swatch-picker-shine {
@@ -253,7 +226,7 @@ export const styles = css`
   [part~="swatch"][aria-checked="true"]
     [part="swatch-icon"]:not([data-lr-gemstone-selected]) {
     outline: var(--lr-border-width-thin) solid
-      var(--lr-swatch-picker-selected-color, var(--_lr-swatch-picker-selected-color));
+      var(--_lr-swatch-sel-color);
     filter: drop-shadow(
       0 0
         var(
@@ -266,10 +239,7 @@ export const styles = css`
         )
     );
     animation: var(--_lr-motion-animation, lr-swatch-picker-shine-icon
-      var(
-        --lr-swatch-picker-shine-duration,
-        var(--_lr-swatch-picker-shine-duration)
-      )
+      var(--_lr-swatch-shine)
       infinite);
   }
   @keyframes lr-swatch-picker-shine-icon {
@@ -277,28 +247,16 @@ export const styles = css`
     100% {
       filter: drop-shadow(
           0 0
-            var(
-              --lr-swatch-picker-selected-blur,
-              var(--_lr-swatch-picker-selected-blur)
-            )
-            var(
-              --lr-swatch-picker-selected-color,
-              var(--_lr-swatch-picker-selected-color)
-            )
+            var(--_lr-swatch-sel-blur)
+            var(--_lr-swatch-sel-color)
         )
         brightness(1);
     }
     50% {
       filter: drop-shadow(
           0 0
-            var(
-              --lr-swatch-picker-selected-blur,
-              var(--_lr-swatch-picker-selected-blur)
-            )
-            var(
-              --lr-swatch-picker-selected-color,
-              var(--_lr-swatch-picker-selected-color)
-            )
+            var(--_lr-swatch-sel-blur)
+            var(--_lr-swatch-sel-color)
         )
         brightness(1.4);
     }
@@ -308,11 +266,6 @@ export const styles = css`
      brightness rather than merely losing its easing, per prefers-reduced-motion's intent for
      anything that loops. */
   @media (prefers-reduced-motion: reduce) {
-    [part~="swatch"],
-    [part="swatch-fill"],
-    [part="swatch-icon"] {
-      transition: none;
-    }
     [part~="swatch"]:not(:disabled):hover {
       transform: none;
     }

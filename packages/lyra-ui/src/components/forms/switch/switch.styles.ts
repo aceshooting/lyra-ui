@@ -1,10 +1,11 @@
-import { activeFill, disabledControl, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import {
   formControlSupportingText,
 } from '../../../internal/form-control.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host {
     display: inline-block;
     max-inline-size: 100%;
@@ -14,10 +15,9 @@ export const styles = css`
        (internal/sizes.styles.ts): half the tier's control height, inline size at the control's
        long-standing 1.8:1 ratio. */
     --_lr-switch-track-block-size: calc(var(--lr-form-control-height) * 0.5);
-    --_lr-switch-track-inline-size: calc(
-      var(--lr-switch-track-block-size, var(--_lr-switch-track-block-size)) *
-        1.8
-    );
+    --_lr-switch-track-block: var(--lr-switch-track-block-size, var(--_lr-switch-track-block-size));
+    --_lr-switch-track-inline-size: calc(var(--_lr-switch-track-block) * 1.8);
+    --_lr-switch-track-w: var(--width, var(--lr-switch-track-inline-size, var(--_lr-switch-track-inline-size)));
     --_lr-switch-thumb-offset: var(--lr-size-2px);
   }
   .switch-layout {
@@ -78,14 +78,8 @@ export const styles = css`
        grows the outer footprint instead -- the "sits outside, doesn't touch the fill" effect the
        docs point a consumer wanting a rim toward via outline. */
     box-sizing: content-box;
-    inline-size: var(
-      --width,
-      var(--lr-switch-track-inline-size, var(--_lr-switch-track-inline-size))
-    );
-    block-size: var(
-      --height,
-      var(--lr-switch-track-block-size, var(--_lr-switch-track-block-size))
-    );
+    inline-size: var(--_lr-switch-track-w);
+    block-size: var(--height, var(--_lr-switch-track-block));
     border-radius: var(--lr-radius-pill);
     /* Resolve the public token on the paint node so a ::part(track) override remains local to
        the track. The checked rule below replaces this base for every pointer state. */
@@ -95,7 +89,7 @@ export const styles = css`
        undeclared border already computes to style 'none'/width '0px', so this fallback is
        byte-identical when unset. */
     border: var(--lr-switch-track-border, none);
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   [part~="track"][part~="checked"] {
     --_lr-switch-track-fill: var(
@@ -116,56 +110,37 @@ export const styles = css`
   }
 
   [part="thumb"] {
+    --_lr-switch-offset: var(--lr-switch-thumb-offset, var(--_lr-switch-thumb-offset));
+    --_lr-switch-thumb-bg: var(--lr-switch-thumb-fill, var(--lr-color-surface));
     position: absolute;
-    inset-block-start: var(
-      --lr-switch-thumb-offset,
-      var(--_lr-switch-thumb-offset)
-    );
-    inset-inline-start: var(
-      --lr-switch-thumb-offset,
-      var(--_lr-switch-thumb-offset)
-    );
+    inset-block-start: var(--_lr-switch-offset);
+    inset-inline-start: var(--_lr-switch-offset);
     /* The diameter, resolved on the thumb itself so a ::part(thumb) override of any input still
        applies; the checked travel below reuses it. */
     --_lr-switch-thumb-size: var(
       --thumb-size,
       calc(
-        var(
-            --height,
-            var(
-              --lr-switch-track-block-size,
-              var(--_lr-switch-track-block-size)
-            )
-          ) -
-          (var(--lr-switch-thumb-offset, var(--_lr-switch-thumb-offset)) * 2)
+        var(--height, var(--_lr-switch-track-block)) -
+          (var(--_lr-switch-offset) * 2)
       )
     );
     inline-size: var(--_lr-switch-thumb-size);
     block-size: var(--_lr-switch-thumb-size);
     border-radius: 50%;
-    background: var(--lr-switch-thumb-fill, var(--lr-color-surface));
+    background: var(--_lr-switch-thumb-bg);
     /* Animates the logical 'inset-inline-start' rather than a physical 'transform: translateX()',
        so the slide direction mirrors correctly under dir="rtl" -- this library's CSS-logical-
        properties approach to RTL (see internal/lyra-element.ts). */
-    transition: inset-inline-start var(--lr-transition-fast);
+    transition: var(--_lr-motion-animation, inset-inline-start var(--lr-transition-fast));
   }
   [part~="track"][part~="checked"] [part="thumb"] {
     /* Falls back through the same chain the unchecked thumb reads (--lr-switch-thumb-fill, then
        --lr-color-surface), so an unset consumer renders byte-identical to today, where the thumb
        never varies by checked state at all. */
-    background: var(
-      --lr-switch-checked-thumb-fill,
-      var(--lr-switch-thumb-fill, var(--lr-color-surface))
-    );
+    background: var(--lr-switch-checked-thumb-fill, var(--_lr-switch-thumb-bg));
     inset-inline-start: calc(
-      var(
-          --width,
-          var(
-            --lr-switch-track-inline-size,
-            var(--_lr-switch-track-inline-size)
-          )
-        ) -
-        var(--_lr-switch-thumb-size) - var(--lr-switch-thumb-offset, var(--_lr-switch-thumb-offset))
+      var(--_lr-switch-track-w) -
+        var(--_lr-switch-thumb-size) - var(--_lr-switch-offset)
     );
   }
 
@@ -173,8 +148,9 @@ export const styles = css`
      stylesheet's default "[hidden] { display: none }" rule needs no author-side override when
      hasLabelSlot is false. */
   [part="label"] {
+    --_lr-switch-label-color: var(--lr-switch-label-color, var(--lr-color-text));
     font-size: var(--lr-switch-label-font-size, var(--lr-font-size-md-sm));
-    color: var(--lr-switch-label-color, var(--lr-color-text));
+    color: var(--_lr-switch-label-color);
   }
   /* :state(checked), not [part~='checked']/[checked] -- the host 'checked' ATTRIBUTE reflects
      defaultChecked (the form-reset value, WA/native-input convention), not the live toggle. The
@@ -183,23 +159,16 @@ export const styles = css`
      to --lr-switch-label-color (then --lr-color-text), so an unset consumer renders byte-identical
      to today, where the label never varies by checked state at all. */
   :host(:state(checked)) [part="label"] {
-    color: var(--lr-switch-checked-label-color, var(--lr-switch-label-color, var(--lr-color-text)));
+    color: var(--lr-switch-checked-label-color, var(--_lr-switch-label-color));
     font-weight: var(--lr-switch-checked-label-font-weight, inherit);
   }
-
-  ${formControlSupportingText}
-  [part~="hint"], [part="error"] {
-    margin-inline-start: calc(max(var(--lr-icon-button-size),
-      var(--width, var(--lr-switch-track-inline-size, var(--_lr-switch-track-inline-size)))) +
+`,
+  formControlSupportingText,
+  css`  [part~="hint"], [part="error"] {
+    margin-inline-start: calc(max(var(--lr-icon-button-size), var(--_lr-switch-track-w)) +
       var(--lr-switch-gap, var(--lr-space-s)));
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part~="track"],
-    [part="thumb"] {
-      transition: none !important;
-    }
-  }
   [part="form-control"],
   [part="label"],
   [part~="hint"],
@@ -268,4 +237,5 @@ export const styles = css`
       background: GrayText;
     }
   }
-`;
+`,
+];

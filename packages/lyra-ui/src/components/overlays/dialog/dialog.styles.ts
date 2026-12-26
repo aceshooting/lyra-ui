@@ -14,14 +14,24 @@ export const styles: CSSResultGroup = [css`
     --_lr-dialog-overlay-color: var(--lr-color-overlay);
     --_lr-dialog-max-width: var(--lr-size-32rem);
     --_lr-dialog-inset: var(--lr-dialog-viewport-inset, var(--lr-space-l));
+    --_lr-dialog-spacing: var(--lr-dialog-spacing, var(--lr-space-l));
+    --_lr-dialog-spacing-pair: var(
+      --spacing,
+      var(--lr-dialog-spacing-block, var(--lr-space-m)) var(--_lr-dialog-spacing)
+    );
+    --_lr-dialog-divider: var(
+      --lr-dialog-divider-color,
+      var(--lr-overlay-border, var(--lr-color-border-subtle))
+    );
     ${modalHostStyles}
     align-items: center;
     justify-content: center;
     padding-block: max(var(--_lr-dialog-inset), var(--lr-safe-area-top)) max(var(--_lr-dialog-inset), var(--lr-safe-area-bottom));
     padding-inline: max(var(--_lr-dialog-inset), var(--lr-safe-area-inline-start)) max(var(--_lr-dialog-inset), var(--lr-safe-area-inline-end));
   }
-  ${dialogOpenHost}
-  /* Keeps the panel rendered after open flips to false, through the exit animation: the component
+`,
+  dialogOpenHost,
+  css`  /* Keeps the panel rendered after open flips to false, through the exit animation: the component
      writes this attribute for exactly that long and removes it before lr-after-hide. Pointer input
      is dead meanwhile, so a dismissing dialog cannot swallow a click meant for the page below. */
   :host([data-closing]) {
@@ -100,18 +110,16 @@ export const styles: CSSResultGroup = [css`
        resolves to the page surface. Anchored popups now share that default, so one family retints
        every floating surface. */
     --_lr-overlay-surface: var(--lr-color-surface-container-highest);
+    --_lr-dialog-overlay-surface: var(
+      --lr-overlay-surface,
+      var(--_lr-overlay-surface, var(--lr-color-surface-container-highest))
+    );
     /* The panel's own fill: --lr-dialog-panel-bg retints this panel alone, while
        --lr-overlay-surface keeps retinting it together with every popup opened inside it. Read by
        the glass treatment at the end of this sheet, which owns the painted background. lr-drawer
        redeclares it with its own outer arm. */
-    --_lr-dialog-panel-fill: var(
-      --lr-dialog-panel-bg,
-      var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)))
-    );
-    --_lr-glass-surface-fill: var(
-      --_lr-dialog-panel-fill,
-      var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)))
-    );
+    --_lr-dialog-panel-fill: var(--lr-dialog-panel-bg, var(--_lr-dialog-overlay-surface));
+    --_lr-glass-surface-fill: var(--_lr-dialog-panel-fill, var(--_lr-dialog-overlay-surface));
     ${overlaySurface}
     color: var(--lr-dialog-color, var(--lr-overlay-color, inherit));
     /* Top step of the elevation scale: a centered dialog floats free on all four edges over a
@@ -136,22 +144,14 @@ export const styles: CSSResultGroup = [css`
     max-inline-size: 100%;
     gap: var(--lr-space-s);
     background: var(--lr-dialog-header-bg, transparent);
-    padding: var(
-      --header-spacing,
-      var(
-        --spacing,
-        var(--lr-dialog-spacing-block, var(--lr-space-m))
-          var(--lr-dialog-spacing, var(--lr-space-l))
-      )
-    );
+    padding: var(--header-spacing, var(--_lr-dialog-spacing-pair));
     /* The panel's own edge by default, so a retinted overlay border reaches the rules that draw the
        panel's internal boundaries too -- a header rule in the base border colour against a retinted
        panel edge is the asymmetry this family exists to remove. --lr-dialog-divider-color splits
        the two dividers from the edge when a design wants them to differ. */
     border-block-end: var(
       --lr-dialog-header-border,
-      var(--lr-border-width-thin) solid
-        var(--lr-dialog-divider-color, var(--lr-overlay-border, var(--lr-color-border-subtle)))
+      var(--lr-border-width-thin) solid var(--_lr-dialog-divider)
     );
   }
   [part~="heading"] {
@@ -218,10 +218,7 @@ export const styles: CSSResultGroup = [css`
     min-inline-size: 0;
     min-block-size: 0;
     max-inline-size: 100%;
-    padding: var(
-      --body-spacing,
-      var(--spacing, var(--lr-dialog-spacing, var(--lr-space-l)))
-    );
+    padding: var(--body-spacing, var(--spacing, var(--_lr-dialog-spacing)));
     overflow: var(--lr-dialog-body-overflow, auto);
     overflow-wrap: anywhere;
   }
@@ -257,18 +254,10 @@ export const styles: CSSResultGroup = [css`
     min-inline-size: 0;
     max-inline-size: 100%;
     gap: var(--lr-space-s);
-    padding: var(
-      --footer-spacing,
-      var(
-        --spacing,
-        var(--lr-dialog-spacing-block, var(--lr-space-m))
-          var(--lr-dialog-spacing, var(--lr-space-l))
-      )
-    );
+    padding: var(--footer-spacing, var(--_lr-dialog-spacing-pair));
     /* The exact mirror of the header rule above, and repointed with it: two panel-edge rules that
        disagree about which border token they read is a visible defect the moment either is set. */
-    border-block-start: var(--lr-border-width-thin) solid
-      var(--lr-dialog-divider-color, var(--lr-overlay-border, var(--lr-color-border-subtle)));
+    border-block-start: var(--lr-border-width-thin) solid var(--_lr-dialog-divider);
     overflow-wrap: anywhere;
   }
   /* Footer content is consumer-owned light DOM, which the wrapper's responsive rules do not select
@@ -279,9 +268,6 @@ export const styles: CSSResultGroup = [css`
     max-inline-size: 100%;
     overflow-wrap: anywhere;
   }
-  [part="footer"][hidden] {
-    display: none;
-  }
   /* fullscreen-narrow: below a 40rem viewport the panel drops its frame and fills the viewport,
      carrying the safe-area insets itself. The component evaluates the breakpoint with matchMedia()
      and writes data-fullscreen while it matches: an @media block in a shadow stylesheet is not
@@ -291,7 +277,6 @@ export const styles: CSSResultGroup = [css`
     padding: 0;
   }
   :host([fullscreen-narrow][data-fullscreen]) [part~="panel"] {
-    box-sizing: border-box;
     inline-size: 100%;
     max-inline-size: 100%;
     block-size: 100%;
@@ -300,7 +285,6 @@ export const styles: CSSResultGroup = [css`
     padding-block: var(--lr-safe-area-top) var(--lr-safe-area-bottom);
     padding-inline: var(--lr-safe-area-inline-start) var(--lr-safe-area-inline-end);
   }
-
 `, glassScrollLayerStyles, glassIndependentRootStyles, ...glassSurfaceFor('[part~="panel"]', true), css`
   @media (forced-colors: active) {
     [part~="panel"] {

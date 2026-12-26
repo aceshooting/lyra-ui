@@ -7,10 +7,11 @@ export const styles = css`
     block-size: var(--lr-skeleton-h, var(--lr-size-1em));
   }
   [part~='indicator'] {
+    --_lr-skeleton-color: var(--lr-skeleton-color, var(--color, var(--lr-color-neutral-fill-normal)));
     display: block;
     inline-size: 100%;
     block-size: 100%;
-    background: var(--lr-skeleton-color, var(--color, var(--lr-color-neutral-fill-normal)));
+    background: var(--_lr-skeleton-color);
     border-radius: var(--lr-skeleton-border-radius, var(--border-radius, var(--lr-radius)));
   }
   :host([shape='circle']) [part~='indicator'] {
@@ -26,9 +27,9 @@ export const styles = css`
       --_lr-motion-animation,
       linear-gradient(
         90deg,
-        var(--lr-skeleton-color, var(--color, var(--lr-color-neutral-fill-normal))) 0%,
+        var(--_lr-skeleton-color) 0%,
         var(--lr-skeleton-sheen-color, var(--sheen-color, var(--lr-color-surface))) 50%,
-        var(--lr-skeleton-color, var(--color, var(--lr-color-neutral-fill-normal))) 100%
+        var(--_lr-skeleton-color) 100%
       )
     );
     background-size: 200% 100%;

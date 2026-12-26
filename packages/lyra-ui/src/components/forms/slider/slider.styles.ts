@@ -1,22 +1,25 @@
 import { disabledControl, focusRing } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { formControlLabelTypography, formControlRequiredMarker, formControlSupportingTone, formControlLabelDisplay } from '../../../internal/form-control.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host {
     /* Every dimension rides the shared size ladder (internal/sizes.styles.ts), so a slider lines
        up with an lr-input/lr-select/lr-button of the same size. */
-    --_lr-slider-thumb-size: calc(var(--lr-form-control-height) * 0.4);
-    --_lr-slider-track-thickness: calc(
-      var(--lr-slider-thumb-size, var(--_lr-slider-thumb-size)) * 0.25
-    );
-    --_lr-slider-row-size: calc(var(--lr-form-control-height) * 0.6);
+    --_lr-slider-thumb-size: var(--lr-slider-thumb-size, calc(var(--lr-form-control-height) * 0.4));
+    --_lr-slider-track-thickness: var(--lr-slider-track-thickness, calc(var(--_lr-slider-thumb-size) * 0.25));
+    --_lr-slider-track-size: var(--track-size, var(--track-height, var(--_lr-slider-track-thickness)));
+    --_lr-slider-row-default: calc(var(--lr-form-control-height) * 0.6);
+    --_lr-slider-row-size: var(--lr-slider-row-size, var(--_lr-slider-row-default));
+    --_lr-slider-gap: var(--lr-slider-gap, var(--lr-space-s));
+    --_lr-slider-mark-label-font-size: var(--lr-slider-mark-label-font-size, var(--lr-font-size-xs));
     display: flex;
     align-items: center;
     /* The hint is a full-basis flex item, wrapping onto its own line under the track row;
        without wrapping the whole control collapses into one over-long row. */
     flex-wrap: wrap;
-    gap: var(--lr-slider-gap, var(--lr-space-s));
+    gap: var(--_lr-slider-gap);
     inline-size: 100%;
     /* As a flex item the control may shrink in a squeezed row, but its automatic minimum (the
        longest label word, clamped by the max-inline-size below) keeps text wrapping at spaces
@@ -30,16 +33,13 @@ export const styles = css`
     flex: 1 1 auto;
     inline-size: var(--_lr-slider-base-inline-size);
     min-inline-size: 0;
-    block-size: var(--lr-slider-row-size, var(--_lr-slider-row-size));
+    block-size: var(--_lr-slider-row-size);
   }
   [part~="base"],
   [part~="thumb"] {
-    --_lr-slider-hit-size: max(
-      var(--lr-size-28px),
-      calc(var(--lr-slider-thumb-size, var(--_lr-slider-thumb-size)) * 1.75)
-    );
-    --_lr-slider-thumb-inline: var(--thumb-width, var(--thumb-size, var(--lr-slider-thumb-size, var(--_lr-slider-thumb-size))));
-    --_lr-slider-thumb-block: var(--thumb-height, var(--thumb-size, var(--lr-slider-thumb-size, var(--_lr-slider-thumb-size))));
+    --_lr-slider-hit-size: max(var(--lr-size-28px), calc(var(--_lr-slider-thumb-size) * 1.75));
+    --_lr-slider-thumb-inline: var(--thumb-width, var(--thumb-size, var(--_lr-slider-thumb-size)));
+    --_lr-slider-thumb-block: var(--thumb-height, var(--thumb-size, var(--_lr-slider-thumb-size)));
     --_lr-slider-inline-reserve: max(var(--_lr-slider-hit-size), var(--_lr-slider-thumb-inline));
     --_lr-slider-axis-half-reserve: calc(var(--_lr-slider-inline-reserve) / 2);
   }
@@ -52,45 +52,17 @@ export const styles = css`
     position: absolute;
     inset-inline: 0;
     inset-block-start: 50%;
-    block-size: var(
-      --track-size,
-      var(
-        --track-height,
-        var(--lr-slider-track-thickness, var(--_lr-slider-track-thickness))
-      )
-    );
+    block-size: var(--_lr-slider-track-size);
     transform: translateY(-50%);
-    border-radius: calc(
-      var(
-          --track-size,
-          var(
-            --track-height,
-            var(--lr-slider-track-thickness, var(--_lr-slider-track-thickness))
-          )
-        ) * 0.5
-    );
+    border-radius: calc(var(--_lr-slider-track-size) * 0.5);
     background: var(--lr-slider-track-bg, var(--track-color-inactive, var(--lr-color-border)));
   }
   [part="indicator"] {
     position: absolute;
     inset-block-start: 50%;
-    block-size: var(
-      --track-size,
-      var(
-        --track-height,
-        var(--lr-slider-track-thickness, var(--_lr-slider-track-thickness))
-      )
-    );
+    block-size: var(--_lr-slider-track-size);
     transform: translateY(-50%);
-    border-radius: calc(
-      var(
-          --track-size,
-          var(
-            --track-height,
-            var(--lr-slider-track-thickness, var(--_lr-slider-track-thickness))
-          )
-        ) * 0.5
-    );
+    border-radius: calc(var(--_lr-slider-track-size) * 0.5);
     background: var(--lr-slider-indicator-bg, var(--track-color-active, var(--lr-color-brand)));
     translate: var(--track-active-offset, 0) 0;
   }
@@ -108,20 +80,8 @@ export const styles = css`
   [part="marker"] {
     position: absolute;
     inset-block-start: 50%;
-    inline-size: var(
-      --marker-width,
-      calc(
-        var(--lr-slider-track-thickness, var(--_lr-slider-track-thickness)) *
-          0.5
-      )
-    );
-    block-size: var(
-      --marker-height,
-      calc(
-        var(--lr-slider-track-thickness, var(--_lr-slider-track-thickness)) *
-          1.5
-      )
-    );
+    inline-size: var(--marker-width, calc(var(--_lr-slider-track-thickness) * 0.5));
+    block-size: var(--marker-height, calc(var(--_lr-slider-track-thickness) * 1.5));
     transform: translate(-50%, -50%);
     border-radius: var(--lr-radius-xs);
     background: var(--lr-slider-marker-bg, var(--lr-color-surface));
@@ -137,8 +97,8 @@ export const styles = css`
   [part="mark"] {
     position: absolute;
     inset-block-start: 50%;
-    inline-size: calc(var(--lr-slider-track-thickness, var(--_lr-slider-track-thickness)) * 0.5);
-    block-size: calc(var(--lr-slider-track-thickness, var(--_lr-slider-track-thickness)) * 1.5);
+    inline-size: calc(var(--_lr-slider-track-thickness) * 0.5);
+    block-size: calc(var(--_lr-slider-track-thickness) * 1.5);
     transform: translate(-50%, -50%);
     border-radius: var(--lr-radius-xs);
     background: var(--lr-slider-mark-bg, var(--lr-slider-marker-bg, var(--lr-color-surface)));
@@ -147,7 +107,7 @@ export const styles = css`
     position: absolute;
     inset-block-start: calc(100% + var(--lr-space-2xs));
     color: var(--lr-slider-mark-label-color, var(--lr-color-text-quiet));
-    font-size: var(--lr-slider-mark-label-font-size, var(--lr-font-size-xs));
+    font-size: var(--_lr-slider-mark-label-font-size);
     line-height: var(--lr-line-height-normal);
     white-space: nowrap;
   }
@@ -156,7 +116,7 @@ export const styles = css`
   }
   [part~="base"][data-mark-labels] {
     margin-block-end: calc(
-      var(--lr-slider-mark-label-font-size, var(--lr-font-size-xs)) * var(--lr-line-height-normal) +
+      var(--_lr-slider-mark-label-font-size) * var(--lr-line-height-normal) +
         var(--lr-space-2xs)
     );
   }
@@ -177,7 +137,6 @@ export const styles = css`
       -50%,
       calc(100cqi - var(--_lr-slider-label-anchor) - 100%)
     );
-    box-sizing: border-box;
     inline-size: max-content;
     max-inline-size: 100cqi;
     overflow: hidden;
@@ -203,7 +162,7 @@ export const styles = css`
        anchored-panel tier. The hover and press rings below stack on the same elevation. */
     --_lr-slider-thumb-shadow: var(--lr-slider-thumb-shadow, var(--lr-shadow-s));
     box-shadow: var(--_lr-slider-thumb-shadow);
-    transition: var(--lr-transition-interactive), box-shadow var(--lr-transition-fast);
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive), box-shadow var(--lr-transition-fast));
     transform: translate(-50%, -50%);
     cursor: grab;
     touch-action: none;
@@ -250,12 +209,12 @@ export const styles = css`
   :host(:not(:disabled):not([readonly])) [part~="thumb"]:hover {
     /* Same elevation tier as the resting thumb -- hover adds the ring, not height. */
     box-shadow: var(--_lr-slider-thumb-shadow),
-      0 0 0 var(--lr-slider-track-thickness, var(--_lr-slider-track-thickness))
+      0 0 0 var(--_lr-slider-track-thickness)
         var(--lr-slider-thumb-hover-ring-color, var(--lr-color-brand-quiet));
   }
   :host(:not(:disabled):not([readonly])) [part~="thumb"]:active {
     box-shadow: var(--_lr-slider-thumb-shadow),
-      0 0 0 var(--lr-slider-track-thickness, var(--_lr-slider-track-thickness))
+      0 0 0 var(--_lr-slider-track-thickness)
         var(
           --lr-slider-thumb-active-ring-color,
           var(--lr-slider-thumb-hover-ring-color, var(--lr-color-brand-quiet))
@@ -285,7 +244,7 @@ export const styles = css`
     pointer-events: none;
     display: none;
     transform: translate(var(--_lr-slider-tooltip-x), var(--_lr-slider-tooltip-y));
-    transition: opacity var(--lr-transition-fast);
+    transition: var(--_lr-motion-animation, opacity var(--lr-transition-fast));
   }
   /* Each placement sets both axis offsets; RTL then overrides only the inline one and vertical
      orientation only the block one. The gaps run from the handle centre to the bubble edge. */
@@ -367,7 +326,7 @@ export const styles = css`
      margin is zero and the row gap alone spaces them. */
   :host > :is([part~="label"], [part="label-row"]) {
     --_lr-slider-label-gap: calc(
-      var(--lr-form-control-label-gap, var(--lr-slider-gap, var(--lr-space-s))) - var(--lr-slider-gap, var(--lr-space-s))
+      var(--lr-form-control-label-gap, var(--_lr-slider-gap)) - var(--_lr-slider-gap)
     );
     margin-block-end: var(--_lr-slider-label-gap);
   }
@@ -375,15 +334,12 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
     color: var(--lr-color-text-quiet);
   }
-  [part~="label"][hidden],
-  [part="references"][hidden] {
-    display: none;
-  }
   /* Accepts required and renders a visible label like every other field in the library, so it
      marks it the same way -- the [hidden] rule above keeps the marker from orphaning a stray
      glyph when no label is set. */
-  ${formControlRequiredMarker}
-  /* Each formatted value is its own first-strong bidi run, so a number-first string such as
+`,
+  formControlRequiredMarker,
+  css`  /* Each formatted value is its own first-strong bidi run, so a number-first string such as
      2.4 MiB/s or -3 keeps its order under an RTL base direction; range ends isolate separately. */
   [part~='tooltip__content'],
   [part='value'] [data-readout-end] {
@@ -406,7 +362,7 @@ export const styles = css`
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: var(--lr-slider-gap, var(--lr-space-s));
+    gap: var(--_lr-slider-gap);
     flex: 1 0 100%;
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -429,12 +385,9 @@ export const styles = css`
     max-inline-size: 100%;
     overflow-wrap: break-word;
   }
-  ${formControlSupportingTone}
-  [part="error"][hidden],
-  [part~="hint"][hidden] {
-    display: none;
-  }
-  /* label-placement="start": the shared label-column arithmetic (internal/form-control/chrome.styles.ts)
+`,
+  formControlSupportingTone,
+  css`  /* label-placement="start": the shared label-column arithmetic (internal/form-control/chrome.styles.ts)
      applied to the host's own flex row, since the slider has no wrapper element. Horizontal only. */
   :host([label-placement='start']:not([orientation='vertical'])) {
     --_lr-label-column: var(--lr-form-control-label-inline-size, 30%);
@@ -445,14 +398,12 @@ export const styles = css`
   /* A hidden label keeps the shared visually-hidden box; this rule would otherwise outrank it. */
   :host([label-placement='start']:not([orientation='vertical'], [label-display='hidden'])) > :is([part~='label'], [part='label-row']) {
     flex: 0 0 var(--_lr-label-column);
-    box-sizing: border-box;
     min-inline-size: clamp(0px, (var(--_lr-label-collapse) - 100%) * 9999, 100%);
     max-inline-size: 100%;
     margin-block-end: clamp(0px, (var(--_lr-label-collapse) - 100%) * 9999, var(--_lr-slider-label-gap));
   }
   :host([label-placement='start']:not([orientation='vertical'])) > [part='references'] {
     flex: 0 0 100%;
-    box-sizing: border-box;
   }
   :host([label-placement='start']:not([orientation='vertical'], [label-display='hidden']))
     > :is([part~='label']:not([hidden]), [part='label-row']) ~ :is([part='references'], [part='error'], [part~='hint']) {
@@ -461,7 +412,6 @@ export const styles = css`
       (100% - var(--_lr-label-collapse)) * 9999,
       var(--_lr-label-column) + var(--_lr-label-gap)
     );
-    box-sizing: border-box;
   }
   /* Vertical orientation, declared after every horizontal rule so the shared :host(:dir(rtl))
      transforms above never win by source order. The value axis moves to the block axis with the
@@ -473,7 +423,7 @@ export const styles = css`
   }
   :host([orientation="vertical"]) [part~="base"] {
     flex: 0 0 auto;
-    inline-size: var(--lr-slider-row-size, var(--_lr-slider-row-size));
+    inline-size: var(--_lr-slider-row-size);
     block-size: var(--lr-slider-track-length, var(--lr-size-10rem));
   }
   :host([orientation="vertical"]) .track-axis {
@@ -484,13 +434,7 @@ export const styles = css`
     inset-inline: auto;
     inset-inline-start: 50%;
     inset-block: 0;
-    inline-size: var(
-      --track-size,
-      var(
-        --track-height,
-        var(--lr-slider-track-thickness, var(--_lr-slider-track-thickness))
-      )
-    );
+    inline-size: var(--_lr-slider-track-size);
     block-size: auto;
     transform: translateX(-50%);
   }
@@ -499,13 +443,7 @@ export const styles = css`
     translate: 0 calc(-1 * var(--track-active-offset, 0px));
     inset-block-start: auto;
     inset-inline-start: 50%;
-    inline-size: var(
-      --track-size,
-      var(
-        --track-height,
-        var(--lr-slider-track-thickness, var(--_lr-slider-track-thickness))
-      )
-    );
+    inline-size: var(--_lr-slider-track-size);
     transform: translateX(-50%);
   }
   :host([orientation="vertical"]) [part~="thumb"] {
@@ -516,27 +454,15 @@ export const styles = css`
   :host([orientation="vertical"]) [part="marker"] {
     inset-block-start: auto;
     inset-inline-start: 50%;
-    inline-size: var(
-      --marker-width,
-      calc(
-        var(--lr-slider-track-thickness, var(--_lr-slider-track-thickness)) *
-          1.5
-      )
-    );
-    block-size: var(
-      --marker-height,
-      calc(
-        var(--lr-slider-track-thickness, var(--_lr-slider-track-thickness)) *
-          0.5
-      )
-    );
+    inline-size: var(--marker-width, calc(var(--_lr-slider-track-thickness) * 1.5));
+    block-size: var(--marker-height, calc(var(--_lr-slider-track-thickness) * 0.5));
     transform: translate(-50%, 50%);
   }
   :host([orientation="vertical"]) [part="mark"] {
     inset-block-start: auto;
     inset-inline-start: 50%;
-    inline-size: calc(var(--lr-slider-track-thickness, var(--_lr-slider-track-thickness)) * 1.5);
-    block-size: calc(var(--lr-slider-track-thickness, var(--_lr-slider-track-thickness)) * 0.5);
+    inline-size: calc(var(--_lr-slider-track-thickness) * 1.5);
+    block-size: calc(var(--_lr-slider-track-thickness) * 0.5);
     transform: translate(-50%, 50%);
   }
   :host([orientation="vertical"]) [part~="mark-label"] {
@@ -594,7 +520,7 @@ export const styles = css`
   }
   @media (hover: none), (pointer: coarse) {
     :host {
-      --_lr-slider-row-size: max(
+      --_lr-slider-row-default: max(
         calc(var(--lr-form-control-height) * 0.6),
         var(--_lr-touch-target-min)
       );
@@ -603,14 +529,8 @@ export const styles = css`
     [part~="thumb"] {
       --_lr-slider-hit-size: max(
         var(--_lr-touch-target-min),
-        calc(var(--lr-slider-thumb-size, var(--_lr-slider-thumb-size)) * 1.75)
+        calc(var(--_lr-slider-thumb-size) * 1.75)
       );
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [part~="thumb"],
-    [part~="tooltip"] {
-      transition: none;
     }
   }
   /* Forced colors replace background-only fills and drop box-shadow, so paint the track, filled
@@ -644,5 +564,6 @@ export const styles = css`
       border: var(--lr-border-width-thin) solid CanvasText;
     }
   }
-  ${formControlLabelDisplay}
-`;
+`,
+  formControlLabelDisplay,
+];

@@ -61,7 +61,6 @@ export const styles = css`
     gap: var(--lr-space-s);
     align-items: center;
     inline-size: 100%;
-    box-sizing: border-box;
     ${iconHitTarget}
     padding: var(--lr-space-s);
     border: 0;

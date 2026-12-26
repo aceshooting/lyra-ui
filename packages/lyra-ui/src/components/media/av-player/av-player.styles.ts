@@ -53,7 +53,6 @@ export const styles: CSSResultGroup = [css`
        (capped at the container) rather than 0, and the block axis keeps the same floor. */
     min-inline-size: min(100%, var(--lr-icon-button-size));
     min-block-size: var(--lr-icon-button-size);
-    box-sizing: border-box;
     inline-size: 100%;
     max-inline-size: 100%;
     appearance: none;
@@ -150,7 +149,6 @@ export const styles: CSSResultGroup = [css`
     --_lr-av-player-marker-paint: max(var(--lr-border-width-medium), var(--_lr-av-player-marker-width));
     grid-area: 1 / 1;
     justify-self: start;
-    box-sizing: border-box;
     inline-size: var(--_lr-av-player-marker-paint);
     block-size: 100%;
     margin-inline-start: min(var(--_lr-av-player-marker-start), calc(100% - var(--_lr-av-player-marker-paint)));
@@ -158,7 +156,8 @@ export const styles: CSSResultGroup = [css`
     padding: 0;
     cursor: pointer;
     --_lr-av-player-marker-fill: var(--lr-av-player-marker-bg, color-mix(in srgb, var(--lr-color-brand) 35%, transparent));
-    background: var(--lr-av-player-marker-fill, var(--_lr-av-player-marker-fill));
+    --_lr-av-player-marker-paint-fill: var(--lr-av-player-marker-fill, var(--_lr-av-player-marker-fill));
+    background: var(--_lr-av-player-marker-paint-fill);
     ${interactiveTransition}
   }
   .timeline-markers {
@@ -197,10 +196,10 @@ export const styles: CSSResultGroup = [css`
      nothing to a fully saturated or pure-white fill, and applied to the subtree, dragging the
      marker's own label with it. */
   [part='timeline-marker']:hover {
-    background: ${hoverFill('var(--lr-av-player-marker-fill, var(--_lr-av-player-marker-fill))')};
+    background: ${hoverFill('var(--_lr-av-player-marker-paint-fill)')};
   }
   [part='timeline-marker']:active {
-    background: ${activeFill('var(--lr-av-player-marker-fill, var(--_lr-av-player-marker-fill))')};
+    background: ${activeFill('var(--_lr-av-player-marker-paint-fill)')};
   }
   [part='timeline-marker'][data-tone='success'] { --_lr-av-player-marker-fill: var(--lr-av-player-marker-success-bg, color-mix(in srgb, var(--lr-color-success) 35%, transparent)); }
   [part='timeline-marker'][data-tone='warning'] { --_lr-av-player-marker-fill: var(--lr-av-player-marker-warning-bg, color-mix(in srgb, var(--lr-color-warning) 35%, transparent)); }
@@ -345,8 +344,9 @@ export const styles: CSSResultGroup = [css`
     background-color: var(--_lr-media-clear-fill, transparent);
     border-radius: var(--lr-radius);
     padding: var(--lr-space-s);
-    color: var(--_lr-media-clear-text, var(--lr-color-on-strong-overlay));
-    --lr-focus-ring-color: var(--_lr-media-clear-text, var(--lr-color-on-strong-overlay));
+    --_lr-av-player-clear-text: var(--_lr-media-clear-text, var(--lr-color-on-strong-overlay));
+    color: var(--_lr-av-player-clear-text);
+    --lr-focus-ring-color: var(--_lr-av-player-clear-text);
     --lr-focus-ring: var(--lr-focus-ring-width) solid var(--lr-focus-ring-color);
   }
   :host([controls-surface='clear']) [part='rate-select'] {

@@ -51,7 +51,6 @@ export const styles = css`
      preview substitutes system colours itself. */
   .markup-scope { forced-color-adjust: none; }
   input, select, button {
-    box-sizing: border-box;
     max-inline-size: 100%;
     min-inline-size: var(--lr-icon-button-size);
     min-block-size: var(--lr-icon-button-size);

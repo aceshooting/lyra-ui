@@ -37,9 +37,6 @@ export const styles = css`
     max-inline-size: 100%;
     block-size: auto;
   }
-  [part="thumbnail-image"][hidden] {
-    display: none;
-  }
   slot[name="caption"] {
     display: none;
   }
@@ -50,9 +47,6 @@ export const styles = css`
     align-items: center;
     justify-content: center;
     pointer-events: none;
-  }
-  [part="play-button"][hidden] {
-    display: none;
   }
   [part="play-glyph"] {
     display: inline-flex;

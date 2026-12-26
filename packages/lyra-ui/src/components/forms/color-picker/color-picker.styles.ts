@@ -13,17 +13,9 @@ import {
 } from '../../../internal/overlay-surface.styles.js';
 
 const checkerboard = css`conic-gradient(
-      var(
-          --lr-color-picker-checker-color,
-          var(--_lr-color-picker-checker-color)
-        )
-        0deg 90deg,
+      var(--_lr-color-picker-checker-color) 0deg 90deg,
       transparent 90deg 180deg,
-      var(
-          --lr-color-picker-checker-color,
-          var(--_lr-color-picker-checker-color)
-        )
-        180deg 270deg,
+      var(--_lr-color-picker-checker-color) 180deg 270deg,
       transparent 270deg 360deg
     )`;
 
@@ -35,40 +27,56 @@ export const styles: CSSResultGroup = [css`
        size="s" resolve identically, no alias rules. The fallback arm is only reached without the
        ladder sheet. */
     --_lr-color-picker-swatch-size: var(
-      --lr-form-control-height,
-      var(--lr-size-2-5rem)
+      --lr-color-picker-swatch-size,
+      var(--lr-form-control-height, var(--lr-size-2-5rem))
     );
-    --_lr-color-picker-gap: var(--lr-space-xs);
-    --_lr-color-picker-radius: var(--lr-radius);
+    --_lr-color-picker-gap: var(--lr-color-picker-gap, var(--lr-space-xs));
+    --_lr-color-picker-radius: var(--lr-color-picker-radius, var(--lr-radius));
+    --_lr-color-picker-hover-border: var(
+      --lr-color-picker-hover-border-color,
+      var(--lr-color-brand)
+    );
     --_lr-color-picker-grid-inline-size: var(
-      --grid-width,
-      var(--lr-size-15rem)
+      --lr-color-picker-grid-inline-size,
+      var(--grid-width, var(--lr-size-15rem))
     );
-    --_lr-color-picker-grid-block-size: var(--grid-height, var(--lr-size-8rem));
+    --_lr-color-picker-grid-block-size: var(
+      --lr-color-picker-grid-block-size,
+      var(--grid-height, var(--lr-size-8rem))
+    );
     --_lr-color-picker-grid-handle-size: var(
-      --grid-handle-size,
-      var(--lr-size-1rem)
+      --lr-color-picker-grid-handle-size,
+      var(--grid-handle-size, var(--lr-size-1rem))
     );
     --_lr-color-picker-slider-block-size: var(
-      --slider-height,
-      var(--lr-size-0-75rem)
+      --lr-color-picker-slider-block-size,
+      var(--slider-height, var(--lr-size-0-75rem))
     );
     --_lr-color-picker-slider-handle-size: var(
-      --slider-handle-size,
-      var(--lr-size-1-25rem)
+      --lr-color-picker-slider-handle-size,
+      var(--slider-handle-size, var(--lr-size-1-25rem))
     );
     --_lr-color-picker-palette-swatch-size: var(
-      --swatch-size,
-      var(--lr-size-1-5rem)
+      --lr-color-picker-palette-swatch-size,
+      var(--swatch-size, var(--lr-size-1-5rem))
     );
-    --_lr-color-picker-checker-color: var(--lr-color-border);
-    --_lr-color-picker-checker-size: var(--lr-size-0-5rem);
+    --_lr-color-picker-checker-color: var(
+      --lr-color-picker-checker-color,
+      var(--lr-color-border)
+    );
+    --_lr-color-picker-checker-size: var(
+      --lr-color-picker-checker-size,
+      var(--lr-size-0-5rem)
+    );
     /* The sRGB hue wheel's own stops -- algorithm data, not a design decision, but exposed as one
        overridable list for a wide-gamut or perceptually-uniform ramp. Both text directions read
        this list; only the gradient direction differs. */
-    --_lr-color-picker-hue-stops: hsl(0 100% 50%), hsl(60 100% 50%),
+    --_lr-color-picker-hue-stops: var(
+      --lr-color-picker-hue-stops,
+      hsl(0 100% 50%), hsl(60 100% 50%),
       hsl(120 100% 50%), hsl(180 100% 50%), hsl(240 100% 50%), hsl(300 100% 50%),
-      hsl(360 100% 50%);
+      hsl(360 100% 50%)
+    );
     /* Private first-render fallbacks; live public values are written inline on the color-bearing
        elements, where an authored public value still wins. */
     --_lr-color-picker-swatch-color: transparent;
@@ -89,36 +97,27 @@ export const styles: CSSResultGroup = [css`
     display: inline-flex;
     position: relative;
     flex-direction: column;
-    gap: var(--lr-color-picker-gap, var(--_lr-color-picker-gap));
+    gap: var(--_lr-color-picker-gap);
   }
   [part~="label"] {
     ${formControlLabelTypography({ color: css`var(--lr-color-text)`, weight: css`inherit` })}
     /* --lr-form-control-label-gap replaces the row gap under the label; unset, the margin is zero. */
     margin-block-end: calc(
-      var(--lr-form-control-label-gap, var(--lr-color-picker-gap, var(--_lr-color-picker-gap))) -
-        var(--lr-color-picker-gap, var(--_lr-color-picker-gap))
+      var(--lr-form-control-label-gap, var(--_lr-color-picker-gap)) -
+        var(--_lr-color-picker-gap)
     );
   }
-  /* [part]:empty never matches -- the part always holds a literal <slot> child -- so emptiness is
-     tracked in JS (hasLabel/hasHint/hasError) and reflected via hidden; otherwise the required
-     marker attached to this box renders a stray glyph when label is unset. */
-  [part~="label"][hidden] {
-    display: none;
-  }
-  ${formControlLabelDisplay}
-  ${formControlRequiredMarker}
-
+`,
+  formControlLabelDisplay,
+  formControlRequiredMarker,
+  css`
   /* The alpha checkerboard every translucent surface sits on. A conic-gradient tile beats four
      stacked linear gradients and needs no extra element. */
   [part~='preview'],
   [part~='swatch'] {
     background-color: var(--lr-color-surface);
     background-image: ${checkerboard};
-    background-size: var(
-        --lr-color-picker-checker-size,
-        var(--_lr-color-picker-checker-size)
-      )
-      var(--lr-color-picker-checker-size, var(--_lr-color-picker-checker-size));
+    background-size: var(--_lr-color-picker-checker-size) var(--_lr-color-picker-checker-size);
   }
 
   /* Forced-colors substitution would flatten every hue, alpha value and palette entry into system
@@ -146,20 +145,11 @@ export const styles: CSSResultGroup = [css`
   [part~="trigger"] {
     position: relative;
     ${iconHitTarget}
-    inline-size: max(
-      var(--lr-color-picker-swatch-size, var(--_lr-color-picker-swatch-size)),
-      var(--lr-icon-button-size)
-    );
-    block-size: max(
-      var(--lr-color-picker-swatch-size, var(--_lr-color-picker-swatch-size)),
-      var(--lr-icon-button-size)
-    );
+    inline-size: max(var(--_lr-color-picker-swatch-size), var(--lr-icon-button-size));
+    block-size: max(var(--_lr-color-picker-swatch-size), var(--lr-icon-button-size));
     padding: 0;
     border: var(--lr-border-width-thin) solid transparent;
-    border-radius: var(
-      --lr-color-picker-radius,
-      var(--_lr-color-picker-radius)
-    );
+    border-radius: var(--_lr-color-picker-radius);
     background: transparent;
     cursor: pointer;
     /* Hover/active below only repaint border-color, so that is all this needs; without it this
@@ -171,28 +161,14 @@ export const styles: CSSResultGroup = [css`
     position: absolute;
     inset-inline-start: 50%;
     inset-block-start: 50%;
-    box-sizing: border-box;
-    inline-size: var(
-      --lr-color-picker-swatch-size,
-      var(--_lr-color-picker-swatch-size)
-    );
-    block-size: var(
-      --lr-color-picker-swatch-size,
-      var(--_lr-color-picker-swatch-size)
-    );
+    inline-size: var(--_lr-color-picker-swatch-size);
+    block-size: var(--_lr-color-picker-swatch-size);
     border: var(--lr-border-width-thin) solid
       var(--lr-color-picker-border-color, var(--lr-color-border));
-    border-radius: var(
-      --lr-color-picker-radius,
-      var(--_lr-color-picker-radius)
-    );
+    border-radius: var(--_lr-color-picker-radius);
     background-color: var(--lr-color-surface);
     background-image: ${checkerboard};
-    background-size: var(
-        --lr-color-picker-checker-size,
-        var(--_lr-color-picker-checker-size)
-      )
-      var(--lr-color-picker-checker-size, var(--_lr-color-picker-checker-size));
+    background-size: var(--_lr-color-picker-checker-size) var(--_lr-color-picker-checker-size);
     transform: translate(-50%, -50%);
     pointer-events: none;
     /* Hover/active below only repaint border-color, so that is all this needs; without it this
@@ -204,18 +180,9 @@ export const styles: CSSResultGroup = [css`
     position: absolute;
     inset-inline-start: 50%;
     inset-block-start: 50%;
-    inline-size: calc(
-      var(--lr-color-picker-swatch-size, var(--_lr-color-picker-swatch-size)) -
-        var(--lr-border-width-thin) - var(--lr-border-width-thin)
-    );
-    block-size: calc(
-      var(--lr-color-picker-swatch-size, var(--_lr-color-picker-swatch-size)) -
-        var(--lr-border-width-thin) - var(--lr-border-width-thin)
-    );
-    border-radius: var(
-      --lr-color-picker-radius,
-      var(--_lr-color-picker-radius)
-    );
+    inline-size: calc(var(--_lr-color-picker-swatch-size) - 2 * var(--lr-border-width-thin));
+    block-size: calc(var(--_lr-color-picker-swatch-size) - 2 * var(--lr-border-width-thin));
+    border-radius: var(--_lr-color-picker-radius);
     background-color: var(
       --lr-color-picker-swatch-color,
       var(--_lr-color-picker-swatch-color)
@@ -241,16 +208,13 @@ export const styles: CSSResultGroup = [css`
   }
   :host(:not(:disabled):not([readonly])) [part~="trigger"]:where(:hover),
   :host(:not(:disabled):not([readonly])) [part~="trigger"]:where(:hover)::before {
-    border-color: var(
-      --lr-color-picker-hover-border-color,
-      var(--lr-color-brand)
-    );
+    border-color: var(--_lr-color-picker-hover-border);
   }
   /* Pressed deepens the same edge rather than tinting the box: its pseudo-element paints the
      selected colour, so mixing the fill would misreport the value the swatch exists to show. */
   :host(:not(:disabled):not([readonly])) [part~="trigger"]:where(:active),
   :host(:not(:disabled):not([readonly])) [part~="trigger"]:where(:active)::before {
-    border-color: ${activeFill('var(--lr-color-picker-hover-border-color, var(--lr-color-brand))')};
+    border-color: ${activeFill('var(--_lr-color-picker-hover-border)')};
   }
   [part~="trigger"]:where(:focus-visible) {
     ${focusRing}
@@ -277,7 +241,7 @@ export const styles: CSSResultGroup = [css`
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-popover));
     display: flex;
     flex-direction: column;
-    gap: var(--lr-color-picker-gap, var(--_lr-color-picker-gap));
+    gap: var(--_lr-color-picker-gap);
     padding: var(--lr-color-picker-padding, var(--lr-space-s));
     /* Fill and edge from the shared overlay-surface family
        (internal/overlay-surface.styles.ts). The radius arm stays this component's own hook, with
@@ -285,18 +249,12 @@ export const styles: CSSResultGroup = [css`
     --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
     ${overlaySurfaceFill}
     ${overlaySurfaceControlEdge}
-    border-radius: var(
-      --lr-color-picker-radius,
-      var(--lr-overlay-radius, var(--_lr-color-picker-radius))
-    );
+    border-radius: var(--lr-color-picker-radius, var(--lr-overlay-radius, var(--lr-radius)));
     /* Anchored overlay: a positioner-placed picker panel floating over page content. Content-box
        sizing keeps the inner area equal to the grid-width token across card and plain frames. */
     box-sizing: content-box;
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
-    inline-size: var(
-      --lr-color-picker-grid-inline-size,
-      var(--_lr-color-picker-grid-inline-size)
-    );
+    inline-size: var(--_lr-color-picker-grid-inline-size);
     max-inline-size: var(--lr-positioner-available-inline-size, none);
     max-block-size: var(--lr-positioner-available-block-size, none);
     overflow: auto;
@@ -307,9 +265,6 @@ export const styles: CSSResultGroup = [css`
   [part~="panel"] ::before,
   [part~="panel"] ::after {
     box-sizing: content-box;
-  }
-  [part~="panel"][hidden] {
-    display: none;
   }
   :host([inline]) [part~="panel"] {
     position: static;
@@ -326,18 +281,18 @@ export const styles: CSSResultGroup = [css`
   }
   :host([inline]) .glass-scroll-layer { display: none; }
   :host(:not([inline])) .glass-scroll-layer {
-    margin-block-end: calc(-1 * var(--lr-color-picker-gap, var(--_lr-color-picker-gap)));
+    margin-block-end: calc(-1 * var(--_lr-color-picker-gap));
   }
   .row {
     display: flex;
     align-items: center;
-    gap: var(--lr-color-picker-gap, var(--_lr-color-picker-gap));
+    gap: var(--_lr-color-picker-gap);
   }
   .sliders {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
-    gap: var(--lr-color-picker-gap, var(--_lr-color-picker-gap));
+    gap: var(--_lr-color-picker-gap);
     min-inline-size: 0;
   }
 
@@ -346,14 +301,8 @@ export const styles: CSSResultGroup = [css`
     inline-size: 100%;
     min-inline-size: 0;
     max-inline-size: 100%;
-    block-size: var(
-      --lr-color-picker-grid-block-size,
-      var(--_lr-color-picker-grid-block-size)
-    );
-    border-radius: var(
-      --lr-color-picker-radius,
-      var(--_lr-color-picker-radius)
-    );
+    block-size: var(--_lr-color-picker-grid-block-size);
+    border-radius: var(--_lr-color-picker-radius);
     cursor: crosshair;
     touch-action: none;
     background-color: var(
@@ -372,14 +321,8 @@ export const styles: CSSResultGroup = [css`
   }
   [part~="grid-handle"] {
     position: absolute;
-    inline-size: var(
-      --lr-color-picker-grid-handle-size,
-      var(--_lr-color-picker-grid-handle-size)
-    );
-    block-size: var(
-      --lr-color-picker-grid-handle-size,
-      var(--_lr-color-picker-grid-handle-size)
-    );
+    inline-size: var(--_lr-color-picker-grid-handle-size);
+    block-size: var(--_lr-color-picker-grid-handle-size);
     border: var(--lr-border-width-medium) solid var(--lr-color-surface);
     border-radius: 50%;
     /* Resting chrome, not an overlay: a knob on the grid it edits, inside a panel that is itself
@@ -414,41 +357,28 @@ export const styles: CSSResultGroup = [css`
     position: absolute;
     inset-inline: 0;
     inset-block-start: 50%;
-    block-size: var(
-      --lr-color-picker-slider-block-size,
-      var(--_lr-color-picker-slider-block-size)
-    );
+    block-size: var(--_lr-color-picker-slider-block-size);
     border-radius: var(--lr-radius-pill);
     transform: translateY(-50%);
     transition: box-shadow var(--lr-transition-fast);
   }
   :host(:not(:disabled):not([readonly])) [part~="slider"]:where(:hover)::before {
-    box-shadow: 0 0 0 var(--lr-border-width-thin)
-      var(--lr-color-picker-hover-border-color, var(--lr-color-brand));
+    box-shadow: 0 0 0 var(--lr-border-width-thin) var(--_lr-color-picker-hover-border);
   }
   :host(:not(:disabled):not([readonly])) [part~="slider"]:where(:hover) {
-    outline: var(--lr-border-width-thin) solid
-      var(--lr-color-picker-hover-border-color, var(--lr-color-brand));
+    outline: var(--lr-border-width-thin) solid var(--_lr-color-picker-hover-border);
   }
   :host(:not(:disabled):not([readonly])) [part~="slider"]:where(:active)::before {
-    box-shadow: 0 0 0 var(--lr-border-width-medium)
-      ${activeFill('var(--lr-color-picker-hover-border-color, var(--lr-color-brand))')};
+    box-shadow: 0 0 0 var(--lr-border-width-medium) ${activeFill('var(--_lr-color-picker-hover-border)')};
   }
   :host(:not(:disabled):not([readonly])) [part~="slider"]:where(:active) {
-    outline: var(--lr-border-width-medium) solid
-      ${activeFill('var(--lr-color-picker-hover-border-color, var(--lr-color-brand))')};
+    outline: var(--lr-border-width-medium) solid ${activeFill('var(--_lr-color-picker-hover-border)')};
   }
   [part~="hue-slider"]::before {
-    background-image: linear-gradient(
-      to right,
-      var(--lr-color-picker-hue-stops, var(--_lr-color-picker-hue-stops))
-    );
+    background-image: linear-gradient(to right, var(--_lr-color-picker-hue-stops));
   }
   :host(:dir(rtl)) [part~="hue-slider"]::before {
-    background-image: linear-gradient(
-      to left,
-      var(--lr-color-picker-hue-stops, var(--_lr-color-picker-hue-stops))
-    );
+    background-image: linear-gradient(to left, var(--_lr-color-picker-hue-stops));
   }
   [part~="opacity-slider"]::before {
     background-image: var(
@@ -456,25 +386,14 @@ export const styles: CSSResultGroup = [css`
         var(--_lr-color-picker-opacity-gradient)
       ),
       ${checkerboard};
-    background-size: auto,
-      var(--lr-color-picker-checker-size, var(--_lr-color-picker-checker-size))
-        var(
-          --lr-color-picker-checker-size,
-          var(--_lr-color-picker-checker-size)
-        );
+    background-size: auto, var(--_lr-color-picker-checker-size) var(--_lr-color-picker-checker-size);
     background-color: var(--lr-color-surface);
   }
   [part~="slider-handle"] {
     position: absolute;
     inset-block-start: 50%;
-    inline-size: var(
-      --lr-color-picker-slider-handle-size,
-      var(--_lr-color-picker-slider-handle-size)
-    );
-    block-size: var(
-      --lr-color-picker-slider-handle-size,
-      var(--_lr-color-picker-slider-handle-size)
-    );
+    inline-size: var(--_lr-color-picker-slider-handle-size);
+    block-size: var(--_lr-color-picker-slider-handle-size);
     border: var(--lr-border-width-medium) solid var(--lr-color-surface);
     border-radius: 50%;
     /* Resting chrome, same tier as the grid handle above: a knob on a track, not a floating panel. */
@@ -495,17 +414,14 @@ export const styles: CSSResultGroup = [css`
   }
   :host(:not(:disabled):not([readonly])) [part~="grid-handle"]:where(:hover),
   :host(:not(:disabled):not([readonly])) [part~="slider-handle"]:where(:hover) {
-    border-color: var(
-      --lr-color-picker-hover-border-color,
-      var(--lr-color-brand)
-    );
+    border-color: var(--_lr-color-picker-hover-border);
   }
   /* A knob's pressed state is the grab: the ring deepens and the cursor closes, the whole
      feedback before the value moves. Its fill is the live colour, so it stays untouched, as with
      the trigger. */
   :host(:not(:disabled):not([readonly])) [part~="grid-handle"]:where(:active),
   :host(:not(:disabled):not([readonly])) [part~="slider-handle"]:where(:active) {
-    border-color: ${activeFill('var(--lr-color-picker-hover-border-color, var(--lr-color-brand))')};
+    border-color: ${activeFill('var(--_lr-color-picker-hover-border)')};
     cursor: grabbing;
   }
   [part~="grid-handle"]:where(:focus-visible),
@@ -515,14 +431,8 @@ export const styles: CSSResultGroup = [css`
 
   [part~="preview"] {
     flex: 0 0 auto;
-    inline-size: var(
-      --lr-color-picker-palette-swatch-size,
-      var(--_lr-color-picker-palette-swatch-size)
-    );
-    block-size: var(
-      --lr-color-picker-palette-swatch-size,
-      var(--_lr-color-picker-palette-swatch-size)
-    );
+    inline-size: var(--_lr-color-picker-palette-swatch-size);
+    block-size: var(--_lr-color-picker-palette-swatch-size);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: 50%;
   }
@@ -533,10 +443,7 @@ export const styles: CSSResultGroup = [css`
     min-inline-size: 0;
     padding: var(--lr-space-2xs) var(--lr-space-xs);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
-    border-radius: var(
-      --lr-color-picker-radius,
-      var(--_lr-color-picker-radius)
-    );
+    border-radius: var(--_lr-color-picker-radius);
     background: var(--lr-color-surface);
     color: var(--lr-color-text);
     font-family: var(--lr-font-mono);
@@ -549,10 +456,7 @@ export const styles: CSSResultGroup = [css`
      the engaged state is already drawn by :focus-visible below. Native text inputs have no
      pressed treatment either. */
   :host(:not(:disabled):not([readonly])) [part~="input"]:where(:hover) {
-    border-color: var(
-      --lr-color-picker-hover-border-color,
-      var(--lr-color-brand)
-    );
+    border-color: var(--_lr-color-picker-hover-border);
   }
   /* A rejected (unparseable) entry stays in the field and keeps this edge, hovered or not, until
      the next valid commit, an edit or Escape. */
@@ -575,10 +479,7 @@ export const styles: CSSResultGroup = [css`
     ${iconHitTarget}
     padding: var(--lr-space-2xs);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
-    border-radius: var(
-      --lr-color-picker-radius,
-      var(--_lr-color-picker-radius)
-    );
+    border-radius: var(--_lr-color-picker-radius);
     background: var(--lr-color-surface);
     color: var(--lr-color-text);
     font-size: var(--lr-font-size-xs);
@@ -594,17 +495,14 @@ export const styles: CSSResultGroup = [css`
   }
   :host(:not(:disabled):not([readonly])) [part~="format-button"]:where(:hover),
   :host(:not(:disabled):not([readonly])) [part~="eyedropper-button"]:where(:hover) {
-    border-color: var(
-      --lr-color-picker-hover-border-color,
-      var(--lr-color-brand)
-    );
+    border-color: var(--_lr-color-picker-hover-border);
   }
   /* These two carry their own surface fill, unlike the swatches, so pressed is the shared
      background mix: the button sinks toward the text colour over the deeper edge, the same
      direction in light and dark. */
   :host(:not(:disabled):not([readonly])) [part~="format-button"]:where(:active),
   :host(:not(:disabled):not([readonly])) [part~="eyedropper-button"]:where(:active) {
-    border-color: ${activeFill('var(--lr-color-picker-hover-border-color, var(--lr-color-brand))')};
+    border-color: ${activeFill('var(--_lr-color-picker-hover-border)')};
     background: ${activeFill('var(--lr-color-surface)')};
   }
   [part~="format-button"]:where(:focus-visible),
@@ -615,19 +513,13 @@ export const styles: CSSResultGroup = [css`
   [part~="swatches"] {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--lr-color-picker-gap, var(--_lr-color-picker-gap));
+    gap: var(--_lr-color-picker-gap);
     max-inline-size: 100%;
   }
   [part~="swatch"] {
     position: relative;
-    inline-size: var(
-      --lr-color-picker-palette-swatch-size,
-      var(--_lr-color-picker-palette-swatch-size)
-    );
-    block-size: var(
-      --lr-color-picker-palette-swatch-size,
-      var(--_lr-color-picker-palette-swatch-size)
-    );
+    inline-size: var(--_lr-color-picker-palette-swatch-size);
+    block-size: var(--_lr-color-picker-palette-swatch-size);
     padding: 0;
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: 50%;
@@ -637,14 +529,11 @@ export const styles: CSSResultGroup = [css`
     transition: border-color var(--lr-transition-fast);
   }
   :host(:not([readonly])) [part~="swatch"]:not([part~="swatch-selected"]):where(:not(:disabled)):where(:hover) {
-    border-color: var(
-      --lr-color-picker-hover-border-color,
-      var(--lr-color-brand)
-    );
+    border-color: var(--_lr-color-picker-hover-border);
   }
   /* Edge only, again: ::after paints the palette entry's own colour over this box. */
   :host(:not([readonly])) [part~="swatch"]:not([part~="swatch-selected"]):where(:not(:disabled)):where(:active) {
-    border-color: ${activeFill('var(--lr-color-picker-hover-border-color, var(--lr-color-brand))')};
+    border-color: ${activeFill('var(--_lr-color-picker-hover-border)')};
   }
   [part~="swatch"]:where(:focus-visible) {
     ${focusRing}
@@ -706,15 +595,9 @@ export const styles: CSSResultGroup = [css`
   :host(:disabled) [part~="eyedropper-button"] {
     cursor: not-allowed;
   }
-
-  ${formControlSupportingTone}
-  [part="hint"][hidden] {
-    display: none;
-  }
-  [part="error"][hidden] {
-    display: none;
-  }
-  [part~="form-control"],
+`,
+  formControlSupportingTone,
+  css`  [part~="form-control"],
   [part~="form-control-label"],
   [part="hint"],
   [part="error"] {
@@ -742,14 +625,12 @@ export const styles: CSSResultGroup = [css`
       min-block-size: var(--_lr-touch-target-min);
     }
     [part~="swatch"] {
-      inline-size: var(
+      --_lr-color-picker-coarse-swatch: var(
         --lr-color-picker-palette-swatch-size,
         var(--swatch-size, var(--_lr-touch-target-min))
       );
-      block-size: var(
-        --lr-color-picker-palette-swatch-size,
-        var(--swatch-size, var(--_lr-touch-target-min))
-      );
+      inline-size: var(--_lr-color-picker-coarse-swatch);
+      block-size: var(--_lr-color-picker-coarse-swatch);
     }
     [part~="grid-handle"]::after,
     [part~="slider-handle"]::after {
@@ -768,5 +649,5 @@ export const styles: CSSResultGroup = [css`
     }
   }
   ${formControlTouchFontFloor(css`[part~="input"]`, css`var(--lr-font-size-sm)`)}
-  ${formControlLabelPlacement}
-`, glassScrollLayerStyles, glassIndependentRootStyles, ...glassSurfaceSheet];
+`,
+  formControlLabelPlacement, glassScrollLayerStyles, glassIndependentRootStyles, ...glassSurfaceSheet];

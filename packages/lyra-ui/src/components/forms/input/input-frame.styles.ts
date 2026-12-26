@@ -38,7 +38,6 @@ export const inputFrame = css`
     align-items: center;
     gap: var(--lr-input-gap, var(--_lr-input-gap-default));
     inline-size: 100%;
-    box-sizing: border-box;
     min-block-size: var(--lr-input-control-height, var(--lr-input-control-min-height, var(--_lr-input-control-min-height-default)));
     block-size: var(--lr-input-control-height, auto);
     padding-inline: var(--lr-input-padding-inline, var(--_lr-input-padding-inline-default));
@@ -46,11 +45,6 @@ export const inputFrame = css`
     border-radius: var(--lr-input-radius, var(--_lr-input-radius-default));
     background: var(--lr-input-fill, var(--_lr-input-fill-default));
     ${formControlFieldTransition}
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :host {
-      --_lr-form-control-transition: none;
-    }
   }
   [part~='input-wrapper']:focus-within {
     border-color: var(--lr-input-focus-border-color, var(--lr-color-brand));
@@ -63,7 +57,6 @@ export const inputFrame = css`
   [part='input'] {
     flex: 1 1 var(--lr-size-4ch);
     min-inline-size: 0;
-    box-sizing: border-box;
     padding-block: var(--lr-input-padding-block, var(--_lr-input-padding-block-default));
     border: none;
     outline: none;

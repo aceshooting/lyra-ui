@@ -2,9 +2,10 @@ import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.
 import { nativeSearchStyles } from '../../../internal/native-search.styles.js';
 import { activeFill, disabledControl, focusRingInset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host {
     ${blockHost}
   }
@@ -27,8 +28,9 @@ export const styles = css`
     --_search-font-size: var(--lr-node-palette-search-font-size, var(--lr-input-font-size, var(--lr-form-control-font-size, inherit)));
     --_search-end-padding: calc(var(--lr-icon-button-size) + var(--lr-space-2xs));
   }
-  ${nativeSearchStyles}
-  [part='list'] {
+`,
+  nativeSearchStyles,
+  css`  [part='list'] {
     display: flex;
     flex-direction: column;
     gap: var(--lr-size-2px);
@@ -52,7 +54,6 @@ export const styles = css`
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     row-gap: var(--lr-size-2px);
-    box-sizing: border-box;
     ${iconHitTarget}
     padding: var(--lr-space-xs) var(--lr-space-s);
     border-radius: var(--lr-radius);
@@ -119,4 +120,5 @@ export const styles = css`
     text-align: center;
   }
   ${forcedColorsInteractiveOutline("[part='item']:not([aria-disabled='true'])")}
-`;
+`,
+];

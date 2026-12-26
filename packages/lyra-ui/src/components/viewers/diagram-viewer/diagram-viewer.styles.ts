@@ -1,4 +1,4 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { forcedColorsSelected } from '../../../internal/forced-colors.styles.js';
 import {
   iconAction,
@@ -17,7 +17,8 @@ import {
   iconHitTarget,
 } from '../../../internal/interactive-control.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host {
     display: block;
     min-inline-size: 0;
@@ -141,12 +142,11 @@ export const styles = css`
       border-color: HighlightText;
     }
   }
-
-  ${forcedColorsSelected}
-
+`,
+  forcedColorsSelected,
+  css`
   [part='viewport'] {
     position: relative;
-    box-sizing: border-box;
     min-inline-size: 0;
     min-block-size: var(--lr-diagram-viewer-min-height, var(--lr-size-10rem));
     max-block-size: var(--lr-diagram-viewer-max-height, none);
@@ -267,12 +267,6 @@ export const styles = css`
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part='svg'] {
-      transition: none !important;
-    }
-  }
-
   @media (forced-colors: active) {
     .error-icon {
       color: CanvasText;
@@ -307,4 +301,5 @@ export const styles = css`
       fill: CanvasText;
     }
   }
-`;
+`,
+];

@@ -35,7 +35,6 @@ export const styles = css`
     color: var(--lr-color-text);
     font: inherit;
     cursor: pointer;
-    box-sizing: border-box;
     ${interactiveTransition}
   }
   lr-virtual-list::part(page):hover {
@@ -121,7 +120,6 @@ export const styles = css`
   @media (forced-colors: active) {
     lr-virtual-list::part(heat-dot) {
       forced-color-adjust: none;
-      box-sizing: border-box;
       border: var(--lr-border-width-thin) solid CanvasText;
     }
     lr-virtual-list::part(heat-dot-success) {

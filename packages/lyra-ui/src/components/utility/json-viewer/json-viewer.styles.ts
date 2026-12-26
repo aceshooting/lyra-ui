@@ -158,6 +158,7 @@ export const styles = css`
     inline-size: var(--lr-icon-button-size);
     block-size: var(--lr-icon-button-size);
     flex: 0 0 auto;
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   /* Keep the box rather than display:none so leaf/empty rows stay aligned with sibling rows that
      have a chevron, while negative block margins drop its icon-button-sized floor from leaf row
@@ -170,7 +171,7 @@ export const styles = css`
   [part="toggle"] .chevron { /* policy-allow(cross-root-part): row-projection="light" */
     display: inline-flex;
     transform: rotate(0deg);
-    transition: transform var(--lr-transition-fast);
+    transition: var(--_lr-motion-animation, transform var(--lr-transition-fast));
   }
   [part="toggle"][aria-expanded="true"] .chevron { /* policy-allow(cross-root-part): row-projection="light" */
     transform: rotate(90deg);
@@ -264,6 +265,7 @@ export const styles = css`
     font-size: var(--lr-font-size-xs);
     line-height: var(--lr-line-height-none);
     padding: var(--lr-size-0-125rem) var(--lr-space-xs);
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   /* Per-node copy buttons stay out of the way until the row is interacted with; the toolbar's own
      top-level copy button has no ancestor .row, so this rule never matches it. */
@@ -289,13 +291,6 @@ export const styles = css`
       background-color: Highlight;
       color: HighlightText;
       outline: var(--lr-border-width-medium) solid Highlight;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [part="toggle"], /* policy-allow(cross-root-part): row-projection="light" */
-    [part="copy-button"], /* policy-allow(cross-root-part): row-projection="light" */
-    [part="toggle"] .chevron { /* policy-allow(cross-root-part): row-projection="light" */
-      transition: none !important;
     }
   }
 `;

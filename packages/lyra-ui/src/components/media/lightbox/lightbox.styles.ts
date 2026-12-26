@@ -1,24 +1,27 @@
 import { dialogChrome, dialogOpenHost } from '../../../internal/modal-surface.styles.js';
 import { activeFill, disabledControl, focusRingOffset, focusRingShorthand, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { modalHostStyles } from '../../../internal/native-modal-carrier.styles.js';
 import { compactContainerQuery, wideContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host {
     --_lr-lightbox-overlay-color: var(--backdrop-color, var(--lr-color-overlay-strong));
-    --_lr-lightbox-control-bg: var(--controls-background, var(--lr-color-neutral));
-    --_lr-lightbox-control-color: var(--controls-color, var(--lr-color-on-neutral));
+    --_lr-lightbox-control-bg: var(--lr-lightbox-control-bg, var(--controls-background, var(--lr-color-neutral)));
+    --_lr-lightbox-control-color: var(--lr-lightbox-control-color, var(--controls-color, var(--lr-color-on-neutral)));
+    --_lr-lightbox-thumb-size: var(--thumbnail-size, var(--lr-lightbox-thumbnail-size, var(--lr-size-3-5rem)));
     ${modalHostStyles}
     max-inline-size: none;
     max-block-size: none;
     ${inlineSizeContainer}
     ${dialogChrome}
   }
-  ${dialogOpenHost}
-  :host([data-closing]) {
+`,
+  dialogOpenHost,
+  css`  :host([data-closing]) {
     display: flex;
     pointer-events: none;
   }
@@ -91,8 +94,8 @@ export const styles = css`
     white-space: nowrap;
     padding: var(--lr-space-xs) var(--lr-space-s);
     border-radius: var(--lr-radius);
-    background: var(--lr-lightbox-control-bg, var(--_lr-lightbox-control-bg));
-    color: var(--lr-lightbox-control-color, var(--_lr-lightbox-control-color));
+    background: var(--_lr-lightbox-control-bg);
+    color: var(--_lr-lightbox-control-color);
     font-size: var(--lr-font-size-sm);
   }
   [part="actions"] {
@@ -112,9 +115,6 @@ export const styles = css`
     max-inline-size: 100%;
     overflow-wrap: anywhere;
   }
-  [part="actions"][hidden] {
-    display: none;
-  }
   [part="source-retry"],
   [part="zoom-button"],
   [part="close-button"],
@@ -130,8 +130,8 @@ export const styles = css`
     border-radius: var(--lr-radius-pill);
     --_lr-lightbox-control-hover-bg: var(--lr-lightbox-control-hover-bg, var(--lr-color-brand-quiet));
     --_lr-lightbox-control-hover-color: var(--lr-lightbox-control-hover-color, var(--lr-color-brand));
-    background: var(--lr-lightbox-control-bg, var(--_lr-lightbox-control-bg));
-    color: var(--lr-lightbox-control-color, var(--_lr-lightbox-control-color));
+    background: var(--_lr-lightbox-control-bg);
+    color: var(--_lr-lightbox-control-color);
     cursor: pointer;
     transition: var(--lr-transition-interactive);
   }
@@ -210,7 +210,6 @@ export const styles = css`
     gap: var(--spacing, var(--lr-space-s));
   }
   [part="details"] {
-    box-sizing: border-box;
     flex: 0 1 min(35%, var(--lr-size-20rem));
     min-inline-size: 0;
     min-block-size: 0;
@@ -219,11 +218,8 @@ export const styles = css`
     overflow-wrap: anywhere;
     padding: var(--lr-space-s);
     border-radius: var(--lr-radius);
-    background: var(--lr-lightbox-control-bg, var(--_lr-lightbox-control-bg));
-    color: var(--lr-lightbox-control-color, var(--_lr-lightbox-control-color));
-  }
-  [part="details"][hidden] {
-    display: none;
+    background: var(--_lr-lightbox-control-bg);
+    color: var(--_lr-lightbox-control-color);
   }
   [part="details"]:focus-visible {
     ${focusRingShorthand}
@@ -294,9 +290,6 @@ export const styles = css`
     inline-size: 100%;
     block-size: 100%;
   }
-  lr-pan-zoom[part~="frame"][hidden] {
-    display: none;
-  }
   [part="video"] {
     display: block;
     inline-size: 100%;
@@ -322,20 +315,19 @@ export const styles = css`
   }
   [part~="thumbnail"] {
     flex: 0 0 auto;
-    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    inline-size: var(--thumbnail-size, var(--lr-lightbox-thumbnail-size, var(--lr-size-3-5rem)));
-    block-size: var(--thumbnail-size, var(--lr-lightbox-thumbnail-size, var(--lr-size-3-5rem)));
+    inline-size: var(--_lr-lightbox-thumb-size);
+    block-size: var(--_lr-lightbox-thumb-size);
     min-inline-size: var(--thumbnail-size, var(--lr-lightbox-thumbnail-size, var(--lr-icon-button-size)));
     min-block-size: var(--thumbnail-size, var(--lr-lightbox-thumbnail-size, var(--lr-icon-button-size)));
     padding: 0;
     overflow: hidden;
     border: var(--lr-border-width-thin) solid transparent;
     border-radius: var(--lr-radius);
-    background: var(--lr-lightbox-control-bg, var(--_lr-lightbox-control-bg));
-    color: var(--lr-lightbox-control-color, var(--_lr-lightbox-control-color));
+    background: var(--_lr-lightbox-control-bg);
+    color: var(--_lr-lightbox-control-color);
     cursor: pointer;
     opacity: 0.7;
     transition: var(--lr-transition-interactive);
@@ -356,7 +348,7 @@ export const styles = css`
   }
   [part~="thumbnail-active"] {
     opacity: 1;
-    border-color: var(--lr-lightbox-control-color, var(--_lr-lightbox-control-color));
+    border-color: var(--_lr-lightbox-control-color);
   }
   [part~="previous-button"],
   [part~="next-button"] {
@@ -399,8 +391,8 @@ export const styles = css`
     align-self: center;
     padding: var(--lr-space-xs) var(--lr-space-s);
     border-radius: var(--lr-radius);
-    background: var(--lr-lightbox-control-bg, var(--_lr-lightbox-control-bg));
-    color: var(--lr-lightbox-control-color, var(--_lr-lightbox-control-color));
+    background: var(--_lr-lightbox-control-bg);
+    color: var(--_lr-lightbox-control-color);
     text-align: center;
     overflow-wrap: anywhere;
   }
@@ -432,4 +424,5 @@ export const styles = css`
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
   }
-`;
+`,
+];

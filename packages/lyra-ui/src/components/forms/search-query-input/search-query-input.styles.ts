@@ -31,32 +31,27 @@ import { glassSurfaceSheet } from '../../../internal/glass-surface.styles.js';
 import { containerHost } from '../../../internal/layout-fragments.styles.js';
 import { listboxPopupBase } from '../../../internal/listbox-field.styles.js';
 
-export const styles: CSSResultGroup = [css`
-  ${formControlTextDirection}
-  ${formControlAppearance}
-  :host {
+export const styles: CSSResultGroup = [formControlTextDirection,
+  formControlAppearance,
+  css`  :host {
     ${containerHost}
     min-inline-size: 0;
     max-inline-size: 100%;
-    box-sizing: border-box;
     --_lr-search-query-input-padding: var(--lr-form-control-padding-block) var(--lr-space-xs);
     --_lr-search-query-input-font-size: var(--lr-form-control-font-size);
     --_lr-search-query-input-token-padding: var(--lr-space-2xs) var(--lr-space-xs);
     --_lr-search-query-input-gap: var(--lr-space-xs);
     --_lr-search-query-input-token-gap: var(--lr-space-2xs);
     --_lr-search-query-input-radius: var(--lr-form-control-radius);
+    --_lr-search-query-input-resolved-radius: var(--lr-search-query-input-radius, var(--_lr-search-query-input-radius));
     --_lr-search-query-input-token-radius: var(--lr-radius);
+    --_lr-search-query-input-resolved-token-radius: var(--lr-search-query-input-token-radius, var(--_lr-search-query-input-token-radius));
     --_lr-search-query-input-control-min-height: var(--lr-form-control-height);
     --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
     --_lr-form-control-transition: var(
       --_lr-motion-animation,
       var(--lr-form-control-transition, none)
     );
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :host {
-      --_lr-form-control-transition: none;
-    }
   }
   :host([pill]) {
     --_lr-search-query-input-radius: var(--lr-radius-pill);
@@ -90,17 +85,17 @@ export const styles: CSSResultGroup = [css`
     min-inline-size: 0;
     max-inline-size: 100%;
   }
-  ${formControlChrome}
-  ${formControlLabelPlacement}
-  ${formControlRequiredMarker}
-
+`,
+  formControlChrome,
+  formControlLabelPlacement,
+  formControlRequiredMarker,
+  css`
   [part='input-wrapper'] {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     min-inline-size: 0;
     max-inline-size: 100%;
-    box-sizing: border-box;
     gap: var(--lr-search-query-input-gap, var(--_lr-search-query-input-gap));
     min-block-size: var(
       --lr-search-query-input-control-height,
@@ -114,7 +109,7 @@ export const styles: CSSResultGroup = [css`
     font-size: var(--lr-search-query-input-font-size, var(--_lr-search-query-input-font-size));
     border: var(--lr-border-width-thin) solid
       var(--lr-search-query-input-border-color, var(--_lr-form-control-border-color));
-    border-radius: var(--lr-search-query-input-radius, var(--_lr-search-query-input-radius));
+    border-radius: var(--_lr-search-query-input-resolved-radius);
     background: var(--lr-search-query-input-fill, var(--_lr-form-control-fill));
     color: var(--lr-color-text);
     cursor: text;
@@ -144,7 +139,7 @@ export const styles: CSSResultGroup = [css`
     overflow: hidden;
     gap: var(--lr-search-query-input-token-gap, var(--_lr-search-query-input-token-gap));
     padding: var(--lr-search-query-input-token-padding, var(--_lr-search-query-input-token-padding));
-    border-radius: var(--lr-search-query-input-token-radius, var(--_lr-search-query-input-token-radius));
+    border-radius: var(--_lr-search-query-input-resolved-token-radius);
     border: var(--lr-border-width-thin) solid transparent;
     background: var(--lr-search-query-input-token-bg, var(--lr-color-brand-quiet));
     color: var(--lr-search-query-input-token-color, var(--lr-color-text));
@@ -174,7 +169,7 @@ export const styles: CSSResultGroup = [css`
     ${iconHitTarget}
     padding: 0;
     border: 0;
-    border-radius: var(--lr-search-query-input-token-radius, var(--_lr-search-query-input-token-radius));
+    border-radius: var(--_lr-search-query-input-resolved-token-radius);
     background: transparent;
     color: inherit;
     font: inherit;
@@ -224,11 +219,10 @@ export const styles: CSSResultGroup = [css`
   [part='submit-button'] {
     display: inline-flex;
     flex: 0 0 auto;
-    box-sizing: border-box;
     ${iconHitTarget}
     padding: var(--lr-space-2xs);
     border: 0;
-    border-radius: var(--lr-search-query-input-radius, var(--_lr-search-query-input-radius));
+    border-radius: var(--_lr-search-query-input-resolved-radius);
     background: transparent;
     color: var(--lr-color-text-quiet);
     font: inherit;
@@ -254,9 +248,9 @@ export const styles: CSSResultGroup = [css`
   [part='submit-button']:disabled {
     ${disabledControl}
   }
-
-  ${listboxPopupBase}
-  [part='listbox'] {
+`,
+  listboxPopupBase,
+  css`  [part='listbox'] {
     position: fixed;
     --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
     box-shadow: var(--lr-search-query-input-shadow, var(--lr-overlay-shadow-anchored, var(--lr-shadow-m)));
@@ -267,7 +261,6 @@ export const styles: CSSResultGroup = [css`
     visibility: visible;
   }
   [part='option'] {
-    box-sizing: border-box;
     justify-content: space-between;
     cursor: pointer;
     transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
@@ -323,21 +316,6 @@ export const styles: CSSResultGroup = [css`
       min-inline-size: var(--lr-size-3rem);
     }
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    [part='listbox'],
-    [part='listbox'][data-positioned] {
-      transition: none !important;
-      transform: none;
-    }
-    [part='token-remove'],
-    [part='clear-button'],
-    [part='submit-button'],
-    [part='option'] {
-      transition: none;
-    }
-  }
-
 `, glassIndependentRootStyles, ...glassSurfaceSheet, css`
   ${formControlInvalidBorder(css`[part='input-wrapper']`, css`--lr-search-query-input-invalid-border-color`)}
   ${formControlTouchFontFloor(css`[part='input']`)}

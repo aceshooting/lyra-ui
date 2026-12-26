@@ -108,7 +108,6 @@ export const styles = css`
   :host([row-activation]) [part~='item'] {
     position: relative;
     isolation: isolate;
-    box-sizing: border-box;
     min-block-size: var(--lr-icon-button-size);
     ${interactiveTransition}
   }

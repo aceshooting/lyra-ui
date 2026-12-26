@@ -1,4 +1,4 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import {
   formControlFieldTransition,
   formControlFocusHalo,
@@ -15,9 +15,9 @@ import { iconActionStyles, outlinedActionStyles } from '../../../internal/icon-a
 import { disabledControl, focusRing } from '../../../internal/interactive-control.styles.js';
 import { containerHost } from '../../../internal/layout-fragments.styles.js';
 
-export const styles = css`
-  ${formControlTextDirection}
-  :host {
+export const styles: CSSResultGroup = [
+  formControlTextDirection,
+  css`  :host {
     ${containerHost}
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -31,25 +31,25 @@ export const styles = css`
       var(--lr-form-control-transition, border-color var(--lr-transition-fast))
     );
   }
-  ${formControlAppearance}
-
+`,
+  formControlAppearance,
+  css`
   [part='form-control'] {
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
     max-inline-size: 100%;
   }
-
-  ${formControlChrome}
-  ${formControlLabelPlacement}
-  ${formControlRequiredMarker}
-
+`,
+  formControlChrome,
+  formControlLabelPlacement,
+  formControlRequiredMarker,
+  css`
   [part='form-control-label'] {
     cursor: default;
   }
 
   [part='base'] {
-    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     gap: var(--lr-key-value-input-gap, var(--lr-space-xs));
@@ -151,7 +151,6 @@ export const styles = css`
 
   [part='key-input'],
   [part='value-input'] {
-    box-sizing: border-box;
     inline-size: 100%;
     min-inline-size: 0;
     min-block-size: var(--lr-form-control-height);
@@ -323,12 +322,6 @@ export const styles = css`
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    :host {
-      --_lr-form-control-transition: none;
-    }
-  }
-
   [part='form-control'],
   [part='form-control-label'],
   [part~='hint'],
@@ -341,4 +334,5 @@ export const styles = css`
     css`[part='key-input'], [part='value-input']`,
     css`var(--lr-key-value-input-font-size, var(--_lr-key-value-input-font-size))`,
   )}
-`;
+`,
+];

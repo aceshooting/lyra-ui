@@ -1,29 +1,30 @@
 import { activeFill, disabledControl, focusRing, hoverFill } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { formControlPresetButton } from '../../../internal/form-control/preset-button.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host {
     display: block;
     inline-size: 100%;
     --_lr-time-range-handle-size: calc(
       var(--lr-size-14px) *
-        var(--lr-time-range-size-scale, var(--_lr-time-range-size-scale))
+        var(--_lr-time-range-scale)
     );
     --_lr-time-range-hit-size: max(
       var(--lr-size-24px),
       calc(
         var(--lr-size-28px) *
-          var(--lr-time-range-size-scale, var(--_lr-time-range-size-scale))
+          var(--_lr-time-range-scale)
       )
     );
     --_lr-time-range-track-size: calc(
       var(--lr-size-4px) *
-        var(--lr-time-range-size-scale, var(--_lr-time-range-size-scale))
+        var(--_lr-time-range-scale)
     );
     --_lr-time-range-base-size: calc(
       var(--lr-size-1-5rem) *
-        var(--lr-time-range-size-scale, var(--_lr-time-range-size-scale))
+        var(--_lr-time-range-scale)
     );
     --_lr-preset-hover-bg: var(--lr-time-range-preset-hover-bg);
     --_lr-preset-pressed-base: var(--lr-color-surface);
@@ -37,20 +38,24 @@ export const styles = css`
     --_lr-time-range-preset-radius: var(--lr-radius);
     --_lr-time-range-preset-padding: calc(
         var(--lr-space-xs) *
-          var(--lr-time-range-size-scale, var(--_lr-time-range-size-scale))
+          var(--_lr-time-range-scale)
       )
       calc(
         var(--lr-space-s) *
-          var(--lr-time-range-size-scale, var(--_lr-time-range-size-scale))
+          var(--_lr-time-range-scale)
       );
     --_lr-time-range-preset-font-size: calc(
       var(--lr-font-size-sm) *
-        var(--lr-time-range-size-scale, var(--_lr-time-range-size-scale))
+        var(--_lr-time-range-scale)
     );
     /* No fixed block-size: [part="base"] carries its own 1.5rem below, so the host is just the
        stack height of its children -- with presets empty, still exactly 1.5rem, unchanged from
        before presets existed. */
     --_lr-time-range-size-scale: 1;
+    --_lr-time-range-scale: var(--lr-time-range-size-scale, var(--_lr-time-range-size-scale));
+    --_lr-time-range-handle: var(--lr-time-range-handle-size, var(--_lr-time-range-handle-size));
+    --_lr-time-range-track: var(--lr-time-range-track-size, var(--_lr-time-range-track-size));
+    --_lr-time-range-hit: var(--lr-time-range-hit-size, var(--_lr-time-range-hit-size));
   }
   /* size scales the brush track, its handles and the preset chips together, so a tier is one
      multiplier rather than the shared --lr-form-control-height ladder -- there is no form-control
@@ -80,8 +85,9 @@ export const styles = css`
     min-inline-size: 0;
     max-inline-size: 100%;
   }
-  ${formControlPresetButton}
-  [part="preset-button"] {
+`,
+  formControlPresetButton,
+  css`  [part="preset-button"] {
     display: inline-flex;
     align-items: center;
     /* Floors, not fixed sizes, per --lr-icon-button-size's contract. m/l/xl already clear 24px from
@@ -115,32 +121,20 @@ export const styles = css`
   [part="track"] {
     position: absolute;
     inset-inline: 0;
-    block-size: var(
-      --lr-time-range-track-size,
-      var(--_lr-time-range-track-size)
-    );
+    block-size: var(--_lr-time-range-track);
     border-radius: var(--lr-size-2px);
     background: var(--lr-time-range-track-bg, var(--lr-color-border));
   }
   [part="range"] {
     position: absolute;
-    block-size: var(
-      --lr-time-range-track-size,
-      var(--_lr-time-range-track-size)
-    );
+    block-size: var(--_lr-time-range-track);
     border-radius: var(--lr-size-2px);
     background: var(--lr-time-range-range-bg, var(--lr-color-brand));
   }
   [part^="handle"] {
     position: absolute;
-    inline-size: var(
-      --lr-time-range-handle-size,
-      var(--_lr-time-range-handle-size)
-    );
-    block-size: var(
-      --lr-time-range-handle-size,
-      var(--_lr-time-range-handle-size)
-    );
+    inline-size: var(--_lr-time-range-handle);
+    block-size: var(--_lr-time-range-handle);
     border-radius: 50%;
     background: var(--lr-time-range-handle-bg, var(--lr-color-brand));
     border: var(--lr-border-width-medium) solid
@@ -150,7 +144,7 @@ export const styles = css`
     transform: translateX(-50%);
     cursor: grab;
     touch-action: none;
-    transition: var(--lr-transition-interactive);
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   [part^="handle"][data-at-domain-start] {
     transform: translateX(0);
@@ -185,8 +179,8 @@ export const styles = css`
     position: absolute;
     inset-block-start: 50%;
     inset-inline-start: 50%;
-    inline-size: var(--lr-time-range-hit-size, var(--_lr-time-range-hit-size));
-    block-size: var(--lr-time-range-hit-size, var(--_lr-time-range-hit-size));
+    inline-size: var(--_lr-time-range-hit);
+    block-size: var(--_lr-time-range-hit);
     transform: translate(-50%, -50%);
     border-radius: 50%;
   }
@@ -257,14 +251,14 @@ export const styles = css`
         var(--_lr-touch-target-min),
         calc(
           var(--lr-size-28px) *
-            var(--lr-time-range-size-scale, var(--_lr-time-range-size-scale))
+            var(--_lr-time-range-scale)
         )
       );
       --_lr-time-range-base-size: max(
         var(--_lr-touch-target-min),
         calc(
           var(--lr-size-1-5rem) *
-            var(--lr-time-range-size-scale, var(--_lr-time-range-size-scale))
+            var(--_lr-time-range-scale)
         )
       );
     }
@@ -273,11 +267,8 @@ export const styles = css`
       min-inline-size: var(--_lr-touch-target-min);
     }
   }
-  @media (prefers-reduced-motion: reduce) {
-    [part="preset-button"],
-    [part^="handle"] {
-      transition: none !important;
-    }
+  [part="preset-button"] {
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   /* Forced colors replace the background-only track, range and knob fills with the page
      background. System colours survive that adjustment: the track draws as a CanvasText line, the
@@ -308,4 +299,5 @@ export const styles = css`
       opacity: 1;
     }
   }
-`;
+`,
+];

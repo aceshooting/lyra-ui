@@ -1,7 +1,7 @@
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
-import { activeWash, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeWash, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
@@ -16,6 +16,7 @@ export const styles = css`
        deliberately opts out of the semantic grid's own neutral row (see the class doc) and reads as
        a plain bordered surface. */
     --_lr-chip-accent: var(--lr-color-text);
+    --_lr-chip-resolved-accent: var(--lr-chip-accent, var(--_lr-chip-accent));
     --_lr-chip-bg: var(--lr-color-surface);
     --_lr-chip-border: var(--lr-color-border);
     /* The medium defaults exactly reproduce the original fixed chip treatment. */
@@ -30,6 +31,7 @@ export const styles = css`
        the default and the pill is opt-in via [pill] below, matching lr-badge/lr-tag: while this was
        unconditionally --lr-radius-pill, a pill attribute was indistinguishable from its absence. */
     --_lr-chip-radius: var(--lr-radius);
+    --_lr-chip-resolved-radius: var(--lr-chip-radius, var(--_lr-chip-radius));
     --_lr-chip-remove-hover-background: color-mix(in srgb, currentColor 16%, transparent);
     /* Component density floor. Interactive controls also enforce the shared
        --lr-icon-button-size hit target; non-interactive display chips get no floor. */
@@ -119,12 +121,11 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-chip-gap, var(--_lr-chip-gap));
     max-inline-size: 100%;
-    box-sizing: border-box;
     padding: var(--lr-chip-padding-block, var(--_lr-chip-padding-block)) var(--lr-chip-padding-inline, var(--_lr-chip-padding-inline));
     border: var(--lr-chip-border-width, var(--lr-border-width-thin)) solid var(--lr-chip-border, var(--_lr-chip-border));
-    border-radius: var(--lr-chip-radius, var(--_lr-chip-radius));
+    border-radius: var(--_lr-chip-resolved-radius);
     background: var(--lr-chip-bg, var(--_lr-chip-bg));
-    color: var(--lr-chip-accent, var(--_lr-chip-accent));
+    color: var(--_lr-chip-resolved-accent);
     font: inherit;
     font-family: var(--lr-chip-font-family, inherit);
     font-size: var(--lr-chip-font-size, var(--_lr-chip-font-size));
@@ -142,11 +143,11 @@ export const styles = css`
   }
   :host([toggleable]:not([removable])) [part='base'] {
     -webkit-tap-highlight-color: transparent;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     --_lr-chip-toggle-bg: var(--lr-chip-bg, var(--_lr-chip-bg));
   }
   :host([toggleable]:not([removable]):not([disabled])) [part='base']:hover {
-    background: color-mix(in srgb, var(--lr-chip-accent, var(--_lr-chip-accent)) 8%, var(--_lr-chip-toggle-bg));
+    background: color-mix(in srgb, var(--_lr-chip-resolved-accent) 8%, var(--_lr-chip-toggle-bg));
   }
   /* Pressed deepens the hover's accent wash to --lr-color-mix-active, roughly triple the hover's
      8%. The accent is the mix partner, not --lr-color-mix-partner: a non-neutral chip is a loud
@@ -155,7 +156,7 @@ export const styles = css`
      :active matches even though the button is [part='toggle-button'] stretched over the base, since
      :active applies to the activated element's ancestors too. */
   :host([toggleable]:not([removable]):not([disabled])) [part='base']:active {
-    background: ${activeWash('var(--lr-chip-accent, var(--_lr-chip-accent))', 'var(--_lr-chip-toggle-bg)')};
+    background: ${activeWash('var(--_lr-chip-resolved-accent)', 'var(--_lr-chip-toggle-bg)')};
   }
   [part='toggle-button']:focus-visible {
     ${focusRing}
@@ -168,7 +169,7 @@ export const styles = css`
     /* Falls back to --lr-chip-accent, so an unset consumer -- all four non-neutral variants
        included -- renders byte-identical. A per-item arbitrary color sets --lr-chip-pressed-border-color,
        leaving --lr-chip-accent, and so the label text color, untouched. */
-    border-color: var(--lr-chip-pressed-border-color, var(--lr-chip-accent, var(--_lr-chip-accent)));
+    border-color: var(--lr-chip-pressed-border-color, var(--_lr-chip-resolved-accent));
   }
 
   [part='start'],
@@ -198,10 +199,6 @@ export const styles = css`
   }
   /* Defeats the adornment wrappers' display: inline-flex above -- the UA [hidden] rule alone loses
      at equal specificity. Same fix as lr-stat's slotted-adornment override. */
-  [part='start'][hidden],
-  [part='end'][hidden] {
-    display: none;
-  }
 
   [part='label'] {
     display: var(--lr-chip-label-display, inline);
@@ -230,7 +227,7 @@ export const styles = css`
     ${iconHitTarget}
     padding: 0;
     border: none;
-    border-radius: var(--lr-chip-radius, var(--_lr-chip-radius));
+    border-radius: var(--_lr-chip-resolved-radius);
     background: transparent;
     color: inherit;
     cursor: pointer;
@@ -250,13 +247,13 @@ export const styles = css`
     margin: 0;
     padding: 0;
     border: none;
-    border-radius: var(--lr-chip-radius, var(--_lr-chip-radius));
+    border-radius: var(--_lr-chip-resolved-radius);
     background: transparent;
     color: inherit;
     font-size: var(--lr-size-0-75em);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }
   [part='remove-button']:not(:disabled):hover {
@@ -280,13 +277,6 @@ export const styles = css`
     display: block;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part='remove-button'],
-    [part='toggle-button'],
-    :host([toggleable]:not([removable])) [part='base'] {
-      transition: none !important;
-    }
-  }
   ${forcedColorsPart(
     ":host([toggleable][selected]:not([removable]):not([disabled])) [part='base'], :host([toggleable][selected]:not([removable]):not([disabled])) [part='base']:hover, :host([toggleable][selected]:not([removable]):not([disabled])) [part='base']:active",
   )}

@@ -18,16 +18,12 @@ export const styles: CSSResultGroup = [css`
      entirely, so a stale placed box can no longer inflate whatever ancestor establishes this
      listbox's CSS containing block. Matches lr-select's/lr-combobox's own [part='listbox']
      handling. */
-  [part='listbox'][hidden] {
-    display: none;
-  }
   /* Positioned by internal/positioner.js's place(); same fixed/z-index shape and closed state
      (invisible, slightly raised, transitioning in on :host([open])) as lr-combobox's/lr-select's
      own [part='listbox']. */
   [part='listbox'] {
     position: fixed;
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-dropdown));
-    box-sizing: border-box;
     /* Clamped against place()'s published available-space custom properties (same [part='listbox']
        treatment as menu.styles.ts/combobox.styles.ts) so the popup cannot overflow off-screen on a
        short or keyboard-shrunk viewport. */
@@ -48,10 +44,12 @@ export const styles: CSSResultGroup = [css`
     visibility: hidden;
     opacity: 0;
     transform: translateY(var(--lr-size-neg-0-25rem));
-    transition:
+    transition: var(
+      --_lr-motion-animation,
       opacity var(--lr-transition-fast),
       transform var(--lr-transition-fast),
-      visibility 0s linear var(--lr-duration-fast);
+      visibility 0s var(--lr-duration-fast)
+    );
   }
   :host([open]) [part='listbox'] {
     visibility: visible;
@@ -60,12 +58,6 @@ export const styles: CSSResultGroup = [css`
        block for fixed-position content inside it. */
     transform: none;
     transition-delay: 0s, 0s, 0s;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [part='listbox'],
-    [part='option'] {
-      transition: none !important;
-    }
   }
 
   [part='option'] {
@@ -77,7 +69,7 @@ export const styles: CSSResultGroup = [css`
     padding: var(--lr-space-xs) var(--lr-space-s);
     border-radius: var(--lr-radius);
     cursor: pointer;
-    transition: var(--lr-transition-interactive);
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   /* The --lr-mention-popover-option-active-bg indirection, not the bare --lr-color-brand-quiet
      token, retints just this component's active suggestion row without repainting every other user

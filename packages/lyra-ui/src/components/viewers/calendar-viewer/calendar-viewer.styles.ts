@@ -1,13 +1,13 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { focusRingShorthandInset } from '../../../internal/interactive-control.styles.js';
 import { viewerEmptyNoteStyles, viewerErrorStyles } from '../viewer-frame.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host {
     display: block;
   }
   [part="body"] {
-    box-sizing: border-box;
     max-block-size: var(--lr-calendar-viewer-max-height, none);
     overflow: auto;
   }
@@ -50,6 +50,7 @@ export const styles = css`
     line-height: var(--lr-line-height-normal);
     white-space: pre-wrap;
   }
-  ${viewerEmptyNoteStyles}
-  ${viewerErrorStyles}
-`;
+`,
+  viewerEmptyNoteStyles,
+  viewerErrorStyles,
+];

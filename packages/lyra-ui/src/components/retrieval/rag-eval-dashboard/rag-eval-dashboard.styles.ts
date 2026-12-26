@@ -39,7 +39,6 @@ export const styles = css`
   [part~='slice'],
   [part~='metric'],
   [part='run'] {
-    box-sizing: border-box;
     ${iconHitTarget}
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius);

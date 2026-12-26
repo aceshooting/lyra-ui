@@ -1,16 +1,22 @@
 import { activeFill, disabledControl, focusRingShorthand, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { nativeControlSurface } from '../../../internal/native-control-surface.styles.js';
 import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
+import { viewerErrorStyles } from '../viewer-frame.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  viewerErrorStyles,
+  css`
   :host {
     display: block;
     min-inline-size: 0;
     --_lr-pdf-viewer-height: var(--lr-size-24rem);
     --_lr-pdf-viewer-highlight-shift: -50%;
+    --_lr-pdf-viewer-toolbar-bg: var(--lr-pdf-viewer-toolbar-bg, var(--lr-color-brand-quiet));
+    --_lr-pdf-viewer-annotation-active: var(--lr-pdf-viewer-annotation-active-color, var(--lr-focus-ring-color));
+    --_lr-pdf-viewer-form-field-bg: var(--lr-pdf-viewer-form-field-bg, var(--lr-color-brand-quiet));
   }
   :host(:dir(rtl)) {
     --_lr-pdf-viewer-highlight-shift: 50%;
@@ -21,7 +27,7 @@ export const styles = css`
     gap: var(--lr-space-s);
     padding: var(--lr-space-xs) var(--lr-space-s);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
-    background: var(--lr-pdf-viewer-toolbar-bg, var(--lr-color-brand-quiet));
+    background: var(--_lr-pdf-viewer-toolbar-bg);
     font-size: var(--lr-font-size-sm);
     flex-wrap: wrap;
   }
@@ -139,7 +145,6 @@ export const styles = css`
     inset-block-start: var(--lr-space-m);
     inset-inline-start: 50%;
     translate: -50% 0;
-    box-sizing: border-box;
     align-items: center;
     justify-content: center;
     min-inline-size: var(--lr-size-12rem);
@@ -224,7 +229,7 @@ export const styles = css`
     gap: var(--lr-space-xs);
     padding: var(--lr-space-xs) var(--lr-space-s);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
-    background: var(--lr-pdf-viewer-toolbar-bg, var(--lr-color-brand-quiet));
+    background: var(--_lr-pdf-viewer-toolbar-bg);
     font-size: var(--lr-font-size-sm);
   }
   [part~="annotation-tool"],
@@ -285,7 +290,6 @@ export const styles = css`
   }
   [part="comment-editor"] textarea {
     ${nativeControlSurface}
-    box-sizing: border-box;
     min-block-size: var(--lr-size-4rem);
     padding: var(--lr-space-xs) var(--lr-space-s);
     border-radius: var(--lr-radius-xs);
@@ -330,7 +334,6 @@ export const styles = css`
   }
   lr-virtual-list::part(pdf-link) {
     position: absolute;
-    box-sizing: border-box;
     margin: 0;
     padding: 0;
     border: none;
@@ -376,12 +379,11 @@ export const styles = css`
     stroke-width: var(--lr-border-width-thin);
   }
   lr-virtual-list::part(annotation-active) {
-    stroke: var(--lr-pdf-viewer-annotation-active-color, var(--lr-focus-ring-color));
+    stroke: var(--_lr-pdf-viewer-annotation-active);
     stroke-width: var(--lr-border-width-thick);
   }
   lr-virtual-list::part(annotation) {
     position: absolute;
-    box-sizing: border-box;
     margin: 0;
     padding: 0;
     border: none;
@@ -417,18 +419,17 @@ export const styles = css`
     block-size: 100%;
   }
   lr-virtual-list::part(annotation-marker) {
-    stroke: var(--lr-pdf-viewer-annotation-active-color, var(--lr-focus-ring-color));
+    stroke: var(--_lr-pdf-viewer-annotation-active);
     stroke-width: var(--lr-border-width-medium);
   }
   lr-virtual-list::part(form-field) {
     position: absolute;
-    box-sizing: border-box;
     margin: 0;
     padding: 0 var(--lr-space-2xs);
     /* A fillable field must be identifiable against the page (3:1 non-text contrast). */
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius-xs);
-    background: var(--lr-pdf-viewer-form-field-bg, var(--lr-color-brand-quiet));
+    background: var(--_lr-pdf-viewer-form-field-bg);
     color: var(--lr-color-text);
     font-family: inherit;
     line-height: var(--lr-line-height-none);
@@ -459,7 +460,7 @@ export const styles = css`
     accent-color: var(--lr-color-brand);
   }
   lr-virtual-list::part(form-field-signature) {
-    --_lr-pdf-viewer-signature-bg: var(--lr-pdf-viewer-form-field-bg, var(--lr-color-brand-quiet));
+    --_lr-pdf-viewer-signature-bg: var(--_lr-pdf-viewer-form-field-bg);
     overflow: hidden;
     background: var(--_lr-pdf-viewer-signature-bg);
     cursor: pointer;
@@ -488,16 +489,12 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-sm);
   }
-  .empty-note,
-  [part="error"] {
+  .empty-note {
     margin: 0;
     padding: var(--lr-space-l);
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-md-sm);
     text-align: center;
-  }
-  [part="error"] {
-    color: var(--lr-color-danger);
   }
   @media (forced-colors: active) {
     lr-virtual-list::part(search-match) {
@@ -511,4 +508,5 @@ export const styles = css`
   }
   ${forcedColorsInteractiveOutline('lr-virtual-list::part(pdf-link)')}
   ${forcedColorsPart('[part~="annotation-tool-pressed"], [part~="annotation-tool-pressed"]:hover:not([aria-disabled="true"]), [part~="annotation-tool-pressed"]:active:not([aria-disabled="true"])')}
-`;
+`,
+];

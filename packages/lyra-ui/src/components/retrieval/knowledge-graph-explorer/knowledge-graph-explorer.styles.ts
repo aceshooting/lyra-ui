@@ -95,7 +95,6 @@ export const styles = css`
   [part='search-result'] button {
     display: block;
     inline-size: 100%;
-    box-sizing: border-box;
     ${iconHitTarget}
     text-align: start;
     padding: var(--lr-space-xs) var(--lr-space-s);

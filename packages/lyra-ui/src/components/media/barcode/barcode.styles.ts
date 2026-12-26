@@ -42,7 +42,6 @@ export const styles = css`
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    box-sizing: border-box;
     max-inline-size: 100%;
     padding-block: var(--lr-space-xs);
     padding-inline: var(--lr-space-s);

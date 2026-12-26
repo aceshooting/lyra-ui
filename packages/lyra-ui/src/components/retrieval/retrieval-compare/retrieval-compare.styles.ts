@@ -3,7 +3,7 @@ import { outlinedActionStyles } from '../../../internal/icon-action.styles.js';
 import { activeFill, focusRingInset, focusRingInsetOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
-import { containerHost, wrapGuard } from '../../../internal/layout-fragments.styles.js';
+import { containerHost, noticeText, wrapGuard } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -64,7 +64,6 @@ export const styles = css`
     grid-template-columns: subgrid;
     gap: var(--lr-space-xs) var(--lr-space-s);
     inline-size: 100%;
-    box-sizing: border-box;
     ${iconHitTarget}
     padding: var(--lr-space-s);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
@@ -160,9 +159,8 @@ export const styles = css`
   [part='page-status'],
   [part='input-limit'],
   [part='result-limit'] {
-    color: var(--lr-color-text-quiet);
-    font-size: var(--lr-font-size-sm);
-    margin-block: var(--lr-space-xs);
+    ${noticeText}
+    overflow-wrap: anywhere;
   }
   ${forcedColorsInteractiveOutline("[part~='chunk']:not([part~='chunk-selected'])")}
 `;

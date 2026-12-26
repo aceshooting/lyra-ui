@@ -10,7 +10,6 @@ export const styles = css`
     align-items: center;
     min-inline-size: 0;
     max-inline-size: 100%;
-    box-sizing: border-box;
     text-align: center;
     gap: var(--lr-empty-gap, var(--lr-space-s));
     padding: var(--lr-empty-padding, var(--lr-space-l));
@@ -47,9 +46,6 @@ export const styles = css`
   :host([size='small']) [part='icon'] {
     font-size: var(--lr-empty-compact-icon-size, var(--lr-font-size-m));
   }
-  [part='icon'][hidden] {
-    display: none;
-  }
   [part='heading'] {
     max-inline-size: 100%;
     overflow-wrap: anywhere;
@@ -62,9 +58,6 @@ export const styles = css`
     /* Only focusHeading() focuses this non-interactive tabindex="-1" wrapper, as lr-page does its
        main landmark: the moved focus is announced, never painted. */
     outline: none;
-  }
-  [part='heading'][hidden] {
-    display: none;
   }
   :host([size='2xs']) [part='heading'],
   :host([size='xs']) [part='heading'],
@@ -83,12 +76,6 @@ export const styles = css`
     line-height: var(--lr-empty-description-line-height, inherit);
     color: var(--lr-empty-description-color, var(--lr-color-text-quiet));
     margin: 0;
-  }
-  [part='description'][hidden] {
-    display: none;
-  }
-  [part='actions'][hidden] {
-    display: none;
   }
   [part='actions'] {
     min-inline-size: 0;

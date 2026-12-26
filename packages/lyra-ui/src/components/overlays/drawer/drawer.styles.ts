@@ -107,7 +107,6 @@ export const styles = css`
   }
   /* Edge-mounted panels carry their own safe-area padding. */
   :host(:not([contained])) [part~="panel"] {
-    box-sizing: border-box;
     padding-block: var(--lr-safe-area-top) var(--lr-safe-area-bottom);
   }
   :host(:not([contained]):not([placement="start"], [placement="top"], [placement="bottom"])) [part~="panel"] {
@@ -146,15 +145,16 @@ export const styles = css`
      overlay radius. The host carries the gap, so the panel drops its own safe-area padding. */
   :host([floating]) {
     --_lr-drawer-radius: var(--lr-overlay-radius, var(--lr-radius-container));
+    --_lr-drawer-inset: var(--lr-drawer-inset, var(--lr-space-s));
   }
   :host([floating]:not([contained])) {
-    padding-block-start: max(var(--lr-drawer-inset, var(--lr-space-s)), var(--lr-safe-area-top));
-    padding-block-end: max(var(--lr-drawer-inset, var(--lr-space-s)), var(--lr-safe-area-bottom));
-    padding-inline-start: max(var(--lr-drawer-inset, var(--lr-space-s)), var(--lr-safe-area-inline-start));
-    padding-inline-end: max(var(--lr-drawer-inset, var(--lr-space-s)), var(--lr-safe-area-inline-end));
+    padding-block-start: max(var(--_lr-drawer-inset), var(--lr-safe-area-top));
+    padding-block-end: max(var(--_lr-drawer-inset), var(--lr-safe-area-bottom));
+    padding-inline-start: max(var(--_lr-drawer-inset), var(--lr-safe-area-inline-start));
+    padding-inline-end: max(var(--_lr-drawer-inset), var(--lr-safe-area-inline-end));
   }
   :host([floating][contained]) {
-    padding: var(--lr-drawer-inset, var(--lr-space-s));
+    padding: var(--_lr-drawer-inset);
   }
   :host([floating]:not([contained])) [part~="panel"] {
     padding: 0;

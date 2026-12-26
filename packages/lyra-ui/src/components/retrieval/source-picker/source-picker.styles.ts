@@ -6,6 +6,8 @@ import { css } from 'lit';
 export const styles = css`
   :host {
     ${blockHost}
+    --_lr-source-picker-checked-border: var(--lr-source-picker-checked-border-color, var(--lr-color-brand));
+    --_lr-source-picker-mixed-bg: var(--lr-source-picker-mixed-bg, color-mix(in srgb, var(--lr-color-brand) 50%, var(--lr-color-surface)));
   }
   [part="base"] {
     display: flex;
@@ -32,16 +34,10 @@ export const styles = css`
       --lr-source-picker-checked-bg,
       var(--lr-color-brand-quiet)
     );
-    --lr-checkbox-checked-border-color: var(
-      --lr-source-picker-checked-border-color,
-      var(--lr-color-brand)
-    );
+    --lr-checkbox-checked-border-color: var(--_lr-source-picker-checked-border);
   }
   [part="select-all-control"][indeterminate] {
-    --lr-checkbox-checked-bg: var(
-      --lr-source-picker-mixed-bg,
-      color-mix(in srgb, var(--lr-color-brand) 50%, var(--lr-color-surface))
-    );
+    --lr-checkbox-checked-bg: var(--_lr-source-picker-mixed-bg);
   }
   [part="summary"] {
     min-inline-size: 0;
@@ -53,7 +49,6 @@ export const styles = css`
     display: flex;
     align-items: center;
     gap: var(--lr-space-xs);
-    box-sizing: border-box;
     ${iconHitTarget}
     padding: var(--lr-size-4px) var(--lr-space-xs);
     /* Per-level indent computed in CSS from the plain depth number the component writes inline,
@@ -94,12 +89,7 @@ export const styles = css`
   })}
   [part='disclosure'] {
     display: inline-grid;
-    transition: var(--lr-transition-interactive), transform var(--lr-transition-fast);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [part='disclosure'] {
-      transition: none;
-    }
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive), transform var(--lr-transition-fast));
   }
   /* The shared hover and press steps, so the rows follow --lr-color-mix-hover/-active like every
      other row; the item rows also take public tokens. */
@@ -152,7 +142,6 @@ export const styles = css`
   /* A check and a dash give checked and mixed a shape; their borders survive forced colors. */
   [part="checkbox"]:is([data-state="true"], [data-state="mixed"])::after {
     content: '';
-    box-sizing: border-box;
     border: solid currentColor;
   }
   [part="checkbox"][data-state="true"]::after {
@@ -167,14 +156,11 @@ export const styles = css`
   }
   [part="checkbox"][data-state="true"] {
     background: var(--lr-source-picker-checked-bg, var(--lr-color-brand));
-    border-color: var(--lr-source-picker-checked-border-color, var(--lr-color-brand));
+    border-color: var(--_lr-source-picker-checked-border);
   }
   [part="checkbox"][data-state="mixed"] {
-    background: var(
-      --lr-source-picker-mixed-bg,
-      color-mix(in srgb, var(--lr-color-brand) 50%, var(--lr-color-surface))
-    );
-    border-color: var(--lr-source-picker-checked-border-color, var(--lr-color-brand));
+    background: var(--_lr-source-picker-mixed-bg);
+    border-color: var(--_lr-source-picker-checked-border);
   }
   [part="label"] {
     min-inline-size: 0;

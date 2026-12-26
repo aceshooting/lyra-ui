@@ -1,4 +1,4 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { iconAction, iconActionActive, iconActionHover } from '../../../internal/icon-action.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { focusRing, focusRingOffsetInset, iconHitTarget } from '../../../internal/interactive-control.styles.js';
@@ -33,9 +33,9 @@ const overlayHostTriggerStyles = css`
 
 /* Popover and tooltip share the arrow rules verbatim; only the size custom property differs, so
    each sheet declares its own copy against its own token name. */
-export const styles = css`
-  ${overlayHostTriggerStyles}
-  [part~='popup'] {
+export const styles: CSSResultGroup = [
+  overlayHostTriggerStyles,
+  css`  [part~='popup'] {
     /* Fixed from the start, not only once JS positions it on open, so the closed popup -- sized to
        its full slotted content -- never occupies a box in normal flow; otherwise it inflates its
        inline-block host to the popup's content size and that invisible but hit-testable box covers
@@ -98,9 +98,9 @@ export const styles = css`
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-popover));
   }
   [part~='popup'] { --_lr-popup-exit-transform: translateY(var(--lr-size-neg-0-25rem)); }
-  ${anchoredPopupSettle}
-  [part~='content'] {
-    box-sizing: border-box;
+`,
+  anchoredPopupSettle,
+  css`  [part~='content'] {
     min-block-size: 0;
     padding: var(--lr-overlay-content-padding, var(--lr-space-m));
     max-block-size: var(--lr-overlay-content-max-block-size, none);
@@ -137,8 +137,9 @@ export const styles = css`
   }
   [part~='arrow'] {
     position: absolute;
-    inline-size: calc(2 * var(--arrow-size, var(--lr-overlay-arrow-size, var(--lr-size-0-375rem))));
-    block-size: calc(2 * var(--arrow-size, var(--lr-overlay-arrow-size, var(--lr-size-0-375rem))));
+    --_lr-overlay-arrow-size: calc(2 * var(--arrow-size, var(--lr-overlay-arrow-size, var(--lr-size-0-375rem))));
+    inline-size: var(--_lr-overlay-arrow-size);
+    block-size: var(--_lr-overlay-arrow-size);
     rotate: 45deg;
     /* Fill and edge only, never the radius arm: the arrow is a rotated square whose corners are
        already cut by the clip-path below, and rounding them would pull the tip away from the
@@ -148,12 +149,13 @@ export const styles = css`
        other two sit under the panel. */
     clip-path: polygon(100% 0, 100% 100%, 0 100%);
   }
-  ${arrowSideRotation}
-`;
+`,
+  arrowSideRotation,
+];
 
-export const tooltipStyles = css`
-  ${overlayHostTriggerStyles}
-  :host([full-height-trigger]) { block-size: 100%; }
+export const tooltipStyles: CSSResultGroup = [
+  overlayHostTriggerStyles,
+  css`  :host([full-height-trigger]) { block-size: 100%; }
   :host([full-height-trigger]) [part='trigger'] { block-size: 100%; }
   :host([full-height-trigger]) [part='trigger'] > slot::slotted(*) {
     box-sizing: border-box;
@@ -169,8 +171,9 @@ export const tooltipStyles = css`
   /* The bubble lays out its own prose: a trigger inside a nowrap/uppercase context (a table header,
      a toolbar) must not push the content onto one line or distort typography. */
   [part~='popup'] { white-space: normal; text-transform: none; letter-spacing: normal; }
-  ${anchoredPopupSettle}
-  /* Keep the arrow outside the scrolling content without allowing content past the panel. */
+`,
+  anchoredPopupSettle,
+  css`  /* Keep the arrow outside the scrolling content without allowing content past the panel. */
   [part~='popup']:where([data-has-arrow]) { overflow: visible; }
   [part~='popup']:where([data-has-arrow]) [part~='body'] {
     display: block;
@@ -187,13 +190,15 @@ export const tooltipStyles = css`
   }
   [part~='arrow'] {
     position: absolute;
-    inline-size: calc(2 * var(--arrow-size, var(--lr-tooltip-arrow-size, var(--lr-size-0-375rem))));
-    block-size: calc(2 * var(--arrow-size, var(--lr-tooltip-arrow-size, var(--lr-size-0-375rem))));
+    --_lr-tooltip-arrow-size: calc(2 * var(--arrow-size, var(--lr-tooltip-arrow-size, var(--lr-size-0-375rem))));
+    inline-size: var(--_lr-tooltip-arrow-size);
+    block-size: var(--_lr-tooltip-arrow-size);
     rotate: 45deg;
     background: var(--lr-tooltip-bg, var(--lr-color-neutral));
   }
-  ${arrowSideRotation}
-  /* Forced colors repaint the bubble with the page Canvas and drop its shadow, which would leave
+`,
+  arrowSideRotation,
+  css`  /* Forced colors repaint the bubble with the page Canvas and drop its shadow, which would leave
      it with no visible boundary over the text behind it: draw the edge, and the arrow's two
      outward edges, in CanvasText. */
   @media (forced-colors: active) {
@@ -205,4 +210,5 @@ export const tooltipStyles = css`
       clip-path: polygon(100% 0, 100% 100%, 0 100%);
     }
   }
-`;
+`,
+];

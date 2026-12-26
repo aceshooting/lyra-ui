@@ -11,11 +11,11 @@ export const styles: CSSResultGroup = [css`
     --_lr-toast-accent-width: var(--accent-width, var(--lr-size-4px));
     --_lr-toast-show-duration: var(
       --show-duration,
-      var(--lr-transition-base, 180ms ease-out)
+      var(--lr-transition-base)
     );
     --_lr-toast-hide-duration: var(
       --hide-duration,
-      var(--lr-transition-base, 180ms ease-out)
+      var(--lr-transition-base)
     );
     --_lr-toast-padding: var(--padding, var(--lr-space-m));
     --_lr-toast-font-size: var(--lr-font-size-m);
@@ -23,6 +23,12 @@ export const styles: CSSResultGroup = [css`
     /* The neutral accent border is a deliberately faint stripe, below the 3:1 non-text contrast a
        slotted icon needs against the surface; the icon takes the quiet text tone instead. */
     --_lr-toast-icon-color: var(--lr-color-text-quiet);
+    --_lr-toast-radius: var(--lr-toast-item-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
+    --_lr-toast-accent-w: var(--lr-toast-accent-width, var(--_lr-toast-accent-width));
+    --_lr-toast-accent-c: var(--lr-toast-accent-color, var(--_lr-toast-accent-color));
+    --_lr-toast-pad: var(--lr-toast-padding, var(--_lr-toast-padding));
+    --_lr-toast-show: var(--_lr-motion-transition, var(--lr-toast-show-duration, var(--_lr-toast-show-duration)));
+    --_lr-toast-hide: var(--_lr-motion-transition, var(--lr-toast-hide-duration, var(--_lr-toast-hide-duration)));
   }
   /* One rule for all four non-neutral variants: the shared variants sheet already points
      --lr-color-fill-* at the active variant's semantic-grid row. Neutral is excluded, not mapped,
@@ -64,10 +70,10 @@ export const styles: CSSResultGroup = [css`
     align-items: start;
     gap: var(--lr-toast-item-gap, var(--lr-space-s));
     inline-size: 100%;
-    padding: var(--lr-toast-padding, var(--_lr-toast-padding));
+    padding: var(--_lr-toast-pad);
     padding-inline-start: calc(
-      var(--lr-toast-padding, var(--_lr-toast-padding)) +
-        var(--lr-toast-accent-width, var(--_lr-toast-accent-width))
+      var(--_lr-toast-pad) +
+        var(--_lr-toast-accent-w)
     );
     font-size: var(--lr-toast-font-size, var(--_lr-toast-font-size));
     /* Modal-layer surface: a toast floats over arbitrary page content and cannot share the page
@@ -76,56 +82,30 @@ export const styles: CSSResultGroup = [css`
     --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--lr-color-surface-container-high));
     ${overlaySurfaceFill}
     color: var(--lr-color-text);
-    border-radius: var(--lr-toast-item-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
+    border-radius: var(--_lr-toast-radius);
     /* Modal layer, but a small unscrimmed float rather than a page-blocking panel -- the lower of
        the two modal steps by default; the shared modal elevation hook still reaches it. */
     box-shadow: var(--lr-overlay-shadow-modal, var(--lr-shadow-l));
     opacity: 0;
     transform: translateY(var(--lr-size-neg-8px));
-    transition: opacity
-        var(
-          --_lr-motion-transition,
-          var(--lr-toast-show-duration, var(--_lr-toast-show-duration))
-        ),
-      transform
-        var(
-          --_lr-motion-transition,
-          var(--lr-toast-show-duration, var(--_lr-toast-show-duration))
-        );
-  }
-  [part="toast-item"][hidden] {
-    display: none;
+    transition: opacity var(--_lr-toast-show), transform var(--_lr-toast-show);
   }
   :host([data-hiding]) [part="toast-item"] {
-    transition: opacity
-        var(
-          --_lr-motion-transition,
-          var(--lr-toast-hide-duration, var(--_lr-toast-hide-duration))
-        ),
-      transform
-        var(
-          --_lr-motion-transition,
-          var(--lr-toast-hide-duration, var(--_lr-toast-hide-duration))
-        );
+    transition: opacity var(--_lr-toast-hide), transform var(--_lr-toast-hide);
   }
   :host([data-visible]) [part="toast-item"] {
     opacity: 1;
     transform: none;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [part="toast-item"] {
-      transition-duration: 0.01ms !important;
-    }
   }
 
   [part="accent"] {
     position: absolute;
     inset-block: 0;
     inset-inline-start: 0;
-    inline-size: var(--lr-toast-accent-width, var(--_lr-toast-accent-width));
-    background: var(--lr-toast-accent-color, var(--_lr-toast-accent-color));
-    border-start-start-radius: var(--lr-toast-item-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
-    border-end-start-radius: var(--lr-toast-item-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
+    inline-size: var(--_lr-toast-accent-w);
+    background: var(--_lr-toast-accent-c);
+    border-start-start-radius: var(--_lr-toast-radius);
+    border-end-start-radius: var(--_lr-toast-radius);
   }
   [part="icon"] {
     display: inline-flex;
@@ -266,7 +246,7 @@ export const styles: CSSResultGroup = [css`
     stroke: var(--lr-color-border);
   }
   [part="progress-ring__indicator"] {
-    stroke: var(--lr-toast-accent-color, var(--_lr-toast-accent-color));
+    stroke: var(--_lr-toast-accent-c);
     stroke-linecap: round;
     stroke-dasharray: 1;
     stroke-dashoffset: 1;

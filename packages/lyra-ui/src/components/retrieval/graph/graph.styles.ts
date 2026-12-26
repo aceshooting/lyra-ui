@@ -130,7 +130,6 @@ export const styles = css`
   }
   .spatial-scene > [part="spatial-toolbar"] {
     flex: none;
-    box-sizing: border-box;
     /* Never less than one row of controls with its padding and scrollbar, unless that alone would
        reach into the drawing's half. */
     max-block-size: min(50cqb, max(calc(var(--lr-icon-button-size) + var(--lr-space-s) * 2 + var(--lr-space-m)), 35cqb));
@@ -211,7 +210,6 @@ export const styles = css`
     ${interactiveTransition}
   }
   .webgl-surface { position: relative; }
-  .webgl-surface[hidden] { display: none; }
   [data-graph-labels] { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; pointer-events: none; }
   [part="spatial-list"] {
     min-block-size: 0;
@@ -280,9 +278,6 @@ export const styles = css`
     );
     overflow-wrap: anywhere;
     white-space: normal;
-  }
-  [part="tooltip"][hidden] {
-    display: none;
   }
   [part="link"] {
     stroke: var(--lr-graph-edge-color, var(--lr-color-border));

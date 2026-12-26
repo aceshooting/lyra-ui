@@ -1,21 +1,22 @@
 import { formControlAppearance } from '../../../internal/form-control/appearance.styles.js';
 import { iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { formControlLabelTypography, formControlRequiredMarker, formControlSupportingText, formControlLabelDisplay, formControlTouchFontFloor } from '../../../internal/form-control.styles.js';
 
-export const styles = css`
-  ${formControlAppearance}
-  :host {
+export const styles: CSSResultGroup = [
+  formControlAppearance,
+  css`  :host {
     ${blockHost}
     --_lr-otp-input-mask-char-default: '•';
     --_lr-otp-input-segment-fill-default: var(--_lr-form-control-fill);
     --_lr-otp-input-segment-border-color-default: var(--_lr-form-control-border-color);
-    --_lr-otp-input-segment-radius-default: var(
-      --segment-border-radius,
-      var(--lr-form-control-radius, var(--lr-radius))
-    );
+    --_lr-otp-input-segment-border: var(--lr-otp-input-segment-border-color, var(--_lr-otp-input-segment-border-color-default));
+    --_lr-otp-input-invalid-border: var(--lr-otp-input-invalid-border-color, var(--lr-form-control-invalid-border-color, var(--lr-color-danger)));
+    --_lr-otp-input-segment-size: var(--segment-size, var(--lr-otp-input-segment-size));
+    --_lr-otp-input-radius-base: var(--segment-border-radius, var(--lr-form-control-radius, var(--lr-radius)));
+    --_lr-otp-input-segment-radius-default: var(--_lr-otp-input-radius-base);
   }
   :host([appearance='contained']) {
     --_lr-otp-input-segment-fill-default: transparent;
@@ -35,11 +36,9 @@ export const styles = css`
     margin-block-end: calc(var(--lr-form-control-label-gap, var(--lr-space-xs)) - var(--lr-space-2xs));
     overflow-wrap: anywhere;
   }
-  [part~='label'][hidden] {
-    display: none;
-  }
-  ${formControlRequiredMarker}
-
+`,
+  formControlRequiredMarker,
+  css`
   /* One real <input> stretched invisibly across the presentational segments: the native
      integration point for SMS autofill, IME composition, mobile keyboards and selection, while the
      fixed-cell key/paste handlers map editing intents into the visual model. It also keeps the
@@ -52,16 +51,15 @@ export const styles = css`
     inline-size: fit-content;
     ${iconHitTarget}
     max-inline-size: 100%;
-    box-sizing: border-box;
     overflow-inline: auto;
     overflow-block: hidden;
   }
   :host([appearance='contained']) [part~='segments'] {
     gap: 0;
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
-    border-radius: var(--segment-border-radius, var(--lr-form-control-radius, var(--lr-radius)));
+    border-radius: var(--_lr-otp-input-radius-base);
     background: var(--lr-color-surface-raised);
-    transition: border-color var(--lr-transition-fast);
+    transition: var(--_lr-motion-animation, border-color var(--lr-transition-fast));
   }
   /* The contained row is the only visible edge, so it is the one that steps under the pointer. */
   /* no-pressed-state: a press focuses the overlaid native input, and the focused segment then
@@ -97,27 +95,23 @@ export const styles = css`
     display: flex;
     align-items: center;
     justify-content: center;
-    box-sizing: border-box;
     flex: 0 0 auto;
-    inline-size: var(--segment-size, var(--lr-otp-input-segment-size));
-    block-size: var(--segment-size, var(--lr-otp-input-segment-size));
+    inline-size: var(--_lr-otp-input-segment-size);
+    block-size: var(--_lr-otp-input-segment-size);
     padding: 0;
-    border: var(--lr-border-width-thin) solid var(--lr-otp-input-segment-border-color, var(--_lr-otp-input-segment-border-color-default));
+    border: var(--lr-border-width-thin) solid var(--_lr-otp-input-segment-border);
     border-radius: var(--lr-otp-input-segment-radius, var(--_lr-otp-input-segment-radius-default));
     background: var(--lr-otp-input-segment-fill, var(--_lr-otp-input-segment-fill-default));
     color: var(--lr-color-text);
     font-variant-numeric: tabular-nums;
     font-size: var(--lr-form-control-font-size, var(--lr-theme-form-control-font-size, var(--lr-font-size-m)));
     line-height: var(--lr-line-height-snug);
-    transition: border-color var(--lr-transition-fast), box-shadow var(--lr-transition-fast);
+    transition: var(--_lr-motion-animation, border-color var(--lr-transition-fast), box-shadow var(--lr-transition-fast));
   }
   /* State in the part name -- ::part(segment)[data-active] never matches. Before the active rule:
      like every field's invalid edge, this one yields to the focused segment's own edge. */
   [part~='invalid'] {
-    border-color: var(
-      --lr-otp-input-invalid-border-color,
-      var(--lr-form-control-invalid-border-color, var(--lr-color-danger))
-    );
+    border-color: var(--_lr-otp-input-invalid-border);
   }
   [part~='active'] {
     border-color: var(--lr-otp-input-active-border-color, var(--lr-focus-ring-color));
@@ -139,13 +133,10 @@ export const styles = css`
   }
   /* The contained row has no per-segment edges, so its invalid edge is the row's own. */
   :host([appearance='contained']) [part~='invalid']:not([part~='active']) {
-    border-color: var(--lr-otp-input-segment-border-color, var(--_lr-otp-input-segment-border-color-default));
+    border-color: var(--_lr-otp-input-segment-border);
   }
   :host([appearance='contained'][data-invalid]) [part~='segments'] {
-    border-color: var(
-      --lr-otp-input-invalid-border-color,
-      var(--lr-form-control-invalid-border-color, var(--lr-color-danger))
-    );
+    border-color: var(--_lr-otp-input-invalid-border);
   }
   :host(:disabled) [part~='segment'] {
     opacity: var(--lr-opacity-disabled);
@@ -170,14 +161,9 @@ export const styles = css`
   [part~='placeholder-mask'] {
     color: var(--lr-otp-input-placeholder-color, var(--lr-color-text-quiet));
   }
-
-  ${formControlSupportingText}
-
-  @media (prefers-reduced-motion: reduce) {
-    [part~='segment'] {
-      transition: none;
-    }
-  }
+`,
+  formControlSupportingText,
+  css`
   @media (forced-colors: active) {
     /* no-pressed-state: pressing focuses the overlaid native input; the active segment carries the focus ring. */
     :host([appearance='contained']:not(:disabled, [data-invalid])) [part~='segments']:hover,
@@ -200,7 +186,9 @@ export const styles = css`
       opacity: 1;
     }
   }
-  ${formControlLabelDisplay}
-  ${formControlTouchFontFloor(css`[part='control']`)}
-  ${formControlLabelPlacement}
-`;
+`,
+  formControlLabelDisplay,
+  css`  ${formControlTouchFontFloor(css`[part='control']`)}
+`,
+  formControlLabelPlacement,
+];

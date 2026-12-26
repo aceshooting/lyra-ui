@@ -135,12 +135,6 @@ export const styles = css`
     line-height: var(--lr-line-height-none);
     pointer-events: none;
   }
-  /* Both play-icon/pause-icon slots render persistently (see the class doc), toggled by the native
-     hidden attribute; a .icon display rule at equal specificity is not guaranteed to lose to the UA
-     [hidden] rule, so the override is pinned here. */
-  .icon[hidden] {
-    display: none;
-  }
 
   /* Forced colors flatten the scrim and both pointer fills to the page background: the control keeps
      a system edge over the image, and hover/press paint the system highlight. The glyph is a sibling

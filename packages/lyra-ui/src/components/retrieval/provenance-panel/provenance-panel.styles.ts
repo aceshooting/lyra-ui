@@ -20,7 +20,6 @@ export const styles = css`
     display: flex;
     align-items: center;
     gap: var(--lr-space-xs);
-    box-sizing: border-box;
     ${iconHitTarget}
     inline-size: 100%;
     padding: var(--lr-space-xs) 0;
@@ -69,9 +68,6 @@ export const styles = css`
     gap: var(--lr-space-s);
     min-inline-size: 0;
     padding-block-start: var(--lr-space-xs);
-  }
-  [part='body'][hidden] {
-    display: none;
   }
   /* The body's own gap spaces the note, so the paragraph keeps no UA margin. */
   [part='limit'] {

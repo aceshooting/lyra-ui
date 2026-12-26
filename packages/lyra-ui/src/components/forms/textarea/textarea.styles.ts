@@ -1,5 +1,5 @@
 import { visuallyHidden } from '../../../internal/a11y.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import {
   formControlTextDirection,
   formControlFocusHalo,
@@ -13,9 +13,9 @@ import { formControlChrome, formControlLabelPlacement } from '../../../internal/
 import { formControlAppearance } from '../../../internal/form-control/appearance.styles.js';
 import { disabledControl } from '../../../internal/interactive-control.styles.js';
 
-export const styles = css`
-  ${formControlTextDirection}
-  :host {
+export const styles: CSSResultGroup = [
+  formControlTextDirection,
+  css`  :host {
     display: block;
     /* Unsized, the host follows its content even inside a stretched grid/flex item; an explicit
        host size gives the chain below a definite size to fill. The chain must continue through
@@ -45,8 +45,9 @@ export const styles = css`
   :host([pill]) {
     --_lr-textarea-radius: var(--lr-radius-pill);
   }
-    ${formControlAppearance}
-  [part="form-control"] {
+`,
+  formControlAppearance,
+  css`  [part="form-control"] {
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
@@ -55,9 +56,10 @@ export const styles = css`
        grows to fill whatever is left. */
     block-size: 100%;
   }
-  ${formControlChrome}
-  ${formControlLabelPlacement}
-  :host([hint-display='hidden']) [part~='hint']:not([hidden]) {
+`,
+  formControlChrome,
+  formControlLabelPlacement,
+  css`  :host([hint-display='hidden']) [part~='hint']:not([hidden]) {
     ${visuallyHidden}
   }
   :host([input-dir='ltr']) [part='textarea'] {
@@ -80,9 +82,9 @@ export const styles = css`
     unicode-bidi: plaintext;
     text-align: start;
   }
-
-  ${formControlRequiredMarker}
-  /* A column flex box: the native resize grip writes inline width/height onto the <textarea>
+`,
+  formControlRequiredMarker,
+  css`  /* A column flex box: the native resize grip writes inline width/height onto the <textarea>
      itself, so the wrapper imposes no size and lets the field drive it -- except for the block
      axis, continued from [part="form-control"] above so an explicitly sized host can reach the
      textarea itself. flex/min-block-size: 0 let this item shrink inside the
@@ -106,7 +108,6 @@ export const styles = css`
        inline style whenever resize="auto" is actively managing this element's height. The
        [data-auto-resize] max-block-size cap below is unaffected either way. */
     block-size: 100%;
-    box-sizing: border-box;
     padding: var(--lr-textarea-padding, var(--_lr-textarea-padding));
     border: var(--lr-border-width-thin) solid
       var(--lr-textarea-border-color, var(--_lr-textarea-border-color));
@@ -126,11 +127,6 @@ export const styles = css`
       --lr-textarea-max-block-size,
       var(--_lr-textarea-max-block-size)
     );
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :host {
-      --_lr-form-control-transition: none;
-    }
   }
   /* Brand edge plus the opt-in halo; :focus so a pointer focus reads too. */
   [part="textarea"]:focus {
@@ -159,9 +155,6 @@ export const styles = css`
     display: flex;
     justify-content: flex-end;
     margin-block-start: var(--lr-space-xs);
-  }
-  [part="footer"][hidden] {
-    display: none;
   }
   [part="count"] {
     font-size: var(--lr-font-size-sm);
@@ -196,4 +189,5 @@ export const styles = css`
       opacity: 1;
     }
   }
-`;
+`,
+];

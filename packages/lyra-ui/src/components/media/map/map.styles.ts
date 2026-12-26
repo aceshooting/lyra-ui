@@ -8,12 +8,14 @@ export const styles: CSSResultGroup = [css`
     position: relative;
     inline-size: 100%;
     block-size: var(--lr-map-height, var(--lr-size-24rem));
+    --_lr-map-control-gap: var(--lr-map-control-gap, var(--lr-space-xs));
+    --_lr-map-control-size: var(--lr-map-control-size, var(--lr-icon-button-size));
   }
   [part='initialization-placeholder'] { position: absolute; inset: 0; pointer-events: none; background: var(--lr-map-initialization-placeholder-bg, transparent); }
   /* lr-skeleton's own host display is inline-block; the token only takes it out of the layout. */
   .initialization-skeleton { display: var(--lr-map-initialization-skeleton-display, inline-block); inline-size: 100%; block-size: 100%; }
   .initialization-controls {
-    position: absolute; inset: 0; box-sizing: border-box; display: grid; grid-template-rows: auto 1fr auto; pointer-events: none;
+    position: absolute; inset: 0; display: grid; grid-template-rows: auto 1fr auto; pointer-events: none;
     /* App chrome that owns part of a map edge pushes every corner control stack inward by the same
        logical inset, before and after construction. */
     padding-block: calc(var(--_lr-map-controls-inset-block-start, var(--lr-map-controls-inset-block-start, 0px))) calc(var(--_lr-map-controls-inset-block-end, var(--lr-map-controls-inset-block-end, 0px)));
@@ -71,8 +73,8 @@ export const styles: CSSResultGroup = [css`
   .activate-label { display: var(--lr-map-initialization-activate-label-display, inline); position: relative; padding: var(--lr-space-xs) var(--lr-space-s); border: var(--lr-border-width-thin) solid var(--lr-color-border); border-radius: var(--lr-radius-button); background: var(--lr-color-surface); }
   /* The fill comes from the shared control material below, so loading and installed controls match. */
   [part~='initialization-control'] {
-    position: relative; flex-shrink: 0; box-sizing: border-box; margin: var(--lr-map-control-gap, var(--lr-space-xs));
-    inline-size: var(--lr-map-control-size, var(--lr-icon-button-size)); block-size: var(--lr-map-control-size, var(--lr-icon-button-size));
+    position: relative; flex-shrink: 0; margin: var(--_lr-map-control-gap);
+    inline-size: var(--_lr-map-control-size); block-size: var(--_lr-map-control-size);
     border: var(--lr-map-control-border, var(--lr-border-width-thin) solid var(--lr-color-border));
     border-radius: var(--lr-map-control-radius, var(--lr-radius-button));
     box-shadow: var(--lr-map-control-shadow, none);
@@ -82,16 +84,16 @@ export const styles: CSSResultGroup = [css`
      three stacked buttons and any group gaps rather than one square button. */
   [part~='initialization-navigation'] {
     display: var(--lr-map-navigation-display, block);
-    margin: var(--lr-map-navigation-margin, var(--lr-map-control-gap, var(--lr-space-xs)));
-    block-size: calc(3 * var(--lr-map-control-size, var(--lr-icon-button-size)) + 2 * var(--lr-map-control-group-gap, 0px));
+    margin: var(--lr-map-navigation-margin, var(--_lr-map-control-gap));
+    block-size: calc(3 * var(--_lr-map-control-size) + 2 * var(--lr-map-control-group-gap, 0px));
   }
   [part~='initialization-geolocate'] {
     display: var(--lr-map-geolocate-display, block);
-    margin: var(--lr-map-geolocate-margin, var(--lr-map-control-gap, var(--lr-space-xs)));
+    margin: var(--lr-map-geolocate-margin, var(--_lr-map-control-gap));
   }
   [part~='initialization-scale'] {
     display: var(--lr-map-scale-display, block);
-    margin: var(--lr-map-scale-margin, var(--lr-map-control-gap, var(--lr-space-xs)));
+    margin: var(--lr-map-scale-margin, var(--_lr-map-control-gap));
   }
   [part='base'] {
     position: relative;
@@ -147,7 +149,6 @@ export const styles: CSSResultGroup = [css`
      the placement observes this element, and a size that tracked them would loop. */
   .anchor-boundary { position: absolute; inset: 0; pointer-events: none; }
   /* Placement and close state must survive consumer display rules on the public part. */
-  [part='anchor']:where([hidden]) { display: none !important; }
 
   [part~='initialization-control'] {
     --_lr-map-control-fill: var(--lr-map-control-bg, var(--lr-color-surface));

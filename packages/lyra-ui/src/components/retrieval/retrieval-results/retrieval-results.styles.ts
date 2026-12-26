@@ -42,7 +42,6 @@ export const styles = css`
      surface/quiet/semibold treatment but has no opinion on the boundary to the first row beneath
      it, which this component draws with the same separator its rows use. */
   lr-virtual-list::part(group) {
-    box-sizing: border-box;
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
   }
   [part~='select'],
@@ -100,7 +99,6 @@ export const styles = css`
     padding: var(--lr-space-s);
   }
   [part='load-more'] {
-    box-sizing: border-box;
     ${iconHitTarget}
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius);

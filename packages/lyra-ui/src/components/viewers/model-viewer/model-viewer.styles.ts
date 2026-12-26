@@ -61,7 +61,6 @@ export const styles = css`
     --_lr-model-viewer-control-fill: var(--lr-model-viewer-action-bg, var(--lr-color-surface));
     --_lr-model-viewer-control-hover-fill: var(--lr-model-viewer-action-hover-bg, var(--lr-color-surface-raised));
     --_lr-model-viewer-control-active-fill: var(--lr-model-viewer-action-active-bg, ${activeFill('var(--_lr-model-viewer-control-hover-fill)')});
-    box-sizing: border-box;
     font: inherit;
     color: var(--lr-color-text);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
@@ -113,9 +112,6 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-s);
     padding: var(--lr-space-s);
-  }
-  [hidden] {
-    display: none !important;
   }
   @container ${mediumContainerQuery} {
     [part='toolbar'] > [part='control'] {

@@ -1,8 +1,9 @@
 import { delimitedGridStyles, tableCellHighlightStyles } from '../table-viewer-shared.styles.js';
 import { viewerEmptyNoteStyles, viewerErrorStyles } from '../viewer-frame.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host {
     display: block;
     min-inline-size: 0;
@@ -24,6 +25,7 @@ export const styles = css`
     color: css`var(--lr-csv-viewer-highlight-color, var(--_lr-csv-viewer-highlight-color, var(--lr-color-brand)))`,
     padding: css`var(--lr-space-2xs) var(--lr-space-xs)`,
   })}
-  ${viewerEmptyNoteStyles}
-  ${viewerErrorStyles}
-`;
+`,
+  viewerEmptyNoteStyles,
+  viewerErrorStyles,
+];

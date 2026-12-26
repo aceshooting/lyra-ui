@@ -7,9 +7,10 @@ import {
   formControlTouchFontFloor,
 } from '../../../internal/form-control.styles.js';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host {
     display: block;
     /* Per-tier values come from the shared size ladder (internal/sizes.styles.ts), which re-points
@@ -88,11 +89,9 @@ export const styles = css`
      in JS (hasLabelSlot) and reflected via [hidden], as in every other lyra form control's
      label/hint/error chrome. Otherwise the required marker below, attached to this box, renders a
      stray glyph with nothing before it. */
-  [part~="legend"][hidden] {
-    display: none;
-  }
-  ${formControlLabelDisplay}
-  :host([label-display='hidden']) [part~='legend'] {
+`,
+  formControlLabelDisplay,
+  css`  :host([label-display='hidden']) [part~='legend'] {
     ${visuallyHidden}
   }
   /* The one component taking only the custom properties from internal/form-control.styles.ts, not
@@ -124,7 +123,6 @@ export const styles = css`
   }
 
   [part="field-input"] {
-    box-sizing: border-box;
     min-block-size: var(
       --lr-known-date-field-height,
       var(
@@ -197,9 +195,9 @@ export const styles = css`
   [part="field-input"]:disabled {
     ${disabledControl}
   }
-
-  ${formControlSupportingText}
-  [part="hint"] {
+`,
+  formControlSupportingText,
+  css`  [part="hint"] {
     overflow-wrap: anywhere;
   }
 
@@ -211,8 +209,9 @@ export const styles = css`
     css`[part="field-input"]`,
     css`var(--lr-known-date-field-font-size, var(--_lr-known-date-field-font-size))`,
   )}
-  ${formControlLabelPlacement}
-  @media (forced-colors: active) {
+`,
+  formControlLabelPlacement,
+  css`  @media (forced-colors: active) {
     /* no-pressed-state: pressing a number field positions the caret; focus carries the acting state. */
     [part="field-input"]:where(:not(:disabled)):hover {
       border-color: Highlight;
@@ -227,4 +226,5 @@ export const styles = css`
       opacity: 1;
     }
   }
-`;
+`,
+];

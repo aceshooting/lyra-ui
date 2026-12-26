@@ -1,5 +1,5 @@
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
-import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -35,7 +35,6 @@ export const styles = css`
   [part='overflow-indicator'] {
     display: inline-flex;
     align-items: center;
-    box-sizing: border-box;
     ${iconHitTarget}
     justify-content: center;
     padding: var(--lr-size-0-25rem) var(--lr-space-s);
@@ -50,7 +49,7 @@ export const styles = css`
     line-height: var(--lr-line-height-snug);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   /* Dashed border marks a structural more affordance, distinct at a glance from the
      solid-bordered real chips beside it. */
@@ -81,10 +80,5 @@ export const styles = css`
     color: var(--lr-chip-group-overflow-expanded-color, var(--lr-color-text));
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part='overflow-indicator'] {
-      transition: none !important;
-    }
-  }
   ${forcedColorsInteractiveOutline("[part='overflow-indicator']")}
 `;

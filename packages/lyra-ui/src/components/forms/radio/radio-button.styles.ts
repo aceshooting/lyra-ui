@@ -1,5 +1,5 @@
 import { activeFill, disabledControl, focusRing, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 
 const buttonChromeStyles = css`
   [part~="button"] {
@@ -55,11 +55,6 @@ const buttonChromeStyles = css`
   }
   /* A slot is itself an element child, so :empty can never identify an unassigned wrapper. The
      shared renderer tracks assigned content and reflects real emptiness through hidden. */
-  [part~="start"][hidden],
-  [part="label"][hidden],
-  [part~="end"][hidden] {
-    display: none;
-  }
   [part~="button"][data-run="start"] {
     border-start-end-radius: 0;
     border-end-end-radius: 0;
@@ -212,7 +207,8 @@ const buttonChromeStyles = css`
   }
 `;
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  css`
   :host {
     /* Rectangular chrome, so unlike <lr-radio>'s circular indicator this re-points the inherited
        radius knob at the shared control radius, and at a pill when pill is set. One name on both
@@ -224,11 +220,13 @@ export const styles = css`
   :host([pill]) {
     --_lr-radio-radius: var(--lr-radius-pill);
   }
-  ${buttonChromeStyles}
-`;
+`,
+  buttonChromeStyles,
+];
 
 /** The same chrome scoped to WA's `appearance="button"` mode on `<lr-radio>`. */
-export const appearanceStyles = css`
+export const appearanceStyles: CSSResultGroup = [
+  css`
   :host([appearance="button"]) {
     --_lr-radio-radius: var(--lr-form-control-radius);
     display: inline-flex;
@@ -242,5 +240,6 @@ export const appearanceStyles = css`
   :host([appearance="button"]) [part="label"] {
     font-size: var(--lr-radio-label-font-size, var(--lr-form-control-font-size));
   }
-  ${buttonChromeStyles}
-`;
+`,
+  buttonChromeStyles,
+];

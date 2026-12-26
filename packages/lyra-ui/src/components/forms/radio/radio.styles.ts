@@ -11,12 +11,14 @@ export const styles = css`
       var(--lr-icon-button-size),
       calc(var(--lr-form-control-height) * 0.7)
     );
+    --_lr-radio-circle: var(--lr-radio-circle-size, var(--_lr-radio-circle-size));
     /* Capped at half the circle so the dot can never outgrow its ring, whatever a consumer does to
        the ladder or the --lr-icon-button-size cap above. */
     --_lr-radio-dot-size: min(
-      calc(var(--lr-radio-circle-size, var(--_lr-radio-circle-size)) * 0.5),
+      calc(var(--_lr-radio-circle) * 0.5),
       calc(var(--lr-form-control-height) * 0.3)
     );
+    --_lr-radio-dot: var(--lr-radio-dot-size, var(--_lr-radio-dot-size));
     /* Corner radius of the control's own chrome. A circular indicator is fully round at every
        setting; the knob exists so <lr-radio-button>'s rectangular chrome -- which inherits this
        class and with it the pill value -- has one name to override. */
@@ -31,7 +33,7 @@ export const styles = css`
        -- custom properties inherit down, not sideways; a sibling <p> computes the same formula
        from --lr-theme-icon-button-size and --lr-theme-space-s. */
     --_lr-radio-label-indent: calc(
-      var(--lr-radio-circle-size, var(--_lr-radio-circle-size)) +
+      var(--_lr-radio-circle) +
         var(--lr-space-s)
     );
   }
@@ -46,7 +48,7 @@ export const styles = css`
        base's inline start. --lr-space-s by default. */
     gap: calc(
       var(--lr-radio-label-indent, var(--_lr-radio-label-indent)) -
-        var(--lr-radio-circle-size, var(--_lr-radio-circle-size))
+        var(--_lr-radio-circle)
     );
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -79,14 +81,13 @@ export const styles = css`
     align-items: center;
     justify-content: center;
     flex: 0 0 auto;
-    box-sizing: border-box;
     /* A floor, never a hard size -- exactly <lr-checkbox>'s [part='box']. A label-less radio keeps
        the indicator centered in the base's shared target floor, where a hard
        inline-size/block-size would let an enlarged indicator overflow its content box. Same inline
        icon-affordance convention as lr-combobox's clear-button / lr-select's toggle:
        --lr-icon-button-size capped at the tier's share of the control height. */
-    min-inline-size: var(--lr-radio-circle-size, var(--_lr-radio-circle-size));
-    min-block-size: var(--lr-radio-circle-size, var(--_lr-radio-circle-size));
+    min-inline-size: var(--_lr-radio-circle);
+    min-block-size: var(--_lr-radio-circle);
     border: var(--lr-border-width-thin) solid var(--lr-radio-border-color, var(--lr-color-border));
     border-radius: var(--lr-radio-radius, var(--_lr-radio-radius));
     background: var(--lr-radio-bg, var(--lr-color-surface));
@@ -126,8 +127,8 @@ export const styles = css`
     border-color: var(--lr-radio-checked-border-color, var(--lr-color-brand));
   }
   [part~="dot"] {
-    inline-size: var(--lr-radio-dot-size, var(--_lr-radio-dot-size));
-    block-size: var(--lr-radio-dot-size, var(--_lr-radio-dot-size));
+    inline-size: var(--_lr-radio-dot);
+    block-size: var(--_lr-radio-dot);
     border-radius: var(--lr-radius-pill);
     background: var(
       --checked-icon-color,
@@ -175,9 +176,6 @@ export const styles = css`
     [part~="base"][part~="disabled"] [part~="circle"] {
       border-color: GrayText;
     }
-  }
-  [part="label"][hidden] {
-    display: none;
   }
   [part="label"] {
     min-inline-size: 0;

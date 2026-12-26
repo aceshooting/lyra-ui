@@ -26,7 +26,6 @@ export const styles = css`
   }
   [part='viewport'] {
     grid-area: 1 / 1;
-    box-sizing: border-box;
     min-block-size: 0;
     overflow: auto;
     overscroll-behavior: contain;
@@ -63,7 +62,6 @@ export const styles = css`
   /* A load failure is rendered beside the zoomed content, not inside it, so the message keeps the
      page's text size at every zoom and wraps within the viewport. */
   [part='error'] {
-    box-sizing: border-box;
     padding: var(--lr-space-m);
     color: var(--lr-color-text);
     overflow-wrap: anywhere;

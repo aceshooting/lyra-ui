@@ -8,7 +8,6 @@ export const styles = css`
   }
 
   [part='base'] {
-    box-sizing: border-box;
     min-inline-size: 0;
     max-inline-size: 100%;
     padding: var(--lr-space-s);
@@ -25,7 +24,6 @@ export const styles = css`
 
   [part='progress'] {
     position: relative;
-    box-sizing: border-box;
     display: flex;
     min-inline-size: 0;
     max-inline-size: 100%;

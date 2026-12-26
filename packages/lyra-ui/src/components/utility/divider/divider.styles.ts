@@ -1,7 +1,11 @@
 import { css } from 'lit';
 
 export const styles = css`
-  :host { display: block; }
+  :host {
+    display: block;
+    --_lr-divider-width: var(--width, var(--lr-border-width-thin));
+    --_lr-divider-color: var(--color, var(--lr-color-border-subtle));
+  }
   /* A horizontal divider is a block that may shrink inside flex and grid parents and never exceeds
      its container, so a long label wraps rather than overflowing a narrow allocation. */
   :host(:not(:where([orientation='vertical'], [vertical]))) {
@@ -10,8 +14,8 @@ export const styles = css`
   }
   [part='base'] {
     border: 0;
-    border-block-start: var(--width, var(--lr-border-width-thin)) solid
-      var(--color, var(--lr-color-border-subtle));
+    border-block-start: var(--_lr-divider-width) solid
+      var(--_lr-divider-color);
     margin-block: var(--spacing, 0);
     margin-inline: 0;
   }
@@ -23,8 +27,8 @@ export const styles = css`
   :host(:where([orientation='vertical'], [vertical])) [part='base'] {
     block-size: 100%;
     border-block-start: 0;
-    border-inline-start: var(--width, var(--lr-border-width-thin)) solid
-      var(--color, var(--lr-color-border-subtle));
+    border-inline-start: var(--_lr-divider-width) solid
+      var(--_lr-divider-color);
     margin-block: 0;
     margin-inline: var(--spacing, 0);
   }
@@ -36,8 +40,8 @@ export const styles = css`
   :host([with-label]) [part~='line'] {
     flex: 1 1 0;
     min-inline-size: 0;
-    border-block-start: var(--width, var(--lr-border-width-thin)) solid
-      var(--color, var(--lr-color-border-subtle));
+    border-block-start: var(--_lr-divider-width) solid
+      var(--_lr-divider-color);
   }
   :host([with-label]) [part='label'] {
     flex: 0 1 auto;
@@ -57,8 +61,8 @@ export const styles = css`
   }
   :host([with-label]:where([orientation='vertical'], [vertical])) [part~='line'] {
     border-block-start: 0;
-    border-inline-start: var(--width, var(--lr-border-width-thin)) solid
-      var(--color, var(--lr-color-border-subtle));
+    border-inline-start: var(--_lr-divider-width) solid
+      var(--_lr-divider-color);
   }
   :host([with-label]:where([orientation='vertical'], [vertical])) [part='label'] {
     padding-inline: 0;

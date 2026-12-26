@@ -35,7 +35,6 @@ export const styles = css`
   }
 
   [part='tab'] {
-    box-sizing: border-box;
     ${iconHitTarget}
     padding: var(--lr-space-xs) var(--lr-space-s);
     border: none;

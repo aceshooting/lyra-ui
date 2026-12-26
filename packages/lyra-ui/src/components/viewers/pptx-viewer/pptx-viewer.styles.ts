@@ -24,10 +24,6 @@ export const styles = css`
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
     font-weight: var(--lr-font-weight-semibold);
   }
-  [part="header"][hidden],
-  [part="nav"][hidden] {
-    display: none;
-  }
   [part="notice"] {
     margin: 0;
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
@@ -63,7 +59,6 @@ export const styles = css`
     color: var(--lr-color-danger);
   }
   [part="notes"] {
-    box-sizing: border-box;
     max-block-size: var(--lr-pptx-viewer-notes-max-height, var(--lr-size-10rem));
     overflow: auto;
     padding: var(--lr-space-s) var(--lr-space-m);

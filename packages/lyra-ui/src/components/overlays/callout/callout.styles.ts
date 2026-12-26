@@ -5,7 +5,6 @@ import { tintedQuietText } from '../../../internal/layout-fragments.styles.js';
 export const styles = css`
   :host {
     display: block;
-    box-sizing: border-box;
     max-inline-size: 100%;
     /* The close hover is independently themeable so retinting it never changes the host surface.
        The default is a translucent shift toward the mix partner, like lr-alert's close control, so
@@ -35,11 +34,14 @@ export const styles = css`
        contextual vocabulary sheets. */
     /* The tone the appearances spend: ink (text), edge (border), solid and on-solid (the accent
        fill and its label). Every variant reads its loud tier, except neutral below. */
-    --_lr-callout-ink: var(--lr-color-fill-loud, var(--lr-color-brand-fill-loud));
-    --_lr-callout-edge: var(--lr-color-fill-loud, var(--lr-color-brand-fill-loud));
-    --_lr-callout-solid: var(--lr-color-fill-loud, var(--lr-color-brand-fill-loud));
+    --_lr-callout-loud: var(--lr-color-fill-loud, var(--lr-color-brand-fill-loud));
+    --_lr-callout-quiet: var(--lr-color-fill-quiet, var(--lr-color-brand-fill-quiet));
+    --_lr-callout-ink: var(--_lr-callout-loud);
+    --_lr-callout-edge: var(--_lr-callout-loud);
+    --_lr-callout-solid: var(--_lr-callout-loud);
     --_lr-callout-on-solid: var(--lr-color-on-loud, var(--lr-color-brand-on-loud));
-    --_lr-callout-background: var(--lr-color-fill-quiet, var(--lr-color-brand-fill-quiet));
+    --_lr-callout-background: var(--_lr-callout-quiet);
+    --_lr-callout-actions-gap: var(--lr-callout-actions-gap, var(--lr-space-s));
     --_lr-callout-border: var(--_lr-callout-edge);
     --_lr-callout-color: var(--_lr-callout-ink);
     --_lr-callout-font-size: var(--lr-form-control-font-size, var(--lr-font-size-m));
@@ -71,7 +73,6 @@ export const styles = css`
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: flex-start;
     max-inline-size: 100%;
-    box-sizing: border-box;
     --_lr-callout-item-gap: var(--lr-callout-gap, var(--_lr-callout-gap));
     row-gap: var(--_lr-callout-item-gap);
     padding: 0;
@@ -93,12 +94,12 @@ export const styles = css`
   }
 
   :host([appearance='filled-outlined']) {
-    --_lr-callout-background: var(--lr-color-fill-quiet, var(--lr-color-brand-fill-quiet));
+    --_lr-callout-background: var(--_lr-callout-quiet);
     --_lr-callout-border: var(--_lr-callout-edge);
     --_lr-callout-color: var(--_lr-callout-ink);
   }
   :host([appearance='filled']) {
-    --_lr-callout-background: var(--lr-color-fill-quiet, var(--lr-color-brand-fill-quiet));
+    --_lr-callout-background: var(--_lr-callout-quiet);
     --_lr-callout-border: transparent;
     --_lr-callout-color: var(--_lr-callout-ink);
   }
@@ -119,15 +120,13 @@ export const styles = css`
   }
   [part='icon'] { display: inline-flex; grid-column: 1; grid-row: 1; margin-inline-end: var(--_lr-callout-item-gap); min-inline-size: 0; max-inline-size: var(--lr-icon-button-size); overflow: hidden; font-size: var(--lr-font-size-lg); line-height: var(--lr-line-height-none); }
   [part='icon'] ::slotted(*) { max-inline-size: 100%; }
-  [part='icon'][hidden], [part='close-button'][hidden] { display: none; }
   [part='heading'] { margin-block-end: var(--lr-space-xs); font-weight: var(--lr-font-weight-semibold); }
   /* The body wraps the message column and the actions: one flex-wrap row, so the actions sit at the
      inline end while the message keeps its minimum size and drop below it otherwise -- intrinsic
      wrapping, so the host needs no size containment (which would collapse a shrink-to-fit host). */
-  [part='body'] { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--lr-callout-actions-gap, var(--lr-space-s)); min-inline-size: 0; }
+  [part='body'] { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--_lr-callout-actions-gap); min-inline-size: 0; }
   :host([closable]) [part='body'] { align-self: stretch; }
-  [part='actions'] { display: flex; flex-wrap: wrap; align-items: center; align-self: center; gap: var(--lr-callout-actions-gap, var(--lr-space-s)); margin-inline-start: auto; min-inline-size: 0; max-inline-size: 100%; }
-  [part='actions'][hidden] { display: none; }
+  [part='actions'] { display: flex; flex-wrap: wrap; align-items: center; align-self: center; gap: var(--_lr-callout-actions-gap); margin-inline-start: auto; min-inline-size: 0; max-inline-size: 100%; }
   /* Beside a close control or actions the row is at least that control tall. The content stretches
      to its line and centres its column, so a one-line message sits on the centre line of the close
      control and of actions beside it, while a wrapped message, the tallest item, fills the row from

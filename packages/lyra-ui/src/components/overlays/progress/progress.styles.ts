@@ -66,7 +66,7 @@ export const styles = css`
     block-size: 100%;
     border-radius: inherit;
     ${progressIndicatorPaint}
-    transition: inline-size var(--lr-transition-base);
+    transition: var(--_lr-motion-animation, inline-size var(--lr-transition-base));
   }
   /* Still (no animation): full length and dimmed, so it never reads as a value; keyframes restore the sweep. */
   :host([indeterminate]) [part="indicator"] {
@@ -89,9 +89,6 @@ export const styles = css`
       var(--label-color, var(--lr-color-text))
     );
     font-size: var(--lr-font-size-sm);
-  }
-  [part="label"][hidden] {
-    display: none;
   }
   /* Server markup, slots not resolved: a row gap before a zero-height last line takes the place of
      the margin, and flex only applies it when real content forms a line above. */
@@ -136,7 +133,6 @@ export const styles = css`
   }
   @media (prefers-reduced-motion: reduce) {
     [part="indicator"] {
-      transition: none;
       animation: none !important;
     }
   }
@@ -159,6 +155,14 @@ export const ringStyles = css`
        override it for every other step. See the size property's own doc comment in
        progress-ring.class.ts. */
     --_lr-progress-ring-size: var(--lr-size-2-5rem);
+    --_lr-progress-ring-diameter: var(
+      --lr-progress-ring-size,
+      var(--size, var(--_lr-progress-ring-size))
+    );
+    --_lr-progress-ring-track-w: var(
+      --lr-progress-ring-track-width,
+      var(--track-width, var(--lr-theme-progress-ring-track-width, var(--lr-size-4px)))
+    );
   }
   /* [variant] is always present ('variant' reflects its 'brand' default on first render), but the
      bare :host default above still guards a not-yet-updated element. */
@@ -195,14 +199,8 @@ export const ringStyles = css`
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    inline-size: var(
-      --lr-progress-ring-size,
-      var(--size, var(--_lr-progress-ring-size))
-    );
-    block-size: var(
-      --lr-progress-ring-size,
-      var(--size, var(--_lr-progress-ring-size))
-    );
+    inline-size: var(--_lr-progress-ring-diameter);
+    block-size: var(--_lr-progress-ring-diameter);
   }
   svg {
     inline-size: 100%;
@@ -218,10 +216,7 @@ export const ringStyles = css`
       --lr-progress-ring-track-color,
       var(--track-color, var(--lr-color-brand-quiet))
     );
-    stroke-width: var(
-      --lr-progress-ring-track-width,
-      var(--track-width, var(--lr-theme-progress-ring-track-width, var(--lr-size-4px)))
-    );
+    stroke-width: var(--_lr-progress-ring-track-w);
   }
   [part="indicator"] {
     stroke: var(
@@ -236,22 +231,19 @@ export const ringStyles = css`
     );
     stroke-width: var(
       --lr-progress-ring-indicator-width,
-      var(
-        --indicator-width,
-        var(
-          --lr-progress-ring-track-width,
-          var(--track-width, var(--lr-theme-progress-ring-track-width, var(--lr-size-4px)))
-        )
-      )
+      var(--indicator-width, var(--_lr-progress-ring-track-w))
     );
-    transition: stroke-dashoffset
-      var(
-        --_lr-motion-transition,
+    transition: var(
+      --_lr-motion-animation,
+      stroke-dashoffset
         var(
-          --lr-progress-ring-indicator-transition-duration,
-          var(--indicator-transition-duration, var(--lr-transition-base))
+          --_lr-motion-transition,
+          var(
+            --lr-progress-ring-indicator-transition-duration,
+            var(--indicator-transition-duration, var(--lr-transition-base))
+          )
         )
-      );
+    );
   }
   /* Without the animation the indicator is the whole ring, dimmed; the keyframes restore the arc. */
   :host([indeterminate]) [part="indicator"] {
@@ -272,7 +264,7 @@ export const ringStyles = css`
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--lr-color-text);
-    font-size: min(var(--lr-font-size-sm), calc(var(--lr-progress-ring-size, var(--size, var(--_lr-progress-ring-size))) / 4));
+    font-size: min(var(--lr-font-size-sm), calc(var(--_lr-progress-ring-diameter) / 4));
   }
   @keyframes lr-progress-ring-spin {
     from {
@@ -288,7 +280,6 @@ export const ringStyles = css`
   }
   @media (prefers-reduced-motion: reduce) {
     [part="indicator"] {
-      transition: none;
       animation: none !important;
     }
   }
