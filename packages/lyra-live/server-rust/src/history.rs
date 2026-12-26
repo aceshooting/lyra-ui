@@ -232,7 +232,7 @@ pub trait ConversationStore: Send + Sync + fmt::Debug {
 }
 
 /// One server-held conversation: the neutral history and its last accepted dashboard revision.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Transcript {
     /// The conversation so far.
     pub history: Vec<Message>,
@@ -267,6 +267,16 @@ pub trait TranscriptStore: Send + Sync + fmt::Debug {
         transcript: Transcript,
         owner: Option<&str>,
     ) -> Result<(), StoreError>;
+
+    /// Whether a transcript exists for `conversation_id` under any owner. Used to prevent
+    /// browser-mode history appends from colliding with an active hosted conversation.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Failed`].
+    fn exists(&self, conversation_id: &str) -> Result<bool, StoreError> {
+        Ok(self.load(conversation_id, None)?.is_some())
+    }
 }
 
 #[derive(Debug, Default)]
@@ -463,6 +473,14 @@ impl TranscriptStore for MemoryStore {
             .transcript = Some(transcript);
         Ok(())
     }
+
+    fn exists(&self, conversation_id: &str) -> Result<bool, StoreError> {
+        Ok(self
+            .lock()
+            .conversations
+            .get(conversation_id)
+            .is_some_and(|c| c.transcript.is_some()))
+    }
 }
 
 /// Why a record was refused.
@@ -570,12 +588,40 @@ fn list(value: Option<&Json>, max: usize) -> Result<&Vec<Json>, Reject> {
     }
 }
 
-/// The envelope a stored view must have. Rust cannot validate it against the catalog, so the
-/// element validates every replay again (as for any client-validated view).
-fn view_ok(view: &Json) -> bool {
-    view.get("root").is_some_and(Json::is_object)
-        && view.get("version").is_some_and(Json::is_string)
-        && depth_ok(view, 0)
+fn non_empty_str(value: Option<&Json>) -> bool {
+    value.and_then(Json::as_str).is_some_and(|s| !s.is_empty())
+}
+
+fn non_negative_int(value: Option<&Json>) -> bool {
+    let Some(v) = value else {
+        return false;
+    };
+    if v.is_u64() {
+        return true;
+    }
+    v.as_f64()
+        .is_some_and(|n| n.is_finite() && n >= 0.0 && n.fract() == 0.0 && n <= 9e15)
+}
+
+/// The envelope a stored or client-validated view must have (`common.schema.json#/$defs/view`),
+/// bounded in nesting depth. Rust cannot validate against the catalog, so the element validates
+/// every replay again.
+pub(crate) fn view_ok(view: &Json) -> bool {
+    let Some(obj) = view.as_object() else {
+        return false;
+    };
+    let version_ok = obj.get("version").and_then(Json::as_str) == Some("1");
+    let catalog_ok = obj
+        .get("catalog")
+        .and_then(Json::as_object)
+        .is_some_and(|c| non_empty_str(c.get("id")) && non_empty_str(c.get("version")));
+    let surface_ok = non_empty_str(obj.get("surfaceId"));
+    let revision_ok = non_negative_int(obj.get("revision"));
+    let root_ok = obj
+        .get("root")
+        .and_then(Json::as_object)
+        .is_some_and(|r| non_empty_str(r.get("id")) && non_empty_str(r.get("type")));
+    version_ok && catalog_ok && surface_ok && revision_ok && root_ok && depth_ok(view, 0)
 }
 
 /// Validates and normalizes an untrusted record with the protocol bounds (prompt 4000

@@ -345,6 +345,12 @@ pub(crate) fn is_iso_date(text: &str) -> bool {
         })
 }
 
+/// Whether `text` is a valid proleptic Gregorian `YYYY-MM-DD` calendar date (no rollover like
+/// `2026-02-30`).
+pub(crate) fn is_valid_calendar_date(text: &str) -> bool {
+    parse_day(text).is_some_and(|days| iso_day(days) == text)
+}
+
 /// `encodeURIComponent`.
 pub(crate) fn encode_uri_component(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -427,11 +433,11 @@ pub(crate) fn one_of<'a>(
         .ok_or_else(|| OpenDataError::new(format!("{name} must be one of {}.", allowed.join(", "))))
 }
 
-/// A `YYYY-MM-DD` date argument that `Date.parse` accepts.
+/// A real `YYYY-MM-DD` calendar date argument (matches Node's `isValidCalendarDate`).
 pub(crate) fn date_arg<'a>(value: Option<&'a Json>, name: &str) -> Result<&'a str, OpenDataError> {
     value
         .and_then(Json::as_str)
-        .filter(|text| parse_day(text).is_some())
+        .filter(|text| is_valid_calendar_date(text))
         .ok_or_else(|| OpenDataError::new(format!("{name} must be a YYYY-MM-DD date.")))
 }
 
@@ -620,6 +626,18 @@ mod tests {
         assert_eq!(
             date_arg(Some(&json!("2024/01/01")), "start_date"),
             Err(OpenDataError::new("start_date must be a YYYY-MM-DD date."))
+        );
+        assert_eq!(
+            date_arg(Some(&json!("2026-02-30")), "start_date"),
+            Err(OpenDataError::new("start_date must be a YYYY-MM-DD date."))
+        );
+        assert_eq!(
+            date_arg(Some(&json!("2026-02-29")), "start_date"),
+            Err(OpenDataError::new("start_date must be a YYYY-MM-DD date."))
+        );
+        assert_eq!(
+            date_arg(Some(&json!("2024-02-29")), "start_date"),
+            Ok("2024-02-29")
         );
     }
 }

@@ -11,14 +11,17 @@ use std::time::Duration;
 use serde_json::{Map, json};
 use tokio::sync::oneshot;
 
+use crate::chat::WireEmitter;
 use crate::connector::BoxFuture;
-use crate::history::{RecordDashboard, is_id};
+use crate::history::{RecordDashboard, is_id, view_ok};
 use crate::tool::{Tool, ToolContext, ToolError};
 use crate::types::{Json, WireEvent};
 
 const MAX_CALL_ID: usize = 200;
-const MAX_REPAIR: usize = 8000;
-const MAX_ENTRIES: usize = 64;
+const MAX_REPAIR: usize = 4000;
+const MAX_ENTRIES: usize = 16;
+const MAX_NODE_ID: usize = 200;
+const MAX_WARNING_CODE: usize = 64;
 const MAX_ENTRY_TEXT: usize = 1000;
 const TITLE_MAX_LENGTH: usize = 120;
 const TIMED_OUT: &str = "dashboard validation timed out";
@@ -122,9 +125,12 @@ fn outcome(verdict: &Verdict) -> (String, bool) {
 /// One turn's dashboard state, shared by its `render_dashboard` calls.
 pub(crate) struct TurnDashboards {
     pub turn_id: String,
-    pub emit: Arc<dyn Fn(WireEvent) + Send + Sync>,
+    pub emit: WireEmitter,
     pub pending: Arc<PendingVerdicts>,
     pub wait: Duration,
+    /// Serializes concurrent `render_dashboard` calls within one turn so revisions increase
+    /// strictly monotonically.
+    gate: tokio::sync::Mutex<()>,
     revision: Mutex<u64>,
     accepted: Mutex<Vec<RecordDashboard>>,
 }
@@ -140,7 +146,7 @@ impl std::fmt::Debug for TurnDashboards {
 impl TurnDashboards {
     pub fn new(
         turn_id: String,
-        emit: Arc<dyn Fn(WireEvent) + Send + Sync>,
+        emit: WireEmitter,
         pending: Arc<PendingVerdicts>,
         tool_timeout: Duration,
         revision: u64,
@@ -153,6 +159,7 @@ impl TurnDashboards {
             wait: tool_timeout
                 .saturating_sub(Duration::from_millis(100))
                 .max(Duration::from_millis(50)),
+            gate: tokio::sync::Mutex::new(()),
             revision: Mutex::new(revision),
             accepted: Mutex::new(Vec::new()),
         }
@@ -256,6 +263,12 @@ impl Tool for CandidateTool {
                     "title must be a non-empty string of at most {TITLE_MAX_LENGTH} characters."
                 )));
             }
+            let _turn_guard = tokio::select! {
+                guard = turn.gate.lock() => guard,
+                () = ctx.cancel.cancelled() => {
+                    return Err(ToolError::Guided(TIMED_OUT.to_owned()));
+                }
+            };
             let revision = turn.revision() + 1;
             let candidate = WireEvent::DashboardCandidate {
                 turn_id: turn.turn_id.clone(),
@@ -271,18 +284,26 @@ impl Tool for CandidateTool {
             }
             let key = (turn.turn_id.clone(), ctx.call_id.clone());
             let (sender, receiver) = oneshot::channel();
-            turn.pending.lock().insert(
-                key.clone(),
-                PendingEntry {
-                    owner: ctx.owner.clone(),
-                    sender,
-                },
-            );
+            {
+                let mut map = turn.pending.lock();
+                if map.contains_key(&key) {
+                    return Err(ToolError::Guided(
+                        "a dashboard verdict is already pending for this call".to_owned(),
+                    ));
+                }
+                map.insert(
+                    key.clone(),
+                    PendingEntry {
+                        owner: ctx.owner.clone(),
+                        sender,
+                    },
+                );
+            }
             let _registration = Registration {
                 pending: &turn.pending,
                 key,
             };
-            (turn.emit)(candidate);
+            (turn.emit)(candidate).await;
             let verdict = tokio::select! {
                 verdict = tokio::time::timeout(turn.wait, receiver) => verdict.ok().and_then(Result::ok),
                 () = ctx.cancel.cancelled() => None,
@@ -295,7 +316,8 @@ impl Tool for CandidateTool {
                 return Err(ToolError::Guided(text));
             }
             if verdict.ok {
-                *turn.revision.lock().expect("revision poisoned") = revision;
+                let mut current = turn.revision.lock().expect("revision poisoned");
+                *current = (*current).max(revision);
                 turn.accepted
                     .lock()
                     .expect("accepted boards poisoned")
@@ -309,10 +331,13 @@ impl Tool for CandidateTool {
     }
 }
 
-fn short_text(value: Option<&Json>) -> Option<String> {
+fn bounded_text(value: Option<&Json>, min: usize, max: usize) -> Option<String> {
     value
         .and_then(Json::as_str)
-        .filter(|t| t.encode_utf16().count() <= MAX_ENTRY_TEXT)
+        .filter(|t| {
+            let units = t.encode_utf16().count();
+            units >= min && units <= max
+        })
         .map(str::to_owned)
 }
 
@@ -331,12 +356,6 @@ fn entries<T>(
     }
 }
 
-/// The envelope an accepted view must have (the element validated it against its catalog).
-fn view_ok(view: &Json) -> bool {
-    view.get("root").is_some_and(Json::is_object)
-        && view.get("version").is_some_and(Json::is_string)
-}
-
 /// Parses a posted verdict; `None` when malformed.
 fn parse_verdict(body: &Map<String, Json>) -> Option<Verdict> {
     let ok = body.get("ok")?.as_bool()?;
@@ -346,9 +365,9 @@ fn parse_verdict(body: &Map<String, Json>) -> Option<Verdict> {
             Some(Json::Bool(b)) => *b,
             Some(_) => return None,
         };
-        let _code = short_text(e.get("code"))?;
+        let _code = bounded_text(e.get("code"), 1, MAX_WARNING_CODE)?;
         Some(Warning {
-            message: short_text(e.get("message"))?,
+            message: bounded_text(e.get("message"), 0, MAX_ENTRY_TEXT)?,
             blocking,
         })
     })
@@ -368,13 +387,13 @@ fn parse_verdict(body: &Map<String, Json>) -> Option<Verdict> {
     }
     let repair = match body.get("repairMessage") {
         None => None,
-        Some(Json::String(text)) if text.encode_utf16().count() <= MAX_REPAIR => {
-            Some(text.clone()).filter(|t| !t.is_empty())
-        }
-        Some(_) => return None,
+        Some(value) => Some(bounded_text(Some(value), 1, MAX_REPAIR)?),
     };
     let isolated = entries(body.get("isolated"), |e| {
-        Some((short_text(e.get("nodeId"))?, short_text(e.get("repair"))?))
+        Some((
+            bounded_text(e.get("nodeId"), 1, MAX_NODE_ID)?,
+            bounded_text(e.get("repair"), 0, MAX_ENTRY_TEXT)?,
+        ))
     })
     .ok()?;
     Some(Verdict {
@@ -446,9 +465,19 @@ mod tests {
         parse_verdict(body.as_object().unwrap()).unwrap()
     }
 
+    fn valid_view(revision: u64) -> Json {
+        json!({
+            "version": "1",
+            "catalog": { "id": "lyra-reviewed+dashboard/live", "version": "1" },
+            "surfaceId": "live",
+            "revision": revision,
+            "root": { "id": "board", "type": "board" }
+        })
+    }
+
     #[test]
     fn words_outcomes_as_lyra_gen() {
-        let view = json!({ "version": "1", "root": { "id": "board", "type": "board" } });
+        let view = valid_view(1);
         assert_eq!(
             outcome(&verdict(json!({ "ok": true, "view": view }))),
             ("Dashboard accepted and rendered.".to_owned(), false)
@@ -544,5 +573,231 @@ mod tests {
             ),
             VerdictAnswer::Unknown
         );
+    }
+
+    #[test]
+    fn verdict_and_view_enforce_protocol_schema_bounds() {
+        // Incomplete views are rejected.
+        for bad_view in [
+            json!({ "version": "1", "root": { "id": "board", "type": "board" } }),
+            json!({ "version": "2", "catalog": { "id": "c", "version": "1" }, "surfaceId": "live", "revision": 1, "root": { "id": "b", "type": "board" } }),
+            json!({ "version": "1", "catalog": { "id": "", "version": "1" }, "surfaceId": "live", "revision": 1, "root": { "id": "b", "type": "board" } }),
+            json!({ "version": "1", "catalog": { "id": "c", "version": "1" }, "surfaceId": "", "revision": 1, "root": { "id": "b", "type": "board" } }),
+            json!({ "version": "1", "catalog": { "id": "c", "version": "1" }, "surfaceId": "live", "revision": -1, "root": { "id": "b", "type": "board" } }),
+            json!({ "version": "1", "catalog": { "id": "c", "version": "1" }, "surfaceId": "live", "revision": 1, "root": { "id": "b", "type": "" } }),
+        ] {
+            assert!(
+                parse_verdict(json!({ "ok": true, "view": bad_view }).as_object().unwrap())
+                    .is_none(),
+                "bad view must fail: {bad_view}"
+            );
+        }
+        // Overly deep views (> 64) are rejected.
+        let mut deep = json!({ "leaf": 1 });
+        for _ in 0..70 {
+            deep = json!({ "nested": deep });
+        }
+        let mut too_deep = valid_view(1);
+        too_deep["root"]["props"] = deep;
+        assert!(
+            parse_verdict(json!({ "ok": true, "view": too_deep }).as_object().unwrap()).is_none()
+        );
+
+        // Schema bounds on warnings, isolated and repairMessage.
+        let too_many_warnings: Vec<Json> = (0..17)
+            .map(|i| json!({ "code": format!("w{i}"), "message": "m" }))
+            .collect();
+        assert!(
+            parse_verdict(
+                json!({ "ok": false, "warnings": too_many_warnings })
+                    .as_object()
+                    .unwrap()
+            )
+            .is_none()
+        );
+        let too_many_isolated: Vec<Json> = (0..17)
+            .map(|i| json!({ "nodeId": format!("n{i}"), "repair": "fix" }))
+            .collect();
+        assert!(
+            parse_verdict(
+                json!({ "ok": false, "isolated": too_many_isolated })
+                    .as_object()
+                    .unwrap()
+            )
+            .is_none()
+        );
+        assert!(
+            parse_verdict(
+                json!({ "ok": false, "warnings": [{ "code": "", "message": "m" }] })
+                    .as_object()
+                    .unwrap()
+            )
+            .is_none()
+        );
+        assert!(
+            parse_verdict(
+                json!({ "ok": false, "warnings": [{ "code": "c".repeat(65), "message": "m" }] })
+                    .as_object()
+                    .unwrap()
+            )
+            .is_none()
+        );
+        assert!(
+            parse_verdict(
+                json!({ "ok": false, "isolated": [{ "nodeId": "", "repair": "r" }] })
+                    .as_object()
+                    .unwrap()
+            )
+            .is_none()
+        );
+        assert!(
+            parse_verdict(
+                json!({ "ok": false, "isolated": [{ "nodeId": "n".repeat(201), "repair": "r" }] })
+                    .as_object()
+                    .unwrap()
+            )
+            .is_none()
+        );
+        assert!(
+            parse_verdict(
+                json!({ "ok": false, "repairMessage": "" })
+                    .as_object()
+                    .unwrap()
+            )
+            .is_none()
+        );
+        assert!(
+            parse_verdict(
+                json!({ "ok": false, "repairMessage": "x".repeat(4001) })
+                    .as_object()
+                    .unwrap()
+            )
+            .is_none()
+        );
+        assert!(
+            parse_verdict(
+                json!({ "ok": false, "repairMessage": "x".repeat(4000) })
+                    .as_object()
+                    .unwrap()
+            )
+            .is_some()
+        );
+    }
+
+    #[tokio::test]
+    async fn concurrent_render_dashboard_calls_sequence_revisions_monotonically() {
+        let pending = Arc::new(PendingVerdicts::default());
+        let emitted = Arc::new(Mutex::new(Vec::<(String, u64)>::new()));
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<(String, u64)>();
+        let emitted_ref = Arc::clone(&emitted);
+        let emit: WireEmitter = Arc::new(move |event| {
+            let emitted_ref = Arc::clone(&emitted_ref);
+            let tx = tx.clone();
+            Box::pin(async move {
+                if let WireEvent::DashboardCandidate {
+                    call_id, revision, ..
+                } = event
+                {
+                    emitted_ref
+                        .lock()
+                        .unwrap()
+                        .push((call_id.clone(), revision));
+                    let _ = tx.send((call_id, revision));
+                }
+            })
+        });
+        let turn = Arc::new(TurnDashboards::new(
+            "turn-parallel".to_owned(),
+            emit,
+            Arc::clone(&pending),
+            Duration::from_secs(5),
+            0,
+        ));
+        let tool = Arc::new(CandidateTool::new(Arc::clone(&turn)));
+        let input =
+            json!({ "title": "Board", "board": { "id": "b", "type": "board", "children": [] } });
+        let ctx_for = |call_id: &str| ToolContext {
+            call_id: call_id.to_owned(),
+            cancel: tokio_util::sync::CancellationToken::new(),
+            owner: None,
+            conversation: Arc::new(Vec::new()),
+        };
+
+        let t1 = Arc::clone(&tool);
+        let t2 = Arc::clone(&tool);
+        let in1 = input.clone();
+        let in2 = input;
+        let run1 = tokio::spawn(async move { t1.run(in1, ctx_for("call-a")).await });
+        let run2 = tokio::spawn(async move { t2.run(in2, ctx_for("call-b")).await });
+
+        // First candidate arrives with revision 1; second cannot race ahead until verdict 1 lands.
+        let (first_call, first_rev) = rx.recv().await.unwrap();
+        assert_eq!(first_rev, 1);
+        assert!(rx.try_recv().is_err(), "second call must wait for gate");
+        assert_eq!(
+            deliver(
+                &pending,
+                &json!({ "turnId": "turn-parallel", "callId": first_call, "ok": true, "view": valid_view(1) }),
+                None,
+            ),
+            VerdictAnswer::Accepted
+        );
+        let (second_call, second_rev) = rx.recv().await.unwrap();
+        assert_eq!(second_rev, 2);
+        assert_ne!(first_call, second_call);
+        assert_eq!(
+            deliver(
+                &pending,
+                &json!({ "turnId": "turn-parallel", "callId": second_call, "ok": true, "view": valid_view(2) }),
+                None,
+            ),
+            VerdictAnswer::Accepted
+        );
+
+        assert!(run1.await.unwrap().is_ok());
+        assert!(run2.await.unwrap().is_ok());
+        assert_eq!(turn.revision(), 2);
+        assert_eq!(turn.accepted().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn duplicate_pending_call_id_is_rejected_without_clobbering_existing_waiter() {
+        let pending = Arc::new(PendingVerdicts::default());
+        let (existing_tx, mut existing_rx) = oneshot::channel();
+        pending.lock().insert(
+            ("turn-dup01".to_owned(), "call-dup".to_owned()),
+            PendingEntry {
+                owner: None,
+                sender: existing_tx,
+            },
+        );
+        let emit: WireEmitter = Arc::new(|_| Box::pin(async {}));
+        let turn = Arc::new(TurnDashboards::new(
+            "turn-dup01".to_owned(),
+            emit,
+            Arc::clone(&pending),
+            Duration::from_secs(5),
+            0,
+        ));
+        let tool = CandidateTool::new(turn);
+        let input =
+            json!({ "title": "Board", "board": { "id": "b", "type": "board", "children": [] } });
+        let ctx = ToolContext {
+            call_id: "call-dup".to_owned(),
+            cancel: tokio_util::sync::CancellationToken::new(),
+            owner: None,
+            conversation: Arc::new(Vec::new()),
+        };
+        assert!(tool.run(input, ctx).await.is_err());
+        // Original waiter must still be registered and open.
+        assert_eq!(
+            deliver(
+                &pending,
+                &json!({ "turnId": "turn-dup01", "callId": "call-dup", "ok": false }),
+                None
+            ),
+            VerdictAnswer::Accepted
+        );
+        assert!(existing_rx.try_recv().is_ok());
     }
 }

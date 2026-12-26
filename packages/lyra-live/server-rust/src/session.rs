@@ -57,6 +57,37 @@ fn now_ms() -> u64 {
         .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
 }
 
+fn is_cookie_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.bytes().all(|b| {
+            b.is_ascii_alphanumeric()
+                || matches!(
+                    b,
+                    b'!' | b'#'
+                        | b'$'
+                        | b'%'
+                        | b'&'
+                        | b'\''
+                        | b'*'
+                        | b'+'
+                        | b'-'
+                        | b'.'
+                        | b'^'
+                        | b'_'
+                        | b'`'
+                        | b'|'
+                        | b'~'
+                )
+        })
+}
+
+fn is_cookie_path(path: &str) -> bool {
+    path.starts_with('/')
+        && path
+            .bytes()
+            .all(|b| (0x21..=0x7E).contains(&b) && b != b';')
+}
+
 impl PasswordSessions {
     /// Sessions for `password`, signed with `secret` (at least 32 bytes), in a cookie named
     /// `cookie` scoped to `path`, valid for `lifetime`; the cookie is `Secure` unless
@@ -64,7 +95,9 @@ impl PasswordSessions {
     ///
     /// # Errors
     ///
-    /// A message when the password has fewer than 8 characters or the secret fewer than 32 bytes.
+    /// A message when the password is shorter than 8 characters or exceeds 256 UTF-16 code units,
+    /// the secret has fewer than 32 bytes, or `cookie` / `path` cannot be safely written in a
+    /// `Set-Cookie` header.
     pub fn new(
         password: &str,
         secret: &str,
@@ -77,9 +110,24 @@ impl PasswordSessions {
                 "the password needs at least 8 characters",
             ));
         }
+        if password.encode_utf16().count() > MAX_PASSWORD_CHARS {
+            return Err(crate::ConfigError::new(
+                "the password may have at most 256 characters",
+            ));
+        }
         if secret.len() < 32 {
             return Err(crate::ConfigError::new(
                 "the session secret needs at least 32 characters",
+            ));
+        }
+        if !is_cookie_name(cookie) {
+            return Err(crate::ConfigError::new(
+                "the session cookie name must be an HTTP token",
+            ));
+        }
+        if !is_cookie_path(path) {
+            return Err(crate::ConfigError::new(
+                "the session cookie path must start with '/' and hold no ';' or control characters",
             ));
         }
         Ok(Self {
@@ -270,6 +318,64 @@ mod tests {
             PasswordSessions::new("short", &"s".repeat(32), "c", "/", Duration::from_secs(1))
                 .is_err()
         );
+        // A password over 256 UTF-16 units would never be accepted by password_matches.
+        assert!(
+            PasswordSessions::new(
+                &"a".repeat(257),
+                &"s".repeat(32),
+                "c",
+                "/",
+                Duration::from_secs(1)
+            )
+            .is_err()
+        );
+        // 129 non-BMP chars = 258 UTF-16 units (> 256).
+        assert!(
+            PasswordSessions::new(
+                &"😀".repeat(129),
+                &"s".repeat(32),
+                "c",
+                "/",
+                Duration::from_secs(1)
+            )
+            .is_err()
+        );
+        // Exactly 256 units is accepted and matches.
+        let max_pw = "a".repeat(256);
+        let ok = PasswordSessions::new(&max_pw, &"s".repeat(32), "c", "/", Duration::from_secs(1))
+            .expect("256 units fits");
+        assert!(ok.password_matches(&max_pw));
+    }
+
+    #[test]
+    fn rejects_invalid_cookie_names_and_paths() {
+        let secret = "s".repeat(32);
+        for bad_cookie in ["", "a;b", "a=b", "a b", "bad\r\n", "café"] {
+            assert!(
+                PasswordSessions::new(
+                    "valid-pass",
+                    &secret,
+                    bad_cookie,
+                    "/",
+                    Duration::from_secs(60)
+                )
+                .is_err(),
+                "cookie {bad_cookie:?}"
+            );
+        }
+        for bad_path in ["", "api/live", "/a; Secure", "/a b", "/a\r\n", "/café"] {
+            assert!(
+                PasswordSessions::new(
+                    "valid-pass",
+                    &secret,
+                    "lyra-live",
+                    bad_path,
+                    Duration::from_secs(60)
+                )
+                .is_err(),
+                "path {bad_path:?}"
+            );
+        }
     }
 
     #[test]

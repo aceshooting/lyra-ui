@@ -123,21 +123,22 @@ impl Usage {
     pub fn add(&self, other: &Self) -> Self {
         let sum = |a: Option<u64>, b: Option<u64>| match (a, b) {
             (None, None) => None,
-            (a, b) => Some(a.unwrap_or(0) + b.unwrap_or(0)),
+            (a, b) => Some(a.unwrap_or(0).saturating_add(b.unwrap_or(0))),
         };
         let server_tools = match (&self.server_tools, &other.server_tools) {
             (None, None) => None,
             (a, b) => {
                 let mut tools = a.clone().unwrap_or_default();
                 for (name, count) in b.iter().flatten() {
-                    *tools.entry(name.clone()).or_insert(0) += count;
+                    let entry = tools.entry(name.clone()).or_insert(0);
+                    *entry = entry.saturating_add(*count);
                 }
                 Some(tools)
             }
         };
         Self {
-            input: self.input + other.input,
-            output: self.output + other.output,
+            input: self.input.saturating_add(other.input),
+            output: self.output.saturating_add(other.output),
             cache_read: sum(self.cache_read, other.cache_read),
             cache_write: sum(self.cache_write, other.cache_write),
             cache_write_1h: sum(self.cache_write_1h, other.cache_write_1h),
@@ -150,7 +151,10 @@ impl Usage {
     /// Provider-run server-tool uses summed over every tool.
     #[must_use]
     pub fn server_tool_uses(&self) -> u64 {
-        self.server_tools.iter().flatten().map(|(_, n)| n).sum()
+        self.server_tools
+            .iter()
+            .flatten()
+            .fold(0u64, |total, (_, n)| total.saturating_add(*n))
     }
 }
 
@@ -366,4 +370,47 @@ pub enum WireEvent {
         /// Why.
         code: ErrorCode,
     },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn usage_addition_and_server_tool_totals_saturate_without_wrapping() {
+        let max = Usage {
+            input: u64::MAX,
+            output: u64::MAX - 1,
+            cache_read: Some(u64::MAX),
+            cache_write: Some(u64::MAX),
+            cache_write_1h: Some(u64::MAX - 2),
+            server_tools: Some(BTreeMap::from([
+                ("web_search".to_owned(), u64::MAX),
+                ("web_fetch".to_owned(), 5),
+            ])),
+            estimated: Some(true),
+        };
+        let extra = Usage {
+            input: 10,
+            output: 10,
+            cache_read: Some(1),
+            cache_write: Some(42),
+            cache_write_1h: Some(10),
+            server_tools: Some(BTreeMap::from([("web_search".to_owned(), 3)])),
+            estimated: None,
+        };
+        let combined = max.add(&extra);
+        assert_eq!(combined.input, u64::MAX);
+        assert_eq!(combined.output, u64::MAX);
+        assert_eq!(combined.cache_read, Some(u64::MAX));
+        assert_eq!(combined.cache_write, Some(u64::MAX));
+        assert_eq!(combined.cache_write_1h, Some(u64::MAX));
+        assert_eq!(
+            combined.server_tools.as_ref().unwrap()["web_search"],
+            u64::MAX
+        );
+        assert_eq!(combined.server_tools.as_ref().unwrap()["web_fetch"], 5);
+        assert_eq!(combined.server_tool_uses(), u64::MAX);
+        assert_eq!(max.server_tool_uses(), u64::MAX);
+    }
 }

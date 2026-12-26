@@ -2,15 +2,16 @@
 //! Anthropic content blocks, streams one model call into neutral events, and replays reasoning
 //! and server-tool blocks unchanged so their signatures and encrypted content stay valid.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
 use futures::StreamExt;
+use reqwest::header::{CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue};
 use serde_json::{Map, json};
 
-use crate::call_ids::SentCallIds;
+use crate::call_ids::{NewCallIds, SentCallIds};
 use crate::connector::{
     BoxFuture, Connector, EventStream, ModelInfo, ModelRequest, ProviderError, StopReason,
     StreamEvent,
@@ -23,8 +24,14 @@ const PROVIDER: &str = "anthropic";
 const DEFAULT_BASE_URL: &str = "https://api.anthropic.com";
 const PROTECTED_FIELDS: [&str; 5] = ["model", "messages", "system", "tools", "stream"];
 const MAX_BLOCK_CHARS: usize = 4_194_304;
+const MAX_BLOCKS: usize = 256;
+const MAX_TOOL_CALLS: usize = 64;
 const MAX_MODELS_BYTES: usize = 4_194_304;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+const READ_TIMEOUT: Duration = Duration::from_secs(60);
+const MODELS_TIMEOUT: Duration = Duration::from_secs(30);
+const X_API_KEY: HeaderName = HeaderName::from_static("x-api-key");
+const ANTHROPIC_VERSION: HeaderName = HeaderName::from_static("anthropic-version");
 
 /// One Anthropic server tool, such as web search. `kind` is the provider's versioned tool type;
 /// `options` adds further tool fields but never replaces `type`, `name`, `max_uses` or
@@ -74,9 +81,9 @@ type BodyHook = Arc<dyn Fn(&str) -> Option<Map<String, Json>> + Send + Sync>;
 /// The Anthropic connector. Its `Debug` output never shows the key.
 #[derive(Clone)]
 pub struct AnthropicConnector {
-    api_key: String,
     version: String,
     base_url: String,
+    headers: HeaderMap,
     client: reqwest::Client,
     web_search: Option<AnthropicServerTool>,
     web_fetch: Option<AnthropicServerTool>,
@@ -89,8 +96,28 @@ impl fmt::Debug for AnthropicConnector {
         f.debug_struct("AnthropicConnector")
             .field("base_url", &self.base_url)
             .field("version", &self.version)
+            .field("api_key", &"<redacted>")
             .finish_non_exhaustive()
     }
+}
+
+fn normalize_base_url(base_url: &str) -> Result<String, ConfigError> {
+    let trimmed = base_url.trim();
+    let valid = reqwest::Url::parse(trimmed).is_ok_and(|url| {
+        matches!(url.scheme(), "http" | "https")
+            && url.username().is_empty()
+            && url.password().is_none()
+            && url.query().is_none()
+            && url.fragment().is_none()
+            && !trimmed.contains('?')
+            && !trimmed.contains('#')
+    });
+    if !valid {
+        return Err(ConfigError::new(
+            "the Anthropic connector needs an http or https base URL without credentials, query or fragment",
+        ));
+    }
+    Ok(trimmed.trim_end_matches('/').to_owned())
 }
 
 impl AnthropicConnector {
@@ -98,7 +125,8 @@ impl AnthropicConnector {
     ///
     /// # Errors
     ///
-    /// [`ConfigError`] when the key or version is empty or the HTTP client cannot be built.
+    /// [`ConfigError`] when the key or version is empty or cannot be an HTTP header value, or when
+    /// the HTTP client cannot be built.
     pub fn new(
         api_key: impl Into<String>,
         version: impl Into<String>,
@@ -113,15 +141,26 @@ impl AnthropicConnector {
                 "the Anthropic connector needs the anthropic-version value",
             ));
         }
+        let mut headers = HeaderMap::new();
+        let mut key_value = HeaderValue::try_from(&api_key)
+            .map_err(|_| ConfigError::new("the API key holds characters a header cannot carry"))?;
+        key_value.set_sensitive(true);
+        headers.insert(X_API_KEY, key_value);
+        let version_value = HeaderValue::try_from(&version).map_err(|_| {
+            ConfigError::new("the anthropic-version holds characters a header cannot carry")
+        })?;
+        headers.insert(ANTHROPIC_VERSION, version_value);
+        headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
         let client = reqwest::Client::builder()
             .connect_timeout(CONNECT_TIMEOUT)
+            .read_timeout(READ_TIMEOUT)
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|_| ConfigError::new("the HTTP client could not be built"))?;
         Ok(Self {
-            api_key,
             version,
             base_url: DEFAULT_BASE_URL.to_owned(),
+            headers,
             client,
             web_search: None,
             web_fetch: None,
@@ -131,10 +170,14 @@ impl AnthropicConnector {
     }
 
     /// Sends requests to `base_url` (a gateway or, in tests, a local fake) instead of the API.
-    #[must_use]
-    pub fn base_url(mut self, base_url: &str) -> Self {
-        self.base_url = base_url.trim().trim_end_matches('/').to_owned();
-        self
+    ///
+    /// # Errors
+    ///
+    /// [`ConfigError`] when `base_url` is not an `http` or `https` URL or carries credentials,
+    /// query parameters or a fragment.
+    pub fn base_url(mut self, base_url: &str) -> Result<Self, ConfigError> {
+        self.base_url = normalize_base_url(base_url)?;
+        Ok(self)
     }
 
     /// Offers provider-run web search and fetch after the caller's tools.
@@ -171,9 +214,7 @@ impl AnthropicConnector {
         let mut builder = self
             .client
             .request(method, format!("{}{path}", self.base_url))
-            .header("x-api-key", &self.api_key)
-            .header("anthropic-version", &self.version)
-            .header("content-type", "application/json");
+            .headers(self.headers.clone());
         let betas = self
             .betas
             .as_ref()
@@ -412,11 +453,21 @@ fn failure() -> ProviderError {
     ProviderError::new(ErrorCode::ProviderStream)
 }
 
-fn close_block(block: OpenBlock) -> Result<Option<StreamEvent>, ProviderError> {
+fn close_block(
+    block: OpenBlock,
+    ids: &mut NewCallIds,
+) -> Result<Option<StreamEvent>, ProviderError> {
     let kind = block.start.get("type").and_then(Json::as_str).unwrap_or("");
     match kind {
         "text" => Ok(None),
         "tool_use" => {
+            let name = block
+                .start
+                .get("name")
+                .and_then(Json::as_str)
+                .filter(|n| !n.is_empty())
+                .ok_or_else(failure)?
+                .to_owned();
             let mut input = block
                 .start
                 .get("input")
@@ -426,19 +477,14 @@ fn close_block(block: OpenBlock) -> Result<Option<StreamEvent>, ProviderError> {
             if !block.json.trim().is_empty() {
                 input = serde_json::from_str(&block.json).unwrap_or(Json::String(block.json));
             }
-            let text = |key: &str| {
-                block
-                    .start
-                    .get(key)
-                    .and_then(Json::as_str)
-                    .unwrap_or("")
-                    .to_owned()
-            };
-            Ok(Some(StreamEvent::ToolCall {
-                id: text("id"),
-                name: text("name"),
-                input,
-            }))
+            let own_id = block
+                .start
+                .get("id")
+                .and_then(Json::as_str)
+                .unwrap_or("")
+                .to_owned();
+            let id = ids.assign(own_id);
+            Ok(Some(StreamEvent::ToolCall { id, name, input }))
         }
         _ => {
             let thinking = kind == "thinking";
@@ -467,6 +513,7 @@ fn close_block(block: OpenBlock) -> Result<Option<StreamEvent>, ProviderError> {
 fn apply_delta(
     block: &mut OpenBlock,
     delta: &Map<String, Json>,
+    chars: &mut usize,
 ) -> Result<Option<String>, ProviderError> {
     let text = |key: &str| delta.get(key).and_then(Json::as_str).unwrap_or("");
     match delta.get("type").and_then(Json::as_str) {
@@ -474,13 +521,25 @@ fn apply_delta(
             let is_text = block.start.get("type").and_then(Json::as_str) == Some("text");
             return Ok(is_text.then(|| text("text").to_owned()));
         }
-        Some("input_json_delta") => block.json.push_str(text("partial_json")),
-        Some("thinking_delta") => block.thinking.push_str(text("thinking")),
-        Some("signature_delta") => block.signature = Some(text("signature").to_owned()),
+        Some("input_json_delta") => {
+            let part = text("partial_json");
+            block.json.push_str(part);
+            *chars = chars.saturating_add(part.len());
+        }
+        Some("thinking_delta") => {
+            let part = text("thinking");
+            block.thinking.push_str(part);
+            *chars = chars.saturating_add(part.len());
+        }
+        Some("signature_delta") => {
+            let part = text("signature");
+            block.signature.get_or_insert_default().push_str(part);
+            *chars = chars.saturating_add(part.len());
+        }
         // Other delta types (for example citations) are not kept.
         _ => {}
     }
-    if block.json.len() + block.thinking.len() > MAX_BLOCK_CHARS {
+    if *chars > MAX_BLOCK_CHARS {
         return Err(failure());
     }
     Ok(None)
@@ -489,7 +548,11 @@ fn apply_delta(
 /// The per-call SSE state machine.
 #[derive(Debug, Default)]
 struct Reader {
+    ids: NewCallIds,
     blocks: HashMap<i64, OpenBlock>,
+    total_blocks: usize,
+    tool_calls: usize,
+    chars: usize,
     usage: Map<String, Json>,
     stop: Option<StopReason>,
     category: Option<String>,
@@ -497,6 +560,13 @@ struct Reader {
 }
 
 impl Reader {
+    fn after(messages: &[Message]) -> Self {
+        Self {
+            ids: NewCallIds::after(messages),
+            ..Self::default()
+        }
+    }
+
     fn event(&mut self, sse: &SseEvent) -> Result<Vec<StreamEvent>, ProviderError> {
         let data: Json = serde_json::from_str(&sse.data).map_err(|_| failure())?;
         let Json::Object(data) = data else {
@@ -520,6 +590,29 @@ impl Reader {
                 let Some(Json::Object(start)) = data.get("content_block") else {
                     return Err(failure());
                 };
+                self.total_blocks += 1;
+                if self.total_blocks > MAX_BLOCKS {
+                    return Err(failure());
+                }
+                if start.get("type").and_then(Json::as_str) == Some("tool_use") {
+                    let has_name = start
+                        .get("name")
+                        .and_then(Json::as_str)
+                        .is_some_and(|n| !n.is_empty());
+                    self.tool_calls += 1;
+                    if !has_name || self.tool_calls > MAX_TOOL_CALLS {
+                        return Err(failure());
+                    }
+                }
+                if let Some(thinking) = start.get("thinking").and_then(Json::as_str) {
+                    self.chars = self.chars.saturating_add(thinking.len());
+                }
+                if let Some(signature) = start.get("signature").and_then(Json::as_str) {
+                    self.chars = self.chars.saturating_add(signature.len());
+                }
+                if self.chars > MAX_BLOCK_CHARS {
+                    return Err(failure());
+                }
                 if start.get("type").and_then(Json::as_str) == Some("text")
                     && let Some(text) = start
                         .get("text")
@@ -528,13 +621,17 @@ impl Reader {
                 {
                     out.push(StreamEvent::TextDelta(text.to_owned()));
                 }
+                let initial_signature = start
+                    .get("signature")
+                    .and_then(Json::as_str)
+                    .map(str::to_owned);
                 self.blocks.insert(
                     index,
                     OpenBlock {
                         start: start.clone(),
                         json: String::new(),
                         thinking: String::new(),
-                        signature: None,
+                        signature: initial_signature,
                     },
                 );
             }
@@ -544,13 +641,15 @@ impl Reader {
                 else {
                     return Err(failure());
                 };
-                if let Some(text) = apply_delta(block, delta)?.filter(|t| !t.is_empty()) {
+                if let Some(text) =
+                    apply_delta(block, delta, &mut self.chars)?.filter(|t| !t.is_empty())
+                {
                     out.push(StreamEvent::TextDelta(text));
                 }
             }
             Some("content_block_stop") => {
                 let block = self.blocks.remove(&index).ok_or_else(failure)?;
-                out.extend(close_block(block)?);
+                out.extend(close_block(block, &mut self.ids)?);
             }
             Some("message_delta") => {
                 if let Some(usage) = data.get("usage").and_then(Json::as_object) {
@@ -642,6 +741,7 @@ impl Connector for AnthropicConnector {
     }
 
     fn stream(&self, request: ModelRequest) -> EventStream {
+        let reader = Reader::after(&request.messages);
         let builder = self
             .request(reqwest::Method::POST, "/v1/messages", &request.model)
             .body(self.body(&request).to_string());
@@ -658,16 +758,15 @@ impl Connector for AnthropicConnector {
             .flatten();
         let state = (
             events.boxed(),
-            Reader::default(),
-            Vec::<StreamEvent>::new(),
+            reader,
+            VecDeque::<StreamEvent>::new(),
             false,
         );
         futures::stream::unfold(
             state,
             |(mut events, mut reader, mut ready, done)| async move {
                 loop {
-                    if !ready.is_empty() {
-                        let event = ready.remove(0);
+                    if let Some(event) = ready.pop_front() {
                         return Some((Ok(event), (events, reader, ready, done)));
                     }
                     if done || reader.finished {
@@ -675,7 +774,7 @@ impl Connector for AnthropicConnector {
                     }
                     match events.next().await {
                         Some(Ok(sse)) => match reader.event(&sse) {
-                            Ok(out) => ready = out,
+                            Ok(out) => ready.extend(out),
                             Err(error) => return Some((Err(error), (events, reader, ready, true))),
                         },
                         Some(Err(error)) => {
@@ -692,31 +791,43 @@ impl Connector for AnthropicConnector {
 
     fn list_models(&self) -> Option<BoxFuture<'_, Result<Vec<ModelInfo>, ProviderError>>> {
         Some(Box::pin(async move {
-            let response =
-                send(self.request(reqwest::Method::GET, "/v1/models?limit=1000", "")).await?;
-            let status = response.status().as_u16();
-            let rejected = ProviderError {
-                code: ErrorCode::ProviderRejected,
-                status: Some(status),
-            };
-            let mut body = Vec::new();
-            let mut chunks = response.bytes_stream();
-            while let Some(chunk) = chunks.next().await {
-                body.extend_from_slice(&chunk.map_err(|_| rejected)?);
-                if body.len() > MAX_MODELS_BYTES {
-                    return Err(rejected);
-                }
-            }
-            let body: Json = serde_json::from_slice(&body).map_err(|_| rejected)?;
-            Ok(body
-                .get("data")
-                .and_then(Json::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(model_info)
-                .collect())
+            let response = send(
+                self.request(reqwest::Method::GET, "/v1/models?limit=1000", "")
+                    .timeout(MODELS_TIMEOUT),
+            )
+            .await?;
+            read_models(response).await
         }))
     }
+}
+
+async fn read_models(response: reqwest::Response) -> Result<Vec<ModelInfo>, ProviderError> {
+    let rejected = ProviderError {
+        code: ErrorCode::ProviderRejected,
+        status: Some(response.status().as_u16()),
+    };
+    if response
+        .content_length()
+        .is_some_and(|length| length > MAX_MODELS_BYTES as u64)
+    {
+        return Err(rejected);
+    }
+    let mut body = Vec::new();
+    let mut chunks = response.bytes_stream();
+    while let Some(chunk) = chunks.next().await {
+        body.extend_from_slice(&chunk.map_err(|_| rejected)?);
+        if body.len() > MAX_MODELS_BYTES {
+            return Err(rejected);
+        }
+    }
+    let body: Json = serde_json::from_slice(&body).map_err(|_| rejected)?;
+    Ok(body
+        .get("data")
+        .and_then(Json::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(model_info)
+        .collect())
 }
 
 #[cfg(test)]
@@ -982,5 +1093,205 @@ mod tests {
         assert_eq!(body["system"][0]["cache_control"]["ttl"], "1h");
         assert_eq!(body["output_config"]["effort"], "high");
         assert!(!format!("{connector:?}").contains("\"k\""));
+    }
+
+    #[test]
+    fn concatenates_multi_chunk_signatures_and_enforces_stream_wide_bounds() {
+        // Multi-chunk signature_delta appends instead of overwriting.
+        let mut reader = Reader::default();
+        reader
+            .event(&sse(json!({
+                "type": "content_block_start",
+                "index": 0,
+                "content_block": { "type": "thinking", "thinking": "a" }
+            })))
+            .unwrap();
+        reader
+            .event(&sse(json!({
+                "type": "content_block_delta",
+                "index": 0,
+                "delta": { "type": "signature_delta", "signature": "part1-" }
+            })))
+            .unwrap();
+        reader
+            .event(&sse(json!({
+                "type": "content_block_delta",
+                "index": 0,
+                "delta": { "type": "signature_delta", "signature": "part2" }
+            })))
+            .unwrap();
+        let out = reader
+            .event(&sse(json!({ "type": "content_block_stop", "index": 0 })))
+            .unwrap();
+        assert_eq!(
+            out,
+            vec![StreamEvent::ProviderBlock(
+                json!({ "type": "thinking", "thinking": "a", "signature": "part1-part2" })
+            )]
+        );
+
+        // Stream-wide budget counts initial thinking/signature and deltas across blocks.
+        let mut reader = Reader::default();
+        let half = "x".repeat(MAX_BLOCK_CHARS / 2 + 1);
+        reader
+            .event(&sse(json!({
+                "type": "content_block_start",
+                "index": 0,
+                "content_block": { "type": "thinking", "thinking": half }
+            })))
+            .unwrap();
+        reader
+            .event(&sse(json!({ "type": "content_block_stop", "index": 0 })))
+            .unwrap();
+        assert_eq!(
+            reader.event(&sse(json!({
+                "type": "content_block_start",
+                "index": 1,
+                "content_block": { "type": "thinking", "thinking": "", "signature": half }
+            }))),
+            Err(failure())
+        );
+
+        // Exceeding MAX_BLOCKS fails closed.
+        let mut reader = Reader::default();
+        for i in 0..MAX_BLOCKS {
+            reader
+                .event(&sse(json!({
+                    "type": "content_block_start",
+                    "index": i,
+                    "content_block": { "type": "text", "text": "" }
+                })))
+                .unwrap();
+            reader
+                .event(&sse(json!({ "type": "content_block_stop", "index": i })))
+                .unwrap();
+        }
+        assert_eq!(
+            reader.event(&sse(json!({
+                "type": "content_block_start",
+                "index": MAX_BLOCKS,
+                "content_block": { "type": "text", "text": "" }
+            }))),
+            Err(failure())
+        );
+
+        // Exceeding MAX_TOOL_CALLS fails closed.
+        let mut reader = Reader::default();
+        for i in 0..MAX_TOOL_CALLS {
+            reader
+                .event(&sse(json!({
+                    "type": "content_block_start",
+                    "index": i,
+                    "content_block": { "type": "tool_use", "id": format!("t{i}"), "name": "f", "input": {} }
+                })))
+                .unwrap();
+        }
+        assert_eq!(
+            reader.event(&sse(json!({
+                "type": "content_block_start",
+                "index": MAX_TOOL_CALLS,
+                "content_block": { "type": "tool_use", "id": "extra", "name": "f", "input": {} }
+            }))),
+            Err(failure())
+        );
+    }
+
+    #[test]
+    fn deduplicates_call_ids_and_rejects_empty_tool_names() {
+        let earlier = vec![Message {
+            role: Role::Assistant,
+            parts: vec![Part::ToolCall {
+                id: "dup".into(),
+                name: "f".into(),
+                input: json!({}),
+            }],
+        }];
+        let mut reader = Reader::after(&earlier);
+        // Empty tool name fails immediately at start.
+        assert_eq!(
+            reader.event(&sse(json!({
+                "type": "content_block_start",
+                "index": 0,
+                "content_block": { "type": "tool_use", "id": "ok", "name": "", "input": {} }
+            }))),
+            Err(failure())
+        );
+        // Missing and colliding call ids are replaced via NewCallIds.
+        let mut reader = Reader::after(&earlier);
+        for (idx, id) in [(0, "dup"), (1, "")] {
+            reader
+                .event(&sse(json!({
+                    "type": "content_block_start",
+                    "index": idx,
+                    "content_block": { "type": "tool_use", "id": id, "name": "f", "input": {} }
+                })))
+                .unwrap();
+        }
+        let first = reader
+            .event(&sse(json!({ "type": "content_block_stop", "index": 0 })))
+            .unwrap();
+        let second = reader
+            .event(&sse(json!({ "type": "content_block_stop", "index": 1 })))
+            .unwrap();
+        let id_of = |ev: &[StreamEvent]| match &ev[0] {
+            StreamEvent::ToolCall { id, .. } => id.clone(),
+            other => panic!("expected tool call, got {other:?}"),
+        };
+        let id1 = id_of(&first);
+        let id2 = id_of(&second);
+        assert!(!id1.is_empty() && id1 != "dup");
+        assert!(!id2.is_empty() && id2 != id1);
+    }
+
+    #[tokio::test]
+    async fn validates_headers_base_url_and_models_content_length() {
+        let connector = AnthropicConnector::new("sk-ant-fixture", "2023-06-01")
+            .unwrap()
+            .base_url(" https://gateway.example/anthropic/// ")
+            .unwrap();
+        assert_eq!(connector.base_url, "https://gateway.example/anthropic");
+        assert!(connector.headers[&X_API_KEY].is_sensitive());
+        let debug = format!("{connector:?}");
+        assert!(!debug.contains("sk-ant-fixture") && debug.contains("<redacted>"));
+
+        // Invalid header chars in key or version fail at construction without echoing the secret.
+        let bad_key = AnthropicConnector::new("sk-ant-bad\r\n", "2023-06-01")
+            .expect_err("newline in key must fail");
+        assert!(!format!("{bad_key} {bad_key:?}").contains("sk-ant-bad"));
+        assert!(AnthropicConnector::new("sk-ant-ok", "2023-06-01\n").is_err());
+
+        // Invalid base URLs (non-http(s), query, fragment, credentials) fail cleanly.
+        let cred_url = format!("https://{}@api.anthropic.com", ["alice", "token"].join(":"));
+        for bad_url in [
+            "",
+            "ftp://api.anthropic.com",
+            "not a url",
+            "https://api.anthropic.com?x=1",
+            "https://api.anthropic.com#frag",
+            cred_url.as_str(),
+        ] {
+            assert!(
+                AnthropicConnector::new("sk-ant-ok", "2023-06-01")
+                    .unwrap()
+                    .base_url(bad_url)
+                    .is_err(),
+                "{bad_url}"
+            );
+        }
+
+        // list_models rejects declared content-length over MAX_MODELS_BYTES immediately.
+        let mut resp = axum::http::Response::new(reqwest::Body::from(""));
+        *resp.status_mut() = axum::http::StatusCode::OK;
+        resp.headers_mut().insert(
+            reqwest::header::CONTENT_LENGTH,
+            HeaderValue::from_str(&(MAX_MODELS_BYTES + 1).to_string()).unwrap(),
+        );
+        assert_eq!(
+            read_models(reqwest::Response::from(resp)).await,
+            Err(ProviderError {
+                code: ErrorCode::ProviderRejected,
+                status: Some(200)
+            })
+        );
     }
 }

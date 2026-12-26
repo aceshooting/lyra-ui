@@ -26,6 +26,9 @@ const LIST_TIMEOUT: Duration = Duration::from_secs(10);
 const RESERVED_TOOLS: [&str; 2] = ["render_dashboard", "read_element_docs"];
 const MAX_TAGS: usize = 8;
 const MAX_MESSAGES: usize = 1200;
+pub(crate) const MAX_PROVIDERS: usize = 32;
+pub(crate) const MAX_CONFIG_MODELS: usize = 200;
+pub(crate) const MAX_LABEL_LEN: usize = 200;
 
 /// The default system prompt: lyra-gen's dashboard agent prompt over its live dashboard catalog.
 pub const DEFAULT_SYSTEM_PROMPT: &str = include_str!("../assets/system-prompt.txt");
@@ -305,7 +308,8 @@ impl Provider {
     async fn list_models(&self) -> Option<Vec<ModelInfo>> {
         let listing = self.config.connector.list_models()?;
         let models = tokio::time::timeout(LIST_TIMEOUT, listing).await.ok()?;
-        let valid = |m: &ModelInfo| !m.id.is_empty() && m.id.len() <= 200;
+        let valid =
+            |m: &ModelInfo| !m.id.is_empty() && m.id.encode_utf16().count() <= MAX_LABEL_LEN;
         Some(models.ok()?.into_iter().filter(valid).collect())
     }
 
@@ -512,6 +516,11 @@ impl<H: Host> LiveServerBuilder<H> {
                 "the server needs at least one provider or tool",
             ));
         }
+        if self.providers.len() > MAX_PROVIDERS {
+            return Err(ConfigError::new(format!(
+                "at most {MAX_PROVIDERS} providers may be configured"
+            )));
+        }
         let mut ids = BTreeSet::new();
         for provider in &self.providers {
             check_provider(provider)?;
@@ -576,7 +585,7 @@ impl<H: Host> LiveServerBuilder<H> {
 
 fn check_provider(provider: &ProviderConfig) -> Result<(), ConfigError> {
     let id = &provider.id;
-    if id.is_empty() || id.len() > 200 {
+    if id.is_empty() || id.encode_utf16().count() > MAX_LABEL_LEN {
         return Err(ConfigError::new(
             "a provider id must have 1 to 200 characters",
         ));
@@ -588,6 +597,14 @@ fn check_provider(provider: &ProviderConfig) -> Result<(), ConfigError> {
             )));
         }
         Models::Static(models) => {
+            if models
+                .iter()
+                .any(|m| m.id.is_empty() || m.id.encode_utf16().count() > MAX_LABEL_LEN)
+            {
+                return Err(ConfigError::new(format!(
+                    "provider {id} has a model id outside 1 to {MAX_LABEL_LEN} characters"
+                )));
+            }
             if let Some(model) = &provider.default_model
                 && !models.iter().any(|m| &m.id == model)
             {

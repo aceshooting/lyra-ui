@@ -9,10 +9,11 @@ use std::time::{Duration, Instant};
 use futures::StreamExt;
 use tokio_util::sync::CancellationToken;
 
+use crate::chat::WireEmitter;
 use crate::connector::{Connector, ModelRequest, ProviderError, StopReason, StreamEvent};
 use crate::locale;
 use crate::settings::Limits;
-use crate::tool::{Tool, ToolContext, ToolResult, run_tool, truncate};
+use crate::tool::{Tool, ToolContext, ToolResult, fit_output, run_tool, truncate};
 use crate::types::{Effort, ErrorCode, Json, Message, Part, Role, ToolState, Usage, WireEvent};
 
 const MAX_CONTEXT_BYTES: usize = 2048;
@@ -35,7 +36,7 @@ pub(crate) struct TurnInput<'a> {
     pub server_tools: bool,
     pub owner: Option<&'a str>,
     pub cancel: &'a CancellationToken,
-    pub emit: &'a (dyn Fn(WireEvent) + Sync),
+    pub emit: &'a WireEmitter,
     /// Receives a failed tool's name and the text of its [`crate::ToolError::Failed`].
     pub on_tool_error: &'a (dyn Fn(&str, &str) + Sync),
 }
@@ -180,7 +181,7 @@ async fn stream_round(
                         Some(Part::Text { text: last }) => last.push_str(&text),
                         _ => round.parts.push(Part::Text { text: text.clone() }),
                     }
-                    (input.emit)(WireEvent::Text { text });
+                    (input.emit)(WireEvent::Text { text }).await;
                 }
                 StreamEvent::ToolCall {
                     id,
@@ -235,17 +236,6 @@ fn rejected(output: &str) -> ToolResult {
     }
 }
 
-/// The result, or an error result when its serialized output is over `max` bytes: the whole
-/// conversation carries it from here on.
-fn fitted(result: ToolResult, max: usize) -> ToolResult {
-    if result.output.to_string().len() <= max {
-        return result;
-    }
-    rejected(&format!(
-        "tool output is over {max} bytes; ask for less data"
-    ))
-}
-
 /// Runs one round's tool calls in parallel, emitting `status` and `tool` events around each.
 async fn run_calls(
     input: &TurnInput<'_>,
@@ -263,7 +253,8 @@ async fn run_calls(
                 input: Some(call.clone()),
                 summary: None,
                 ms: None,
-            });
+            })
+            .await;
             let tool = input.tools.iter().find(|tool| tool.name() == name);
             let result = if index >= input.limits.max_tool_calls_per_round {
                 rejected("too many tool calls")
@@ -272,7 +263,7 @@ async fn run_calls(
                 if call.is_string() {
                     rejected("tool input is not valid JSON; send a JSON object")
                 } else {
-                    (input.emit)(WireEvent::Status { tool: name.clone() });
+                    (input.emit)(WireEvent::Status { tool: name.clone() }).await;
                     let ctx = ToolContext {
                         call_id: id.clone(),
                         cancel: input.cancel.clone(),
@@ -283,7 +274,7 @@ async fn run_calls(
                     let timeout = input.limits.tool_timeout;
                     let result =
                         run_tool(tool.as_ref(), call.clone(), ctx, timeout, &on_failed).await;
-                    fitted(result, input.limits.max_tool_output_bytes)
+                    fit_output(result, input.limits.max_tool_output_bytes)
                 }
             } else {
                 rejected(&format!("unknown tool: {}", truncate(name, MAX_NAME_ECHO)))
@@ -303,7 +294,8 @@ async fn run_calls(
                 input: Some(call.clone()),
                 summary,
                 ms: Some(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)),
-            });
+            })
+            .await;
             Part::ToolResult {
                 id: id.clone(),
                 name: name.clone(),

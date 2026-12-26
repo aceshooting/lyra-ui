@@ -17,6 +17,7 @@ use crate::connector::BoxFuture;
 use crate::types::Json;
 
 const RETRY_DELAY: Duration = Duration::from_millis(400);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// A failure the tools may show the model: fixed wording, never a response body or raw error.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -155,6 +156,7 @@ fn default_http() -> Option<Arc<dyn HttpGet>> {
     CLIENT
         .get_or_init(|| {
             reqwest::Client::builder()
+                .connect_timeout(CONNECT_TIMEOUT)
                 .redirect(reqwest::redirect::Policy::none())
                 // The user agent Node's fetch sends, so upstreams see the same client either way.
                 .user_agent("node")
@@ -238,11 +240,12 @@ async fn read_bounded(
         return Err(OpenDataError::new(format!("{host} sent no body.")));
     }
     let late = || OpenDataError::new(format!("{host} did not respond in time."));
+    let cancelled = || OpenDataError::new(format!("{host} request was cancelled."));
     let mut bytes: Vec<u8> = Vec::new();
     loop {
         let chunk = tokio::select! {
             chunk = tokio::time::timeout_at(deadline, response.body.next()) => chunk.map_err(|_| late())?,
-            () = cancel.cancelled() => return Err(late()),
+            () = cancel.cancelled() => return Err(cancelled()),
         };
         let Some(chunk) = chunk else { break };
         let chunk = chunk.map_err(|_| late())?;
@@ -300,10 +303,12 @@ pub async fn safe_text_fetch(
             Ok(response) => {
                 let status = response.status;
                 let retryable = status == 429 || status >= 500;
-                outcome = Some((response, deadline));
                 if (200..300).contains(&status) || !retryable || retry {
+                    outcome = Some((response, deadline));
                     break;
                 }
+                // Release the failed upstream body/socket before sleeping for the retry.
+                drop(response);
             }
         }
     }
@@ -589,6 +594,90 @@ mod tests {
         assert_eq!(
             safe_json_fetch(URL, &options(http)).await,
             Ok(serde_json::json!([1]))
+        );
+    }
+
+    #[tokio::test]
+    async fn drops_retryable_response_before_retrying_and_reports_body_cancellation() {
+        use std::sync::atomic::AtomicBool;
+        use std::task::{Context, Poll};
+
+        struct TrackDrop {
+            dropped: Arc<AtomicBool>,
+        }
+        impl Drop for TrackDrop {
+            fn drop(&mut self) {
+                self.dropped.store(true, Ordering::SeqCst);
+            }
+        }
+        impl Stream for TrackDrop {
+            type Item = Result<Bytes, TransportError>;
+            fn poll_next(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+                Poll::Ready(None)
+            }
+        }
+
+        let dropped = Arc::new(AtomicBool::new(false));
+        let seen_dropped_before_retry = Arc::new(AtomicBool::new(false));
+        let attempts = Arc::new(AtomicUsize::new(0));
+        let d1 = Arc::clone(&dropped);
+        let d2 = Arc::clone(&seen_dropped_before_retry);
+        let c = Arc::clone(&attempts);
+        let http = FakeHttp::new(move |_| {
+            if c.fetch_add(1, Ordering::SeqCst) == 0 {
+                Ok(HttpResponse {
+                    status: 503,
+                    content_length: None,
+                    body: Box::pin(TrackDrop {
+                        dropped: Arc::clone(&d1),
+                    }),
+                })
+            } else {
+                d2.store(d1.load(Ordering::SeqCst), Ordering::SeqCst);
+                Ok(HttpResponse::new(200, r#"{"ok":true}"#))
+            }
+        });
+        assert_eq!(
+            safe_json_fetch(URL, &options(http)).await,
+            Ok(serde_json::json!({ "ok": true }))
+        );
+        assert!(
+            seen_dropped_before_retry.load(Ordering::SeqCst),
+            "attempt 0's failed 503 body must be dropped before retry sleep"
+        );
+
+        // Cancelling while streaming the body reports cancellation, not timeout.
+        let cancel = CancellationToken::new();
+        let stopper = cancel.clone();
+        let streaming = FakeHttp::new(move |_| {
+            let stopper = stopper.clone();
+            let body = stream::unfold(0u8, move |step| {
+                let stopper = stopper.clone();
+                async move {
+                    if step == 0 {
+                        stopper.cancel();
+                        Some((Ok(Bytes::from_static(b"{")), 1))
+                    } else {
+                        std::future::pending::<()>().await;
+                        None
+                    }
+                }
+            });
+            Ok(HttpResponse {
+                status: 200,
+                content_length: None,
+                body: Box::pin(body),
+            })
+        });
+        let opts = FetchOptions {
+            cancel,
+            ..options(streaming)
+        };
+        assert_eq!(
+            safe_json_fetch(URL, &opts).await,
+            Err(OpenDataError::new(
+                "api.worldbank.org request was cancelled."
+            ))
         );
     }
 }

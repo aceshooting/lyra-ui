@@ -61,7 +61,7 @@ fn providers() -> Result<Vec<ProviderConfig>, ConfigError> {
             env("LYRA_LIVE_ANTHROPIC_VERSION").unwrap_or_else(|| "2023-06-01".to_owned()),
         )?;
         if let Some(url) = env("LYRA_LIVE_ANTHROPIC_BASE_URL") {
-            connector = connector.base_url(&url);
+            connector = connector.base_url(&url)?;
         }
         if env("LYRA_LIVE_WEB_SEARCH").as_deref() == Some("1") {
             connector = connector.server_tools(
@@ -206,8 +206,30 @@ impl Host for EnvHost {
     }
 }
 
+fn normalize_base_path(raw: Option<String>) -> String {
+    let Some(raw) = raw else {
+        return String::new();
+    };
+    let trimmed = raw.trim().trim_end_matches('/');
+    if trimmed.is_empty() {
+        String::new()
+    } else if trimmed.starts_with('/') {
+        trimmed.to_owned()
+    } else {
+        format!("/{trimmed}")
+    }
+}
+
+fn resolve_history_append(has_sessions: bool, public_opt_in: Option<&str>) -> Access {
+    if !has_sessions || public_opt_in == Some("1") {
+        Access::Public
+    } else {
+        Access::Authorized
+    }
+}
+
 async fn run() -> Result<(), Box<dyn std::error::Error>> {
-    let base_path = env("LYRA_LIVE_BASE_PATH").unwrap_or_default();
+    let base_path = normalize_base_path(env("LYRA_LIVE_BASE_PATH"));
     let address = if env("LYRA_LIVE_TRUST_PROXY").as_deref() == Some("1") {
         AddressSource::RealIpHeader
     } else {
@@ -255,21 +277,27 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         appends: SlidingWindowLimiter::new(env_number("LYRA_LIVE_APPENDS_PER_HOUR", 60)?, HOUR),
         busy: Arc::default(),
     };
-    // Rate-limited by the host above, so browser-mode pages may append without signing in.
+    // Behind a password, POST /history requires a signed-in session unless the operator explicitly
+    // opts in with LYRA_LIVE_PUBLIC_HISTORY_APPEND=1.
+    let history_append = resolve_history_append(
+        sessions.is_some(),
+        env("LYRA_LIVE_PUBLIC_HISTORY_APPEND").as_deref(),
+    );
     let mut builder = LiveServer::builder(host)
         .base_path(&base_path)
-        .history_append(Access::Public);
+        .history_append(history_append);
     for provider in providers()? {
         builder = builder.provider(provider);
     }
-    if let Some(origins) = env("LYRA_LIVE_ALLOWED_ORIGINS") {
-        builder = builder.allowed_origins(
-            origins
-                .split(',')
-                .map(|o| o.trim().to_owned())
-                .filter(|o| !o.is_empty())
-                .collect(),
-        );
+    let allowed_origins = env("LYRA_LIVE_ALLOWED_ORIGINS").map(|origins| {
+        origins
+            .split(',')
+            .map(|o| o.trim().to_owned())
+            .filter(|o| !o.is_empty())
+            .collect::<Vec<_>>()
+    });
+    if let Some(origins) = &allowed_origins {
+        builder = builder.allowed_origins(origins.clone());
     }
     #[cfg(feature = "open-data")]
     if env("LYRA_LIVE_OPEN_DATA").as_deref() == Some("1") {
@@ -277,22 +305,28 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             builder = builder.tool(tool);
         }
     }
-    let memory = Arc::new(MemoryStore::new(env_number(
-        "LYRA_LIVE_MAX_CONVERSATIONS",
-        1000,
-    )?));
+    let max_conversations = env_number("LYRA_LIVE_MAX_CONVERSATIONS", 1000)?;
+    let stateful = env("LYRA_LIVE_STATEFUL").as_deref() == Some("1");
     match env("LYRA_LIVE_HISTORY").as_deref() {
-        None => {}
-        Some("memory") => builder = builder.store(memory.clone()),
-        Some(dir) => {
-            builder = builder.store(Arc::new(FileStore::open(
-                dir,
-                env_number("LYRA_LIVE_MAX_CONVERSATIONS", 1000)?,
-            )?))
+        None => {
+            if stateful {
+                builder = builder.transcripts(Arc::new(MemoryStore::new(max_conversations)));
+            }
         }
-    }
-    if env("LYRA_LIVE_STATEFUL").as_deref() == Some("1") {
-        builder = builder.transcripts(memory);
+        Some("memory") => {
+            let memory = Arc::new(MemoryStore::new(max_conversations));
+            builder = builder.store(memory.clone());
+            if stateful {
+                builder = builder.transcripts(memory);
+            }
+        }
+        Some(dir) => {
+            let files = Arc::new(FileStore::open(dir, max_conversations)?);
+            builder = builder.store(files.clone());
+            if stateful {
+                builder = builder.transcripts(files);
+            }
+        }
     }
     let server = builder.build()?;
     let router = match sessions {
@@ -304,7 +338,9 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                         eprintln!("{}", serde_json::json!({ "event": "login_failed" }));
                     }
                 });
-            if let Some(origin) = env("LYRA_LIVE_LOGIN_ORIGIN") {
+            if let Some(origins) = allowed_origins {
+                login = login.allowed_origins(origins);
+            } else if let Some(origin) = env("LYRA_LIVE_LOGIN_ORIGIN") {
                 login = login.origin(origin);
             }
             login.router(server)
@@ -374,5 +410,24 @@ mod tests {
         let again = signed_in(&sessions, "192.0.2.1:2");
         assert_eq!([(); 2].map(|()| left(&again)), [Some(0), None]);
         assert_eq!(left(&signed_in(&sessions, "192.0.2.2:1")), Some(1));
+    }
+
+    #[test]
+    fn normalizes_base_path_and_history_append_defaults() {
+        assert_eq!(normalize_base_path(None), "");
+        assert_eq!(normalize_base_path(Some("/".to_owned())), "");
+        assert_eq!(
+            normalize_base_path(Some("api/live/".to_owned())),
+            "/api/live"
+        );
+        assert_eq!(
+            normalize_base_path(Some(" /api/live/// ".to_owned())),
+            "/api/live"
+        );
+
+        assert_eq!(resolve_history_append(true, None), Access::Authorized);
+        assert_eq!(resolve_history_append(true, Some("0")), Access::Authorized);
+        assert_eq!(resolve_history_append(true, Some("1")), Access::Public);
+        assert_eq!(resolve_history_append(false, None), Access::Public);
     }
 }

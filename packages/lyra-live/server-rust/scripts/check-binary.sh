@@ -48,6 +48,13 @@ if [[ "$status" != 401 ]]; then
   echo "anonymous /config answered $status, expected 401" >&2
   exit 1
 fi
+append_status=$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: application/json' \
+  -d '{"id":"rec-0001-check","conversationId":"conv-0001-check","createdAt":"2026-12-18T10:00:00.000Z","mode":"byok","provider":"fake","model":"fake-model","prompt":"hi","reply":"ok","dashboards":[],"toolCalls":[],"usage":{"input":1,"output":1},"usageSource":"browser","outcome":"ok"}' \
+  "$base/history")
+if [[ "$append_status" != 401 ]]; then
+  echo "anonymous POST /history answered $append_status, expected 401" >&2
+  exit 1
+fi
 if node "$cli" check-server "$base" >/dev/null; then
   echo "an anonymous check-server passed behind a password" >&2
   exit 1

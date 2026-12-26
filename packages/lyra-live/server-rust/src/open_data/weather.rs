@@ -9,9 +9,9 @@ use serde_json::{Map, json};
 use super::Net;
 use super::fetch::OpenDataError;
 use super::shape::{
-    child, date_arg, elements, encode_uri_component, finite, int, is_iso_date, is_place, iso_day,
-    js_number, js_number_text, js_trim, label, one_of, opt_num, parse_day, pick, record, round,
-    round_to, sample_indices, string_list,
+    child, date_arg, elements, encode_uri_component, finite, int, is_place, is_valid_calendar_date,
+    iso_day, js_number, js_number_text, js_trim, label, one_of, opt_num, parse_day, pick, record,
+    round, round_to, sample_indices, string_list,
 };
 use crate::types::Json;
 
@@ -133,19 +133,17 @@ pub(crate) fn daily_series(daily: &Map<String, Json>, max_points: usize) -> Json
     })
 }
 
-/// Aggregates daily rows into Monday-start weeks or calendar months. As in the Node tool, a row's
-/// index counts only the well-formed dates.
+/// Aggregates daily rows into Monday-start weeks or calendar months, skipping invalid dates
+/// while preserving each valid row's original column index (matching Node's `aggregateDaily`).
 pub(crate) fn aggregate_daily(
     daily: &Map<String, Json>,
     by_week: bool,
 ) -> Result<Json, OpenDataError> {
-    let time: Vec<&str> = elements(daily.get("time"))
-        .iter()
-        .filter_map(Json::as_str)
-        .filter(|day| is_iso_date(day))
-        .collect();
     let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
-    for (index, day) in time.iter().enumerate() {
+    for (index, entry) in elements(daily.get("time")).iter().enumerate() {
+        let Some(day) = entry.as_str().filter(|d| is_valid_calendar_date(d)) else {
+            continue;
+        };
         let key = if by_week {
             let days =
                 parse_day(day).ok_or_else(|| OpenDataError::new("The data source failed."))?;
@@ -350,13 +348,26 @@ mod tests {
     }
 
     #[test]
-    fn an_impossible_month_fails_like_an_invalid_date() {
-        let daily = json!({ "time": ["2026-13-01"] });
-        assert_eq!(
-            aggregate_daily(child(Some(&daily)), true),
-            Err(OpenDataError::new("The data source failed."))
-        );
-        assert!(aggregate_daily(child(Some(&daily)), false).is_ok());
+    fn skips_invalid_and_rollover_dates_without_shifting_columns() {
+        let daily = json!({
+            "time": [null, "2026-02-30", "2026-13-01", "2026-03-02"],
+            "temperature_2m_max": [99.0, 88.0, 77.0, 12.5],
+            "temperature_2m_min": [90.0, 80.0, 70.0, 4.0],
+            "precipitation_sum": [50.0, 40.0, 30.0, 1.5],
+            "wind_speed_10m_max": [100.0, 90.0, 80.0, 20.0],
+        });
+        let month = aggregate_daily(child(Some(&daily)), false).expect("months");
+        assert_eq!(month["month"], json!(["2026-03"]));
+        assert_eq!(month["tmaxMean"], json!([12.5]));
+        assert_eq!(month["tminMean"], json!([4]));
+        assert_eq!(month["precipTotal"], json!([1.5]));
+        assert_eq!(month["windMax"], json!([20]));
+        assert_eq!(month["days"], json!([1]));
+
+        let week = aggregate_daily(child(Some(&daily)), true).expect("weeks");
+        assert_eq!(week["week"], json!(["2026-03-02"]));
+        assert_eq!(week["tmaxMean"], json!([12.5]));
+        assert_eq!(week["days"], json!([1]));
     }
 
     #[test]

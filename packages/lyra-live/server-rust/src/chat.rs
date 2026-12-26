@@ -17,13 +17,14 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::agent::{self, TurnInput};
+use crate::connector::BoxFuture;
 use crate::dashboard::{CandidateTool, TurnDashboards};
 use crate::docs::DocsTool;
 use crate::history::{HistoryRecord, RecordToolCall, Transcript, is_id, validate_record};
 use crate::host::{ChatBody, Outcome, RateGrant, TurnReport};
 use crate::http::{self, Refusal, refuse};
 use crate::locale;
-use crate::server::Inner;
+use crate::server::{Inner, run_blocking_store};
 use crate::settings::{Limits, Provider};
 use crate::tool::{Tool, truncate_utf16};
 use crate::types::{Effort, ErrorCode, Json, Message, Part, Role, ToolState, WireEvent};
@@ -33,6 +34,11 @@ const MAX_LABEL: usize = 200;
 const MAX_HOST_CONTEXT_BYTES: usize = 2048;
 /// The longest line clients accept, its newline not counted.
 const MAX_LINE_BYTES: usize = 524_288;
+/// Bounded per-turn stream queue so slow readers apply backpressure to upstream LLM reads.
+const STREAM_CHANNEL_CAPACITY: usize = 64;
+/// How long a terminal `done` or `error` frame waits for a stalled consumer before releasing the
+/// turn's resources.
+const TERMINAL_SEND_TIMEOUT: Duration = Duration::from_secs(5);
 /// Silence after which an empty line keeps the connection open; proxies commonly close one after 30
 /// to 60 seconds.
 const IDLE: Duration = Duration::from_secs(15);
@@ -40,6 +46,9 @@ const MAX_RECORD_PROMPT: usize = 4000;
 const MAX_RECORD_REPLY: usize = 65_536;
 const MAX_RECORD_DASHBOARDS: usize = 8;
 const MAX_RECORD_TOOL_CALLS: usize = 32;
+
+/// Async event emitter shared across the turn task and dashboard tool.
+pub(crate) type WireEmitter = Arc<dyn Fn(WireEvent) -> BoxFuture<'static, ()> + Send + Sync>;
 
 /// A chat request that passed every check.
 pub(crate) struct ChatRequest {
@@ -169,11 +178,16 @@ pub(crate) async fn parse(
         Some(_) => return Err(bad()),
     };
     let stored = match (&settings.transcripts, body.contains_key("conversationId")) {
-        (Some(store), true) => match store.load(&conversation_id, owner) {
-            Ok(Some(transcript)) => Some(transcript),
-            Ok(None) => return Err(refuse(StatusCode::NOT_FOUND, ErrorCode::Request)),
-            Err(_) => return Err(refuse(StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Failed)),
-        },
+        (Some(store), true) => {
+            let store = Arc::clone(store);
+            let id = conversation_id.clone();
+            let owned = owner.map(str::to_owned);
+            match run_blocking_store(move || store.load(&id, owned.as_deref())).await {
+                Ok(Some(transcript)) => Some(transcript),
+                Ok(None) => return Err(refuse(StatusCode::NOT_FOUND, ErrorCode::Request)),
+                Err(_) => return Err(refuse(StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Failed)),
+            }
+        }
         _ => None,
     };
     // A stateful server owns the conversation, so a client-sent history is ignored there.
@@ -273,47 +287,63 @@ pub(crate) fn fits_line(event: &WireEvent) -> bool {
     line(event).is_some()
 }
 
-/// Splits `text` into valid UTF-8 pieces whose `WireEvent::Text` line fits in `MAX_LINE_BYTES`.
-fn send_chunked_text(sender: &mpsc::UnboundedSender<Bytes>, mut rest: &str) {
-    // Even if every byte were escaped as `\u00xx` (6x), 65_536 UTF-8 bytes fits well under 512 KiB.
-    const SAFE_CHUNK: usize = 65_536;
-    while !rest.is_empty() {
-        let mut end = rest.len().min(SAFE_CHUNK);
-        while !rest.is_char_boundary(end) {
-            end -= 1;
-        }
-        if end == 0 {
-            end = rest.chars().next().map_or(0, char::len_utf8);
-        }
-        let chunk = &rest[..end];
-        if let Some(bytes) = line(&WireEvent::Text {
-            text: chunk.to_owned(),
-        }) {
-            let _ = sender.send(bytes);
-        }
-        rest = &rest[end..];
-    }
-}
-
 /// The sending half of one turn's stream.
 struct Output {
-    sender: mpsc::UnboundedSender<Bytes>,
+    sender: mpsc::Sender<Bytes>,
+    cancel: CancellationToken,
     /// Whether `done` or `error`, the last event of a stream, was sent.
     ended: AtomicBool,
 }
 
 impl Output {
-    fn send(&self, event: &WireEvent) {
-        if matches!(event, WireEvent::Done { .. } | WireEvent::Error { .. }) {
+    async fn send_bytes(&self, bytes: Bytes, terminal: bool) {
+        if terminal {
+            let _ = tokio::time::timeout(TERMINAL_SEND_TIMEOUT, self.sender.send(bytes)).await;
+            return;
+        }
+        tokio::select! {
+            biased;
+            () = self.cancel.cancelled() => {}
+            res = self.sender.send(bytes) => {
+                if res.is_err() {
+                    self.cancel.cancel();
+                }
+            }
+        }
+    }
+
+    async fn send_chunked_text(&self, mut rest: &str) {
+        // Even if every byte were escaped as `\u00xx` (6x), 65_536 UTF-8 bytes fits well under 512 KiB.
+        const SAFE_CHUNK: usize = 65_536;
+        while !rest.is_empty() && !self.cancel.is_cancelled() {
+            let mut end = rest.len().min(SAFE_CHUNK);
+            while !rest.is_char_boundary(end) {
+                end -= 1;
+            }
+            if end == 0 {
+                end = rest.chars().next().map_or(0, char::len_utf8);
+            }
+            let chunk = &rest[..end];
+            if let Some(bytes) = line(&WireEvent::Text {
+                text: chunk.to_owned(),
+            }) {
+                self.send_bytes(bytes, false).await;
+            }
+            rest = &rest[end..];
+        }
+    }
+
+    async fn send(&self, event: &WireEvent) {
+        let terminal = matches!(event, WireEvent::Done { .. } | WireEvent::Error { .. });
+        if terminal {
             self.ended.store(true, Ordering::Relaxed);
         }
         if let Some(bytes) = line(event) {
-            // A closed stream means the client left; the cancellation watcher ends the turn.
-            let _ = self.sender.send(bytes);
+            self.send_bytes(bytes, terminal).await;
             return;
         }
         match event {
-            WireEvent::Text { text } => send_chunked_text(&self.sender, text),
+            WireEvent::Text { text } => self.send_chunked_text(text).await,
             WireEvent::Tool {
                 id,
                 name,
@@ -332,8 +362,47 @@ impl Output {
                     ms: *ms,
                 };
                 if let Some(bytes) = line(&compact) {
-                    let _ = self.sender.send(bytes);
+                    self.send_bytes(bytes, false).await;
                 }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Bounded accumulator for the fields persisted into a `HistoryRecord` when a store is configured.
+#[derive(Default)]
+struct RecordTrace {
+    reply: String,
+    reply_utf16: usize,
+    calls: Vec<RecordToolCall>,
+}
+
+impl RecordTrace {
+    fn record(&mut self, event: &WireEvent) {
+        match event {
+            WireEvent::Text { text } if self.reply_utf16 < MAX_RECORD_REPLY => {
+                for ch in text.chars() {
+                    let units = ch.len_utf16();
+                    if self.reply_utf16 + units > MAX_RECORD_REPLY {
+                        self.reply_utf16 = MAX_RECORD_REPLY;
+                        break;
+                    }
+                    self.reply.push(ch);
+                    self.reply_utf16 += units;
+                }
+            }
+            WireEvent::Tool {
+                name,
+                state: state @ (ToolState::Done | ToolState::Error),
+                input,
+                ..
+            } if self.calls.len() < MAX_RECORD_TOOL_CALLS => {
+                self.calls.push(RecordToolCall {
+                    name: name.clone(),
+                    input: input.clone().unwrap_or(Json::Null),
+                    is_error: *state == ToolState::Error,
+                });
             }
             _ => {}
         }
@@ -379,7 +448,7 @@ fn fit_record(record: HistoryRecord) -> Option<HistoryRecord> {
 /// Starts the turn's task and returns the streamed response, which holds an empty line after every
 /// [`IDLE`] without an event; clients skip it.
 pub(crate) fn stream(inner: Arc<Inner>, chat: ChatRequest, extras: TurnExtras) -> Response {
-    let (sender, receiver) = mpsc::unbounded_channel::<Bytes>();
+    let (sender, receiver) = mpsc::channel::<Bytes>(STREAM_CHANNEL_CAPACITY);
     let cancel = CancellationToken::new();
     let watcher = {
         let (sender, cancel) = (sender.clone(), cancel.clone());
@@ -391,14 +460,17 @@ pub(crate) fn stream(inner: Arc<Inner>, chat: ChatRequest, extras: TurnExtras) -
     tokio::spawn(async move {
         let output = Arc::new(Output {
             sender,
+            cancel: cancel.clone(),
             ended: AtomicBool::new(false),
         });
         let turn = run(&inner, chat, extras, &output, cancel);
         let finished = AssertUnwindSafe(turn).catch_unwind().await;
         if finished.is_err() && !output.ended.load(Ordering::Relaxed) {
-            output.send(&WireEvent::Error {
-                code: ErrorCode::Failed,
-            });
+            output
+                .send(&WireEvent::Error {
+                    code: ErrorCode::Failed,
+                })
+                .await;
         }
         // The watcher holds a sender too: the stream ends once both are gone.
         watcher.abort();
@@ -424,28 +496,21 @@ async fn run(
     let started = Instant::now();
     let provider = &settings.providers[chat.provider];
     let turn_id = uuid::Uuid::new_v4().to_string();
-    let reply = Arc::new(std::sync::Mutex::new(String::new()));
-    let calls = Arc::new(std::sync::Mutex::new(Vec::<RecordToolCall>::new()));
-    let emit: Arc<dyn Fn(WireEvent) + Send + Sync> = {
-        let (output, reply, calls) = (Arc::clone(output), Arc::clone(&reply), Arc::clone(&calls));
+    let trace = settings
+        .store
+        .as_ref()
+        .map(|_| Arc::new(std::sync::Mutex::new(RecordTrace::default())));
+    let emit: WireEmitter = {
+        let (output, trace) = (Arc::clone(output), trace.clone());
         Arc::new(move |event: WireEvent| {
-            match &event {
-                WireEvent::Text { text } => reply.lock().expect("reply poisoned").push_str(text),
-                WireEvent::Tool {
-                    name,
-                    state: state @ (ToolState::Done | ToolState::Error),
-                    input,
-                    ..
-                } => {
-                    calls.lock().expect("calls poisoned").push(RecordToolCall {
-                        name: name.clone(),
-                        input: input.clone().unwrap_or(Json::Null),
-                        is_error: *state == ToolState::Error,
-                    });
+            let output = Arc::clone(&output);
+            let trace = trace.clone();
+            Box::pin(async move {
+                if let Some(trace) = &trace {
+                    trace.lock().expect("trace poisoned").record(&event);
                 }
-                _ => {}
-            }
-            output.send(&event);
+                output.send(&event).await;
+            })
         })
     };
     let owner = extras.owner.as_deref();
@@ -455,12 +520,19 @@ async fn run(
     {
         // The client keeps the id from `start`, so it must load even when this first turn fails or
         // is stopped. The save at the end of the turn decides whether a failing store ends it.
-        let _ = transcripts.save(conversation_id, Transcript::default(), owner);
+        let transcripts = Arc::clone(transcripts);
+        let id = conversation_id.clone();
+        let owned = extras.owner.clone();
+        let _ = run_blocking_store(move || {
+            transcripts.save(&id, Transcript::default(), owned.as_deref())
+        })
+        .await;
     }
     emit(WireEvent::Start {
         conversation_id: chat.body.conversation_id.clone(),
         turn_id: turn_id.clone(),
-    });
+    })
+    .await;
     let dashboards = Arc::new(TurnDashboards::new(
         turn_id.clone(),
         Arc::clone(&emit),
@@ -478,8 +550,6 @@ async fn run(
             .iter()
             .filter_map(|name| settings.tools.get(name).cloned()),
     );
-    let emit_ref = Arc::clone(&emit);
-    let emit_fn = move |event: WireEvent| emit_ref(event);
     let on_tool_error = |tool: &str, error: &str| inner.host.on_tool_error(tool, error);
     let turn = agent::run_turn(TurnInput {
         connector: provider.config.connector.as_ref(),
@@ -496,7 +566,7 @@ async fn run(
         server_tools: extras.server_tools,
         owner,
         cancel: &cancel,
-        emit: &emit_fn,
+        emit: &emit,
         on_tool_error: &on_tool_error,
     });
     let mut turn = std::pin::pin!(turn);
@@ -553,15 +623,18 @@ async fn run(
             history: turn.history.clone(),
             revision: dashboards.revision(),
         };
-        if transcripts
-            .save(conversation_id, transcript, owner)
+        let transcripts = Arc::clone(transcripts);
+        let id = conversation_id.clone();
+        let owned = extras.owner.clone();
+        if run_blocking_store(move || transcripts.save(&id, transcript, owned.as_deref()))
+            .await
             .is_err()
         {
             error = Some(ErrorCode::Failed);
         }
     }
     if let Some(code) = error {
-        emit(WireEvent::Error { code });
+        emit(WireEvent::Error { code }).await;
     }
     let outcome = match error {
         None => Outcome::Ok,
@@ -572,6 +645,19 @@ async fn run(
         None => None,
         Some(store) => {
             let ok = outcome == Outcome::Ok;
+            let (reply, tool_calls) = if ok {
+                let mut captured = trace
+                    .as_ref()
+                    .expect("trace is allocated whenever store is present")
+                    .lock()
+                    .expect("trace poisoned");
+                (
+                    std::mem::take(&mut captured.reply),
+                    std::mem::take(&mut captured.calls),
+                )
+            } else {
+                (String::new(), Vec::new())
+            };
             let record = HistoryRecord {
                 id: turn_id.clone(),
                 conversation_id: chat.body.conversation_id.clone(),
@@ -580,28 +666,14 @@ async fn run(
                 provider: chat.body.provider.clone(),
                 model: chat.body.model.clone(),
                 prompt: truncate_utf16(&chat.body.prompt, MAX_RECORD_PROMPT),
-                reply: if ok {
-                    truncate_utf16(&reply.lock().expect("reply poisoned"), MAX_RECORD_REPLY)
-                } else {
-                    String::new()
-                },
+                reply,
                 dashboards: if ok {
                     let all = dashboards.accepted();
                     all[all.len().saturating_sub(MAX_RECORD_DASHBOARDS)..].to_vec()
                 } else {
                     Vec::new()
                 },
-                tool_calls: if ok {
-                    calls
-                        .lock()
-                        .expect("calls poisoned")
-                        .iter()
-                        .take(MAX_RECORD_TOOL_CALLS)
-                        .cloned()
-                        .collect()
-                } else {
-                    Vec::new()
-                },
+                tool_calls,
                 usage: turn.usage.clone(),
                 usage_source: "provider".to_owned(),
                 outcome: Some(outcome),
@@ -613,16 +685,16 @@ async fn run(
                 Some(record) => {
                     let store = Arc::clone(store);
                     let owner = extras.owner.clone();
-                    tokio::task::spawn_blocking(move || store.append(&record, owner.as_deref()))
+                    run_blocking_store(move || store.append(&record, owner.as_deref()))
                         .await
-                        .is_ok_and(|res| res.is_ok())
+                        .is_ok()
                 }
             };
             Some(persisted)
         }
     };
     if error.is_none() {
-        emit(done(saved));
+        emit(done(saved)).await;
     }
     inner.host.on_turn(&TurnReport {
         provider: chat.body.provider.clone(),
@@ -648,4 +720,42 @@ pub(crate) fn now_iso() -> String {
     );
     now.format(format)
         .unwrap_or_else(|_| "1970-01-01T00:00:00.000Z".to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn record_trace_caps_reply_utf16_and_tool_calls_incrementally() {
+        let mut trace = RecordTrace::default();
+        trace.record(&WireEvent::Text {
+            text: "a".repeat(MAX_RECORD_REPLY - 1),
+        });
+        // Surrogate pair (2 UTF-16 units) exceeds the remaining 1 unit; later single-unit deltas
+        // must not sneak past the cut point.
+        trace.record(&WireEvent::Text {
+            text: "😀".to_owned(),
+        });
+        trace.record(&WireEvent::Text {
+            text: "z".to_owned(),
+        });
+        assert_eq!(trace.reply.encode_utf16().count(), MAX_RECORD_REPLY - 1);
+        assert!(!trace.reply.ends_with('z'));
+
+        for i in 0..(MAX_RECORD_TOOL_CALLS + 10) {
+            trace.record(&WireEvent::Tool {
+                id: format!("c{i}"),
+                name: format!("tool_{i}"),
+                state: ToolState::Done,
+                input: Some(json!({ "i": i })),
+                summary: None,
+                ms: Some(1),
+            });
+        }
+        assert_eq!(trace.calls.len(), MAX_RECORD_TOOL_CALLS);
+        assert_eq!(trace.calls.last().unwrap().name, "tool_31");
+    }
 }

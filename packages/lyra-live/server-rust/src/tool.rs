@@ -149,11 +149,98 @@ pub fn clamp_timeout(timeout: Duration) -> Duration {
     }
 }
 
+/// The result, or an error result when its serialized output is over `max` bytes.
+pub(crate) fn fit_output(result: ToolResult, max: usize) -> ToolResult {
+    if result.output.to_string().len() <= max {
+        return result;
+    }
+    ToolResult {
+        output: Json::String(format!(
+            "tool output is over {max} bytes; ask for less data"
+        )),
+        is_error: true,
+    }
+}
+
 /// Outcome of one tool run, distinguishing timeout from ordinary tool errors.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ToolOutcome {
     pub result: ToolResult,
     pub timed_out: bool,
+}
+
+/// Runs `tool` on an input that has already passed [`Tool::validate`], bounded by `cancel` and a
+/// timeout. Dropping the returned future before the tool finishes cancels `ctx.cancel`.
+pub(crate) async fn run_validated_tool_outcome(
+    tool: &dyn Tool,
+    input: Json,
+    ctx: ToolContext,
+    timeout: Duration,
+    on_failed: &(dyn Fn(&str) + Sync),
+) -> ToolOutcome {
+    if ctx.cancel.is_cancelled() {
+        return ToolOutcome {
+            result: ToolResult::error("tool aborted", MAX_ERROR_CHARS),
+            timed_out: false,
+        };
+    }
+    let parent = ctx.cancel.clone();
+    let own = parent.child_token();
+    let cancel_on_drop = own.clone().drop_guard();
+    let run_ctx = ToolContext {
+        cancel: own.clone(),
+        ..ctx
+    };
+    let outcome = tokio::select! {
+        result = tool.run(input, run_ctx) => Some(result),
+        () = tokio::time::sleep(clamp_timeout(timeout)) => None,
+        () = parent.cancelled() => {
+            own.cancel();
+            return ToolOutcome {
+                result: ToolResult::error("tool aborted", MAX_ERROR_CHARS),
+                timed_out: false,
+            };
+        }
+    };
+    match outcome {
+        None => {
+            own.cancel();
+            ToolOutcome {
+                result: ToolResult::error("tool timed out", MAX_ERROR_CHARS),
+                timed_out: true,
+            }
+        }
+        Some(Ok(output)) => {
+            cancel_on_drop.disarm();
+            ToolOutcome {
+                result: ToolResult {
+                    output,
+                    is_error: false,
+                },
+                timed_out: false,
+            }
+        }
+        Some(Err(ToolError::Guided(text))) if !text.is_empty() => {
+            cancel_on_drop.disarm();
+            ToolOutcome {
+                result: ToolResult::error(&text, MAX_GUIDED_ERROR_CHARS),
+                timed_out: false,
+            }
+        }
+        Some(Err(error)) => {
+            cancel_on_drop.disarm();
+            // A tool that gives up because it was cancelled did not fail by itself.
+            if let ToolError::Failed(text) = &error
+                && !own.is_cancelled()
+            {
+                on_failed(text);
+            }
+            ToolOutcome {
+                result: ToolResult::error("tool failed", MAX_ERROR_CHARS),
+                timed_out: false,
+            }
+        }
+    }
 }
 
 /// Validates `input`, then runs `tool` under `cancel` and a timeout, reporting whether the run
@@ -182,55 +269,7 @@ pub(crate) async fn run_tool_outcome(
             timed_out: false,
         };
     }
-    let parent = ctx.cancel.clone();
-    let own = parent.child_token();
-    let run_ctx = ToolContext {
-        cancel: own.clone(),
-        ..ctx
-    };
-    let outcome = tokio::select! {
-        result = tool.run(input, run_ctx) => Some(result),
-        () = tokio::time::sleep(clamp_timeout(timeout)) => None,
-        () = parent.cancelled() => {
-            own.cancel();
-            return ToolOutcome {
-                result: ToolResult::error("tool aborted", MAX_ERROR_CHARS),
-                timed_out: false,
-            };
-        }
-    };
-    match outcome {
-        None => {
-            own.cancel();
-            ToolOutcome {
-                result: ToolResult::error("tool timed out", MAX_ERROR_CHARS),
-                timed_out: true,
-            }
-        }
-        Some(Ok(output)) => ToolOutcome {
-            result: ToolResult {
-                output,
-                is_error: false,
-            },
-            timed_out: false,
-        },
-        Some(Err(ToolError::Guided(text))) if !text.is_empty() => ToolOutcome {
-            result: ToolResult::error(&text, MAX_GUIDED_ERROR_CHARS),
-            timed_out: false,
-        },
-        Some(Err(error)) => {
-            // A tool that gives up because it was cancelled did not fail by itself.
-            if let ToolError::Failed(text) = &error
-                && !own.is_cancelled()
-            {
-                on_failed(text);
-            }
-            ToolOutcome {
-                result: ToolResult::error("tool failed", MAX_ERROR_CHARS),
-                timed_out: false,
-            }
-        }
-    }
+    run_validated_tool_outcome(tool, input, ctx, timeout, on_failed).await
 }
 
 /// Validates `input`, then runs `tool` under `cancel` and a timeout. Never fails: schema

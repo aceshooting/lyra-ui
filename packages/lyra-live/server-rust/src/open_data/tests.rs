@@ -289,3 +289,38 @@ async fn a_cancelled_turn_stops_the_request() {
     );
     assert_eq!(http.count(), 0);
 }
+
+#[tokio::test]
+async fn world_bank_clamps_default_start_year_to_1960_and_weather_rejects_rollover_dates() {
+    let http = FakeHttp::new(router);
+    let input = json!({
+        "countries": ["LUX"],
+        "indicator": "population",
+        "end_year": 1965
+    });
+    run(Arc::clone(&http), "get_world_bank_indicator", input)
+        .await
+        .expect("world bank request");
+    let calls = http.calls.lock().expect("calls").clone();
+    assert_eq!(calls.len(), 1);
+    assert!(
+        calls[0].ends_with("&date=1960:1965"),
+        "expected start_year clamped to 1960, got {}",
+        calls[0]
+    );
+
+    let weather_http = FakeHttp::new(router);
+    let bad = json!({
+        "places": ["Paris"],
+        "start_date": "2026-02-30",
+        "end_date": "2026-03-05"
+    });
+    let err = run(Arc::clone(&weather_http), "get_weather_history", bad).await;
+    assert_eq!(
+        err,
+        Err(ToolError::Guided(
+            "start_date must be a YYYY-MM-DD date.".to_owned()
+        ))
+    );
+    assert_eq!(weather_http.count(), 0);
+}

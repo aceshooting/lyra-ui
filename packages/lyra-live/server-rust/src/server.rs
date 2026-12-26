@@ -18,6 +18,7 @@ use serde_json::{Map, json};
 use tokio_util::sync::CancellationToken;
 
 use crate::chat;
+use crate::connector::ModelInfo;
 use crate::dashboard::{PendingVerdicts, VerdictAnswer, deliver};
 use crate::history::{
     ConversationStore, HistoryRecord, ListQuery, Mode, OwnerScope, Reject, StoreError, is_id,
@@ -25,13 +26,47 @@ use crate::history::{
 };
 use crate::host::{Access, Host, RateGrant, RateLimitKind, RateVerdict, RequestInfo};
 use crate::http::{self, Refusal, failure, no_content, refuse};
-use crate::settings::{Limits, LiveServerBuilder, Provider, Settings, model_tags};
-use crate::tool::{ToolContext, run_tool_outcome};
+use crate::settings::{
+    Limits, LiveServerBuilder, MAX_CONFIG_MODELS, MAX_LABEL_LEN, Provider, Settings, model_tags,
+};
+use crate::tool::{ToolContext, fit_output, run_validated_tool_outcome, truncate_utf16};
 use crate::types::{ErrorCode, Json};
 
 const DEFAULT_LIST_LIMIT: usize = 20;
 const MAX_LIST_LIMIT: usize = 100;
 const MAX_OFFSET: usize = 1_000_000;
+const STORE_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Offloads a synchronous store operation onto Tokio's blocking pool with a bounded wait.
+pub(crate) async fn run_blocking_store<T, F>(work: F) -> Result<T, StoreError>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Result<T, StoreError> + Send + 'static,
+{
+    match tokio::time::timeout(STORE_TIMEOUT, tokio::task::spawn_blocking(work)).await {
+        Ok(Ok(result)) => result,
+        Ok(Err(_)) | Err(_) => Err(StoreError::Failed),
+    }
+}
+
+/// Caps `/config` models to the protocol ceiling (200), keeping `default_model` in the last slot
+/// when present beyond index 199.
+fn bounded_config_models<'a>(
+    models: &'a [ModelInfo],
+    default_model: Option<&str>,
+) -> Vec<&'a ModelInfo> {
+    if models.len() <= MAX_CONFIG_MODELS {
+        return models.iter().collect();
+    }
+    let mut capped: Vec<&ModelInfo> = models.iter().take(MAX_CONFIG_MODELS).collect();
+    if let Some(default_id) = default_model
+        && !capped.iter().any(|model| model.id == default_id)
+        && let Some(matched) = models.iter().find(|model| model.id == default_id)
+    {
+        capped[MAX_CONFIG_MODELS - 1] = matched;
+    }
+    capped
+}
 
 pub(crate) struct Inner {
     pub host: Box<dyn Host>,
@@ -173,8 +208,8 @@ impl LiveServer {
             }
             return response;
         }
-        if let (Some(allowed), Some(origin)) = (&settings.allowed_origins, info.header("origin"))
-            && !allowed.iter().any(|o| o == origin)
+        if let Some(allowed) = &settings.allowed_origins
+            && !http::origin_allowed(&info.headers, allowed)
         {
             return failure(StatusCode::FORBIDDEN, ErrorCode::Forbidden);
         }
@@ -248,9 +283,7 @@ impl LiveServer {
         F: FnOnce(&dyn ConversationStore) -> Result<T, StoreError> + Send + 'static,
     {
         let store = self.store();
-        tokio::task::spawn_blocking(move || work(store.as_ref()))
-            .await
-            .unwrap_or(Err(StoreError::Failed))
+        run_blocking_store(move || work(store.as_ref())).await
     }
 
     /// `GET {base}/config`: protocol, capabilities, providers and the non-default limits.
@@ -264,21 +297,31 @@ impl LiveServer {
                 continue;
             };
             let config = &provider.config;
+            let models = bounded_config_models(&models, config.default_model.as_deref());
             let mut entry = Map::new();
             entry.insert("id".into(), json!(config.id));
-            entry.insert("label".into(), json!(config.label));
+            let provider_label = if config.label.is_empty() {
+                &config.id
+            } else {
+                &config.label
+            };
+            entry.insert(
+                "label".into(),
+                json!(truncate_utf16(provider_label, MAX_LABEL_LEN)),
+            );
             let listed: Vec<Json> = models
                 .iter()
                 .map(|model| {
                     let mut item = Map::new();
                     item.insert("id".into(), json!(model.id));
+                    let model_label = if model.label.is_empty() {
+                        &model.id
+                    } else {
+                        &model.label
+                    };
                     item.insert(
                         "label".into(),
-                        json!(if model.label.is_empty() {
-                            &model.id
-                        } else {
-                            &model.label
-                        }),
+                        json!(truncate_utf16(model_label, MAX_LABEL_LEN)),
                     );
                     let efforts = provider.efforts(model);
                     if !efforts.is_empty() {
@@ -395,7 +438,7 @@ impl LiveServer {
             owner,
             conversation: Arc::new(Vec::new()),
         };
-        let outcome = run_tool_outcome(
+        let outcome = run_validated_tool_outcome(
             tool.as_ref(),
             input.clone(),
             ctx,
@@ -406,18 +449,7 @@ impl LiveServer {
         if outcome.timed_out {
             return Ok(failure(StatusCode::GATEWAY_TIMEOUT, ErrorCode::Timeout));
         }
-        let max_output = settings.limits.max_tool_output_bytes;
-        let result =
-            if !outcome.result.is_error && outcome.result.output.to_string().len() > max_output {
-                crate::tool::ToolResult {
-                    output: Json::String(format!(
-                        "tool output is over {max_output} bytes; ask for less data"
-                    )),
-                    is_error: true,
-                }
-            } else {
-                outcome.result
-            };
+        let result = fit_output(outcome.result, settings.limits.max_tool_output_bytes);
         let body = if result.is_error {
             json!({ "output": result.output, "isError": true })
         } else {
@@ -581,10 +613,20 @@ impl LiveServer {
             Reject::Request => refuse(StatusCode::BAD_REQUEST, ErrorCode::Request),
             Reject::TooLarge => refuse(StatusCode::PAYLOAD_TOO_LARGE, ErrorCode::TooLarge),
         })?;
-        // Whoever owns them: hosted turns of another caller conflict too.
+        // Whoever owns them: hosted turns or active stateful transcripts conflict too.
         let existing = self.records(&record.conversation_id, true, None).await?;
         if existing.iter().any(|r| r.mode == Mode::Hosted) {
             return Err(refuse(StatusCode::CONFLICT, ErrorCode::Conflict));
+        }
+        if let Some(transcripts) = &inner.settings.transcripts {
+            let transcripts = Arc::clone(transcripts);
+            let id = record.conversation_id.clone();
+            let exists = run_blocking_store(move || transcripts.exists(&id))
+                .await
+                .map_err(|error| Box::new(store_failure(error)))?;
+            if exists {
+                return Err(refuse(StatusCode::CONFLICT, ErrorCode::Conflict));
+            }
         }
         let owned = owner.map(str::to_owned);
         Ok(self

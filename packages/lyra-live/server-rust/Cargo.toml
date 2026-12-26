@@ -22,7 +22,7 @@ default = ["open-data"]
 open-data = []
 
 [dependencies]
-axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "query"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 base64 = "0.22"
 bytes = "1"
 futures = { version = "0.3", default-features = false, features = ["std", "async-await"] }
@@ -43,7 +43,6 @@ uuid = { version = "1", features = ["v4"] }
 [dev-dependencies]
 jsonschema = { version = "0.33", default-features = false }
 tokio = { version = "1", features = ["test-util"] }
-tower = { version = "0.5", features = ["util"] }
 
 [lints.rust]
 missing_debug_implementations = "warn"

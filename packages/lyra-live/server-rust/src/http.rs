@@ -63,12 +63,28 @@ pub(crate) fn ndjson(body: Body) -> Response {
     response
 }
 
-fn is_json(headers: &HeaderMap) -> bool {
+pub(crate) fn is_json(headers: &HeaderMap) -> bool {
     headers
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.split(';').next())
         .is_some_and(|v| v.trim().eq_ignore_ascii_case("application/json"))
+}
+
+/// Checks `Origin` header(s) against `allowed`. Absent `Origin` passes (non-CORS callers); if any
+/// `Origin` header is present, fails closed on duplicate headers, non-ASCII bytes or an unlisted
+/// origin.
+pub(crate) fn origin_allowed(headers: &HeaderMap, allowed: &[String]) -> bool {
+    let mut origins = headers.get_all(header::ORIGIN).iter();
+    let Some(first) = origins.next() else {
+        return true;
+    };
+    if origins.next().is_some() {
+        return false;
+    }
+    first
+        .to_str()
+        .is_ok_and(|origin| allowed.iter().any(|candidate| candidate == origin))
 }
 
 /// Reads a JSON body of at most `max` bytes: 415 for another content type, 413 `too-large` for

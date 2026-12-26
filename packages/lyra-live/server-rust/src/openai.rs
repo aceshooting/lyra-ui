@@ -31,6 +31,8 @@ use wire::{BodyOptions, ChunkReader, Flow, MaxTokensParam};
 /// Ceiling for a model-list response body.
 const MAX_MODELS_BYTES: usize = 4_194_304;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+const READ_TIMEOUT: Duration = Duration::from_secs(60);
+const MODELS_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// A Chat Completions connector for any OpenAI-compatible endpoint. Requests carry only
 /// `Authorization` (when a key is given) and `Content-Type`. Every failure is a [`ProviderError`]
@@ -108,6 +110,7 @@ impl OpenAiCompatibleConnector {
         }
         let client = reqwest::Client::builder()
             .connect_timeout(CONNECT_TIMEOUT)
+            .read_timeout(READ_TIMEOUT)
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|_| ConfigError::new("the HTTP client could not be built"))?;
@@ -268,7 +271,8 @@ impl Connector for OpenAiCompatibleConnector {
         let builder = self
             .client
             .get(format!("{}/models", self.base_url))
-            .headers(self.headers.clone());
+            .headers(self.headers.clone())
+            .timeout(MODELS_TIMEOUT);
         Some(Box::pin(
             async move { read_models(send(builder).await?).await },
         ))

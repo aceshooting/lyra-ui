@@ -6,8 +6,8 @@ use serde_json::json;
 use super::Net;
 use super::fetch::OpenDataError;
 use super::shape::{
-    MAX_POINTS, child, figure, int, is_country_code, js_number, js_parse_number, label, num,
-    one_of, pick, record, sample_indices, string_list, utf16_prefix,
+    MAX_POINTS, child, figure, int, is_country_code, js_number, js_parse_number, js_trim, label,
+    num, one_of, pick, record, sample_indices, string_list, utf16_prefix,
 };
 use crate::types::Json;
 
@@ -137,7 +137,7 @@ pub(crate) async fn world_bank(input: &Json, net: &Net) -> Result<Json, OpenData
         "start_year",
         1960,
         end,
-        Some(end - 10),
+        Some((end - 10).max(1960)),
     )?;
     let url = format!(
         "https://api.worldbank.org/v2/country/{}/indicator/{}?format=json&per_page=1000&date={start}:{end}",
@@ -192,11 +192,12 @@ pub(crate) fn fao_rows(csv: &str, countries: &[String]) -> Vec<Json> {
         let (Some(code), Some(value)) = (field(1), field(3)) else {
             continue;
         };
-        let numeric = js_parse_number(value);
+        let trimmed = js_trim(value);
+        let numeric = js_parse_number(trimmed);
         let year = field(2).map_or(f64::NAN, js_parse_number);
         if code.is_empty()
             || !countries.iter().any(|wanted| wanted == code)
-            || value.is_empty()
+            || trimmed.is_empty()
             || !numeric.is_finite()
             || !year.is_finite()
         {
@@ -205,7 +206,7 @@ pub(crate) fn fao_rows(csv: &str, countries: &[String]) -> Vec<Json> {
         let index = match groups.iter().position(|group| group.code == code) {
             Some(index) => index,
             None => {
-                let entity = field(0).unwrap_or(code);
+                let entity = field(0).filter(|e| !e.is_empty()).unwrap_or(code);
                 groups.push(Yearly {
                     code: code.to_owned(),
                     country: Json::String(utf16_prefix(entity, 80)),
@@ -313,10 +314,13 @@ mod tests {
             ]
         );
         assert!(fao_rows(csv, &["XYZ".to_owned()]).is_empty());
-        let quirky = "h\r\n\"Côte d'Ivoire, Rep\",CIV,2020,12.346\r\nX,CIV,2021,\nX,CIV,abc,5\n";
+        let quirky = "h\r\n\"Côte d'Ivoire, Rep\",CIV,2020,12.346\r\nX,CIV,2021,\nX,CIV,2022,   \nX,CIV,abc,5\n,LUX,2023,42.5\n";
         assert_eq!(
-            fao_rows(quirky, &["CIV".to_owned()]),
-            vec![json!({ "country": "Côte d'Ivoire, Rep", "years": [2020], "values": [12.35] })]
+            fao_rows(quirky, &["CIV".to_owned(), "LUX".to_owned()]),
+            vec![
+                json!({ "country": "Côte d'Ivoire, Rep", "years": [2020], "values": [12.35] }),
+                json!({ "country": "LUX", "years": [2023], "values": [42.5] }),
+            ]
         );
     }
 
