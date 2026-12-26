@@ -1,4 +1,4 @@
-import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { html, noChange, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -9,6 +9,8 @@ import { resolveHeadingLevel, type LyraResolvedHeadingLevel } from '../../../int
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { OverlayTransitionGate } from '../../../internal/overlay-shared.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { tag } from '../../../internal/prefix.js';
+import { serverSlotOwner } from '../../../internal/server-ancestor.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { styles } from './accordion-item.styles.js';
@@ -44,6 +46,20 @@ const ACCORDION_APPEARANCE = literalSetConverter<LyraAccordionAppearance>(
   ['filled', 'outlined', 'filled-outlined', 'plain'],
   'outlined'
 );
+
+interface ServerAccordionOwner extends Element {
+  readonly appearance?: LyraAccordionAppearance;
+  readonly headingLevel?: LyraAccordionHeadingLevel;
+  readonly iconPlacement?: LyraAccordionIconPlacement;
+}
+
+/** Tracks which server-rendered direct item in an `<lr-accordion>` owns the initial tab stop. */
+const serverAccordionRoving = new WeakMap<Element, { assigned: WeakMap<Element, boolean>; hasTabStop: boolean }>();
+
+function servedHeadingLevel(heading: Element | null): LyraResolvedHeadingLevel | null {
+  const match = heading ? /^h([1-6])$/i.exec(heading.localName) : null;
+  return (match?.[1] as LyraResolvedHeadingLevel | undefined) ?? null;
+}
 
 /**
  * `<lr-accordion-item>` — an accessible expandable section for `<lr-accordion>`.
@@ -144,6 +160,9 @@ export class LyraAccordionItem extends LyraElement {
   private hostDescription?: HostDescriptionController;
   private readonly slots = new SlotPresenceController(this);
   private _expanded = false;
+  /** The `<lr-accordion>` owning this item during server rendering, where no light-DOM query exists. */
+  private serverAccordion: ServerAccordionOwner | null = null;
+  private serverTabbable = true;
 
   /** True once a collapse has finished, so closed content sits behind `hidden="until-found"`. */
   @state() private settledClosed = true;
@@ -270,6 +289,36 @@ export class LyraAccordionItem extends LyraElement {
     super.requestUpdate(...args);
   }
 
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    if (typeof Node === 'undefined') {
+      const owner = serverSlotOwner(this, tag('accordion')) as ServerAccordionOwner | null;
+      this.serverAccordion = owner;
+      if (owner) {
+        let tracker = serverAccordionRoving.get(owner);
+        if (!tracker) {
+          tracker = { assigned: new WeakMap(), hasTabStop: false };
+          serverAccordionRoving.set(owner, tracker);
+        }
+        let tabbable = tracker.assigned.get(this);
+        if (tabbable === undefined) {
+          const navigable =
+            !this.disabled &&
+            !this.hasAttribute('hidden') &&
+            !this.hasAttribute('inert') &&
+            this.getAttribute('aria-hidden') !== 'true' &&
+            this.getAttribute('aria-disabled') !== 'true';
+          tabbable = navigable && !tracker.hasTabStop;
+          if (tabbable) tracker.hasTabStop = true;
+          tracker.assigned.set(this, tabbable);
+        }
+        this.serverTabbable = tabbable;
+      } else {
+        this.serverTabbable = true;
+      }
+    }
+  }
+
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
     // Not gated on `changed`: an engine may deliver the attribute callback for an element-reference
@@ -388,42 +437,68 @@ export class LyraAccordionItem extends LyraElement {
 
   private get effectiveAppearance(): LyraAccordionAppearance {
     return ACCORDION_APPEARANCE.normalize(
-      accordionItemOwnerContext(this)?.appearance ?? this.appearance
+      accordionItemOwnerContext(this)?.appearance ?? this.serverAccordion?.appearance ?? this.appearance
     );
   }
 
   private get effectiveHeadingLevel(): LyraAccordionHeadingLevel {
-    return accordionItemOwnerContext(this)?.headingLevel ?? this.headingLevel;
+    return accordionItemOwnerContext(this)?.headingLevel ?? this.serverAccordion?.headingLevel ?? this.headingLevel;
   }
 
   private get effectiveIconPlacement(): LyraAccordionIconPlacement {
     return ACCORDION_ITEM_ICON_PLACEMENT.normalize(
-      accordionItemOwnerContext(this)?.iconPlacement ?? this.iconPlacement
+      accordionItemOwnerContext(this)?.iconPlacement ?? this.serverAccordion?.iconPlacement ?? this.iconPlacement
     );
   }
 
   override render(): TemplateResult {
-    const fallbackLabel = normalizeLabel(this.label) ?? this.localize('details');
+    const servedRoot = this.hydratingRender ? this.renderRoot.querySelector('[part="accordion-item"]') : null;
+    const servedButton = servedRoot ? servedRoot.querySelector('[part~="button"]') : null;
+    const state = <T>(value: T): T | typeof noChange => (servedButton ? noChange : value);
+    const authoredLabel = normalizeLabel(this.label);
+    const fallbackLabel = authoredLabel ?? this.localize('details');
     const hostLabel = hostAriaLabel(this);
-    const hasLabel = this.slots.hasResolved('label');
-    const level = resolveHeadingLevel(this.effectiveHeadingLevel);
+    const hasResolvedLabel = this.slots.hasResolved('label');
+    const showLabelSlot = this.slots.has('label');
+    const showFallbackLabel = !hasResolvedLabel && (authoredLabel !== null || !showLabelSlot);
+    const liveLevel = resolveHeadingLevel(this.effectiveHeadingLevel);
+    const renderedLevel = servedRoot ? servedHeadingLevel(servedRoot.querySelector('[part="heading"]')) : liveLevel;
+    const liveAppearance = this.effectiveAppearance;
+    const liveIconPlacement = this.effectiveIconPlacement;
+    const owned = Boolean(accordionItemOwnerContext(this) || this.serverAccordion);
+    const tabbable = this.serverAccordion ? this.serverTabbable : this.isTabbable;
+    const liveTabIndex = this.disabled || (!tabbable && owned) ? '-1' : '0';
+    if (
+      servedRoot &&
+      servedButton &&
+      (renderedLevel !== liveLevel ||
+        servedRoot.getAttribute('data-appearance') !== liveAppearance ||
+        servedRoot.getAttribute('data-icon-placement') !== liveIconPlacement ||
+        servedButton.getAttribute('tabindex') !== liveTabIndex)
+    ) {
+      this.updateBrowserDerivedState(() => this.requestUpdate());
+    }
     const button = html`<button
       id="trigger"
       part="button"
       type="button"
       aria-label=${hostLabel ?? nothing}
-      aria-labelledby=${hostLabel === null && hasLabel ? 'label' : nothing}
+      aria-labelledby=${hostLabel === null && hasResolvedLabel ? 'label' : nothing}
       aria-expanded=${this.expanded ? 'true' : 'false'}
       aria-controls="panel"
       aria-disabled=${this.disabled ? 'true' : 'false'}
-      tabindex=${this.disabled || (!this.isTabbable && accordionItemOwnerContext(this)) ? '-1' : '0'}
+      tabindex=${state(liveTabIndex)}
       ?disabled=${this.disabled}
       @click=${this.onTrigger}
     ><span part="label"
-        ><span id="label" aria-hidden="true" inert ?hidden=${!hasLabel}
+        ><span
+          id="label"
+          aria-hidden=${hasResolvedLabel ? 'true' : nothing}
+          ?inert=${hasResolvedLabel}
+          ?hidden=${!showLabelSlot}
           ><slot name="label"></slot
         ></span
-        >${hasLabel ? '' : fallbackLabel}</span
+        >${showFallbackLabel ? fallbackLabel : ''}</span
       >${renderInertPresentation(
         html`<slot name="icon"><span class="default-icon"></span></slot>`,
         { part: 'icon' }
@@ -433,9 +508,9 @@ export class LyraAccordionItem extends LyraElement {
     // line breaks inside the wrapper and the trigger label.
     return html`<div
       part="accordion-item"
-      data-appearance=${this.effectiveAppearance}
-      data-icon-placement=${this.effectiveIconPlacement}
-    >${level ? this.heading(level, button) : button}<div
+      data-appearance=${state(liveAppearance)}
+      data-icon-placement=${state(liveIconPlacement)}
+    >${renderedLevel ? this.heading(renderedLevel, button) : button}<div
         id="panel"
         part="panel"
         role="region"

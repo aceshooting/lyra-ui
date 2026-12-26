@@ -2,6 +2,7 @@ import { expect } from '@open-wc/testing';
 import {
   captureFormInternals,
   observeExternalLabelAssociations,
+  registerHostExternalLabelPublisher,
   resolveExternalLabels,
   resolveExternalLabelText,
   publishHostExternalLabels,
@@ -60,6 +61,47 @@ describe('form-control-label-core zero-label root fast path', () => {
 
   it('short-circuits resolveExternalLabelText for an empty label list', () => {
     expect(resolveExternalLabelText([])).to.equal('');
+  });
+
+  it('drains batch-mount mutation records once on initial zero-label check across many controls', () => {
+    const shadowHost = document.createElement('div');
+    document.body.append(shadowHost);
+    const root = shadowHost.attachShadow({ mode: 'open' });
+    const controls: HTMLElement[] = [];
+    const subscriptions: ReturnType<typeof observeExternalLabelAssociations>[] = [];
+    try {
+      for (let index = 0; index < 40; index += 1) {
+        const control = document.createElement('div');
+        root.append(control);
+        controls.push(control);
+        subscriptions.push(observeExternalLabelAssociations(control, () => {}));
+      }
+      for (const control of controls) {
+        expect(resolveExternalLabels(control).length).to.equal(0);
+      }
+    } finally {
+      for (const sub of subscriptions) sub.disconnect();
+      shadowHost.remove();
+    }
+  });
+
+  it('promotes a lazy external-label hub cleanly when a subscriber attaches later', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    registerHostExternalLabelPublisher(host);
+    try {
+      publishHostExternalLabels(host, [], '');
+      const seen: string[] = [];
+      const sub = subscribeHostExternalLabels(host, (_labels, text) => seen.push(text ?? ''));
+      const label = document.createElement('label');
+      label.textContent = 'Account';
+      publishHostExternalLabels(host, [label], 'Account');
+      sub.unsubscribe();
+      expect(seen).to.deep.equal(['Account']);
+    } finally {
+      unregisterHostExternalLabelPublisher(host);
+      host.remove();
+    }
   });
 });
 

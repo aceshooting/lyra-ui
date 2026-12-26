@@ -90,4 +90,54 @@ describe('server control edits', () => {
     expect([...root.querySelectorAll('input')].map((input) => input.value)).to.deep.equal(['application', 'server']);
     expect(events).to.deep.equal([]);
   });
+
+  it('keeps native radio group DOM and state synchronized when the application selects a third option pre-hydration', async () => {
+    const radio = (id: string, checked: boolean) =>
+      html`<input id=${id} type="radio" name="choice" .checked=${liveBooleanProperty(checked)} />`;
+    const { root, events } = await upgrade(
+      '<input id="r1" type="radio" name="choice" checked><input id="r2" type="radio" name="choice"><input id="r3" type="radio" name="choice">',
+      () => html`${radio('r1', false)}${radio('r2', false)}${radio('r3', true)}`,
+      (served) => {
+        served.querySelector<HTMLInputElement>('#r2')!.checked = true;
+      },
+    );
+    expect([...root.querySelectorAll<HTMLInputElement>('input[type="radio"]')].map((r) => r.checked)).to.deep.equal([
+      false,
+      false,
+      true,
+    ]);
+    expect(events).to.deep.equal([]);
+  });
+
+  it('maps pre-hydration edits onto matching duplicate textareas by occurrence index', async () => {
+    const { root, events } = await upgrade(
+      '<textarea>first</textarea><textarea>second</textarea>',
+      () => html`<textarea .value=${live('first')}></textarea><textarea .value=${live('second')}></textarea>`,
+      (served) => {
+        const areas = served.querySelectorAll('textarea');
+        areas[0]!.value = 'edited-1';
+        areas[1]!.value = 'edited-2';
+      },
+    );
+    expect([...root.querySelectorAll('textarea')].map((a) => a.value)).to.deep.equal(['edited-1', 'edited-2']);
+    expect(events).to.deep.equal([
+      'input edited-1', 'change edited-1', 'blur edited-1', 'focusout edited-1',
+      'input edited-2', 'change edited-2', 'blur edited-2', 'focusout edited-2',
+    ]);
+  });
+
+  it('restores the served radio selection when the visitor-picked radio becomes disabled pre-hydration', async () => {
+    const { root, events } = await upgrade(
+      '<input id="r1" type="radio" name="opt" checked><input id="r2" type="radio" name="opt">',
+      () => html`<input id="r1" type="radio" name="opt" .checked=${liveBooleanProperty(true)} /><input id="r2" type="radio" name="opt" disabled .checked=${liveBooleanProperty(false)} />`,
+      (served) => {
+        served.querySelector<HTMLInputElement>('#r2')!.checked = true;
+      },
+    );
+    expect([...root.querySelectorAll<HTMLInputElement>('input[type="radio"]')].map((r) => r.checked)).to.deep.equal([
+      true,
+      false,
+    ]);
+    expect(events).to.deep.equal([]);
+  });
 });

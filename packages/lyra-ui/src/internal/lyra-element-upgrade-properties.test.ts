@@ -3,6 +3,17 @@ import { html as litHtml, LitElement, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { blankNumberConverter } from './converters.js';
+import {
+  discardServerMarkup,
+  enrollDeferredLocaleHost,
+  hasHydratedLitAncestor,
+  hasNonDefaultLocaleAncestor,
+  hasPrecedingLitNodeMarker,
+  hasServerlessDataValue,
+  isEmptySetOrMap,
+  removeDeferredLocaleHost,
+} from './lyra-element-hydration.js';
+import { getLyraLocale, setLyraLocale } from './localization-runtime.js';
 import { LyraElement } from './lyra-element.js';
 
 // Every case defines its own tag so the element is still undefined when the case first sees it.
@@ -125,6 +136,122 @@ describe('LyraElement properties set before upgrade', () => {
       expect(element.open).to.equal(false);
     } finally {
       element.remove();
+    }
+  });
+
+  it('replays both single-key and multi-key pre-update property writes accurately after upgrade', async () => {
+    const singleTag = nextTag();
+    const single = document.createElement(singleTag) as Probe;
+    single.total = 1;
+    document.body.append(single);
+    try {
+      defineProbe(singleTag);
+      single.total = 42;
+      await single.updateComplete;
+      expect(single.total).to.equal(42);
+    } finally {
+      single.remove();
+    }
+
+    const multiTag = nextTag();
+    const multi = document.createElement(multiTag) as Probe;
+    multi.total = 1;
+    multi.label = 'early';
+    multi.open = false;
+    document.body.append(multi);
+    try {
+      defineProbe(multiTag);
+      multi.total = 99;
+      multi.label = 'second-key';
+      multi.open = true;
+      await multi.updateComplete;
+      expect([multi.total, multi.label, multi.open]).to.deep.equal([99, 'second-key', true]);
+    } finally {
+      multi.remove();
+    }
+  });
+});
+
+describe('LyraElement hydration and deferred-locale helpers', () => {
+  it('classifies serverless data values safely including collections, DOM nodes and revoked proxies', () => {
+    expect(isEmptySetOrMap(new Set())).to.equal(true);
+    expect(isEmptySetOrMap(new Map())).to.equal(true);
+    expect(isEmptySetOrMap(new Set([1]))).to.equal(false);
+    expect(isEmptySetOrMap(new Map([['a', 1]]))).to.equal(false);
+    expect(isEmptySetOrMap({})).to.equal(false);
+
+    expect(hasServerlessDataValue(() => null)).to.equal(false);
+    expect(hasServerlessDataValue(() => 'text')).to.equal(false);
+    expect(hasServerlessDataValue(() => document.createElement('div'))).to.equal(false);
+    expect(hasServerlessDataValue(() => [])).to.equal(false);
+    expect(hasServerlessDataValue(() => new Set())).to.equal(false);
+    expect(hasServerlessDataValue(() => new Map())).to.equal(false);
+    expect(hasServerlessDataValue(() => ({ a: 1 }))).to.equal(true);
+    expect(hasServerlessDataValue(() => [1])).to.equal(true);
+
+    const revoked = Proxy.revocable({}, {});
+    revoked.revoke();
+    expect(hasServerlessDataValue(() => revoked.proxy)).to.equal(false);
+    expect(hasServerlessDataValue(() => { throw new Error('boom'); })).to.equal(false);
+  });
+
+  it('discards server shadow markup while preserving a leading style element', () => {
+    const frag = document.createDocumentFragment();
+    const style = document.createElement('style');
+    const div = document.createElement('div');
+    frag.append(style, div, document.createTextNode('stale'));
+    discardServerMarkup(frag);
+    expect(frag.childNodes.length).to.equal(1);
+    expect(frag.firstChild === style).to.equal(true);
+  });
+
+  it('detects preceding lit-node markers and hydrated Lit ancestors', () => {
+    const root = document.createElement('div');
+    const comment = document.createComment('lit-node 0');
+    const target = document.createElement('span');
+    root.append(comment, document.createTextNode('   '), target);
+    expect(hasPrecedingLitNodeMarker(target)).to.equal(true);
+    expect(hasHydratedLitAncestor(target)).to.equal(false);
+    (root as unknown as { _$litPart$?: unknown })._$litPart$ = {};
+    expect(hasHydratedLitAncestor(target)).to.equal(true);
+    root.insertBefore(document.createElement('i'), target);
+    expect(hasPrecedingLitNodeMarker(target)).to.equal(false);
+  });
+
+  it('detects non-default locale ancestors and upgrades deferred hosts on locale activation', () => {
+    const outer = document.createElement('div');
+    const child = document.createElement('span');
+    outer.append(child);
+    document.body.append(outer);
+    try {
+      expect(hasNonDefaultLocaleAncestor(child)).to.equal(false);
+      outer.setAttribute('lang', 'en');
+      expect(hasNonDefaultLocaleAncestor(child)).to.equal(false);
+      outer.setAttribute('lang', '');
+      expect(hasNonDefaultLocaleAncestor(child)).to.equal(false);
+      outer.setAttribute('lang', 'fr');
+      expect(hasNonDefaultLocaleAncestor(child)).to.equal(true);
+      outer.removeAttribute('lang');
+      outer.setAttribute('locale', 'de');
+      expect(hasNonDefaultLocaleAncestor(child)).to.equal(true);
+      const hostile = { getRootNode() { throw new Error('blocked'); } } as unknown as Element;
+      expect(hasNonDefaultLocaleAncestor(hostile)).to.equal(true);
+    } finally {
+      outer.remove();
+    }
+
+    const previous = getLyraLocale();
+    const upgraded: boolean[] = [];
+    const probe = { upgradeDeferredLocaleSubscription(fromActive: boolean) { upgraded.push(fromActive); } };
+    const removed = { upgradeDeferredLocaleSubscription() { upgraded.push(false); } };
+    enrollDeferredLocaleHost(probe);
+    enrollDeferredLocaleHost(removed);
+    removeDeferredLocaleHost(removed);
+    try {
+      setLyraLocale(previous === 'en' ? 'en-US' : 'en');
+      expect(upgraded).to.deep.equal([true]);
+    } finally {
+      setLyraLocale(previous);
     }
   });
 });

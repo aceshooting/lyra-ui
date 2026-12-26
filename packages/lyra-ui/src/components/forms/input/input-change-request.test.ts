@@ -123,3 +123,72 @@ it('preserves a native time field when its whole-time proposal is vetoed', async
   expect(proposals).to.equal(1);
   expect(control.value).to.equal('09:30');
 });
+
+describe('lr-input veto reentrancy and clear-button ordering', () => {
+  it('suppresses stale change and lr-change when an lr-change-request listener rewrites value without preventing default', async () => {
+    const field = await fixture<LyraInput>(html`<lr-input label="Code" value="old"></lr-input>`);
+    const seen: string[] = [];
+    field.addEventListener('lr-change-request', () => {
+      field.value = 'NORMALIZED';
+    });
+    field.addEventListener('change', () => seen.push('change'));
+    field.addEventListener('lr-change', (e) => seen.push(`lr-change:${e.detail.value}`));
+
+    const native = draft(field, 'abc');
+    native.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(field.value).to.equal('NORMALIZED');
+    expect(seen).to.deep.equal([]);
+  });
+
+  it('suppresses change and restores checkpoint when an lr-change-request listener detaches or disables the field', async () => {
+    const detachField = await fixture<LyraInput>(html`<lr-input label="Code" value="start"></lr-input>`);
+    const detachEvents: string[] = [];
+    detachField.addEventListener('lr-change-request', () => {
+      detachField.remove();
+    });
+    detachField.addEventListener('change', () => detachEvents.push('change'));
+    detachField.addEventListener('lr-change', () => detachEvents.push('lr-change'));
+    const nativeDetach = draft(detachField, 'edited');
+    nativeDetach.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(detachField.value).to.equal('start');
+    expect(detachEvents).to.deep.equal([]);
+
+    const disableField = await fixture<LyraInput>(html`<lr-input label="Code" value="start"></lr-input>`);
+    const disableEvents: string[] = [];
+    disableField.addEventListener('lr-change-request', () => {
+      disableField.disabled = true;
+    });
+    disableField.addEventListener('change', () => disableEvents.push('change'));
+    disableField.addEventListener('lr-change', () => disableEvents.push('lr-change'));
+    const nativeDisable = draft(disableField, 'edited');
+    nativeDisable.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(disableField.value).to.equal('start');
+    expect(disableEvents).to.deep.equal([]);
+  });
+
+  it('emits lr-change-request before mutating or emitting input/lr-input on clear, and suppresses lr-clear when input listener rewrites value', async () => {
+    const vetoed = await fixture<LyraInput>(html`<lr-input clearable label="Query" value="keep"></lr-input>`);
+    const vetoSeen: string[] = [];
+    vetoed.addEventListener('lr-change-request', (event) => {
+      vetoSeen.push(`request:${vetoed.value}:${event.detail.previousValue}->${event.detail.value}`);
+      event.preventDefault();
+    });
+    for (const type of ['input', 'lr-input', 'change', 'lr-change', 'lr-clear']) {
+      vetoed.addEventListener(type, () => vetoSeen.push(type));
+    }
+    vetoed.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!.click();
+    expect(vetoed.value).to.equal('keep');
+    expect(vetoed.shadowRoot!.querySelector('input')!.value).to.equal('keep');
+    expect(vetoSeen).to.deep.equal(['request:keep:keep->']);
+
+    const rewritten = await fixture<LyraInput>(html`<lr-input clearable label="Query" value="abc"></lr-input>`);
+    const rewriteSeen: string[] = [];
+    rewritten.addEventListener('lr-input', () => {
+      rewritten.value = 'kept';
+    });
+    rewritten.addEventListener('lr-clear', () => rewriteSeen.push('lr-clear'));
+    rewritten.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!.click();
+    expect(rewritten.value).to.equal('kept');
+    expect(rewriteSeen).to.deep.equal([]);
+  });
+});

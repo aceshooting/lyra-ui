@@ -1,4 +1,5 @@
 import { installServerControlSupport } from '../../../internal/server-control-edits.js';
+import { SERVER_TEXTAREA_TEXT } from '../../../internal/server-textarea.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -256,6 +257,11 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
   };
   private pendingMessageRemoveFocus = false;
   private focusedControlBeforeUpdate?: HTMLElement;
+
+  /** @internal Supplies each message `<textarea>`'s initial text during server rendering. */
+  [SERVER_TEXTAREA_TEXT](): readonly string[] {
+    return this.uniqueMessages().map((message) => message.content);
+  }
 
   override disconnectedCallback(): void {
     this.pendingMessageMoveFocus = undefined;

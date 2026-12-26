@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { hasCustomState, setCustomState } from './custom-states.js';
+import { hasCustomState, setCustomState, syncValidityStates } from './custom-states.js';
 
 class StatesProbe extends HTMLElement {
   readonly internals = this.attachInternals();
@@ -48,6 +48,33 @@ describe('custom states', () => {
     const rejecting = rejectingInternals();
     expect(() => setCustomState(rejecting, 'blank', true)).to.not.throw();
     expect(hasCustomState(rejecting, 'blank')).to.equal(false);
+  });
+
+  it('skips redundant CustomStateSet mutations for unchanged tracked states', () => {
+    const calls: string[] = [];
+    const backing = new Set<string>();
+    const fakeInternals = {
+      validity: { valid: true },
+      states: {
+        add(name: string) { calls.push(`+${name}`); backing.add(name); },
+        delete(name: string) { calls.push(`-${name}`); return backing.delete(name); },
+        has(name: string) { return backing.has(name); },
+      },
+    } as unknown as ElementInternals;
+
+    setCustomState(fakeInternals, 'disabled', false);
+    setCustomState(fakeInternals, 'loading', false);
+    syncValidityStates(fakeInternals, { required: false, hasInteracted: false, barred: false });
+    expect(calls).to.deep.equal(['+optional', '+valid']);
+
+    calls.length = 0;
+    setCustomState(fakeInternals, 'disabled', false);
+    syncValidityStates(fakeInternals, { required: false, hasInteracted: false, barred: false });
+    expect(calls).to.deep.equal([]);
+
+    setCustomState(fakeInternals, 'disabled', true);
+    syncValidityStates(fakeInternals, { required: true, hasInteracted: true, barred: false });
+    expect(calls).to.deep.equal(['+disabled', '+required', '-optional', '+user-valid']);
   });
 });
 

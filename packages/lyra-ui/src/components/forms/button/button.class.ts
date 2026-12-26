@@ -516,7 +516,10 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       disabledState: () => this.actionBarred,
     });
     this.internals = this.validityController.formInternals;
-    this.syncValidityAndStates();
+    // ElementInternals starts valid and non-barred, so seeding the initial state avoids redundant
+    // setValidity({}) / matches(':disabled') work during plain button construction.
+    this.lastValidityKey = 0;
+    this.syncButtonStates(false, false, false);
   }
 
   /** Accessible name forwarded to the internal native button or anchor. Bound to the host's
@@ -1153,7 +1156,17 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     super.connectedCallback();
     if (this.hasUpdated) this.syncDescribedByElements();
     this.syncImplicitSubmission();
-    this.syncValidityAndStates();
+    if (
+      this.hasUpdated ||
+      this._disabled ||
+      this._fieldsetDisabled ||
+      this.loading ||
+      this.href ||
+      this.required ||
+      this.customValidityMessage
+    ) {
+      this.syncValidityAndStates();
+    }
     // `disconnectedCallback` tears the observer down, and a reconnect (drag-drop reparent, a
     // repeat() re-key, a tab panel detaching/reattaching) fires no property change and therefore no
     // `updated()` -- rearm here so a live CSS-only label flip isn't missed until some unrelated
@@ -1301,9 +1314,23 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     // render instead of needing a dedicated firstUpdated() hook.
     this.armIconOnlyObserver();
     // Rendering can replace the native button with an anchor, and `loading` disables only the
-    // rendered control. Reconcile validation after that mode transition so non-actions never block
-    // their form, then restore the retained intrinsic/custom state when button mode returns.
-    this.syncValidityAndStates();
+    // rendered control. Reconcile validation after a mode or constraint change so non-actions
+    // never block their form, then restore retained state when button mode returns.
+    if (
+      this.loading ||
+      changed.get('loading') !== undefined ||
+      this._required ||
+      changed.get('required') !== undefined ||
+      this._value !== '' ||
+      changed.get('value') !== undefined ||
+      this.href !== undefined ||
+      changed.get('href') !== undefined ||
+      this.download !== undefined ||
+      changed.get('download') !== undefined ||
+      changed.has('disabled')
+    ) {
+      this.syncValidityAndStates();
+    }
   }
 
   private syncValidityAndStates(): void {

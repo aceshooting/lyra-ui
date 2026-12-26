@@ -19,6 +19,40 @@
  */
 const retainedStates = new WeakMap<ElementInternals, CustomStateSet>();
 
+/**
+ * Bitmask of applied common custom states per `ElementInternals`, avoiding redundant DOM-bridge
+ * `CustomStateSet.add()`/`delete()` calls during mount and repeated validity syncs.
+ */
+const trackedStateMasks = new WeakMap<ElementInternals, number>();
+
+const VALIDITY_STATE_NAMES = [
+  'required',
+  'optional',
+  'valid',
+  'invalid',
+  'user-valid',
+  'user-invalid',
+] as const;
+
+function trackedStateBit(name: string): number {
+  switch (name) {
+    case 'required': return 1;
+    case 'optional': return 2;
+    case 'valid': return 4;
+    case 'invalid': return 8;
+    case 'user-valid': return 16;
+    case 'user-invalid': return 32;
+    case 'disabled': return 64;
+    case 'blank': return 128;
+    case 'checked': return 256;
+    case 'indeterminate': return 512;
+    case 'icon-button': return 1024;
+    case 'link': return 2048;
+    case 'loading': return 4096;
+    default: return 0;
+  }
+}
+
 function statesOf(internals: ElementInternals | undefined): CustomStateSet | undefined {
   if (!internals) return undefined;
   const retained = retainedStates.get(internals);
@@ -37,6 +71,19 @@ function statesOf(internals: ElementInternals | undefined): CustomStateSet | und
 export function setCustomState(internals: ElementInternals | undefined, name: string, present: boolean): void {
   const states = statesOf(internals);
   if (!states) return;
+  const bit = trackedStateBit(name);
+  if (bit !== 0) {
+    const mask = trackedStateMasks.get(internals!) ?? 0;
+    if (((mask & bit) !== 0) === present) return;
+    try {
+      if (present) states.add(name);
+      else states.delete(name);
+      trackedStateMasks.set(internals!, present ? mask | bit : mask & ~bit);
+    } catch {
+      /* Engine rejected the state name; styling hooks are optional, validity is not. */
+    }
+    return;
+  }
   try {
     if (present) states.add(name);
     else states.delete(name);
@@ -79,13 +126,32 @@ export function syncValidityStates(
   internals: ElementInternals | undefined,
   options: { required: boolean; hasInteracted: boolean; barred?: boolean },
 ): void {
+  const states = statesOf(internals);
+  if (!states) return;
   const { required, hasInteracted, barred = false } = options;
-  const valid = !barred && internals?.validity?.valid !== false;
-  const invalid = !barred && internals?.validity?.valid === false;
-  setCustomState(internals, 'required', required);
-  setCustomState(internals, 'optional', !required);
-  setCustomState(internals, 'valid', valid);
-  setCustomState(internals, 'invalid', invalid);
-  setCustomState(internals, 'user-valid', valid && hasInteracted);
-  setCustomState(internals, 'user-invalid', invalid && hasInteracted);
+  const valid = !barred && internals!.validity?.valid !== false;
+  const invalid = !barred && internals!.validity?.valid === false;
+  const nextValidity =
+    (required ? 1 : 2) |
+    (valid ? 4 : 0) |
+    (invalid ? 8 : 0) |
+    (valid && hasInteracted ? 16 : 0) |
+    (invalid && hasInteracted ? 32 : 0);
+  const currentMask = trackedStateMasks.get(internals!) ?? 0;
+  const diff = (currentMask & 63) ^ nextValidity;
+  if (diff === 0) return;
+  let updatedMask = currentMask;
+  for (let bit = 0; bit < 6; bit += 1) {
+    const flag = 1 << bit;
+    if ((diff & flag) === 0) continue;
+    const present = (nextValidity & flag) !== 0;
+    try {
+      if (present) states.add(VALIDITY_STATE_NAMES[bit]!);
+      else states.delete(VALIDITY_STATE_NAMES[bit]!);
+      updatedMask = present ? updatedMask | flag : updatedMask & ~flag;
+    } catch {
+      /* Engine rejected the state name; styling hooks are optional, validity is not. */
+    }
+  }
+  trackedStateMasks.set(internals!, updatedMask);
 }

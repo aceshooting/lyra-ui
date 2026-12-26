@@ -66,8 +66,14 @@ function isNotFoundDomException(error: unknown): boolean {
 }
 
 function sameFlags(a: ValidityStateFlags, b: ValidityStateFlags): boolean {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof ValidityStateFlags>;
-  return [...keys].every((key) => Boolean(a[key]) === Boolean(b[key]));
+  if (a === b) return true;
+  for (const key in a) {
+    if (Boolean(a[key as keyof ValidityStateFlags]) !== Boolean(b[key as keyof ValidityStateFlags])) return false;
+  }
+  for (const key in b) {
+    if (!(key in a) && Boolean(b[key as keyof ValidityStateFlags])) return false;
+  }
+  return true;
 }
 
 /**
@@ -146,6 +152,23 @@ export class AnchoredValidityController implements ReactiveController {
     if (this.isInvalid()) this.apply();
   }
 
+  hostUpdate(): void {
+    if (!this.isInvalid()) return;
+    const message = this.message();
+    const last = this.installed;
+    if (last?.message === message && sameFlags(last.flags, this.flags)) return;
+    const anchor = last?.anchor?.isConnected ? last.anchor : undefined;
+    if (anchor) {
+      try {
+        this.install(message, anchor);
+        return;
+      } catch (error) {
+        if (!isNotFoundDomException(error)) throw error;
+      }
+    }
+    this.apply(message);
+  }
+
   hostUpdated(): void {
     if (!this.isInvalid()) return;
     const revision = this.revision;
@@ -166,7 +189,11 @@ export class AnchoredValidityController implements ReactiveController {
   }
 
   private isInvalid(): boolean {
-    return Object.values(this.flags).some(Boolean);
+    const flags = this.flags;
+    for (const key in flags) {
+      if (flags[key as keyof ValidityStateFlags]) return true;
+    }
+    return false;
   }
 
   /** The text for the current state, in the host's current language. A valid state has none. */

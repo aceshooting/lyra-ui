@@ -825,7 +825,9 @@ function observeResolvedRelationship(state: ResolvedRelationshipState): void {
   const attributeValue = state.host.getAttribute(state.relationship);
   const watchesRoot = root !== state.host &&
     !asciiWhitespaceTokens(attributeValue).next().done;
-  const usesHostHook = state.relationship === 'aria-describedby' && isReactiveDescribedByHost(state.host);
+  const usesHostHook =
+    (state.relationship === 'aria-describedby' || state.relationship === 'aria-labelledby') &&
+    isReactiveDescribedByHost(state.host);
   if (usesHostHook && !state.stopHostAttributeObservation) {
     state.stopHostAttributeObservation = observeLyraHostAttribute(state.host, state.relationship, () => {
       if (!state.active) return;

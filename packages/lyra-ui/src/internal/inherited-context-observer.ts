@@ -76,6 +76,7 @@ interface RootObservation {
     Element,
     Set<InheritedContextSubscription>
   >;
+  readonly documentLocaleSubscriptions: Set<InheritedContextSubscription>;
   readonly directionSubscribers: WeakMap<
     Element,
     Set<InheritedContextSubscription>
@@ -100,6 +101,7 @@ interface InheritedContextSubscription {
   readonly state: InheritedContextState;
   active: boolean;
   localeBindings: readonly RootBinding[];
+  documentLocaleObservation?: RootObservation;
   directionBindings: readonly RootBinding[];
   localeBound: boolean;
   directionBound: boolean;
@@ -176,6 +178,7 @@ function createRootObservation(root: Node): RootObservation | undefined {
   const observation: RootObservation = {
     root,
     localeSubscribers: new WeakMap(),
+    documentLocaleSubscriptions: new Set(),
     directionSubscribers: new WeakMap(),
     styleSignatures: new WeakMap(),
     directionSubscriptions: new Set(),
@@ -224,6 +227,27 @@ function ensureObservationChannel(
           if (!isDirection) {
             for (const subscription of observation.localeSubscribers.get(mutationTarget) ?? []) {
               queueSubscription(subscription, true, false);
+            }
+            if (observation.documentLocaleSubscriptions.size > 0) {
+              let docElement: Element | null = null;
+              let docElementFailed = false;
+              try {
+                docElement = (observation.root as Document).documentElement;
+              } catch {
+                docElementFailed = true;
+              }
+              const isDocElement = docElementFailed || mutationTarget === docElement;
+              for (const subscription of observation.documentLocaleSubscriptions) {
+                let affected = isDocElement || mutationTarget === subscription.host;
+                if (!affected) {
+                  try {
+                    affected = mutationTarget.contains(subscription.host);
+                  } catch {
+                    affected = true;
+                  }
+                }
+                if (affected) queueSubscription(subscription, true, false);
+              }
             }
             continue;
           }
@@ -503,11 +527,66 @@ function setCurrentBindings(
   }
 }
 
+function acquireDocumentLocaleObservation(
+  host: InheritedContextHost,
+): RootObservation | null | undefined {
+  let root: Node;
+  try {
+    root = getRootNodeOf(host);
+  } catch {
+    return undefined;
+  }
+  if (safeNodeType(root) !== 9) return null;
+  const view = ownerView(host);
+  if (view === undefined) return undefined;
+  if (view === null) return null;
+  let Observer: typeof MutationObserver | undefined;
+  try {
+    Observer = view.MutationObserver;
+  } catch {
+    return undefined;
+  }
+  if (!Observer) return undefined;
+  const existing = rootObservations.get(root);
+  const observation = existing ?? createRootObservation(root);
+  if (!observation) return null;
+  try {
+    ensureObservationChannel(observation, 'locale', Observer);
+  } catch {
+    if (!existing && observation.subscriberCount === 0 && rootObservations.get(root) === observation) {
+      rootObservations.delete(root);
+    }
+    return undefined;
+  }
+  observation.subscriberCount += 1;
+  observation.localeCount += 1;
+  return observation;
+}
+
+function detachDocumentLocaleObservation(subscription: InheritedContextSubscription): void {
+  const observation = subscription.documentLocaleObservation;
+  if (!observation) return;
+  subscription.documentLocaleObservation = undefined;
+  observation.documentLocaleSubscriptions.delete(subscription);
+  releaseObservationReference(observation, 'locale');
+}
+
 function bind(
   subscription: InheritedContextSubscription,
   kind: InheritedContextKind
 ): boolean {
   ensureOwnerLifecycle(subscription);
+  if (kind === 'locale') {
+    const docObservation = acquireDocumentLocaleObservation(subscription.host);
+    if (docObservation === undefined) return false;
+    if (docObservation !== null) {
+      docObservation.documentLocaleSubscriptions.add(subscription);
+      subscription.documentLocaleObservation = docObservation;
+      subscription.localeBindings = [];
+      subscription.localeBound = true;
+      return true;
+    }
+  }
   const bindings = acquireRootBindings(subscription.host, kind);
   if (!bindings) return false;
   attachBindings(subscription, kind, bindings);
@@ -538,6 +617,7 @@ function rebind(
   ensureOwnerLifecycle(subscription);
   const next = acquireRootBindings(subscription.host, kind);
   if (!next) return false;
+  if (kind === 'locale') detachDocumentLocaleObservation(subscription);
   const previous = currentBindings(subscription, kind);
   if (sameBindings(previous, next)) {
     // Unchanged ancestry (the common case after an unrelated slot change): keep the attached
@@ -666,6 +746,7 @@ function stopInheritedContextObservation(
   if (!subscription.active) return;
   subscription.active = false;
   pendingSubscriptions.delete(subscription);
+  detachDocumentLocaleObservation(subscription);
   detachBindings(subscription, 'locale', subscription.localeBindings);
   releaseUnattachedBindings(subscription.localeBindings, 'locale');
   detachBindings(subscription, 'direction', subscription.directionBindings);
@@ -767,6 +848,7 @@ export function queueInheritedDirectionChange(
 export function observedInheritedChannels(host: Element): number {
   const subscription = hostSubscriptions.get(host);
   if (!subscription?.active) return 0;
+  subscription.documentLocaleObservation?.localeRelease?.flush();
   for (let i = 0; i < subscription.localeBindings.length; i += 1) {
     subscription.localeBindings[i]!.observation.localeRelease?.flush();
   }

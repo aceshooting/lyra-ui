@@ -75,22 +75,13 @@ const reason = (
  * unclassified inventory tags. Remove an entry as soon as the component no longer needs it.
  */
 export const LYRA_SSR_CLIENT_RENDER_REASONS = Object.freeze({
-  [tag('app-rail')]: reason('layout-measurement', 'reads window dimensions while deriving its initial rail size'),
-  [tag('date-input')]: reason('shadow-dom-query', 'coordinates a rendered slot listener during its first update'),
-  [tag('date-time-input')]: reason('shadow-dom-query', 'composes a date input that coordinates a rendered slot listener during its first update'),
-  [tag('dock-panel')]: reason('layout-measurement', 'reads window dimensions while deriving its initial panel size'),
-  [tag('eval-dataset')]: reason('shadow-dom-query', 'queries a nested export menu during its initial render'),
-  [tag('eval-run')]: reason('shadow-dom-query', 'derives progress text from rendered shadow content'),
-  [tag('export-button')]: reason('shadow-dom-query', 'queries its rendered menu items during its first update'),
-  [tag('file-tree')]: reason('document-focus', 'reads document focus while constructing its initial tree state'),
-  [tag('mind-map')]: reason('computed-style', 'resolves live computed token units for its initial SVG geometry'),
-  [tag('page-rail')]: reason('browser-constructor', 'checks rendered nodes against HTMLElement during its first update'),
-  [tag('realtime-session')]: reason('browser-constructor', 'checks a rendered root against ShadowRoot during its first update'),
-  [tag('source-list')]: reason('mutation-observer', 'creates its slotted-source observer in the constructor'),
+  [tag('dock-panel')]: reason('layout-measurement', 'measures dock bounds with getClientRects during its first update'),
+  [tag('export-button')]: reason('shadow-dom-query', 'queries rendered menu items during its first update'),
+  [tag('page-rail')]: reason('browser-global', 'reads ownerDocument during its first update without a server guard'),
   [tag('source-picker')]: reason('shadow-dom-query', 'queries rendered source controls during its first update'),
-  [tag('tree')]: reason('document-focus', 'reads document focus while constructing its initial tree state'),
-  [tag('video')]: reason('browser-constructor', 'checks slotted controls against HTMLElement during its initial render'),
-  [tag('word-cloud')]: reason('computed-style', 'resolves live font tokens before calculating its initial layout'),
+  [tag('tree')]: reason('browser-global', 'creates tree items through ownerDocument during its initial render'),
+  [tag('video')]: reason('browser-global', 'reads ownerDocument during its initial render without a server guard'),
+  [tag('word-cloud')]: reason('browser-global', 'reads ownerDocument during its initial layout without a server guard'),
 } satisfies Record<string, Readonly<LyraSsrClientRenderReason>>);
 
 const allTags = [...ROOT_BARREL_TAGS, ...ROOT_BARREL_OPTIONAL_PEER_TAGS];
@@ -361,6 +352,181 @@ export const LYRA_SSR_TAG_CAPABILITIES = Object.freeze({
   [tag('navigation-menu-item')]: {
     layoutMeasurement: 'after-hydration', // the flyout panel is positioned from measured trigger/menu rects
   },
+  [tag('app-rail')]: {
+    layoutMeasurement: 'after-hydration', // responsive collapse state follows viewport media queries
+    observers: 'after-hydration', // media-query and persisted collapse observers settle after hydration
+  },
+  [tag('eval-dataset')]: {
+    observers: 'after-hydration', // composes client-render lr-export-button for export actions
+  },
+  [tag('eval-run')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-tool-timeline -> lr-json-viewer -> lr-virtual-list
+    observers: 'after-hydration', // windowed tool output rows settle after ResizeObserver measurement
+  },
+  [tag('file-tree')]: {
+    observers: 'after-hydration', // composes client-render lr-tree for the interactive tree hierarchy
+  },
+  [tag('mind-map')]: {
+    layoutMeasurement: 'after-hydration', // resolves live computed token units and SVG geometry after hydration
+    observers: 'after-hydration', // tracks allocation changes for fitted radial/tree layout
+  },
+  [tag('realtime-session')]: {
+    canvas: 'after-hydration', // composes lr-audio-visualizer, whose waveform paints onto a 2D canvas
+  },
+  [tag('breadcrumb')]: {
+    observers: 'after-hydration', // marks the first item and projects cloned separators on slotchange
+  },
+  [tag('flag')]: {
+    remoteContent: 'client-only', // loads SVG flag artwork asynchronously from the optional flags peer
+  },
+  [tag('flow-minimap')]: {
+    canvas: 'after-hydration', // paints the minimap preview onto a 2D canvas surface
+    layoutMeasurement: 'after-hydration', // scales viewport bounds from the measured canvas allocation
+    observers: 'after-hydration', // ResizeObserver tracks minimap bounds
+  },
+  [tag('mcp-app')]: {
+    remoteContent: 'client-only', // awaits client MessageChannel handshake with the embedded sandbox frame
+  },
+  [tag('responsive-panel')]: {
+    layoutMeasurement: 'after-hydration', // auto mode selects inline vs drawer presentation from measured width
+    observers: 'after-hydration', // AllocationObserverController tracks container allocation
+  },
+  [tag('signature-pad')]: {
+    canvas: 'after-hydration', // paints ink strokes onto a 2D canvas surface
+    observers: 'after-hydration', // ResizeObserver sizes the backing canvas to the allocated box
+  },
+  [tag('step')]: {
+    observers: 'after-hydration', // receives step ordinal, orientation, connector and interactive role from lr-stepper
+  },
+  [tag('stepper')]: {
+    observers: 'after-hydration', // projects ordinals, orientation and active step state onto slotted lr-step children
+  },
+  [tag('tab-group')]: {
+    observers: 'after-hydration', // projects slotted lr-tab headers into role="tablist" and hides inactive panels
+  },
+  [tag('activity-feed')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-virtual-list for windowed feed items
+    observers: 'after-hydration', // lr-virtual-list tracks scroll viewport size via ResizeObserver
+  },
+  [tag('agent-eval-dashboard')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-lite-chart, which measures allocation before drawing SVG
+    observers: 'after-hydration', // lr-lite-chart tracks container size via ResizeObserver
+  },
+  [tag('agent-workspace')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-message-parts, lr-retrieval-results and lr-tool-timeline
+    observers: 'after-hydration', // composes lr-context-inspector (client-render lr-export-button) and virtualized panels
+  },
+  [tag('approval-queue')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-tool-approval-dialog -> lr-json-viewer -> lr-virtual-list
+    observers: 'after-hydration', // nested JSON payload viewer tracks viewport size via ResizeObserver
+  },
+  [tag('change-review')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-diff-view -> lr-virtual-list for large diffs
+    observers: 'after-hydration', // nested diff view tracks viewport size via ResizeObserver
+  },
+  [tag('chunk-inspector')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-virtual-list for windowed chunk lists
+    observers: 'after-hydration', // lr-virtual-list tracks viewport size via ResizeObserver
+  },
+  [tag('confirm-bar')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-json-viewer -> lr-virtual-list for structured payloads
+    observers: 'after-hydration', // nested JSON viewer tracks viewport size via ResizeObserver
+  },
+  [tag('context-inspector')]: {
+    observers: 'after-hydration', // composes client-render lr-export-button for context export
+  },
+  [tag('diff-view')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-virtual-list for windowed diff hunks
+    observers: 'after-hydration', // lr-virtual-list tracks viewport size via ResizeObserver
+  },
+  [tag('drilldown-panel')]: {
+    observers: 'after-hydration', // composes lr-breadcrumb and lr-tab-group
+    remoteContent: 'client-only', // composes lr-document-preview for fetched document panes
+  },
+  [tag('entity-dossier')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-chunk-inspector -> lr-virtual-list
+    observers: 'after-hydration', // composes lr-tab-group and windowed chunk inspector
+  },
+  [tag('eval-result')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-diff-view -> lr-virtual-list
+    observers: 'after-hydration', // nested diff view tracks viewport size via ResizeObserver
+  },
+  [tag('ingestion-queue')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-virtual-list for queued jobs
+    observers: 'after-hydration', // lr-virtual-list tracks viewport size via ResizeObserver
+  },
+  [tag('json-viewer')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-virtual-list for large JSON trees
+    observers: 'after-hydration', // lr-virtual-list tracks viewport size via ResizeObserver
+  },
+  [tag('knowledge-base-admin')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-ingestion-queue -> lr-virtual-list
+    observers: 'after-hydration', // nested ingestion queue tracks viewport size via ResizeObserver
+  },
+  [tag('locale-picker')]: {
+    remoteContent: 'client-only', // composes lr-flag, whose artwork loads asynchronously from the optional peer
+  },
+  [tag('memory-panel')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-confirm-bar and lr-provenance-panel
+    observers: 'after-hydration', // nested JSON/chunk views track viewport size via ResizeObserver
+  },
+  [tag('message-parts')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-json-viewer -> lr-virtual-list for structured tool/data parts
+    observers: 'after-hydration', // nested JSON viewer tracks viewport size via ResizeObserver
+  },
+  [tag('neighbor-list')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-virtual-list for windowed neighbor rows
+    observers: 'after-hydration', // lr-virtual-list tracks viewport size via ResizeObserver
+  },
+  [tag('phone-input')]: {
+    remoteContent: 'client-only', // composes lr-flag when flags are enabled, loading artwork from the optional peer
+  },
+  [tag('prompt-input')]: {
+    observers: 'after-hydration', // composes client-render lr-source-picker for source attachment
+  },
+  [tag('provenance-panel')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-chunk-inspector -> lr-virtual-list
+    observers: 'after-hydration', // nested chunk inspector tracks viewport size via ResizeObserver
+  },
+  [tag('rag-eval-dashboard')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-lite-chart, which measures allocation before drawing SVG
+    observers: 'after-hydration', // lr-lite-chart tracks container size via ResizeObserver
+  },
+  [tag('retrieval-results')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-chunk-inspector and lr-virtual-list
+    observers: 'after-hydration', // windowed results track viewport size via ResizeObserver
+  },
+  [tag('retrieval-trace')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-chunk-inspector -> lr-virtual-list
+    observers: 'after-hydration', // nested chunk inspector tracks viewport size via ResizeObserver
+  },
+  [tag('style-panel')]: {
+    remoteContent: 'client-only', // composes lr-locale-picker -> lr-flag
+  },
+  [tag('terminal')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-virtual-list for windowed output lines
+    observers: 'after-hydration', // lr-virtual-list tracks viewport size via ResizeObserver
+  },
+  [tag('thread-list')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-virtual-list for windowed conversation threads
+    observers: 'after-hydration', // lr-virtual-list tracks viewport size via ResizeObserver
+  },
+  [tag('tool-approval-dialog')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-json-viewer -> lr-virtual-list for parameter inspection
+    observers: 'after-hydration', // nested JSON viewer tracks viewport size via ResizeObserver
+  },
+  [tag('tool-call-block')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-json-viewer -> lr-virtual-list for argument inspection
+    observers: 'after-hydration', // nested JSON viewer tracks viewport size via ResizeObserver
+  },
+  [tag('tool-result-view')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-json-viewer -> lr-virtual-list for structured results
+    observers: 'after-hydration', // nested JSON viewer tracks viewport size via ResizeObserver
+  },
+  [tag('tool-timeline')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-tool-result-view and lr-tool-approval-dialog
+    observers: 'after-hydration', // nested JSON viewers track viewport size via ResizeObserver
+  },
 } satisfies Record<string, LyraSsrTagCapabilities>);
 
 /**
@@ -375,17 +541,13 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-accordion',
   'lr-accordion-item',
   'lr-action-bar',
-  'lr-activity-feed',
-  'lr-agent-eval-dashboard',
   'lr-agent-question',
   'lr-agent-run',
   'lr-agent-trace',
-  'lr-agent-workspace',
   'lr-alert',
   'lr-animation',
   'lr-app-rail-group',
   'lr-app-rail-item',
-  'lr-approval-queue',
   'lr-artifact-panel',
   'lr-attachment-chip',
   'lr-attachment-trigger',
@@ -396,7 +558,6 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-bar-list',
   'lr-barcode',
   'lr-branch-picker',
-  'lr-breadcrumb',
   'lr-breadcrumb-item',
   'lr-browser-frame',
   'lr-budget-meter',
@@ -408,7 +569,6 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-carousel',
   'lr-carousel-item',
   'lr-category-bar',
-  'lr-change-review',
   'lr-chat-composer',
   'lr-chat-message',
   'lr-chat-viewport',
@@ -419,7 +579,6 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-chip-group',
   'lr-chord',
   'lr-choropleth',
-  'lr-chunk-inspector',
   'lr-citation-badge',
   'lr-claim-evidence',
   'lr-code-block',
@@ -433,9 +592,7 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-community-card',
   'lr-compare-panel',
   'lr-condition-builder',
-  'lr-confirm-bar',
   'lr-connector-manager',
-  'lr-context-inspector',
   'lr-context-menu',
   // The initial field retains its committed code; interactive selection requires hydration.
   'lr-currency-picker',
@@ -449,14 +606,14 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-country-picker',
   'lr-dashboard-grid',
   'lr-data-grid',
+  'lr-date-input',
   'lr-date-picker',
+  'lr-date-time-input',
   'lr-details',
   'lr-dialog',
-  'lr-diff-view',
   'lr-divider',
   'lr-document-library',
   'lr-drawer',
-  'lr-drilldown-panel',
   'lr-drop-zone',
   'lr-dropdown',
   'lr-dropdown-item',
@@ -467,15 +624,11 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-empty',
   'lr-entity-card',
   'lr-entity-chip',
-  'lr-entity-dossier',
   'lr-env-list',
-  'lr-eval-result',
   'lr-file-icon',
   'lr-file-input',
   'lr-filter-bar',
-  'lr-flag',
   'lr-flow-controls',
-  'lr-flow-minimap',
   'lr-flow-node',
   'lr-flow-run-status',
   'lr-format-bytes',
@@ -494,25 +647,19 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-icon-button',
   'lr-image-comparer',
   'lr-image-viewer',
-  'lr-ingestion-queue',
   'lr-input',
   'lr-json-schema-viewer',
-  'lr-json-viewer',
   'lr-kbd',
   'lr-key-value-input',
   'lr-knowledge-base',
-  'lr-knowledge-base-admin',
   'lr-known-date',
   'lr-lightbox',
   // The trigger link and its thumbnail render completely; opening the lightbox needs hydration.
   'lr-lightbox-item',
   'lr-live-region',
-  'lr-locale-picker',
   'lr-markdown',
   'lr-markdown-core',
-  'lr-mcp-app',
   'lr-media-card',
-  'lr-memory-panel',
   'lr-mention-popover',
   'lr-menu',
   'lr-menu-item',
@@ -521,12 +668,10 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-menubar-item',
   'lr-message-actions',
   'lr-message-feedback',
-  'lr-message-parts',
   'lr-model-select',
   'lr-model-settings-panel',
   'lr-multi-split',
   'lr-native-time-input',
-  'lr-neighbor-list',
   'lr-node-palette',
   'lr-notification-list',
   'lr-number-input',
@@ -539,7 +684,6 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-period-picker',
   'lr-permission-grant',
   'lr-permission-rules',
-  'lr-phone-input',
   'lr-pivot-table',
   'lr-policy-summary',
   'lr-poll-status',
@@ -547,10 +691,8 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-popup',
   'lr-progress-bar',
   'lr-progress-ring',
-  'lr-prompt-input',
   'lr-prompt-queue',
   'lr-prompt-studio',
-  'lr-provenance-panel',
   'lr-push-to-talk',
   'lr-radial-bar',
   'lr-radio',
@@ -558,20 +700,16 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-duration-input',
   'lr-recurrence-input',
   'lr-rag-answer',
-  'lr-rag-eval-dashboard',
   'lr-random-content',
   'lr-rating',
   'lr-relative-time',
   'lr-reorder-item',
   'lr-reorder-list',
   'lr-research-progress',
-  'lr-responsive-panel',
   'lr-result-card',
   'lr-result-field',
   'lr-retrieval-compare',
-  'lr-retrieval-results',
   'lr-retrieval-search',
-  'lr-retrieval-trace',
   'lr-rubric-form',
   'lr-sankey',
   'lr-scroller',
@@ -582,37 +720,31 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-sequence-playback',
   'lr-sequence-strip',
   'lr-sheet',
-  'lr-signature-pad',
   'lr-skeleton',
   'lr-slider',
   'lr-source-card',
+  'lr-source-list',
   'lr-span-waterfall',
   'lr-sparkline',
   'lr-spinner',
   'lr-split-panel',
   'lr-stack-trace',
   'lr-stat',
-  'lr-step',
-  'lr-stepper',
   'lr-stream-status',
   'lr-streaming-text',
   'lr-streaming-text-core',
-  'lr-style-panel',
   'lr-subagent-panel',
   'lr-suggestion-chips',
   'lr-swatch-picker',
   'lr-switch',
   'lr-tab',
-  'lr-tab-group',
   'lr-tab-panel',
   'lr-table',
   'lr-tag',
   'lr-task-list',
-  'lr-terminal',
   'lr-test-results',
   'lr-textarea',
   'lr-thinking-panel',
-  'lr-thread-list',
   'lr-time-input',
   'lr-time-range',
   'lr-tile-map',
@@ -625,14 +757,10 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-todo-list',
   'lr-toggle',
   'lr-token-input',
-  'lr-tool-approval-dialog',
-  'lr-tool-call-block',
   'lr-tool-call-chip',
   'lr-tool-param-form',
   'lr-tool-result-dialog',
-  'lr-tool-result-view',
   'lr-tool-select-dialog',
-  'lr-tool-timeline',
   'lr-tooltip',
   'lr-tour',
   'lr-trace-tree',
@@ -998,9 +1126,12 @@ export function lyraSsrElementRenderers<T extends LyraLitElementRendererConstruc
 
     renderShadow(renderInfo: unknown): unknown {
       const result = parent.renderShadow?.call(this, renderInfo);
-      const { element } = this as unknown as { element?: { [SERVER_TEXTAREA_TEXT]?: () => string } };
+      const { element } = this as unknown as {
+        element?: { [SERVER_TEXTAREA_TEXT]?: () => string | readonly string[] };
+      };
       const text = element?.[SERVER_TEXTAREA_TEXT]?.();
-      return text ? withServerTextareaText(result, text) : result;
+      if (!text || (Array.isArray(text) && text.length === 0)) return result;
+      return withServerTextareaText(result, text);
     }
   }
   return [LyraSsrFallbackRenderer, LyraRenderAndHydrateRenderer as unknown as T];

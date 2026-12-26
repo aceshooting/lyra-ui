@@ -3,6 +3,7 @@ import { fixture, expect, html } from '@open-wc/testing';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from './lyra-element.js';
 import { observeInheritedContext, recordInheritedDirectionRead } from './inherited-context-observer.js';
+import { peekLyraDirection, peekLyraLocale } from './localization-runtime.js';
 import { tag } from './prefix.js';
 import '../components/lr-heatmap.js';
 import '../components/lr-task-list.js';
@@ -136,26 +137,17 @@ it("resolves the inherited locale at most once per update cycle", async () => {
   const el = wrapper.querySelector("lr-demo-locale") as DemoLocale;
   await el.updateComplete;
 
-  let ancestorReads = 0;
-  const original = wrapper.getAttribute.bind(wrapper);
-  wrapper.getAttribute = (name: string) => {
-    ancestorReads++;
-    return original(name);
-  };
-
-  // The initial render already resolved the locale, so reads reuse the memo
-  // without touching the ancestor chain again.
+  // The initial render already resolved the locale, so a synchronous read before the mutation
+  // observer runs reuses the memo without re-walking the ancestor chain.
+  wrapper.setAttribute("lang", "en");
   expect(el.exposedMessageLocale).to.equal("x-memo");
-  expect(ancestorReads).to.equal(0);
 
   // Scheduling a new update drops the memo; the next read re-walks once and
-  // subsequent reads within the same cycle reuse it.
+  // subsequent reads within the same cycle reuse that newly cached value.
   el.requestUpdate();
-  expect(el.exposedMessageLocale).to.equal("x-memo");
-  expect(ancestorReads).to.be.greaterThan(0);
-  const walksAfterFirstRead = ancestorReads;
-  expect(el.exposedMessageLocale).to.equal("x-memo");
-  expect(ancestorReads).to.equal(walksAfterFirstRead);
+  expect(el.exposedMessageLocale).to.equal("en");
+  wrapper.setAttribute("lang", "x-memo");
+  expect(el.exposedMessageLocale).to.equal("en");
   await el.updateComplete;
 });
 
@@ -913,6 +905,10 @@ customElements.define(tag("demo-after-update"), DemoAfterUpdate);
 class DemoReactiveContext extends LyraElement {
   @property({ type: Number }) count = 0;
 
+  get exposedMessageLocale(): string {
+    return this.effectiveMessageLocale;
+  }
+
   override render() {
     return html`<span>${this.effectiveDirection}|${this.effectiveMessageLocale}|${this.count}</span>`;
   }
@@ -939,16 +935,17 @@ it('retains cached locale and direction across unrelated reactive property updat
     },
   });
 
-  let ancestorAttributeReads = 0;
-  const originalGetAttribute = wrapper.getAttribute.bind(wrapper);
-  wrapper.getAttribute = (name: string) => {
-    if (name === 'lang' || name === 'locale') ancestorAttributeReads += 1;
-    return originalGetAttribute(name);
-  };
-
   try {
     for (let next = 1; next <= 10; next += 1) {
       el.count = next;
+      expect(
+        peekLyraLocale(el),
+        'unrelated reactive updates must retain cached locale'
+      ).to.equal('x-memo');
+      expect(
+        peekLyraDirection(el),
+        'unrelated reactive updates must retain cached direction'
+      ).to.equal('ltr');
       await el.updateComplete;
     }
     expect(el.shadowRoot?.textContent?.trim()).to.equal('ltr|x-memo|10');
@@ -956,10 +953,18 @@ it('retains cached locale and direction across unrelated reactive property updat
       computedStyleReads,
       'unrelated reactive updates must not wipe cached direction or force getComputedStyle()'
     ).to.equal(0);
-    expect(
-      ancestorAttributeReads,
-      'unrelated reactive updates must not wipe cached locale or re-walk ancestors'
-    ).to.equal(0);
+
+    // A synchronous ancestor mutation followed by an unrelated property write flushes the hub and
+    // invalidates the affected channel immediately so the update never renders stale context.
+    wrapper.setAttribute('lang', 'x-pending');
+    el.count = 11;
+    expect(peekLyraLocale(el), 'same-task ancestor mutation must invalidate cached locale').to.equal(undefined);
+    expect(el.exposedMessageLocale).to.equal('x-pending');
+    wrapper.setAttribute('lang', 'x-memo');
+    await new Promise<void>((resolve) => queueMicrotask(() => queueMicrotask(resolve)));
+    await el.updateComplete;
+    el.count = 10;
+    await el.updateComplete;
 
     el.locale = 'tr';
     await el.updateComplete;
@@ -976,13 +981,14 @@ it('retains cached locale and direction across unrelated reactive property updat
     expect(el.shadowRoot?.textContent?.trim()).to.equal('rtl|lt|10');
 
     computedStyleReads = 0;
-    ancestorAttributeReads = 0;
+    wrapper.setAttribute('lang', 'x-fresh');
     el.requestUpdate();
+    expect(peekLyraLocale(el), 'explicit requestUpdate() drops cached locale').to.equal(undefined);
+    expect(peekLyraDirection(el), 'explicit requestUpdate() drops cached direction').to.equal(undefined);
+    expect(el.exposedMessageLocale, 'explicit requestUpdate() still re-walks locale').to.equal('x-fresh');
     await el.updateComplete;
     expect(computedStyleReads, 'explicit requestUpdate() still re-reads direction').to.be.greaterThan(0);
-    expect(ancestorAttributeReads, 'explicit requestUpdate() still re-walks locale').to.be.greaterThan(0);
   } finally {
-    wrapper.getAttribute = originalGetAttribute;
     if (getComputedStyleDescriptor) {
       Object.defineProperty(window, 'getComputedStyle', getComputedStyleDescriptor);
     }

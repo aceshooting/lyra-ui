@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { render } from '@lit-labs/ssr';
 import { collectResult } from '@lit-labs/ssr/lib/render-result.js';
 import { html } from 'lit';
 import { assertAgenticSsrFixtures } from './ssr-agentic-fixtures.mjs';
 import { assertServerHelperFixtures } from './ssr-helper-fixtures.mjs';
 import { assertPublicSsrInputFixtures } from './ssr-public-input-fixtures.mjs';
+import { stripCssComments } from './generate-reservation-styles.mjs';
 import { replaceHtmlComments } from './html-comments.mjs';
 import {
   currencyPickerSsrTemplate,
@@ -1168,8 +1171,13 @@ const ratingHostSemantics = [
   ['aria-valuetext', '3'],
   ['aria-disabled', 'true'],
   ['aria-readonly', 'true'],
-  ['aria-required', 'true'],
+  ['aria-description', 'This field is required.'],
 ];
+assert.doesNotMatch(
+  ratingOpeningTag,
+  /\saria-required=/,
+  'lr-rating SSR host slider must not emit disallowed aria-required'
+);
 for (const [attribute, value] of ratingHostSemantics) {
   assert.match(
     ratingOpeningTag,
@@ -1323,6 +1331,198 @@ const staticSafeCount = Object.values(staticSafetyResult.classification).filter(
 const hydrationRequiredCount = Object.values(staticSafetyResult.classification).filter(
   (value) => value === 'hydration-required'
 ).length;
+
+// Every client-render tag emits a shadowless host on SSR and must carry a :not(:defined)
+// reservation in reservations.css so initial paint avoids layout shift before upgrade.
+const reservationRules = stripCssComments(
+  readFileSync(path.join(packageDir, 'src', 'styles', 'reservations.css'), 'utf8'),
+);
+const unreservedClientTags = loader.LYRA_SSR_CLIENT_RENDER_TAGS.filter(
+  (tagName) => !new RegExp(`(?<![a-z0-9-])${tagName}(?![a-z0-9-])`).test(reservationRules),
+);
+assert.deepEqual(
+  unreservedClientTags,
+  [],
+  `reservations.css is missing :not(:defined) rules for client-render tags: ${unreservedClientTags.join(', ')}`
+);
+
+// Static-safe dependency closure: a tag promising static-safe DSD output must not compose a
+// client-render or hydration-required child. Built-in inline `<lr-icon>` (without remote `src`)
+// renders synchronously as inline SVG on SSR and is the one documented inline-glyph exception.
+{
+  const allTagSet = new Set(inventoryTags);
+  const classByTag = new Map(inventory.components.map(({ tag, classModule }) => [tag, classModule]));
+  const clientRenderSet = new Set(loader.LYRA_SSR_CLIENT_RENDER_TAGS);
+  const nonStaticChildViolations = [];
+  const stripSourceComments = (source) =>
+    source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\\])\/\/[^\n]*/g, '$1');
+  const collectComposedChildren = (tagName) => {
+    const entry = classByTag.get(tagName);
+    if (!entry) return [];
+    const dir = path.posix.dirname(entry);
+    const visited = new Set();
+    const queue = [entry];
+    const children = new Set();
+    while (queue.length > 0) {
+      const rel = queue.pop();
+      if (visited.has(rel)) continue;
+      visited.add(rel);
+      let source;
+      try {
+        source = readFileSync(path.join(packageDir, rel), 'utf8');
+      } catch {
+        continue;
+      }
+      const clean = stripSourceComments(source);
+      for (const match of clean.matchAll(/<(lr-[a-z0-9-]+)(?=[\s/>])/g)) {
+        if (match[1] !== tagName && allTagSet.has(match[1])) children.add(match[1]);
+      }
+      for (const match of clean.matchAll(/(?:staticTag|unsafeStatic\(tag)\s*\(\s*'([a-z0-9-]+)'/g)) {
+        const child = `lr-${match[1]}`;
+        if (child !== tagName && allTagSet.has(child)) children.add(child);
+      }
+      for (const match of clean.matchAll(/from\s+'(\.\/[^']+\.js)'/g)) {
+        const imported = path.posix.normalize(
+          path.posix.join(path.posix.dirname(rel), match[1].replace(/\.js$/, '.ts')),
+        );
+        if (imported.startsWith(`${dir}/`) && !imported.endsWith('.class.ts') && !imported.endsWith('.styles.ts')) {
+          queue.push(imported);
+        }
+      }
+      for (const match of clean.matchAll(/from\s+'(\.\.\/[^']+\.js)'/g)) {
+        const imported = path.posix.normalize(
+          path.posix.join(path.posix.dirname(rel), match[1].replace(/\.js$/, '.ts')),
+        );
+        if (
+          imported.startsWith('src/components/') &&
+          !imported.endsWith('.class.ts') &&
+          !imported.endsWith('.styles.ts') &&
+          !imported.includes('/lr-')
+        ) {
+          queue.push(imported);
+        }
+      }
+    }
+    return [...children];
+  };
+  for (const tagName of loader.LYRA_SSR_AUDITED_STATIC_SAFE_TAGS) {
+    const composed = collectComposedChildren(tagName);
+    const bad = composed.filter(
+      (child) =>
+        child !== 'lr-icon' &&
+        (clientRenderSet.has(child) || staticSafetyResult.classification[child] === 'hydration-required'),
+    );
+    if (bad.length > 0) {
+      nonStaticChildViolations.push(`${tagName} composes non-static-safe child(ren): ${bad.join(', ')}`);
+    }
+  }
+  assert.deepEqual(
+    nonStaticChildViolations,
+    [],
+    `LYRA_SSR_AUDITED_STATIC_SAFE_TAGS violates dependency closure:\n${nonStaticChildViolations.join('\n')}`
+  );
+}
+
+// Parent-to-child SSR coordination probes: disabled checkbox-group, styled accordion with roving
+// tabindex and slotted label, ordered timeline numbering, and multi-textarea prompt-studio.
+{
+  const disabledCheckboxGroupHtml = await collectResult(
+    render(
+      html`<lr-checkbox-group disabled label="Flags"><lr-checkbox value="a">Alpha</lr-checkbox></lr-checkbox-group>`,
+      { elementRenderers: animatedImageContext.elementRenderers },
+    ),
+  );
+  assert.match(
+    disabledCheckboxGroupHtml,
+    /<span[^>]*\bpart="row"[^>]*\bdata-disabled\b/,
+    'lr-checkbox inside disabled lr-checkbox-group must emit data-disabled on SSR'
+  );
+  assert.match(
+    disabledCheckboxGroupHtml,
+    /role="checkbox"[^>]*\btabindex="-1"/,
+    'lr-checkbox inside disabled lr-checkbox-group must emit tabindex="-1" on SSR'
+  );
+  assert.match(
+    disabledCheckboxGroupHtml,
+    /role="checkbox"[^>]*\baria-disabled="true"/,
+    'lr-checkbox inside disabled lr-checkbox-group must emit aria-disabled="true" on SSR'
+  );
+
+  const accordionHtml = await collectResult(
+    render(
+      html`<lr-accordion appearance="filled" icon-placement="start" heading-level="2">
+        <lr-accordion-item label="First">Body 1</lr-accordion-item>
+        <lr-accordion-item><span slot="label">Second</span>Body 2</lr-accordion-item>
+      </lr-accordion>`,
+      { elementRenderers: animatedImageContext.elementRenderers },
+    ),
+  );
+  assert.equal(
+    (accordionHtml.match(/<div\b[^>]*\bpart="accordion-item"[^>]*\bdata-appearance="filled"/g) ?? []).length,
+    2,
+    'lr-accordion-item SSR must inherit parent appearance'
+  );
+  assert.equal(
+    (accordionHtml.match(/<div\b[^>]*\bpart="accordion-item"[^>]*\bdata-icon-placement="start"/g) ?? []).length,
+    2,
+    'lr-accordion-item SSR must inherit parent icon-placement'
+  );
+  assert.equal(
+    (accordionHtml.match(/<h2\b[^>]*part="heading"/g) ?? []).length,
+    2,
+    'lr-accordion-item SSR must inherit parent heading-level'
+  );
+  const accordionTabIndices = [...accordionHtml.matchAll(/<button\b[^>]*part="button"[^>]*\btabindex="(-?\d+)"/g)].map(
+    (match) => match[1],
+  );
+  assert.deepEqual(
+    accordionTabIndices,
+    ['0', '-1'],
+    'lr-accordion-item SSR must emit roving tabindex (first tabbable, rest -1)'
+  );
+  assert.doesNotMatch(
+    accordionHtml,
+    />Details<\/span>/,
+    'lr-accordion-item with a slotted label must not emit fallback "Details" text on SSR'
+  );
+
+  const orderedTimelineHtml = replaceHtmlComments(
+    await collectResult(
+      render(
+        html`<lr-timeline ordered start="3">
+          <lr-timeline-item>First</lr-timeline-item>
+          <lr-timeline-item>Second</lr-timeline-item>
+        </lr-timeline>`,
+        { elementRenderers: animatedImageContext.elementRenderers },
+      ),
+    ),
+    () => '',
+  );
+  assert.match(orderedTimelineHtml, /<ol\b[^>]*part="base timeline"/, 'ordered lr-timeline SSR must emit <ol>');
+  assert.deepEqual(
+    [...orderedTimelineHtml.matchAll(/<span\b[^>]*part="marker-number"[^>]*>([^<]+)<\/span\s*>/g)].map((m) => m[1].trim()),
+    ['3', '4'],
+    'lr-timeline-item inside ordered lr-timeline must emit step numbers on SSR'
+  );
+
+  const promptStudioHtml = replaceHtmlComments(
+    await collectResult(
+      render(
+        html`<lr-prompt-studio .messages=${[
+          { id: 'm1', role: 'system', content: 'First prompt\nline 2' },
+          { id: 'm2', role: 'user', content: 'Second prompt & <tag>' },
+        ]}></lr-prompt-studio>`,
+        { elementRenderers: animatedImageContext.elementRenderers },
+      ),
+    ),
+    () => '',
+  );
+  assert.deepEqual(
+    [...promptStudioHtml.matchAll(/<textarea\b[^>]*>([\s\S]*?)<\/textarea>/g)].map((m) => m[1]),
+    ['First prompt\nline 2', 'Second prompt &amp; &lt;tag&gt;'],
+    'lr-prompt-studio SSR must populate every message textarea in document order'
+  );
+}
 
 for (const tag of [
   'lr-bar-chart',

@@ -1,6 +1,13 @@
-import { expect } from "@open-wc/testing";
-import type { ReactiveControllerHost } from "lit";
-import { AnchoredValidityController, resolveValidityAnchor, VALIDITY_ANCHOR } from "./anchored-validity.js";
+import { expect, fixture, html } from '@open-wc/testing';
+import type { ReactiveControllerHost } from 'lit';
+import { AnchoredValidityController, resolveValidityAnchor, VALIDITY_ANCHOR } from './anchored-validity.js';
+import { getLyraLocale, LYRA_DEFAULT_STRINGS, registerLyraLocale, setLyraLocale } from './localization.js';
+import '../components/lr-file-input.js';
+import '../components/lr-date-time-input.js';
+import '../components/lr-country-picker.js';
+import type { LyraFileInput } from '../components/lr-file-input.js';
+import type { LyraDateTimeInput } from '../components/lr-date-time-input.js';
+import type { LyraCountryPicker } from '../components/lr-country-picker.js';
 
 function controllerHost(): ReactiveControllerHost {
   return {
@@ -195,4 +202,174 @@ it('never hands the platform a blank message for an invalid state', () => {
   report({});
   expect(messages.filter((_, index) => index % 3 === 0)).to.deep.equal(['Translated', 'The value is invalid.', 'The value is invalid.', 'The value is invalid.']);
   expect(messages[1]).to.equal('Server says no');
+});
+
+it('refreshes localized validity messages during hostUpdate() before render across anchor states', () => {
+  const hostEl = document.createElement('div');
+  const anchor = document.createElement('input');
+  hostEl.append(anchor);
+  document.body.append(hostEl);
+  try {
+    // 1. Valid state is a no-op; invalid state refreshes in hostUpdate() reusing connected anchor,
+    //    skips redundant calls when unchanged, and falls back when the anchor disconnects.
+    const calls: unknown[][] = [];
+    const internals = {
+      setValidity: (...args: unknown[]) => calls.push(args),
+    };
+    let label = 'First locale';
+    let currentAnchor: HTMLElement | null = anchor;
+    const controller = new AnchoredValidityController(
+      controllerHost(),
+      internals as unknown as ElementInternals,
+      () => currentAnchor,
+    );
+
+    controller.hostUpdate();
+    expect(calls).to.have.length(0);
+
+    controller.setValidity({ valueMissing: true }, () => label);
+    expect(calls).to.have.length(1);
+    expect(calls[0]?.[1]).to.equal('First locale');
+    expect(calls[0]?.[2] === anchor).to.equal(true);
+
+    // Unchanged message during hostUpdate() does not reinstall.
+    controller.hostUpdate();
+    expect(calls).to.have.length(1);
+
+    // Changed message reuses the still-connected anchor before render.
+    label = 'Second locale';
+    controller.hostUpdate();
+    expect(calls).to.have.length(2);
+    expect(calls[1]?.[1]).to.equal('Second locale');
+    expect(calls[1]?.[2] === anchor).to.equal(true);
+
+    // Disconnected anchor falls back through apply() to host validity.
+    anchor.remove();
+    currentAnchor = null;
+    label = 'Third locale';
+    controller.hostUpdate();
+    expect(calls).to.have.length(3);
+    expect(calls[2]).to.deep.equal([{ valueMissing: true }, 'Third locale']);
+
+    // 2. Stale connected anchor raising NotFoundError during hostUpdate() falls back to host validity.
+    const staleAnchor = document.createElement('input');
+    document.body.append(staleAnchor);
+    try {
+      let failAnchored = false;
+      const fallbackCalls: unknown[][] = [];
+      const fallbackInternals = {
+        setValidity: (...args: unknown[]) => {
+          fallbackCalls.push(args);
+          if (failAnchored && args.length === 3) {
+            throw new DOMException('Not a descendant', 'NotFoundError');
+          }
+        },
+      };
+      let staleLabel = 'Initial';
+      const fallbackController = new AnchoredValidityController(
+        controllerHost(),
+        fallbackInternals as unknown as ElementInternals,
+        () => staleAnchor,
+      );
+      fallbackController.setValidity({ valueMissing: true }, () => staleLabel);
+      failAnchored = true;
+      staleLabel = 'Retranslated';
+      fallbackController.hostUpdate();
+      expect(fallbackCalls.at(-1)).to.deep.equal([{ valueMissing: true }, 'Retranslated']);
+
+      // 3. Non-NotFoundError during hostUpdate() is rethrown.
+      const boom = new Error('unexpected hostUpdate failure');
+      let throwBoom = false;
+      const throwingInternals = {
+        setValidity: (...args: unknown[]) => {
+          if (throwBoom && args.length === 3) throw boom;
+        },
+      };
+      let boomLabel = 'Before boom';
+      const throwingController = new AnchoredValidityController(
+        controllerHost(),
+        throwingInternals as unknown as ElementInternals,
+        () => staleAnchor,
+      );
+      throwingController.setValidity({ valueMissing: true }, () => boomLabel);
+      throwBoom = true;
+      boomLabel = 'After boom';
+      expect(() => throwingController.hostUpdate()).to.throw(boom);
+    } finally {
+      staleAnchor.remove();
+    }
+  } finally {
+    hostEl.remove();
+  }
+});
+
+it('updates visible validation errors immediately on setLyraLocale() and forwards locale in catalog pickers', async () => {
+  const previousLocale = getLyraLocale();
+  const localeA = 'x-av-en';
+  const localeB = 'x-av-fr';
+  registerLyraLocale(localeA, {
+    ...LYRA_DEFAULT_STRINGS,
+    fieldRequired: 'Required in locale A.',
+    notInCatalog: 'Not in catalog A.',
+    select: 'Select A',
+  });
+  registerLyraLocale(localeB, {
+    ...LYRA_DEFAULT_STRINGS,
+    fieldRequired: 'Requis en locale B.',
+    notInCatalog: 'Hors catalogue B.',
+    select: 'Choisir B',
+  });
+  setLyraLocale(localeA);
+  try {
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div>
+        <lr-file-input label="Files" required></lr-file-input>
+        <lr-date-time-input label="Starts" required></lr-date-time-input>
+        <lr-country-picker label="Country" value="ZZ"></lr-country-picker>
+        <lr-country-picker id="searchable-picker" label="Search country" searchable></lr-country-picker>
+      </div>
+    `);
+    const fileInput = wrap.querySelector<LyraFileInput>('lr-file-input')!;
+    const dateTime = wrap.querySelector<LyraDateTimeInput>('lr-date-time-input')!;
+    const picker = wrap.querySelector<LyraCountryPicker>('lr-country-picker')!;
+    const searchablePicker = wrap.querySelector<LyraCountryPicker>('#searchable-picker')!;
+    await Promise.all([
+      fileInput.updateComplete,
+      dateTime.updateComplete,
+      picker.updateComplete,
+      searchablePicker.updateComplete,
+    ]);
+
+    fileInput.reportValidity();
+    dateTime.reportValidity();
+    picker.reportValidity();
+    await Promise.all([fileInput.updateComplete, dateTime.updateComplete, picker.updateComplete]);
+
+    expect(fileInput.shadowRoot!.querySelector('[part="error"]')?.textContent?.trim()).to.equal('Required in locale A.');
+    expect(dateTime.shadowRoot!.querySelector('[part="error"]')?.textContent?.trim()).to.equal('Required in locale A.');
+    const innerSelect = picker.shadowRoot!.querySelector<HTMLElement & { locale?: string; customError?: string | null; updateComplete: Promise<unknown> }>('lr-select')!;
+    const innerCombobox = searchablePicker.shadowRoot!.querySelector<HTMLElement & { locale?: string; updateComplete: Promise<unknown> }>('lr-combobox')!;
+    await Promise.all([innerSelect.updateComplete, innerCombobox.updateComplete]);
+    expect(innerSelect.customError).to.equal('Not in catalog A.');
+    expect(innerSelect.locale).to.equal(localeA);
+    expect(innerCombobox.locale).to.equal(localeA);
+
+    // Switch global locale once with no other property mutations: visible error DOM updates on that render.
+    setLyraLocale(localeB);
+    await Promise.all([
+      fileInput.updateComplete,
+      dateTime.updateComplete,
+      picker.updateComplete,
+      searchablePicker.updateComplete,
+    ]);
+    await Promise.all([innerSelect.updateComplete, innerCombobox.updateComplete]);
+
+    expect(fileInput.shadowRoot!.querySelector('[part="error"]')?.textContent?.trim()).to.equal('Requis en locale B.');
+    expect(dateTime.shadowRoot!.querySelector('[part="error"]')?.textContent?.trim()).to.equal('Requis en locale B.');
+    expect(innerSelect.customError).to.equal('Hors catalogue B.');
+    expect(innerSelect.locale).to.equal(localeB);
+    expect(innerCombobox.locale).to.equal(localeB);
+  } finally {
+    setLyraLocale(previousLocale);
+  }
 });

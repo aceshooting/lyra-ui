@@ -5,9 +5,10 @@ import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js'
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { ExternalLabelPresenceController } from '../../../internal/external-label-presence.js';
-import { html, svg, nothing, type PropertyValues, type TemplateResult, type SVGTemplateResult } from 'lit';
+import { html, noChange, svg, nothing, type PropertyValues, type TemplateResult, type SVGTemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { serverSlotOwner } from '../../../internal/server-ancestor.js';
 import { iconFrame } from '../../../internal/icons.js';
 import { CheckedControlLabelController } from '../../../internal/checked-control-label.js';
 import { tag } from '../../../internal/prefix.js';
@@ -366,6 +367,14 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
     return super.scheduleUpdate();
   }
 
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    if (typeof Node === 'undefined') {
+      const group = serverSlotOwner(this, tag('checkbox-group')) as (Element & { disabled?: boolean }) | null;
+      this._groupDisabled = Boolean(group?.disabled);
+    }
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.hostDescription.sync();
@@ -504,6 +513,12 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
   };
 
   override render(): TemplateResult {
+    const served = this.hydratingRender ? this.renderRoot.querySelector('[role="checkbox"]') : null;
+    const state = <T>(value: T): T | typeof noChange => (served ? noChange : value);
+    const disabled = served ? served.getAttribute('aria-disabled') === 'true' : this.effectiveDisabled;
+    if (served && disabled !== this.effectiveDisabled) {
+      this.updateBrowserDerivedState(() => this.requestUpdate());
+    }
     const mixed = this.indeterminate;
     const supporting = formControlSupportingState({
       presence: this.slotPresence, idPrefix: 'checkbox', hint: this.hint,
@@ -527,18 +542,18 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
         <span
           class="checkbox-layout"
           part="row"
-          ?data-disabled=${this.effectiveDisabled}
+          ?data-disabled=${state(disabled)}
           @click=${this.onClick}
         >
           <span
             class="checkbox-owner"
             part="base checkbox"
             role="checkbox"
-            tabindex=${this.effectiveDisabled ? '-1' : '0'}
+            tabindex=${state(disabled ? '-1' : '0')}
             aria-checked=${mixed ? 'mixed' : this.checked ? 'true' : 'false'}
             aria-required=${this.required ? 'true' : 'false'}
-            aria-invalid=${invalid ? 'true' : 'false'}
-            aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
+            aria-invalid=${state(invalid ? 'true' : 'false')}
+            aria-disabled=${state(disabled ? 'true' : 'false')}
             aria-label=${hostName ?? nothing}
             aria-labelledby=${hostName !== null || this.hasExternalLabel ? nothing : 'checkbox-label'}
             aria-describedby=${describedBy || nothing}

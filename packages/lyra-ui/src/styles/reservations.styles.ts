@@ -25,19 +25,54 @@ export const reservationStyles: CSSResult = css`
     :where(
       [class*='lr-'],
       lr-chart, lr-line-chart, lr-bar-chart, lr-scatter-chart, lr-pie-chart, lr-doughnut-chart,
-      lr-radar-chart, lr-polar-area-chart, lr-bubble-chart, lr-histogram, lr-box-plot,
-      lr-lite-chart, lr-map, lr-heatmap, lr-flow-canvas, lr-graph, lr-knowledge-graph-explorer,
-      lr-qr-code, lr-skeleton, lr-card, lr-page, lr-widget, lr-table, lr-data-grid,
-      lr-stat, lr-callout, lr-empty
+      lr-radar-chart, lr-polar-area-chart, lr-bubble-chart, lr-histogram, lr-histogram-core,
+      lr-box-plot, lr-lite-chart, lr-map, lr-heatmap, lr-flow-canvas, lr-graph,
+      lr-knowledge-graph-explorer, lr-skeleton, lr-card, lr-page, lr-widget, lr-table,
+      lr-data-grid, lr-stat, lr-callout, lr-empty, lr-video, lr-app-rail, lr-dock-panel,
+      lr-mind-map, lr-page-rail, lr-word-cloud, lr-tree, lr-file-tree, lr-source-list,
+      lr-source-picker, lr-eval-dataset, lr-eval-run, lr-realtime-session
     ):where(:not(:defined)) {
       display: block;
     }
 
     :is(
         lr-chart, lr-line-chart, lr-bar-chart, lr-scatter-chart, lr-pie-chart, lr-doughnut-chart,
-        lr-radar-chart, lr-polar-area-chart, lr-bubble-chart, lr-histogram, lr-box-plot
+        lr-radar-chart, lr-polar-area-chart, lr-bubble-chart, lr-histogram, lr-histogram-core,
+        lr-box-plot, lr-lite-chart
       ):not(:defined) {
       min-block-size: var(--lr-chart-height, var(--lr-size-280px, 280px));
+    }
+
+    lr-qr-code:not(:defined) {
+      display: inline-flex;
+    }
+
+    lr-video:not(:defined) {
+      display: block;
+      inline-size: 100%;
+      aspect-ratio: var(--aspect-ratio, 16 / 9);
+    }
+
+    lr-app-rail:not(:defined) {
+      display: block;
+      inline-size: var(--lr-app-rail-width, var(--lr-size-15rem, 15rem));
+    }
+    lr-dock-panel:not(:defined) {
+      display: block;
+      box-sizing: border-box;
+      min-block-size: var(
+        --lr-dock-panel-collapsed-size,
+        var(--lr-icon-button-size, var(--lr-theme-icon-button-size, 2.25rem))
+      );
+    }
+    lr-page-rail:not(:defined) {
+      display: block;
+      min-inline-size: 0;
+      min-block-size: var(--lr-page-rail-height, var(--lr-size-24rem, 24rem));
+    }
+    lr-mind-map:not(:defined) {
+      display: block;
+      min-block-size: var(--lr-mind-map-source-block-size, var(--lr-size-20rem, 20rem));
     }
 
     lr-map:not(:defined) {
@@ -57,11 +92,20 @@ export const reservationStyles: CSSResult = css`
     }
 
     :is(
-        lr-input, lr-number-input, lr-select, lr-combobox, lr-date-input, lr-phone-input,
-        lr-color-picker, lr-button, lr-icon-button
+        lr-input, lr-number-input, lr-select, lr-combobox, lr-date-input, lr-date-time-input,
+        lr-phone-input
       ):not(:defined) {
+      display: block;
+      min-block-size: var(--lr-form-control-height, var(--lr-theme-form-control-height-m, 2.25rem));
+    }
+
+    :is(lr-color-picker, lr-button, lr-export-button):not(:defined) {
       display: inline-block;
-      min-block-size: var(--lr-form-control-height, 2.375rem);
+      min-block-size: var(--lr-form-control-height, var(--lr-theme-form-control-height-m, 2.25rem));
+    }
+    lr-icon-button:not(:defined) {
+      display: inline-flex;
+      min-block-size: var(--lr-icon-button-size, var(--lr-theme-icon-button-size, 2.25rem));
     }
 
     lr-checkbox:not(:defined) {
@@ -75,7 +119,10 @@ export const reservationStyles: CSSResult = css`
       --_lr-reserved-checkbox-target: var(--lr-icon-button-size, var(--lr-theme-icon-button-size, 2.25rem));
       --_lr-reserved-checkbox-box: var(
         --lr-checkbox-box-size,
-        min(var(--_lr-reserved-checkbox-target), calc(var(--lr-form-control-height, 2.375rem) * 0.7))
+        min(
+          var(--_lr-reserved-checkbox-target),
+          calc(var(--lr-form-control-height, var(--lr-theme-form-control-height-m, 2.25rem)) * 0.7)
+        )
       );
       content: '';
       flex: none;
@@ -346,6 +393,29 @@ export const reservationStyles: CSSResult = css`
       block-size: var(--lr-icon-size, var(--lr-size-1-5em, 1.5em));
     }
 
+    lr-card:not(:defined) {
+      --_lr-reserved-card-spacing: var(--spacing, var(--padding, var(--lr-space-m, 0.75rem)));
+      box-sizing: border-box;
+      min-block-size: var(--lr-card-min-block-size, auto);
+      padding: var(--lr-card-body-padding, var(--_lr-reserved-card-spacing));
+      border: var(--border-width, var(--lr-border-width-thin, 1px)) solid transparent;
+      font-family: var(--lr-font);
+    }
+    lr-card:not(:defined) > [slot='header'] {
+      padding-block-end: calc(2 * var(--_lr-reserved-card-spacing) + var(--border-width, var(--lr-border-width-thin, 1px)));
+    }
+    lr-card:not(:defined) > [slot='footer'] {
+      padding-block-start: calc(2 * var(--_lr-reserved-card-spacing) + var(--border-width, var(--lr-border-width-thin, 1px)));
+    }
+
+    lr-table:not(:defined) {
+      box-sizing: border-box;
+      inline-size: 100%;
+      min-block-size: calc(2 * (1lh + 2 * var(--lr-space-s, 0.5rem)) + 4 * var(--lr-border-width-thin, 1px));
+      font-family: var(--lr-font);
+      font-size: var(--lr-table-font-size, inherit);
+    }
+
     lr-stat:not(:defined) {
       display: flex;
       flex-direction: column;
@@ -357,14 +427,16 @@ export const reservationStyles: CSSResult = css`
       border: var(--lr-border-width-thin, 1px) solid transparent;
       font-family: var(--lr-font);
     }
-    lr-stat:not(:defined)::before {
+    lr-stat:not(:defined)::before,
+    lr-stat:not(:defined)::after {
       content: '';
-      display: block;
-      block-size: calc(
-        var(--lr-stat-label-font-size, var(--lr-font-size-xs, 0.75rem)) * var(--lr-line-height-compact, 1.25) +
-          var(--lr-stat-gap, var(--lr-space-xs, 0.25rem)) +
-          var(--lr-stat-value-font-size, var(--lr-font-size-2xl, 1.75rem)) * var(--lr-line-height-compact, 1.25)
-      );
+      block-size: 1lh;
+      font-size: var(--lr-stat-label-font-size, var(--lr-font-size-xs, 0.75rem));
+      line-height: var(--lr-stat-label-line-height, inherit);
+    }
+    lr-stat:not(:defined)::after {
+      font-size: var(--lr-stat-value-font-size, var(--lr-font-size-2xl, 1.75rem));
+      line-height: var(--lr-stat-value-line-height, inherit);
     }
     lr-stat:is([size='2xs'], [size='xs'], [size='s'], [size='small']):not(:defined) {
       padding: var(--lr-stat-padding, var(--lr-space-s, 0.5rem));
@@ -379,11 +451,6 @@ export const reservationStyles: CSSResult = css`
       flex-wrap: wrap;
       align-items: baseline;
       column-gap: var(--lr-stat-column-gap, var(--lr-space-s, 0.5rem));
-    }
-    lr-stat[orientation='horizontal']:not(:defined)::before {
-      block-size: calc(
-        var(--lr-stat-value-font-size, var(--lr-font-size-2xl, 1.75rem)) * var(--lr-line-height-compact, 1.25)
-      );
     }
 
     lr-callout:not(:defined) {

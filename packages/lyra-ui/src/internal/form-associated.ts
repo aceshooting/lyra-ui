@@ -31,6 +31,32 @@ export {
 
 type Constructor<T> = new (...args: any[]) => T;
 
+interface FormAssociatedInteractionHost extends HTMLElement {
+  readonly effectiveDisabled: boolean;
+  countsAsInteraction(event: Event): boolean;
+  setInteracted(next: boolean): void;
+}
+
+/** Shared host listener for `input`/`change` interaction tracking; avoids 2 closures per instance. */
+const handleFormAssociatedInputOrChange = (event: Event): void => {
+  const host = event.currentTarget as FormAssociatedInteractionHost | null;
+  if (host?.countsAsInteraction(event)) host.setInteracted(true);
+};
+
+/** Shared host listener for `focusout` interaction tracking; avoids 1 closure per instance. */
+const handleFormAssociatedFocusOut = (event: Event): void => {
+  const host = event.currentTarget as FormAssociatedInteractionHost | null;
+  if (!host || isLiveDisabled(host)) return;
+  const related = (event as FocusEvent).relatedTarget;
+  if (
+    safeNodeType(related) === 1 &&
+    composedContains(host, related as Element)
+  ) {
+    return;
+  }
+  if (host.countsAsInteraction(event)) host.setInteracted(true);
+};
+
 const FORM_ASSOCIATED_DEFAULT_STRINGS = Object.freeze({ fieldRequired: LYRA_DEFAULT_fieldRequired });
 
 /**
@@ -286,9 +312,14 @@ export const REPLACE_VALUE = Symbol('replace-value');
 /** Reads the branded platform value while rejecting {@linkcode createFallbackInternals}'s stand-in. */
 function readNativeWillValidate(internals: ElementInternals): boolean | undefined {
   if (typeof ElementInternals !== 'function') return undefined;
-  const getter = Object.getOwnPropertyDescriptor(ElementInternals.prototype, 'willValidate')?.get;
-  if (typeof getter !== 'function') return undefined;
   try {
+    if (internals instanceof ElementInternals) {
+      const value = internals.willValidate;
+      return typeof value === 'boolean' ? value : undefined;
+    }
+    if (Object.getPrototypeOf(internals) === Object.prototype) return undefined;
+    const getter = Object.getOwnPropertyDescriptor(ElementInternals.prototype, 'willValidate')?.get;
+    if (typeof getter !== 'function') return undefined;
     const value = getter.call(internals);
     return typeof value === 'boolean' ? value : undefined;
   } catch {
@@ -354,6 +385,8 @@ export declare class FormAssociatedSubclassInterface<TValue = string> {
   protected get hasInteracted(): boolean;
   protected setInteracted(next: boolean): void;
   protected interactionChanged(): void;
+  /** Runs when a non-static native `invalid` event marks this control interacted. */
+  protected onInvalidInteraction(): void;
   /** Recomputes intrinsic validity; a control with constraints of its own overrides it. */
   protected updateValidity(): void;
   /** Publishes the shared validity custom states from the current validity. */
@@ -487,7 +520,10 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
         invalid: (init) => (this as unknown as {
           emit(name: string, detail?: null, options?: { cancelable: boolean }): CustomEvent<null>;
         }).emit('lr-invalid', null, init),
-        interacted: markInteracted,
+        interacted: () => {
+          markInteracted();
+          this.onInvalidInteraction();
+        },
       });
       this.internals = this.validityController.formInternals;
       // Native <input> always has a submission value ("") from construction —
@@ -504,24 +540,9 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
       // Idempotent: a drag-driven control (`lr-slider`) fires `input` per pointermove, and only
       // the first one can change anything here.
 
-      this.addEventListener('input', (event) => {
-        if (this.countsAsInteraction(event)) markInteracted();
-      });
-      this.addEventListener('change', (event) => {
-        if (this.countsAsInteraction(event)) markInteracted();
-      });
-      this.addEventListener('focusout', (event) => {
-        // A fieldset force-blur fires before `formDisabledCallback()`, so `:disabled` leads `effectiveDisabled`.
-        if (isLiveDisabled(this)) return;
-        const related = (event as FocusEvent).relatedTarget;
-        if (
-          safeNodeType(related) === 1 &&
-          composedContains(this, related as Element)
-        ) {
-          return;
-        }
-        if (this.countsAsInteraction(event)) markInteracted();
-      });
+      this.addEventListener('input', handleFormAssociatedInputOrChange);
+      this.addEventListener('change', handleFormAssociatedInputOrChange);
+      this.addEventListener('focusout', handleFormAssociatedFocusOut);
       this.syncValidityStates();
     }
 
@@ -651,6 +672,9 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
 
     /** Hook: the interaction flag changed. */
     protected interactionChanged(): void {}
+
+    /** Hook: a non-static native `invalid` event marked this control interacted. */
+    protected onInvalidInteraction(): void {}
 
     /**
      * Whether a host-level `input`, `change` or `focusout` counts as the user acting on this

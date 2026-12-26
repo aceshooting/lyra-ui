@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing';
+import { SERVER_TEXTAREA_TEXT } from './internal/server-textarea.js';
 import {
   buildLyraSsrStaticSafety,
   deriveLyraSsrStaticSafety,
@@ -97,8 +98,8 @@ describe('LYRA_SSR_STATIC_SAFETY', () => {
     const values = Object.values(LYRA_SSR_STATIC_SAFETY);
     const staticSafeCount = values.filter((value) => value === 'static-safe').length;
     const hydrationRequiredCount = values.filter((value) => value === 'hydration-required').length;
-    expect(staticSafeCount).to.equal(273);
-    expect(hydrationRequiredCount).to.equal(74);
+    expect(staticSafeCount).to.equal(235);
+    expect(hydrationRequiredCount).to.equal(121);
     expect(staticSafeCount + hydrationRequiredCount).to.equal(LYRA_SSR_RENDER_AND_HYDRATE_TAGS.length);
   });
 
@@ -130,10 +131,12 @@ describe('LYRA_SSR_STATIC_SAFETY', () => {
   });
 
   it('classifies the step, counter, lightbox item and number ticker additions', () => {
-    for (const tagName of ['lr-step', 'lr-counter', 'lr-lightbox-item']) {
+    for (const tagName of ['lr-counter', 'lr-lightbox-item']) {
       expect(getLyraSsrStaticSafety(tagName)).to.equal('static-safe');
     }
-    expect(getLyraSsrStaticSafety('lr-number-ticker')).to.equal('hydration-required');
+    for (const tagName of ['lr-step', 'lr-number-ticker']) {
+      expect(getLyraSsrStaticSafety(tagName)).to.equal('hydration-required');
+    }
   });
 
   it('classifies the currency picker as static-safe server-rendered form content', () => {
@@ -172,11 +175,12 @@ describe('LYRA_SSR_STATIC_SAFETY', () => {
 
   it('classifies host-owned agent state with complete server-rendered content as static-safe', () => {
     for (const name of [
-      'lr-agent-question', 'lr-background-runs', 'lr-budget-meter', 'lr-change-review',
+      'lr-agent-question', 'lr-background-runs', 'lr-budget-meter',
       'lr-connector-manager', 'lr-permission-grant', 'lr-permission-rules', 'lr-research-progress',
     ]) {
       expect(getLyraSsrStaticSafety(name), name).to.equal('static-safe');
     }
+    expect(getLyraSsrStaticSafety('lr-change-review')).to.equal('hydration-required');
   });
 
   it('classifies the disclosure component lr-details as static-safe', () => {
@@ -234,9 +238,9 @@ describe('LYRA_SSR_STATIC_SAFETY', () => {
     expect(getLyraSsrStaticSafety('lr-tree')).to.equal(undefined);
   });
 
-  it('classifies the combined date and time field with its client-rendered date editor', () => {
-    expect(getLyraSsrMode('lr-date-time-input')).to.equal('client-render');
-    expect(getLyraSsrStaticSafety('lr-date-time-input')).to.equal(undefined);
+  it('classifies the promoted combined date and time field as render-and-hydrate static-safe', () => {
+    expect(getLyraSsrMode('lr-date-time-input')).to.equal('render-and-hydrate');
+    expect(getLyraSsrStaticSafety('lr-date-time-input')).to.equal('static-safe');
   });
 
   it('returns undefined for a name that is not a Lyra tag at all', () => {
@@ -776,6 +780,25 @@ describe('lyraSsrElementRenderers', () => {
     // Properties that were absent are still filled in alongside the preserved ones.
     expect(element['childNodes']).to.deep.equal([]);
     expect((element['closest'] as () => unknown)()).to.equal(null);
+  });
+
+  it('populates multiple textareas when SERVER_TEXTAREA_TEXT returns an array', () => {
+    class ShadowLitRenderer extends FakeLitElementRenderer {
+      renderShadow(): Iterable<string> {
+        return ['<textarea id="a"></textarea><textarea id="b"></textarea><textarea id="c"></textarea>'];
+      }
+    }
+    const [, RenderAndHydrateRenderer] = lyraSsrElementRenderers(
+      ShadowLitRenderer as unknown as LyraLitElementRendererConstructor,
+    );
+    const instance = new (RenderAndHydrateRenderer as unknown as new (tag: string) => ShadowLitRenderer)('lr-prompt-studio');
+    instance.element = {
+      [SERVER_TEXTAREA_TEXT]: () => ['\nFirst', '', 'Third & <tag>'],
+    };
+    const rendered = [...(instance.renderShadow() as Iterable<string>)].join('');
+    expect(rendered).to.equal(
+      '<textarea id="a">\n\nFirst</textarea><textarea id="b"></textarea><textarea id="c">Third &amp; &lt;tag&gt;</textarea>',
+    );
   });
 });
 

@@ -76,4 +76,22 @@ describe('button validation in the task its fieldset becomes disabled', () => {
     expect(button.matches(':state(user-invalid)')).to.equal(false);
     expect(button.checkValidity()).to.equal(false);
   });
+
+  it('installs customError on the prototype and mounts many buttons with initial optional/valid custom states', async () => {
+    const container = await fixture<HTMLDivElement>(html`<div></div>`);
+    const buttons: LyraButton[] = [];
+    for (let index = 0; index < 20; index += 1) {
+      const btn = document.createElement('lr-button') as LyraButton;
+      btn.textContent = `Action ${index}`;
+      buttons.push(btn);
+    }
+    container.append(...buttons);
+    await Promise.all(buttons.map((btn) => btn.updateComplete));
+    for (const btn of buttons) {
+      expect(Object.hasOwn(btn, 'customError')).to.equal(false);
+      expect(btn.matches(':state(optional)')).to.equal(true);
+      expect(btn.matches(':state(valid)')).to.equal(true);
+      expect(btn.matches(':state(disabled)')).to.equal(false);
+    }
+  });
 });

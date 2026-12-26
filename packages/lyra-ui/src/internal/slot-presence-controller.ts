@@ -1,6 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { assignedConsumerNodes, isSlotElement, slotContentKindOf, type SlotContentKind } from './slot-content.js';
 import { HostChildrenObserver } from './owned-observer.js';
+import { attributeOf } from './safe-dom-read.js';
 import { SEED_FIRST_RENDER_STATE, SLOT_PRESENCE_UNRESOLVED } from './lyra-element.js';
 import { requestContextUpdate } from './context-update.js';
 
@@ -222,7 +223,7 @@ export class SlotPresenceController implements ReactiveController {
       childCount += 1;
       const nodeType = node.nodeType;
       if (namedOnly ? nodeType !== 1 : nodeType !== 1 && nodeType !== 3) continue;
-      const name = nodeType === 1 ? ((node as Element).getAttribute('slot') ?? '') : '';
+      const name = nodeType === 1 ? (attributeOf(node as Element, 'slot') ?? '') : '';
       if (namedOnly && !name) continue;
       const current = kinds.get(name) ?? 0;
       if (current === 1) {

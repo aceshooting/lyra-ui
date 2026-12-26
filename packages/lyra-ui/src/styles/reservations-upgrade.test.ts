@@ -264,4 +264,35 @@ describe('reservations.css upgrade shift', () => {
     }
     expect(shifts).to.deep.equal([]);
   });
+
+  it('reserves block form fields, lr-lite-chart, lr-qr-code and client-render surfaces with matching display and size', async function () {
+    oncePerPage(this);
+    await loadStylesheet('tokens-root.css');
+    await loadStylesheet('reservations.css');
+    const root = await fixture<HTMLElement>(html`
+      <div style="inline-size: 480px; font-size: 16px">
+        <lr-input id="r-input"></lr-input>
+        <lr-number-input id="r-number"></lr-number-input>
+        <lr-select id="r-select"></lr-select>
+        <lr-combobox id="r-combobox"></lr-combobox>
+        <lr-date-input id="r-date"></lr-date-input>
+        <lr-phone-input id="r-phone"></lr-phone-input>
+        <lr-lite-chart id="r-chart"></lr-lite-chart>
+        <lr-qr-code id="r-qr"></lr-qr-code>
+        <lr-video id="r-video"></lr-video>
+      </div>
+    `);
+    for (const id of ['r-input', 'r-number', 'r-select', 'r-combobox', 'r-date', 'r-phone']) {
+      const el = root.querySelector(`#${id}`)!;
+      expect(getComputedStyle(el).display, id).to.equal('block');
+      expect(Math.round(el.getBoundingClientRect().height), id).to.equal(36);
+    }
+    const chart = root.querySelector('#r-chart')!;
+    expect(getComputedStyle(chart).display).to.equal('block');
+    expect(Math.round(chart.getBoundingClientRect().height)).to.equal(280);
+    expect(getComputedStyle(root.querySelector('#r-qr')!).display).to.equal('inline-flex');
+    const video = root.querySelector('#r-video')!;
+    expect(getComputedStyle(video).display).to.equal('block');
+    expect(Math.round(video.getBoundingClientRect().height)).to.equal(270);
+  });
 });

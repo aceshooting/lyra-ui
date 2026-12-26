@@ -32,10 +32,26 @@ function shownState(node: NativeControl): NativeState {
     : sanitized(node, isFile(node) ? '' : node.defaultValue);
 }
 
+const CONTROL_IDENTITY_ATTRIBUTES = ['id', 'part', 'name', 'type'] as const;
+
+function controlIdentityKey(node: NativeControl): string {
+  return [
+    node.localName,
+    ...CONTROL_IDENTITY_ATTRIBUTES.map((name) => node.getAttribute(name) ?? '\x01'),
+  ].join('\0');
+}
+
 /** The control a client render put in the place of a removed server one. */
-function counterpart(root: ShadowRoot, node: NativeControl): NativeControl | undefined {
-  return [...root.querySelectorAll<NativeControl>(node.localName)].find((candidate) =>
-    ['id', 'part', 'name', 'type'].every((name) => candidate.getAttribute(name) === node.getAttribute(name)));
+function counterpart(root: ShadowRoot, node: NativeControl, occurrenceIndex: number): NativeControl | undefined {
+  let seen = 0;
+  for (const candidate of root.querySelectorAll<NativeControl>(node.localName)) {
+    if (!CONTROL_IDENTITY_ATTRIBUTES.every((name) => candidate.getAttribute(name) === node.getAttribute(name))) {
+      continue;
+    }
+    if (seen === occurrenceIndex) return candidate;
+    seen += 1;
+  }
+  return undefined;
 }
 
 /** Dispatches what the edit would have fired had the component been listening. */
@@ -53,10 +69,35 @@ function replay(node: NativeControl, focused: boolean): void {
   node.dispatchEvent(new view.FocusEvent('focusout', init));
 }
 
+interface HeldValueEntry {
+  readonly node: HTMLInputElement | HTMLTextAreaElement;
+  readonly property: 'checked' | 'value';
+  readonly shown: NativeState;
+  readonly served: NativeState;
+  readonly picked: NativeState;
+  readonly occurrenceIndex: number;
+  held: NativeState;
+}
+
+interface InspectedValueEntry {
+  readonly entry: HeldValueEntry;
+  readonly edited: NativeState;
+  readonly wanted: NativeState;
+  readonly expected: NativeState;
+  readonly target: NativeControl | undefined;
+}
+
 function holdServerControls(root: ShadowRoot): HeldServerControls | undefined {
-  const releases: ((rendered: boolean) => void)[] = [];
+  const valueEntries: HeldValueEntry[] = [];
+  const deferredReleases: ((rendered: boolean) => void)[] = [];
+  const signatureCounts = new Map<string, number>();
+
   for (const node of root.querySelectorAll<NativeControl>('input, textarea, select')) {
     if (node.type === 'hidden') continue;
+    const key = controlIdentityKey(node);
+    const occurrenceIndex = signatureCounts.get(key) ?? 0;
+    signatureCounts.set(key, occurrenceIndex + 1);
+
     const shown = shownState(node);
     // Lyra's server renderer writes a textarea's text; Lit's own leaves it empty, and only the host's
     // `value` attribute tells what the component rendered there.
@@ -64,8 +105,8 @@ function holdServerControls(root: ShadowRoot): HeldServerControls | undefined {
     if (isSelect(node)) {
       const chosen = node.value;
       if (chosen === shown) continue;
-      releases.push((rendered) => {
-        const target = node.isConnected ? node : counterpart(root, node);
+      deferredReleases.push((rendered) => {
+        const target = node.isConnected ? node : counterpart(root, node, occurrenceIndex);
         if (!rendered || !target || target.disabled || (target.value !== chosen && target.value !== served)) return;
         target.value = chosen;
         if ((target as HTMLSelectElement).value === chosen) replay(target, false);
@@ -74,7 +115,7 @@ function holdServerControls(root: ShadowRoot): HeldServerControls | undefined {
     }
     // A picked file cannot be written by script, so nothing can overwrite it either.
     if (isFile(node)) {
-      releases.push((rendered) => {
+      deferredReleases.push((rendered) => {
         if (rendered && node.isConnected && (node as HTMLInputElement).files?.length) replay(node, false);
       });
       continue;
@@ -82,45 +123,117 @@ function holdServerControls(root: ShadowRoot): HeldServerControls | undefined {
     // Until the hydrating render is over, the component sees the server's state and its writes are
     // kept aside: typed text, the caret and a running composition stay as the visitor left them.
     const property = stateProperty(node);
-    let held: NativeState = served;
     const picked = readState(node);
     // Marks an untouched box dirty, so removing its served `checked` attribute cannot flip it.
     if (property === 'checked' && picked === shown) writeState(node, shown);
+    const entry: HeldValueEntry = {
+      node: node as HTMLInputElement | HTMLTextAreaElement,
+      property,
+      shown,
+      served,
+      picked,
+      occurrenceIndex,
+      held: served,
+    };
     Object.defineProperty(node, property, {
       configurable: true,
-      get: () => held,
-      set: (next: unknown) => { held = property === 'checked' ? Boolean(next) : String(next ?? ''); },
+      get: () => entry.held,
+      set: (next: unknown) => {
+        entry.held = property === 'checked' ? Boolean(next) : String(next ?? '');
+      },
     });
-    releases.push((rendered) => {
-      delete (node as unknown as Record<string, unknown>)[property];
-      // Checking the radio that replaced a removed one can clear the removed one in Chromium.
-      const edited = property === 'checked' && !node.isConnected ? picked : readState(node);
-      const wanted = sanitized(node, held);
-      const expected = sanitized(node, served);
-      const target = node.isConnected ? node : counterpart(root, node);
-      if (!target) return;
-      if (target === node && (edited === shown || wanted !== expected || node.disabled || (node as HTMLInputElement).readOnly)) {
-        // Newer data from the application, or a control nobody may edit, wins over an edit.
-        if (edited !== wanted) writeState(node, held);
-        return;
-      }
-      if (!rendered || edited === shown) return;
-      if (target !== node) {
-        if (readState(target) !== expected || target.disabled || (target as HTMLInputElement).readOnly) return;
-        writeState(target, edited);
-        try {
-          (target as HTMLInputElement).setSelectionRange(node.selectionStart, node.selectionEnd);
-        } catch {
-          // This input type has no selection.
-        }
-      }
-      // Of a radio set only the newly picked one reports; the browser cleared the others itself.
-      if (node.type === 'radio' && edited === false) return;
-      replay(target, activeElementIn(root) === target);
-    });
+    valueEntries.push(entry);
   }
-  if (!releases.length) return undefined;
-  return { release: (rendered) => { for (const release of releases) release(rendered); } };
+  if (!valueEntries.length && !deferredReleases.length) return undefined;
+
+  return {
+    release: (rendered) => {
+      // Phase 1a: unwrap every held control and identify radio groups whose selection the
+      // application overrode (or whose visitor-chosen option is now disabled/readonly) before
+      // replaying any edit, so a stale radio edit cannot overwrite a later sibling's app choice.
+      const overriddenRadioGroups = new Map<HTMLFormElement | null, Set<string>>();
+      const markRadioGroupOverridden = (form: HTMLFormElement | null, name: string): void => {
+        if (!name) return;
+        let names = overriddenRadioGroups.get(form);
+        if (!names) overriddenRadioGroups.set(form, (names = new Set()));
+        names.add(name);
+      };
+      const isRadioGroupOverridden = (form: HTMLFormElement | null, name: string): boolean =>
+        Boolean(name && overriddenRadioGroups.get(form)?.has(name));
+
+      const inspected: InspectedValueEntry[] = [];
+      for (const entry of valueEntries) {
+        const { node, property, shown, served, picked, occurrenceIndex } = entry;
+        delete (node as unknown as Record<string, unknown>)[property];
+        // Checking the radio that replaced a removed one can clear the removed one in Chromium.
+        const edited = property === 'checked' && !node.isConnected ? picked : readState(node);
+        const wanted = sanitized(node, entry.held);
+        const expected = sanitized(node, served);
+        const target = node.isConnected ? node : counterpart(root, node, occurrenceIndex);
+        if (node.type === 'radio' && node.name !== '') {
+          const form = ((target as HTMLInputElement | undefined)?.form ?? node.form) ?? null;
+          const appChanged =
+            wanted !== expected ||
+            (target !== undefined && target !== node && readState(target) !== expected);
+          const pickedBlocked =
+            edited === true &&
+            shown === false &&
+            (!target || target.disabled || (target as HTMLInputElement).readOnly);
+          if (appChanged || pickedBlocked) markRadioGroupOverridden(form, node.name);
+        }
+        inspected.push({ entry, edited, wanted, expected, target });
+      }
+
+      // Phase 1b: commit all application writes and collect surviving visitor edits.
+      const pendingReplays: InspectedValueEntry[] = [];
+      for (const item of inspected) {
+        const { entry, edited, wanted, expected, target } = item;
+        const { node, shown } = entry;
+        if (!target) continue;
+        const isRadio = node.type === 'radio';
+        const radioForm = isRadio ? (((target as HTMLInputElement).form ?? node.form) ?? null) : null;
+        const radioOverridden = isRadio && isRadioGroupOverridden(radioForm, node.name);
+        if (target === node) {
+          if (radioOverridden) {
+            if (readState(node) !== entry.held) writeState(node, entry.held);
+            continue;
+          }
+          if (edited === shown || wanted !== expected || node.disabled || (node as HTMLInputElement).readOnly) {
+            // A previously checked radio cleared by a visitor clicking an enabled sibling keeps
+            // the visitor's choice unless the group itself was overridden.
+            if (!(isRadio && edited === false && shown === true && wanted === expected)) {
+              if (readState(node) !== wanted) writeState(node, entry.held);
+            }
+            continue;
+          }
+        } else if (radioOverridden) {
+          continue;
+        }
+        if (!rendered || edited === shown) continue;
+        pendingReplays.push(item);
+      }
+
+      // Phase 2: replay visitor edits only after every control's DOM state has settled.
+      for (const { entry, edited, expected, target } of pendingReplays) {
+        const { node } = entry;
+        if (!target) continue;
+        if (target !== node) {
+          if (readState(target) !== expected || target.disabled || (target as HTMLInputElement).readOnly) continue;
+          writeState(target, edited);
+          try {
+            (target as HTMLInputElement).setSelectionRange(node.selectionStart, node.selectionEnd);
+          } catch {
+            // This input type has no selection.
+          }
+        }
+        // Of a radio set only the newly picked one reports; the browser cleared the others itself.
+        if (node.type === 'radio' && edited === false) continue;
+        replay(target, activeElementIn(root) === target);
+      }
+
+      for (const release of deferredReleases) release(rendered);
+    },
+  };
 }
 
 /**

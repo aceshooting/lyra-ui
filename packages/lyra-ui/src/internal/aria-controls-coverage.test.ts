@@ -1,5 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { acquireAriaDescription, acquireResolvedAriaRelationship } from './aria-controls.js';
+import { LyraElement } from './lyra-element.js';
+import { defineElement, tag } from './prefix.js';
 
 const nativeOwnerDocument = Object.getOwnPropertyDescriptor(Node.prototype, 'ownerDocument')!.get!;
 
@@ -178,6 +180,50 @@ describe('aria-controls structural fallout and hostile nodes', () => {
       lease.release();
       if (descriptor) Object.defineProperty(view, 'MutationObserver', descriptor);
       else Reflect.deleteProperty(view, 'MutationObserver');
+    }
+  });
+
+  it('uses the reactive LyraElement host hook for aria-labelledby without allocating a MutationObserver while absent', async () => {
+    class LabelledByHost extends LyraElement {
+      override render() {
+        return html`<button type="button">Action</button>`;
+      }
+    }
+    const hostTag = tag('aria-labelledby-hook-probe');
+    defineElement('aria-labelledby-hook-probe', LabelledByHost);
+
+    const NativeObserver = window.MutationObserver;
+    let observerCount = 0;
+    class CountingObserver extends NativeObserver {
+      constructor(callback: MutationCallback) {
+        super(callback);
+        observerCount += 1;
+      }
+    }
+    const label = document.createElement('span');
+    label.id = 'late-labelledby-source';
+    label.textContent = 'Late heading';
+    const host = document.createElement(hostTag) as LabelledByHost;
+    document.body.append(label, host);
+    await host.updateComplete;
+    const button = host.renderRoot.querySelector('button')!;
+
+    window.MutationObserver = CountingObserver;
+    const lease = acquireResolvedAriaRelationship(host, button, 'aria-labelledby');
+    try {
+      expect(observerCount, 'no MutationObserver when host lacks aria-labelledby').to.equal(0);
+      host.setAttribute('aria-labelledby', label.id);
+      const reflected = (button as unknown as { ariaLabelledByElements?: Element[] | null }).ariaLabelledByElements;
+      if (reflected !== undefined) {
+        expect(reflected?.length === 1 && reflected[0] === label).to.equal(true);
+      } else {
+        expect(button.getAttribute('aria-labelledby')).to.equal(label.id);
+      }
+    } finally {
+      lease.release();
+      window.MutationObserver = NativeObserver;
+      label.remove();
+      host.remove();
     }
   });
 });

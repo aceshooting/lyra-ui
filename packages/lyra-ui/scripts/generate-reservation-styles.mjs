@@ -38,9 +38,36 @@ export function stripCssComments(source) {
   return collapsed.join('\n').replace(/^\n+/, '').replace(/\n+$/, '');
 }
 
+/**
+ * Extracts every tag declared in `LYRA_SSR_CLIENT_RENDER_REASONS` (`src/ssr.ts`) and verifies it
+ * appears as a selector in `reservations.css`. Every `client-render` tag emits a shadowless host
+ * on SSR, so omitting a reservation causes maximum CLS before client JS upgrades it.
+ */
+export function assertClientRenderTagsReserved(packageDir_, stylesheet) {
+  const ssrSource = readFileSync(path.join(packageDir_, 'src', 'ssr.ts'), 'utf8');
+  const blockMatch = ssrSource.match(
+    /LYRA_SSR_CLIENT_RENDER_REASONS\s*=\s*Object\.freeze\(\{([\s\S]*?)\}\s*satisfies/,
+  );
+  if (!blockMatch) {
+    throw new Error('Could not locate LYRA_SSR_CLIENT_RENDER_REASONS in src/ssr.ts.');
+  }
+  const clientRenderTags = [...blockMatch[1].matchAll(/\[tag\('([^']+)'\)\]/g)].map(
+    (match) => `lr-${match[1]}`,
+  );
+  const missing = clientRenderTags.filter(
+    (tagName) => !new RegExp(`(?<![a-z0-9-])${tagName}(?![a-z0-9-])`).test(stylesheet),
+  );
+  if (missing.length > 0) {
+    throw new Error(
+      `reservations.css is missing :not(:defined) rules for client-render tags: ${missing.join(', ')}`,
+    );
+  }
+}
+
 export function buildReservationStylesModule(packageDir_ = packageDir) {
   const css = readFileSync(path.join(packageDir_, 'src', 'styles', 'reservations.css'), 'utf8');
   const stylesheet = stripCssComments(css);
+  assertClientRenderTagsReserved(packageDir_, stylesheet);
   if (stylesheet.includes('`') || stylesheet.includes('${')) {
     throw new Error(
       'reservations.css: a backtick or ${ survived comment stripping and would break the ' +

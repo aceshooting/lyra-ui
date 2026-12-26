@@ -616,3 +616,24 @@ it('ignores default-slot churn while tracking named slots accurately when namedO
     host.remove();
   }
 });
+
+it('reads slot attributes via safe DOM getters when a child shadows getAttribute', async () => {
+  const host = document.createElement(namedOnlyTag) as NamedOnlySlotPresenceFixture;
+  const child = document.createElement('span');
+  child.setAttribute('slot', 'label');
+  child.textContent = 'Shadowed';
+  Object.defineProperty(child, 'getAttribute', {
+    configurable: true,
+    value: () => {
+      throw new Error('shadowed getAttribute');
+    },
+  });
+  host.append(child);
+  document.body.append(host);
+  try {
+    await host.updateComplete;
+    expect(host.slots.has('label')).to.equal(true);
+  } finally {
+    host.remove();
+  }
+});

@@ -26,4 +26,37 @@ it('reflects a custom error once however often it is installed or reset', () => 
   expect(resets).to.equal(1);
   expect([host.customError, host.hasAttribute('custom-error')]).to.deep.equal([null, false]);
   expect(host.updates).to.deep.equal([null, 'Taken']);
+  // Accessor and wrapped validity methods live on the class prototype rather than as per-instance
+  // own properties, avoiding per-instance hidden-class transitions.
+  expect(Object.hasOwn(host, 'customError')).to.equal(false);
+  expect(Object.hasOwn(host, 'setCustomValidity')).to.equal(false);
+  expect(Object.hasOwn(host, 'resetValidity')).to.equal(false);
+});
+
+it('isolates per-instance custom error readers across multiple instances sharing one prototype', () => {
+  const first = document.createElement('lr-direct-error-probe') as DirectErrorProbe & { customError: string | null };
+  const second = document.createElement('lr-direct-error-probe') as DirectErrorProbe & { customError: string | null };
+  install(first, () => first.message);
+  install(second, () => second.message);
+  first.customError = 'First error';
+  expect(first.customError).to.equal('First error');
+  expect(second.customError).to.equal(null);
+  expect(second.hasAttribute('custom-error')).to.equal(false);
+
+  // An instance of the same class that did not install customError still forwards native calls.
+  const plain = document.createElement('lr-direct-error-probe') as DirectErrorProbe & { customError: string | null };
+  plain.setCustomValidity('Direct');
+  expect(plain.message).to.equal('Direct');
+  expect(plain.customError).to.equal(null);
+  plain.resetValidity();
+  expect(plain.message).to.equal('');
+
+  // A host with an own setCustomValidity property falls back to instance-level installation.
+  const shadowed = document.createElement('lr-direct-error-probe') as DirectErrorProbe & { customError: string | null };
+  shadowed.setCustomValidity = (next: string) => { shadowed.message = `own:${next}`; };
+  install(shadowed, () => shadowed.message);
+  expect(Object.hasOwn(shadowed, 'customError')).to.equal(true);
+  shadowed.customError = 'Custom';
+  expect(shadowed.customError).to.equal('own:Custom');
+  expect(shadowed.getAttribute('custom-error')).to.equal('own:Custom');
 });

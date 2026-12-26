@@ -2,6 +2,9 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
+import { finiteInteger } from '../../../internal/numbers.js';
+import { tag } from '../../../internal/prefix.js';
+import { serverSlotOwner } from '../../../internal/server-ancestor.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { styles } from './timeline-item.styles.js';
 import type { LyraMessageKey } from '../../../internal/localization-types.js';
@@ -69,6 +72,14 @@ const VARIANT_NAME_KEYS: Partial<Record<LyraVariant, LyraMessageKey>> = {
   warning: 'timelineItemVariantWarning',
   danger: 'statusError',
 };
+
+interface ServerOrderedTimelineOwner extends Element {
+  readonly ordered?: boolean;
+  readonly start?: number;
+}
+
+/** Tracks sequential step numbers per server-rendered `<lr-timeline ordered>` host. */
+const serverOrderedTimelines = new WeakMap<Element, { next: number; assigned: WeakMap<Element, number> }>();
 
 /**
  * `<lr-timeline-item>` — one marker + title + optional timestamp + optional description row inside
@@ -319,7 +330,9 @@ export class LyraTimelineItem extends LyraElement {
 
   /** @internal */
   [SET_TIMELINE_ITEM_ORDINAL](ordinal: number | undefined): void {
-    this.ordinal = ordinal;
+    this.updateBrowserDerivedState(() => {
+      this.ordinal = ordinal;
+    });
   }
 
   /** @internal */
@@ -335,10 +348,12 @@ export class LyraTimelineItem extends LyraElement {
     super.connectedCallback();
     if (this.getAttribute('role') !== 'listitem') this.setAttribute('role', 'listitem');
     // An item that connects or upgrades after its ordered timeline last numbered its children
-    // syncs its ordinal immediately; the timeline pushes every later change.
-    // A wrapper component may forward the item into its timeline through slots.
-    const owner = owningTimeline(this);
-    this.ordinal = owner ? owner[TIMELINE_ITEM_ORDINAL_OF](this) : undefined;
+    // syncs its ordinal immediately; the timeline pushes every later change. During hydration,
+    // defer updating `ordinal` until after the first render adopts the server shadow DOM.
+    this.updateBrowserDerivedState(() => {
+      const owner = owningTimeline(this);
+      this.ordinal = owner ? owner[TIMELINE_ITEM_ORDINAL_OF](this) : undefined;
+    });
     this.syncVisibilityListener();
   }
 
@@ -353,6 +368,25 @@ export class LyraTimelineItem extends LyraElement {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (typeof Node === 'undefined') {
+      const timeline = serverSlotOwner(this, tag('timeline')) as ServerOrderedTimelineOwner | null;
+      if (timeline?.ordered) {
+        let tracker = serverOrderedTimelines.get(timeline);
+        if (!tracker) {
+          tracker = { next: finiteInteger(timeline.start ?? 1, 1), assigned: new WeakMap() };
+          serverOrderedTimelines.set(timeline, tracker);
+        }
+        let step = tracker.assigned.get(this);
+        if (step === undefined) {
+          step = tracker.next;
+          tracker.next += 1;
+          tracker.assigned.set(this, step);
+        }
+        this.ordinal = step;
+      } else {
+        this.ordinal = undefined;
+      }
+    }
     // aria-current lives on the host (role="listitem" does too -- see connectedCallback), so it's a
     // plain imperative attribute write here rather than part of render()'s shadow-DOM template.
     if (this.clusterPresentation) {
@@ -420,16 +454,29 @@ export class LyraTimelineItem extends LyraElement {
       this.slotPresence.hasResolved('marker-icon') || this.slotPresence.hasResolved('icon') || this.withIcon;
     const hasOpposite = this.slotPresence.hasResolved('opposite') || this.withOpposite;
     const variantKey = VARIANT_NAME_KEYS[this._variant];
+    const servedMarker = this.hydratingRender
+      ? this.renderRoot.querySelector('[part="marker"][data-ordered]')
+      : null;
+    const servedOrdered = servedMarker !== null;
+    const showOrdered = this.hydratingRender ? servedOrdered : this.ordinal !== undefined;
+    if (this.hydratingRender && servedOrdered !== (this.ordinal !== undefined)) {
+      this.updateBrowserDerivedState(() => this.requestUpdate());
+    }
+    const orderedNumber = this.hydratingRender
+      ? (servedMarker?.querySelector('[part="marker-number"]')?.textContent ?? '')
+      : showOrdered
+        ? getNumberFormat(this.effectiveLocale, { useGrouping: false }).format(this.ordinal!)
+        : '';
     // Bound flush, so no template whitespace renders under an inherited white-space: pre*.
     return html`<div part="base timeline-item">
         <span part="opposite" ?hidden=${!hasOpposite}
           ><slot name="opposite"></slot
         ></span>
-        <div part="track" ?data-has-icon=${hasIcon && this.ordinal === undefined}>
-          ${this.ordinal !== undefined
+        <div part="track" ?data-has-icon=${hasIcon && !showOrdered}>
+          ${showOrdered
             ? html`<span part="marker" data-ordered
                 ><span part="marker-number"
-                  >${getNumberFormat(this.effectiveLocale, { useGrouping: false }).format(this.ordinal)}</span
+                  >${orderedNumber}</span
                 ></span
               >`
             : html`<span

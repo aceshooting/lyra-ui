@@ -1,7 +1,7 @@
 import { describesRequired } from '../../../internal/form-control-template.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { AutocorrectState, NativeTextSync, installNativeSelectionAccessors, installNativeInputModeAliases, nativeAutocorrectAttribute, setNativeRangeText } from '../../../internal/native-text-control.js';
-import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
+import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
@@ -339,18 +339,15 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
 
   override set value(next: string | null) {
     const normalized = next ?? '';
-    if (!this.settlingValueFromInput && normalized !== this.value) {
-      this.inputGeneration++;
-      this.clearEditCheckpoint();
+    if (!this.settlingValueFromInput) {
+      markVetoGuardWrite(this.valueWriteGuard);
+      if (normalized !== this.value) {
+        this.inputGeneration++;
+        this.clearEditCheckpoint();
+      }
     }
     super.value = normalized;
-    // A write reaching here that did NOT come from `onInput`'s own guarded assignment below is a
-    // programmatic `value` write (including `formResetCallback()`'s restore) -- cancel any pending
-    // debounce with no stray settle, matching the built-in clear button and disconnection. But
-    // NOT when `normalized` matches the value already pending: the idiomatic controlled-input
-    // pattern re-binds `value` back from state on every render (including the render right after
-    // this element's own `input` handler updated that state), and a write that merely echoes the
-    // pending edit must never be mistaken for an external replacement of it.
+    // Cancel pending debounce on programmatic value writes (excluding controlled echoes of the same value).
     if (!this.settlingValueFromInput) this.settledDebounce?.cancelIfChanged(normalized);
   }
 
@@ -541,6 +538,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   private settlingValueFromInput = false;
   private inputGeneration = 0;
   private editCheckpoint?: { readonly value: string; readonly dirty: boolean };
+  private readonly valueWriteGuard = new VetoWriteGuard();
   private nativeEdit = false;
   private handledNativeValue?: string;
   /** Whether the last render had error content (`error-text` or the `error` slot). */
@@ -581,14 +579,29 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   }
 
   protected commitUserEdit(value: string, checkpoint = this.editCheckpoint ?? this.captureLiveValueCheckpoint(), event?: Event): boolean {
-    const accepted = !this.emit('lr-change-request', { value, previousValue: checkpoint.value }, { cancelable: true }).defaultPrevented;
-    if (this.editCheckpoint === checkpoint) {
-      this.clearEditCheckpoint();
-      if (!accepted) {
+    const ownedCheckpoint = this.editCheckpoint === checkpoint;
+    const wasConnected = this.isConnected;
+    const initialDocument = this.ownerDocument;
+    const mark = this.valueWriteGuard.open();
+    const request = this.emit('lr-change-request', { value, previousValue: checkpoint.value }, { cancelable: true });
+    const rewritten = this.valueWriteGuard.touchedSince(mark);
+    const invalidated =
+      this.isConnected !== wasConnected ||
+      this.ownerDocument !== initialDocument ||
+      isLiveDisabled(this) ||
+      this.readonly;
+    const accepted = !request.defaultPrevented && !rewritten && !invalidated;
+    const checkpointActive = this.editCheckpoint === checkpoint;
+    if (checkpointActive) this.clearEditCheckpoint();
+    if (!accepted && !rewritten && (checkpointActive || (ownedCheckpoint && this.editCheckpoint === undefined))) {
+      this.settlingValueFromInput = true;
+      try {
         this.value = checkpoint.value;
         this.restoreLiveValueCheckpoint(checkpoint);
-        if (this.inputEl) this.inputEl.value = this.nativeInputText;
+      } finally {
+        this.settlingValueFromInput = false;
       }
+      if (this.inputEl) this.inputEl.value = this.nativeInputText;
     }
     if (!accepted) {
       event?.stopPropagation();
@@ -670,7 +683,10 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
       delete (this as { type?: unknown }).type;
       Reflect.set(this, 'type', early);
     }
-    installInteractionOnInvalid(this, () => { this.touched = true; });
+  }
+
+  protected override onInvalidInteraction(): void {
+    this.touched = true;
   }
 
   override connectedCallback(): void {
@@ -1327,17 +1343,38 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   private onClear = (): void => {
     if (isLiveDisabled(this) || this.readonly || this.value === '') return;
     const retainsFocus = captureFocusContinuity(this);
+    const checkpoint = this.editCheckpoint ?? this.captureLiveValueCheckpoint();
+    const wasConnected = this.isConnected;
+    const initialDocument = this.ownerDocument;
+    const mark = this.valueWriteGuard.open();
+    const request = this.emit('lr-change-request', { value: '', previousValue: checkpoint.value }, { cancelable: true });
+    if (
+      request.defaultPrevented ||
+      this.valueWriteGuard.touchedSince(mark) ||
+      this.isConnected !== wasConnected ||
+      this.ownerDocument !== initialDocument ||
+      isLiveDisabled(this) ||
+      this.readonly
+    ) {
+      return;
+    }
     this.settledDebounce?.cancel();
-    const checkpoint = this.writeUserEdit(() => { this.value = ''; });
+    this.writeUserEdit(() => { this.value = ''; });
+    this.clearEditCheckpoint();
     if (this.inputEl) this.inputEl.value = '';
     const value = this.value;
     dispatchNativeInputEvent(this, { inputType: 'deleteContentBackward' });
     this.emit('lr-input', { value });
-    // One snapshot for the whole gesture: the change events report the cleared value even when a
-    // listener rewrote `value` in between.
-    if (this.commitUserEdit(value, checkpoint)) this.emit('lr-clear');
+    if (this.isConnected !== wasConnected || this.ownerDocument !== initialDocument) return;
+    dispatchNativeEvent(this, 'change');
+    this.emit('lr-change', this.changeDetail(value));
+    if (this.isConnected === wasConnected && this.ownerDocument === initialDocument && this.value === '') {
+      this.emit('lr-clear');
+    }
     // Return focus to the field the user is editing, unless a listener moved it or disabled the field.
-    if (retainsFocus() && !isLiveDisabled(this)) this.inputEl?.focus();
+    if (retainsFocus() && this.isConnected === wasConnected && this.ownerDocument === initialDocument && !isLiveDisabled(this)) {
+      this.inputEl?.focus();
+    }
   };
 
   /**

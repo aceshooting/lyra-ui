@@ -151,6 +151,34 @@ describe('text entered before hydration', () => {
     expect(new FormData(form).get('f')).to.equal('');
   });
 
+  it('serves every message textarea of lr-prompt-studio and preserves pre-hydration edits and clears', async () => {
+    const servedMessages = [
+      { id: 'm1', role: 'system' as const, content: '\nFirst prompt' },
+      { id: 'm2', role: 'user' as const, content: 'Second prompt' },
+    ];
+    const served = await ssrStaticDocument(html`<form><lr-prompt-studio .messages=${servedMessages}></lr-prompt-studio></form>`);
+    const servedAreas = [...served.querySelector('lr-prompt-studio')!.shadowRoot!.querySelectorAll('textarea')];
+    expect(servedAreas.map((area) => area.value)).to.deep.equal(['\nFirst prompt', 'Second prompt']);
+
+    const editMessages = [
+      { id: 'm1', role: 'system' as const, content: 'First prompt\nline 2' },
+      { id: 'm2', role: 'user' as const, content: 'Second prompt' },
+    ];
+    const form = await upgradeServed(
+      html`<form><lr-prompt-studio .messages=${editMessages}></lr-prompt-studio></form>`,
+      (page) => {
+        const areas = [...page.querySelector('lr-prompt-studio')!.shadowRoot!.querySelectorAll('textarea')];
+        areas[0]!.value = 'Edited first';
+        areas[1]!.value = '';
+      },
+      (page) => {
+        (page.querySelector('lr-prompt-studio') as HTMLElement & { messages: typeof editMessages }).messages = editMessages;
+      },
+    );
+    const liveAreas = [...form.querySelector('lr-prompt-studio')!.shadowRoot!.querySelectorAll('textarea')];
+    expect(liveAreas.map((area) => area.value)).to.deep.equal(['Edited first', '']);
+  });
+
   it('counts text typed and then erased', async () => {
     const form = await upgradeServed(html`<form><lr-input name="f" value="server"></lr-input></form>`, (page) => {
       native(page, 'lr-input').value = '';
@@ -266,6 +294,48 @@ describe('data assigned before the hydrating update', () => {
     }
   });
 
+  it('handles non-property lit-node markers, pre-connect writes, revoked proxies and empty collections cleanly', async () => {
+    const form = await upgradeServed(
+      html`<form><lr-segmented data-probe=${'x'}></lr-segmented></form>`,
+      () => {},
+      (page) => {
+        page.querySelector<Host>('lr-segmented')!.items = items;
+      },
+    );
+    const root = form.querySelector('lr-segmented')!.shadowRoot!;
+    expect([...root.querySelectorAll('[role="radio"]')].map((node) => node.textContent!.trim())).to.deep.equal(['Alpha', 'Beta']);
+
+    // Pre-connect object write on a served host still renders after connecting.
+    const served = await ssrStaticDocument(html`<form><lr-segmented></lr-segmented></form>`);
+    const markup = served.body.getHTML({
+      serializableShadowRoots: true,
+      shadowRoots: [...served.querySelectorAll('*')].flatMap((node) => node.shadowRoot ?? []),
+    });
+    const parse = (Document as unknown as { parseHTMLUnsafe(html: string): Document }).parseHTMLUnsafe;
+    const preConnectForm = parse(`<!doctype html><body>${markup}`).querySelector('form')!;
+    const seg = preConnectForm.querySelector<Host>('lr-segmented')!;
+    document.adoptNode(preConnectForm);
+    customElements.upgrade(seg);
+    seg.items = items;
+    const container = document.createElement('div');
+    container.setAttribute('data-ssr-fixture', '');
+    document.body.append(container);
+    cleanups.push(container);
+    container.append(preConnectForm);
+    await settled(seg);
+    expect(seg.shadowRoot!.querySelectorAll('[role="radio"]').length).to.equal(2);
+
+    // Revoked Proxy assignment must not throw during hydration data inspection.
+    const revoked = Proxy.revocable({}, {});
+    revoked.revoke();
+    const proxyForm = await upgradeServed(html`<form><lr-segmented></lr-segmented></form>`, () => {}, (page) => {
+      expect(() => {
+        (page.querySelector<Host>('lr-segmented')! as unknown as { items: unknown }).items = revoked.proxy;
+      }).to.not.throw();
+    });
+    expect(proxyForm.querySelector('lr-segmented')!.shadowRoot).to.not.equal(null);
+  });
+
   it('falls back to a client render, with one development warning, when an attribute changes the structure', async () => {
     const warnings: string[] = [];
     const warn = console.warn;
@@ -292,27 +362,97 @@ describe('server-rendered radios', () => {
     const base = radio.shadowRoot!.querySelector('[role="radio"]')!;
     return `${base.getAttribute('aria-checked')} ${base.getAttribute('tabindex')} ${base.getAttribute('aria-required')} ${radio.shadowRoot!.querySelectorAll('[part~="dot"]').length}`;
   });
+  const groupRequired = (root: ParentNode) =>
+    root.querySelector('lr-radio-group')!.shadowRoot!.querySelector('[role="radiogroup"]')!.getAttribute('aria-required');
 
   it('serves the selection of the group value and hydrates it without a mismatch', async () => {
     const served = await ssrStaticDocument(plan);
-    expect(state(served)).to.deep.equal(['false -1 true 0', 'true 0 true 1']);
+    expect(groupRequired(served)).to.equal('true');
+    expect(state(served)).to.deep.equal(['false -1 null 0', 'true 0 null 1']);
     const form = await ssrFixture<HTMLFormElement>(plan);
-    expect(state(form)).to.deep.equal(['false -1 true 0', 'true 0 true 1']);
+    expect(groupRequired(form)).to.equal('true');
+    expect(state(form)).to.deep.equal(['false -1 null 0', 'true 0 null 1']);
     expect(new FormData(form).get('plan')).to.equal('pro');
     form.querySelector<HTMLElement>('lr-radio')!.click();
     await settled(form.querySelector<Host>('lr-radio')!);
-    expect(state(form)).to.deep.equal(['true 0 true 1', 'false -1 true 0']);
+    expect(state(form)).to.deep.equal(['true 0 null 1', 'false -1 null 0']);
   });
 
   it('serves an authored checked radio, a disabled group and radio buttons', async () => {
     const template = html`<form><lr-radio-group label="A"><lr-radio value="x">X</lr-radio><lr-radio value="y" checked>Y</lr-radio></lr-radio-group>
       <lr-radio-group label="B" disabled value="1"><lr-radio-button value="1">One</lr-radio-button><lr-radio-button value="2">Two</lr-radio-button></lr-radio-group></form>`;
     const served = await ssrStaticDocument(template);
-    expect(state(served)).to.deep.equal(['false 0 false 0', 'true 0 false 1']);
-    expect(state(served, 'lr-radio-button')).to.deep.equal(['true -1 false 0', 'false -1 false 0']);
+    expect(state(served)).to.deep.equal(['false 0 null 0', 'true 0 null 1']);
+    expect(state(served, 'lr-radio-button')).to.deep.equal(['true -1 null 0', 'false -1 null 0']);
     const form = await ssrFixture(template);
-    expect(state(form)).to.deep.equal(['false -1 false 0', 'true 0 false 1']);
-    expect(state(form, 'lr-radio-button')).to.deep.equal(['true -1 false 0', 'false -1 false 0']);
+    expect(state(form)).to.deep.equal(['false -1 null 0', 'true 0 null 1']);
+    expect(state(form, 'lr-radio-button')).to.deep.equal(['true -1 null 0', 'false -1 null 0']);
+  });
+});
+
+describe('server-rendered parent-child hydration', () => {
+  it('keeps lr-checkbox inside a disabled lr-checkbox-group disabled and untabbable through hydration', async () => {
+    const template = html`<form><lr-checkbox-group disabled label="Flags">
+      <lr-checkbox value="a">Alpha</lr-checkbox>
+      <lr-checkbox value="b" checked>Beta</lr-checkbox>
+    </lr-checkbox-group></form>`;
+    const readBoxes = (root: ParentNode) => [...root.querySelectorAll('lr-checkbox')].map((box) => {
+      const row = box.shadowRoot!.querySelector('[part="row"]')!;
+      const owner = box.shadowRoot!.querySelector('[role="checkbox"]')!;
+      return `${row.hasAttribute('data-disabled')} ${owner.getAttribute('tabindex')} ${owner.getAttribute('aria-disabled')}`;
+    });
+    const served = await ssrStaticDocument(template);
+    expect(readBoxes(served)).to.deep.equal(['true -1 true', 'true -1 true']);
+    const form = await ssrFixture<HTMLFormElement>(template);
+    expect(readBoxes(form)).to.deep.equal(['true -1 true', 'true -1 true']);
+
+    const group = form.querySelector<HTMLElement & { disabled: boolean; updateComplete: Promise<boolean> }>('lr-checkbox-group')!;
+    group.disabled = false;
+    await settled(group as unknown as Host);
+    for (const box of form.querySelectorAll<Host>('lr-checkbox')) await settled(box);
+    expect(readBoxes(form)).to.deep.equal(['false 0 false', 'false 0 false']);
+  });
+
+  it('serves lr-accordion presentation and roving tabindex and hydrates cleanly without mismatch', async () => {
+    const template = html`<lr-accordion appearance="filled" icon-placement="start" heading-level="2">
+      <lr-accordion-item label="First">Body one</lr-accordion-item>
+      <lr-accordion-item><span slot="label">Second</span>Body two</lr-accordion-item>
+    </lr-accordion>`;
+    const readItems = (root: ParentNode) => [...root.querySelectorAll('lr-accordion-item')].map((item) => {
+      const base = item.shadowRoot!.querySelector('[part="accordion-item"]')!;
+      const heading = item.shadowRoot!.querySelector('[part="heading"]')!;
+      const button = item.shadowRoot!.querySelector('[part~="button"]')!;
+      return `${base.getAttribute('data-appearance')} ${base.getAttribute('data-icon-placement')} ${heading.localName} ${button.getAttribute('tabindex')}`;
+    });
+    const served = await ssrStaticDocument(template);
+    expect(readItems(served)).to.deep.equal([
+      'filled start h2 0',
+      'filled start h2 -1',
+    ]);
+    const servedSecondLabel = served.querySelectorAll('lr-accordion-item')[1]!.shadowRoot!.querySelector('#label')!;
+    expect(servedSecondLabel.hasAttribute('hidden')).to.equal(false);
+
+    const accordion = await ssrFixture<HTMLElement>(template);
+    for (const item of accordion.querySelectorAll<Host>('lr-accordion-item')) await settled(item);
+    expect(readItems(accordion)).to.deep.equal([
+      'filled start h2 0',
+      'filled start h2 -1',
+    ]);
+  });
+
+  it('serves step numbers on lr-timeline-item inside an ordered lr-timeline and hydrates without mismatch', async () => {
+    const template = html`<lr-timeline ordered start="3">
+      <lr-timeline-item>Collect</lr-timeline-item>
+      <lr-timeline-item>Verify</lr-timeline-item>
+    </lr-timeline>`;
+    const readNumbers = (root: ParentNode) => [...root.querySelectorAll('lr-timeline-item')].map((item) =>
+      item.shadowRoot!.querySelector('[part="marker-number"]')?.textContent?.trim() ?? null,
+    );
+    const served = await ssrStaticDocument(template);
+    expect(readNumbers(served)).to.deep.equal(['3', '4']);
+    const timeline = await ssrFixture<HTMLElement>(template);
+    for (const item of timeline.querySelectorAll<Host>('lr-timeline-item')) await settled(item);
+    expect(readNumbers(timeline)).to.deep.equal(['3', '4']);
   });
 });
 

@@ -333,6 +333,12 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
   // assigned the value the group already held. The guard records that a write happened.
   private toggleGuard = new VetoWriteGuard();
   private authoredChildSizes = new Map<LyraCheckbox, LyraSize>();
+  private hasConnected = false;
+
+  /** True while this host still holds an unhydrated server shadow root. */
+  private get deferringHydrationSync(): boolean {
+    return !this.hasUpdated && (this.hydratingRender || (!this.hasConnected && this.shadowRoot !== null));
+  }
 
   /** The form submission key each checked child checkbox's value is grouped under in the group's
    *  own `FormData` entry (see `sync()`). Reflected synchronously for native form APIs; renaming
@@ -342,7 +348,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     const old = this._name;
     this._name = next ?? '';
     reflectFormName(this, this._name);
-    this.sync();
+    if (!this.deferringHydrationSync) this.sync();
     this.requestUpdate('name', old);
   }
 
@@ -378,7 +384,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     const old = this._required;
     this._required = Boolean(next);
     this.toggleAttribute('required', this._required);
-    this.sync();
+    if (!this.deferringHydrationSync) this.sync();
     this.requestUpdate('required', old);
   }
 
@@ -389,10 +395,12 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     this.toggleAttribute('disabled', this._disabled);
     this._fieldsetDisabled =
       this.validityController?.fieldsetDisabled(this._fieldsetDisabled) ?? this._fieldsetDisabled;
-    this.propagateDisabled();
-    // Disabling bars constraint validation, so the violation itself is recomputed here -- not just
-    // the child boxes told about it.
-    this.sync();
+    if (!this.deferringHydrationSync) {
+      this.propagateDisabled();
+      // Disabling bars constraint validation, so the violation itself is recomputed here -- not just
+      // the child boxes told about it.
+      this.sync();
+    }
     this.requestUpdate('disabled', old);
   }
 
@@ -532,7 +540,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     this.syncQueued = true;
     queueMicrotask(() => {
       this.syncQueued = false;
-      if (this.isConnected) this.sync();
+      if (this.isConnected && !this.deferringHydrationSync) this.sync();
     });
   }
 
@@ -545,7 +553,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
 
   /** @internal Same-task child-to-owner state transaction; emits no user event. */
   notifyCheckboxStateChange(checkbox: LyraCheckbox): void {
-    if (this.suppressCheckboxSync) return;
+    if (this.suppressCheckboxSync || this.deferringHydrationSync) return;
     if (!this.isConnected || !this.ownsCheckbox(checkbox)) return;
     if (this.pendingValues !== undefined) {
       const applied = this.appliedOptionStates.get(checkbox);
@@ -776,6 +784,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.hasConnected = true;
     // Capture phase, not the default bubble phase: a bubble-phase listener here would only
     // out-race a *bubble-phase* listener a consumer registers on this same node, and same-
     // node/same-phase listeners fire in registration order -- a Lit `@lr-change=${...}`
@@ -796,10 +805,15 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
       // A reconnect is no longer a hydration boundary, so refresh immediately from the new tree.
       this.onSlotChange();
     } else {
-      this.reconcileChildControllers();
-      if (!this.applyPendingRestore() && !this.applyPendingValues()) this.sync();
-      this.propagateDisabled();
-      this.propagateSize();
+      // On client-only mounts this runs synchronously before first render; during SSR hydration it
+      // waits until the server shadow DOM is adopted so deriving `value` from checked children
+      // does not mark `value` as serverless data and discard the server shadow tree.
+      this.seedFirstRenderState(() => {
+        this.reconcileChildControllers();
+        if (!this.applyPendingRestore() && !this.applyPendingValues()) this.sync();
+        this.propagateDisabled();
+        this.propagateSize();
+      });
     }
   }
 
@@ -954,9 +968,11 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     const wasDisabled = this.effectiveDisabled;
     this._fieldsetDisabled = disabled;
     if (wasDisabled === this.effectiveDisabled) return;
-    this.propagateDisabled();
-    // Cascaded disablement bars constraint validation exactly like the group's own `disabled`.
-    this.sync();
+    if (!this.deferringHydrationSync) {
+      this.propagateDisabled();
+      // Cascaded disablement bars constraint validation exactly like the group's own `disabled`.
+      this.sync();
+    }
     this.requestUpdate();
   }
 

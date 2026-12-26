@@ -662,6 +662,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     return html`<${controlTag}
       exportparts=${exportParts}
       .positioningStrategy=${effectiveStrategy ?? noChange}
+      .locale=${this.renderMessageLocale}
       .strings=${this.strings} .customError=${this.validity.valid ? null : this.validationMessage}
       .value=${this.usingCombobox ? this.value || null : this.value}
       .label=${this.slots.has('label') ? '' : normalizedLabel ?? ''} .labelDisplay=${this.labelDisplay} .labelPlacement=${this.labelPlacement}

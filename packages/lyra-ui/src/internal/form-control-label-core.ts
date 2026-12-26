@@ -135,8 +135,12 @@ interface LeanAssociationRoot {
 const leanAssociationRoots = new Map<Node, LeanAssociationRoot>();
 
 function recordsContainLabel(records: readonly MutationRecord[]): boolean {
+  let lastTarget: Node | undefined;
   for (const record of records) {
-    if (containingLabel(record.target)) return true;
+    if (record.target !== lastTarget) {
+      lastTarget = record.target;
+      if (containingLabel(record.target)) return true;
+    }
     if (record.type !== 'childList') continue;
     for (const node of record.addedNodes) {
       if (node.nodeType !== 1) continue;
@@ -162,8 +166,12 @@ function mayAssociateLabel(entry: LeanAssociationRoot, records: readonly Mutatio
   const isControlId = (id: string | null | undefined): boolean => !!id && controlIds().has(id);
   // Bounded like the indexed observer: past the cap, escalate to it rather than keep scanning.
   let scanned = 0;
+  let lastTarget: Node | undefined;
   for (const record of records) {
-    if (containingLabel(record.target)) return true;
+    if (record.target !== lastTarget) {
+      lastTarget = record.target;
+      if (containingLabel(record.target)) return true;
+    }
     if (record.type === 'attributes') {
       // `for`, and `type` on an input, matter only on or inside a label, handled above.
       if (record.attributeName === 'id' &&
@@ -309,6 +317,12 @@ function rootMayHaveLabels(root: Node): boolean {
   if (entry.hasAnyLabel === undefined) {
     // Every root a host can have (document, shadow root, fragment, element) is queryable.
     entry.hasAnyLabel = (root as ParentNode).querySelector('label') !== null;
+    if (!entry.hasAnyLabel) {
+      // The live query above already observed every mutation queued so far; discard those records
+      // instead of re-scanning a batch-mount queue for labels that are known to be absent.
+      entry.observer.takeRecords();
+      return false;
+    }
   }
   if (entry.hasAnyLabel) return true;
   const records = entry.observer.takeRecords();
@@ -394,28 +408,37 @@ interface HostExternalLabelHub {
   readonly listeners: Set<HostExternalLabelListener>;
 }
 
-const hostExternalLabelHubs = new WeakMap<HTMLElement, HostExternalLabelHub>();
+// Store a bare publisher count while no subscriber is attached (the common case), allocating a hub
+// object and listener Set only when `subscribeHostExternalLabels()` enrolls a co-located consumer.
+const hostExternalLabelHubs = new WeakMap<HTMLElement, number | HostExternalLabelHub>();
 
 function getOrCreateHostLabelHub(host: HTMLElement): HostExternalLabelHub {
-  let hub = hostExternalLabelHubs.get(host);
-  if (!hub) {
-    hub = { publisherCount: 0, listeners: new Set() };
-    hostExternalLabelHubs.set(host, hub);
-  }
+  const entry = hostExternalLabelHubs.get(host);
+  if (entry !== undefined && typeof entry !== 'number') return entry;
+  const hub: HostExternalLabelHub = { publisherCount: entry ?? 0, listeners: new Set() };
+  hostExternalLabelHubs.set(host, hub);
   return hub;
 }
 
 /** @internal */
 export function registerHostExternalLabelPublisher(host: HTMLElement): void {
-  getOrCreateHostLabelHub(host).publisherCount += 1;
+  const entry = hostExternalLabelHubs.get(host);
+  if (entry === undefined) hostExternalLabelHubs.set(host, 1);
+  else if (typeof entry === 'number') hostExternalLabelHubs.set(host, entry + 1);
+  else entry.publisherCount += 1;
 }
 
 /** @internal */
 export function unregisterHostExternalLabelPublisher(host: HTMLElement): void {
-  const hub = hostExternalLabelHubs.get(host);
-  if (!hub) return;
-  hub.publisherCount = Math.max(0, hub.publisherCount - 1);
-  if (hub.publisherCount === 0) hub.published = undefined;
+  const entry = hostExternalLabelHubs.get(host);
+  if (entry === undefined) return;
+  if (typeof entry === 'number') {
+    if (entry <= 1) hostExternalLabelHubs.delete(host);
+    else hostExternalLabelHubs.set(host, entry - 1);
+    return;
+  }
+  entry.publisherCount = Math.max(0, entry.publisherCount - 1);
+  if (entry.publisherCount === 0) entry.published = undefined;
 }
 
 /** @internal */
@@ -424,10 +447,10 @@ export function publishHostExternalLabels(
   labels: readonly HTMLLabelElement[],
   text?: string,
 ): void {
-  const hub = hostExternalLabelHubs.get(host);
-  if (!hub) return;
-  hub.published = { labels, text };
-  for (const listener of hub.listeners) listener(labels, text);
+  const entry = hostExternalLabelHubs.get(host);
+  if (entry === undefined || typeof entry === 'number') return;
+  entry.published = { labels, text };
+  for (const listener of entry.listeners) listener(labels, text);
 }
 
 /** @internal */
@@ -446,6 +469,10 @@ export function subscribeHostExternalLabels(
     current: () => hub.published,
     unsubscribe: () => {
       hub.listeners.delete(listener);
+      if (hub.listeners.size === 0 && hostExternalLabelHubs.get(host) === hub) {
+        if (hub.publisherCount > 0) hostExternalLabelHubs.set(host, hub.publisherCount);
+        else hostExternalLabelHubs.delete(host);
+      }
     },
   };
 }

@@ -4,7 +4,7 @@ import { attachInternalsSafely } from './element-internals.js';
 import { setCustomState } from './custom-states.js';
 import { installServerControlSupport } from './server-control-edits.js';
 import { installCustomErrorProperty } from './direct-form-associated.js';
-import { installInteractionOnInvalid, installInvalidEventAlias, withStaticValidityCheck } from './invalid-event-alias.js';
+import { isStaticValidityCheckInProgress, withStaticValidityCheck } from './invalid-event-alias.js';
 
 interface FormControlHost extends LitElement {
   setCustomValidity(message: string): void;
@@ -116,8 +116,20 @@ export class FormControlController extends AnchoredValidityController {
     const internals = attachInternalsSafely(host);
     super(host, internals, () => resolveValidityAnchor(host));
     this.formInternals = internals;
-    if (options.invalid) installInvalidEventAlias(host, options.invalid);
-    if (options.interacted) installInteractionOnInvalid(host, options.interacted);
+    if (options.invalid || options.interacted) {
+      const emitAlias = options.invalid;
+      const markInteracted = options.interacted;
+      host.addEventListener('invalid', (event) => {
+        if (event.composedPath()[0] !== host) return;
+        if (emitAlias) {
+          const alias = emitAlias({ cancelable: true });
+          if (alias?.defaultPrevented) event.preventDefault();
+        }
+        if (markInteracted && !isStaticValidityCheckInProgress(host)) {
+          markInteracted();
+        }
+      });
+    }
     if (options.customError) installCustomErrorProperty(host, options.customError);
     // The live `:disabled` match covers a disabled fieldset whose callback has not reached the
     // control yet, as when a control is re-enabled inside one in the same task.
@@ -151,9 +163,9 @@ export class FormControlController extends AnchoredValidityController {
     setCustomState(this.formInternals, 'disabled', this.disabledState());
   }
 
-  /** Republishes `:state(disabled)` before each render, for disabled inputs that change without a
-   *  disabled attribute or fieldset callback (an owner's state, say). */
-  hostUpdate(): void {
+  /** Republishes `:state(disabled)` and refreshes localized validation messages before each render. */
+  override hostUpdate(): void {
+    super.hostUpdate();
     this.syncDisabledState();
   }
 
