@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  MIGRATION_ORIGINS,
   MIGRATION_REPORT_SCHEMA_VERSION,
   buildMigrationContract,
   collectFiles,
@@ -324,4 +325,53 @@ test('trailing ** and root-anchored globs select files, and an empty --ext is an
   assert.deepEqual(opened, [path.resolve('/')]);
   for (const value of ['--ext=', '--ext= , .']) assert.throws(() => parseArgs([value, 'src']), /--ext requires/);
   assert.deepEqual([...parseArgs(['--ext=.TS,css', 'src']).extensions], ['ts', 'css']);
+});
+
+test('every --origin profile documented in plugins/lyra-ui and authored migration docs is accepted by the CLI and listed in --help', () => {
+  const help = spawnSync(process.execPath, [packagedCli(), '--help'], { encoding: 'utf8' });
+  assert.equal(help.status, 0, help.stderr);
+  assert.ok(MIGRATION_ORIGINS.includes('lyra-v38'), 'MIGRATION_ORIGINS must include lyra-v38');
+  assert.equal(parseArgs(['--origin=lyra-v38', 'src']).origin, 'lyra-v38');
+  assert.match(help.stdout, /--origin=[^\n]*lyra-v38/);
+  assert.match(help.stdout, /--origin=lyra-v38\s+migrate names/);
+  assert.throws(
+    () => parseArgs(['--origin=lyra-v999', 'src']),
+    /Unknown migration origin: lyra-v999\. Supported origins: .*lyra-v38/,
+  );
+
+  const repoRoot = path.resolve(scriptDir, '..', '..', '..');
+  const collectMarkdown = (dir) => {
+    const found = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) found.push(...collectMarkdown(full));
+      else if (entry.isFile() && entry.name.endsWith('.md')) found.push(full);
+    }
+    return found;
+  };
+  const docFiles = [
+    ...collectMarkdown(path.join(repoRoot, 'plugins', 'lyra-ui')),
+    ...collectMarkdown(path.join(repoRoot, 'packages', 'lyra-ui', 'llms', 'shared')),
+    path.join(repoRoot, 'packages', 'lyra-ui', 'llms', '00-llms-txt-intro.md'),
+    path.join(repoRoot, 'packages', 'lyra-ui', 'llms', '00-preamble.md'),
+  ].filter((file) => fs.existsSync(file));
+
+  const referencedOrigins = new Set();
+  for (const file of docFiles) {
+    const content = fs.readFileSync(file, 'utf8');
+    for (const match of content.matchAll(/--origin=([a-z0-9-]+)(?![a-z0-9*-])/g)) {
+      const origin = match[1];
+      referencedOrigins.add(origin);
+      assert.ok(
+        MIGRATION_ORIGINS.includes(origin),
+        `${path.relative(repoRoot, file)} references unsupported --origin=${origin} (supported: ${MIGRATION_ORIGINS.join(', ')})`,
+      );
+      assert.equal(parseArgs([`--origin=${origin}`, 'src']).origin, origin);
+      assert.ok(
+        help.stdout.includes(`--origin=${origin}`),
+        `migrate-wa --help is missing documented --origin=${origin} referenced by ${path.relative(repoRoot, file)}`,
+      );
+    }
+  }
+  assert.ok(referencedOrigins.has('lyra-v38'), 'expected plugin/docs references to include lyra-v38');
 });

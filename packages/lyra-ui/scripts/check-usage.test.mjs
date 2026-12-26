@@ -588,3 +588,157 @@ test('--check-peers ignores enhancement-only peers and requires only core peers'
   const geojsonOk = runCli(cwd, '--check-peers', 'src/geojson.html');
   assert.equal(geojsonOk.status, 0, geojsonOk.stdout || geojsonOk.stderr);
 });
+
+test('--check-peers distinguishes feature-only advisories (exit 0) from missing required peers (exit 1)', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-check-usage-peer-advisories-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(join(cwd, 'src'), { recursive: true });
+
+  // Plain lr-combobox + MapLibre lr-map with maplibre-gl installed and NO dompurify:
+  // dompurify is feature-only for both, so exit 0 with advisories and zero findings.
+  writeFileSync(
+    join(cwd, 'package.json'),
+    JSON.stringify({
+      name: 'minimal-map-app',
+      dependencies: { '@aceshooting/lyra-ui': '^39.0.0', 'maplibre-gl': '^5.0.0' },
+    }),
+  );
+  writeFileSync(
+    join(cwd, 'src', 'app.html'),
+    [
+      '<lr-combobox label="Region"></lr-combobox>',
+      '<lr-map engine="maplibre"></lr-map>',
+    ].join('\n'),
+  );
+
+  const advisoryJson = runCli(cwd, '--check-peers', '--json', 'src/app.html');
+  assert.equal(advisoryJson.status, 0, advisoryJson.stderr);
+  const advisoryReport = JSON.parse(advisoryJson.stdout);
+  assert.deepEqual(advisoryReport.findings, []);
+  assert.equal(advisoryReport.summary.findings, 0);
+  assert.equal(advisoryReport.summary.advisories, 2);
+  assert.deepEqual(
+    advisoryReport.advisories.map((entry) => ({
+      rule: entry.rule,
+      severity: entry.severity,
+      tag: entry.tag,
+      peer: entry.peer,
+    })),
+    [
+      { rule: 'optional-peer-advisory', severity: 'advisory', tag: 'lr-combobox', peer: 'dompurify' },
+      { rule: 'optional-peer-advisory', severity: 'advisory', tag: 'lr-map', peer: 'dompurify' },
+    ],
+  );
+
+  const advisoryHuman = runCli(cwd, '--check-peers', 'src/app.html');
+  assert.equal(advisoryHuman.status, 0, advisoryHuman.stderr);
+  assert.equal(advisoryHuman.stderr, '');
+  assert.match(advisoryHuman.stdout, /\[optional-peer-advisory\] <lr-combobox> uses dompurify only for extra features/);
+  assert.match(advisoryHuman.stdout, /\[optional-peer-advisory\] <lr-map> uses dompurify only for extra features/);
+  assert.match(advisoryHuman.stdout, /found 0 issue\(s\) and 2 advisory\(s\)\./);
+
+  const advisoryQuiet = runCli(cwd, '--check-peers', '--quiet', 'src/app.html');
+  assert.equal(advisoryQuiet.status, 0, advisoryQuiet.stderr);
+  assert.equal(advisoryQuiet.stdout, '');
+  assert.equal(advisoryQuiet.stderr, '');
+
+  // Installing dompurify clears the extra-feature advisories too.
+  writeFileSync(
+    join(cwd, 'package.json'),
+    JSON.stringify({
+      name: 'minimal-map-app',
+      dependencies: { '@aceshooting/lyra-ui': '^39.0.0', 'maplibre-gl': '^5.0.0', dompurify: '^3.4.14' },
+    }),
+  );
+  const withDompurify = runCli(cwd, '--check-peers', '--json', 'src/app.html');
+  assert.equal(withDompurify.status, 0, withDompurify.stderr);
+  const withDompurifyReport = JSON.parse(withDompurify.stdout);
+  assert.deepEqual(withDompurifyReport.findings, []);
+  assert.deepEqual(withDompurifyReport.advisories, []);
+
+  // Missing required peers MUST still exit 1 with severity "error":
+  // 1) lr-map without maplibre-gl or @aceshooting/lyra-map
+  writeFileSync(
+    join(cwd, 'package.json'),
+    JSON.stringify({ name: 'broken-map-app', dependencies: { '@aceshooting/lyra-ui': '^39.0.0' } }),
+  );
+  const missingMapEngine = runCli(cwd, '--check-peers', '--json', 'src/app.html');
+  assert.equal(missingMapEngine.status, 1, missingMapEngine.stderr);
+  const missingMapReport = JSON.parse(missingMapEngine.stdout);
+  assert.deepEqual(
+    missingMapReport.findings.map((f) => ({ rule: f.rule, severity: f.severity, tag: f.tag })),
+    [{ rule: 'missing-peer', severity: 'error', tag: 'lr-map' }],
+  );
+  assert.equal(missingMapReport.summary.errors, 1);
+
+  // 2) lr-html-viewer without dompurify
+  writeFileSync(join(cwd, 'src', 'html-viewer.html'), '<lr-html-viewer src="/doc.html"></lr-html-viewer>\n');
+  const missingHtmlSanitizer = runCli(cwd, '--check-peers', '--json', 'src/html-viewer.html');
+  assert.equal(missingHtmlSanitizer.status, 1, missingHtmlSanitizer.stderr);
+  const missingHtmlReport = JSON.parse(missingHtmlSanitizer.stdout);
+  assert.deepEqual(
+    missingHtmlReport.findings.map((f) => ({ rule: f.rule, severity: f.severity, tag: f.tag, peers: f.peers })),
+    [{ rule: 'missing-peer', severity: 'error', tag: 'lr-html-viewer', peers: [['dompurify']] }],
+  );
+  assert.deepEqual(missingHtmlReport.advisories, []);
+
+  // Catalog-wide dompurify classification: extra-feature tags exit 0 with advisories; baseline HTML/SVG/Markdown tags exit 1.
+  writeFileSync(
+    join(cwd, 'package.json'),
+    JSON.stringify({ name: 'catalog-check', dependencies: { '@aceshooting/lyra-ui': '^39.0.0', 'maplibre-gl': '^5.0.0' } }),
+  );
+  writeFileSync(
+    join(cwd, 'src', 'extra-dompurify.html'),
+    [
+      '<lr-combobox></lr-combobox>',
+      '<lr-description-list></lr-description-list>',
+      '<lr-geojson-viewer></lr-geojson-viewer>',
+      '<lr-help></lr-help>',
+      '<lr-icon name="check"></lr-icon>',
+      '<lr-icon-button name="check" label="OK"></lr-icon-button>',
+      '<lr-map></lr-map>',
+      '<lr-video></lr-video>',
+      '<lr-video-playlist></lr-video-playlist>',
+      '<lr-dashboard-grid></lr-dashboard-grid>',
+      '<lr-widget-renderer></lr-widget-renderer>',
+    ].join('\n'),
+  );
+  const extraOnly = runCli(cwd, '--check-peers', '--json', 'src/extra-dompurify.html');
+  assert.equal(extraOnly.status, 0, extraOnly.stdout || extraOnly.stderr);
+  const extraReport = JSON.parse(extraOnly.stdout);
+  assert.deepEqual(extraReport.findings, []);
+  const dompurifyAdvisedTags = extraReport.advisories
+    .filter((entry) => entry.peer === 'dompurify')
+    .map((entry) => entry.tag)
+    .sort();
+  assert.deepEqual(dompurifyAdvisedTags, [
+    'lr-combobox',
+    'lr-dashboard-grid',
+    'lr-description-list',
+    'lr-geojson-viewer',
+    'lr-help',
+    'lr-icon',
+    'lr-icon-button',
+    'lr-map',
+    'lr-video',
+    'lr-video-playlist',
+    'lr-widget-renderer',
+  ]);
+
+  writeFileSync(
+    join(cwd, 'src', 'required-dompurify.html'),
+    [
+      '<lr-diagram-viewer></lr-diagram-viewer>',
+      '<lr-html-viewer></lr-html-viewer>',
+      '<lr-include></lr-include>',
+      '<lr-svg-viewer></lr-svg-viewer>',
+    ].join('\n'),
+  );
+  const requiredSanitizer = runCli(cwd, '--check-peers', '--json', 'src/required-dompurify.html');
+  assert.equal(requiredSanitizer.status, 1, requiredSanitizer.stderr);
+  const requiredSanitizerReport = JSON.parse(requiredSanitizer.stdout);
+  assert.deepEqual(
+    requiredSanitizerReport.findings.map((f) => f.tag).sort(),
+    ['lr-diagram-viewer', 'lr-html-viewer', 'lr-include', 'lr-svg-viewer'],
+  );
+});

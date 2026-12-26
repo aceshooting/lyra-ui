@@ -115,8 +115,11 @@ own `sticky` cell when `aria-selected="true"`.
 `--lr-table-row-stripe-bg` (default `transparent`) — the background of alternating body rows,
 including each row's own `sticky` column cell. The
 component marks the alternating rows itself; this does not affect group, expanded, hover, or selected rows. A
-row's hover and pressed fills reach its `sticky` column cell the same way, through an internal
-custom property rather than a themeable token, since neither state has a public hook today.
+row's hover and pressed fills are themed through the public `--lr-table-row-hover-bg` (plus
+`--lr-table-row-activation-bg` when `row-activation` is set) and `--lr-table-row-active-bg`
+tokens; internally, the table propagates each row's resolved fill down to its `sticky` column
+cells via a private custom property so sticky cells match every row state without needing a
+separate sticky-cell token.
 `--lr-table-header-sorted-bg` (default `var(--lr-table-header-bg, var(--lr-table-surface, var(--lr-color-surface)))`) and `--lr-table-header-sorted-color` (default
 `var(--lr-table-header-color, inherit)`) restyle the **currently-sorted** column's header cell (`[aria-sort]` other than `none`),
 including a `sticky` column's own header cell. The opaque surface default prevents body rows from

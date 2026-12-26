@@ -109,7 +109,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   background always matches its own row's effective fill — striped, selected, hovered, or pressed —
   rather than painting a flat opaque surface over that state; a sticky header cell is unaffected
   (headers are never striped/selected) and keeps its plain surface fill, see
-  `--lr-table-row-selected-bg`/`--lr-table-row-stripe-bg` below; `footer` renders a
+  `--lr-table-row-selected-bg`, `--lr-table-row-stripe-bg`, `--lr-table-row-hover-bg`,
+  `--lr-table-row-activation-bg`, and `--lr-table-row-active-bg` below; `footer` renders a
   sticky-bottom footer cell for that column, computed from every currently-rendered row (post-sort,
   pre-pagination) — e.g. a column total — omit it for a column with no footer value, and a
   `[part='foot']` (`<tfoot>`) only renders at all when at least one column defines `footer` (a

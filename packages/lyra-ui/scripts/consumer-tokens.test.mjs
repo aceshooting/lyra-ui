@@ -271,3 +271,30 @@ test('scans js, jsx, mjs, cjs, vue, svelte, scss, and astro files and strips lin
   }
   assert.doesNotMatch(scan.stderr, /ignored/);
 });
+
+test('accepts component-published runtime properties while still rejecting misspellings with suggestions', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-token-published-runtime-'));
+  t.after(() => rmSync(cwd, { force: true, recursive: true }));
+  writeFileSync(join(cwd, 'layout.css'), `.workspace {
+    padding-inline-start: var(--lr-app-rail-inline-footprint, 0px);
+    z-index: var(--lr-overlay-stack-index, var(--lr-layer-popover));
+  }\n`);
+  writeFileSync(join(cwd, 'measure.ts'), [
+    "const width = getComputedStyle(el).getPropertyValue('--lr-app-rail-inline-footprint');",
+    "const layer = getComputedStyle(el).getPropertyValue('--lr-overlay-stack-index');",
+    'void width; void layer;',
+  ].join('\n'));
+  const clean = spawnSync(process.execPath, [cli, 'check-tokens', 'layout.css', 'measure.ts'], { cwd, encoding: 'utf8' });
+  assert.equal(clean.status, 0, clean.stderr);
+  assert.match(clean.stdout, /Checked 2 file\(s\), found 0 unknown/);
+
+  const misspelled = '--lr-app-rail-inline-' + 'footprnt';
+  writeFileSync(join(cwd, 'typo.css'), `.workspace {\n  padding-inline-start: var(${misspelled}, 0px);\n}\n`);
+  const rejected = spawnSync(process.execPath, [cli, 'check-tokens', 'typo.css'], { cwd, encoding: 'utf8' });
+  assert.equal(rejected.status, 1, rejected.stderr);
+  assert.match(rejected.stdout, /Checked 1 file\(s\), found 1 unknown/);
+  assert.match(
+    rejected.stderr,
+    new RegExp(`typo\\.css:2:29: Unknown token ${misspelled}\\. Did you mean --lr-app-rail-inline-footprint\\?`),
+  );
+});

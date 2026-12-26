@@ -12,6 +12,12 @@ const ignored = new Set(['node_modules', 'dist', 'build', 'coverage']);
 const ignoredDirectory = name => name.startsWith('.') || ignored.has(name);
 // Companion packages that declare their own --lr-* custom properties in a custom-elements manifest.
 const companions = ['@aceshooting/lyra-gen', '@aceshooting/lyra-live', '@aceshooting/lyra-docs', '@aceshooting/lyra-map', '@aceshooting/lyra-3d', '@aceshooting/lyra-flags'];
+// Documented CSS custom properties published at runtime by components or shared coordinators
+// rather than declared as component @cssprop inputs in custom-elements.slim.json.
+const publishedRuntimeProperties = [
+  '--lr-app-rail-inline-footprint',
+  '--lr-overlay-stack-index',
+];
 
 function manifestProperties(manifest, tokens) {
   for (const module of manifest.modules ?? []) {
@@ -66,6 +72,7 @@ function inventory() {
   }
   // Style-axis inputs and treatment hooks that no single token or element owns.
   for (const name of design.$extensions?.['com.aceshooting.lyra.publicProperties'] ?? []) tokens.add(name);
+  for (const name of publishedRuntimeProperties) tokens.add(name);
   manifestProperties(read('custom-elements.slim.json'), tokens);
   companionTokens(tokens);
   return [...tokens].sort();

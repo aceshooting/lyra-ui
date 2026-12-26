@@ -493,7 +493,9 @@ export function parseArgs(argv) {
       options.origin = argument.slice('--origin='.length);
       if (!options.origin) throw new Error('--origin requires a value');
       if (!MIGRATION_ORIGINS.includes(options.origin)) {
-        throw new Error(`Unknown migration origin: ${options.origin}`);
+        throw new Error(
+          `Unknown migration origin: ${options.origin}. Supported origins: ${MIGRATION_ORIGINS.join(', ')}.`,
+        );
       }
     } else if (!positional && argument.startsWith('--rule=')) {
       options.rule = argument.slice('--rule='.length);

@@ -13,9 +13,10 @@ Prefer `node_modules/@aceshooting/lyra-ui/llms/` when installed (it matches the 
 otherwise use the plugin copy.
 <!-- plugin-only:end -->
 
-Upgrading between Lyra majors is a separate task for `/lyra-ui:update`: run
-`npx lyra-ui-migrate --origin=lyra-v38 --check <path>` for Lyra 38 to 39 (`--help` lists earlier
-profiles such as `--origin=lyra-v31` and `--origin=lyra-v32`). The
+Upgrading between Lyra majors is a separate task for `/lyra-ui:update`. Run each profile with the
+CLI of the **target** release after upgrading (`npx lyra-ui-migrate --help` lists every profile
+supported by the installed version — for example `--origin=lyra-v31`, `--origin=lyra-v32`, and,
+starting in Lyra 39, `--origin=lyra-v38` for Lyra 38 to 39). The
 [upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading)
 lists breaking changes and migration commands or guides from v28 onward.
 

@@ -13,9 +13,9 @@ With no paths, scan the current directory. Exit 0 when clean, 1 for findings, 2 
 
 Options:
   --check-imports  flag <lr-*> tags used without a matching registration import or autoloader
-  --check-peers    flag optional-peer components whose peers are missing from package.json
+  --check-peers    flag missing required optional peers (extra-feature peers are non-failing advisories)
   --json           output machine-readable JSON report to stdout
-  --quiet, -q      suppress summary output when no findings are reported
+  --quiet, -q      suppress summary and advisory output when no findings are reported
   --help, -h       show this message`;
 
 const USAGE_EXTENSIONS = new Set([
@@ -401,6 +401,56 @@ export function parseComponentEnhancementPeers(markdown) {
 }
 
 /**
+ * Extracts extra-feature (enhancement-only) peers from `llms/peers.md`, matching rows marked
+ * `(optional)`, `(enhancement)`, or `(extra feature(s))` or classified in `enhancementPeers`.
+ */
+export function parseEnhancementPeersMarkdown(
+  markdown,
+  allowedOptionalPeers,
+  enhancementPeers = OPTIONAL_PEER_ENHANCEMENTS,
+) {
+  const result = new Map();
+  const lines = markdown.split(/\r?\n/);
+  for (const line of lines) {
+    const match = /^\|\s*`([^`]+)`\s*\|\s*`[^`]+`\s*\|\s*(.+?)\s*\|$/u.exec(line.trim());
+    if (!match) continue;
+    const peer = match[1].trim();
+    if (allowedOptionalPeers && !allowedOptionalPeers.has(peer)) continue;
+    const neededBy = match[2];
+    if (neededBy.startsWith('_(') || neededBy.startsWith('opt-in ') || neededBy.startsWith('type-only ')) continue;
+
+    const items = [];
+    let depth = 0;
+    let start = 0;
+    for (let i = 0; i <= neededBy.length; i++) {
+      const ch = neededBy[i];
+      if (ch === '(') depth++;
+      else if (ch === ')') depth--;
+      else if ((ch === ',' && depth === 0) || i === neededBy.length) {
+        const segment = neededBy.slice(start, i).trim();
+        if (segment) items.push(segment);
+        start = i + 1;
+      }
+    }
+
+    for (const item of items) {
+      const tagMatch = /^`(lr-[a-z0-9-]+)`(.*)$/u.exec(item);
+      if (!tagMatch) continue;
+      const tag = tagMatch[1];
+      const note = tagMatch[2].trim();
+      const isEnhancement =
+        /^\((?:optional|enhancement|extra features?)\)$/iu.test(note) ||
+        Boolean(enhancementPeers && Object.hasOwn(enhancementPeers, tag) && enhancementPeers[tag].includes(peer));
+      if (!isEnhancement) continue;
+      let set = result.get(tag);
+      if (!set) result.set(tag, (set = new Set()));
+      set.add(peer);
+    }
+  }
+  return result;
+}
+
+/**
  * Parses `llms/peers.md`'s generated optional-peer table into per-tag required peer groups,
  * excluding enhancement-only peers that a component works without (`OPTIONAL_PEER_ENHANCEMENTS`).
  * Each requirement for a tag is a list of alternative peer-sets (any satisfied set fulfills it),
@@ -507,16 +557,28 @@ function loadUsageCatalog({ packageRoot = resolveLyraPackageRoot(), cwd = proces
   }
 
   const peersMarkdownPath = join(packageRoot, 'llms', 'peers.md');
-  const tagPeers = existsSync(peersMarkdownPath)
-    ? parsePeersMarkdown(readFileSync(peersMarkdownPath, 'utf8'), optionalPeers, OPTIONAL_PEER_ENHANCEMENTS)
+  const peersMarkdown = existsSync(peersMarkdownPath) ? readFileSync(peersMarkdownPath, 'utf8') : null;
+  const tagPeers = peersMarkdown
+    ? parsePeersMarkdown(peersMarkdown, optionalPeers, OPTIONAL_PEER_ENHANCEMENTS)
+    : new Map();
+  const tagEnhancementPeers = peersMarkdown
+    ? parseEnhancementPeersMarkdown(peersMarkdown, optionalPeers, OPTIONAL_PEER_ENHANCEMENTS)
     : new Map();
   const componentsDocDir = join(packageRoot, 'llms', 'components');
   if (existsSync(componentsDocDir)) {
-    for (const [tag, requirements] of [...tagPeers.entries()]) {
+    const peerBearingTags = new Set([...tagPeers.keys(), ...tagEnhancementPeers.keys()]);
+    for (const tag of peerBearingTags) {
       const docPath = join(componentsDocDir, `${tag}.md`);
       if (!existsSync(docPath)) continue;
       const docEnhancements = parseComponentEnhancementPeers(readFileSync(docPath, 'utf8'));
       if (docEnhancements.length === 0) continue;
+      let enhSet = tagEnhancementPeers.get(tag);
+      if (!enhSet) tagEnhancementPeers.set(tag, (enhSet = new Set()));
+      for (const peer of docEnhancements) {
+        if (!optionalPeers.size || optionalPeers.has(peer)) enhSet.add(peer);
+      }
+      const requirements = tagPeers.get(tag);
+      if (!requirements) continue;
       const filtered = requirements.filter(
         (alternatives) => !alternatives.every((group) => group.length === 1 && docEnhancements.includes(group[0])),
       );
@@ -531,6 +593,7 @@ function loadUsageCatalog({ packageRoot = resolveLyraPackageRoot(), cwd = proces
     specifierRegisters,
     companionSpecifierRegisters,
     tagPeers,
+    tagEnhancementPeers,
   };
 }
 
@@ -1035,6 +1098,7 @@ export function checkUsage(targets, options = {}) {
   const catalog = loadUsageCatalog({ packageRoot, cwd, metadataPath });
   const files = collectConsumerSourceFiles(targets.length ? targets : [cwd], USAGE_EXTENSIONS, cwd);
   const findings = [];
+  const advisories = [];
   const firstTagOccurrence = new Map();
   const registeredTags = new Set();
   let hasGlobalRegistration = false;
@@ -1209,23 +1273,40 @@ export function checkUsage(targets, options = {}) {
     const declaredPeers = installedPeerNames(resolvedPackageJson);
     const consumerPackageDir = resolvedPackageJson ? dirname(resolvedPackageJson) : null;
     const hasPeer = (peer) => declaredPeers.has(peer) || isPeerInstalledInNodeModules(peer, consumerPackageDir);
+    const packageLabel = resolvedPackageJson
+      ? relative(cwd, resolvedPackageJson).replaceAll('\\', '/') || 'package.json'
+      : 'package.json';
 
     for (const [tag, location] of firstTagOccurrence) {
-      const requirements = catalog.tagPeers.get(tag);
-      if (!requirements || requirements.length === 0) continue;
+      const requirements = catalog.tagPeers.get(tag) ?? [];
       for (const alternatives of requirements) {
         const satisfied = alternatives.some((group) => group.every(hasPeer));
         if (satisfied) continue;
         const requirementText = alternatives.map((group) => group.join(' + ')).join(' or ');
         findings.push({
           rule: 'missing-peer',
-          severity: 'warning',
+          severity: 'error',
           file: location.file,
           line: location.line,
           column: location.column,
           tag,
           peers: alternatives,
-          message: `<${tag}> uses optional peer ${requirementText}, which is not listed in ${resolvedPackageJson ? relative(cwd, resolvedPackageJson).replaceAll('\\', '/') || 'package.json' : 'package.json'}.`,
+          message: `<${tag}> requires optional peer ${requirementText}, which is not listed in ${packageLabel}.`,
+        });
+      }
+      const enhancementPeers = [...(catalog.tagEnhancementPeers.get(tag) ?? [])].sort();
+      for (const peer of enhancementPeers) {
+        if (hasPeer(peer)) continue;
+        advisories.push({
+          rule: 'optional-peer-advisory',
+          severity: 'advisory',
+          file: location.file,
+          line: location.line,
+          column: location.column,
+          tag,
+          peer,
+          peers: [[peer]],
+          message: `<${tag}> uses ${peer} only for extra features (not required for baseline rendering); not listed in ${packageLabel}.`,
         });
       }
     }
@@ -1243,9 +1324,11 @@ export function checkUsage(targets, options = {}) {
   return {
     files: files.map((file) => relative(cwd, file).replaceAll('\\', '/')),
     findings,
+    advisories,
     summary: {
       files: files.length,
       findings: findings.length,
+      advisories: advisories.length,
       errors,
       warnings,
       byRule,
@@ -1281,8 +1364,16 @@ export function runCheckUsage(args, options = {}) {
       for (const finding of report.findings) {
         console.error(`${finding.file}:${finding.line}:${finding.column} [${finding.rule}] ${finding.message}`);
       }
+      if (!quiet) {
+        for (const advisory of report.advisories) {
+          console.log(`${advisory.file}:${advisory.line}:${advisory.column} [${advisory.rule}] ${advisory.message}`);
+        }
+      }
       if (!quiet || report.findings.length > 0) {
-        console.log(`Checked ${report.summary.files} file(s), found ${report.summary.findings} issue(s).`);
+        const advisorySuffix = report.summary.advisories > 0
+          ? ` and ${report.summary.advisories} advisory(s)`
+          : '';
+        console.log(`Checked ${report.summary.files} file(s), found ${report.summary.findings} issue(s)${advisorySuffix}.`);
       }
     }
     return report.findings.length > 0 ? 1 : 0;

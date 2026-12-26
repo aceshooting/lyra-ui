@@ -36,7 +36,7 @@ Never infer attributes, slots, events, parts or CSS custom properties from memor
 | Integration, testing and helpers | `references/shared/frameworks-and-ssr.md`, `ai-and-peers.md`, `testing-and-utilities.md`, `utilities.md` |
 | Design tokens / optional peers | `references/tokens.md` / `references/peers.md` |
 | One `wa-*`/`sl-*` tag | That tag's section in `references/migration.md` |
-| Version upgrades | `CHANGELOG.md`; [upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading) (v28+); `references/migration.md` (`--origin=lyra-v38`); `references/shared/v36-to-v37-migration.md`, `v29-to-v30-migration.md` |
+| Version upgrades | `CHANGELOG.md`; [upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading) (v28+); `references/migration.md` (run `--origin=<profile>` with the target release's CLI, e.g. `--origin=lyra-v38` on v39; `--help` lists installed profiles); `references/shared/v36-to-v37-migration.md`, `v29-to-v30-migration.md` |
 
 <!-- plugin-only:start -->
 If the project has lyra-ui installed, prefer `node_modules/@aceshooting/lyra-ui/llms/`: the same

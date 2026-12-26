@@ -23,10 +23,18 @@ export const styles = css`
     --_lr-ari-hover-bg: var(--lr-app-rail-item-hover-bg, var(--lr-color-brand-quiet));
     --_lr-ari-hover-color: var(--lr-app-rail-item-hover-color, var(--_lr-ari-brand-text));
     --_lr-ari-active-bg: var(--lr-app-rail-item-active-bg, ${activeFill('var(--_lr-ari-hover-bg)')});
-    --_lr-ari-active-color: var(--lr-app-rail-item-active-color, var(--_lr-ari-brand-text));
+    --_lr-ari-active-color: var(--lr-app-rail-item-active-color, var(--lr-color-brand-on-quiet));
     --_lr-ari-current-bg: var(--lr-app-rail-item-current-bg, var(--lr-color-brand-quiet));
     --_lr-ari-current-hover-bg: var(--lr-app-rail-item-current-hover-bg, ${hoverFill('var(--_lr-ari-current-bg)')});
+    --_lr-ari-current-hover-color: var(
+      --lr-app-rail-item-current-color,
+      var(--lr-app-rail-item-hover-color, var(--lr-color-brand-on-quiet))
+    );
     --_lr-ari-current-active-bg: var(--lr-app-rail-item-active-bg, ${activeFill('var(--_lr-ari-current-bg)')});
+    --_lr-ari-current-active-color: var(
+      --lr-app-rail-item-current-color,
+      var(--lr-app-rail-item-active-color, var(--lr-color-brand-on-quiet))
+    );
     gap: var(--lr-app-rail-item-children-gap, var(--_lr-ari-gap));
     inline-size: 100%;
     min-inline-size: 0;
@@ -88,9 +96,12 @@ export const styles = css`
     ${tintedQuietText}
   }
   /* The current row paints the same brand-quiet fill hover does, so hover steps one mix tier past
-     the current fill instead of repainting it unchanged. */
+     the current fill instead of repainting it unchanged. Mixing toward the theme partner narrows
+     contrast with the loud brand color, so the foreground switches to brand-on-quiet unless an
+     explicit current or hover color override is set. */
   [part="base"][aria-current="page"]:not([aria-disabled="true"]):hover:not(:active) {
     background: var(--_lr-ari-current-hover-bg);
+    color: var(--_lr-ari-current-hover-color);
   }
   /* Pressed travels further along hover's own axis: the same brand-quiet fill mixed toward
      --lr-color-mix-partner, which follows the text colour, so it deepens on a light theme and
@@ -104,6 +115,7 @@ export const styles = css`
      its own colour instead of jumping back to the brand tint. */
   [part="base"][aria-current="page"]:not([aria-disabled="true"]):active {
     background: var(--_lr-ari-current-active-bg);
+    color: var(--_lr-ari-current-active-color);
   }
   [part="base"]:focus-visible {
     ${focusRing}
@@ -428,12 +440,21 @@ export const styles = css`
   :host([highlight="row"][current]:not([disabled])) [part="row"]:hover {
     background: var(--_lr-ari-current-hover-bg);
   }
-  :host([highlight="row"]:not([disabled])) [part="row"]:has(> [part="base"]:active, > [part="toggle"]:active) {
+  :host([highlight="row"][current]:not([disabled])) [part="row"]:hover > [part="base"]:not(:active) {
+    color: var(--_lr-ari-current-hover-color);
+  }
+  :host([highlight="row"]:not([disabled])) [part="row"]:active:has(> [part="base"]:active, > [part="toggle"]:active) {
     background: var(--_lr-ari-active-bg);
     ${tintedQuietText}
   }
-  :host([highlight="row"][current]:not([disabled])) [part="row"]:has(> [part="base"]:active, > [part="toggle"]:active) {
+  :host([highlight="row"]:not([disabled])) [part="row"]:active:has(> [part="base"]:active, > [part="toggle"]:active) > [part="base"] {
+    color: var(--_lr-ari-active-color);
+  }
+  :host([highlight="row"][current]:not([disabled])) [part="row"]:active:has(> [part="base"]:active, > [part="toggle"]:active) {
     background: var(--_lr-ari-current-active-bg);
+  }
+  :host([highlight="row"][current]:not([disabled])) [part="row"]:active:has(> [part="base"]:active, > [part="toggle"]:active) > [part="base"] {
+    color: var(--_lr-ari-current-active-color);
   }
   /* Forced colors replace every author fill with the page background, so the current item keeps
      Highlight and HighlightText through hover and press. Each selector repeats the specificity of
@@ -442,7 +463,7 @@ export const styles = css`
   ${forcedColorsPart(
     ':host([highlight="row"][current]:not([disabled])) [part="row"], ' +
     ':host([highlight="row"][current]:not([disabled])) [part="row"]:hover, ' +
-    ':host([highlight="row"][current]:not([disabled])) [part="row"]:has(> [part="base"]:active, > [part="toggle"]:active)',
+    ':host([highlight="row"][current]:not([disabled])) [part="row"]:active:has(> [part="base"]:active, > [part="toggle"]:active)',
   )}
   ${forcedColorsInsetFocus(':host([stacked]:not([icon-only]):not([disabled])) [part="base"][aria-current="page"]:not([aria-disabled="true"])')}
   ${forcedColorsInteractiveOutline(
@@ -451,14 +472,15 @@ export const styles = css`
   )}
   @media (forced-colors: active) {
     :host([highlight="row"][current]:not([disabled])) [part="row"] > :is([part="base"], [part="meta"], [part="toggle"]),
-    :host([highlight="row"][current]:not([disabled])) [part="row"]:hover > [part="base"]:not(:active) {
+    :host([highlight="row"][current]:not([disabled])) [part="row"]:hover > [part="base"]:not(:active),
+    :host([highlight="row"][current]:not([disabled])) [part="row"]:active:has(> [part="base"]:active, > [part="toggle"]:active) > [part="base"] {
       color: HighlightText;
     }
     :host([highlight="row"]:not([current], [disabled])) [part="row"]:hover:not(:has(:focus-visible)) {
       outline: var(--lr-border-width-thin) solid Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
-    :host([highlight="row"]:not([current], [disabled])) [part="row"]:has(> [part="base"]:active, > [part="toggle"]:active):not(:has(:focus-visible)) {
+    :host([highlight="row"]:not([current], [disabled])) [part="row"]:active:has(> [part="base"]:active, > [part="toggle"]:active):not(:has(:focus-visible)) {
       outline: var(--lr-border-width-medium) double Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
