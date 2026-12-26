@@ -71,29 +71,36 @@ export function renderInputKeypad(
  * `<lr-input keypad>`, keeping ordinary text inputs free of keypad UI, style-adoption,
  * announcement-sink and document-pointer code.
  */
-export function createStagedKeypadRuntime(
-  host: HTMLElement & ReactiveControllerHost,
-  onOutsidePointer: () => void,
-): StagedKeypadRuntime {
-  const announcements = new AnnouncementSinkController(host);
-  const pointer = new DocumentPointerListener(host, (event) => {
-    if (!event.composedPath().includes(host)) onOutsidePointer();
-  });
-  return {
-    setExclusiveChannel(active: boolean): void {
-      announcements.setExclusiveChannel(active ? 'polite' : undefined);
-    },
-    announcePolite(message: string): void {
-      announcements.announcePolite(message);
-    },
-    armDismiss(): void {
-      if (host.isConnected) pointer.bind();
-    },
-    disarmDismiss(): void {
-      pointer.unbind();
-    },
-    adopted(): void {
-      announcements.adopted();
-    },
-  };
+export class StagedKeypadController implements StagedKeypadRuntime {
+  private readonly host: HTMLElement & ReactiveControllerHost;
+  private readonly announcements: AnnouncementSinkController;
+  private readonly pointer: DocumentPointerListener;
+
+  constructor(host: HTMLElement & ReactiveControllerHost, onOutsidePointer: () => void) {
+    this.host = host;
+    this.announcements = new AnnouncementSinkController(host);
+    this.pointer = new DocumentPointerListener(host, (event) => {
+      if (!event.composedPath().includes(host)) onOutsidePointer();
+    });
+  }
+
+  setExclusiveChannel(active: boolean): void {
+    this.announcements.setExclusiveChannel(active ? 'polite' : undefined);
+  }
+
+  announcePolite(message: string): void {
+    this.announcements.announcePolite(message);
+  }
+
+  armDismiss(): void {
+    if (this.host.isConnected) this.pointer.bind();
+  }
+
+  disarmDismiss(): void {
+    this.pointer.unbind();
+  }
+
+  adopted(): void {
+    this.announcements.adopted();
+  }
 }

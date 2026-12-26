@@ -8,7 +8,8 @@ import { normalizeLengthLimit } from '../../../internal/length-constraints.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
-import type { StagedKeypadRuntime } from './input-staged-keypad-runtime.js';
+/** @renderController StagedKeypadController */
+import type { StagedKeypadController, StagedKeypadRuntime } from './input-staged-keypad-runtime.js';
 import type {
   LyraInputFormatValue,
   LyraInputParseValue,
@@ -367,9 +368,13 @@ export class LyraInput extends LyraInputShared {
     }
   }
 
+  private createStagedRuntime(mod: StagedKeypadModule): StagedKeypadController {
+    return new mod.StagedKeypadController(this, () => this.cancelStagedKeypad(false));
+  }
+
   private ensureStagedRuntime(): void {
     if (this.stagedRuntime || !stagedKeypadModule) return;
-    this.stagedRuntime = stagedKeypadModule.createStagedKeypadRuntime(this, () => this.cancelStagedKeypad(false));
+    this.stagedRuntime = this.createStagedRuntime(stagedKeypadModule);
   }
 
   override connectedCallback(): void {
