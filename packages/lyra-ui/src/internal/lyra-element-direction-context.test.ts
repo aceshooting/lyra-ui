@@ -10,7 +10,6 @@ import '../components/lr-task-list.js';
 import '../components/lr-highlight-layer.js';
 import {
   Demo,
-  ResumableLoadDemo,
   StyledDemo,
   WarnDemo,
   DemoOwnedCollection,
@@ -27,8 +26,6 @@ import {
 } from '../../test/lyra-element-fixtures.js';
 
 customElements.define(tag("demo-base"), Demo);
-
-customElements.define(tag('demo-resumable-load'), ResumableLoadDemo);
 
 customElements.define(tag('demo-styled'), StyledDemo);
 
@@ -59,76 +56,6 @@ customElements.define(tag("demo-updated-direction"), DemoUpdatedDirection);
 customElements.define(tag("demo-inherited-context"), DemoInheritedContext);
 
 customElements.define(tag("demo-host-aria"), DemoHostAria);
-
-it("creates abort controllers in the current owner realm and fails closed without one", async () => {
-  const frame = document.createElement("iframe");
-  document.body.append(frame);
-  const frameDocument = frame.contentDocument!;
-  const frameWindow = frame.contentWindow!;
-  const el = await fixture<Demo>(`<lr-demo-base></lr-demo-base>`);
-  const ParentAbortController = window.AbortController;
-  const OwnerAbortController = frameWindow.AbortController;
-  let parentCreations = 0;
-  let ownerCreations = 0;
-  let latestOwnerSignal: AbortSignal | undefined;
-
-  class ParentTrackedAbortController extends ParentAbortController {
-    constructor() {
-      super();
-      parentCreations++;
-    }
-  }
-  class OwnerTrackedAbortController extends OwnerAbortController {
-    constructor() {
-      super();
-      ownerCreations++;
-      latestOwnerSignal = this.signal;
-    }
-  }
-
-  try {
-    window.AbortController = ParentTrackedAbortController;
-    frameWindow.AbortController = OwnerTrackedAbortController;
-    el.remove();
-    frameDocument.body.append(frameDocument.adoptNode(el));
-
-    const first = el.beginLoadForTest();
-    expect(first !== undefined).to.be.true;
-    expect(first === latestOwnerSignal).to.equal(true);
-    expect(parentCreations).to.equal(0);
-    expect(ownerCreations).to.equal(1);
-
-    const second = el.beginLoadForTest();
-    expect(
-      first!.aborted,
-      "a replacement load must abort the previous owner signal"
-    ).to.be.true;
-    expect(second?.aborted).to.be.false;
-    expect(ownerCreations).to.equal(2);
-
-    el.remove();
-    expect(
-      second!.aborted,
-      "disconnect must abort the retained owner controller"
-    ).to.be.true;
-
-    const inertDocument =
-      frameDocument.implementation.createHTMLDocument("inert owner");
-    expect(inertDocument.defaultView === null).to.be.true;
-    inertDocument.adoptNode(el);
-    expect(el.beginLoadForTest() === undefined).to.be.true;
-    expect(
-      parentCreations,
-      "an ownerless document must not fall back to the ambient realm"
-    ).to.equal(0);
-    expect(ownerCreations).to.equal(2);
-  } finally {
-    el.remove();
-    window.AbortController = ParentAbortController;
-    frameWindow.AbortController = OwnerAbortController;
-    frame.remove();
-  }
-});
 
 it("resolves the inherited locale at most once per update cycle", async () => {
   const wrapper = await fixture<HTMLDivElement>(

@@ -10,7 +10,6 @@ import '../components/lr-task-list.js';
 import '../components/lr-highlight-layer.js';
 import {
   Demo,
-  ResumableLoadDemo,
   StyledDemo,
   WarnDemo,
   DemoOwnedCollection,
@@ -27,8 +26,6 @@ import {
 } from '../../test/lyra-element-fixtures.js';
 
 customElements.define(tag("demo-base"), Demo);
-
-customElements.define(tag('demo-resumable-load'), ResumableLoadDemo);
 
 customElements.define(tag('demo-styled'), StyledDemo);
 
@@ -318,36 +315,6 @@ describe('LyraElement per-instance and per-call work', () => {
   });
 });
 
-describe('LyraElement interrupted loads', () => {
-  const connectedDemo = async (): Promise<ResumableLoadDemo> =>
-    fixture<ResumableLoadDemo>(html`<lr-demo-resumable-load></lr-demo-resumable-load>`);
-
-  it('resumes a load that a same-task DOM move interrupted', async () => {
-    const el = await connectedDemo();
-    const parent = el.parentNode!;
-    el.startLoad();
-    el.remove();
-    expect(el.signal?.aborted).to.equal(true);
-    parent.append(el);
-    expect(el.resumed).to.equal(1);
-    el.remove();
-    parent.append(el);
-    expect(el.resumed, 'the interruption is consumed by the first reconnect').to.equal(1);
-  });
-
-  it('does not resume a load that already finished or was never started', async () => {
-    const el = await connectedDemo();
-    const parent = el.parentNode!;
-    el.remove();
-    parent.append(el);
-    el.startLoad();
-    el.finishLoad();
-    el.remove();
-    parent.append(el);
-    expect(el.resumed).to.equal(0);
-  });
-});
-
 describe('LyraElement shared host contracts', () => {
   class CountingDemo extends LyraElement {
     updates = 0;
@@ -536,50 +503,6 @@ describe('LyraElement shared host contracts', () => {
       el.remove();
       iframe.remove();
     }
-  });
-
-  it('survives reentrant beginAbortableLoad() calls from abort listeners in disconnect and beginAbortableLoad', async () => {
-    const el = await fixture<ResumableLoadDemo>(html`<lr-demo-resumable-load></lr-demo-resumable-load>`);
-    el.startLoad();
-    const first = el.signal!;
-    let second: AbortSignal | undefined;
-    first.addEventListener('abort', () => {
-      el.startLoad();
-      second = el.signal;
-    }, { once: true });
-
-    el.remove();
-    expect(first.aborted).to.equal(true);
-    expect(second !== undefined && second !== first).to.equal(true);
-    expect(second!.aborted).to.equal(false);
-
-    // Starting a third load must still abort the reentrantly created second controller.
-    el.startLoad();
-    const third = el.signal!;
-    expect(second!.aborted).to.equal(true);
-    expect(third.aborted).to.equal(false);
-
-    // Reentrant beginAbortableLoad() inside beginAbortableLoad()'s abort must not recurse on the old signal.
-    let abortCount = 0;
-    let reentered = false;
-    let reentrant: AbortSignal | undefined;
-    third.addEventListener('abort', () => {
-      abortCount += 1;
-      if (!reentered) {
-        reentered = true;
-        el.startLoad();
-        reentrant = el.signal;
-      }
-    });
-    el.startLoad();
-    const fourth = el.signal!;
-    expect(abortCount).to.equal(1);
-    // The controller created reentrantly is superseded by this call, so it must not be orphaned live.
-    expect(reentrant !== undefined && reentrant !== third && reentrant !== fourth).to.equal(true);
-    expect(reentrant!.aborted).to.equal(true);
-    expect(fourth.aborted).to.equal(false);
-    el.startLoad();
-    expect(fourth.aborted, 'the surviving controller is the tracked one').to.equal(true);
   });
 
   it('defers remaining scheduleAfterUpdate callbacks when an earlier callback disconnects the host mid-drain', async () => {

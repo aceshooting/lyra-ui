@@ -5,8 +5,22 @@ import {
   resolveExternalLabels,
   resolveExternalLabelText,
 } from '../../../internal/form-control-label-core.js';
-import { isActionableElement } from '../../../internal/focus-navigation.js';
 
+type ActionableCheck = (element: Element) => boolean;
+let actionableCheck: ActionableCheck | undefined;
+let actionableCheckLoad: Promise<ActionableCheck | undefined> | undefined;
+
+function loadActionableCheck(): Promise<ActionableCheck | undefined> {
+  if (actionableCheck) return Promise.resolve(actionableCheck);
+  actionableCheckLoad ??= import('../../../internal/actionable-element.js').then(
+    (mod) => (actionableCheck = mod.isActionableElement),
+    () => {
+      actionableCheckLoad = undefined;
+      return undefined;
+    },
+  );
+  return actionableCheckLoad;
+}
 
 /** The authored host name `<lr-button>` forwards: an explicitly empty value is the opt-out and is
  *  kept, while a whitespace-only one counts as absent so slotted text or an external `<label>`
@@ -58,6 +72,7 @@ class ButtonExternalLabelController implements ReactiveController {
       for (const label of this.labels) label.removeEventListener('click', this.onLabelClick);
       this.labels = next;
       for (const label of this.labels) label.addEventListener('click', this.onLabelClick);
+      if (this.labels.length > 0 && !actionableCheck) void loadActionableCheck();
     }
     this.associationSubscription?.update(next);
     if (authoredButtonLabel(this.host.accessibleLabel) !== null) {
@@ -97,35 +112,49 @@ class ButtonExternalLabelController implements ReactiveController {
     return this.host.effectiveDisabled || this.host.loading || this.host.matches(':disabled');
   }
 
+  private activateFromLabel(event: Event, label: HTMLLabelElement): void {
+    if (
+      event.defaultPrevented ||
+      !this.host.isConnected ||
+      this.barred ||
+      !isCurrentlyAssociatedLabel(label, this.host)
+    ) {
+      return;
+    }
+    this.activating = true;
+    try {
+      this.host.focus();
+      this.host.click();
+    } finally {
+      this.activating = false;
+    }
+  }
+
   private readonly onLabelClick = (event: Event): void => {
     if (this.activating || this.barred || event.composedPath().includes(this.host)) return;
     const label = event.currentTarget as HTMLLabelElement;
     // The native rule: a click on interactive content inside the label (a link, a nested control)
     // belongs to that content and does not activate the labelled control.
+    const targets: Element[] = [];
     for (const target of event.composedPath()) {
       if (target === label) break;
-      if ((target as Partial<Node>).nodeType === 1 && isActionableElement(target as Element)) return;
+      if ((target as Partial<Node>).nodeType === 1) targets.push(target as Element);
     }
+    const check = actionableCheck;
+    if (check && targets.some(check)) return;
     if (!isCurrentlyAssociatedLabel(label, this.host)) {
       this.refresh();
       return;
     }
+    if (!check && targets.length > 0) {
+      void loadActionableCheck().then((loaded) => {
+        if (loaded && targets.some(loaded)) return;
+        this.activateFromLabel(event, label);
+      });
+      return;
+    }
     queueMicrotask(() => {
-      if (
-        event.defaultPrevented ||
-        !this.host.isConnected ||
-        this.barred ||
-        !isCurrentlyAssociatedLabel(label, this.host)
-      ) {
-        return;
-      }
-      this.activating = true;
-      try {
-        this.host.focus();
-        this.host.click();
-      } finally {
-        this.activating = false;
-      }
+      this.activateFromLabel(event, label);
     });
   };
 }

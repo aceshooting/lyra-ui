@@ -9,7 +9,6 @@ import '../components/lr-task-list.js';
 import '../components/lr-highlight-layer.js';
 import {
   Demo,
-  ResumableLoadDemo,
   StyledDemo,
   WarnDemo,
   type DemoCollectionEntry,
@@ -27,8 +26,6 @@ import {
 } from '../../test/lyra-element-fixtures.js';
 
 customElements.define(tag("demo-base"), Demo);
-
-customElements.define(tag('demo-resumable-load'), ResumableLoadDemo);
 
 customElements.define(tag('demo-styled'), StyledDemo);
 
@@ -951,14 +948,20 @@ it('keeps the winning strings assignment on reentrant writes and tracks source b
 });
 
 it('activates inherited context observation lazily on first locale or direction read', async () => {
-  const plain = await fixture<Demo>(html`<lr-demo-base></lr-demo-base>`);
+  const wrapper = await fixture<HTMLDivElement>(html`<div dir="ltr"><lr-demo-base></lr-demo-base></div>`);
+  const plain = wrapper.querySelector<Demo>('lr-demo-base')!;
+  await plain.updateComplete;
   const internal = plain as unknown as {
-    stopInheritedContextObservation?: () => void;
+    _stopCtx?: () => void;
     effectiveDirection: 'ltr' | 'rtl';
   };
-  expect(internal.stopInheritedContextObservation).to.equal(undefined);
+  expect(internal._stopCtx).to.equal(undefined);
   expect(internal.effectiveDirection).to.equal('ltr');
-  expect(typeof internal.stopInheritedContextObservation).to.equal('function');
+  await waitUntil(() => typeof internal._stopCtx === 'function', 'lazy inherited-context observer resolves');
+  wrapper.dir = 'rtl';
+  await new Promise<void>((resolve) => queueMicrotask(() => queueMicrotask(resolve)));
+  await plain.updateComplete;
+  expect(internal.effectiveDirection).to.equal('rtl');
 });
 
 it('notifies observeLyraHostAttribute subscribers without per-instance MutationObservers', async () => {

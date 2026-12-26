@@ -1,7 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import type { LitElement } from 'lit';
 import { tag, defineElement } from './prefix.js';
-import { FormControlController } from './form-control-controller.js';
+import { FormControlController, FormControlCoreController } from './form-control-controller.js';
 import { LyraElement } from './lyra-element.js';
 import { LyraFormControlElement } from './form-control-element.js';
 import { VALIDITY_ANCHOR } from './anchored-validity.js';
@@ -268,4 +268,26 @@ it('guards only instances that own a controller and accepts coercible attribute 
   expect(Object.hasOwn(bare, 'setAttribute')).to.equal(true);
   bare.setAttribute('disabled', '');
   expect(bare.hasAttribute('disabled')).to.equal(true);
+});
+
+it('supports lean FormControlCoreController directly for controls without native form inputs', async () => {
+  class BareControl extends LyraElement {
+    static formAssociated = true;
+    private readonly ctrl = new FormControlCoreController(this);
+    setCustomValidity(message: string): void { this.ctrl.setCustomValidity(message); }
+    checkValidity(): boolean { return this.ctrl.checkValidity(); }
+    reportValidity(): boolean { return this.ctrl.reportValidity(); }
+    get validationMessage(): string { return this.ctrl.formInternals.validationMessage; }
+    override render() { return html`<button type="button">Act</button>`; }
+  }
+  const name = tag('form-core-bare-controller');
+  if (!customElements.get(name)) customElements.define(name, BareControl);
+  const el = await fixture<BareControl>(`<${name}></${name}>`);
+  expect(el.checkValidity()).to.equal(true);
+  el.setCustomValidity('Blocked');
+  expect(el.checkValidity()).to.equal(false);
+  expect(el.validationMessage).to.equal('Blocked');
+  expect(el.reportValidity()).to.equal(false);
+  el.setCustomValidity('');
+  expect(el.checkValidity()).to.equal(true);
 });

@@ -16,7 +16,6 @@ import type { LyraTaskList } from '../components/agent-tools/task-list/task-list
 import type { LyraHighlightLayer } from '../components/viewers/highlight-layer/highlight-layer.class.js';
 import {
   Demo,
-  ResumableLoadDemo,
   StyledDemo,
   WarnDemo,
   DemoOwnedCollection,
@@ -33,8 +32,6 @@ import {
 } from '../../test/lyra-element-fixtures.js';
 
 customElements.define(tag("demo-base"), Demo);
-
-customElements.define(tag('demo-resumable-load'), ResumableLoadDemo);
 
 customElements.define(tag('demo-styled'), StyledDemo);
 
@@ -183,7 +180,6 @@ it("canonicalizes a synthetic message locale while exposing a safe effective loc
 
   expect(el.exposedMessageLocale).to.equal(locale.replaceAll("_", "-"));
   expect(el.exposedLocale).to.equal("en");
-  expect(el.exposedIntlLocale).to.equal("en");
 });
 
 it("inherits and reacts to locale context across a shadow-root host boundary", async () => {

@@ -291,4 +291,24 @@ describe('isKeyboardFocusEvent', () => {
     }
     expect(recorder.results).to.deep.equal([true]);
   });
+
+  it('M9 lazily arms an unarmed frame window on first isKeyboardFocusEvent() check', async () => {
+    const { doc, view } = await freshFrame();
+    doc.body.innerHTML = '<button>target</button>';
+    const btn = doc.querySelector('button')!;
+    expect(lastInputModality(doc)).to.equal('unknown');
+    view.focus();
+    const recorder = recordFocus(doc);
+    try {
+      btn.focus();
+      expect(recorder.results).to.deep.equal([true]);
+      // Subsequent input in that document is now tracked because isKeyboardFocusEvent() armed the view.
+      doc.body.dispatchEvent(new view.PointerEvent('pointerdown', { bubbles: true }));
+      expect(lastInputModality(doc)).to.equal('pointer');
+      doc.body.dispatchEvent(new view.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      expect(lastInputModality(doc)).to.equal('keyboard');
+    } finally {
+      recorder.stop();
+    }
+  });
 });

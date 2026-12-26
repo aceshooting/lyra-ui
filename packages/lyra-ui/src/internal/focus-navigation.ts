@@ -1,5 +1,4 @@
 import { composedParentElement, deepActiveElementIn } from './active-element.js';
-import { asciiWhitespaceTokens } from './ascii-whitespace.js';
 import { assignedSlotOf } from './composed-tree.js';
 import {
   cachedImageMapImageFor,
@@ -15,107 +14,13 @@ import {
   rendersAsFocusTarget,
   styleExcludesFocusSubtree,
 } from './focus-candidates.js';
+import { isActionableElement, isSemanticActionElement } from './actionable-element.js';
+
+export { isActionableElement, isSemanticActionElement };
 
 const DEFAULT_FOCUS_MAX_DEPTH = 256;
 const DEFAULT_FOCUS_MAX_NODES = 10_000;
 const MAX_CONFIGURED_FOCUS_LIMIT = 100_000;
-
-
-const ARIA_WIDGET_ROLES = new Set([
-  'button',
-  'checkbox',
-  'combobox',
-  'grid',
-  'gridcell',
-  'link',
-  'listbox',
-  'menu',
-  'menubar',
-  'menuitem',
-  'menuitemcheckbox',
-  'menuitemradio',
-  'option',
-  'radio',
-  'radiogroup',
-  'scrollbar',
-  'searchbox',
-  'separator',
-  'slider',
-  'spinbutton',
-  'switch',
-  'tab',
-  'tablist',
-  'textbox',
-  'tree',
-  'treegrid',
-  'treeitem',
-]);
-
-// Role processing uses the first recognized concrete role, rather than treating a later widget
-// token as a fallback after an already-valid structural role such as `note`.
-const ARIA_NON_WIDGET_ROLES = new Set([
-  'alert',
-  'alertdialog',
-  'application',
-  'article',
-  'banner',
-  'blockquote',
-  'caption',
-  'cell',
-  'code',
-  'columnheader',
-  'comment',
-  'complementary',
-  'contentinfo',
-  'definition',
-  'deletion',
-  'dialog',
-  'directory',
-  'document',
-  'emphasis',
-  'feed',
-  'figure',
-  'form',
-  'generic',
-  'group',
-  'heading',
-  'img',
-  'image',
-  'insertion',
-  'list',
-  'listitem',
-  'log',
-  'main',
-  'marquee',
-  'mark',
-  'math',
-  'meter',
-  'navigation',
-  'none',
-  'note',
-  'paragraph',
-  'presentation',
-  'progressbar',
-  'region',
-  'row',
-  'rowgroup',
-  'rowheader',
-  'search',
-  'sectionfooter',
-  'sectionheader',
-  'status',
-  'strong',
-  'subscript',
-  'suggestion',
-  'superscript',
-  'table',
-  'tabpanel',
-  'term',
-  'time',
-  'timer',
-  'toolbar',
-  'tooltip',
-]);
 
 type BrowserFocusElement = HTMLElement | SVGElement;
 
@@ -389,32 +294,8 @@ function isRenderedFocusCandidate(
   return rendersInTraversal(context, element, state.visibility);
 }
 
-function hasAriaWidgetRole(element: Element): boolean {
-  for (const token of asciiWhitespaceTokens(element.getAttribute('role'))) {
-    const role = token.toLowerCase();
-    if (ARIA_WIDGET_ROLES.has(role)) return true;
-    if (ARIA_NON_WIDGET_ROLES.has(role)) return false;
-  }
-  return false;
-}
-
 function isBrowserFocusElement(element: Element): element is BrowserFocusElement {
   return isHtmlElement(element) || isSvgElement(element);
-}
-
-/** Realm-neutral classification of native actions and elements carrying an ARIA widget role. */
-export function isSemanticActionElement(element: Element): element is HTMLElement {
-  return isBrowserFocusElement(element) && (isNativeAction(element) || hasAriaWidgetRole(element));
-}
-
-/**
- * Realm-neutral classification of semantic actions and authored sequential focus stops. A plain
- * `tabindex="-1"` remains programmatically focusable without becoming an action; native and ARIA
- * actions retain their semantics when a roving owner assigns `-1`.
- */
-export function isActionableElement(element: Element): element is HTMLElement {
-  return isSemanticActionElement(element) ||
-    (isBrowserFocusElement(element) && element.hasAttribute('tabindex') && element.tabIndex >= 0);
 }
 
 function isRenderedComposedBox(

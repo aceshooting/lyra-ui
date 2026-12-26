@@ -4,6 +4,7 @@ import {
   peekLyraLocale,
   resolveLyraDirection,
   resolveLyraLocale,
+  resolveLyraLocaleWithHostOverride,
 } from './localization-runtime.js';
 import {
   assignedSlotOf,
@@ -119,11 +120,11 @@ interface OwnerDocumentLifecycle {
   readonly pagehide: EventListener;
 }
 
-const rootObservations = new WeakMap<Node, RootObservation>();
-const ownerDocumentLifecycles = new WeakMap<Document, OwnerDocumentLifecycle>();
-const hostStates = new WeakMap<Element, InheritedContextState>();
-const hostSubscriptions = new WeakMap<Element, InheritedContextSubscription>();
-const pendingSubscriptions = new Set<InheritedContextSubscription>();
+const rootObservations = /* @__PURE__ */ new WeakMap<Node, RootObservation>();
+const ownerDocumentLifecycles = /* @__PURE__ */ new WeakMap<Document, OwnerDocumentLifecycle>();
+const hostStates = /* @__PURE__ */ new WeakMap<Element, InheritedContextState>();
+const hostSubscriptions = /* @__PURE__ */ new WeakMap<Element, InheritedContextSubscription>();
+const pendingSubscriptions = /* @__PURE__ */ new Set<InheritedContextSubscription>();
 let flushQueued = false;
 
 const DIRECTION_STYLE_HINT = /(?:^|[;\s])(?:direction|all)\s*:|--(?!lr-overlay-stack-index\s*:)/i;
@@ -859,4 +860,57 @@ export function observedInheritedChannels(host: Element): number {
     (subscription.localeBound && !subscription.recheckLocale ? 1 : 0) |
     (subscription.directionBound && !subscription.recheckDirection ? 2 : 0)
   );
+}
+
+/** Baseline context reads captured by `LyraElement` while this module was loading lazily. */
+export interface DeferredInheritedBaseline {
+  locale?: string;
+  direction?: 'ltr' | 'rtl';
+  hostDirChanged?: boolean;
+}
+
+/**
+ * Enrolls a host that requested inherited-context observation before this module resolved,
+ * seeds its rendered baseline, and schedules an update if live DOM mutated during chunk load.
+ */
+export function enrollDeferredInheritedHost(
+  host: InheritedContextHost & { readonly hasUpdated?: boolean; readonly locale?: string },
+  baseline: DeferredInheritedBaseline | undefined,
+  inPerformUpdate: boolean,
+  currentUpdateRendered: boolean,
+  invalidateCache: boolean,
+): () => void {
+  const stop = observeInheritedContext(host);
+  if (baseline) {
+    if (baseline.locale !== undefined || baseline.direction !== undefined) {
+      beginInheritedContextUpdate(host);
+      if (baseline.locale !== undefined) recordInheritedLocaleRead(host, baseline.locale);
+      if (baseline.direction !== undefined) recordInheritedDirectionRead(host, baseline.direction);
+      if (host.hasUpdated) markInheritedContextUpdateRendered(host);
+      finishInheritedContextUpdate(host);
+    }
+    if (inPerformUpdate) {
+      beginInheritedContextUpdate(host);
+      if (currentUpdateRendered) markInheritedContextUpdateRendered(host);
+    }
+    if (baseline.locale !== undefined || baseline.direction !== undefined || baseline.hostDirChanged) {
+      if (invalidateCache) invalidateLyraLocaleCache(host);
+      let changed = false;
+      if (baseline.locale !== undefined) {
+        try {
+          if (resolveLyraLocaleWithHostOverride(host, host.locale ?? '') !== baseline.locale) changed = true;
+        } catch { /* hostile owner */ }
+      }
+      if (baseline.direction !== undefined) {
+        try {
+          if (resolveLyraDirection(host) !== baseline.direction) changed = true;
+        } catch { /* hostile owner */ }
+      }
+      if (changed) requestContextUpdate(host);
+    }
+  } else if (inPerformUpdate) {
+    beginInheritedContextUpdate(host);
+    if (currentUpdateRendered) markInheritedContextUpdateRendered(host);
+  }
+  return stop;
 }

@@ -4,7 +4,7 @@ import { escapeHtml } from './escape-html.js';
  * The text a component's `<textarea>` starts with. Lit's server render drops a `.value` binding on a
  * textarea, whose value has no attribute, so the served field would be empty until hydration.
  */
-export const SERVER_TEXTAREA_TEXT = Symbol('lr-server-textarea-text');
+export const SERVER_TEXTAREA_TEXT = /* @__PURE__ */ Symbol('lr-server-textarea-text');
 
 /**
  * Writes `text` into the `<textarea>` elements of a Lit server render result, lazily, as it

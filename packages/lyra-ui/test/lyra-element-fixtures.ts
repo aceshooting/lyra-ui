@@ -15,33 +15,8 @@ export class Demo extends LyraElement {
     'lr-identity-items': ['first', 'second'],
   };
 
-  beginLoadForTest(): AbortSignal | undefined {
-    return this.beginAbortableLoad();
-  }
-
   override render() {
     return html`<span>hi</span>`;
-  }
-}
-
-export class ResumableLoadDemo extends LyraElement {
-  resumed = 0;
-  signal: AbortSignal | undefined;
-
-  startLoad(): void {
-    this.signal = this.beginAbortableLoad();
-  }
-
-  finishLoad(): void {
-    this.endAbortableLoad(this.signal);
-  }
-
-  protected override resumeInterruptedLoad(): void {
-    this.resumed += 1;
-  }
-
-  override render() {
-    return html`<span>resumable</span>`;
   }
 }
 
@@ -117,10 +92,6 @@ export class DemoLocale extends LyraElement {
   }
   get exposedMessageLocale() {
     return this.effectiveMessageLocale;
-  }
-  get exposedIntlLocale() {
-    return (this as unknown as { effectiveIntlLocale: string })
-      .effectiveIntlLocale;
   }
   get exposedDirection() {
     return this.effectiveDirection;

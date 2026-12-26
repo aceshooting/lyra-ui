@@ -1,0 +1,84 @@
+import {
+  getLyraLocale,
+  getRegisteredLyraLocaleKeys,
+  getRegisteredLyraLocales,
+  subscribeLyraLocale,
+  subscribeLyraLocaleRegistry,
+} from './localization-runtime.js';
+
+/** Minimal contract for connected hosts enrolled in the deferred default-English locale fast path. */
+export interface DeferredLocaleHost {
+  upgradeDeferredLocaleSubscription(fromActiveLocale: boolean): void;
+}
+
+let deferredLocaleHosts: Set<DeferredLocaleHost> | undefined;
+let sharedLocaleListenersInstalled = false;
+let localeRegistryHasActivity = false;
+
+/**
+ * True while no global locale has been activated and no non-default locale catalog or `'en'`
+ * override has been registered. While true, plain light-DOM English hosts can serve built-in
+ * default strings without allocating per-host locale caches or `InheritedContextObserver` state.
+ */
+export function isDefaultLocaleRegistryIdle(): boolean {
+  if (localeRegistryHasActivity) return false;
+  if (sharedLocaleListenersInstalled) return true;
+  const active =
+    getLyraLocale() !== '' ||
+    getRegisteredLyraLocales().length > 1 ||
+    getRegisteredLyraLocaleKeys('en').length > 0;
+  if (active) localeRegistryHasActivity = true;
+  return !active;
+}
+
+function onLocaleRegistryActivity(fromActiveLocale: boolean): void {
+  localeRegistryHasActivity = true;
+  if (!deferredLocaleHosts || deferredLocaleHosts.size === 0) return;
+  const snapshot = [...deferredLocaleHosts];
+  deferredLocaleHosts.clear();
+  for (const host of snapshot) {
+    host.upgradeDeferredLocaleSubscription(fromActiveLocale);
+  }
+}
+
+function ensureSharedLocaleListeners(): void {
+  if (sharedLocaleListenersInstalled) return;
+  sharedLocaleListenersInstalled = true;
+  subscribeLyraLocale(() => onLocaleRegistryActivity(true));
+  subscribeLyraLocaleRegistry(() => onLocaleRegistryActivity(false));
+}
+
+/** Registers a connected host on the shared default-English locale-activity listeners. */
+export function enrollDeferredLocaleHost(host: DeferredLocaleHost): void {
+  ensureSharedLocaleListeners();
+  (deferredLocaleHosts ??= new Set()).add(host);
+}
+
+/** Unregisters a host when it disconnects, is adopted, or upgrades to full locale observation. */
+export function removeDeferredLocaleHost(host: DeferredLocaleHost): void {
+  deferredLocaleHosts?.delete(host);
+}
+
+/**
+ * True when `host` sits inside a shadow tree (where an outer host may carry `locale`/`lang`) or
+ * has any ancestor with a non-empty `locale` or non-English `lang` attribute.
+ */
+export function hasNonDefaultLocaleAncestor(host: Element): boolean {
+  if (typeof Node === 'undefined') return false;
+  try {
+    if (host.getRootNode() !== host.ownerDocument) return true;
+    for (let current: Element | null = host; current; current = current.parentElement) {
+      const explicitLocale = current.getAttribute('locale');
+      if (explicitLocale && explicitLocale.trim() !== '') return true;
+      const lang = current.getAttribute('lang');
+      if (lang !== null) {
+        const trimmed = lang.trim();
+        if (trimmed === '') return false;
+        if (trimmed.toLowerCase() !== 'en') return true;
+      }
+    }
+    return false;
+  } catch {
+    return true;
+  }
+}

@@ -34,12 +34,13 @@
  * `preventDefault()`/`stopPropagation()`. They are permanent for the window's lifetime.
  */
 import { activeElementIn, deepActiveElementIn } from './active-element.js';
+import { registerInputModalitySupport } from './lyra-element.js';
 
 export type LyraInputModality = 'keyboard' | 'pointer' | 'unknown';
 
-const armedViews = new WeakSet<Window>();
-const modalities = new WeakMap<Document, LyraInputModality>();
-const BARE_MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
+const armedViews = /* @__PURE__ */ new WeakSet<Window>();
+const modalities = /* @__PURE__ */ new WeakMap<Document, LyraInputModality>();
+const BARE_MODIFIERS = /* @__PURE__ */ new Set(['Shift', 'Control', 'Alt', 'Meta']);
 
 function onKeydown(event: KeyboardEvent): void {
   if (event.isComposing || event.keyCode === 229 || BARE_MODIFIERS.has(event.key)) return;
@@ -113,7 +114,9 @@ export function isKeyboardFocusEvent(event: Event): boolean {
 /** Whether `target`, already focused, counts as focused from the keyboard: the last input in its
  *  document was not a pointer and it matches `:focus-visible` (or it is a closed-shadow host). */
 export function isKeyboardFocusedElement(target: Element): boolean {
-  if (lastInputModality(target.ownerDocument) === 'pointer') return false;
+  const doc = target.ownerDocument;
+  trackInputModality(doc);
+  if (lastInputModality(doc) === 'pointer') return false;
   let visible: boolean;
   try {
     visible = target.matches(':focus-visible');
@@ -131,3 +134,8 @@ export function isKeyboardFocusedElement(target: Element): boolean {
     && !(target as HTMLElement).isContentEditable
   );
 }
+
+// Opt-in arming for disclosure surfaces: pages that import any component using this module arm
+// each connecting Lyra element's owner window, while pages without disclosure components never
+// load this module or attach permanent window listeners.
+registerInputModalitySupport(trackInputModality);

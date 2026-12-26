@@ -127,6 +127,7 @@ const requiredInitialRouteEntries = [
   "dist/autoloader.js",
   "dist/autoloader-cdn.js",
   "dist/locale-loader.js",
+  "dist/utilities/lyra-element.js",
   "dist/utilities/scoped-registry-loader.js",
 ];
 const initialBaselineEntries = initialBudgets.$baseline;

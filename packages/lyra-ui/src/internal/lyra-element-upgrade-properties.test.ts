@@ -4,14 +4,16 @@ import { property } from 'lit/decorators.js';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { blankNumberConverter } from './converters.js';
 import {
-  discardServerMarkup,
   enrollDeferredLocaleHost,
-  hasHydratedLitAncestor,
   hasNonDefaultLocaleAncestor,
+  removeDeferredLocaleHost,
+} from './lyra-element-deferred-locale.js';
+import {
+  discardServerMarkup,
+  hasHydratedLitAncestor,
   hasPrecedingLitNodeMarker,
   hasServerlessDataValue,
   isEmptySetOrMap,
-  removeDeferredLocaleHost,
 } from './lyra-element-hydration.js';
 import { getLyraLocale, setLyraLocale } from './localization-runtime.js';
 import { LyraElement } from './lyra-element.js';

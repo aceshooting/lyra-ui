@@ -29,7 +29,7 @@ interface RootHub {
   readonly target: Node;
 }
 
-const hubs = new WeakMap<Node, RootHub>();
+const hubs = /* @__PURE__ */ new WeakMap<Node, RootHub>();
 
 /** Filters `records` in one pass with zero per-subscriber closures, returning `records` uncopied
  *  when every record matches. */

@@ -1,8 +1,7 @@
-import { activeElementIn, deepActiveElementIn } from './active-element.js';
+import { deepActiveElementIn } from './active-element.js';
 import {
   LitElement,
   type CSSResultGroup,
-  type CSSResultOrNative,
   type PropertyValues,
   type ReactiveController,
 } from 'lit';
@@ -16,6 +15,31 @@ import { claimDocumentRuntime } from './runtime-diagnostics.js';
 import { DEV_DIAGNOSTICS, devWarnOnce, warnThemeScopeUsage, warnUnknownAttributes } from './dev-mode-attribute-warning.js';
 import type { LyraDeprecatedAliases } from './deprecated-alias-types.js';
 import { createLyraEvent } from './lyra-event.js';
+import { LYRA_CONTEXT_UPDATE, requestContextUpdate } from './context-update.js';
+import {
+  enableLyraLocaleCache,
+  invalidateLyraLocaleCache,
+  lyraLocaleCatalogVersion,
+  peekLyraLocale,
+  recordLyraOwnerDocumentConnection,
+  resolveLyraDirection,
+  resolveLyraLocaleWithHostOverride,
+  resolveLyraStringWithLocale,
+  resolveLyraLocale,
+  snapshotLyraLocaleStrings,
+  subscribeLyraLocaleForHost,
+  trustedLyraDefaultStrings,
+} from './localization-runtime.js';
+import {
+  enrollDeferredLocaleHost,
+  hasNonDefaultLocaleAncestor,
+  isDefaultLocaleRegistryIdle,
+  removeDeferredLocaleHost,
+} from './lyra-element-deferred-locale.js';
+import type { CrossDocumentStyleHost } from './lyra-cross-document-styles.js';
+import type { HydratingUpdateContext, HydrationHost, PendingServerDataWrite } from './lyra-element-hydration.js';
+import { ownerView } from './composed-tree.js';
+import type { LyraLocaleStrings } from './localization.js';
 
 type DeprecatedAliasSyncHook = (host: LyraElement<any>, name: PropertyKey | undefined, oldValue: unknown) => void;
 type DeprecatedAliasAttributeHook = (host: LyraElement<any>, attribute: string) => (() => void) | undefined;
@@ -25,10 +49,35 @@ export interface HeldServerControls {
   release(rendered: boolean): void;
 }
 let serverControlsHook: ((root: ShadowRoot) => HeldServerControls | undefined) | undefined;
+let serverControlsLoader: (() => Promise<void>) | undefined;
+let serverControlsLoad: Promise<void> | undefined;
 
 /** @internal Installed by components that render native form controls; see `server-control-edits.ts`. */
 export function registerServerControlSupport(hold: (root: ShadowRoot) => HeldServerControls | undefined): void {
   serverControlsHook = hold;
+}
+
+/** @internal Registers an on-demand loader invoked only when a hydrating server shadow root connects. */
+export function registerServerControlLoader(loader: () => Promise<void>): void {
+  if (!serverControlsHook) serverControlsLoader = loader;
+}
+
+function loadServerControls(): Promise<void> | undefined {
+  if (serverControlsHook || !serverControlsLoader) return undefined;
+  const loader = serverControlsLoader;
+  serverControlsLoad ??= loader().catch(() => {
+    serverControlsLoad = undefined;
+  });
+  return serverControlsLoad;
+}
+
+let inputModalityHook: ((doc: Document | null | undefined) => void) | undefined;
+
+/** @internal Installed when a disclosure component imports `focus-modality.ts`. */
+export function registerInputModalitySupport(
+  track: (doc: Document | null | undefined) => void,
+): void {
+  inputModalityHook = track;
 }
 
 let deprecatedAliasSyncHook: DeprecatedAliasSyncHook | undefined;
@@ -52,7 +101,7 @@ type FormInternalsHook = (host: LyraElement<any>, internals: ElementInternals) =
 type ExternalLabelFactory = (host: LyraElement<any>) => ReactiveController;
 
 /** @internal Per-constructor override for controls with a deliberately lean label bridge. */
-export const FORM_CONTROL_LABEL_FACTORY = Symbol('lr-form-control-label-factory');
+export const FORM_CONTROL_LABEL_FACTORY = /* @__PURE__ */ Symbol('lr-form-control-label-factory');
 interface FormControlLabelFactoryConstructor {
   [FORM_CONTROL_LABEL_FACTORY]?: ExternalLabelFactory;
 }
@@ -86,56 +135,172 @@ export function registerFormControlLabelSupport(
   if (factory) externalLabelFactory = factory;
 }
 
-import {
-  directionStyleSignature,
-  observeInheritedContext,
-  observedInheritedChannels,
-  beginInheritedContextUpdate,
-  finishInheritedContextUpdate,
-  markInheritedContextUpdateRendered,
-  queueInheritedDirectionChange,
-  recordInheritedDirectionRead,
-  recordInheritedLocaleRead,
-} from './inherited-context-observer.js';
-import { LYRA_CONTEXT_UPDATE, requestContextUpdate } from './context-update.js';
-import {
-  enableLyraLocaleCache,
-  invalidateLyraLocaleCache,
-  lyraLocaleCatalogVersion,
-  peekLyraLocale,
-  recordLyraOwnerDocumentConnection,
-  resolveLyraDirection,
-  resolveLyraLocaleWithHostOverride,
-  resolveLyraServerLocale,
-  resolveLyraStringWithLocale,
-  resolveLyraLocale,
-  snapshotLyraLocaleStrings,
-  subscribeLyraLocaleForHost,
-  trustedLyraDefaultStrings,
-} from './localization-runtime.js';
-import {
-  discardServerMarkup,
-  drainHydrationSeeds,
-  enrollDeferredLocaleHost,
-  hasHydratedLitAncestor,
-  hasNonDefaultLocaleAncestor,
-  hasPrecedingLitNodeMarker,
-  hasServerlessDataValue,
-  isDefaultLocaleRegistryIdle,
-  refocusReplacedServerNode,
-  removeDeferredLocaleHost,
-  scheduleOwnerRealmTask,
-} from './lyra-element-hydration.js';
-import { ownerView } from './composed-tree.js';
-import type { LyraLocaleStrings } from './localization.js';
-import { trackInputModality } from './focus-modality.js';
-
-const EMPTY_LOCALE_STRINGS: LyraLocaleStrings = Object.freeze(
-  Object.create(null) as LyraLocaleStrings,
+const EMPTY_LOCALE_STRINGS: LyraLocaleStrings = /* @__PURE__ */ Object.freeze(
+  /* @__PURE__ */ Object.create(null) as LyraLocaleStrings,
 );
 
-/** Depth of parent `LyraElement.update()` calls currently executing Lit shadow hydration. */
-let hydratingParentDepth = 0;
+// Compact bitmask flags stored in one integer field per instance instead of 9 boolean fields.
+const FLAG_LOCALE_CACHE = 1;
+const FLAG_LOCALE_SUB = 2;
+const FLAG_DEFERRED_LOCALE = 4;
+const FLAG_INHERITED_CTX = 8;
+const FLAG_IN_PERFORM = 16;
+const FLAG_RENDERED = 32;
+const FLAG_STRINGS_SNAP = 64;
+const FLAG_CROSS_DOC_CREATE = 128;
+const FLAG_CROSS_DOC_RESTORE = 256;
+
+// --- Lazy inherited-context observer launcher (loaded on first non-default locale/direction read) ---
+type InheritedContextModule = typeof import('./inherited-context-observer.js');
+interface PendingInheritedBaseline {
+  locale?: string;
+  direction?: 'ltr' | 'rtl';
+  hostDirChanged?: boolean;
+}
+let inheritedObserverMod: InheritedContextModule | undefined;
+let inheritedObserverLoad: Promise<InheritedContextModule | undefined> | undefined;
+let pendingInheritedHosts: Set<LyraElement<any>> | undefined;
+let pendingInheritedBaselines: WeakMap<LyraElement<any>, PendingInheritedBaseline> | undefined;
+
+const DIRECTION_STYLE_HINT = /(?:^|[;\s])(?:direction|all)\s*:|--(?!lr-overlay-stack-index\s*:)/i;
+function directionStyleSig(raw: string | null): string {
+  return raw && (raw.includes('/*') || raw.includes('\\') || DIRECTION_STYLE_HINT.test(raw)) ? raw : '';
+}
+
+function recordPendingContextValue<K extends 'locale' | 'direction'>(
+  host: LyraElement<any>,
+  key: K,
+  value: PendingInheritedBaseline[K],
+): void {
+  const map = (pendingInheritedBaselines ??= new WeakMap());
+  let baseline = map.get(host);
+  if (!baseline) map.set(host, (baseline = {}));
+  if ((host._lf & FLAG_IN_PERFORM) !== 0 && ((host._lf & FLAG_RENDERED) === 0 || baseline[key] === undefined)) {
+    baseline[key] = value;
+  } else {
+    baseline[key] ??= value;
+  }
+}
+
+function drainPendingInheritedHosts(mod: InheritedContextModule): void {
+  if (!pendingInheritedHosts || pendingInheritedHosts.size === 0) return;
+  const hosts = [...pendingInheritedHosts];
+  pendingInheritedHosts.clear();
+  for (const host of hosts) {
+    if (!host.isConnected || (host._lf & FLAG_INHERITED_CTX) === 0 || host._stopCtx) continue;
+    const baseline = pendingInheritedBaselines?.get(host);
+    if (baseline) pendingInheritedBaselines!.delete(host);
+    host._stopCtx = mod.enrollDeferredInheritedHost(
+      host,
+      baseline,
+      (host._lf & FLAG_IN_PERFORM) !== 0,
+      (host._lf & FLAG_RENDERED) !== 0,
+      (host._lf & FLAG_LOCALE_CACHE) !== 0,
+    );
+  }
+}
+
+function loadInheritedObserver(): void {
+  if (inheritedObserverMod || inheritedObserverLoad) return;
+  inheritedObserverLoad = import('./inherited-context-observer.js').then(
+    (mod) => {
+      inheritedObserverMod = mod;
+      inheritedObserverLoad = undefined;
+      drainPendingInheritedHosts(mod);
+      return mod;
+    },
+    () => {
+      inheritedObserverLoad = undefined;
+      return undefined;
+    },
+  );
+}
+
+// --- Lazy SSR hydration recovery launcher (loaded only when a server shadow root is detected) ---
+type HydrationModule = typeof import('./lyra-element-hydration.js');
+let hydrationMod: HydrationModule | undefined;
+let hydrationLoad: Promise<HydrationModule | undefined> | undefined;
+let pendingStaleNodes: WeakMap<LyraElement<any>, number> | undefined;
+let pendingServerWrites: WeakMap<LyraElement<any>, PendingServerDataWrite[]> | undefined;
+let pendingHydrationSeeds: WeakMap<LyraElement<any>, Set<() => void>> | undefined;
+
+function loadHydrationRecovery(): Promise<HydrationModule | undefined> {
+  if (hydrationMod) return Promise.resolve(hydrationMod);
+  hydrationLoad ??= import('./lyra-element-hydration.js').then(
+    (mod) => {
+      hydrationMod = mod;
+      hydrationLoad = undefined;
+      return mod;
+    },
+    () => {
+      hydrationLoad = undefined;
+      return undefined;
+    },
+  );
+  return hydrationLoad;
+}
+
+function flushBufferedHydrationState(host: LyraElement<any>, mod: HydrationModule): void {
+  const stale = pendingStaleNodes?.get(host);
+  if (stale !== undefined) pendingStaleNodes!.delete(host);
+  const writes = pendingServerWrites?.get(host);
+  if (writes) pendingServerWrites!.delete(host);
+  const seeds = pendingHydrationSeeds?.get(host);
+  if (seeds) pendingHydrationSeeds!.delete(host);
+  if (stale !== undefined || writes || seeds) {
+    mod.applyBufferedHydrationState(host as unknown as HydrationHost, stale, writes, seeds);
+  }
+}
+
+// --- Lazy cross-document stylesheet adoption launcher (loaded only on iframe/foreign-doc moves) ---
+type CrossDocStylesModule = typeof import('./lyra-cross-document-styles.js');
+let crossDocMod: CrossDocStylesModule | undefined;
+let crossDocLoad: Promise<CrossDocStylesModule | undefined> | undefined;
+
+function loadCrossDocStyles(): Promise<CrossDocStylesModule | undefined> {
+  if (crossDocMod) return Promise.resolve(crossDocMod);
+  crossDocLoad ??= import('./lyra-cross-document-styles.js').then(
+    (mod) => {
+      crossDocMod = mod;
+      crossDocLoad = undefined;
+      return mod;
+    },
+    () => {
+      crossDocLoad = undefined;
+      return undefined;
+    },
+  );
+  return crossDocLoad;
+}
+
+// --- Deferred pre-render focus state (allocated only when focus() is called before first render) ---
+interface DeferredFocusState {
+  options?: FocusOptions;
+  origin?: Element | null;
+  replaying: boolean;
+}
+let deferredFocusStates: WeakMap<LyraElement<any>, DeferredFocusState> | undefined;
+
+/**
+ * The instance-level `blur` installed while a focus is queued. A module-level function keeps its
+ * identity stable, so removal never depends on a function name a minifier may rewrite.
+ */
+function cancelDeferredFocusThenBlur(this: LyraElement<any>): void {
+  cancelDeferredFocus(this);
+  (Object.getPrototypeOf(this) as HTMLElement).blur.call(this);
+}
+
+function cancelDeferredFocus(host: LyraElement<any>): void {
+  const state = deferredFocusStates?.get(host);
+  if (state) {
+    state.options = undefined;
+    state.origin = undefined;
+  }
+  const own = Object.getOwnPropertyDescriptor(host, 'blur');
+  if (own?.value === cancelDeferredFocusThenBlur) {
+    delete (host as { blur?: unknown }).blur;
+  }
+}
 
 /** Internal opt-in contract; implementations live outside the base dependency graph. */
 export interface LyraCollectionSupport {
@@ -143,7 +308,7 @@ export interface LyraCollectionSupport {
   snapshotEvent(host: LyraElement<any>, name: string, detail: unknown): unknown;
 }
 
-const collectionSupportByPrototype = new WeakMap<object, LyraCollectionSupport | null>();
+const collectionSupportByPrototype = /* @__PURE__ */ new WeakMap<object, LyraCollectionSupport | null>();
 
 /** Read policy from real prototype constructors; an own `constructor` value is caller data. The
  * answer belongs to the instance's class, so it is resolved once per prototype, not per `emit()`. */
@@ -247,34 +412,33 @@ export type LyraEmittedEvent<Events, K extends keyof Events & string> = [
  * first render. A symbol keeps the hook out of the component API while allowing shared reactive
  * controllers to use the same hydration decision as their host.
  */
-export const SEED_FIRST_RENDER_STATE = Symbol('lr-seed-first-render-state');
+export const SEED_FIRST_RENDER_STATE = /* @__PURE__ */ Symbol('lr-seed-first-render-state');
 /** Internal query used by slot-presence controllers while SSR light DOM is unknowable. */
-export const SLOT_PRESENCE_UNRESOLVED = Symbol('lr-slot-presence-unresolved');
-/** A deferred seed with no state of its own: queuing it only requests the post-hydration render. */
-const rerenderAfterHydration = (): void => {};
+export const SLOT_PRESENCE_UNRESOLVED = /* @__PURE__ */ Symbol('lr-slot-presence-unresolved');
 
-const REACTIVE_HOST_ATTRIBUTES: ReadonlySet<string> = new Set([
+const REACTIVE_HOST_ATTRIBUTES: ReadonlySet<string> = /* @__PURE__ */ new Set([
   'aria-label',
   'aria-describedby',
   'aria-labelledby',
   'lang',
   'dir',
 ]);
-const DIRECTION_HOST_ATTRIBUTES: ReadonlySet<string> = new Set(['class', 'style', 'slot']);
+const DIRECTION_HOST_ATTRIBUTES: ReadonlySet<string> = /* @__PURE__ */ new Set(['class', 'style', 'slot']);
 /** Relationship attributes whose element-reflection form (`ariaDescribedByElements`, ...) leaves an
  *  empty attribute: assigning a different element array re-sets `''` to `''`, which no reactive
  *  property sees as a change. */
-const ELEMENT_REFERENCE_HOST_ATTRIBUTES: ReadonlySet<string> = new Set([
+const ELEMENT_REFERENCE_HOST_ATTRIBUTES: ReadonlySet<string> = /* @__PURE__ */ new Set([
   'aria-describedby',
   'aria-controls',
   'aria-labelledby',
 ]);
 
-// Dedicated zero-Map/zero-Set slots for `aria-describedby` and `aria-labelledby`, upgrading to a
-// Set only when multiple listeners attach to the same host.
-const describedByObservers = new WeakMap<LyraElement<any>, (() => void) | Set<() => void>>();
-const labelledByObservers = new WeakMap<LyraElement<any>, (() => void) | Set<() => void>>();
-const otherHostAttributeObservers = new WeakMap<LyraElement<any>, Map<string, Set<() => void>>>();
+// Tree-shakeable host-attribute observer hook: components that never import
+// `observeLyraHostAttribute` drop all observer maps and dispatch helpers cleanly.
+let hostAttributeNotifyHook: ((host: LyraElement<any>, name: string) => void) | undefined;
+let describedByObservers: WeakMap<LyraElement<any>, (() => void) | Set<() => void>> | undefined;
+let labelledByObservers: WeakMap<LyraElement<any>, (() => void) | Set<() => void>> | undefined;
+let otherHostAttributeObservers: WeakMap<LyraElement<any>, Map<string, Set<() => void>>> | undefined;
 
 function observeSingleSlotHostAttribute(
   map: WeakMap<LyraElement<any>, (() => void) | Set<() => void>>,
@@ -323,6 +487,16 @@ function notifyHostAttributeCallbacks(
   if (errors.length > 1) throw new AggregateError(errors, 'Host attribute observers failed');
 }
 
+function dispatchHostAttributeObservers(host: LyraElement<any>, name: string): void {
+  if (name === 'aria-describedby') {
+    notifyHostAttributeCallbacks(describedByObservers?.get(host));
+  } else if (name === 'aria-labelledby') {
+    notifyHostAttributeCallbacks(labelledByObservers?.get(host));
+  } else {
+    notifyHostAttributeCallbacks(otherHostAttributeObservers?.get(host)?.get(name));
+  }
+}
+
 /**
  * @internal Subscribes to `attributeChangedCallback` notifications on a {@link LyraElement} host
  * for an attribute `LyraElement.observedAttributes` already observes (such as `'aria-describedby'`
@@ -335,41 +509,44 @@ export function observeLyraHostAttribute(
   callback: () => void,
 ): (() => void) | undefined {
   if (!(host instanceof LyraElement) || !REACTIVE_HOST_ATTRIBUTES.has(attribute)) return undefined;
+  hostAttributeNotifyHook = dispatchHostAttributeObservers;
   if (attribute === 'aria-describedby') {
-    return observeSingleSlotHostAttribute(describedByObservers, host, callback);
+    return observeSingleSlotHostAttribute((describedByObservers ??= new WeakMap()), host, callback);
   }
   if (attribute === 'aria-labelledby') {
-    return observeSingleSlotHostAttribute(labelledByObservers, host, callback);
+    return observeSingleSlotHostAttribute((labelledByObservers ??= new WeakMap()), host, callback);
   }
-  let byAttribute = otherHostAttributeObservers.get(host);
-  if (!byAttribute) otherHostAttributeObservers.set(host, (byAttribute = new Map()));
+  const other = (otherHostAttributeObservers ??= new WeakMap());
+  let byAttribute = other.get(host);
+  if (!byAttribute) other.set(host, (byAttribute = new Map()));
   let callbacks = byAttribute.get(attribute);
   if (!callbacks) byAttribute.set(attribute, (callbacks = new Set()));
   callbacks.add(callback);
   return () => {
-    const currentByAttribute = otherHostAttributeObservers.get(host);
+    const currentByAttribute = other.get(host);
     const currentCallbacks = currentByAttribute?.get(attribute);
     if (!currentCallbacks) return;
     currentCallbacks.delete(callback);
     if (currentCallbacks.size === 0) currentByAttribute!.delete(attribute);
-    if (currentByAttribute!.size === 0) otherHostAttributeObservers.delete(host);
+    if (currentByAttribute!.size === 0) other.delete(host);
   };
 }
+
 /** The shared global attributes observed centrally on every LyraElement host. */
-const HOST_OBSERVED_ATTRIBUTES: readonly string[] = [
+const HOST_OBSERVED_ATTRIBUTES: readonly string[] = /* @__PURE__ */ (() => [
   ...new Set([
     ...REACTIVE_HOST_ATTRIBUTES,
     ...DIRECTION_HOST_ATTRIBUTES,
     ...DOCUMENT_TOKEN_SCOPE_ATTRIBUTES,
   ]),
-];
-const SCOPE_HOST_ATTRIBUTE_SET: ReadonlySet<string> = new Set(DOCUMENT_TOKEN_SCOPE_ATTRIBUTES);
-const HOST_INTEREST_ATTRIBUTES: ReadonlySet<string> = new Set([
+])();
+const SCOPE_HOST_ATTRIBUTE_SET: ReadonlySet<string> = /* @__PURE__ */ new Set(DOCUMENT_TOKEN_SCOPE_ATTRIBUTES);
+const HOST_INTEREST_ATTRIBUTES: ReadonlySet<string> = /* @__PURE__ */ new Set([
   ...HOST_OBSERVED_ATTRIBUTES,
   ...ELEMENT_REFERENCE_HOST_ATTRIBUTES,
 ]);
-const EMPTY_ARRAY: readonly never[] = Object.freeze([]);
-const EMPTY_OBJECT: Readonly<Record<string, never>> = Object.freeze({});
+const EMPTY_ARRAY: readonly never[] = /* @__PURE__ */ Object.freeze([]);
+const EMPTY_OBJECT: Readonly<Record<string, never>> = /* @__PURE__ */ Object.freeze({});
 /** Lazily extracted class names that make an element a theme scope, read from the generated selector. */
 let scopeClasses: readonly string[] | undefined;
 
@@ -386,11 +563,6 @@ function namesScopeClass(value: string | null): boolean {
   return false;
 }
 
-const cssRulesText = (sheet: CSSStyleSheet): string =>
-  Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n');
-const ownerSheetCtor = (owner: Document | null | undefined) =>
-  (owner?.defaultView as (Window & typeof globalThis) | null)?.CSSStyleSheet;
-
 /** A `locale` override is set when it carries more than whitespace. */
 function hasLocaleOverride(locale: unknown): boolean {
   return typeof locale === 'string' && locale.trim() !== '';
@@ -401,29 +573,6 @@ const localeAttributeConverter = {
   fromAttribute: (value: string | null): string => value ?? '',
   toAttribute: (value: string): string | null => value || null,
 };
-
-/**
- * The instance-level `blur` installed while a focus is queued. A module-level function keeps its
- * identity stable, so removal never depends on a function name a minifier may rewrite.
- */
-function cancelDeferredFocusThenBlur(this: LyraElement): void {
-  (this as unknown as { cancelDeferredFocus(): void }).cancelDeferredFocus();
-  (Object.getPrototypeOf(this) as HTMLElement).blur.call(this);
-}
-
-// Constructed sheets belong to a document. Share replacement sheets only within that document;
-// weak keys let discarded iframe documents and component classes be collected.
-const adoptedComponentSheets = new WeakMap<Document, WeakMap<object, CSSStyleSheet>>();
-
-/** The `adoptedStyleSheets` setter rejects a sheet constructed in another document. The exception
- *  is raised in the shadow root's own realm, so it is matched by name rather than by prototype. */
-function isCrossDocumentStyleSheetRejection(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    (error as { name?: unknown }).name === 'NotAllowedError'
-  );
-}
 
 /**
  * True when some prototype between `host`'s own class and `HTMLElement.prototype` already declares
@@ -440,6 +589,104 @@ function hasOwnAutofocusAccessor(host: HTMLElement): boolean {
     prototype = Object.getPrototypeOf(prototype);
   }
   return false;
+}
+
+function hasHydratedAncestorNode(host: Element): boolean {
+  let current: Node | null = host.parentNode;
+  while (current) {
+    if ('_$litPart$' in current && (current as { _$litPart$?: unknown })._$litPart$ !== undefined) {
+      return true;
+    }
+    current = current.parentNode;
+  }
+  return false;
+}
+
+// --- Module-scope helpers for LyraElement internals (mangleable by minifiers) ---
+function ensureLocaleCache(host: LyraElement<any>): void {
+  if ((host._lf & FLAG_LOCALE_CACHE) !== 0) return;
+  host._lf |= FLAG_LOCALE_CACHE;
+  enableLyraLocaleCache(host);
+}
+
+function ensureInheritedContextObservation(host: LyraElement<any>): void {
+  host._lf |= FLAG_INHERITED_CTX;
+  if (!host.isConnected || host._stopCtx) return;
+  if (inheritedObserverMod) {
+    host._stopCtx = inheritedObserverMod.observeInheritedContext(host);
+    if ((host._lf & FLAG_IN_PERFORM) !== 0) {
+      inheritedObserverMod.beginInheritedContextUpdate(host);
+      if ((host._lf & FLAG_RENDERED) !== 0) inheritedObserverMod.markInheritedContextUpdateRendered(host);
+    }
+    return;
+  }
+  (pendingInheritedHosts ??= new Set()).add(host);
+  loadInheritedObserver();
+}
+
+function ensureLocaleSubscription(host: LyraElement<any>): void {
+  host._lf |= FLAG_LOCALE_SUB;
+  if (!host.isConnected || host._stopLoc) return;
+  host._stopLoc = subscribeLyraLocaleForHost(host);
+}
+
+function enrollDeferredLocale(host: LyraElement<any>): void {
+  if ((host._lf & FLAG_DEFERRED_LOCALE) !== 0 || host._stopLoc) return;
+  host._lf |= FLAG_DEFERRED_LOCALE;
+  enrollDeferredLocaleHost(host);
+}
+
+function recordLocaleRead(host: LyraElement<any>, locale: string | undefined): void {
+  if (inheritedObserverMod) inheritedObserverMod.recordInheritedLocaleRead(host, locale);
+  else if (locale !== undefined) recordPendingContextValue(host, 'locale', locale);
+}
+
+function recordDirectionRead(host: LyraElement<any>, direction: 'ltr' | 'rtl'): void {
+  if (inheritedObserverMod) inheritedObserverMod.recordInheritedDirectionRead(host, direction);
+  else recordPendingContextValue(host, 'direction', direction);
+}
+
+function hydratingRenderLocale(host: LyraElement<any>, locale: string): string {
+  if (host.hydratingServerShadow !== true || host.hasUpdated || hasLocaleOverride(host.locale)) return locale;
+  return hydrationMod
+    ? hydrationMod.resolveHydratingRenderLocale(host as unknown as HydrationHost, locale)
+    : locale;
+}
+
+function guardPreUpdateWrite(host: LyraElement<any>, name: PropertyKey | undefined): void {
+  if (name === undefined || !(host.constructor as typeof LitElement).elementProperties.has(name)) return;
+  const writes = host._preWrites;
+  if (host._preWin === 'tracking') {
+    if (writes) {
+      writes.set(name, undefined);
+    } else if (host._preKey === undefined || host._preKey === name) {
+      host._preKey = name;
+    } else {
+      const map = new Map<PropertyKey, unknown>();
+      map.set(host._preKey, undefined);
+      map.set(name, undefined);
+      host._preKey = undefined;
+      host._preWrites = map;
+    }
+  } else if (host._preKey !== undefined && host._preKey === name) {
+    const newer = host._preVal;
+    host._preKey = undefined;
+    host._preVal = undefined;
+    (host as unknown as Record<PropertyKey, unknown>)[name] = newer;
+  } else if (writes?.has(name)) {
+    const newer = writes.get(name);
+    // Each property is replayed once; deleting first keeps this restoring write untracked.
+    writes.delete(name);
+    (host as unknown as Record<PropertyKey, unknown>)[name] = newer;
+  }
+}
+
+function endPreUpdateWindow(host: LyraElement<any>): void {
+  if (host._preWin !== 'replaying') return;
+  host._preWin = undefined;
+  host._preKey = undefined;
+  host._preVal = undefined;
+  host._preWrites = undefined;
 }
 
 /**
@@ -527,19 +774,40 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   /** Optional locale override. Otherwise the nearest `locale`/`lang` ancestor is used. */
   @property({ reflect: true, useDefault: true, converter: localeAttributeConverter }) locale = '';
 
+  /** @internal Packed bitmask for boolean instance flags. */
+  _lf = 0;
+  /** @internal */
+  _stopLoc?: () => void;
+  /** @internal */
+  _stopCtx?: () => void;
+  /** @internal */
+  _preWin?: 'tracking' | 'replaying';
+  /** @internal */
+  _preKey?: PropertyKey;
+  /** @internal */
+  _preVal?: unknown;
+  /** @internal */
+  _preWrites?: Map<PropertyKey, unknown>;
+
   private stringsValue?: LyraLocaleStrings;
   /** The source last assigned to `strings`, tracked weakly for objects so caller bags can be collected. */
   private stringsSource?: WeakRef<object> | { readonly primitive: unknown };
-  private stringsWriteGeneration = 0;
-  private stringsSnapshotting = false;
-
-  private matchesStringsSource(value: unknown): boolean {
-    const source = this.stringsSource;
-    if (!source) return value === undefined;
-    return 'primitive' in source
-      ? Object.is(value, source.primitive)
-      : value !== undefined && Object.is(value, source.deref());
-  }
+  private stringsWriteGeneration?: number;
+  private lastLocalizedCatalogVersion?: string;
+  /** Locale of the last `localize()`; its catalog version is captured when it can next matter. */
+  private lastLocalizedLocale?: string;
+  /** Callbacks scheduled during the current update cycle, keyed so that two callers with
+   *  *different* purposes each keep a slot. */
+  private afterUpdateCallbacks?: Map<string, () => void>;
+  /** Callbacks that came due while detached, replayed on reconnect. */
+  private deferredAfterUpdate?: Map<string, () => void>;
+  /** `undefined` until the first connect decides it, then true only between that connect and the
+   *  first update of an element whose shadow DOM a server already rendered. See
+   *  {@link seedFirstRenderState}. */
+  /** @internal */
+  hydratingServerShadow?: boolean;
+  /** Native controls whose visitor edits outlive the hydrating update. */
+  private heldServerControls?: HeldServerControls;
 
   /**
    * Immutable, bounded per-instance message overrides, useful for application-specific wording.
@@ -553,86 +821,34 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   set strings(value: LyraLocaleStrings) {
     // A declarative `.strings=${overrides}` binding re-commits the same object on every parent
     // render; re-snapshotting it would turn each of those into a full update of this element.
-    if (this.matchesStringsSource(value)) return;
+    const source = this.stringsSource;
+    const sameSource = !source
+      ? value === undefined
+      : 'primitive' in source
+        ? Object.is(value, source.primitive)
+        : value !== undefined && Object.is(value, source.deref());
+    if (sameSource) return;
     const current = this.stringsValue ?? EMPTY_LOCALE_STRINGS;
-    if (!this.stringsSnapshotting && Object.is(value, current)) return;
+    if ((this._lf & FLAG_STRINGS_SNAP) === 0 && Object.is(value, current)) return;
     const previous = current;
-    const generation = ++this.stringsWriteGeneration;
+    const generation = (this.stringsWriteGeneration = (this.stringsWriteGeneration ?? 0) + 1);
     this.stringsSource =
       (typeof value === 'object' && value !== null) || typeof value === 'function'
         ? new WeakRef(value as object)
         : { primitive: value };
-    const wasSnapshotting = this.stringsSnapshotting;
-    this.stringsSnapshotting = true;
+    const wasSnapshotting = (this._lf & FLAG_STRINGS_SNAP) !== 0;
+    this._lf |= FLAG_STRINGS_SNAP;
     let snapshot: LyraLocaleStrings;
     try {
       snapshot = snapshotLyraLocaleStrings(value);
     } finally {
-      this.stringsSnapshotting = wasSnapshotting;
+      if (!wasSnapshotting) this._lf &= ~FLAG_STRINGS_SNAP;
     }
     // A proxy trap read while snapshotting may have published a newer assignment; keep that winner.
     if (generation !== this.stringsWriteGeneration) return;
     this.stringsValue = snapshot;
     this.requestUpdate('strings', previous);
   }
-
-  private stopLocaleSubscription?: () => void;
-  private deferredLocaleSubscribed = false;
-  private localeSubscriptionNeeded = false;
-  private localeCacheActive = false;
-  private lastLocalizedCatalogVersion?: string;
-  /** Locale of the last `localize()`; its catalog version is captured when it can next matter. */
-  private lastLocalizedLocale?: string;
-  private pendingLoadController?: AbortController;
-  private pendingLoadInterrupted = false;
-  /** Callbacks scheduled during the current update cycle, keyed so that two callers with
-   *  *different* purposes each keep a slot. */
-  private afterUpdateCallbacks?: Map<string, () => void>;
-  /** Callbacks that came due while detached, replayed on reconnect. */
-  private deferredAfterUpdate?: Map<string, () => void>;
-  /** Options of a `focus()` call queued by `deferFocusUntilRendered()`, until the first render. */
-  private pendingFocusOptions?: FocusOptions;
-  /** `document.activeElement` when the queued `focus()` was last requested. */
-  private queuedFocusOrigin?: Element | null;
-  private replayingFocus = false;
-  private stopInheritedContextObservation?: () => void;
-  private inheritedContextObservationNeeded = false;
-  private inPerformUpdate = false;
-  private currentUpdateRendered = false;
-  /** `undefined` until the first connect decides it, then true only between that connect and the
-   *  first update of an element whose shadow DOM a server already rendered. See
-   *  {@link seedFirstRenderState}. */
-  private hydratingServerShadow?: boolean;
-  /** Count of leading server shadow nodes an unpatched Lit would duplicate; removed on first update.
-   *  Once set, even to 0, the root holds Lit's own nodes and is never cleared as server markup. */
-  private staleServerNodes?: number;
-  /** An object property write arrived next to a `<!--lit-node-->` marker before any ancestor
-   *  finished `hydrate()`, resolved at `update()` time once `hydrate()` has either run or not. */
-  private pendingLitNodeDataWrite = false;
-  /** An object the server never saw was assigned before the hydrating update. */
-  private assignedServerlessData = false;
-  /** Native controls whose visitor edits outlive the hydrating update. */
-  private heldServerControls?: HeldServerControls;
-  /** Refocuses the counterpart of a focused server node that a client render replaced. */
-  private refocusReplacedNode?: () => void;
-  /** Browser-only first-render reads coalesced behind one completed hydration update. */
-  private deferredFirstRenderSeeds?: Set<() => void>;
-  /** Cancels a pending post-hydration release timer in the realm that scheduled it. */
-  private cancelHydrationTimer?: () => void;
-  /** Whether a post-hydration drain/release has been queued for the current hydration cycle. */
-  private hydrationDrainScheduled = false;
-  /** Monotonic token invalidating stale post-hydration callbacks across disconnect/reconnect. */
-  private hydrationDrainGeneration = 0;
-  /**
-   * Upgrade-replay guard; see {@link requestUpdate}. `'tracking'` from the first connect until the
-   * first update starts, `'replaying'` from then until `shouldUpdate()`, `undefined` otherwise.
-   */
-  private preUpdateWindow?: 'tracking' | 'replaying';
-  /** Single pending pre-update write stored inline; upgrades to a Map only on a second distinct key. */
-  private preUpdateSingleKey?: PropertyKey;
-  private preUpdateSingleValue?: unknown;
-  /** Reactive properties assigned while tracking, then the value each held as the first update began. */
-  private preUpdateWrites?: Map<PropertyKey, unknown>;
 
   constructor() {
     super();
@@ -668,116 +884,42 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     return internals;
   }
 
-  private componentStylesAreInline = false;
-  private installedComponentSheets?: readonly CSSStyleSheet[];
-
   /**
    * Lit caches one constructed `CSSStyleSheet` per class, built in this realm's global document.
    * A shadow root created in another document (an element adopted into an iframe, or a child an
    * adopted element renders later) cannot adopt those sheets: the engine rejects the assignment
-   * with `NotAllowedError`. When the owner document has a live `CSSStyleSheet` constructor, clone
-   * and share owner-realm constructed sheets per `(document, sheet)` so strict `style-src` CSPs
-   * hold; fall back to inline `<style>` elements only for viewless/inert documents or when
-   * owner-realm constructed sheet adoption fails. Every other root keeps the shared sheets.
+   * with `NotAllowedError`, which triggers lazy loading of `lyra-cross-document-styles.ts` to clone
+   * owner-realm constructed sheets (or inline `<style>` elements in viewless documents).
    */
   protected override createRenderRoot(): HTMLElement | DocumentFragment {
     // Runs once, on the first connect. `@lit-labs/ssr-client`'s hydrate support patches LitElement
-    // only if it evaluated before Lit (a bundler can move Lit into a shared chunk that evaluates
-    // first); unpatched, Lit renders a second template copy in front of a server-rendered shadow
-    // root. Only the patch defines an own `observedAttributes` on LitElement. Those server nodes
-    // stay readable for server-state seeding until the first update removes them.
+    // only if it evaluated before Lit; unpatched, Lit renders a second template copy in front of a
+    // server-rendered shadow root. Capture the leading node count so the first update removes them.
     if (this.shadowRoot && !Object.hasOwn(LitElement, 'observedAttributes')) {
-      this.staleServerNodes = this.shadowRoot.childNodes.length;
+      const count = this.shadowRoot.childNodes.length;
+      if (hydrationMod) hydrationMod.recordStaleServerNodes(this as unknown as HydrationHost, count);
+      else {
+        (pendingStaleNodes ??= new WeakMap()).set(this, count);
+        void loadHydrationRecovery();
+      }
     }
     // From here on the component can write into the server's native controls.
     if (this.shadowRoot && !this.hasUpdated) this.heldServerControls = serverControlsHook?.(this.shadowRoot);
     try {
       return super.createRenderRoot();
     } catch (error) {
-      if (!isCrossDocumentStyleSheetRejection(error)) throw error;
-      const constructor = this.constructor as typeof LyraElement;
+      if (typeof error !== 'object' || error === null || (error as { name?: unknown }).name !== 'NotAllowedError') {
+        throw error;
+      }
       // The superclass attached the shadow root before the stylesheet assignment was rejected.
       const renderRoot = this.shadowRoot!;
-      const owner = this.ownerDocument;
-      if (this.adoptOwnerComponentStyles(renderRoot, owner)) {
-        this.renderOptions.renderBefore ??= renderRoot.firstChild;
-        return renderRoot;
+      if (crossDocMod) {
+        crossDocMod.adoptOwnerComponentStylesOnCreate(this as unknown as CrossDocumentStyleHost, renderRoot);
+      } else {
+        this._lf |= FLAG_CROSS_DOC_CREATE;
+        void loadCrossDocStyles();
       }
-      for (const style of constructor.elementStyles as readonly CSSResultOrNative[]) {
-        // policy-allow(inline-style): fallback only for viewless/inert documents or when
-        // owner-realm constructed stylesheet adoption fails.
-        const element = owner.createElement('style');
-        element.textContent = 'cssRules' in style ? cssRulesText(style) : style.cssText;
-        renderRoot.appendChild(element);
-      }
-      this.componentStylesAreInline = true;
-      this.renderOptions.renderBefore ??= renderRoot.firstChild;
       return renderRoot;
-    }
-  }
-
-  private resolveComponentSheets(): CSSStyleSheet[] | undefined {
-    const styles = (this.constructor as typeof LyraElement).elementStyles;
-    const originals = styles.map((style) => ('cssRules' in style ? style : style.styleSheet));
-    return originals.some((sheet) => !sheet) ? undefined : (originals as CSSStyleSheet[]);
-  }
-
-  private adoptOwnerComponentStyles(
-    root: ShadowRoot,
-    owner: Document,
-    retained: readonly CSSStyleSheet[] = [],
-  ): boolean {
-    const Sheet = ownerSheetCtor(owner);
-    if (!Sheet || !('adoptedStyleSheets' in root)) return false;
-    const componentSheets = this.resolveComponentSheets();
-    if (!componentSheets) return false;
-    try {
-      let cache = adoptedComponentSheets.get(owner);
-      if (!cache) adoptedComponentSheets.set(owner, (cache = new WeakMap()));
-      const cloneForOwner = (original: CSSStyleSheet): CSSStyleSheet => {
-        if ((original as unknown) instanceof Sheet) return original;
-        let sheet = cache.get(original);
-        if (!sheet) {
-          sheet = new Sheet({ disabled: original.disabled, media: original.media.mediaText });
-          sheet.replaceSync(cssRulesText(original));
-          cache.set(original, sheet);
-        }
-        return sheet;
-      };
-      const replacements = componentSheets.map(cloneForOwner);
-      const retainedReplacements: CSSStyleSheet[] = [];
-      for (const sheet of retained) {
-        try {
-          retainedReplacements.push(cloneForOwner(sheet));
-        } catch {
-          // An unreadable caller sheet cannot abort restoring component styles.
-        }
-      }
-      root.adoptedStyleSheets = [...replacements, ...retainedReplacements];
-      this.installedComponentSheets = replacements;
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  private restoreAdoptedComponentStyles(): void {
-    const root = this.renderRoot as ShadowRoot | undefined;
-    const owner = this.ownerDocument;
-    // Inline fallbacks move with their root. Inert/SSR documents have no rendering realm;
-    // a later adoption into a live document restores constructed sheets there.
-    const Sheet = ownerSheetCtor(owner);
-    if (!root || this.componentStylesAreInline || !Sheet || !('adoptedStyleSheets' in root)) return;
-    const componentSheets = this.resolveComponentSheets();
-    if (!componentSheets) return;
-    const retained = root.adoptedStyleSheets.filter((sheet) =>
-      !componentSheets.includes(sheet) && !this.installedComponentSheets?.includes(sheet));
-    try {
-      root.adoptedStyleSheets = [...componentSheets, ...retained];
-      this.installedComponentSheets = componentSheets;
-    } catch (error) {
-      if (!isCrossDocumentStyleSheetRejection(error)) throw error;
-      this.adoptOwnerComponentStyles(root, owner, retained);
     }
   }
 
@@ -786,12 +928,15 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     // Read before `super`, which creates the render root: on the very first connect a shadow root
     // can only already exist because the parser built it from server-rendered declarative markup,
     // which is exactly when the first browser render has to reproduce that markup rather than
-    // whatever the browser alone can see. The SSR generation pass itself never seeds at all (see
-    // SEED_FIRST_RENDER_STATE): the server renderer does not even call connectedCallback.
+    // whatever the browser alone can see.
     if (this.hydratingServerShadow === undefined) {
       this.hydratingServerShadow = !this.hasUpdated && this.shadowRoot !== null;
     }
-    if (!this.hasUpdated) this.preUpdateWindow ??= 'tracking';
+    if (this.hydratingServerShadow && !this.hasUpdated) {
+      void loadHydrationRecovery();
+      void loadServerControls();
+    }
+    if (!this.hasUpdated) this._preWin ??= 'tracking';
     // Before Lit's first update, so a component never paints without its tokens. Every connect
     // re-checks, which restores a layer an application removed by replacing adoptedStyleSheets.
     ensureLyraTokens(this);
@@ -800,80 +945,90 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       warnUnknownAttributes(this);
       warnThemeScopeUsage(this);
     }
-    trackInputModality(this.ownerDocument);
+    inputModalityHook?.(this.ownerDocument);
     recordLyraOwnerDocumentConnection(this);
     // A reconnected element may sit under a different `lang`/`dir` ancestor,
     // and Lit schedules no update for a pure DOM move — the memo from the
     // previous tree must not carry over.
-    if (this.localeCacheActive) invalidateLyraLocaleCache(this);
-    this.stopInheritedContextObservation?.();
-    this.stopInheritedContextObservation = undefined;
-    if (this.inheritedContextObservationNeeded) this.ensureInheritedContextObservation();
-    if (this.localeSubscriptionNeeded) this.ensureLocaleSubscription();
+    if ((this._lf & FLAG_LOCALE_CACHE) !== 0) invalidateLyraLocaleCache(this);
+    this._stopCtx?.();
+    this._stopCtx = undefined;
+    if ((this._lf & FLAG_INHERITED_CTX) !== 0) ensureInheritedContextObservation(this);
+    if ((this._lf & FLAG_LOCALE_SUB) !== 0) ensureLocaleSubscription(this);
     if (this.lastLocalizedCatalogVersion !== undefined) {
       if (this.lastLocalizedCatalogVersion === '' && isDefaultLocaleRegistryIdle() && !hasNonDefaultLocaleAncestor(this)) {
-        this.enrollDeferredLocaleSubscription();
+        enrollDeferredLocale(this);
       } else {
-        this.ensureLocaleCache();
-        const currentCatalogVersion = lyraLocaleCatalogVersion(
-          resolveLyraLocale(this)
-        );
-        if (currentCatalogVersion !== this.lastLocalizedCatalogVersion)
-          requestContextUpdate(this);
+        ensureLocaleCache(this);
+        const currentCatalogVersion = lyraLocaleCatalogVersion(resolveLyraLocale(this));
+        if (currentCatalogVersion !== this.lastLocalizedCatalogVersion) requestContextUpdate(this);
       }
     }
     const deferred = this.deferredAfterUpdate;
     if (deferred) {
       this.deferredAfterUpdate = undefined;
-      for (const [key, callback] of deferred)
-        this.scheduleAfterUpdate(callback, key);
+      for (const [key, callback] of deferred) this.scheduleAfterUpdate(callback, key);
     }
-    if (this.pendingLoadInterrupted) {
-      this.pendingLoadInterrupted = false;
-      this.resumeInterruptedLoad();
+    if (this.hasUpdated && this.hydratingServerShadow === true) {
+      hydrationMod?.scheduleHydrationDrain(this as unknown as HydrationHost);
     }
-    if (this.hasUpdated && this.hydratingServerShadow === true) this.scheduleHydrationDrain();
   }
 
   /**
    * Holds the first update while this copy's fallback token sheet waits for the layer text (no
-   * `theme.css` or `tokens-root.css` on the page), so a component never paints without its tokens.
-   * Beside a static provider nothing is pending and the update runs synchronously, as before.
+   * `theme.css` or `tokens-root.css` on the page), or while an on-demand hydration or cross-document
+   * style chunk loads. Beside a static provider on a client-rendered element nothing is pending and
+   * the update runs synchronously.
    */
   protected override scheduleUpdate(): void | Promise<unknown> {
-    const pending = this.hasUpdated ? undefined : lyraTokenLayerPending();
-    if (pending) return pending.then(() => super.scheduleUpdate());
+    const tokenPending = this.hasUpdated ? undefined : lyraTokenLayerPending();
+    const needsHydration = !this.hasUpdated && (this.hydratingServerShadow === true || this.shadowRoot !== null);
+    const hydrationPending = needsHydration && !hydrationMod ? loadHydrationRecovery() : undefined;
+    const controlsPending = needsHydration ? loadServerControls() : undefined;
+    const crossDocFlags = this._lf & (FLAG_CROSS_DOC_CREATE | FLAG_CROSS_DOC_RESTORE);
+    const crossDocPending = crossDocFlags !== 0 && !crossDocMod ? loadCrossDocStyles() : undefined;
+    if (tokenPending || hydrationPending || controlsPending || crossDocPending) {
+      return Promise.all([tokenPending, hydrationPending, controlsPending, crossDocPending]).then(() => {
+        if (crossDocMod) this.flushPendingCrossDocStyles(crossDocMod);
+        if (hydrationMod) flushBufferedHydrationState(this, hydrationMod);
+        return super.scheduleUpdate();
+      });
+    }
+    if (crossDocFlags !== 0 && crossDocMod) this.flushPendingCrossDocStyles(crossDocMod);
+    if (needsHydration && hydrationMod) flushBufferedHydrationState(this, hydrationMod);
     return super.scheduleUpdate();
+  }
+
+  private flushPendingCrossDocStyles(mod: CrossDocStylesModule): void {
+    const flags = this._lf & (FLAG_CROSS_DOC_CREATE | FLAG_CROSS_DOC_RESTORE);
+    if (flags === 0) return;
+    this._lf &= ~(FLAG_CROSS_DOC_CREATE | FLAG_CROSS_DOC_RESTORE);
+    if ((flags & FLAG_CROSS_DOC_CREATE) !== 0 && this.shadowRoot) {
+      mod.adoptOwnerComponentStylesOnCreate(this as unknown as CrossDocumentStyleHost, this.shadowRoot);
+    } else if ((flags & FLAG_CROSS_DOC_RESTORE) !== 0 && this.renderRoot) {
+      mod.restoreAdoptedComponentStyles(this as unknown as CrossDocumentStyleHost);
+    }
   }
 
   override disconnectedCallback(): void {
     // A focus queued before the first render belongs to this connection only.
-    this.cancelDeferredFocus();
-    this.cancelHydrationDrain();
-    // Seeds still queued after the hydrating update survive a move (a disconnect and reconnect in
-    // one task): the reconnect reschedules their drain and the corrective render. With nothing
-    // queued, a hydrated element has nothing left to correct.
-    if (this.hasUpdated && !this.deferredFirstRenderSeeds) this.hydratingServerShadow = false;
-    const previous = this.pendingLoadController;
-    this.pendingLoadController = undefined;
-    if (previous) {
-      this.pendingLoadInterrupted = true;
-      previous.abort();
-    }
+    if (deferredFocusStates?.has(this)) cancelDeferredFocus(this);
+    hydrationMod?.handleHydratedDisconnect(this as unknown as HydrationHost);
     // While connected the locale subscription re-renders on catalog changes; from here on only a
     // reconnect can notice one, against the catalogs this element last rendered with.
-    if (this.deferredLocaleSubscribed) {
-      this.deferredLocaleSubscribed = false;
+    if ((this._lf & FLAG_DEFERRED_LOCALE) !== 0) {
+      this._lf &= ~FLAG_DEFERRED_LOCALE;
       removeDeferredLocaleHost(this);
       this.lastLocalizedCatalogVersion = '';
     } else if (this.lastLocalizedLocale !== undefined) {
       this.lastLocalizedCatalogVersion = lyraLocaleCatalogVersion(this.lastLocalizedLocale);
     }
-    this.stopLocaleSubscription?.();
-    this.stopLocaleSubscription = undefined;
-    this.stopInheritedContextObservation?.();
-    this.stopInheritedContextObservation = undefined;
-    if (this.localeCacheActive) invalidateLyraLocaleCache(this);
+    this._stopLoc?.();
+    this._stopLoc = undefined;
+    this._stopCtx?.();
+    this._stopCtx = undefined;
+    pendingInheritedHosts?.delete(this);
+    if ((this._lf & FLAG_LOCALE_CACHE) !== 0) invalidateLyraLocaleCache(this);
     super.disconnectedCallback();
   }
 
@@ -884,16 +1039,23 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
    * surviving until an unrelated update.
    */
   adoptedCallback(): void {
-    this.restoreAdoptedComponentStyles();
-    if (this.deferredLocaleSubscribed) {
-      this.deferredLocaleSubscribed = false;
+    if (crossDocMod) {
+      crossDocMod.restoreAdoptedComponentStyles(this as unknown as CrossDocumentStyleHost);
+    } else if (this.renderRoot && this.ownerDocument?.defaultView) {
+      this._lf |= FLAG_CROSS_DOC_RESTORE;
+      void loadCrossDocStyles();
+      this.requestUpdate();
+    } else if (this.ownerDocument?.defaultView) {
+      void loadCrossDocStyles();
+    }
+    if ((this._lf & FLAG_DEFERRED_LOCALE) !== 0) {
+      this._lf &= ~FLAG_DEFERRED_LOCALE;
       removeDeferredLocaleHost(this);
     }
-    this.stopLocaleSubscription?.();
-    this.stopLocaleSubscription = undefined;
-    if (this.localeCacheActive) invalidateLyraLocaleCache(this);
-    if (this.isConnected && this.localeSubscriptionNeeded)
-      this.ensureLocaleSubscription();
+    this._stopLoc?.();
+    this._stopLoc = undefined;
+    if ((this._lf & FLAG_LOCALE_CACHE) !== 0) invalidateLyraLocaleCache(this);
+    if (this.isConnected && (this._lf & FLAG_LOCALE_SUB) !== 0) ensureLocaleSubscription(this);
   }
 
   /**
@@ -916,8 +1078,9 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     super.firstUpdated(changedProperties);
     if (typeof Node === 'undefined') return; // pure SSR string generation: no browser focus concept
     // A detached first update keeps its queued seeds; the next connect schedules their drain.
-    if (this.hydratingServerShadow === true && !this.hydrationDrainScheduled && this.isConnected)
-      this.scheduleHydrationDrain();
+    if (this.hydratingServerShadow === true) {
+      hydrationMod?.handleFirstUpdatedHydration(this as unknown as HydrationHost);
+    }
     if (!this.autofocus) return;
     if (this.focus === HTMLElement.prototype.focus) return; // no component-owned forwarding target
     if (hasOwnAutofocusAccessor(this)) return;
@@ -940,56 +1103,46 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
    * Server-rendered shadow content is already focusable, so hydration never queues.
    */
   protected deferFocusUntilRendered(options?: FocusOptions): boolean {
-    if (this.hasUpdated || !this.isConnected || this.hydratingServerShadow || this.replayingFocus) return false;
-    const queued = this.pendingFocusOptions !== undefined;
-    this.pendingFocusOptions = options ?? {};
-    this.queuedFocusOrigin = deepActiveElementIn(this.ownerDocument);
+    const map = deferredFocusStates;
+    const existing = map?.get(this);
+    if (this.hasUpdated || !this.isConnected || this.hydratingServerShadow || existing?.replaying) return false;
+    const state: DeferredFocusState = existing ?? { replaying: false };
+    if (!existing) (deferredFocusStates ??= new WeakMap()).set(this, state);
+    const queued = state.options !== undefined;
+    state.options = options ?? {};
+    state.origin = deepActiveElementIn(this.ownerDocument);
     if (!queued) {
-      this.interceptBlurWhileFocusPending();
+      if (!Object.prototype.hasOwnProperty.call(this, 'blur')) {
+        Object.defineProperty(this, 'blur', {
+          configurable: true,
+          writable: true,
+          value: cancelDeferredFocusThenBlur,
+        });
+      }
       const replay = (): void => {
-        const pending = this.pendingFocusOptions;
-        const origin = this.queuedFocusOrigin;
-        this.cancelDeferredFocus();
+        const pending = state.options;
+        const origin = state.origin;
+        cancelDeferredFocus(this);
         if (!pending) return;
         // Focus that moved elsewhere after the request is a newer intent; never steal it back.
         const active = deepActiveElementIn(this.ownerDocument);
         if (active !== origin && active !== null && active !== this.ownerDocument.body) return;
         // Replayed once: an update that never renders (`shouldUpdate()` false) must not requeue.
-        this.replayingFocus = true;
+        state.replaying = true;
         try {
           this.focus(pending);
         } finally {
-          this.replayingFocus = false;
+          state.replaying = false;
         }
       };
       // A failed first update has already reported its own error; drop the queued focus quietly.
       // A throwing `focus()` override is reported like any task error, never as a stray rejection.
-      this.updateComplete.then(replay, () => this.cancelDeferredFocus()).catch((error: unknown) => {
+      this.updateComplete.then(replay, () => cancelDeferredFocus(this)).catch((error: unknown) => {
         if (typeof globalThis.reportError === 'function') globalThis.reportError(error);
       });
     }
     return true;
   }
-
-  /**
-   * `blur()` overrides forward to an internal element that does not exist before the first render,
-   * so while a focus is queued an instance-level `blur` cancels it first, then runs the class's own
-   * `blur()`. Removed again as soon as the queue settles.
-   */
-  private interceptBlurWhileFocusPending(): void {
-    if (Object.prototype.hasOwnProperty.call(this, 'blur')) return;
-    Object.defineProperty(this, 'blur', { configurable: true, writable: true, value: cancelDeferredFocusThenBlur });
-  }
-
-  private cancelDeferredFocus(): void {
-    this.pendingFocusOptions = undefined;
-    this.queuedFocusOrigin = undefined;
-    const own = Object.getOwnPropertyDescriptor(this, 'blur');
-    if (own?.value === cancelDeferredFocusThenBlur) {
-      delete (this as { blur?: unknown }).blur;
-    }
-  }
-
 
   /**
    * Invalidates memoized locale/direction when an update can observe a different context. While
@@ -999,7 +1152,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
    * changes, reconnects, adoptions, and observed ancestor mutations still invalidate immediately.
    */
   override requestUpdate(...args: Parameters<LitElement['requestUpdate']>): void {
-    if (this.localeCacheActive) {
+    if ((this._lf & FLAG_LOCALE_CACHE) !== 0) {
       const name = args[0];
       if (
         name === undefined ||
@@ -1008,14 +1161,15 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         name === 'lang' ||
         name === 'dir' ||
         !this.isConnected ||
-        !this.stopInheritedContextObservation
+        !this._stopCtx ||
+        !inheritedObserverMod
       ) {
         invalidateLyraLocaleCache(this);
       } else {
-        const channels = observedInheritedChannels(this);
+        const channels = inheritedObserverMod.observedInheritedChannels(this);
         const keepLocale =
           (channels & 1) !== 0 &&
-          (this.stopLocaleSubscription !== undefined || this.deferredLocaleSubscribed);
+          (this._stopLoc !== undefined || (this._lf & FLAG_DEFERRED_LOCALE) !== 0);
         const keepDirection = (channels & 2) !== 0;
         if (!keepLocale || !keepDirection) {
           invalidateLyraLocaleCache(this, !keepLocale, !keepDirection);
@@ -1027,95 +1181,50 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     super.requestUpdate(...args);
     deprecatedAliasSyncHook?.(this, args[0], args[1]);
     // Property writes pass the old value; a bare `requestUpdate(name)` is not an assignment.
-    if (this.preUpdateWindow !== undefined && args.length >= 2) this.guardPreUpdateWrite(args[0]);
+    if (this._preWin !== undefined && args.length >= 2) guardPreUpdateWrite(this, args[0]);
     if (
       !this.hasUpdated &&
       this.shadowRoot !== null &&
       args.length >= 2 &&
       (this.hydratingServerShadow !== undefined || !this.isConnected)
     ) {
-      this.noteServerlessData(args[0]);
-    }
-  }
-
-  /**
-   * Records an object or a filled collection assigned to a property without an attribute. Markup
-   * cannot carry it, so unless a Lit template bound it on the server, the server rendered without it.
-   */
-  private noteServerlessData(name: PropertyKey | undefined): void {
-    if (this.assignedServerlessData || name === undefined || hydratingParentDepth > 0) return;
-    const options = (this.constructor as typeof LitElement).elementProperties.get(name);
-    if (options?.attribute !== false || options.state) return;
-    if (!hasServerlessDataValue(() => (this as unknown as Record<PropertyKey, unknown>)[name])) return;
-    if (
-      this.isConnected &&
-      !this.hasAttribute('defer-hydration') &&
-      hasPrecedingLitNodeMarker(this) &&
-      !hasHydratedLitAncestor(this)
-    ) {
-      this.pendingLitNodeDataWrite = true;
-    } else {
-      this.assignedServerlessData = true;
-    }
-  }
-
-  /**
-   * Keeps assignments made after an upgrade from being undone by the values the element held
-   * before it. A property assigned to a not-yet-defined element is an own instance property; on
-   * upgrade Lit removes it so the reactive accessor works, then assigns the saved value at the
-   * start of the first update. A newer assignment in between (a host template that re-rendered
-   * while this child's first update was still queued, as happens when a lazily registered child
-   * upgrades) is otherwise overwritten by that stale value, and the host never assigns again
-   * because its own binding did not change. Writes are recorded from the first connect, which an
-   * upgrade runs only after every class-field initializer, so initial values still yield to the
-   * pre-upgrade ones; the replay of a recorded property is then followed by the newer value.
-   */
-  private guardPreUpdateWrite(name: PropertyKey | undefined): void {
-    if (name === undefined || !(this.constructor as typeof LitElement).elementProperties.has(name)) return;
-    const writes = this.preUpdateWrites;
-    if (this.preUpdateWindow === 'tracking') {
-      if (writes) {
-        writes.set(name, undefined);
-      } else if (this.preUpdateSingleKey === undefined || this.preUpdateSingleKey === name) {
-        this.preUpdateSingleKey = name;
-      } else {
-        const map = new Map<PropertyKey, unknown>();
-        map.set(this.preUpdateSingleKey, undefined);
-        map.set(name, undefined);
-        this.preUpdateSingleKey = undefined;
-        this.preUpdateWrites = map;
+      if (hydrationMod) {
+        hydrationMod.noteServerlessDataWrite(this as unknown as HydrationHost, args[0]);
+      } else if (args[0] !== undefined) {
+        const map = (pendingServerWrites ??= new WeakMap());
+        let list = map.get(this);
+        if (!list) map.set(this, (list = []));
+        list.push({
+          name: args[0],
+          wasConnected: this.isConnected,
+          hadDeferHydration: this.hasAttribute('defer-hydration'),
+          hadHydratedAncestor: hasHydratedAncestorNode(this),
+        });
+        void loadHydrationRecovery();
       }
-    } else if (this.preUpdateSingleKey !== undefined && this.preUpdateSingleKey === name) {
-      const newer = this.preUpdateSingleValue;
-      this.preUpdateSingleKey = undefined;
-      this.preUpdateSingleValue = undefined;
-      (this as unknown as Record<PropertyKey, unknown>)[name] = newer;
-    } else if (writes?.has(name)) {
-      const newer = writes.get(name);
-      // Each property is replayed once; deleting first keeps this restoring write untracked.
-      writes.delete(name);
-      (this as unknown as Record<PropertyKey, unknown>)[name] = newer;
     }
   }
 
   protected override performUpdate(): void {
-    if (this.preUpdateWindow === 'tracking' && this.isUpdatePending) {
-      const writes = this.preUpdateWrites;
+    if (this._preWin === 'tracking' && this.isUpdatePending) {
+      const writes = this._preWrites;
       if (writes) {
         const self = this as unknown as Record<PropertyKey, unknown>;
         for (const name of writes.keys()) writes.set(name, self[name]);
-        this.preUpdateWindow = 'replaying';
-      } else if (this.preUpdateSingleKey !== undefined) {
-        this.preUpdateSingleValue = (this as unknown as Record<PropertyKey, unknown>)[this.preUpdateSingleKey];
-        this.preUpdateWindow = 'replaying';
+        this._preWin = 'replaying';
+      } else if (this._preKey !== undefined) {
+        this._preVal = (this as unknown as Record<PropertyKey, unknown>)[this._preKey];
+        this._preWin = 'replaying';
       } else {
-        this.preUpdateWindow = undefined;
+        this._preWin = undefined;
       }
     }
-    this.inPerformUpdate = true;
-    this.currentUpdateRendered = false;
+    if (this.hydratingServerShadow === true && !this.hasUpdated && this.shadowRoot && !this.heldServerControls) {
+      this.heldServerControls = serverControlsHook?.(this.shadowRoot);
+    }
+    this._lf = (this._lf | FLAG_IN_PERFORM) & ~FLAG_RENDERED;
     let queueRelease: HeldServerControls | undefined;
-    if (this.inheritedContextObservationNeeded) beginInheritedContextUpdate(this);
+    if ((this._lf & FLAG_INHERITED_CTX) !== 0) inheritedObserverMod?.beginInheritedContextUpdate(this);
     try {
       super.performUpdate();
     } finally {
@@ -1124,143 +1233,75 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         queueRelease = this.heldServerControls;
         this.heldServerControls = undefined;
       }
-      this.inPerformUpdate = false;
-      this.currentUpdateRendered = false;
-      this.endPreUpdateWindow();
-      if (this.inheritedContextObservationNeeded) finishInheritedContextUpdate(this);
-      const refocus = this.refocusReplacedNode;
-      this.refocusReplacedNode = undefined;
-      if (this.hasUpdated) refocus?.();
+      this._lf &= ~(FLAG_IN_PERFORM | FLAG_RENDERED);
+      endPreUpdateWindow(this);
+      if ((this._lf & FLAG_INHERITED_CTX) !== 0) inheritedObserverMod?.finishInheritedContextUpdate(this);
+      hydrationMod?.runPostUpdateRefocus(this as unknown as HydrationHost);
       queueRelease?.release(this.hasUpdated);
     }
   }
 
   /** Lit replays pre-upgrade values before calling this; later writes are ordinary ones. */
   protected override shouldUpdate(changedProperties: PropertyValues): boolean {
-    this.endPreUpdateWindow();
+    endPreUpdateWindow(this);
     return super.shouldUpdate(changedProperties);
   }
 
-  private endPreUpdateWindow(): void {
-    if (this.preUpdateWindow !== 'replaying') return;
-    this.preUpdateWindow = undefined;
-    this.preUpdateSingleKey = undefined;
-    this.preUpdateSingleValue = undefined;
-    this.preUpdateWrites = undefined;
-  }
-
   protected override update(changedProperties: PropertyValues): void {
-    let stale = this.staleServerNodes;
-    if (stale) {
-      // The server render an unpatched Lit cannot hydrate is replaced by this first client render.
-      this.staleServerNodes = 0;
-      if (DEV_DIAGNOSTICS) {
-        devWarnOnce('lyra-hydration:unpatched', `<${this.localName}>: Lit loaded before @aceshooting/lyra-ui/hydration.js, so server markup was re-rendered, not hydrated.`);
-      }
-      const root = this.renderRoot as ShadowRoot;
-      const activeStale = activeElementIn(root);
-      if (activeStale) this.refocusReplacedNode = () => refocusReplacedServerNode(root, activeStale);
-      // The server's nodes come first; LitElement pointed `renderBefore` at the first of them.
-      while (stale--) root.firstChild?.remove();
-      this.renderOptions.renderBefore = root.firstChild;
-      // As the hydrate support does, drop the ARIA the server's ElementInternals shim reflected.
-      for (const name of this.getAttributeNames()) {
-        if (name.startsWith('hydrate-internals-')) {
-          this.removeAttribute(name.slice(18));
-          this.removeAttribute(name);
-        }
-      }
+    let hydratingCtx: HydratingUpdateContext | undefined;
+    if (hydrationMod && (this.hydratingServerShadow === true || !this.hasUpdated)) {
+      flushBufferedHydrationState(this, hydrationMod);
+      hydratingCtx = hydrationMod.beginHydratingUpdate(this as unknown as HydrationHost, this.hydratingRender);
     }
-    const hydrating = this.hydratingRender && this.staleServerNodes === undefined;
-    const active = hydrating ? activeElementIn(this.renderRoot as ShadowRoot) : null;
-    if (hydrating && this.pendingLitNodeDataWrite && !hasHydratedLitAncestor(this)) {
-      this.assignedServerlessData = true;
-    }
-    this.pendingLitNodeDataWrite = false;
-    if (hydrating && this.assignedServerlessData) {
-      // Data the server never had: an unmatched closing marker makes Lit's hydration give up before
-      // it adopts anything. Adopting could silently keep stale text and attributes.
-      discardServerMarkup(this.renderRoot);
-      this.renderRoot.appendChild(this.ownerDocument.createComment('/lit-part'));
-    }
-    let holdingHydrateDepth = hydrating;
-    if (holdingHydrateDepth) hydratingParentDepth += 1;
     try {
       super.update(changedProperties);
     } catch (error) {
-      if (holdingHydrateDepth) {
-        hydratingParentDepth -= 1;
-        holdingHydrateDepth = false;
+      if (!hydratingCtx || !hydrationMod?.recoverHydratingUpdateError(this as unknown as HydrationHost, hydratingCtx, error)) {
+        throw error;
       }
-      // Lit clears the pending flag between `render()` and hydration, so a component's own
-      // `render()` failure still surfaces unchanged.
-      if (!hydrating || this.isUpdatePending) throw error;
-      this.abandonHydration(error, active);
+      hydratingCtx = undefined;
       super.update(changedProperties);
     } finally {
-      if (holdingHydrateDepth) hydratingParentDepth -= 1;
+      if (hydratingCtx) hydrationMod?.endHydratingUpdate(hydratingCtx);
     }
-    this.currentUpdateRendered = true;
-    if (this.inheritedContextObservationNeeded) markInheritedContextUpdateRendered(this);
-  }
-
-  /** Clears a server render that `error` proved unusable, so a client render can take its place. */
-  private abandonHydration(error: unknown, active: Element | null): void {
-    if (DEV_DIAGNOSTICS && !this.assignedServerlessData) {
-      devWarnOnce(`lyra-hydration:mismatch:${this.localName}`, `<${this.localName}>: the first browser render does not match the server markup, so it was re-rendered, not hydrated. Give the server and the browser the same initial data. (${String(error)})`);
-    }
-    this.staleServerNodes = 0;
-    discardServerMarkup(this.renderRoot);
-    if (active) {
-      const root = this.renderRoot as ShadowRoot;
-      this.refocusReplacedNode = () => refocusReplacedServerNode(root, active);
-    }
-  }
-
-  private ensureLocaleCache(): void {
-    if (this.localeCacheActive) return;
-    this.localeCacheActive = true;
-    enableLyraLocaleCache(this);
-  }
-
-  private ensureInheritedContextObservation(): void {
-    this.inheritedContextObservationNeeded = true;
-    if (!this.isConnected || this.stopInheritedContextObservation) return;
-    this.stopInheritedContextObservation = observeInheritedContext(this);
-    if (this.inPerformUpdate) {
-      beginInheritedContextUpdate(this);
-      if (this.currentUpdateRendered) markInheritedContextUpdateRendered(this);
-    }
-  }
-
-  private ensureLocaleSubscription(): void {
-    this.localeSubscriptionNeeded = true;
-    if (!this.isConnected || this.stopLocaleSubscription) return;
-    this.stopLocaleSubscription = subscribeLyraLocaleForHost(this);
+    this._lf |= FLAG_RENDERED;
+    if ((this._lf & FLAG_INHERITED_CTX) !== 0) inheritedObserverMod?.markInheritedContextUpdateRendered(this);
   }
 
   override attributeChangedCallback(
     name: string,
     oldValue: string | null,
-    value: string | null
+    value: string | null,
   ): void {
     const changed = oldValue !== value;
     const interested = HOST_INTEREST_ATTRIBUTES.has(name);
     let directionHostAttribute = false;
     if (interested) {
-      directionHostAttribute =
+      if (
         changed &&
-        DIRECTION_HOST_ATTRIBUTES.has(name) &&
-        (name !== 'style' || directionStyleSignature(oldValue) !== directionStyleSignature(value));
-      if (directionHostAttribute && this.inheritedContextObservationNeeded) {
-        queueInheritedDirectionChange(this, name === 'slot');
+        (this._lf & (FLAG_INHERITED_CTX | FLAG_LOCALE_CACHE)) !== 0 &&
+        DIRECTION_HOST_ATTRIBUTES.has(name)
+      ) {
+        directionHostAttribute =
+          name !== 'style' || directionStyleSig(oldValue) !== directionStyleSig(value);
+        if (directionHostAttribute && (this._lf & FLAG_INHERITED_CTX) !== 0) {
+          if (inheritedObserverMod) {
+            inheritedObserverMod.queueInheritedDirectionChange(this, name === 'slot');
+          } else {
+            const map = (pendingInheritedBaselines ??= new WeakMap());
+            let baseline = map.get(this);
+            if (!baseline) map.set(this, (baseline = {}));
+            baseline.hostDirChanged = true;
+          }
+        }
       }
       if (
         changed &&
         this.isConnected &&
         (name === 'class' ? namesScopeClass(value) : SCOPE_HOST_ATTRIBUTE_SET.has(name))
-      )
+      ) {
         ensureLyraTokens(this);
+      }
     }
     const finishAliasWarning = changed ? deprecatedAliasAttributeHook?.(this, name) : undefined;
     super.attributeChangedCallback(name, oldValue, value);
@@ -1272,14 +1313,8 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         : value === '' && ELEMENT_REFERENCE_HOST_ATTRIBUTES.has(name)
     ) {
       requestContextUpdate(this);
-      if (name === 'aria-describedby') {
-        notifyHostAttributeCallbacks(describedByObservers.get(this));
-      } else if (name === 'aria-labelledby') {
-        notifyHostAttributeCallbacks(labelledByObservers.get(this));
-      } else {
-        notifyHostAttributeCallbacks(otherHostAttributeObservers.get(this)?.get(name));
-      }
-    } else if (directionHostAttribute && this.localeCacheActive) {
+      hostAttributeNotifyHook?.(this, name);
+    } else if (directionHostAttribute && (this._lf & FLAG_LOCALE_CACHE) !== 0) {
       // Capture happened before invalidation, so a same-task getter cannot replace the rendered
       // baseline before the coalesced observer comparison runs.
       invalidateLyraLocaleCache(this);
@@ -1299,47 +1334,18 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       seed();
       return;
     }
-    (this.deferredFirstRenderSeeds ??= new Set()).add(seed);
-    this.scheduleHydrationDrain();
-  }
-
-  private cancelHydrationDrain(): void {
-    this.hydrationDrainGeneration += 1;
-    this.hydrationDrainScheduled = false;
-    this.cancelHydrationTimer?.();
-    this.cancelHydrationTimer = undefined;
-  }
-
-  private scheduleHydrationDrain(): void {
-    if (this.hydrationDrainScheduled) return;
-    this.hydrationDrainScheduled = true;
-    const generation = this.hydrationDrainGeneration;
-    void this.updateComplete.then(
-      () => {
-        if (generation !== this.hydrationDrainGeneration) return;
-        if (!this.isConnected) {
-          this.hydrationDrainScheduled = false;
-          return;
-        }
-        this.cancelHydrationTimer = scheduleOwnerRealmTask(this, () => {
-          this.cancelHydrationTimer = undefined;
-          if (generation !== this.hydrationDrainGeneration || !this.isConnected) return;
-          this.hydrationDrainScheduled = false;
-          this.hydratingServerShadow = false;
-          const seeds = this.deferredFirstRenderSeeds;
-          this.deferredFirstRenderSeeds = undefined;
-          if (!seeds) return;
-          drainHydrationSeeds(seeds);
-          requestContextUpdate(this);
-        });
-      },
-      () => {
-        if (generation !== this.hydrationDrainGeneration) return;
-        this.hydrationDrainScheduled = false;
-        this.hydratingServerShadow = false;
-        this.deferredFirstRenderSeeds = undefined;
-      }
-    );
+    if (hydrationMod) {
+      hydrationMod.queueHydrationSeed(this as unknown as HydrationHost, seed);
+    } else {
+      const map = (pendingHydrationSeeds ??= new WeakMap());
+      let seeds = map.get(this);
+      if (!seeds) map.set(this, (seeds = new Set()));
+      seeds.add(seed);
+      void loadHydrationRecovery().then((mod) => {
+        if (!mod) return;
+        flushBufferedHydrationState(this, mod);
+      });
+    }
   }
 
   /**
@@ -1365,32 +1371,6 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   /** @internal */
   [SLOT_PRESENCE_UNRESOLVED](): boolean {
     return typeof Node === 'undefined' || this.hydratingServerShadow === true;
-  }
-
-  /**
-   * Called on reconnect when a disconnect aborted a load that had not yet been settled with
-   * `endAbortableLoad()`. Override to restart that load; the default does nothing.
-   */
-  protected resumeInterruptedLoad(): void {}
-
-  /** Marks the load behind `signal` as finished so a later disconnect does not count it as interrupted. */
-  protected endAbortableLoad(signal: AbortSignal | undefined): void {
-    if (signal && this.pendingLoadController?.signal === signal) this.pendingLoadController = undefined;
-  }
-
-  /** Starts a component-owned cancellable load and aborts the previous one. */
-  protected beginAbortableLoad(): AbortSignal | undefined {
-    this.pendingLoadInterrupted = false;
-    // An abort listener may start a load reentrantly; this call supersedes that one too, so abort
-    // until no controller is left rather than orphaning a live one behind the new assignment.
-    for (let previous = this.pendingLoadController; previous; previous = this.pendingLoadController) {
-      this.pendingLoadController = undefined;
-      previous.abort();
-    }
-    const AbortControllerCtor = this.ownerDocument?.defaultView?.AbortController;
-    if (!AbortControllerCtor) return undefined;
-    this.pendingLoadController = new AbortControllerCtor();
-    return this.pendingLoadController.signal;
   }
 
   /**
@@ -1436,21 +1416,15 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     });
   }
 
-  private enrollDeferredLocaleSubscription(): void {
-    if (this.deferredLocaleSubscribed || this.stopLocaleSubscription) return;
-    this.deferredLocaleSubscribed = true;
-    enrollDeferredLocaleHost(this);
-  }
-
   /** @internal Upgrades a deferred default-English subscription on the first locale/catalog change. */
   upgradeDeferredLocaleSubscription(fromActiveLocale: boolean): void {
-    this.deferredLocaleSubscribed = false;
+    this._lf &= ~FLAG_DEFERRED_LOCALE;
     if (!this.isConnected || ownerView(this) === null) return;
-    this.ensureLocaleCache();
-    this.ensureLocaleSubscription();
-    this.ensureInheritedContextObservation();
+    ensureLocaleCache(this);
+    ensureLocaleSubscription(this);
+    ensureInheritedContextObservation(this);
     const resolved = resolveLyraLocaleWithHostOverride(this, this.locale);
-    recordInheritedLocaleRead(this, resolved);
+    recordLocaleRead(this, resolved);
     this.lastLocalizedLocale = resolved;
     if ((fromActiveLocale && resolved !== 'en') || lyraLocaleCatalogVersion(resolved) !== '') {
       requestContextUpdate(this);
@@ -1461,7 +1435,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   protected localize(
     key: string,
     fallback?: string,
-    values?: Record<string, string | number>
+    values?: Record<string, string | number>,
   ): string {
     const trustedDefaults = trustedLyraDefaultStrings((this.constructor as typeof LyraElement).defaultStrings);
     if (
@@ -1474,71 +1448,57 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       const direct = (trustedDefaults as Record<string, unknown>)[key];
       if (typeof direct === 'string' && !hasNonDefaultLocaleAncestor(this)) {
         this.lastLocalizedLocale = 'en';
-        if (this.isConnected) this.enrollDeferredLocaleSubscription();
+        if (this.isConnected) enrollDeferredLocale(this);
         else this.lastLocalizedCatalogVersion = '';
         return direct;
       }
     }
-    this.ensureLocaleCache();
+    ensureLocaleCache(this);
     let effectiveLocale: string | undefined;
     const resolveLocale = () => (effectiveLocale ??= this.effectiveMessageLocale);
     const message = resolveLyraStringWithLocale(
-      () => this.hydratingRenderLocale(resolveLocale()),
+      () => hydratingRenderLocale(this, resolveLocale()),
       key,
       this.stringsValue,
       fallback,
       values,
-      trustedDefaults
+      trustedDefaults,
     );
     const locale = effectiveLocale ?? peekLyraLocale(this);
     // effectiveMessageLocale already recorded an inherited (non-overridden) locale it resolved.
     if ((effectiveLocale === undefined || hasLocaleOverride(this.locale)) && locale !== undefined) {
-      this.ensureInheritedContextObservation();
-      recordInheritedLocaleRead(this, locale);
+      ensureInheritedContextObservation(this);
+      recordLocaleRead(this, locale);
     }
     if (locale !== undefined) {
       this.lastLocalizedLocale = locale;
       // A detached update has no subscription to rely on, so capture its catalogs right away.
       if (!this.isConnected) this.lastLocalizedCatalogVersion = lyraLocaleCatalogVersion(locale);
-      this.ensureLocaleSubscription();
+      ensureLocaleSubscription(this);
     }
     return message;
   }
 
   /** The canonical public locale used for message-catalog lookup and propagation to child controls. */
   protected get effectiveMessageLocale(): string {
-    this.ensureLocaleCache();
+    ensureLocaleCache(this);
     const locale = resolveLyraLocaleWithHostOverride(this, this.locale);
     if (hasLocaleOverride(this.locale)) return locale;
-    this.ensureInheritedContextObservation();
-    recordInheritedLocaleRead(this, locale);
-    this.ensureLocaleSubscription();
+    ensureInheritedContextObservation(this);
+    recordLocaleRead(this, locale);
+    ensureLocaleSubscription(this);
     return locale;
   }
 
   /** The message locale to hand a composed child control while rendering: during a hydrating
    * first render it is the locale the server rendered with, so the child's adopted text matches. */
   protected get renderMessageLocale(): string {
-    return this.hydratingRenderLocale(this.effectiveMessageLocale);
+    return hydratingRenderLocale(this, this.effectiveMessageLocale);
   }
 
   /** The canonical, structurally valid locale used for locale-sensitive platform APIs. */
   protected get effectiveLocale(): string {
-    return resolveIntlLocale(this.hydratingRenderLocale(this.effectiveMessageLocale));
-  }
-
-  /**
-   * Hydration adopts server text and attributes without re-checking them, so a hydrating first
-   * render resolves messages and formats in the locale the server resolved. The server never sees
-   * an ancestor `lang`, only the host's own `locale`/`lang` and its active locale; when the
-   * inherited locale differs, the post-hydration render commits it instead of leaving the server
-   * text stale.
-   */
-  private hydratingRenderLocale(locale: string): string {
-    if (this.hydratingServerShadow !== true || this.hasUpdated || hasLocaleOverride(this.locale)) return locale;
-    const server = resolveLyraServerLocale(this);
-    if (server !== locale) this[SEED_FIRST_RENDER_STATE](rerenderAfterHydration);
-    return server;
+    return resolveIntlLocale(hydratingRenderLocale(this, this.effectiveMessageLocale));
   }
 
   /** Formats `value` in the effective locale through the shared formatter cache; non-finite prints as 0.
@@ -1547,17 +1507,12 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     return getPlainNumberFormat(this.effectiveLocale, options).format(finiteNumber(value, 0) + 0);
   }
 
-  /** Explicit alias for helpers whose locale role would otherwise be ambiguous. */
-  protected get effectiveIntlLocale(): string {
-    return this.effectiveLocale;
-  }
-
   /** The effective text direction, including inherited CSS direction. */
   protected get effectiveDirection(): 'ltr' | 'rtl' {
-    this.ensureLocaleCache();
+    ensureLocaleCache(this);
     const direction = resolveLyraDirection(this);
-    this.ensureInheritedContextObservation();
-    recordInheritedDirectionRead(this, direction);
+    ensureInheritedContextObservation(this);
+    recordDirectionRead(this, direction);
     return direction;
   }
 
@@ -1567,33 +1522,33 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   override addEventListener<K extends keyof HTMLElementEventMap>(
     type: string extends keyof Events ? K : never,
     listener: InstanceListener<this, HTMLElementEventMap[K]>,
-    options?: boolean | AddEventListenerOptions
+    options?: boolean | AddEventListenerOptions,
   ): void;
   /** Registers a listener, typed against this component's own event map as well as the native
    *  `HTMLElement` events. Runtime behavior is the native `addEventListener()`. */
   override addEventListener<K extends keyof Events & string>(
     type: K,
     listener: (this: this, event: Events[K]) => unknown,
-    options?: boolean | AddEventListenerOptions
+    options?: boolean | AddEventListenerOptions,
   ): void;
   /** Registers a listener, typed against this component's own event map as well as the native
    *  `HTMLElement` events. Runtime behavior is the native `addEventListener()`. */
   override addEventListener<K extends keyof HTMLElementEventMap>(
     type: K,
     listener: (this: this, event: HTMLElementEventMap[K]) => unknown,
-    options?: boolean | AddEventListenerOptions
+    options?: boolean | AddEventListenerOptions,
   ): void;
   /** Registers a callback or listener object using the component's event type. */
   override addEventListener<K extends keyof Events & string>(
     type: K,
     listener: InstanceListener<this, Events[K]>,
-    options?: boolean | AddEventListenerOptions
+    options?: boolean | AddEventListenerOptions,
   ): void;
   /** Registers a callback or listener object using the native HTML event type. */
   override addEventListener<K extends keyof HTMLElementEventMap>(
     type: K,
     listener: InstanceListener<this, HTMLElementEventMap[K]>,
-    options?: boolean | AddEventListenerOptions
+    options?: boolean | AddEventListenerOptions,
   ): void;
   /** Registers a listener for any event name. Native registration accepts a null listener. */
   override addEventListener(type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions): void;
@@ -1601,19 +1556,19 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   override addEventListener(
     type: string,
     listener: EventListenerOrEventListenerObject,
-    options?: boolean | AddEventListenerOptions
+    options?: boolean | AddEventListenerOptions,
   ): void;
   /** Registers a listener, typed against this component's own event map as well as the native
    *  `HTMLElement` events. Runtime behavior is the native `addEventListener()`. */
   override addEventListener(
     type: string,
     listener: unknown,
-    options?: boolean | AddEventListenerOptions
+    options?: boolean | AddEventListenerOptions,
   ): void {
     super.addEventListener(
       type,
       listener as EventListenerOrEventListenerObject,
-      options
+      options,
     );
   }
 
@@ -1623,33 +1578,33 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   override removeEventListener<K extends keyof HTMLElementEventMap>(
     type: string extends keyof Events ? K : never,
     listener: InstanceListener<this, HTMLElementEventMap[K]>,
-    options?: boolean | EventListenerOptions
+    options?: boolean | EventListenerOptions,
   ): void;
   /** Removes a listener registered with `addEventListener()`; runtime behavior is the native
    *  `removeEventListener()`. */
   override removeEventListener<K extends keyof Events & string>(
     type: K,
     listener: (this: this, event: Events[K]) => unknown,
-    options?: boolean | EventListenerOptions
+    options?: boolean | EventListenerOptions,
   ): void;
   /** Removes a listener registered with `addEventListener()`; runtime behavior is the native
    *  `removeEventListener()`. */
   override removeEventListener<K extends keyof HTMLElementEventMap>(
     type: K,
     listener: (this: this, event: HTMLElementEventMap[K]) => unknown,
-    options?: boolean | EventListenerOptions
+    options?: boolean | EventListenerOptions,
   ): void;
   /** Removes a callback or listener object using the component's event type. */
   override removeEventListener<K extends keyof Events & string>(
     type: K,
     listener: InstanceListener<this, Events[K]>,
-    options?: boolean | EventListenerOptions
+    options?: boolean | EventListenerOptions,
   ): void;
   /** Removes a callback or listener object using the native HTML event type. */
   override removeEventListener<K extends keyof HTMLElementEventMap>(
     type: K,
     listener: InstanceListener<this, HTMLElementEventMap[K]>,
-    options?: boolean | EventListenerOptions
+    options?: boolean | EventListenerOptions,
   ): void;
   /** Removes a listener for any event name. Native removal accepts a null listener. */
   override removeEventListener(type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | EventListenerOptions): void;
@@ -1657,19 +1612,19 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   override removeEventListener(
     type: string,
     listener: EventListenerOrEventListenerObject,
-    options?: boolean | EventListenerOptions
+    options?: boolean | EventListenerOptions,
   ): void;
   /** Removes a listener registered with `addEventListener()`; runtime behavior is the native
    *  `removeEventListener()`. */
   override removeEventListener(
     type: string,
     listener: unknown,
-    options?: boolean | EventListenerOptions
+    options?: boolean | EventListenerOptions,
   ): void {
     super.removeEventListener(
       type,
       listener as EventListenerOrEventListenerObject,
-      options
+      options,
     );
   }
 

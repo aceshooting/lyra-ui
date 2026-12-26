@@ -1,4 +1,4 @@
-import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
+import { FormControlCoreController, reflectFormName } from '../../../internal/form-control-controller-core.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import {
@@ -54,16 +54,18 @@ let internalsCaptureInstalled = false;
 type ButtonExtras = typeof import('./button-extras-runtime.js')['_be'];
 let buttonExtras: ButtonExtras | undefined;
 let buttonExtrasLoad: Promise<ButtonExtras | undefined> | undefined;
-const pendingButtonExtras = new Set<() => void>();
+let pendingButtonExtras: Set<() => void> | undefined;
 
 function loadButtonExtras(onReady?: () => void): Promise<ButtonExtras | undefined> {
-  if (onReady) pendingButtonExtras.add(onReady);
+  if (onReady) (pendingButtonExtras ??= new Set()).add(onReady);
   buttonExtrasLoad ??= import('./button-extras-runtime.js').then(
     (mod) => {
       buttonExtras = mod._be;
-      for (const callback of [...pendingButtonExtras]) {
-        pendingButtonExtras.delete(callback);
-        callback();
+      if (pendingButtonExtras) {
+        for (const callback of [...pendingButtonExtras]) {
+          pendingButtonExtras.delete(callback);
+          callback();
+        }
       }
       return buttonExtras;
     },
@@ -105,13 +107,13 @@ export type ButtonFormEnctype =
 /** Native `formmethod` vocabulary. `'dialog'` closes an ancestor `<dialog>` instead of submitting. */
 export type ButtonFormMethod = 'get' | 'post' | 'dialog';
 
-const BUTTON_TYPE = literalSetConverter<ButtonType>(['button', 'submit', 'reset'], 'button');
-const BUTTON_APPEARANCE = literalSetConverter<ButtonAppearance>(
+const BUTTON_TYPE = /* @__PURE__ */ literalSetConverter<ButtonType>(['button', 'submit', 'reset'], 'button');
+const BUTTON_APPEARANCE = /* @__PURE__ */ literalSetConverter<ButtonAppearance>(
   ['accent', 'filled', 'outlined', 'filled-outlined', 'plain', 'quiet', 'link'],
   'accent',
 );
-const PRESSED_TOKENS: ReadonlySet<string> = new Set(['true', 'false', 'mixed']);
-const CURRENT_TOKENS: ReadonlySet<string> = new Set(['page', 'step', 'location', 'date', 'time', 'true', 'false']);
+const PRESSED_TOKENS: ReadonlySet<string> = /* @__PURE__ */ new Set(['true', 'false', 'mixed']);
+const CURRENT_TOKENS: ReadonlySet<string> = /* @__PURE__ */ new Set(['page', 'step', 'location', 'date', 'time', 'true', 'false']);
 export interface LyraButtonEventMap {
   focus: FocusEvent;
   blur: FocusEvent;
@@ -446,7 +448,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   private iconOnlyQueued = false;
   private ariaControlsSynced = false;
   private internals: ElementInternals;
-  private validityController: FormControlController;
+  private validityController: FormControlCoreController;
   /** Consumer validity retained while a non-action mode is barred from validation. */
   private customValidityMessage = '';
   /** Consumer-supplied validation message reflected through `custom-error`.
@@ -507,7 +509,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       internalsCaptureInstalled = true;
       installFormControlInternalsCapture();
     }
-    this.validityController = new FormControlController(this, {
+    this.validityController = new FormControlCoreController(this, {
       invalid: (init) => this.emit('lr-invalid', null, init),
       // A failed form submission or `form.reportValidity()` is the user's attempt too.
       interacted: () => this.markValidityInteracted(),

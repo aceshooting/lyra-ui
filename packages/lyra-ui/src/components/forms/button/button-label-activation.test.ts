@@ -59,6 +59,59 @@ describe('lr-button external label activation', () => {
     await settle();
     expect(clicks()).to.equal(0);
   });
+
+  it('ignores clicks on nested native interactive controls, focus stops, and ARIA widgets inside an associated label', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <label for="label-nested-target">
+        <span id="plain-text">Plain</span>
+        <span id="role-note" role="note">Note</span>
+        <span id="neg-tab" tabindex="-1">Neg</span>
+        <a id="nested-link" href="#details">Details</a>
+        <button id="nested-btn" type="button">Inner</button>
+        <input id="nested-input" type="text" />
+        <input id="nested-hidden" type="hidden" />
+        <span id="nested-tab" tabindex="0">Stop</span>
+        <span id="nested-editable" contenteditable="true">Edit</span>
+        <span id="nested-role-btn" role="button">Widget</span>
+        <audio id="nested-audio" controls></audio>
+      </label>
+      <lr-button id="label-nested-target">Submit</lr-button>
+    </div>`);
+    const button = wrapper.querySelector<LyraButton>('lr-button')!;
+    await button.updateComplete;
+    let count = 0;
+    button.addEventListener('click', (event) => {
+      if (event.composedPath()[0] !== button) count += 1;
+    });
+    wrapper.querySelector('#nested-link')!.addEventListener('click', (event) => event.preventDefault());
+
+    // Interactive descendants (native controls, links, tabindex>=0, editing hosts, ARIA widgets, media controls)
+    // must own their clicks instead of activating the labelled <lr-button>.
+    for (const id of [
+      'nested-link',
+      'nested-btn',
+      'nested-input',
+      'nested-tab',
+      'nested-editable',
+      'nested-role-btn',
+      'nested-audio',
+    ]) {
+      wrapper.querySelector<HTMLElement>(`#${id}`)!.click();
+      await settle();
+      expect(count, `#${id} must not activate the labelled button`).to.equal(0);
+    }
+
+    // Non-actionable descendants (plain span, non-widget ARIA role, tabindex=-1) still activate.
+    for (const [id, expected] of [
+      ['plain-text', 1],
+      ['role-note', 2],
+      ['neg-tab', 3],
+    ] as const) {
+      wrapper.querySelector<HTMLElement>(`#${id}`)!.click();
+      await settle();
+      expect(count, `#${id} activates the labelled button`).to.equal(expected);
+    }
+  });
 });
 
 describe('lr-button type normalization', () => {

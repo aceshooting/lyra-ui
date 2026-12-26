@@ -285,15 +285,13 @@ export const styles = css`
       outline: var(--lr-border-width-medium) double Highlight;
     }
   }
-  @supports (color: light-dark(Canvas, CanvasText)) and (color: oklch(from red l c h)) {
+  @supports (color: oklch(from red l c h)) {
     :host(:where([variant='brand'], [variant='primary'], [variant='success'], [variant='warning'], [variant='danger'])) {
       --_lr-button-glass-chromatic: color-mix(
         in srgb,
         var(--lr-color-fill-loud),
-        light-dark(
-          oklch(from var(--lr-color-fill-loud) min(l, var(--_lr-glass-chromatic-light-l)) calc(c * var(--_lr-glass-chromatic-light-c)) h),
-          oklch(from var(--lr-color-fill-loud) max(l, var(--_lr-glass-chromatic-dark-l)) calc(c * var(--_lr-glass-chromatic-dark-c)) h)
-        )
+        var(--_lr-dark-on, oklch(from var(--lr-color-fill-loud) min(l, var(--_lr-glass-chromatic-light-l)) calc(c * var(--_lr-glass-chromatic-light-c)) h))
+        var(--_lr-light-on, oklch(from var(--lr-color-fill-loud) max(l, var(--_lr-glass-chromatic-dark-l)) calc(c * var(--_lr-glass-chromatic-dark-c)) h))
         calc(var(--_lr-glass-active) * 100%)
       );
     }

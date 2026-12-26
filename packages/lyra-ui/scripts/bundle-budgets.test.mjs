@@ -480,6 +480,15 @@ test('the small-form kit and one button keep their first-load ceilings', () => {
   // Reviewed first-load sizes; a raise needs a reason, not a rounding step.
   assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/small-form'], 'kit') <= 97 * 1024);
   assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/button'], 'button') <= 40 * 1024);
+  assert.ok(
+    budgetKilobytesToBytes(initialBudgets.$routeGzipKb['dist/utilities/lyra-element.js'], 'lyra-element') <= 21 * 1024,
+    'bare LyraElement initial route must remain bounded by its reviewed floor ceiling',
+  );
+  assert.match(
+    checker,
+    /"dist\/utilities\/lyra-element\.js"/u,
+    'check-bundle-size.mjs must require the bare LyraElement initial-route floor budget',
+  );
 });
 
 test('combobox retains its reviewed initial-route ceiling', () => {
@@ -934,4 +943,48 @@ test('lr-map admits a scene synchronously without loading the scene session used
   const camera = staticValueImportClosure(path.join(packageDir, 'src/internal/map-camera-session-controller.ts'));
   assert.ok(!camera.has(path.join(packageDir, 'src/internal/fixtures/map-scene-session.ts')),
     'ground camera follow reads accepted geography without loading the frame facade');
+});
+
+test('bare LyraElement keeps deferred context, hydration, cross-document style, and opt-in modality modules out of its static graph', () => {
+  const internalDir = path.join(packageDir, 'src', 'internal');
+  const reachable = staticValueImportClosure(path.join(packageDir, 'src/utilities/lyra-element.ts'));
+  const deferredOrOptIn = [
+    'inherited-context-observer.ts',
+    'inherited-attribute-hub.ts',
+    'lyra-element-hydration.ts',
+    'lyra-cross-document-styles.ts',
+    'focus-modality.ts',
+    'server-control-edits.ts',
+  ].map((name) => path.join(internalDir, name));
+  for (const file of deferredOrOptIn) {
+    assert.ok(existsSync(file), `${path.relative(packageDir, file)} must exist`);
+  }
+  assert.deepEqual(
+    deferredOrOptIn.filter((file) => reachable.has(file)).map((file) => path.relative(packageDir, file)),
+    [],
+    'bare LyraElement must defer inherited-context, hydration, cross-document style, focus-modality, and server-control modules',
+  );
+});
+
+test('lr-button keeps server-control edits and focus-navigation actionability out of its static module graph', () => {
+  const internalDir = path.join(packageDir, 'src', 'internal');
+  const reachable = staticValueImportClosure(path.join(packageDir, 'src/components/lr-button.ts'));
+  const excluded = [
+    'server-control-edits.ts',
+    'focus-navigation.ts',
+    'actionable-element.ts',
+    'inherited-context-observer.ts',
+    'inherited-attribute-hub.ts',
+    'lyra-element-hydration.ts',
+    'lyra-cross-document-styles.ts',
+    'focus-modality.ts',
+  ].map((name) => path.join(internalDir, name));
+  for (const file of excluded) {
+    assert.ok(existsSync(file), `${path.relative(packageDir, file)} must exist`);
+  }
+  assert.deepEqual(
+    excluded.filter((file) => reachable.has(file)).map((file) => path.relative(packageDir, file)),
+    [],
+    'lr-button must not statically pull server-control edits, focus traversal, or deferred base-layer modules',
+  );
 });
