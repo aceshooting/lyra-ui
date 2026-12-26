@@ -517,4 +517,44 @@ describe('<lr-key-value-input> interactions', () => {
     await el.updateComplete;
     expect(el.validationMessage).to.equal('Max 2 pairs');
   });
+
+  it('preserves focus across .env paste, same-length row replacement, and sub-control removal', async () => {
+    const el = await fixture<LyraKeyValueInput>(html`
+      <lr-key-value-input
+        label="Vars"
+        allow-secret
+        .entries=${[{ key: '', value: '' }]}
+      ></lr-key-value-input>
+    `);
+    await el.updateComplete;
+
+    // Pasting multi-line .env into an empty focused row reuses its row.id and keeps focus on key-input.
+    const initialId = el.entries[0]!.id;
+    const firstKey = el.shadowRoot!.querySelector<HTMLInputElement>('[part="key-input"]')!;
+    firstKey.focus();
+    const pasteEvent = new Event('paste', { bubbles: true, cancelable: true }) as ClipboardEvent;
+    Object.defineProperty(pasteEvent, 'clipboardData', {
+      value: { getData: () => 'HOST=localhost\nPORT=5432' },
+    });
+    firstKey.dispatchEvent(pasteEvent);
+    await el.updateComplete;
+    expect(el.entries[0]?.id).to.equal(initialId);
+    expect(el.shadowRoot!.activeElement === firstKey).to.equal(true);
+
+    // Same-length replacement with freshly allocated row IDs repairs focus inside the control.
+    el.entries = [
+      { key: 'NEXT_A', value: '1', secret: true },
+      { key: 'NEXT_B', value: '2' },
+    ];
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('key-input');
+
+    // Turning off allowSecret while secret-button is focused repairs focus onto the row's key-input.
+    const secretBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="secret-button"]')!;
+    secretBtn.focus();
+    expect(el.shadowRoot!.activeElement === secretBtn).to.equal(true);
+    el.allowSecret = false;
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('key-input');
+  });
 });

@@ -1,7 +1,13 @@
 import { expect, fixture, html, oneEvent } from '@open-wc/testing';
 import { enterForcedColors, setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
-import type { LyraSearchFacet, LyraSearchQueryInput } from './search-query-input.class.js';
+import {
+  parseSearchQuery,
+  serializeSearchQuery,
+  type LyraSearchFacet,
+  type LyraSearchQueryInput,
+  type LyraSearchQueryToken,
+} from './search-query-input.class.js';
 import '../../lr-search-query-input.js';
 
 const SAMPLE_FACETS: readonly LyraSearchFacet[] = [
@@ -304,10 +310,10 @@ describe('<lr-search-query-input>', () => {
       el.shadowRoot!.querySelector('[part="listbox"]')!.getAttribute('aria-label'),
     ).to.equal('Suggestions de recherche');
 
-    // error-text slot activates error chrome even without error-text attribute
+    // canonical error slot activates error chrome even without error-text attribute
     el.removeAttribute('error-text');
     const slotError = document.createElement('span');
-    slotError.slot = 'error-text';
+    slotError.slot = 'error';
     slotError.textContent = 'Slotted error';
     el.appendChild(slotError);
     await el.updateComplete;
@@ -600,5 +606,55 @@ describe('<lr-search-query-input>', () => {
     } finally {
       iframe.remove();
     }
+  });
+
+  it('guards hostile inputs in public query helpers, detaches facets, reflects clearable, exposes validators, and avoids clipped token-remove', async () => {
+    const { proxy: revokedFacets, revoke: revokeFacets } = Proxy.revocable([] as LyraSearchFacet[], {});
+    revokeFacets();
+    expect(parseSearchQuery('status:open', revokedFacets).length).to.equal(1);
+
+    const { proxy: revokedTokens, revoke: revokeTokens } = Proxy.revocable([], {});
+    revokeTokens();
+    expect(serializeSearchQuery(revokedTokens as unknown as readonly LyraSearchQueryToken[])).to.equal('');
+
+    const hostileToken = Object.defineProperty({}, 'kind', {
+      enumerable: true,
+      get() {
+        throw new Error('boom');
+      },
+    });
+    expect(serializeSearchQuery([hostileToken as unknown as LyraSearchQueryToken])).to.equal('');
+
+    const sparse = new Array(1e7);
+    sparse[0] = { kind: 'text', value: 'needle', raw: 'needle' };
+    expect(serializeSearchQuery(sparse)).to.equal('needle');
+
+    const el = await fixture<LyraSearchQueryInput>(html`
+      <lr-search-query-input label="Query" value="status:open"></lr-search-query-input>
+    `);
+    const ctor = el.constructor as typeof LyraSearchQueryInput;
+    expect(ctor.validators.length).to.be.greaterThan(0);
+
+    el.clearable = true;
+    await el.updateComplete;
+    expect(el.hasAttribute('clearable')).to.equal(true);
+
+    // Mutating and reassigning the same array re-snapshots without retaining caller references.
+    const mutableFacets: LyraSearchFacet[] = [{ key: 'status', label: 'Status' }];
+    el.facets = mutableFacets;
+    mutableFacets.push({ key: 'env', label: 'Env' });
+    expect(el.facets.length).to.equal(1);
+    el.facets = mutableFacets;
+    expect(el.facets.length).to.equal(2);
+
+    // [part="token-remove"] is unclipped inside [part="token"] with full hit target.
+    const tokenEl = el.shadowRoot!.querySelector<HTMLElement>('[part="token"]')!;
+    const removeEl = el.shadowRoot!.querySelector<HTMLElement>('[part="token-remove"]')!;
+    const tokenRect = tokenEl.getBoundingClientRect();
+    const removeRect = removeEl.getBoundingClientRect();
+    expect(removeRect.width).to.be.at.least(35.5);
+    expect(removeRect.height).to.be.at.least(35.5);
+    expect(removeRect.top).to.be.at.least(tokenRect.top - 1);
+    expect(removeRect.bottom).to.be.at.most(tokenRect.bottom + 1);
   });
 });

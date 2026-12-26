@@ -18,7 +18,7 @@ submit button emits `lr-search`.
 - `tokens: readonly LyraSearchQueryToken[]` — Reactive frozen array of parsed facet and free-text tokens; assigning `tokens` serializes synchronously to `value`.
 - `facets: readonly LyraSearchFacet[]` — Facet schema definitions powering contextual autocomplete, operator validation, and negation rules. Sanitized through the shared bounded collection snapshot boundary.
 - `placeholder?: string` — Placeholder displayed in the inline draft `<input>`.
-- `clearable: boolean = false` / `withClear: boolean = false` (attribute `with-clear`, reflected) — Shows a clear button while the query is non-empty and editable.
+- `clearable: boolean = false` (reflected) / `withClear: boolean = false` (attribute `with-clear`, reflected) — Shows a clear button while the query is non-empty and editable.
 - `size: LyraSize = 'm'` (reflected) — Shared `2xs`–`xl` size ladder (`small`, `medium`, `large` accepted).
 - `appearance: LyraAppearance = 'outlined'` (reflected) — `'outlined'`, `'filled-outlined'`, `'filled'`, `'plain'`, or `'accent'`.
 - `pill: boolean = false` (reflected) — Rounds the query bar and facet chips into pill shapes.
@@ -28,7 +28,7 @@ submit button emits `lr-search`.
 - `label: string = ''`, `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected), `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected), `hint: string = ''`, `errorText: string = ''` (attribute `error-text`), `accessibleLabel: string = ''` (attribute `aria-label`).
 - Native text passthrough: `autocomplete: string = 'off'`, `inputMode` / `inputmode` (`inputmode`), `enterKeyHint` / `enterkeyhint` (`enterkeyhint`, default `'search'`), `spellcheck: boolean = false`, `autocapitalize: string = 'none'`, `autocorrect: boolean = false`.
 
-**Methods:** `focus(options?)`, `blur()`, `click()`, `select()`, `setSelectionRange(start, end, direction?)`, `setRangeText(replacement, start?, end?, selectionMode?)`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, `resetValidity()`, `getForm()`, `setFormValue(value)`. Selection getters/setters: `selectionStart`, `selectionEnd`, `selectionDirection`.
+**Methods:** `focus(options?)`, `blur()`, `click()`, `select()`, `setSelectionRange(start, end, direction?)`, `setRangeText(replacement, start?, end?, selectionMode?)`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, `resetValidity()`, `getForm()`, `setFormValue(value)`, plus `static validators`. Selection getters/setters: `selectionStart`, `selectionEnd`, `selectionDirection`.
 
 **Helper functions (exported from `@aceshooting/lyra-ui/components/lr-search-query-input.js`):**
 
@@ -57,7 +57,7 @@ submit button emits `lr-search`.
   readonly tokens: readonly LyraSearchQueryToken[];
 }`
 
-**Slots:** `label`, `hint`, `error`, `error-text`, `start`, `end`, `clear-icon`, `submit-icon`.
+**Slots:** `label`, `hint`, `error`, `start`, `end`, `clear-icon`, `submit-icon`.
 
 **Events:**
 

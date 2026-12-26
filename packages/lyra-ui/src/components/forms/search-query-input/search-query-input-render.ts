@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { live } from 'lit/directives/live.js';
+import { renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { closeIcon, searchIcon } from '../../../internal/icons.js';
 import type { LyraSearchFacetToken, LyraSearchSuggestion } from './search-query-parser.js';
 
@@ -8,8 +9,7 @@ export interface SearchQueryInputRenderModel {
   readonly inputId: string;
   readonly labelId: string;
   readonly listboxId: string;
-  readonly errorId: string;
-  readonly hintId: string;
+  readonly supportingId: string;
   readonly label: string;
   readonly hasLabel: boolean;
   readonly hasStart: boolean;
@@ -48,7 +48,8 @@ export interface SearchQueryInputRenderModel {
   readonly onInput: (event: Event) => void;
   readonly onInputKeyDown: (event: KeyboardEvent) => void;
   readonly onInputFocus: (event: FocusEvent) => void;
-  readonly onInputBlur: (event: FocusEvent) => void;
+  readonly onControlFocus: (event: FocusEvent) => void;
+  readonly onControlBlur: (event: FocusEvent) => void;
   readonly onClearClick: () => void;
   readonly onSubmitClick: () => void;
   readonly onOptionMouseDown: (event: MouseEvent) => void;
@@ -73,6 +74,8 @@ function renderTokenChip(
       ?disabled=${removeDisabled}
       @click=${() => model.onTokenRemoveClick(index)}
       @keydown=${(event: KeyboardEvent) => model.onTokenRemoveKeyDown(event, index)}
+      @focus=${model.onControlFocus}
+      @blur=${model.onControlBlur}
     >${closeIcon()}</button></span>`;
 }
 
@@ -146,7 +149,7 @@ export function renderSearchQueryInput(model: SearchQueryInputRenderModel): Temp
         @input=${model.onInput}
         @keydown=${model.onInputKeyDown}
         @focus=${model.onInputFocus}
-        @blur=${model.onInputBlur}
+        @blur=${model.onControlBlur}
       /><span part="end" ?hidden=${!model.hasEnd}><slot name="end"></slot></span><span
         class="actions"
       >${model.showClearButton
@@ -156,6 +159,8 @@ export function renderSearchQueryInput(model: SearchQueryInputRenderModel): Temp
             aria-label=${model.clearLabel}
             ?disabled=${model.effectiveDisabled}
             @click=${model.onClearClick}
+            @focus=${model.onControlFocus}
+            @blur=${model.onControlBlur}
           ><slot name="clear-icon">${closeIcon()}</slot></button>`
         : nothing}<button
           type="button"
@@ -163,6 +168,8 @@ export function renderSearchQueryInput(model: SearchQueryInputRenderModel): Temp
           aria-label=${model.submitLabel}
           ?disabled=${model.effectiveDisabled}
           @click=${model.onSubmitClick}
+          @focus=${model.onControlFocus}
+          @blur=${model.onControlBlur}
         ><slot name="submit-icon">${searchIcon()}</slot></button></span></div><div
       id=${model.listboxId}
       part="listbox"
@@ -172,13 +179,12 @@ export function renderSearchQueryInput(model: SearchQueryInputRenderModel): Temp
       ?data-positioned=${live(showListbox && model.popupPositioned)}
     >${showListbox
       ? model.suggestions.map((suggestion, index) => renderSuggestionRow(suggestion, index, model))
-      : nothing}</div><div
-      id=${model.errorId}
-      part="error"
-      ?hidden=${!model.hasError}
-    >${model.errorText}<slot name="error"></slot><slot name="error-text"></slot></div><div
-      id=${model.hintId}
-      part="hint"
-      ?hidden=${!model.hasHint}
-    >${model.hint}<slot name="hint"></slot></div></div>`;
+      : nothing}</div>${renderFormControlHintError({
+        idPrefix: model.supportingId,
+        hint: model.hint,
+        errorText: model.errorText,
+        hasHint: model.hasHint,
+        hasError: model.hasError,
+        helpTextSlot: false,
+      })}</div>`;
 }

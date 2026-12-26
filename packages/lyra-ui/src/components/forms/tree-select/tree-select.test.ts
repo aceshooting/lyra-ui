@@ -1,4 +1,5 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { enterForcedColors, setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import { sinkTexts } from '../../../../test/announcements.js';
@@ -99,7 +100,7 @@ describe('<lr-tree-select>', () => {
         <span slot="start">S</span>
         <span slot="end">E</span>
         <span slot="hint">Custom hint</span>
-        <span slot="error-text">Custom error</span>
+        <span slot="error">Custom error</span>
       </lr-tree-select>
     `);
 
@@ -614,5 +615,55 @@ describe('<lr-tree-select>', () => {
     } finally {
       iframe.remove();
     }
+  });
+
+  it('exposes static validators, accessibleLabel, localized overflow digits, search-input height, and forced-colors contrast', async () => {
+    const el = await fixture<LyraTreeSelect>(html`
+      <lr-tree-select
+        multiple
+        searchable
+        locale="en-u-nu-arab"
+        max-tag-count="1"
+        .nodes=${SAMPLE_NODES}
+        .values=${['ds', 'eng-be', 'ops-it']}
+      ></lr-tree-select>
+    `);
+    const ctor = el.constructor as typeof LyraTreeSelect;
+    expect(ctor.validators.length).to.be.greaterThan(0);
+
+    // accessibleLabel property updates trigger aria-label directly.
+    el.accessibleLabel = 'Teams';
+    await el.updateComplete;
+    const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!;
+    expect(trigger.getAttribute('aria-label')).to.equal('Teams');
+
+    // Overflow count formats digits via formatLocaleNumber under en-u-nu-arab.
+    const overflow = el.shadowRoot!.querySelector('[part~="tag-overflow"]')!;
+    expect(overflow.textContent ?? '').to.include(getNumberFormat('en-u-nu-arab').format(2));
+
+    // Search input uses form-control height floor (>= 36px at default size m).
+    await el.show();
+    await el.updateComplete;
+    const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!;
+    expect(searchInput.getBoundingClientRect().height).to.be.at.least(36);
+
+    // Forced-colors emulation preserves contrast on active/selected row descendants.
+    if (await enterForcedColors()) {
+      try {
+        el.setAttribute('data-lr-motion', 'reduce');
+        el.multiple = false;
+        el.value = 'eng';
+        await el.updateComplete;
+        const activeRow = el.shadowRoot!.querySelector<HTMLElement>('[part~="node"][data-active]')!;
+        const checkIcon = activeRow.querySelector<HTMLElement>('[part="check-icon"]');
+        const toggle = activeRow.querySelector<HTMLElement>('[part="toggle"]');
+        const rowColor = getComputedStyle(activeRow).color;
+        if (checkIcon) expect(getComputedStyle(checkIcon).color).to.equal(rowColor);
+        if (toggle) expect(getComputedStyle(toggle).color).to.equal(rowColor);
+      } finally {
+        await setForcedColors('none');
+      }
+    }
+    await el.hide();
   });
 });

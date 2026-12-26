@@ -71,7 +71,9 @@ corresponding text without throwing. Under a coarse pointer, the editing surface
 | `disabled` | `disabled` | `boolean` | `false` | Disables interaction and bars constraint validation. Reflected synchronously. |
 | `readonly` | `readonly` | `boolean` | `false` | Prevents entering edit mode and suspends constraint validation while keeping preview focusable and form-submittable. Reflected. |
 | `required` | `required` | `boolean` | `false` | Participates in native constraint validation (`valueMissing`). Reflected synchronously. |
-| `label` | `label` | `string` | `''` | Visible label text rendered above the control. |
+| `label` | `label` | `string` | `''` | Visible label text rendered above or beside the control. |
+| `labelDisplay` | `label-display` | `'visible' \| 'hidden'` | `'visible'` | Controls whether the label renders visibly or stays screen-reader-only (`'hidden'`). Reflected. |
+| `labelPlacement` | `label-placement` | `'top' \| 'start'` | `'top'` | Positions the label above (`'top'`) or inline-start beside (`'start'`) the control. Reflected. |
 | `hint` | `hint` | `string` | `''` | Supporting hint text below the control. |
 | `errorText` | `error-text` | `string` | `''` | Error text below the control. |
 | `customError` | `custom-error` | `string \| null` | `null` | Reflected consumer-supplied validation message set via `setCustomValidity()`. |
@@ -170,7 +172,7 @@ Also inherits the read-only `FormAssociated` getters `effectiveDisabled`, `label
 - `--lr-editable-focus-border-color` (default `var(--lr-color-brand)`) — Border color of the editing input or textarea while hovered or focused.
 - `--lr-editable-placeholder-color` (default `var(--lr-color-text-quiet)`) — Color of placeholder text in preview and edit modes.
 - `--lr-editable-font-family` (default `inherit`) — Font family of the preview and editing text surfaces.
-- `--lr-form-control-label-gap`, `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, `--lr-form-control-label-color`, `--lr-form-control-label-line-height`, `--lr-form-control-label-text-align`, `--lr-form-control-label-text-transform` — Shared label typography and spacing hooks.
+- `--lr-form-control-label-gap`, `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, `--lr-form-control-label-color`, `--lr-form-control-label-line-height`, `--lr-form-control-label-text-align`, `--lr-form-control-label-text-transform`, `--lr-form-control-label-inline-size`, `--lr-form-control-label-collapse-inline-size`, `--lr-form-control-height` — Shared label typography, placement, and spacing hooks.
 - `--lr-form-control-required-content`, `--lr-form-control-required-color`, `--lr-form-control-required-offset` — Shared required-field marker hooks.
 - `--lr-form-control-invalid-border-color` — Resting border while matching `:state(user-invalid)`.
 - `--lr-form-control-focus-shadow` — Additive focus halo while focused.

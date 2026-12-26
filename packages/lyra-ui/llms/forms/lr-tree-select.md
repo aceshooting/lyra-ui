@@ -21,17 +21,17 @@ Form-associated hierarchical tree selector for org units, taxonomies, file paths
 - `pill: boolean` — pill-shaped trigger corners. Default `false`.
 - `readonly: boolean` — prevent interactive changes while keeping the trigger focusable. Default `false`.
 - `loadChildren?: (node: LyraTreeSelectNode) => Promise<readonly LyraTreeSelectNode[]>` — async loader invoked when expanding a branch with `hasChildren: true`.
-- `name`, `required`, `disabled`, `custom-error` / `customError`, `label`, `hint`, `error-text` / `errorText`, `label-display` / `labelDisplay` (`'visible' | 'hidden'`, default `'visible'`), `label-placement` / `labelPlacement` (`'top' | 'start'`, default `'top'`).
+- `name`, `required`, `disabled`, `custom-error` / `customError`, `label`, `hint`, `error-text` / `errorText`, `accessibleLabel` (`aria-label`, default `null`), `label-display` / `labelDisplay` (`'visible' | 'hidden'`, default `'visible'`), `label-placement` / `labelPlacement` (`'top' | 'start'`, default `'top'`).
 
 ### Methods
 
-`show()`, `hide()`, `focus(options?)`, `blur()`, `click()`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, `resetValidity()`, `getForm()`.
+`show()`, `hide()`, `focus(options?)`, `blur()`, `click()`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, `resetValidity()`, `getForm()`, plus `static validators`.
 
 ### Slots
 
 - `label` — custom label content.
 - `hint` — custom hint content.
-- `error-text` (alias `error`) — custom validation error content.
+- `error` — custom validation error content.
 - `start` — decorative adornment at the inline-start of the trigger.
 - `end` — decorative adornment at the inline-end of the trigger, before the expand icon.
 

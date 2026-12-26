@@ -455,6 +455,7 @@ export const styles = css`
     ${overlaySurfaceControlEdge}
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
     ${anchoredPopupReveal}
+    transition-property: opacity, transform;
   }
   :host([open]) [part='popup'][data-positioned] {
     ${anchoredPopupOpen}
@@ -482,7 +483,7 @@ export const styles = css`
   [part='search-input'] {
     flex: 1 1 auto;
     min-inline-size: 0;
-    min-block-size: var(--lr-size-2rem);
+    min-block-size: var(--lr-form-control-height);
     border: none;
     background: transparent;
     color: inherit;
@@ -743,6 +744,7 @@ export const styles = css`
   @media (prefers-reduced-motion: reduce) {
     [part='popup'],
     [part='expand-icon'],
+    [part='toggle-icon'],
     [part='trigger'],
     [part~='node'],
     [part='toggle'],
@@ -758,7 +760,14 @@ export const styles = css`
   }
   :host([data-lr-motion='reduce']) [part='popup'],
   :host([data-lr-motion='reduce']) [part='expand-icon'],
-  :host([data-lr-motion='reduce']) [part='toggle-icon'] {
+  :host([data-lr-motion='reduce']) [part='toggle-icon'],
+  :host([data-lr-motion='reduce']) [part='trigger'],
+  :host([data-lr-motion='reduce']) [part~='node'],
+  :host([data-lr-motion='reduce']) [part='toggle'],
+  :host([data-lr-motion='reduce']) [part='clear-button'],
+  :host([data-lr-motion='reduce']) [part~='tag__remove-button'],
+  :host([data-lr-motion='reduce']) [part='search-clear'],
+  :host([data-lr-motion='reduce']) [part='retry-button'] {
     transition: none;
   }
   :host([data-lr-motion='reduce']) [part='spinner'] {
@@ -770,12 +779,26 @@ export const styles = css`
     css`[part='trigger']`,
     css`var(--lr-tree-select-font-size, var(--_lr-tree-select-font-size))`,
   )}
+  ${formControlTouchFontFloor(css`[part='search-input']`, css`var(--lr-font-size-sm)`)}
+
+  @media (hover: none), (pointer: coarse) {
+    [part='search-input'] {
+      min-block-size: max(var(--lr-form-control-height), var(--_lr-touch-target-min));
+    }
+    [part='toggle'],
+    [part='toggle-placeholder'] {
+      min-inline-size: var(--_lr-touch-target-min);
+      min-block-size: var(--_lr-touch-target-min);
+      inline-size: var(--_lr-touch-target-min);
+      block-size: var(--_lr-touch-target-min);
+    }
+  }
 
   ${forcedColorsPart(
     "[part~='node']:is([aria-selected='true'], [aria-checked='true'], [data-active]), [part~='node']:where(:not([aria-disabled='true'])):is(:hover, :active)",
   )}
   ${forcedColorsInteractiveOutline(
-    "[part='clear-button']:not(:disabled), [part~='tag__remove-button']:not(:disabled), [part='search-clear']:not(:disabled), [part='retry-button']:not(:disabled)",
+    "[part='trigger']:not(:disabled), [part='clear-button']:not(:disabled), [part~='tag__remove-button']:not(:disabled), [part='search-clear']:not(:disabled), [part='retry-button']:not(:disabled)",
   )}
 
   @media (forced-colors: active) {
@@ -794,11 +817,46 @@ export const styles = css`
     :host(:disabled) [part~='tag'] {
       border-color: GrayText;
     }
+    [part~='checkbox'] {
+      background-color: Canvas;
+      border-color: CanvasText;
+      color: CanvasText;
+    }
     [part~='node']:is([aria-selected='true'], [aria-checked='true'], [data-active])
-      [part='node-description'],
+      [part~='checkbox'],
     [part~='node']:where(:not([aria-disabled='true'])):is(:hover, :active)
-      [part='node-description'] {
+      [part~='checkbox'] {
+      background-color: Canvas;
+      border-color: HighlightText;
+      color: CanvasText;
+    }
+    [part~='checkbox--checked'],
+    [part~='checkbox--indeterminate'],
+    [part~='node']:is([aria-selected='true'], [aria-checked='true'], [data-active])
+      [part~='checkbox--checked'],
+    [part~='node']:is([aria-selected='true'], [aria-checked='true'], [data-active])
+      [part~='checkbox--indeterminate'],
+    [part~='node']:where(:not([aria-disabled='true'])):is(:hover, :active)
+      [part~='checkbox--checked'],
+    [part~='node']:where(:not([aria-disabled='true'])):is(:hover, :active)
+      [part~='checkbox--indeterminate'] {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      border-color: HighlightText;
+      color: HighlightText;
+    }
+    [part~='node']:is([aria-selected='true'], [aria-checked='true'], [data-active])
+      :is([part='node-description'], [part='check-icon'], [part='toggle']),
+    [part~='node']:where(:not([aria-disabled='true'])):is(:hover, :active)
+      :is([part='node-description'], [part='check-icon'], [part='toggle']) {
       color: inherit;
+    }
+    [part~='node']:is([aria-selected='true'], [aria-checked='true'], [data-active])
+      [part='toggle']:is(:hover, :active),
+    [part~='node']:where(:not([aria-disabled='true'])):is(:hover, :active)
+      [part='toggle']:is(:hover, :active) {
+      color: inherit;
+      background-color: transparent;
     }
   }
 `;

@@ -350,7 +350,7 @@ export function parseSearchQuery(
 ): readonly LyraSearchQueryToken[] {
   if (typeof raw !== 'string' || raw.length === 0) return EMPTY_TOKENS;
   const limit = normalizeMaxSearchTokens(maxTokens);
-  const safeFacets = facets && facets.length > 0 ? sanitizeSearchFacets(facets) : EMPTY_FACETS;
+  const safeFacets = facets != null ? sanitizeSearchFacets(facets) : EMPTY_FACETS;
   const lookup = buildFacetLookup(safeFacets);
   const end = Math.min(raw.length, MAX_QUERY_SCAN_CHARS);
   const tokens: LyraSearchQueryToken[] = [];
@@ -485,23 +485,43 @@ function serializeTextTokenValue(value: string): string {
  * deterministically through {@linkcode parseSearchQuery}.
  */
 export function serializeSearchQuery(tokens: readonly LyraSearchQueryToken[]): string {
-  if (!Array.isArray(tokens) || tokens.length === 0) return '';
+  if (tokens == null) return '';
+  const snapshot = snapshotPublicCollection(tokens, undefined, {
+    limits: {
+      entries: MAX_ALLOWED_SEARCH_TOKENS,
+      nodes: MAX_ALLOWED_SEARCH_TOKENS * 16,
+      depth: 4,
+    },
+  });
+  if (!Array.isArray(snapshot) || snapshot.length === 0) return '';
   const parts: string[] = [];
-  for (let i = 0; i < tokens.length; i += 1) {
-    const token = tokens[i];
+  for (let i = 0; i < snapshot.length; i += 1) {
+    const token = snapshot[i] as Record<string, unknown> | null | undefined;
     if (!token || typeof token !== 'object') continue;
-    if (token.kind === 'facet') {
-      if (!isValidFacetKey(token.key) || !isSearchOperator(token.operator)) continue;
+    const kind = token['kind'];
+    const rawValue = token['value'];
+    const value =
+      typeof rawValue === 'string'
+        ? rawValue
+        : typeof rawValue === 'number' || typeof rawValue === 'boolean'
+          ? String(rawValue)
+          : '';
+    if (kind === 'facet') {
+      const key = token['key'];
+      const operator = token['operator'];
+      if (typeof key !== 'string' || !isValidFacetKey(key) || !isSearchOperator(operator)) {
+        continue;
+      }
       parts.push(
         formatFacetToken({
-          key: token.key,
-          operator: token.operator,
-          value: String(token.value ?? ''),
-          negated: Boolean(token.negated),
+          key,
+          operator,
+          value,
+          negated: Boolean(token['negated']),
         }),
       );
-    } else if (token.kind === 'text') {
-      parts.push(serializeTextTokenValue(String(token.value ?? '')));
+    } else if (kind === 'text') {
+      parts.push(serializeTextTokenValue(value));
     }
   }
   return parts.join(' ');

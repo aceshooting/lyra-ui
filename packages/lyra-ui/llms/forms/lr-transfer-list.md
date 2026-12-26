@@ -14,17 +14,17 @@ Form-associated dual-pane shuttle transfer picker for assigning 50–1,000+ item
 - `without-counts` / `withoutCounts: boolean` — hide the checked/total item counts inside each pane header. Default `false`.
 - `show-counts` / `showCounts: boolean` — deprecated inverse of `without-counts`. Default `true`; replace `show-counts="false"` with `without-counts`. When both are set, the last write wins.
 - `readonly: boolean` — prevent interactive transfers and reordering while keeping panes browsable and focusable. Default `false`.
-- `name`, `required`, `disabled`, `custom-error` / `customError`, `label`, `hint`, `error-text` / `errorText`, `label-display` / `labelDisplay` (`'visible' | 'hidden'`, default `'visible'`), `label-placement` / `labelPlacement` (`'top' | 'start'`, default `'top'`).
+- `name`, `required`, `disabled`, `custom-error` / `customError`, `label`, `hint`, `error-text` / `errorText`, `accessibleLabel` (`aria-label`, default `null`), `label-display` / `labelDisplay` (`'visible' | 'hidden'`, default `'visible'`), `label-placement` / `labelPlacement` (`'top' | 'start'`, default `'top'`).
 
 ### Methods
 
-`focus(options?)`, `blur()`, `click()`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, `resetValidity()`, `getForm()`.
+`focus(options?)`, `blur()`, `click()`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, `resetValidity()`, `getForm()`, plus `static validators`.
 
 ### Slots
 
 - `label` — custom label content.
 - `hint` — custom hint content.
-- `error-text` (alias `error`) — custom validation error content.
+- `error` — custom validation error content.
 
 ### Events
 

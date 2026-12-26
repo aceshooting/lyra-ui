@@ -88,7 +88,6 @@ Inputs use native first-strong text direction when populated and inherit host di
 - `label` — Custom label content.
 - `hint` — Supporting hint content.
 - `error` — Validation error content.
-- `error-text` — Alias for the `error` slot.
 
 ### Events
 

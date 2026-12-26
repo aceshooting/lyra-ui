@@ -55,12 +55,16 @@ export interface TreeSelectTagsProps {
   readonly interactive: boolean;
   readonly removeLabel: (label: string) => string;
   readonly onRemove: (value: string, event: Event) => void;
+  readonly onFocus: (event: FocusEvent) => void;
+  readonly onBlur: (event: FocusEvent) => void;
 }
 
 export interface TreeSelectPopupProps {
   readonly popupId: string;
   readonly treeId: string;
   readonly rowIdPrefix: string;
+  readonly open: boolean;
+  readonly activeRowId: string | undefined;
   readonly hidden: boolean;
   readonly positioned: boolean;
   readonly searchable: boolean;
@@ -85,6 +89,8 @@ export interface TreeSelectPopupProps {
   readonly onRowClick: (row: VisibleTreeSelectRow, event: Event) => void;
   readonly onToggleClick: (row: VisibleTreeSelectRow, event: Event) => void;
   readonly onRetryLoad: (nodeId: string, event: Event) => void;
+  readonly onFocus: (event: FocusEvent) => void;
+  readonly onBlur: (event: FocusEvent) => void;
 }
 
 /** Renders the combobox trigger button, its decorative start/end slots, value display, and chevron. */
@@ -141,6 +147,8 @@ export function renderTreeSelectTags(props: TreeSelectTagsProps): TemplateResult
               type="button"
               aria-label=${props.removeLabel(entry.label)}
               @click=${(event: Event) => props.onRemove(entry.value, event)}
+              @focus=${props.onFocus}
+              @blur=${props.onBlur}
             >${closeIcon()}</button>`
           : nothing}
       </span>`,
@@ -156,6 +164,8 @@ export function renderTreeSelectClearButton(
   label: string,
   disabled: boolean,
   onClick: (event: Event) => void,
+  onFocus: (event: FocusEvent) => void,
+  onBlur: (event: FocusEvent) => void,
 ): TemplateResult {
   return html`<button
     part="clear-button"
@@ -163,6 +173,8 @@ export function renderTreeSelectClearButton(
     ?disabled=${disabled}
     aria-label=${label}
     @click=${onClick}
+    @focus=${onFocus}
+    @blur=${onBlur}
   >${closeIcon()}</button>`;
 }
 
@@ -220,6 +232,8 @@ function renderTreeRow(
     tabindex=${isActive ? '0' : '-1'}
     style=${styleMap({ '--_lr-tree-select-depth': String(row.level - 1) })}
     @click=${(event: Event) => props.onRowClick(row, event)}
+    @focus=${props.onFocus}
+    @blur=${props.onBlur}
   >
     <span part="indentation" aria-hidden="true"></span>
     ${row.canExpand
@@ -261,15 +275,21 @@ export function renderTreeSelectPopup(props: TreeSelectPopupProps): TemplateResu
           <input
             part="search-input"
             type="search"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded=${props.open ? 'true' : 'false'}
+            aria-controls=${props.treeId}
+            aria-activedescendant=${ifDefined(props.open ? props.activeRowId : undefined)}
             .value=${live(props.searchQuery)}
             placeholder=${props.searchPlaceholder}
             aria-label=${props.searchAriaLabel}
-            aria-controls=${props.treeId}
             autocomplete="off"
             spellcheck="false"
             @input=${props.onSearchInput}
             @change=${(event: Event) => event.stopPropagation()}
             @keydown=${props.onSearchKeyDown}
+            @focus=${props.onFocus}
+            @blur=${props.onBlur}
           />
           ${props.searchQuery.length > 0
             ? html`<button
@@ -277,6 +297,8 @@ export function renderTreeSelectPopup(props: TreeSelectPopupProps): TemplateResu
                 type="button"
                 aria-label=${props.clearLabel}
                 @click=${props.onSearchClear}
+                @focus=${props.onFocus}
+                @blur=${props.onBlur}
               >${closeIcon()}</button>`
             : nothing}
         </div>`
@@ -289,6 +311,8 @@ export function renderTreeSelectPopup(props: TreeSelectPopupProps): TemplateResu
             part="retry-button"
             type="button"
             @click=${(event: Event) => props.onRetryLoad(props.loadErrorNodeId!, event)}
+            @focus=${props.onFocus}
+            @blur=${props.onBlur}
           >
             <span aria-hidden="true">${retryIcon()}</span>
             <span>${props.retryLabel}</span>

@@ -105,6 +105,11 @@ export const styles = css`
     justify-content: center;
     min-inline-size: var(--lr-icon-button-size);
     min-block-size: var(--lr-icon-button-size);
+    cursor: pointer;
+  }
+
+  .enable-cell[data-disabled] {
+    cursor: not-allowed;
   }
 
   [part='enable-checkbox'] {

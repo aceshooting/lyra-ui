@@ -43,6 +43,7 @@ describe('<lr-transfer-list>', () => {
     el.withoutCounts = false;
     await el.updateComplete;
     expect(el.showCounts).to.equal(true);
+    expect(el.hasAttribute('show-counts'), 'stale show-counts cleared').to.equal(false);
     expect(counts(el)).to.equal(2);
 
     const both = await fixture<LyraTransferList>(html`<lr-transfer-list label="Roles" show-counts="false" without-counts .items=${SAMPLE_ITEMS}></lr-transfer-list>`);
@@ -114,7 +115,7 @@ describe('<lr-transfer-list>', () => {
       >
         <span slot="label">Slotted label</span>
         <span slot="hint">Slotted hint</span>
-        <span slot="error-text">Slotted error</span>
+        <span slot="error">Slotted error</span>
       </lr-transfer-list>
     `);
     expect(slotted.withoutCounts).to.equal(true);
@@ -664,5 +665,61 @@ describe('<lr-transfer-list> deferred focus and space toggling', () => {
     } finally {
       el.remove();
     }
+  });
+
+  it('exposes static validators, accessibleLabel, required/invalid ARIA on listboxes, external aria-describedby forwarding, and search-input height', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div>
+        <span id="ext-desc">External help</span>
+        <lr-transfer-list
+          label="Roles"
+          required
+          searchable
+          aria-describedby="ext-desc"
+          .items=${SAMPLE_ITEMS}
+        ></lr-transfer-list>
+      </div>
+    `);
+    const el = wrap.querySelector<LyraTransferList>('lr-transfer-list')!;
+    await el.updateComplete;
+
+    const ctor = el.constructor as typeof LyraTransferList;
+    expect(ctor.validators.length).to.be.greaterThan(0);
+
+    // accessibleLabel property updates group aria-label directly.
+    el.accessibleLabel = 'Assigned roles';
+    await el.updateComplete;
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    expect(base.getAttribute('aria-label')).to.equal('Assigned roles');
+
+    // Both listboxes expose aria-required, aria-invalid, and descriptions (including external aria-describedby).
+    const availList = el.shadowRoot!.querySelector<HTMLElement>('[part~="available-list"]')!;
+    const selList = el.shadowRoot!.querySelector<HTMLElement>('[part~="selected-list"]')!;
+    expect(availList.getAttribute('aria-required')).to.equal('true');
+    expect(selList.getAttribute('aria-required')).to.equal('true');
+    expect(availList.getAttribute('aria-invalid')).to.equal('false');
+
+    const descSpan = el.shadowRoot!.querySelector<HTMLElement>('#transfer-list-required')!;
+    expect(descSpan !== null).to.equal(true);
+    expect(descSpan.textContent?.trim()).to.equal(el.validationMessage);
+    const refs = (availList as { ariaDescribedByElements?: readonly Element[] | null })
+      .ariaDescribedByElements;
+    if (Array.isArray(refs) && refs.length > 0) {
+      expect(refs.some((n) => n.id === 'ext-desc')).to.equal(true);
+      expect(refs.some((n) => n.id === 'transfer-list-required')).to.equal(true);
+    } else {
+      expect(availList.getAttribute('aria-describedby')).to.include('transfer-list-required');
+    }
+
+    // Matching errorText deduplicates required cue and flips aria-invalid to true.
+    el.errorText = el.validationMessage;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('#transfer-list-required') === null).to.equal(true);
+    expect(availList.getAttribute('aria-invalid')).to.equal('true');
+    expect(selList.getAttribute('aria-invalid')).to.equal('true');
+
+    // Search input honors form-control height floor (>= 36px).
+    const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!;
+    expect(searchInput.getBoundingClientRect().height).to.be.at.least(36);
   });
 });

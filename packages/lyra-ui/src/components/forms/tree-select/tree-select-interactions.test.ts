@@ -11,7 +11,11 @@ import {
   TreeSelectLazyLoader,
   type TreeSelectKeyDownContext,
 } from './tree-select-overlay.js';
-import { normalizeTreeSelectNodes } from './tree-select-model.js';
+import {
+  computeTreeSelectCheckStates,
+  normalizeTreeSelectNodes,
+  toggleTreeSelectNode,
+} from './tree-select-model.js';
 
 const TREE_NODES: readonly LyraTreeSelectNode[] = [
   {
@@ -660,5 +664,144 @@ describe('<lr-tree-select> disabled branches, retry and empty search', () => {
     } finally {
       el.remove();
     }
+  });
+
+  it('exposes combobox active-descendant in searchable mode, ignores IME Enter, suppresses internal blur, and avoids focus theft on hide()', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div>
+        <lr-tree-select
+          label="Org"
+          searchable
+          clearable
+          .nodes=${TREE_NODES}
+          value="eng"
+        ></lr-tree-select>
+        <button id="ext" type="button">External</button>
+      </div>
+    `);
+    const el = wrap.querySelector<LyraTreeSelect>('lr-tree-select')!;
+    const ext = wrap.querySelector<HTMLButtonElement>('#ext')!;
+    let blurs = 0;
+    el.addEventListener('blur', () => { blurs += 1; });
+
+    await focusByKeyboard(el);
+    await el.show();
+    await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'search-input');
+
+    // Internal focus move trigger -> search-input emits zero spurious host blur.
+    expect(blurs).to.equal(0);
+
+    const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!;
+    expect(searchInput.getAttribute('role')).to.equal('combobox');
+    expect(searchInput.getAttribute('aria-autocomplete')).to.equal('list');
+    expect(searchInput.getAttribute('aria-expanded')).to.equal('true');
+    const firstActive = searchInput.getAttribute('aria-activedescendant');
+    expect(Boolean(firstActive)).to.equal(true);
+
+    // ArrowDown updates aria-activedescendant while keeping focus in search-input.
+    await sendKeys({ press: 'ArrowDown' });
+    await el.updateComplete;
+    const secondActive = searchInput.getAttribute('aria-activedescendant');
+    expect(secondActive).to.not.equal(firstActive);
+    expect(el.shadowRoot!.activeElement === searchInput).to.equal(true);
+
+    // IME composing Enter does NOT activate the row or close the popup.
+    searchInput.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true }),
+    );
+    await el.updateComplete;
+    expect(el.open).to.equal(true);
+    expect(el.value).to.equal('eng');
+
+    // Programmatic hide() while focus is on an external control does NOT steal focus.
+    ext.focus();
+    await el.updateComplete;
+    expect(blurs).to.equal(1);
+    await el.hide();
+    expect(document.activeElement === ext).to.equal(true);
+
+    // Setting readonly while clear-button holds focus repairs focus to trigger (never document.body).
+    const clearBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!;
+    clearBtn.focus();
+    el.readonly = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('trigger');
+  });
+
+  it('keeps detached nodes across lazy loads, preserves cascade on Backspace, resets cleanly with defaultValues, and updates deep cascade bottom-up', async () => {
+    // Revoking the caller Proxy passed to .nodes before lazy load resolves must not corrupt the tree.
+    const raw: LyraTreeSelectNode[] = [{ id: 'lazy', label: 'Lazy', hasChildren: true }];
+    const { proxy, revoke } = Proxy.revocable(raw, {});
+    const lazyEl = await fixture<LyraTreeSelect>(html`<lr-tree-select label="Lazy"></lr-tree-select>`);
+    lazyEl.nodes = proxy;
+    revoke();
+    lazyEl.loadChildren = async () => [{ id: 'child-1', label: 'Child 1' }];
+    await lazyEl.show();
+    lazyEl.shadowRoot!.querySelector<HTMLElement>('[part="toggle"]')!.click();
+    await waitUntil(() => lazyEl.shadowRoot!.querySelector('[data-node-id="child-1"]'));
+    expect(lazyEl.nodes[0]?.children?.map((c) => c.id)).to.deep.equal(['child-1']);
+    await lazyEl.hide();
+
+    // Backspace in cascade="both" deselects leaf AND updates ancestor state, and form.reset() closes popup & clears dirty flag.
+    const form = await fixture<HTMLFormElement>(html`
+      <form>
+        <lr-tree-select
+          name="scope"
+          label="Scopes"
+          multiple
+          cascade="both"
+          .nodes=${TREE_NODES}
+          .defaultValues=${['ops', 'ops-it', 'ops-fin']}
+          .values=${['ops', 'ops-it', 'ops-fin']}
+        ></lr-tree-select>
+      </form>
+    `);
+    const el = form.querySelector<LyraTreeSelect>('lr-tree-select')!;
+    await focusByKeyboard(el);
+    await sendKeys({ press: 'Backspace' });
+    await el.updateComplete;
+    expect(el.values).to.deep.equal(['ops-it']);
+    const checkStates = computeTreeSelectCheckStates(
+      normalizeTreeSelectNodes(TREE_NODES),
+      el.values,
+      'both',
+      true,
+    );
+    expect(checkStates.get('ops')).to.equal('mixed');
+
+    await el.show();
+    expect(el.open).to.equal(true);
+    form.reset();
+    await el.updateComplete;
+    expect(el.open).to.equal(false);
+    expect(el.values).to.deep.equal(['ops', 'ops-it', 'ops-fin']);
+    // Pristine after reset: updating the reflected `value` attribute updates live value.
+    el.setAttribute('value', 'eng-be');
+    expect(el.value).to.equal('eng-be');
+
+    // Deep tree bottom-up cascade toggle matches check-state invariants.
+    const buildDeep = (depth: number): LyraTreeSelectNode => {
+      if (depth === 0) return { id: 'leaf-a', label: 'Leaf A' };
+      return {
+        id: `n-${depth}`,
+        label: `Node ${depth}`,
+        children: [buildDeep(depth - 1), { id: `sib-${depth}`, label: `Sib ${depth}` }],
+      };
+    };
+    const deepIndex = normalizeTreeSelectNodes([buildDeep(20)]);
+    const allSibs = Array.from({ length: 20 }, (_, i) => `sib-${i + 1}`);
+    const toggledOn = toggleTreeSelectNode(deepIndex, 'leaf-a', allSibs, {
+      multiple: true,
+      cascade: 'both',
+      leafOnly: false,
+    });
+    expect(toggledOn.values.includes('n-20')).to.equal(true);
+    const toggledOff = toggleTreeSelectNode(deepIndex, 'leaf-a', toggledOn.values, {
+      multiple: true,
+      cascade: 'both',
+      leafOnly: false,
+    });
+    expect(toggledOff.values.includes('n-20')).to.equal(false);
+    expect(toggledOff.values.includes('n-1')).to.equal(false);
   });
 });

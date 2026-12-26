@@ -1,6 +1,5 @@
 import type { PropertyValues, TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
-import { } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
@@ -11,6 +10,7 @@ import {
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import {
   autocorrectConverter,
   blankNumberConverter,
@@ -19,12 +19,14 @@ import {
 import { setCustomState } from '../../../internal/custom-states.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
+import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import {
   FormAssociated,
   isBarredFromValidation,
   isEditEcho,
   isLiveDisabled,
 } from '../../../internal/form-associated.js';
+import { formControlSupportingState } from '../../../internal/form-control-template.js';
 import {
   isHandledOrComposingKey,
   resolveListMove,
@@ -56,6 +58,7 @@ import {
   type LyraLabelPlacement,
   type LyraSize,
 } from '../../../internal/variants.js';
+import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import { renderSearchQueryInput } from './search-query-input-render.js';
 import { styles } from './search-query-input.styles.js';
 import {
@@ -139,7 +142,6 @@ class LyraSearchQueryInputBase extends LyraElement<LyraSearchQueryInputEventMap>
  * @slot label - Custom label content.
  * @slot hint - Supporting hint text.
  * @slot error - Validation error message.
- * @slot error-text - Alias slot for validation error message.
  * @slot start - Leading adornment inside the query bar before tokens.
  * @slot end - Trailing adornment inside the query bar after the text input.
  * @slot clear-icon - Replaces the built-in clear button icon.
@@ -261,6 +263,11 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     'lr-search',
   ]);
 
+  /** Intrinsic validator catalog for `<lr-form>` integration. */
+  static get validators(): LyraFormValidator<LyraSearchQueryInput>[] {
+    return [currentValidityValidator('required', 'disabled', 'readonly', 'value')];
+  }
+
   static override styles = [LyraElement.styles, sizes, styles];
 
   static {
@@ -314,7 +321,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
   @property({ attribute: 'aria-label' }) accessibleLabel = '';
 
   /** Shows a clear button while the query is non-empty and editable. */
-  @property({ type: Boolean }) clearable = false;
+  @property({ type: Boolean, reflect: true }) clearable = false;
 
   /** Reflected alias for {@link clearable}. */
   @property({ type: Boolean, reflect: true, attribute: 'with-clear' }) withClear = false;
@@ -398,11 +405,11 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
   declare selectionDirection: LyraSelectionDirection | null;
 
   private _facets: readonly LyraSearchFacet[] = EMPTY_FACETS;
-  private _facetsSource: unknown = EMPTY_FACETS;
   private _tokens: readonly LyraSearchQueryToken[] = EMPTY_TOKENS;
   private _committedTokens: readonly LyraSearchFacetToken[] = EMPTY_CHIPS;
   private internalValueSync = false;
   private lastCommittedValue = '';
+  private repairingInternalFocus = false;
 
   @state() private draft = '';
   @state() private popupOpen = false;
@@ -452,9 +459,8 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     return this._facets;
   }
   set facets(next: readonly LyraSearchFacet[]) {
-    if (Object.is(next, this._facetsSource) || Object.is(next, this._facets)) return;
+    if (Object.is(next, this._facets)) return;
     const previous = this._facets;
-    this._facetsSource = next;
     this._facets = sanitizeSearchFacets(next, this.ownerDocument.defaultView);
     if (super.value) {
       this.syncFromExternalValue(super.value);
@@ -536,6 +542,10 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     this.requestUpdate();
   }
 
+  protected override countsAsInteraction(event: Event): boolean {
+    return !this.repairingInternalFocus && super.countsAsInteraction(event);
+  }
+
   override formResetCallback(): void {
     this.closePopup(false);
     super.formResetCallback();
@@ -577,6 +587,36 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     }
   }
 
+  protected override update(changed: PropertyValues): void {
+    const activeBefore = shadowFocusTarget(this);
+    const hadFocus = activeBefore !== null && composedContains(this, activeBefore);
+    const hadButtonFocus =
+      hadFocus && activeBefore instanceof HTMLElement && activeBefore.localName === 'button';
+    const removedTokenIndex =
+      hadButtonFocus && activeBefore.getAttribute('part') === 'token-remove'
+        ? Number(activeBefore.parentElement?.getAttribute('data-token-index') ?? '0')
+        : -1;
+    if (hadFocus) this.repairingInternalFocus = true;
+    try {
+      super.update(changed);
+      if (hadButtonFocus && !isLiveDisabled(this)) {
+        let fallback: HTMLElement | null | undefined = this.inputEl;
+        if (removedTokenIndex >= 0) {
+          const buttons = Array.from(
+            this.renderRoot.querySelectorAll<HTMLButtonElement>('[part="token-remove"]:not(:disabled)'),
+          );
+          if (buttons.length > 0 && Number.isFinite(removedTokenIndex)) {
+            fallback =
+              buttons[Math.min(Math.max(0, removedTokenIndex), buttons.length - 1)] ?? this.inputEl;
+          }
+        }
+        restoreComposedFocus(this, true, fallback);
+      }
+    } finally {
+      this.repairingInternalFocus = false;
+    }
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.popupOpen && !this.positionCleanup) {
@@ -594,9 +634,11 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     }
   }
 
-  /** Blurs the internal combobox input and closes any open suggestions popup. */
+  /** Blurs the active shadow control and closes any open suggestions popup. */
   override blur(): void {
-    this.inputEl?.blur();
+    const active = shadowFocusTarget(this);
+    if (active instanceof HTMLElement) active.blur();
+    else this.inputEl?.blur();
     super.blur();
   }
 
@@ -755,7 +797,9 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     const max = this.resolvedMaxTokens;
     if (this._committedTokens.length >= max) {
       this.announcer.announcePolite(
-        this.localize('searchQueryTokensLimit', undefined, { max }),
+        this.localize('searchQueryTokensLimit', undefined, {
+          max: this.formatLocaleNumber(max),
+        }),
       );
       this.closePopup(true);
       return;
@@ -793,7 +837,9 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     );
     if (extracted.hitLimit) {
       this.announcer.announcePolite(
-        this.localize('searchQueryTokensLimit', undefined, { max: this.resolvedMaxTokens }),
+        this.localize('searchQueryTokensLimit', undefined, {
+          max: this.formatLocaleNumber(this.resolvedMaxTokens),
+        }),
       );
     }
     if (extracted.promoted.length === 0) return false;
@@ -1007,32 +1053,50 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     }
   }
 
+  private isRelatedInside(event: FocusEvent): boolean {
+    const related = event.relatedTarget;
+    return isElementNode(related) && composedContains(this, related);
+  }
+
   private onInputFocus = (event: FocusEvent): void => {
-    if (isLiveDisabled(this)) {
+    if (isLiveDisabled(this) || this.repairingInternalFocus) {
       event.stopPropagation();
       return;
     }
     if (!this.readonly && this.currentSuggestions.length > 0) {
       this.openPopup();
     }
+    if (this.isRelatedInside(event)) {
+      event.stopPropagation();
+      return;
+    }
     relayNativeEvent(this, event);
   };
 
-  private onInputBlur = (event: FocusEvent): void => {
-    const related = event.relatedTarget;
-    const staysInside =
-      isElementNode(related) && this.renderRoot.contains(related);
-    if (!staysInside) {
-      if (!this.readonly && !isLiveDisabled(this)) {
-        const promoted = this.promoteDraftFacets(true);
-        this.recomputeTokensFromParts();
-        if (promoted) this.emitLiveInput();
-        if (this.value !== this.lastCommittedValue) {
-          this.emitCommitChange();
-        }
-      }
-      this.closePopup(false);
+  private onControlFocus = (event: FocusEvent): void => {
+    if (isLiveDisabled(this) || this.repairingInternalFocus || this.isRelatedInside(event)) {
+      event.stopPropagation();
+      return;
     }
+    relayNativeEvent(this, event);
+  };
+
+  private onControlBlur = (event: FocusEvent): void => {
+    if (this.repairingInternalFocus || this.isRelatedInside(event)) {
+      event.stopPropagation();
+      return;
+    }
+    if (!this.readonly && !isLiveDisabled(this)) {
+      const promoted = this.promoteDraftFacets(true);
+      if (promoted) {
+        this.recomputeTokensFromParts();
+        this.emitLiveInput();
+      }
+      if (this.value !== this.lastCommittedValue) {
+        this.emitCommitChange();
+      }
+    }
+    this.closePopup(false);
     relayNativeEvent(this, event);
   };
 
@@ -1064,15 +1128,14 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
 
   override render(): TemplateResult {
     const hasLabel = this.slotPresence.has('label') || (this.label ?? '').length > 0;
-    const hasHint = this.slotPresence.has('hint') || (this.hint ?? '').length > 0;
-    const hasError =
-      this.slotPresence.has('error') ||
-      this.slotPresence.has('error-text') ||
-      (this.errorText ?? '').length > 0;
-    const errorId = `${this.supportingId}-error`;
-    const hintId = `${this.supportingId}-hint`;
-    const localIds = [hasError && errorId, hasHint && hintId].filter(Boolean) as string[];
-    const describedBy = localIds.length > 0 ? localIds.join(' ') : undefined;
+    const supporting = formControlSupportingState({
+      presence: this.slotPresence,
+      idPrefix: this.supportingId,
+      hint: this.hint ?? '',
+      errorText: this.errorText ?? '',
+      helpTextSlot: false,
+    });
+    const { hasHint, hasError, describedBy } = supporting;
 
     const explicitAriaLabel = normalizeLabel(this.accessibleLabel);
     const inputAriaLabel =
@@ -1089,8 +1152,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
       inputId: this.inputId,
       labelId: this.labelId,
       listboxId: this.listboxId,
-      errorId,
-      hintId,
+      supportingId: this.supportingId,
       label: this.label ?? '',
       hasLabel,
       hasStart: this.slotPresence.has('start'),
@@ -1129,7 +1191,8 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
       onInput: this.onInput,
       onInputKeyDown: this.onInputKeyDown,
       onInputFocus: this.onInputFocus,
-      onInputBlur: this.onInputBlur,
+      onControlFocus: this.onControlFocus,
+      onControlBlur: this.onControlBlur,
       onClearClick: this.onClearClick,
       onSubmitClick: this.onSubmitClick,
       onOptionMouseDown: this.onOptionMouseDown,

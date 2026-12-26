@@ -166,7 +166,6 @@ export const styles = css`
     display: inline-flex;
     flex: 0 0 auto;
     ${iconHitTarget}
-    margin: calc((var(--lr-icon-button-size) - var(--lr-size-1rem)) / -2);
     padding: 0;
     border: 0;
     border-radius: var(--lr-search-query-input-token-radius, var(--_lr-search-query-input-token-radius));

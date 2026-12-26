@@ -553,7 +553,7 @@ describe('<lr-key-value-input>', () => {
     expect(el.entries[1]?.id).to.not.equal('dup');
   });
 
-  it('supports label/hint/error/error-text slots, RTL direction, reduced motion, 320px stacking, and hit areas', async () => {
+  it('supports label/hint/error slots, RTL direction, reduced motion, 320px stacking, and hit areas', async () => {
     const container = await fixture<HTMLDivElement>(html`
       <div style="inline-size: 320px; max-inline-size: 100%;" dir="rtl">
         <lr-key-value-input
@@ -565,7 +565,7 @@ describe('<lr-key-value-input>', () => {
         >
           <span slot="label">Slotted label</span>
           <span slot="hint">Slotted hint</span>
-          <span slot="error-text">Slotted error</span>
+          <span slot="error">Slotted error</span>
         </lr-key-value-input>
       </div>
     `);
@@ -641,5 +641,61 @@ describe('<lr-key-value-input>', () => {
       expect(compileKeyPattern(`^KEY_${index}$`) !== null).to.equal(true);
     }
     expect(compileKeyPattern('')).to.equal(null);
+  });
+
+  it('uses an interactive label for .enable-cell, exposes required description, and restores JSON defaults in env format', async () => {
+    const form = await fixture<HTMLFormElement>(html`
+      <form>
+        <lr-key-value-input
+          name="cfg"
+          label="Config"
+          required
+          allow-disable
+          value='{"FOO":"bar","URL":"https://a?x=1"}'
+          value-format="env"
+        ></lr-key-value-input>
+      </form>
+    `);
+    const el = form.querySelector<LyraKeyValueInput>('lr-key-value-input')!;
+    await el.updateComplete;
+
+    // Interactive label wrapper around enable-checkbox meets >= 36px hit area and toggles checkbox on click.
+    const enableCell = el.shadowRoot!.querySelector<HTMLElement>('.enable-cell')!;
+    expect(enableCell.localName).to.equal('label');
+    const cellRect = enableCell.getBoundingClientRect();
+    expect(cellRect.width).to.be.at.least(35.5);
+    expect(cellRect.height).to.be.at.least(35.5);
+    const checkbox = enableCell.querySelector<HTMLInputElement>('[part="enable-checkbox"]')!;
+    expect(checkbox.checked).to.equal(true);
+    enableCell.click();
+    await el.updateComplete;
+    expect(el.entries[0]?.enabled).to.equal(false);
+
+    // form.reset() restores JSON default attribute cleanly even when value-format="env".
+    el.entries = [];
+    await el.updateComplete;
+    expect(el.entries.length).to.equal(0);
+    form.reset();
+    await el.updateComplete;
+    expect(el.entries.map((entry) => `${entry.key}=${entry.value}`)).to.deep.equal([
+      'FOO=bar',
+      'URL=https://a?x=1',
+    ]);
+
+    // Unexposed required description is attached to [part="base"] and deduplicates against matching error-text.
+    el.entries = [];
+    await el.updateComplete;
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    expect(base.getAttribute('aria-describedby')).to.include('kv-required');
+    expect(el.shadowRoot!.querySelector('#kv-required')?.textContent?.trim()).to.equal(
+      el.validationMessage,
+    );
+    el.errorText = el.validationMessage;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('#kv-required') === null).to.equal(true);
+    el.errorText = 'Server error';
+    await el.updateComplete;
+    expect(base.getAttribute('aria-describedby')).to.include('kv-required');
+    expect(base.getAttribute('aria-describedby')).to.include('kv-error');
   });
 });

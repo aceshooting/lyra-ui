@@ -784,4 +784,79 @@ describe('<lr-editable>', () => {
     el.shadowRoot!.querySelector<HTMLElement>('[part="preview"]')!.dispatchEvent(new MouseEvent('dblclick'));
     expect(el.editing).to.equal(false);
   });
+
+  it('repairs focus across readonly, programmatic exit, and show-controls changes without looping', async () => {
+    const el = await fixture<LyraEditable>(html`
+      <lr-editable
+        label="Title"
+        value="Alpha"
+        activation-mode="focus"
+        show-controls
+      ></lr-editable>
+    `);
+    el.edit();
+    await el.updateComplete;
+    const editor = el.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!;
+    editor.focus();
+    expect(el.shadowRoot!.activeElement === editor).to.equal(true);
+
+    // Flipping readonly while editing keeps focus on the readonly preview instead of document.body.
+    el.readonly = true;
+    await el.updateComplete;
+    expect(el.editing).to.equal(false);
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('preview');
+
+    // Programmatic editing = false keeps focus on preview without triggering activation-mode="focus" loop.
+    el.readonly = false;
+    await el.updateComplete;
+    el.edit();
+    await el.updateComplete;
+    el.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!.focus();
+    el.editing = false;
+    await el.updateComplete;
+    expect(el.editing).to.equal(false);
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('preview');
+
+    // Hiding controls while edit-button holds focus repairs focus to preview.
+    const editBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="edit-button"]')!;
+    editBtn.focus();
+    expect(el.shadowRoot!.activeElement === editBtn).to.equal(true);
+    el.showControls = false;
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('preview');
+  });
+
+  it('exposes required via aria-describedby at rest and supports label-display and label-placement', async () => {
+    const el = await fixture<LyraEditable>(html`
+      <lr-editable
+        label="Heading"
+        required
+        label-display="hidden"
+        label-placement="start"
+      ></lr-editable>
+    `);
+    await el.updateComplete;
+
+    expect(el.labelDisplay).to.equal('hidden');
+    expect(el.getAttribute('label-display')).to.equal('hidden');
+    expect(el.labelPlacement).to.equal('start');
+    expect(el.getAttribute('label-placement')).to.equal('start');
+
+    const preview = el.shadowRoot!.querySelector<HTMLElement>('[part="preview"]')!;
+    const reqSpan = el.shadowRoot!.querySelector<HTMLElement>('#editable-required')!;
+    expect(reqSpan !== null).to.equal(true);
+    expect(preview.getAttribute('aria-describedby')).to.include('editable-required');
+    expect(reqSpan.textContent?.trim()).to.equal(el.validationMessage);
+
+    // Matching error-text deduplicates the hidden required sentence.
+    el.errorText = el.validationMessage;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('#editable-required') === null).to.equal(true);
+
+    // Unrelated error-text keeps the required sentence alongside the error.
+    el.errorText = 'Already taken';
+    await el.updateComplete;
+    expect(preview.getAttribute('aria-describedby')).to.include('editable-required');
+    expect(preview.getAttribute('aria-describedby')).to.include('editable-error');
+  });
 });

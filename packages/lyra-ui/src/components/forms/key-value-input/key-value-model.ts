@@ -316,6 +316,37 @@ export function parseEnvText(
   return Object.freeze(pairs);
 }
 
+function parseJsonSerializedValue(
+  trimmed: string,
+  nextId: () => string,
+  boundedLimit: number,
+  view?: Window | null,
+): readonly KeyValueRow[] | null {
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (isRuntimeArray(parsed)) {
+      return snapshotKeyValueEntries(parsed, nextId, boundedLimit, view);
+    }
+    if (isPlainDataRecord(parsed)) {
+      const rows: KeyValueRow[] = [];
+      for (const [key, rawVal] of Object.entries(parsed)) {
+        if (rows.length >= boundedLimit) break;
+        if (typeof rawVal === 'string') {
+          rows.push(createKeyValueRow(nextId(), { key, value: rawVal }));
+        } else if (typeof rawVal === 'number' && Number.isFinite(rawVal)) {
+          rows.push(createKeyValueRow(nextId(), { key, value: String(rawVal) }));
+        } else if (typeof rawVal === 'boolean') {
+          rows.push(createKeyValueRow(nextId(), { key, value: String(rawVal) }));
+        }
+      }
+      return rows.length === 0 ? EMPTY_ROWS : Object.freeze(rows);
+    }
+    return EMPTY_ROWS;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Parses a serialized `value` string (JSON object, JSON entry array, or `.env` text) into
  * normalized internal rows.
@@ -334,29 +365,11 @@ export function parseSerializedValue(
   const boundedLimit = Math.min(Math.max(1, Math.trunc(limit)), MAX_SAFE_ENTRIES);
 
   if (format === 'json') {
-    try {
-      const parsed: unknown = JSON.parse(trimmed);
-      if (isRuntimeArray(parsed)) {
-        return snapshotKeyValueEntries(parsed, nextId, boundedLimit, view);
-      }
-      if (isPlainDataRecord(parsed)) {
-        const rows: KeyValueRow[] = [];
-        for (const [key, rawVal] of Object.entries(parsed)) {
-          if (rows.length >= boundedLimit) break;
-          if (typeof rawVal === 'string') {
-            rows.push(createKeyValueRow(nextId(), { key, value: rawVal }));
-          } else if (typeof rawVal === 'number' && Number.isFinite(rawVal)) {
-            rows.push(createKeyValueRow(nextId(), { key, value: String(rawVal) }));
-          } else if (typeof rawVal === 'boolean') {
-            rows.push(createKeyValueRow(nextId(), { key, value: String(rawVal) }));
-          }
-        }
-        return rows.length === 0 ? EMPTY_ROWS : Object.freeze(rows);
-      }
-      return EMPTY_ROWS;
-    } catch {
-      // Fall through to `.env` parsing when non-JSON text is supplied.
-    }
+    const fromJson = parseJsonSerializedValue(trimmed, nextId, boundedLimit, view);
+    if (fromJson !== null) return fromJson;
+  } else if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    const fromJson = parseJsonSerializedValue(trimmed, nextId, boundedLimit, view);
+    if (fromJson !== null) return fromJson;
   }
 
   const pairs = parseEnvText(boundedText, boundedLimit);

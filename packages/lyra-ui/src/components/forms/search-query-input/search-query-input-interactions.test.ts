@@ -3,6 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { roundedCenterOf } from '../../../../test/geometry.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type {
   LyraSearchFacet,
   LyraSearchQueryEventDetail,
@@ -653,5 +654,73 @@ describe('<lr-search-query-input> interactions, autocomplete, and hardening', ()
     await el.updateComplete;
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(input.getAttribute('aria-expanded')).to.equal('false');
+  });
+
+  it('suppresses spurious blur on internal focus moves, closes popup when leaving from submit-button, repairs button focus, and formats localized limit counts', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div>
+        <lr-search-query-input
+          label="Search"
+          clearable
+          .facets=${FACETS}
+          value="status:open"
+        ></lr-search-query-input>
+        <button id="after" type="button">After</button>
+      </div>
+    `);
+    const el = wrapper.querySelector<LyraSearchQueryInput>('lr-search-query-input')!;
+    const afterBtn = wrapper.querySelector<HTMLButtonElement>('#after')!;
+    await el.updateComplete;
+
+    let blurs = 0;
+    let focuses = 0;
+    el.addEventListener('blur', () => { blurs += 1; });
+    el.addEventListener('focus', () => { focuses += 1; });
+
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!;
+    const submitBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="submit-button"]')!;
+    const clearBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!;
+
+    el.focus();
+    await el.updateComplete;
+    expect(input.getAttribute('aria-expanded')).to.equal('true');
+    expect(focuses).to.equal(1);
+    expect(blurs).to.equal(0);
+
+    // Moving focus internally from input -> submit-button emits zero spurious host blur/focus.
+    submitBtn.focus();
+    await el.updateComplete;
+    expect(blurs).to.equal(0);
+    expect(focuses).to.equal(1);
+
+    // Leaving from submit-button to external control closes popup and emits exactly one host blur.
+    afterBtn.focus();
+    await el.updateComplete;
+    expect(input.getAttribute('aria-expanded')).to.equal('false');
+    expect(blurs).to.equal(1);
+
+    // Programmatic clearable = false and readonly = true repair button focus back to input.
+    clearBtn.focus();
+    el.clearable = false;
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === input).to.equal(true);
+
+    const removeBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="token-remove"]')!;
+    removeBtn.focus();
+    el.readonly = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === input).to.equal(true);
+    el.readonly = false;
+    await el.updateComplete;
+
+    // Locale-formatted limit announcement uses locale digits under en-u-nu-arab.
+    el.locale = 'en-u-nu-arab';
+    el.maxTokens = 1;
+    await el.updateComplete;
+    setInputDraft(input, 'level:error ');
+    await el.updateComplete;
+    const expectedDigit = getNumberFormat('en-u-nu-arab').format(1);
+    const politeSink = document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`);
+    expect(politeSink?.textContent ?? '').to.include(expectedDigit);
   });
 });

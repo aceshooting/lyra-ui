@@ -1,22 +1,30 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { placedAttribute } from '../../../internal/placed-attribute.js';
-import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import {
   blankNumberConverter,
   literalSetConverter,
 } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
+import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import {
   FormAssociated,
   isBarredFromValidation,
   isLiveDisabled,
   type FormSubmissionValue,
 } from '../../../internal/form-associated.js';
-import { formControlSupportingState } from '../../../internal/form-control-template.js';
+import {
+  formControlSupportingState,
+  renderFormControlHintError,
+} from '../../../internal/form-control-template.js';
 import { getListFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import {
@@ -50,9 +58,10 @@ import {
   type LyraLabelDisplay,
   type LyraLabelPlacement,
   type LyraSize,
-} from '../../../internal/variants.js';import {
+} from '../../../internal/variants.js';
+import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
+import {
   EMPTY_TREE_SELECT_INDEX,
-  EMPTY_TREE_SELECT_NODES,
   EMPTY_TREE_SELECT_VALUES,
   LYRA_TREE_SELECT_CASCADE_VALUES,
   computeTreeSelectCheckStates,
@@ -122,8 +131,7 @@ class LyraTreeSelectBase extends LyraElement<LyraTreeSelectEventMap> {}
  * @summary Hierarchical form-associated tree selector with search, cascade, and lazy loading.
  * @slot label - Custom label content.
  * @slot hint - Supporting hint text.
- * @slot error-text - Custom validation error content.
- * @slot error - Alias for `error-text`.
+ * @slot error - Custom validation error content.
  * @slot start - Decorative adornment at the inline-start of the trigger.
  * @slot end - Decorative adornment at the inline-end of the trigger, before the expand icon.
  * @event lr-input - Fired on user selection changes with `{ value, values }`.
@@ -260,9 +268,13 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     'lr-collapse',
   ]);
 
+  /** Intrinsic validator catalog for `<lr-form>` integration. */
+  static get validators(): LyraFormValidator<LyraTreeSelect>[] {
+    return [currentValidityValidator('required', 'disabled', 'readonly', 'value', 'multiple')];
+  }
+
   static override styles = [LyraElement.styles, sizes, styles, srOnly];
 
-  private _rawNodesInput: unknown = EMPTY_TREE_SELECT_NODES;
   private _index: TreeSelectIndex = EMPTY_TREE_SELECT_INDEX;
   private _values: readonly string[] = EMPTY_TREE_SELECT_VALUES;
   private _defaultValues?: readonly string[];
@@ -332,7 +344,6 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
   }
   set nodes(next: readonly LyraTreeSelectNode[]) {
     const previous = this._index.publicRoots;
-    this._rawNodesInput = next;
     this.lazyLoader.resetAll();
     this._loadErrorNodeId = null;
     this._index = normalizeTreeSelectNodes(next);
@@ -542,6 +553,9 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
   /** Author-supplied error guidance rendered below the field. */
   @property({ attribute: 'error-text' }) errorText = '';
 
+  /** Explicit accessible name forwarded from host `aria-label`. */
+  @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
+
   /** Controls whether the label renders visibly or as screen-reader-only text. */
   @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
   get labelDisplay(): LyraLabelDisplay {
@@ -595,9 +609,11 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     if (!isLiveDisabled(this)) this.triggerElement?.focus(options);
   }
 
-  /** Blurs the internal combobox trigger. */
+  /** Blurs the active shadow control. */
   override blur(): void {
-    this.triggerElement?.blur();
+    const active = shadowFocusTarget(this);
+    if (active instanceof HTMLElement) active.blur();
+    else this.triggerElement?.blur();
   }
 
   /** Forwards host clicks to the internal trigger unless disabled. */
@@ -647,18 +663,11 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
 
   override formResetCallback(): void {
     this._searchQuery = '';
+    this.forceCloseOpenState();
     if (this._defaultValues !== undefined) {
       this._values = this._defaultValues;
-      super.formResetCallback();
-      this._values = this._defaultValues;
-      this._syncingValue = true;
-      try {
-        super.value = this._defaultValues[0] ?? '';
-      } finally {
-        this._syncingValue = false;
-      }
-      this.commitFormValue(this.value);
-      this.updateValidity();
+      this.restoreLiveValueCheckpoint({ value: this._defaultValues[0] ?? '', dirty: false });
+      this.setInteracted(false);
       this.syncValidityStates();
       this.requestUpdate('values');
       return;
@@ -731,6 +740,19 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     }
   }
 
+  protected override update(changed: PropertyValues): void {
+    const activeBefore = shadowFocusTarget(this);
+    const hadFocus = activeBefore !== null && composedContains(this, activeBefore);
+    const wasInSearchClear = activeBefore?.getAttribute('part') === 'search-clear';
+    super.update(changed);
+    if (hadFocus && !isLiveDisabled(this)) {
+      const fallback = this._open && wasInSearchClear
+        ? (this.searchInputElement ?? this.triggerElement)
+        : this.triggerElement;
+      restoreComposedFocus(this, true, fallback);
+    }
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.syncExternalDescription();
@@ -749,7 +771,8 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
           waitForPosition: () => waitForDeferredPlacement(() => this.stopPlacement),
         });
       } else if (!this._isFirstUpdate) {
-        const shouldRestore = this.restoreFocusOnClose;
+        const shouldRestore =
+          this.restoreFocusOnClose && this.hasFocusInside() && !isLiveDisabled(this);
         this.restoreFocusOnClose = true;
         this.teardownPopup(shouldRestore);
         void this.popupController.settle('lr-after-hide', {
@@ -765,6 +788,11 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     }
   }
 
+  private hasFocusInside(): boolean {
+    const active = deepActiveElementIn(this.ownerDocument);
+    return active !== null && composedContains(this, active);
+  }
+
   private isInteractionBlocked(): boolean {
     return isLiveDisabled(this) || this._readonly;
   }
@@ -777,9 +805,10 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
   }
 
   private forceCloseOpenState(): void {
+    const shouldRestore = this.hasFocusInside() && !isLiveDisabled(this);
     this._popupHidden = true;
     this._popupPositioned = false;
-    this.teardownPopup(false);
+    this.teardownPopup(shouldRestore);
     this.popupController.cancel();
     if (!this._open) {
       if (this.hasAttribute('open')) this.removeAttribute('open');
@@ -836,13 +865,16 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
         strategy: 'fixed',
         sync: 'width',
         onPlaced: () => {
-          if (this._open && !this._popupPositioned) {
+          const firstPlace = this._open && !this._popupPositioned;
+          if (firstPlace) {
             this._popupPositioned = true;
+            if (this.searchable && !this.isInteractionBlocked()) {
+              this.searchInputElement?.focus();
+            }
           }
         },
       });
-    }
-    if (this.searchable) {
+    } else if (this.searchable) {
       this.focusFrame.schedule(() => {
         if (this._open && !this.isInteractionBlocked()) {
           this.searchInputElement?.focus();
@@ -859,9 +891,6 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     const handle = this.overlayHandle;
     this.overlayHandle = undefined;
     handle?.deactivate({ restoreFocus });
-    if (restoreFocus && !isLiveDisabled(this) && this.isConnected) {
-      this.triggerElement?.focus();
-    }
   }
 
   private syncExternalDescription(): void {
@@ -1026,7 +1055,10 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
         this.announcer.announcePolite(this.localize('loading'));
       },
       onSuccess: () => {
-        this._index = normalizeTreeSelectNodes(this._rawNodesInput, this.lazyLoader.loadedChildren);
+        this._index = normalizeTreeSelectNodes(
+          this._index.publicRoots,
+          this.lazyLoader.loadedChildren,
+        );
         const nextExpanded = new Set(this._expandedIds);
         nextExpanded.add(node.id);
         this._expandedIds = nextExpanded;
@@ -1052,15 +1084,24 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     }
   };
 
-  private handleTriggerFocus = (event: FocusEvent): void => {
-    if (isLiveDisabled(this)) {
+  private isRelatedInside(event: FocusEvent): boolean {
+    const related = event.relatedTarget;
+    return isElementNode(related) && composedContains(this, related);
+  }
+
+  private handleInternalFocus = (event: FocusEvent): void => {
+    if (isLiveDisabled(this) || this.isRelatedInside(event)) {
       event.stopPropagation();
       return;
     }
     relayNativeEvent(this, event);
   };
 
-  private handleTriggerBlur = (event: FocusEvent): void => {
+  private handleInternalBlur = (event: FocusEvent): void => {
+    if (this.isRelatedInside(event)) {
+      event.stopPropagation();
+      return;
+    }
     relayNativeEvent(this, event);
   };
 
@@ -1073,24 +1114,35 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     this.triggerElement?.focus();
   };
 
-  private handleRemoveTag = (value: string, event: Event): void => {
-    event.stopPropagation();
-    if (this.isInteractionBlocked()) return;
+  private removeSelectionValue(value: string): void {
     const matchedNode = this._index.primaryByValue.get(value);
     if (matchedNode && this._multiple && this._cascade !== 'none') {
-      const toggled = toggleTreeSelectNode(this._index, matchedNode.id, this._values, {
-        multiple: true,
-        cascade: this._cascade,
-        leafOnly: this.leafOnly,
-      });
-      if (toggled.changed) {
-        this.commitUserValues(toggled.values);
-        this.triggerElement?.focus();
-        return;
+      const checkState = computeTreeSelectCheckStates(
+        this._index,
+        this._values,
+        this._cascade,
+        true,
+      ).get(matchedNode.id);
+      if (checkState === 'true') {
+        const toggled = toggleTreeSelectNode(this._index, matchedNode.id, this._values, {
+          multiple: true,
+          cascade: this._cascade,
+          leafOnly: this.leafOnly,
+        });
+        if (toggled.changed) {
+          this.commitUserValues(toggled.values);
+          return;
+        }
       }
     }
     const next = this._values.filter((entry) => entry !== value);
     this.commitUserValues(next.length === 0 ? EMPTY_TREE_SELECT_VALUES : Object.freeze(next));
+  }
+
+  private handleRemoveTag = (value: string, event: Event): void => {
+    event.stopPropagation();
+    if (this.isInteractionBlocked()) return;
+    this.removeSelectionValue(value);
     this.triggerElement?.focus();
   };
 
@@ -1156,8 +1208,8 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
       collapseBranch: (node) => this.collapseBranch(node),
       activateNode: (row) => this.activateNode(row),
       removeLastSelection: () => {
-        const next = this._values.slice(0, -1);
-        this.commitUserValues(next.length === 0 ? EMPTY_TREE_SELECT_VALUES : Object.freeze(next));
+        const lastValue = this._values[this._values.length - 1];
+        if (lastValue !== undefined) this.removeSelectionValue(lastValue);
       },
     });
   }
@@ -1200,7 +1252,6 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     const hasLabel = labelText.length > 0 || this.slotPresence.has('label');
     const hasStart = this.slotPresence.has('start');
     const hasEnd = this.slotPresence.has('end');
-    const hasCustomErrorSlot = this.slotPresence.has('error-text') || this.slotPresence.has('error');
     const supporting = formControlSupportingState({
       presence: this.slotPresence,
       idPrefix: this.idPrefix,
@@ -1208,24 +1259,20 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
       errorText,
       helpTextSlot: false,
     });
-    const hasError = supporting.hasError || hasCustomErrorSlot;
-    const describedByParts = [
-      hasError ? supporting.errorId : '',
-      supporting.hasHint ? supporting.hintId : '',
-    ].filter(Boolean);
-    this.localDescriptionIds = describedByParts.join(' ');
-    const describedBy = this.localDescriptionIds || undefined;
+    this.localDescriptionIds = supporting.describedBy ?? '';
+    const describedBy = supporting.describedBy;
 
     const labelId = `${this.idPrefix}-label`;
-    const explicitAriaLabel = hostAriaLabel(this);
+    const explicitAriaLabel =
+      this.accessibleLabel === '' ? '' : normalizeLabel(this.accessibleLabel);
     const triggerAriaLabel =
-      explicitAriaLabel !== null
+      explicitAriaLabel !== undefined
         ? explicitAriaLabel
         : hasLabel
         ? undefined
         : placeholderText || this.localize('select');
     const triggerAriaLabelledBy =
-      explicitAriaLabel === null && hasLabel ? labelId : undefined;
+      explicitAriaLabel === undefined && hasLabel ? labelId : undefined;
     const treeAriaLabel =
       explicitAriaLabel || labelText || this.localize('treeSelectTreeLabel');
 
@@ -1246,7 +1293,9 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     const overflowCount = maxTags > 0 ? Math.max(0, entries.length - maxTags) : 0;
     const overflowText =
       overflowCount > 0
-        ? this.localize('selectSelectedOverflow', undefined, { n: overflowCount })
+        ? this.localize('selectSelectedOverflow', undefined, {
+            n: this.formatLocaleNumber(overflowCount),
+          })
         : '';
 
     const showClear =
@@ -1267,7 +1316,8 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     );
 
     const invalid =
-      !isBarredFromValidation(this, this.internals) && this.hasInteracted && !this.validity.valid;
+      supporting.hasError ||
+      (!isBarredFromValidation(this, this.internals) && this.hasInteracted && !this.validity.valid);
     const emptyText =
       this._searchQuery.trim().length > 0 ? this.localize('noMatches') : this.localize('noData');
 
@@ -1300,8 +1350,8 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
           joinedSelectedLabels,
           onClick: this.handleTriggerClick,
           onKeyDown: this.handleTriggerKeyDown,
-          onFocus: this.handleTriggerFocus,
-          onBlur: this.handleTriggerBlur,
+          onFocus: this.handleInternalFocus,
+          onBlur: this.handleInternalBlur,
         })}
         ${this._multiple && hasSelection
           ? renderTreeSelectTags({
@@ -1312,6 +1362,8 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
               removeLabel: (label) =>
                 this.localize('removeWithContext', undefined, { label }),
               onRemove: this.handleRemoveTag,
+              onFocus: this.handleInternalFocus,
+              onBlur: this.handleInternalBlur,
             })
           : nothing}
         ${showClear
@@ -1319,6 +1371,8 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
               this.localize('clear'),
               this.effectiveDisabled,
               this.handleClearClick,
+              this.handleInternalFocus,
+              this.handleInternalBlur,
             )
           : nothing}
       </div>
@@ -1326,6 +1380,8 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
         popupId: this.popupId,
         treeId: this.treeId,
         rowIdPrefix: this.rowIdPrefix,
+        open: this._open,
+        activeRowId,
         hidden: this._popupHidden,
         positioned: this._popupPositioned,
         searchable: this.searchable,
@@ -1350,11 +1406,17 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
         onRowClick: this.handleRowClick,
         onToggleClick: this.handleToggleClick,
         onRetryLoad: this.handleRetryLoad,
+        onFocus: this.handleInternalFocus,
+        onBlur: this.handleInternalBlur,
       })}
-      <div id=${supporting.errorId} part="error" ?hidden=${!hasError}
-        >${this.errorText}<slot name="error-text"></slot><slot name="error"></slot></div
-      ><div id=${supporting.hintId} part="hint" ?hidden=${!supporting.hasHint}
-        >${this.hint}<slot name="hint"></slot></div>
+      ${renderFormControlHintError({
+        idPrefix: this.idPrefix,
+        hint: hintText,
+        errorText,
+        hasHint: supporting.hasHint,
+        hasError: supporting.hasError,
+        helpTextSlot: false,
+      })}
     </div>`;
   }
 }

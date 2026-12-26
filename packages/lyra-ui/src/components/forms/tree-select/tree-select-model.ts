@@ -455,6 +455,52 @@ export function projectVisibleRows(
   return { rows, autoExpandedIds };
 }
 
+function evaluateNodeCheckState(
+  node: NormalizedTreeSelectNode,
+  selectedSet: ReadonlySet<string>,
+  states: Map<string, TreeSelectCheckState>,
+): TreeSelectCheckState {
+  const cached = states.get(node.id);
+  if (cached !== undefined) return cached;
+
+  if (node.children.length === 0) {
+    const state: TreeSelectCheckState = selectedSet.has(node.value) ? 'true' : 'false';
+    states.set(node.id, state);
+    return state;
+  }
+
+  let enabledChildCount = 0;
+  let trueCount = 0;
+  let mixedCount = 0;
+  let anyChildTrueOrMixed = false;
+
+  for (const child of node.children) {
+    const childState = evaluateNodeCheckState(child, selectedSet, states);
+    if (childState === 'true' || childState === 'mixed') anyChildTrueOrMixed = true;
+    if (!child.disabled) {
+      enabledChildCount += 1;
+      if (childState === 'true') trueCount += 1;
+      else if (childState === 'mixed') mixedCount += 1;
+    }
+  }
+
+  let state: TreeSelectCheckState;
+  if (enabledChildCount > 0) {
+    if (trueCount === enabledChildCount) {
+      state = 'true';
+    } else if (trueCount > 0 || mixedCount > 0 || anyChildTrueOrMixed) {
+      state = 'mixed';
+    } else {
+      state = selectedSet.has(node.value) ? 'true' : 'false';
+    }
+  } else {
+    state = selectedSet.has(node.value) ? 'true' : anyChildTrueOrMixed ? 'mixed' : 'false';
+  }
+
+  states.set(node.id, state);
+  return state;
+}
+
 /**
  * Computes the check state (`'true' | 'false' | 'mixed'`) of every node in `index`.
  * In `multiple` mode with `cascade === 'both'`, ancestor nodes compute tri-state status from
@@ -476,47 +522,8 @@ export function computeTreeSelectCheckStates(
     return states;
   }
 
-  const evaluate = (node: NormalizedTreeSelectNode): TreeSelectCheckState => {
-    if (node.children.length === 0) {
-      const state: TreeSelectCheckState = selectedSet.has(node.value) ? 'true' : 'false';
-      states.set(node.id, state);
-      return state;
-    }
-
-    let enabledChildCount = 0;
-    let trueCount = 0;
-    let mixedCount = 0;
-    let anyChildTrueOrMixed = false;
-
-    for (const child of node.children) {
-      const childState = evaluate(child);
-      if (childState === 'true' || childState === 'mixed') anyChildTrueOrMixed = true;
-      if (!child.disabled) {
-        enabledChildCount += 1;
-        if (childState === 'true') trueCount += 1;
-        else if (childState === 'mixed') mixedCount += 1;
-      }
-    }
-
-    let state: TreeSelectCheckState;
-    if (enabledChildCount > 0) {
-      if (trueCount === enabledChildCount) {
-        state = 'true';
-      } else if (trueCount > 0 || mixedCount > 0 || anyChildTrueOrMixed) {
-        state = 'mixed';
-      } else {
-        state = selectedSet.has(node.value) ? 'true' : 'false';
-      }
-    } else {
-      state = selectedSet.has(node.value) ? 'true' : anyChildTrueOrMixed ? 'mixed' : 'false';
-    }
-
-    states.set(node.id, state);
-    return state;
-  };
-
   for (const root of index.roots) {
-    evaluate(root);
+    evaluateNodeCheckState(root, selectedSet, states);
   }
 
   return states;
@@ -564,8 +571,10 @@ export function toggleTreeSelectNode(
   }
 
   const nextSet = new Set(currentValues);
-  const checkStates = computeTreeSelectCheckStates(index, currentValues, options.cascade, true);
-  const currentlyChecked = checkStates.get(node.id) === 'true';
+  const currentlyChecked =
+    options.cascade === 'both'
+      ? evaluateNodeCheckState(node, nextSet, new Map()) === 'true'
+      : nextSet.has(node.value);
 
   if (options.cascade === 'none') {
     if (currentlyChecked) nextSet.delete(node.value);
@@ -580,19 +589,51 @@ export function toggleTreeSelectNode(
     }
 
     if (options.cascade === 'both') {
-      // Walk up ancestors: select ancestor when every enabled child is fully checked, otherwise deselect.
+      // Bottom-up memoized evaluation: each ancestor checks only its direct children, and
+      // any sibling subtree is evaluated at most once across the entire walk (never O(depth*N)).
+      const stateCache = new Map<string, TreeSelectCheckState>();
+      evaluateNodeCheckState(node, nextSet, stateCache);
       for (let i = node.ancestorIds.length - 1; i >= 0; i -= 1) {
         const ancestor = index.byId.get(node.ancestorIds[i]!);
         if (!ancestor || ancestor.disabled) continue;
-        const recomputed = computeTreeSelectCheckStates(index, [...nextSet], 'both', true);
-        const enabledChildren = ancestor.children.filter((child) => !child.disabled);
-        const allChecked =
-          enabledChildren.length > 0 &&
-          enabledChildren.every((child) => recomputed.get(child.id) === 'true');
+
+        let enabledChildCount = 0;
+        let trueCount = 0;
+        let anyChildTrueOrMixed = false;
+        for (const child of ancestor.children) {
+          const childState = evaluateNodeCheckState(child, nextSet, stateCache);
+          if (childState === 'true' || childState === 'mixed') anyChildTrueOrMixed = true;
+          if (!child.disabled) {
+            enabledChildCount += 1;
+            if (childState === 'true') trueCount += 1;
+          }
+        }
+
+        const allChecked = enabledChildCount > 0 && trueCount === enabledChildCount;
+        const hadValue = nextSet.has(ancestor.value);
         if (allChecked && isNodeSelectable(ancestor, options.leafOnly)) {
           nextSet.add(ancestor.value);
         } else {
           nextSet.delete(ancestor.value);
+        }
+        const ancestorState: TreeSelectCheckState = allChecked
+          ? 'true'
+          : anyChildTrueOrMixed
+            ? 'mixed'
+            : nextSet.has(ancestor.value)
+              ? 'true'
+              : 'false';
+        stateCache.set(ancestor.id, ancestorState);
+
+        if (hadValue !== nextSet.has(ancestor.value)) {
+          const sharedPeers = index.byValue.get(ancestor.value);
+          if (sharedPeers && sharedPeers.length > 1) {
+            for (const peer of sharedPeers) {
+              if (peer.id === ancestor.id) continue;
+              stateCache.delete(peer.id);
+              for (const peerAncestorId of peer.ancestorIds) stateCache.delete(peerAncestorId);
+            }
+          }
         }
       }
     }

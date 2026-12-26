@@ -133,6 +133,22 @@ describe('text entered before hydration', () => {
     const text = '\n<b>one</b>\ntwo';
     const served = await ssrStaticDocument(html`<lr-textarea value=${text}></lr-textarea>`);
     expect(native(served, 'lr-textarea').value).to.equal(text);
+    const servedEditable = await ssrStaticDocument(
+      html`<lr-editable editing multiline value=${text}></lr-editable>`,
+    );
+    expect(native(servedEditable, 'lr-editable', 'textarea').value).to.equal(text);
+  });
+
+  it('preserves pre-hydration clear edits on multiline lr-editable', async () => {
+    const form = await upgradeServed(
+      html`<form><lr-editable name="f" editing multiline value="server"></lr-editable></form>`,
+      (page) => {
+        native(page, 'lr-editable', 'textarea').value = '';
+      },
+    );
+    const host = form.querySelector<Host>('lr-editable')!;
+    expect(host.value).to.equal('');
+    expect(new FormData(form).get('f')).to.equal('');
   });
 
   it('counts text typed and then erased', async () => {

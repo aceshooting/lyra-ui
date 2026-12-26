@@ -17,11 +17,17 @@ import {
   captureComposedFocusRepair,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
+import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import {
   FormAssociated,
   isBarredFromValidation,
   isLiveDisabled,
 } from '../../../internal/form-associated.js';
+import {
+  describesUnexposedRequired,
+  formControlSupportingState,
+  renderFormControlHintError,
+} from '../../../internal/form-control-template.js';
 import { chevronIcon, closeIcon, eyeIcon, eyeOffIcon, plusIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import {
@@ -141,7 +147,6 @@ class LyraKeyValueInputBase extends LyraElement<LyraKeyValueInputEventMap> {}
  * @slot label - Custom label content.
  * @slot hint - Supporting hint text.
  * @slot error - Validation error content.
- * @slot error-text - Alias for the `error` slot.
  * @event lr-input - Emitted after user edits, toggles, additions, removals, reorders, or bulk pastes.
  *   Frozen detail: `{ entries, value }`.
  * @event lr-change - Emitted when an edit commits or a row action mutates the list.
@@ -303,6 +308,8 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
   private syncingValueFromRows = false;
   private rowCounter = 0;
   private pendingFocus?: PendingFocusRepair;
+  private hadFocusBeforeUpdate = false;
+  private focusedRowIndexBeforeUpdate = -1;
 
   @state() private revealedIds: ReadonlySet<string> = new Set();
 
@@ -365,7 +372,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
     this.pruneRevealedIds(parsed);
     const canonical = serializeKeyValueEntries(parsed, this._valueFormat);
     super.value = canonical;
-    if (captureRepair && parsed.length < captureRepair.previousCount) {
+    if (captureRepair && !parsed.some((row) => row.id === captureRepair.rowId)) {
       this.pendingFocus = {
         kind: 'delete',
         repair: captureRepair.snapshot,
@@ -619,6 +626,15 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
     }
   }
 
+  protected override update(changed: PropertyValues): void {
+    const activeBefore = shadowFocusTarget(this);
+    this.hadFocusBeforeUpdate = activeBefore !== null && composedContains(this, activeBefore);
+    this.focusedRowIndexBeforeUpdate = this.hadFocusBeforeUpdate
+      ? (this.focusedRowPosition()?.index ?? -1)
+      : -1;
+    super.update(changed);
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (
@@ -631,6 +647,19 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
     }
     this.syncInvalidPresentation();
     this.applyPendingFocusRepair();
+    const hadFocus = this.hadFocusBeforeUpdate;
+    const focusedIndex = this.focusedRowIndexBeforeUpdate;
+    this.hadFocusBeforeUpdate = false;
+    this.focusedRowIndexBeforeUpdate = -1;
+    if (hadFocus && !isLiveDisabled(this)) {
+      const clampedIndex = this._rows.length > 0 && focusedIndex >= 0
+        ? Math.min(focusedIndex, this._rows.length - 1)
+        : -1;
+      const fallback = clampedIndex >= 0
+        ? this.rowControlFor(clampedIndex, 'key') ?? this.firstFocusableControl()
+        : this.firstFocusableControl();
+      restoreComposedFocus(this, true, fallback);
+    }
   }
 
   private currentValidation(): KeyValueValidation {
@@ -674,15 +703,17 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
 
   private captureRowDisappearanceRepair(): {
     readonly index: number;
+    readonly rowId: string;
     readonly surface: FocusSurface;
     readonly previousCount: number;
     readonly snapshot: ComposedFocusRepairSnapshot;
   } | null {
     const focused = this.focusedRowPosition();
     if (!focused) return null;
+    const rowId = this._rows[focused.index]?.id ?? '';
     const snapshot = captureComposedFocusRepair(this, () => this.addButtonEl ?? this.firstFocusableControl());
     if (!snapshot) return null;
-    return { ...focused, previousCount: this._rows.length, snapshot };
+    return { ...focused, rowId, previousCount: this._rows.length, snapshot };
   }
 
   private applyPendingFocusRepair(): void {
@@ -767,7 +798,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
     this._publicEntries = toPublicEntries(rows);
     this.pruneRevealedIds(rows);
     this.syncValueFromCurrentRows(options.markDirty);
-    if (options.captureRepair && rows.length < options.captureRepair.previousCount) {
+    if (options.captureRepair && !rows.some((row) => row.id === options.captureRepair!.rowId)) {
       this.pendingFocus = {
         kind: 'delete',
         repair: options.captureRepair.snapshot,
@@ -897,7 +928,9 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
     if (pairs.length === 0) return;
 
     event.preventDefault();
-    const inserted = pairs.map((pair) => createKeyValueRow(this.allocateRowId(), pair));
+    const inserted = pairs.map((pair, offset) =>
+      createKeyValueRow(replaceCurrent && offset === 0 ? row.id : this.allocateRowId(), pair),
+    );
     const nextRows = [...this._rows];
     const insertStart = replaceCurrent ? index : index + 1;
     nextRows.splice(insertStart, replaceCurrent ? 1 : 0, ...inserted);
@@ -1091,7 +1124,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
       >
         ${this.allowDisable
           ? html`
-              <span class="enable-cell">
+              <label class="enable-cell" ?data-disabled=${disabled || rowReadonly}>
                 <input
                   part="enable-checkbox"
                   type="checkbox"
@@ -1104,7 +1137,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
                   @focus=${this.onControlFocus}
                   @blur=${this.onControlBlur}
                 />
-              </span>
+              </label>
             `
           : nothing}
         <input
@@ -1219,15 +1252,20 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
 
     const hasNamedLabel = this.slotPresence.has('label') || Boolean(normalizeLabel(labelText));
     const hasLabel = hasNamedLabel || this.withLabel;
-    const hasHint = this.slotPresence.has('hint') || hintText.length > 0 || this.withHint;
-    const hasError =
-      this.slotPresence.has('error') ||
-      this.slotPresence.has('error-text') ||
-      errorText.length > 0;
-
-    const hintId = `${this.supportingId}-hint`;
-    const errorId = `${this.supportingId}-error`;
-    const describedBy = [hasError ? errorId : '', hasHint ? hintId : ''].filter(Boolean).join(' ') || undefined;
+    const requiredCue = this.required ? this.localize('fieldRequired') : false;
+    const requiredTextId = describesUnexposedRequired(requiredCue, errorText)
+      ? `${this.supportingId}-required`
+      : '';
+    const supporting = formControlSupportingState({
+      presence: this.slotPresence,
+      idPrefix: this.supportingId,
+      hint: hintText,
+      errorText,
+      withHint: this.withHint,
+      helpTextSlot: false,
+      extraDescribedBy: [requiredTextId],
+    });
+    const describedBy = supporting.describedBy;
 
     const hostLabel = hostAriaLabel(this);
     const explicitAriaLabel = hostLabel === '' ? '' : normalizeLabel(hostLabel);
@@ -1284,9 +1322,17 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
               : nothing}
           </div>
         </div>
-        <div id=${errorId} part="error" ?hidden=${!hasError}
-          >${errorText}<slot name="error"></slot><slot name="error-text"></slot></div
-        ><div id=${hintId} part="hint" ?hidden=${!hasHint}>${hintText}<slot name="hint"></slot></div>
+        ${renderFormControlHintError({
+          idPrefix: this.supportingId,
+          hint: hintText,
+          errorText,
+          hasHint: supporting.hasHint,
+          hasError: supporting.hasError,
+          helpTextSlot: false,
+        })}
+        ${requiredTextId
+          ? html`<span id=${requiredTextId} hidden>${requiredCue}</span>`
+          : nothing}
       </div>
     `;
   }

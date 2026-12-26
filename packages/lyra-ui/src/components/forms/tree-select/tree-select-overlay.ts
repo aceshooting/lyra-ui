@@ -3,6 +3,7 @@ import {
   readStringArrayFormDataState,
   type FormSubmissionValue,
 } from '../../../internal/form-associated.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { layoutAxisExtent } from '../../../internal/layout-scale.js';
 import { revealRow } from '../../../internal/reveal-row.js';
 import {
@@ -169,7 +170,7 @@ export function handleTreeSelectKeyDown(
   event: KeyboardEvent,
   ctx: TreeSelectKeyDownContext,
 ): void {
-  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (shouldIgnoreNavigationKey(event)) return;
 
   const expandKey = ctx.isRtl ? 'ArrowLeft' : 'ArrowRight';
   const collapseKey = ctx.isRtl ? 'ArrowRight' : 'ArrowLeft';

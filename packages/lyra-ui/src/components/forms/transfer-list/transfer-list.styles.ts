@@ -204,7 +204,7 @@ export const styles = css`
   [part='search-input'] {
     flex: 1 1 auto;
     min-inline-size: 0;
-    min-block-size: var(--lr-size-2rem);
+    min-block-size: var(--lr-form-control-height, var(--lr-size-2-5rem));
     border: none;
     background: transparent;
     color: inherit;
@@ -313,8 +313,8 @@ export const styles = css`
     ${interactiveTransition}
   }
   [part='item'][data-virtualized] {
-    block-size: var(--lr-size-2-5rem);
-    min-block-size: var(--lr-size-2-5rem);
+    block-size: var(--_lr-transfer-list-virtual-row-height, var(--lr-size-2-5rem));
+    min-block-size: var(--_lr-transfer-list-virtual-row-height, var(--lr-size-2-5rem));
   }
   [part='item'][aria-selected='true'] {
     background: var(--lr-transfer-list-item-selected-bg, var(--lr-color-brand-quiet));
@@ -512,6 +512,21 @@ export const styles = css`
   ${formControlInvalidBorder(css`[part~='pane']`)}
   ${formControlTouchFontFloor(css`[part='search-input']`, css`var(--lr-font-size-sm)`)}
 
+  @media (hover: none), (pointer: coarse) {
+    [part='search-input'] {
+      min-block-size: max(
+        var(--lr-form-control-height, var(--lr-size-2-5rem)),
+        var(--_lr-touch-target-min)
+      );
+    }
+    [part='item'][data-virtualized] {
+      --_lr-transfer-list-virtual-row-height: max(
+        var(--lr-size-2-5rem),
+        var(--_lr-touch-target-min)
+      );
+    }
+  }
+
   ${forcedColorsPart(
     "[part='item']:is([aria-selected='true'], [data-active]), [part='item']:where(:not([aria-disabled='true'])):is(:hover, :active)",
   )}
@@ -532,7 +547,21 @@ export const styles = css`
     [part='item']:where(:not([aria-disabled='true'])):is(:hover, :active) [part='item-group'] {
       color: HighlightText;
     }
-    [part~='item-checkbox--checked'] {
+    [part~='item-checkbox'] {
+      background-color: Canvas;
+      border-color: CanvasText;
+      color: CanvasText;
+    }
+    [part='item']:is([aria-selected='true'], [data-active]) [part~='item-checkbox'],
+    [part='item']:where(:not([aria-disabled='true'])):is(:hover, :active) [part~='item-checkbox'] {
+      background-color: Canvas;
+      border-color: HighlightText;
+      color: CanvasText;
+    }
+    [part~='item-checkbox--checked'],
+    [part='item']:is([aria-selected='true'], [data-active]) [part~='item-checkbox--checked'],
+    [part='item']:where(:not([aria-disabled='true'])):is(:hover, :active)
+      [part~='item-checkbox--checked'] {
       forced-color-adjust: none;
       background-color: Highlight;
       border-color: HighlightText;

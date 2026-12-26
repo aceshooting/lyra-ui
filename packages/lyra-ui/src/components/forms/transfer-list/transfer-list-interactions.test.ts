@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { enterForcedColors, setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import {
@@ -597,4 +598,65 @@ it('ranges, jumps and reveals rows by keyboard in the selected pane, even while 
   await el.updateComplete;
   const positions = [...list.querySelectorAll('[part="item"]')].map(row => Number(row.getAttribute('aria-posinset')));
   expect(positions.includes(300)).to.equal(true);
+});
+
+it('repairs focus on shuttle transfers, reorder bounds, and emptying a pane, and formats localized reorder indices', async () => {
+  const el = await fixture<LyraTransferList>(html`
+    <lr-transfer-list
+      label="Roles"
+      allow-reorder
+      .items=${[
+        { value: 'a', label: 'Alpha' },
+        { value: 'b', label: 'Beta' },
+      ]}
+    ></lr-transfer-list>
+  `);
+  await el.updateComplete;
+
+  // 1. Shuttle transfer disables move-selected-right -> focus stays inside host (never document.body).
+  el.shadowRoot!.querySelector<HTMLElement>('[part~="available-list"] [part="item"]')!.click();
+  await el.updateComplete;
+  const moveSelRight = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="move-selected-right"]')!;
+  moveSelRight.focus();
+  moveSelRight.click();
+  await el.updateComplete;
+  expect(moveSelRight.disabled).to.equal(true);
+  expect(document.activeElement === el).to.equal(true);
+  expect(el.shadowRoot!.activeElement !== null).to.equal(true);
+
+  // 2. Pressing Enter on the last visible item in available-list empties Available -> focus repairs to selected-list.
+  const availList = el.shadowRoot!.querySelector<HTMLElement>('[part~="available-list"]')!;
+  availList.focus();
+  availList.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector<HTMLElement>('[part~="available-pane"] [part="list-viewport"]')?.hidden).to.equal(true);
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.include('selected-list');
+
+  // 3. Reordering via move-up to index 0 disables move-up -> focus repairs to move-down, with locale-formatted announcement.
+  el.locale = 'en-u-nu-arab';
+  await el.updateComplete;
+  const selRows = el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="selected-list"] [part="item"]');
+  selRows[1]!.click();
+  await el.updateComplete;
+  const moveUp = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="move-up"]')!;
+  moveUp.focus();
+  moveUp.click();
+  await el.updateComplete;
+  expect(moveUp.disabled).to.equal(true);
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.include('move-down');
+  const polite = sinkTexts('polite').join(' ');
+  const arabFormat = getNumberFormat('en-u-nu-arab');
+  expect(polite).to.include(arabFormat.format(1));
+  expect(polite).to.include(arabFormat.format(2));
+
+  // Forced colors keeps unchecked item-checkbox distinct from raw surface tokens on active rows.
+  if (await enterForcedColors()) {
+    try {
+      const selItem = el.shadowRoot!.querySelector<HTMLElement>('[part~="selected-list"] [part="item"][data-active]')!;
+      const cb = selItem.querySelector<HTMLElement>('[part~="item-checkbox"]')!;
+      expect(getComputedStyle(cb).borderTopColor).to.not.equal('');
+    } finally {
+      await setForcedColors('none');
+    }
+  }
 });

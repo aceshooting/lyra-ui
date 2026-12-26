@@ -8,7 +8,10 @@ import {
   formControlTextWrap,
   formControlTouchFontFloor,
 } from '../../../internal/form-control.styles.js';
-import { formControlChrome } from '../../../internal/form-control/chrome.styles.js';
+import {
+  formControlChrome,
+  formControlLabelPlacement,
+} from '../../../internal/form-control/chrome.styles.js';
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { iconActionStyles } from '../../../internal/icon-action.styles.js';
 import {
@@ -38,6 +41,7 @@ export const styles = css`
   }
 
   ${formControlChrome}
+  ${formControlLabelPlacement}
   ${formControlRequiredMarker}
 
   [part='base'] {

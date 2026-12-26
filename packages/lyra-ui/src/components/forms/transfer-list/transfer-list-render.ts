@@ -48,6 +48,8 @@ export interface TransferPaneRenderProps {
   readonly selectAll: SelectAllState;
   readonly disabled: boolean;
   readonly readonly: boolean;
+  readonly required: boolean;
+  readonly invalid: boolean;
   readonly items: readonly NormalizedTransferItem[];
   readonly checkedValues: ReadonlySet<string>;
   readonly activeIndex: number;
@@ -272,6 +274,8 @@ export function renderTransferPane(props: TransferPaneRenderProps): TemplateResu
         aria-labelledby=${props.headingId}
         aria-describedby=${ifDefined(props.describedBy)}
         aria-activedescendant=${ifDefined(activeRowId)}
+        aria-required=${props.required ? 'true' : 'false'}
+        aria-invalid=${props.invalid ? 'true' : 'false'}
         aria-disabled=${props.disabled ? 'true' : nothing}
         aria-readonly=${props.readonly ? 'true' : nothing}
         tabindex=${props.disabled ? '-1' : '0'}

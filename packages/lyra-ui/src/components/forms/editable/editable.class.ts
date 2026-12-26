@@ -2,6 +2,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { composedContains } from '../../../internal/composed-tree.js';
@@ -13,12 +14,15 @@ import {
   trueDefaultBooleanConverter,
 } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
+import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
+import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import {
   FormAssociated,
   isBarredFromValidation,
   isLiveDisabled,
 } from '../../../internal/form-associated.js';
 import {
+  describesUnexposedRequired,
   formControlSupportingState,
   renderFormControlHintError,
 } from '../../../internal/form-control-template.js';
@@ -35,8 +39,15 @@ import {
   nativeAutocorrectAttribute,
 } from '../../../internal/native-text-control.js';
 import { finiteInteger } from '../../../internal/numbers.js';
+import { SERVER_TEXTAREA_TEXT } from '../../../internal/server-textarea.js';
 import type { LyraTextWrap } from '../../../internal/shared-unions.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
+import {
+  labelDisplayConverter,
+  labelPlacementConverter,
+  type LyraLabelDisplay,
+  type LyraLabelPlacement,
+} from '../../../internal/variants.js';
 import {
   currentValidityValidator,
   type LyraFormValidator,
@@ -170,6 +181,9 @@ class LyraEditableBase extends LyraElement<LyraEditableEventMap> {}
  * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
  * @cssprop [--lr-form-control-label-text-align=inherit] - Text alignment of the field label.
  * @cssprop [--lr-form-control-label-text-transform=inherit] - Text transform of the field label.
+ * @cssprop [--lr-form-control-label-inline-size=30%] - Label column width under `label-placement="start"`.
+ * @cssprop [--lr-form-control-label-collapse-inline-size=var(--lr-size-20rem)] - Width below which `label-placement="start"` stacks above the field.
+ * @cssprop [--lr-form-control-height=var(--lr-size-2-5rem)] - Reference row height used to align start-placed labels.
  * @cssprop [--lr-form-control-required-content=' *'] - Required-field marker rendered after the label.
  * @cssprop [--lr-form-control-required-color=var(--lr-color-danger)] - Color of the required-field marker.
  * @cssprop [--lr-form-control-required-offset=0] - Inline space between label text and the required-field marker.
@@ -283,8 +297,40 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
   /** Prevents entering edit mode and suspends constraint validation while keeping the preview focusable and form-submittable. */
   @property({ type: Boolean, reflect: true }) readonly = false;
 
-  /** Visible label text rendered above the control. Hidden when unset and no `label` slot is provided. */
+  /** Visible label text rendered above or beside the control. Hidden when unset and no `label` slot is provided. */
   @property() label = '';
+
+  private _labelDisplay: LyraLabelDisplay = 'visible';
+  /** Controls whether the label renders visibly (`'visible'`) or stays screen-reader-only (`'hidden'`).
+   *  @attr label-display
+   *  @default 'visible' */
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  get labelDisplay(): LyraLabelDisplay {
+    return this._labelDisplay;
+  }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const previous = this._labelDisplay;
+    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
+    if (previous === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', previous);
+  }
+
+  private _labelPlacement: LyraLabelPlacement = 'top';
+  /** Positions the label above (`'top'`) or inline-start beside (`'start'`) the control.
+   *  @attr label-placement
+   *  @default 'top' */
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
+  get labelPlacement(): LyraLabelPlacement {
+    return this._labelPlacement;
+  }
+  set labelPlacement(next: LyraLabelPlacement) {
+    const previous = this._labelPlacement;
+    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
+    if (previous === normalized) return;
+    this._labelPlacement = normalized;
+    this.requestUpdate('labelPlacement', previous);
+  }
 
   /** Supporting hint text rendered below the control. */
   @property() hint = '';
@@ -452,24 +498,24 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
   }
 
   protected override update(changed: PropertyValues): void {
-    const hadEditorFocus =
-      this.editing &&
-      this.editorEl !== undefined &&
-      this.shadowRoot?.activeElement === this.editorEl;
+    const activeBefore = shadowFocusTarget(this);
+    const hadFocus = activeBefore !== null && composedContains(this, activeBefore);
     this.inTemplateUpdate = true;
     try {
       super.update(changed);
     } finally {
       this.inTemplateUpdate = false;
     }
-    if (
-      hadEditorFocus &&
-      this.editing &&
-      this.editorEl &&
-      this.shadowRoot?.activeElement !== this.editorEl &&
-      !isLiveDisabled(this)
-    ) {
-      this.editorEl.focus();
+    if (hadFocus && !isLiveDisabled(this)) {
+      const activeAfter = shadowFocusTarget(this);
+      if (!activeAfter || !isComposedFocusAvailable(activeAfter)) {
+        this.suppressFocusActivation = !this.editing;
+        try {
+          restoreComposedFocus(this, true, this.activeControlEl);
+        } finally {
+          this.suppressFocusActivation = false;
+        }
+      }
     }
   }
 
@@ -734,6 +780,11 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
     this.cancelEdit(true);
   };
 
+  /** @internal */
+  [SERVER_TEXTAREA_TEXT](): string {
+    return this.editing && this.multiline ? safeString(this.value) : '';
+  }
+
   override render(): TemplateResult {
     const valueText = safeString(this.value);
     const placeholderText = safeString(this.placeholder);
@@ -742,12 +793,18 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
     const errorText = safeString(this.errorText);
     const autocapitalizeText = safeString(this.autocapitalize);
 
+    const requiredCue =
+      this.required && !this.editing && !this.readonly ? this.localize('fieldRequired') : false;
+    const requiredTextId = describesUnexposedRequired(requiredCue, errorText)
+      ? 'editable-required'
+      : '';
     const supporting = {
       presence: this.slotPresence,
       idPrefix: 'editable',
       hint: hintText,
       errorText,
       helpTextSlot: false,
+      extraDescribedBy: [requiredTextId],
     };
     const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
     this.renderedSupportingError = hasError;
@@ -872,6 +929,7 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
               role="textbox"
               aria-readonly="true"
               aria-multiline=${this.multiline ? 'true' : 'false'}
+              aria-required=${this.required ? 'true' : 'false'}
               aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
               aria-invalid=${ariaInvalid}
               aria-label=${readonlyAriaLabel}
@@ -932,6 +990,9 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
         errorText,
         helpTextSlot: false,
       })}
+      ${requiredTextId
+        ? html`<span id=${requiredTextId} hidden>${requiredCue}</span>`
+        : nothing}
     </div>`;
   }
 }

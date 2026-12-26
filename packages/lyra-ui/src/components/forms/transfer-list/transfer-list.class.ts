@@ -1,24 +1,33 @@
-import { html, type PropertyValues, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
-import { hostAriaLabel } from '../../../internal/a11y.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { composedContains } from '../../../internal/composed-tree.js';
-import { trueDefaultBooleanConverter } from '../../../internal/converters.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
+import {
+  reflectTrueDefaultBoolean,
+  trueDefaultBooleanConverter,
+} from '../../../internal/converters.js';
 import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { setCustomState } from '../../../internal/custom-states.js';
+import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import {
   FormAssociated,
   createStringArrayFormDataState,
+  isBarredFromValidation,
   isLiveDisabled,
   readStringArrayFormDataState,
   type FormValueAdapter,
 } from '../../../internal/form-associated.js';
-import { formControlSupportingState } from '../../../internal/form-control-template.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import {
+  describesUnexposedRequired,
+  formControlSupportingState,
+  renderFormControlHintError,
+} from '../../../internal/form-control-template.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import {
   acquireNativeControlDescription,
@@ -38,6 +47,7 @@ import {
   type LyraLabelDisplay,
   type LyraLabelPlacement,
 } from '../../../internal/variants.js';
+import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import {
   DEFAULT_VIEWPORT_HEIGHT,
   EMPTY_TRANSFER_CATALOG,
@@ -123,8 +133,7 @@ class LyraTransferListBase extends LyraElement<LyraTransferListEventMap> {}
  * @attr value - Comma-separated reset default values.
  * @slot label - Custom label content.
  * @slot hint - Supporting hint text.
- * @slot error-text - Custom validation error content.
- * @slot error - Alias for `error-text`.
+ * @slot error - Custom validation error content.
  * @event lr-input - Fired on user selection or reorder changes with `{ value }`.
  * @event lr-change - Fired after `lr-input` on user selection or reorder changes with `{ value }`.
  * @event lr-transfer - Fired when items move between panes with `{ direction, moved, value }`.
@@ -264,12 +273,19 @@ export class LyraTransferList extends FormAssociated(
     'lr-transfer',
   ]);
 
+  /** Intrinsic validator catalog for `<lr-form>` integration. */
+  static get validators(): LyraFormValidator<LyraTransferList>[] {
+    return [currentValidityValidator('required', 'disabled', 'readonly', 'value')];
+  }
+
   static override styles = [LyraElement.styles, styles];
 
   private _catalog: TransferCatalog = EMPTY_TRANSFER_CATALOG;
   private _readonly = false;
   private _labelDisplay: LyraLabelDisplay = 'visible';
   private _labelPlacement: LyraLabelPlacement = 'top';
+  private showCountsWritten = false;
+  private _virtualRowHeight = VIRTUAL_ROW_HEIGHT;
 
   @state() private _availableQuery = '';
   @state() private _selectedQuery = '';
@@ -293,8 +309,16 @@ export class LyraTransferList extends FormAssociated(
   private readonly slotPresence = new SlotPresenceController(this);
   private readonly announcer = new AnnouncementSinkController(this);
   private readonly scrollRevealFrame = new OwnedFrame(this);
+  private readonly rowMeasureFrame = new OwnedFrame(this);
   private localDescriptionIds = '';
-  private externalDescriptionLease?: NativeControlDescriptionLease;
+  private baseDescriptionLease?: NativeControlDescriptionLease;
+  private availableListDescriptionLease?: NativeControlDescriptionLease;
+  private selectedListDescriptionLease?: NativeControlDescriptionLease;
+
+  constructor() {
+    super();
+    repairControlFocusOnUpdate(this, (control) => this.buttonFocusFallbacks(control));
+  }
 
   /** Full catalog of assignable items. Detached and frozen on write. */
   @property({ attribute: false })
@@ -351,13 +375,12 @@ export class LyraTransferList extends FormAssociated(
   /** Hides the item/checked counts inside each pane header. */
   @property({ type: Boolean, attribute: 'without-counts', reflect: true }) withoutCounts = false;
 
-  /** Displays item/checked counts inside each pane header.
+  /** Displays item/checked counts inside each pane header. A written value is reflected.
    * @default true
    * @deprecated Use `withoutCounts` (`without-counts`), which has the opposite meaning. */
   @property({
     type: Boolean,
     attribute: 'show-counts',
-    reflect: true,
     converter: trueDefaultBooleanConverter,
     noAccessor: true,
   })
@@ -366,6 +389,7 @@ export class LyraTransferList extends FormAssociated(
   }
   set showCounts(value: boolean) {
     warnDeprecatedUsage(this, 'property', 'showCounts', 'without-counts');
+    this.showCountsWritten = true;
     const old = this.showCounts;
     this.withoutCounts = !value;
     this.requestUpdate('showCounts', old);
@@ -392,6 +416,9 @@ export class LyraTransferList extends FormAssociated(
 
   /** Author-supplied error text rendered below the control. */
   @property({ attribute: 'error-text' }) errorText = '';
+
+  /** Explicit accessible name forwarded from host `aria-label`. */
+  @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
   /** Controls whether the label renders visibly or as screen-reader-only text. */
   @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
@@ -450,6 +477,7 @@ export class LyraTransferList extends FormAssociated(
 
   override disconnectedCallback(): void {
     this.scrollRevealFrame.cancel();
+    this.rowMeasureFrame.cancel();
     this.releaseExternalDescription();
     super.disconnectedCallback();
   }
@@ -457,6 +485,7 @@ export class LyraTransferList extends FormAssociated(
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.scrollRevealFrame.cancel();
+    this.rowMeasureFrame.cancel();
     this.releaseExternalDescription();
     if (this.hasUpdated) this.syncExternalDescription();
   }
@@ -513,9 +542,104 @@ export class LyraTransferList extends FormAssociated(
     }
   }
 
+  protected override update(changed: PropertyValues): void {
+    const focused = shadowFocusTarget(this);
+    const hadNonButtonFocus =
+      focused instanceof HTMLElement &&
+      focused.localName !== 'button' &&
+      composedContains(this, focused);
+    const focusedPane: TransferPaneId | null = hadNonButtonFocus
+      ? focused.closest('[part~="selected-pane"]')
+        ? 'selected'
+        : focused.closest('[part~="available-pane"]')
+          ? 'available'
+          : null
+      : null;
+    super.update(changed);
+    if (hadNonButtonFocus && !isLiveDisabled(this)) {
+      restoreComposedFocus(this, true, this.nonButtonFocusFallback(focusedPane));
+    }
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.showCountsWritten) reflectTrueDefaultBoolean(this, 'show-counts', this.showCounts);
     this.syncExternalDescription();
+    if (this.renderRoot.querySelector('[part="item"][data-virtualized]')) {
+      const measured = this.measureVirtualRowHeight();
+      if (measured !== this._virtualRowHeight) {
+        this.rowMeasureFrame.schedule(() => {
+          const liveHeight = this.measureVirtualRowHeight();
+          if (liveHeight !== this._virtualRowHeight) {
+            this._virtualRowHeight = liveHeight;
+            this.requestUpdate();
+          }
+        });
+      }
+    }
+  }
+
+  private measureVirtualRowHeight(scope?: ParentNode | null): number {
+    const row = (scope ?? this.renderRoot)?.querySelector<HTMLElement>('[part="item"][data-virtualized]');
+    if (!row) return this._virtualRowHeight;
+    const view = this.ownerDocument?.defaultView;
+    const computed = view ? Number.parseFloat(view.getComputedStyle(row).blockSize) : Number.NaN;
+    if (Number.isFinite(computed) && computed >= 1) return computed;
+    return row.offsetHeight >= 1 ? row.offsetHeight : this._virtualRowHeight;
+  }
+
+  private visibleListElementFor(pane: TransferPaneId): HTMLElement | null {
+    const viewport = this.viewportElementFor(pane);
+    if (!viewport || viewport.hidden) return null;
+    return this.listElementFor(pane);
+  }
+
+  private buttonFocusFallbacks(control: HTMLElement): (HTMLElement | null | undefined)[] {
+    if (control.getAttribute('part') === 'search-clear') {
+      const pane: TransferPaneId = control.closest('[part~="selected-pane"]')
+        ? 'selected'
+        : 'available';
+      const paneSelector =
+        pane === 'available' ? '[part~="available-pane"]' : '[part~="selected-pane"]';
+      return [
+        this.renderRoot.querySelector<HTMLElement>(`${paneSelector} [part="search-input"]`),
+        this.visibleListElementFor(pane),
+        this.primaryFocusTarget(),
+      ];
+    }
+    if (control.matches('[part~="reorder-button"]')) {
+      return [this.visibleListElementFor('selected'), this.primaryFocusTarget()];
+    }
+    if (control.matches('[part~="move-selected-right"], [part~="move-all-right"]')) {
+      return [
+        this.visibleListElementFor('selected'),
+        this.visibleListElementFor('available'),
+        this.primaryFocusTarget(),
+      ];
+    }
+    if (control.matches('[part~="move-selected-left"], [part~="move-all-left"]')) {
+      return [
+        this.visibleListElementFor('available'),
+        this.visibleListElementFor('selected'),
+        this.primaryFocusTarget(),
+      ];
+    }
+    return [this.primaryFocusTarget()];
+  }
+
+  private nonButtonFocusFallback(pane: TransferPaneId | null): HTMLElement | null {
+    if (pane !== null) {
+      const otherPane: TransferPaneId = pane === 'available' ? 'selected' : 'available';
+      const otherList = this.visibleListElementFor(otherPane);
+      if (otherList) return otherList;
+      const paneSelector =
+        pane === 'available' ? '[part~="available-pane"]' : '[part~="selected-pane"]';
+      const search = this.renderRoot.querySelector<HTMLElement>(
+        `${paneSelector} [part="search-input"]:not(:disabled)`,
+      );
+      if (search) return search;
+    }
+    return this.primaryFocusTarget();
   }
 
   private primaryFocusTarget(): HTMLElement | null {
@@ -538,23 +662,43 @@ export class LyraTransferList extends FormAssociated(
     );
   }
 
-  private syncExternalDescription(): void {
-    const target = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
-    if (!target) return;
-    if (!this.externalDescriptionLease) {
-      this.externalDescriptionLease = acquireNativeControlDescription(
-        this,
-        target,
-        () => this.localDescriptionIds,
-      );
-      return;
+  private syncDescriptionLease(
+    current: NativeControlDescriptionLease | undefined,
+    target: HTMLElement | null,
+  ): NativeControlDescriptionLease | undefined {
+    if (!target) {
+      current?.release();
+      return undefined;
     }
-    this.externalDescriptionLease.update(target);
+    if (!current) {
+      return acquireNativeControlDescription(this, target, () => this.localDescriptionIds);
+    }
+    current.update(target);
+    return current;
+  }
+
+  private syncExternalDescription(): void {
+    this.baseDescriptionLease = this.syncDescriptionLease(
+      this.baseDescriptionLease,
+      this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
+    );
+    this.availableListDescriptionLease = this.syncDescriptionLease(
+      this.availableListDescriptionLease,
+      this.listElementFor('available'),
+    );
+    this.selectedListDescriptionLease = this.syncDescriptionLease(
+      this.selectedListDescriptionLease,
+      this.listElementFor('selected'),
+    );
   }
 
   private releaseExternalDescription(): void {
-    this.externalDescriptionLease?.release();
-    this.externalDescriptionLease = undefined;
+    this.baseDescriptionLease?.release();
+    this.baseDescriptionLease = undefined;
+    this.availableListDescriptionLease?.release();
+    this.availableListDescriptionLease = undefined;
+    this.selectedListDescriptionLease?.release();
+    this.selectedListDescriptionLease = undefined;
   }
 
   private paneHeading(pane: TransferPaneId): string {
@@ -613,15 +757,11 @@ export class LyraTransferList extends FormAssociated(
     return this.renderRoot?.querySelector<HTMLElement>(`${paneSelector} [part="list-viewport"]`) ?? null;
   }
 
-  private formatNumber(value: number): string {
-    return getNumberFormat(this.effectiveLocale).format(value);
-  }
-
   private formatPaneCount(checkedCount: number, totalCount: number): string {
-    const total = this.formatNumber(totalCount);
+    const total = this.formatLocaleNumber(totalCount);
     if (checkedCount <= 0) return total;
     return this.localize('transferListCountSelected', undefined, {
-      selected: this.formatNumber(checkedCount),
+      selected: this.formatLocaleNumber(checkedCount),
       total,
     });
   }
@@ -651,7 +791,7 @@ export class LyraTransferList extends FormAssociated(
   private announceTransfer(count: number, direction: LyraTransferDirection): void {
     const target = this.paneHeading(direction === 'to-selected' ? 'selected' : 'available');
     const message = this.localize('transferListMoved', undefined, {
-      count: this.formatNumber(count),
+      count: this.formatLocaleNumber(count),
       pluralCount: count,
       target,
     });
@@ -700,14 +840,14 @@ export class LyraTransferList extends FormAssociated(
     if (result.movedCount === 1) {
       this.announcer.announcePolite(
         this.localize('reorderItemMoved', undefined, {
-          index: result.firstMovedIndex + 1,
-          total: selected.length,
+          index: this.formatLocaleNumber(result.firstMovedIndex + 1),
+          total: this.formatLocaleNumber(selected.length),
         }),
       );
     } else {
       this.announcer.announcePolite(
         this.localize('transferListReordered', undefined, {
-          count: this.formatNumber(result.movedCount),
+          count: this.formatLocaleNumber(result.movedCount),
           pluralCount: result.movedCount,
         }),
       );
@@ -734,10 +874,12 @@ export class LyraTransferList extends FormAssociated(
     if (pane === 'available') this._availableViewportHeight = viewport;
     else this._selectedViewportHeight = viewport;
 
+    const rowHeight = this.measureVirtualRowHeight(viewportEl);
+    this._virtualRowHeight = rowHeight;
     const currentScroll = pane === 'available' ? this._availableScrollTop : this._selectedScrollTop;
-    const windowRange = computeVirtualWindow(totalCount, currentScroll, viewport, VIRTUAL_ROW_HEIGHT);
+    const windowRange = computeVirtualWindow(totalCount, currentScroll, viewport, rowHeight);
     if (windowRange.virtualized) {
-      const nextScroll = computeScrollTopForIndex(index, currentScroll, viewport, totalCount, VIRTUAL_ROW_HEIGHT);
+      const nextScroll = computeScrollTopForIndex(index, currentScroll, viewport, totalCount, rowHeight);
       if (pane === 'available') this._availableScrollTop = nextScroll;
       else this._selectedScrollTop = nextScroll;
       if (viewportEl && viewportEl.scrollTop !== nextScroll) viewportEl.scrollTop = nextScroll;
@@ -817,9 +959,11 @@ export class LyraTransferList extends FormAssociated(
     const nextViewport = target.clientHeight || DEFAULT_VIEWPORT_HEIGHT;
     const prevScroll = pane === 'available' ? this._availableScrollTop : this._selectedScrollTop;
     const prevViewport = pane === 'available' ? this._availableViewportHeight : this._selectedViewportHeight;
+    const rowHeight = this.measureVirtualRowHeight(target);
+    this._virtualRowHeight = rowHeight;
 
-    const prevWindow = computeVirtualWindow(count, prevScroll, prevViewport, VIRTUAL_ROW_HEIGHT);
-    const nextWindow = computeVirtualWindow(count, nextScroll, nextViewport, VIRTUAL_ROW_HEIGHT);
+    const prevWindow = computeVirtualWindow(count, prevScroll, prevViewport, rowHeight);
+    const nextWindow = computeVirtualWindow(count, nextScroll, nextViewport, rowHeight);
     if (
       !nextWindow.virtualized ||
       (prevWindow.startIndex === nextWindow.startIndex &&
@@ -1010,33 +1154,34 @@ export class LyraTransferList extends FormAssociated(
     const hintText = safeString(this.hint);
     const errorText = safeString(this.errorText);
     const hasLabel = labelText.length > 0 || this.slotPresence.has('label');
-    const hasCustomErrorSlot =
-      this.slotPresence.has('error-text') || this.slotPresence.has('error');
+    const requiredCue = this.required ? this.localize('checkboxGroupRequired') : false;
+    const requiredTextId = describesUnexposedRequired(requiredCue, errorText)
+      ? `${this.idPrefix}-required`
+      : '';
     const supporting = formControlSupportingState({
       presence: this.slotPresence,
       idPrefix: this.idPrefix,
       hint: hintText,
       errorText,
       helpTextSlot: false,
+      extraDescribedBy: [requiredTextId],
     });
-    const hasError = supporting.hasError || hasCustomErrorSlot;
-    this.localDescriptionIds = [
-      hasError ? supporting.errorId : '',
-      supporting.hasHint ? supporting.hintId : '',
-    ]
-      .filter(Boolean)
-      .join(' ');
-    const describedBy = this.localDescriptionIds || undefined;
+    this.localDescriptionIds = supporting.describedBy ?? '';
+    const describedBy = supporting.describedBy;
+    const invalid =
+      supporting.hasError ||
+      (!isBarredFromValidation(this, this.internals) && this.hasInteracted && !this.validity.valid);
 
     const labelId = `${this.idPrefix}-label`;
-    const explicitAriaLabel = hostAriaLabel(this);
+    const explicitAriaLabel =
+      this.accessibleLabel === '' ? '' : normalizeLabel(this.accessibleLabel);
     const groupAriaLabel =
-      explicitAriaLabel !== null
+      explicitAriaLabel !== undefined
         ? explicitAriaLabel
         : hasLabel
         ? undefined
         : this.localize('transferListLabel');
-    const groupAriaLabelledBy = explicitAriaLabel === null && hasLabel ? labelId : undefined;
+    const groupAriaLabelledBy = explicitAriaLabel === undefined && hasLabel ? labelId : undefined;
 
     const { selected, visibleAvailable, visibleSelected } = this.currentPartitions();
     const availSelectAll = computeSelectAllState(visibleAvailable, this._availableChecked);
@@ -1055,13 +1200,13 @@ export class LyraTransferList extends FormAssociated(
       visibleAvailable.length,
       this._availableScrollTop,
       this._availableViewportHeight,
-      VIRTUAL_ROW_HEIGHT,
+      this._virtualRowHeight,
     );
     const selWindow = computeVirtualWindow(
       visibleSelected.length,
       this._selectedScrollTop,
       this._selectedViewportHeight,
-      VIRTUAL_ROW_HEIGHT,
+      this._virtualRowHeight,
     );
 
     const availableHeading = this.paneHeading('available');
@@ -1099,6 +1244,8 @@ export class LyraTransferList extends FormAssociated(
           selectAll: availSelectAll,
           disabled: this.effectiveDisabled,
           readonly: this._readonly,
+          required: this.required,
+          invalid,
           items: visibleAvailable,
           checkedValues: this._availableChecked,
           activeIndex: availActive,
@@ -1166,6 +1313,8 @@ export class LyraTransferList extends FormAssociated(
           selectAll: selSelectAll,
           disabled: this.effectiveDisabled,
           readonly: this._readonly,
+          required: this.required,
+          invalid,
           items: visibleSelected,
           checkedValues: this._selectedChecked,
           activeIndex: selActive,
@@ -1195,10 +1344,17 @@ export class LyraTransferList extends FormAssociated(
           onMoveDown: () => this.performReorder('down'),
         })}
       </div>
-      <div id=${supporting.errorId} part="error" ?hidden=${!hasError}
-        >${errorText}<slot name="error-text"></slot><slot name="error"></slot></div
-      ><div id=${supporting.hintId} part="hint" ?hidden=${!supporting.hasHint}
-        >${hintText}<slot name="hint"></slot></div>
+      ${renderFormControlHintError({
+        idPrefix: this.idPrefix,
+        hint: hintText,
+        errorText,
+        hasHint: supporting.hasHint,
+        hasError: supporting.hasError,
+        helpTextSlot: false,
+      })}
+      ${requiredTextId
+        ? html`<span id=${requiredTextId} hidden>${requiredCue}</span>`
+        : nothing}
     </div>`;
   }
 }
