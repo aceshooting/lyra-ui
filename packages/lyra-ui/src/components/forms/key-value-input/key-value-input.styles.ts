@@ -26,7 +26,10 @@ export const styles = css`
     --_lr-key-value-input-radius: var(--lr-form-control-radius);
     --_lr-key-value-input-font-size: var(--lr-form-control-font-size);
     --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
-    --_lr-form-control-transition: var(--lr-form-control-transition, border-color var(--lr-transition-fast));
+    --_lr-form-control-transition: var(
+      --_lr-motion-animation,
+      var(--lr-form-control-transition, border-color var(--lr-transition-fast))
+    );
   }
   ${formControlAppearance}
 
@@ -317,10 +320,6 @@ export const styles = css`
     :host {
       --_lr-form-control-transition: none;
     }
-  }
-
-  :host([data-lr-motion='reduce']) {
-    --_lr-form-control-transition: none;
   }
 
   [part='form-control'],

@@ -6,7 +6,6 @@ import {
   focusRingInsetOffset,
   hoverFill,
   iconHitTarget,
-  interactiveTransition,
 } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
@@ -153,7 +152,7 @@ export const styles = css`
     font: inherit;
     font-size: var(--lr-font-size-sm);
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
 
   [part='prev-match'],
@@ -240,7 +239,7 @@ export const styles = css`
     line-height: var(--lr-line-height-compact);
     cursor: pointer;
     white-space: nowrap;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
 
   [part~='regex-toggle'] {
@@ -420,7 +419,7 @@ export const styles = css`
     font: inherit;
     text-align: start;
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
 
   [part~='row-level-warn'] {
@@ -487,7 +486,7 @@ export const styles = css`
     inline-size: var(--lr-size-1rem);
     block-size: var(--lr-size-1rem);
     color: var(--lr-color-text-quiet);
-    transition: transform var(--lr-transition-fast);
+    transition: var(--_lr-motion-animation, transform var(--lr-transition-fast));
   }
 
   [part='expand-icon'].expanded {
@@ -738,7 +737,7 @@ export const styles = css`
     font-weight: var(--lr-font-weight-semibold);
     box-shadow: var(--lr-shadow-m);
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
 
   [part='jump-to-latest']:hover {
@@ -792,10 +791,6 @@ export const styles = css`
     [part='jump-to-latest'] {
       transition: none;
     }
-  }
-
-  :host([data-lr-motion='reduce']) [part='expand-icon'] {
-    transition: none;
   }
 
   @media (forced-colors: active) {

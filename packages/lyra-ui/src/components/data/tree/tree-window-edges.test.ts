@@ -175,7 +175,7 @@ describe('rows of a windowed tree', () => {
     port.scrollTop = 20000;
     await twoFrames();
     await settled(tree);
-    expect(item(tree, 'f0')).to.equal(undefined);
+    expect(item(tree, 'f0') === undefined).to.equal(true);
 
     // Refresh data closing f0 while detached.
     tree.data = folders(20, 49, { expanded: false });
@@ -236,7 +236,7 @@ describe('rows of a windowed tree', () => {
     const tree = port.querySelector<LyraTree>('lr-tree')!;
     await settled(tree);
     const list = tree.shadowRoot!.querySelector('lr-virtual-list') as HTMLElement & { scrollElement?: Element | Window };
-    expect(list.scrollElement).to.equal(port);
+    expect(list.scrollElement === port).to.equal(true);
   });
 
   it('retains inert/aria-hidden branches offscreen without slot leak and keeps hidden rows in selectedItems', async () => {
@@ -259,9 +259,9 @@ describe('rows of a windowed tree', () => {
     port.scrollTop = 20000;
     await twoFrames();
     await settled(tree);
-    expect(f0.parentNode).to.equal(tree);
+    expect(f0.parentNode === tree).to.equal(true);
     expect(f0.slot).to.not.equal('');
-    expect(f0.assignedSlot).to.equal(null);
+    expect(f0.assignedSlot === null).to.equal(true);
 
     f0.inert = false;
     await settled(tree);
@@ -311,7 +311,7 @@ describe('rows of a windowed tree', () => {
     const revealed = fileTree.revealPath('dir-19/file-10.ts');
     away.focus();
     expect(await revealed).to.equal(false);
-    expect(document.activeElement).to.equal(away);
+    expect(document.activeElement === away).to.equal(true);
   });
 
   it('caches navigable rows across reads without allocating per keypress', async () => {

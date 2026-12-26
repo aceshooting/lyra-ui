@@ -1,5 +1,5 @@
 import { iconActionStyles, outlinedActionStyles } from '../../../internal/icon-action.styles.js';
-import { formControlLabelTypography } from '../../../internal/form-control.styles.js';
+import { formControlLabelTypography, formControlRequiredMarker } from '../../../internal/form-control.styles.js';
 import { activeFill, disabledControl, focusRing, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
@@ -18,6 +18,7 @@ export const styles = css`
   [part~='label'] {
     ${formControlLabelTypography({ size: css`inherit` })}
   }
+  ${formControlRequiredMarker}
   [part='hint'],
   [part='error'] {
     margin-block-start: calc(var(--lr-space-m) * -1);

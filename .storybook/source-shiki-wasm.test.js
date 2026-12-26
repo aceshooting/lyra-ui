@@ -14,7 +14,7 @@ import { reviewedSha256 } from '../packages/lyra-ui/scripts/generate-shiki-wasm.
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
 const sourceModule = fileURLToPath(new URL('../packages/lyra-ui/src/components/conversation/code-block/shiki-oniguruma.ts', import.meta.url));
-const coreModule = fileURLToPath(new URL('../packages/lyra-ui/src/components/conversation/code-block/shiki-types.ts', import.meta.url));
+const coreModule = fileURLToPath(new URL('../packages/lyra-ui/src/internal/shiki/core.ts', import.meta.url));
 const codeBlockModule = fileURLToPath(new URL('../packages/lyra-ui/src/components/lr-code-block-core.ts', import.meta.url));
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 

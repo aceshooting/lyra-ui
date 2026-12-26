@@ -17,14 +17,15 @@ import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
-import { setFormOwner, type FormOwnerValue } from '../../../internal/direct-form-associated.js';
 import { projectFrozenRows, readOwnDataValue } from '../../../internal/data-descriptors.js';
-import { isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
+import {
+  FormAssociated,
+  isLiveDisabled,
+  type FormSubmissionValue,
+  type FormValueAdapter,
+} from '../../../internal/form-associated.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
-import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
-import { syncValidityStates } from '../../../internal/custom-states.js';
-import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { capturePointer, releasePointer, togglePointerGesture } from '../../../internal/pointer-capture.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
@@ -33,7 +34,6 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { dispatchNativeEvent, relayNativeEvent } from '../../../internal/native-event-relay.js';
-import { omittedEmptyStringConverter } from '../../../internal/converters.js';
 import { styles } from './signature-pad.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -45,7 +45,6 @@ import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInval
 export const SIGNATURE_PAD_MAX_STROKES = 256;
 /** The most points one stroke keeps. */
 export const SIGNATURE_PAD_MAX_POINTS = 2048;
-installFormControlLabelSupport();
 
 /** One stroke: its `[x, y]` points, each coordinate a fraction (0–1) of the pad's width or height. */
 export type SignatureStroke = ReadonlyArray<readonly [number, number]>;
@@ -93,6 +92,16 @@ function pathData(stroke: SignatureStroke): string {
   strokePathData.set(stroke, path);
   return path;
 }
+
+class LyraSignaturePadBase extends LyraFormControlElement<LyraSignaturePadEventMap> {}
+
+const signaturePadFormValueAdapter: FormValueAdapter<string> = {
+  empty: '',
+  toFormValue: (value) => value || null,
+  isEmpty: (value) => value === '',
+  fromAttribute: () => '',
+  toAttribute: () => null,
+};
 
 /**
  * `<lr-signature-pad>` — a form control that captures a drawn signature with a pointer, touch or the
@@ -166,7 +175,10 @@ function pathData(stroke: SignatureStroke): string {
  * @status stable
  * @since 26.0.0
  */
-export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEventMap> {
+export class LyraSignaturePad extends FormAssociated(
+  LyraSignaturePadBase,
+  signaturePadFormValueAdapter,
+) {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -185,15 +197,11 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static formAssociated = true;
   static override styles = [LyraElement.styles, sizes, styles];
   static override properties = {
-    name: { reflect: true, noAccessor: true, converter: omittedEmptyStringConverter },
-    required: { type: Boolean, reflect: true, noAccessor: true },
+    defaultValue: { attribute: false, noAccessor: true },
     readonly: { type: Boolean, reflect: true, noAccessor: true },
-    disabled: { type: Boolean, reflect: true, noAccessor: true },
     strokes: { attribute: false, noAccessor: true },
-    customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
   };
 
   /** Visible label, before the `label` slot. */
@@ -255,28 +263,12 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
   @state() private penDown = false;
   @state() private cursor: Point = at(0.5, 0.5);
 
-  private readonly formControl = new FormControlController(this, {
-    invalid: (init) => this.emit('lr-invalid', null, init),
-    interacted: () => this.markInteracted(),
-    customError: () => this.formControl.customValidityMessage,
-  });
-  /**
-   * The consumer-supplied validation message, reflected to `custom-error`. Setting it is the same
-   * as `setCustomValidity()`; `null` or `''` clears it.
-   */
-  declare customError: string | null;
-  private readonly internals = this.formControl.formInternals;
   private readonly hostDescription = new HostDescriptionController(this, () => this.surface ?? null);
   private readonly slots = new SlotPresenceController(this);
   /** Attributes a setter is writing right now, whose callback would re-enter that setter. Tracked by
    *  name: on upgrade, one attribute's write also runs the queued callbacks of the others. */
   private readonly reflecting = new Set<string>();
-  private _name = '';
-  private _required = false;
-  private _disabled = false;
   private _readonly = false;
-  private fieldsetDisabled = false;
-  private hasInteracted = false;
   private _strokes = EMPTY;
   private dataUrl?: string;
   private active?: Point[];
@@ -293,7 +285,7 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
   private readonly sink = new AnnouncementSinkController(this);
 
   /** Declared so the element keeps its public zero-argument constructor; the form wiring runs in
-   *  the field initializers above. */
+   *  the shared `FormAssociated` base. */
   constructor() {
     super();
   }
@@ -307,31 +299,6 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
     } finally {
       this.reflecting.delete(name);
     }
-  }
-
-  /** Submitted as the name of the form entry. */
-  get name(): string {
-    return this._name;
-  }
-  set name(next: string | null) {
-    if (this.reflecting.has('name')) return;
-    const old = this._name;
-    this._name = next ?? '';
-    this.reflect('name', () => reflectFormName(this, this._name));
-    this.requestUpdate('name', old, { reflect: false });
-  }
-
-  /** Makes an empty pad `valueMissing`. */
-  get required(): boolean {
-    return this._required;
-  }
-  set required(next: boolean) {
-    if (this.reflecting.has('required')) return;
-    const old = this._required;
-    this._required = Boolean(next);
-    this.reflect('required', () => this.toggleAttribute('required', this._required));
-    this.updateValidity();
-    this.requestUpdate('required', old, { reflect: false });
   }
 
   /**
@@ -352,19 +319,12 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
   }
 
   /** Blocks drawing and clearing and removes the surface from the tab order. */
-  get disabled(): boolean {
-    return this._disabled;
+  override get disabled(): boolean {
+    return super.disabled;
   }
-  set disabled(next: boolean) {
-    if (this.reflecting.has('disabled')) return;
-    const old = this._disabled;
-    this._disabled = Boolean(next);
-    this.reflect('disabled', () => this.toggleAttribute('disabled', this._disabled));
-    // Neither direction of the fieldset cascade reaches formDisabledCallback() while the pad's own
-    // attribute keeps it disabled, so re-read the live cascade once that attribute is gone.
-    this.fieldsetDisabled = this.formControl?.fieldsetDisabled(this.fieldsetDisabled) ?? this.fieldsetDisabled;
-    this.syncDisabled();
-    this.requestUpdate('disabled', old, { reflect: false });
+  override set disabled(next: boolean) {
+    super.disabled = next;
+    if (this.inactive) this.cancelStroke();
   }
 
   /**
@@ -385,22 +345,8 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
    * Read-only PNG data URL of the signature, `''` while empty: black ink on a transparent background,
    * 1024 px on the long side and the surface's aspect ratio, independent of screen density and theme.
    */
-  get value(): string {
-    return this._strokes.length ? (this.dataUrl ??= this.exportPng()) : '';
-  }
-
-  /** The owning `<form>`, or `null` when there is none. Assign a form element or its `id` to
-   *  associate the pad with a form elsewhere in the document (reflected to `form`). */
-  get form(): HTMLFormElement | null {
-    return this.internals.form;
-  }
-  set form(owner: FormOwnerValue) {
-    setFormOwner(this, owner);
-  }
-
-  /** Whether the pad is disabled explicitly or by an ancestor `<fieldset disabled>`. */
-  get effectiveDisabled(): boolean {
-    return this._disabled || this.fieldsetDisabled;
+  override get value(): string {
+    return this._strokes?.length ? (this.dataUrl ??= this.exportPng()) : '';
   }
 
   /** Removes every stroke without firing events. */
@@ -408,30 +354,16 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
     this.applyStrokes(EMPTY);
   }
 
-  checkValidity(): boolean {
-    return this.formControl.checkValidity(() => this.updateValidity());
-  }
-
-  reportValidity(): boolean {
-    return this.formControl.reportValidity(() => {
-      this.updateValidity();
-      // A report counts as interaction only while the pad takes part in constraint validation.
-      if (!this.barred) this.markInteracted();
-    });
-  }
-
-  /** Sets, or with `''` clears, a consumer-supplied validation error. */
-  setCustomValidity(message: string): void {
-    this.formControl.setCustomValidity(message);
-    this.syncStates();
-  }
-
-  formResetCallback(): void {
-    this.hasInteracted = false;
+  override formResetCallback(): void {
+    this.setInteracted(false);
     this.applyStrokes(EMPTY);
   }
 
-  formStateRestoreCallback(state: string | File | FormData | null): void {
+  override formStateRestoreCallback(
+    state: FormSubmissionValue,
+    reason?: 'autocomplete' | 'restore',
+  ): void {
+    void reason;
     let saved: unknown;
     try {
       saved = typeof state === 'string' ? JSON.parse(state) : undefined;
@@ -441,15 +373,15 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
     this.applyStrokes(normalizeStrokes(saved));
   }
 
-  formDisabledCallback(disabled: boolean): void {
-    if (this.formControl.reflectingDisabled) return;
-    this.fieldsetDisabled = disabled && !this._disabled;
-    this.syncDisabled();
+  override formDisabledCallback(disabled: boolean): void {
+    const wasDisabled = this.effectiveDisabled;
+    super.formDisabledCallback(disabled);
+    if (wasDisabled === this.effectiveDisabled) return;
+    if (this.inactive) this.cancelStroke();
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.updateValidity();
     if (this.hasUpdated) this.surfaceObserver.resume();
   }
 
@@ -509,39 +441,32 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
   }
 
   private get barred(): boolean {
-    return isBarredFromValidation({ disabled: this.inactive, readonly: this._readonly }, this.internals);
+    return this.validationBarred;
   }
 
   private get surface(): HTMLElement | null | undefined {
     return this.renderRoot?.querySelector<HTMLElement>('[part="surface"]');
   }
 
-  private syncDisabled(): void {
-    if (this.inactive) this.cancelStroke();
-    this.updateValidity();
+  protected override countsAsInteraction(): boolean {
+    return false;
   }
 
-  private updateValidity(): void {
-    const missing = this._required && !this._strokes.length && !this.barred;
-    this.formControl.setValidity(
-      missing ? { valueMissing: true } : {},
-      missing ? () => this.localize('fieldRequired') : '',
-    );
-    this.syncStates();
+  protected override isMissingValue(): boolean {
+    return !this._strokes?.length;
   }
 
-  private syncStates(): void {
-    syncValidityStates(this.internals, {
-      required: this._required,
-      hasInteracted: this.hasInteracted,
-      barred: this.barred,
-    });
+  protected override commitFormValue(value: string): void {
+    if (value) this.internals.setFormValue(value, JSON.stringify(this._strokes ?? EMPTY));
+    else this.internals.setFormValue(null);
+  }
+
+  protected override interactionChanged(): void {
     this.requestUpdate();
   }
 
   private readonly markInteracted = (): void => {
-    this.hasInteracted = true;
-    this.syncStates();
+    this.setInteracted(true);
   };
 
   private applyStrokes(strokes: readonly SignatureStroke[]): void {
@@ -549,9 +474,7 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
     this.cancelStroke();
     this._strokes = strokes;
     this.dataUrl = undefined;
-    const { value } = this;
-    if (value) this.internals.setFormValue(value, JSON.stringify(strokes));
-    else this.internals.setFormValue(null);
+    this.commitFormValue(this.value);
     this.updateValidity();
     this.requestUpdate('strokes', old);
   }

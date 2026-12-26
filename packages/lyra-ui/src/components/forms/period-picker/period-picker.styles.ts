@@ -9,6 +9,8 @@ import {
   interactiveTransition,
 } from '../../../internal/interactive-control.styles.js';
 import { overlaySurface, overlaySurfaceControlEdge } from '../../../internal/overlay-surface.styles.js';
+import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
+import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 
 export const styles = css`
@@ -219,6 +221,12 @@ export const styles = css`
       align-self: stretch;
     }
   }
+
+  ${glassIndependentRootStyles}
+  ${glassSurface(
+    "[part='popup']",
+    css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`,
+  )}
 
   @media (forced-colors: active) {
     :where([part='previous'], [part='next'], [part='trigger'], [part~='granularity'], [part='apply']):hover:not(:disabled, :focus-visible) {

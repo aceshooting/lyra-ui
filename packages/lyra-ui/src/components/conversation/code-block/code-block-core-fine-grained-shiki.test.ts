@@ -15,7 +15,7 @@ import {
   resolvedShikiLanguages as cacheResolve,
   type ShikiLanguageInput as CacheLanguage,
   type ShikiHighlighterCore as CacheCore,
-} from './shiki-types.js';
+} from '../../../internal/shiki/core.js';
 
 const sharedJsonLanguages = { json: jsonGrammar };
 

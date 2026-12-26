@@ -9,7 +9,7 @@ import {
   type ShikiHighlighterCore,
   type ShikiLanguageInput,
   type ShikiLanguageRegistration,
-} from './shiki-types.js';
+} from '../../../internal/shiki/core.js';
 
 type Disposable = ShikiHighlighterCore & { dispose?: () => void };
 

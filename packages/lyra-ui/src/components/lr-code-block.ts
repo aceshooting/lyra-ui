@@ -1,9 +1,13 @@
 export type { LyraCodeBlockBaseEventMap, LyraCodeBlockLoadDetail } from './conversation/code-block/code-block-base.class.js';
 export type { LyraCodeBlockCopyAppearance } from './conversation/code-block/code-block-shared.js';
 export type { LyraAnchor, LyraHighlight } from '../internal/document-anchors.js';
-export type { ShikiLanguageRegistration } from '../internal/shiki/core.js';
+export type {
+  ShikiLanguageInput,
+  ShikiLanguageLoader,
+  ShikiLanguageRegistration,
+  ShikiLanguageSource,
+} from '../internal/shiki/core.js';
 export * from './conversation/code-block/code-block.class.js';
-export type { ShikiLanguageInput, ShikiLanguageSource, ShikiLanguageLoader } from './conversation/code-block/shiki-types.js';
 import { LyraCodeBlock } from './conversation/code-block/code-block.class.js';
 import { defineElement } from '../internal/prefix.js';
 import './lr-skeleton.js';

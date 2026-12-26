@@ -8,7 +8,7 @@ import '../../../translations/ar/shared.js';
 import type { LyraCodeBlock } from '../../lr-code-block.js';
 import type { ShikiHighlighter, ShikiHighlighterCore } from './code-loader.js';
 import { loadShikiHighlighter } from './code-loader.js';
-import { __setShikiHighlighterCoreLoaderForTesting } from './shiki-types.js';
+import { __setShikiHighlighterCoreLoaderForTesting } from '../../../internal/shiki/core.js';
 import { readScrollbarColor, readScrollbarWidth } from '../../../../test/scrollbar-reporting.js';
 import { __setShikiModuleLoaderForTesting } from '../../../internal/shiki/full.js';
 import { registerCodeGrammar, unregisterCodeGrammar } from './code-grammar-registry.js';

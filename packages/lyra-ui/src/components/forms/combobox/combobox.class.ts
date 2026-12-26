@@ -11,16 +11,13 @@ import {
 import { buildAndRenderCombobox } from './combobox-render.js';
 import { placedAttribute } from '../../../internal/placed-attribute.js';
 import { AutocorrectState, installNativeInputModeAliases } from '../../../internal/native-text-control.js';
-import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
-import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { TemplateResult, PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
-import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import { srOnly } from '../../../internal/a11y.js';
-import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
+import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { finiteCount, finiteDuration } from '../../../internal/numbers.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import type { LyraAppearance, LyraSize, LyraLabelDisplay, LyraLabelPlacement } from '../../../internal/variants.js';
@@ -29,16 +26,16 @@ import type { LyraOption } from './option.class.js';
 import {
   declaredDefaultConverter,
   autocorrectConverter,
-  omittedEmptyStringConverter,
   blankNumberConverter,
 } from '../../../internal/converters.js';
 import type { PlaceStrategy, PlaceSync } from '../../../internal/positioner.js';
 import { PositioningStrategyState, positioningStrategyConverter } from '../../../internal/positioning-strategy.js';
 import {
-  getFormOwner,
+  FormAssociated,
   isLiveDisabled,
-  setFormOwner,
-  type FormOwnerValue,
+  type FormAssociatedElementBase,
+  type FormSubmissionValue,
+  type FormValueAdapter,
 } from '../../../internal/form-associated.js';
 import type {
   LyraPickerDetailValue,
@@ -66,7 +63,6 @@ import { LYRA_DEFAULT_clear, LYRA_DEFAULT_collapse, LYRA_DEFAULT_comboboxCreate,
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type * from './combobox-types.js';
-installFormControlLabelSupport();
 
 export type LyraComboboxValidator =
   | ((value: string | string[], input: LyraCombobox) => LyraComboboxValidatorResult)
@@ -101,6 +97,19 @@ export interface LyraComboboxEventMap<Multiple extends boolean = boolean> {
 export type LyraComboboxChangeEvent<Multiple extends boolean = boolean> = LyraComboboxEventMap<Multiple>['lr-change'];
 export type LyraComboboxInputEvent<Multiple extends boolean = boolean> = LyraComboboxEventMap<Multiple>['input'];
 export type LyraComboboxSourceErrorEvent = LyraComboboxEventMap['lr-source-error'];
+
+const comboboxFormValueAdapter: FormValueAdapter<string | string[]> = {
+  empty: '',
+  toFormValue: () => null,
+  isEmpty: (value) => (Array.isArray(value) ? value.length === 0 : value === ''),
+  fromAttribute: (attribute) => attribute,
+  toAttribute: () => null,
+};
+
+const LyraComboboxBase = FormAssociated(
+  LyraElement,
+  comboboxFormValueAdapter,
+) as unknown as typeof FormAssociatedElementBase;
 
 /**
  * `<lr-combobox>` — a filterable single/multi select that combines a text
@@ -459,7 +468,7 @@ export type LyraComboboxSourceErrorEvent = LyraComboboxEventMap['lr-source-error
  */
 export class LyraCombobox<
   Multiple extends boolean = boolean,
-> extends LyraFormControlElement<LyraComboboxEventMap<Multiple>> {
+> extends LyraComboboxBase<LyraComboboxEventMap<Multiple>, LyraPickerValue<Multiple>> {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -515,22 +524,13 @@ export class LyraCombobox<
     'lr-change-request': Object.freeze(['data']),
   });
 
-  static formAssociated = true;
   static override styles = [LyraElement.styles, sizes, styles, srOnly];
 
   static override properties = {
-    customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
     multiple: { type: Boolean, reflect: true, noAccessor: true },
-    disabled: { type: Boolean, reflect: true, noAccessor: true },
-    required: { type: Boolean, reflect: true, noAccessor: true },
     readonly: { type: Boolean, reflect: true, noAccessor: true },
     value: { noAccessor: true },
     defaultValue: { attribute: 'default-value', noAccessor: true },
-    name: {
-      reflect: true,
-      noAccessor: true,
-      converter: omittedEmptyStringConverter,
-    },
     maxOptionsVisible: {
       converter: blankNumberConverter(3),
       attribute: 'max-options-visible',
@@ -888,7 +888,6 @@ export class LyraCombobox<
   @state() private activeIndex = -1;
   @state() private options: LyraOption[] = [];
   @state() private optionsObserved = false;
-  @state() private touched = false;
   // oxlint-disable-next-line no-unused-private-class-members -- each bump schedules a render; tests read the count to prove revalidation ran.
   @state() private validityRevision = 0;
   @state() private sourceLoading = false;
@@ -904,15 +903,8 @@ export class LyraCombobox<
   @query('slot:not([name])') private optionsSlot?: HTMLSlotElement;
 
   private readonly ctrl: ComboboxLifecycleController;
-  private internals: ElementInternals;
-  private validityController: FormControlController;
-  /** Consumer-supplied validation message reflected through `custom-error`. */
-  declare customError: string | null;
   private _multiple = false;
-  private _disabled = false;
-  private _required = false;
   private _readonly = false;
-  private _name = '';
   #validationTargetOverride?: HTMLElement;
   /**
    * Bounds the popup to roughly this many option rows, leaving the rest reachable by scrolling.
@@ -942,20 +934,19 @@ export class LyraCombobox<
   private get listbox() { return this.ctrl.listbox; }
   private get sourceDebounce() { return this.ctrl.sourceController.sourceDebounce; }
 
+  private get touched(): boolean { return this.hasInteracted; }
+  private set touched(next: boolean) { this.setInteracted(next); }
+
   constructor() {
     super();
     this.requestUpdate('commit', undefined);
-    this.validityController = new FormControlController(this, {
-      invalid: (init) => this.emit('lr-invalid', null, init),
-      interacted: () => this.ctrl.markInteracted(),
-      customError: () => this.validityController.customValidityMessage,
-    });
-    this.internals = this.validityController.formInternals;
     new GlassScrollLayer(this, '[part="listbox"]', () => this.open);
     const h = this;
     const self = this as unknown as LyraCombobox<boolean>;
     this.ctrl = new ComboboxLifecycleController(this, {
-      internals: this.internals, validityController: this.validityController, strategy: this.strategy,
+      internals: this.internals, strategy: this.strategy,
+      setValidity: (flags, message) => h[SET_ANCHORED_VALIDITY](flags, message),
+      syncValidityStates: () => h.syncValidityStates(),
       get effectiveLocale() { return h.effectiveLocale; },
       get query() { return h.query; }, set query(v) { h.query = v; },
       get activeIndex() { return h.activeIndex; }, set activeIndex(v) { h.activeIndex = v; },
@@ -980,18 +971,12 @@ export class LyraCombobox<
     });
   }
 
-  get form(): HTMLFormElement | null { return getFormOwner(this.internals); }
-  set form(owner: FormOwnerValue) { setFormOwner(this, owner); }
-
   /** Native element used as the constraint-validation focus anchor. */
   get validationTarget(): HTMLElement | undefined { return this.#validationTargetOverride ?? this.inputEl ?? undefined; }
   set validationTarget(next: HTMLElement | undefined) {
     this.#validationTargetOverride = next ?? undefined;
-    this.validityController.refreshAnchor();
+    this.refreshValidityAnchor();
   }
-
-  /** Clears consumer-supplied validity and restores the current intrinsic constraints. */
-  resetValidity(): void { this.ctrl.resetValidity(); }
 
   /** The internal native filter input, for direct DOM access when needed. */
   get input(): HTMLInputElement | null { return this.inputEl ?? null; }
@@ -1037,7 +1022,27 @@ export class LyraCombobox<
   }
 
   /** @internal */
-  [VALIDITY_ANCHOR](): HTMLElement | undefined { return this.validationTarget; }
+  [VALIDITY_ANCHOR](): HTMLElement | null { return this.validationTarget ?? null; }
+
+  protected override countsAsInteraction(): boolean { return false; }
+
+  protected override interactionChanged(): void {
+    this.requestUpdate();
+  }
+
+  protected override onInvalidInteraction(): void {
+    this.ctrl?.validity.updateValidity();
+  }
+
+  protected override updateValidity(): void {
+    if (!this.ctrl) return;
+    this.ctrl.validity.updateValidity();
+  }
+
+  protected override publishCustomStates(): void {
+    if (!this.ctrl) return;
+    this.ctrl.validity.syncControlStates();
+  }
 
   override connectedCallback(): void { super.connectedCallback(); this.ctrl.connected(); }
   override adoptedCallback(): void { super.adoptedCallback(); this.sourceDebounce.cancel(); this.ctrl.adopted(); }
@@ -1046,13 +1051,10 @@ export class LyraCombobox<
 
   /** Submitted field name.
    * @default '' */
-  get name(): string { return this._name; }
-  set name(next: string | null) {
-    const old = this._name;
-    this._name = next ?? '';
-    reflectFormName(this, this._name);
-    this.ctrl.syncFormValue();
-    this.requestUpdate('name', old);
+  override get name(): string { return super.name; }
+  override set name(next: string | null) {
+    super.name = next;
+    this.ctrl?.syncFormValue();
   }
 
   /** Enables multiple selection.
@@ -1067,22 +1069,10 @@ export class LyraCombobox<
 
   /** Disables every interactive sub-control.
    * @default false */
-  get disabled(): boolean { return this._disabled; }
-  set disabled(next: boolean) {
-    const old = this._disabled;
-    this.toggleAttribute('disabled', (this._disabled = Boolean(next)));
-    this.ctrl.afterDisabledChange(this._disabled);
-    this.requestUpdate('disabled', old);
-  }
-
-  /** Requires at least one committed selection.
-   * @default false */
-  get required(): boolean { return this._required; }
-  set required(next: boolean) {
-    const old = this._required;
-    this.toggleAttribute('required', (this._required = Boolean(next)));
-    this.ctrl.validity.updateValidity();
-    this.requestUpdate('required', old);
+  override get disabled(): boolean { return super.disabled; }
+  override set disabled(next: boolean) {
+    super.disabled = next;
+    this.ctrl?.afterInertToggle(this.disabled);
   }
 
   /** Forwards native read-only behavior to the internal filter input: the committed value stays
@@ -1111,18 +1101,18 @@ export class LyraCombobox<
    *  `LyraCombobox<true>`; the unnarrowed default resolves to the published union below, which is
    *  why the manifest type is pinned here rather than left to the inferred alias name.
    *  @type {string | string[]} */
-  get value(): LyraPickerValue<Multiple> {
+  override get value(): LyraPickerValue<Multiple> {
     return (this.multiple ? [...this.catalog.selected] : this.catalog.selected[0] ?? '') as LyraPickerValue<Multiple>;
   }
-  set value(next: LyraPickerValue<Multiple> | null | undefined) { this.ctrl.assignValue(next); }
+  override set value(next: LyraPickerValue<Multiple> | null | undefined) { this.ctrl.assignValue(next); }
 
   /** The form reset selection. A pristine combobox tracks changes to this value.
    * @default ''
    * @type {string | string[]} */
-  get defaultValue(): LyraPickerValue<Multiple> {
+  override get defaultValue(): LyraPickerValue<Multiple> {
     return (this.multiple ? [...this.catalog.defaults] : this.catalog.defaults[0] ?? '') as LyraPickerValue<Multiple>;
   }
-  set defaultValue(next: LyraPickerValue<Multiple> | null | undefined) {
+  override set defaultValue(next: LyraPickerValue<Multiple> | null | undefined) {
     const old = this.defaultValue;
     this.catalog.setDefault(next);
     this.requestUpdate('defaultValue', old);
@@ -1218,13 +1208,8 @@ export class LyraCombobox<
     this.requestUpdate('selectedOptions', previous);
   }
 
-  /** Effective disabled state: this element's own `disabled` OR an ancestor
-   *  `<fieldset disabled>`'s inherited state -- mirrors native `<input>`, whose
-   *  own `disabled` IDL property/attribute is never mutated by a fieldset. */
-  get effectiveDisabled(): boolean { return this.disabled || (this.ctrl?.fieldsetDisabled ?? false); }
-
-  formResetCallback(): void { this.ctrl.formReset(); }
-  formStateRestoreCallback(state: string | File | FormData | null, reason: 'autocomplete' | 'restore'): void {
+  override formResetCallback(): void { this.ctrl.formReset(); }
+  override formStateRestoreCallback(state: FormSubmissionValue, reason: 'autocomplete' | 'restore'): void {
     void reason;
     this.ctrl.formStateRestore(state);
   }
@@ -1234,25 +1219,12 @@ export class LyraCombobox<
    * `effectiveDisabled`) so a consumer's explicit `disabled` survives the
    * fieldset re-enabling instead of being permanently overwritten.
    */
-  formDisabledCallback(disabled: boolean): void { this.ctrl.formDisabled(disabled); }
-  checkValidity(): boolean { return this.ctrl.checkValidity(); }
-  reportValidity(): boolean { return this.ctrl.reportValidity(); }
-
-  /**
-   * Sets or clears a consumer-supplied validation error — the standard channel for a rejection no
-   * client-side constraint can express ("that option is no longer available"). A non-empty
-   * `message` raises `customError` and becomes `validationMessage`, so the control fails
-   * `checkValidity()`, blocks submission, and matches `:state(invalid)`; `''` clears it.
-   *
-   * Clearing restores the control's own computed validity rather than forcing it valid: a
-   * `required` combobox with nothing chosen stays `valueMissing`. The custom error also survives
-   * every intrinsic recomputation in between (each selection/`required` change re-runs
-   * `updateValidity()`) and a `form.reset()` — matching a native control, where only another
-   * `setCustomValidity('')` clears it.
-   *
-   * The message is caller-supplied content, so it is used verbatim and never localized here.
-   */
-  setCustomValidity(message: string): void { this.ctrl.setCustomValidity(message); }
+  override formDisabledCallback(disabled: boolean): void {
+    const wasDisabled = this.effectiveDisabled;
+    super.formDisabledCallback(disabled);
+    if (wasDisabled === this.effectiveDisabled) return;
+    this.ctrl.afterInertToggle(disabled);
+  }
 
   override disconnectedCallback(): void {
     this.ctrl.beforeDisconnected();

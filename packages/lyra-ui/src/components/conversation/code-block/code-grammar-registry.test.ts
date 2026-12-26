@@ -6,7 +6,7 @@ import '../../lr-code-block-core.js';
 import type { LyraCodeBlock } from '../../lr-code-block.js';
 import type { LyraCodeBlockCore } from '../../lr-code-block-core.js';
 import { loadShikiHighlighter } from './code-loader.js';
-import { loadShikiHighlighterCore } from './shiki-types.js';
+import { loadShikiHighlighterCore } from '../../../internal/shiki/core.js';
 import {
   getCodeGrammar,
   registerCodeGrammar,

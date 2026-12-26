@@ -8,7 +8,7 @@ import 'shiki/engine/javascript';
 import 'shiki/themes/github-light.mjs';
 import 'shiki/themes/github-dark.mjs';
 import { combineShikiLanguageSources } from '../../../internal/shiki-language-sources.js';
-import { loadShikiHighlighterCore, resolvedShikiLanguages } from './shiki-types.js';
+import { loadShikiHighlighterCore, resolvedShikiLanguages } from '../../../internal/shiki/core.js';
 import { render } from 'lit';
 import { renderCodeBlockPlainCode } from './code-block-shared.js';
 import '../../lr-code-block.js';

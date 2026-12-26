@@ -5,7 +5,7 @@ import '../../lr-code-block-core.js';
 import '../../../translations/ar/conversation.js';
 import '../../../translations/ar/shared.js';
 import type { LyraCodeBlockCore } from '../../lr-code-block-core.js';
-import { loadShikiHighlighterCore, __setShikiHighlighterCoreLoaderForTesting, type ShikiLanguageInput } from './shiki-types.js';
+import { loadShikiHighlighterCore, __setShikiHighlighterCoreLoaderForTesting, type ShikiLanguageInput } from '../../../internal/shiki/core.js';
 import { readScrollbarWidth } from '../../../../test/scrollbar-reporting.js';
 import '../../lr-code-block-core.js';
 
@@ -326,10 +326,10 @@ describe("lr-code-block-core", () => {
 
   it("re-arms the current highlighter generation after disconnect and reconnect", async () => {
     let resolveCore!: (
-      value: import("./shiki-types.js").ShikiHighlighterCore | null
+      value: import('../../../internal/shiki/core.js').ShikiHighlighterCore | null
     ) => void;
     const pending = new Promise<
-      import("./shiki-types.js").ShikiHighlighterCore | null
+      import('../../../internal/shiki/core.js').ShikiHighlighterCore | null
     >((resolve) => {
       resolveCore = resolve;
     });
@@ -348,7 +348,7 @@ describe("lr-code-block-core", () => {
       resolveCore({
         codeToHtml: (code: string) =>
           `<pre class="shiki"><code>${code}</code></pre>`,
-      } as unknown as import("./shiki-types.js").ShikiHighlighterCore);
+      } as unknown as import('../../../internal/shiki/core.js').ShikiHighlighterCore);
       await waitUntil(() => el.shadowRoot!.querySelector(".shiki") !== null);
       expect(el.shadowRoot!.textContent).to.contain("reconnected");
     } finally {

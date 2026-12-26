@@ -8,12 +8,16 @@ import '../../lr-sheet.js';
 import '../../lr-command-palette.js';
 import '../../lr-tour.js';
 import '../../lr-tree-select.js';
+import '../../lr-search-query-input.js';
+import '../../lr-period-picker.js';
 import type { LyraDialog } from '../../lr-dialog.js';
 import type { LyraToast } from '../../lr-toast.js';
 import type { LyraSheet } from '../../lr-sheet.js';
 import type { LyraCommandPalette } from '../../lr-command-palette.js';
 import type { LyraTour } from '../../lr-tour.js';
 import type { LyraTreeSelect } from '../../lr-tree-select.js';
+import type { LyraSearchQueryInput } from '../../lr-search-query-input.js';
+import type { LyraPeriodPicker } from '../../lr-period-picker.js';
 
 const SUPPORTS_BACKDROP =
   CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)');
@@ -153,5 +157,45 @@ describe('overlay glass parity and top-layer independent roots', () => {
       treeSelect.open = false;
       await treeSelect.updateComplete;
     }
+  });
+
+  it('paints Glass on lr-search-query-input listbox and honors solid opt-out', async function () {
+    if (!SUPPORTS_BACKDROP) this.skip();
+    const search = await fixture<LyraSearchQueryInput>(html`
+      <lr-search-query-input
+        .facets=${[{ key: 'status', label: 'Status', options: [{ value: 'open', label: 'Open' }] }]}
+      ></lr-search-query-input>
+    `);
+    const input = search.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!;
+    input.focus();
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }));
+    await search.updateComplete;
+
+    const listbox = search.shadowRoot!.querySelector<HTMLElement>('[part="listbox"]')!;
+    await waitUntil(() => !listbox.hidden);
+    expect(toRgba(getComputedStyle(listbox).backgroundColor)[3]).to.be.below(255);
+    expect(backdropBlurOf(listbox)).to.match(/blur\(/);
+
+    search.setAttribute('data-lr-surface', 'solid');
+    expect(backdropBlurOf(listbox)).to.equal('none');
+    expect(toRgba(getComputedStyle(listbox).backgroundColor)[3]).to.equal(255);
+  });
+
+  it('paints Glass on lr-period-picker popup and honors solid opt-out', async function () {
+    if (!SUPPORTS_BACKDROP) this.skip();
+    const picker = await fixture<LyraPeriodPicker>(html`
+      <lr-period-picker value="month:2026-11"></lr-period-picker>
+    `);
+    const trigger = picker.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!;
+    trigger.click();
+    await picker.updateComplete;
+
+    const popup = picker.shadowRoot!.querySelector<HTMLElement>('[part="popup"]')!;
+    expect(toRgba(getComputedStyle(popup).backgroundColor)[3]).to.be.below(255);
+    expect(backdropBlurOf(popup)).to.match(/blur\(/);
+
+    picker.setAttribute('data-lr-surface', 'solid');
+    expect(backdropBlurOf(popup)).to.equal('none');
+    expect(toRgba(getComputedStyle(popup).backgroundColor)[3]).to.equal(255);
   });
 });

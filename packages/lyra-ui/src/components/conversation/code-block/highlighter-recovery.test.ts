@@ -5,7 +5,7 @@ import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 import { captureDevWarnings, expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { loadShikiHighlighter, loadShikiLanguage } from './code-loader.js';
 import { __resetShikiCoreEngineForTesting, __setShikiHighlighterCoreLoaderForTesting, ensureShikiLanguageLoaded,
-  loadShikiHighlighterCore, setShikiCoreEngine, type ShikiHighlighter } from './shiki-types.js';
+  loadShikiHighlighterCore, setShikiCoreEngine, type ShikiHighlighter } from '../../../internal/shiki/core.js';
 import '../../lr-code-block.js';
 import '../../lr-code-block-core.js';
 import type { LyraCodeBlock } from '../../lr-code-block.js';

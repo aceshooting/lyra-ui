@@ -179,7 +179,8 @@ export class StructuredFormValidityController {
     private readonly options: {
       baseErrorMessage(): string;
       fieldErrors(): Readonly<Record<string, string>>;
-      validityController(): FormControlController;
+      validityController?(): FormControlController;
+      reportValidity?(prepare: () => void): boolean;
       /** Reveals every outstanding error and republishes the form state before reporting. */
       reveal(): void;
       emit(snapshot: StructuredValiditySnapshot): void;
@@ -223,6 +224,7 @@ export class StructuredFormValidityController {
 
   /** Syncs constraints, reveals outstanding errors, then reports through ElementInternals. */
   reportValidity(): boolean {
-    return this.options.validityController().reportValidity(() => this.options.reveal());
+    if (this.options.reportValidity) return this.options.reportValidity(() => this.options.reveal());
+    return this.options.validityController!().reportValidity(() => this.options.reveal());
   }
 }

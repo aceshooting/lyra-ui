@@ -1,8 +1,6 @@
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
-import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import {
@@ -33,19 +31,14 @@ import { dispatchNativeEvent } from '../../../internal/native-event-relay.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { isStaticValidityCheckInProgress } from '../../../internal/invalid-event-alias.js';
-import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
-import { syncValidityStates } from '../../../internal/custom-states.js';
+import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import {
-  getFormOwner,
-  isBarredFromValidation,
-  setFormOwner,
-  type FormOwnerValue,
+  FormAssociated,
   isLiveDisabled,
+  type FormSubmissionValue,
+  type FormValueAdapter,
 } from '../../../internal/form-associated.js';
-import {
-  literalSetConverter,
-  omittedEmptyStringConverter,
-} from '../../../internal/converters.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-exposure.js';
 import { isAriaTrue } from '../../../internal/aria-values.js';
 import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
@@ -63,8 +56,6 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_radioRequired } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
-
-installFormControlLabelSupport();
 
 /** The selection a user activation proposes, while `value` still holds the current one. */
 export interface LyraRadioGroupChangeRequestDetail {
@@ -106,6 +97,17 @@ const RADIO_GROUP_ORIENTATION = literalSetConverter<RadioGroupOrientation>(
 const RADIO_GROUP_SIZE = requiredSizeConverter;
 const RADIO_GROUP_LABEL_DISPLAY = labelDisplayConverter;
 const RADIO_GROUP_LABEL_PLACEMENT = labelPlacementConverter;
+
+class LyraRadioGroupBase extends LyraFormControlElement<LyraRadioGroupEventMap> {}
+
+const radioGroupFormValueAdapter: FormValueAdapter<string> = {
+  empty: '',
+  toFormValue: (value) => value || null,
+  isEmpty: (value) => value === '',
+  fromAttribute: (attribute) => attribute,
+  toAttribute: (value) => value,
+  fromFormState: (state) => (typeof state === 'string' ? state : ''),
+};
 
 /**
  * `<lr-radio-group>` — a labeled, keyboard-navigable group of radios.
@@ -205,7 +207,10 @@ const RADIO_GROUP_LABEL_PLACEMENT = labelPlacementConverter;
  * @status stable
  * @since 4.0.0
  */
-export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMap> {
+export class LyraRadioGroup extends FormAssociated(
+  LyraRadioGroupBase,
+  radioGroupFormValueAdapter,
+) {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -232,10 +237,8 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
   static get validators(): LyraFormValidator<LyraRadioGroup>[] {
     return [currentValidityValidator('required', 'disabled', 'value')];
   }
-  static formAssociated = true;
   static override styles = [LyraElement.styles, sizes, groupStyles];
   static override properties = {
-    name: { reflect: true, noAccessor: true, converter: omittedEmptyStringConverter },
     value: { attribute: false, noAccessor: true },
     defaultValue: {
       attribute: 'value',
@@ -243,11 +246,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
       useDefault: true,
       noAccessor: true,
     },
-    customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
-    required: { type: Boolean, reflect: true, noAccessor: true },
-    disabled: { type: Boolean, reflect: true, noAccessor: true },
     orientation: { reflect: true, noAccessor: true, converter: RADIO_GROUP_ORIENTATION },
-    form: { noAccessor: true },
     shoelaceDefaultValue: { attribute: 'default-value', noAccessor: true },
   };
   /**
@@ -351,18 +350,11 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
   private membershipObserver?: OwnedMutationObserver;
   private membershipObserverGeneration = 0;
   private readonly runs = new AdjacentRunScheduler(this, () => this.projectButtonRuns());
-  private internals: ElementInternals;
-  private validityController: FormControlController;
-  private _name = '';
-  private _value: string | null = null;
-  private _defaultValue = '';
+  private _radioValue: string | null = null;
+  private _radioDefaultValue = '';
   private _hasDefaultValue = false;
-  private _valueDirty = false;
-  private reflectingDefaultValue = false;
-  private _required = false;
-  private _disabled = false;
-  private _fieldsetDisabled = false;
-  private hasInteracted = false;
+  private _radioValueDirty = false;
+  private reflectingRadioDefaultValue = false;
   private selectedRadio?: LyraRadio;
   // A host selection no owned radio matches yet. It survives until a radio with that value
   // arrives, or a user/host selection, reset or restore supersedes it, so a renderer that assigns
@@ -375,23 +367,20 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
    *  the migration codemod inserts `name="option"`, while a manual tag rename must set it
    *  explicitly to preserve Shoelace's default.
    * @default '' */
-  get name(): string { return this._name; }
-  set name(next: string | null) {
-    const old = this._name;
-    this._name = next ?? '';
-    reflectFormName(this, this._name);
+  override get name(): string { return super.name; }
+  override set name(next: string | null) {
+    super.name = next;
     this.syncFormState();
-    this.requestUpdate('name', old);
   }
 
   /** Value of the selected radio; empty when none is selected. Setting it selects the matching radio
    *  and unselects the others. `null` (or `undefined`) clears the selection; `''` is a value like any
    *  other and selects a `<lr-radio value="">`, now or once one arrives. */
-  get value(): string { return this._value ?? ''; }
-  set value(next: string | null) {
+  override get value(): string { return this._radioValue ?? ''; }
+  override set value(next: string | null) {
     // Unconditional, including the value already held: the guard records that a write happened.
     markVetoGuardWrite(this.selectGuard);
-    this._valueDirty = true;
+    this._radioValueDirty = true;
     this.selectValue(next ?? null);
   }
 
@@ -399,95 +388,70 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
    *  authored `value=""` attribute is an empty-string default that selects (and on `form.reset()`
    *  restores) a `<lr-radio value="">`; an absent attribute, or a property write of `''` without
    *  one, means no default. */
-  get defaultValue(): string { return this._defaultValue; }
-  set defaultValue(next: string) {
-    if (this.reflectingDefaultValue) return;
-    const old = this._defaultValue;
-    this._defaultValue = next ?? '';
+  override get defaultValue(): string { return this._radioDefaultValue; }
+  override set defaultValue(next: string | null) {
+    if (this.reflectingRadioDefaultValue) return;
+    const old = this._radioDefaultValue;
+    this._radioDefaultValue = next ?? '';
     // An empty string is a default only while the authored attribute itself says so.
-    this._hasDefaultValue = this._defaultValue !== '' || (next === '' && this.getAttribute('value') === '');
-    this.reflectingDefaultValue = true;
+    this._hasDefaultValue = this._radioDefaultValue !== '' || (next === '' && this.getAttribute('value') === '');
+    this.reflectingRadioDefaultValue = true;
     try {
-      if (this._hasDefaultValue) this.setAttribute('value', this._defaultValue);
+      if (this._hasDefaultValue) this.setAttribute('value', this._radioDefaultValue);
       else this.removeAttribute('value');
     } finally {
-      this.reflectingDefaultValue = false;
+      this.reflectingRadioDefaultValue = false;
     }
-    if (!this._valueDirty) {
-      this.selectValue(this._hasDefaultValue ? this._defaultValue : null);
-      this._valueDirty = false;
+    if (!this._radioValueDirty) {
+      this.selectValue(this._hasDefaultValue ? this._radioDefaultValue : null);
+      this._radioValueDirty = false;
     }
-    this.requestUpdate('defaultValue', old);
+    this.requestUpdate('defaultValue', old, { reflect: false });
   }
 
-  /** Consumer-supplied validation message reflected through `custom-error`. */
-  declare customError: string | null;
-
-  get required(): boolean { return this._required; }
-  set required(next: boolean) {
-    const old = this._required;
-    this._required = Boolean(next);
-    this.toggleAttribute('required', this._required);
+  override get required(): boolean { return super.required; }
+  override set required(next: boolean) {
+    super.required = next;
     this.syncRadios();
-    this.updateValidity();
-    this.requestUpdate('required', old);
   }
 
-  get disabled(): boolean { return this._disabled; }
-  set disabled(next: boolean) {
-    const old = this._disabled;
-    this._disabled = Boolean(next);
-    this.toggleAttribute('disabled', this._disabled);
-    this._fieldsetDisabled =
-      this.validityController?.fieldsetDisabled(this._fieldsetDisabled) ?? this._fieldsetDisabled;
+  override get disabled(): boolean { return super.disabled; }
+  override set disabled(next: boolean) {
+    super.disabled = next;
     // `syncRadios()` recomputes validity itself, but only once radios exist -- an empty or
     // not-yet-upgraded group still has to drop its own barred violation synchronously.
     this.syncRadios();
-    this.updateValidity();
-    this.requestUpdate('disabled', old);
   }
-
-  /** Whether the group is disabled, either through its own `disabled` or an ancestor disabled `<fieldset>`. */
-  get effectiveDisabled(): boolean { return this.disabled || this._fieldsetDisabled; }
-  get form(): HTMLFormElement | null { return getFormOwner(this.internals); }
-  set form(owner: FormOwnerValue) { setFormOwner(this, owner); }
 
   constructor() {
     super();
-    this.validityController = new FormControlController(this, {
-      customError: () => this.validityController.customValidityMessage,
-    });
-    this.internals = this.validityController.formInternals;
     // `invalid` does not bubble, but its capture phase reaches the light-DOM group. Listening here
-    // lets the group own the public alias while one of its radios temporarily owns native validity;
-    // it also covers a host-targeted event when the group itself becomes the aggregate FACE owner.
+    // lets the group bridge a child radio's native `invalid` event while `FormAssociated` handles
+    // host-targeted `invalid` directly.
     this.addEventListener('invalid', this.onInvalid, true);
     this.syncFormState();
     this.updateValidity();
   }
 
+  protected override countsAsInteraction(): boolean {
+    return false;
+  }
+
+  protected override interactionChanged(): void {
+    this.requestUpdate();
+  }
+
   private onInvalid = (event: Event): void => {
     const target = event.target;
     if (
-      target !== this &&
+      target === this ||
       !((target as Partial<Node> | null)?.nodeType === 1 && this.ownsRadio(target as Element))
     ) {
       return;
     }
-    // Native validity APIs dispatch `invalid` from ElementInternals, and form-level validation
-    // bypasses this element's public methods entirely. The event does not identify which validity
-    // API initiated the check, so it is the shared observable signal that validation was revealed.
-    // Group-owned children are valid while aggregated, so a form-level pass still reaches this
-    // branch exactly once through the FACE host.
-    // `checkValidity()` is the one silent path: it wraps its own `internals.checkValidity()` call
-    // in `withStaticValidityCheck()`, which is what this checks for -- a pristine group must not
-    // become interacted just because something asked it whether it's valid.
-    if (!isStaticValidityCheckInProgress(this)) this.hasInteracted = true;
-    this.reflectValidityStates();
+    if (!isStaticValidityCheckInProgress(this)) this.setInteracted(true);
+    this.syncValidityStates();
     this.requestUpdate();
-    // A real veto point, exactly as in `installInvalidEventAlias()`: cancelling the alias cancels
-    // the native `invalid` behind it, so an app presenting the failure its own way can suppress
-    // the browser's validation bubble.
     const alias = this.emit('lr-invalid', null, { cancelable: true });
     if (alias.defaultPrevented) event.preventDefault();
   };
@@ -647,10 +611,10 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
   private selectValue(desired: string | null): void {
     const radios = this.radios();
     if (radios.length === 0) {
-      const old = this._value;
+      const old = this._radioValue;
       this.selectedRadio = undefined;
       // `null` is "nothing selected"; `''` is a pending selection like any other string.
-      this._value = desired;
+      this._radioValue = desired;
       this.pendingSelection = desired;
       this.syncFormState();
       this.updateValidity();
@@ -715,12 +679,12 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
         radio.setGroupTabbable(radio === tabbableRadio);
       }
       this.repairFocus(radios, tabbableRadio, availability);
-      const oldValue = this._value;
+      const oldValue = this._radioValue;
       this.selectedRadio = checkedRadio;
-      this._value = checkedRadio?.value ?? null;
+      this._radioValue = checkedRadio?.value ?? null;
       this.syncFormState();
       this.updateValidity();
-      if (oldValue !== this._value) this.requestUpdate();
+      if (oldValue !== this._radioValue) this.requestUpdate();
       this.runs.schedule();
     } finally {
       this.syncingRadios = false;
@@ -749,7 +713,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
   radioCheckedChanged(radio: LyraRadio): void {
     if (this.syncingRadios || !this.ownsRadio(radio)) return;
     markVetoGuardWrite(this.selectGuard);
-    this._valueDirty = true;
+    this._radioValueDirty = true;
     if (radio.checked) this.pendingSelection = undefined;
     this.syncRadios(radio.checked ? radio : undefined);
   }
@@ -777,8 +741,8 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
           if (isLiveDisabled(this) || !this.ownsRadio(radio) || !this.isRadioAvailable(radio) || radio.checked ||
               radio.value !== requestedValue || this.isConnected !== isConnected ||
               this.ownerDocument !== ownerDocument) return;
-          this._valueDirty = true;
-          this.hasInteracted = true;
+          this._radioValueDirty = true;
+          this.setInteracted(true);
           this.pendingSelection = undefined;
           this.syncingRadios = true;
           try {
@@ -834,9 +798,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     // `:disabled` leads `effectiveDisabled` while a fieldset's forced blur is being delivered.
     const radio = event.target as Element;
     if (!this.ownsRadio(radio) || this.hasInteracted || isLiveDisabled(this) || radio.matches(':disabled')) return;
-    this.hasInteracted = true;
-    this.reflectValidityStates();
-    this.requestUpdate();
+    this.setInteracted(true);
   };
   /** Keeps the tracked radio only while focus was lost to the document together with it (removed
    *  or made unavailable); focus that moved anywhere else is no longer this group's to repair. */
@@ -954,61 +916,40 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
 
   private syncFormState(): void {
     if (!this.internals) return;
-    this.internals.setFormValue(this.name && !this.selectedRadio?.effectiveDisabled ? this._value : null, this._value);
+    const current = this._radioValue ?? null;
+    this.internals.setFormValue(this.name && !this.selectedRadio?.effectiveDisabled ? current : null, current);
   }
 
-  /** Shared with every other form control: disabled (own or fieldset-cascaded) bars validation. */
-  private get barredFromValidation(): boolean {
-    return isBarredFromValidation(this, this.internals);
-  }
-
-  private updateValidity(): void {
-    if (!this.validityController) return;
+  protected override updateValidity(): void {
     // A barred group reports no violation at all, exactly like a native disabled control.
-    const missing = !this.barredFromValidation && this.required && this._value === null;
-    this.validityController.setValidity(
+    const missing = !this.validationBarred && this.required && (this._radioValue === null || this._radioValue === undefined);
+    this[SET_ANCHORED_VALIDITY](
       missing ? { valueMissing: true } : {},
       missing ? () => this.localize('radioRequired') : '',
     );
-    this.reflectValidityStates();
-  }
-
-  /** Republishes the six validity custom states from whatever `ElementInternals` currently holds. */
-  private reflectValidityStates(): void {
-    syncValidityStates(this.internals, {
-      required: this.required,
-      hasInteracted: this.hasInteracted,
-      barred: this.barredFromValidation,
-    });
   }
 
   /** Re-reads the owned radios first, so a same-task membership change (a checked radio removed
    *  before the membership observer reports it) is already reflected in the answer. */
-  checkValidity(): boolean {
-    return this.validityController.checkValidity(() => this.syncRadios());
+  override checkValidity(): boolean {
+    return this.checkValidityWith(() => this.syncRadios());
   }
-  reportValidity(): boolean {
-    return this.validityController.reportValidity(() => {
+  override reportValidity(): boolean {
+    return this.reportValidityWith(() => {
       this.syncRadios();
       this.updateValidity();
       // A group barred from validation (own or fieldset-cascaded `disabled`) reveals nothing, so
       // re-enabling it later must not open in `user-invalid`.
-      if (!this.barredFromValidation) this.hasInteracted = true;
-      this.reflectValidityStates();
+      if (!this.validationBarred) this.setInteracted(true);
+      this.syncValidityStates();
       this.requestUpdate();
     });
   }
-  setCustomValidity(message: string = ''): void {
-    this.validityController.setCustomValidity(message);
-    this.reflectValidityStates();
+  override setCustomValidity(message: string = ''): void {
+    super.setCustomValidity(message);
   }
-  /** Clears consumer-supplied validity and restores the current required/value constraint. */
-  resetValidity(): void {
-    this.setCustomValidity('');
-    this.updateValidity();
-  }
-  formResetCallback(): void {
-    this._valueDirty = false;
+  override formResetCallback(): void {
+    this._radioValueDirty = false;
     this.pendingSelection = undefined;
     this.syncingRadios = true;
     try {
@@ -1016,30 +957,28 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     } finally {
       this.syncingRadios = false;
     }
-    if (this._hasDefaultValue) this.pendingSelection = this._defaultValue;
-    this.hasInteracted = false;
+    if (this._hasDefaultValue) this.pendingSelection = this._radioDefaultValue;
+    this.setInteracted(false);
     this.syncRadios();
     this.requestUpdate();
   }
-  formStateRestoreCallback(
-    state: string | File | FormData | null,
+  override formStateRestoreCallback(
+    state: FormSubmissionValue,
     reason: 'autocomplete' | 'restore',
   ): void {
     void reason;
-    this._valueDirty = true;
-    this.hasInteracted = false;
+    this._radioValueDirty = true;
+    this.setInteracted(false);
     this.selectValue(typeof state === 'string' ? state : null);
     this.requestUpdate();
   }
-  formDisabledCallback(disabled: boolean): void {
-    if (this.validityController?.reflectingDisabled) return;
+  override formDisabledCallback(disabled: boolean): void {
     const wasDisabled = this.effectiveDisabled;
-    this._fieldsetDisabled = disabled;
+    super.formDisabledCallback(disabled);
     if (wasDisabled === this.effectiveDisabled) return;
     // Cascaded disablement bars constraint validation exactly like the group's own `disabled`.
     this.syncRadios();
     this.updateValidity();
-    this.requestUpdate();
   }
 
   override render(): TemplateResult {
@@ -1061,7 +1000,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
         aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
         aria-orientation=${this.orientation}
         aria-invalid=${supporting.hasError ||
-          (!this.barredFromValidation && this.hasInteracted && !this.internals.validity.valid) ? 'true' : 'false'}
+          (!this.validationBarred && this.hasInteracted && !this.internals.validity.valid) ? 'true' : 'false'}
         @keydown=${this.onKeyDown}
         @focusin=${this.onFocusIn}
         @focusout=${this.onFocusOut}

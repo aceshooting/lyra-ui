@@ -1,5 +1,4 @@
 export type {} from '../../forms/select/select.class.js';
-import { omittedEmptyStringConverter } from '../../../internal/converters.js';
 export type {} from '../../forms/combobox/option.class.js';
 export type {} from '../../forms/input/number-input.class.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
@@ -9,8 +8,6 @@ import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
-import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
-import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import { tag } from '../../../internal/prefix.js';
@@ -26,9 +23,9 @@ import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import {
   resolveValidityAnchor,
+  SET_ANCHORED_VALIDITY,
   VALIDITY_ANCHOR,
 } from '../../../internal/anchored-validity.js';
-import { syncValidityStates } from '../../../internal/custom-states.js';
 import { styles } from './tool-param-form.styles.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { EMPTY_SCHEMA, MAX_ENUM_OPTIONS, MAX_SCHEMA_DEPTH, MAX_SCHEMA_FIELDS, snapshotFormValue, snapshotSchema, type SchemaSnapshot } from './tool-param-snapshot.js';
@@ -54,11 +51,10 @@ import type { LyraSelect } from '../../forms/select/select.class.js';
 import type { LyraNumberInput } from '../../forms/input/number-input.class.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import {
-  getFormOwner,
-  isBarredFromValidation,
+  FormAssociated,
   isLiveDisabled,
-  setFormOwner,
-  type FormOwnerValue,
+  type FormSubmissionValue,
+  type FormValueAdapter,
 } from '../../../internal/form-associated.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -66,8 +62,6 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_fieldMustBeBoolean, LYRA_DEFAULT_fieldMustBeInteger, LYRA_DEFAULT_fieldMustBeNumber, LYRA_DEFAULT_fieldMustBeOneOf, LYRA_DEFAULT_fieldMustBeString, LYRA_DEFAULT_fieldMustEqual, LYRA_DEFAULT_schemaMustBeObject, LYRA_DEFAULT_schemaPropertiesMustBeFlat, LYRA_DEFAULT_schemaViewerCircular, LYRA_DEFAULT_toolParamBooleanFalse, LYRA_DEFAULT_toolParamBooleanTrue, LYRA_DEFAULT_toolParamFormat, LYRA_DEFAULT_toolParamInvalidConstraint, LYRA_DEFAULT_toolParamInvalidSelection, LYRA_DEFAULT_toolParamMaxItems, LYRA_DEFAULT_toolParamMaxLength, LYRA_DEFAULT_toolParamMaximum, LYRA_DEFAULT_toolParamMinItems, LYRA_DEFAULT_toolParamMinLength, LYRA_DEFAULT_toolParamMinimum, LYRA_DEFAULT_toolParamMissingProperty, LYRA_DEFAULT_toolParamSchemaLimit, LYRA_DEFAULT_valueMustBeSerializable } from '../../../internal/default-strings/agent-tools.generated.js';
 import { LYRA_DEFAULT_comboboxCreate, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputPatternMismatch, LYRA_DEFAULT_item, LYRA_DEFAULT_noData, LYRA_DEFAULT_remove, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_sentencePair, LYRA_DEFAULT_toolParamBooleanUnset, LYRA_DEFAULT_unsupportedFieldType, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
-
-installFormControlLabelSupport();
 
 function sameErrors(left: Record<string, string>, right: Record<string, string>): boolean {
   const keys = Object.keys(left);
@@ -96,6 +90,18 @@ export interface LyraToolParamFormEventMap {
   blur: FocusEvent;
   focus: FocusEvent;
 }
+class LyraToolParamFormBase extends LyraFormControlElement<LyraToolParamFormEventMap> {}
+
+const EMPTY_TOOL_PARAM_VALUE: ToolParamFormValue = Object.freeze({});
+
+const toolParamFormValueAdapter: FormValueAdapter<ToolParamFormValue> = {
+  empty: EMPTY_TOOL_PARAM_VALUE,
+  toFormValue: () => null,
+  isEmpty: () => false,
+  fromAttribute: () => EMPTY_TOOL_PARAM_VALUE,
+  toAttribute: () => null,
+};
+
 /**
  * `<lr-tool-param-form>` — renders one form control per top-level property
  * of a JSON Schema object, for ad hoc tool invocation or approval-editing UIs
@@ -158,13 +164,10 @@ export interface LyraToolParamFormEventMap {
  * renderer deliberately materializes it before validation and submission,
  * so a valid default can satisfy `required` here.
  *
- * Optional native `<form>` participation is implemented via `ElementInternals`
- * attached directly (this component's value is a whole object, not a plain
- * string, so the `FormAssociated` string-value mixin doesn't fit — same
- * shape as `<lr-combobox>`'s array-valued case). This is a nice-to-have
- * layered on top of the primary integration contract (`value` +
- * `lr-input`/`lr-validity-change`), not a requirement: a consumer that
- * never puts this inside a `<form>` loses nothing.
+ * Optional native `<form>` participation is implemented via the shared `FormAssociated`
+ * mixin with a structured-object value adapter. This is a nice-to-have layered on top of
+ * the primary integration contract (`value` + `lr-input`/`lr-validity-change`), not a
+ * requirement: a consumer that never puts this inside a `<form>` loses nothing.
  * The first render captures the bound value as the native reset default.
  * `form.reset()` restores a fresh clone of that default, clears touched and
  * interaction state, and preserves any consumer-set custom validity message,
@@ -232,7 +235,10 @@ export interface LyraToolParamFormEventMap {
  * @status stable
  * @since 4.0.0
  */
-export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormEventMap> {
+export class LyraToolParamForm extends FormAssociated(
+  LyraToolParamFormBase,
+  toolParamFormValueAdapter,
+) {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -274,7 +280,6 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static formAssociated = true;
   static override styles = [LyraElement.styles, sizes, styles];
   protected static override collectionSupport = eventCollectionSupport;
   protected static override readonly immutableEventDetails = Object.freeze([
@@ -284,12 +289,9 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   ]);
 
   static override properties = {
-    customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
-    // An empty name stays absent from markup when Lit reflects it, as `reflectFormName()` leaves it.
-    name: { reflect: true, noAccessor: true, converter: omittedEmptyStringConverter },
+    defaultValue: { attribute: false, noAccessor: true },
     schema: { attribute: false, noAccessor: true },
     value: { attribute: false, noAccessor: true },
-    disabled: { type: Boolean, reflect: true, noAccessor: true },
   };
 
   // The true (touched-independent) per-field error set, recomputed by the
@@ -304,48 +306,32 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   // all avoid flashing red before the user has touched anything).
   @state() private touchedFields = new Set<string>();
 
-  private internals: ElementInternals;
-  private validityController: FormControlController;
-  /** Consumer-supplied validation message reflected through `custom-error`. */
-  declare customError: string | null;
   private baseId = nextId('tool-param-form');
-  private _fieldsetDisabled = false;
-  private _name = '';
   private _schema: FlatToolParamSchema = EMPTY_SCHEMA;
   private _resolvedSchema: FlatToolParamSchema = EMPTY_SCHEMA;
   private schemaInputShapeError: SchemaSnapshot['shapeError'] = '';
   private schemaInputExceededLimits = false;
   private schemaRefError: '' | 'invalid' | 'cycle' = '';
   private schemaRefExceededLimits = false;
-  private _value: ToolParamFormValue = Object.freeze({});
+  private _formValue: ToolParamFormValue = EMPTY_TOOL_PARAM_VALUE;
   /** Last caller-assigned inputs: a parent re-committing the same binding is not a change. */
   private lastSchemaInput: unknown = EMPTY_SCHEMA;
-  private lastValueInput: unknown = this._value;
+  private lastValueInput: unknown = this._formValue;
   private valueInputInvalid = false;
   private valueInputTruncated = false;
-  private defaultValueSnapshot: ToolParamFormValue = Object.freeze({});
+  private defaultValueSnapshot: ToolParamFormValue = EMPTY_TOOL_PARAM_VALUE;
   private validationLocale = '';
   private validationCatalog = '';
-  private _effectiveValue: ToolParamFormValue = Object.freeze({});
+  private _effectiveValue: ToolParamFormValue = EMPTY_TOOL_PARAM_VALUE;
   private _validityFlags: ValidityStateFlags = {};
-  private _disabled = false;
   private readonly structuredValidity = new StructuredFormValidityController(this, {
-    baseErrorMessage: () => this.validityController.customValidityMessage || this._formError,
+    baseErrorMessage: () => this.customValidityMessage || this._formError,
     fieldErrors: () => this._errors,
-    validityController: () => this.validityController,
+    reportValidity: (prepare) => this.reportValidityWith(prepare),
     reveal: () => this.revealErrors(),
     emit: snapshot => this.emit('lr-validity-change', snapshot),
-    barred: () => this.barredFromValidation,
+    barred: () => this.validationBarred,
   });
-  // Gates the `user-valid`/`user-invalid` custom states only. Deliberately
-  // separate from `touchedFields`: that set is per-field and is also filled
-  // wholesale by `reportValidity()` *when there are errors*, so a
-  // `reportValidity()` that passes would leave it empty and a valid form
-  // could never reach `user-valid`. This flag answers the different
-  // question "has the user done anything at all here yet" -- set on a field edit/blur, or by
-  // interactive validation (`reportValidity()` or a submission attempt, via
-  // `installInteractionOnInvalid()`); a silent `checkValidity()` alone never sets it.
-  private hasInteracted = false;
   private readonly errorAnnouncements = new AnnouncementSinkController(this, {eager: ['assertive']});
   private visibleErrorSnapshot = new Map<string, string>();
   private suppressNextErrorAnnouncement = true;
@@ -359,24 +345,11 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
 
   constructor() {
     super();
-    this.validityController = new FormControlController(this, {
-      invalid: (init) => this.emit('lr-invalid', null, init),
-      interacted: this.markInteracted,
-      customError: () => this.validityController.customValidityMessage,
-    });
-    this.internals = this.validityController.formInternals;
     this.syncFormState();
   }
 
-  get form(): HTMLFormElement | null {
-    return getFormOwner(this.internals);
-  }
-  set form(owner: FormOwnerValue) {
-    setFormOwner(this, owner);
-  }
-
   /** @internal */
-  [VALIDITY_ANCHOR](): HTMLElement | undefined {
+  [VALIDITY_ANCHOR](): HTMLElement | null {
     const field = this.firstInvalidField();
     if (field) {
       const input = field.querySelector<HTMLElement>('input.control');
@@ -388,7 +361,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
       const addButton = field.querySelector<HTMLElement>('[part="array-add"]:not(:disabled)');
       if (addButton) return addButton;
     }
-    return this.firstMissingPropertyError();
+    return this.firstMissingPropertyError() ?? null;
   }
 
   private firstInvalidField(): HTMLElement | undefined {
@@ -547,17 +520,18 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
    * schema `default` that applies because the new object omits the key, and so does an object that
    * cannot be retained. Every control shows the new value, even when it is assigned while the
    * user's edit is still being reported. */
-  get value(): ToolParamFormValue {
-    return this._value;
+  override get value(): ToolParamFormValue {
+    return this._formValue;
   }
-  set value(next: ToolParamFormValue) {
-    if (next === this._value || next === this.lastValueInput) return;
-    this.lastValueInput = next;
-    const snapshot = snapshotFormValue(next);
+  override set value(next: ToolParamFormValue | null) {
+    const incoming = next ?? EMPTY_TOOL_PARAM_VALUE;
+    if (incoming === this._formValue || incoming === this.lastValueInput) return;
+    this.lastValueInput = incoming;
+    const snapshot = snapshotFormValue(incoming);
     // An unusable value leaves every field without one, so no draft still describes its field.
     if (snapshot.invalid || snapshot.truncated) this.clearNumberDrafts(true);
     else this.dropChangedNumberDrafts(snapshot.value);
-    this.applyValue(next, snapshot);
+    this.applyValue(incoming, snapshot);
     // A rejected edit leaves the binding unchanged, so Lit alone would keep the user's choice.
     this.pendingNestedValueSync = true;
   }
@@ -576,7 +550,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     };
     const changed: string[] = [];
     for (const key of this.numberDrafts.keys()) {
-      if (!Object.is(read(incoming, key), read(this._value, key))) changed.push(key);
+      if (!Object.is(read(incoming, key), read(this._formValue, key))) changed.push(key);
     }
     if (changed.length === 0) return;
     for (const key of changed) this.numberDrafts.delete(key);
@@ -601,42 +575,12 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
 
   /** Own writes (edits, reset, restore) leave the caller's last input untouched. */
   private applyValue(next: ToolParamFormValue, snapshot = snapshotFormValue(next)): void {
-    const old = this._value;
-    this._value = snapshot.value;
+    const old = this._formValue;
+    this._formValue = snapshot.value;
     this.valueInputInvalid = snapshot.invalid;
     this.valueInputTruncated = snapshot.truncated;
     this.syncFormState();
     this.requestUpdate('value', old);
-  }
-
-  /** Submission key for the optional native `<form>` participation, reflected synchronously. */
-  get name(): string {
-    return this._name;
-  }
-  set name(next: string) {
-    const old = this._name;
-    this._name = next ?? '';
-    reflectFormName(this, this._name);
-    this.requestUpdate('name', old);
-  }
-
-  get disabled(): boolean {
-    return this._disabled;
-  }
-  set disabled(next: boolean) {
-    const old = this._disabled;
-    this._disabled = Boolean(next);
-    this.toggleAttribute('disabled', this._disabled);
-    this._fieldsetDisabled = this.validityController.fieldsetDisabled(this._fieldsetDisabled);
-    // Disabling bars constraint validation, so the published validity and `:state()` hooks change
-    // even though the value did not.
-    this.applyValidity();
-    this.requestUpdate('disabled', old);
-  }
-
-  /** Whether the form is disabled explicitly or by an ancestor fieldset. */
-  get effectiveDisabled(): boolean {
-    return this.disabled || this._fieldsetDisabled;
   }
 
   /** The current effective validation errors. Intrinsic errors are keyed by their property;
@@ -669,15 +613,26 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     );
   }
 
-  private markInteracted = (): void => {
-    if (this.hasInteracted) return;
-    this.hasInteracted = true;
-    this.syncValidityCustomStates();
-  };
+  protected override countsAsInteraction(): boolean {
+    return false;
+  }
+
+  protected reportsRequired(): boolean {
+    return (this._resolvedSchema?.required?.length ?? 0) > 0;
+  }
+
+  protected override interactionChanged(): void {
+    this.requestUpdate();
+  }
+
+  protected override updateValidity(): void {
+    if (!this._resolvedSchema || !this.structuredValidity) return;
+    this.applyValidity();
+  }
 
   /** Resynchronizes validity without revealing inline errors. */
-  checkValidity(): boolean {
-    return this.validityController.checkValidity(() => this.syncFormState());
+  override checkValidity(): boolean {
+    return this.checkValidityWith(() => this.syncFormState());
   }
 
   /**
@@ -686,7 +641,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
    * consumer's own Submit/Approve button should call right before acting,
    * mirroring a native `<form>`'s `reportValidity()`.
    */
-  reportValidity(): boolean {
+  override reportValidity(): boolean {
     const generation = ++this.reportValidityGeneration;
     const valid = this.structuredValidity.reportValidity();
     if (!valid && !this.firstInvalidField() && this.missingRequiredKeys.length > 0) {
@@ -694,13 +649,13 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
         if (
           generation !== this.reportValidityGeneration
           || !this.isConnected
-          || this.barredFromValidation
+          || this.validationBarred
           || this.missingRequiredKeys.length === 0
         ) {
           return;
         }
         const error = this.firstMissingPropertyError();
-        this.validityController.refreshAnchor();
+        this.refreshValidityAnchor();
         error?.focus();
       });
     }
@@ -708,9 +663,9 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   }
 
   private revealErrors(): void {
-    if (!this.barredFromValidation) this.hasInteracted = true;
+    if (!this.validationBarred) this.setInteracted(true);
     this.syncFormState();
-    if (this.barredFromValidation) return;
+    if (this.validationBarred) return;
     if (Object.keys(this._errors).length > 0) {
       this.touchedFields = new Set([...this.touchedFields, ...Object.keys(this._errors)]);
     }
@@ -734,11 +689,9 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
    * Whole-control state: the message is exposed as `errors.base`, keyed to this control's `base`
    * part. It is caller-supplied content, so it is used verbatim and never localized here.
    */
-  setCustomValidity(message: string): void {
-    this.validityController.setCustomValidity(message ?? '');
-    this.syncValidityCustomStates();
+  override setCustomValidity(message: string): void {
+    super.setCustomValidity(message ?? '');
     this.structuredValidity.publish();
-    this.requestUpdate();
   }
 
   private resetNestedControls(): void {
@@ -789,7 +742,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   private clearInteraction(): void {
     this.reportValidityGeneration += 1;
     this.arrayFocusGeneration += 1;
-    this.hasInteracted = false;
+    this.setInteracted(false);
     this.touchedFields = new Set();
     this.showFormError = false;
     this.visibleErrorSnapshot = new Map();
@@ -798,12 +751,12 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     this.resetNestedControls();
   }
 
-  formResetCallback(): void {
+  override formResetCallback(): void {
     // Cleared before the `value` assignment below, whose setter is what republishes the custom
     // states — a reset form is pristine again, so `user-valid`/`user-invalid` must drop off it.
     this.reportValidityGeneration += 1;
     this.arrayFocusGeneration += 1;
-    this.hasInteracted = false;
+    this.setInteracted(false);
     this.numberDrafts.clear();
     this.resetNestedControls();
     this.applyValue(this.defaultValueSnapshot);
@@ -814,8 +767,8 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     this.syncNestedControlValues();
     this.requestUpdate();
   }
-  formStateRestoreCallback(
-    state: string | File | FormData | null,
+  override formStateRestoreCallback(
+    state: FormSubmissionValue,
     _mode?: 'restore' | 'autocomplete',
   ): void {
     let restored: Record<string, unknown> = {};
@@ -832,14 +785,6 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     this.clearNumberDrafts(true);
     this.applyValue(restored);
     this.pendingNestedValueSync = true;
-  }
-  formDisabledCallback(disabled: boolean): void {
-    if (this.validityController?.reflectingDisabled) return;
-    const wasDisabled = this.effectiveDisabled;
-    this._fieldsetDisabled = disabled;
-    if (wasDisabled === this.effectiveDisabled) return;
-    this.applyValidity();
-    this.requestUpdate();
   }
 
   private schemaShapeError(): string {
@@ -875,15 +820,6 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     return serialized;
   }
 
-  /**
-   * Shared with every other form control in the library: own `disabled` and a `<fieldset disabled>`
-   * ancestor both bar constraint validation, so a barred form reports no failure and publishes
-   * neither `:state(invalid)` nor `:state(user-invalid)` — see `internal/custom-states.ts`.
-   */
-  private get barredFromValidation(): boolean {
-    return isBarredFromValidation(this, this.internals);
-  }
-
   /** Pushes the already-computed snapshot into `ElementInternals`. */
   private syncInternals(formValue: string | null): void {
     this.internals.setFormValue(formValue, formValue);
@@ -895,34 +831,15 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
    * becoming (or ceasing to be) barred changes the answer without changing the submitted value.
    */
   private applyValidity(): void {
-    if (this.barredFromValidation || Object.keys(this._validityFlags).length === 0) {
-      this.validityController.setValidity({});
+    if (this.validationBarred || Object.keys(this._validityFlags).length === 0) {
+      this[SET_ANCHORED_VALIDITY]({});
     } else {
       // Every branch that sets a _validityFlags flag (this else-branch's precondition) also sets
       // a matching entry in _errors or a truthy _formError, so one of these two is always present.
       const firstMessage = Object.values(this._errors)[0] ?? this._formError;
-      this.validityController.setValidity(this._validityFlags, firstMessage);
+      this[SET_ANCHORED_VALIDITY](this._validityFlags, firstMessage);
     }
-    this.syncValidityCustomStates();
     this.structuredValidity.publish();
-  }
-
-  /**
-   * Republishes the six `:state()` validity hooks — see `internal/custom-states.ts`. Called from
-   * `syncInternals()` (so every validity recomputation carries them) and from `markTouched()` (the
-   * one interaction that changes the answer without touching validity).
-   *
-   * `required` here means "the schema declares at least one required property", which is the only
-   * whole-control reading available: this control's value is an object, so requiredness is per
-   * property, and a consumer styling `lr-tool-param-form:state(required)` is asking "does this form
-   * demand anything of the user".
-   */
-  private syncValidityCustomStates(): void {
-    syncValidityStates(this.internals, {
-      required: this.requiredKeys.length > 0,
-      hasInteracted: this.hasInteracted,
-      barred: this.barredFromValidation,
-    });
   }
 
   private syncFormState(): void {
@@ -960,7 +877,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (!this.hasUpdated) this.defaultValueSnapshot = this._value;
+    if (!this.hasUpdated) this.defaultValueSnapshot = this._formValue;
     const locale = this.renderMessageLocale;
     const catalog = lyraLocaleCatalogVersion(locale);
     if (locale !== this.validationLocale || catalog !== this.validationCatalog || changed.has('strings')) {
@@ -981,7 +898,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
       trackLazyChildLoad(
         this,
         lazyPending.then(() => {
-          if (this.isConnected) this.validityController.refreshAnchor();
+          if (this.isConnected) this.refreshValidityAnchor();
         }),
       );
     }
@@ -1000,7 +917,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
         : [];
       if (nestedUpdates.length > 0) {
         void Promise.all(nestedUpdates).then(() => {
-          if (this.isConnected) this.validityController.refreshAnchor();
+          if (this.isConnected) this.refreshValidityAnchor();
         });
       }
     }
@@ -1043,7 +960,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   private setFieldValue(segments: readonly FieldPathSegment[], val: unknown, committed = false): void {
     if (isLiveDisabled(this)) return;
     // Set before the `value` assignment, whose setter republishes the custom states.
-    this.hasInteracted = true;
+    this.setInteracted(true);
     this.applyValue(setValueAtSegments(this.value, this._effectiveValue, segments, val));
     const detail = { value: this.effectiveValue };
     emitValueEvents(this, 'input', detail, detail => this.emit('lr-input', detail));
@@ -1053,8 +970,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   private markTouched(key: string): void {
     // Visiting a field is interaction even if the user changed nothing, so this runs before the
     // early return below — and republishes explicitly, since nothing here touches validity.
-    this.hasInteracted = true;
-    this.syncValidityCustomStates();
+    this.setInteracted(true);
     if (this.touchedFields.has(key)) return;
     this.touchedFields = new Set(this.touchedFields).add(key);
   }
@@ -1097,7 +1013,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     const value = (e.target as LyraSelect).value;
     if (value === '') {
       if (isLiveDisabled(this)) return;
-      this.hasInteracted = true;
+      this.setInteracted(true);
       const isArraySlot = typeof segments[segments.length - 1] === 'number';
       if (isArraySlot || prop.default !== undefined) {
         this.applyValue(setValueAtSegments(this.value, this._effectiveValue, segments, undefined));
@@ -1185,7 +1101,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     const list = Array.isArray(existing) ? existing : [];
     if (prop.maxItems !== undefined && list.length >= prop.maxItems) return;
     const newIndex = list.length;
-    this.hasInteracted = true;
+    this.setInteracted(true);
     this.markTouched(pathKey);
     this.applyValue(appendRepeatableArrayItem(this.value, this._effectiveValue, segments, itemProp));
     this.pendingNestedValueSync = true;
@@ -1203,7 +1119,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     if (isLiveDisabled(this)) return;
     const existing = readValueAtSegments(this._effectiveValue, segments).value;
     if (!Array.isArray(existing) || removeIndex < 0 || removeIndex >= existing.length) return;
-    this.hasInteracted = true;
+    this.setInteracted(true);
     this.markTouched(pathKey);
     this.pruneArrayRowState(pathKey);
     this.applyValue(removeRepeatableArrayItem(this.value, this._effectiveValue, segments, removeIndex));
@@ -1542,7 +1458,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     const missingRequiredKeys = this.missingRequiredKeys.filter((key) => this.touchedFields.has(key));
     const hostLabel = hostAriaLabel(this);
     const groupInvalid = this.hasInteracted
-      && !this.barredFromValidation
+      && !this.validationBarred
       && !this.internals.validity.valid;
     return html`<div
       part="base"

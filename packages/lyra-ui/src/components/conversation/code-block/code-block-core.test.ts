@@ -4,7 +4,7 @@ import '../../lr-code-block-core.js';
 import '../../../translations/ar/conversation.js';
 import '../../../translations/ar/shared.js';
 import type { LyraCodeBlockCore } from '../../lr-code-block-core.js';
-import { __setShikiHighlighterCoreLoaderForTesting, type ShikiLanguageInput } from './shiki-types.js';
+import { __setShikiHighlighterCoreLoaderForTesting, type ShikiLanguageInput } from '../../../internal/shiki/core.js';
 import '../../lr-code-block-core.js';
 
 async function el2Ready(el: LyraCodeBlockCore): Promise<void> {
@@ -226,8 +226,8 @@ describe('code-block-core grammar lookup, loader lifecycle, and stale-token guar
   });
 
   it('invalidates an in-flight mapped loader when language is cleared before shikiReady settles', async () => {
-    let resolveCore!: (value: import('./shiki-types.js').ShikiHighlighterCore | null) => void;
-    const pending = new Promise<import('./shiki-types.js').ShikiHighlighterCore | null>((resolve) => {
+    let resolveCore!: (value: import('../../../internal/shiki/core.js').ShikiHighlighterCore | null) => void;
+    const pending = new Promise<import('../../../internal/shiki/core.js').ShikiHighlighterCore | null>((resolve) => {
       resolveCore = resolve;
     });
     __setShikiHighlighterCoreLoaderForTesting(() => pending);
@@ -244,7 +244,7 @@ describe('code-block-core grammar lookup, loader lifecycle, and stale-token guar
         codeToHtml: (code: string) => `<pre class="shiki"><code>${code}</code></pre>`,
         getLoadedLanguages: () => ['json'],
         loadLanguage: async () => undefined,
-      } as unknown as import('./shiki-types.js').ShikiHighlighterCore);
+      } as unknown as import('../../../internal/shiki/core.js').ShikiHighlighterCore);
       await aTimeout(20);
       await el.updateComplete;
       expect(el.shadowRoot!.querySelector('.shiki') === null).to.equal(true);
@@ -256,8 +256,8 @@ describe('code-block-core grammar lookup, loader lifecycle, and stale-token guar
   });
 
   it('keeps aria-busy and skeleton while a lazy grammar loader is pending after core settles, and calls core once when it resolves null', async () => {
-    let resolveCore!: (value: import('./shiki-types.js').ShikiHighlighterCore | null) => void;
-    const corePromise = new Promise<import('./shiki-types.js').ShikiHighlighterCore | null>((resolve) => {
+    let resolveCore!: (value: import('../../../internal/shiki/core.js').ShikiHighlighterCore | null) => void;
+    const corePromise = new Promise<import('../../../internal/shiki/core.js').ShikiHighlighterCore | null>((resolve) => {
       resolveCore = resolve;
     });
     let resolveGrammar!: (grammar: ShikiLanguageInput) => void;

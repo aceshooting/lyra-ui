@@ -1,7 +1,6 @@
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
-import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import {
   html,
   nothing,
@@ -22,16 +21,12 @@ import {
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { clampSteppedValue } from '../../../internal/step-value.js';
 import {
-  getFormOwner,
-  isBarredFromValidation,
+  FormAssociated,
   isLiveDisabled,
-  setFormOwner,
-  type FormOwnerValue,
+  type FormSubmissionValue,
+  type FormValueAdapter,
 } from '../../../internal/form-associated.js';
-import { syncValidityStates } from '../../../internal/custom-states.js';
-import {
-  VALIDITY_ANCHOR,
-} from '../../../internal/anchored-validity.js';
+import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import {
   LYRA_SIZE_VALUES,
   normalizeSize,
@@ -39,10 +34,9 @@ import {
   type LyraSizeStep,
 } from '../../../internal/variants.js';
 import { styles } from './rating.styles.js';
-import { omittedEmptyStringConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import {
-  installFormControlLabelSupport,
   EXTERNAL_LABEL_HOST_SEMANTICS,
   type ExternalLabelHostSemanticOperation,
 } from '../../../internal/form-control-labels.js';
@@ -57,8 +51,6 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_rating } from '../../../internal/default-strings/overlays.generated.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
-
-installFormControlLabelSupport();
 
 const DEFAULT_MAX = 5;
 /** No real-world star rating needs more stars than this; caps an untrusted `max` so it can't turn
@@ -137,17 +129,27 @@ export interface LyraRatingEventMap {
 const STAR_OUTLINE: SVGTemplateResult = svg`<svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`;
 const STAR_SOLID: SVGTemplateResult = svg`<svg width="1em" height="1em" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true" focusable="false"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`;
 
+class LyraRatingBase extends LyraFormControlElement<LyraRatingEventMap> {}
+
+const ratingFormValueAdapter: FormValueAdapter<number> = {
+  empty: 0,
+  toFormValue: (value) => String(value),
+  isEmpty: (value) => value <= 0,
+  fromAttribute: (attribute) => finiteNumber(Number(attribute), 0),
+  toAttribute: () => null,
+  fromFormState: (state) => (typeof state === 'string' ? finiteNumber(Number(state), 0) : 0),
+};
+
 /**
  * `<lr-rating>` — a keyboard-accessible star rating control. Pointer position within a symbol is
  * mirrored under RTL and snapped to `precision`, matching keyboard/value fractional selection.
  *
- * Form-associated through `ElementInternals` and the shared `FormControlController` directly rather
- * than through the `FormAssociated` mixin, whose reflected `value` attribute is the reset default:
- * here, as with native range-like controls and both mirrored rating elements, the `value` content
- * attribute and IDL property control the live score, while `defaultValue` / `default-value`
- * independently own the form reset target, so changing `value` never silently rewrites what
- * `form.reset()` restores. The submitted entry is the clamped value stringified (`"0"` while
- * unrated), and `required` reports `valueMissing` until a rating above zero is set.
+ * Form-associated through the shared `FormAssociated` mixin with a numeric value adapter: as with
+ * native range-like controls and both mirrored rating elements, the `value` content attribute and
+ * IDL property control the live score, while `defaultValue` / `default-value` independently own
+ * the form reset target, so changing `value` never silently rewrites what `form.reset()` restores.
+ * The submitted entry is the clamped value stringified (`"0"` while unrated), and `required`
+ * reports `valueMissing` until a rating above zero is set.
  *
  * It is deliberately a bare form primitive with no `hint`/`errorText` chrome (no `hint`/`error`
  * slots or `form-control`/`hint`/`error` parts): like the mirrored rating elements, it is a single
@@ -245,7 +247,7 @@ const STAR_SOLID: SVGTemplateResult = svg`<svg width="1em" height="1em" viewBox=
  * @status stable
  * @since 4.0.0
  */
-export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
+export class LyraRating extends FormAssociated(LyraRatingBase, ratingFormValueAdapter) {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -269,32 +271,21 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
     ];
   }
 
-  static formAssociated = true;
   static override styles = [LyraElement.styles, styles];
 
   static override get observedAttributes(): string[] {
     return [...new Set([...super.observedAttributes, 'role', 'aria-description', 'aria-describedby'])];
   }
 
-  // Hand-written accessors (rather than plain reactive fields) so the host attribute, the
-  // ElementInternals submission value, and validity are all recomputed synchronously on
-  // assignment: native form APIs (`new FormData(form)`, `form.checkValidity()`) read them in the
-  // same tick, long before Lit's async update cycle would have run.
+  // Hand-written accessors keep `value` as the live content attribute while `defaultValue`
+  // independently reflects `default-value`.
   static override properties = {
-    customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
     value: { attribute: 'value', converter: blankNumberConverter(0), noAccessor: true },
     defaultValue: {
       attribute: false,
       noAccessor: true,
     },
     max: { converter: blankNumberConverter(DEFAULT_MAX), noAccessor: true },
-    name: {
-      reflect: true,
-      noAccessor: true,
-      converter: omittedEmptyStringConverter,
-    },
-    required: { type: Boolean, reflect: true, noAccessor: true },
-    disabled: { type: Boolean, reflect: true, noAccessor: true },
   };
 
   /** Step between selectable values, such as `0.5` for half stars. Non-positive values fall back to `1`. */
@@ -339,30 +330,15 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
   @state() private hoverValue = 0;
   @state() private hovering = false;
 
-  private internals: ElementInternals;
-  private validityController: FormControlController;
-  /** Consumer-supplied validation message reflected through `custom-error`. */
-  declare customError: string | null;
   // A listener that answers `lr-change-request` by writing `value` finishes before the
   // built-in commit runs; the guard records that it wrote at all.
   private readonly changeGuard = new VetoWriteGuard();
-  private _value = 0;
+  private _ratingValue = 0;
   private _max = DEFAULT_MAX;
-  private _name = '';
-  private _required = false;
-  private _disabled = false;
-  private _fieldsetDisabled = false;
-  private _defaultValue = 0;
-  private _valueDirty = false;
-  private settingDefaultValue = false;
-  private reflectingDefaultValue = false;
-  /** Whether the user has driven this control yet — rated it, blurred it, or triggered interactive
-   *  validation (`reportValidity()` or a submission attempt, via `installInteractionOnInvalid()`).
-   *  A silent `checkValidity()` alone never counts. Gates the `user-valid`/`user-invalid` custom
-   *  states. Mirrors the `FormAssociated` mixin's own flag; this control drives
-   *  `ElementInternals` directly (its `value` attribute is the live score, not the reset default)
-   *  so it has to track the flag itself. */
-  private _hasInteracted = false;
+  private _ratingDefaultValue = 0;
+  private _ratingValueDirty = false;
+  private settingRatingDefaultValue = false;
+  private reflectingRatingDefaultValue = false;
   private authorAriaLabel: string | null = null;
   private authorAriaDescription: string | null = null;
   private syncingHostSemantics = false;
@@ -375,13 +351,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
 
   constructor() {
     super();
-    this.validityController = new FormControlController(this, {
-      invalid: (init) => this.emit('lr-invalid', null, init),
-      interacted: this.markInteracted,
-      customError: () => this.validityController.customValidityMessage,
-    });
-    this.internals = this.validityController.formInternals;
-    this.internals.setFormValue('0');
+    this.commitFormValue(0);
     // Retain `focusout` as an interaction signal for delegated/synthetic integration flows. The
     // host's own native `blur` listener below marks real focus transitions directly. Registered
     // once, in the constructor, so a disconnect/reconnect cycle cannot stack duplicates.
@@ -486,37 +456,37 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
 
   /** The current rating. Clamped to `[0, max]` wherever it is read; the raw assignment is kept so
    *  a value set before `max` arrives from markup isn't silently truncated. */
-  get value(): number {
-    return this._value;
+  override get value(): number {
+    return this._ratingValue;
   }
-  set value(next: number) {
+  override set value(next: number | null) {
     // Unconditional, including the value already held: the guard records that a write happened.
     markVetoGuardWrite(this.changeGuard);
-    const old = this._value;
-    if (!this.settingDefaultValue) this._valueDirty = true;
-    this._value = typeof next === 'number' ? next : Number(next);
+    const old = this._ratingValue;
+    if (!this.settingRatingDefaultValue) this._ratingValueDirty = true;
+    this._ratingValue = next == null ? 0 : typeof next === 'number' ? next : Number(next);
     this.syncFormValue();
     this.requestUpdate('value', old);
   }
   /** Current reset default; changing it never overwrites a dirty live rating. The independently
    * reflected `default-value` compatibility attribute reaches this same property.
    * @default 0 */
-  get defaultValue(): number {
-    return this._defaultValue;
+  override get defaultValue(): number {
+    return this._ratingDefaultValue;
   }
-  set defaultValue(next: number | null) {
-    if (this.reflectingDefaultValue) return;
-    const old = this._defaultValue;
-    this._defaultValue =
+  override set defaultValue(next: number | null) {
+    if (this.reflectingRatingDefaultValue) return;
+    const old = this._ratingDefaultValue;
+    this._ratingDefaultValue =
       next == null ? 0 : finiteNumber(typeof next === 'number' ? next : Number(next), 0);
-    this.reflectingDefaultValue = true;
+    this.reflectingRatingDefaultValue = true;
     try {
       if (next == null) this.removeAttribute('default-value');
-      else this.setAttribute('default-value', String(this._defaultValue));
+      else this.setAttribute('default-value', String(this._ratingDefaultValue));
     } finally {
-      this.reflectingDefaultValue = false;
+      this.reflectingRatingDefaultValue = false;
     }
-    if (!this._valueDirty) this.restoreLiveValueFromDefault();
+    if (!this._ratingValueDirty) this.restoreRatingLiveValueFromDefault();
     this.requestUpdate('defaultValue', old);
   }
 
@@ -532,73 +502,17 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
     this.requestUpdate('max', old);
   }
 
-  /** Submitted as the name half of the form-data name/value pair. */
-  get name(): string {
-    return this._name;
+  override get disabled(): boolean {
+    return super.disabled;
   }
-  set name(next: string | null) {
-    const old = this._name;
-    this._name = next ?? '';
-    reflectFormName(this, this._name);
-    this.requestUpdate('name', old);
-  }
-
-  /** Blocks form submission until a rating above zero is set. */
-  get required(): boolean {
-    return this._required;
-  }
-  set required(next: boolean) {
-    const old = this._required;
-    this._required = Boolean(next);
-    this.toggleAttribute('required', this._required);
-    this.updateValidity();
-    this.requestUpdate('required', old);
-  }
-
-  get disabled(): boolean {
-    return this._disabled;
-  }
-  set disabled(next: boolean) {
-    const old = this._disabled;
-    this._disabled = Boolean(next);
-    // Reflected synchronously: `:disabled` and constraint-validation barring are both driven by
-    // the live host attribute, which same-tick form APIs read.
-    this.toggleAttribute('disabled', this._disabled);
-    this._fieldsetDisabled =
-      this.validityController?.fieldsetDisabled(this._fieldsetDisabled) ?? this._fieldsetDisabled;
-    if (this._disabled) this.resetHover();
-    // Disabling bars constraint validation, so the violation itself is recomputed here -- not just
-    // the states republished.
-    this.updateValidity();
-    this.requestUpdate('disabled', old);
-  }
-
-  /** Whether the control is disabled explicitly or by an ancestor `<fieldset disabled>`. */
-  get effectiveDisabled(): boolean {
-    return this.disabled || this._fieldsetDisabled;
-  }
-
-  get form(): HTMLFormElement | null {
-    return getFormOwner(this.internals);
-  }
-  set form(owner: FormOwnerValue) {
-    setFormOwner(this, owner);
+  override set disabled(next: boolean) {
+    super.disabled = next;
+    if (this.disabled) this.resetHover();
   }
 
   /** @internal */
   [VALIDITY_ANCHOR](): HTMLElement | null {
     return this.renderRoot?.querySelector('[part~="base"]') ?? null;
-  }
-
-  checkValidity(): boolean {
-    return this.validityController.checkValidity(() => this.updateValidity());
-  }
-
-  reportValidity(): boolean {
-    return this.validityController.reportValidity(() => {
-      this.updateValidity();
-      if (!this.barredFromValidation) this.markInteracted();
-    });
   }
 
   /**
@@ -615,60 +529,48 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
    *
    * The message is caller-supplied content, so it is used verbatim and never localized here.
    */
-  setCustomValidity(message: string): void {
-    this.validityController.setCustomValidity(message);
-    this.syncValidityStates();
+  override setCustomValidity(message: string): void {
+    super.setCustomValidity(message);
     this.syncHostSemantics();
   }
 
-  /** Clears consumer-supplied validity and restores the current required/value constraint. */
-  resetValidity(): void {
-    this.setCustomValidity('');
-  }
-
-  formResetCallback(): void {
+  override formResetCallback(): void {
     this.resetHover();
-    this.restoreLiveValueFromDefault();
+    this.restoreRatingLiveValueFromDefault();
     // A reset form is pristine again: drop the interaction flag so the `user-*` states stop
     // matching, even though a required-and-unrated control is still `invalid`.
-    this._hasInteracted = false;
+    this.setInteracted(false);
     this.syncValidityStates();
     this.syncHostSemantics();
   }
 
-  formStateRestoreCallback(
-    state: string | File | FormData | null,
+  override formStateRestoreCallback(
+    state: FormSubmissionValue,
     reason: 'autocomplete' | 'restore',
   ): void {
     void reason;
     this.value = typeof state === 'string' ? finiteNumber(Number(state), 0) : 0;
   }
 
-  private restoreLiveValueFromDefault(): void {
-    this.settingDefaultValue = true;
+  private restoreRatingLiveValueFromDefault(): void {
+    this.settingRatingDefaultValue = true;
     try {
-      this.value = this._defaultValue;
+      this.value = this._ratingDefaultValue;
     } finally {
-      this.settingDefaultValue = false;
+      this.settingRatingDefaultValue = false;
     }
-    this._valueDirty = false;
+    this._ratingValueDirty = false;
   }
 
-  formDisabledCallback(fieldsetDisabled: boolean): void {
-    if (this.validityController?.reflectingDisabled) return;
+  override formDisabledCallback(fieldsetDisabled: boolean): void {
     const wasDisabled = this.effectiveDisabled;
-    this._fieldsetDisabled = fieldsetDisabled;
+    super.formDisabledCallback(fieldsetDisabled);
     if (wasDisabled === this.effectiveDisabled) return;
     if (fieldsetDisabled) this.resetHover();
-    this.updateValidity();
-    this.requestUpdate();
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
-    // `required`/`value` may already have arrived from markup; reflect validity from the start
-    // rather than only after the first assignment.
-    this.updateValidity();
     this.syncHostSemantics();
   }
 
@@ -708,50 +610,33 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
     return !isLiveDisabled(this) && !this.readonly;
   }
 
+  protected override commitFormValue(_value: number): void {
+    const safe = this._max !== undefined ? this.safeValue : 0;
+    this.internals.setFormValue(String(safe));
+  }
+
   private syncFormValue(): void {
     // Runs from property setters, which can fire before the constructor body under a DOM shim.
     if (!this.internals) return;
-    this.internals.setFormValue(String(this.safeValue));
+    this.commitFormValue(this.safeValue);
     this.updateValidity();
   }
 
-  /**
-   * Shared with every other form control: own `disabled`, a `<fieldset disabled>` ancestor, and
-   * `readonly` all bar constraint validation.
-   */
-  private get barredFromValidation(): boolean {
-    return isBarredFromValidation(this, this.internals);
+  protected override isMissingValue(): boolean {
+    return (this._max !== undefined ? this.safeValue : 0) <= 0;
   }
 
-  private updateValidity(): void {
-    if (!this.validityController) return;
-    if (this.barredFromValidation) {
-      this.validityController.setValidity({});
-    } else if (this.required && this.safeValue <= 0) {
-      this.validityController.setValidity(
-        { valueMissing: true },
-        () => this.localize('fieldRequired')
-      );
-    } else {
-      this.validityController.setValidity({});
-    }
-    this.syncValidityStates();
+  protected override countsAsInteraction(): boolean {
+    return false;
   }
 
-  private syncValidityStates(): void {
-    syncValidityStates(this.internals, {
-      required: this.required,
-      hasInteracted: this._hasInteracted,
-      barred: this.barredFromValidation,
-    });
+  protected override interactionChanged(): void {
+    this.syncHostSemantics();
   }
 
   /** Idempotent, and an arrow so it can be handed straight to `addEventListener`. */
   private markInteracted = (): void => {
-    if (this._hasInteracted) return;
-    this._hasInteracted = true;
-    this.syncValidityStates();
-    this.syncHostSemantics();
+    this.setInteracted(true);
   };
 
   /** `:disabled` leads `effectiveDisabled` while a fieldset's forced blur is being delivered. */
@@ -1003,7 +888,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
       write('aria-valuetext', getNumberFormat(this.effectiveLocale).format(safeValue));
       write('aria-disabled', this.effectiveDisabled ? 'true' : 'false');
       write('aria-readonly', this.readonly ? 'true' : 'false');
-      write('aria-invalid', this._hasInteracted && !this.internals.validity.valid && !this.barredFromValidation ? 'true' : 'false');
+      write('aria-invalid', this.hasInteracted && !this.internals.validity.valid && !this.validationBarred ? 'true' : 'false');
       write('data-effective-size', this.effectiveSize);
       if (this.authorAriaDescription === null) {
         const requiredCue = this.required && this.localize('fieldRequired');
@@ -1063,12 +948,9 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    // `readonly` bars constraint validation, and unlike `disabled` it has no hand-written setter to
-    // recompute from. It has to be recomputed *after* `update()` rather than in `willUpdate()`:
-    // the platform reads the reflected `readonly` *attribute* when it answers
-    // `internals.willValidate`, and that attribute is only current once reflection has run.
+    // `super.updated()` already recomputes validity after `readonly` reflection; refresh host
+    // `aria-invalid` in the same completed update.
     if (changed.has('readonly')) {
-      this.updateValidity();
       this.syncHostSemantics();
     }
   }

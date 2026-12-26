@@ -4,8 +4,6 @@ import { AutocorrectState, installNativeInputModeAliases, installNativeSelection
 import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
-import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
-import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { isHandledOrComposingKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
@@ -19,12 +17,13 @@ import {
   applyComposedFocusRepair,
 } from '../../../internal/focus-navigation.js';
 import {
+  SET_ANCHORED_VALIDITY,
   VALIDITY_ANCHOR,
 } from '../../../internal/anchored-validity.js';
-import { setCustomState, syncValidityStates } from '../../../internal/custom-states.js';
+import { setCustomState } from '../../../internal/custom-states.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import { autocorrectConverter, spellcheckConverter, blankNumberConverter, omittedEmptyStringConverter } from '../../../internal/converters.js';
+import { autocorrectConverter, spellcheckConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { submitOnEnter } from '../../../internal/submit-on-enter.js';
 import {
   dispatchNativeEvent,
@@ -71,12 +70,11 @@ import {
 } from './token-input-render.js';
 import {
   createStringArrayFormDataState,
-  getFormOwner,
-  isBarredFromValidation,
+  FormAssociated,
   isLiveDisabled,
   readStringArrayFormDataState,
-  setFormOwner,
-  type FormOwnerValue,
+  type FormSubmissionValue,
+  type FormValueAdapter,
 } from '../../../internal/form-associated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -85,9 +83,18 @@ import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_next, LYRA
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
-installFormControlLabelSupport();
-
 const TOKEN_INPUT_APPEARANCE = appearanceConverter('outlined');
+
+const EMPTY_TOKENS: readonly string[] = Object.freeze([]);
+
+const tokenInputFormValueAdapter: FormValueAdapter<readonly string[]> = {
+  empty: EMPTY_TOKENS,
+  toFormValue: () => null,
+  isEmpty: (value) => value.length === 0,
+  fromAttribute: (attribute) => stringArrayConverter.fromAttribute!(attribute) as readonly string[],
+  toAttribute: (value) => JSON.stringify(value),
+  fromFormState: (state) => readStringArrayFormDataState(state),
+};
 
 export interface LyraTokenInputEventMap {
   'lr-invalid': CustomEvent<null>;
@@ -112,6 +119,8 @@ export interface LyraTokenInputEventMap {
     index: number;
   }>;
 }
+
+class LyraTokenInputBase extends LyraFormControlElement<LyraTokenInputEventMap> {}
 
 /** `<lr-token-input>` — an editable, form-associated list of removable tokens.
  *
@@ -293,7 +302,10 @@ export interface LyraTokenInputEventMap {
  * @status stable
  * @since 4.0.0
  */
-export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMap> {
+export class LyraTokenInput extends FormAssociated(
+  LyraTokenInputBase,
+  tokenInputFormValueAdapter,
+) {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -322,15 +334,9 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   static get validators(): LyraFormValidator<LyraTokenInput>[] {
     return [currentValidityValidator('required', 'disabled', 'readonly', 'value', 'min-tags', 'max-tags')];
   }
-  static formAssociated = true;
   static override styles = [LyraElement.styles, sizes, styles];
 
   static override properties = {
-    customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
-    // An empty name stays absent from markup when Lit reflects it, as `reflectFormName()` leaves it.
-    name: { reflect: true, noAccessor: true, converter: omittedEmptyStringConverter },
-    required: { type: Boolean, reflect: true, noAccessor: true },
-    disabled: { type: Boolean, reflect: true, noAccessor: true },
     readonly: { type: Boolean, reflect: true, noAccessor: true },
     defaultValue: {
       attribute: 'value',
@@ -647,7 +653,6 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   };
 
   @state() private draft = '';
-  @state() private touched = false;
   /** Index of the token whose inline editor is open, or `-1` when none is. */
   @state() private editingIndex = -1;
   @state() private editDraft = '';
@@ -670,23 +675,13 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   @query('#input') private inputEl?: HTMLInputElement;
   @query('[part="tags"]') private tagsEl?: HTMLElement;
   private readonly hostDescription = new HostDescriptionController(this, () => this.inputEl ?? null);
-  private internals: ElementInternals;
-  private validityController: FormControlController;
-  /** Consumer-supplied validation message reflected through `custom-error`.
-   */
-  declare customError: string | null;
   private labelId = 'token-input-label';
   private readonly supportingId = 'token';
-  private _value: readonly string[] = Object.freeze([]);
-  private _defaultValue: readonly string[] = Object.freeze([]);
-  private _valueDirty = false;
-  private settingDefaultValue = false;
-  private reflectingDefaultValue = false;
-  // Track fieldset disablement separately to preserve the consumer disabled property and attribute.
-  private _fieldsetDisabled = false;
-  private _name = '';
-  private _required = false;
-  private _disabled = false;
+  private _tokens: readonly string[] = EMPTY_TOKENS;
+  private _defaultTokens: readonly string[] = EMPTY_TOKENS;
+  private _tokensDirty = false;
+  private settingTokenDefaultValue = false;
+  private reflectingTokenDefaultValue = false;
   private _readonly = false;
 
   /** Committed tokens; the array is canonical. Assigning a string instead splits it on the
@@ -694,13 +689,13 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
    *  token sequence preserves any inline edit. Reads return a frozen `readonly string[]`, so a
    *  change is made by assigning a new array rather than mutating the one read back. */
   @property({ attribute: false })
-  get value(): readonly string[] {
-    return this._value;
+  override get value(): readonly string[] {
+    return this._tokens;
   }
-  set value(next: readonly string[] | string) {
-    const old = this._value;
+  override set value(next: readonly string[] | string | null) {
+    const old = this._tokens;
     this.pendingValueText = typeof next === 'string' ? next : undefined;
-    if (!this.settingDefaultValue) this._valueDirty = true;
+    if (!this.settingTokenDefaultValue) this._tokensDirty = true;
     const normalized = typeof next === 'string' ? parseDelimited(next, this.delimiter) : normalizeStringArray(next);
     if (normalized.length === old.length && normalized.every((token, index) => token === old[index])) return;
     this.captureTokenFocusRepair(normalized);
@@ -709,7 +704,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       this.editDraft = '';
       this.focusEditorPending = false;
     }
-    this._value = normalized;
+    this._tokens = normalized;
     this.requestUpdate('value', old);
     if (this.internals) this.syncValidity();
   }
@@ -717,28 +712,28 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
    *  `value` attribute splits on `delimiter`, with comma as the fallback when `delimiter` is `null`
    *  or empty. Array assignments and JSON array attributes preserve each string as one token.
    *  Changing the default leaves a dirty live token list intact. */
-  get defaultValue(): readonly string[] {
-    return this._defaultValue;
+  override get defaultValue(): readonly string[] {
+    return this._defaultTokens;
   }
-  set defaultValue(next: readonly string[] | string | null) {
-    if (this.reflectingDefaultValue) return;
-    const old = this._defaultValue;
+  override set defaultValue(next: readonly string[] | string | null) {
+    if (this.reflectingTokenDefaultValue) return;
+    const old = this._defaultTokens;
     this.pendingDefaultText = typeof next === 'string' ? next : undefined;
-    this._defaultValue = typeof next === 'string' ? parseDelimited(next, this.delimiter) : normalizeStringArray(next);
+    this._defaultTokens = typeof next === 'string' ? parseDelimited(next, this.delimiter) : normalizeStringArray(next);
     // Reflecting during upgrade can queue stale JSON behind
     // the delimiter reaction and discard literal text.
     if (this.hasUpdated || typeof next !== 'string') this.reflectTokenDefault(next == null);
-    if (!this._valueDirty) this.restoreLiveValueFromDefault();
-    this.requestUpdate('defaultValue', old);
+    if (!this._tokensDirty) this.restoreTokenLiveValueFromDefault();
+    this.requestUpdate('defaultValue', old, { reflect: false });
   }
 
   private reflectTokenDefault(remove: boolean): void {
-    this.reflectingDefaultValue = true;
+    this.reflectingTokenDefaultValue = true;
     try {
       if (remove) this.removeAttribute('value');
-      else this.setAttribute('value', JSON.stringify(this._defaultValue));
+      else this.setAttribute('value', JSON.stringify(this._defaultTokens));
     } finally {
-      this.reflectingDefaultValue = false;
+      this.reflectingTokenDefaultValue = false;
     }
   }
 
@@ -747,48 +742,24 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
    *  `syncValidity()`), so a rename must rebuild that `FormData` in the same
    *  tick -- mirrors `<lr-combobox>`'s identical `name` setter. `null` removes the name.
    */
-  get name(): string {
-    return this._name;
+  override get name(): string {
+    return super.name;
   }
-  set name(next: string | null) {
-    const old = this._name;
-    this._name = next ?? '';
-    reflectFormName(this, this._name);
+  override set name(next: string | null) {
+    super.name = next;
     this.syncValidity();
-    this.requestUpdate('name', old);
-  }
-
-  /** Makes at least one token required for the control to be valid.
-   */
-  get required(): boolean {
-    return this._required;
-  }
-  set required(next: boolean) {
-    const old = this._required;
-    this._required = Boolean(next);
-    this.toggleAttribute('required', this._required);
-    this.syncValidity();
-    this.requestUpdate('required', old);
   }
 
   /** Disables the control: it cannot be focused or edited and is excluded from form submission
    *  and validation.
    */
-  get disabled(): boolean {
-    return this._disabled;
+  override get disabled(): boolean {
+    return super.disabled;
   }
-  set disabled(next: boolean) {
-    const old = this._disabled;
+  override set disabled(next: boolean) {
     const wasEffectivelyDisabled = this.effectiveDisabled;
-    this._disabled = Boolean(next);
-    if (!wasEffectivelyDisabled && this.effectiveDisabled)
-      this.retireDisabledInteraction();
-    this.toggleAttribute('disabled', this._disabled);
-    this._fieldsetDisabled =
-      this.validityController?.fieldsetDisabled(this._fieldsetDisabled) ?? this._fieldsetDisabled;
-    // Disabled controls skip validation. Update validity before the next synchronous read.
-    this.syncValidity();
-    this.requestUpdate('disabled', old);
+    super.disabled = next;
+    if (!wasEffectivelyDisabled && this.effectiveDisabled) this.retireDisabledInteraction();
   }
 
   /** Forwards native read-only behavior to the draft input and the inline token editor, and
@@ -813,12 +784,6 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
 
   constructor() {
     super();
-    this.validityController = new FormControlController(this, {
-      invalid: (init) => this.emit('lr-invalid', null, init),
-      interacted: this.markInteracted,
-      customError: () => this.validityController.customValidityMessage,
-    });
-    this.internals = this.validityController.formInternals;
   }
   override connectedCallback(): void {
     super.connectedCallback();
@@ -833,33 +798,17 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     super.adoptedCallback();
     this.hostDescription.adopted();
   }
-  get form(): HTMLFormElement | null {
-    return getFormOwner(this.internals);
-  }
-  set form(owner: FormOwnerValue) {
-    setFormOwner(this, owner);
-  }
-  /** Effective disabled state: this element's own `disabled` OR an ancestor
-   *  `<fieldset disabled>`'s inherited state -- mirrors native `<input>`, whose
-   *  own `disabled` IDL property/attribute is never mutated by a fieldset. */
-  get effectiveDisabled(): boolean {
-    return this.disabled || this._fieldsetDisabled;
-  }
   /**
    * Called by the browser when an ancestor `<fieldset disabled>` toggles.
    * Tracked separately from the consumer's own `disabled` (see
    * `effectiveDisabled`) so a consumer's explicit `disabled` survives the
    * fieldset re-enabling instead of being permanently overwritten.
    */
-  formDisabledCallback(disabled: boolean): void {
-    if (this.validityController?.reflectingDisabled) return;
+  override formDisabledCallback(disabled: boolean): void {
     const wasEffectivelyDisabled = this.effectiveDisabled;
-    this._fieldsetDisabled = disabled;
-    if (!wasEffectivelyDisabled && this.effectiveDisabled)
-      this.retireDisabledInteraction();
-    // Cascaded disablement bars constraint validation exactly like the control's own `disabled`.
-    this.syncValidity();
-    this.requestUpdate();
+    super.formDisabledCallback(disabled);
+    if (wasEffectivelyDisabled === this.effectiveDisabled) return;
+    if (!wasEffectivelyDisabled && this.effectiveDisabled) this.retireDisabledInteraction();
   }
   /**
    * The anchor stays the main text input even while an inline token editor is open: every
@@ -874,48 +823,26 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       null
     );
   }
-  private markInteracted = (): void => {
-    if (this.touched) return;
-    this.touched = true;
-    this.syncValidity();
-  };
-  checkValidity(): boolean {
-    return this.validityController.checkValidity(() => this.syncValidity());
+  /** Internal alias kept for tests that inspect interaction state directly. */
+  private get touched(): boolean {
+    return this.hasInteracted;
   }
-  /** Reporting is what a submit attempt does, and a failed submit is precisely when native
-   *  `:user-invalid` starts matching — so it counts as interaction, exactly as it does in the
-   *  `FormAssociated` mixin. (A submission attempt itself never calls this method -- it drives
-   *  `ElementInternals` directly -- which is what `installInteractionOnInvalid()` above covers.) */
-  reportValidity(): boolean {
-    this.validityController.syncConstraints();
+  private set touched(next: boolean) {
+    this.setInteracted(next);
+  }
+
+  protected override countsAsInteraction(): boolean {
+    return false;
+  }
+  protected override interactionChanged(): void {
+    this.requestUpdate();
+  }
+  override reportValidity(): boolean {
+    this.syncConstraintsToNative();
     // A barred control is not validated, so reporting it is not interaction either.
-    if (!this.barredFromValidation) this.touched = true;
+    if (!this.validationBarred) this.touched = true;
     this.syncValidity();
     return this.internals.reportValidity();
-  }
-  /**
-   * Sets or clears a consumer-supplied validation error — the standard channel for a rejection no
-   * client-side constraint can express ("that tag is reserved"). A non-empty `message` raises
-   * `customError` and becomes `validationMessage`, so the control fails `checkValidity()`, blocks
-   * submission, and matches `:state(invalid)`; `''` clears it.
-   *
-   * Clearing restores the control's own computed validity rather than forcing it valid: a
-   * `required` control with no tokens stays `valueMissing`. The custom error also survives every
-   * intrinsic recomputation in between (each token add/remove/edit re-runs `syncValidity()`) and a
-   * `form.reset()` — matching a native control, where only another `setCustomValidity('')` clears
-   * it.
-   *
-   * The message is caller-supplied content, so it is used verbatim and never localized here.
-   */
-  setCustomValidity(message: string): void {
-    this.validityController.setCustomValidity(message);
-    // Republish validity states without overwriting the retained custom error.
-    this.syncValidity();
-  }
-  /** Clears a consumer-supplied validation error and recomputes the token constraints, so a
-   *  `required` control with no tokens stays `valueMissing`. */
-  resetValidity(): void {
-    this.setCustomValidity('');
   }
   /** Reads both component state and the UA's synchronous fieldset cascade before actions mutate
    * or enter one of this compound control's still-rendered native focus surfaces. */
@@ -971,21 +898,17 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     setNativeRangeText(input, replacement, start, end, selectMode);
     this.draft = input.value;
   }
-  /** Shared with every other form control: disabled (own or fieldset-cascaded) or readonly bars validation. */
-  private get barredFromValidation(): boolean {
-    return isBarredFromValidation(this, this.internals);
-  }
-
-  private syncValidity(): void {
+  protected override updateValidity(): void {
+    if (!this._tokens) return;
     // A barred control reports no violation at all, exactly like a native disabled input.
-    const barred = this.barredFromValidation;
-    const count = this.value.length;
+    const barred = this.validationBarred;
+    const count = this._tokens.length;
     const missing = !barred && this.required && count === 0;
     const min = this.minTagLimit;
     const max = this.maxTagLimit;
     const under = !barred && min !== null && count > 0 && count < min;
     const over = !barred && max !== null && count > max;
-    this.validityController.setValidity(
+    this[SET_ANCHORED_VALIDITY](
       missing || under || over
         ? {
             ...(missing ? { valueMissing: true } : {}),
@@ -1001,29 +924,36 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
             ? () => this.localize('tokenInputTooMany', undefined, { count: this.formatLocaleNumber(max!), pluralCount: max! })
             : ''
     );
+  }
+
+  protected override publishCustomStates(): void {
+    const count = this._tokens?.length ?? 0;
+    const barred = this.validationBarred;
     setCustomState(this.internals, 'blank', count === 0);
-    setCustomState(this.internals, 'readonly', this.readonly);
+    setCustomState(this.internals, 'readonly', Boolean(this._readonly));
     this.toggleAttribute(
       'data-invalid',
-      !barred && this.touched && !this.internals.validity.valid
+      !barred && this.hasInteracted && !this.internals.validity.valid
     );
-    // Publish the six validity states directly because this control owns ElementInternals. The
-    // touched flag keeps user states off pristine controls.
-    syncValidityStates(this.internals, {
-      required: this.required,
-      hasInteracted: this.touched,
-      barred,
-    });
+  }
+
+  protected override commitFormValue(value: readonly string[]): void {
+    if (!this._tokens) return;
     // Frozen value arrays support identity-based reuse of submission FormData.
-    if (this.submittedName === this.name && this.submittedValue === this.value) return;
+    if (this.submittedName === this.name && this.submittedValue === value) return;
     this.submittedName = this.name;
-    this.submittedValue = this.value;
+    this.submittedValue = value;
     const data = new FormData();
-    if (this.name) this.value.forEach((token) => data.append(this.name, token));
+    if (this.name) value.forEach((token) => data.append(this.name, token));
     this.internals.setFormValue(
       this.name ? data : null,
-      createStringArrayFormDataState(this.name, this.value)
+      createStringArrayFormDataState(this.name, value)
     );
+  }
+
+  private syncValidity(): void {
+    this.updateValidity();
+    this.commitFormValue(this._tokens);
   }
   private submittedName?: string;
   private submittedValue?: readonly string[];
@@ -1425,32 +1355,32 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   private stopInternalChange(event: Event): void {
     event.stopPropagation();
   }
-  formResetCallback(): void {
-    this.restoreLiveValueFromDefault();
+  override formResetCallback(): void {
+    this.restoreTokenLiveValueFromDefault();
     this.discardTransientState(true);
     this.rovingIndex = 0;
-    this.touched = false;
+    this.setInteracted(false);
     this.syncValidity();
   }
-  private restoreLiveValueFromDefault(): void {
-    this.settingDefaultValue = true;
+  private restoreTokenLiveValueFromDefault(): void {
+    this.settingTokenDefaultValue = true;
     try {
-      this.value = [...this._defaultValue];
+      this.value = [...this._defaultTokens];
     } finally {
-      this.settingDefaultValue = false;
+      this.settingTokenDefaultValue = false;
     }
-    this._valueDirty = false;
+    this._tokensDirty = false;
   }
   /** Restores the submitted token list; `reason` is accepted for the platform signature only. */
-  formStateRestoreCallback(
-    state: string | File | FormData | null,
+  override formStateRestoreCallback(
+    state: FormSubmissionValue,
     reason?: 'autocomplete' | 'restore'
   ): void {
     void reason;
     this.value = readStringArrayFormDataState(state);
     this.discardTransientState(true);
     this.rovingIndex = 0;
-    this.touched = false;
+    this.setInteracted(false);
     this.syncValidity();
   }
   /**
@@ -1633,7 +1563,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
           disabled: this.effectiveDisabled,
           readonly: this.readonly,
           required: this.required,
-          invalid: hasError || (!this.barredFromValidation && this.touched && !this.internals.validity.valid),
+          invalid: hasError || (!this.validationBarred && this.touched && !this.internals.validity.valid),
           autocomplete: this.autocomplete,
           inputMode: this.inputMode,
           enterKeyHint: this.enterKeyHint,

@@ -3,7 +3,7 @@ import type { LyraMarkdown } from '../src/components/conversation/markdown/markd
 import type { LyraDiffView } from '../src/components/utility/diff-view/diff-view.class.js';
 import type { LyraStreamingText } from '../src/components/conversation/streaming-text/streaming-text.class.js';
 import type { LyraStreamingTextCore } from '../src/components/conversation/streaming-text/streaming-text-core.class.js';
-import type { ShikiLanguageInput, ShikiLanguageLoader } from '../src/components/conversation/code-block/shiki-types.js';
+import type { ShikiLanguageInput, ShikiLanguageLoader } from '../src/internal/shiki/core.js';
 
 declare const components: readonly [LyraCodeBlock, LyraMarkdown, LyraDiffView, LyraStreamingText, LyraStreamingTextCore];
 declare const grammar: ShikiLanguageInput;

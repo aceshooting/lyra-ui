@@ -9,6 +9,9 @@ import '../../lr-waterfall-chart.js';
 import '../../lr-tree-select.js';
 import '../../lr-editable.js';
 import '../../lr-diagram-viewer.js';
+import '../../lr-log-viewer.js';
+import '../../lr-key-value-input.js';
+import '../../lr-search-query-input.js';
 import type { LyraActionBar } from '../../lr-action-bar.js';
 import type { LyraSheet } from '../../lr-sheet.js';
 import type { LyraMasonry } from '../../lr-masonry.js';
@@ -18,9 +21,12 @@ import type { LyraWaterfallChart } from '../../lr-waterfall-chart.js';
 import type { LyraTreeSelect } from '../../lr-tree-select.js';
 import type { LyraEditable } from '../../lr-editable.js';
 import type { LyraDiagramViewer } from '../../lr-diagram-viewer.js';
+import type { LyraLogViewer } from '../../lr-log-viewer.js';
+import type { LyraKeyValueInput } from '../../lr-key-value-input.js';
+import type { LyraSearchQueryInput } from '../../lr-search-query-input.js';
 
 describe('ancestor data-lr-motion="reduce" propagation', () => {
-  it('disables CSS transitions and animations from an ancestor scope across all nine components', async () => {
+  it('disables CSS transitions and animations from an ancestor scope across all twelve components', async () => {
     registerDiagramRenderer(
       'mermaid',
       async () => '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40"/></svg>',
@@ -37,6 +43,14 @@ describe('ancestor data-lr-motion="reduce" propagation', () => {
           <lr-tree-select label="Tree" .nodes=${[{ id: 'n1', label: 'Node 1' }]}></lr-tree-select>
           <lr-editable value="Editable value"></lr-editable>
           <lr-diagram-viewer format="mermaid" .code=${'graph TD; A-->B;'}></lr-diagram-viewer>
+          <lr-log-viewer
+            .entries=${[{ id: 'e1', message: 'Started', level: 'info', fields: { pid: 1 } }]}
+          ></lr-log-viewer>
+          <lr-key-value-input .value=${[{ key: 'HOST', value: 'localhost' }]}></lr-key-value-input>
+          <lr-search-query-input
+            value="status:open"
+            .facets=${[{ key: 'status', label: 'Status', options: [{ value: 'open', label: 'Open' }] }]}
+          ></lr-search-query-input>
         </div>
       `);
 
@@ -49,6 +63,9 @@ describe('ancestor data-lr-motion="reduce" propagation', () => {
       const treeSelect = host.querySelector<LyraTreeSelect>('lr-tree-select')!;
       const editable = host.querySelector<LyraEditable>('lr-editable')!;
       const diagram = host.querySelector<LyraDiagramViewer>('lr-diagram-viewer')!;
+      const logViewer = host.querySelector<LyraLogViewer>('lr-log-viewer')!;
+      const kvInput = host.querySelector<LyraKeyValueInput>('lr-key-value-input')!;
+      const searchQuery = host.querySelector<LyraSearchQueryInput>('lr-search-query-input')!;
 
       await Promise.all([
         actionBar.updateComplete,
@@ -60,6 +77,9 @@ describe('ancestor data-lr-motion="reduce" propagation', () => {
         treeSelect.updateComplete,
         editable.updateComplete,
         diagram.updateComplete,
+        logViewer.updateComplete,
+        kvInput.updateComplete,
+        searchQuery.updateComplete,
       ]);
       await waitUntil(() => diagram.shadowRoot!.querySelector('[part="svg"]') !== null);
 
@@ -85,6 +105,10 @@ describe('ancestor data-lr-motion="reduce" propagation', () => {
         const popup = treeSelect.shadowRoot!.querySelector<HTMLElement>('[part="popup"]')!;
         const preview = editable.shadowRoot!.querySelector<HTMLElement>('[part="preview"]')!;
         const diagramSvg = diagram.shadowRoot!.querySelector<HTMLElement>('[part="svg"]')!;
+        const logExpandIcon = logViewer.shadowRoot!.querySelector<HTMLElement>('[part="expand-icon"]')!;
+        const kvBase = kvInput.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+        const searchSubmit = searchQuery.shadowRoot!.querySelector<HTMLElement>('[part="submit-button"]')!;
+        const searchListbox = searchQuery.shadowRoot!.querySelector<HTMLElement>('[part="listbox"]')!;
 
         expect(getComputedStyle(actionBar).minInlineSize).to.equal('0px');
         expect(getComputedStyle(toolbar).animationName).to.equal('none');
@@ -100,6 +124,10 @@ describe('ancestor data-lr-motion="reduce" propagation', () => {
         expect(getComputedStyle(popup).transitionProperty).to.equal('none');
         expect(getComputedStyle(preview).transitionProperty).to.equal('none');
         expect(getComputedStyle(diagramSvg).transitionProperty).to.equal('none');
+        expect(getComputedStyle(logExpandIcon).transitionProperty).to.equal('none');
+        expect(getComputedStyle(kvBase).transitionProperty).to.equal('none');
+        expect(getComputedStyle(searchSubmit).transitionProperty).to.equal('none');
+        expect(getComputedStyle(searchListbox).transitionProperty).to.equal('none');
 
         // Clearing data-lr-motion on the ancestor restores motion tokens live.
         host.removeAttribute('data-lr-motion');
@@ -109,6 +137,9 @@ describe('ancestor data-lr-motion="reduce" propagation', () => {
         expect(getComputedStyle(expandIcon).transitionProperty).to.not.equal('none');
         expect(getComputedStyle(preview).transitionProperty).to.not.equal('none');
         expect(getComputedStyle(diagramSvg).transitionProperty).to.include('transform');
+        expect(getComputedStyle(logExpandIcon).transitionProperty).to.include('transform');
+        expect(getComputedStyle(kvBase).transitionProperty).to.not.equal('none');
+        expect(getComputedStyle(searchSubmit).transitionProperty).to.not.equal('none');
       } finally {
         await sheet.hide();
       }

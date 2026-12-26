@@ -1,7 +1,6 @@
 import type { IntrinsicValidityMessage } from '../../../internal/anchored-validity.js';
-import { setCustomState, syncValidityStates } from '../../../internal/custom-states.js';
+import { setCustomState } from '../../../internal/custom-states.js';
 import { isBarredFromValidation } from '../../../internal/form-associated.js';
-import type { FormControlController } from '../../../internal/form-control-controller.js';
 import { observeValidatorAttributes, runFormValidators } from '../../../internal/form-validator-runtime.js';
 import {
   acquireNativeControlDescription,
@@ -19,8 +18,9 @@ export interface ComboboxValidityHost extends HTMLElement {
 
 export interface ComboboxValidityBindings {
   readonly internals: ElementInternals;
-  readonly validityController: FormControlController;
   readonly catalog: ComboboxOptionCatalog;
+  setValidity(flags: ValidityStateFlags, message?: IntrinsicValidityMessage): void;
+  syncValidityStates(): void;
   touched(): boolean;
   pending(): boolean;
   getValidatorObserver(): (() => void) | undefined;
@@ -77,8 +77,7 @@ export class ComboboxValidityController {
 
   updateValidity(): void {
     if (this.barredFromValidation) {
-      this.bind.validityController.setValidity({});
-      this.syncCustomStates();
+      this.bind.setValidity({});
       return;
     }
     const flags: ValidityStateFlags = {};
@@ -95,19 +94,20 @@ export class ComboboxValidityController {
     );
     if (configured.flags) Object.assign(flags, configured.flags);
     if (configured.message) message = configured.message;
-    this.bind.validityController.setValidity(flags, message);
-    this.syncCustomStates();
+    this.bind.setValidity(flags, message);
   }
 
   syncCustomStates(): void {
-    syncValidityStates(this.bind.internals, {
-      required: this.host.required,
-      hasInteracted: this.bind.touched(),
-      barred: this.barredFromValidation,
-    });
+    this.bind.syncValidityStates();
+  }
+
+  syncControlStates(): void {
     setCustomState(this.bind.internals, 'blank', this.bind.catalog.selected.length === 0);
-    setCustomState(this.bind.internals, 'disabled', this.host.effectiveDisabled);
     this.syncLoadingStates();
+    this.host.toggleAttribute(
+      'data-invalid',
+      !this.barredFromValidation && this.bind.touched() && !this.bind.internals.validity.valid,
+    );
   }
 
   syncLoadingStates(): void {

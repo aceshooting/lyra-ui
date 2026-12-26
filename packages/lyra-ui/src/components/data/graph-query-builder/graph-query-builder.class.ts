@@ -4,8 +4,6 @@ import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/he
 import { projectFrozenRows, projectStringList, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
-import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { BUILDER_CHILD_EVENTS, BUILDER_CHILD_FOCUS_EVENTS, OWNED_CONTROL_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import { boundedRecordString, normalizeLabeledOptions } from '../../../internal/record-normalize.js';
@@ -20,34 +18,29 @@ import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import { closeIcon } from '../../../internal/icons.js';
-import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
-import { syncValidityStates } from '../../../internal/custom-states.js';
+import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { bdi } from '../../../internal/bidi.js';
 import { captureFocusContinuity, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { styles } from './graph-query-builder.styles.js';
 import type { LyraSelect } from '../../forms/select/select.class.js';
 import {
-  getFormOwner,
-  isBarredFromValidation,
+  FormAssociated,
   isLiveDisabled,
-  setFormOwner,
-  type FormOwnerValue,
+  type FormSubmissionValue,
+  type FormValueAdapter,
 } from '../../../internal/form-associated.js';
 import { HostDescription } from '../../../internal/host-description.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { StructuredFormValidityController } from '../../../internal/form-validator-runtime.js';
-import { blankNumberConverter, omittedEmptyStringConverter } from '../../../internal/converters.js';
+import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_graphQueryBuilderLabel, LYRA_DEFAULT_graphQueryDeleteWithContext, LYRA_DEFAULT_graphQueryDirectionLabel, LYRA_DEFAULT_graphQueryEndLabel, LYRA_DEFAULT_graphQueryHopRangeInvalid, LYRA_DEFAULT_graphQueryLoadWithContext, LYRA_DEFAULT_graphQueryMaxHopsLabel, LYRA_DEFAULT_graphQueryMinHopsLabel, LYRA_DEFAULT_graphQueryNodeTypeLabel, LYRA_DEFAULT_graphQueryRelationshipTypeLabel, LYRA_DEFAULT_graphQueryRun, LYRA_DEFAULT_graphQuerySaveButton, LYRA_DEFAULT_graphQuerySaveNameLabel, LYRA_DEFAULT_graphQuerySavedQueriesLabel, LYRA_DEFAULT_graphQueryStartLabel } from '../../../internal/default-strings/data.generated.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_neighborDirectionBoth, LYRA_DEFAULT_neighborDirectionIn, LYRA_DEFAULT_neighborDirectionOut, LYRA_DEFAULT_noData, LYRA_DEFAULT_select, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
-
-installFormControlLabelSupport();
 
 /** Traversal direction relative to the matched node(s): `'out'` (outgoing edges), `'in'`
  *  (incoming edges), or `'both'`. */
@@ -237,6 +230,29 @@ export interface LyraGraphQueryBuilderEventMap {
   'lr-query-delete': CustomEvent<GraphQueryDeleteDetail>;
 }
 
+class LyraGraphQueryBuilderBase extends LyraFormControlElement<LyraGraphQueryBuilderEventMap> {}
+
+const graphQueryFormValueAdapter: FormValueAdapter<GraphQuery> = {
+  empty: EMPTY_VALUE,
+  toFormValue: (value) => {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return null;
+    }
+  },
+  toFormState: (value) => {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return null;
+    }
+  },
+  isEmpty: () => false,
+  fromAttribute: () => EMPTY_VALUE,
+  toAttribute: () => null,
+};
+
 /**
  * `<lr-graph-query-builder>` — an editor for a single typed relationship/path filter
  * (`GraphQuery`) over a knowledge graph: start/end entity anchors, relationship-type and
@@ -258,13 +274,9 @@ export interface LyraGraphQueryBuilderEventMap {
  * When the host applies a focused saved-query deletion, focus follows the adjacent delete action
  * or the stable save-name input; unrelated controlled updates never steal external focus.
  *
- * **Form association:** every other "structured, non-string value" editor in this package that
- * looks like this one -- `<lr-rubric-form>`, `<lr-tool-param-form>`, `<lr-time-range>` -- attaches
- * `ElementInternals` directly (the `FormAssociated` mixin only fits a plain string value) and
- * treats native `<form>` participation as a nice-to-have layered on top of its primary
- * `value`/`lr-input`/`lr-validity-change` integration contract, not a requirement. This component
- * follows that same established convention: `value` round-trips through `JSON.stringify()` as the
- * submitted form value, and a consumer that never places this inside a `<form>` loses nothing.
+ * **Form association:** uses the shared `FormAssociated` mixin with a structured-query value
+ * adapter: `value` round-trips through `JSON.stringify()` as the submitted form value, and a
+ * consumer that never places this inside a `<form>` loses nothing.
  * The normalized initial `value` is captured as the reset default; `form.reset()` restores that
  * model, clears interaction/touched state and the save-name draft, resets every nested field's own
  * interaction and user-invalid state, and preserves a caller-set custom validity message like a
@@ -328,6 +340,13 @@ export interface LyraGraphQueryBuilderEventMap {
  * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
  * @cssprop [--lr-form-control-label-text-align=inherit] - Text alignment of the field label.
  * @cssprop [--lr-form-control-label-text-transform=inherit] - Text transform of the field label.
+ * @cssprop [--lr-form-control-required-content=' *'] - The required marker appended to
+ * `form-control-label` while `required` is set. Set it to `''` to suppress the marker, or to any
+ * other quoted string (`' (required)'`, a localized word) to replace it.
+ * @cssprop [--lr-form-control-required-color=var(--lr-color-danger)] - Required-marker color,
+ * themeable independently of error text and invalid borders.
+ * @cssprop [--lr-form-control-required-offset=0] - Inline space between the label text and the
+ * required marker.
  * @csspart form-control-label - Visible label for the complete form control; shares the same
  *   node as the `label` compatibility alias.
  * @csspart label - Compatibility alias for `form-control-label`.
@@ -406,7 +425,10 @@ export interface LyraGraphQueryBuilderEventMap {
  * @status stable
  * @since 4.1.0
  */
-export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQueryBuilderEventMap> {
+export class LyraGraphQueryBuilder extends FormAssociated(
+  LyraGraphQueryBuilderBase,
+  graphQueryFormValueAdapter,
+) {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -436,7 +458,6 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static formAssociated = true;
   static override styles = [LyraElement.styles, styles];
   protected static override collectionSupport = eventCollectionSupport;
   protected static override readonly immutableEventDetails = Object.freeze([
@@ -451,11 +472,8 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
   ]);
 
   static override properties = {
-    customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
-    // An empty name stays absent from markup when Lit reflects it, as `reflectFormName()` leaves it.
-    name: { reflect: true, noAccessor: true, converter: omittedEmptyStringConverter },
+    defaultValue: { attribute: false, noAccessor: true },
     value: { attribute: false, noAccessor: true },
-    disabled: { type: Boolean, reflect: true, noAccessor: true },
   };
 
   private readonly relationshipTypeOptionsSnapshot = new SnapshotProperty(EMPTY_OPTIONS, normalizeTypeOptions);
@@ -514,36 +532,24 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
   private readonly labelId = 'graph-query-builder-label';
   private readonly supportingId = 'graph-query-builder';
 
-  private internals: ElementInternals;
-  private validityController: FormControlController;
-  /** Consumer-supplied validation message reflected through `custom-error`. */
-  declare customError: string | null;
-  private _fieldsetDisabled = false;
-  private _name = '';
   /** Observes every `value` write, including one an `lr-query-load-request` listener makes. */
   private readonly valueGuard = new VetoWriteGuard();
   private readonly valueSnapshot = new SnapshotProperty(EMPTY_VALUE, normalizeGraphQuery);
-  private defaultValue: GraphQuery = normalizeGraphQuery(EMPTY_VALUE);
+  private defaultQuerySnapshot: GraphQuery = normalizeGraphQuery(EMPTY_VALUE);
   private defaultValueCaptured = false;
-  private _disabled = false;
-  // Drives the user-valid/user-invalid pair: an empty required query is invalid from the first
-  // render, but styling it red before the user has done anything is hostile. Set on an edit, a
-  // blur, or interactive validation (`reportValidity()` or a submission attempt, via
-  // `installInteractionOnInvalid()`); a silent `checkValidity()` alone never sets it.
-  private hasInteracted = false;
   private readonly validitySnapshot = new StructuredFormValidityController(this, {
-    baseErrorMessage: () => this.validityController.customValidityMessage,
+    baseErrorMessage: () => this.customValidityMessage,
     fieldErrors: () => this._errors,
-    validityController: () => this.validityController,
+    reportValidity: (prepare) => this.reportValidityWith(prepare),
     reveal: () => {
-      if (!this.barredFromValidation) this.hasInteracted = true;
+      if (!this.validationBarred) this.setInteracted(true);
       this.syncFormState();
-      if (!this.barredFromValidation && Object.keys(this._errors).length) {
+      if (!this.validationBarred && Object.keys(this._errors).length) {
         this.touchedFields = new Set([...this.touchedFields, ...Object.keys(this._errors)]);
       }
     },
     emit: snapshot => this.emit('lr-validity-change', snapshot),
-    barred: () => this.barredFromValidation,
+    barred: () => this.validationBarred,
   });
   private pendingRemovalFocus?:
     | {
@@ -558,12 +564,6 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
 
   constructor() {
     super();
-    this.validityController = new FormControlController(this, {
-      invalid: (init) => this.emit('lr-invalid', null, init),
-      interacted: this.markInteracted,
-      customError: () => this.validityController.customValidityMessage,
-    });
-    this.internals = this.validityController.formInternals;
     this.syncFormState();
   }
 
@@ -589,14 +589,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
     super.disconnectedCallback();
   }
 
-  get form(): HTMLFormElement | null {
-    return getFormOwner(this.internals);
-  }
-  set form(owner: FormOwnerValue) {
-    setFormOwner(this, owner);
-  }
-
-  private get _value(): GraphQuery {
+  private get currentQuery(): GraphQuery {
     return this.valueSnapshot.read();
   }
 
@@ -605,11 +598,11 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
    *  dropped. Reassign a new model after changes. Its normalized value at the first
    *  update is the form reset default; later property writes and user edits change only the live
    *  value. */
-  get value(): GraphQuery {
-    return this._value;
+  override get value(): GraphQuery {
+    return this.currentQuery;
   }
-  set value(next: GraphQuery) {
-    this.valueSnapshot.assign(this.valueUpdateHost, 'value', next);
+  override set value(next: GraphQuery | null) {
+    this.valueSnapshot.assign(this.valueUpdateHost, 'value', next ?? EMPTY_VALUE);
     markVetoGuardWrite(this.valueGuard);
   }
 
@@ -620,38 +613,6 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
     },
   };
 
-  get name(): string {
-    return this._name;
-  }
-  set name(next: string) {
-    const old = this._name;
-    this._name = next ?? '';
-    reflectFormName(this, this._name);
-    this.requestUpdate('name', old);
-  }
-
-  get disabled(): boolean {
-    return this._disabled;
-  }
-  set disabled(next: boolean) {
-    const old = this._disabled;
-    this._disabled = Boolean(next);
-    this.toggleAttribute('disabled', this._disabled);
-    this._fieldsetDisabled =
-      this.validityController?.fieldsetDisabled(this._fieldsetDisabled) ?? this._fieldsetDisabled;
-    // Disabling bars constraint validation, so the published validity and `:state()` hooks change
-    // even though the value did not. The guard covers a setter call that lands before the
-    // constructor body under a DOM shim.
-    if (this.validityController) this.syncFormState();
-    this.requestUpdate('disabled', old);
-  }
-
-  /** Effective disabled state: this element's own `disabled` OR an ancestor
-   *  `<fieldset disabled>`'s inherited state. */
-  get effectiveDisabled(): boolean {
-    return this.disabled || this._fieldsetDisabled;
-  }
-
   /** The current effective validation errors. Intrinsic errors are keyed by their field part;
    *  a caller-supplied custom validity message is keyed by the whole-control `base` part. */
   get errors(): Readonly<Record<string, string>> {
@@ -659,12 +620,23 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
   }
 
   /** @internal */
-  [VALIDITY_ANCHOR](): HTMLElement | undefined {
+  [VALIDITY_ANCHOR](): HTMLElement | null {
     const firstInvalidPart = Object.keys(this._errors)[0];
-    if (!firstInvalidPart || !this.renderRoot) return undefined;
-    return (
-      (this.renderRoot.querySelector(`[part="${firstInvalidPart}"]`) as HTMLElement | null) ?? undefined
-    );
+    if (!firstInvalidPart || !this.renderRoot) return null;
+    return this.renderRoot.querySelector<HTMLElement>(`[part="${firstInvalidPart}"]`);
+  }
+
+  protected override countsAsInteraction(): boolean {
+    return false;
+  }
+
+  protected reportsRequired(): boolean {
+    return true;
+  }
+
+  protected override updateValidity(): void {
+    if (!this.valueSnapshot || !this.validitySnapshot) return;
+    this.syncFormState();
   }
 
   private computeValidation(): {
@@ -673,11 +645,11 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
   } {
     const errors: Record<string, string> = {};
     const flags: ValidityStateFlags = {};
-    if (!this._value.startId.trim()) {
+    if (!this.currentQuery.startId.trim()) {
       errors['start-input'] = this.localize('fieldRequired');
       flags.valueMissing = true;
     }
-    if (this._value.minHops > this._value.maxHops) {
+    if (this.currentQuery.minHops > this.currentQuery.maxHops) {
       errors['max-hops'] = this.localize('graphQueryHopRangeInvalid');
       flags.rangeUnderflow = true;
     }
@@ -686,64 +658,25 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
 
   private syncFormState(): void {
     const { errors, flags } = this.computeValidation();
-    this._errors = errors;
-    let formValue: string | null = null;
-    try {
-      formValue = JSON.stringify(this._value);
-    } catch {
-      formValue = null;
-    }
-    this.internals.setFormValue(formValue, formValue);
-    if (this.barredFromValidation || Object.keys(flags).length === 0) {
-      this.validityController.setValidity({});
+    if (!sameMessages(this._errors, errors)) this._errors = errors;
+    this.commitFormValue(this.currentQuery);
+    if (this.validationBarred || Object.keys(flags).length === 0) {
+      this[SET_ANCHORED_VALIDITY]({});
     } else {
       const message = Object.values(errors)[0] ?? '';
-      this.validityController.setValidity(flags, message);
+      this[SET_ANCHORED_VALIDITY](flags, message);
     }
-    this.syncValidityCustomStates();
     this.validitySnapshot.publish();
   }
 
-  /**
-   * Shared with every other form control in the library: own `disabled` and a `<fieldset disabled>`
-   * ancestor both bar constraint validation, so a barred builder reports no failure and publishes
-   * neither `:state(invalid)` nor `:state(user-invalid)` — see `internal/custom-states.ts`.
-   */
-  private get barredFromValidation(): boolean {
-    return isBarredFromValidation(this, this.internals);
-  }
-
-  /**
-   * Republishes the six `:state()` validity hooks — see `internal/custom-states.ts`. Called from
-   * `syncFormState()` (so every validity recomputation carries them) and from `markTouched()`, the
-   * one interaction that changes the answer without touching validity.
-   *
-   * `required` is unconditional: this control has no `required` property to key off because its one
-   * constraint never lifts — `computeValidation()` always raises `valueMissing` for an empty
-   * `startId`, since a path query with no anchor is not runnable.
-   */
-  private syncValidityCustomStates(): void {
-    syncValidityStates(this.internals, {
-      required: true,
-      hasInteracted: this.hasInteracted,
-      barred: this.barredFromValidation,
-    });
-  }
-
-  private markInteracted = (): void => {
-    if (this.hasInteracted) return;
-    this.hasInteracted = true;
-    this.syncValidityCustomStates();
-  };
-
   /** Resynchronizes validity without revealing inline errors. */
-  checkValidity(): boolean {
-    return this.validityController.checkValidity(() => this.syncFormState());
+  override checkValidity(): boolean {
+    return this.checkValidityWith(() => this.syncFormState());
   }
 
   /** Reveals every current field error and returns overall validity -- the hook Run calls before
    *  acting, mirroring a native `<form>`'s `reportValidity()`. */
-  reportValidity(): boolean {
+  override reportValidity(): boolean {
     return this.validitySnapshot.reportValidity();
   }
 
@@ -762,21 +695,19 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
    * The message is caller-supplied content, so it is used verbatim and never localized here. It is
    * whole-control state and lands in `errors.base`, keyed to the complete control's `base` part.
    */
-  setCustomValidity(message: string): void {
-    this.validityController.setCustomValidity(message ?? '');
-    this.syncValidityCustomStates();
+  override setCustomValidity(message: string): void {
+    super.setCustomValidity(message ?? '');
     this.validitySnapshot.publish();
-    this.requestUpdate();
   }
 
-  formResetCallback(): void {
+  override formResetCallback(): void {
     // A reset control is pristine again, so user-valid/user-invalid must drop off it. Republished
     // explicitly: a repeat reset reassigns the same default source, which the value setter treats
     // as no change and would otherwise leave the previous interaction states in place.
-    this.hasInteracted = false;
+    this.setInteracted(false);
     this.resetNestedControls();
     this.captureDefaultValue();
-    this.value = this.defaultValue;
+    this.value = this.defaultQuerySnapshot;
     this.syncFormState();
     this.touchedFields = new Set();
     this.saveName = '';
@@ -799,11 +730,11 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
 
   private captureDefaultValue(): void {
     if (this.defaultValueCaptured) return;
-    this.defaultValue = normalizeGraphQuery(this._value);
+    this.defaultQuerySnapshot = normalizeGraphQuery(this.currentQuery);
     this.defaultValueCaptured = true;
   }
 
-  formStateRestoreCallback(state: string | File | FormData | null, _mode?: 'restore' | 'autocomplete'): void {
+  override formStateRestoreCallback(state: FormSubmissionValue, _mode?: 'restore' | 'autocomplete'): void {
     let restored: GraphQuery = EMPTY_VALUE;
     if (typeof state === 'string') {
       try {
@@ -816,14 +747,6 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
       }
     }
     this.value = restored;
-  }
-  formDisabledCallback(disabled: boolean): void {
-    if (this.validityController?.reflectingDisabled) return;
-    const wasDisabled = this.effectiveDisabled;
-    this._fieldsetDisabled = disabled;
-    if (wasDisabled === this.effectiveDisabled) return;
-    this.syncFormState();
-    this.requestUpdate();
   }
 
   private focusFirstControl(options?: FocusOptions): void {
@@ -861,46 +784,46 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
   private setValue(next: GraphQuery, committed = true): void {
     if (isLiveDisabled(this)) return;
     // Set before the `value` assignment, whose setter republishes the custom states.
-    this.hasInteracted = true;
+    this.setInteracted(true);
     this.value = next;
-    const detail = Object.freeze({ value: this._value });
+    const detail = Object.freeze({ value: this.currentQuery });
     emitValueEvents(this, 'input', detail, detail => this.emit('lr-input', detail));
     if (committed) emitValueEvents(this, 'change', detail, detail => this.emit('lr-change', detail));
   }
 
   private onValueCommit = (event: Event): void => {
     event.stopPropagation();
-    if (!isLiveDisabled(this)) emitValueEvents(this, 'change', Object.freeze({ value: this._value }), detail => this.emit('lr-change', detail));
+    if (!isLiveDisabled(this)) emitValueEvents(this, 'change', Object.freeze({ value: this.currentQuery }), detail => this.emit('lr-change', detail));
   };
 
   private addRelationshipType(type: string): void {
-    if (!type || this._value.relationshipTypes.includes(type)) return;
+    if (!type || this.currentQuery.relationshipTypes.includes(type)) return;
     this.setValue({
-      ...this._value,
-      relationshipTypes: [...this._value.relationshipTypes, type],
+      ...this.currentQuery,
+      relationshipTypes: [...this.currentQuery.relationshipTypes, type],
     });
   }
   private removeRelationshipType(type: string): void {
     if (isLiveDisabled(this)) return;
-    this.captureChipRemovalFocus('relationship', type, this._value.relationshipTypes);
+    this.captureChipRemovalFocus('relationship', type, this.currentQuery.relationshipTypes);
     this.setValue({
-      ...this._value,
-      relationshipTypes: this._value.relationshipTypes.filter((t) => t !== type),
+      ...this.currentQuery,
+      relationshipTypes: this.currentQuery.relationshipTypes.filter((t) => t !== type),
     });
   }
   private addNodeType(type: string): void {
-    if (!type || this._value.nodeTypes.includes(type)) return;
+    if (!type || this.currentQuery.nodeTypes.includes(type)) return;
     this.setValue({
-      ...this._value,
-      nodeTypes: [...this._value.nodeTypes, type],
+      ...this.currentQuery,
+      nodeTypes: [...this.currentQuery.nodeTypes, type],
     });
   }
   private removeNodeType(type: string): void {
     if (isLiveDisabled(this)) return;
-    this.captureChipRemovalFocus('node-type', type, this._value.nodeTypes);
+    this.captureChipRemovalFocus('node-type', type, this.currentQuery.nodeTypes);
     this.setValue({
-      ...this._value,
-      nodeTypes: this._value.nodeTypes.filter((t) => t !== type),
+      ...this.currentQuery,
+      nodeTypes: this.currentQuery.nodeTypes.filter((t) => t !== type),
     });
   }
 
@@ -926,8 +849,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
     if (isLiveDisabled(this)) return;
     // Leaving a field is interaction even if the user changed nothing, so this runs before the
     // early return below — and republishes explicitly, since nothing here touches validity.
-    this.hasInteracted = true;
-    this.syncValidityCustomStates();
+    this.setInteracted(true);
     if (this.touchedFields.has(part)) return;
     this.touchedFields = new Set(this.touchedFields).add(part);
   }
@@ -935,7 +857,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
   private runQuery(): void {
     if (isLiveDisabled(this)) return;
     if (!this.reportValidity()) return;
-    const detail = Object.freeze({ query: this._value });
+    const detail = Object.freeze({ query: this.currentQuery });
     const request = this.emit('lr-query-run-request', detail, { cancelable: true });
     if (request.defaultPrevented || isLiveDisabled(this) || !this.isConnected) return;
     this.emit('lr-query-run', detail);
@@ -946,7 +868,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
     const draft = this.saveName;
     const name = draft.trim();
     if (!name) return;
-    const detail = Object.freeze({ name, query: this._value });
+    const detail = Object.freeze({ name, query: this.currentQuery });
     const request = this.emit('lr-query-save-request', detail, { cancelable: true });
     if (request.defaultPrevented || isLiveDisabled(this) || !this.isConnected) return;
     if (this.saveName === draft) this.saveName = '';
@@ -1076,8 +998,8 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
     // the hop <lr-select> can't mark anything selected (see select.class.ts's reflectSelected()),
     // desyncing the picker from a value that render() itself is displaying as current. Widening the
     // option set to always include the live value keeps the two in sync.
-    options.add(this._value.minHops);
-    options.add(this._value.maxHops);
+    options.add(this.currentQuery.minHops);
+    options.add(this.currentQuery.maxHops);
     return [...options].sort((a, b) => a - b);
   }
 
@@ -1113,7 +1035,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
 
   private readonly onStartInput = (event: CustomEvent<{ value: string }>): void => {
     event.stopPropagation();
-    this.setValue({ ...this._value, startId: event.detail.value }, false);
+    this.setValue({ ...this.currentQuery, startId: event.detail.value }, false);
   };
 
   private readonly onStartBlur = (): void => {
@@ -1122,13 +1044,13 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
 
   private readonly onEndInput = (event: CustomEvent<{ value: string }>): void => {
     event.stopPropagation();
-    this.setValue({ ...this._value, endId: event.detail.value }, false);
+    this.setValue({ ...this.currentQuery, endId: event.detail.value }, false);
   };
 
   private readonly onMinHopsChange = (event: Event): void => {
     event.stopPropagation();
     this.setValue({
-      ...this._value,
+      ...this.currentQuery,
       minHops: Number((event.target as LyraSelect).value),
     });
     // The range error lives on max-hops; a committed minimum is enough to reveal it.
@@ -1138,7 +1060,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
   private readonly onMaxHopsChange = (event: Event): void => {
     event.stopPropagation();
     this.setValue({
-      ...this._value,
+      ...this.currentQuery,
       maxHops: Number((event.target as LyraSelect).value),
     });
     this.markTouched('max-hops');
@@ -1151,7 +1073,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
   private readonly onDirectionChange = (event: Event): void => {
     event.stopPropagation();
     this.setValue({
-      ...this._value,
+      ...this.currentQuery,
       direction: (event.target as LyraSelect).value as GraphQueryDirection,
     });
   };
@@ -1266,12 +1188,12 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
 
   override render(): TemplateResult {
     const disabled = this.effectiveDisabled;
-    const value = this._value;
+    const value = this.currentQuery;
     const minHopsList = this.hopOptionsFor('min-hops', value.minHops);
     const maxHopsList = this.hopOptionsFor('max-hops', value.maxHops);
     const directions = this.directionOptions(value.direction);
     // A barred (disabled) builder reports no failure, so its fields show no inline error either.
-    const barred = this.barredFromValidation;
+    const barred = this.validationBarred;
     const hasStartError = !barred && this.touchedFields.has('start-input') && Boolean(this._errors['start-input']);
     const hasHopError = !barred && this.touchedFields.has('max-hops') && Boolean(this._errors['max-hops']);
     const rawHostLabel = this.getAttribute('aria-label');

@@ -25,8 +25,9 @@ import {
   focusRingOutlineFrom,
   formControlActionRow,
   iconHitTarget,
-  interactiveTransition,
 } from '../../../internal/interactive-control.styles.js';
+import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
+import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { containerHost } from '../../../internal/layout-fragments.styles.js';
 import { listboxPopupBase } from '../../../internal/listbox-field.styles.js';
 
@@ -47,7 +48,10 @@ export const styles = css`
     --_lr-search-query-input-token-radius: var(--lr-radius);
     --_lr-search-query-input-control-min-height: var(--lr-form-control-height);
     --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
-    --_lr-form-control-transition: var(--lr-form-control-transition, none);
+    --_lr-form-control-transition: var(
+      --_lr-motion-animation,
+      var(--lr-form-control-transition, none)
+    );
   }
   @media (prefers-reduced-motion: reduce) {
     :host {
@@ -176,7 +180,7 @@ export const styles = css`
     font: inherit;
     font-size: var(--lr-font-size-m);
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }
   [part='token-remove']:where(:not(:disabled)):hover {
@@ -229,7 +233,7 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font: inherit;
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }
   [part='clear-button']:where(:not(:disabled)):hover,
@@ -256,6 +260,7 @@ export const styles = css`
     position: fixed;
     box-shadow: var(--lr-search-query-input-shadow, var(--lr-overlay-shadow-anchored, var(--lr-shadow-m)));
     visibility: hidden;
+    transition: var(--_lr-motion-animation, initial);
   }
   [part='listbox'][data-positioned] {
     visibility: visible;
@@ -264,7 +269,7 @@ export const styles = css`
     box-sizing: border-box;
     justify-content: space-between;
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   [part='option']:hover,
   [part='option'][data-active] {
@@ -324,7 +329,19 @@ export const styles = css`
       transition: none !important;
       transform: none;
     }
+    [part='token-remove'],
+    [part='clear-button'],
+    [part='submit-button'],
+    [part='option'] {
+      transition: none;
+    }
   }
+
+  ${glassIndependentRootStyles}
+  ${glassSurface(
+    "[part='listbox']",
+    css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`,
+  )}
 
   ${formControlInvalidBorder(css`[part='input-wrapper']`, css`--lr-search-query-input-invalid-border-color`)}
   ${formControlTouchFontFloor(css`[part='input']`)}

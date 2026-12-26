@@ -2,7 +2,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import jsGrammar from 'shiki/langs/javascript.mjs';
 import '../../lr-streaming-text.js';
 import '../../lr-streaming-text-core.js';
-import type { ShikiLanguageLoader, ShikiLanguageSource } from '../code-block/shiki-types.js';
+import type { ShikiLanguageLoader, ShikiLanguageSource } from '../../../internal/shiki/core.js';
 
 for (const tag of ['lr-streaming-text', 'lr-streaming-text-core'] as const) {
   it(`${tag} combines opt-in loaders with concrete grammar priority and preserves unset forwarding`, async () => {

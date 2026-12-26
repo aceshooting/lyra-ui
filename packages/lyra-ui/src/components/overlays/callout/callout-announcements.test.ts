@@ -739,11 +739,11 @@ describe('lazy custom-element announcement content', () => {
       await el.updateComplete;
       await new Promise<void>((resolve) => queueMicrotask(resolve));
       expect(styleReads, 'silent plain mount avoids getComputedStyle').to.equal(0);
-      expect(el.shadowRoot!.querySelector('[part="close-button"]')).to.equal(null);
+      expect(el.shadowRoot!.querySelector('[part="close-button"]') === null).to.equal(true);
 
       el.closable = true;
       await el.updateComplete;
-      expect(el.shadowRoot!.querySelector('[part="close-button"]')).to.not.equal(null);
+      expect(el.shadowRoot!.querySelector('[part="close-button"]') !== null).to.equal(true);
     } finally {
       window.getComputedStyle = origGetComputedStyle;
     }

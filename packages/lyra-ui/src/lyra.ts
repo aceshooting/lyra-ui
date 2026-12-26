@@ -417,7 +417,9 @@ export type { KatexApi } from './components/conversation/markdown/katex-loader.j
 export type {
   ShikiLanguageInput, ShikiLanguageLoader, ShikiLanguageRegistration, ShikiLanguageSource,
   ShikiHighlighter,
-} from './components/conversation/code-block/shiki-types.js';
+} from './internal/shiki/core.js';
+
+export type { LyraHelpEventMap } from './components/overlays/help/help.class.js';
 
 export type { NotificationDismissReason } from './internal/toast-region-protocol.js';
 
@@ -480,6 +482,7 @@ export type { LyraTimeZoneEntry, LyraTimeZoneCatalog } from './time-zones.js';
 export { UNIT_CODES, resolveUnitNames } from './units.js';
 export type { LyraUnitCode, LyraUnitEntry, LyraUnitCatalog } from './units.js';
 export type { SelectionCatalogEntry, SelectionCatalogRow } from './internal/selection-catalog.js';
+export type { DisplayCatalogEntry } from './internal/catalog-picker.js';
 export type {
   LyraCatalogPickerChangeDetail, LyraCatalogPickerEventMap,
 } from './components/forms/catalog-picker-base.js';

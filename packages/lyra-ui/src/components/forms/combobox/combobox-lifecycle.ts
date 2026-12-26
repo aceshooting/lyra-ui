@@ -1,5 +1,6 @@
 import type { PropertyValues, ReactiveControllerHost } from 'lit';
 import { nextId } from '../../../internal/a11y.js';
+import type { IntrinsicValidityMessage } from '../../../internal/anchored-validity.js';
 import {
   literalSetConverter,
   optionalLiteralSetConverter,
@@ -7,7 +8,6 @@ import {
 } from '../../../internal/converters.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';
-import type { FormControlController } from '../../../internal/form-control-controller.js';
 import { collectInitialSlotAssignment, futureSlotElements } from '../../../internal/initial-slot-collection.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -102,9 +102,10 @@ export interface ComboboxLifecycleHost extends HTMLElement, ReactiveControllerHo
 
 export interface ComboboxStateBridge {
   readonly internals: ElementInternals;
-  readonly validityController: FormControlController;
   readonly strategy: PositioningStrategyState;
   readonly effectiveLocale: string;
+  setValidity(flags: ValidityStateFlags, message?: IntrinsicValidityMessage): void;
+  syncValidityStates(): void;
   query: string;
   activeIndex: number;
   options: LyraOption[];
@@ -143,7 +144,6 @@ export class ComboboxLifecycleController {
 
   explicitInputValue = false;
   textEdited = false;
-  fieldsetDisabled = false;
   rawOpen = false;
   clickRows: readonly ComboboxSourceRow[] = [];
 
@@ -183,8 +183,9 @@ export class ComboboxLifecycleController {
 
     this.validity = new ComboboxValidityController(host, {
       internals: state.internals,
-      validityController: state.validityController,
       catalog: this.catalog,
+      setValidity: (flags, message) => state.setValidity(flags, message),
+      syncValidityStates: () => state.syncValidityStates(),
       touched: () => state.touched,
       pending: () => this.pending,
       getValidatorObserver: () => state.validatorAttributeObserver,
@@ -399,21 +400,6 @@ export class ComboboxLifecycleController {
     }
   }
 
-  afterDisabledChange(disabled: boolean): void {
-    this.fieldsetDisabled =
-      this.state.validityController?.fieldsetDisabled(this.fieldsetDisabled) ?? this.fieldsetDisabled;
-    this.afterInertToggle(disabled);
-  }
-
-  formDisabled(disabled: boolean): void {
-    if (this.state.validityController?.reflectingDisabled) return;
-    const wasDisabled = this.host.effectiveDisabled;
-    this.fieldsetDisabled = disabled;
-    if (wasDisabled === this.host.effectiveDisabled) return;
-    this.afterInertToggle(disabled);
-    this.host.requestUpdate();
-  }
-
   formReset(): void {
     this.state.touched = false;
     this.catalog.reset();
@@ -438,29 +424,7 @@ export class ComboboxLifecycleController {
     this.validity.updateValidity();
   }
 
-  checkValidity(): boolean {
-    return this.state.validityController.checkValidity(() => this.validity.updateValidity());
-  }
-
-  reportValidity(): boolean {
-    return this.state.validityController.reportValidity(() => {
-      if (!this.validity.barredFromValidation) this.state.touched = true;
-      this.validity.updateValidity();
-    });
-  }
-
-  setCustomValidity(message: string): void {
-    this.state.validityController.setCustomValidity(message);
-    this.validity.syncCustomStates();
-  }
-
-  resetValidity(): void {
-    this.state.validityController.setCustomValidity('');
-    this.validity.updateValidity();
-  }
-
   markInteracted(): void {
-    if (this.state.touched) return;
     this.state.touched = true;
     this.validity.updateValidity();
   }

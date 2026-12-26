@@ -1,24 +1,21 @@
 import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
 import { projectStringList } from '../../../internal/data-descriptors.js';
-import { omittedEmptyStringConverter } from '../../../internal/converters.js';
 import { HostChildrenObserver } from '../../../internal/owned-observer.js';
 import { describesUnexposedRequired, formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
-import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
 import { html, nothing, type PropertyValues, type ReactiveController, type TemplateResult } from 'lit';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
-import { property, state } from 'lit/decorators.js';
+import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import {
   resolveValidityAnchor,
+  SET_ANCHORED_VALIDITY,
   VALIDITY_ANCHOR,
 } from '../../../internal/anchored-validity.js';
-import { syncValidityStates } from '../../../internal/custom-states.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import {
@@ -43,12 +40,11 @@ import { styles } from './checkbox-group.styles.js';
 import type { LyraCheckbox } from '../checkbox/checkbox.class.js';
 import {
   createStringArrayFormDataState,
-  getFormOwner,
-  isBarredFromValidation,
-  readStringArrayFormDataState,
-  setFormOwner,
-  type FormOwnerValue,
+  FormAssociated,
   isLiveDisabled,
+  readStringArrayFormDataState,
+  type FormSubmissionValue,
+  type FormValueAdapter,
 } from '../../../internal/form-associated.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
@@ -57,8 +53,6 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_checkboxGroupRequired } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
-
-installFormControlLabelSupport();
 
 const DUPLICATE_VALUE_WARNING_KEY = 'lyra-checkbox-group-duplicate-child-values';
 const DUPLICATE_VALUE_WARNING =
@@ -96,6 +90,19 @@ export interface LyraCheckboxGroupEventMap {
 }
 
 export type CheckboxGroupOrientation = LyraOrientation;
+
+class LyraCheckboxGroupBase extends LyraFormControlElement<LyraCheckboxGroupEventMap> {}
+
+const EMPTY_CHECKBOX_VALUES: readonly string[] = Object.freeze([]);
+
+const checkboxGroupFormValueAdapter: FormValueAdapter<readonly string[]> = {
+  empty: EMPTY_CHECKBOX_VALUES,
+  toFormValue: () => null,
+  isEmpty: (value) => value.length === 0,
+  fromAttribute: () => EMPTY_CHECKBOX_VALUES,
+  toAttribute: () => null,
+  fromFormState: (state) => readStringArrayFormDataState(state),
+};
 
 /**
  * `<lr-checkbox-group>` — a form-associated group of `<lr-checkbox>` elements.
@@ -196,7 +203,10 @@ export type CheckboxGroupOrientation = LyraOrientation;
  * @status stable
  * @since 4.0.0
  */
-export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupEventMap> {
+export class LyraCheckboxGroup extends FormAssociated(
+  LyraCheckboxGroupBase,
+  checkboxGroupFormValueAdapter,
+) {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -222,15 +232,10 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     'lr-change-request': Object.freeze(['option']),
   });
 
-  static formAssociated = true;
   static override styles = [LyraElement.styles, sizes, srOnly, styles];
 
   static override properties = {
-    customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
-    // An empty name stays absent from markup when Lit reflects it, as `reflectFormName()` leaves it.
-    name: { reflect: true, noAccessor: true, converter: omittedEmptyStringConverter },
-    required: { type: Boolean, reflect: true, noAccessor: true },
-    disabled: { type: Boolean, reflect: true, noAccessor: true },
+    defaultValue: { attribute: false, noAccessor: true },
     size: { reflect: true },
     orientation: { reflect: true },
     value: { attribute: false, noAccessor: true },
@@ -277,19 +282,9 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
   @property({ attribute: 'error-text' }) errorText = '';
   /** Accessible name of the group, bound to the host's `aria-label` attribute; used instead of the visible `label` when set. */
   @property({ attribute: 'aria-label' }) accessibleLabel = '';
-  /** Whether the user has acted on this group yet, which gates `user-valid`/`user-invalid`, the
-   *  `data-invalid` hook and intrinsic `aria-invalid`: toggling a child checkbox is an interaction
-   *  the instant it happens, and so is interactive validation — `reportValidity()` and a submission
-   *  attempt alike, via `installInteractionOnInvalid()` — as for native `:user-invalid`. A silent
-   *  `checkValidity()` alone never counts. */
-  @state() private hasInteracted = false;
   private readonly slotPresence = new SlotPresenceController(this);
   private get hasLabelSlot(): boolean { return this.slotPresence.has('label'); }
 
-  private internals: ElementInternals;
-  private validityController: FormControlController;
-  /** Consumer-supplied validation message reflected through `custom-error`. */
-  declare customError: string | null;
   private labelId = 'checkbox-group-label';
   private readonly supportingId = 'checkbox-group';
   private requiredDescriptionId = 'checkbox-group-required';
@@ -306,16 +301,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
   private readonly optionUpgrades = new CustomElementUpgradeObserver(() => {
     if (this.isConnected) this.onSlotChange();
   });
-  // Inherited from an ancestor `<fieldset disabled>` via `formDisabledCallback()`.
-  // Tracked separately from the consumer's own `disabled` (see `effectiveDisabled`)
-  // so a consumer's explicit `disabled` survives the fieldset re-enabling instead
-  // of being permanently overwritten -- mirrors `<lr-checkbox>`'s identical
-  // `_fieldsetDisabled`/`effectiveDisabled` pattern.
-  private _fieldsetDisabled = false;
-  private _name = '';
-  private _required = false;
-  private _disabled = false;
-  private _value: string[] = [];
+  private _checkedValues: string[] = [];
   private pendingRestoreValues?: string[];
   /** A `value` assignment some entry of which no owned checkbox carries yet (including one made
    *  before any checkbox existed). It is applied again whenever a checkbox arrives or changes its
@@ -343,13 +329,10 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
   /** The form submission key each checked child checkbox's value is grouped under in the group's
    *  own `FormData` entry (see `sync()`). Reflected synchronously for native form APIs; renaming
    *  rebuilds that `FormData` in the same tick -- mirrors `<lr-token-input>`'s identical `name` setter. */
-  get name(): string { return this._name; }
-  set name(next: string) {
-    const old = this._name;
-    this._name = next ?? '';
-    reflectFormName(this, this._name);
+  override get name(): string { return super.name; }
+  override set name(next: string | null) {
+    super.name = next;
     if (!this.deferringHydrationSync) this.sync();
-    this.requestUpdate('name', old);
   }
 
   /** Checked child values, in DOM order. Reading returns a frozen defensive snapshot, so mutating
@@ -361,9 +344,9 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
    *  emits no `lr-change`; only user interaction does. A value naming no child stays pending: a
    *  child that later arrives with, or is given, that value becomes checked, until a user toggle,
    * a direct child `checked` write, a newer assignment, a form reset or a restore supersedes it. */
-  get value(): readonly string[] { return Object.freeze([...this._value]); }
+  override get value(): readonly string[] { return Object.freeze([...this._checkedValues]); }
 
-  set value(next: readonly string[] | null | undefined) {
+  override set value(next: readonly string[] | null | undefined) {
     // Unconditional, including an assignment of the value already held, and before the deferral
     // below: the guard tracks that a write happened, not that a value differs. See
     // {@link toggleGuard}.
@@ -379,29 +362,21 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     this.pendingValues = this.applyValues(requested) ? undefined : requested;
   }
 
-  get required(): boolean { return this._required; }
-  set required(next: boolean) {
-    const old = this._required;
-    this._required = Boolean(next);
-    this.toggleAttribute('required', this._required);
+  override get required(): boolean { return super.required; }
+  override set required(next: boolean) {
+    super.required = next;
     if (!this.deferringHydrationSync) this.sync();
-    this.requestUpdate('required', old);
   }
 
-  get disabled(): boolean { return this._disabled; }
-  set disabled(next: boolean) {
-    const old = this._disabled;
-    this._disabled = Boolean(next);
-    this.toggleAttribute('disabled', this._disabled);
-    this._fieldsetDisabled =
-      this.validityController?.fieldsetDisabled(this._fieldsetDisabled) ?? this._fieldsetDisabled;
+  override get disabled(): boolean { return super.disabled; }
+  override set disabled(next: boolean) {
+    super.disabled = next;
     if (!this.deferringHydrationSync) {
       this.propagateDisabled();
       // Disabling bars constraint validation, so the violation itself is recomputed here -- not just
       // the child boxes told about it.
       this.sync();
     }
-    this.requestUpdate('disabled', old);
   }
 
   constructor() {
@@ -411,18 +386,33 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
       attributeFilter: ['checked', 'value', 'disabled', 'size', 'slot'],
       onChange: records => this.onChildMutations(records),
     });
-    this.validityController = new FormControlController(this, {
-      invalid: (init) => this.emit('lr-invalid', null, init),
-      interacted: this.markInteracted,
-      customError: () => this.validityController.customValidityMessage,
-    });
-    this.internals = this.validityController.formInternals;
+  }
+
+  protected override countsAsInteraction(): boolean {
+    return false;
+  }
+
+  protected override interactionChanged(): void {
+    this.requestUpdate();
+  }
+
+  protected override updateValidity(): void {
+    if (!this._checkedValues || this.deferringHydrationSync) return;
+    const missing = !this.validationBarred && this.required && this._checkedValues.length === 0;
+    this[SET_ANCHORED_VALIDITY](
+      missing ? { valueMissing: true } : {},
+      missing ? () => this.localize('checkboxGroupRequired') : '',
+    );
+  }
+
+  protected override publishCustomStates(): void {
+    if (!this._checkedValues || this.deferringHydrationSync) return;
+    const barred = this.validationBarred;
+    this.toggleAttribute('data-invalid', !barred && this.hasInteracted && !this.internals.validity.valid);
   }
 
   private markInteracted = (): void => {
-    if (this.hasInteracted) return;
-    this.hasInteracted = true;
-    this.reflectValidityStates();
+    this.setInteracted(true);
   };
 
   private checkboxGroupOwner(element: Element): Element | null {
@@ -465,11 +455,6 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
       queueMicrotask(() => { this.cachedBoxes = undefined; });
     }
     return this.cachedBoxes;
-  }
-
-  /** Whether the group is disabled explicitly or by an ancestor fieldset. */
-  get effectiveDisabled(): boolean {
-    return this.disabled || this._fieldsetDisabled;
   }
 
   // Propagates this group's effective (explicit-or-inherited) disabled state
@@ -515,11 +500,11 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
         if (this.name && !box.matches(':disabled')) data.append(this.name, value);
       }
     }
-    const old = this._value;
+    const old = this._checkedValues;
     // A reconciliation that leaves the selection as it was (a child render, a blur) keeps the same
     // array and skips the render; validity changes that matter re-render through their own setters.
     if (next.length !== old.length || next.some((value, index) => value !== old[index])) {
-      this._value = next;
+      this._checkedValues = next;
       this.requestUpdate('value', old);
     }
     this.internals.setFormValue(
@@ -527,9 +512,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
       createStringArrayFormDataState(this.name, next),
     );
     // A barred group reports no violation at all, exactly like a native disabled control.
-    if (!this.barredFromValidation && this.required && next.length === 0) this.validityController.setValidity({ valueMissing: true }, () => this.localize('checkboxGroupRequired'));
-    else this.validityController.setValidity({});
-    this.reflectValidityStates();
+    this.updateValidity();
   }
 
   private syncQueued = false;
@@ -568,25 +551,6 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     this.sync();
   }
 
-  /** Shared with every other form control: disabled (own or fieldset-cascaded) bars validation. */
-  private get barredFromValidation(): boolean {
-    return isBarredFromValidation(this, this.internals);
-  }
-
-  /** Republishes the six validity custom states (`required`/`optional`, `valid`/`invalid`,
-   *  `user-valid`/`user-invalid`) from whatever `ElementInternals` currently holds, and the
-   *  `data-invalid` styling hook alongside them. Called from every path that can move either
-   *  validity or the interaction flag. */
-  private reflectValidityStates(): void {
-    const barred = this.barredFromValidation;
-    this.toggleAttribute('data-invalid', !barred && this.hasInteracted && !this.internals.validity.valid);
-    syncValidityStates(this.internals, {
-      required: this.required,
-      hasInteracted: this.hasInteracted,
-      barred,
-    });
-  }
-
   private isOwnedCheckbox(target: EventTarget | null): target is LyraCheckbox {
     return (
       safeNodeType(target) === 1 &&
@@ -600,7 +564,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     if (!this.isOwnedCheckbox(event.target)) return;
     event.stopImmediatePropagation();
     if (event.type !== 'change' || isLiveDisabled(this)) return;
-    this.hasInteracted = true;
+    this.setInteracted(true);
     this.pendingValues = undefined;
     this.sync();
     const value = this.value;
@@ -769,7 +733,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     this.pendingValues = undefined;
     // A restore is not user interaction, so it clears the interacted flag; a plain `value`
     // assignment deliberately does not.
-    this.hasInteracted = false;
+    this.setInteracted(false);
     this.applyValues(values);
     return true;
   }
@@ -879,19 +843,17 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     const first = this.firstEnabledBox();
     return resolveValidityAnchor(first) ?? first ?? null;
   }
-  get form(): HTMLFormElement | null { return getFormOwner(this.internals); }
-  set form(owner: FormOwnerValue) { setFormOwner(this, owner); }
-  checkValidity(): boolean {
-    return this.validityController.checkValidity(() => {
+  override checkValidity(): boolean {
+    return this.checkValidityWith(() => {
       this.cachedBoxes = undefined;
       this.sync();
     });
   }
-  reportValidity(): boolean {
+  override reportValidity(): boolean {
     const wasInteracted = this.hasInteracted;
-    return this.validityController.reportValidity(() => {
+    return this.reportValidityWith(() => {
       // A barred group is not validated, so reporting it does not mark it interacted.
-      if (!this.barredFromValidation) this.hasInteracted = true;
+      if (!this.validationBarred) this.setInteracted(true);
       this.cachedBoxes = undefined;
       this.sync();
       if (!wasInteracted && this.hasInteracted) this.requestUpdate();
@@ -913,12 +875,9 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
    *
    * The message is caller-supplied content, so it is used verbatim and never localized here.
    */
-  setCustomValidity(message: string): void {
-    if ((message ?? '') === this.validityController.customValidityMessage) return;
-    this.validityController.setCustomValidity(message);
-    this.reflectValidityStates();
-    // `aria-invalid` is rendered from `internals.validity`, which the call above just moved.
-    this.requestUpdate();
+  override setCustomValidity(message: string): void {
+    if ((message ?? '') === this.customValidityMessage) return;
+    super.setCustomValidity(message);
   }
 
 
@@ -944,7 +903,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     this.firstEnabledBox()?.click();
   }
 
-  formResetCallback(): void {
+  override formResetCallback(): void {
     this.pendingValues = undefined;
     this.suppressCheckboxSync = true;
     try {
@@ -953,27 +912,25 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     } finally {
       this.suppressCheckboxSync = false;
     }
-    this.hasInteracted = false;
+    this.setInteracted(false);
     this.sync();
   }
-  formStateRestoreCallback(
-    state: string | File | FormData | null,
+  override formStateRestoreCallback(
+    state: FormSubmissionValue,
     _mode?: 'restore' | 'autocomplete',
   ): void {
     this.pendingRestoreValues = readStringArrayFormDataState(state);
     this.applyPendingRestore();
   }
-  formDisabledCallback(disabled: boolean): void {
-    if (this.validityController?.reflectingDisabled) return;
+  override formDisabledCallback(disabled: boolean): void {
     const wasDisabled = this.effectiveDisabled;
-    this._fieldsetDisabled = disabled;
+    super.formDisabledCallback(disabled);
     if (wasDisabled === this.effectiveDisabled) return;
     if (!this.deferringHydrationSync) {
       this.propagateDisabled();
       // Cascaded disablement bars constraint validation exactly like the group's own `disabled`.
       this.sync();
     }
-    this.requestUpdate();
   }
 
   override render(): TemplateResult {
@@ -988,10 +945,10 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     });
     const describedBy = supporting.describedBy;
     const requiredText = this.localize('checkboxGroupRequired');
-    // Barred exactly like reflectValidityStates(): a disabled group keeps a retained custom error in
+    // Barred exactly like `publishCustomStates()`: a disabled group keeps a retained custom error in
     // its validity, but neither data-invalid nor aria-invalid reports it.
     const invalid = supporting.hasError ||
-      (!this.barredFromValidation && this.hasInteracted && !this.internals.validity.valid);
+      (!this.validationBarred && this.hasInteracted && !this.internals.validity.valid);
     return html`<fieldset
       part="form-control"
       ?disabled=${this.effectiveDisabled}

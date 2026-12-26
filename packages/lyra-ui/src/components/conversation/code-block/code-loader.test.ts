@@ -7,8 +7,8 @@ import {
 } from "./code-loader.js";
 import {
   loadShikiHighlighterCore,
-} from "./shiki-types.js";
-import type { ShikiHighlighter, ShikiLanguageInput } from "./shiki-types.js";
+} from '../../../internal/shiki/core.js';
+import type { ShikiHighlighter, ShikiLanguageInput } from '../../../internal/shiki/core.js';
 
 import {
   loadShikiHighlighter as loadSharedHighlighter,

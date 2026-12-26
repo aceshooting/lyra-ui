@@ -10,7 +10,7 @@ import {
   type ShikiHighlighterCore,
   type ShikiLanguageInput,
   type ShikiLanguageRegistration,
-} from './shiki-types.js';
+} from '../../../internal/shiki/core.js';
 
 /** Warm the fine-grained loader and seed themes once before the rendering assertions. */
 before(async function () {

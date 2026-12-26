@@ -357,21 +357,10 @@ export const PENDING_REQUIRED_MARKER = new Set([]);
  * Keyed by the class file's package-relative path.
  */
 export const HAND_ROLLED_FORM_VALUE = new Set([
-  'src/components/agent-tools/tool-param-form/tool-param-form.class.ts',
-  'src/components/conversation/model-select/model-select.class.ts',
-  'src/components/conversation/voice-picker/voice-picker.class.ts',
-  'src/components/data/graph-query-builder/graph-query-builder.class.ts',
-  'src/components/forms/checkbox-group/checkbox-group.class.ts',
-  'src/components/forms/combobox/combobox.class.ts',
   'src/components/forms/locale-picker/locale-picker.class.ts',
-  'src/components/forms/radio/radio-group.class.ts',
   'src/components/forms/rubric-form/rubric-form.class.ts',
   'src/components/forms/select/select.class.ts',
-  'src/components/forms/signature-pad/signature-pad.class.ts',
-  'src/components/forms/slider/slider.class.ts',
-  'src/components/forms/token-input/token-input.class.ts',
   'src/components/media/file-input/file-input.class.ts',
-  'src/components/overlays/rating/rating.class.ts',
 ]);
 
 /**

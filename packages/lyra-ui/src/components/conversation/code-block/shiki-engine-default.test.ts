@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { __resetShikiCoreEngineForTesting, loadShikiHighlighterCore, setShikiCoreEngine } from './shiki-types.js';
+import { __resetShikiCoreEngineForTesting, loadShikiHighlighterCore, setShikiCoreEngine } from '../../../internal/shiki/core.js';
 
 describe('fine-grained default engine contract', () => {
   beforeEach(() => { __resetShikiCoreEngineForTesting(); });

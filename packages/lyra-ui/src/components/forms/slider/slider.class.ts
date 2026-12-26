@@ -5,22 +5,19 @@ import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js'
 import { RangeDragController, rangePointerRatio, nearestRangeEnd, rangeKeyAction } from '../../../internal/range-drag.js';
 import type { RangeDragState } from '../../../internal/range-drag.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
-import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
-import { property, state } from 'lit/decorators.js';
+import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import {
-  getFormOwner,
-  isBarredFromValidation,
-  setFormOwner,
-  type FormOwnerValue,
+  FormAssociated,
   isLiveDisabled,
+  type FormSubmissionValue,
+  type FormValueAdapter,
 } from '../../../internal/form-associated.js';
-import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
-import { setCustomState, syncValidityStates } from '../../../internal/custom-states.js';
+import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
+import { setCustomState } from '../../../internal/custom-states.js';
 import { falseDefaultBooleanConverter, literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import {
@@ -73,8 +70,6 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_rangeEnd, LYRA_DEFAULT_rangeStart, LYRA_DEFAULT_sliderLabel } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
-
-installFormControlLabelSupport();
 
 /** Blank `min-value`/`max-value` attributes keep the declared defaults, in the live property and
  *  in the captured reset default alike. */
@@ -151,6 +146,16 @@ export interface LyraSliderEventMap {
 type SliderDragState = RangeDragState<SliderHandle>;
 
 class LyraSliderBase extends LyraFormControlElement<LyraSliderEventMap> {}
+
+const sliderFormValueAdapter: FormValueAdapter<number> = {
+  empty: 0,
+  toFormValue: (value) => String(value),
+  toFormState: (value) => String(value),
+  isEmpty: () => false,
+  fromAttribute: (attribute) => finiteNumber(Number(attribute), 0),
+  toAttribute: (value) => String(value),
+  fromFormState: (state) => (typeof state === 'string' ? finiteNumber(Number(state), 0) : 0),
+};
 
 /**
  * `<lr-slider>` — a numeric range control (e.g. an LLM "temperature"
@@ -332,7 +337,10 @@ class LyraSliderBase extends LyraFormControlElement<LyraSliderEventMap> {}
  * @status stable
  * @since 4.0.0
  */
-export class LyraSlider extends LyraSliderBase {
+export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, string | null>(
+  LyraSliderBase,
+  sliderFormValueAdapter,
+) {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -349,13 +357,11 @@ export class LyraSlider extends LyraSliderBase {
   static get validators(): LyraFormValidator<LyraSlider>[] {
     return [currentValidityValidator('required', 'disabled', 'value', 'min', 'max', 'step')];
   }
-  static formAssociated = true;
   static override styles = [LyraElement.styles, sizes, styles];
 
   // Synchronous accessors keep the live value and
   // ElementInternals form value aligned before Lit's next update.
   static override properties = {
-    customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
     value: { attribute: false, noAccessor: true },
     // A blank or absent attribute arrives as `null`; the setter owns reflection.
     defaultValue: {
@@ -365,8 +371,6 @@ export class LyraSlider extends LyraSliderBase {
       noAccessor: true,
     },
     name: { reflect: true, noAccessor: true },
-    required: { type: Boolean, reflect: true, noAccessor: true },
-    disabled: { type: Boolean, reflect: true, noAccessor: true },
     min: { converter: blankNumberConverter(0), noAccessor: true },
     max: { converter: blankNumberConverter(100), noAccessor: true },
     step: { converter: blankNumberConverter(1), noAccessor: true },
@@ -398,21 +402,12 @@ export class LyraSlider extends LyraSliderBase {
     this.requestUpdate('size', previous);
   }
 
-  private internals: ElementInternals;
-  private validityController: FormControlController;
-  /** Caller-supplied constraint-validation message.
-   * @default null */
-  declare customError: string | null;
-  private _value = 0;
-  private _defaultValue = 0;
-  private _valueDirty = false;
-  private settingDefaultValue = false;
-  private reflectingDefaultValue = false;
-  private _name: string | null = null;
-  private _required = false;
-  private _disabled = false;
-  private _fieldsetDisabled = false;
-  @state() private _hasInteracted = false;
+  private _sliderValue = 0;
+  private _sliderDefaultValue = 0;
+  private _sliderValueDirty = false;
+  private settingSliderDefaultValue = false;
+  private reflectingSliderDefaultValue = false;
+  private _sliderName: string | null = null;
   private _min = 0;
   private _max = 100;
   private _step = 1;
@@ -434,7 +429,7 @@ export class LyraSlider extends LyraSliderBase {
   /** Preserve pre-normalization inputs until the entire reactive batch has supplied its domain. */
   private captureValueBatch(): NonNullable<LyraSlider['pendingValueBatch']> {
     if (!this.pendingValueBatch) {
-      this.pendingValueBatch = { value: this._value, min: this._minValue, max: this._maxValue };
+      this.pendingValueBatch = { value: this._sliderValue, min: this._minValue, max: this._maxValue };
       this.requestUpdate();
     }
     return this.pendingValueBatch;
@@ -442,16 +437,7 @@ export class LyraSlider extends LyraSliderBase {
 
   constructor() {
     super();
-    this.validityController = new FormControlController(this, {
-      invalid: (init) => this.emit('lr-invalid', null, init),
-      interacted: this.markInteracted,
-      customError: () => this.validityController.customValidityMessage,
-    });
-    this.internals = this.validityController.formInternals;
     this.internals.setFormValue('0', '0');
-    this.addEventListener('input', this.markInteracted);
-    this.addEventListener('change', this.markInteracted);
-    this.addEventListener('focusout', this.markFocusoutInteracted);
     this.syncValidityStates();
   }
 
@@ -460,15 +446,15 @@ export class LyraSlider extends LyraSliderBase {
    * Assignments in one reactive batch settle against its final min/max/step at updateComplete,
    * so value-first Lit bindings retain fractions. Immediate reads use the current domain.
    * @default 0 */
-  get value(): number {
-    return this._value;
+  override get value(): number {
+    return this._sliderValue;
   }
-  set value(next: number | string) {
-    const old = this._value;
-    if (!this.settingDefaultValue) this._valueDirty = true;
+  override set value(next: number | string | null) {
+    const old = this._sliderValue;
+    if (!this.settingSliderDefaultValue) this._sliderValueDirty = true;
     const raw = finiteNumber(Number(next), this.defaultNumericValue());
     this.captureValueBatch().value = raw;
-    this._value = this.clampValue(raw);
+    this._sliderValue = this.clampValue(raw);
     this.syncFormValue();
     this.requestUpdate('value', old);
   }
@@ -477,28 +463,28 @@ export class LyraSlider extends LyraSliderBase {
    * removed attribute and a blank attribute all mean `0`; writing `null` removes the attribute,
    * and an attribute that already reads as the default is left as authored.
    * @default 0 */
-  get defaultValue(): number {
-    return this._defaultValue;
+  override get defaultValue(): number {
+    return this._sliderDefaultValue;
   }
-  set defaultValue(next: number | string | null) {
-    if (this.reflectingDefaultValue) return;
-    const old = this._defaultValue;
-    this._defaultValue = next == null
+  override set defaultValue(next: number | string | null) {
+    if (this.reflectingSliderDefaultValue) return;
+    const old = this._sliderDefaultValue;
+    this._sliderDefaultValue = next == null
       ? 0
       : finiteNumber(Number(next), 0);
     const current = this.getAttribute('value');
     const blank = current === null || current.trim() === '';
-    const matches = next == null ? blank : !blank && Number(current) === this._defaultValue;
+    const matches = next == null ? blank : !blank && Number(current) === this._sliderDefaultValue;
     if (!matches) {
-      this.reflectingDefaultValue = true;
+      this.reflectingSliderDefaultValue = true;
       try {
         if (next == null) this.removeAttribute('value');
-        else this.setAttribute('value', String(this._defaultValue));
+        else this.setAttribute('value', String(this._sliderDefaultValue));
       } finally {
-        this.reflectingDefaultValue = false;
+        this.reflectingSliderDefaultValue = false;
       }
     }
-    if (!this._valueDirty) this.restoreLiveValueFromDefault();
+    if (!this._sliderValueDirty) this.restoreSliderLiveValueFromDefault();
     // The synchronous write above owns reflection; a queued one would recreate a removed attribute.
     this.requestUpdate('defaultValue', old, { reflect: false });
   }
@@ -523,62 +509,29 @@ export class LyraSlider extends LyraSliderBase {
 
   /** Submitted form-data key. A null/empty name omits the control from submission.
    * @default null */
-  get name(): string | null {
-    return this._name;
+  override get name(): string | null {
+    return this._sliderName;
   }
-  set name(next: string | null) {
-    const old = this._name;
-    this._name = next || null;
-    reflectFormName(this, this._name);
+  override set name(next: string | null) {
+    const old = this._sliderName;
+    this._sliderName = next || null;
+    super.name = this._sliderName;
     this.syncFormValue();
-    this.requestUpdate('name', old);
-  }
-
-  /** Whether the control participates in the required form-state vocabulary. A slider always
-   * has a numeric value, so this flag does not by itself make the control invalid.
-   * @default false */
-  get required(): boolean {
-    return this._required;
-  }
-  set required(next: boolean) {
-    const old = this._required;
-    this._required = Boolean(next);
-    this.toggleAttribute('required', this._required);
-    this.updateValidity();
-    this.requestUpdate('required', old);
+    this.requestUpdate('name', old, { reflect: false });
   }
 
   /** Prevents focus, user edits, and form submission.
    * @default false */
-  get disabled(): boolean {
-    return this._disabled;
+  override get disabled(): boolean {
+    return super.disabled;
   }
-  set disabled(next: boolean) {
-    const old = this._disabled;
-    this._disabled = Boolean(next);
-    this.toggleAttribute('disabled', this._disabled);
-    this._fieldsetDisabled =
-      this.validityController?.fieldsetDisabled(this._fieldsetDisabled) ?? this._fieldsetDisabled;
-    if (this._disabled) {
+  override set disabled(next: boolean) {
+    super.disabled = next;
+    if (this.disabled) {
       this.pendingKeyHandle = null;
       this.abortActiveDrags();
     }
     this.syncInteractionStates();
-    // Disabling the field skips constraint validation, so republish validity states.
-    this.syncValidityStates();
-    this.requestUpdate('disabled', old);
-  }
-
-  /** Whether the slider is disabled, either through its own `disabled` or an ancestor disabled `<fieldset>`. */
-  get effectiveDisabled(): boolean {
-    return this.disabled || this._fieldsetDisabled;
-  }
-
-  get form(): HTMLFormElement | null {
-    return getFormOwner(this.internals);
-  }
-  set form(owner: FormOwnerValue) {
-    setFormOwner(this, owner);
   }
 
   /** Lower domain bound.
@@ -925,8 +878,8 @@ export class LyraSlider extends LyraSliderBase {
     }
     // WebKit can upgrade value before step, losing fractional defaults on the initial integer grid.
     // Re-derive pristine values on the final grid and re-clamp dirty values on reconnect.
-    if (this._valueDirty) this.sanitizeCurrentValue();
-    else this.restoreLiveValueFromDefault();
+    if (this._sliderValueDirty) this.sanitizeCurrentValue();
+    else this.restoreSliderLiveValueFromDefault();
     // Preserve raw range defaults until domain and step
     // upgrade completes. Dirty handles survive reconnects.
     if (!this._minValueDirty) this._minValue = this.clampValue(this._defaultMinValue);
@@ -1068,19 +1021,15 @@ export class LyraSlider extends LyraSliderBase {
     }
   }
 
-  formDisabledCallback(fieldsetDisabled: boolean): void {
-    if (this.validityController?.reflectingDisabled) return;
+  override formDisabledCallback(fieldsetDisabled: boolean): void {
     const wasDisabled = this.effectiveDisabled;
-    this._fieldsetDisabled = fieldsetDisabled;
+    super.formDisabledCallback(fieldsetDisabled);
     if (wasDisabled === this.effectiveDisabled) return;
     if (fieldsetDisabled) {
       this.pendingKeyHandle = null;
       this.abortActiveDrags();
     }
     this.syncInteractionStates();
-    // Cascaded disablement bars constraint validation exactly like the slider's own `disabled`.
-    this.syncValidityStates();
-    this.requestUpdate();
   }
 
   /** @internal */
@@ -1088,48 +1037,30 @@ export class LyraSlider extends LyraSliderBase {
     return this.firstThumb();
   }
 
-  checkValidity(): boolean {
-    return this.validityController.checkValidity();
+  override checkValidity(): boolean {
+    return this.checkValidityWith();
   }
 
-  reportValidity(): boolean {
-    // A barred slider is not validated, so reporting it is not interaction either.
-    return this.validityController.reportValidity(() => {
-      if (!this.barredFromValidation) this.markInteracted();
-    });
-  }
-
-  setCustomValidity(message: string): void {
-    this.validityController.setCustomValidity(message);
-    this.syncValidityStates();
-    this.requestUpdate();
-  }
-
-  /** Clears consumer-supplied validity and restores the current range constraints. */
-  resetValidity(): void {
-    this.setCustomValidity('');
-  }
-
-  formResetCallback(): void {
+  override formResetCallback(): void {
     this.abortActiveDrags();
     this.pendingKeyHandle = null;
     this.pendingValueBatch = {
-      value: this._defaultValue, min: this._defaultMinValue, max: this._defaultMaxValue,
+      value: this._sliderDefaultValue, min: this._defaultMinValue, max: this._defaultMaxValue,
     };
-    this.restoreLiveValueFromDefault();
+    this.restoreSliderLiveValueFromDefault();
     this._minValue = this._defaultMinValue;
     this._maxValue = this._defaultMaxValue;
     this._minValueDirty = false;
     this._maxValueDirty = false;
     this.sanitizeHandles();
-    this._hasInteracted = false;
+    this.setInteracted(false);
     this.syncFormValue();
     this.syncValidityStates();
     this.requestUpdate();
   }
 
-  formStateRestoreCallback(
-    state: string | File | FormData | null,
+  override formStateRestoreCallback(
+    state: FormSubmissionValue,
     reason: 'autocomplete' | 'restore',
   ): void {
     void reason;
@@ -1141,53 +1072,39 @@ export class LyraSlider extends LyraSliderBase {
       }
       return;
     }
-    this.value = typeof state === 'string' ? state : this._defaultValue;
+    this.value = typeof state === 'string' ? state : this._sliderDefaultValue;
   }
 
-  private restoreLiveValueFromDefault(): void {
-    this.settingDefaultValue = true;
+  private restoreSliderLiveValueFromDefault(): void {
+    this.settingSliderDefaultValue = true;
     try {
-      this.value = this._defaultValue;
+      this.value = this._sliderDefaultValue;
     } finally {
-      this.settingDefaultValue = false;
+      this.settingSliderDefaultValue = false;
     }
-    this._valueDirty = false;
+    this._sliderValueDirty = false;
   }
 
-  private updateValidity(): void {
-    this.validityController.setValidity({});
-    this.syncValidityStates();
+  protected override updateValidity(): void {
+    this[SET_ANCHORED_VALIDITY]({});
   }
 
-  /** Shared with every other form control: disabled (own or fieldset-cascaded) and `readonly` bar
-   *  validation, so neither `:state(invalid)` nor `:state(user-invalid)` may publish from one. */
-  private get barredFromValidation(): boolean {
-    return isBarredFromValidation(this, this.internals);
+  protected override countsAsInteraction(event: Event): boolean {
+    return event.type !== 'focusout' || !this.rangeFocusTransfer;
   }
 
-  private syncValidityStates(): void {
-    syncValidityStates(this.internals, {
-      required: this.required,
-      hasInteracted: this._hasInteracted,
-      barred: this.barredFromValidation,
-    });
+  protected override interactionChanged(): void {
+    this.requestUpdate();
   }
 
-  private markInteracted = (): void => {
-    if (this._hasInteracted) return;
-    this._hasInteracted = true;
-    this.syncValidityStates();
-  };
-
-  private markFocusoutInteracted = (): void => {
-    // Not interaction: a fieldset's forced blur (`:disabled` leads `effectiveDisabled`) or a range-mode thumb swap.
-    if (isLiveDisabled(this) || this.rangeFocusTransfer) return;
-    this.markInteracted();
-  };
+  protected override publishCustomStates(): void {
+    setCustomState(this.internals, 'dragging', Boolean(this.dragController?.active.size));
+    setCustomState(this.internals, 'focused', Boolean(this.focusedHandle));
+  }
 
   private syncInteractionStates(): void {
     setCustomState(this.internals, 'disabled', this.effectiveDisabled);
-    setCustomState(this.internals, 'dragging', this.drags.size > 0);
+    setCustomState(this.internals, 'dragging', Boolean(this.dragController?.active.size));
     setCustomState(this.internals, 'focused', this.focusedHandle !== null);
   }
 
@@ -1265,9 +1182,9 @@ export class LyraSlider extends LyraSliderBase {
   /** Re-sanitize an already assigned value immediately after range settings change. */
   private sanitizeCurrentValue(): void {
     this.sanitizeHandles();
-    const old = this._value;
-    this._value = this.clampValue(this.pendingValueBatch?.value ?? this._value);
-    if (this._value !== old) this.requestUpdate('value', old);
+    const old = this._sliderValue;
+    this._sliderValue = this.clampValue(this.pendingValueBatch?.value ?? this._sliderValue);
+    if (this._sliderValue !== old) this.requestUpdate('value', old);
     this.syncFormValue();
   }
 
@@ -1709,7 +1626,7 @@ export class LyraSlider extends LyraSliderBase {
     // Disabled and readonly sliders retain custom errors
     // but suppress the invalid states and aria-invalid.
     const invalid = supporting.hasError ||
-      (!this.barredFromValidation && this._hasInteracted && !this.internals.validity.valid);
+      (!this.validationBarred && this.hasInteracted && !this.internals.validity.valid);
     const labelledBy = hasNamedLabel && hostAriaLabel(this) === null ? LABEL_ID : undefined;
     const valuePercent = this.percentOf(this.value);
     const offsetPercent = this.percentOf(

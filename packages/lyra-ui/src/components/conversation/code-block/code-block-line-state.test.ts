@@ -3,7 +3,7 @@ import jsonGrammar from 'shiki/langs/json.mjs';
 import '../../lr-code-block.js';
 import '../../lr-code-block-core.js';
 import type { LyraCodeBlock } from '../../lr-code-block.js';
-import { loadShikiHighlighterCore } from './shiki-types.js';
+import { loadShikiHighlighterCore } from '../../../internal/shiki/core.js';
 
 // The grammar-map engine is a large optional-peer module graph whose first load alone can outlast
 // a test's budget on a saturated runner. Load it once up front so each test times only the

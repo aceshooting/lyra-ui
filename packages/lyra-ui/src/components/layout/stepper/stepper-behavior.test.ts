@@ -1347,7 +1347,7 @@ describe("lr-stepper", () => {
         await el.updateComplete;
         expect(childObserverCalls, 'data-driven stepper attaches no child MutationObserver').to.equal(0);
         if (!existingSink) {
-          expect(document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`), 'no eager polite sink for data-driven stepper').to.equal(null);
+          expect(document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`) === null, 'no eager polite sink for data-driven stepper').to.equal(true);
         }
         expect(styleReadsDuringUpdate, 'orientation="auto" does not call getComputedStyle in willUpdate').to.equal(0);
         expect(rectReadsDuringUpdate, 'orientation="auto" does not call getBoundingClientRect in willUpdate').to.equal(0);

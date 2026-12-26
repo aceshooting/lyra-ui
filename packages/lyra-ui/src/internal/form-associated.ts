@@ -1,6 +1,7 @@
 import { installFormControlLabelSupport } from './form-control-labels.js';
 import { FormControlController, reflectFormName } from './form-control-controller.js';
 import type { ComplexAttributeConverter, LitElement, PropertyValues } from 'lit';
+import type { LyraElement, LyraEventMap } from './lyra-element.js';
 import { LYRA_DEFAULT_fieldRequired } from './default-strings/shared.generated.js';
 import { resolveLyraString } from './localization-runtime.js';
 import type { LyraLocaleStrings } from './localization-types.js';
@@ -333,9 +334,9 @@ function readNativeWillValidate(internals: ElementInternals): boolean | undefine
  * `TValue` defaults to `string`, so every existing reference to the bare
  * `FormAssociatedInterface` keeps its exact former meaning.
  */
-export interface FormAssociatedInterface<TValue = string> {
+export interface FormAssociatedInterface<TValue = string, TName extends string | null = string> {
   internals: ElementInternals;
-  get name(): string;
+  get name(): TName;
   set name(next: string | null);
   /** Reads the current value; writing `null` restores the control's empty/default value. */
   get value(): TValue;
@@ -343,10 +344,13 @@ export interface FormAssociatedInterface<TValue = string> {
   /** Reset default on read; null on write removes its markup value. */
   get defaultValue(): TValue;
   set defaultValue(next: TValue | null);
-  customError: string | null;
-  disabled: boolean;
-  required: boolean;
-  readonly effectiveDisabled: boolean;
+  get customError(): string | null;
+  set customError(next: string | null);
+  get disabled(): boolean;
+  set disabled(next: boolean);
+  get required(): boolean;
+  set required(next: boolean);
+  get effectiveDisabled(): boolean;
   /** Browser-resolved owner on read; accepts an owner id, form element, or `null` on write. */
   get form(): HTMLFormElement | null;
   set form(owner: FormOwnerValue);
@@ -395,6 +399,87 @@ export declare class FormAssociatedSubclassInterface<TValue = string> {
   protected countsAsInteraction(event: Event): boolean;
   /** Custom states published after every validity sync; a subclass overriding it calls `super`. */
   protected publishCustomStates(): void;
+  /** Consumer-supplied custom validation message, or `''` when none is active. */
+  protected get customValidityMessage(): string;
+  /** Whether constraint validation is currently barred (delegates to `isBarredFromValidation()`). */
+  protected get validationBarred(): boolean;
+  /** Re-applies the active validity anchor without changing the reported flags. */
+  protected refreshValidityAnchor(): void;
+  /** Runs `ElementInternals.checkValidity()` behind the static-check guard after `update`. */
+  protected checkValidityWith(update?: () => void): boolean;
+  /** Flushes constraints, runs `prepare`, then reports validity through `ElementInternals`. */
+  protected reportValidityWith(prepare?: () => void): boolean;
+  /** Flushes pending Lit updates so native constraints are current before validity checks. */
+  protected syncConstraintsToNative(): void;
+}
+
+/**
+ * Type-only generic base for form-associated components whose class type parameters appear in
+ * their event map or value type (such as `LyraCombobox<Multiple>`). Erased completely at compile
+ * time; pair with a single `const Base = FormAssociated(LyraElement, adapter) as unknown as typeof FormAssociatedElementBase`
+ * binding so runtime behavior and static checks both see the shared mixin.
+ */
+export declare abstract class FormAssociatedElementBase<
+  Events = LyraEventMap,
+  TValue = string,
+  TName extends string | null = string,
+> extends LyraElement<Events> {
+  static formAssociated: boolean;
+  internals: ElementInternals;
+  get name(): TName;
+  set name(next: string | null);
+  get value(): TValue;
+  set value(next: TValue | null);
+  get defaultValue(): TValue;
+  set defaultValue(next: TValue | null);
+  get customError(): string | null;
+  set customError(next: string | null);
+  get disabled(): boolean;
+  set disabled(next: boolean);
+  get required(): boolean;
+  set required(next: boolean);
+  get effectiveDisabled(): boolean;
+  get form(): HTMLFormElement | null;
+  set form(owner: FormOwnerValue);
+  readonly labels: NodeList;
+  readonly validity: ValidityState;
+  readonly validationMessage: string;
+  readonly willValidate: boolean;
+  setFormValue(next: TValue): void;
+  getForm(): HTMLFormElement | null;
+  checkValidity(): boolean;
+  reportValidity(): boolean;
+  setCustomValidity(message: string): void;
+  resetValidity(): void;
+  formResetCallback(): void;
+  formDisabledCallback(disabled: boolean): void;
+  formStateRestoreCallback(
+    state: FormSubmissionValue,
+    reason: 'autocomplete' | 'restore',
+  ): void;
+  /** @internal */
+  [SET_ANCHORED_VALIDITY](flags: ValidityStateFlags, message?: IntrinsicValidityMessage): void;
+  protected captureLiveValueCheckpoint(): { readonly value: TValue; readonly dirty: boolean };
+  protected restoreLiveValueCheckpoint(checkpoint: {
+    readonly value: TValue;
+    readonly dirty: boolean;
+  }): void;
+  protected commitFormValue(value: TValue): void;
+  protected isMissingValue(): boolean;
+  protected get hasInteracted(): boolean;
+  protected setInteracted(next: boolean): void;
+  protected interactionChanged(): void;
+  protected onInvalidInteraction(): void;
+  protected updateValidity(): void;
+  protected syncValidityStates(): void;
+  protected countsAsInteraction(event: Event): boolean;
+  protected publishCustomStates(): void;
+  protected get customValidityMessage(): string;
+  protected get validationBarred(): boolean;
+  protected refreshValidityAnchor(): void;
+  protected checkValidityWith(update?: () => void): boolean;
+  protected reportValidityWith(prepare?: () => void): boolean;
+  protected syncConstraintsToNative(): void;
 }
 
 /**
@@ -419,10 +504,14 @@ export declare class FormAssociatedSubclassInterface<TValue = string> {
  * The explicit return-type annotation is required so TypeScript can emit a
  * declaration file for the (otherwise anonymous) mixin class (avoids TS4094).
  */
-export function FormAssociated<T extends Constructor<LitElement>, TValue = string>(
+export function FormAssociated<
+  T extends Constructor<LitElement>,
+  TValue = string,
+  TName extends string | null = string,
+>(
   Base: T,
   valueAdapter?: FormValueAdapter<TValue>,
-): T & Constructor<FormAssociatedInterface<TValue> & FormAssociatedSubclassInterface<TValue>> {
+): T & Constructor<FormAssociatedInterface<TValue, TName> & FormAssociatedSubclassInterface<TValue>> {
   installFormControlLabelSupport();
   const adapter = resolveFormValueAdapter<TValue>(valueAdapter);
 
@@ -591,6 +680,26 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
     [SET_ANCHORED_VALIDITY](flags: ValidityStateFlags, message: IntrinsicValidityMessage = ''): void {
       this.validityController.setValidity(flags, message);
       this.syncValidityStates();
+    }
+
+    protected get customValidityMessage(): string {
+      return this.validityController.customValidityMessage;
+    }
+
+    protected get validationBarred(): boolean {
+      return this.isBarredFromValidation();
+    }
+
+    protected refreshValidityAnchor(): void {
+      this.validityController.refreshAnchor();
+    }
+
+    protected checkValidityWith(update?: () => void): boolean {
+      return this.validityController.checkValidity(update);
+    }
+
+    protected reportValidityWith(prepare?: () => void): boolean {
+      return this.validityController.reportValidity(prepare);
     }
 
     private commitCustomValidity(message: string | null | undefined): void {
@@ -1057,7 +1166,7 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
   }
 
   return FormAssociatedElement as unknown as T &
-    Constructor<FormAssociatedInterface<TValue> & FormAssociatedSubclassInterface<TValue>>;
+    Constructor<FormAssociatedInterface<TValue, TName> & FormAssociatedSubclassInterface<TValue>>;
 }
 
 /** Public surface `CheckedFormAssociated` adds: the live and reset-default checked state. */

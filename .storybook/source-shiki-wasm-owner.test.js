@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { sourceShikiWasmPlugin } from './source-shiki-wasm.js';
 import { reviewedSha256 } from '../packages/lyra-ui/scripts/generate-shiki-wasm.mjs';
 
-const shared = fileURLToPath(new URL('../packages/lyra-ui/src/components/conversation/code-block/shiki-types.ts', import.meta.url));
+const shared = fileURLToPath(new URL('../packages/lyra-ui/src/internal/shiki/core.ts', import.meta.url));
 const owner = fileURLToPath(new URL('../packages/lyra-ui/src/components/conversation/code-block/shiki-oniguruma.ts', import.meta.url));
 
 test('the actual default highlighter module has no Storybook asset bridge', () => {
