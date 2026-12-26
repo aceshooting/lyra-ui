@@ -854,8 +854,8 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
       candidate.hasAttribute('disabled') ||
       (candidate as Element & { disabled?: unknown }).disabled === true ||
       candidate.matches(':disabled') ||
-      isAriaTrue(candidate.getAttribute('aria-hidden')) ||
-      isAriaTrue(candidate.getAttribute('aria-disabled'));
+      isAriaTrue(attributeOf(candidate, 'aria-hidden')) ||
+      isAriaTrue(attributeOf(candidate, 'aria-disabled'));
     if (unavailable(resolveAccessibleTrigger(trigger))) return true;
     for (
       let node: Element | null = trigger;

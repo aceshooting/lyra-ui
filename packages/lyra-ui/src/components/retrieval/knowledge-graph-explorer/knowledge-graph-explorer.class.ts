@@ -645,10 +645,14 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
       if (this.popoverEl) this.popoverEl.open = false;
     }
     // A result keeps its button when the matches around it change, so the roving stop follows it.
+    // After a removal it is the row that `updated()` focuses, so that focus starts no new update.
     const focusedId = this.focusedRow?.control.dataset['entityId'];
     if (focusedId) {
-      const index = this.matchingNodes()?.slice(0, SEARCH_RESULT_LIMIT).findIndex((node) => node.id === focusedId) ?? -1;
+      const shown = this.matchingNodes()?.slice(0, SEARCH_RESULT_LIMIT) ?? [];
+      const index = shown.findIndex((node) => node.id === focusedId);
       if (index >= 0) this.activeResult = index;
+      else if (changed.has('query')) this.focusedRow = { ...this.focusedRow!, index: 0 };
+      else this.activeResult = Math.max(0, Math.min(this.focusedRow!.index, shown.length - 1));
     }
     this.ensureOptionalChildren();
     if (

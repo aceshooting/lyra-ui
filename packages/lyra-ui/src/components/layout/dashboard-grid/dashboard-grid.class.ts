@@ -623,7 +623,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
         // not an author-facing attribute an arbitrary child element (like <lr-widget> here) needs
         // to recognize, so it goes through the universally dev-mode-exempt `data-*` prefix instead
         // of triggering the unknown-attribute diagnostic on a foreign concern.
-        const ownedCellId = child.getAttribute('data-cell-id');
+        const ownedCellId = attributeOf(child, 'data-cell-id');
         if (!ownedCellId) {
           child.remove();
           continue;
@@ -634,7 +634,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
         continue;
       }
 
-      const cellId = child.getAttribute('cell-id');
+      const cellId = attributeOf(child, 'cell-id');
       if (cellId && ids.has(cellId) && !authoredById.has(cellId)) {
         authoredById.set(cellId, child);
         this.warnedUnmatchedCells.delete(child);

@@ -1,3 +1,4 @@
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { fixture, expect, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
@@ -8,6 +9,9 @@ import '../../lr-drawer.js';
 import '../../lr-select.js';
 import type { LyraDialog } from '../../lr-dialog.js';
 import { DialogTestShadowInput, animationDuration } from '../../../../test/dialog-fixtures.js';
+
+// The tests below listen for removed events to prove that they are not sent.
+expectDevWarning('lyra-retired:lr-dialog:event:lr-request-close');
 
 // These fixtures deliberately verify that retired attributes remain inert.
 expectStaleAttribute('lr-dialog', 'accessible-label');

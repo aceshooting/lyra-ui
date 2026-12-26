@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing';
+import { captureConsoleWarnings } from '../../test/expected-dev-warnings.js';
 import * as controller from './hierarchy-source-controller.js';
 import * as search from './hierarchy-source-search.js';
 import * as view from './hierarchy-source-view.js';
@@ -164,35 +165,37 @@ describe('HierarchySourceHostController', () => {
   it('reports a failed runtime load once and retries it on a forced sync, a new source or an invalidation', async () => {
     const { host, cleanup } = hostElement();
     try {
-      let source: object | undefined = {};
-      let attempts = 0;
-      let failures = 0;
-      const sourceHost = new HierarchySourceHostController<string, object>(host, {
-        registerElements: () => { attempts += 1; return Promise.reject(new Error('offline')); },
-        source: () => source,
-        locale: () => 'en',
-        controller: () => ({ normalize: (value) => String(value), onChange: () => {}, accepted: () => {} }),
-        // As a component does: the failure renders, and that render syncs again.
-        loadFailed: () => { failures += 1; sourceHost.sync(); },
+      await captureConsoleWarnings(async () => {
+        let source: object | undefined = {};
+        let attempts = 0;
+        let failures = 0;
+        const sourceHost = new HierarchySourceHostController<string, object>(host, {
+          registerElements: () => { attempts += 1; return Promise.reject(new Error('offline')); },
+          source: () => source,
+          locale: () => 'en',
+          controller: () => ({ normalize: (value) => String(value), onChange: () => {}, accepted: () => {} }),
+          // As a component does: the failure renders, and that render syncs again.
+          loadFailed: () => { failures += 1; sourceHost.sync(); },
+        });
+        const settle = () => sourceHost.settled(() => Promise.resolve(true));
+        sourceHost.sync();
+        await settle();
+        expect([attempts, failures]).to.deep.equal([1, 1]);
+        sourceHost.sync();
+        await settle();
+        expect([attempts, failures]).to.deep.equal([1, 1]);
+        sourceHost.sync(true);
+        await settle();
+        expect([attempts, failures]).to.deep.equal([2, 2]);
+        source = {};
+        sourceHost.sync();
+        await settle();
+        expect([attempts, failures]).to.deep.equal([3, 3]);
+        sourceHost.invalidate();
+        sourceHost.sync();
+        await settle();
+        expect([attempts, failures]).to.deep.equal([4, 4]);
       });
-      const settle = () => sourceHost.settled(() => Promise.resolve(true));
-      sourceHost.sync();
-      await settle();
-      expect([attempts, failures]).to.deep.equal([1, 1]);
-      sourceHost.sync();
-      await settle();
-      expect([attempts, failures]).to.deep.equal([1, 1]);
-      sourceHost.sync(true);
-      await settle();
-      expect([attempts, failures]).to.deep.equal([2, 2]);
-      source = {};
-      sourceHost.sync();
-      await settle();
-      expect([attempts, failures]).to.deep.equal([3, 3]);
-      sourceHost.invalidate();
-      sourceHost.sync();
-      await settle();
-      expect([attempts, failures]).to.deep.equal([4, 4]);
     } finally {
       cleanup();
     }

@@ -267,7 +267,7 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
     this.restoreIgnoredElements();
     for (const element of assigned) {
       if (isHtmlElement(element) && element !== candidate) {
-        this.ignoredElements.set(element, element.getAttribute('hidden')); element.hidden = true;
+        this.ignoredElements.set(element, attributeOf(element, 'hidden')); element.hidden = true;
       }
     }
     if (candidate === this.panel && this.attached) { this.syncPanelName(); return; }

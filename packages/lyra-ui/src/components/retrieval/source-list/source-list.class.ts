@@ -1,5 +1,5 @@
 import { html, type TemplateResult, type PropertyValues } from 'lit';
-import { attributeOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf, hasAttributeOf, localNameOf } from '../../../internal/safe-dom-read.js';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { nextId } from '../../../internal/a11y.js';
@@ -143,7 +143,7 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
   private connectionGeneration = 0;
 
   private isCompatibleListItem(element: Element): boolean {
-    const existingRole = element.getAttribute('role')?.trim();
+    const existingRole = attributeOf(element, 'role')?.trim();
     const ownsListItem =
       existingRole === 'listitem' &&
       this.previousRoles.has(element) &&
@@ -152,11 +152,11 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
     if (role === 'listitem') return true;
     if (
       role ||
-      element.hasAttribute('tabindex') ||
+      hasAttributeOf(element, 'tabindex') ||
       (element as HTMLElement).isContentEditable
     )
       return false;
-    const localName = element.localName;
+    const localName = localNameOf(element);
     return (
       localName === tag('source-card') ||
       localName === 'div' ||
@@ -174,7 +174,7 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
         : (assigned ??= new Set(this.assignedItems())).has(element);
       if (!isItem) continue;
       if (record.attributeName === 'role' && this.previousRoles.has(element)) {
-        this.previousRoles.set(element, element.getAttribute('role'));
+        this.previousRoles.set(element, attributeOf(element, 'role'));
       }
       changed = true;
     }
@@ -213,7 +213,7 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
       if (
         hasListSemantics &&
         assigned.has(element) &&
-        element.getAttribute('role') === 'listitem' &&
+        attributeOf(element, 'role') === 'listitem' &&
         role !== 'listitem'
       )
         continue;
@@ -223,9 +223,9 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
     }
     if (hasListSemantics) {
       for (const element of elements) {
-        if (element.getAttribute('role')?.trim()) continue;
+        if (attributeOf(element, 'role')?.trim()) continue;
         if (!this.previousRoles.has(element))
-          this.previousRoles.set(element, element.getAttribute('role'));
+          this.previousRoles.set(element, attributeOf(element, 'role'));
         element.setAttribute('role', 'listitem');
       }
     }

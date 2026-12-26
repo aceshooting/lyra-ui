@@ -76,7 +76,7 @@ export function isInertChild(child: Element): boolean {
 function isTabLabelSubtreeExcludedWithoutInert(element: Element): boolean {
   if (
     element.hasAttribute('hidden') ||
-    element.getAttribute('aria-hidden')?.trim().toLowerCase() === 'true'
+    attributeOf(element, 'aria-hidden')?.trim().toLowerCase() === 'true'
   ) {
     return true;
   }
@@ -181,7 +181,7 @@ export class TabGroupProjectionController {
         if (
           record.attributeName === 'inert' &&
           this.restoredSourceInertWrites.has(record.target as Element) &&
-          (record.target as Element).getAttribute('inert') ===
+          attributeOf(record.target, 'inert') ===
             this.restoredSourceInertWrites.get(record.target as Element)
         ) {
           return false;
@@ -622,12 +622,12 @@ export class TabGroupProjectionController {
   }
 
   private snapshotProjectedSource(source: Element): ProjectedSourceSnapshot {
-    const inert = source.getAttribute('inert');
+    const inert = attributeOf(source, 'inert');
     return { inert, appliedInert: inert, libraryOwnsInert: false };
   }
 
   private adoptProjectedSourceInert(source: Element, snapshot: ProjectedSourceSnapshot): void {
-    const current = source.getAttribute('inert');
+    const current = attributeOf(source, 'inert');
     if (current !== snapshot.appliedInert) {
       snapshot.inert = current;
       snapshot.libraryOwnsInert = false;
@@ -639,20 +639,20 @@ export class TabGroupProjectionController {
       source.setAttribute('inert', '');
       snapshot.libraryOwnsInert = true;
     }
-    snapshot.appliedInert = source.getAttribute('inert');
+    snapshot.appliedInert = attributeOf(source, 'inert');
   }
 
   private restoreProjectedSource(source: Element, snapshot: ProjectedSourceSnapshot): void {
     this.adoptProjectedSourceInert(source, snapshot);
-    const before = source.getAttribute('inert');
+    const before = attributeOf(source, 'inert');
     if (snapshot.inert === null) source.removeAttribute('inert');
     else source.setAttribute('inert', snapshot.inert);
     if (
       this.mutationObserver.active &&
       this.host.contains(source) &&
-      source.getAttribute('inert') !== before
+      attributeOf(source, 'inert') !== before
     ) {
-      this.restoredSourceInertWrites.set(source, source.getAttribute('inert'));
+      this.restoredSourceInertWrites.set(source, attributeOf(source, 'inert'));
     }
   }
 

@@ -20,7 +20,7 @@ describe('a hierarchy source whose code cannot be loaded', () => {
     it(`lr-${name} shows and announces the failure, and loads after Retry or a reconnection`, async () => {
       __resetHierarchySourceRuntimeForTesting();
       const element = unsafeStatic(`lr-${name}`);
-      const host = await fixture<Host>(html`<${element}></${element}>`);
+      const host = await fixture<Host>(html`<${element} aria-label="Source"></${element}>`);
       const { gate } = host.treeSourceHost ?? host.sourceHost;
       const register = gate.registerElements;
       let attempts = 0;

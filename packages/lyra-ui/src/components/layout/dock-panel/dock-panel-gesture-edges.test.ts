@@ -1,7 +1,11 @@
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { elementUpdated, expect, fixture, nextFrame } from '@open-wc/testing';
 import '../../lr-dock-panel.js';
 import type { LyraDockPanel, LyraDockPanelResizeDetail } from '../../lr-dock-panel.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+
+// The tests below listen for removed events to prove that they are not sent.
+expectDevWarning('lyra-retired:lr-dock-panel:event:lr-resize-input');
 
 async function dockedFixture(attrs = ''): Promise<LyraDockPanel> {
   const wrapper = await fixture<HTMLDivElement>(

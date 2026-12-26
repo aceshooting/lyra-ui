@@ -315,22 +315,21 @@ describe('autoloader', () => {
   it('leaves out a composed child that the peer policy does not allow', async () => {
     const tag = 'lr-dashboard-grid';
     setAutoloaderDefinitionChildrenForTesting(true);
-    const loaded: string[] = [];
     for (const name of [
       tag, 'lr-badge', 'lr-button', 'lr-card', 'lr-empty', 'lr-markdown', 'lr-media-card', 'lr-result-card',
       'lr-result-field', 'lr-stat', 'lr-widget', 'lr-widget-renderer',
     ] as const) {
-      override(name, async () => { loaded.push(name); return constructorForTag(); });
+      override(name, async () => constructorForTag());
     }
     for (const [optionalPeers, expected] of [[[], false], [['dompurify', 'marked'], true]] as const) {
       const host = await fixture<HTMLElement>(html`<section></section>`);
       const shadow = host.attachShadow({ mode: 'open' });
-      Object.defineProperty(shadow, 'customElementRegistry', { configurable: true, value: createScopedRegistry() });
+      const registry = createScopedRegistry();
+      Object.defineProperty(shadow, 'customElementRegistry', { configurable: true, value: registry });
       shadow.append(document.createElement(tag));
-      loaded.length = 0;
       await discover(host, { optionalPeers });
-      expect(loaded).to.include.members([tag, 'lr-widget-renderer']);
-      expect(loaded.includes('lr-markdown')).to.equal(expected);
+      for (const name of [tag, 'lr-widget-renderer']) expect(registry.get(name) !== undefined, name).to.equal(true);
+      expect(registry.get('lr-markdown') !== undefined, 'lr-markdown').to.equal(expected);
     }
   });
 

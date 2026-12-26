@@ -1,3 +1,4 @@
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { expectLabelInName, reviewComponentLabels } from '../../../../test/reviewed-labels.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-tool-call-chip.js';
@@ -6,6 +7,9 @@ import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js
 import { focusAfterPointer, focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+
+// The tests below listen for removed events to prove that they are not sent.
+expectDevWarning('lyra-retired:lr-tool-call-chip:event:lr-tool-activate');
 
 // Locale formatting and RTL fixtures deliberately retain the unregistered English messages.
 expectLocaleFallback('de-DE', [

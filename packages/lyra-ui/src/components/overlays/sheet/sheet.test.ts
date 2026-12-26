@@ -4,7 +4,7 @@ import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
-import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
+import { captureDevWarnings, expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import {
@@ -25,6 +25,9 @@ import {
 } from './sheet-model.js';
 import type { LyraSheet } from '../../lr-sheet.js';
 import '../../lr-sheet.js';
+
+// The tests below listen for removed events to prove that they are not sent.
+expectDevWarning('lyra-retired:lr-sheet:event:lr-request-close');
 
 function dispatchPointer(
   target: EventTarget,

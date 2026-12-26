@@ -1,3 +1,4 @@
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { expect, fixture, html } from '@open-wc/testing';
 import { toRgba } from '../../../../test/color-contrast.js';
 import { sendKeys } from '@web/test-runner-commands';
@@ -11,6 +12,11 @@ import '../../lr-tool-result-dialog.js';
 import '../../lr-tool-result-view.js';
 import '../../lr-tool-select-dialog.js';
 import '../../lr-tool-timeline.js';
+
+// The tests below listen for removed events to prove that they are not sent.
+expectDevWarning('lyra-retired:lr-tool-result-dialog:event:lr-request-close');
+expectDevWarning('lyra-retired:lr-tool-approval-dialog:event:lr-request-close');
+expectDevWarning('lyra-retired:lr-tool-select-dialog:event:lr-request-close');
 
 const part = (host: HTMLElement, name: string) =>
   host.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`)!;

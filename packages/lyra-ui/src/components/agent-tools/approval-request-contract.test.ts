@@ -1,3 +1,4 @@
+import { expectDevWarning } from '../../../test/expected-dev-warnings.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import type { TemplateResult } from 'lit';
 import '../lr-approval-queue.js';
@@ -7,6 +8,11 @@ import '../lr-agent-workspace.js';
 import '../lr-tool-approval-dialog.js';
 import '../lr-tool-call-chip.js';
 import type { LyraToolApprovalDialog } from './tool-approval-dialog/tool-approval-dialog.class.js';
+
+// The tests below listen for removed events to prove that they are not sent.
+expectDevWarning('lyra-retired:lr-tool-timeline:event:lr-tool-approval-decide-request');
+expectDevWarning('lyra-retired:lr-agent-workspace:event:lr-tool-approval-decide-request');
+expectDevWarning('lyra-retired:lr-eval-run:event:lr-example-tool-approval-decide-request');
 
 const REQUEST = 'lr-approval-decision-request';
 const RETIRED = ['lr-tool-approval-decide-request', 'lr-example-tool-approval-decide-request'];

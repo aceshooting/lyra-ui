@@ -83,6 +83,7 @@ it('replaces the inline styles of an inert document with constructed sheets in a
     expect(root.querySelectorAll('style').length).to.be.greaterThan(1);
     document.body.append(document.adoptNode(element));
     element.label = 'moved';
+    element.requestUpdate();
     await element.updateComplete;
     expect(root.querySelectorAll('style').length).to.equal(1);
     expect(root.adoptedStyleSheets.length).to.be.greaterThan(0);

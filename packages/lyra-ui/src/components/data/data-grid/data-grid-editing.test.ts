@@ -183,7 +183,7 @@ describe('data-grid editing', () => {
     await element.updateComplete;
     expect(notice()).to.equal(null);
     // Exactly the limit is still a complete paste.
-    expect(element.pasteText(Array.from({ length: 50_000 }, () => 'Rivet\t1').join('\n'))).to.equal(6);
+    expect(element.pasteText(Array.from({ length: 50_000 }, () => 'Rivet\t9').join('\n'))).to.equal(6);
     expect(element.data.map((row) => row.name)).to.deep.equal(['Rivet', 'Rivet', 'Rivet']);
   });
 

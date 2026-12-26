@@ -398,10 +398,10 @@ it("releases and re-acquires its opt-in announcement sink after cross-document a
 });
 
 it("rebinds observers, animation frames, reduced motion, and drag listeners to its adopted owner realm", async () => {
-  // Use a regional English tag so LyraElement activates its inherited-context observer instead of
-  // taking the zero-observer default-English fast path, exercising both base and content rebinding.
+  // An explicit locale makes LyraElement activate its inherited-context observer instead of taking
+  // the zero-observer English fast path, exercising both base and content rebinding.
   const el = (await fixture(
-    html`<lr-chat-viewport lang="en-US" live="polite"
+    html`<lr-chat-viewport locale="en-US" live="polite"
       ><div>Existing message</div></lr-chat-viewport
     >`
   )) as LyraChatViewport;

@@ -1030,7 +1030,6 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
         @lr-show=${this.containShellEvent}
         @lr-after-show=${this.containShellEvent}
         @lr-initial-focus=${this.containShellEvent}
-        @lr-request-close=${this.containShellEvent}
         @lr-close-request=${this.containShellEvent}
         @lr-hide=${this.containShellEvent}
         @lr-after-hide=${this.containShellEvent}

@@ -3,7 +3,7 @@ import '../components/lr-json-viewer.js';
 import '../components/lr-xml-viewer.js';
 
 type Host = HTMLElement & { updateComplete: Promise<boolean>; legacyVirtual: { options: { registerElement: () => Promise<unknown> } } };
-const rows = (host: Host): number => host.shadowRoot!.querySelectorAll('[role="treeitem"]').length;
+const rows = (host: Host): number => host.shadowRoot!.querySelectorAll('[part="row"], [part="node"]').length;
 const COUNT = 1200;
 
 // This page must not register lr-virtual-list, or nothing is left to fail.
@@ -19,7 +19,7 @@ for (const [name, mount, assign] of [
     let attempts = 0;
     Object.assign(host.legacyVirtual.options, { registerElement: () => { attempts += 1; return Promise.reject(new Error('chunk unavailable')); } });
     assign(host);
-    await waitUntil(() => rows(host) >= COUNT, 'all rows render without the list', { timeout: 10000 });
+    await waitUntil(() => rows(host) >= COUNT, 'all rows render without the list', { timeout: 5000 });
     await host.updateComplete;
     expect(host.shadowRoot!.querySelector('lr-virtual-list') === null).to.equal(true);
     expect(attempts).to.equal(1);

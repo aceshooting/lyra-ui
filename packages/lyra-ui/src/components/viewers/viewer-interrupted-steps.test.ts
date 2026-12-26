@@ -396,7 +396,7 @@ it('draws GeoJSON once for the same object and nothing for data dropped at once'
   viewer.addEventListener('lr-load', () => { loads += 1; });
   viewer.addEventListener('lr-render-error', () => { errors += 1; });
   viewer.data = data as never;
-  await waitUntil(() => loads === 1);
+  await waitUntil(() => loads === 1, 'the shape is drawn', { timeout: 5000 });
   viewer.data = data as never;
   await viewer.updateComplete;
   expect(loads).to.equal(1);

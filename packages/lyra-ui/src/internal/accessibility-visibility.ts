@@ -20,23 +20,7 @@ import {
 import { readOnlyDelivery, subscribeInheritedAttributes, type InheritedAttributeRelease } from './inherited-attribute-hub.js';
 import { idReferenceRecordsMatter } from './id-reference-records.js';
 
-import {
-  attributeOf,
-  childNodesOf,
-  childrenOf,
-  flattenedAssignedNodesOf,
-  getRootNodeOf,
-  hasAttributeOf,
-  isConnectedOf,
-  localNameOf,
-  matchesOf,
-  nodeTypeOf,
-  ownerDocumentOf,
-  parentElementOf,
-  parentNodeOf,
-  shadowRootOf,
-  textContentOf,
-} from './safe-dom-read.js';
+import { attributeOf, childNodesOf, childrenOf, flattenedAssignedNodesOf, getRootNodeOf, hasAttributeOf, isConnectedOf, localNameOf, matchesOf, nextSiblingOf, nodeTypeOf, ownerDocumentOf, parentElementOf, parentNodeOf, safeNodeType, shadowRootOf, textContentOf } from './safe-dom-read.js';
 export type { AccessibilityElementState } from './accessibility-exposure.js';
 export { isHostLayoutRendered } from './accessibility-exposure.js';
 
@@ -590,12 +574,8 @@ export function observeAccessibleTextReferences(
 }
 
 function isNodeValue(value: unknown): value is Node {
-  if ((typeof value !== 'object' && typeof value !== 'function') || value === null) return false;
-  try {
-    return typeof (value as Node).nodeType === 'number' && typeof (value as Node).getRootNode === 'function';
-  } catch {
-    return false;
-  }
+  // A form is iterable, so one that hides its `nodeType` must not pass as a list of nodes.
+  return safeNodeType(value) !== undefined;
 }
 
 type TextWork =
@@ -982,7 +962,7 @@ function labelledByElements(
       for (let index = 0; index < reflected.length; index += 1) {
         if (!consumeNodeWork(context)) break;
         const reference = reflected[index];
-        if (!reference || reference.nodeType !== 1) continue;
+        if (!reference || nodeTypeOf(reference) !== 1) continue;
         result.push(reference);
         addLabelReferenceRoot(context, reference);
       }
@@ -1253,9 +1233,9 @@ function normalizedTextOptions(
  * separator there would put a space into the name that the page does not show.
  */
 export function continuesTextRun(previous: Node, next: Node): boolean {
-  if (previous.nodeType === 1 || next.nodeType === 1) return false;
-  let node = previous.nextSibling;
-  while (node && node !== next && node.nodeType === 8) node = node.nextSibling;
+  if (nodeTypeOf(previous) === 1 || nodeTypeOf(next) === 1) return false;
+  let node = nextSiblingOf(previous);
+  while (node && node !== next && nodeTypeOf(node) === 8) node = nextSiblingOf(node);
   return node === next;
 }
 

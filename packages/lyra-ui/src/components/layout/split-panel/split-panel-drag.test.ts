@@ -1,3 +1,4 @@
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { nextFrame, elementUpdated, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-split-panel.js';
 import type { LyraSplitPanel } from '../../lr-split-panel.js';
@@ -7,6 +8,9 @@ import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-m
 // lanes treat as fatal (each overrides only one of the two keys the component resolves).
 import '../../../translations/ar/layout.js';
 import { divider, keydown, pointer } from '../../../../test/split-panel-fixtures.js';
+
+// The tests below listen for removed events to prove that they are not sent.
+expectDevWarning('lyra-retired:lr-split-panel:event:lr-reposition-request');
 
 it('emits a cancelable reposition request before the committed event and keeps direct position assignments silent', async () => {
   const element = (await fixture(html`

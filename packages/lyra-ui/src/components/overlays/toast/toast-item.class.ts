@@ -946,7 +946,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
         this.messageUpgrades.observeElement(element);
         return (
           element.hasAttribute('tabindex') &&
-          element.getAttribute('tabindex') !== '-1'
+          attributeOf(element, 'tabindex') !== '-1'
         );
       },
       skipRootAncestorValidation: true,

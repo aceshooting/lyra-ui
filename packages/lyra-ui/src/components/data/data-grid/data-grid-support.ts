@@ -582,17 +582,18 @@ export function sameKeySet(left: readonly DataGridKey[], right: readonly DataGri
 /** Membership sets for the frozen key snapshots this grid holds (`selectedRowKeys`,
  *  `expandedRowKeys`). A snapshot never changes, so its set is built once and every row-loop
  *  membership test is O(1) instead of a scan over every key. */
-const frozenKeyIndexes = new WeakMap<readonly DataGridKey[], ReadonlySet<string>>();
+const frozenKeyIndexes = new WeakMap<readonly DataGridKey[], ReadonlySet<DataGridKey>>();
 
 export function arrayHasKey(keys: readonly DataGridKey[], key: DataGridKey): boolean {
   let index = frozenKeyIndexes.get(keys);
   if (!index) {
     // Checked only on a cache miss: some engines answer `isFrozen` for an array in O(length).
     if (!Object.isFrozen(keys)) return keys.some((candidate) => keysEqual(candidate, key));
-    index = new Set(keys.map(typedKey));
+    // A Set tells `1` from `'1'`, as `keysEqual()` does.
+    index = new Set(keys);
     frozenKeyIndexes.set(keys, index);
   }
-  return index.has(typedKey(key));
+  return index.has(key);
 }
 
 export function isElementValue(value: unknown): value is Element {

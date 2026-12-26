@@ -49,17 +49,25 @@ describe('<lr-flame-graph> reduced motion qualification', () => {
 });
 
 it('repaints with the current theme when it is reattached at the same width', async () => {
-  const el = await fixture<LyraFlameGraph>(html`<lr-flame-graph style="inline-size: 320px" .data=${PROFILE}></lr-flame-graph>`);
+  const el = await fixture<LyraFlameGraph>(html`<lr-flame-graph
+    style="inline-size: 320px; --lr-flame-graph-padding: 0px; --lr-border-width-thin: 0px" .data=${PROFILE}></lr-flame-graph>`);
   await waitUntil(() => el.paintStats !== null, 'first paint');
+  // Without padding and border the plot is as wide as the host, so no size report triggers a repaint.
   const parent = el.parentElement!;
   const canvas = el.shadowRoot!.querySelector('canvas')!;
   await nextFrame();
   await nextFrame();
-  canvas.getContext('2d')!.clearRect(0, 0, canvas.width, canvas.height);
-  const inked = () => canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some(value => value !== 0);
-  expect(inked()).to.equal(false);
-  el.remove();
-  await nextFrame();
-  parent.append(el);
-  await waitUntil(inked, 'repainted after reattaching');
+  const context = canvas.getContext('2d')!;
+  const inked = () => context.getImageData(0, 0, canvas.width, canvas.height).data.some(value => value !== 0);
+  // The first reconnect may render again to follow the locale; the later ones change nothing else.
+  for (const round of [1, 2, 3]) {
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    expect(inked()).to.equal(false);
+    el.remove();
+    await nextFrame();
+    parent.append(el);
+    await waitUntil(inked, `repainted after reattaching, round ${round}`);
+    await nextFrame();
+    await nextFrame();
+  }
 });

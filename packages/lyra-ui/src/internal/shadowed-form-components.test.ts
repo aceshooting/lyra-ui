@@ -98,7 +98,7 @@ describe('components and a form whose controls are named after DOM properties', 
     'lr-lite-chart': html`<lr-lite-chart sync-group="shadowed" .labels=${['A']} .datasets=${[{ label: 'B', data: [1] }]}></lr-lite-chart>`,
     'lr-map-anchor': html`<lr-map-anchor>Anchor</lr-map-anchor>`,
     'lr-table': html`<lr-table aria-label="T" .columns=${[{ key: 'a', label: 'A', cell: () => 'x' }]} .rows=${[{ a: 1 }]}></lr-table>`,
-    'lr-tree': html`<lr-tree><lr-tree-item>One</lr-tree-item></lr-tree>`,
+    'lr-tree': html`<lr-tree label="Tree"><lr-tree-item>One</lr-tree-item></lr-tree>`,
     'lr-dialog': html`<lr-dialog label="Dialog" open><p>Text</p></lr-dialog>`,
     'lr-popover': html`<lr-popover open><button slot="trigger">Open</button><p>Text</p></lr-popover>`,
   };
@@ -150,7 +150,7 @@ describe('components and a form whose controls are named after DOM properties', 
       slot: 'header-actions',
       act: (_host, form) => { form.append('more'); },
     },
-    'lr-tree': { host: html`<lr-tree></lr-tree>`, act: (_host, form) => { form.toggleAttribute('inert'); } },
+    'lr-tree': { host: html`<lr-tree label="Tree"></lr-tree>`, act: (_host, form) => { form.toggleAttribute('inert'); } },
   };
   for (const [name, { host: template, slot, act }] of Object.entries(around)) {
     it(`renders ${name} around the form`, async () => {
@@ -174,7 +174,7 @@ describe('components and a form whose controls are named after DOM properties', 
   });
 
   it('keeps the tree items behind the form', async () => {
-    const tree = await fixture<Host>(html`<lr-tree><lr-tree-item expanded id="parent">Parent</lr-tree-item></lr-tree>`);
+    const tree = await fixture<Host>(html`<lr-tree label="Tree"><lr-tree-item expanded id="parent">Parent</lr-tree-item></lr-tree>`);
     const parent = tree.querySelector<Host & { getChildrenItems(): Element[] }>('#parent')!;
     const child = document.createElement('lr-tree-item');
     child.textContent = 'Child';

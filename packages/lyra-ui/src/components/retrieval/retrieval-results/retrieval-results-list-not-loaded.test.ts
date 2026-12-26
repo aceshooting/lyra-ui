@@ -7,7 +7,7 @@ it('sets the active result of a source while the virtual list is not registered'
   // The code of the inner elements never arrives on this page.
   defineLazyChildren('retrieval-results', {});
   defineLazyChildren('chunk-inspector', {});
-  const rows = [0, 1, 2].map(order => ({ key: `c${order}`, order, value: { id: `c${order}`, text: `Text ${order}`, source: { id: 's', name: 'Source' } } }));
+  const rows = [0, 1, 2].map(order => ({ key: `c${order}`, order, value: { id: `c${order}`, text: `Text ${order}`, score: 0.5, source: { id: 's', name: 'Source' } } }));
   const source = {
     revision: 1,
     query: async () => ({ total: rows.length, rows, groups: [] }),

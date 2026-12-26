@@ -31,7 +31,7 @@ const cases: ReadonlyArray<readonly [name: string, template: TemplateResult, ope
     enter('[part="base"]', 'mouseenter'), hidden('[part="tooltip"]'), leave('[part="base"]', 'mouseleave')],
   ['usage-badge', html`<lr-usage-badge tokens-in="12"></lr-usage-badge>`,
     enter('[part="base"]', 'mouseenter'), hidden('[part="tooltip"]'), leave('[part="base"]', 'mouseleave')],
-  ['app-rail-item', html`<lr-app-rail-item icon-only href="#x">Inbox</lr-app-rail-item>`,
+  ['app-rail-item', html`<lr-app-rail-item icon-only tooltip href="#x">Inbox</lr-app-rail-item>`,
     enter('[part~="base"]', 'mouseenter'), host => part(host, '[part="tooltip"]') === null, leave('[part~="base"]', 'mouseleave')],
   ['popup', html`<lr-popup><button slot="anchor">Anchor</button><p>Body</p></lr-popup>`,
     host => { host.active = true; }, hidden('[part~="popup"]'), host => { host.active = false; }],

@@ -1,6 +1,9 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-virtual-list.js';
 import type { LyraVirtualList } from './virtual-list.class.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+
+expectDevWarning('virtual-list-scroll-scaling');
 
 interface MeasurementSeam {
   rowResizeObserver?: ResizeObserver;

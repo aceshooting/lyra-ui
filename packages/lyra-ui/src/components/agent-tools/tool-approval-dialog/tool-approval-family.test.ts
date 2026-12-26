@@ -10,6 +10,10 @@ import '../../lr-tool-select-dialog.js';
 import '../../lr-tool-timeline.js';
 import '../../lr-tool-param-form.js';
 import '../../lr-tool-approval-dialog.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+
+// This file listens to the retired names on purpose, to show that they no longer fire.
+for (const name of ['lr-tool-approval-open', 'lr-tool-approval-close']) expectDevWarning(`lyra-retired:lr-tool-timeline:event:${name}`);
 
 const part = (el: HTMLElement, name: string) => el.shadowRoot!.querySelector<HTMLElement>(`[part~="${name}"]`)!;
 const call = { id: 'a', name: 'Search', toolName: 'Search', args: {}, status: 'pending', needsApproval: true };

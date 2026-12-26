@@ -237,7 +237,7 @@ export class ThreadListInteractionController implements ReactiveController {
   private restoreInjectedListItemRoles(keep = new Set<Element>()): void {
     for (const element of this.injectedListItemRoles) {
       if (keep.has(element)) continue;
-      if (element.getAttribute('role') === 'listitem') {
+      if (attributeOf(element, 'role') === 'listitem') {
         element.removeAttribute('role');
       }
       this.injectedListItemRoles.delete(element);

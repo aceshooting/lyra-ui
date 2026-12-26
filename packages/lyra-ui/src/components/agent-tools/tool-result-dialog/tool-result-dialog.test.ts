@@ -1,3 +1,4 @@
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { sendMouse, resetMouse } from '../../../../test/wtr-mouse.js';
 import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 import { sendKeys } from '@web/test-runner-commands';
@@ -7,6 +8,9 @@ import '../../lr-dialog.js';
 import type { LyraToolResultDialog } from '../../lr-tool-result-dialog.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { expectFocusReturnsToReshownOpener } from '../../../../test/hidden-opener.js';
+
+// The tests below listen for removed events to prove that they are not sent.
+expectDevWarning('lyra-retired:lr-tool-result-dialog:event:lr-after-maximize-change');
 
 // Locale formatting and RTL fixtures deliberately retain the unregistered English messages.
 expectLocaleFallback('de-DE', [

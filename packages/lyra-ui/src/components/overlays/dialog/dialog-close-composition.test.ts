@@ -1,9 +1,13 @@
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-dialog.js';
 import '../../lr-icon-button.js';
 import type { LyraDialog } from './dialog.class.js';
+
+// The tests below listen for removed events to prove that they are not sent.
+expectDevWarning('lyra-retired:lr-dialog:event:lr-request-close');
 
 const ANCESTOR_TOKENS =
   '--lr-icon-button-bg: rgb(1, 2, 3); --lr-icon-button-radius: 11px; --lr-icon-button-border: 2px solid rgb(9, 8, 7);';

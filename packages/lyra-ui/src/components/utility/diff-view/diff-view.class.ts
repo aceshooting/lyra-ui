@@ -599,10 +599,9 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
 
   protected override async getUpdateComplete(): Promise<boolean> {
     const result = await super.getUpdateComplete();
-    if (this.virtualListLoad) {
-      await this.virtualListLoad;
-      await super.getUpdateComplete();
-    }
+    await this.virtualListLoad;
+    // A list that failed at once has already asked for the render without it.
+    if (this.isUpdatePending) await super.getUpdateComplete();
     if (this.virtualList?.updateComplete) {
       await this.virtualList.updateComplete;
       this.syncActiveMatch();

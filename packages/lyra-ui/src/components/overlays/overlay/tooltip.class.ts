@@ -851,8 +851,8 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     const trigger = this.triggerElement;
     if (!trigger) return false;
     return (
-      trigger.getAttribute('aria-expanded') === 'true' ||
-      resolveOverlayAccessibleTrigger(trigger).getAttribute('aria-expanded') === 'true'
+      attributeOf(trigger, 'aria-expanded') === 'true' ||
+      attributeOf(resolveOverlayAccessibleTrigger(trigger), 'aria-expanded') === 'true'
     );
   }
 

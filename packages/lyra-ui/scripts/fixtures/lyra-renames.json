@@ -10242,8 +10242,8 @@
           "module": "./components/media/barcode/barcode.class.js",
           "name": "BarcodeBarRun",
           "reexportedBy": [
-            "./components/media",
-            "./components/lr-barcode.js"
+            "./components/lr-barcode.js",
+            "./components/media"
           ]
         },
         {
@@ -10251,8 +10251,8 @@
           "module": "./components/media/barcode/barcode.class.js",
           "name": "BarcodeEncodeError",
           "reexportedBy": [
-            "./components/media",
-            "./components/lr-barcode.js"
+            "./components/lr-barcode.js",
+            "./components/media"
           ]
         },
         {
@@ -10260,8 +10260,8 @@
           "module": "./components/media/barcode/barcode.class.js",
           "name": "BarcodeEncodeOptions",
           "reexportedBy": [
-            "./components/media",
-            "./components/lr-barcode.js"
+            "./components/lr-barcode.js",
+            "./components/media"
           ]
         },
         {
@@ -10269,8 +10269,8 @@
           "module": "./components/media/barcode/barcode.class.js",
           "name": "BarcodeEncodeResult",
           "reexportedBy": [
-            "./components/media",
-            "./components/lr-barcode.js"
+            "./components/lr-barcode.js",
+            "./components/media"
           ]
         },
         {
@@ -10278,8 +10278,8 @@
           "module": "./components/media/barcode/barcode.class.js",
           "name": "BarcodeEncodeSuccess",
           "reexportedBy": [
-            "./components/media",
-            "./components/lr-barcode.js"
+            "./components/lr-barcode.js",
+            "./components/media"
           ]
         },
         {
@@ -10287,8 +10287,8 @@
           "module": "./components/media/barcode/barcode.class.js",
           "name": "BarcodeErrorReason",
           "reexportedBy": [
-            "./components/media",
-            "./components/lr-barcode.js"
+            "./components/lr-barcode.js",
+            "./components/media"
           ]
         },
         {
@@ -10296,8 +10296,8 @@
           "module": "./components/media/barcode/barcode.class.js",
           "name": "BarcodeFormat",
           "reexportedBy": [
-            "./components/media",
-            "./components/lr-barcode.js"
+            "./components/lr-barcode.js",
+            "./components/media"
           ]
         },
         {
@@ -10305,8 +10305,8 @@
           "module": "./components/media/image-editor/image-editor.class.js",
           "name": "LyraImageEditorDensity",
           "reexportedBy": [
-            "./components/media",
-            "./components/lr-image-editor.js"
+            "./components/lr-image-editor.js",
+            "./components/media"
           ]
         },
         {
@@ -10314,8 +10314,8 @@
           "module": "./components/media/video/video.class.js",
           "name": "VideoState",
           "reexportedBy": [
-            "./components/media",
-            "./components/lr-video.js"
+            "./components/lr-video.js",
+            "./components/media"
           ]
         },
         {
@@ -10323,8 +10323,8 @@
           "module": "./components/overlays/action-bar/action-bar.class.js",
           "name": "ActionBarClearReason",
           "reexportedBy": [
-            "./components/overlays",
-            "./components/lr-action-bar.js"
+            "./components/lr-action-bar.js",
+            "./components/overlays"
           ]
         },
         {
@@ -10332,8 +10332,8 @@
           "module": "./components/overlays/action-bar/action-bar.class.js",
           "name": "ActionBarCloseReason",
           "reexportedBy": [
-            "./components/overlays",
-            "./components/lr-action-bar.js"
+            "./components/lr-action-bar.js",
+            "./components/overlays"
           ]
         },
         {
@@ -10341,8 +10341,8 @@
           "module": "./components/overlays/action-bar/action-bar.class.js",
           "name": "ActionBarPlacement",
           "reexportedBy": [
-            "./components/overlays",
-            "./components/lr-action-bar.js"
+            "./components/lr-action-bar.js",
+            "./components/overlays"
           ]
         },
         {
@@ -10350,8 +10350,8 @@
           "module": "./components/overlays/notification-list/notification-list.class.js",
           "name": "NotificationListItem",
           "reexportedBy": [
-            "./components/overlays",
-            "./components/lr-notification-list.js"
+            "./components/lr-notification-list.js",
+            "./components/overlays"
           ]
         },
         {
@@ -10359,8 +10359,8 @@
           "module": "./components/overlays/notification-list/notification-list.class.js",
           "name": "NotificationOpenDetail",
           "reexportedBy": [
-            "./components/overlays",
-            "./components/lr-notification-list.js"
+            "./components/lr-notification-list.js",
+            "./components/overlays"
           ]
         },
         {
@@ -10368,8 +10368,8 @@
           "module": "./components/overlays/notification-list/notification-list.class.js",
           "name": "NotificationReadRequestDetail",
           "reexportedBy": [
-            "./components/overlays",
-            "./components/lr-notification-list.js"
+            "./components/lr-notification-list.js",
+            "./components/overlays"
           ]
         },
         {
@@ -10377,8 +10377,8 @@
           "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
           "name": "OpenapiHashHistory",
           "reexportedBy": [
-            "./components/viewers",
-            "./components/lr-openapi-viewer.js"
+            "./components/lr-openapi-viewer.js",
+            "./components/viewers"
           ]
         },
         {
@@ -10386,8 +10386,8 @@
           "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
           "name": "OpenapiOperationFetcher",
           "reexportedBy": [
-            "./components/viewers",
-            "./components/lr-openapi-viewer.js"
+            "./components/lr-openapi-viewer.js",
+            "./components/viewers"
           ]
         },
         {
@@ -10395,8 +10395,8 @@
           "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
           "name": "OpenapiOperationParameter",
           "reexportedBy": [
-            "./components/viewers",
-            "./components/lr-openapi-viewer.js"
+            "./components/lr-openapi-viewer.js",
+            "./components/viewers"
           ]
         },
         {
@@ -10404,8 +10404,8 @@
           "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
           "name": "OpenapiOperationRequest",
           "reexportedBy": [
-            "./components/viewers",
-            "./components/lr-openapi-viewer.js"
+            "./components/lr-openapi-viewer.js",
+            "./components/viewers"
           ]
         }
       ],
