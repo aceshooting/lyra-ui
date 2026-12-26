@@ -1,5 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
+import { describeVirtualizedTreeToggleContract } from '../../../../test/contracts/viewer-scale-contracts.js';
 import type { LyraXmlViewer } from './xml-viewer.class.js';
 import '../../lr-xml-viewer.js';
 
@@ -111,76 +112,14 @@ it('virtualizes legacy XML under CSS max-height, host height/max-height, and anc
   expect(truncated.shadowRoot!.querySelector('[part="limit"]') !== null).to.equal(true);
 });
 
-it('patches virtualized XML rows incrementally on node toggle while keeping renderItem stable and preserving measurements', async () => {
-  const xml = `<root><branch><!-- note -->text<leaf>ok</leaf></branch>${Array.from({ length: 300 }, (_, i) => `<item id="n-${i}">Row ${i}</item>`).join('')}</root>`;
-  const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer max-height="320px" .xml=${xml}></lr-xml-viewer>`);
-  await el.updateComplete;
-  const list = el.shadowRoot!.querySelector('lr-virtual-list') as unknown as HTMLElement & {
-    renderItem: unknown;
-    source: { count: number; indexOfKey?: (key: string | number) => number };
-    measuredHeights: Map<string, number>;
-    pendingRowMeasurements: Map<string, { index: number; height: number }>;
-    applyPendingRowMeasurements(): void;
-    identityAt(index: number): string;
-    rowResizeObserver?: ResizeObserver;
-  };
-  expect(list !== null).to.equal(true);
-  expect(typeof list.source.indexOfKey).to.equal('function');
-  const initialRenderItem = list.renderItem;
-  const initialCount = list.source.count;
-
-  const observer = list.rowResizeObserver;
-  observer?.disconnect();
-  list.rowResizeObserver = undefined;
-  list.pendingRowMeasurements.clear();
-  try {
-    const rootKey = list.identityAt(0);
-    const secondItemIndex = list.source.indexOfKey!('[1]');
-    expect(secondItemIndex).to.be.greaterThan(1);
-    const secondItemKey = list.identityAt(secondItemIndex);
-    list.pendingRowMeasurements.set(rootKey, { index: 0, height: 26 });
-    list.pendingRowMeasurements.set(secondItemKey, { index: secondItemIndex, height: 32 });
-    list.applyPendingRowMeasurements();
-    await el.updateComplete;
-
-    // Collapse <branch> via its toggle button.
-    const toggles = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="toggle"]')];
-    expect(toggles.length).to.be.greaterThan(1);
-    toggles[1]!.click();
-    await el.updateComplete;
-
-    expect(list.renderItem).to.equal(initialRenderItem);
-    expect(list.source.count).to.be.lessThan(initialCount);
-    const shiftedSecondIndex = list.source.indexOfKey!('[1]');
-    expect(shiftedSecondIndex).to.be.greaterThan(0);
-    expect(shiftedSecondIndex).to.be.lessThan(secondItemIndex);
-    expect(list.measuredHeights.get(rootKey)).to.equal(26);
-    expect(list.measuredHeights.get(list.identityAt(shiftedSecondIndex))).to.equal(32);
-
-    // Re-expand <branch> and confirm row count and measurements stay intact.
-    const reopenedToggles = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="toggle"]')];
-    reopenedToggles[1]!.click();
-    await el.updateComplete;
-    expect(list.source.count).to.equal(initialCount);
-    expect(list.renderItem).to.equal(initialRenderItem);
-    expect(list.measuredHeights.get(rootKey)).to.equal(26);
-    expect(list.measuredHeights.get(list.identityAt(secondItemIndex))).to.equal(32);
-
-    // Presentation-only change (copyable) refreshes visible rows without replacing .source or .renderItem.
-    const sourceBeforeCopyable = list.source;
-    el.copyable = true;
-    await el.updateComplete;
-    expect(list.source).to.equal(sourceBeforeCopyable);
-    expect(list.renderItem).to.equal(initialRenderItem);
-    expect(el.shadowRoot!.querySelectorAll('[part="copy-button"]').length).to.be.greaterThan(0);
-
-    // Collapsing <root> drops visible rows below the virtualization threshold cleanly.
-    const rootToggle = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle"]')!;
-    rootToggle.click();
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('lr-virtual-list') === null).to.equal(true);
-    expect(el.shadowRoot!.querySelectorAll('[part="node"]').length).to.equal(1);
-  } finally {
-    list.rowResizeObserver = observer;
-  }
+describeVirtualizedTreeToggleContract<LyraXmlViewer>({
+  label: 'XML',
+  mount: () => {
+    const xml = `<root><branch><!-- note -->text<leaf>ok</leaf></branch>${Array.from({ length: 300 }, (_, i) => `<item id="n-${i}">Row ${i}</item>`).join('')}</root>`;
+    return fixture<LyraXmlViewer>(html`<lr-xml-viewer max-height="320px" .xml=${xml}></lr-xml-viewer>`);
+  },
+  secondBranchKey: '[1]',
+  toggleSelector: '[part="toggle"]',
+  rowSelector: '[part="node"]',
+  heights: [26, 32],
 });

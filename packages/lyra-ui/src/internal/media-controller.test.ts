@@ -8,7 +8,6 @@ import {
   canRequestPictureInPicture,
   rejectNotSupported,
   cloneSafeMediaNodes,
-  safeNativeMediaSource,
 } from './media-controller.js';
 
 function stubMethod<T extends object, K extends keyof T>(
@@ -257,21 +256,12 @@ describe('NativeMediaController', () => {
     }
   });
 
-  it('validates a native media source URL the same way the shared media-source guard does', () => {
-    expect(safeNativeMediaSource('https://example.test/video.mp4')).to.equal(
-      'https://example.test/video.mp4',
-    );
-    expect(safeNativeMediaSource('javascript:alert(1)')).to.equal(null);
-  });
-
   it('judges media URLs by the window of the owning document', () => {
     const app = { protocol: 'app:', host: 'host', origin: 'app://host' };
     const owned = {
       defaultView: { URL, location: app },
       createElement: (name: string) => document.createElement(name),
     } as unknown as Document;
-    expect(safeNativeMediaSource('app://host/a.mp4', owned)).to.equal('app://host/a.mp4');
-    expect(safeNativeMediaSource('app://host/a.mp4')).to.equal(null);
     const consumer = document.createElement('div');
     consumer.innerHTML = '<source src="app://host/a.mp4" type="video/mp4"><track src="app://host/a.vtt" srclang="en">';
     expect(cloneSafeMediaNodes(consumer.children, owned).map((node) => node.getAttribute('src')))

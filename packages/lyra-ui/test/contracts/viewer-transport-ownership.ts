@@ -55,7 +55,7 @@ export interface TransportViewerElement extends HTMLElement {
   readonly updateComplete: Promise<boolean>;
 }
 
-export interface ViewerFetchAbortOwnershipOptions<T extends TransportViewerElement> {
+export interface ViewerFetchAbortOwnershipOptions<_T extends TransportViewerElement = TransportViewerElement> {
   readonly tag: string;
   readonly extension: string;
   readonly documentText: string;
@@ -437,16 +437,17 @@ export interface ViewerStreamTransportOwnershipOptions<T extends TransportViewer
   readonly documentText: (fresh: boolean) => string;
   readonly loaded: (element: T) => Promise<void>;
   readonly assertCurrent: (element: T) => void;
+  readonly checkAriaBusy?: boolean;
   readonly beforeEach?: () => void;
   readonly afterEach?: () => void;
   readonly extraTests?: (mount: () => Promise<MountedTransportViewer<T>>) => void;
 }
 
-/** Shared transport-ownership contract for text-stream remote viewers (`email`, `notebook`). */
+/** Shared transport-ownership contract for text-stream remote viewers (`document-preview`, `email`, `notebook`). */
 export function describeViewerStreamTransportOwnership<T extends TransportViewerElement>(
   options: ViewerStreamTransportOwnershipOptions<T>,
 ): void {
-  const { tag, mount, documentText, loaded, assertCurrent, extraTests } = options;
+  const { tag, mount, documentText, loaded, assertCurrent, checkAriaBusy = true, extraTests } = options;
 
   describe(`${tag} transport ownership`, () => {
     const originalFetch = window.fetch;
@@ -483,7 +484,9 @@ export function describeViewerStreamTransportOwnership<T extends TransportViewer
           expect(element.shadowRoot!.querySelector('[part~="error"]')!.textContent).to.equal('Document transport unavailable');
           expect(element.shadowRoot!.textContent).not.to.include(failure.message);
           expect(element.shadowRoot!.querySelector('[part~="spinner"]') === null).to.equal(true);
-          expect(element.shadowRoot!.querySelector('[part~="base"]')?.getAttribute('aria-busy')).to.equal('false');
+          if (checkAriaBusy) {
+            expect(element.shadowRoot!.querySelector('[part~="base"]')?.getAttribute('aria-busy')).to.equal('false');
+          }
           window.fetch = async () => new Response(documentText(true));
           element.src = 'https://example.test/recovered';
           await loaded(element);

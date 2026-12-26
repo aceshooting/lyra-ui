@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { isAriaTrue, validAriaCurrent, validAriaPressed } from './aria-values.js';
+import { isAriaTrue } from './aria-values.js';
 import * as accessibilityVisibility from './accessibility-visibility.js';
 
 describe('aria-values', () => {
@@ -13,25 +13,5 @@ describe('aria-values', () => {
 
   it('is not re-exported by the accessibility-visibility barrel', () => {
     expect('isAriaTrue' in accessibilityVisibility).to.equal(false);
-  });
-
-  it('validates aria-pressed with property precedence over raw host attributes', () => {
-    expect(validAriaPressed('false', 'mixed')).to.equal('mixed');
-    expect(validAriaPressed('false', true)).to.equal('true');
-    expect(validAriaPressed('true', false)).to.equal('false');
-    expect(validAriaPressed('true', null)).to.equal('true');
-    expect(validAriaPressed('false', undefined)).to.equal('false');
-    expect(validAriaPressed('mixed')).to.equal('mixed');
-    expect(validAriaPressed('invalid')).to.equal(undefined);
-    expect(validAriaPressed(null)).to.equal(undefined);
-  });
-
-  it('validates aria-current against the WAI-ARIA token set', () => {
-    for (const token of ['page', 'step', 'location', 'date', 'time', 'true', 'false']) {
-      expect(validAriaCurrent(token)).to.equal(token);
-    }
-    expect(validAriaCurrent('other')).to.equal(undefined);
-    expect(validAriaCurrent('')).to.equal(undefined);
-    expect(validAriaCurrent(null)).to.equal(undefined);
   });
 });

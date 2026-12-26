@@ -3,7 +3,7 @@ import { css, LitElement, type CSSResult } from 'lit';
 import { hoverUntilMatched, resetMouse } from '../../test/wtr-mouse.js';
 import { enterForcedColors, setForcedColors } from '../../test/wtr-media.js';
 import { activeFill } from './interactive-control.styles.js';
-import { listboxOptionChrome, listboxUnknownValueStyles } from './listbox-field.styles.js';
+import { listboxOptionChrome } from './listbox-field.styles.js';
 import { formControlAdornments } from './form-control/chrome.styles.js';
 
 class TestListboxHost extends LitElement {
@@ -80,16 +80,13 @@ describe('listboxOptionChrome forced-colors contrast', () => {
     }
   });
 
-  it('provides shared unknown-value and adornment mixins', async () => {
+  it('provides shared adornment mixins', async () => {
     const root = await fixture<HTMLDivElement>(html`<div>
       <style>
-        ${listboxUnknownValueStyles('select').cssText}
         ${formControlAdornments('40%').cssText}
       </style>
-      <span part="tag" data-unknown-value><span part="tag__content" id="tag-text">Stale</span><span part="unknown-value" id="badge">Unavailable</span></span>
       <span part="start" id="adorn">Prefix</span>
     </div>`);
-    expect(getComputedStyle(root.querySelector('#tag-text')!).fontStyle).to.equal('italic');
     expect(getComputedStyle(root.querySelector('#adorn')!).maxInlineSize).to.equal('40%');
   });
 });

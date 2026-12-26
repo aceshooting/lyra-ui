@@ -442,18 +442,6 @@ export function snapshotLyraLocaleStrings(strings: unknown): LyraLocaleStrings {
   return snapshotCatalog(strings) as LyraLocaleStrings;
 }
 
-let emptyLocaleStrings: LyraLocaleStrings | undefined;
-
-/**
- * The one immutable empty `.strings` snapshot every element starts from; sharing it is safe because
- * it is frozen, and it spares each instance its own allocation and trusted-record entry.
- *
- * @internal
- */
-export function emptyLyraLocaleStrings(): LyraLocaleStrings {
-  return (emptyLocaleStrings ??= trusted<LyraLocaleStrings>(Object.create(null)));
-}
-
 const trustedDefaultCatalogs = /* @__PURE__ */ new WeakMap<object, Readonly<LyraLocaleStrings>>();
 
 /**

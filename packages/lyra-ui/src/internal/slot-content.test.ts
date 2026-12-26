@@ -4,7 +4,6 @@ import {
   hasSlotContent,
   isSlotElement,
   slotConsumerNodes,
-  slotContentKind,
   slotContentKindOf,
 } from './slot-content.js';
 
@@ -27,12 +26,12 @@ describe('slot-content', () => {
   it('agrees with hasSlotContent when light DOM contains only comments or whitespace', () => {
     const host = document.createElement('div');
     host.append(document.createComment('?lit$marker$'), document.createTextNode('   '));
-    expect(slotContentKind(host)).to.equal(0);
+    expect(slotContentKindOf(slotConsumerNodes(host))).to.equal(0);
     expect(hasSlotContent(host)).to.equal(false);
 
     const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     host.append(icon);
-    expect(slotContentKind(host)).to.equal(2);
+    expect(slotContentKindOf(slotConsumerNodes(host))).to.equal(2);
     expect(hasSlotContent(host)).to.equal(true);
   });
 
@@ -51,17 +50,17 @@ describe('slot-content', () => {
       expect(isSlotElement(forwarder)).to.equal(true);
       expect(assignedConsumerNodes(forwarder).length).to.equal(0);
       expect(slotConsumerNodes(inner, 'label').length).to.equal(0);
-      expect(slotContentKind(inner, 'label')).to.equal(0);
+      expect(slotContentKindOf(slotConsumerNodes(inner, 'label'))).to.equal(0);
 
       const commentOnly = document.createComment('marker');
       outer.append(commentOnly);
-      expect(slotContentKind(inner, 'label')).to.equal(0);
+      expect(slotContentKindOf(slotConsumerNodes(inner, 'label'))).to.equal(0);
 
       const consumer = document.createElement('span');
       consumer.textContent = 'Real label';
       outer.append(consumer);
       expect(assignedConsumerNodes(forwarder).length).to.equal(1);
-      expect(slotContentKind(inner, 'label')).to.equal(1);
+      expect(slotContentKindOf(slotConsumerNodes(inner, 'label'))).to.equal(1);
     } finally {
       outer.remove();
     }

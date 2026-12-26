@@ -38,7 +38,6 @@ import {
 
 export {
   canonicalizeLyraLocale,
-  emptyLyraLocaleStrings,
   enableLyraLocaleCache,
   getLyraLocale,
   invalidateLyraLocaleCache,

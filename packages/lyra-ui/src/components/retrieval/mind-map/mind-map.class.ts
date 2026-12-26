@@ -4,7 +4,7 @@ import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import type { LyraHierarchySource, LyraHierarchyQuery, LyraHierarchyRow } from '../../../data-sources.js';
 import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
-import { HierarchySourceRuntimeGate } from '../../../internal/lazy-hierarchy-source.js';
+import { HierarchySourceHostController } from '../../../internal/lazy-hierarchy-source.js';
 import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.styles.js';
 import { snapshotMindMapTopics } from './mind-map-model.js';
 import {
@@ -155,15 +155,11 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   }
 
   private _treeSource?: MindMapSource;
-  private sourceVersion = 0;
-  private sourceWrapper?: MindMapSource;
   private readonly sourceViewAuthority = new WeakMap<object, () => boolean>();
-  private sourcePaint = 0;
   private sourceDiagramScheduled = false;
   private sourceDiagramRows = new Map<string, LyraHierarchyRow<LyraTopic>>();
   private sourceDiagramCurrent: () => boolean = () => false;
   private sourceDiagramContext = '';
-  private provider?: HierarchySourceController<LyraTopic>;
 
   constructor() {
     super();
@@ -174,11 +170,17 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   }
   // Source mode loads its provider controller, view and virtualized list on first use.
   /** Paints the provider-backed rows from the lazily loaded hierarchy source view.
-   * @renderController HierarchySourceRuntimeGate */
-  private readonly sourceRuntime = new HierarchySourceRuntimeGate(this, () => import('../../lr-virtual-list.js'));
-  private get sourceControl(): HierarchySourceController<LyraTopic> | undefined {
-    const runtime = this.sourceRuntime.runtime;
-    return runtime && (this.provider ??= new runtime.controller.HierarchySourceController(this, {
+   * @renderController HierarchySourceHostController */
+  private readonly sourceHost = new HierarchySourceHostController<LyraTopic>(this, {
+    registerElements: () => import('../../lr-virtual-list.js'),
+    source: () => this._treeSource,
+    locale: () => this.effectiveLocale,
+    paintProperty: 'sourcePaint',
+    wrap: (_runtime, source) => this.wrapSource(source),
+    onPaintChange: () => {
+      if (this._treeSource !== undefined) this.clearSourceDiagram();
+    },
+    controller: (runtime, onChange) => ({
       normalize: (value, key) => {
         const { hierarchyField, hierarchyKey, hierarchyText } = runtime.controller;
         const current = this.sourceAuthority();
@@ -193,16 +195,16 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
         return Object.freeze({ id, label: hierarchyText(field('label')) });
       },
       payload: { maxUnits: 2_000_000, maxRowUnits: 65_536, unitsOf: topic => topic.id.length + topic.label.length },
-      onChange: () => {
-        if (this._treeSource !== undefined) this.clearSourceDiagram();
-        const old = this.sourcePaint++; this.requestUpdate('sourcePaint', old);
-      },
+      onChange,
       accepted: (action, row, _state, current) => {
         if (!current() || this.treeSource === undefined) return;
         if (action.type === 'toggle') this.emit('lr-topic-toggle', { topicId: action.key, expanded: action.expanded });
         else if (action.type === 'select' && row?.childCount === 0) this.emit('lr-topic-select', { topicId: action.key });
       },
-    }));
+    }),
+  });
+  private get sourceControl(): HierarchySourceController<LyraTopic> | undefined {
+    return this.sourceHost.control;
   }
 
   /** Complete immutable provider preorder. Four 100-row pages and one focused row are retained;
@@ -213,44 +215,31 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   @property({ attribute: false })
   get treeSource(): MindMapSource | undefined { return this._treeSource; }
   set treeSource(value: MindMapSource | undefined) {
-    const old = this._treeSource; this._treeSource = value; this.sourceVersion++;
-    this.sourceWrapper = undefined;
+    const old = this._treeSource; this._treeSource = value;
+    this.sourceHost.invalidate({ clearWrapper: true });
     // The keyboard cursor names a topic of the previous model; the next focus seeds a fresh one.
     if (old !== value) this.focusedId = null;
-    this.clearSourceDiagram(); this.syncSource(true);
+    this.clearSourceDiagram(); this.sourceHost.sync(true);
     this.layoutInvalidated = true; this.requestUpdate('treeSource', old);
   }
 
   /** Reveal and focus any full-source key without emitting a topic event. */
   revealSourceKey(key: string): Promise<boolean> {
-    const source = this._treeSource;
-    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.sourceControl, () => this.syncSource());
+    return this.sourceHost.reveal(key);
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
-    return this.sourceRuntime.settled(() => super.getUpdateComplete());
-  }
-
-  private syncSource(force = false): void {
-    const source = this._treeSource;
-    const runtime = this.sourceRuntime.runtime;
-    if (source !== undefined && !runtime) {
-      this.sourceRuntime.request(() => this._treeSource !== undefined);
-      return;
-    }
-    if (source !== undefined && runtime) this.sourceWrapper ??= this.wrapSource(source);
-    const control = source === undefined ? this.provider : this.sourceControl;
-    control?.update(this.sourceWrapper, this.effectiveLocale, force);
+    return this.sourceHost.settled(() => super.getUpdateComplete());
   }
 
   private sourceAuthority(): () => boolean {
-    const source = this.treeSource, version = this.sourceVersion, owner = this.ownerDocument;
-    const control = this.provider;
+    const source = this.treeSource, version = this.sourceHost.version, owner = this.ownerDocument;
+    const control = this.sourceHost.existingControl;
     const epoch = control?.epoch, projection = control?.projection;
     const accepted = projection ? this.sourceViewAuthority.get(projection.rows) : undefined;
-    const owned = () => this.isConnected && this.ownerDocument === owner && this.treeSource === source &&
-      this.sourceVersion === version && this.provider?.epoch === epoch && this.provider?.projection === projection &&
-      (source === undefined || (this.provider !== undefined && !this.provider.loading));
+    const owned = () => this.isConnected && this.ownerDocument === owner && this.sourceHost.isCurrentBinding(source, version) &&
+      this.sourceHost.existingControl?.epoch === epoch && this.sourceHost.existingControl?.projection === projection &&
+      (source === undefined || (this.sourceHost.existingControl !== undefined && !this.sourceHost.existingControl.loading));
     return () => owned() && (source === undefined || Boolean(accepted?.())) && owned();
   }
   private wrapSource(source: MindMapSource): MindMapSource {
@@ -258,9 +247,10 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
     const wrapper: MindMapSource = {
       get revision() { return source.revision; },
       async project(request) {
-        const version = host.sourceVersion, owner = host.ownerDocument;
-        const owned = () => host.isConnected && host.ownerDocument === owner && host.treeSource === source &&
-          host.sourceWrapper === wrapper && host.sourceVersion === version && !request.signal.aborted;
+        const version = host.sourceHost.version, owner = host.ownerDocument;
+        const owned = () => host.isConnected && host.ownerDocument === owner &&
+          host.sourceHost.isCurrentBinding(source, version) &&
+          host.sourceHost.wrapper === wrapper && !request.signal.aborted;
         const current = () => {
           if (!owned()) return false;
           try { const revision = source.revision; return owned() && revision === request.revision; }
@@ -284,8 +274,8 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   }
   override requestUpdate(name?: PropertyKey, oldValue?: unknown): void {
     if (this._treeSource !== undefined && name === undefined) {
-      this.sourceVersion++; this.sourceWrapper = undefined;
-      this.clearSourceDiagram(); this.syncSource(true);
+      this.sourceHost.invalidate({ clearWrapper: true });
+      this.clearSourceDiagram(); this.sourceHost.sync(true);
     }
     super.requestUpdate(name, oldValue);
   }
@@ -445,7 +435,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   }
 
   override disconnectedCallback(): void {
-    this.sourceVersion++; this.clearSourceDiagram();
+    this.sourceHost.invalidate(); this.clearSourceDiagram();
     this.resetResizeWork();
     super.disconnectedCallback();
   }
@@ -453,8 +443,8 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.announcementSink.adopted();
-    this.provider?.adopted();
-    this.sourceVersion++; this.clearSourceDiagram();
+    this.sourceHost.adopted();
+    this.sourceHost.invalidate(); this.clearSourceDiagram();
     this.resetResizeWork();
   }
 
@@ -541,7 +531,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    this.syncSource();
+    this.sourceHost.sync();
     if (this.treeSource !== undefined) {
       if (changed.has('label') || changed.has('strings') || changed.has('locale')) this.layoutInvalidated = true;
       if (this.sourceControl) this.scheduleSourceDiagram();
@@ -810,7 +800,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
     if (!control) return html``;
     const projection = control.projection;
     const numberFormat = getNumberFormat(this.effectiveLocale);
-    return html`${this.sourceRuntime.runtime!.view.hierarchySourceView(control, {
+    return html`${this.sourceHost.renderView({
       label: this.label ?? this.localize('mindMapLabel'), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
       loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),
       retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'),

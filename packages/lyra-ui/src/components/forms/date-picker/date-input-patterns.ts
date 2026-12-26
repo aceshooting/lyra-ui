@@ -66,9 +66,16 @@ const MAX_LOCALE_DATE_PATTERNS = 64;
  * on every keystroke. The expressions carry no global or sticky flag, so sharing them is safe. */
 export function localeDatePatterns(locale: string): LocaleDatePatterns {
   const cached = localeDatePatternCache.get(locale);
-  if (cached) return cached;
+  if (cached) {
+    localeDatePatternCache.delete(locale);
+    localeDatePatternCache.set(locale, cached);
+    return cached;
+  }
   const patterns = compileLocaleDatePatterns(locale);
-  if (localeDatePatternCache.size >= MAX_LOCALE_DATE_PATTERNS) localeDatePatternCache.clear();
+  if (localeDatePatternCache.size >= MAX_LOCALE_DATE_PATTERNS) {
+    const oldest = localeDatePatternCache.keys().next().value;
+    if (oldest !== undefined) localeDatePatternCache.delete(oldest);
+  }
   localeDatePatternCache.set(locale, patterns);
   return patterns;
 }

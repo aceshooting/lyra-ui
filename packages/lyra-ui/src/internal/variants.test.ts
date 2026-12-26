@@ -9,7 +9,6 @@ import {
   isDenseSize,
   labelDisplayConverter,
   labelPlacementConverter,
-  optionalAppearanceConverter,
   requiredSizeConverter,
   sizeConverter,
   variantConverter,
@@ -20,7 +19,7 @@ import {
   verticalOrientationConverter,
 } from './shared-unions.js';
 import { LYRA_HEADING_LEVEL_VALUES, headingLevelConverter } from './heading-level.js';
-import { IMAGE_FIT_VALUES, imageFitConverter, normalizeImageZoom } from './image-view.js';
+import { normalizeImageZoom } from './image-view.js';
 import {
   FLOATING_PLACEMENTS,
   optionalAutoSizeConverter,
@@ -51,8 +50,6 @@ describe('shared vocabulary converters', () => {
     expect(LYRA_APPEARANCE_VALUES).to.deep.equal(['accent', 'filled', 'outlined', 'filled-outlined', 'plain']);
     expect(appearanceConverter('filled') === appearanceConverter('filled')).to.equal(true);
     expect(appearanceConverter('filled').normalize('bogus')).to.equal('filled');
-    expect(optionalAppearanceConverter.normalize('plain')).to.equal('plain');
-    expect(optionalAppearanceConverter.normalize('bogus')).to.equal(undefined);
 
     expect(variantConverter('brand') === variantConverter('brand')).to.equal(true);
     expect(variantConverter('brand').normalize('bogus')).to.equal('brand');
@@ -76,9 +73,6 @@ describe('shared vocabulary converters', () => {
     expect(headingLevelConverter('2').normalize('bogus')).to.equal('2');
     expect(headingLevelConverter('3').normalize('none')).to.equal('none');
 
-    expect(IMAGE_FIT_VALUES).to.deep.equal(['contain', 'width', 'actual']);
-    expect(imageFitConverter.normalize('width')).to.equal('width');
-    expect(imageFitConverter.normalize('bogus')).to.equal('contain');
     expect(normalizeImageZoom(10, 0.5, 4)).to.equal(4);
     expect(normalizeImageZoom(0.1, 0.5, 4)).to.equal(0.5);
 

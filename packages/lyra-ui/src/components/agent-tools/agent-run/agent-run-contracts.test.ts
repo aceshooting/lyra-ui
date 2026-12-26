@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { SLOT_PRESENCE_UNRESOLVED } from '../../../internal/lyra-element.js';
 import '../../lr-agent-run.js';
 import type { LyraAgentRun } from '../../lr-agent-run.js';
 
@@ -209,4 +210,36 @@ it('paints a primary metric with the brand metric color', async () => {
   const colors = [...el.shadowRoot!.querySelectorAll('[part="metric-value"]')].map((node) => getComputedStyle(node).color);
   expect(colors.slice(0, 2)).to.deep.equal(['rgb(1, 2, 3)', 'rgb(1, 2, 3)']);
   expect(colors[2]).to.not.equal('rgb(1, 2, 3)');
+});
+
+it('keeps summary, actions, and body slot wrappers unhidden during SSR/hydration until slot presence resolves', async () => {
+  const el = await fixture<LyraAgentRun>(html`
+    <lr-agent-run .run=${{ id: 'r-ssr', status: { kind: 'done' }, steps: [] }}></lr-agent-run>
+  `);
+  const summary = () => el.shadowRoot!.querySelector<HTMLElement>('[part="summary"]')!;
+  const actions = () => el.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!;
+  const body = () => el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+
+  // Once hydrated with no slotted content, empty slot wrappers stay hidden.
+  expect(summary().hidden).to.equal(true);
+  expect(actions().hidden).to.equal(true);
+  expect(body().hidden).to.equal(true);
+
+  // While slot presence is unresolved (static SSR or hydrating first render), named slot wrappers remain visible.
+  Object.defineProperty(el, SLOT_PRESENCE_UNRESOLVED, { configurable: true, value: () => true });
+  try {
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(summary().hidden, 'summary stays unhidden on SSR').to.equal(false);
+    expect(actions().hidden, 'actions stays unhidden on SSR').to.equal(false);
+    expect(body().hidden, 'body stays unhidden on SSR').to.equal(false);
+  } finally {
+    delete (el as unknown as Record<symbol, unknown>)[SLOT_PRESENCE_UNRESOLVED];
+  }
+
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(summary().hidden, 'summary hides after hydration resolves').to.equal(true);
+  expect(actions().hidden, 'actions hides after hydration resolves').to.equal(true);
+  expect(body().hidden, 'body hides after hydration resolves').to.equal(true);
 });

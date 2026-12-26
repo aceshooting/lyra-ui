@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing';
-import { MAX_WALL_MS, type GanttModel } from './gantt-model.js';
+import { MAX_WALL_MS, type GanttEdge, type GanttModel, type GanttNode } from './gantt-model.js';
+import { formatGanttDependencyText } from './gantt-render.js';
 import { ganttTimeline, rangeText, visibleSpan, wallText } from './gantt-timeline.js';
 
 const DAY = 86_400_000;
@@ -44,4 +45,76 @@ it('shows the start date alone when the engine cannot format a range', () => {
     Object.defineProperty(Intl.DateTimeFormat.prototype, 'formatRange', formatRange);
   }
   expect(wallText('en-US', start, true)).to.equal('Mar 4, 2031');
+});
+
+it('retains hot dependency-list separator entries via single-entry LRU eviction past 64 locales', () => {
+  const start = Date.UTC(2026, 0, 1);
+  const makeNode = (id: string, order: number): GanttNode => ({
+    id,
+    rebindKey: `id:${id}`,
+    source: { id, title: id },
+    title: id,
+    order,
+    depth: 0,
+    children: [],
+    start,
+    end: start + DAY,
+    allDay: true,
+    progress: 0,
+    milestone: false,
+    collapsed: false,
+    critical: false,
+  });
+  const a = makeNode('a', 0);
+  const b = makeNode('b', 1);
+  const c = makeNode('c', 2);
+  const edges: GanttEdge[] = [
+    { from: 'a', to: 'b', type: 'finish-to-start' },
+    { from: 'a', to: 'c', type: 'finish-to-start' },
+  ];
+  const model: GanttModel = { nodes: new Map([['a', a], ['b', b], ['c', c]]), roots: ['a'], reRooted: 0 };
+  const byTask = new Map<string, GanttEdge[]>([['a', edges]]);
+  const placementOf = (node: GanttNode) => ({
+    start: node.start!,
+    end: node.end!,
+    progress: node.progress,
+    resourceId: node.resourceId,
+  });
+  const localize = (key: string, values?: Record<string, string | number>) =>
+    values ? `${key}:${Object.values(values).join(',')}` : key;
+
+  const descriptor = Object.getOwnPropertyDescriptor(Intl, 'ListFormat')!;
+  let formatToPartsCalls = 0;
+  const proxy = new Proxy(Intl.ListFormat, {
+    construct(target, args, newTarget) {
+      const instance = Reflect.construct(target, args, newTarget) as Intl.ListFormat;
+      const bound = instance.formatToParts.bind(instance);
+      Object.defineProperty(instance, 'formatToParts', {
+        configurable: true,
+        value: (list: Iterable<string>) => {
+          formatToPartsCalls += 1;
+          return bound(list);
+        },
+      });
+      return instance;
+    },
+  });
+  Object.defineProperty(Intl, 'ListFormat', { ...descriptor, value: proxy });
+  try {
+    const hotLocale = 'en-US-x-hot-dep';
+    const coldLocale = 'en-US-x-cold-dep-0';
+    expect(formatGanttDependencyText(hotLocale, localize, model, byTask, 'a', false, placementOf)).to.include('; ');
+    formatGanttDependencyText(coldLocale, localize, model, byTask, 'a', false, placementOf);
+    for (let i = 1; i < 70; i += 1) {
+      formatGanttDependencyText(`en-US-x-cold-dep-${i}`, localize, model, byTask, 'a', false, placementOf);
+      if (i % 16 === 0) formatGanttDependencyText(hotLocale, localize, model, byTask, 'a', false, placementOf);
+    }
+    const beforeHot = formatToPartsCalls;
+    formatGanttDependencyText(hotLocale, localize, model, byTask, 'a', false, placementOf);
+    expect(formatToPartsCalls, 'hot dependency separator stayed cached').to.equal(beforeHot);
+    formatGanttDependencyText(coldLocale, localize, model, byTask, 'a', false, placementOf);
+    expect(formatToPartsCalls, 'oldest cold dependency separator was evicted').to.be.greaterThan(beforeHot);
+  } finally {
+    Object.defineProperty(Intl, 'ListFormat', descriptor);
+  }
 });

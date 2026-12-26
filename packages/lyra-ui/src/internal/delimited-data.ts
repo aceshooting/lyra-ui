@@ -622,10 +622,6 @@ export function parseDelimitedRecords(
   return { fields: result.fields, rows: result.rows, errors: result.errors };
 }
 
-export function delimitedColumnCount(rows: readonly unknown[][]): number {
-  return rows.reduce((max, row) => Math.max(max, row.length), 0);
-}
-
 export function delimitedCellText(value: unknown): string {
   return value === undefined || value === null ? '' : String(value);
 }

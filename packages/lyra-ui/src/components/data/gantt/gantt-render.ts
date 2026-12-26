@@ -117,6 +117,7 @@ export function normalizeGanttColumns(value: unknown): GanttColumn[] {
   return [columns[title]!, ...columns.filter((_, index) => index !== title)];
 }
 
+const DEPENDENCY_LIST_SEP_CACHE_LIMIT = 64;
 const dependencyListSepCache = new Map<string, string | null>();
 let lastListFormatCtor: unknown = Intl.ListFormat;
 
@@ -130,11 +131,17 @@ function formatDependencyList(locale: string, items: readonly string[]): string 
     dependencyListSepCache.clear();
   }
   let cached = dependencyListSepCache.get(locale);
-  if (cached === undefined) {
+  if (cached !== undefined) {
+    dependencyListSepCache.delete(locale);
+    dependencyListSepCache.set(locale, cached);
+  } else {
     const listFormat = getListFormat(locale, { style: 'short', type: 'unit' });
     const separator = listFormat.formatToParts(['a', 'b']).find(part => part.type === 'literal')?.value ?? ', ';
     cached = separator.includes('،') ? '؛ ' : separator.includes('、') || separator.includes('，') ? '；' : separator.trim() === ',' ? '; ' : null;
-    if (dependencyListSepCache.size >= 64) dependencyListSepCache.clear();
+    if (dependencyListSepCache.size >= DEPENDENCY_LIST_SEP_CACHE_LIMIT) {
+      const oldest = dependencyListSepCache.keys().next().value;
+      if (oldest !== undefined) dependencyListSepCache.delete(oldest);
+    }
     dependencyListSepCache.set(locale, cached);
   }
   if (cached !== null) return items.join(cached);

@@ -3,7 +3,6 @@ import {
   DEFAULT_MAX_DELIMITED_CELLS,
   DEFAULT_MAX_DELIMITED_ERRORS,
   delimitedCellText,
-  delimitedColumnCount,
   parseDelimitedGrid,
   parseDelimitedRecords,
   type DelimitedParseLimits,
@@ -46,7 +45,6 @@ it('normalizes streaming grid configuration and derived dimensions', () => {
   expect(options?.['newline']).to.equal('\n');
   expect(options?.['fastMode']).to.be.false;
   expect(options?.['skipEmptyLines']).to.be.true;
-  expect(delimitedColumnCount([['a'], ['b', 'c']])).to.equal(2);
   expect(delimitedCellText(null)).to.equal('');
 });
 
@@ -612,8 +610,7 @@ it('floors a fractional maxRows override before comparing against the row budget
   expect(() => parseDelimitedGrid(realParser, text, { maxRows: 3.9 })).to.not.throw();
 });
 
-it('reports zero columns for an empty row set and stringifies non-nullish cell values', () => {
-  expect(delimitedColumnCount([])).to.equal(0);
+it('stringifies non-nullish cell values and clears undefined', () => {
   expect(delimitedCellText(undefined)).to.equal('');
   expect(delimitedCellText(42)).to.equal('42');
 });

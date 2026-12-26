@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { isProductionSource, stripTestOnlyBuildExports } from './strip-test-only-build-exports.mjs';
+import { isProductionSource, stripTestOnlyBuildExports, TEST_ONLY_EXPORTS } from './strip-test-only-build-exports.mjs';
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'lyra-strip-test-exports-'));
@@ -77,4 +77,34 @@ test('each source is read once, and fixtures are excluded in both separator styl
     assert.equal(isProductionSource(path), false, path);
   }
   assert.equal(isProductionSource('internal\\my-fixtures.ts'), true);
+});
+
+test('handles @internal test hooks omitted from .d.ts while still stripping their .js bodies', (t) => {
+  const { root, write } = fixture(t);
+  write('src/internal/hook.ts', '/** @internal Test-only cache reset. */\nexport function clearCache(): void {}\nexport function live(): boolean { return true; }\n');
+  const js = write('dist/internal/hook.js', '/** @internal Test-only cache reset. */\nexport function clearCache() {}\nexport function live() { return true; }\n');
+  const dts = write('dist/internal/hook.d.ts', 'export declare function live(): boolean;\n');
+  const result = stripTestOnlyBuildExports(root, { 'internal/hook': ['clearCache'] });
+  assert.deepEqual(result, { files: 2, exports: 1 });
+  assert.doesNotMatch(readFileSync(js, 'utf8'), /clearCache/);
+  assert.match(readFileSync(js, 'utf8'), /live/);
+  assert.match(readFileSync(dts, 'utf8'), /live/);
+});
+
+test('default inventory strips all peer-loader cache resets and test-only seams', () => {
+  const expected = {
+    'internal/autoloader-loaders': ['setAutoloaderLoaderForTesting', 'setAutoloaderDefinitionChildrenForTesting'],
+    'internal/passive-markup': ['__svgRenderCostForTesting'],
+    'internal/prosemirror-loader': ['__setProseMirrorImporterForTesting', 'clearProseMirrorCache'],
+    'internal/dompurify-loader': ['__setDompurifyImporterForTesting', 'clearDompurifyCache'],
+    'components/viewers/pdf-viewer/pdf-loader': ['clearPdfJsCache'],
+    'components/viewers/spreadsheet-viewer/xlsx-native-support': ['clearNativeXlsxReaderCache', 'overrideNativeXlsxPeers'],
+    'components/media/qr-code/qr-code-loader': ['clearQrCodeCache'],
+    'components/forms/emoji-picker/emoji-data-loader': ['clearEmojiDataCache'],
+  };
+  for (const [module, names] of Object.entries(expected)) {
+    for (const name of names) {
+      assert.ok(TEST_ONLY_EXPORTS[module]?.includes(name), `${module} must list ${name}`);
+    }
+  }
 });

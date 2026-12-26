@@ -7,7 +7,7 @@ import { readOwnArrayLength } from '../../../internal/data-descriptors.js';
 import type { LyraHierarchySource, LyraHierarchyQuery, LyraHierarchyRow } from '../../../data-sources.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
-import { HierarchySourceRuntimeGate } from '../../../internal/lazy-hierarchy-source.js';
+import { HierarchySourceHostController } from '../../../internal/lazy-hierarchy-source.js';
 import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.styles.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { type PropertyValues, html, nothing, type TemplateResult } from 'lit';
@@ -302,19 +302,17 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
 
   private _treeSource: FileTreeSource | undefined = undefined;
   private sourceMode = false;
-  private sourcePaintVersion = 0;
-  private sourceAnnouncement?: string;
   private readonly sourceAnnouncer = new AnnouncementSinkController(this);
-  private provider?: HierarchySourceController<FileTreeNode>;
   // Source mode loads its provider controller, view and virtualized list on first use.
   /** Paints the provider-backed rows from the lazily loaded hierarchy source view.
-   * @renderController HierarchySourceRuntimeGate */
-  private readonly sourceRuntime = new HierarchySourceRuntimeGate(this, () => import('../../lr-virtual-list.js'));
-  private get hierarchy(): HierarchySourceController<FileTreeNode> | undefined {
-    const runtime = this.sourceRuntime.runtime;
-    return runtime && (this.provider ??= new runtime.controller.HierarchySourceController(this, {
+   * @renderController HierarchySourceHostController */
+  private readonly sourceHost = new HierarchySourceHostController<FileTreeNode>(this, {
+    registerElements: () => import('../../lr-virtual-list.js'),
+    source: () => this._treeSource,
+    locale: () => this.effectiveLocale,
+    controller: (_runtime, onChange) => ({
       normalize: (value, key, childCount) => this.normalizeSourceValue(value, key, childCount),
-      onChange: () => { const previous = this.sourcePaintVersion++; this.requestUpdate('sourcePaintVersion', previous); },
+      onChange,
       accepted: (action, row, _state, isCurrent) => { if (action.type !== 'select' || !row) return;
         if (this.selectedPath !== action.key) {
           this.sourceSelectedWrite = action.key;
@@ -323,7 +321,15 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
         const detail = Object.freeze({ filePath: action.key, node: row.value });
         this.emit('lr-file-select', detail);
         if (isCurrent() && row.selected && row.childCount === 0 && row.value.kind !== 'directory') this.emit('lr-file-open', detail); },
-    }));
+    }),
+    localize: (key, values) => this.localize(key, undefined, values),
+    effects: {
+      announce: text => this.sourceAnnouncer.announce(text),
+      rowsTransition: (state, message) => this.sourceAnnouncer.transition('source-rows', state, message),
+    },
+  });
+  private get hierarchy(): HierarchySourceController<FileTreeNode> | undefined {
+    return this.sourceHost.control;
   }
 
   /** Immutable provider preorder. Wins over legacy inputs while defined; unset restores them.
@@ -337,33 +343,22 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
     this._treeSource = value; this.sourceModeEpoch++;
     this.bulkToggleGeneration++;
     this.revokeLegacyReveals();
-    this.syncSource(true);
+    this.sourceHost.invalidate();
+    this.sourceHost.sync(true);
     this.requestUpdate('treeSource', previous);
   }
 
   /** Reveals a provider key and focuses its current visible row; false when absent or obsolete. */
   revealSourceKey(key: string): Promise<boolean> {
-    const source = this._treeSource;
-    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.hierarchy, () => this.syncSource());
+    return this.sourceHost.reveal(key);
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
-    return this.sourceRuntime.settled(() => super.getUpdateComplete());
-  }
-
-  private syncSource(force = false): void {
-    const source = this._treeSource;
-    const runtime = this.sourceRuntime.runtime;
-    if (source !== undefined && !runtime) {
-      this.sourceRuntime.request(() => this._treeSource !== undefined);
-      return;
-    }
-    const control = source === undefined ? this.provider : this.hierarchy;
-    control?.update(source, this.effectiveLocale, force);
+    return this.sourceHost.settled(() => super.getUpdateComplete());
   }
 
   private normalizeSourceValue(value: unknown, key: string, childCount: number): FileTreeNode {
-    const { hierarchyField, hierarchyKey, hierarchyText } = this.sourceRuntime.runtime!.controller;
+    const { hierarchyField, hierarchyKey, hierarchyText } = this.sourceHost.runtime!.controller;
     const path = hierarchyKey(hierarchyField(value, 'path'));
     if (path !== key) throw new TypeError('Hierarchy domain key mismatch');
     const kind = hierarchyField(value, 'kind');
@@ -379,28 +374,6 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
       ...(typeof additions === 'number' && Number.isSafeInteger(additions) && additions >= 0 ? { additions } : {}),
       ...(typeof deletions === 'number' && Number.isSafeInteger(deletions) && deletions >= 0 ? { deletions } : {}),
     });
-  }
-
-  private announceSource(): void {
-    const control = this.hierarchy;
-    if (!control) return;
-    const { captureHierarchySourceEffects, applyHierarchySourceEffects } = this.sourceRuntime.runtime!.summary;
-    const source = this.treeSource;
-    const snapshot = captureHierarchySourceEffects(this, control, () => this.treeSource === source);
-    const status = applyHierarchySourceEffects(snapshot, {
-      errorText: () => this.localize('treeSourceError'),
-      loadingText: () => this.localize('loading'),
-      summary: () => this.sourceSummary(),
-      announce: text => this.sourceAnnouncer.announce(text),
-      rowsTransition: (state, message) => this.sourceAnnouncer.transition('source-rows', state, message),
-    }, this.sourceAnnouncement);
-    if (status !== undefined) this.sourceAnnouncement = status;
-  }
-
-  private sourceSummary(): string {
-    const control = this.hierarchy;
-    const summary = control && this.sourceRuntime.runtime!.summary.hierarchySourceSummary(control.projection, this.effectiveLocale);
-    return summary ? this.localize('treeSourceSummary', undefined, summary) : '';
   }
 
 
@@ -454,7 +427,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
     const previous = this._selectedPath;
     if (previous === value) return;
     this._selectedPath = value;
-    if (this.treeSource !== undefined && this.sourceSelectedWrite !== value) this.provider?.cancelPending();
+    if (this.treeSource !== undefined && this.sourceSelectedWrite !== value) this.sourceHost.existingControl?.cancelPending();
     this.requestUpdate('selectedPath', previous);
   }
   /** Maximum projected rows, from 1 to 10000. Invalid or unset values use 1000.
@@ -594,8 +567,8 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
   private sourceControlledEpoch = -1;
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    this.syncSource();
-    if (this.treeSource === undefined) { this.sourceMode = false; this.sourceAnnouncement = undefined; return; }
+    this.sourceHost.sync();
+    if (this.treeSource === undefined) { this.sourceMode = false; this.sourceHost.clearAnnouncement(); return; }
     const control = this.hierarchy;
     if (!control) return;
     const entering = !this.sourceMode; this.sourceMode = true;
@@ -612,7 +585,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
     }
   }
   private async applyControlledSelection(key: string, selected: boolean): Promise<void> {
-    const runtime = this.sourceRuntime.runtime!;
+    const runtime = this.sourceHost.runtime!;
     const control = this.hierarchy!;
     try { runtime.controller.hierarchyKey(key); } catch { return; }
     const epoch = control.epoch;
@@ -625,10 +598,10 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
   }
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.treeSource !== undefined) this.announceSource();
+    if (this.treeSource !== undefined) this.sourceHost.updateEffects();
   }
-  override adoptedCallback(): void { super.adoptedCallback(); this.sourceModeEpoch++; this.bulkToggleGeneration++; this.revokeLegacyReveals(); this.sourceAnnouncement = undefined; this.sourceAnnouncer.adopted(); this.provider?.adopted(); }
-  override disconnectedCallback(): void { super.disconnectedCallback(); this.sourceModeEpoch++; this.bulkToggleGeneration++; this.revokeLegacyReveals(); this.sourceAnnouncement = undefined; }
+  override adoptedCallback(): void { super.adoptedCallback(); this.sourceModeEpoch++; this.bulkToggleGeneration++; this.revokeLegacyReveals(); this.sourceAnnouncer.adopted(); this.sourceHost.adopted(); }
+  override disconnectedCallback(): void { super.disconnectedCallback(); this.sourceModeEpoch++; this.bulkToggleGeneration++; this.revokeLegacyReveals(); this.sourceHost.clearAnnouncement(); }
 
   private projectionKey?: readonly unknown[];
   private projectedItems: LyraTreeNodeData[] = [];
@@ -637,7 +610,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
   override requestUpdate(name?: PropertyKey, oldValue?: unknown): void {
     if (name === undefined) {
       this.projectionKey = undefined;
-      if (this._treeSource !== undefined) this.syncSource(true);
+      if (this._treeSource !== undefined) this.sourceHost.sync(true);
     }
     super.requestUpdate(name, oldValue);
   }
@@ -880,13 +853,13 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
   override render(): TemplateResult {
     if (this.treeSource !== undefined) {
       const control = this.hierarchy;
-      return control ? this.sourceRuntime.runtime!.view.hierarchySourceView(control, {
+      return control ? (this.sourceHost.renderView({
         label: this.treeLabel(), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
         loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),
-        retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'), summary: this.sourceSummary(),
+        retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'), summary: this.sourceHost.summary(),
         name: value => this.rowName(value), content: value => this.sourceRowContent(value),
         select: (row: LyraHierarchyRow<FileTreeNode>) => { void control.project({ type: 'select', key: row.key, selected: true, scope: 'item' }, true, row); },
-      }) : html``;
+      }) ?? html``) : html``;
     }
 
     return html`<div part="base"><lr-tree

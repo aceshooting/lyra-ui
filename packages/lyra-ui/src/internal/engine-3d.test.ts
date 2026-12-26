@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing';
+import { LYRA_DEFAULT_STRINGS as DEFAULT_STRINGS } from './localization.js';
 import {
-  ENGINE_3D_DEFAULT_STRINGS,
   ENGINE_3D_PREFERENCE,
   Engine3dSelection,
   engine3dFailureReason,
@@ -89,7 +89,7 @@ describe('engine-3d', () => {
       }
     }
     const preference: Engine3dPreference = 'webgl';
-    expect([...keys].every((key) => typeof ENGINE_3D_DEFAULT_STRINGS[key] === 'string')).to.equal(true);
+    expect([...keys].every((key) => typeof DEFAULT_STRINGS[key] === 'string')).to.equal(true);
     expect(keys.size).to.equal(6);
     expect(preference).to.equal('webgl');
   });
@@ -108,13 +108,13 @@ describe('engine-3d', () => {
     const host = document.createElement('div');
     document.body.append(host);
     try {
-      expect(resolveLyraString(host, 'engine3dContextLost', undefined, undefined, undefined, ENGINE_3D_DEFAULT_STRINGS))
+      expect(resolveLyraString(host, 'engine3dContextLost', undefined, undefined, undefined, DEFAULT_STRINGS))
         .to.equal('The 3D view lost its graphics context.');
-      expect(resolveLyraString(host, 'engine3dShowingList', { engine3dShowingList: 'Liste' }, undefined, undefined, ENGINE_3D_DEFAULT_STRINGS))
+      expect(resolveLyraString(host, 'engine3dShowingList', { engine3dShowingList: 'Liste' }, undefined, undefined, DEFAULT_STRINGS))
         .to.equal('Liste');
       host.lang = 'fr';
-      const french = resolveLyraString(host, 'engine3dUnsupported', undefined, undefined, undefined, ENGINE_3D_DEFAULT_STRINGS);
-      expect(french.length > 0 && french !== ENGINE_3D_DEFAULT_STRINGS.engine3dUnsupported).to.equal(true);
+      const french = resolveLyraString(host, 'engine3dUnsupported', undefined, undefined, undefined, DEFAULT_STRINGS);
+      expect(french.length > 0 && french !== DEFAULT_STRINGS.engine3dUnsupported).to.equal(true);
     } finally {
       host.remove();
     }

@@ -4,24 +4,30 @@ import { parseSync } from 'oxc-parser';
 
 // These private implementation helpers remain importable by source tests. They have no production
 // importer, so their declarations and runtime bodies need not be emitted into the public package.
-const TEST_ONLY_EXPORTS = Object.freeze({
+export const TEST_ONLY_EXPORTS = Object.freeze({
+  'components/forms/emoji-picker/emoji-data-loader': ['clearEmojiDataCache'],
   'components/media/map/map-hash': ['removeMapHash', 'chooseMapInitialView'],
   'components/media/map/map-hit-test': ['selectMapHit'],
   'components/media/map/map-scene-line-encoding': ['decodeTileVertex'],
+  'components/media/qr-code/qr-code-loader': ['clearQrCodeCache'],
   'components/utility/icon/icon-resource': ['__clearIconResourceCacheForTesting'],
   'components/viewers/ebook-viewer/ebook-loader': ['__setEpubJsForTesting'],
   'components/viewers/include/include-resource': ['__clearIncludeResourceCacheForTesting'],
+  'components/viewers/pdf-viewer/pdf-loader': ['clearPdfJsCache'],
   'components/viewers/pptx-viewer/pptx-loader': ['__setPptxRendererForTesting'],
+  'components/viewers/spreadsheet-viewer/xlsx-native-support': ['clearNativeXlsxReaderCache', 'overrideNativeXlsxPeers'],
   'internal/anchored-overlay-runtime': ['__setAnchoredOverlayRuntimeLoaderForTesting'],
-  'internal/autoloader-loaders': ['setAutoloaderLoaderForTesting'],
+  'internal/autoloader-loaders': ['setAutoloaderLoaderForTesting', 'setAutoloaderDefinitionChildrenForTesting'],
   'internal/catalog-picker': ['filterCatalogEntries'],
   'internal/converters': ['trueDefaultBooleanFromAttributeConverter'],
   'internal/delimited-data': ['parseDelimitedGrid', 'parseDelimitedRecords'],
   'internal/papaparse-loader': ['loadPapaParse'],
-  'internal/dompurify-loader': ['__setDompurifyImporterForTesting'],
+  'internal/dompurify-loader': ['__setDompurifyImporterForTesting', 'clearDompurifyCache'],
   'internal/focus-repair': ['preserveFocusAcross'],
   'internal/form-control-label-core': ['__setExternalLabelAssociationLoaderForTesting', 'isExternalLabelAssociationIndexed'],
   'internal/lazy-hierarchy-source': ['__resetHierarchySourceRuntimeForTesting'],
+  'internal/passive-markup': ['__svgRenderCostForTesting'],
+  'internal/prosemirror-loader': ['__setProseMirrorImporterForTesting', 'clearProseMirrorCache'],
   'internal/rendered-tree-traversal': ['resetNativeGetterCache'],
   'internal/shiki/core': ['__resetShikiCoreEngineForTesting', '__setShikiHighlighterCoreLoaderForTesting'],
   'internal/shiki/full': ['__setShikiModuleLoaderForTesting'],

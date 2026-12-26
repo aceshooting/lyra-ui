@@ -30,7 +30,7 @@ import {
 import type { TraceTreeSource } from '../trace-tree/trace-tree.class.js';
 import type { LyraHierarchySource, LyraHierarchyQuery, LyraTraceSourceSummary } from '../../../data-sources.js';
 import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
-import { HierarchySourceRuntimeGate, type HierarchySourceRuntime } from '../../../internal/lazy-hierarchy-source.js';
+import { HierarchySourceHostController, type HierarchySourceRuntime } from '../../../internal/lazy-hierarchy-source.js';
 import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.styles.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -256,28 +256,34 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   static override styles = [LyraElement.styles, hierarchySourceStyles, styles];
 
   private _treeSource: TraceTreeSource | undefined = undefined;
-  private sourceVersion = 0;
-  private sourcePaintVersion = 0;
-  private sourceWrapper?: LyraHierarchySource<LyraSpan, LyraHierarchyQuery>;
   private readonly sourceSummaries = new WeakMap<object, Readonly<LyraTraceSourceSummary> & { readonly current: () => boolean }>();
-  private sourceAnnouncement?: string;
-  private sourceReveal?: readonly [number, string];
-  private provider?: HierarchySourceController<LyraSpan>;
   // Source mode loads its provider controller, view and virtualized list on first use.
   /** Paints the provider-backed rows from the lazily loaded hierarchy source view.
-   * @renderController HierarchySourceRuntimeGate */
-  private readonly sourceRuntime = new HierarchySourceRuntimeGate(this, () => import('../../lr-virtual-list.js'));
-  private get sourceControl(): HierarchySourceController<LyraSpan> | undefined {
-    const runtime = this.sourceRuntime.runtime;
-    return runtime && (this.provider ??= new runtime.controller.HierarchySourceController(this, {
+   * @renderController HierarchySourceHostController */
+  private readonly sourceHost = new HierarchySourceHostController<LyraSpan, TraceTreeSource>(this, {
+    registerElements: () => import('../../lr-virtual-list.js'),
+    source: () => this._treeSource,
+    locale: () => this.effectiveLocale,
+    query: () => SOURCE_QUERY,
+    wrap: (runtime, source) => this.wrapSource(runtime, source),
+    controller: (_runtime, onChange) => ({
       normalize: (value, key) => this.normalizeSourceSpan(value, key),
       payload: { maxUnits: 2_000_000, maxRowUnits: 65_536,
         unitsOf: span => span.id.length + span.name.length },
-      onChange: () => { const old = this.sourcePaintVersion++; this.requestUpdate('sourcePaintVersion', old); },
+      onChange,
       accepted: (action) => {
         if (action.type === 'select') this.emit('lr-span-select', { spanId: action.key });
       },
-    }));
+    }),
+    localize: (key, values) => this.localize(key, undefined, values),
+    effects: {
+      announce: text => this.announcements.announcePolite(text),
+      rowsTransition: (state, message) => this.announcements.transition('source-rows', state, message),
+      activeKey: () => this.activeSpanId,
+    },
+  });
+  private get sourceControl(): HierarchySourceController<LyraSpan> | undefined {
+    return this.sourceHost.control;
   }
   /** Immutable provider preorder; defined sources win over spans, even when invalid.
    * Four 100-row pages and one focused row are retained; at most 301 rows mount.
@@ -290,41 +296,25 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     const previous = this._treeSource;
     if (value === undefined && previous === undefined) return;
     this._treeSource = value;
-    this.sourceVersion++;
-    this.sourceReveal = undefined;
-    this.sourceWrapper = undefined;
-    this.syncSource(true);
+    this.sourceHost.invalidate({ clearWrapper: true, clearReveal: true });
+    this.sourceHost.sync(true);
     this.requestUpdate('treeSource', previous);
   }
 
   /** Reveal and focus a full-source key; false when absent, disabled or superseded. */
   revealSourceKey(key: string): Promise<boolean> {
-    const source = this._treeSource;
-    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.sourceControl, () => this.syncSource());
+    return this.sourceHost.reveal(key);
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
-    return this.sourceRuntime.settled(() => super.getUpdateComplete());
-  }
-
-  private syncSource(force = false): void {
-    const source = this._treeSource;
-    const runtime = this.sourceRuntime.runtime;
-    if (source !== undefined && !runtime) {
-      this.sourceRuntime.request(() => this._treeSource !== undefined);
-      return;
-    }
-    if (source !== undefined && runtime) this.sourceWrapper ??= this.wrapSource(runtime, source);
-    const control = this.sourceWrapper === undefined ? this.provider : this.sourceControl;
-    control?.update(this.sourceWrapper, this.effectiveLocale, force,
-      SOURCE_QUERY);
+    return this.sourceHost.settled(() => super.getUpdateComplete());
   }
 
   private wrapSource(runtime: HierarchySourceRuntime, source: TraceTreeSource): LyraHierarchySource<LyraSpan, LyraHierarchyQuery> {
     return runtime.summary.createHierarchySummarySource(this, source, {
       captureBinding: () => {
-        const version = this.sourceVersion;
-        return () => this._treeSource === source && this.sourceVersion === version;
+        const version = this.sourceHost.version;
+        return () => this.sourceHost.isCurrentBinding(source, version);
       },
       summary: runtime.summary.traceSourceSummary,
       accepted: (rows, summary, current) => this.sourceSummaries.set(rows, Object.freeze({ ...summary, current })),
@@ -336,13 +326,13 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
 
   private normalizeSourceSpan(value: unknown, key: string): LyraSpan {
     const source = this.treeSource;
-    const version = this.sourceVersion;
+    const version = this.sourceHost.version;
     const control = this.sourceControl!;
-    const { controller: { hierarchyKey, hierarchyText }, summary: { hierarchySourceFieldReader, captureHierarchyRowAuthority } } = this.sourceRuntime.runtime!;
+    const { controller: { hierarchyKey, hierarchyText }, summary: { hierarchySourceFieldReader, captureHierarchyRowAuthority } } = this.sourceHost.runtime!;
     const projection = control.projection;
     const accepted = projection ? this.sourceSummaries.get(projection.rows) : undefined;
     const field = hierarchySourceFieldReader(value, captureHierarchyRowAuthority(this, control,
-      () => this.treeSource === source && this.sourceVersion === version && this.sourceControl === control,
+      () => this.sourceHost.isCurrentBinding(source, version) && this.sourceControl === control,
       accepted?.current), 'Trace source changed');
     const id = hierarchyKey(field('id'));
     if (id !== key) throw new TypeError('Trace key mismatch');
@@ -358,39 +348,10 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
 
   override requestUpdate(name?: PropertyKey, oldValue?: unknown): void {
     if (this._treeSource !== undefined && name === undefined) {
-      this.sourceVersion++;
-      this.sourceReveal = undefined;
-      this.syncSource(true);
+      this.sourceHost.invalidate({ clearReveal: true });
+      this.sourceHost.sync(true);
     }
     super.requestUpdate(name, oldValue);
-  }
-
-  private sourceSummary(): string {
-    const control = this.sourceControl;
-    const summary = control && this.sourceRuntime.runtime!.summary.hierarchySourceSummary(control.projection, this.effectiveLocale);
-    return summary ? this.localize('treeSourceSummary', undefined, summary) : '';
-  }
-
-  private updateSourceEffects(): void {
-    const source = this.treeSource;
-    const binding = this.sourceWrapper;
-    const version = this.sourceVersion;
-    const control = this.sourceControl;
-    if (!control) return;
-    const { captureHierarchySourceEffects, applyHierarchySourceEffects, revealActiveHierarchyKey } = this.sourceRuntime.runtime!.summary;
-    const snapshot = captureHierarchySourceEffects(this, control,
-      () => this.treeSource === source && this.sourceWrapper === binding && this.sourceVersion === version);
-    if (!snapshot.current()) return;
-    const status = applyHierarchySourceEffects(snapshot, {
-      errorText: () => this.localize('treeSourceError'),
-      loadingText: () => this.localize('loading'),
-      summary: () => this.sourceSummary(),
-      announce: text => this.announcements.announcePolite(text),
-      rowsTransition: (state, message) => this.announcements.transition('source-rows', state, message),
-    }, this.sourceAnnouncement);
-    if (status === undefined) return;
-    this.sourceAnnouncement = status;
-    this.sourceReveal = revealActiveHierarchyKey(control, snapshot, () => this.activeSpanId, this.sourceReveal);
   }
 
 
@@ -452,7 +413,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     this.limitAnnouncementInitialized = this.hasUpdated;
     this.previouslyTruncated = this.sortedCacheTruncated;
     // Disconnect invalidates the listeners captured by the previous legacy render.
-    if (this.hasUpdated && this.treeSource === undefined) this.requestUpdate('sourceVersion');
+    if (this.hasUpdated && this.treeSource === undefined) this.requestUpdate('sourceVersion', null);
     if (this.hasUpdated) {
       this.observeAxis();
       this.fitAxisLabelsWhenStale();
@@ -468,9 +429,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     this.renderRoot?.removeEventListener('focus', this.onRenderRootFocus, true);
     this.detachWaterfallScroll();
     this.virtualRowMeasured = false;
-    this.sourceVersion++;
-    this.sourceReveal = undefined;
-    this.sourceAnnouncement = undefined;
+    this.sourceHost.invalidate({ clearReveal: true, clearAnnouncement: true });
     this.axisObserver?.disconnect();
     this.axisObserver = undefined;
     this.observedAxis = undefined;
@@ -484,11 +443,9 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     super.adoptedCallback();
     this.announcements.adopted();
     this.virtualRowMeasured = false;
-    this.sourceVersion++;
-    this.sourceReveal = undefined;
-    this.sourceAnnouncement = undefined;
-    this.provider?.adopted();
-    this.syncSource(true);
+    this.sourceHost.invalidate({ clearReveal: true, clearAnnouncement: true });
+    this.sourceHost.adopted();
+    this.sourceHost.sync(true);
   }
 
   private sortedSpans(): readonly LyraSpan[] {
@@ -515,7 +472,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   }
 
   private viewWindow(): ViewWindow {
-    const projection = this.provider?.projection;
+    const projection = this.sourceHost.existingControl?.projection;
     const summary = this.treeSource !== undefined && projection ? this.sourceSummaries.get(projection.rows) : undefined;
     if (this.treeSource === undefined) this.sortedSpans();
     const fallbackStart = summary?.startMs ?? 0;
@@ -611,9 +568,9 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
         bar.focus();
         return;
       }
-      const version = this.sourceVersion;
+      const version = this.sourceHost.version;
       void this.updateComplete.then(() => {
-        if (this.isConnected && this.treeSource === undefined && this.sourceVersion === version && this.focusedId === span.id) {
+        if (this.isConnected && this.treeSource === undefined && this.sourceHost.version === version && this.focusedId === span.id) {
           this.syncTabStop(span.id)?.focus();
         }
       });
@@ -766,13 +723,12 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     const held = captureComposedFocusRepair(this, this);
     this.focusedBefore = held && held.activeElement.closest<HTMLElement>('[data-id]')?.dataset['id'];
     if (this.treeSource !== undefined) {
-      this.syncSource();
+      this.sourceHost.sync();
       this.detachWaterfallScroll();
       return;
     }
     if (changed.has('treeSource')) {
-      this.sourceAnnouncement = undefined;
-      this.sourceReveal = undefined;
+      this.sourceHost.invalidate({ bumpVersion: false, clearAnnouncement: true, clearReveal: true });
       changed.set('spans', undefined);
     }
     if (
@@ -819,16 +775,16 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
       });
     }
     if (this.treeSource !== undefined) {
-      const version = this.sourceVersion;
-      this.updateSourceEffects();
-      if (version !== this.sourceVersion || this.treeSource === undefined || !this.isConnected) return;
+      const version = this.sourceHost.version;
+      this.sourceHost.updateEffects();
+      if (version !== this.sourceHost.version || this.treeSource === undefined || !this.isConnected) return;
       this.observeAxis();
       this.fitAxisLabelsWhenStale();
       return;
     }
-    const version = this.sourceVersion;
+    const version = this.sourceHost.version;
     const owner = this.ownerDocument;
-    const current = () => this.isConnected && this.ownerDocument === owner && this.sourceVersion === version && this.treeSource === undefined;
+    const current = () => this.isConnected && this.ownerDocument === owner && this.sourceHost.version === version && this.treeSource === undefined;
     const rowCount = this.legacyProjection?.spans.length ?? 0;
     if (rowCount > WATERFALL_VIRTUAL_THRESHOLD) {
       this.attachWaterfallScroll();
@@ -1157,11 +1113,11 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
       const view = this.viewWindow();
       return html`<div class="source-waterfall">
         ${!this.withoutAxis && control.projection?.rows.count ? this.renderAxis(view) : nothing}
-        ${this.sourceRuntime.runtime!.view.hierarchySourceView(control, {
+        ${this.sourceHost.renderView({
           label: hostAriaLabel(this) ?? this.label ?? this.localize('spanWaterfall'), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
           loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),
           retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'),
-          summary: this.sourceSummary(), content: span => this.renderSourceSpan(span, view), name: span => this.spanAccessibleLabel(span),
+          summary: this.sourceHost.summary(), content: span => this.renderSourceSpan(span, view), name: span => this.spanAccessibleLabel(span),
           select: row => { void control.project({ type: 'select', key: row.key, selected: true, scope: 'item' }, true, row); },
           currentKey: this.activeSpanId ?? null,
         })}

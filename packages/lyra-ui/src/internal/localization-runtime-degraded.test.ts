@@ -1,15 +1,9 @@
 import { expect } from '@open-wc/testing';
 import {
-  emptyLyraLocaleStrings, getLyraLocaleDirection, registerLyraLocale, resolveLyraStringWithLocale,
+  getLyraLocaleDirection, registerLyraLocale, resolveLyraStringWithLocale,
 } from './localization-runtime.js';
 
 describe('localization with missing or unusual data', () => {
-  it('shares one frozen empty override record', () => {
-    expect(emptyLyraLocaleStrings()).to.equal(emptyLyraLocaleStrings());
-    expect(Object.keys(emptyLyraLocaleStrings())).to.deep.equal([]);
-    expect(Object.isFrozen(emptyLyraLocaleStrings())).to.equal(true);
-  });
-
   it('reads as left-to-right when the platform cannot describe a locale', () => {
     expect(getLyraLocaleDirection('ks-Arab')).to.equal('rtl');
     const original = Intl.Locale;

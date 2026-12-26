@@ -1,0 +1,164 @@
+import { tag } from './prefix.js';
+import {
+  detectBoundedViewport,
+  hasExternalHostBlockSize,
+  type BoundedViewport,
+} from './reveal-row.js';
+
+/** Structural surface of `<lr-virtual-list>` used by legacy viewer virtualization without creating
+ *  an eager `internal -> components` static dependency. */
+export interface LegacyVirtualListElement extends HTMLElement {
+  scrollElement?: Element | Window | null;
+  readonly updateComplete?: Promise<boolean>;
+  requestUpdate(name?: PropertyKey, oldValue?: unknown): void;
+  scrollToIndex(index: number, options?: { align?: 'start' | 'end' | 'auto'; behavior?: ScrollBehavior }): void;
+}
+
+export interface LegacyVirtualListHostElement extends HTMLElement {
+  readonly hasUpdated: boolean;
+  requestUpdate(name?: PropertyKey, oldValue?: unknown): void;
+}
+
+export interface LegacyVirtualListHostOptions {
+  /** Lazy registration callback supplied by the owning component (e.g. `() => import('../../lr-virtual-list.js')`). */
+  readonly registerElement: () => Promise<unknown>;
+  /** Whether the host is still rendering its legacy (non-`treeSource`) view. */
+  readonly isLegacyMode: () => boolean;
+  /** Runs on a microtask after visible-range changes while connected in legacy mode. */
+  readonly onVisibleRangeChange: () => void;
+  /** Runs after the virtual list settles inside `getUpdateComplete()` while in legacy mode. */
+  readonly onSettled?: () => void;
+}
+
+const UNBOUNDED_VIEWPORT: BoundedViewport = Object.freeze({
+  bounded: false,
+  hostHeightBounded: false,
+  hostMaxBounded: false,
+  scroller: undefined,
+});
+
+/**
+ * Shared lazy `<lr-virtual-list>` lifecycle and bounded-viewport scroller glue for legacy viewer
+ * modes (`<lr-json-viewer>`, `<lr-xml-viewer>`). Keeps `<lr-virtual-list>` unregistered until a
+ * height-bounded document actually crosses the virtualization threshold, keeps `scrollElement`
+ * synchronized across base/list ref mounts and `maxHeight` changes, and awaits lazy registration
+ * plus list updates inside `getUpdateComplete()`.
+ */
+export class LegacyVirtualListHost {
+  #base: HTMLElement | null = null;
+  #list: LegacyVirtualListElement | null = null;
+  #load?: Promise<void>;
+  #scroller: Element | undefined;
+  #hostHadExternalBlockSize = false;
+
+  constructor(
+    private readonly host: LegacyVirtualListHostElement,
+    private readonly options: LegacyVirtualListHostOptions,
+  ) {}
+
+  /** Bound `[part="base"]` scroll container element, if mounted. */
+  get base(): HTMLElement | null {
+    return this.#base;
+  }
+
+  /** Bound legacy `<lr-virtual-list>` element, if currently virtualized. */
+  get list(): LegacyVirtualListElement | null {
+    return this.#list;
+  }
+
+  /** Registers `<lr-virtual-list>` lazily once; a rejected load clears itself so a retry succeeds. */
+  ensure(): void {
+    if (customElements.get(tag('virtual-list')) || this.#load) return;
+    const load = Promise.resolve()
+      .then(this.options.registerElement)
+      .then(() => {
+        if (this.#load === load) this.#load = undefined;
+        if (this.host.isConnected) this.host.requestUpdate();
+      }, () => {
+        if (this.#load === load) this.#load = undefined;
+      });
+    this.#load = load;
+  }
+
+  /** Active vertical scrollport for the legacy virtual list. */
+  resolveScroller(): Element | Window | undefined {
+    return this.#scroller ?? this.#base ?? this.host.ownerDocument.defaultView ?? undefined;
+  }
+
+  /** Re-applies the resolved scroller to a mounted `<lr-virtual-list>`. */
+  syncScroller(): void {
+    if (this.#list) this.#list.scrollElement = this.resolveScroller();
+  }
+
+  /** Ref callback for `[part="base"]`. */
+  readonly bindBase = (element: Element | undefined): void => {
+    this.#base = (element as HTMLElement | undefined) ?? null;
+    this.syncScroller();
+  };
+
+  /** Ref callback for the legacy `<lr-virtual-list>`. */
+  readonly bindList = (element: Element | undefined): void => {
+    this.#list = (element as LegacyVirtualListElement | undefined) ?? null;
+    this.syncScroller();
+  };
+
+  /** Contains internal `<lr-virtual-list>` scroll/load-more events inside the viewer. */
+  readonly stopInternalEvent = (event: Event): void => {
+    event.stopPropagation();
+  };
+
+  /** Contains `lr-visible-range-change` and schedules the viewer's focus/cursor resync. */
+  readonly onRangeChange = (event: Event): void => {
+    event.stopPropagation();
+    queueMicrotask(() => {
+      if (!this.host.isConnected || !this.options.isLegacyMode()) return;
+      this.options.onVisibleRangeChange();
+    });
+  };
+
+  /** Probes whether the host is height-bounded, updates the active scroller, and returns the result. */
+  detectViewport(active: boolean, hasMaxHeight: boolean, maxHeightCssVar: string): BoundedViewport {
+    if (!this.host.hasUpdated && !hasMaxHeight) {
+      this.#hostHadExternalBlockSize = hasExternalHostBlockSize(this.host);
+    }
+    const viewport = active
+      ? detectBoundedViewport(
+          this.host,
+          this.#base,
+          hasMaxHeight,
+          maxHeightCssVar,
+          this.#hostHadExternalBlockSize,
+        )
+      : UNBOUNDED_VIEWPORT;
+    this.#scroller = viewport.scroller;
+    this.syncScroller();
+    return viewport;
+  }
+
+  /** Class token applied to `[part="base"]` when host height/max-height bounds virtualization. */
+  baseClass(virtualized: boolean, viewport: BoundedViewport): 'host-height-bounded' | 'host-max-bounded' | undefined {
+    if (!virtualized) return undefined;
+    if (viewport.hostHeightBounded) return 'host-height-bounded';
+    if (viewport.hostMaxBounded) return 'host-max-bounded';
+    return undefined;
+  }
+
+  /** Triggers a visible-row repaint on the mounted virtual list without replacing its `.source`. */
+  refreshRows(): void {
+    this.#list?.requestUpdate('renderItem', null);
+  }
+
+  /** Awaits any pending `<lr-virtual-list>` chunk registration and mounted list render. */
+  async settled(complete: () => Promise<boolean>): Promise<boolean> {
+    const result = await complete();
+    if (this.#load) {
+      await this.#load;
+      await complete();
+    }
+    if (this.#list?.updateComplete) {
+      await this.#list.updateComplete;
+      if (this.options.isLegacyMode()) this.options.onSettled?.();
+    }
+    return result;
+  }
+}

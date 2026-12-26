@@ -1,14 +1,7 @@
 import { prefersReducedMotion } from '../../../internal/motion.js';
-import {
-  detectBoundedViewport,
-  hasExternalHostBlockSize,
-  revealInOwnScroller,
-} from '../../../internal/reveal-row.js';
-import { tag } from '../../../internal/prefix.js';
-import type {
-  LyraVirtualList,
-  LyraVirtualListIndexedSource,
-} from '../../layout/virtual-list/virtual-list.class.js';
+import { revealInOwnScroller } from '../../../internal/reveal-row.js';
+import { LegacyVirtualListHost } from '../../../internal/legacy-virtual-list-host.js';
+import type { LyraVirtualListIndexedSource } from '../../layout/virtual-list/virtual-list.class.js';
 import {
   computeJsonSearch,
   EMPTY_JSON_SEARCH,
@@ -52,7 +45,7 @@ import type {
   HierarchySourceCopyController,
   HierarchySourceSearchController,
 } from '../../../internal/hierarchy-source-search.js';
-import { HierarchySourceRuntimeGate } from '../../../internal/lazy-hierarchy-source.js';
+import { HierarchySourceHostController } from '../../../internal/lazy-hierarchy-source.js';
 import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.styles.js';
 export type JsonViewerTreeSource = LyraHierarchySource<LyraInspectionNode, LyraHierarchyQuery>;
 
@@ -494,27 +487,45 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   private sourceMode = false;
   private copyIntent = 0;
   private sourceSearchIntent = 0;
-  private sourceBinding?: { source: JsonViewerTreeSource | undefined; query: string; locale: string };
-  private sourceAnnouncement?: string;
-  private provider?: HierarchySourceController<LyraInspectionNode>;
   private searchController?: HierarchySourceSearchController;
   private copyController?: HierarchySourceCopyController;
   // Source mode loads its provider controller, search/copy helpers, view and virtualized list on first use.
   /** Paints the provider-backed rows from the lazily loaded hierarchy source view.
-   * @renderController HierarchySourceRuntimeGate */
-  private readonly sourceRuntime = new HierarchySourceRuntimeGate(this, () => import('../../lr-virtual-list.js'));
-  private get hierarchy(): HierarchySourceController<LyraInspectionNode> | undefined {
-    const runtime = this.sourceRuntime.runtime;
-    return runtime && (this.provider ??= new runtime.controller.HierarchySourceController(this, {
+   * @renderController HierarchySourceHostController */
+  private readonly sourceHost = new HierarchySourceHostController<LyraInspectionNode>(this, {
+    registerElements: () => import('../../lr-virtual-list.js'),
+    source: () => this.treeSource,
+    locale: () => this.effectiveLocale,
+    query: () => ({ search: this.query ?? '', hiddenKinds: [] }),
+    paintProperty: 'sourceState',
+    paintOldValue: null,
+    controller: (runtime, onChange) => ({
       normalize: (value, key) => runtime.search.normalizeInspectionSourceNode(value, key),
-      onChange: () => this.requestUpdate('sourceState', null), accepted: () => {}, deferDisconnect: true,
-      payload: { maxUnits: 2_000_000, maxRowUnits: 327_702,
-        unitsOf: node => node.name.length + node.path.length + (node.value?.length ?? 0) + node.kind.length },
-    }));
+      onChange,
+      accepted: () => {},
+      deferDisconnect: true,
+      payload: {
+        maxUnits: 2_000_000,
+        maxRowUnits: 327_702,
+        unitsOf: node => node.name.length + node.path.length + (node.value?.length ?? 0) + node.kind.length,
+      },
+    }),
+    localize: (key, values) => this.localize(key, undefined, values),
+    deduplicateBinding: {
+      isActiveMode: () => this.sourceMode,
+      onRebind: () => this.invalidateSourceSearch(),
+    },
+    effects: {
+      includeRowErrorInStatus: true,
+      announce: (text) => this.searchAnnouncementSink.announcePolite(text),
+    },
+  });
+  private get hierarchy(): HierarchySourceController<LyraInspectionNode> | undefined {
+    return this.sourceHost.control;
   }
 
   private get sourceSearch(): HierarchySourceSearchController | undefined {
-    const runtime = this.sourceRuntime.runtime;
+    const runtime = this.sourceHost.runtime;
     const control = this.hierarchy;
     return runtime && control ? (this.searchController ??= new runtime.search.HierarchySourceSearchController({
       host: this,
@@ -529,7 +540,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   }
 
   private get sourceCopy(): HierarchySourceCopyController | undefined {
-    const runtime = this.sourceRuntime.runtime;
+    const runtime = this.sourceHost.runtime;
     const control = this.hierarchy;
     return runtime && control ? (this.copyController ??= new runtime.search.HierarchySourceCopyController({
       host: this,
@@ -556,23 +567,26 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     this._treeSource = value;
     this.invalidateSourceSearch();
     this.requestUpdate('treeSource', previous);
-    this.syncSource(true);
+    this.sourceHost.sync(true);
   }
 
   /** Reveals and focuses an exact provider key; compact keys can address arbitrarily deep nodes.
    * Resolves false when absent, superseded, or no provider is active. */
   revealSourceKey(key: string): Promise<boolean> {
     this.searchController?.supersedeSteps();
-    const source = this._treeSource;
-    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.hierarchy, () => this.syncSource());
+    return this.sourceHost.reveal(key);
   }
 
-  private baseElement: HTMLElement | null = null;
-  private legacyVirtualList: LyraVirtualList | null = null;
-  private legacyVirtualListLoad?: Promise<void>;
+  private readonly legacyVirtual = new LegacyVirtualListHost(this, {
+    registerElement: () => import('../../lr-virtual-list.js'),
+    isLegacyMode: () => this.treeSource === undefined,
+    onVisibleRangeChange: () => {
+      this.syncActiveMatch();
+      this.treeFocus.sync();
+    },
+    onSettled: () => this.syncActiveMatch(),
+  });
   private virtualRowIndexByPath?: ReadonlyMap<string, number>;
-  private virtualScroller: Element | undefined;
-  private hostHadExternalBlockSize = false;
   private virtualProjectionCache?: {
     dataSnapshot: JsonSnapshotValue;
     dataSnapshotTruncated: boolean;
@@ -593,80 +607,10 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   };
   private pendingVirtualRowRefresh = false;
 
-  private ensureLegacyVirtualList(): void {
-    if (customElements.get(tag('virtual-list')) || this.legacyVirtualListLoad) return;
-    const load = import('../../lr-virtual-list.js').then(() => {
-      if (this.legacyVirtualListLoad === load) this.legacyVirtualListLoad = undefined;
-      if (this.isConnected) this.requestUpdate();
-    }, () => {
-      if (this.legacyVirtualListLoad === load) this.legacyVirtualListLoad = undefined;
-    });
-    this.legacyVirtualListLoad = load;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return this.legacyVirtual.settled(() => this.sourceHost.settled(() => super.getUpdateComplete()));
   }
 
-  private resolveLegacyVirtualScroller(): Element | Window | undefined {
-    return this.virtualScroller ?? this.baseElement ?? this.ownerDocument.defaultView ?? undefined;
-  }
-
-  private readonly stopInternalListEvent = (event: Event): void => {
-    event.stopPropagation();
-  };
-
-  private readonly onVirtualRangeChange = (event: Event): void => {
-    event.stopPropagation();
-    queueMicrotask(() => {
-      if (!this.isConnected || this.treeSource !== undefined) return;
-      this.syncActiveMatch();
-      this.treeFocus.sync();
-    });
-  };
-
-  private readonly bindBaseElement = (element: Element | undefined): void => {
-    this.baseElement = (element as HTMLElement | undefined) ?? null;
-    if (this.legacyVirtualList) {
-      this.legacyVirtualList.scrollElement = this.resolveLegacyVirtualScroller();
-    }
-  };
-
-  private readonly bindLegacyVirtualList = (element: Element | undefined): void => {
-    this.legacyVirtualList = (element as LyraVirtualList | undefined) ?? null;
-    if (this.legacyVirtualList) {
-      this.legacyVirtualList.scrollElement = this.resolveLegacyVirtualScroller();
-    }
-  };
-
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const result = await this.sourceRuntime.settled(() => super.getUpdateComplete());
-    if (this.legacyVirtualListLoad) {
-      await this.legacyVirtualListLoad;
-      await super.getUpdateComplete();
-    }
-    if (this.legacyVirtualList?.updateComplete) {
-      await this.legacyVirtualList.updateComplete;
-      if (this.treeSource === undefined) this.syncActiveMatch();
-    }
-    return result;
-  }
-
-  private syncSource(force = false): void {
-    const source = this.treeSource;
-    const binding = this.sourceBinding;
-    if (source === undefined && !this.sourceMode && binding?.source === undefined) return;
-    const query = this.query ?? '';
-    const locale = this.effectiveLocale;
-    if (source !== undefined && !this.sourceRuntime.runtime) {
-      this.sourceRuntime.request(() => this.treeSource !== undefined);
-      return;
-    }
-    if (!force && binding && binding.source === source && binding.query === query && binding.locale === locale) return;
-    const control = source === undefined ? this.provider : this.hierarchy;
-    if (!control) return;
-    // A caller can already be waiting for this first binding to load.
-    if (binding) this.invalidateSourceSearch();
-    control.update(source, locale, force, { search: query, hiddenKinds: [] });
-    if (source === this.treeSource && query === (this.query ?? '') && locale === this.effectiveLocale)
-      this.sourceBinding = { source, query, locale };
-  }
   private invalidateSourceSearch(): void {
     this.sourceSearchIntent += 1;
     this.searchController?.invalidate();
@@ -674,11 +618,6 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     this.copyIntent += 1;
     if (this.activeSearchIndex !== undefined && (this._treeSource !== undefined || this.sourceMode)) this.activeSearchIndex = -1;
     this.copyFeedback?.clear();
-  }
-  private sourceSummary(): string {
-    const control = this.hierarchy;
-    const summary = control && this.sourceRuntime.runtime!.summary.hierarchySourceSummary(control.projection, this.effectiveLocale);
-    return summary ? this.localize('treeSourceSummary', undefined, summary) : '';
   }
   private readonly onSourceRowCopyKeyDown = (event: KeyboardEvent): void => {
     const backKey = this.effectiveDirection === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
@@ -711,7 +650,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   };
 
   private sourceCopyButton(node?: LyraInspectionNode): TemplateResult | typeof nothing {
-    const runtime = this.sourceRuntime.runtime;
+    const runtime = this.sourceHost.runtime;
     const control = this.hierarchy;
     if (!runtime || !control || !this.copyable || !runtime.search.hasHierarchySourceCopy(() => this.treeSource)) return nothing;
     const source = this.treeSource;
@@ -738,7 +677,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
       part="value" data-type=${node.kind === 'scalar' ? 'string' : node.kind} ?data-match=${match} ?data-active=${active} aria-current=${active ? 'true' : 'false'}>${node.value ?? node.kind}</span>${this.sourceCopyButton(node)}`;
   }
   private renderSource(): TemplateResult {
-    const runtime = this.sourceRuntime.runtime;
+    const runtime = this.sourceHost.runtime;
     const control = this.hierarchy;
     const search = this.sourceSearch;
     if (!runtime || !control || !search) return html``;
@@ -747,10 +686,10 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     const maxHeight = sanitizeCssLength(this.maxHeight);
     return html`<div class="source-shell" style=${styleMap(maxHeight ? { '--lr-json-viewer-max-height': maxHeight } : {})} @keydown=${this.onSourceShellKeyDown}>
       ${this.copyable && runtime.search.hasHierarchySourceCopy(() => this.treeSource) ? html`<div part="toolbar">${this.sourceCopyButton()}</div>` : nothing}
-      ${runtime.view.hierarchySourceView(control, {
+      ${this.sourceHost.renderView({
         label: hostAriaLabel(this) ?? this.localize('jsonViewerLabel'), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
         loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),
-        retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'), summary: this.sourceSummary(),
+        retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'), summary: this.sourceHost.summary(),
         name: node => node.name, content: node => this.renderSourceNode(node), select: () => {},
       })}
       ${partial ? html`<div part="search-status">${search.unavailable ? this.localize('sourceSearchUnavailable') :
@@ -826,7 +765,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     super.requestUpdate(...args);
     if (this._treeSource !== undefined && (args[0] === undefined || args[0] === 'query')) {
       this.invalidateSourceSearch();
-      this.syncSource(args[0] === undefined);
+      this.sourceHost.sync(args[0] === undefined);
     }
   }
 
@@ -852,7 +791,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     super.connectedCallback();
     // A same-task DOM move keeps the loaded tree, search and copy state.
     if (this.detached.cancel()) return;
-    this.sourceBinding = undefined;
+    this.sourceHost.clearBinding();
     if (this.hasUpdated && (this._treeSource !== undefined || this.sourceMode)) {
       this.requestUpdate('sourceReconnect', null);
     }
@@ -886,7 +825,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
 
   private readonly detached = new DeferredTeardown(() => {
     this.invalidateSourceSearch();
-    this.sourceBinding = undefined;
+    this.sourceHost.clearBinding();
     this.copyFeedback.clear();
     this.searchAnnouncementGeneration += 1;
     this.searchAnnouncementsArmed = false;
@@ -901,10 +840,8 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     this.detached.flush();
     this.copyFeedback.clear();
     this.invalidateSourceSearch();
-    this.sourceBinding = undefined;
-    this.provider?.adopted();
+    this.sourceHost.adopted();
     this.searchAnnouncementSink.adopted();
-    this.sourceAnnouncement = undefined;
     super.adoptedCallback();
     this.scrollRegions.sync();
   }
@@ -1225,7 +1162,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     super.willUpdate(changed);
     if (this.copyable) this.rowCopyLabel = this.localize('copy');
     const wasSource = this.sourceMode;
-    this.syncSource();
+    this.sourceHost.sync();
     if (this.treeSource !== undefined) {
       if (!this.sourceMode) {
         this.sourceMode = true; this.dataSnapshot = undefined; this.dataSnapshotTruncated = false;
@@ -1236,7 +1173,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
       return;
     }
     this.sourceMode = false;
-    if (wasSource) { this.sourceAnnouncement = undefined; this.invalidateSourceSearch(); }
+    if (wasSource) { this.sourceHost.clearAnnouncement(); this.invalidateSourceSearch(); }
     if (wasSource || !this.hasUpdated || changed.has('data') || changed.has('maxNodes')) {
       this.copyIntent++;
       if (this.copyFeedback.state !== null) this.copyFeedback.clear();
@@ -1302,28 +1239,15 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
       this.treeFocus.sync();
     }
     if (this.treeSource !== undefined) {
-      const runtime = this.sourceRuntime.runtime;
-      const control = this.hierarchy;
-      if (!runtime || !control) return;
-      const source = this.treeSource;
-      const binding = this.sourceBinding;
-      const snapshot = runtime.summary.captureHierarchySourceEffects(this, control,
-        () => source === this.treeSource && binding === this.sourceBinding);
-      const message = runtime.summary.applyHierarchySourceEffects({ ...snapshot, error: snapshot.error || snapshot.rowError }, {
-        errorText: () => this.localize('treeSourceError'),
-        loadingText: () => this.localize('loading'),
-        summary: () => this.sourceSummary(),
-        announce: (text) => this.searchAnnouncementSink.announcePolite(text),
-      }, this.sourceAnnouncement);
-      if (message !== undefined) this.sourceAnnouncement = message;
+      this.sourceHost.updateEffects();
       return;
     }
-    if (this.treeSource === undefined && this.legacyVirtualList && changed.has('maxHeight')) {
-      this.legacyVirtualList.scrollElement = this.resolveLegacyVirtualScroller();
+    if (this.treeSource === undefined && changed.has('maxHeight')) {
+      this.legacyVirtual.syncScroller();
     }
     if (this.pendingVirtualRowRefresh) {
       this.pendingVirtualRowRefresh = false;
-      this.legacyVirtualList?.requestUpdate('renderItem', null);
+      this.legacyVirtual.refreshRows();
     }
     this.syncActiveMatch();
     if (this.searchAnnouncementsArmed && changed.has('activeSearchIndex')) {
@@ -1377,12 +1301,12 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
       const previousIntent = this.sourceSearchIntent;
       this.query = query;
       if (previousIntent === this.sourceSearchIntent) this.invalidateSourceSearch();
-      this.syncSource();
-      if (!this.sourceRuntime.runtime) {
+      this.sourceHost.sync();
+      if (!this.sourceHost.runtime) {
         const bootIntent = this.sourceSearchIntent;
-        const loaded = await this.sourceRuntime.ensure(() => this.treeSource === source && this.sourceSearchIntent === bootIntent);
+        const loaded = await this.sourceHost.gate.ensure(() => this.treeSource === source && this.sourceSearchIntent === bootIntent);
         if (!loaded || this.treeSource !== source || this.sourceSearchIntent !== bootIntent) return 0;
-        this.syncSource();
+        this.sourceHost.sync();
       }
       const search = this.sourceSearch!;
       const currentIntent = search.generation;
@@ -1425,7 +1349,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
 
   /** Resets `query` to `''`, clearing all matches and the cursor. */
   clearSearch(): void {
-    if (this.treeSource !== undefined) { this.provider?.cancelSearch(); this.invalidateSourceSearch(); this.requestUpdate('sourceSearchIntent', null); }
+    if (this.treeSource !== undefined) { this.sourceHost.existingControl?.cancelSearch(); this.invalidateSourceSearch(); this.requestUpdate('sourceSearchIntent', null); }
     this.query = '';
   }
 
@@ -1437,19 +1361,20 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     if (!this.isConnected || intent !== this.scrollIntent) return;
     const match = this.searchState.orderedMatches[this.activeSearchIndex];
     const behavior = prefersReducedMotion(this) ? 'auto' : 'smooth';
-    if (match && this.legacyVirtualList && this.virtualRowIndexByPath && !this.matchElements.get(`${match.kind}:${match.pathKey}`)) {
+    const list = this.legacyVirtual.list;
+    if (match && list && this.virtualRowIndexByPath && !this.matchElements.get(`${match.kind}:${match.pathKey}`)) {
       const rowIndex = this.virtualRowIndexByPath.get(match.pathKey);
       if (rowIndex !== undefined) {
-        this.legacyVirtualList.scrollToIndex(rowIndex, { align: 'auto', behavior: 'auto' });
+        list.scrollToIndex(rowIndex, { align: 'auto', behavior: 'auto' });
         await Promise.resolve();
         if (!this.isConnected || intent !== this.scrollIntent) return;
-        await this.legacyVirtualList.updateComplete;
+        await list.updateComplete;
         if (!this.isConnected || intent !== this.scrollIntent) return;
         this.syncActiveMatch();
       }
     }
     const el = this.activeMatchElement ?? this.renderRoot.querySelector('[data-active]');
-    const body = this.baseElement ?? this.renderRoot.querySelector<HTMLElement>('[part="base"]');
+    const body = this.legacyVirtual.base ?? this.renderRoot.querySelector<HTMLElement>('[part="base"]');
     if (body) body.style.scrollBehavior = behavior;
     if (el && body && (body.scrollHeight > body.clientHeight || body.scrollWidth > body.clientWidth)) {
       revealInOwnScroller(el, 'nearest', behavior, body);
@@ -1570,23 +1495,12 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   override render(): TemplateResult {
     if (this.treeSource !== undefined) return this.renderSource();
     const maxHeight = sanitizeCssLength(this.maxHeight);
-    if (!this.hasUpdated && !maxHeight) {
-      this.hostHadExternalBlockSize = hasExternalHostBlockSize(this);
-    }
     const isContainerSnapshot = this.dataSnapshot !== null && typeof this.dataSnapshot === 'object';
-    const viewport = isContainerSnapshot
-      ? detectBoundedViewport(
-          this,
-          this.baseElement,
-          Boolean(maxHeight),
-          '--lr-json-viewer-max-height',
-          this.hostHadExternalBlockSize,
-        )
-      : { bounded: false, hostHeightBounded: false, hostMaxBounded: false, scroller: undefined };
-    this.virtualScroller = viewport.scroller;
-    if (this.legacyVirtualList) {
-      this.legacyVirtualList.scrollElement = this.resolveLegacyVirtualScroller();
-    }
+    const viewport = this.legacyVirtual.detectViewport(
+      isContainerSnapshot,
+      Boolean(maxHeight),
+      '--lr-json-viewer-max-height',
+    );
     const capped = viewport.bounded;
     const deps = [this.dataSnapshot, this.searchState, this.expandedOverrides, this.expandDepth,
       this.copyable, this.copyFeedback.state, this.strings, this.effectiveLocale,
@@ -1664,7 +1578,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
         }
         if (cached && cached.source !== null) {
           virtualized = true;
-          this.ensureLegacyVirtualList();
+          this.legacyVirtual.ensure();
           this.virtualRowIndexByPath = cached.rowIndexByPath;
           if (previousSource !== cached.source) {
             this.matchElements.clear();
@@ -1680,10 +1594,10 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
             .renderItem=${this.renderVirtualJsonRow}
             .overscan=${6}
             aria-label=${hostAriaLabel(this) ?? this.localize('jsonViewerLabel')}
-            @lr-visible-range-change=${this.onVirtualRangeChange}
-            @lr-virtual-scroll=${this.stopInternalListEvent}
-            @lr-load-more=${this.stopInternalListEvent}
-            ${ref(this.bindLegacyVirtualList)}
+            @lr-visible-range-change=${this.legacyVirtual.onRangeChange}
+            @lr-virtual-scroll=${this.legacyVirtual.stopInternalEvent}
+            @lr-load-more=${this.legacyVirtual.stopInternalEvent}
+            ${ref(this.legacyVirtual.bindList)}
           ></lr-virtual-list>`;
           limited = cached.truncated || this.searchState.truncated || this.dataSnapshotTruncated;
         }
@@ -1702,16 +1616,12 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
       this.treeMemo = memo;
     }
     const { tree, limited, virtualized } = memo;
-    const baseClass = virtualized && viewport.hostHeightBounded
-      ? 'host-height-bounded'
-      : virtualized && viewport.hostMaxBounded
-        ? 'host-max-bounded'
-        : nothing;
+    const baseClass = this.legacyVirtual.baseClass(virtualized, viewport) ?? nothing;
     return html`
       <div
         part="base"
         class=${baseClass}
-        ${ref(this.bindBaseElement)}
+        ${ref(this.legacyVirtual.bindBase)}
         style=${styleMap(maxHeight ? { '--lr-json-viewer-max-height': maxHeight } : {})}
       >
         ${this.copyable

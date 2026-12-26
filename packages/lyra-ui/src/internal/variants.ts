@@ -133,11 +133,6 @@ export function appearanceConverter(
   return converter;
 }
 
-/** Shared closed-set converter for an opt-in `appearance` property whose unset state is distinct. */
-export const optionalAppearanceConverter = /* @__PURE__ */ optionalLiteralSetConverter<LyraAppearance>(
-  LYRA_APPEARANCE_VALUES,
-);
-
 /** Shared closed-set converter for a required `variant` property, cached per fallback. */
 export function variantConverter(fallback: LyraVariant = 'neutral'): LiteralSetConverter<LyraVariant> {
   let converter = variantConverters.get(fallback);

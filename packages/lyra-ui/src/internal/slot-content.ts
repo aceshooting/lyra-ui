@@ -49,11 +49,6 @@ export function slotContentKindOf(nodes: Iterable<Node>): SlotContentKind {
   return content;
 }
 
-/** {@link hasSlotContent}, also telling text-bearing content apart from graphic-only content. */
-export function slotContentKind(host: Element, name = ''): SlotContentKind {
-  return slotContentKindOf(slotConsumerNodes(host, name));
-}
-
 /** The consumer nodes assigned to `name` (omit for the default slot), resolved through
  *  forwarding slots. Light-DOM only, so it also answers before the host's first render. */
 export function slotConsumerNodes(host: Element, name = ''): Node[] {

@@ -1,7 +1,8 @@
 import { expect, fixture, html as fixtureHtml } from '@open-wc/testing';
 import { LitElement, html, nothing } from 'lit';
 import { property } from 'lit/decorators.js';
-import { catalogControlName, renderCatalogInput, renderCatalogLabel } from './catalog-picker-template.js';
+import { hostAriaLabel } from './a11y.js';
+import { renderCatalogInput, renderCatalogLabel } from './catalog-picker-template.js';
 import { InputLimitAnnouncement } from './input-limit-announcement.js';
 
 class CatalogInputHost extends LitElement {
@@ -31,7 +32,7 @@ class CatalogInputHost extends LitElement {
       activeId: this.open ? 'list-opt-0' : '',
       open: this.open,
       value: this.open ? 'query' : 'Committed',
-      name: catalogControlName(this, this.label.length > 0, this.placeholder, 'Model'),
+      name: hostAriaLabel(this) ?? (this.label.length > 0 ? nothing : this.placeholder || 'Model'),
       describedBy: this.invalid ? 'p-error p-hint' : undefined,
       invalid: this.invalid,
       onInput: () => { this.events.push('input'); },
@@ -69,16 +70,13 @@ describe('catalog picker templates', () => {
     expect([label.hidden, label.htmlFor, label.textContent?.trim()]).to.deep.equal([false, 'field', 'Model id']);
   });
 
-  it('names the control from the host aria-label first, then the placeholder, then the fallback', async () => {
+  it('forwards the resolved aria-label onto the combobox input', async () => {
     const el = await fixture<CatalogInputHost>(fixtureHtml`<h3c-catalog-input-host placeholder="Type a model"></h3c-catalog-input-host>`);
     expect(input(el).getAttribute('aria-label')).to.equal('Type a model');
     el.setAttribute('aria-label', 'Chat model');
     el.requestUpdate();
     await el.updateComplete;
     expect(input(el).getAttribute('aria-label')).to.equal('Chat model');
-    expect(catalogControlName(el, true, '', 'Model'), 'host label wins over a visible one').to.equal('Chat model');
-    el.removeAttribute('aria-label');
-    expect(catalogControlName(el, true, 'Pick', 'Model') === nothing).to.equal(true);
   });
 
   it('forwards the editing events to the supplied handlers', async () => {

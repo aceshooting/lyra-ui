@@ -161,3 +161,72 @@ describe('calendar-core', () => {
 it('uses the English weekend when no locale is given', () => {
   expect([localeWeekend(), localeWeekend(' ')]).to.deep.equal([localeWeekend('en'), localeWeekend('en')]);
 });
+
+it('retains hot weekday, month-title, and week-info entries via single-entry LRU eviction past capacity', () => {
+  const dtfDescriptor = Object.getOwnPropertyDescriptor(Intl, 'DateTimeFormat')!;
+  const localeDescriptor = Object.getOwnPropertyDescriptor(Intl, 'Locale')!;
+  let formatCalls = 0;
+  let localeConstructions = 0;
+  const dtfProxy = new Proxy(Intl.DateTimeFormat, {
+    construct(target, args, newTarget) {
+      const instance = Reflect.construct(target, args, newTarget) as Intl.DateTimeFormat;
+      const boundFormat = instance.format.bind(instance);
+      Object.defineProperty(instance, 'format', {
+        configurable: true,
+        value: (date?: Date | number) => {
+          formatCalls += 1;
+          return boundFormat(date);
+        },
+      });
+      return instance;
+    },
+  });
+  const localeProxy = new Proxy(Intl.Locale, {
+    construct(target, args, newTarget) {
+      localeConstructions += 1;
+      return Reflect.construct(target, args, newTarget);
+    },
+  });
+  Object.defineProperty(Intl, 'DateTimeFormat', { ...dtfDescriptor, value: dtfProxy });
+  Object.defineProperty(Intl, 'Locale', { ...localeDescriptor, value: localeProxy });
+  try {
+    // Seed a hot weekday locale, then fill beyond 64 distinct locales while touching the hot key.
+    weekdayLabels(0, 'short', 'en-US-x-hot-wd');
+    for (let i = 0; i < 70; i += 1) {
+      weekdayLabels(0, 'short', `en-US-x-cold-wd${i}`);
+      if (i % 16 === 0) weekdayLabels(0, 'short', 'en-US-x-hot-wd');
+    }
+    const beforeHotWd = formatCalls;
+    weekdayLabels(0, 'short', 'en-US-x-hot-wd');
+    expect(formatCalls, 'hot weekdayLabels entry survived eviction').to.equal(beforeHotWd);
+    weekdayLabels(0, 'short', 'en-US-x-cold-wd0');
+    expect(formatCalls, 'oldest cold weekdayLabels entry was evicted').to.be.greaterThan(beforeHotWd);
+
+    // Seed a hot monthTitle entry, then fill beyond 128 months while touching the hot key.
+    monthTitle(2026, 0, 'en-US-x-hot-mt');
+    for (let m = 0; m < 135; m += 1) {
+      monthTitle(2000 + Math.floor(m / 12), m % 12, 'en-US-x-cold-mt');
+      if (m % 32 === 0) monthTitle(2026, 0, 'en-US-x-hot-mt');
+    }
+    const beforeHotMt = formatCalls;
+    monthTitle(2026, 0, 'en-US-x-hot-mt');
+    expect(formatCalls, 'hot monthTitle entry survived eviction').to.equal(beforeHotMt);
+    monthTitle(2000, 0, 'en-US-x-cold-mt');
+    expect(formatCalls, 'oldest cold monthTitle entry was evicted').to.be.greaterThan(beforeHotMt);
+
+    // Seed a hot week-info locale, then fill beyond 256 locales while touching the hot key.
+    resolveFirstDayOfWeek('auto', 'en-US-x-hot-wi');
+    for (let i = 0; i < 265; i += 1) {
+      resolveFirstDayOfWeek('auto', `en-US-x-cold-wi${i}`);
+      if (i % 64 === 0) resolveFirstDayOfWeek('auto', 'en-US-x-hot-wi');
+    }
+    const beforeHotWi = localeConstructions;
+    resolveFirstDayOfWeek('auto', 'en-US-x-hot-wi');
+    expect(localeConstructions, 'hot weekInfo entry survived eviction').to.equal(beforeHotWi);
+    resolveFirstDayOfWeek('auto', 'en-US-x-cold-wi0');
+    expect(localeConstructions, 'oldest cold weekInfo entry was evicted').to.be.greaterThan(beforeHotWi);
+  } finally {
+    Object.defineProperty(Intl, 'DateTimeFormat', dtfDescriptor);
+    Object.defineProperty(Intl, 'Locale', localeDescriptor);
+  }
+});

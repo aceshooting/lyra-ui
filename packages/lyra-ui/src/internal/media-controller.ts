@@ -1,5 +1,5 @@
 import { finiteRange } from './numbers.js';
-import { safeMediaSrcFor, type UrlOwner } from './safe-url.js';
+import { safeMediaSrcFor } from './safe-url.js';
 
 export const MIN_NATIVE_PLAYBACK_RATE = 0.0625;
 export const MAX_NATIVE_PLAYBACK_RATE = 16;
@@ -121,12 +121,6 @@ function validTextTrackPreference(value: unknown): value is NativeTextTrackPrefe
 
 function hasOwn(value: object, key: PropertyKey): boolean {
   return Object.prototype.hasOwnProperty.call(value, key);
-}
-
-/** Returns a validated media URL without widening the shared media-source scheme allowlist,
- *  judged by the window of `owner` (the media element or its document). */
-export function safeNativeMediaSource(value: unknown, owner: UrlOwner = { ownerDocument: globalThis.document }): string | null {
-  return safeMediaSrcFor(owner, value);
 }
 
 /**

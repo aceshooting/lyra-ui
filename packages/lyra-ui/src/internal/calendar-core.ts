@@ -106,9 +106,30 @@ export function monthMatrix(year: number, month: number, firstDayOfWeek = 0): Da
   return weeks;
 }
 
+const WEEKDAY_LABELS_CACHE_LIMIT = 64;
+const MONTH_TITLE_CACHE_LIMIT = 128;
 const weekdayLabelsMemo = new Map<string, readonly string[]>();
 const monthTitleMemo = new Map<string, string>();
 let cachedDateTimeFormatCtor: unknown;
+
+function readBoundedLru<K, V>(cache: Map<K, V>, key: K): V | undefined {
+  const value = cache.get(key);
+  if (value !== undefined) {
+    cache.delete(key);
+    cache.set(key, value);
+  }
+  return value;
+}
+
+function writeBoundedLru<K, V>(cache: Map<K, V>, key: K, value: V, limit: number): void {
+  if (cache.has(key)) {
+    cache.delete(key);
+  } else if (cache.size >= limit) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, value);
+}
 
 function syncDateTimeFormatCache(): void {
   const ctor = Intl.DateTimeFormat;
@@ -129,7 +150,7 @@ export function weekdayLabels(firstDayOfWeek = 0, format: WeekdayFormat = 'short
   const normalizedFormat = normalizeWeekdayFormat(format);
   const localeKey = typeof locale === 'string' && locale ? locale : '';
   const cacheKey = `${localeKey}\u001f${normalizedFormat}`;
-  let base = weekdayLabelsMemo.get(cacheKey);
+  let base = readBoundedLru(weekdayLabelsMemo, cacheKey);
   if (!base) {
     const fmt = dateTimeFormat(locale, { weekday: normalizedFormat });
     const computed: string[] = [];
@@ -139,8 +160,7 @@ export function weekdayLabels(firstDayOfWeek = 0, format: WeekdayFormat = 'short
     }
     base = Object.freeze(computed);
     if (cacheKey.length <= 512) {
-      if (weekdayLabelsMemo.size > 64) weekdayLabelsMemo.clear();
-      weekdayLabelsMemo.set(cacheKey, base);
+      writeBoundedLru(weekdayLabelsMemo, cacheKey, base, WEEKDAY_LABELS_CACHE_LIMIT);
     }
   }
   return start === 0 ? [...base] : [...base.slice(start), ...base.slice(0, start)];
@@ -152,12 +172,11 @@ export function monthTitle(year: number, month: number, locale?: string): string
   const localeKey = typeof locale === 'string' && locale ? locale : '';
   const date = localDate(year, month, 1);
   const key = `${localeKey}\u001f${date.getFullYear()}\u001f${date.getMonth()}`;
-  const cached = monthTitleMemo.get(key);
+  const cached = readBoundedLru(monthTitleMemo, key);
   if (cached !== undefined) return cached;
   const formatted = dateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(date);
   if (key.length <= 512) {
-    if (monthTitleMemo.size > 128) monthTitleMemo.clear();
-    monthTitleMemo.set(key, formatted);
+    writeBoundedLru(monthTitleMemo, key, formatted, MONTH_TITLE_CACHE_LIMIT);
   }
   return formatted;
 }
@@ -228,7 +247,7 @@ function resolveLocaleWeekInfo(locale: string): LocaleWeekInfoEntry {
   ) {
     return { firstDay: NATIVE_FIRST_DAY[locale]!, weekend: DEFAULT_WEEKEND };
   }
-  const cached = weekInfoMemo.get(locale);
+  const cached = readBoundedLru(weekInfoMemo, locale);
   if (cached !== undefined) return cached;
   let entry = EMPTY_WEEK_INFO;
   try {
@@ -246,8 +265,7 @@ function resolveLocaleWeekInfo(locale: string): LocaleWeekInfoEntry {
     entry = Object.freeze({ firstDay, weekend });
   } catch { /* fall through to default */ }
   if (locale.length <= 512) {
-    if (weekInfoMemo.size >= WEEK_INFO_CACHE_LIMIT) weekInfoMemo.clear();
-    weekInfoMemo.set(locale, entry);
+    writeBoundedLru(weekInfoMemo, locale, entry, WEEK_INFO_CACHE_LIMIT);
   }
   return entry;
 }

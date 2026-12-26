@@ -1,12 +1,15 @@
-import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import {
+  describeTabularSourceOwnershipSharedTests,
+  type TabularControllerSeam,
+} from '../../../../test/contracts/tabular-viewer-contracts.js';
 import '../../lr-spreadsheet-viewer.js';
 import type { LyraSpreadsheetViewer } from '../../lr-spreadsheet-viewer.js';
 import type { LyraWorkbookSource } from '../../../data-sources.js';
 
 interface Seam {
   fetchState: { kind: string };
-  applyAnchor(anchor: unknown): Promise<boolean>;
-  table: { searchCorpus?: unknown; hooks: { research(query: string): Promise<number> } };
+  table: TabularControllerSeam;
 }
 const seam = (el: LyraSpreadsheetViewer): Seam => el as unknown as Seam;
 const WORKBOOK = { sheets: [{ name: 'One', rows: [['name'], ['alpha'], ['beta'], ['alphabet']] }] };
@@ -31,49 +34,25 @@ describe('lr-spreadsheet-viewer source ownership', () => {
     }
   });
 
-  it('drops matches and indexed text with the content of a failed limit reload, then searches again', async () => {
-    const el = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer .workbook=${WORKBOOK}></lr-spreadsheet-viewer>`);
-    await waitUntil(() => seam(el).fetchState.kind === 'loaded');
-    expect(await el.search('alpha')).to.equal(2);
-    const counts: number[] = [];
-    el.addEventListener('lr-search-change', (event) => counts.push((event as CustomEvent<{ matchCount: number }>).detail.matchCount));
-    el.maxRows = 1;
-    await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') !== null, 'the lower limit never failed');
-    await el.updateComplete;
-    expect(counts.at(-1)).to.equal(0);
-    expect(await el.searchNext()).to.equal(false);
-    expect(seam(el).table.searchCorpus === undefined).to.equal(true);
-    el.maxRows = 100;
-    await waitUntil(() => counts.at(-1) === 2, 'the query is searched again once content loads');
-  });
-
-  it('never hands a legacy query to a workbook source assigned before the locale re-search runs', async () => {
-    const queries: string[] = [];
-    const source: LyraWorkbookSource = {
+  describeTabularSourceOwnershipSharedTests<LyraSpreadsheetViewer, LyraWorkbookSource>({
+    mountSmall: () => fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer .workbook=${WORKBOOK}></lr-spreadsheet-viewer>`),
+    getController: (el) => seam(el).table,
+    setDataSource: (el, source) => { el.dataSource = source; },
+    createSearchSource: (queries) => ({
       revision: 1,
-      sheets: [{ key: 'a', name: 'A', data: { revision: 1, rowCount: 1, columnCount: 1, columnAt: () => ({ key: 'a', label: 'A' }), cellAt: () => 'cell' } }],
-      search: async (request) => { queries.push(request.query); return { hits: [], total: 0, exhaustive: true }; },
-    };
-    const el = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer .workbook=${WORKBOOK}></lr-spreadsheet-viewer>`);
-    await waitUntil(() => seam(el).fetchState.kind === 'loaded');
-    expect(await el.search('alpha')).to.equal(2);
-    el.dataSource = source;
-    await seam(el).table.hooks.research('alpha');
-    await el.updateComplete;
-    await aTimeout(30);
-    expect(queries).to.deep.equal([]);
-  });
-
-  it('resolves only own cell-range anchor data, reading no accessor', async () => {
-    const el = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer .workbook=${WORKBOOK}></lr-spreadsheet-viewer>`);
-    await waitUntil(() => seam(el).fetchState.kind === 'loaded');
-    let reads = 0;
-    const inherited = Object.create({ kind: 'cell-range', range: 'A2' }) as object;
-    const accessor = { kind: 'cell-range', get range(): string { reads++; return 'A2'; } };
-    const badSheet = { kind: 'cell-range', range: 'A2', sheet: 0 };
-    for (const anchor of [inherited, accessor, badSheet]) expect(await seam(el).applyAnchor(anchor)).to.equal(false);
-    expect(reads).to.equal(0);
-    expect(await seam(el).applyAnchor({ kind: 'cell-range', range: 'A2', sheet: 'One' })).to.equal(true);
+      sheets: [{
+        key: 'a',
+        name: 'A',
+        data: { revision: 1, rowCount: 1, columnCount: 1, columnAt: () => ({ key: 'a', label: 'A' }), cellAt: () => 'cell' },
+      }],
+      search: async (request) => {
+        queries.push(request.query);
+        return { hits: [], total: 0, exhaustive: true };
+      },
+    }),
+    sourceNoun: 'workbook source',
+    badSheetValue: 0,
+    validAnchor: { kind: 'cell-range', range: 'A2', sheet: 'One' },
   });
 
   it('measures sheet names without encoding them, counting a lone surrogate as three bytes', async () => {

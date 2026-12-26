@@ -6,8 +6,10 @@ import * as summary from './hierarchy-summary-source.js';
 import { LYRA_CONTEXT_UPDATE } from './context-update.js';
 import {
   __resetHierarchySourceRuntimeForTesting,
+  HierarchySourceHostController,
   HierarchySourceRuntimeGate,
   loadHierarchySourceRuntime,
+  type HierarchySourceHostElement,
 } from './lazy-hierarchy-source.js';
 
 afterEach(() => __resetHierarchySourceRuntimeForTesting());
@@ -140,5 +142,133 @@ describe('HierarchySourceRuntimeGate', () => {
     expect(await liveGate.reveal('first', () => true, control)).to.equal(true);
     expect(await liveGate.reveal('second', () => true, control)).to.equal(true);
     expect(revealed).to.deep.equal(['first', 'second']);
+  });
+});
+
+describe('HierarchySourceHostController', () => {
+  function hostElement() {
+    const el = document.createElement('div');
+    document.body.append(el);
+    const updates: Array<{ name: PropertyKey | undefined; oldValue: unknown }> = [];
+    const controllers: unknown[] = [];
+    const host = Object.assign(el, {
+      updates,
+      addController(c: unknown) { controllers.push(c); },
+      removeController() {},
+      requestUpdate(name?: PropertyKey, oldValue?: unknown) { updates.push({ name, oldValue }); },
+      updateComplete: Promise.resolve(true),
+    }) as unknown as HierarchySourceHostElement & { updates: typeof updates };
+    return { host, cleanup: () => el.remove() };
+  }
+
+  it('defers runtime loading until sync with a defined source, wraps lazily, and exposes summary/effects/reveal', async () => {
+    const { host, cleanup } = hostElement();
+    try {
+      let currentSource: { revision: number; project: () => Promise<unknown> } | undefined;
+      const locale = 'en';
+      let wraps = 0;
+      const announcements: string[] = [];
+      const rowsStates: Array<[string, string]> = [];
+      const sourceHost = new HierarchySourceHostController<string, typeof currentSource>(host, {
+        registerElements: () => Promise.resolve(),
+        source: () => currentSource,
+        locale: () => locale,
+        wrap: (_runtime, src) => {
+          wraps += 1;
+          return src as never;
+        },
+        controller: () => ({
+          normalize: (value) => String(value),
+          onChange: () => {},
+          accepted: () => {},
+        }),
+        localize: (key, values) => (key === 'treeSourceSummary' ? `${values?.['visible']}/${values?.['total']}` : key),
+        effects: {
+          announce: (text) => announcements.push(text),
+          rowsTransition: (state, msg) => rowsStates.push([state, msg]),
+        },
+      });
+
+      // Undefined source does not trigger lazy loading or controller instantiation.
+      sourceHost.sync();
+      expect(sourceHost.runtime).to.equal(undefined);
+      expect(sourceHost.existingControl).to.equal(undefined);
+      expect(sourceHost.summary()).to.equal('');
+      expect(await sourceHost.reveal('k0')).to.equal(false);
+
+      currentSource = {
+        revision: 1,
+        project: async () => ({
+          state: 's1',
+          total: 2,
+          rows: {
+            count: 2,
+            keyAt: (i: number) => `k${i}`,
+            indexOfKey: (k: string | number) => Number(String(k).slice(1)),
+            itemAt: (i: number) => ({
+              key: `k${i}`,
+              value: `Item ${i}`,
+              parentKey: null,
+              level: 1,
+              position: i + 1,
+              setSize: 2,
+              childCount: 0,
+              expanded: false,
+              selected: false,
+            }),
+          },
+          focusIndex: 1,
+        }),
+      };
+      sourceHost.sync(true);
+      await sourceHost.settled(() => Promise.resolve(true));
+      expect(sourceHost.runtime !== undefined).to.equal(true);
+      // Sync after runtime arrives instantiates wrapper + controller once.
+      sourceHost.sync();
+      expect(wraps).to.equal(1);
+      expect(sourceHost.existingControl !== undefined).to.equal(true);
+      expect(sourceHost.version).to.equal(0);
+      expect(sourceHost.isCurrentBinding(currentSource, 0)).to.equal(true);
+
+      sourceHost.invalidate({ clearWrapper: true, clearReveal: true, clearAnnouncement: true });
+      expect(sourceHost.version).to.equal(1);
+      expect(sourceHost.wrapper).to.equal(undefined);
+      expect(sourceHost.isCurrentBinding(currentSource, 0)).to.equal(false);
+      expect(sourceHost.isCurrentBinding(currentSource, 1)).to.equal(true);
+
+      // Deduplicated binding mode skips redundant updates when source/query/locale are unchanged.
+      let rebinds = 0;
+      let query = 'alpha';
+      const dedupHost = new HierarchySourceHostController<string>(host, {
+        registerElements: () => Promise.resolve(),
+        source: () => currentSource as never,
+        locale: () => locale,
+        query: () => ({ search: query, hiddenKinds: [] }),
+        controller: (_runtime, onChange) => ({
+          normalize: (value) => String(value),
+          onChange,
+          accepted: () => {},
+        }),
+        paintProperty: 'sourceState',
+        paintOldValue: null,
+        deduplicateBinding: {
+          isActiveMode: () => true,
+          onRebind: () => { rebinds += 1; },
+        },
+      });
+      await dedupHost.gate.ensure(() => true);
+      dedupHost.sync();
+      expect(rebinds).to.equal(0);
+      dedupHost.sync();
+      expect(rebinds).to.equal(0);
+      query = 'beta';
+      dedupHost.sync();
+      expect(rebinds).to.equal(1);
+      dedupHost.adopted();
+      dedupHost.sync();
+      expect(rebinds).to.equal(1);
+    } finally {
+      cleanup();
+    }
   });
 });

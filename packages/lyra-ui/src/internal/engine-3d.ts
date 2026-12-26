@@ -1,6 +1,4 @@
 import { literalSetConverter } from './converters.js';
-import { LYRA_DEFAULT_engine3dContextLost, LYRA_DEFAULT_engine3dError, LYRA_DEFAULT_engine3dLoading, LYRA_DEFAULT_engine3dShowingBuiltin, LYRA_DEFAULT_engine3dShowingList, LYRA_DEFAULT_engine3dSoftwareRendering, LYRA_DEFAULT_engine3dUnavailable, LYRA_DEFAULT_engine3dUnsupported } from './default-strings/shared.generated.js';
-import type { LyraMessage } from './localization-types.js';
 
 /**
  * Which renderer an element prefers for its 3D view. `'webgl'` is a preference, not a requirement:
@@ -37,18 +35,6 @@ export type Engine3dMessageKey =
   | 'engine3dSoftwareRendering'
   | 'engine3dShowingBuiltin'
   | 'engine3dShowingList';
-
-/** English defaults an element merges into its own `defaultStrings` when it adopts the `engine` property. */
-export const ENGINE_3D_DEFAULT_STRINGS: Readonly<Record<Engine3dMessageKey, LyraMessage>> = Object.freeze({
-  engine3dLoading: LYRA_DEFAULT_engine3dLoading,
-  engine3dUnavailable: LYRA_DEFAULT_engine3dUnavailable,
-  engine3dUnsupported: LYRA_DEFAULT_engine3dUnsupported,
-  engine3dContextLost: LYRA_DEFAULT_engine3dContextLost,
-  engine3dError: LYRA_DEFAULT_engine3dError,
-  engine3dSoftwareRendering: LYRA_DEFAULT_engine3dSoftwareRendering,
-  engine3dShowingBuiltin: LYRA_DEFAULT_engine3dShowingBuiltin,
-  engine3dShowingList: LYRA_DEFAULT_engine3dShowingList,
-});
 
 /** Why an element fell back, as a message key; plain literal tables keep `localize()` keys checkable. */
 export const ENGINE_3D_REASON_MESSAGE = {

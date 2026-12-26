@@ -1,4 +1,5 @@
 import { tag } from '../../../internal/prefix.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
@@ -399,6 +400,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
     super.willUpdate(changed);
     this.seedFirstRenderState(() => {
       this.syncSlotPresence();
+      this.requestUpdate();
     });
     if (changed.has('run')) {
       const run = this.safeRun;
@@ -434,8 +436,13 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
     this.hasBodySlot = this.computeHasBodySlot();
   };
 
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    ensureLazyChildren(this, 'agent-run');
     if (this.focusWasInside) {
       restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLElement>('[part="cancel-button"], [part="retry-button"]'));
     }
@@ -620,7 +627,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
                       </div>
                     `
                   : nothing}
-                <div part="summary" ?hidden=${!hasSummary && !this.hasSummarySlot}>
+                <div part="summary" ?hidden=${!hasSummary && !this.renderSlotPresence(this.hasSummarySlot)}>
                       <slot name="summary" @slotchange=${this.onSummarySlotChange}></slot>
                       ${!this.hasSummarySlot
                         ? html`
@@ -637,7 +644,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
                           `
                         : nothing}
                     </div>
-                <div part="actions" ?hidden=${!this.hasActionsSlot && !this.canCancel && !this.canRetry}>
+                <div part="actions" ?hidden=${!this.renderSlotPresence(this.hasActionsSlot) && !this.canCancel && !this.canRetry}>
                   <slot name="actions" @slotchange=${this.onActionsSlotChange}></slot>
                   ${this.canCancel
                     ? html`<button part="cancel-button" data-agent-action="neutral" type="button" @click=${(event: Event) => this.onRunAction(event, run, runId, false)}>
@@ -653,7 +660,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
               `
             : nothing}
         </div>
-        <div part="body" ?hidden=${steps.length === 0 && !this.hasBodySlot}>
+        <div part="body" ?hidden=${steps.length === 0 && !this.renderSlotPresence(this.hasBodySlot)}>
           <slot part="tasks" name="tasks" @slotchange=${this.onBodySlotChange}
             >${steps.length > 0
               ? html`<lr-task-list .strings=${this.strings} .items=${this.taskItemsCache}></lr-task-list>`

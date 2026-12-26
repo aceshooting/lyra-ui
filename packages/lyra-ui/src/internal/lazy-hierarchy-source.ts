@@ -1,3 +1,5 @@
+import type { ReactiveControllerHost, TemplateResult } from 'lit';
+import type { LyraHierarchyQuery, LyraHierarchySource } from '../data-sources.js';
 import type * as HierarchySourceControllerModule from './hierarchy-source-controller.js';
 import type * as HierarchySourceSearchModule from './hierarchy-source-search.js';
 import type * as HierarchySourceViewModule from './hierarchy-source-view.js';
@@ -44,7 +46,7 @@ export function __resetHierarchySourceRuntimeForTesting(): void {
 export interface HierarchySourceRuntimeHost {
   readonly isConnected: boolean;
   readonly ownerDocument: Document;
-  requestUpdate(): void;
+  requestUpdate(name?: PropertyKey, oldValue?: unknown): void;
 }
 
 /**
@@ -124,5 +126,269 @@ export class HierarchySourceRuntimeGate {
     // Named, so a provider-backed host renders with the runtime without treating it as a refresh.
     requestContextUpdate(host);
     return runtime;
+  }
+}
+
+export type HierarchySourceHostElement = HTMLElement & ReactiveControllerHost & {
+  requestUpdate(name?: PropertyKey, oldValue?: unknown): void;
+};
+
+export interface HierarchySourceHostEffectsOptions {
+  readonly announce?: (text: string, snapshot: HierarchySummarySourceModule.HierarchySourceEffectSnapshot) => void;
+  readonly rowsTransition?: (state: 'error' | 'ready', message: string) => void;
+  readonly activeKey?: () => string | null | undefined;
+  readonly includeRowErrorInStatus?: boolean;
+  readonly onApplied?: (message: string, snapshot: HierarchySummarySourceModule.HierarchySourceEffectSnapshot) => void;
+}
+
+export interface HierarchySourceHostBindingDeduplication {
+  readonly isActiveMode: () => boolean;
+  readonly onRebind?: () => void;
+}
+
+export interface HierarchySourceHostOptions<TValue, TSource = LyraHierarchySource<TValue, LyraHierarchyQuery>> {
+  readonly registerElements: () => Promise<unknown>;
+  readonly gate?: HierarchySourceRuntimeGate;
+  readonly source: () => TSource | undefined;
+  readonly locale: () => string;
+  readonly query?: () => LyraHierarchyQuery | undefined;
+  readonly wrap?: (runtime: HierarchySourceRuntime, source: TSource) => LyraHierarchySource<TValue, LyraHierarchyQuery>;
+  readonly controller: (
+    runtime: HierarchySourceRuntime,
+    onChange: () => void,
+  ) => HierarchySourceControllerModule.HierarchySourceOptions<TValue>;
+  readonly paintProperty?: PropertyKey;
+  readonly paintOldValue?: 'counter' | null;
+  readonly onPaintChange?: () => void;
+  readonly localize?: (
+    key: 'loading' | 'treeSourceError' | 'treeSourceSummary',
+    values?: Record<string, string | number>,
+  ) => string;
+  readonly effects?: HierarchySourceHostEffectsOptions;
+  readonly deduplicateBinding?: HierarchySourceHostBindingDeduplication;
+}
+
+export interface HierarchySourceInvalidationOptions {
+  readonly bumpVersion?: boolean;
+  readonly clearWrapper?: boolean;
+  readonly clearReveal?: boolean;
+  readonly clearAnnouncement?: boolean;
+  readonly clearBinding?: boolean;
+}
+
+/**
+ * Host lifecycle coordinator for lazily loaded `treeSource` views. Composes
+ * {@link HierarchySourceRuntimeGate} without introducing any eager dependency on the hierarchy
+ * controller, view, summary or search chunks, unifying version/binding/wrapper/reveal/summary and
+ * effect-announcement plumbing across all tree-source hosts.
+ */
+export class HierarchySourceHostController<TValue, TSource = LyraHierarchySource<TValue, LyraHierarchyQuery>> {
+  readonly gate: HierarchySourceRuntimeGate;
+  #version = 0;
+  #paintVersion = 0;
+  #wrapper?: LyraHierarchySource<TValue, LyraHierarchyQuery>;
+  #binding?: { readonly source: TSource | undefined; readonly query: string; readonly locale: string };
+  #announcement?: string;
+  #revealMark?: HierarchySummarySourceModule.HierarchyRevealMark;
+  #provider?: HierarchySourceControllerModule.HierarchySourceController<TValue>;
+
+  constructor(
+    private readonly host: HierarchySourceHostElement,
+    private readonly options: HierarchySourceHostOptions<TValue, TSource>,
+  ) {
+    this.gate = options.gate ?? new HierarchySourceRuntimeGate(host, options.registerElements);
+  }
+
+  /** The loaded hierarchy runtime, if already resolved. */
+  get runtime(): HierarchySourceRuntime | undefined {
+    return this.gate.runtime;
+  }
+
+  /** Monotonic binding version bumped whenever the source binding is replaced or explicitly refreshed. */
+  get version(): number {
+    return this.#version;
+  }
+
+  /** Current wrapped source passed to the controller, when a `wrap` adapter is configured. */
+  get wrapper(): LyraHierarchySource<TValue, LyraHierarchyQuery> | undefined {
+    return this.#wrapper;
+  }
+
+  /** Lazily instantiated provider controller once the runtime has loaded. */
+  get control(): HierarchySourceControllerModule.HierarchySourceController<TValue> | undefined {
+    const runtime = this.gate.runtime;
+    if (!runtime) return undefined;
+    if (!this.#provider) {
+      const paintProperty = this.options.paintProperty ?? 'sourcePaintVersion';
+      const paintOldValue = this.options.paintOldValue ?? 'counter';
+      const onChange = (): void => {
+        this.options.onPaintChange?.();
+        if (paintOldValue === null) {
+          this.host.requestUpdate(paintProperty, null);
+        } else {
+          const old = this.#paintVersion++;
+          this.host.requestUpdate(paintProperty, old);
+        }
+      };
+      this.#provider = new runtime.controller.HierarchySourceController(
+        this.host,
+        this.options.controller(runtime, onChange),
+      );
+    }
+    return this.#provider;
+  }
+
+  /** Already-instantiated provider controller, without triggering lazy construction. */
+  get existingControl(): HierarchySourceControllerModule.HierarchySourceController<TValue> | undefined {
+    return this.#provider;
+  }
+
+  /** Whether `source` and `version` still name the host's active binding. */
+  isCurrentBinding(source: TSource | undefined, version: number): boolean {
+    return this.options.source() === source && this.#version === version;
+  }
+
+  /** Bumps version and clears the selected lifecycle state slots on source replacement, refresh or disconnect. */
+  invalidate(opts: HierarchySourceInvalidationOptions = {}): number {
+    if (opts.bumpVersion !== false) this.#version += 1;
+    if (opts.clearWrapper) this.#wrapper = undefined;
+    if (opts.clearReveal) this.#revealMark = undefined;
+    if (opts.clearAnnouncement) this.#announcement = undefined;
+    if (opts.clearBinding) this.#binding = undefined;
+    return this.#version;
+  }
+
+  /** Clears only the deduplicated binding snapshot (e.g. on reconnect or adoption). */
+  clearBinding(): void {
+    this.#binding = undefined;
+  }
+
+  /** Clears only the remembered status announcement string (e.g. when leaving source mode). */
+  clearAnnouncement(): void {
+    this.#announcement = undefined;
+  }
+
+  /** Resets binding and announcement state and forwards document adoption to an active controller. */
+  adopted(): void {
+    this.#binding = undefined;
+    this.#announcement = undefined;
+    this.#provider?.adopted();
+  }
+
+  /** Synchronizes the current source, locale and query with the lazy controller, triggering a lazy
+   *  runtime load when a source is assigned before the runtime arrives. */
+  sync(force = false): void {
+    const source = this.options.source();
+    const runtime = this.gate.runtime;
+    const dedup = this.options.deduplicateBinding;
+    if (dedup) {
+      const binding = this.#binding;
+      if (source === undefined && !dedup.isActiveMode() && binding?.source === undefined) return;
+      const query = this.options.query?.()?.search ?? '';
+      const locale = this.options.locale();
+      if (source !== undefined && !runtime) {
+        this.gate.request(() => this.options.source() !== undefined);
+        return;
+      }
+      if (!force && binding && binding.source === source && binding.query === query && binding.locale === locale) return;
+      const control = source === undefined ? this.#provider : this.control;
+      if (!control) return;
+      if (binding) dedup.onRebind?.();
+      control.update(
+        source as LyraHierarchySource<TValue, LyraHierarchyQuery> | undefined,
+        locale,
+        force,
+        { search: query, hiddenKinds: [] },
+      );
+      if (source === this.options.source() && query === (this.options.query?.()?.search ?? '') && locale === this.options.locale()) {
+        this.#binding = { source, query, locale };
+      }
+      return;
+    }
+
+    if (source !== undefined && !runtime) {
+      this.gate.request(() => this.options.source() !== undefined);
+      return;
+    }
+    if (source !== undefined && runtime && this.options.wrap) {
+      this.#wrapper ??= this.options.wrap(runtime, source);
+    }
+    const effective = this.options.wrap
+      ? (source === undefined ? undefined : this.#wrapper)
+      : (source as LyraHierarchySource<TValue, LyraHierarchyQuery> | undefined);
+    const control = effective === undefined ? this.#provider : this.control;
+    const query = this.options.query?.();
+    if (query !== undefined) control?.update(effective, this.options.locale(), force, query);
+    else control?.update(effective, this.options.locale(), force);
+  }
+
+  /** Reveals and focuses `key` in the active source, lazily loading the runtime and syncing first. */
+  reveal(key: string, extraBound?: () => boolean): Promise<boolean> {
+    const source = this.options.source();
+    return this.gate.reveal(
+      key,
+      () => source !== undefined && this.options.source() === source && (extraBound ? extraBound() : true),
+      () => this.control,
+      () => this.sync(),
+    );
+  }
+
+  /** Awaits the host's update completion while any requested runtime load is in flight. */
+  settled(complete: () => Promise<boolean>): Promise<boolean> {
+    return this.gate.settled(complete);
+  }
+
+  /** Localized visible/total summary text for the current projection, or `''` when absent. */
+  summary(): string {
+    const runtime = this.gate.runtime;
+    const control = this.control;
+    const localize = this.options.localize;
+    if (!runtime || !control || !localize) return '';
+    const counts = runtime.summary.hierarchySourceSummary(control.projection, this.options.locale());
+    return counts ? localize('treeSourceSummary', counts) : '';
+  }
+
+  /** Captures source authority, announces status changes, reports row transitions and reveals any
+   *  active key once per projection epoch. */
+  updateEffects(): void {
+    const runtime = this.gate.runtime;
+    const control = this.control;
+    const effects = this.options.effects;
+    const localize = this.options.localize;
+    if (!runtime || !control || !effects || !localize) return;
+    const source = this.options.source();
+    const wrapper = this.#wrapper;
+    const binding = this.#binding;
+    const version = this.#version;
+    const isCurrent = this.options.deduplicateBinding
+      ? () => this.options.source() === source && this.#binding === binding
+      : this.options.wrap
+        ? () => this.options.source() === source && this.#wrapper === wrapper && this.#version === version
+        : () => this.options.source() === source && this.#version === version;
+    const snapshot = runtime.summary.captureHierarchySourceEffects(this.host, control, isCurrent);
+    if (!snapshot.current()) return;
+    const effectiveSnapshot = effects.includeRowErrorInStatus
+      ? { ...snapshot, error: snapshot.error || snapshot.rowError }
+      : snapshot;
+    const status = runtime.summary.applyHierarchySourceEffects(effectiveSnapshot, {
+      errorText: () => localize('treeSourceError'),
+      loadingText: () => localize('loading'),
+      summary: () => this.summary(),
+      announce: (text) => effects.announce?.(text, snapshot),
+      ...(effects.rowsTransition ? { rowsTransition: effects.rowsTransition } : {}),
+    }, this.#announcement);
+    if (status === undefined) return;
+    this.#announcement = status;
+    if (effects.activeKey) {
+      this.#revealMark = runtime.summary.revealActiveHierarchyKey(control, snapshot, effects.activeKey, this.#revealMark);
+    }
+    effects.onApplied?.(status, snapshot);
+  }
+
+  /** Renders the shared virtualized hierarchy source view once the runtime and controller are ready. */
+  renderView(options: HierarchySourceViewModule.HierarchySourceViewOptions<TValue>): TemplateResult | undefined {
+    const runtime = this.gate.runtime;
+    const control = this.control;
+    return runtime && control ? runtime.view.hierarchySourceView(control, options) : undefined;
   }
 }

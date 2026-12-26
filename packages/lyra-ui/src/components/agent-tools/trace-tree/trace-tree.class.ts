@@ -28,7 +28,7 @@ import { composedParentElement, shadowFocusTarget } from '../../../internal/acti
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import type { LyraHierarchySource, LyraHierarchyQuery, LyraTraceSourceSummary } from '../../../data-sources.js';
 import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
-import { HierarchySourceRuntimeGate, type HierarchySourceRuntime } from '../../../internal/lazy-hierarchy-source.js';
+import { HierarchySourceHostController, type HierarchySourceRuntime } from '../../../internal/lazy-hierarchy-source.js';
 import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.styles.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -322,30 +322,36 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   static override styles = [LyraElement.styles, hierarchySourceStyles, styles];
 
   private _treeSource: TraceTreeSource | undefined = undefined;
-  private sourceVersion = 0;
-  private sourcePaintVersion = 0;
-  private sourceWrapper?: LyraHierarchySource<LyraSpan, LyraHierarchyQuery>;
   private readonly sourceSummaries = new WeakMap<object, Readonly<LyraTraceSourceSummary> & { readonly current: () => boolean }>();
-  private sourceAnnouncement?: string;
-  private sourceReveal?: readonly [number, string];
   private wasSource = false;
-  private provider?: HierarchySourceController<LyraSpan>;
   // Source mode loads its provider controller, view and virtualized list on first use.
   /** Paints the provider-backed rows from the lazily loaded hierarchy source view.
-   * @renderController HierarchySourceRuntimeGate */
-  private readonly sourceRuntime = new HierarchySourceRuntimeGate(this, () => import('../../lr-virtual-list.js'));
-  private get sourceControl(): HierarchySourceController<LyraSpan> | undefined {
-    const runtime = this.sourceRuntime.runtime;
-    return runtime && (this.provider ??= new runtime.controller.HierarchySourceController(this, {
+   * @renderController HierarchySourceHostController */
+  private readonly sourceHost = new HierarchySourceHostController<LyraSpan, TraceTreeSource>(this, {
+    registerElements: () => import('../../lr-virtual-list.js'),
+    source: () => this._treeSource,
+    locale: () => this.effectiveLocale,
+    query: () => ({ search: '', hiddenKinds: Array.isArray(this.hiddenKinds) ? this.hiddenKinds : EMPTY_HIDDEN_KINDS }),
+    wrap: (runtime, source) => this.wrapSource(runtime, source),
+    controller: (_runtime, onChange) => ({
       normalize: (value, key) => this.normalizeSourceSpan(value, key),
       payload: { maxUnits: 2_000_000, maxRowUnits: 65_536,
         unitsOf: span => span.id.length + span.name.length + span.detail!.length + span.costText!.length },
-      onChange: () => { const old = this.sourcePaintVersion++; this.requestUpdate('sourcePaintVersion', old); },
+      onChange,
       accepted: (action) => {
         if (action.type === 'toggle') this.emit('lr-span-toggle', { spanId: action.key, expanded: action.expanded });
         else if (action.type === 'select') this.emit('lr-span-select', { spanId: action.key });
       },
-    }));
+    }),
+    localize: (key, values) => this.localize(key, undefined, values),
+    effects: {
+      announce: text => this.announcements.announcePolite(text),
+      rowsTransition: (state, message) => this.announcements.transition('source-rows', state, message),
+      activeKey: () => this.activeSpanId,
+    },
+  });
+  private get sourceControl(): HierarchySourceController<LyraSpan> | undefined {
+    return this.sourceHost.control;
   }
   /** Immutable provider preorder; defined sources win over spans, even when invalid.
    * Four 100-row pages and one focused row are retained; at most 301 rows mount.
@@ -358,42 +364,25 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     const previous = this._treeSource;
     if (value === undefined && previous === undefined) return;
     this._treeSource = value;
-    this.sourceVersion++;
-    this.sourceReveal = undefined;
-    this.sourceWrapper = undefined;
-    this.syncSource(true);
+    this.sourceHost.invalidate({ clearWrapper: true, clearReveal: true });
+    this.sourceHost.sync(true);
     this.requestUpdate('treeSource', previous);
   }
 
   /** Reveal and focus a full-source key; false when absent, disabled or superseded. */
   revealSourceKey(key: string): Promise<boolean> {
-    const source = this._treeSource;
-    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.sourceControl, () => this.syncSource());
+    return this.sourceHost.reveal(key);
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
-    return this.sourceRuntime.settled(() => super.getUpdateComplete());
-  }
-
-  private syncSource(force = false): void {
-    const source = this._treeSource;
-    const runtime = this.sourceRuntime.runtime;
-    if (source !== undefined && !runtime) {
-      this.sourceRuntime.request(() => this._treeSource !== undefined);
-      return;
-    }
-    if (source !== undefined && runtime) this.sourceWrapper ??= this.wrapSource(runtime, source);
-    const control = this.sourceWrapper === undefined ? this.provider : this.sourceControl;
-    const hiddenKinds = Array.isArray(this.hiddenKinds) ? this.hiddenKinds : EMPTY_HIDDEN_KINDS;
-    control?.update(this.sourceWrapper, this.effectiveLocale, force,
-      { search: '', hiddenKinds });
+    return this.sourceHost.settled(() => super.getUpdateComplete());
   }
 
   private wrapSource(runtime: HierarchySourceRuntime, source: TraceTreeSource): LyraHierarchySource<LyraSpan, LyraHierarchyQuery> {
     return runtime.summary.createHierarchySummarySource(this, source, {
       captureBinding: () => {
-        const version = this.sourceVersion;
-        return () => this._treeSource === source && this.sourceVersion === version;
+        const version = this.sourceHost.version;
+        return () => this.sourceHost.isCurrentBinding(source, version);
       },
       summary: runtime.summary.traceSourceSummary,
       accepted: (rows, summary, current) => this.sourceSummaries.set(rows, Object.freeze({ ...summary, current })),
@@ -405,11 +394,11 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
 
   private normalizeSourceSpan(value: unknown, key: string): LyraSpan {
     const control = this.sourceControl!;
-    const { controller: { hierarchyKey, hierarchyText }, summary: { hierarchySourceFieldReader, captureHierarchyRowAuthority } } = this.sourceRuntime.runtime!;
-    const source = this.treeSource, version = this.sourceVersion, projection = control.projection;
+    const { controller: { hierarchyKey, hierarchyText }, summary: { hierarchySourceFieldReader, captureHierarchyRowAuthority } } = this.sourceHost.runtime!;
+    const source = this.treeSource, version = this.sourceHost.version, projection = control.projection;
     const accepted = projection ? this.sourceSummaries.get(projection.rows) : undefined;
     const field = hierarchySourceFieldReader(value, captureHierarchyRowAuthority(this, control,
-      () => this.treeSource === source && this.sourceVersion === version, accepted?.current), 'Trace source changed');
+      () => this.sourceHost.isCurrentBinding(source, version), accepted?.current), 'Trace source changed');
     const id = hierarchyKey(field('id'));
     if (id !== key) throw new TypeError('Trace key mismatch');
     const startMs = field('startMs');
@@ -431,9 +420,8 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   override requestUpdate(name?: PropertyKey, oldValue?: unknown): void {
     super.requestUpdate(name, oldValue);
     if (this._treeSource !== undefined && (name === undefined || name === 'hiddenKinds')) {
-      this.sourceVersion++;
-      this.sourceReveal = undefined;
-      this.syncSource(true);
+      this.sourceHost.invalidate({ clearReveal: true });
+      this.sourceHost.sync(true);
     }
   }
 
@@ -441,40 +429,10 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     this.renderRoot?.removeEventListener('focus', this.onRenderRootFocus, true);
     this.detachVirtualScroll();
     this.virtualRowHeightMeasured = false;
-    this.sourceVersion++;
-    this.sourceReveal = undefined;
-    this.sourceAnnouncement = undefined;
+    this.sourceHost.invalidate({ clearReveal: true, clearAnnouncement: true });
     this.pendingAnnouncement = null;
     this.focusedBefore = null;
     super.disconnectedCallback();
-  }
-
-  private sourceSummary(): string {
-    const control = this.sourceControl;
-    const summary = control && this.sourceRuntime.runtime!.summary.hierarchySourceSummary(control.projection, this.effectiveLocale);
-    return summary ? this.localize('treeSourceSummary', undefined, summary) : '';
-  }
-
-  private updateSourceEffects(): void {
-    const source = this.treeSource;
-    const binding = this.sourceWrapper;
-    const version = this.sourceVersion;
-    const control = this.sourceControl;
-    if (!control) return;
-    const { captureHierarchySourceEffects, applyHierarchySourceEffects, revealActiveHierarchyKey } = this.sourceRuntime.runtime!.summary;
-    const snapshot = captureHierarchySourceEffects(this, control,
-      () => this.treeSource === source && this.sourceWrapper === binding && this.sourceVersion === version);
-    if (!snapshot.current()) return;
-    const status = applyHierarchySourceEffects(snapshot, {
-      errorText: () => this.localize('treeSourceError'),
-      loadingText: () => this.localize('loading'),
-      summary: () => this.sourceSummary(),
-      announce: text => this.announcements.announcePolite(text),
-      rowsTransition: (state, message) => this.announcements.transition('source-rows', state, message),
-    }, this.sourceAnnouncement);
-    if (status === undefined) return;
-    this.sourceAnnouncement = status;
-    this.sourceReveal = revealActiveHierarchyKey(control, snapshot, () => this.activeSpanId, this.sourceReveal);
   }
 
   private kindLabel(kind: LyraSpan['kind'], ctx?: RowRenderContext): string {
@@ -523,7 +481,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   }
 
   private renderSourceSpan(span: LyraSpan): TemplateResult {
-    const projection = this.provider?.projection;
+    const projection = this.sourceHost.existingControl?.projection;
     const summary = projection && this.sourceSummaries.get(projection.rows);
     if (!summary) return html``;
     const extent = summary.endMs - summary.startMs || 1;
@@ -599,7 +557,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     this.renderRoot?.addEventListener('focus', this.onRenderRootFocus, true);
     this.limitAnnouncementInitialized = this.hasUpdated;
     this.previouslyTruncated = this.renderedProjectionTruncated;
-    if (this.hasUpdated && this.treeSource === undefined) this.requestUpdate('sourceVersion');
+    if (this.hasUpdated && this.treeSource === undefined) this.requestUpdate('sourceVersion', null);
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
@@ -611,11 +569,9 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     super.adoptedCallback();
     this.announcements.adopted();
     this.virtualRowHeightMeasured = false;
-    this.sourceVersion++;
-    this.sourceReveal = undefined;
-    this.sourceAnnouncement = undefined;
-    this.provider?.adopted();
-    this.syncSource(true);
+    this.sourceHost.invalidate({ clearReveal: true, clearAnnouncement: true });
+    this.sourceHost.adopted();
+    this.sourceHost.sync(true);
   }
 
   private hierarchyKey?: readonly unknown[];
@@ -857,7 +813,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   }
 
   private focusRow(row: SpanRow): void {
-    const version = this.sourceVersion;
+    const version = this.sourceHost.version;
     this.focusedId = row.span.id;
     const snapshot = this.buildRowsSnapshot();
     if (snapshot.rows.length > VIRTUAL_ROW_THRESHOLD) {
@@ -865,7 +821,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
       if (index !== undefined) this.ensureVirtualIndexVisible(index, snapshot.rows.length);
     }
     void this.updateComplete.then(() => {
-      if (this.isConnected && this.treeSource === undefined && this.sourceVersion === version && this.focusedId === row.span.id) {
+      if (this.isConnected && this.treeSource === undefined && this.sourceHost.version === version && this.focusedId === row.span.id) {
         this.renderedRowById(row.span.id)?.focus();
       }
     });
@@ -1065,7 +1021,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     super.willUpdate(changed);
     const held = captureComposedFocusRepair(this, this);
     this.focusedBefore = held && held.activeElement.closest<HTMLElement>('[data-id]')?.dataset['id'];
-    if (this.treeSource !== undefined) this.syncSource();
+    if (this.treeSource !== undefined) this.sourceHost.sync();
     if (this.treeSource !== undefined) {
       this.wasSource = true;
       this.pendingAnnouncement = null;
@@ -1076,8 +1032,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     }
     if (this.wasSource) {
       this.wasSource = false;
-      this.sourceAnnouncement = undefined;
-      this.sourceReveal = undefined;
+      this.sourceHost.invalidate({ bumpVersion: false, clearAnnouncement: true, clearReveal: true });
       changed.set('spans', undefined);
     }
     if (
@@ -1194,7 +1149,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
         preventScroll: focusedBefore === this.focusedId,
       });
     }
-    if (this.treeSource !== undefined) { this.updateSourceEffects(); return; }
+    if (this.treeSource !== undefined) { this.sourceHost.updateEffects(); return; }
     const rowCount = this.rowsMemo?.rows.length ?? 0;
     if (rowCount > VIRTUAL_ROW_THRESHOLD) {
       this.attachVirtualScroll();
@@ -1336,14 +1291,14 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   override render(): TemplateResult | typeof nothing {
     const control = this.treeSource === undefined ? undefined : this.sourceControl;
     if (this.treeSource !== undefined && !control) return nothing;
-    if (control) return this.sourceRuntime.runtime!.view.hierarchySourceView(control, {
+    if (control) return this.sourceHost.renderView({
       label: hostAriaLabel(this) ?? this.label ?? this.localize('traceTree'), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
       loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),
       retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'),
-      summary: this.sourceSummary(), content: span => this.renderSourceSpan(span), name: span => this.spanAccessibleLabel(span),
+      summary: this.sourceHost.summary(), content: span => this.renderSourceSpan(span), name: span => this.spanAccessibleLabel(span),
       select: row => { void control.project({ type: 'select', key: row.key, selected: true, scope: 'item' }, true, row); },
       currentKey: this.activeSpanId ?? null,
-    });
+    }) ?? nothing;
     const hierarchy = this.hierarchy();
     this.renderedProjectionTruncated = hierarchy.truncated || !!publicCollectionTruncation(this, 'spans');
     const snapshot = this.buildRowsSnapshot(hierarchy);

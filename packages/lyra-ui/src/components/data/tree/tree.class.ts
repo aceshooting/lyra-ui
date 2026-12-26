@@ -2,7 +2,7 @@ export type {} from './tree-item.class.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import type { LyraHierarchySource, LyraHierarchyQuery } from '../../../data-sources.js';
 import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
-import { HierarchySourceRuntimeGate } from '../../../internal/lazy-hierarchy-source.js';
+import { HierarchySourceHostController, type HierarchySourceRuntimeGate } from '../../../internal/lazy-hierarchy-source.js';
 import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.styles.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -290,23 +290,32 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
 
   private _treeSource: TreeSource | undefined = undefined;
   private sourceMode = false;
-  private sourcePaintVersion = 0;
-  private sourceAnnouncement?: string;
   private readonly sourceAnnouncer = new AnnouncementSinkController(this);
-  private provider?: HierarchySourceController<LyraTreeNodeData>;
   // Source mode loads its provider controller, view and virtualized list on first use.
   /** Paints the provider-backed rows from the lazily loaded hierarchy source view.
-   * @renderController HierarchySourceRuntimeGate */
-  private readonly sourceRuntime = new HierarchySourceRuntimeGate(this, () => import('../../lr-virtual-list.js'));
-  private get hierarchy(): HierarchySourceController<LyraTreeNodeData> | undefined {
-    const runtime = this.sourceRuntime.runtime;
-    return runtime && (this.provider ??= new runtime.controller.HierarchySourceController(this, {
+   * @renderController HierarchySourceHostController */
+  private readonly sourceHost = new HierarchySourceHostController<LyraTreeNodeData>(this, {
+    registerElements: () => import('../../lr-virtual-list.js'),
+    source: () => this._treeSource,
+    locale: () => this.effectiveLocale,
+    controller: (_runtime, onChange) => ({
       normalize: (value, key) => this.normalizeSourceValue(value, key),
-      onChange: () => { const previous = this.sourcePaintVersion++; this.requestUpdate('sourcePaintVersion', previous); },
+      onChange,
       accepted: (action, _row, state) => { if (action.type === 'select') this.emit('lr-source-selection-change', Object.freeze({
           key: action.key, selected: action.selected, scope: action.scope, state,
         })); },
-    }));
+    }),
+    localize: (key, values) => this.localize(key, undefined, values),
+    effects: {
+      announce: text => this.sourceAnnouncer.announce(text),
+      rowsTransition: (state, message) => this.sourceAnnouncer.transition('source-rows', state, message),
+    },
+  });
+  private get sourceRuntime(): HierarchySourceRuntimeGate {
+    return this.sourceHost.gate;
+  }
+  private get hierarchy(): HierarchySourceController<LyraTreeNodeData> | undefined {
+    return this.sourceHost.control;
   }
 
   /** Immutable provider preorder. Wins over legacy inputs while defined; unset restores them.
@@ -324,51 +333,18 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       this.bulkExpansionGeneration++;
       this.bulkCollapseGeneration++;
     }
-    this.syncSource(true);
+    this.sourceHost.invalidate();
+    this.sourceHost.sync(true);
     this.requestUpdate('treeSource', previous);
   }
 
   /** Reveals a provider key and focuses its current visible row; false when absent or obsolete. */
   revealSourceKey(key: string): Promise<boolean> {
-    const source = this._treeSource;
-    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.hierarchy, () => this.syncSource());
-  }
-
-  private syncSource(force = false): void {
-    const source = this._treeSource;
-    const runtime = this.sourceRuntime.runtime;
-    if (source !== undefined && !runtime) {
-      this.sourceRuntime.request(() => this._treeSource !== undefined);
-      return;
-    }
-    const control = source === undefined ? this.provider : this.hierarchy;
-    control?.update(source, this.effectiveLocale, force);
+    return this.sourceHost.reveal(key);
   }
 
   private normalizeSourceValue(value: unknown, key: string): LyraTreeNodeData {
-    return normalizeTreeSourceValue(this.sourceRuntime.runtime!.controller, value, key);
-  }
-
-  private announceSource(): void {
-    const control = this.hierarchy;
-    if (!control) return;
-    const { captureHierarchySourceEffects, applyHierarchySourceEffects } = this.sourceRuntime.runtime!.summary;
-    const source = this.treeSource;
-    const snapshot = captureHierarchySourceEffects(this, control, () => this.treeSource === source);
-    const status = applyHierarchySourceEffects(snapshot, {
-      errorText: () => this.localize('treeSourceError'),
-      loadingText: () => this.localize('loading'),
-      summary: () => this.sourceSummary(),
-      announce: text => this.sourceAnnouncer.announce(text),
-      rowsTransition: (state, message) => this.sourceAnnouncer.transition('source-rows', state, message),
-    }, this.sourceAnnouncement);
-    if (status !== undefined) this.sourceAnnouncement = status;
-  }
-
-  private sourceSummary(): string {
-    const control = this.hierarchy;
-    const summary = control && this.sourceRuntime.runtime!.summary.hierarchySourceSummary(control.projection, this.effectiveLocale);
-    return summary ? this.localize('treeSourceSummary', undefined, summary) : '';
+    return normalizeTreeSourceValue(this.sourceHost.runtime!.controller, value, key);
   }
 
 
@@ -843,7 +819,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   };
 
   override requestUpdate(name?: PropertyKey, oldValue?: unknown): void {
-    if (name === undefined && this._treeSource !== undefined) this.syncSource(true);
+    if (name === undefined && this._treeSource !== undefined) this.sourceHost.sync(true);
     super.requestUpdate(name, oldValue);
   }
 
@@ -854,7 +830,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       this.pointerOrder.clearClick();
       this.pendingPointerReorder = undefined;
     }
-    this.syncSource();
+    this.sourceHost.sync();
     if (this.treeSource !== undefined) {
       if (!this.sourceMode) {
         this.sourceMode = true; this.childObserver.clear();
@@ -866,7 +842,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       return;
     }
     if (this.sourceMode) {
-      this.sourceMode = false; this.sourceAnnouncement = undefined;
+      this.sourceMode = false; this.sourceHost.clearAnnouncement();
       this.dataSyncPending = true; this.selectionSyncPending = true; this.armChildObserver();
     }
     if (changed.has('maxNodes') && this.hasUpdated && !changed.has('data')) {
@@ -948,7 +924,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.treeSource !== undefined) { this.announceSource(); return; }
+    if (this.treeSource !== undefined) { this.sourceHost.updateEffects(); return; }
     if (this.owedMotions) void this.updateComplete.then(this.owedMotions);
     this.owedMotions = undefined;
     // A batch of descendant attribute changes only affects the touched roots. Changes to the tree
@@ -1154,7 +1130,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     this.pointerOrder.clearClick();
     this.pendingPointerReorder = undefined;
     super.disconnectedCallback();
-    this.sourceAnnouncement = undefined;
+    this.sourceHost.clearAnnouncement();
     this.bulkExpansionGeneration++;
     this.bulkCollapseGeneration++;
     this.syncGeneration += 1;
@@ -1176,7 +1152,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     this.hostDescription.adopted();
     this.pointerOrder.cancel();
     this.pointerOrder.clearClick();
-    this.provider?.adopted();
+    this.sourceHost.adopted();
     this.childObserver.clear();
   }
 
@@ -1441,7 +1417,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
           count: this.formatLocaleNumber(this.effectiveMaxNodes),
         }),
       emptyHeading: () => this.localize('noData'),
-      sourceSummary: () => this.sourceSummary(),
+      sourceSummary: () => this.sourceHost.summary(),
       localize: (key) => this.localize(key),
       onPointerDown: this.pointerOrder.start,
       onFocusIn: this.onTreeFocusIn,

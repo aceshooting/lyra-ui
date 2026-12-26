@@ -5,7 +5,7 @@ import type { LyraHierarchySource, LyraHierarchyQuery, LyraHierarchyRow, LyraTas
 import { normalizeAgentTerminalStatus } from '../../../internal/shared-unions.js';
 import { repairComposedFocus } from '../../../internal/focus-navigation.js';
 import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
-import { HierarchySourceRuntimeGate, type HierarchySourceRuntime } from '../../../internal/lazy-hierarchy-source.js';
+import { HierarchySourceHostController, type HierarchySourceRuntime } from '../../../internal/lazy-hierarchy-source.js';
 import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.styles.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { finiteCount } from '../../../internal/numbers.js';
@@ -368,25 +368,31 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   static override styles = [LyraElement.styles, srOnly, hierarchySourceStyles, styles];
 
   private _treeSource: TaskListSource | undefined = undefined;
-  private sourceVersion = 0;
-  private sourcePaintVersion = 0;
-  private sourceWrapper?: LyraHierarchySource<TaskItem, LyraHierarchyQuery>;
   private readonly sourceSummaries = new WeakMap<object, Readonly<LyraTaskSourceSummary> & { readonly current: () => boolean }>();
-  private sourceAnnouncement?: string;
-  private provider?: HierarchySourceController<TaskItem>;
   // Source mode loads its provider controller, view and virtualized list on first use.
   /** Paints the provider-backed rows from the lazily loaded hierarchy source view.
-   * @renderController HierarchySourceRuntimeGate */
-  private readonly sourceRuntime = new HierarchySourceRuntimeGate(this, () => import('../../lr-virtual-list.js'));
-  private get sourceControl(): HierarchySourceController<TaskItem> | undefined {
-    const runtime = this.sourceRuntime.runtime;
-    return runtime && (this.provider ??= new runtime.controller.HierarchySourceController(this, {
+   * @renderController HierarchySourceHostController */
+  private readonly sourceHost = new HierarchySourceHostController<TaskItem, TaskListSource>(this, {
+    registerElements: () => import('../../lr-virtual-list.js'),
+    source: () => this._treeSource,
+    locale: () => this.effectiveLocale,
+    query: () => SOURCE_QUERY,
+    wrap: (runtime, source) => this.wrapSource(runtime, source),
+    controller: (_runtime, onChange) => ({
       normalize: (value, key) => this.normalizeSourceTask(value, key),
       payload: { maxUnits: 2_000_000, maxRowUnits: 65_536,
         unitsOf: item => item.id.length + item.label.length + (item.detail?.length ?? 0) },
-      onChange: () => { const old = this.sourcePaintVersion++; this.requestUpdate('sourcePaintVersion', old); },
+      onChange,
       accepted: () => {},
-    }));
+    }),
+    localize: (key, values) => this.localize(key, undefined, values),
+    effects: {
+      announce: text => this.limitAnnouncements.announcePolite(text),
+      rowsTransition: (state, message) => this.limitAnnouncements.transition('source-rows', state, message),
+    },
+  });
+  private get sourceControl(): HierarchySourceController<TaskItem> | undefined {
+    return this.sourceHost.control;
   }
   /** Immutable provider preorder; defined sources win over items, even when invalid.
    * Four 100-row pages and one focused row are retained; at most 301 rows mount.
@@ -398,43 +404,28 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   set treeSource(value: TaskListSource | undefined) {
     const previous = this._treeSource;
     this._treeSource = value;
-    this.sourceVersion++;
+    this.sourceHost.invalidate({ clearWrapper: true });
     this.clearPendingReorder();
     this.previousStatusById.clear();
-    this.sourceWrapper = undefined;
-    this.syncSource(true);
+    this.sourceHost.sync(true);
     this.requestUpdate('treeSource', previous);
   }
 
   /** Reveal and focus a full-source key; false when absent, disabled or superseded. */
   revealSourceKey(key: string): Promise<boolean> {
-    const source = this._treeSource;
-    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.sourceControl, () => this.syncSource());
+    return this.sourceHost.reveal(key);
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
-    return this.sourceRuntime.settled(() => super.getUpdateComplete());
-  }
-
-  private syncSource(force = false): void {
-    const source = this._treeSource;
-    const runtime = this.sourceRuntime.runtime;
-    if (source !== undefined && !runtime) {
-      this.sourceRuntime.request(() => this._treeSource !== undefined);
-      return;
-    }
-    if (source !== undefined && runtime) this.sourceWrapper ??= this.wrapSource(runtime, source);
-    const control = this.sourceWrapper === undefined ? this.provider : this.sourceControl;
-    control?.update(this.sourceWrapper, this.effectiveLocale, force,
-      SOURCE_QUERY);
+    return this.sourceHost.settled(() => super.getUpdateComplete());
   }
 
   private wrapSource(runtime: HierarchySourceRuntime, source: TaskListSource): LyraHierarchySource<TaskItem, LyraHierarchyQuery> {
     const { hierarchyField } = runtime.controller;
     return runtime.summary.createHierarchySummarySource(this, source, {
       captureBinding: () => {
-        const version = this.sourceVersion;
-        return () => this._treeSource === source && this.sourceVersion === version;
+        const version = this.sourceHost.version;
+        return () => this.sourceHost.isCurrentBinding(source, version);
       },
       summary: (value, check) => {
         const total = hierarchyField(value, 'total');
@@ -478,13 +469,13 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
 
   private normalizeSourceTask(value: unknown, key: string): TaskItem {
     const source = this.treeSource;
-    const version = this.sourceVersion;
+    const version = this.sourceHost.version;
     const control = this.sourceControl!;
-    const { controller: { hierarchyKey, hierarchyText }, summary: { hierarchySourceFieldReader, captureHierarchyRowAuthority } } = this.sourceRuntime.runtime!;
+    const { controller: { hierarchyKey, hierarchyText }, summary: { hierarchySourceFieldReader, captureHierarchyRowAuthority } } = this.sourceHost.runtime!;
     const projection = control.projection;
     const accepted = projection ? this.sourceSummaries.get(projection.rows) : undefined;
     const field = hierarchySourceFieldReader(value, captureHierarchyRowAuthority(this, control,
-      () => this.treeSource === source && this.sourceVersion === version && this.sourceControl === control,
+      () => this.sourceHost.isCurrentBinding(source, version) && this.sourceControl === control,
       accepted?.current), 'Task source changed');
     const id = hierarchyKey(field('id'));
     if (id !== key) throw new TypeError('Task key mismatch');
@@ -541,38 +532,12 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     return this.renderedProjection.items;
   }
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
-    if (this._treeSource !== undefined && args[0] === undefined) { this.sourceVersion++; this.syncSource(true); }
+    if (this._treeSource !== undefined && args[0] === undefined) { this.sourceHost.invalidate(); this.sourceHost.sync(true); }
     if (this._treeSource === undefined && args[0] === 'items' && this.taskProjection?.source !== this.items) {
       this.taskProjection = undefined;
       this.taskModel();
     }
     super.requestUpdate(...args);
-  }
-
-  private sourceSummary(): string {
-    const control = this.sourceControl;
-    const summary = control && this.sourceRuntime.runtime!.summary.hierarchySourceSummary(control.projection, this.effectiveLocale);
-    return summary ? this.localize('treeSourceSummary', undefined, summary) : '';
-  }
-
-  private updateSourceEffects(): void {
-    const source = this.treeSource;
-    const binding = this.sourceWrapper;
-    const version = this.sourceVersion;
-    const control = this.sourceControl;
-    if (!control) return;
-    const { captureHierarchySourceEffects, applyHierarchySourceEffects } = this.sourceRuntime.runtime!.summary;
-    const snapshot = captureHierarchySourceEffects(this, control,
-      () => this.treeSource === source && this.sourceWrapper === binding && this.sourceVersion === version);
-    const status = applyHierarchySourceEffects(snapshot, {
-      errorText: () => this.localize('treeSourceError'),
-      loadingText: () => this.localize('loading'),
-      summary: () => this.sourceSummary(),
-      announce: text => this.limitAnnouncements.announcePolite(text),
-      rowsTransition: (state, message) => this.limitAnnouncements.transition('source-rows', state, message),
-    }, this.sourceAnnouncement);
-    if (status === undefined) return;
-    this.sourceAnnouncement = status;
   }
 
   /** Opts into Ctrl/Cmd+ArrowUp/ArrowDown reorder requests. `items` remains host-owned: the
@@ -718,7 +683,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
       if (body) repairComposedFocus(body, () => this.headerButton);
     }
     if (this.treeSource !== undefined) {
-      this.syncSource();
+      this.sourceHost.sync();
       this.clearPendingReorder();
       return;
     }
@@ -739,7 +704,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     super.updated(changed);
     const wasMounting = this.isMounting || !this.isConnected;
     this.isMounting = !this.isConnected;
-    if (this.treeSource !== undefined) { this.updateSourceEffects(); return; }
+    if (this.treeSource !== undefined) { this.sourceHost.updateEffects(); return; }
     const virtualized = this.isVirtualized();
     if (virtualized) {
       this.attachVirtualScroll();
@@ -772,8 +737,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     this.renderRoot.removeEventListener('focus', this.onRenderRootFocus, true);
     this.detachVirtualScroll();
     this.virtualItemHeight = 0;
-    this.sourceVersion++;
-    this.sourceAnnouncement = undefined;
+    this.sourceHost.invalidate({ clearAnnouncement: true });
     super.disconnectedCallback();
     this.isMounting = true;
     this.previousStatusById.clear();
@@ -793,10 +757,9 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     super.adoptedCallback();
     this.limitAnnouncements.adopted();
     this.virtualItemHeight = 0;
-    this.sourceVersion++;
-    this.sourceAnnouncement = undefined;
-    this.provider?.adopted();
-    this.syncSource(true);
+    this.sourceHost.invalidate({ clearAnnouncement: true });
+    this.sourceHost.adopted();
+    this.sourceHost.sync(true);
   }
 
   private renderedTaskItems(items: readonly TaskItem[]): TaskItem[] {
@@ -881,10 +844,10 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   private toggle = (): void => {
     if (this.withoutCollapse) return;
     const expanded = this.collapsed;
-    const version = this.sourceVersion;
+    const version = this.sourceHost.version;
     const owner = this.ownerDocument;
     if (this.emit('lr-toggle-request', { expanded }, { cancelable: true }).defaultPrevented) return;
-    if (!this.isConnected || this.ownerDocument !== owner || this.sourceVersion !== version || this.withoutCollapse || this.collapsed !== expanded) return;
+    if (!this.isConnected || this.ownerDocument !== owner || this.sourceHost.version !== version || this.withoutCollapse || this.collapsed !== expanded) return;
     this.collapsed = !expanded;
     this.emit('lr-toggle', { expanded });
   };
@@ -1178,7 +1141,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     const ariaLabel = hostAriaLabel(this) ?? label;
     const sourceMode = this.treeSource !== undefined;
     const model = sourceMode ? undefined : this.taskModel();
-    const projection = this.provider?.projection;
+    const projection = this.sourceHost.existingControl?.projection;
     const sourceSummary = sourceMode && projection ? this.sourceSummaries.get(projection.rows) : undefined;
     const total = sourceMode ? sourceSummary?.total : model!.items.length;
     const completed = sourceMode ? sourceSummary?.completed : model!.completed;
@@ -1240,13 +1203,12 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   }
 
   private renderSource(ariaLabel: string): TemplateResult | typeof nothing {
-    const control = this.sourceControl;
-    return control ? this.sourceRuntime.runtime!.view.hierarchySourceView(control, {
+    return this.sourceHost.renderView({
         label: ariaLabel, rtl: () => this.effectiveDirection === 'rtl', multiple: false,
         loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),
         retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'),
         // Rows are named by their rendered label content, so slotted detail stays in the name.
-        summary: this.sourceSummary(), select: () => {},
+        summary: this.sourceHost.summary(), select: () => {},
         content: item => html`<span class="source-task" data-status=${item.status}>
           <span part="status-icon" aria-hidden="true">${STATUS_ICON[item.status]()}</span>
           <span class="sr-only">${this.localize(STATUS_LABEL_KEY[item.status])}</span>
@@ -1255,7 +1217,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
           ${item.detail ? html`<span part="item-detail">${item.detail}</span>` : nothing}
           <slot name=${`detail-${item.id}`}></slot>
         </span>`,
-      }) : nothing;
+      }) ?? nothing;
   }
 }
 

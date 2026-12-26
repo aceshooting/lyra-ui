@@ -1,21 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
-import { hostAriaLabel } from './a11y.js';
 import { nativeAutocorrectAttribute } from './native-text-control.js';
 import { booleanProperty } from './native-boolean-property.js';
-
-/**
- * The accessible name of a catalog picker's own control: a host `aria-label` wins by presence; a
- * visible label names the control natively; otherwise the placeholder, then `fallback`.
- */
-export function catalogControlName(
-  host: Element,
-  hasVisibleLabel: boolean,
-  placeholder: string,
-  fallback: string,
-): string | typeof nothing {
-  return hostAriaLabel(host) ?? (hasVisibleLabel ? nothing : placeholder || fallback);
-}
 
 /** `part="form-control-label"`, paired with the active control and the `label` slot. */
 export function renderCatalogLabel(controlId: string, label: string | null, visible: boolean): TemplateResult {
