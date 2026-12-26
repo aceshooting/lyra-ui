@@ -252,7 +252,7 @@ const LyraComboboxBase = FormAssociated(
  * @event {CustomEvent<{ inputValue: string }>} lr-create - Cancelable request to create a
  *   nonmatching input value. Prevent the event to supply a normalized option/value yourself.
  * @event {CustomEvent<ComboboxFilterDetail>} lr-filter - The in-progress filter text changed
- * through user input. `detail.value` is the live filter string, which is not the same thing as the
+ * through user input. `detail.query` is the live filter string, which is not the same thing as the
  * host's `value` (the committed selection). User-input only: typing and the clear button announce
  * it. Programmatic edits, including `setRangeText()`, are silent. `setRangeText()` preserves
  * the replaced filter text and synchronizes its query/options without changing selected value.
@@ -751,7 +751,7 @@ export class LyraCombobox<
    *  selection, or visible filter text (the open listbox in single-select, any time in `multiple`
    *  mode — a closed single-select shows the selected label, not the query, so a stale query alone
    *  never surfaces the button). Clearing a selection emits `input`/`change`/`lr-clear`; clearing
-   *  filter text emits `lr-filter` with an empty `value`; each fires only for the axis that
+   *  filter text emits `lr-filter` with an empty `query`; each fires only for the axis that
    *  actually changed. Named after Shoelace's `clearable`; Web Awesome spells the same idea
    *  `with-clear`, which is accepted as an alias so either migration keeps working. */
   @property({ type: Boolean, reflect: true }) clearable = false;

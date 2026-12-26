@@ -23,9 +23,11 @@ import {
 } from '../../../internal/native-event-relay.js';
 import {
   frameConverter,
+  labelDisplayConverter,
   labelPlacementConverter,
   requiredSizeConverter,
   type LyraFrame,
+  type LyraLabelDisplay,
   type LyraLabelPlacement,
   type LyraSize,
 } from '../../../internal/variants.js';
@@ -34,6 +36,7 @@ import { revealRange, revealRow } from '../../../internal/reveal-row.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { styles } from './emoji-picker.styles.js';
 import {
+  emojiDataLoadError,
   groupSnapshotLimits,
   loadEmojiDataOutcomeCached,
   snapshotEmojiGroups,
@@ -100,6 +103,7 @@ const VIRTUAL_ROW_SYNC_SKIP_PROPS: ReadonlySet<PropertyKey> = new Set([
   'label',
   'hint',
   'errorText',
+  'labelDisplay',
   'labelPlacement',
   'searchPlaceholder',
   'accessibleLabel',
@@ -142,7 +146,7 @@ export interface LyraEmojiPickerEventMap {
   /** Fired when an emoji pick is committed. `detail.value` is the picked glyph. */
   'lr-change': CustomEvent<{ value: string; previousValue: string }>;
   /** Fired when the built-in emoji set fails to load; the picker offers a retry. */
-  'lr-load-error': CustomEvent<null>;
+  'lr-load-error': CustomEvent<{ error: unknown }>;
 }
 
 class EmojiPickerBase extends LyraElement<LyraEmojiPickerEventMap> {}
@@ -213,7 +217,7 @@ const emojiHaystacks = new WeakMap<EmojiPickerItem, { locale: string; value: str
  * @event lr-activate - An emoji was activated, including a repeat pick. `detail: { value }`.
  * @event lr-input - An emoji was picked, including a repeat selection. `detail: { value, previousValue }`.
  * @event lr-change - An emoji pick was committed. `detail: { value, previousValue }`.
- * @event lr-load-error - The built-in emoji set failed to load. A retry button reloads it.
+ * @event lr-load-error - The built-in emoji set failed to load. `detail: { error }` carries the underlying load failure. A retry button reloads it.
  * @event blur - Native owner-realm `FocusEvent` relayed from the internal search input.
  * @event focus - Native owner-realm `FocusEvent` relayed from the internal search input.
  * @event lr-invalid - The emoji picker failed a validity check. Cancelable — preventing this
@@ -478,6 +482,23 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   /** Visible label content, rendered above the search/grid. Empty (the default) renders no label
    *  chrome at all -- see the class doc above for the full label/hint/error contract. */
   @property() label = '';
+  private _labelDisplay: LyraLabelDisplay = 'visible';
+  /**
+   * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
+   * removes it visually; hint, error and required semantics are unaffected. Reflected so styles
+   * and `[label-display]` selectors match.
+   * @attr label-display
+   * @default 'visible'
+   */
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
+    const old = this._labelDisplay;
+    if (old === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', old);
+  }
   /** Supporting text rendered below the search/grid. */
   @property() hint = '';
   /**
@@ -561,25 +582,35 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     let pending: Promise<EmojiPickerGroup[] | EmojiDataLoadFailure | null>;
     try {
       pending = Promise.resolve(this.loadGroups(locale));
-    } catch {
-      pending = Promise.resolve(null);
+    } catch (error) {
+      this.applyBuiltInLoad(request, null, error);
+      return;
     }
     void pending.then(
       (loaded) => this.applyBuiltInLoad(request, loaded),
-      () => this.applyBuiltInLoad(request, null),
+      (error: unknown) => this.applyBuiltInLoad(request, null, error),
     );
   }
 
-  private applyBuiltInLoad(request: symbol, loaded: EmojiPickerGroup[] | EmojiDataLoadFailure | null): void {
+  private applyBuiltInLoad(
+    request: symbol,
+    loaded: EmojiPickerGroup[] | EmojiDataLoadFailure | null,
+    caughtError?: unknown,
+  ): void {
     if (this.pendingGroupsLoad !== request) return;
     this.pendingGroupsLoad = undefined;
     if (this.groupsWereSet) return;
     if (!Array.isArray(loaded)) {
       // Fail closed and SAY so.
       // A bare `null` (an injected loader without a reason) is a failed load.
-      this.peerLoadFailure = loaded?.reason ?? 'failed';
+      const reason = loaded?.reason ?? 'failed';
+      this.peerLoadFailure = reason;
       this.announcePeerLoadFailure();
-      this.emit('lr-load-error');
+      const error = caughtError !== undefined
+        ? caughtError
+        : (loaded ? emojiDataLoadError(loaded) : undefined) ??
+          new Error(reason === 'missing' ? 'Emoji data peer is not installed' : 'Could not load emoji data');
+      this.emit('lr-load-error', { error });
       return;
     }
     this.applyingBuiltInGroups = true;

@@ -214,10 +214,10 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
    *  the established callout treatment; every explicit Web Awesome appearance is reflected and
    *  unsupported values normalize back to the omitted state. */
   @property({ reflect: true, converter: CALLOUT_APPEARANCE })
-  get appearance(): CalloutAppearance {
-    return this._appearance as CalloutAppearance;
+  get appearance(): CalloutAppearance | undefined {
+    return this._appearance;
   }
-  set appearance(next: CalloutAppearance) {
+  set appearance(next: CalloutAppearance | undefined) {
     const normalized = CALLOUT_APPEARANCE.normalizeReflected(this, 'appearance', next);
     const old = this._appearance;
     if (old === normalized) return;

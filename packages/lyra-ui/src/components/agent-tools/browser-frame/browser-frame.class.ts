@@ -13,7 +13,7 @@ import { finiteRange } from '../../../internal/numbers.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { overallSemanticLabel, overallSemanticRole } from '../semantic-owner.js';
-import type { LyraStreamPhase } from '../../../internal/stream-phase.js';
+import type { LyraStreamPhase } from '../../../internal/shared-unions.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START

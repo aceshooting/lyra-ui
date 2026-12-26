@@ -8,7 +8,7 @@ import type { LyraLiveRegion } from '../../utility/live-region/live-region.class
 import { finiteDuration, MAX_TIMEOUT_MS } from '../../../internal/numbers.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
-import type { LyraStreamPhase } from '../../../internal/stream-phase.js';
+import type { LyraStreamPhase } from '../../../internal/shared-unions.js';
 import { styles } from './stream-status.styles.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';

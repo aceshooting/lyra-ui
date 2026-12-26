@@ -346,4 +346,29 @@ describe('validation, localization and saved-query edge cases', () => {
       expect(node.scrollWidth, name).to.be.at.most(Math.ceil(node.getBoundingClientRect().width) + 1);
     }
   });
+
+  it('supports label-display="hidden" and label-placement="start" form-control chrome', async () => {
+    const el = await fixture<LyraGraphQueryBuilder>(html`
+      <lr-graph-query-builder
+        style="inline-size: 40rem"
+        label="Traversal"
+        hint="Configure hops"
+        error-text="Start required"
+        label-placement="start"
+      ></lr-graph-query-builder>
+    `);
+    await el.updateComplete;
+    expect(el.labelPlacement).to.equal('start');
+    expect(el.getAttribute('label-placement')).to.equal('start');
+    const control = el.shadowRoot!.querySelector<HTMLElement>('[part="form-control"]')!;
+    expect(getComputedStyle(control).flexDirection).to.equal('row');
+
+    el.labelDisplay = 'hidden';
+    await el.updateComplete;
+    expect(el.getAttribute('label-display')).to.equal('hidden');
+    const label = el.shadowRoot!.querySelector<HTMLElement>('[part~="form-control-label"]')!;
+    const box = label.getBoundingClientRect();
+    expect(box.width).to.be.at.most(1);
+    expect(box.height).to.be.at.most(1);
+  });
 });

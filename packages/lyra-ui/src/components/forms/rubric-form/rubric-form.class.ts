@@ -13,9 +13,7 @@ import {
 import { omittedEmptyStringConverter } from '../../../internal/converters.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
-import { formControlSupportingState } from '../../../internal/form-control-template.js';
-import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
+import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -27,18 +25,22 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
-import { syncValidityStates } from '../../../internal/custom-states.js';
+import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
+import {
+  labelDisplayConverter,
+  labelPlacementConverter,
+  type LyraLabelDisplay,
+  type LyraLabelPlacement,
+} from '../../../internal/variants.js';
 import { styles } from './rubric-form.styles.js';
 import { agentActionButtonStyles } from '../../agent-tools/agent-action-button.styles.js';
 import type { LyraSegmentedItem } from '../../layout/segmented/segmented.class.js';
 import type { LyraSelect } from '../select/select.class.js';
 import {
-  getFormOwner,
-  isBarredFromValidation,
+  FormAssociated,
   isLiveDisabled,
-  setFormOwner,
-  type FormOwnerValue,
+  type FormSubmissionValue,
+  type FormValueAdapter,
 } from '../../../internal/form-associated.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteMidpoint } from '../../../internal/numbers.js';
@@ -71,8 +73,6 @@ const RUBRIC_CHILD_EVENTS = Object.freeze([
   ...BUILDER_CHILD_FOCUS_EVENTS,
   'lr-change-request',
 ]);
-
-installFormControlLabelSupport();
 
 export interface RubricKeyOption {
   readonly value: string;
@@ -394,6 +394,48 @@ export interface LyraRubricFormEventMap {
   'lr-skip': CustomEvent<{ itemId: string }>;
 }
 
+class LyraRubricFormBase extends LyraFormControlElement<LyraRubricFormEventMap> {}
+
+function sameErrorMessages(
+  a: Readonly<Record<string, string>>,
+  b: Readonly<Record<string, string>>,
+): boolean {
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (const key of keysA) {
+    if (!Object.hasOwn(b, key) || a[key] !== b[key]) return false;
+  }
+  return true;
+}
+
+const rubricFormValueAdapter: FormValueAdapter<RubricValue> = {
+  empty: EMPTY_VALUE,
+  toFormValue: (value) => {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return null;
+    }
+  },
+  isEmpty: (value) => Object.keys(value).length === 0,
+  fromAttribute: () => EMPTY_VALUE,
+  toAttribute: () => null,
+  fromFormState: (state) => {
+    if (typeof state === 'string') {
+      try {
+        const parsed: unknown = JSON.parse(state);
+        if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return parsed as RubricValue;
+        }
+      } catch {
+        // Invalid persisted state restores the safe empty object.
+      }
+    }
+    return EMPTY_VALUE;
+  },
+};
+
 /**
  * `<lr-rubric-form>` — a configurable annotation rubric (LangSmith
  * annotation-queue style): score, category, and freeform-comment keys with
@@ -424,9 +466,8 @@ export interface LyraRubricFormEventMap {
  * Replacing the parent value reconciles live multiple-category checkbox state, even immediately
  * after a user edit, without changing child reset defaults or emitting user-edit events.
  *
- * Optional native `<form>` participation is implemented via `ElementInternals`
- * attached directly (this component's value is a whole object, not a plain
- * string, so the `FormAssociated` string-value mixin doesn't fit) — the same
+ * Optional native `<form>` participation is implemented via the shared
+ * `FormAssociated` mixin with a structured-rubric value adapter — the same
  * shape `<lr-tool-param-form>` uses. This is a nice-to-have layered on top
  * of the primary integration contract (`value` +
  * `lr-input`/`lr-validity-change`/`lr-submit`/`lr-skip`), not a
@@ -465,6 +506,14 @@ export interface LyraRubricFormEventMap {
  * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
  * @cssprop [--lr-form-control-label-text-align=inherit] - Text alignment of the field label.
  * @cssprop [--lr-form-control-label-text-transform=inherit] - Text transform of the field label.
+ * @cssprop --lr-form-control-height - Single-line field height; a start-placed label aligns to the first line of the fields.
+ * @cssprop [--lr-form-control-label-inline-size=30%] - Label column width while
+ *   `label-placement="start"`; `auto` sizes the column to the label text.
+ * @cssprop [--lr-form-control-label-gap] - Space between the label and the fields: the label
+ *   column gap while `label-placement="start"` (default `var(--lr-space-m)`), and the gap under a
+ *   label above the fields, in top placement or a collapsed start row (default `var(--lr-space-xs)`).
+ * @cssprop [--lr-form-control-label-collapse-inline-size=var(--lr-size-20rem)] - Control width
+ *   below which `label-placement="start"` returns the label above the fields.
  * @csspart form-control-label - Shared form-control alias on the aggregate label.
  * @csspart fields - Wrapper around every rubric field or the empty state.
  * @csspart form-control-input - Shared form-control alias on the fields wrapper.
@@ -523,7 +572,10 @@ export interface LyraRubricFormEventMap {
  * @status stable
  * @since 4.0.0
  */
-export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMap> {
+export class LyraRubricForm extends FormAssociated(
+  LyraRubricFormBase,
+  rubricFormValueAdapter,
+) {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -541,23 +593,53 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static formAssociated = true;
   static override styles = [LyraElement.styles, agentActionButtonStyles, styles];
 
   static override properties = {
-    customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
-    name: { reflect: true, noAccessor: true, converter: omittedEmptyStringConverter },
     keys: { attribute: false, noAccessor: true },
     value: { attribute: false, noAccessor: true },
     defaultValue: { attribute: false, noAccessor: true },
     itemId: { attribute: 'item-id', reflect: true, noAccessor: true, converter: omittedEmptyStringConverter },
     hasNext: { type: Boolean, attribute: 'has-next', reflect: true, noAccessor: true },
     skippable: { type: Boolean, noAccessor: true },
-    disabled: { type: Boolean, reflect: true, noAccessor: true },
   };
 
   /** Aggregate label for the complete rubric. Rich content can use the matching slot. */
   @property() label = '';
+  private _labelDisplay: LyraLabelDisplay = 'visible';
+  /**
+   * Whether the aggregate `label` renders on screen. `hidden` keeps the label as the accessible
+   * name but removes it visually; hint and error semantics are unaffected.
+   * @attr label-display
+   * @default 'visible'
+   */
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
+    const old = this._labelDisplay;
+    if (old === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', old);
+  }
+  private _labelPlacement: LyraLabelPlacement = 'top';
+  /**
+   * Where the aggregate label sits: `top` (default) above the fields, or `start` in an
+   * inline-start column of `--lr-form-control-label-inline-size`, with hint and error aligned
+   * under the fields. Below `--lr-form-control-label-collapse-inline-size` the label returns above
+   * the fields.
+   * @attr label-placement
+   * @default 'top'
+   */
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
+  get labelPlacement(): LyraLabelPlacement { return this._labelPlacement; }
+  set labelPlacement(next: LyraLabelPlacement) {
+    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
+    const old = this._labelPlacement;
+    if (old === normalized) return;
+    this._labelPlacement = normalized;
+    this.requestUpdate('labelPlacement', old);
+  }
   /** Aggregate supporting text. */
   @property() hint = '';
   /** Aggregate visible error text. A consumer custom-validity message is shown when this is empty. */
@@ -569,21 +651,11 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
 
   @state() private _errors: Record<string, string> = {};
   @state() private touchedFields = new Set<string>();
-  /** Whether the user has acted on the rubric: a visited field, an edit, or a submit/report attempt
-   *  while it validates. Tracked apart from `touchedFields`, which only names fields with errors to
-   *  reveal, so a valid or custom-error-only rubric still reaches `:state(user-valid|user-invalid)`. */
-  @state() private interacted = false;
   private readonly slotPresence = new SlotPresenceController(this);
   private get hasLabelSlot(): boolean { return this.slotPresence.has('label'); }
 
-  private internals: ElementInternals;
-  private validityController: FormControlController;
-  /** Consumer-supplied validation message reflected through `custom-error`. */
-  declare customError: string | null;
   private baseId = 'rubric-form';
   private aggregateLabelId = `${this.baseId}-label`;
-  private _fieldsetDisabled = false;
-  private _name = '';
   private _keys: readonly RubricKey[] = EMPTY_KEYS;
   private _keysTruncatedFrom: number | undefined;
   private _value: RubricValue = EMPTY_VALUE;
@@ -601,17 +673,16 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   private _itemId = '';
   private _hasNext = false;
   private _skippable = false;
-  private _disabled = false;
   private readonly structuredValidity = new StructuredFormValidityController(this, {
-    baseErrorMessage: () => this.validityController.customValidityMessage,
-    fieldErrors: () => (this.barredFromValidation ? {} : this._errors),
-    validityController: () => this.validityController,
+    baseErrorMessage: () => this.customValidityMessage,
+    fieldErrors: () => (this.validationBarred ? {} : this._errors),
+    reportValidity: (prepare) => this.reportValidityWith(prepare),
     reveal: () => {
       this.syncFormState();
       this.markInteracted();
     },
     emit: snapshot => this.emit('lr-validity-change', snapshot),
-    barred: () => this.barredFromValidation,
+    barred: () => this.validationBarred,
   });
   private pendingFocusFirst = false;
   /** Retires an item-transition focus that is still waiting when the rubric moves or a newer one starts. */
@@ -619,21 +690,50 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
 
   constructor() {
     super();
-    this.validityController = new FormControlController(this, {
-      invalid: (init) => this.emit('lr-invalid', null, init),
-      interacted: this.markInteracted,
-      customError: () => this.validityController.customValidityMessage,
-    });
-    this.internals = this.validityController.formInternals;
     this.addEventListener('keydown', this.onFormKeyDown as EventListener);
     this.syncFormState();
   }
 
-  get form(): HTMLFormElement | null {
-    return getFormOwner(this.internals);
+  private get interacted(): boolean {
+    return this.hasInteracted;
   }
-  set form(owner: FormOwnerValue) {
-    setFormOwner(this, owner);
+  private set interacted(next: boolean) {
+    this.setInteracted(next);
+  }
+
+  protected override countsAsInteraction(): boolean {
+    return false;
+  }
+
+  protected reportsRequired(): boolean {
+    return Boolean(this._keys?.some((key) => Boolean(key.required)));
+  }
+
+  protected override interactionChanged(): void {
+    this.requestUpdate();
+  }
+
+  protected override onInvalidInteraction(): void {
+    this.markInteracted();
+  }
+
+  protected override commitFormValue(_value: RubricValue): void {
+    if (!this._value) {
+      this.internals.setFormValue('{}', '{}');
+      return;
+    }
+    let formValue: string | null = null;
+    try {
+      formValue = JSON.stringify(this._value);
+    } catch {
+      formValue = null;
+    }
+    this.internals.setFormValue(formValue, formValue);
+  }
+
+  protected override updateValidity(): void {
+    if (!this._keys) return;
+    this.syncFormState();
   }
 
   /** Rubric fields to render; each admitted key becomes a composed control and the value is an object keyed by them. */
@@ -669,10 +769,10 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
 
   /** Canonical live structured value. Reads are defensive snapshots; writes are normalized against
    * the current discriminated schema before rendering, validity, events, and form submission. */
-  get value(): RubricValue {
+  override get value(): RubricValue {
     return cloneRubricValue(this._value);
   }
-  set value(next: RubricValue) {
+  override set value(next: RubricValue | null) {
     if (next === this._boundValue) return;
     this._boundValue = next;
     this.setLiveValue(next, true);
@@ -680,10 +780,10 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   }
 
   /** Explicit native form-reset baseline. Changing it updates pristine live state only. */
-  get defaultValue(): RubricValue {
+  override get defaultValue(): RubricValue {
     return cloneRubricValue(this._defaultValue);
   }
-  set defaultValue(next: RubricValue) {
+  override set defaultValue(next: RubricValue | null) {
     if (next === this._rawDefaultValue) return;
     const old = this._defaultValue;
     this.defaultBindingPending = true;
@@ -720,7 +820,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     if (old !== this._itemId) {
       this.touchedFields = new Set();
       this.interacted = false;
-      this.syncCustomStates();
+      this.syncValidityStates();
       // Only steal focus on a genuine item-to-item transition -- `hasUpdated`
       // (inherited from ReactiveElement, and still reliably `false` here: it
       // only flips to `true` inside the first `performUpdate()`, which can't
@@ -756,35 +856,12 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     this.requestUpdate('skippable', old);
   }
 
-  get name(): string {
-    return this._name;
+  override get disabled(): boolean {
+    return super.disabled;
   }
-  set name(next: string) {
-    const old = this._name;
-    this._name = next ?? '';
-    reflectFormName(this, this._name);
-    this.requestUpdate('name', old);
-  }
-
-  get disabled(): boolean {
-    return this._disabled;
-  }
-  set disabled(next: boolean) {
-    const old = this._disabled;
-    this._disabled = Boolean(next);
-    this.toggleAttribute('disabled', this._disabled);
-    this._fieldsetDisabled =
-      this.validityController?.fieldsetDisabled(this._fieldsetDisabled) ?? this._fieldsetDisabled;
-    // Disabling bars constraint validation, so the published validity and `:state()` hooks change
-    // even though the value did not. The guard covers a setter call that lands before the
-    // constructor body under a DOM shim.
-    if (this.validityController) this.syncFormState();
-    this.requestUpdate('disabled', old);
-  }
-
-  /** Whether the form is disabled explicitly or by an ancestor fieldset. */
-  get effectiveDisabled(): boolean {
-    return this.disabled || this._fieldsetDisabled;
+  override set disabled(next: boolean) {
+    super.disabled = next;
+    if (this._keys) this.syncFormState();
   }
 
   /** The current effective validation errors. Intrinsic errors are keyed by their rubric key;
@@ -863,46 +940,15 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
 
   private syncFormState(): void {
     const { errors, flags } = this.computeValidation();
-    this._errors = errors;
-    let formValue: string | null = null;
-    try {
-      formValue = JSON.stringify(this._value);
-    } catch {
-      formValue = null;
-    }
-    this.internals.setFormValue(formValue, formValue);
-    if (this.barredFromValidation || Object.keys(flags).length === 0) {
-      this.validityController.setValidity({});
+    if (!sameErrorMessages(this._errors, errors)) this._errors = errors;
+    this.commitFormValue(this._value);
+    if (this.validationBarred || Object.keys(flags).length === 0) {
+      this[SET_ANCHORED_VALIDITY]({});
     } else {
       const message = Object.values(errors)[0] ?? '';
-      this.validityController.setValidity(flags, message);
+      this[SET_ANCHORED_VALIDITY](flags, message);
     }
-    this.syncCustomStates();
-    this.structuredValidity.publish();
-  }
-
-  /**
-   * Shared with every other form control in the library: own `disabled` and a `<fieldset disabled>`
-   * ancestor both bar constraint validation, so a barred rubric reports no failure and publishes
-   * neither `:state(invalid)` nor `:state(user-invalid)` — see `internal/custom-states.ts`.
-   */
-  private get barredFromValidation(): boolean {
-    return isBarredFromValidation(this, this.internals);
-  }
-
-  /**
-   * Two mappings are specific to a multi-field rubric. `required` is not a property here but a
-   * per-key flag, so the host is `:state(required)` exactly when at least one of its keys is —
-   * i.e. when the rubric cannot be submitted empty. And "the user has interacted" means any field
-   * visited or edited, or a `reportValidity()`/submit attempt while the rubric validates, which
-   * also reveals every outstanding error at once.
-   */
-  private syncCustomStates(): void {
-    syncValidityStates(this.internals, {
-      required: this._keys.some((key) => Boolean(key.required)),
-      hasInteracted: this.interacted,
-      barred: this.barredFromValidation,
-    });
+    this.structuredValidity?.publish();
   }
 
   // A native `invalid` event only ever fires for a control that is currently invalid, so this
@@ -910,16 +956,16 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   // outstanding error exactly like an explicit Submit-triggered `reportValidity()` call would.
   private markInteracted = (): void => {
     // A barred rubric reports nothing, so a report or submit attempt reveals nothing either.
-    if (this.barredFromValidation) return;
+    if (this.validationBarred) return;
     this.interacted = true;
     const keys = Object.keys(this._errors);
     if (keys.length > 0) this.touchedFields = new Set([...this.touchedFields, ...keys]);
-    this.syncCustomStates();
+    this.syncValidityStates();
   };
 
   /** Resynchronizes validity without revealing inline errors. */
-  checkValidity(): boolean {
-    return this.validityController.checkValidity(() => this.syncFormState());
+  override checkValidity(): boolean {
+    return this.checkValidityWith(() => this.syncFormState());
   }
 
   /**
@@ -929,7 +975,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
    * `:state(user-valid|user-invalid)` even when only a custom error (or nothing) is wrong; a
    * disabled or fieldset-disabled rubric reveals nothing and stays pristine.
    */
-  reportValidity(): boolean {
+  override reportValidity(): boolean {
     return this.structuredValidity.reportValidity();
   }
 
@@ -949,14 +995,13 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
    * The message is form-level and is exposed as `errors.base`, keyed to this control's `base`
    * part. It is caller-supplied content, so it is used verbatim and never localized here.
    */
-  setCustomValidity(message: string): void {
-    this.validityController.setCustomValidity(message);
-    this.syncCustomStates();
+  override setCustomValidity(message: string): void {
+    super.setCustomValidity(message);
     this.structuredValidity.publish();
     this.requestUpdate();
   }
 
-  formResetCallback(): void {
+  override formResetCallback(): void {
     this._boundValue = undefined;
     this.setLiveValue(this._defaultValue, false);
     // Pristine again, so the `user-*` states stop matching even though a rubric with required keys
@@ -964,28 +1009,17 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     // `syncFormState()`), so the republish below sees the cleared set.
     this.touchedFields = new Set();
     this.interacted = false;
-    this.syncCustomStates();
   }
-  formStateRestoreCallback(state: string | File | FormData | null, _mode?: 'restore' | 'autocomplete'): void {
-    let restored: RubricValue = {};
-    if (typeof state === 'string') {
-      try {
-        const parsed: unknown = JSON.parse(state);
-        if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) restored = parsed as RubricValue;
-      } catch {
-        // Invalid persisted state restores the safe empty object.
-      }
-    }
+  override formStateRestoreCallback(state: FormSubmissionValue, _mode?: 'restore' | 'autocomplete'): void {
+    const restored = rubricFormValueAdapter.fromFormState!(state);
     this._boundValue = undefined;
     this.setLiveValue(restored, true);
   }
-  formDisabledCallback(disabled: boolean): void {
-    if (this.validityController?.reflectingDisabled) return;
+  override formDisabledCallback(disabled: boolean): void {
     const wasDisabled = this.effectiveDisabled;
-    this._fieldsetDisabled = disabled;
+    super.formDisabledCallback(disabled);
     if (wasDisabled === this.effectiveDisabled) return;
     this.syncFormState();
-    this.requestUpdate();
   }
 
   private onFormKeyDown = (e: KeyboardEvent): void => {
@@ -1026,7 +1060,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     this.touchedFields = new Set(this.touchedFields).add(key);
     // The first visited field is what turns the `user-*` states on, and it has to happen
     // synchronously — `:state(user-invalid)` must be true the instant that field reports.
-    this.syncCustomStates();
+    this.syncValidityStates();
   }
 
   private submit(): void {
@@ -1308,7 +1342,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     const fieldId = `${this.baseId}-f${index}`;
     const required = Boolean(k.required);
     const ownsFieldLabel = k.type !== 'category' && k.type !== 'comment';
-    const hasError = !this.barredFromValidation && this.touchedFields.has(k.key) && Boolean(this._errors[k.key]);
+    const hasError = !this.validationBarred && this.touchedFields.has(k.key) && Boolean(this._errors[k.key]);
     const errId = hasError ? `${fieldId}-err` : '';
     const label = k.label ?? k.key;
     const current = this._value[k.key];
@@ -1342,10 +1376,10 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   override render(): TemplateResult {
     const hasNamedLabel = this.hasLabelSlot || Boolean(normalizeLabel(this.label));
     const hasLabel = this.withLabel || hasNamedLabel;
-    const barred = isBarredFromValidation(this, this.internals);
+    const barred = this.validationBarred;
     // A barred rubric reports no validity, so a custom error is withheld until it validates again.
     const aggregateError = this.errorText || (barred ? '' : this.customError) || '';
-    const { hasHint, hasError, hintId, errorId, describedBy } = formControlSupportingState({
+    const { hasHint, hasError, describedBy } = formControlSupportingState({
       presence: this.slotPresence,
       idPrefix: this.baseId,
       hint: this.hint,
@@ -1377,16 +1411,16 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
                   count: this.formatLocaleNumber(this._keys.length),
                   total: this.formatLocaleNumber(this._keysTruncatedFrom),
                 })}</p>`}</div>
-          <div
-            id=${errorId}
-            part="error aggregate-error form-control-error"
-            ?hidden=${!hasError}
-          >${aggregateError}<slot name="error"></slot></div>
-          <div
-            id=${hintId}
-            part="hint aggregate-hint form-control-help-text"
-            ?hidden=${!hasHint}
-          >${this.hint}<slot name="hint"></slot></div>
+          ${renderFormControlHintError({
+            idPrefix: this.baseId,
+            hint: this.hint,
+            errorText: aggregateError,
+            hasHint,
+            hasError,
+            helpTextSlot: false,
+            errorPart: 'error aggregate-error form-control-error',
+            hintPart: 'hint aggregate-hint form-control-help-text',
+          })}
         </div>
         ${this._keys.length > 0
           ? html`<div part="footer">

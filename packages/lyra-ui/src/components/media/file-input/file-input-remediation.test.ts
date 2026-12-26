@@ -490,4 +490,17 @@ describe('hostile files writes, single validation, and closed-set attributes', (
     expect(el.shadowRoot!.querySelector('[part="rejection"]')).to.not.equal(null);
     expect(renderedTemplateWhitespace(el)).to.deep.equal([]);
   });
+
+  it('supports label-display="hidden" and preserves label association', async () => {
+    const el = await fixture<HTMLElementTagNameMap['lr-file-input']>(html`
+      <lr-file-input label="Attachments" label-display="hidden"></lr-file-input>
+    `);
+    await el.updateComplete;
+    expect(el.labelDisplay).to.equal('hidden');
+    expect(el.getAttribute('label-display')).to.equal('hidden');
+    const label = el.shadowRoot!.querySelector<HTMLElement>('[part~="form-control-label"]')!;
+    const box = label.getBoundingClientRect();
+    expect(box.width).to.be.at.most(1);
+    expect(box.height).to.be.at.most(1);
+  });
 });

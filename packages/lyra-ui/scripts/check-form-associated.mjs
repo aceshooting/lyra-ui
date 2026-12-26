@@ -357,10 +357,7 @@ export const PENDING_REQUIRED_MARKER = new Set([]);
  * Keyed by the class file's package-relative path.
  */
 export const HAND_ROLLED_FORM_VALUE = new Set([
-  'src/components/forms/locale-picker/locale-picker.class.ts',
-  'src/components/forms/rubric-form/rubric-form.class.ts',
   'src/components/forms/select/select.class.ts',
-  'src/components/media/file-input/file-input.class.ts',
 ]);
 
 /**

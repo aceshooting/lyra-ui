@@ -7,7 +7,7 @@ import {
   formControlTextWrap,
   formControlTouchFontFloor,
 } from '../../../internal/form-control.styles.js';
-import { formControlChrome } from '../../../internal/form-control/chrome.styles.js';
+import { formControlChrome, formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { formatToolbarButtonStyles } from '../../../internal/format-toolbar.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import {
@@ -47,6 +47,7 @@ export const styles = css`
     min-inline-size: 0;
   }
   ${formControlChrome}
+  ${formControlLabelPlacement}
   ${formControlRequiredMarker}
   [part='base'] {
     display: flex;
@@ -108,19 +109,29 @@ export const styles = css`
     color: var(--_lr-rich-text-editor-pressed-color);
   }
   @media (forced-colors: active) {
-    [part~='toolbar-button-pressed'] {
+    [part~='toolbar-button-pressed']:where(:not(:disabled):not([aria-disabled='true'])) {
+      forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
       outline: var(--lr-border-width-thin) solid CanvasText;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
     [part~='toolbar-button-pressed']:where(:not(:disabled):not([aria-disabled='true'])):hover {
+      forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
     }
     [part~='toolbar-button-pressed']:where(:not(:disabled):not([aria-disabled='true'])):active {
+      forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
+    }
+    [part~='toolbar-button-pressed']:is(:disabled, [aria-disabled='true']) {
+      background: ButtonFace;
+      color: GrayText;
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+      opacity: 1;
     }
   }
   [part='link-editor'] {
@@ -193,20 +204,24 @@ export const styles = css`
     }
     [part='link-apply']:where(:not(:disabled)):hover,
     [part='link-remove']:where(:not(:disabled)):hover {
+      forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
       border-color: Highlight;
     }
     [part='link-apply']:where(:not(:disabled)):active,
     [part='link-remove']:where(:not(:disabled)):active {
+      forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
       border-color: Highlight;
     }
     [part='link-apply']:disabled,
     [part='link-remove']:disabled {
+      background: ButtonFace;
       border-color: GrayText;
       color: GrayText;
+      opacity: 1;
     }
   }
   .link-error {
@@ -375,17 +390,29 @@ export const styles = css`
       forced-color-adjust: none;
       border-color: ButtonText;
       background: Canvas;
+      color: CanvasText;
     }
-    [part='content'] li[data-checked='true'] > .lr-task-checkbox,
+    :host(:where(:not(:disabled))) [part='content'] li[data-checked='true'] > .lr-task-checkbox,
     :host(:where(:not(:disabled):not([readonly]))) [part='content'] li[data-checked='true'] > .lr-task-checkbox:hover,
     :host(:where(:not(:disabled):not([readonly]))) [part='content'] li[data-checked='true'] > .lr-task-checkbox:active {
       forced-color-adjust: none;
       border-color: Highlight;
       background: Highlight;
+      color: HighlightText;
     }
-    [part='content'] li[data-checked='true'] > .lr-task-checkbox::after {
+    :host(:where(:not(:disabled))) [part='content'] li[data-checked='true'] > .lr-task-checkbox::after {
       border-inline-end-color: HighlightText;
       border-block-end-color: HighlightText;
+    }
+    :host(:disabled) [part='content'] li[data-checked='true'] > .lr-task-checkbox {
+      forced-color-adjust: none;
+      border-color: GrayText;
+      background: Canvas;
+      color: GrayText;
+    }
+    :host(:disabled) [part='content'] li[data-checked='true'] > .lr-task-checkbox::after {
+      border-inline-end-color: GrayText;
+      border-block-end-color: GrayText;
     }
     [part='content'] :where(th, td) {
       border-color: CanvasText;

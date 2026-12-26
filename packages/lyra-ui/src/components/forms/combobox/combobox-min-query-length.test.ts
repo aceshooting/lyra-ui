@@ -225,7 +225,7 @@ describe('lr-combobox minimum query length', () => {
     el.inputValue = 'ab';
     el.setRangeText('x', 0, 2, 'end');
     el.addEventListener('lr-filter', event => {
-      filters.push(event.detail.value);
+      filters.push(event.detail.query);
       el.inputValue = 'q';
       el.source = replacement;
     }, { once: true });

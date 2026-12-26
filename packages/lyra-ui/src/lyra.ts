@@ -223,7 +223,7 @@ export {
   formatFileSize,
 } from './internal/bytes.js';
 
-export type { LyraStreamPhase } from './internal/stream-phase.js';
+export type { LyraStreamPhase } from './internal/shared-unions.js';
 export type { SemanticVariant } from './internal/semantic-variant.js';
 export type { ApprovalWaitUntil } from './internal/approval-wait-until.js';
 export {

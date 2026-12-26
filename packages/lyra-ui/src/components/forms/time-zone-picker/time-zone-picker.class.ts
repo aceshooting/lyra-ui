@@ -99,7 +99,7 @@ function timeZoneGlobeIcon(): SVGTemplateResult {
  * @csspart search-error - Localized notice when the optional filter cannot be loaded.
  * @csspart search-retry - Button that retries loading the filter.
  * @cssprop [--lr-form-control-invalid-border-color=var(--lr-color-danger)] - Invalid resting border color.
- * @event lr-load-error - The optional filter could not be loaded. The compact picker remains available.
+ * @event lr-load-error - The optional filter could not be loaded. `detail: { error }` carries the underlying load failure. The compact picker remains available.
  * @event lr-show - Cancelable request to open the options.
  * @event lr-hide - Request to close the options; an ordinary transition can be vetoed.
  * @event lr-after-show - The options finished opening.

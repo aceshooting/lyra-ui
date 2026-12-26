@@ -8,11 +8,15 @@ export function renderFormControlHintError(options: {
   hasHint: boolean;
   hasError: boolean;
   helpTextSlot?: boolean;
+  errorPart?: string;
+  hintPart?: string;
 }): TemplateResult {
-  return html`<div id=${`${options.idPrefix}-error`} part="error" ?hidden=${!options.hasError}
+  const errorPart = options.errorPart ?? 'error';
+  const hintPart = options.hintPart ?? (options.helpTextSlot ? 'hint form-control-help-text' : 'hint');
+  return html`<div id=${`${options.idPrefix}-error`} part=${errorPart} ?hidden=${!options.hasError}
     >${options.errorText}<slot name="error"></slot></div
   ><div id=${`${options.idPrefix}-hint`}
-    part=${options.helpTextSlot ? 'hint form-control-help-text' : 'hint'}
+    part=${hintPart}
     ?hidden=${!options.hasHint}
     >${options.hint}<slot name="hint"></slot>${options.helpTextSlot ? html`<slot name="help-text"></slot>` : nothing}</div>`;
 }

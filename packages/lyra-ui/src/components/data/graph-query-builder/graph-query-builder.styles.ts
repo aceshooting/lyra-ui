@@ -1,5 +1,6 @@
 import { iconActionStyles, outlinedActionStyles } from '../../../internal/icon-action.styles.js';
-import { formControlLabelTypography, formControlRequiredMarker } from '../../../internal/form-control.styles.js';
+import { formControlLabelDisplay, formControlLabelTypography, formControlRequiredMarker } from '../../../internal/form-control.styles.js';
+import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { activeFill, disabledControl, focusRing, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
@@ -12,13 +13,28 @@ export const styles = css`
   [part='base'] {
     display: flex;
     flex-direction: column;
-    gap: var(--lr-space-l);
     font-size: var(--lr-font-size-sm);
+  }
+  [part='form-control'],
+  .builder-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lr-space-l);
+    min-inline-size: 0;
   }
   [part~='label'] {
     ${formControlLabelTypography({ size: css`inherit` })}
   }
+  ${formControlLabelDisplay}
   ${formControlRequiredMarker}
+  ${formControlLabelPlacement}
+  :host([label-placement='start']) [part='form-control'] {
+    row-gap: 0;
+  }
+  :host([label-placement='start']) [part='form-control'] > :is([part='hint'], [part='error']) {
+    order: 1;
+    margin-block-start: var(--lr-space-xs);
+  }
   [part='hint'],
   [part='error'] {
     margin-block-start: calc(var(--lr-space-m) * -1);

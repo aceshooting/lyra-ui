@@ -1,5 +1,6 @@
 import { css } from 'lit';
-import { formControlLabelTypography, formControlRequiredMarker } from '../../../internal/form-control.styles.js';
+import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
+import { formControlLabelDisplay, formControlLabelTypography, formControlRequiredMarker } from '../../../internal/form-control.styles.js';
 import { activeFill, hoverFill } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
@@ -33,6 +34,12 @@ export const styles = css`
   [part~='aggregate-label'] {
     ${formControlLabelTypography({ size: css`inherit`, color: css`var(--lr-color-text)` })}
   }
+  [part~='aggregate-label'][hidden],
+  [part~='aggregate-hint'][hidden],
+  [part~='aggregate-error'][hidden] {
+    display: none;
+  }
+  ${formControlLabelDisplay}
 
   [part~='aggregate-hint'] {
     color: var(--lr-color-text-quiet);
@@ -192,4 +199,5 @@ export const styles = css`
   .option-description {
     overflow-wrap: anywhere;
   }
+  ${formControlLabelPlacement}
 `;

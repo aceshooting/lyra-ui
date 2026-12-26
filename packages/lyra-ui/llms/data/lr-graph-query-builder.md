@@ -36,7 +36,8 @@ save-name input when the list becomes empty. Updates that did not remove the foc
 move external focus. A saved query with a blank `name` is labelled by its `id`.
 
 **Properties and getters:** clone-owned frozen `value: GraphQuery`; `customError` (`custom-error`),
-`label`, `labels`, `name`, `disabled`, `effectiveDisabled`; clone-owned frozen
+`label`, `labelDisplay: 'visible' | 'hidden' = 'visible'` (`label-display`, reflected),
+`labelPlacement: 'top' | 'start' = 'top'` (`label-placement`, reflected), `labels`, `name`, `disabled`, `effectiveDisabled`; clone-owned frozen
 `nodeTypeOptions: readonly GraphQueryTypeOption[]`, `relationshipTypeOptions: readonly
 GraphQueryTypeOption[]`, and `savedQueries: readonly GraphQuerySavedItem[]`; `hopLimit`, frozen
 `errors`, `form`, `validity`, `validationMessage`, and `willValidate`. Type-option values and saved
@@ -89,7 +90,7 @@ eight phased action events (four requests and four accepted notifications).
 Migration note: veto save in `lr-query-save-request`, not `lr-query-save`; the existing
 `lr-query-*` action events are accepted, non-cancelable notifications. **Slots:** `actions`,
 `label`, `hint`, `error`. **CSS
-parts:** `base`, `form-control-label` (`label` remains as a compatibility alias on the same node),
+parts:** `base`, `form-control`, `form-control-label` (`label` remains as a compatibility alias on the same node),
 `hint`, `error` (the three form-control chrome parts every
 form-associated control in this library exposes — see `lr-select`), `path-fields`, `start-input`,
 `end-input`, `relationship-picker`, `relationship-chips`, `node-type-picker`, `node-type-chips`,

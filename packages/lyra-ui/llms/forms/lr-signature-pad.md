@@ -88,7 +88,7 @@ focused Clear button, focus moves to the drawing surface instead of dropping to 
   outside the page, its stroke ends on its next buttonless move or the next pointer press. Points
   are measured against the surface's current position, so a scroll mid-stroke keeps the ink under
   the pointer. Lifting the keyboard pen also commits the stroke.
-- `lr-change` — not cancelable, no detail; fired with every `change`.
+- `lr-change` — not cancelable, `detail: { value }` carrying the current PNG data URL (or `''` when cleared); fired with every `change`.
 - `lr-invalid` — cancelable; the validity alias.
 
 Assigning `strokes`, `clear()`, a form reset and state restoration fire none of them.

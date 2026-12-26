@@ -8,8 +8,7 @@ explicit — an unset nested callout inherits its ancestor's semantic colour con
 materializing a `variant` attribute. Explicitly writing even the same-default `brand` materializes
 the attribute and pins the local brand palette; removing the attribute restores contextual
 inheritance),
-`appearance: 'accent'|'filled'|'outlined'|'plain'|'filled-outlined'` (reflected, with no explicit
-default — when set, controls how much of the active variant palette is spent on fill, border, and
+`appearance: 'accent'|'filled'|'outlined'|'plain'|'filled-outlined'|undefined` (reflected when set, defaulting to `undefined` — when set, controls how much of the active variant palette is spent on fill, border, and
 text; leaving it unset preserves the established quiet-fill/loud-edge treatment),
 `size: LyraSize = 'm'` (reflected when explicit — visual density on the library's shared ladder,
 accepting both spellings of the aliased tiers (`s`/`small`, `m`/`medium`, `l`/`large`) so markup migrated

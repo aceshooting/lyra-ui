@@ -115,3 +115,14 @@ it('renders the latest draft after a pending preview module settles across recon
     iframe.remove();
   }
 });
+
+it('supports label-placement="start" form-control chrome', async () => {
+  const editor = await fixture<HTMLElementTagNameMap['lr-markdown-editor']>(html`
+    <lr-markdown-editor style="inline-size: 40rem" label="Notes" hint="Markdown supported" label-placement="start"></lr-markdown-editor>
+  `);
+  await editor.updateComplete;
+  expect(editor.labelPlacement).to.equal('start');
+  expect(editor.getAttribute('label-placement')).to.equal('start');
+  const control = editor.shadowRoot!.querySelector<HTMLElement>('[part="form-control"]')!;
+  expect(getComputedStyle(control).flexDirection).to.equal('row');
+});

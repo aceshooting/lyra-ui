@@ -100,6 +100,9 @@ The shared file-intake event detail and rejection types are available as type-on
   Omitted, `''` and whitespace-only values render identically: no visible label, and the button is
   named by the localized instruction. `hint: string | null = ''`
   remains empty when omitted and can be supplied through the named slot as well
+- `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected) —
+  `'hidden'` removes the label visually while keeping it as the accessible name; hint, error and
+  required semantics are unaffected
 - `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected; an unsupported
   value or a removed attribute reads back as `top`) — `start` puts the
   label in an inline-start column beside the field, with the hint and error aligned under it, and
@@ -107,8 +110,8 @@ The shared file-intake event detail and rejection types are available as type-on
   [Label beside the field](../shared/forms-and-accessibility.md#label-beside-the-field-label-placement). The selected-file list wraps under the field like the hint
 - `errorText: string = ''` (attribute `error-text`) — plain-text owned validation feedback. When
   it is empty, a `customError` message is rendered when present; otherwise an intrinsic validation
-  message appears after the control has been interacted with. Rich `error` slot content replaces
-  that text.
+  message appears after the control has been interacted with. Rich `error` slot content renders
+  alongside `errorText` via the shared form-control hint/error chrome.
 - `withLabel: boolean = false`, `withHint: boolean = false`, and `withError: boolean = false`
   (attributes `with-label`, `with-hint`, and `with-error`) — SSR slot-presence hints. Use
   `with-error` when the rich `error` slot is populated in initial declarative-shadow-DOM output,

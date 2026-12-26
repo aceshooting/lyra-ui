@@ -137,4 +137,30 @@ describe('lr-rubric-form contracts', () => {
 
     expect(leaked).to.deep.equal([]);
   });
+
+  it('supports label-display="hidden" and label-placement="start" form-control chrome', async () => {
+    const el = await fixture<LyraRubricForm>(html`
+      <lr-rubric-form
+        style="inline-size: 40rem"
+        label="Review"
+        hint="Score every criterion"
+        error-text="Missing score"
+        label-placement="start"
+        .keys=${[{ key: 'score', label: 'Quality', type: 'score', min: 0, max: 5 }]}
+      ></lr-rubric-form>
+    `);
+    await el.updateComplete;
+    expect(el.labelPlacement).to.equal('start');
+    expect(el.getAttribute('label-placement')).to.equal('start');
+    const control = el.shadowRoot!.querySelector<HTMLElement>('[part="form-control"]')!;
+    expect(getComputedStyle(control).flexDirection).to.equal('row');
+
+    el.labelDisplay = 'hidden';
+    await el.updateComplete;
+    expect(el.getAttribute('label-display')).to.equal('hidden');
+    const label = el.shadowRoot!.querySelector<HTMLElement>('[part~="form-control-label"]')!;
+    const box = label.getBoundingClientRect();
+    expect(box.width).to.be.at.most(1);
+    expect(box.height).to.be.at.most(1);
+  });
 });

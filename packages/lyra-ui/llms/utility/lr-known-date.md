@@ -1,6 +1,6 @@
 ## `lr-known-date`
 
-Each field references the visible error before its hint. Slotted messages replace the corresponding attribute text.
+Each field references the visible error before its hint. Hint and error render through the shared form-control chrome alongside their named slots.
 
 The field label accepts `--lr-form-control-label-font-size`,
 `--lr-form-control-label-font-weight`, and `--lr-form-control-label-color`.
@@ -44,7 +44,7 @@ paint on hover and press.
   declared size. `'small'`/`'medium'`/`'large'` are accepted as exact synonyms of `'s'`/`'m'`/`'l'`,
   so migrating from an upstream that spells them that way needs no attribute rewrite. Every tier
   resolves to at least the 24px pointer-target floor, so even `'2xs'` stays usable
-- `label: string = ''`, `hint: string = ''`, `errorText: string = ''` (attribute `error-text`)
+- `label: string = ''`, `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected), `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected), `hint: string = ''`, `errorText: string = ''` (attribute `error-text`)
 - `locale: string = ''` — BCP-47 override for field order and per-field label sampling only
   (redeclared non-reflecting over the base `locale`, like `lr-date-input`)
 - `autocomplete: string = ''` — the special value `'bday'` expands to
@@ -88,14 +88,13 @@ plus re-dispatched bubbling/composed `focus` and `blur` (`blur` fires once when 
 leaves all three fields, not per field-to-field Tab; each field receiving focus produces exactly
 one public `focus`, with the private trusted focus suppressed). A field-to-field focus event uses
 `relatedTarget: null` so shadow retargeting cannot suppress the host notification; external related
-targets are preserved. `input`/`change` detail is
-`{ value, day, month, year, field }` — `value` is the canonical ISO date or `''`, `day`/`month`/`year`
-are the live raw typed text, and `field` is `'day' | 'month' | 'year'`, whichever was last edited.
-`lr-input` and `lr-change` carry the same `{ value, day, month, year, field }` detail after their
-respective native events. `lr-invalid` (no detail) is emitted once as a bubbling/composed alias
-when native validity fails.
+targets are preserved. Native `input`/`change` are plain DOM events with no `.detail` payload;
+`lr-input` and `lr-change` carry the typed `{ value, day, month, year, field }` detail — `value` is
+the canonical ISO date or `''`, `day`/`month`/`year` are the live raw typed text, and `field` is
+`'day' | 'month' | 'year'`, whichever was last edited — right after their respective native events.
+`lr-invalid` (no detail) is emitted once as a bubbling/composed alias when native validity fails.
 
-**Slots:** `label`, `hint`, `error` (each replaces its matching property's text when slotted).
+**Slots:** `label` (replaces `label` text when slotted), `hint`, `error` (rendered alongside `hint`/`errorText` via shared form-control chrome).
 
 **CSS parts:** `base`, `known-date`, and `form-control` are aliases on the same outer wrapper;
 `fieldset` (the `<fieldset>` grouping the fields —

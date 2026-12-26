@@ -182,4 +182,31 @@ describe('lr-known-date validity presentation, composition and lifecycle boundar
     el.parts = revoked.proxy;
     expect(el.value).to.equal('2001-04-03');
   });
+
+  it('supports label-display="hidden" and label-placement="start" with form-control chrome', async () => {
+    const el = await fixture<LyraKnownDate>(html`
+      <lr-known-date
+        style="inline-size: 40rem"
+        label="Birth date"
+        hint="Use calendar date"
+        error-text="Date is required"
+        label-placement="start"
+      ></lr-known-date>
+    `);
+    await el.updateComplete;
+    expect(el.labelPlacement).to.equal('start');
+    expect(el.getAttribute('label-placement')).to.equal('start');
+    const control = el.shadowRoot!.querySelector<HTMLElement>('[part~="form-control"]')!;
+    const label = el.shadowRoot!.querySelector<HTMLElement>('[part~="legend"]')!;
+    const fieldset = el.shadowRoot!.querySelector<HTMLElement>('[part="fieldset"]')!;
+    expect(getComputedStyle(control).flexDirection).to.equal('row');
+    expect(fieldset.getAttribute('aria-labelledby')).to.equal(label.id);
+
+    el.labelDisplay = 'hidden';
+    await el.updateComplete;
+    expect(el.getAttribute('label-display')).to.equal('hidden');
+    const box = label.getBoundingClientRect();
+    expect(box.width).to.be.at.most(1);
+    expect(box.height).to.be.at.most(1);
+  });
 });

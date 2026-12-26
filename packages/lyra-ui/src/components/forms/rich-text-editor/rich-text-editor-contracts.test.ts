@@ -962,4 +962,15 @@ describe('<lr-rich-text-editor> labels, toolbar, link editor, fallback and layou
       clearProseMirrorCache();
     }
   });
+
+  it('supports label-placement="start" form-control chrome', async () => {
+    const el = await fixture<HTMLElementTagNameMap['lr-rich-text-editor']>(html`
+      <lr-rich-text-editor style="inline-size: 40rem" label="Summary" hint="Rich text" label-placement="start"></lr-rich-text-editor>
+    `);
+    await el.updateComplete;
+    expect(el.labelPlacement).to.equal('start');
+    expect(el.getAttribute('label-placement')).to.equal('start');
+    const control = el.shadowRoot!.querySelector<HTMLElement>('[part="form-control"]')!;
+    expect(getComputedStyle(control).flexDirection).to.equal('row');
+  });
 });

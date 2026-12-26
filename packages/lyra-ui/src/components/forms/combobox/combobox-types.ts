@@ -138,5 +138,5 @@ export type ComboboxDataSource = (
 
 /** Detail of `lr-filter`: the in-progress filter text, never the committed selection. */
 export interface ComboboxFilterDetail {
-  value: string;
+  query: string;
 }

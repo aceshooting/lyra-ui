@@ -51,7 +51,7 @@ export interface LyraCatalogPickerEventMap extends Pick<
   /** Cancelable proposal before a user selection or clear commits. */
   'lr-change-request': CustomEvent<LyraCatalogPickerChangeDetail>;
   'lr-invalid': CustomEvent<null>;
-  'lr-load-error': CustomEvent<null>;
+  'lr-load-error': CustomEvent<{ error: unknown }>;
   input: Event;
   change: Event;
   focus: FocusEvent;
@@ -140,7 +140,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   /** Show the supported clear action for a committed value. */
   @property({ type: Boolean }) clearable = false;
   /** Enable an editable filter. If loading fails, the compact control stays usable and offers a retry. */
-  @property({ type: Boolean }) searchable = false;
+  @property({ type: Boolean, reflect: true }) searchable = false;
   /**
    * Shows the open listbox in the browser top layer wherever the native Popover API exists, so it
    * paints above every page layer whatever the stacking contexts around it, including inside a
@@ -539,16 +539,19 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     if (this.isConnected && this.searchable && !this.comboboxDefined && !this.comboboxLoad && !this.comboboxFailed) {
       // A load that settles without defining the filter control fails closed exactly like a
       // rejected one; retrying it on the next update would loop without end.
-      const settle = (): void => {
+      const settle = (caughtError?: unknown): void => {
         this.comboboxLoad = undefined;
         if (!this.isConnected || !this.searchable) return;
         this.comboboxFailed = !this.comboboxDefined;
         this.requestInternalUpdate('comboboxState');
         if (!this.comboboxFailed) return;
         this.announcements.announcePolite(this.localize('catalogPickerSearchLoadFailed'));
-        this.emit('lr-load-error');
+        const error = caughtError !== undefined
+          ? caughtError
+          : new Error('Filter control did not register');
+        this.emit('lr-load-error', { error });
       };
-      this.comboboxLoad = this.loadCombobox().then(settle, settle);
+      this.comboboxLoad = this.loadCombobox().then(() => settle(), (error: unknown) => settle(error));
     }
     const child = this.control;
     const combobox = this.searchable && this.comboboxDefined;

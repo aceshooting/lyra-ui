@@ -77,35 +77,40 @@ it('lets an explicit locale property override an inherited lang ancestor', async
   expect(fieldOrder(el)).to.deep.equal(['month', 'day', 'year']);
 });
 
-it('commits a complete, calendar-valid typed date as canonical ISO and fires change', async () => {
+it('commits a complete, calendar-valid typed date as canonical ISO and fires change and lr-change', async () => {
   const el = (await fixture(html`<lr-known-date locale="en-GB"></lr-known-date>`)) as LyraKnownDate;
   await el.updateComplete;
 
   typeInto(fieldFor(el, 'day'), '27');
   typeInto(fieldFor(el, 'month'), '3');
-  const eventPromise = oneEvent(el, 'change');
+  const changePromise = oneEvent(el, 'change');
+  const lrChangePromise = oneEvent(el, 'lr-change');
   typeInto(fieldFor(el, 'year'), '2007');
   fieldFor(el, 'year').dispatchEvent(new FocusEvent('blur', { relatedTarget: null }));
-  const event = (await eventPromise) as CustomEvent;
+  const [nativeChange, lrChange] = await Promise.all([changePromise, lrChangePromise]);
 
   expect(el.value).to.equal('2007-03-27');
-  expect(event.detail.value).to.equal('2007-03-27');
-  expect(event.detail.field).to.equal('year');
+  expect('detail' in nativeChange).to.equal(false);
+  expect((lrChange as CustomEvent).detail.value).to.equal('2007-03-27');
+  expect((lrChange as CustomEvent).detail.field).to.equal('year');
 });
 
-it('fires input on every keystroke with live per-field text, even while incomplete', async () => {
+it('fires input and lr-input on every keystroke with live per-field text, even while incomplete', async () => {
   const el = (await fixture(html`<lr-known-date locale="en-GB"></lr-known-date>`)) as LyraKnownDate;
   await el.updateComplete;
 
-  const eventPromise = oneEvent(el, 'input');
+  const nativeInputPromise = oneEvent(el, 'input');
+  const lrInputPromise = oneEvent(el, 'lr-input');
   typeInto(fieldFor(el, 'day'), '5');
-  const event = (await eventPromise) as CustomEvent;
+  const [nativeInput, lrInput] = await Promise.all([nativeInputPromise, lrInputPromise]);
 
-  expect(event.detail.value).to.equal('');
-  expect(event.detail.day).to.equal('5');
-  expect(event.detail.month).to.equal('');
-  expect(event.detail.year).to.equal('');
-  expect(event.detail.field).to.equal('day');
+  expect(Object.hasOwn(nativeInput, 'detail')).to.equal(false);
+  expect((nativeInput as UIEvent).detail).to.equal(0);
+  expect((lrInput as CustomEvent).detail.value).to.equal('');
+  expect((lrInput as CustomEvent).detail.day).to.equal('5');
+  expect((lrInput as CustomEvent).detail.month).to.equal('');
+  expect((lrInput as CustomEvent).detail.year).to.equal('');
+  expect((lrInput as CustomEvent).detail.field).to.equal('day');
 });
 
 it('emits one translated input event and suppresses raw private input/change events', async () => {
@@ -123,33 +128,35 @@ it('emits one translated input event and suppresses raw private input/change eve
   expect(changes).to.equal(0);
 });
 
-it('uses native InputEvent/Event constructors while retaining the shipped detail payload', async () => {
+it('uses plain native InputEvent/Event constructors without detail while lr-input/lr-change carry typed detail', async () => {
   const el = (await fixture(html`<lr-known-date locale="en-GB"></lr-known-date>`)) as LyraKnownDate;
   await el.updateComplete;
 
   const inputPromise = oneEvent(el, 'input');
+  const lrInputPromise = oneEvent(el, 'lr-input');
   typeInto(fieldFor(el, 'day'), '27');
-  const observedInput = await inputPromise;
+  const [observedInput, lrInput] = await Promise.all([inputPromise, lrInputPromise]);
   if (!(observedInput instanceof InputEvent)) throw new Error('Expected a native InputEvent');
-  const inputEvent = observedInput as InputEvent & { detail: { day: string } };
-  expect(inputEvent.constructor.name).to.equal('InputEvent');
-  expect(inputEvent.bubbles).to.be.true;
-  expect(inputEvent.composed).to.be.true;
-  expect(inputEvent.cancelable).to.be.false;
-  expect(inputEvent.detail.day).to.equal('27');
+  expect(observedInput.constructor.name).to.equal('InputEvent');
+  expect(observedInput.bubbles).to.be.true;
+  expect(observedInput.composed).to.be.true;
+  expect(observedInput.cancelable).to.be.false;
+  expect(Object.hasOwn(observedInput, 'detail')).to.equal(false);
+  expect(observedInput.detail).to.equal(0);
+  expect((lrInput as CustomEvent<{ day: string }>).detail.day).to.equal('27');
 
   typeInto(fieldFor(el, 'month'), '3');
   const changePromise = oneEvent(el, 'change');
+  const lrChangePromise = oneEvent(el, 'lr-change');
   typeInto(fieldFor(el, 'year'), '2007');
   fieldFor(el, 'year').dispatchEvent(new FocusEvent('blur', { relatedTarget: null }));
-  const changeEvent = (await changePromise) as Event & {
-    detail: { value: string };
-  };
+  const [changeEvent, lrChange] = await Promise.all([changePromise, lrChangePromise]);
   expect(changeEvent.constructor).to.equal(Event);
   expect(changeEvent.bubbles).to.be.true;
   expect(changeEvent.composed).to.be.true;
   expect(changeEvent.cancelable).to.be.false;
-  expect(changeEvent.detail.value).to.equal('2007-03-27');
+  expect('detail' in changeEvent).to.equal(false);
+  expect((lrChange as CustomEvent<{ value: string }>).detail.value).to.equal('2007-03-27');
 });
 
 it('preserves the native inputType when translating a private field input event', async () => {

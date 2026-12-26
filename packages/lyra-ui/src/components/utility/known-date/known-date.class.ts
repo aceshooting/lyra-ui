@@ -1,5 +1,5 @@
 import { calendarDayInstant, calendarDayOf } from '../../../internal/zoned-calendar-day.js';
-import { formControlSupportingState } from '../../../internal/form-control-template.js';
+import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -26,7 +26,15 @@ import {
   type ResolvedAriaRelationshipLease,
 } from '../../../internal/aria-controls.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import { requiredSizeConverter, type LyraAppearance, type LyraSize } from '../../../internal/variants.js';
+import {
+  labelDisplayConverter,
+  labelPlacementConverter,
+  requiredSizeConverter,
+  type LyraAppearance,
+  type LyraLabelDisplay,
+  type LyraLabelPlacement,
+  type LyraSize,
+} from '../../../internal/variants.js';
 import { styles } from './known-date.styles.js';
 import { localeDateOrder, localeDigitMap, normalizeLocaleDigits } from '../../../internal/locale-date.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
@@ -96,24 +104,13 @@ export interface LyraKnownDateEventMap {
   'lr-invalid': CustomEvent<null>;
   'lr-input': CustomEvent<LyraKnownDateEventDetail>;
   'lr-change': CustomEvent<LyraKnownDateEventDetail>;
-  input: InputEvent & { readonly detail: LyraKnownDateEventDetail };
-  change: Event & { readonly detail: LyraKnownDateEventDetail };
+  input: InputEvent;
+  change: Event;
   focus: FocusEvent;
   blur: FocusEvent;
 }
 
 class LyraKnownDateBase extends LyraElement<LyraKnownDateEventMap> {}
-
-function addEventDetail<T extends Event>(
-  event: T,
-  detail: LyraKnownDateEventDetail
-): T {
-  // The native `input`/`change` events keep their platform constructors and carry the documented
-  // `{ value, day, month, year, field }` payload as an own `detail`. The property is
-  // non-enumerable, matching platform event payloads.
-  Object.defineProperty(event, 'detail', { configurable: true, value: detail });
-  return event;
-}
 
 /**
  * `<lr-known-date>` — a date a user already knows (a birthdate, a passport
@@ -157,19 +154,15 @@ function addEventDetail<T extends Event>(
  * render as absent. Disabled native fields retain their resting border on hover or press.
  *
  * @customElement lr-known-date
- * @event lr-input - Typed value edit notification; detail includes `value`.
- * @event lr-change - Typed value commit notification; detail includes `value`.
- * @event {InputEvent & { readonly detail: LyraKnownDateEventDetail }} input - A bubbling, composed
- *   native input event fired on every keystroke in
- *   any field, retaining the originating edit's `inputType`. Its compatibility `detail.value` is
- *   the canonical ISO date
- *   only once all three fields resolve to a real calendar date, otherwise `''`; `detail.day`/
- *   `month`/`year` always carry the live raw typed text.
- * @event {Event & { readonly detail: LyraKnownDateEventDetail }} change - A bubbling, composed
- *   native change event fired when a field loses focus
- *   (including a Tab/auto-advance move away from it)
- *   and the composite value has newly transitioned to a different complete date, or from complete
- *   back to incomplete/blank. Programmatic `value`/`valueAsDate` assignment stays silent.
+ * @event lr-input - Typed value edit notification; `detail` carries `{ value, day, month, year, field }`.
+ * @event lr-change - Typed value commit notification; `detail` carries `{ value, day, month, year, field }`.
+ * @event {InputEvent} input - A bubbling, composed native `InputEvent` fired on every keystroke in
+ *   any field, retaining the originating edit's `inputType`. Listen to `lr-input` for the typed
+ *   `{ value, day, month, year, field }` detail payload.
+ * @event {Event} change - A bubbling, composed native `Event` fired when a field loses focus
+ *   (including a Tab/auto-advance move away from it) and the composite value has newly transitioned
+ *   to a different complete date, or from complete back to incomplete/blank. Programmatic
+ *   `value`/`valueAsDate` assignment stays silent. Listen to `lr-change` for the typed detail.
  * @event {FocusEvent} focus - Re-dispatched, bubbling and composed, when any of the three internal fields
  *   receives focus. Internal field-to-field moves use a null `relatedTarget`; external targets
  *   are preserved.
@@ -179,14 +172,22 @@ function addEventDetail<T extends Event>(
  *   `preventDefault()` also cancels the native `invalid` event it aliases, suppressing the
  *   browser's own validation bubble and `reportValidity()`'s focus/scroll.
  * @slot label - Custom label/legend content; replaces the `label` attribute's text when slotted.
- * @slot hint - Custom hint content; replaces the `hint` attribute's text when slotted.
- * @slot error - Custom error content; replaces the `errorText` attribute's text when slotted.
+ * @slot hint - Custom hint content.
+ * @slot error - Custom error content.
  * @csspart base - Compatibility name for the outer wrapper; use `known-date`.
  * @csspart known-date - The outer wrapper around legend, fieldset, hint, and error. It is the same
  *   node as `base` and `form-control`.
  * @csspart form-control - The outer wrapper. It is the same node as `base` and `known-date`.
  * @csspart fieldset - The `<fieldset>` grouping the three fields.
- * @csspart legend - The `<legend>` element.
+ * @csspart legend - The `<legend>` element (or label box in `label-placement="start"`).
+ * @cssprop --lr-form-control-height - Single-line field height; a start-placed label aligns to the first line of the date fields.
+ * @cssprop [--lr-form-control-label-inline-size=30%] - Label column width while
+ *   `label-placement="start"`; `auto` sizes the column to the label text.
+ * @cssprop [--lr-form-control-label-gap] - Space between the label and the fields: the label
+ *   column gap while `label-placement="start"` (default `var(--lr-space-m)`), and the gap under a
+ *   label above the fields, in top placement or a collapsed start row (default `var(--lr-space-xs)`).
+ * @cssprop [--lr-form-control-label-collapse-inline-size=var(--lr-size-20rem)] - Control width
+ *   below which `label-placement="start"` returns the label above the fields.
  * @cssprop [--lr-form-control-font-size] - Size-tier font size for the date fields.
  * @cssprop [--lr-form-control-label-font-size=var(--lr-font-size-md-sm)] - Font size of the field label.
  * @cssprop [--lr-form-control-label-font-weight=var(--lr-font-weight-semibold)] - Font weight of the field label.
@@ -349,6 +350,41 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
   /** Draws each field with fully rounded corners. */
   @property({ type: Boolean, reflect: true }) pill = false;
   @property() label = '';
+  private _labelDisplay: LyraLabelDisplay = 'visible';
+  /**
+   * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
+   * removes it visually; hint, error and required semantics are unaffected. Reflected so styles
+   * and `[label-display]` selectors match.
+   * @attr label-display
+   * @default 'visible'
+   */
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
+    const old = this._labelDisplay;
+    if (old === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', old);
+  }
+  private _labelPlacement: LyraLabelPlacement = 'top';
+  /**
+   * Where the label sits: `top` (default) above the fields, or `start` in an inline-start column
+   * of `--lr-form-control-label-inline-size`, with hint and error aligned under the fields. Below
+   * `--lr-form-control-label-collapse-inline-size` the label returns above the fields. The label
+   * association is unchanged. Reflected so `[label-placement]` selectors match.
+   * @attr label-placement
+   * @default 'top'
+   */
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
+  get labelPlacement(): LyraLabelPlacement { return this._labelPlacement; }
+  set labelPlacement(next: LyraLabelPlacement) {
+    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
+    const old = this._labelPlacement;
+    if (old === normalized) return;
+    this._labelPlacement = normalized;
+    this.requestUpdate('labelPlacement', old);
+  }
   @property() hint = '';
   @property({ attribute: 'error-text' }) errorText = '';
   /** BCP-47 override for field order and field-label localization sampling. Empty string falls
@@ -411,6 +447,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
   };
 
   private readonly supportingId = 'known-date';
+  private readonly labelId = 'known-date-label';
 
   private readonly dayId = 'known-date-day';
   private readonly monthId = 'known-date-month';
@@ -724,11 +761,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     this.lastCommittedValue = this.value;
     const EventConstructor = this.ownerDocument.defaultView?.Event ?? Event;
     const detail = this.detailFor(this.lastEditedField);
-    const event = addEventDetail(
-      new EventConstructor('change', { bubbles: true, composed: true }),
-      detail
-    );
-    this.dispatchEvent(event);
+    this.dispatchEvent(new EventConstructor('change', { bubbles: true, composed: true }));
     this.emit('lr-change', detail);
   }
 
@@ -883,13 +916,14 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
   }
 
   private visibleErrorText(): string {
-    if (this.slotPresence.has('error')) {
-      return this.errorTextObserver.text().replace(/\s+/g, ' ').trim();
-    }
     const barred = isBarredFromValidation(this, this.internals);
-    return (
+    const propText = (
       this.errorText || (!barred && this.touched ? this.validationMessage : '')
     ).trim();
+    const slotText = this.slotPresence.has('error')
+      ? this.errorTextObserver.text().replace(/\s+/g, ' ').trim()
+      : '';
+    return [propText, slotText].filter(Boolean).join(' ').trim();
   }
 
   private announceVisibleError(): void {
@@ -950,14 +984,11 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     const InputEventConstructor =
       this.ownerDocument.defaultView?.InputEvent ?? InputEvent;
     const detail = this.detailFor(field);
-    const event = addEventDetail(
-      new InputEventConstructor('input', {
-        bubbles: true,
-        composed: true,
-        inputType: (e as Partial<InputEvent>).inputType || 'insertText',
-      }),
-      detail
-    );
+    const event = new InputEventConstructor('input', {
+      bubbles: true,
+      composed: true,
+      inputType: (e as Partial<InputEvent>).inputType || 'insertText',
+    });
     const hadFocus = shadowFocusTarget(this) === input;
     this.dispatchEvent(event);
     this.emit('lr-input', detail);
@@ -1108,10 +1139,12 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
   override render(): TemplateResult {
     const hasLabel =
       this.withLabel || this.hasLabelSlot || (this.label ?? '').length > 0;
+    const start = this.labelPlacement === 'start';
+    const explicitLabel = this.accessibleLabel === '' ? '' : normalizeLabel(this.accessibleLabel) ?? null;
     const barred = isBarredFromValidation(this, this.internals);
     const validationError = !barred && this.touched ? this.validationMessage : '';
     const renderedError = this.errorText || validationError;
-    const { hasError, hasHint, errorId, hintId, describedBy } = formControlSupportingState({
+    const { hasError, hasHint, describedBy } = formControlSupportingState({
       presence: { has: name => name !== 'help-text' && this.slotPresence.has(name) },
       idPrefix: this.supportingId, withHint: this.withHint, hint: this.hint, errorText: renderedError,
     });
@@ -1132,26 +1165,37 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
           ?disabled=${this.effectiveDisabled}
           ?readonly=${this.readonly}
         />
-        <fieldset part="fieldset" aria-label=${this.accessibleLabel === '' ? '' : normalizeLabel(this.accessibleLabel) ?? nothing}>
-          <legend part="legend" ?hidden=${!hasLabel}>
-            <span part="form-control-label">
-              <slot name="label"
-                >${this.label}</slot
-              >
-            </span>
-          </legend>
+        ${start
+          ? html`<div id=${this.labelId} part="legend form-control-label" ?hidden=${!hasLabel}><slot name="label">${this.label}</slot></div>`
+          : nothing}
+        <fieldset
+          part="fieldset"
+          aria-label=${explicitLabel ?? nothing}
+          aria-labelledby=${start && hasLabel && explicitLabel === null ? this.labelId : nothing}
+        >
+          ${start
+            ? nothing
+            : html`<legend part="legend" ?hidden=${!hasLabel}>
+                <span part="form-control-label">
+                  <slot name="label"
+                    >${this.label}</slot
+                  >
+                </span>
+              </legend>`}
           <div part="fields form-control-input">
             ${this.fieldOrder.map((field) =>
               this.renderField(field, describedBy, invalid)
             )}
           </div>
         </fieldset>
-        <div id=${errorId} part="error" ?hidden=${!hasError}>
-          <slot name="error">${renderedError}</slot>
-        </div>
-        <div id=${hintId} part="hint" ?hidden=${!hasHint}>
-          <slot name="hint">${this.hint}</slot>
-        </div>
+        ${renderFormControlHintError({
+          idPrefix: this.supportingId,
+          hint: this.hint,
+          errorText: renderedError,
+          hasHint,
+          hasError,
+          helpTextSlot: false,
+        })}
       </div>
     `;
   }

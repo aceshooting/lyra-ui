@@ -80,7 +80,7 @@ search/grid; unset renders no label chrome. When `label` (or the `label` slot) i
 localized default to `aria-labelledby` pointing at the visible label. `hint: string = ''` —
 supporting text rendered below the search/grid; unset renders no hint chrome. `errorText: string =
 ''` (attribute `error-text`) — validation-error text rendered below the hint (overridden by slotted
-`error` content when provided); unset renders no error chrome. `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `start` puts the
+`error` content when provided); unset renders no error chrome. `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected) — `'hidden'` removes the label visually while keeping it as the accessible name. `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `start` puts the
 label in an inline-start column beside the field, with the hint and error aligned under it, and
 collapses back above the field below `--lr-form-control-label-collapse-inline-size`; see the
 shared [Label beside the field](../shared/forms-and-accessibility.md#label-beside-the-field-label-placement) guide. `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' = 'm'` —
@@ -98,7 +98,7 @@ consumer-supplied custom validity and recomputes current intrinsic constraints; 
 `value`/`defaultValue`, clear prior interaction state, or force a required-empty picker valid.
 
 **Events:** each emoji pick, including a repeat selection, emits native `InputEvent` `input`, `lr-input`, native `Event` `change`, then
-`lr-change`. Both aliases carry `detail: { value, previousValue }`. Listen to `lr-activate` for every pick, including a repeat selection. It carries `{ value }` and follows the value events. `lr-load-error` (no detail,
+`lr-change`. Both aliases carry `detail: { value, previousValue }`. Listen to `lr-activate` for every pick, including a repeat selection. It carries `{ value }` and follows the value events. `lr-load-error` (`detail: { error }`,
 non-cancelable) fires when the built-in emoji set fails to load. The internal search input's `focus` and `blur`
 are relayed once as native `FocusEvent`s preserving `relatedTarget`.
 All four native events use the picker's current owner-document realm, including

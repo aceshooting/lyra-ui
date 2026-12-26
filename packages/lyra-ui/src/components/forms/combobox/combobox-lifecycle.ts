@@ -151,6 +151,7 @@ export class ComboboxLifecycleController {
   private dataSourceAdapter: ComboboxSource | null = null;
   private isFirstUpdate = true;
   private openVetoed = false;
+  private openGeneration = 0;
   private minimumQueryClosePending = false;
   private minimumQueryCloseUnpainted = false;
   private closeCleanupPending = false;
@@ -250,7 +251,7 @@ export class ComboboxLifecycleController {
       emitSelect: (row) => { state.emitEvent('lr-select', { value: row.value, row: Object.freeze({ ...row }), data: row.data }); },
       emitActivate: (value) => { state.emitEvent('lr-activate', { value }); },
       emitClear: () => { state.emitEvent('lr-clear'); },
-      emitFilter: (value) => { state.emitEvent('lr-filter', { value }); },
+      emitFilter: (query) => { state.emitEvent('lr-filter', { query }); },
     });
 
     this.listbox = new ComboboxListbox(
@@ -390,6 +391,7 @@ export class ComboboxLifecycleController {
       if (next && !this.rawOpen && this.host.hasAttribute('open')) this.host.removeAttribute('open');
       return;
     }
+    this.openGeneration++;
     this.host.requestUpdate('open', old);
   }
 
@@ -505,7 +507,7 @@ export class ComboboxLifecycleController {
   firstUpdated(slot: HTMLSlotElement | undefined): void {
     queueMicrotask(() => {
       collectInitialSlotAssignment(slot, (s) => {
-        this.state.optionsObserved = true;
+        if (!this.state.optionsObserved) this.state.optionsObserved = true;
         if (s.assignedElements({ flatten: true }).some(isLyraOptionElement)) {
           this.catalog.collectOptionsFromSlot(s);
         }
@@ -539,6 +541,7 @@ export class ComboboxLifecycleController {
     if (changed.has('open') && this.openVetoed) {
       this.closeCleanupPending = false;
     } else if (changed.has('open') && !this.host.open) {
+      this.listbox.captureFocusBeforeClose();
       let abort: AbortController | undefined;
       if (this.hidesStaleSourceResults && changed.get('open') === true) {
         abort = this.sourceController.abortOnStaleClose();
@@ -560,8 +563,10 @@ export class ComboboxLifecycleController {
       if (this.host.source && this.host.open) this.runSource();
     }
     this.state.seedFirstRenderState(() => {
+      if (this.state.optionsObserved) return;
       const options = futureSlotElements(this.host).filter(isLyraOptionElement) as LyraOption[];
-      if (options.length && !this.state.optionsObserved) this.catalog.applyOptions(options);
+      if (options.length) this.catalog.applyOptions(options);
+      else this.state.optionsObserved = true;
     });
     if (
       !this.host.multiple &&
@@ -672,7 +677,7 @@ export class ComboboxLifecycleController {
     this.state.activeIndex = -1;
     void this.show();
     this.runSource();
-    this.state.emitEvent('lr-filter', { value: this.state.query });
+    this.state.emitEvent('lr-filter', { query: this.state.query });
   };
 
   readonly onInputBlur = (event: FocusEvent): void => {
@@ -739,14 +744,60 @@ export class ComboboxLifecycleController {
     }
     const closeAfterPositioningFailure = !this.host.open && this.listbox.placementFailed;
     this.listbox.placementFailed = false;
-    if (!changed.has('open') || this.isFirstUpdate || (!this.host.open && this.interactionBarred)) return;
-    if (!this.host.isConnected || closeAfterPositioningFailure) {
+    if (!changed.has('open') || this.isFirstUpdate) return;
+    const opening = this.host.open;
+    if (!opening && this.interactionBarred) return;
+    if (!this.host.isConnected) {
+      if (!opening) emitPopupEvent(this.host, 'lr-hide', false);
+      return;
+    }
+    if (closeAfterPositioningFailure) {
       emitPopupEvent(this.host, 'lr-hide', false);
       return;
     }
-    this.openVetoed = this.listbox.popup.announce(this.host.open, () => {
-      this.host.open = !this.host.open;
+    const generation = this.openGeneration;
+    const vetoed = this.listbox.popup.announce(opening, () => {
+      if (
+        this.host.isConnected &&
+        this.openGeneration === generation &&
+        (opening || (!this.interactionBarred && this.meetsMinimumQuery(this.state.query)))
+      ) {
+        this.rawOpen = !opening;
+        this.host.toggleAttribute('open', this.rawOpen);
+      }
     });
+    if (vetoed) {
+      this.openVetoed = true;
+      if (!opening && (!this.host.isConnected || this.interactionBarred || !this.meetsMinimumQuery(this.state.query))) {
+        this.rawOpen = false;
+        this.host.toggleAttribute('open', false);
+        this.openVetoed = false;
+      }
+      return;
+    }
+    if (opening) {
+      if (
+        this.openGeneration !== generation ||
+        !this.host.isConnected ||
+        this.interactionBarred ||
+        !this.meetsMinimumQuery(this.state.query)
+      ) {
+        if (this.rawOpen && (!this.host.isConnected || this.interactionBarred || !this.meetsMinimumQuery(this.state.query))) {
+          this.rawOpen = false;
+          this.host.toggleAttribute('open', false);
+        }
+        this.openVetoed = true;
+        this.listbox.popup.release('lr-after-show');
+      }
+    } else if (this.openGeneration !== generation) {
+      if (this.rawOpen && (!this.host.isConnected || this.interactionBarred || !this.meetsMinimumQuery(this.state.query))) {
+        this.rawOpen = false;
+        this.host.toggleAttribute('open', false);
+      } else if (this.rawOpen) {
+        this.openVetoed = true;
+        this.listbox.popup.release('lr-after-hide');
+      }
+    }
   }
 
   private finalizeCloseState(): void {

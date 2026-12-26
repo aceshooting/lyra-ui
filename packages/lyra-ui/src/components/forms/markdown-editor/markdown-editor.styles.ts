@@ -8,7 +8,7 @@ import {
   formControlTextWrap,
   formControlTouchFontFloor,
 } from '../../../internal/form-control.styles.js';
-import { formControlChrome } from '../../../internal/form-control/chrome.styles.js';
+import { formControlChrome, formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { formatToolbarButtonStyles } from '../../../internal/format-toolbar.styles.js';
 import {
   activeFill,
@@ -46,6 +46,7 @@ export const styles = css`
     min-inline-size: 0;
   }
   ${formControlChrome}
+  ${formControlLabelPlacement}
   ${formControlRequiredMarker}
   /* The frame lives on an inner part, so a page-level reset of host box properties cannot strip it. */
   [part='base'] {

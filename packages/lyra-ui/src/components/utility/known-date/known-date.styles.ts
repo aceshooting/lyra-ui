@@ -1,9 +1,12 @@
+import { visuallyHidden } from '../../../internal/a11y.js';
 import { disabledControl, focusRing } from '../../../internal/interactive-control.styles.js';
 import {
+  formControlLabelDisplay,
   formControlLabelTypography,
   formControlSupportingText,
   formControlTouchFontFloor,
 } from '../../../internal/form-control.styles.js';
+import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -52,6 +55,9 @@ export const styles = css`
   [part~="form-control"] {
     min-inline-size: 0;
   }
+  [data-value-input] {
+    display: none;
+  }
 
   :host([appearance="filled"]) {
     --_lr-known-date-field-border-color: transparent;
@@ -71,26 +77,30 @@ export const styles = css`
     min-inline-size: 0;
   }
 
-  [part="legend"] {
+  [part~="legend"] {
     ${formControlLabelTypography({ color: css`var(--lr-color-text)` })}
     display: block;
     padding: 0;
-    margin-block-end: var(--lr-space-xs);
+    margin-block-end: var(--lr-form-control-label-gap, var(--lr-space-xs));
     overflow-wrap: anywhere;
   }
   /* [part] always contains a literal <slot> child, so :empty never matches -- emptiness is tracked
      in JS (hasLabelSlot) and reflected via [hidden], as in every other lyra form control's
      label/hint/error chrome. Otherwise the required marker below, attached to this box, renders a
      stray glyph with nothing before it. */
-  [part="legend"][hidden] {
+  [part~="legend"][hidden] {
     display: none;
+  }
+  ${formControlLabelDisplay}
+  :host([label-display='hidden']) [part~='legend'] {
+    ${visuallyHidden}
   }
   /* The one component taking only the custom properties from internal/form-control.styles.ts, not
      its marker rule: that sheet attaches the marker to [part~="form-control-label"], a span INSIDE
      this legend, but the marker belongs to the legend box itself, after the whole label. Same three
      consumer-settable glyph/colour/offset properties -- keep these declarations identical. */
-  :host([required]) [part="legend"]::after {
-    content: var(--lr-form-control-required-content, ' *');
+  :host([required]) [part~="legend"]::after {
+    content: var(--lr-form-control-required-content, ' *') / '';
     color: var(--lr-form-control-required-color, var(--lr-color-danger));
     margin-inline-start: var(--lr-form-control-required-offset, 0);
   }
@@ -201,4 +211,20 @@ export const styles = css`
     css`[part="field-input"]`,
     css`var(--lr-known-date-field-font-size, var(--_lr-known-date-field-font-size))`,
   )}
+  ${formControlLabelPlacement}
+  @media (forced-colors: active) {
+    /* no-pressed-state: pressing a number field positions the caret; focus carries the acting state. */
+    [part="field-input"]:where(:not(:disabled)):hover {
+      border-color: Highlight;
+    }
+    :host([data-invalid]) [part="field-input"] {
+      border-style: dashed;
+      border-color: LinkText;
+    }
+    [part="field-input"]:disabled {
+      border-color: GrayText;
+      color: GrayText;
+      opacity: 1;
+    }
+  }
 `;

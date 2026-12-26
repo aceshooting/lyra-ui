@@ -47,7 +47,7 @@ These named interfaces and helper signatures are available to typed integrations
 - **`components-forms-combobox-combobox-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/forms/combobox/combobox.class.js`.
   `ComboboxFilterDetail {
-    value: string;
+    query: string;
   }`
   Import: `@aceshooting/lyra-ui/components/forms/combobox/combobox.class.js`.
   `ComboboxSourceResult {

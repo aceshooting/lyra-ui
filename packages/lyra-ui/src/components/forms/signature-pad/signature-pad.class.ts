@@ -53,7 +53,7 @@ export interface LyraSignaturePadEventMap {
   change: Event;
   focus: FocusEvent;
   blur: FocusEvent;
-  'lr-change': CustomEvent<null>;
+  'lr-change': CustomEvent<{ value: string }>;
   'lr-clear': CustomEvent<null>;
   'lr-invalid': CustomEvent<null>;
 }
@@ -121,7 +121,7 @@ const signaturePadFormValueAdapter: FormValueAdapter<string> = {
  * @event change - Native event fired when the user finishes a stroke or clears the pad.
  * @event focus - Native focus relayed when focus enters the pad from outside.
  * @event blur - Native blur relayed when focus leaves the pad to outside.
- * @event lr-change - Fired with every `change`. Programmatic changes fire neither.
+ * @event lr-change - Fired with every `change`; `detail: { value }` carries the current PNG data URL (or `''` when cleared). Programmatic changes fire neither.
  * @event lr-clear - Fired after the change pair when the clear button empties the pad.
  * @event lr-invalid - The pad failed a validity check. Cancelable: `preventDefault()` also cancels the
  * native `invalid` event behind it.
@@ -582,7 +582,7 @@ export class LyraSignaturePad extends FormAssociated(
   private userChange(): void {
     this.markInteracted();
     dispatchNativeEvent(this, 'change');
-    this.emit('lr-change');
+    this.emit('lr-change', { value: this.value });
   }
 
   /** Whether drawing is refused right now. Drops a stroke begun before the pad became so: an

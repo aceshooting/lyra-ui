@@ -128,6 +128,13 @@ export interface EmojiDataLoadFailure {
   readonly reason: OptionalPeerFailure;
 }
 
+const failureErrors = new WeakMap<EmojiDataLoadFailure, unknown>();
+
+/** Underlying load error associated with an {@link EmojiDataLoadFailure}, when one was caught. */
+export function emojiDataLoadError(failure: EmojiDataLoadFailure): unknown {
+  return failureErrors.get(failure);
+}
+
 interface CachedLoad {
   readonly outcome: Promise<EmojiPickerGroup[] | EmojiDataLoadFailure>;
   readonly groups: Promise<EmojiPickerGroup[] | null>;
@@ -176,24 +183,31 @@ export async function loadEmojiDataOutcome(
       if (reason === 'missing') devWarnOnce('lr-emoji-data:missing', MISSING_WARNING);
       else devWarnOnce('lr-emoji-data:failed', FAILED_WARNING, error);
     }
-    return { reason };
+    const failure: EmojiDataLoadFailure = { reason };
+    failureErrors.set(failure, error);
+    return failure;
   }
   let adapted: EmojiPickerGroup[] | null;
+  let adaptError: unknown;
   try {
     adapted = adaptEmojiPickerElementData(raw);
-  } catch {
+  } catch (error) {
     // A module whose namespace or entries throw on access is spoofed, not merely empty.
     adapted = null;
+    adaptError = error;
   }
   if (adapted === null) {
     // Neither a bare array nor a `{ default: [...] }` namespace: a broken or spoofed peer, not a
     // legitimately-installed one with zero entries.
+    const error = adaptError ?? new TypeError('The emoji-picker-element-data peer does not expose the expected array (or { default: array }) shape.');
     if (DEV_DIAGNOSTICS) devWarnOnce(
       'lr-emoji-data:failed',
       FAILED_WARNING,
-      new TypeError('The emoji-picker-element-data peer does not expose the expected array (or { default: array }) shape.'),
+      error,
     );
-    return { reason: 'failed' };
+    const failure: EmojiDataLoadFailure = { reason: 'failed' };
+    failureErrors.set(failure, error);
+    return failure;
   }
   return adapted;
 }

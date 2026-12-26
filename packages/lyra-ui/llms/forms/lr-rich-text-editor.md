@@ -41,7 +41,7 @@ a stored value.
 | `heading-levels` | `'2 3'` | Levels the heading action cycles through after a paragraph. |
 | `placeholder` | `''` | Shown while empty; the accessible-name fallback without a label. |
 | `readonly` | `false` | Content stays focusable, selectable and submitted; the toolbar hides and validation is barred. |
-| `label`, `hint`, `error-text`, `label-display`, `with-label`, `with-hint` | | Form chrome, as for `<lr-select>`. |
+| `label`, `hint`, `error-text`, `label-display`, `label-placement`, `with-label`, `with-hint` | | Form chrome, as for `<lr-select>` (`label-placement` defaults to `'top'`). |
 | `minlength`, `maxlength` | | Limits on the plain text from `getText()` (`tooShort`/`tooLong`, using localized `inputTooShort`/`inputTooLong` messages). An image alone satisfies `required`. |
 | `images` | `'none'` | `'remote'` keeps images whose source is an absolute `https:` URL; `data:` and `blob:` never pass. Pasted and dropped files are never inserted. |
 | `link-target` | `''` | `'_blank'` gives every link `target="_blank"`. |
@@ -52,11 +52,11 @@ a stored value.
 | `aria-label` | | Accessible name of the content; wins over the label (property `accessibleLabel`). |
 | `custom-error` | | Reflected consumer validation message (property `customError`), as for `<lr-textarea>`. |
 
-Property names for the dashed attributes: `headingLevels`, `labelDisplay`, `errorText`, `withLabel`,
+Property names for the dashed attributes: `headingLevels`, `labelDisplay`, `labelPlacement`, `errorText`, `withLabel`,
 `withHint`, `linkTarget`, `linkRel`, `linkSchemes`, `withoutInputRules`, `taskList`, `accessibleLabel`, `customError`.
 `defaultValue` is the reset value (the `value` attribute).
 
-`appearance`, `size`, `pill`, `label-placement`, a character count and `debounce` are not offered.
+`appearance`, `size`, `pill`, a character count and `debounce` are not offered.
 
 **Keyboard.** `Mod` is Ctrl, or Command on Apple platforms. Bold `Mod+B`, italic `Mod+I`, underline
 `Mod+U`, strikethrough `Mod+Shift+X`, code `Mod+E`, link `Mod+K`, quote `Mod+Shift+.`, bulleted list

@@ -48,7 +48,9 @@ undeclared field, and a localized `limit` notice follows the fields. `value: Rub
 `itemId: string = ''`
 (attribute `item-id`, reflected; an empty id and an empty `name` leave no attribute),
 `hasNext: boolean = false` (attribute `has-next`, reflected), `skippable:
-boolean = false`, aggregate `label: string = ''`, `hint: string = ''`, `errorText: string = ''` (attribute
+boolean = false`, aggregate `label: string = ''`, `labelDisplay: 'visible' | 'hidden' = 'visible'`
+(attribute `label-display`, reflected), `labelPlacement: 'top' | 'start' = 'top'` (attribute
+`label-placement`, reflected), `hint: string = ''`, `errorText: string = ''` (attribute
 `error-text`), SSR presence hints `withLabel: boolean = false` / `withHint: boolean = false`
 (attributes `with-label` / `with-hint`), and the shared form properties `name` and `disabled`.
 `errors: Readonly<Record<string, string>>` is a frozen effective validation-message snapshot:

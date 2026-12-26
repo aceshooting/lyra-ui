@@ -6,7 +6,7 @@ text field); a toolbar and keyboard shortcuts write Markdown syntax into it, and
 between the source, a rendered preview and both side by side. Form participation, the
 `label`/`hint`/`errorText` chrome, host `aria-label` forwarding and the native passthrough
 (`spellcheck`, `autocapitalize`, `autocorrect`, `wrap`, `autofocus`, `minlength`, `maxlength`)
-match `lr-textarea`. `appearance`, `size`, `pill`, `label-placement`, the character count and
+match `lr-textarea`. `appearance`, `size`, `pill`, the character count and
 `debounce` are not offered.
 
 `LyraMarkdownEditorMode` accepts `'write' | 'preview' | 'split'`. `LyraMarkdownEditorAction` accepts `'heading' | 'bold' | 'italic' | 'code' | 'link' | 'quote' | 'bulleted-list' | 'numbered-list'`.
@@ -86,6 +86,7 @@ toolbar.addEventListener('click', (event) => {
 | `readonly` | `readonly` | `boolean` | `false` | Bars edits and validation; hides the formatting buttons. |
 | `label` / `hint` / `errorText` | `label` / `hint` / `error-text` | `string` | `''` | Form-control chrome. |
 | `labelDisplay` | `label-display` | `'visible' \| 'hidden'` | `'visible'` | `hidden` keeps the label as the accessible name only. |
+| `labelPlacement` | `label-placement` | `'top' \| 'start'` | `'top'` | `start` puts the label in an inline-start column beside the editor; reflected. |
 | `minlength` / `maxlength` | same | `number \| undefined` | `undefined` | Length constraints. |
 | `defaultValue` | `value` | `string` | `''` | Reset value. |
 | `accessibleLabel` | `aria-label` | `string \| null` | `null` | Accessible name of the source; wins over label and placeholder. An empty value is preserved. |

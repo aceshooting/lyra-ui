@@ -38,7 +38,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { styleMap } from '../../../internal/style-map.js';
 import { leaseTabIndex, observeStopChanges, type TabIndexLease } from '../../../internal/roving-toolbar.js';
 import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
-import { labelDisplayConverter, type LyraLabelDisplay } from '../../../internal/variants.js';
+import { labelDisplayConverter, labelPlacementConverter, type LyraLabelDisplay, type LyraLabelPlacement } from '../../../internal/variants.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import type { RichTextEngine } from './rich-text-engine.js';
 import {
@@ -136,6 +136,7 @@ const ENGINE_SILENT_PROPS: ReadonlySet<PropertyKey> = new Set<PropertyKey>([
   'actions',
   'shortcutIsMac',
   'labelDisplay',
+  'labelPlacement',
   'withLabel',
 ]);
 
@@ -153,66 +154,26 @@ function loadRichTextEngineModule(): Promise<typeof import('./rich-text-engine.j
 }
 
 /**
- * `<lr-rich-text-editor>` — a form-associated WYSIWYG field whose value is a sanitized, semantic HTML
- * fragment: the rich counterpart of `<lr-textarea>` and `<lr-markdown-editor>` for comments,
- * descriptions and short documents. It is not a document editor: pages, colours, fonts, alignment,
- * tables and embeds are out of scope, and nothing it produces can carry a `style` attribute.
+ * `<lr-rich-text-editor>` — a form-associated WYSIWYG field whose value is a sanitized, semantic
+ * HTML fragment for comments, descriptions and short documents. Nothing it produces carries a
+ * `style` attribute.
  *
- * Editing runs on ProseMirror, loaded on first connection from eight optional peers
- * (`prosemirror-model`, `-state`, `-view`, `-commands`, `-history`, `-keymap`, `-inputrules`,
- * `-schema-list`) together with the optional `dompurify` peer. Pages that never render the editor load
- * none of them. While they load the field shows its frame with `:state(loading)`; if any is missing it
- * fails closed: the value stays intact and still submits, the field shows it as plain text with a
- * localized notice, matches `:state(unavailable)`, fires `lr-editor-error` and announces once. There is
- * no unsanitized editing mode.
+ * Editing runs on ProseMirror, loaded on first connection from its optional peers together with
+ * `dompurify`. While loading it matches `:state(loading)`; if any peer is missing it fails closed
+ * with a plain-text fallback, `:state(unavailable)`, `lr-editor-error`, and a live-region notice
+ * while keeping and submitting the value.
  *
- * Value: the canonical HTML the editor serializes, using only `p h1–h6 blockquote ul ol li pre code hr
- * br img strong em u s code a` and the attributes `href target rel start src alt`. An empty document
- * is `''`. Every write of `value` (and every paste, drop and `insertContent(..., { as: 'html' })`) is
- * sanitized with DOMPurify, parsed into the content model and serialized again, so
- * `editor.value = x; editor.value === x` does not always hold. A write that changes the content clears
- * undo history; writing the current value back keeps the caret, selection and history. Neither fires
- * `input`/`change`. The view gives every block `dir="auto"`; the value does not, so a
- * renderer should apply `dir="auto"` or `unicode-bidi: plaintext` per block. Links take `target` from
- * `link-target` and a `rel` merged from `link-rel` that always carries `noopener noreferrer` when a
- * target is set. Images are dropped unless `images="remote"`, which keeps absolute `https:` sources
- * only (never `data:` or `blob:`); file drops and pasted files are never inserted (handle `lr-paste`
- * and call `insertContent()`).
+ * Values, pastes, drops, and HTML insertions are sanitized through DOMPurify, parsed into the
+ * schema, and re-serialized; writing the current value preserves caret, selection, and history.
+ * Links apply `link-target` and guarded `link-rel`; images are dropped unless `images="remote"`
+ * (`https:` only). Form participation (`name`, `value`, `required`, `disabled`, `minlength`,
+ * `maxlength`, reset, `setCustomValidity()`) comes from `FormAssociated`.
  *
- * Form participation (`name`, `value`, `required`, `disabled`, `minlength`/`maxlength`, reset,
- * `setCustomValidity()`) comes from the `FormAssociated` mixin. Length limits and `required` count the
- * plain text from `getText()`; an image alone satisfies `required`. `readonly` keeps the content
- * focusable, selectable and submitted, hides the toolbar and bars validation. `appearance`, `size`,
- * `pill`, `label-placement`, a character count and `debounce` are not offered, as for
- * `<lr-markdown-editor>`.
- *
- * Toolbar actions (`actions`) and shortcuts, where `Mod` is Ctrl, or Command on Apple platforms: heading
- * (cycles paragraph and each of `heading-levels`), bold `Mod+B`, italic `Mod+I`, underline `Mod+U`,
- * strikethrough `Mod+Shift+X`, code `Mod+E`, link `Mod+K`, quote `Mod+Shift+.`, bulleted list
- * `Mod+Shift+8`, numbered list `Mod+Shift+7`, code block `Mod+Alt+C`, horizontal rule, clear
- * formatting `Mod+\`, undo `Mod+Z` and redo `Mod+Shift+Z` (also `Ctrl+Y` outside Apple platforms).
- * Undo and redo always work from the keyboard; other chords act only for offered actions. `Enter`
- * splits, `Shift+Enter` inserts a line break, `Tab`/`Shift+Tab` indent and outdent inside a list item
- * and otherwise move focus as usual, and `Alt+F10` moves focus to the toolbar. By default (unless
- * `without-input-rules` is set), typing `# `–`###### `, `> `, `- `, `1. ` or three backticks at the start of a
- * paragraph converts it. The toolbar is one tab stop; arrow keys (mirrored right-to-left), Home and End
- * move between its buttons and any buttons slotted into `toolbar-start`/`toolbar-end`. Disabling,
- * hiding or enabling a slotted item moves the tab stop with it. Pressing a
- * button with a pointer keeps focus in the content; activating one from the keyboard returns focus to
- * the content. The link button (and `Mod+K`) opens an inline link editor; Escape closes it and returns
- * focus to the content. Links in the content never navigate on click; `Mod+click` opens one in a new
- * tab without an opener.
- *
- * Composition: listen to `lr-selection-change`, position `<lr-selection-toolbar>` with
- * `selectionRect()`, and call `applyFormat()`. For mentions, pass the editor itself to
- * `attachMentionTrigger(editor, popover, { trigger: '@' })`: it implements the
- * `LyraMentionTextSurface` protocol (`textBeforeCaret()`, `textAfterCaret()`, `caretRect()`,
- * `replaceBeforeCaret()`), so the popover opens at the caret, ArrowUp/ArrowDown move into its list,
- * Enter or Tab inserts the chosen label as plain text after the trigger, and Escape closes it, all
- * without the editor's own keys acting on the consumed keystroke.
- *
- * Server rendering emits the label, hint, error and frame at `rows` with a busy, non-editable content
- * region; the value is rendered once the editor mounts on the client, because sanitizing needs a DOM.
+ * Toolbar actions follow `actions` and platform shortcuts (`Mod` = Ctrl or Command); the toolbar is
+ * one roving tab stop including `toolbar-start`/`toolbar-end` buttons. Supports
+ * `<lr-selection-toolbar>` (`lr-selection-change`, `selectionRect()`, `applyFormat()`) and
+ * `attachMentionTrigger()` via `LyraMentionTextSurface`. Server rendering emits the chrome and a
+ * busy non-editable region until client mount.
  *
  * @customElement lr-rich-text-editor
  * @event input - Native-style composed `InputEvent` fired after every edit, including toolbar actions.
@@ -288,7 +249,14 @@ function loadRichTextEngineModule(): Promise<typeof import('./rich-text-engine.j
  * @cssprop [--lr-rich-text-editor-code-fill=var(--lr-color-surface-raised)] - Background of inline code and
  *   code blocks.
  * @cssprop [--lr-rich-text-editor-quote-border-color=var(--lr-color-border)] - Leading border of quotes.
- * @cssprop [--lr-form-control-label-gap=var(--lr-space-xs)] - Space between the label and the editor.
+ * @cssprop --lr-form-control-height - Single-line field height; a start-placed label aligns to the first line of the editor.
+ * @cssprop [--lr-form-control-label-inline-size=30%] - Label column width while
+ *   `label-placement="start"`; `auto` sizes the column to the label text.
+ * @cssprop [--lr-form-control-label-gap] - Space between the label and the editor: the label
+ *   column gap while `label-placement="start"` (default `var(--lr-space-m)`), and the gap under a
+ *   label above the editor, in top placement or a collapsed start row (default `var(--lr-space-xs)`).
+ * @cssprop [--lr-form-control-label-collapse-inline-size=var(--lr-size-20rem)] - Control width
+ *   below which `label-placement="start"` returns the label above the editor.
  * @cssprop [--lr-form-control-label-font-size=var(--lr-font-size-md-sm)] - Font size of the field label.
  * @cssprop [--lr-form-control-label-font-weight=var(--lr-font-weight-semibold)] - Font weight of the field label.
  * @cssprop [--lr-form-control-label-color=inherit] - Text color of the field label.
@@ -424,6 +392,26 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     if (previous === normalized) return;
     this._labelDisplay = normalized;
     this.requestUpdate('labelDisplay', previous);
+  }
+  private _labelPlacement: LyraLabelPlacement = 'top';
+  /**
+   * Where the label sits: `top` (default) above the editor, or `start` in an inline-start column
+   * of `--lr-form-control-label-inline-size`, with hint and error aligned under the editor. Below
+   * `--lr-form-control-label-collapse-inline-size` the label returns above the editor. The label
+   * association is unchanged. Reflected so `[label-placement]` selectors match.
+   * @attr label-placement
+   * @default 'top'
+   */
+  @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: labelPlacementConverter })
+  get labelPlacement(): LyraLabelPlacement {
+    return this._labelPlacement;
+  }
+  set labelPlacement(next: LyraLabelPlacement) {
+    const previous = this._labelPlacement;
+    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
+    if (previous === normalized) return;
+    this._labelPlacement = normalized;
+    this.requestUpdate('labelPlacement', previous);
   }
   @property() hint = '';
   @property({ attribute: 'error-text' }) errorText = '';

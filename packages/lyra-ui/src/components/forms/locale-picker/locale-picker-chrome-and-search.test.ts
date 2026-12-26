@@ -116,4 +116,15 @@ describe('lr-locale-picker live search sync, strings forwarding, and chrome toke
     compactTrigger.focus();
     expect(getComputedStyle(compactTrigger).boxShadow).to.include('rgb(21, 22, 23)');
   });
+
+  it('reflects the searchable property onto the host attribute', async () => {
+    const el = await fixture<LyraLocalePicker>(html`<lr-locale-picker .locales=${['en', 'fr']}></lr-locale-picker>`);
+    expect(el.hasAttribute('searchable')).to.equal(false);
+    el.searchable = true;
+    await el.updateComplete;
+    expect(el.hasAttribute('searchable')).to.equal(true);
+    el.searchable = false;
+    await el.updateComplete;
+    expect(el.hasAttribute('searchable')).to.equal(false);
+  });
 });

@@ -581,7 +581,7 @@ export const CustomFilter: Story = {
 };
 
 /**
- * `lr-filter` reports the live, in-progress filter text (`detail.value`) on every user keystroke —
+ * `lr-filter` reports the live, in-progress filter text (`detail.query`) on every user keystroke —
  * the thing `value` deliberately is *not*, since `value` is the committed selection. Use it to
  * drive search-as-you-type side effects outside the listbox, such as this "No matches for “…”"
  * empty state, instead of reading the shadow input.
@@ -597,10 +597,10 @@ export const LiveFilterText: Story = {
 
     const onFilter = (event: Event) => {
       const combobox = event.currentTarget as LyraCombobox;
-      const { value } = (event as CustomEvent<ComboboxFilterDetail>).detail;
+      const { query: rawQuery } = (event as CustomEvent<ComboboxFilterDetail>).detail;
       const status = combobox.parentElement?.querySelector("output");
       if (!status) return;
-      const query = value.trim();
+      const query = rawQuery.trim();
       if (!query) {
         status.textContent =
           "Type to filter — the live text arrives on every keystroke.";

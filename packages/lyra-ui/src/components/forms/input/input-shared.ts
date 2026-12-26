@@ -1,4 +1,4 @@
-import { describesRequired } from '../../../internal/form-control-template.js';
+import { describesRequired, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { AutocorrectState, NativeTextSync, installNativeSelectionAccessors, installNativeInputModeAliases, nativeAutocorrectAttribute, setNativeRangeText } from '../../../internal/native-text-control.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
@@ -1570,11 +1570,14 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
             ><slot part="suffix" name="suffix"></slot
           ></span
         ></div
-        ><div id="input-error" part="error" ?hidden=${!hasError}
-          >${this.errorText}<slot name="error"></slot></div
-        ><div id="input-hint" part="hint form-control-help-text" ?hidden=${!hasHint}
-          >${this.hint || this.helpText}<slot name="hint"></slot><slot name="help-text"></slot></div
-        >${hasRequiredDescription
+        >${renderFormControlHintError({
+          idPrefix: 'input',
+          hint: this.hint || this.helpText,
+          errorText: this.errorText,
+          hasHint,
+          hasError,
+          helpTextSlot: true,
+        })}${hasRequiredDescription
           ? html`<span id="input-required" class="sr-only" data-required-description>${this.localize('fieldRequired')}</span>`
           : nothing}</div
       >${this.renderAfterControl()}`;

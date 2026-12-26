@@ -534,7 +534,7 @@ describe("clear affordance on the filter axis", () => {
         if (asyncSource) await waitUntil(() => queries.includes('Apple'));
         const filters: string[] = [];
         const selectionEvents: string[] = [];
-        el.addEventListener('lr-filter', (event) => filters.push((event as CustomEvent<ComboboxFilterDetail>).detail.value));
+        el.addEventListener('lr-filter', (event) => filters.push((event as CustomEvent<ComboboxFilterDetail>).detail.query));
         for (const name of ['input', 'change', 'lr-input', 'lr-change', 'lr-clear']) {
           el.addEventListener(name, () => selectionEvents.push(name));
         }
@@ -571,7 +571,7 @@ describe("clear affordance on the filter axis", () => {
       const reported: string[] = [];
       for (const name of ['lr-filter', 'input', 'change', 'lr-input', 'lr-change', 'lr-clear']) {
         el.addEventListener(name, (event) => reported.push(name === 'lr-filter'
-          ? `${name}:${(event as CustomEvent<ComboboxFilterDetail>).detail.value}` : name));
+          ? `${name}:${(event as CustomEvent<ComboboxFilterDetail>).detail.query}` : name));
       }
       await sendMouse({ type: 'click', position: center(clearButton(el)!) });
       await waitUntil(() => el.value === '');
@@ -614,7 +614,7 @@ describe("clear affordance on the filter axis", () => {
       await sendKeys({ type: 'Apple' });
       await waitUntil(() => clearButton(el) !== null);
       const filters: string[] = [];
-      el.addEventListener('lr-filter', (event) => filters.push((event as CustomEvent<ComboboxFilterDetail>).detail.value));
+      el.addEventListener('lr-filter', (event) => filters.push((event as CustomEvent<ComboboxFilterDetail>).detail.query));
       await sendKeys({ press: 'Tab' });
       await el.updateComplete;
       expect(el.shadowRoot!.activeElement === clearButton(el), 'Tab reaches the retained clear control').to.equal(true);
@@ -665,7 +665,7 @@ describe("clear affordance on the filter axis", () => {
     const filtered = oneEvent(el, "lr-filter");
     button!.click();
     const event = (await filtered) as CustomEvent<ComboboxFilterDetail>;
-    expect(event.detail.value).to.equal("");
+    expect(event.detail.query).to.equal("");
     await el.updateComplete;
     expect(inputEl(el).value).to.equal("");
     expect(clearButton(el) === null).to.be.true;
@@ -722,7 +722,7 @@ describe("clear affordance on the filter axis", () => {
     let changes = 0;
     let clears = 0;
     el.addEventListener("lr-filter", (event) =>
-      filters.push((event as CustomEvent<ComboboxFilterDetail>).detail.value)
+      filters.push((event as CustomEvent<ComboboxFilterDetail>).detail.query)
     );
     el.addEventListener("change", () => changes++);
     el.addEventListener("lr-clear", () => clears++);

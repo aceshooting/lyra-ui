@@ -49,16 +49,18 @@ describe('catalog picker filter loading', () => {
     const picker = await fixture<HTMLElementTagNameMap['lr-country-picker']>(html`<lr-country-picker value="LU"
       .countries=${['LU', 'FR']} lang="en"></lr-country-picker>`);
     let loads = 0;
+    const failure = new Error('Unavailable module');
     Object.assign(picker, {
       loadCombobox: async () => {
-        if (++loads === 1) throw new Error('Unavailable module');
+        if (++loads === 1) throw failure;
         await import('./combobox/combobox-catalog.js');
       },
     });
-    let errors = 0;
-    picker.addEventListener('lr-load-error', () => errors++);
+    const loadErrors: unknown[] = [];
+    picker.addEventListener('lr-load-error', (event) => loadErrors.push(event.detail.error));
     picker.searchable = true;
     await picker.updateComplete;
+    expect(picker.hasAttribute('searchable')).to.equal(true);
     const notice = picker.shadowRoot!.querySelector<HTMLElement>('[part="search-error"]');
     expect(notice?.textContent ?? '').to.include('Could not load the search field.');
     expect(notice!.getClientRects().length).to.be.greaterThan(0);
@@ -68,7 +70,7 @@ describe('catalog picker filter loading', () => {
     expect(getComputedStyle(notice!).color).to.equal(getComputedStyle(probe).color);
     probe.remove();
     await waitUntil(() => document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`)?.textContent?.includes('Could not load the search field.'));
-    expect(errors).to.equal(1);
+    expect(loadErrors).to.deep.equal([failure]);
     expect(picker.value).to.equal('LU');
     expect(picker.input === null).to.equal(true);
     const child = picker.shadowRoot!.querySelector('lr-select')!;
@@ -79,7 +81,7 @@ describe('catalog picker filter loading', () => {
     await picker.updateComplete;
     expect(notice!.textContent?.trim()).to.equal('Search unavailable');
     expect(loads).to.equal(1);
-    expect(errors).to.equal(1);
+    expect(loadErrors.length).to.equal(1);
     const retry = picker.shadowRoot!.querySelector<HTMLButtonElement>('[part="search-retry"]')!;
     expect(retry.textContent?.trim()).to.equal('Try the filter again');
     picker.disabled = true;

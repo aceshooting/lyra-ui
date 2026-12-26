@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { hoverUntilMatched, resetMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import { registerLyraLocaleDelta } from '../../../internal/localization.js';
@@ -678,5 +678,78 @@ describe('color picker draft, dirty, validity and gesture boundaries', () => {
     expect(panel.style.position).to.equal('');
     expect(panel.hasAttribute('data-lr-top-layer')).to.equal(false);
     expect(['static', 'relative']).to.include(getComputedStyle(panel).position);
+  });
+
+  it('supports label-display="hidden" while keeping the trigger accessible name intact', async () => {
+    const picker = await fixture<LyraColorPicker>(html`<lr-color-picker label="Accent" label-display="hidden"></lr-color-picker>`);
+    await picker.updateComplete;
+    expect(picker.labelDisplay).to.equal('hidden');
+    expect(picker.getAttribute('label-display')).to.equal('hidden');
+    const label = part(picker, 'form-control-label');
+    const trigger = part(picker, 'trigger');
+    expect(trigger.getAttribute('aria-labelledby')).to.equal(label.id);
+    const box = label.getBoundingClientRect();
+    expect(box.width).to.be.at.most(1);
+    expect(box.height).to.be.at.most(1);
+  });
+
+  it('does not steal focus on programmatic, listener-redirected, or disabled close, while closing from inside the panel restores trigger focus', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <lr-color-picker label="Accent" value="#ff0000"></lr-color-picker>
+      <button id="external-btn" type="button">Outside</button>
+    </div>`);
+    const picker = wrapper.querySelector<LyraColorPicker>('lr-color-picker')!;
+    const outside = wrapper.querySelector<HTMLButtonElement>('#external-btn')!;
+    const trigger = part<HTMLButtonElement>(picker, 'trigger');
+    const panel = part(picker, 'panel');
+    const openAndSettle = async (): Promise<void> => {
+      const afterShow = oneEvent(picker, 'lr-after-show');
+      picker.open = true;
+      await afterShow;
+    };
+
+    // Programmatic hide when focus is on an external control keeps focus on the external control.
+    await openAndSettle();
+    outside.focus();
+    expect(document.activeElement === outside).to.equal(true);
+    picker.hide();
+    await picker.updateComplete;
+    expect(document.activeElement === outside).to.equal(true);
+
+    // Programmatic hide while focus sits on document.body does not jump focus to the trigger.
+    outside.blur();
+    await openAndSettle();
+    outside.focus();
+    outside.blur();
+    picker.hide();
+    await picker.updateComplete;
+    expect(picker.shadowRoot!.activeElement === null).to.equal(true);
+
+    // An lr-hide listener moving focus to an external button is respected.
+    await openAndSettle();
+    const input = part<HTMLInputElement>(picker, 'input');
+    input.focus();
+    expect(panel.contains(picker.shadowRoot!.activeElement)).to.equal(true);
+    picker.addEventListener('lr-hide', () => { outside.focus(); }, { once: true });
+    picker.hide();
+    await picker.updateComplete;
+    expect(document.activeElement === outside).to.equal(true);
+
+    // Disabling while open keeps external focus untouched.
+    await openAndSettle();
+    outside.focus();
+    picker.disabled = true;
+    await picker.updateComplete;
+    expect(picker.open).to.equal(false);
+    expect(document.activeElement === outside).to.equal(true);
+    picker.disabled = false;
+    await picker.updateComplete;
+
+    // Closing while focus resides inside the panel still returns focus to the trigger.
+    await openAndSettle();
+    part<HTMLInputElement>(picker, 'input').focus();
+    picker.hide();
+    await picker.updateComplete;
+    expect(picker.shadowRoot!.activeElement === trigger).to.equal(true);
   });
 });

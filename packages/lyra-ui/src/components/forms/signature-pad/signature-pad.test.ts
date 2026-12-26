@@ -66,6 +66,8 @@ describe('<lr-signature-pad>', () => {
       html`<lr-signature-pad style="inline-size: 300px"></lr-signature-pad>`,
     );
     const counts = countEvents(el);
+    const lrChangeValues: string[] = [];
+    el.addEventListener('lr-change', (event) => lrChangeValues.push(event.detail.value));
     await sendMouse({ type: 'move', position: at(el, 0.2, 0.5) });
     await sendMouse({ type: 'down' });
     await sendMouse({ type: 'move', position: at(el, 0.5, 0.3) });
@@ -80,6 +82,7 @@ describe('<lr-signature-pad>', () => {
     expect(last[0]).to.be.closeTo(0.8, 0.03);
     expect(counts).to.deep.equal({ change: 1, lrChange: 1 });
     expect(el.value).to.match(/^data:image\/png;base64,/);
+    expect(lrChangeValues).to.deep.equal([el.value]);
     await el.updateComplete;
     expect(el.shadowRoot!.querySelectorAll('svg path:not(.active)').length).to.equal(1);
   });
@@ -150,6 +153,8 @@ describe('<lr-signature-pad>', () => {
   it('clears on request with one change pair and moves focus to the surface', async () => {
     const el = await fixture<LyraSignaturePad>(html`<lr-signature-pad></lr-signature-pad>`);
     const counts = countEvents(el);
+    const lrChangeValues: string[] = [];
+    el.addEventListener('lr-change', (event) => lrChangeValues.push(event.detail.value));
     el.strokes = LINE;
     await el.updateComplete;
     const clear = part(el, 'clear-button') as HTMLButtonElement;
@@ -164,6 +169,7 @@ describe('<lr-signature-pad>', () => {
     expect(el.strokes.length).to.equal(0);
     expect(el.value).to.equal('');
     expect(counts).to.deep.equal({ change: 1, lrChange: 1 });
+    expect(lrChangeValues).to.deep.equal(['']);
     expect(clear.disabled).to.be.true;
     expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('surface');
     el.strokes = LINE;

@@ -23,7 +23,7 @@ import type { LyraLightboxItem } from './lightbox-item.class.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
-import type { LyraImageFit } from '../../../internal/image-fit.js';
+import type { LyraImageFit } from '../../../internal/image-view.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { styles } from './lightbox.styles.js';
 import { LightboxSourceController, SOURCE_THUMBNAIL_WINDOW } from './lightbox-source.js';
@@ -57,7 +57,7 @@ import { LYRA_DEFAULT_imageViewerFailedToLoad, LYRA_DEFAULT_lightboxImagePositio
 import { LYRA_DEFAULT_close, LYRA_DEFAULT_details, LYRA_DEFAULT_loading, LYRA_DEFAULT_next, LYRA_DEFAULT_previous, LYRA_DEFAULT_retry, LYRA_DEFAULT_zoomIn, LYRA_DEFAULT_zoomOut } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-export type { LyraImageFit } from '../../../internal/image-fit.js';
+export type { LyraImageFit } from '../../../internal/image-view.js';
 
 /** Where details sit relative to the active slide. */
 export type LyraLightboxDetailsPlacement = 'end' | 'bottom';

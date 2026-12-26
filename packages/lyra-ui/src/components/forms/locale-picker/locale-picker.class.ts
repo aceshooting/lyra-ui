@@ -5,8 +5,6 @@ import { guard } from 'lit/directives/guard.js';
 import { live } from 'lit/directives/live.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
-import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
-import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import type { LyraLocaleLoader } from '../../../internal/locale-loader.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -25,8 +23,7 @@ import { resolveEffectivePositioningStrategy } from '../../../internal/positioni
 import { AutocorrectState, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
 import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
-import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
-import { syncValidityStates } from '../../../internal/custom-states.js';
+import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { TypeAheadBuffer } from '../../../internal/type-ahead-buffer.js';
 import { isRepeatedActivationKey, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
@@ -66,10 +63,7 @@ import {
 import { LocaleLoaderController } from './locale-loader-controller.js';
 import { autocorrectConverter, declaredDefaultConverter, spellcheckConverter } from '../../../internal/converters.js';
 import {
-  getFormOwner,
-  isBarredFromValidation,
-  setFormOwner,
-  type FormOwnerValue,
+  FormAssociated,
   isLiveDisabled,
 } from '../../../internal/form-associated.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -81,8 +75,6 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_localePickerEmpty, LYRA_DEFAULT_localePickerInputLimit, LYRA_DEFAULT_localePickerLabel, LYRA_DEFAULT_localePickerRequired, LYRA_DEFAULT_localePickerSearchLabel } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_navigation, LYRA_DEFAULT_open, LYRA_DEFAULT_popover, LYRA_DEFAULT_progress, LYRA_DEFAULT_restore, LYRA_DEFAULT_retry, LYRA_DEFAULT_search, LYRA_DEFAULT_select, LYRA_DEFAULT_statusError, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
-
-installFormControlLabelSupport();
 
 export type {
   LyraLocaleCatalog,
@@ -121,6 +113,8 @@ export interface LyraLocalePickerEventMap {
   blur: FocusEvent;
   focus: FocusEvent;
 }
+
+class LyraLocalePickerBase extends LyraFormControlElement<LyraLocalePickerEventMap> {}
 
 /**
  * `<lr-locale-picker>` — a closed-list locale switcher over the library's own locale registry.
@@ -327,7 +321,7 @@ export interface LyraLocalePickerEventMap {
  * @status stable
  * @since 6.0.0
  */
-export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEventMap> {
+export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -356,22 +350,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static formAssociated = true;
   static override styles = [LyraElement.styles, sizes, srOnly, styles];
-
-  static override properties = {
-    customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
-    disabled: { type: Boolean, reflect: true, noAccessor: true },
-    required: { type: Boolean, reflect: true, noAccessor: true },
-    value: { attribute: false, noAccessor: true },
-    defaultValue: {
-      attribute: 'value',
-      reflect: true,
-      useDefault: true,
-      noAccessor: true,
-    },
-    name: { reflect: true, noAccessor: true },
-  };
 
   private _localeLoader?: LyraLocaleLoader;
   /** Optional catalog loader. Selection waits for it before changing the value or page locale.
@@ -450,7 +429,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
    * it. Escape first clears nonempty text without moving focus; with an empty filter it closes
    * and returns to the trigger. The private query also clears on close, reset, disablement,
    * disconnect or turning this option off. Unset preserves the original closed-list behavior. */
-  @property({ type: Boolean }) searchable = false;
+  @property({ type: Boolean, reflect: true }) searchable = false;
 
   /** Native autocomplete hint for the optional filter input. */
   @property() autocomplete = 'off';
@@ -520,7 +499,6 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
   @state() private activeIndex = -1;
   private activeTag?: string;
   @state() private searchQuery = '';
-  @state() private touched = false;
   private readonly slotPresence = new SlotPresenceController(this);
   // Bumped by subscribeLyraLocaleRegistry(): re-renders and invalidates the cached rows.
   @state() private registryTick = 0;
@@ -529,10 +507,6 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
   private readonly searchAnnouncements = new AnnouncementSinkController(this);
   private searchFocusGeneration = 0;
 
-  private internals: ElementInternals;
-  private validityController: FormControlController;
-  /** Consumer-supplied validation message reflected through `custom-error`. */
-  declare customError: string | null;
   private listId = nextId('locale-picker-list');
   private controlId = nextId('locale-picker-control');
   private cleanup?: DeferredOperationHandle;
@@ -561,20 +535,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     onPointer: (event) => this.onDocPointer(event),
   });
   private stopRegistrySubscription?: () => void;
-  private _value = '';
   private _open = false;
-  private _fieldsetDisabled = false;
-  private _name = '';
-  private _disabled = false;
-  private _required = false;
-  // Each setter reflects its attribute, which re-enters it through `attributeChangedCallback`.
-  private reflectingName = false;
-  private reflectingDisabled = false;
-  private reflectingRequired = false;
-  private _defaultValue = '';
-  private _valueDirty = false;
-  private settingDefaultValue = false;
-  private reflectingDefaultValue = false;
   private readonly typeBuffer = new TypeAheadBuffer(this);
   private activeScrollGeneration = 0;
   private localizedValidityLocale = '';
@@ -582,15 +543,23 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
 
   constructor() {
     super();
-    this.validityController = new FormControlController(this, {
-      invalid: (init) => this.emit('lr-invalid', null, init),
-      interacted: this.markInteracted,
-      customError: () => this.validityController.customValidityMessage,
-    });
-    this.internals = this.validityController.formInternals;
     new GlassScrollLayer(this, '[part="listbox"]', () => this.open);
+  }
 
-    this.internals.setFormValue('');
+  private get touched(): boolean {
+    return this.hasInteracted;
+  }
+  private set touched(next: boolean) {
+    this.setInteracted(next);
+  }
+
+  protected override countsAsInteraction(): boolean {
+    return false;
+  }
+
+  protected override interactionChanged(): void {
+    this.toggleAttribute('data-invalid', !this.validationBarred && this.hasInteracted && !this.internals.validity.valid);
+    this.requestUpdate();
   }
 
   /** Focus the internal trigger unless the form control is effectively disabled. */
@@ -617,13 +586,6 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     return this.searchable ? this.searchElement ?? null : null;
   }
 
-  get form(): HTMLFormElement | null {
-    return getFormOwner(this.internals);
-  }
-  set form(owner: FormOwnerValue) {
-    setFormOwner(this, owner);
-  }
-
   /** @internal */
   [VALIDITY_ANCHOR](): HTMLElement | null {
     return this.renderRoot?.querySelector('[part="trigger"]') ?? null;
@@ -632,9 +594,8 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
   private readonly description = new HostDescriptionController(this, () => this.triggerElement ?? null);
 
   override connectedCallback(): void {
-    super.connectedCallback();
     this.syncLocaleAttributeForLocalization();
-    this.updateValidity();
+    super.connectedCallback();
     this.stopRegistrySubscription = subscribeLyraLocaleRegistry(() => {
       this.registryTick += 1;
     });
@@ -705,7 +666,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
       const rows = this.visibleEntries;
       this.setActiveIndex(this.searchable && this.searchQuery.trim()
         ? (rows.length ? 0 : -1)
-        : rows.findIndex((row) => row.tag === this._value));
+        : rows.findIndex((row) => row.tag === this.value));
     }
     if (this.open && (this.searchable || changed.has('locales') || changed.has('registryTick')) && this.activeIndex >= 0) {
       const retained = this.visibleEntries.findIndex(row => row.tag === this.activeTag);
@@ -715,97 +676,22 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
   }
 
   /** The current locale tag (empty string when nothing is committed). */
-  get value(): string {
-    return this._value;
+  override get value(): string {
+    return super.value;
   }
-  set value(next: string) {
+  override set value(next: string | null) {
     this.cancelLocaleLoad();
-    this.valueWriteVersion++;
-    const old = this._value;
-    if (!this.settingDefaultValue) this._valueDirty = true;
-    this._value = next ?? '';
-    this.internals.setFormValue(this._value);
-    this.updateValidity();
-    this.requestUpdate('value', old);
-  }
-  /** Reflected current reset default; changing it never overwrites a dirty live `value`. */
-  get defaultValue(): string { return this._defaultValue; }
-  set defaultValue(next: string) {
-    if (this.reflectingDefaultValue) return;
-    const old = this._defaultValue;
-    this._defaultValue = next ?? '';
-    this.reflectingDefaultValue = true;
-    try {
-      if (this._defaultValue) this.setAttribute('value', this._defaultValue);
-      else this.removeAttribute('value');
-    } finally {
-      this.reflectingDefaultValue = false;
-    }
-    if (!this._valueDirty) this.restoreLiveValueFromDefault();
-    this.requestUpdate('defaultValue', old);
+    this.valueWriteVersion = (this.valueWriteVersion ?? 0) + 1;
+    super.value = next ?? '';
   }
 
-  get name(): string {
-    return this._name;
+  override get disabled(): boolean {
+    return super.disabled;
   }
-  set name(next: string) {
-    if (this.reflectingName) return;
-    const old = this._name;
-    this._name = next ?? '';
-    this.reflectingName = true;
-    try {
-      reflectFormName(this, this._name);
-    } finally {
-      this.reflectingName = false;
-    }
-    // Reflected above; Lit's own reflection would write back `name=""` for a cleared name.
-    this.requestUpdate('name', old, { reflect: false });
-  }
-
-  get disabled(): boolean {
-    return this._disabled;
-  }
-  set disabled(next: boolean) {
-    if (this.reflectingDisabled) return;
+  override set disabled(next: boolean) {
     if (next) this.cancelLocaleLoad();
-    const old = this._disabled;
-    this._disabled = Boolean(next);
-    // Reflect first because internals.willValidate reads the live host attribute.
-    this.reflectingDisabled = true;
-    try {
-      this.toggleAttribute('disabled', this._disabled);
-    } finally {
-      this.reflectingDisabled = false;
-    }
-    this._fieldsetDisabled =
-      this.validityController?.fieldsetDisabled(this._fieldsetDisabled) ?? this._fieldsetDisabled;
-    if (this._disabled) this.hide();
-    // Disabling the field skips constraint validation, so immediately
-    // refresh the violation and validity states for same-tick reads.
-    this.updateValidity();
-    this.requestUpdate('disabled', old, { reflect: false });
-  }
-
-  get required(): boolean {
-    return this._required;
-  }
-  set required(next: boolean) {
-    if (this.reflectingRequired) return;
-    const old = this._required;
-    this._required = Boolean(next);
-    this.reflectingRequired = true;
-    try {
-      this.toggleAttribute('required', this._required);
-    } finally {
-      this.reflectingRequired = false;
-    }
-    this.updateValidity();
-    this.requestUpdate('required', old, { reflect: false });
-  }
-
-  /** Whether the control is disabled explicitly or by an ancestor fieldset. */
-  get effectiveDisabled(): boolean {
-    return this.disabled || this._fieldsetDisabled;
+    super.disabled = next;
+    if (this.disabled) this.hide();
   }
 
   /**
@@ -818,14 +704,14 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
    * library-owned intrinsic layer; `AnchoredValidityController` preserves a caller's custom error
    * while the localized required message changes.
    */
-  private updateValidity(): void {
+  protected override updateValidity(): void {
+    if (!this.internals) return;
     this.localizedValidityLocale = this.effectiveMessageLocale;
     const valueMissing = this.hasMissingRequiredValue();
     const message = valueMissing ? this.localize('localePickerRequired') : '';
     this.localizedIntrinsicMessage = message;
-    if (valueMissing) this.validityController.setValidity({ valueMissing: true }, message);
-    else this.validityController.setValidity({});
-    this.syncCustomStates();
+    if (valueMissing) this[SET_ANCHORED_VALIDITY]({ valueMissing: true }, message);
+    else this[SET_ANCHORED_VALIDITY]({});
   }
 
   /** A localized catalog can change without a named Lit property change, so compare both the
@@ -844,7 +730,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
   }
 
   private hasMissingRequiredValue(): boolean {
-    return !this.isBarred() && this.required && !this._value;
+    return !this.validationBarred && this.required && !this.value;
   }
 
   /** Lit reflects a changed property after rendering. This component's localizer resolves the
@@ -858,73 +744,16 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     }
   }
 
-  /** Whether constraint validation is currently barred. Shares the library-wide predicate rather
-   *  than re-listing the conditions, so this control cannot implement three of them and miss the
-   *  fourth. This picker has no `readonly` of its own; the shared predicate simply never sees one. */
-  private isBarred(): boolean {
-    return isBarredFromValidation(this, this.internals);
-  }
-
-  /**
-   * `touched` is its own interaction
-   * flag (set when the trigger blurs, or by interactive validation -- `reportValidity()` and a
-   * submission attempt alike, via `installInteractionOnInvalid()`), which is what keeps the
-   * `user-*` pair off a pristine control the way native `:user-invalid` does. A silent
-   * `checkValidity()` alone never counts.
-   */
-  private syncCustomStates(): void {
-    syncValidityStates(this.internals, {
-      required: this.required,
-      hasInteracted: this.touched,
-      barred: this.isBarred(),
-    });
-  }
-
-  private markInteracted = (): void => {
-    if (this.touched) return;
-    this.touched = true;
-    this.syncCustomStates();
-  };
-
-  formResetCallback(): void {
-    // Reset interaction before writing value so validity recomputation
-    // clears user states even for a missing required value.
-    this.touched = false;
+  override formResetCallback(): void {
     this.clearSearch();
-    this.restoreLiveValueFromDefault();
+    super.formResetCallback();
   }
-  private restoreLiveValueFromDefault(): void {
-    this.settingDefaultValue = true;
-    try { this.value = this._defaultValue; }
-    finally { this.settingDefaultValue = false; }
-    this._valueDirty = false;
-  }
-  formStateRestoreCallback(
-    state: string | File | FormData | null,
-    _mode?: 'restore' | 'autocomplete',
-  ): void {
-    this.value = typeof state === 'string' ? state : '';
-  }
-  formDisabledCallback(disabled: boolean): void {
-    if (this.validityController?.reflectingDisabled) return;
+  override formDisabledCallback(disabled: boolean): void {
+    const wasDisabled = this.effectiveDisabled;
     if (disabled) this.cancelLocaleLoad();
-    this._fieldsetDisabled = disabled;
+    super.formDisabledCallback(disabled);
+    if (wasDisabled === this.effectiveDisabled) return;
     if (disabled) this.hide();
-    // Cascaded disablement bars constraint validation and requires a validity refresh.
-    this.updateValidity();
-    this.requestUpdate();
-  }
-  checkValidity(): boolean {
-    return this.validityController.checkValidity(() => this.updateValidity());
-  }
-  reportValidity(): boolean {
-    return this.validityController.reportValidity(() => {
-      this.updateValidity();
-      // Reporting validity counts as interaction while validation is enabled. Native submission
-      // drives ElementInternals directly and is covered by installInteractionOnInvalid().
-      if (!this.isBarred()) this.touched = true;
-      this.syncCustomStates();
-    });
   }
 
   /**
@@ -942,12 +771,11 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
    *
    * The message is caller-supplied content, so it is used verbatim and never localized here.
    */
-  setCustomValidity(message: string): void {
-    this.validityController.setCustomValidity(message);
-    this.syncCustomStates();
+  override setCustomValidity(message: string): void {
+    super.setCustomValidity(message);
     // Write data-invalid directly because updated() only refreshes it for touched, required or
     // value changes. Request a render to refresh aria-invalid.
-    this.toggleAttribute('data-invalid', !this.isBarred() && this.touched && !this.internals.validity.valid);
+    this.toggleAttribute('data-invalid', !this.validationBarred && this.touched && !this.internals.validity.valid);
     this.requestUpdate();
   }
 
@@ -992,7 +820,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
   }
 
   private get previewTag(): string {
-    return this._value || this.effectiveLocale;
+    return this.value || this.effectiveLocale;
   }
 
   private entryFor(tag: string): NormalizedLocaleEntry | undefined {
@@ -1173,7 +1001,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     }
     this.toggleAttribute(
       'data-invalid',
-      !isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid
+      !this.validationBarred && this.touched && !this.internals.validity.valid
     );
   }
 
@@ -1192,19 +1020,19 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
   }
 
   private cancelLocaleLoad(): void {
-    this.loaderController.cancel();
+    this.loaderController?.cancel();
   }
 
   /** Requests a selection before loading or updating the control and the global locale. */
   private commit(tag: string): void {
     if (this.commitDispatching || isLiveDisabled(this) || !this.entryFor(tag)) return;
-    if (tag === this._value && tag === getLyraLocale()) {
+    if (tag === this.value && tag === getLyraLocale()) {
       this.hide();
       return;
     }
     this.commitDispatching = true;
     try {
-      const previousValue = this._value;
+      const previousValue = this.value;
       const version = this.valueWriteVersion;
       const loader = this.localeLoader;
       const generation = this.loaderController.generation;
@@ -1266,7 +1094,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     // button. effectiveDisabled already captures that platform reaction.
     if (!isLiveDisabled(this)) this.touched = true;
     // Update interaction synchronously to match native :user-invalid timing on blur.
-    this.syncCustomStates();
+    this.syncValidityStates();
     this.hide();
     relayNativeEvent(this, event);
   };
@@ -1455,7 +1283,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
   private renderRows(rows: NormalizedLocaleEntry[]): TemplateResult[] {
     return rows.map((entry, i) => {
       const id = `${this.listId}-opt-${i}`;
-      const selected = entry.tag === this._value;
+      const selected = entry.tag === this.value;
       return html`<div
         part="option"
         id=${id}
@@ -1519,7 +1347,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
           aria-label=${hostAriaLabel(this) ?? (hasLabel ? nothing : this.localize('localePickerLabel'))}
           aria-describedby=${describedBy || nothing}
           aria-required=${this.required ? 'true' : 'false'}
-          aria-invalid=${hasError || (!this.isBarred() && this.touched && !this.internals.validity.valid) ? 'true' : 'false'}
+          aria-invalid=${hasError || (!this.validationBarred && this.touched && !this.internals.validity.valid) ? 'true' : 'false'}
           ?disabled=${this.effectiveDisabled}
           @click=${this.onTriggerClick}
           @keydown=${this.onKeyDown}

@@ -29,14 +29,13 @@ import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { clamp, finiteNumber } from '../../../internal/numbers.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
-import { normalizeImageZoom } from '../../../internal/image-view.js';
+import { normalizeImageZoom, type LyraImageFit } from '../../../internal/image-view.js';
 import type { LyraPanZoom } from '../pan-zoom/pan-zoom.class.js';
 import { chevronIcon, pencilIcon, rotateIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { styles } from './image-viewer.styles.js';
 import { sanitizePercentRect, type SafePercentRect } from '../../../internal/safe-css.js';
 import { Announcer, AnnouncementSinkController } from '../../../internal/announcer.js';
-import type { LyraImageFit } from '../../../internal/image-fit.js';
 import { IMAGE_VIEWER_HIGHLIGHT_LIMIT } from './image-viewer-limits.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { blankNumberConverter, literalSetConverter, repairReflectedNumber } from '../../../internal/converters.js';
@@ -47,7 +46,7 @@ import { LYRA_DEFAULT_imageViewerAnnotate, LYRA_DEFAULT_imageViewerAnnotationAdd
 import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_engine3dContextLost, LYRA_DEFAULT_engine3dError, LYRA_DEFAULT_engine3dLoading, LYRA_DEFAULT_engine3dShowingBuiltin, LYRA_DEFAULT_engine3dShowingList, LYRA_DEFAULT_engine3dSoftwareRendering, LYRA_DEFAULT_engine3dUnavailable, LYRA_DEFAULT_engine3dUnsupported, LYRA_DEFAULT_next, LYRA_DEFAULT_paginationApplied, LYRA_DEFAULT_paginationLabel, LYRA_DEFAULT_previous } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-export type { LyraImageFit } from '../../../internal/image-fit.js';
+export type { LyraImageFit } from '../../../internal/image-view.js';
 
 export type LyraImageRotation = 0 | 90 | 180 | 270;
 /** Finite percentage coordinates. Negative widths/heights are rejected when rendered. */

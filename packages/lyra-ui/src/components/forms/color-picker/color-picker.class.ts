@@ -36,7 +36,7 @@ import {
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { hasCustomState } from '../../../internal/custom-states.js';
 import { acquireNativeControlDescription, type NativeControlDescriptionLease } from '../../../internal/native-control-description.js';
 import { eyeIcon } from '../../../internal/icons.js';
@@ -74,9 +74,11 @@ import {
 import { sizes } from '../../../internal/sizes.styles.js';
 import {
   frameConverter,
+  labelDisplayConverter,
   labelPlacementConverter,
   requiredSizeConverter,
   type LyraFrame,
+  type LyraLabelDisplay,
   type LyraLabelPlacement,
   type LyraSize,
 } from '../../../internal/variants.js';
@@ -397,6 +399,23 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   static override styles = [LyraElement.styles, srOnly, sizes, styles];
 
   @property() label = '';
+  private _labelDisplay: LyraLabelDisplay = 'visible';
+  /**
+   * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
+   * removes it visually; hint, error and required semantics are unaffected. Reflected so styles
+   * and `[label-display]` selectors match.
+   * @attr label-display
+   * @default 'visible'
+   */
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
+    const old = this._labelDisplay;
+    if (old === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', old);
+  }
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -576,6 +595,11 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
 
   private applyOpenState(next: boolean): void {
     const old = this._open;
+    if (!next && old) this.hadFocusInPanel = this.panelContainsFocus();
+    else if (next) {
+      this.hadFocusInPanel = false;
+      this.escapeClosing = false;
+    }
     this.openingFocus = next ? captureFocusContinuity(this) : undefined;
     this._open = next;
     this.requestUpdate('open', old);
@@ -634,6 +658,8 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   private cleanupPositioner?: DeferredOperationHandle;
   private overlayHandle?: OverlayHandle;
   private restoreFocusOnClose = true;
+  private hadFocusInPanel = false;
+  private escapeClosing = false;
   private readonly lightDismiss = new DocumentPointerListener(this, (event) => this.onDocumentPointerDown(event));
   private eyeDropperAbort?: AbortController;
   private eyeDropperGeneration = 0;
@@ -816,7 +842,20 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
         this.activatePanel();
       } else {
         this.pendingPlacementEffects = 0;
-        this.teardownOverlay(this.restoreFocusOnClose);
+        const active = deepActiveElementIn(this.ownerDocument);
+        const focusStillOwnedOrLost =
+          active === null ||
+          active === this.ownerDocument.body ||
+          active === this.ownerDocument.documentElement ||
+          composedContains(this, active);
+        const shouldRestore =
+          this.restoreFocusOnClose &&
+          (this.hadFocusInPanel || this.escapeClosing) &&
+          !isLiveDisabled(this) &&
+          focusStillOwnedOrLost;
+        this.hadFocusInPanel = false;
+        this.escapeClosing = false;
+        this.teardownOverlay(shouldRestore);
       }
       // Skip settled notifications for initial markup and
       // disconnection. The setter emits vetoable lr-show/lr-hide.
@@ -1032,6 +1071,13 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     return this.renderRoot?.querySelector('[part~="panel"]') as HTMLElement | null;
   }
 
+  private panelContainsFocus(): boolean {
+    const panel = this.panelEl();
+    if (!panel) return false;
+    const active = deepActiveElementIn(this.ownerDocument);
+    return active !== null && composedContains(panel, active);
+  }
+
   private positionPanel(): void {
     this.cleanupPositioner?.();
     this.cleanupPositioner = undefined;
@@ -1070,7 +1116,11 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     this.overlayHandle = activateNonmodalOverlay({
       host: this,
       panel: () => this.panelEl(),
-      onEscape: () => this.hide(),
+      onEscape: () => {
+        this.escapeClosing = true;
+        this.hide();
+        if (this.open) this.escapeClosing = false;
+      },
       onBackdrop: () => {
         this.restoreFocusOnClose = false;
         this.hide();
@@ -1083,7 +1133,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
 
   /** Returns a panel that stays rendered inline to normal flow. */
   private releaseInlinePanelOverlay(): void {
-    this.teardownOverlay();
+    this.teardownOverlay(false);
     const panel = this.panelEl();
     panel?.style.removeProperty('position');
     // Release top-layer promotion explicitly because the inline
@@ -1103,6 +1153,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     this.overlayHandle = undefined;
     this.lightDismiss.unbind();
     this.restoreFocusOnClose = true;
+    this.escapeClosing = false;
   }
 
   private onDocumentPointerDown = (event: Event): void => {

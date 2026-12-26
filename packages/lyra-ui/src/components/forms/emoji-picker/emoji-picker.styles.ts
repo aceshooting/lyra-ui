@@ -2,7 +2,7 @@ import { activeFill, activeFillTowardText, disabledControl, focusRing, focusRing
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
-import { formControlTextDirection, formControlFocusHalo, formControlLabelTypography, formControlRequiredMarker, formControlSupportingTone, formControlTextWrap, formControlTouchFontFloor } from '../../../internal/form-control.styles.js';
+import { formControlTextDirection, formControlFocusHalo, formControlLabelDisplay, formControlLabelTypography, formControlRequiredMarker, formControlSupportingTone, formControlTextWrap, formControlTouchFontFloor } from '../../../internal/form-control.styles.js';
 
 export const styles = css`
   ${formControlTextDirection}
@@ -85,6 +85,7 @@ export const styles = css`
   [part='error'][hidden] {
     display: none;
   }
+  ${formControlLabelDisplay}
   ${formControlRequiredMarker}
   ${formControlSupportingTone}
   [part='base'] {
@@ -395,28 +396,39 @@ export const styles = css`
        selected-and-active emoji shows. It must be the active descendant, since selection also has
        background and color to speak with; reversed, the roving marker vanished on the committed
        selection. */
-    [part='emoji'][aria-selected='true'],
+    [part='emoji'][aria-selected='true']:not(:disabled),
     [part='emoji'][aria-selected='true']:hover:not(:disabled),
     [part='emoji']:is([aria-selected='true'], [data-active]):hover:not(:disabled),
     [part='emoji']:is([aria-selected='true'], [data-active]):active:not(:disabled) {
+      forced-color-adjust: none;
       color: HighlightText;
       background: Highlight;
     }
     /* The state outlines stand down for the focus ring; the fills above and below still mark a
        focused cell as selected or pressed. */
-    [part='emoji'][aria-selected='true']:not(:focus-visible) {
+    [part='emoji'][aria-selected='true']:not(:disabled, :focus-visible) {
       outline: var(--lr-border-width-medium) solid Highlight;
     }
-    [part='emoji'][data-active]:not(:focus-visible) {
+    [part='emoji'][data-active]:not(:disabled, :focus-visible) {
       outline: var(--lr-border-width-thin) dotted Highlight;
     }
     [part='emoji']:active:not(:disabled) {
+      forced-color-adjust: none;
       color: HighlightText;
       background: Highlight;
     }
     [part='emoji']:active:not(:disabled, :focus-visible) {
       outline: var(--lr-border-width-medium) double Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+    [part='emoji']:disabled {
+      background: Canvas;
+      color: GrayText;
+      opacity: 1;
+    }
+    [part='emoji'][aria-selected='true']:disabled {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
     /* Forced colors flatten Retry's hover and press fills as well. */
     [part='load-retry']:hover:not(:disabled, :focus-visible) {

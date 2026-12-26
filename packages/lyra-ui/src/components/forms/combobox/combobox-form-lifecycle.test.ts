@@ -712,7 +712,7 @@ describe("lr-filter (live filter text)", () => {
     const events: CustomEvent<ComboboxFilterDetail>[] = [];
     el.addEventListener("lr-filter", (event) => {
       events.push(event);
-      values.push(event.detail.value);
+      values.push(event.detail.query);
     });
     return { values, events };
   }

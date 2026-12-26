@@ -2,11 +2,9 @@ import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
 import type { LyraMessageKey } from '../../../internal/localization-types.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
-import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { describesUnexposedRequired, formControlSupportingState } from '../../../internal/form-control-template.js';
+import { describesUnexposedRequired, formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { formatFileSize } from '../../../internal/bytes.js';
-import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
@@ -14,26 +12,31 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { VALIDITY_ANCHOR, type IntrinsicValidityMessage } from '../../../internal/anchored-validity.js';
-import { setCustomState, syncValidityStates } from '../../../internal/custom-states.js';
+import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR, type IntrinsicValidityMessage } from '../../../internal/anchored-validity.js';
+import { setCustomState } from '../../../internal/custom-states.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { containsNestedInteractive } from '../../../internal/nested-interactive.js';
 import {
-  getFormOwner,
-  isBarredFromValidation,
+  FormAssociated,
   isLiveDisabled,
-  setFormOwner,
-  type FormOwnerValue,
+  type FormSubmissionValue,
+  type FormValueAdapter,
 } from '../../../internal/form-associated.js';
 import { observeValidatorAttributes, runFormValidators } from '../../../internal/form-validator-runtime.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { DropSessionController, fileRelativePath, isFileLike, isFileValue, readFileList, type DropSessionState } from '../../../internal/drop-session-controller.js';
-import { falseDefaultBooleanConverter, blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
-import { LYRA_SIZE_VALUES } from '../../../internal/variant-values.js';
+import { falseDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import type { LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
+import {
+  labelDisplayConverter,
+  labelPlacementConverter,
+  requiredSizeConverter,
+  type LyraLabelDisplay,
+  type LyraLabelPlacement,
+  type LyraSize,
+} from '../../../internal/variants.js';
 import { closeIcon, fileIcon } from '../../../internal/icons.js';
 import { styles } from './file-input.styles.js';
 import {
@@ -45,8 +48,6 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_dropzoneRejectedType, LYRA_DEFAULT_dropzoneReleaseToAdd, LYRA_DEFAULT_fileInputAccepted, LYRA_DEFAULT_fileInputDefaultLabel, LYRA_DEFAULT_fileInputFolderRejected, LYRA_DEFAULT_fileInputRejected, LYRA_DEFAULT_fileInputRejectedCount, LYRA_DEFAULT_fileInputRejectedLimit, LYRA_DEFAULT_fileInputRejectedMaxFiles, LYRA_DEFAULT_fileInputRejectedMaxTotalSize, LYRA_DEFAULT_fileInputRejectedRead, LYRA_DEFAULT_fileInputRejectedSize, LYRA_DEFAULT_fileInputRejectedType, LYRA_DEFAULT_fileInputRejectionsMore } from '../../../internal/default-strings/media.generated.js';
 import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_formatIecUnit, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_open, LYRA_DEFAULT_progress, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_restore, LYRA_DEFAULT_select, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
-
-installFormControlLabelSupport();
 
 export type LyraFileInputCapture = '' | 'user' | 'environment';
 
@@ -80,8 +81,16 @@ export {
   DEFAULT_MAX_TOTAL_SIZE_BYTES,
 } from '../../../internal/file-intake.js';
 const MAX_DROPPED_FOLDER_ENTRIES = 10_000;
-const FILE_INPUT_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
-const FILE_INPUT_LABEL_PLACEMENT = literalSetConverter<LyraLabelPlacement>(['top', 'start'], 'top');
+const EMPTY_FILES: readonly File[] = Object.freeze([]);
+
+const fileInputFormValueAdapter: FormValueAdapter<readonly File[]> = {
+  empty: EMPTY_FILES,
+  toFormValue: () => null,
+  isEmpty: (value) => value.length === 0,
+  fromAttribute: () => EMPTY_FILES,
+  toAttribute: () => null,
+  fromFormState: () => EMPTY_FILES,
+};
 
 /** Most entries a programmatic `files` write is read for; later entries are ignored. */
 const MAX_ASSIGNED_FILES = 10_000;
@@ -143,6 +152,8 @@ export interface LyraFileInputEventMap {
   'lr-invalid': CustomEvent<null>;
   'lr-files': LyraFileInputFilesEvent;
 }
+
+class LyraFileInputBase extends LyraFormControlElement<LyraFileInputEventMap> {}
 /**
  * `<lr-file-input>` — a drag-drop + click-to-browse file dropzone. Emits
  * raw `File[]`; parsing (CSV/XLSX/etc.) is left to the host, since that's
@@ -309,7 +320,11 @@ export interface LyraFileInputEventMap {
  * @status stable
  * @since 4.0.0
  */
-export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap> {
+export class LyraFileInput extends FormAssociated<
+  typeof LyraFileInputBase,
+  readonly File[],
+  string | null
+>(LyraFileInputBase, fileInputFormValueAdapter) {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -356,15 +371,11 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     'lr-change': Object.freeze(['value']),
   });
 
-  static formAssociated = true;
   static override styles = [LyraElement.styles, sizes, styles, srOnly];
 
   static override properties = {
-    customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
-    name: { reflect: true, noAccessor: true },
     files: { attribute: false, noAccessor: true },
-    disabled: { type: Boolean, reflect: true, noAccessor: true },
-    required: { type: Boolean, reflect: true, noAccessor: true },
+    defaultValue: { attribute: false, noAccessor: true },
   };
 
   /** Lets the user pick or drop more than one file. Forwarded to the hidden file input's `multiple` attribute and reflects to the `multiple` attribute. */
@@ -458,6 +469,25 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   /** Optional hint copy. Removing the attribute removes its text and description association. */
   @property() hint: string | null = '';
   /**
+   * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
+   * removes it visually; hint, error and required semantics are unaffected. Reflected so styles
+   * and `[label-display]` selectors match.
+   * @attr label-display
+   * @default 'visible'
+   */
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  get labelDisplay(): LyraLabelDisplay {
+    return this._labelDisplay;
+  }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
+    const old = this._labelDisplay;
+    if (old === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', old);
+  }
+  private _labelDisplay: LyraLabelDisplay = 'visible';
+  /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
    * `--lr-form-control-label-collapse-inline-size` the label returns above the field. The label
@@ -465,12 +495,12 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
    * value or a removed attribute reads back as `top`, and a foreign reflected token is repaired.
    * @attr label-placement
    */
-  @property({ attribute: 'label-placement', reflect: true, converter: FILE_INPUT_LABEL_PLACEMENT })
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
   get labelPlacement(): LyraLabelPlacement {
     return this._labelPlacement;
   }
   set labelPlacement(next: LyraLabelPlacement) {
-    const normalized = FILE_INPUT_LABEL_PLACEMENT.normalizeReflected(this, 'label-placement', next);
+    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
     const old = this._labelPlacement;
     if (old === normalized) return;
     this._labelPlacement = normalized;
@@ -488,12 +518,12 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   /** Control size tier on the shared size ladder (default `m`); reflects to the `size` attribute.
    *  An unsupported value or a removed attribute reads back as `m`, and a foreign reflected token
    *  is repaired; a supported spelling (`s` or `small`) is kept as written. */
-  @property({ reflect: true, converter: FILE_INPUT_SIZE })
+  @property({ reflect: true, converter: requiredSizeConverter })
   get size(): LyraSize {
     return this._size;
   }
   set size(next: LyraSize) {
-    const normalized = FILE_INPUT_SIZE.normalizeReflected(this, 'size', next);
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
     const old = this._size;
     if (old === normalized) return;
     this._size = normalized;
@@ -533,7 +563,6 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
    *  Cleared back to `[]` whenever a
   *  subsequent classification rejects nothing. */
   @state() private rejectedFiles: readonly LyraFileInputRejectedFile[] = Object.freeze([]);
-  @state() private touched = false;
   /** Bumped whenever an out-of-band revalidation (a validator's `observedAttributes` firing)
    *  changes published validity, so the rendered `[part="error"]` text refreshes without any
    *  reactive property of this host having changed. */
@@ -545,10 +574,6 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   @query('[part~="file-input"]') private baseEl?: HTMLElement;
   @query('input[type="file"]') private inputEl?: HTMLInputElement;
 
-  private internals: ElementInternals;
-  private validityController: FormControlController;
-  /** Consumer-supplied validation message reflected through `custom-error`. */
-  declare customError: string | null;
   /** Owns the drag-session state machine and folder traversal -- shared with `lr-drop-zone`. */
   private readonly dropSession: DropSessionController;
   /** Shared light-DOM live regions this element announces through. A region rendered inside this
@@ -561,14 +586,11 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   private readonly hostDescription = new HostDescriptionController(this, () => this.baseEl ?? null);
   /** False until the first render has committed, so mounting never announces a resting state. */
   private announcementsArmed = false;
-  private _name: string | null = null;
+  private _fileName: string | null = null;
   private _files: File[] = [];
   private _fileCount = 0;
-  private _disabled = false;
-  private _required = false;
   private validationTargetOverride?: HTMLElement;
   private disposeValidatorObserver?: () => void;
-  private _fieldsetDisabled = false;
   private thumbnailUrls = new Map<File, { url: string; owner: typeof URL; revoke: () => void }>();
 
   constructor() {
@@ -576,41 +598,48 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     // Reflect the initial tiers.
     this.requestUpdate('labelPlacement', undefined);
     this.requestUpdate('size', undefined);
-    this.validityController = new FormControlController(this, {
-      invalid: (init) => this.emit('lr-invalid', null, init),
-      interacted: this.markInteracted,
-      customError: () => this.validityController.customValidityMessage,
-    });
-    this.internals = this.validityController.formInternals;
-    this.internals.setFormValue(null);
     this.dropSession = new DropSessionController(this, {
       isDisabled: () => isLiveDisabled(this),
       previewRejects: (items) => this.classify(items as unknown as File[], true).rejected.length > 0,
       onStateChange: () => {
         this.dragState = this.dropSession.state;
-        this.publishCustomStates();
+        this.syncValidityStates();
       },
     });
+    this.syncValidityStates();
   }
 
-  get form(): HTMLFormElement | null {
-    return getFormOwner(this.internals);
+  private get touched(): boolean {
+    return this.hasInteracted;
   }
-  set form(owner: FormOwnerValue) {
-    setFormOwner(this, owner);
+  private set touched(next: boolean) {
+    this.setInteracted(next);
+  }
+
+  protected override countsAsInteraction(): boolean {
+    return false;
+  }
+
+  protected override interactionChanged(): void {
+    this.requestUpdate();
+  }
+
+  protected override onInvalidInteraction(): void {
+    this.updateValidity();
   }
 
   /** Submitted field name.
    * @default null */
-  get name(): string | null {
-    return this._name;
+  override get name(): string | null {
+    return this._fileName;
   }
-  set name(next: string | null) {
-    const old = this._name;
-    this._name = next == null || next === '' ? null : String(next);
-    reflectFormName(this, this._name);
+  override set name(next: string | null) {
+    const old = this._fileName;
+    const normalized = next == null || next === '' ? null : String(next);
+    this._fileName = normalized;
+    super.name = normalized ?? '';
     this.syncFormValue();
-    this.requestUpdate('name', old);
+    if (old !== normalized) this.requestUpdate('name', old, { reflect: false });
   }
 
   /** Selected files. Programmatic writes are silent but immediately synchronize rendering/forms.
@@ -661,40 +690,14 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
 
   /** Disables every interactive sub-control.
    * @default false */
-  get disabled(): boolean {
-    return this._disabled;
+  override get disabled(): boolean {
+    return super.disabled;
   }
-  set disabled(next: boolean) {
-    const old = this._disabled;
-    this._disabled = Boolean(next);
-    this.toggleAttribute('disabled', this._disabled);
-    this._fieldsetDisabled =
-      this.validityController?.fieldsetDisabled(this._fieldsetDisabled) ?? this._fieldsetDisabled;
-    if (this._disabled) {
-      this.dropSession.reset();
+  override set disabled(next: boolean) {
+    super.disabled = next;
+    if (this.disabled) {
+      this.dropSession?.reset();
     }
-    // Disabling bars constraint validation, so the intrinsic violation has to be dropped with it --
-    // synchronously, for the same reason the attribute is reflected synchronously.
-    this.updateValidity();
-    this.requestUpdate('disabled', old);
-  }
-
-  /** Requires at least one selected file.
-   * @default false */
-  get required(): boolean {
-    return this._required;
-  }
-  set required(next: boolean) {
-    const old = this._required;
-    this._required = Boolean(next);
-    this.toggleAttribute('required', this._required);
-    this.updateValidity();
-    this.requestUpdate('required', old);
-  }
-
-  /** True when the control is disabled by its own `disabled` property or by an ancestor disabled `<fieldset>`. */
-  get effectiveDisabled(): boolean {
-    return this.disabled || this._fieldsetDisabled;
   }
 
   /** Constraint-validation popup anchor. The focusable base of the dropzone control is the
@@ -705,7 +708,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   }
   set validationTarget(next: HTMLElement | undefined) {
     this.validationTargetOverride = next ?? undefined;
-    this.validityController.refreshAnchor();
+    this.refreshValidityAnchor();
   }
 
   /** @internal */
@@ -771,8 +774,16 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     this.announcementsArmed = true;
   }
 
+  protected override commitFormValue(_value: readonly File[]): void {
+    this.syncFormValue();
+  }
+
   private syncFormValue(): void {
-    if (!this.name || this._files.length === 0) {
+    if (!this._files) {
+      this.internals.setFormValue(null);
+      return;
+    }
+    if (!this._fileName || this._files.length === 0) {
       const state = this.effectiveMultiple ? this.createRestorationFormData() : (this._files[0] ?? null);
       this.internals.setFormValue(null, state);
       return;
@@ -785,7 +796,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
         return;
       }
       for (const file of this._files) {
-        submitted.append(this.name, file);
+        submitted.append(this._fileName, file);
       }
       this.internals.setFormValue(submitted, state);
       return;
@@ -806,34 +817,12 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     return state;
   }
 
-  /**
-   * Shared with every other form control: own `disabled` and a `<fieldset disabled>` ancestor bar
-   * constraint validation (this control has no `readonly` of its own — a file picker with nothing
-   * to pick from is spelled `disabled`).
-   */
-  private get barredFromValidation(): boolean {
-    return isBarredFromValidation(this, this.internals);
-  }
-
-  private syncValidatorAttributeObserver(): void {
-    this.disconnectValidatorAttributeObserver();
-    this.disposeValidatorObserver = observeValidatorAttributes(this, this.validators, () => {
-      this.updateValidity();
-      this.validityRevision++;
-    });
-  }
-
-  private disconnectValidatorAttributeObserver(): void {
-    this.disposeValidatorObserver?.();
-    this.disposeValidatorObserver = undefined;
-  }
-
-  private updateValidity(): void {
-    if (this.barredFromValidation) {
+  protected override updateValidity(): void {
+    if (!this.internals || !this._files) return;
+    if (this.validationBarred) {
       // A barred control reports no violation at all, exactly like a native disabled input.
       // Configured validators are barred with it, the same way the intrinsic constraint is.
-      this.validityController.setValidity({});
-      this.publishCustomStates();
+      this[SET_ANCHORED_VALIDITY]({});
       return;
     }
     const flags: ValidityStateFlags = {};
@@ -845,8 +834,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     const configured = runFormValidators(this.validators, this.files, this, () => this.localize('valueInvalid'));
     if (configured.flags) Object.assign(flags, configured.flags);
     if (configured.message) message = configured.message;
-    this.validityController.setValidity(flags, message);
-    this.publishCustomStates();
+    this[SET_ANCHORED_VALIDITY](flags, message);
   }
 
   /** Whether the control has a value for `required`/`blank` purposes: real retained files, or --
@@ -855,64 +843,52 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     return this._files.length > 0 || (this.nonRetaining && this.valuePresent);
   }
 
-  private publishCustomStates(): void {
-    syncValidityStates(this.internals, {
-      required: this.required,
-      hasInteracted: this.touched,
-      barred: this.barredFromValidation,
-    });
+  protected override publishCustomStates(): void {
+    if (!this._files) return;
     setCustomState(this.internals, 'blank', !this.hasEffectiveValue);
     setCustomState(this.internals, 'dragging', this.dragging);
     this.toggleAttribute('dragging', this.dragging);
   }
 
-  private markInteracted = (): void => {
-    if (this.touched) return;
-    this.touched = true;
-    this.updateValidity();
-  };
-
-  checkValidity(): boolean {
+  override checkValidity(): boolean {
     // Recomputed at call time, like a native control: `validators` is a plain JS array whose
     // entries can start failing without any property on this host changing, so a check that read
     // only the last published state would answer from a stale snapshot.
-    return this.validityController.checkValidity(() => this.updateValidity());
+    return this.checkValidityWith(() => this.updateValidity());
   }
 
-  reportValidity(): boolean {
+  override reportValidity(): boolean {
     // Reporting is what a submit attempt does, and a failed submit is precisely when native
     // `:user-invalid` starts matching — so it counts as interaction. (A submission attempt itself
     // never calls this method -- it drives `ElementInternals` directly -- which is what
-    // the `interacted` option passed to `FormControlController` covers.)
-    return this.validityController.reportValidity(() => {
-      if (!this.barredFromValidation) this.touched = true;
+    // `onInvalidInteraction` covers.)
+    return this.reportValidityWith(() => {
+      if (!this.validationBarred) this.setInteracted(true);
       this.updateValidity();
     });
   }
 
-  setCustomValidity(message: string): void {
-    this.validityController.setCustomValidity(message ?? '');
-    this.publishCustomStates();
+  override setCustomValidity(message: string): void {
+    super.setCustomValidity(message ?? '');
     this.requestUpdate();
   }
 
   /** Clears any custom validity message set through `setCustomValidity()` and re-evaluates the built-in constraints. */
-  resetValidity(): void {
-    this.validityController.setCustomValidity('');
-    this.updateValidity();
+  override resetValidity(): void {
+    super.resetValidity();
     this.requestUpdate();
   }
 
-  formResetCallback(): void {
+  override formResetCallback(): void {
     this.dropSession.reset();
-    this.touched = false;
+    this.setInteracted(false);
     this.files = [];
     this.rejectedFiles = [];
     this.resultStatus = '';
   }
 
-  formStateRestoreCallback(
-    state: string | File | FormData | null,
+  override formStateRestoreCallback(
+    state: FormSubmissionValue,
     reason: 'autocomplete' | 'restore',
   ): void {
     void reason;
@@ -953,17 +929,26 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     }
   }
 
-  formDisabledCallback(disabled: boolean): void {
-    if (this.validityController?.reflectingDisabled) return;
+  private syncValidatorAttributeObserver(): void {
+    this.disconnectValidatorAttributeObserver();
+    this.disposeValidatorObserver = observeValidatorAttributes(this, this.validators, () => {
+      this.updateValidity();
+      this.validityRevision++;
+    });
+  }
+
+  private disconnectValidatorAttributeObserver(): void {
+    this.disposeValidatorObserver?.();
+    this.disposeValidatorObserver = undefined;
+  }
+
+  override formDisabledCallback(disabled: boolean): void {
     const wasDisabled = this.effectiveDisabled;
-    this._fieldsetDisabled = disabled;
+    super.formDisabledCallback(disabled);
     if (wasDisabled === this.effectiveDisabled) return;
     if (disabled) {
       this.dropSession.reset();
     }
-    // Cascaded disablement bars constraint validation exactly like the control's own `disabled`.
-    this.updateValidity();
-    this.requestUpdate();
   }
 
   private syncThumbnailUrls(): void {
@@ -1129,7 +1114,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     // after an update completed" warning for a state flip nothing observable needed -- a disabled
     // control is barred from validation regardless.
     if (!isLiveDisabled(this)) this.touched = true;
-    this.publishCustomStates();
+    this.syncValidityStates();
     relayNativeEvent(this, event);
   };
 
@@ -1218,7 +1203,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     const fallbackAriaLabel = accessibleLabel ?? (hasLabel ? undefined : instruction);
     // A barred control (disabled or in a disabled fieldset) is not validated, so only an
     // authored `error-text` shows; a retained custom error returns when it is editable again.
-    const barred = this.barredFromValidation;
+    const barred = this.validationBarred;
     const renderedError = this.errorText || (barred ? '' : this.customError || (this.touched ? this.validationMessage : ''));
     const requiredCue = this.required && this.localize('fieldRequired');
     const requiredTextId = describesUnexposedRequired(requiredCue, renderedError) ? 'file-input-required' : '';
@@ -1275,11 +1260,14 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
                   pluralCount: this._files.length - MAX_RENDERED_FILE_ROWS,
                 })}</div>`
               : nothing}</div>`
-          : nothing}<div id="file-input-error" part="error" ?hidden=${!hasError}
-          ><slot name="error">${renderedError}</slot></div
-        ><div id="file-input-hint" part="hint" ?hidden=${!hasHint}
-          >${this.hint}<slot name="hint"></slot></div
-      ></div
+          : nothing}${renderFormControlHintError({
+            idPrefix: 'file-input',
+            hint: this.hint,
+            errorText: renderedError,
+            hasHint,
+            hasError,
+            helpTextSlot: false,
+          })}</div
       ><div part="status" class="sr-only" aria-hidden="true">${this.statusText()}</div
       >${this.rejectedFiles.length
         ? html`<div part="rejection"

@@ -866,17 +866,18 @@ describe('optional-peer load failure: missing vs. failed', () => {
   };
 
   it('says the emoji set is unavailable, without a Retry button, when the peer is not installed', async () => {
-    const errors: string[] = [];
+    const errors: unknown[] = [];
     const el = document.createElement('lr-emoji-picker') as LyraEmojiPicker;
     (el as unknown as { loadGroups: () => Promise<Outcome> }).loadGroups = () => Promise.resolve({ reason: 'missing' });
-    el.addEventListener('lr-load-error', () => errors.push('lr-load-error'));
+    el.addEventListener('lr-load-error', (event) => errors.push(event.detail.error));
     created.push(el);
     document.body.append(el);
     await waitUntil(() => errorText(el) !== null, 'load-error surface never rendered');
     expect(errorText(el)).to.equal('Emoji are not available.');
     expect(hasRetry(el)).to.be.false;
     expect(announced()).to.include('Emoji are not available.');
-    expect(errors).to.deep.equal(['lr-load-error']);
+    expect(errors.length).to.equal(1);
+    expect(errors[0] instanceof Error).to.equal(true);
     await expect(el).to.be.accessible();
   });
 

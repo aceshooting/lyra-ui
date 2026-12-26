@@ -40,7 +40,7 @@ export interface ComboboxSelectionBindings {
   readonly emitSelect: (row: ComboboxSourceRow) => void;
   readonly emitActivate: (value: string) => void;
   readonly emitClear: () => void;
-  readonly emitFilter: (value: string) => void;
+  readonly emitFilter: (query: string) => void;
 }
 
 /** Coordinates cancelable selection requests, row picks, text/custom commits, tag removal, and clear actions. */

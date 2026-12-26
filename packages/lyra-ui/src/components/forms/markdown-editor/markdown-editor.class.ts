@@ -22,7 +22,7 @@ import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../..
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { lengthLimitConverter, lengthValidityFlags, lengthValidityMessage, normalizeLengthLimit } from '../../../internal/length-constraints.js';
-import { labelDisplayConverter, type LyraLabelDisplay } from '../../../internal/variants.js';
+import { labelDisplayConverter, labelPlacementConverter, type LyraLabelDisplay, type LyraLabelPlacement } from '../../../internal/variants.js';
 import type { LyraSelectionDirection, LyraTextWrap } from '../../../internal/shared-unions.js';
 import { autocorrectConverter, blankNumberConverter, literalSetConverter, spellcheckConverter } from '../../../internal/converters.js';
 import { sanitizeCssResize, type LyraTextResize } from '../../../internal/safe-css.js';
@@ -110,7 +110,7 @@ function isMode(value: unknown): value is LyraMarkdownEditorMode {
  * `setCustomValidity()`) comes from the `FormAssociated` mixin and matches `<lr-textarea>`, as do
  * the `label`/`hint`/`errorText` chrome (props, slots and parts), host `aria-label` forwarding and
  * the native passthrough of `spellcheck`/`autocapitalize`/`autocorrect`/`wrap`/`autofocus`.
- * `appearance`, `size`, `pill`, `label-placement`, the character count and `debounce` are not
+ * `appearance`, `size`, `pill`, the character count and `debounce` are not
  * offered; wrap the editor or listen to `lr-input` instead.
  *
  * Toolbar actions (`actions`) and their shortcuts, where `Mod` is Ctrl, or Command on Apple
@@ -214,7 +214,14 @@ function isMode(value: unknown): value is LyraMarkdownEditorMode {
  * @cssprop [--lr-markdown-editor-split-gap=var(--lr-border-width-thin)] - Divider width between the
  *   split panes.
  * @cssprop [--lr-markdown-editor-placeholder-color=var(--lr-color-text-quiet)] - Placeholder colour.
- * @cssprop [--lr-form-control-label-gap=var(--lr-space-xs)] - Space between the label and the editor.
+ * @cssprop --lr-form-control-height - Single-line field height; a start-placed label aligns to the first line of the editor.
+ * @cssprop [--lr-form-control-label-inline-size=30%] - Label column width while
+ *   `label-placement="start"`; `auto` sizes the column to the label text.
+ * @cssprop [--lr-form-control-label-gap] - Space between the label and the editor: the label
+ *   column gap while `label-placement="start"` (default `var(--lr-space-m)`), and the gap under a
+ *   label above the editor, in top placement or a collapsed start row (default `var(--lr-space-xs)`).
+ * @cssprop [--lr-form-control-label-collapse-inline-size=var(--lr-size-20rem)] - Control width
+ *   below which `label-placement="start"` returns the label above the editor.
  * @cssprop [--lr-form-control-label-font-size=var(--lr-font-size-md-sm)] - Font size of the field label.
  * @cssprop [--lr-form-control-label-font-weight=var(--lr-font-weight-semibold)] - Font weight of the field label.
  * @cssprop [--lr-form-control-label-color=inherit] - Text color of the field label.
@@ -332,6 +339,24 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
   /** `hidden` keeps the label as the accessible name but removes it visually. */
   @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: labelDisplayConverter })
   labelDisplay: LyraLabelDisplay = 'visible';
+  private _labelPlacement: LyraLabelPlacement = 'top';
+  /**
+   * Where the label sits: `top` (default) above the editor, or `start` in an inline-start column
+   * of `--lr-form-control-label-inline-size`, with hint and error aligned under the editor. Below
+   * `--lr-form-control-label-collapse-inline-size` the label returns above the editor. The label
+   * association is unchanged. Reflected so `[label-placement]` selectors match.
+   * @attr label-placement
+   * @default 'top'
+   */
+  @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: labelPlacementConverter })
+  get labelPlacement(): LyraLabelPlacement { return this._labelPlacement; }
+  set labelPlacement(next: LyraLabelPlacement) {
+    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
+    const old = this._labelPlacement;
+    if (old === normalized) return;
+    this._labelPlacement = normalized;
+    this.requestUpdate('labelPlacement', old);
+  }
   @property() hint = '';
   @property({ attribute: 'error-text' }) errorText = '';
   /** SSR slot-presence hints for declarative shadow DOM and hydration. */

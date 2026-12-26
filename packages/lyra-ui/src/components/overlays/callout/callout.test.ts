@@ -141,6 +141,11 @@ it('exposes the reflected appearance vocabulary without changing the unset treat
     expect(rendered().borderColor, `${appearance} border`).to.equal(border);
     expect(rendered().color, `${appearance} text`).to.equal(color);
   }
+
+  el.appearance = undefined;
+  await el.updateComplete;
+  expect(el.appearance).to.equal(undefined);
+  expect(el.hasAttribute('appearance')).to.equal(false);
 });
 
 it('renders an interactive icon assignment as inert decorative presentation', async () => {

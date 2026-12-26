@@ -68,7 +68,7 @@ readonly LyraLocaleEntry[]`, `LyraLocaleEntry { tag: string; label?: string; cou
   the catalog while the listbox is open keeps keyboard navigation valid: an active row beyond the
   new end is rehomed to the last remaining row. Arrow/Home/End/typeahead changes scroll the active
   owned option into nearest view after render; replacement and disconnect cancel stale scrolls.
-- `searchable: boolean = false` — add a search field inside the open menu. Substring matching
+- `searchable: boolean = false` (reflected) — add a search field inside the open menu. Substring matching
   ignores case and accents across language tags, native names, English names, localized names and
   caller labels; for example, `german` finds Deutsch even in a French interface, where `allemand`
   also matches. Filtering emits no selection events and does not invoke a

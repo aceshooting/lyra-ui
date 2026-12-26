@@ -36,6 +36,12 @@ import { HostDescription } from '../../../internal/host-description.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { StructuredFormValidityController } from '../../../internal/form-validator-runtime.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
+import {
+  labelDisplayConverter,
+  labelPlacementConverter,
+  type LyraLabelDisplay,
+  type LyraLabelPlacement,
+} from '../../../internal/variants.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_graphQueryBuilderLabel, LYRA_DEFAULT_graphQueryDeleteWithContext, LYRA_DEFAULT_graphQueryDirectionLabel, LYRA_DEFAULT_graphQueryEndLabel, LYRA_DEFAULT_graphQueryHopRangeInvalid, LYRA_DEFAULT_graphQueryLoadWithContext, LYRA_DEFAULT_graphQueryMaxHopsLabel, LYRA_DEFAULT_graphQueryMinHopsLabel, LYRA_DEFAULT_graphQueryNodeTypeLabel, LYRA_DEFAULT_graphQueryRelationshipTypeLabel, LYRA_DEFAULT_graphQueryRun, LYRA_DEFAULT_graphQuerySaveButton, LYRA_DEFAULT_graphQuerySaveNameLabel, LYRA_DEFAULT_graphQuerySavedQueriesLabel, LYRA_DEFAULT_graphQueryStartLabel } from '../../../internal/default-strings/data.generated.js';
@@ -334,6 +340,15 @@ const graphQueryFormValueAdapter: FormValueAdapter<GraphQuery> = {
  * @event lr-invalid - Cancelable alias when the complete builder fails native validity; vetoing it
  *   also suppresses the native invalid default.
  * @csspart base - The outer wrapper around every section.
+ * @csspart form-control - The inner form-control layout wrapper around label, fields, error and hint.
+ * @cssprop --lr-form-control-height - Single-line field height; a start-placed label aligns to the first line of the builder.
+ * @cssprop [--lr-form-control-label-inline-size=30%] - Label column width while
+ *   `label-placement="start"`; `auto` sizes the column to the label text.
+ * @cssprop [--lr-form-control-label-gap] - Space between the label and the builder: the label
+ *   column gap while `label-placement="start"` (default `var(--lr-space-m)`), and the gap under a
+ *   label above the builder, in top placement or a collapsed start row (default `var(--lr-space-xs)`).
+ * @cssprop [--lr-form-control-label-collapse-inline-size=var(--lr-size-20rem)] - Control width
+ *   below which `label-placement="start"` returns the label above the builder.
  * @cssprop [--lr-form-control-label-font-size=inherit] - Font size of the field label.
  * @cssprop [--lr-form-control-label-font-weight=var(--lr-font-weight-semibold)] - Font weight of the field label.
  * @cssprop [--lr-form-control-label-color=inherit] - Text color of the field label.
@@ -517,6 +532,41 @@ export class LyraGraphQueryBuilder extends FormAssociated(
    *  A host-level `aria-label` attribute wins over both this property and the localized default --
    *  see the class doc's "Accessible name" note. */
   @property() label = '';
+  private _labelDisplay: LyraLabelDisplay = 'visible';
+  /**
+   * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
+   * removes it visually; hint, error and required semantics are unaffected. Reflected so styles
+   * and `[label-display]` selectors match.
+   * @attr label-display
+   * @default 'visible'
+   */
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
+    const old = this._labelDisplay;
+    if (old === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', old);
+  }
+  private _labelPlacement: LyraLabelPlacement = 'top';
+  /**
+   * Where the label sits: `top` (default) above the builder, or `start` in an inline-start column
+   * of `--lr-form-control-label-inline-size`, with hint and error aligned under the builder. Below
+   * `--lr-form-control-label-collapse-inline-size` the label returns above the builder. The label
+   * association is unchanged. Reflected so `[label-placement]` selectors match.
+   * @attr label-placement
+   * @default 'top'
+   */
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
+  get labelPlacement(): LyraLabelPlacement { return this._labelPlacement; }
+  set labelPlacement(next: LyraLabelPlacement) {
+    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
+    const old = this._labelPlacement;
+    if (old === normalized) return;
+    this._labelPlacement = normalized;
+    this.requestUpdate('labelPlacement', old);
+  }
   /** Supporting text rendered below the outer label. */
   @property() hint = '';
   /** Caller-supplied outer error text. Field-level validation remains on the affected controls. */
@@ -1221,7 +1271,7 @@ export class LyraGraphQueryBuilder extends FormAssociated(
         @focusin=${this.onPickerInteraction}
         @keydown=${this.onPickerInteraction}
         @lr-show=${this.onPickerInteraction}
-      ><div part="form-control-label label" id=${this.labelId}><slot name="label">${authoredLabel ?? fallbackLabel}</slot></div>${renderFormControlHintError({ ...supporting, hasHint, hasError })}<div part="path-fields"><lr-input
+      ><div part="form-control"><div part="form-control-label label" id=${this.labelId}><slot name="label">${authoredLabel ?? fallbackLabel}</slot></div>${renderFormControlHintError({ ...supporting, hasHint, hasError })}<div class="builder-body"><div part="path-fields"><lr-input
             .strings=${this.strings}
             part="start-input"
             label=${this.localize('graphQueryStartLabel')}
@@ -1309,7 +1359,7 @@ export class LyraGraphQueryBuilder extends FormAssociated(
                       aria-label=${this.localize('graphQueryDeleteWithContext', undefined, { name })}
                     >${closeIcon()}</button></li>`;
                 }
-                )}</ul>`}</div></div>`;
+                )}</ul>`}</div></div></div></div>`;
   }
 }
 

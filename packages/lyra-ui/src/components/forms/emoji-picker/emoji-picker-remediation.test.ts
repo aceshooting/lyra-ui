@@ -647,4 +647,17 @@ describe('emoji-picker control states', () => {
       await setForcedColors('none');
     }
   });
+
+  it('supports label-display="hidden" while keeping grid aria-labelledby intact', async () => {
+    const el = await picker();
+    el.label = 'Reaction';
+    el.labelDisplay = 'hidden';
+    await el.updateComplete;
+    expect(el.getAttribute('label-display')).to.equal('hidden');
+    const label = el.shadowRoot!.querySelector<HTMLElement>('[part="form-control-label"]')!;
+    expect(grid(el).getAttribute('aria-labelledby')).to.equal(label.id);
+    const box = label.getBoundingClientRect();
+    expect(box.width).to.be.at.most(1);
+    expect(box.height).to.be.at.most(1);
+  });
 });

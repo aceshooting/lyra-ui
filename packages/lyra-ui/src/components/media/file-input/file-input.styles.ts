@@ -5,6 +5,7 @@ import { css } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { dropzoneSizeLadder, dropzoneVerdictForcedColors } from '../../../internal/dropzone.styles.js';
 import {
+  formControlLabelDisplay,
   formControlLabelTypography,
   formControlFocusHalo,
   formControlInvalidBorder,
@@ -59,6 +60,7 @@ export const styles = css`
   [part="error"][hidden] {
     display: none;
   }
+  ${formControlLabelDisplay}
   ${formControlRequiredMarker}
   .dropzone {
     position: relative;

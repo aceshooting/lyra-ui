@@ -3,6 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import type { LyraCombobox } from '../../lr-combobox.js';
 import type { ComboboxSourceRow } from './combobox.class.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import { hoverUntilMatched, resetMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import { LyraOption as LyraOptionClass, type LyraOption } from '../../lr-option.js';
 import type { LyraSelect } from '../../lr-select.js';
@@ -575,8 +576,8 @@ describe('combobox listbox cap, validity projection, focus and supporting text',
   it('shows a filter listener inputValue correction in the native field', async () => {
     const el = await fixture<LyraCombobox>(html`<lr-combobox label="Code"><lr-option value="a">Alpha</lr-option></lr-combobox>`);
     el.addEventListener('lr-filter', (event) => {
-      const clean = event.detail.value.replace(/[0-9]/g, '');
-      if (clean !== event.detail.value) el.inputValue = clean;
+      const clean = event.detail.query.replace(/[0-9]/g, '');
+      if (clean !== event.detail.query) el.inputValue = clean;
     });
     const input = inputOf(el);
     for (const text of ['ab', 'ab1']) {
@@ -681,5 +682,131 @@ describe('combobox listbox cap, validity projection, focus and supporting text',
     el.requestUpdate();
     await settle(el);
     expect(input.value, 'live() binding reconciles DOM input value against displayValue').to.equal('Alpha');
+  });
+
+  it('mounts an empty combobox in a single render and still renders when an option arrives later', async () => {
+    const holder = document.createElement('div');
+    holder.innerHTML = '<lr-combobox label="Empty"></lr-combobox>';
+    const el = holder.firstElementChild as LyraCombobox;
+    let renders = 0;
+    el.addController({ hostUpdated: () => { renders += 1; } });
+    document.body.append(holder);
+    try {
+      for (let i = 0; i < 3; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(renders).to.equal(1);
+      el.insertAdjacentHTML('beforeend', '<lr-option value="a">Alpha</lr-option>');
+      for (let i = 0; i < 3; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(renders).to.be.greaterThan(1);
+    } finally {
+      holder.remove();
+    }
+  });
+
+  it('handles reentrant open toggles, post-veto disable/disconnect, and detached open without self-inversion or spurious lr-hide', async () => {
+    const el = await fixture<LyraCombobox>(html`<lr-combobox label="Pick">
+      <lr-option value="a">Alpha</lr-option>
+    </lr-combobox>`);
+    await settle(el);
+
+    // (a) preventDefault() + reentrant el.open = false inside lr-show must stay closed.
+    el.addEventListener('lr-show', (event) => {
+      el.open = false;
+      event.preventDefault();
+    }, { once: true });
+    el.open = true;
+    await settle(el);
+    expect(el.open).to.equal(false);
+    expect(el.hasAttribute('open')).to.equal(false);
+
+    // (b) Disabling during lr-show (without preventDefault) prevents opening.
+    el.addEventListener('lr-show', () => {
+      el.disabled = true;
+    }, { once: true });
+    el.open = true;
+    await settle(el);
+    expect(el.open).to.equal(false);
+    expect(el.hasAttribute('open')).to.equal(false);
+    el.disabled = false;
+    await settle(el);
+
+    // Disabling + preventDefault() during lr-hide must not keep a disabled combobox open.
+    await el.show();
+    expect(el.open).to.equal(true);
+    el.addEventListener('lr-hide', (event) => {
+      el.disabled = true;
+      event.preventDefault();
+    }, { once: true });
+    el.open = false;
+    await settle(el);
+    expect(el.open).to.equal(false);
+    expect(el.hasAttribute('open')).to.equal(false);
+    el.disabled = false;
+    await settle(el);
+
+    // (c) Setting open = true while detached post-mount must not emit lr-hide.
+    const parent = el.parentElement!;
+    el.remove();
+    await el.updateComplete;
+    let hides = 0;
+    el.addEventListener('lr-hide', () => { hides += 1; });
+    el.open = true;
+    await el.updateComplete;
+    expect(hides).to.equal(0);
+    parent.append(el);
+  });
+
+  it('does not steal focus on programmatic or disabled close, while Escape inside the listbox returns focus to the input', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <lr-combobox label="Pick" source-delay="0">
+        <lr-option value="a">Alpha</lr-option>
+      </lr-combobox>
+      <button id="external-btn" type="button">Outside</button>
+    </div>`);
+    const el = wrapper.querySelector<LyraCombobox>('lr-combobox')!;
+    const outside = wrapper.querySelector<HTMLButtonElement>('#external-btn')!;
+    await settle(el);
+
+    // Programmatic open + external focus + programmatic hide leaves external focus intact.
+    el.open = true;
+    await settle(el);
+    outside.focus();
+    expect(document.activeElement === outside).to.equal(true);
+    await el.hide();
+    expect(document.activeElement === outside).to.equal(true);
+
+    // Programmatic open + hide while focus is on document.body does not pull focus to the input.
+    outside.blur();
+    el.open = true;
+    await settle(el);
+    await el.hide();
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+
+    // Disabling while open does not steal external focus.
+    el.open = true;
+    await settle(el);
+    outside.focus();
+    el.disabled = true;
+    await settle(el);
+    expect(el.open).to.equal(false);
+    expect(document.activeElement === outside).to.equal(true);
+    el.disabled = false;
+    await settle(el);
+
+    // Escape while focus is inside the failed-source listbox returns focus to the input.
+    await captureDevWarnings(async () => {
+      el.source = async () => { throw new Error('offline'); };
+      el.open = true;
+      await waitUntil(() => {
+        const btn = el.shadowRoot!.querySelector<HTMLElement>('[part="retry-button"]');
+        return btn !== null && getComputedStyle(btn).visibility === 'visible';
+      }, 'retry button renders visibly');
+    }, ['lr-combobox-source-rejected']);
+    const retry = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="retry-button"]')!;
+    retry.focus();
+    expect(el.shadowRoot!.activeElement === retry).to.equal(true);
+    retry.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }));
+    await waitUntil(() => !el.open, 'Escape closes the listbox');
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === inputOf(el)).to.equal(true);
   });
 });

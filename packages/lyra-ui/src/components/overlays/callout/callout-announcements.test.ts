@@ -3,6 +3,7 @@ import { LitElement } from 'lit';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { registerLyraLocaleDelta } from '../../../internal/localization.js';
 import '../../lr-callout.js';
 import type { LyraCallout } from '../../lr-callout.js';
 import { settleLiveRegion, flushMutations } from '../../../../test/callout-fixtures.js';
@@ -455,19 +456,29 @@ it('rebinds mutation observation and announcement sinks after iframe adoption', 
     frameObserverConstructions += 1;
     return new OriginalFrameObserver(callback);
   } as unknown as typeof MutationObserver;
+  const adoptLocale = 'fr-x-callout-adopt';
+  registerLyraLocaleDelta(adoptLocale, 'en', { close: 'Fermer' });
   let el: LyraCallout | undefined;
+  const host = document.createElement('div');
+  host.lang = adoptLocale;
+  document.body.append(host);
 
   try {
     el = document.createElement('lr-callout') as LyraCallout;
+    el.closable = true;
     el.textContent = 'Main document state';
-    document.body.append(el);
+    host.append(el);
     await settleLiveRegion(el);
 
+    frameDocument.documentElement.lang = adoptLocale;
     frameDocument.body.setAttribute('variant', 'danger');
     frameDocument.body.append(el);
     const frameMessage = frameDocument.createElement('span');
     frameMessage.textContent = 'Iframe initial state';
     el.replaceChildren(frameMessage);
+    await el.updateComplete;
+    await settleLiveRegion(el);
+    await waitUntil(() => frameObserverConstructions >= 2);
     await settleLiveRegion(el);
 
     expect(
@@ -494,6 +505,7 @@ it('rebinds mutation observation and announcement sinks after iframe adoption', 
     );
   } finally {
     el?.remove();
+    host.remove();
     frameWindow.MutationObserver = OriginalFrameObserver;
     frame.remove();
   }

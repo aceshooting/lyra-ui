@@ -74,6 +74,7 @@ describe('lr-combobox commit="text"', () => {
     // Reopening edits the committed text in place rather than blanking it.
     await el.show();
     expect(inputOf(el).value).to.equal('Custom part');
+    input.focus();
     await typeText(el, 'Custom part 2');
     const change = oneEvent(el, 'lr-change');
     after.focus();

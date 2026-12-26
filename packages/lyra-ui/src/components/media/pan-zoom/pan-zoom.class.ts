@@ -9,10 +9,9 @@ import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { normalizeImageZoom } from '../../../internal/image-view.js';
+import { normalizeImageZoom, type LyraImageFit } from '../../../internal/image-view.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
-import type { LyraImageFit } from '../../../internal/image-fit.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { minusIcon, plusIcon } from '../../../internal/icons.js';
@@ -29,7 +28,7 @@ import { LYRA_DEFAULT_imageViewerFailedToLoad, LYRA_DEFAULT_zoomableFrameLabel }
 import { LYRA_DEFAULT_pdfViewerCurrentZoom, LYRA_DEFAULT_resetZoom, LYRA_DEFAULT_zoomControls, LYRA_DEFAULT_zoomIn, LYRA_DEFAULT_zoomOut } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-export type { LyraImageFit } from '../../../internal/image-fit.js';
+export type { LyraImageFit } from '../../../internal/image-view.js';
 export type { LyraFrame } from '../../../internal/variants.js';
 
 const fitConverter = literalSetConverter<LyraImageFit>(['actual', 'contain', 'width'], 'actual');

@@ -1,4 +1,4 @@
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -53,6 +53,7 @@ export class ComboboxListbox {
   overlay?: OverlayHandle;
   restoreFocus = true;
   #restoring = false;
+  #hadFocusInPanel = false;
   readonly popup = new PopupController({
     host: this.host,
     popup: () => this.#panel,
@@ -80,6 +81,7 @@ export class ComboboxListbox {
     this.invalidate();
     this.overlay?.deactivate({ restoreFocus: false });
     this.restoreFocus = true;
+    this.#hadFocusInPanel = false;
     this.overlay = activateNonmodalOverlay({
       host: this.host,
       panel: () => this.#panel,
@@ -166,11 +168,34 @@ export class ComboboxListbox {
     }
   }
 
+  captureFocusBeforeClose(): void {
+    const panel = this.#panel;
+    const active = deepActiveElementIn(this.host.ownerDocument);
+    this.#hadFocusInPanel = Boolean(panel && active && composedContains(panel, active));
+  }
+
+  #shouldRestoreFocus(): boolean {
+    if (isLiveDisabled(this.host)) return false;
+    const doc = this.host.ownerDocument;
+    const active = deepActiveElementIn(doc);
+    const panel = this.#panel;
+    const focusInPanelNow = Boolean(panel && active && composedContains(panel, active));
+    if (!this.#hadFocusInPanel && !focusInPanelNow) return false;
+    return (
+      active === null ||
+      active === doc.body ||
+      active === doc.documentElement ||
+      composedContains(this.host, active)
+    );
+  }
+
   close(restoreFocus = this.restoreFocus): void {
     this.invalidate();
-    this.#restoring = restoreFocus;
+    const shouldRestore = restoreFocus && this.#shouldRestoreFocus();
+    this.#hadFocusInPanel = false;
+    this.#restoring = shouldRestore;
     try {
-      this.overlay?.deactivate({ restoreFocus });
+      this.overlay?.deactivate({ restoreFocus: shouldRestore });
     } finally {
       this.#restoring = false;
     }
@@ -180,6 +205,7 @@ export class ComboboxListbox {
   }
 
   detach(): void {
+    this.#hadFocusInPanel = false;
     this.overlay?.deactivate({ restoreFocus: false });
     this.overlay = undefined;
     this.popup.unbindPointer();

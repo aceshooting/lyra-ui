@@ -133,6 +133,9 @@ and:
   value (or the mirrored default); when neither spelling is authored, the panel is actually placed
   with the cascading `--lr-positioning-strategy` custom property honored ahead of that default —
   see **Themeable custom properties** below
+- `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected) —
+  `'hidden'` removes the label visually while keeping it as the accessible name; hint, error and
+  required semantics are unaffected
 - `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `'start'`
   puts the label in an inline-start column beside the trigger (or the inline panel), sized by
   `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default
