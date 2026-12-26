@@ -11,7 +11,7 @@ drawing a corrupted, unscannable symbol. Empty values render `[part="empty"]`.
 
 - `value: string = ''` (attribute `value`) — data payload to encode. Finite numbers stringify;
   `null`, removed attributes, and other non-strings normalize to `''`.
-- `format: BarcodeFormat = 'code128'` (attribute `format`, reflected) — symbology used to encode
+- `format: LyraBarcodeFormat = 'code128'` (attribute `format`, reflected) — symbology used to encode
   `value`:
   - `'code128'` (default): printable ASCII (`0x20`–`0x7E`, up to 256 characters) with automatic
     Code B/C switching, standard start code, Modulo-103 checksum, and stop pattern.
@@ -49,48 +49,48 @@ drawing a corrupted, unscannable symbol. Empty values render `[part="empty"]`.
 - `background: string = ''` (attribute `background`) — explicit SVG background color override
   taking precedence over `--lr-barcode-bg` outside forced-colors mode.
 
-`type BarcodeFormat = 'code128' | 'ean13' | 'ean8' | 'upca' | 'code39' | 'itf14' | 'codabar'`
+`type LyraBarcodeFormat = 'code128' | 'ean13' | 'ean8' | 'upca' | 'code39' | 'itf14' | 'codabar'`
 
-`type BarcodeErrorReason = 'empty' | 'invalid-characters' | 'invalid-length' | 'invalid-checksum'`
+`type LyraBarcodeErrorReason = 'empty' | 'invalid-characters' | 'invalid-length' | 'invalid-checksum'`
 
 `LyraBarcodeErrorEventDetail {
-  readonly reason: BarcodeErrorReason;
+  readonly reason: LyraBarcodeErrorReason;
   readonly value: string;
-  readonly format: BarcodeFormat;
+  readonly format: LyraBarcodeFormat;
 }`
 
 `LyraBarcodeEventMap {
   'lr-error': CustomEvent<LyraBarcodeErrorEventDetail>;
 }`
 
-`BarcodeBarRun {
+`LyraBarcodeBarRun {
   readonly x: number;
   readonly width: number;
   readonly guard?: boolean;
 }`
 
-`BarcodeEncodeOptions {
+`LyraBarcodeEncodeOptions {
   readonly checkDigit?: boolean | undefined;
 }`
 
-`BarcodeEncodeSuccess {
+`LyraBarcodeEncodeSuccess {
   readonly ok: true;
-  readonly format: BarcodeFormat;
+  readonly format: LyraBarcodeFormat;
   readonly widths: readonly number[];
-  readonly bars: readonly BarcodeBarRun[];
+  readonly bars: readonly LyraBarcodeBarRun[];
   readonly totalModules: number;
   readonly normalizedText: string;
 }`
 
-`BarcodeEncodeError {
+`LyraBarcodeEncodeError {
   readonly ok: false;
-  readonly format: BarcodeFormat;
-  readonly reason: BarcodeErrorReason;
+  readonly format: LyraBarcodeFormat;
+  readonly reason: LyraBarcodeErrorReason;
 }`
 
 **Pure helpers (granular import from `@aceshooting/lyra-ui/components/lr-barcode.js`):**
 
-- `encodeBarcode(value: string, format?: BarcodeFormat, options?: BarcodeEncodeOptions): BarcodeEncodeResult`
+- `encodeBarcode(value: string, format?: LyraBarcodeFormat, options?: LyraBarcodeEncodeOptions): LyraBarcodeEncodeResult`
 - `computeGs1CheckDigit(dataDigits: string): number`
 - `computeCode39CheckChar(value: string): string`
 - `BARCODE_FORMATS`, `MAX_BARCODE_VALUE_LENGTH`

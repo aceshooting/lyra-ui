@@ -30,6 +30,14 @@ branch shoulder off its manager's stem. Dotted-line reporting links may be suppl
 
 `LyraOrgChartNodeRenderer = (node: LyraOrgChartNode, context: LyraOrgChartRenderContext) => unknown`
 
+`LyraOrgChartSelectDetail { readonly key: string; readonly node: LyraOrgChartNode }`
+
+`LyraOrgChartToggleDetail { readonly key: string; readonly expanded: boolean; readonly node: LyraOrgChartNode }`
+
+`LyraOrgChartZoomDetail { readonly zoom: number }`
+
+`LyraOrgChartSearchDetail { readonly query: string; readonly matchCount: number }`
+
 **Properties:**
 
 - `nodes: readonly LyraOrgChartNode[] = []` (`attribute: false`) — hierarchy records; assign a new

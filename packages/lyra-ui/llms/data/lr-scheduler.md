@@ -4,9 +4,9 @@ Day, week and work-week time-grid views of the same events `lr-calendar` shows b
 component never changes `events`: create, move and resize gestures end in cancelable request
 events the host applies by assigning a new array.
 
-`SchedulerView` accepts `'day' | 'week' | 'work-week'`.
+`LyraSchedulerView` accepts `'day' | 'week' | 'work-week'`.
 
-**Events data.** `events: SchedulerEvent[] = []` (attribute: false). A `SchedulerEvent` is an
+**Events data.** `events: LyraSchedulerEvent[] = []` (attribute: false). A `LyraSchedulerEvent` is an
 `lr-calendar` `CalendarEvent` (`id?`, `date`, `title`, `color?`, `textColor?`, `data?`) plus
 `end?` and `allDay?`, which `lr-calendar` ignores, so one array feeds both components without
 conversion. `date` and `end` accept a `Date`, epoch milliseconds, an ISO day (`YYYY-MM-DD`, an
@@ -21,11 +21,11 @@ segment per day.
 
 **Types** (import from `@aceshooting/lyra-ui/components/lr-scheduler.js`):
 
-`SchedulerEvent extends CalendarEvent { readonly id?: string; readonly date: string | number | Date; readonly title: string; readonly color?: string; readonly textColor?: string; readonly data?: unknown; readonly end?: string | number | Date; readonly allDay?: boolean }`
+`LyraSchedulerEvent extends CalendarEvent { readonly id?: string; readonly date: string | number | Date; readonly title: string; readonly color?: string; readonly textColor?: string; readonly data?: unknown; readonly end?: string | number | Date; readonly allDay?: boolean }`
 
-`SchedulerCreateDetail { readonly start: Date; readonly end: Date; readonly allDay: boolean; readonly startDay?: string; readonly endDay?: string }`
+`LyraSchedulerCreateDetail { readonly start: Date; readonly end: Date; readonly allDay: boolean; readonly startDay?: string; readonly endDay?: string }`
 
-`SchedulerChangeDetail { readonly event: SchedulerEvent; readonly start: Date; readonly end: Date; readonly allDay: boolean; readonly previousStart: Date; readonly previousEnd: Date; readonly startDay?: string; readonly endDay?: string }`
+`LyraSchedulerChangeDetail { readonly event: LyraSchedulerEvent; readonly start: Date; readonly end: Date; readonly allDay: boolean; readonly previousStart: Date; readonly previousEnd: Date; readonly startDay?: string; readonly endDay?: string }`
 
 **Properties:**
 

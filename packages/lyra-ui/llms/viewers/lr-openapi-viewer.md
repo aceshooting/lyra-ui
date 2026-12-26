@@ -15,7 +15,7 @@ reader opens or closes an operation or jumps to a tag, so the Back button return
 
 **Properties:** `spec: unknown` (property only; takes precedence over `src`, and a `src` change is
 ignored while it is set), `src: string = ''`, `maxBytes: number = 26214400` (attribute `max-bytes`), `hashPrefix: string = ''` (attribute `hash-prefix`),
-`hashHistory: OpenapiHashHistory = 'replace'` (attribute `hash-history`; `'replace' | 'push'`),
+`hashHistory: LyraOpenapiHashHistory = 'replace'` (attribute `hash-history`; `'replace' | 'push'`),
 `indentJson: boolean = false` (attribute `indent-json` — shows a complete JSON answer with line breaks
 and indentation; its values and a saved file stay as sent, and cut or invalid JSON is shown as it arrived),
 `links: LyraViewerLinks = 'event'` (`'event' | 'off' | 'native'` — external HTTP(S) hyperlink policy
@@ -24,7 +24,7 @@ passive, and `'native'` opens uncanceled links in a new browsing context with `n
 `withNavigation: boolean = false` (attribute `with-navigation`, reflected — shows a tag navigation
 sidebar marking the entry in view), `maxResponseBytes: number = 65536` (attribute `max-response-bytes`; 1 byte
 through 16 MiB), `maxBodyLength: number = 16384` (attribute `max-body-length`; 1 through 1,048,576 characters),
-`operationFetcher?: OpenapiOperationFetcher` (property only) and `clients?: readonly string[]`
+`operationFetcher?: LyraOpenapiOperationFetcher` (property only) and `clients?: readonly string[]`
 (property only; copied and frozen on assignment, keeping at most 8 own string entries of up to 64
 characters, so later mutation has no effect; a non-array value, or an array with an accessor entry,
 is ignored).
@@ -76,11 +76,11 @@ as a failure. Every execution outcome and every failed source is announced, even
 A same-task DOM move keeps the loaded reference, search, expanded operation and pending request;
 `hash-prefix` adds a `hashchange` listener only while it is set.
 
-The optional request handler uses `OpenapiOperationFetcher = (request: OpenapiOperationRequest) => Response | Promise<Response>`.
-Its request is `OpenapiOperationRequest { readonly method: string; readonly path: string; readonly operationId: string;
-readonly parameters: readonly OpenapiOperationParameter[];
+The optional request handler uses `LyraOpenapiOperationFetcher = (request: LyraOpenapiOperationRequest) => Response | Promise<Response>`.
+Its request is `LyraOpenapiOperationRequest { readonly method: string; readonly path: string; readonly operationId: string;
+readonly parameters: readonly LyraOpenapiOperationParameter[];
 readonly body: string; readonly contentType?: string; readonly data?: FormData | Blob;
-readonly signal: AbortSignal }`. A parameter is `OpenapiOperationParameter { readonly name: string;
+readonly signal: AbortSignal }`. A parameter is `LyraOpenapiOperationParameter { readonly name: string;
 readonly location: string; readonly value: string; readonly schema?: unknown; readonly style?: string;
 readonly explode?: boolean }`.
 

@@ -668,7 +668,7 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`components-media-video-video-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/media/video/video.class.js`.
-  `VideoState {
+  `LyraVideoState {
     playing: boolean;
     currentTime: number;
     duration: number;

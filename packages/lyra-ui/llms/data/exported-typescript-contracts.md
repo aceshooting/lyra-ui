@@ -181,12 +181,12 @@ These named interfaces and helper signatures are available to typed integrations
     readonly footer?: string | ((rows: readonly Row[]) => unknown);
     readonly aggregation?: DataGridAggregation<Row>;
     readonly aggregatedFormatter?: (value: unknown, rows: readonly Row[]) => string | TemplateResult | Node | unknown;
-    readonly editable?: boolean | ((row: Row) => boolean);
-    readonly editor?: DataGridEditorType;
-    readonly editorOptions?: readonly DataGridEditorOption[];
-    readonly parseValue?: (text: string, row: Row) => unknown;
-    readonly valueSetter?: (row: Row, value: unknown) => Row;
-    readonly validate?: (value: unknown, row: Row) => boolean | string | null | undefined;
+    readonly editable?: boolean | ((row: Row) => boolean) | undefined;
+    readonly editor?: DataGridEditorType | undefined;
+    readonly editorOptions?: readonly DataGridEditorOption[] | undefined;
+    readonly parseValue?: ((text: string, row: Row) => unknown) | undefined;
+    readonly valueSetter?: ((row: Row, value: unknown) => Row) | undefined;
+    readonly validate?: ((value: unknown, row: Row) => boolean | string | null | undefined) | undefined;
   }`
   Import: `@aceshooting/lyra-ui/components/data/data-grid/data-grid.class.js`.
   `DataGridColumnMoveDetail {
@@ -445,6 +445,11 @@ These named interfaces and helper signatures are available to typed integrations
       y: number;
     }>>>;
     readonly truncated: boolean;
+  }`
+  Import: `@aceshooting/lyra-ui/components/data/flow-canvas/flow-types.js`.
+  `FlowListEntry {
+    readonly node: FlowNode;
+    readonly startsLayer: boolean;
   }`
   Import: `@aceshooting/lyra-ui/components/data/flow-canvas/flow-types.js`.
   `FlowNode {

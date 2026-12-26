@@ -112,17 +112,17 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/overlays/toast/toast.class.js`.
   `LyraToastOptions {
     message: string;
-    placement?: LyraToastPlacement;
-    ownerDocument?: Document;
-    variant?: LyraToastVariant;
-    duration?: number;
-    size?: LyraSize;
-    withIcon?: boolean;
-    icon?: LyraToastIcon;
+    placement?: LyraToastPlacement | undefined;
+    ownerDocument?: Document | undefined;
+    variant?: LyraToastVariant | undefined;
+    duration?: number | undefined;
+    size?: LyraSize | undefined;
+    withIcon?: boolean | undefined;
+    icon?: LyraToastIcon | undefined;
     action?: {
       label: string;
       onClick: (item: LyraToastItem) => void;
-    };
+    } | undefined;
   }`
   Import: `@aceshooting/lyra-ui/components/overlays/toast/toast.class.js`.
   `LyraToastOverflowDetail {

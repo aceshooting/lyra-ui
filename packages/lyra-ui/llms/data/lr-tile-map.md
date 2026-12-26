@@ -10,7 +10,7 @@ html`<lr-tile-map label="Orders by country" value-label="Orders" with-data-table
 
 The `regions` property accepts rows with the following shape.
 
-`TileMapRegion {
+`LyraTileMapRegion {
   readonly code: string;
   readonly value: number;
   readonly label?: string;
@@ -20,12 +20,12 @@ The default `europe` layout and the `world` layout use country codes. `us-states
 
 **Properties:**
 
-- `regions: readonly TileMapRegion[] = []` (attribute: false) — at most 256 records, identified by
+- `regions: readonly LyraTileMapRegion[] = []` (attribute: false) — at most 256 records, identified by
   case-insensitive code; the first valid duplicate wins
-- `layout: TileMapLayout = 'europe'` — `'europe' | 'world' | 'us-states'`, the built-in schematic
+- `layout: LyraTileMapLayout = 'europe'` — `'europe' | 'world' | 'us-states'`, the built-in schematic
   arrangement; ignored while `tiles` is set
-- `tiles?: Readonly<Record<string, TileMapPosition>>` (attribute: false) — custom positions keyed by
-  uppercase code; `TileMapPosition` is `readonly [column: number, row: number]`. Enumeration stops
+- `tiles?: Readonly<Record<string, LyraTileMapPosition>>` (attribute: false) — custom positions keyed by
+  uppercase code; `LyraTileMapPosition` is `readonly [column: number, row: number]`. Enumeration stops
   after 4,096 keys (the grid's cell count), and only own data positions are read
 - `label: string = ''` — accessible map name, also the visible figure caption; a host `aria-label`
   takes precedence for the plot and table names. Blank or whitespace-only text never names anything:

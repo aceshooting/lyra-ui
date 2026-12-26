@@ -62,12 +62,59 @@ error, and `disconnectedCallback()`.
 - `scanImage(source: Blob | File | LyraBarcodeScannerDecodeSource): Promise<readonly LyraBarcodeScannerDetection[]>` —
   decodes a static image file, `Blob`, `HTMLImageElement`, `HTMLCanvasElement`, `ImageBitmap`, or `HTMLVideoElement`.
 
+**Types** (import from `@aceshooting/lyra-ui/components/lr-barcode-scanner.js`):
+
+`type LyraBarcodeScannerFacing = 'environment' | 'user'`
+
+`type LyraBarcodeScannerState = 'idle' | 'starting' | 'scanning' | 'paused' | 'error'`
+
+`type LyraBarcodeScannerErrorCode = 'permission-denied' | 'not-found' | 'not-readable' | 'overconstrained' | 'unsupported' | 'decoder-unavailable' | 'decode-failed' | 'image-load-failed' | 'camera-error'`
+
+`LyraBarcodeScannerPoint {
+  readonly x: number;
+  readonly y: number;
+}`
+
+`LyraBarcodeScannerDetection {
+  readonly value: string;
+  readonly format: string;
+  readonly raw?: unknown;
+  readonly boundingBox?: DOMRectReadOnly;
+  readonly cornerPoints?: readonly LyraBarcodeScannerPoint[];
+}`
+
+`LyraBarcodeScannerDecodeOptions {
+  readonly formats?: readonly string[] | undefined;
+  readonly signal: AbortSignal;
+}`
+
+`LyraBarcodeScannerDevice {
+  readonly deviceId: string;
+  readonly label: string;
+  readonly facing?: LyraBarcodeScannerFacing;
+}`
+
+`LyraBarcodeScannerErrorDetail {
+  readonly code: LyraBarcodeScannerErrorCode;
+  readonly error?: unknown;
+}`
+
+`LyraBarcodeScannerStateChangeDetail {
+  readonly state: LyraBarcodeScannerState;
+}`
+
+`LyraBarcodeScannerCameraChangeDetail {
+  readonly deviceId: string;
+  readonly label: string;
+  readonly facing: LyraBarcodeScannerFacing;
+}`
+
 **Pure helpers (granular import from `@aceshooting/lyra-ui/components/lr-barcode-scanner.js`):**
 
-- `isNativeBarcodeDetectorSupported(win?)`
-- `normalizeFormatsInput(input)`
-- `normalizeDetections(raw, allowedFormats)`
-- `classifyCameraError(error)`
+- `isNativeBarcodeDetectorSupported(win?: (Window & { BarcodeDetector?: unknown }) | typeof globalThis | null): boolean`
+- `normalizeFormatsInput(input: unknown): readonly string[]`
+- `normalizeDetections(raw: unknown, allowedFormats: readonly string[]): readonly LyraBarcodeScannerDetection[]`
+- `classifyCameraError(error: unknown): LyraBarcodeScannerErrorCode`
 - `BARCODE_SCANNER_FACINGS`, `BARCODE_SCANNER_STATES`, `DEFAULT_SCAN_INTERVAL_MS`, `DEFAULT_COOLDOWN_MS`
 
 **Events:**

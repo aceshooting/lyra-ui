@@ -87,12 +87,54 @@ event handler so locked mobile browsers preserve continuous playback.
 - `blur(): void` — blurs whichever internal control holds shadow focus.
 - `click(): void` — forwards host `click()` to the play/pause button.
 
+**Types** (import from `@aceshooting/lyra-ui/components/lr-audio-player.js`):
+
+`type LyraAudioPlayerRepeat = 'none' | 'one' | 'all'`
+
+`type LyraAudioPlayerPreload = 'none' | 'metadata' | 'auto'`
+
+`type LyraAudioPlayerErrorCode = 'unsafe-src' | 'load-failed' | 'playback-failed'`
+
+`LyraAudioPlayerItem {
+  readonly id?: string | undefined;
+  readonly src: string;
+  readonly title: string;
+  readonly artist?: string | undefined;
+  readonly album?: string | undefined;
+  readonly duration?: number | undefined;
+  readonly downloadUrl?: string | undefined;
+}`
+
+`LyraAudioPlayerTimeUpdateDetail {
+  readonly currentTime: number;
+  readonly duration: number;
+}`
+
+`LyraAudioPlayerSeekDetail {
+  readonly currentTime: number;
+}`
+
+`LyraAudioPlayerRateChangeDetail {
+  readonly playbackRate: number;
+}`
+
+`LyraAudioPlayerTrackChangeDetail {
+  readonly previousIndex: number;
+  readonly currentIndex: number;
+  readonly item: LyraAudioPlayerItem | null;
+}`
+
+`LyraAudioPlayerErrorDetail {
+  readonly code: LyraAudioPlayerErrorCode;
+  readonly error?: unknown;
+}`
+
 **Pure helpers (granular import from `@aceshooting/lyra-ui/components/lr-audio-player.js`):**
 
-- `snapshotAudioPlayerItems(value)`
-- `normalizePlaybackRates(value)`
-- `resolveEndedTransition(itemCount, activeIndex, repeat)`
-- `resolveAdjacentTrackIndex(itemCount, activeIndex, direction, repeat)`
+- `snapshotAudioPlayerItems(value: unknown): readonly LyraAudioPlayerItem[]`
+- `normalizePlaybackRates(value: unknown): readonly number[]`
+- `resolveEndedTransition(itemCount: number, activeIndex: number, repeat: LyraAudioPlayerRepeat): EndedTrackTransition`
+- `resolveAdjacentTrackIndex(itemCount: number, activeIndex: number, direction: 'previous' | 'next', repeat: LyraAudioPlayerRepeat): number`
 - `AUDIO_PLAYER_REPEATS`, `AUDIO_PLAYER_PRELOADS`, `DEFAULT_PLAYBACK_RATES`,
   `DEFAULT_SKIP_BACKWARD_SECONDS`, `DEFAULT_SKIP_FORWARD_SECONDS`
 
@@ -138,7 +180,10 @@ event handler so locked mobile browsers preserve continuous playback.
 `--lr-audio-player-item-hover-bg`, `--lr-audio-player-item-active-bg`,
 `--lr-audio-player-item-current-bg` (`var(--lr-color-brand-fill-quiet)`),
 `--lr-audio-player-item-current-border-color` (`var(--lr-color-brand)`). Icon buttons also honor
-the shared `--lr-icon-button-*` hooks.
+the shared icon-button tokens: `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`,
+`--lr-icon-button-active-bg`, `--lr-icon-button-border`, `--lr-icon-button-hover-border`,
+`--lr-icon-button-active-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`,
+`--lr-icon-button-active-color`, and `--lr-icon-button-radius`.
 
 **Optional peer deps:** none.
 
