@@ -21,11 +21,12 @@ import { loadChartJs, type ChartJsModule } from './chart-core-loader.js';
 import { loadBoxPlotPlugin, type BoxPlotModule } from './box-plot-loader.js';
 export { loadBoxPlotAndRegister } from './box-plot-loader.js';
 export type { ChartJsModule } from './chart-core-loader.js';
-import { onAnnotationPluginRegistered } from '../../../internal/chart-annotation-registration.js';
+import { onAnnotationPluginRegistered } from './chart-annotation-registration.js';
 import { styles } from './box-plot.styles.js';
 import { chartSurfaceStyles } from './chart-surface.styles.js';
 import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
-import { callerFormatterCell, callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
+import { formatChartValue } from '../../../internal/chart-number-format.js';
+import { callerFormatterCell, callerFormatterText } from '../../../internal/caller-format.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { showChartActiveDatum } from './chart-active-datum.js';
 import {

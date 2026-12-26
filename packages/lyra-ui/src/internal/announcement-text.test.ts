@@ -2,11 +2,8 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { html as litHtml } from 'lit';
 import { LyraElement } from './lyra-element.js';
 import { defineElement } from './prefix.js';
-import {
-  SlottedAnnouncementController,
-  composedAccessibilityText,
-  composedAccessibilityTextResult,
-} from './announcement-text.js';
+import { SlottedAnnouncementController } from './announcement-text.js';
+import { composedAccessibilityText, composedAccessibilityTextResult } from './accessibility-visibility.js';
 
 function normalizedText(node: Node): string {
   return composedAccessibilityText(node).replace(/\s+/g, ' ').trim();

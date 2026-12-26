@@ -2,7 +2,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { splitLines } from '../../../internal/text-lines.js';
 import { bdi } from '../../../internal/bidi.js';
-import { resolveLocalizedParts } from '../../../internal/localization-runtime.js';
+import { resolveLocalizedParts } from '../../../internal/localization-runtime-parts.js';
 import type { ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -130,19 +130,10 @@ export class LyraContactViewer extends TextViewerTarget(LyraContactViewerBase) {
    *  `aria-label` is absent, before the localized fallback. A non-empty host label remains on the
    *  host; an explicitly empty one is preserved on the shadow owner. */
   @property() name = '';
-  private _headingLevel: LyraHeadingLevel = '3';
   /** Semantic level of each rendered contact name. Use `none` for visual-only names; invalid
    *  untyped values use level 3.
    * @default '3' */
-  @property({ attribute: 'heading-level', reflect: true, converter: CONTACT_HEADING_LEVEL })
-  get headingLevel(): LyraHeadingLevel { return this._headingLevel; }
-  set headingLevel(next: LyraHeadingLevel) {
-    const normalized = CONTACT_HEADING_LEVEL.normalizeReflected(this, 'heading-level', next);
-    const old = this._headingLevel;
-    if (old === normalized) return;
-    this._headingLevel = normalized;
-    this.requestUpdate('headingLevel', old);
-  }
+  @property({ attribute: 'heading-level', reflect: true, converter: CONTACT_HEADING_LEVEL }) headingLevel: LyraHeadingLevel = '3';
   /** CSS length that caps the scrollable body; invalid values are ignored. */
   @property({ attribute: 'max-height' }) maxHeight = '';
   @state() private fetchState: ContactFetchState = { kind: 'idle' };

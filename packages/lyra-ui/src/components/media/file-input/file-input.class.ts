@@ -39,10 +39,8 @@ import {
 } from '../../../internal/variants.js';
 import { closeIcon, fileIcon } from '../../../internal/icons.js';
 import { styles } from './file-input.styles.js';
-import {
-  classifyFiles, dragInstruction, EMPTY_MIME_TYPES, freezeDetail, handleDrop, mimeTypeFilter, rejectionMessages, selectionMessage, snapshotMimeTypes,
-  type FileIntakeResult,
-} from '../../../internal/file-intake.js';
+import { dragInstruction, freezeDetail, handleDrop, rejectionMessages, selectionMessage, type FileIntakeResult } from '../../../internal/file-intake.js';
+import { classifyFiles, EMPTY_MIME_TYPES, mimeTypeFilter, snapshotMimeTypes } from '../../../internal/file-accept.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_dropzoneRejectedType, LYRA_DEFAULT_dropzoneReleaseToAdd, LYRA_DEFAULT_fileInputAccepted, LYRA_DEFAULT_fileInputDefaultLabel, LYRA_DEFAULT_fileInputFolderRejected, LYRA_DEFAULT_fileInputRejected, LYRA_DEFAULT_fileInputRejectedCount, LYRA_DEFAULT_fileInputRejectedLimit, LYRA_DEFAULT_fileInputRejectedMaxFiles, LYRA_DEFAULT_fileInputRejectedMaxTotalSize, LYRA_DEFAULT_fileInputRejectedRead, LYRA_DEFAULT_fileInputRejectedSize, LYRA_DEFAULT_fileInputRejectedType, LYRA_DEFAULT_fileInputRejectionsMore } from '../../../internal/default-strings/media.generated.js';
@@ -75,11 +73,7 @@ export type LyraFileInputValidator =
   | { validate(value: File[], input: LyraFileInput): LyraFileInputValidatorResult }
   | LyraFileInputObjectValidator;
 
-export {
-  DEFAULT_MAX_FILE_SIZE_BYTES,
-  DEFAULT_MAX_FILES,
-  DEFAULT_MAX_TOTAL_SIZE_BYTES,
-} from '../../../internal/file-intake.js';
+export { DEFAULT_MAX_FILE_SIZE_BYTES, DEFAULT_MAX_FILES, DEFAULT_MAX_TOTAL_SIZE_BYTES } from '../../../internal/file-accept.js';
 const MAX_DROPPED_FOLDER_ENTRIES = 10_000;
 const EMPTY_FILES: readonly File[] = Object.freeze([]);
 
@@ -476,17 +470,7 @@ export class LyraFileInput extends FormAssociated<
    * @default 'visible'
    */
   @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
-  get labelDisplay(): LyraLabelDisplay {
-    return this._labelDisplay;
-  }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
-    const old = this._labelDisplay;
-    if (old === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', old);
-  }
-  private _labelDisplay: LyraLabelDisplay = 'visible';
+  labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -496,17 +480,7 @@ export class LyraFileInput extends FormAssociated<
    * @attr label-placement
    */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
-  get labelPlacement(): LyraLabelPlacement {
-    return this._labelPlacement;
-  }
-  set labelPlacement(next: LyraLabelPlacement) {
-    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
-    const old = this._labelPlacement;
-    if (old === normalized) return;
-    this._labelPlacement = normalized;
-    this.requestUpdate('labelPlacement', old);
-  }
-  private _labelPlacement: LyraLabelPlacement = 'top';
+  labelPlacement: LyraLabelPlacement = 'top';
   /** Plain-text validation error. A custom-validity message is shown when this is empty. */
   @property({ attribute: 'error-text' }) errorText = '';
   /** SSR slot-presence hint for label content. */
@@ -519,17 +493,7 @@ export class LyraFileInput extends FormAssociated<
    *  An unsupported value or a removed attribute reads back as `m`, and a foreign reflected token
    *  is repaired; a supported spelling (`s` or `small`) is kept as written. */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
-  private _size: LyraSize = 'm';
+  size: LyraSize = 'm';
   /** Additional JavaScript validators run after the intrinsic `required` constraint — the same
    * contract `lr-date-input` and `lr-combobox` implement. Accepts a function, an object with
    * `validate(value, input)`, or the mapped object-validator shape with `checkValidity(input)` and
@@ -595,9 +559,6 @@ export class LyraFileInput extends FormAssociated<
 
   constructor() {
     super();
-    // Reflect the initial tiers.
-    this.requestUpdate('labelPlacement', undefined);
-    this.requestUpdate('size', undefined);
     this.dropSession = new DropSessionController(this, {
       isDisabled: () => isLiveDisabled(this),
       previewRejects: (items) => this.classify(items as unknown as File[], true).rejected.length > 0,

@@ -1,4 +1,4 @@
-import { callerFormatterCell } from '../../../internal/chart-number-format.js';
+import { callerFormatterCell } from '../../../internal/caller-format.js';
 import { csvLines, csvRow, resolveCsvTextOptions, type LyraCsvTextOptions } from '../../../internal/csv.js';
 import type { LiteChartHost } from './lite-chart-host.js';
 import type { LiteChartModel } from './lite-chart-model.js';

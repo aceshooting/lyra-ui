@@ -1,15 +1,8 @@
 import { fixture, expect, html } from '@open-wc/testing';
 import { platform as floatingPlatform } from '@floating-ui/dom';
 import { place as placePublic } from '../utilities/positioner.js';
-import {
-  createPlacementSyncOwnershipController,
-  createPlacementStyleTransaction,
-  place,
-  placeAnchoredSurfaceSession,
-  trackRect,
-  virtualAnchorFromRect,
-  type VirtualAnchor,
-} from './positioner.js';
+import { createPlacementSyncOwnershipController, createPlacementStyleTransaction, place, placeAnchoredSurfaceSession, trackRect, type VirtualAnchor } from './positioner.js';
+import { virtualAnchorFromRect } from './positioner-geometry.js';
 
 /** Polls `read()` until it satisfies `until`, or throws once `timeoutMs` elapses. */
 async function waitFor<T>(read: () => T, until: (v: T) => boolean, timeoutMs = 2000): Promise<T> {

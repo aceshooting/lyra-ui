@@ -1,6 +1,7 @@
 import { expect } from '@open-wc/testing';
 import type { TextQuoteScope } from './text-quote.js';
-import { TEXT_QUOTE_LIMITS, scopeFromElement, scopeFromItems, rangesFromTextQuoteMatches, buildQuoteAnchor } from './text-quote.js';
+import { scopeFromElement, scopeFromItems, rangesFromTextQuoteMatches, buildQuoteAnchor } from './text-quote.js';
+import { TEXT_QUOTE_LIMITS } from './text-selection.js';
 import { createTextQuoteIndex, emptyTextQuoteMatches, findTextQuoteMatches, resolveTextQuote } from './text-quote-index.js';
 
 /** Find-then-materialize, mirroring the production pattern every viewer uses

@@ -3,7 +3,8 @@ import * as localizationEntry from './localization.js';
 import * as localizationRuntime from './internal/localization-runtime.js';
 import * as localizationCatalog from './internal/localization.js';
 import { bridgeLyraLocale, localizedGemstoneName, resolveLyraScopedString, subscribeLyraLocale } from './localization.js';
-import { getLyraLocale, registerLyraLocale, setLyraLocale } from './internal/localization.js';
+import { registerLyraLocale } from './internal/localization.js';
+import { getLyraLocale, setLyraLocale } from './internal/localization-runtime.js';
 import { LYRA_DEFAULT_fieldRequired } from './internal/default-strings/shared.generated.js';
 
 /** Restores the module-global active locale after each case; it is shared by the whole file. */

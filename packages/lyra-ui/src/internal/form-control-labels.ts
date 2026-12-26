@@ -42,10 +42,7 @@ import {
   type ExternalLabelHost,
 } from './form-control-label-core.js';
 
-export {
-  loadExternalLabelAssociation,
-  type ExternalLabelHost,
-} from './form-control-label-core.js';
+export type { ExternalLabelHost } from './form-control-label-core.js';
 
 /**
  * How an external `<label>` activation reaches a control.

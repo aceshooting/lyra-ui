@@ -1,6 +1,6 @@
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { fixture, expect, html, waitUntil } from '@open-wc/testing';
-import { loadExternalLabelAssociation } from '../../../internal/form-control-labels.js';
+import { loadExternalLabelAssociation } from '../../../internal/form-control-label-core.js';
 import { LyraRating } from '../../lr-rating.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';

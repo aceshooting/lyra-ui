@@ -1,18 +1,6 @@
+import { callerFormatterText } from './caller-format.js';
 import { getNumberFormat } from './intl-cache.js';
 import { finiteNumber } from './numbers.js';
-import {
-  callerFormatterCell,
-  callerFormatterResult,
-  callerFormatterString,
-  callerFormatterText,
-} from './caller-format.js';
-
-export {
-  callerFormatterCell,
-  callerFormatterResult,
-  callerFormatterString,
-  callerFormatterText,
-};
 
 /**
  * Fraction digits (0-20) that show `significant` significant digits of a positive `magnitude`:

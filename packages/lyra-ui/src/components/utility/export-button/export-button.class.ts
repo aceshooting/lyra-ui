@@ -7,7 +7,6 @@ import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { declaredDefaultConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
 import {
-  writeOptionalSize,
   optionalSizeConverter,
   type LyraAppearance,
   type LyraSize,
@@ -23,7 +22,8 @@ import { downloadIcon } from '../../../internal/icons.js';
 import { nextId } from '../../../internal/a11y.js';
 import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
-import { buildCsv, downloadBlob, resolveCsvTextOptions, type LyraCsvColumn } from '../../../internal/csv.js';
+import { buildCsv, resolveCsvTextOptions, type LyraCsvColumn } from '../../../internal/csv.js';
+import { downloadBlob } from '../../../internal/download.js';
 import {
   exportDecimalConverter,
   exportDelimiterConverter,
@@ -466,33 +466,11 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     this.requestUpdate('formats', previous);
   }
 
-  private _size?: LyraSize;
-
   /** Optional density tier on the shared ladder. Omission preserves the original trigger geometry. */
-  @property({ reflect: true, converter: optionalSizeConverter })
-  get size(): LyraSize | undefined {
-    return this._size;
-  }
-  set size(next: LyraSize | undefined) {
-    writeOptionalSize(this, this._size, next, (value) => {
-      this._size = value;
-    });
-  }
+  @property({ reflect: true, converter: optionalSizeConverter }) size?: LyraSize;
 
   /** Optional compact trigger treatment. Omission preserves the original trigger chrome. */
-  @property({ reflect: true, converter: EXPORT_BUTTON_APPEARANCE })
-  get appearance(): LyraExportButtonAppearance | undefined {
-    return this._appearance;
-  }
-  set appearance(next: LyraExportButtonAppearance | undefined) {
-    const normalized = EXPORT_BUTTON_APPEARANCE.normalizeReflected(this, 'appearance', next);
-    const old = this._appearance;
-    if (old === normalized) return;
-    this._appearance = normalized;
-    this.requestUpdate('appearance', old);
-  }
-
-  private _appearance?: LyraExportButtonAppearance;
+  @property({ reflect: true, converter: EXPORT_BUTTON_APPEARANCE }) appearance?: LyraExportButtonAppearance;
 
   /** Disables the trigger and closes the menu so no export can start. Reflects to the `disabled` attribute. */
   @property({ type: Boolean, reflect: true }) disabled = false;

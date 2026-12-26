@@ -5,7 +5,7 @@ import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/t
 import '../../lr-docx-viewer.js';
 import type { LyraDocxViewer } from '../../lr-docx-viewer.js';
 import { supportsCustomHighlights } from '../../../internal/text-highlights.js';
-import { HIGHLIGHT_SNAPSHOT_LIMIT } from '../../../internal/anchor-target.js';
+import { HIGHLIGHT_SNAPSHOT_LIMIT } from '../../../internal/highlight-collection.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { stubFetch, useLibrary, BUFFER, loadWithMarkup, highlightPainted } from '../../../../test/docx-viewer-fixtures.js';

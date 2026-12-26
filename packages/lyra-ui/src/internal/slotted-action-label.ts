@@ -1,4 +1,5 @@
-import { composedAccessibilityText, isAccessibilitySubtreeExcluded } from './accessibility-visibility.js';
+import { composedAccessibilityText } from './accessibility-visibility.js';
+import { isAccessibilitySubtreeExcluded } from './accessibility-exposure.js';
 import { isClosedDetailsBranchBounded, isShadowRootNode } from './dom-guards.js';
 
 const UNBOUNDED = (): boolean => true;

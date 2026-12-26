@@ -6,13 +6,8 @@ import {
   supportsCustomHighlights,
   type HighlightHandle,
 } from '../../../internal/text-highlights.js';
-import {
-  buildQuoteAnchor,
-  rangeFromTextQuoteMatch,
-  scopeFromElement,
-  TEXT_QUOTE_LIMITS,
-  type TextQuoteScope,
-} from '../../../internal/text-quote.js';
+import { buildQuoteAnchor, rangeFromTextQuoteMatch, scopeFromElement, type TextQuoteScope } from '../../../internal/text-quote.js';
+import { TEXT_QUOTE_LIMITS } from '../../../internal/text-selection.js';
 import { createTextQuoteIndex, type TextQuoteIndex } from '../../../internal/text-quote-index.js';
 
 function boundedFragmentTarget(root: Element, id: string): Element | null {

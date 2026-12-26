@@ -1,7 +1,8 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import type { LitElement } from 'lit';
 import { tag, defineElement } from './prefix.js';
-import { FormControlController, FormControlCoreController } from './form-control-controller.js';
+import { FormControlController } from './form-control-controller.js';
+import { FormControlCoreController } from './form-control-controller-core.js';
 import { LyraElement } from './lyra-element.js';
 import { LyraFormControlElement } from './form-control-element.js';
 import { VALIDITY_ANCHOR } from './anchored-validity.js';

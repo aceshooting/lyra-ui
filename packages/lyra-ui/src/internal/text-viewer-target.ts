@@ -7,7 +7,8 @@ import {
   type DocumentAnchorTargetHooks,
   type LyraAnchorTargetEventMap,
 } from './anchor-target.js';
-import { buildQuoteAnchor, rangeFromTextQuoteMatch, rangesFromTextQuoteMatches, scopeFromElement, TEXT_QUOTE_LIMITS, type TextQuoteMatch, type TextQuoteMatches, type TextQuoteScope } from './text-quote.js';
+import { buildQuoteAnchor, rangeFromTextQuoteMatch, rangesFromTextQuoteMatches, scopeFromElement, type TextQuoteMatch, type TextQuoteMatches, type TextQuoteScope } from './text-quote.js';
+import { TEXT_QUOTE_LIMITS } from './text-selection.js';
 import { createTextQuoteIndex, emptyTextQuoteMatches, type TextQuoteIndex } from './text-quote-index.js';
 import {
   acquireHighlightHandle,

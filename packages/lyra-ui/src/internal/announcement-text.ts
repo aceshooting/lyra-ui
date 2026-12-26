@@ -9,11 +9,6 @@ import {
   type ComposedAccessibilityTextOptions,
 } from './accessibility-visibility.js';
 
-export {
-  composedAccessibilityText,
-  composedAccessibilityTextResult,
-} from './accessibility-visibility.js';
-
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { CustomElementUpgradeObserver } from './custom-element-upgrade-observer.js';
 import { afterFrameOrHidden } from './owner-animation-frame.js';

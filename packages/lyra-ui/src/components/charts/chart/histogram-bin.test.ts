@@ -1,7 +1,7 @@
 import { distributionBuckets } from './histogram-buckets.js';
 import { expect } from '@open-wc/testing';
 import { binValues, histogramBucketIndex } from './histogram-bin.js';
-import { getLyraLocale, setLyraLocale } from '../../../internal/localization.js';
+import { getLyraLocale, setLyraLocale } from '../../../internal/localization-runtime.js';
 
 /** Restores the module-global active locale after each case -- shared by the whole file. */
 function withActiveLocale(body: () => void): void {

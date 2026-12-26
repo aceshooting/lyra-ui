@@ -1,9 +1,9 @@
 import { expect } from '@open-wc/testing';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import type { LyraCursorRequest, LyraCursorResult, LyraCursorSource } from '../data-sources.js';
+import type { LyraCursorRequest, LyraCursorResult, LyraCursorSource } from '../../../data-sources.js';
 import { SourceCursorController, type SourceCursorOptions } from './source-cursor-controller.js';
 import { cursorField, cursorText } from './source-cursor-projection.js';
-import { setSourcePageScope, shareSourcePageQueries } from './source-page-scope.js';
+import { setSourcePageScope, shareSourcePageQueries } from '../../../internal/source-page-scope.js';
 
 type Row = { readonly text: string };
 type Query = { readonly search: string };

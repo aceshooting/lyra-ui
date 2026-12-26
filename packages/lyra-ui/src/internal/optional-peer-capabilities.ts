@@ -35,9 +35,6 @@ export function resolveOptionalPeerCapability<Capability>(
   return isCapability(defaultExport) ? defaultExport : null;
 }
 
-/** Whether an optional-peer value is a non-null object or a function: the only values with members to read. */
-export { isObjectLike as isPeerObject };
-
 /**
  * Whether an optional-peer value is an object or function whose every named member is callable:
  * the shape check each peer loader runs before it trusts a resolved module.

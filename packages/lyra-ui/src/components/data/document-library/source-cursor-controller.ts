@@ -1,7 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import type { LyraCursorNavigationState, LyraCursorRecord, LyraCursorSource, LyraSourceRevision } from '../data-sources.js';
-import { SourceRequestController, sourceRevision } from './source-request-controller.js';
-import { sourcePageScope } from './source-page-scope.js';
+import type { LyraCursorNavigationState, LyraCursorRecord, LyraCursorSource, LyraSourceRevision } from '../../../data-sources.js';
+import { SourceRequestController, sourceRevision } from '../../../internal/source-request-controller.js';
+import { sourcePageScope } from '../../../internal/source-page-scope.js';
 import { cursorCurrent, cursorField, cursorList, cursorText, cursorToken, type CursorCurrent } from './source-cursor-projection.js';
 
 export interface SourceCursorBinding<T, Q> {

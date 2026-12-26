@@ -8,7 +8,7 @@ import { renderedTemplateWhitespace } from '../test/rendered-whitespace.js';
 import { trackInputModality } from './internal/focus-modality.js';
 import { getActiveNativeModal } from './internal/native-modal-context.js';
 import { expectDevWarning } from '../test/expected-dev-warnings.js';
-import { resolveLyraDirection, resolveLyraLocale } from './internal/localization.js';
+import { resolveLyraDirection, resolveLyraLocale } from './internal/localization-runtime.js';
 
 expectDevWarning('lyra-data-grid-missing-accessible-name');
 expectDevWarning('lyra-tree-missing-accessible-name');

@@ -1,7 +1,8 @@
 import { expect, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { prompt } from './prompt.js';
-import { registerLyraLocale, setLyraLocale } from '../../../internal/localization.js';
+import { registerLyraLocale } from '../../../internal/localization.js';
+import { setLyraLocale } from '../../../internal/localization-runtime.js';
 import { deepActiveElement } from '../../../internal/overlay-manager.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraDialog } from '../../lr-dialog.js';

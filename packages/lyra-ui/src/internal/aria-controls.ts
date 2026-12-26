@@ -13,10 +13,6 @@ import {
   resolveIdReferencesIn,
 } from './aria-reflection.js';
 
-export {
-  syncAriaControlsElements,
-} from './aria-reflection.js';
-
 /** An IDREF relationship that can be projected from a host onto its semantic owner. */
 export type ResolvedAriaRelationship = 'aria-describedby' | 'aria-labelledby';
 

@@ -5,7 +5,7 @@ import { bdi } from '../../../internal/bidi.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styles } from './format.styles.js';
 import { getRelativeTimeFormat } from '../../../internal/intl-cache.js';
-import { resolveActiveOrExplicitLocale } from '../../../internal/localization-runtime.js';
+import { resolveActiveOrExplicitLocale } from '../../../internal/localization-runtime-core.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import {
   relativeTimeFormatOptions,

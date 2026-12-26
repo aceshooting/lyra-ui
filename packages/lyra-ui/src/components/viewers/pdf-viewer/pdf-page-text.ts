@@ -1,5 +1,6 @@
 import type { LyraAnchor } from '../../../internal/document-anchors.js';
-import { buildQuoteAnchor, scopeFromItems, TEXT_QUOTE_LIMITS, type TextQuoteScope } from '../../../internal/text-quote.js';
+import { buildQuoteAnchor, scopeFromItems, type TextQuoteScope } from '../../../internal/text-quote.js';
+import { TEXT_QUOTE_LIMITS } from '../../../internal/text-selection.js';
 import { createTextQuoteIndex, type TextQuoteIndex } from '../../../internal/text-quote-index.js';
 import { VIEWER_SEARCH_MATCH_LIMIT } from '../viewer-search-limits.js';
 import type { PdfPages } from './pdf-page-renderer.js';

@@ -3,7 +3,7 @@ import type { LyraCursorNavigationState } from '../../../data-sources.js';
 import { activeElementIn } from '../../../internal/active-element.js';
 import { readDateEpochMs } from '../../../internal/dom-guards.js';
 import type { LyraElement } from '../../../internal/lyra-element.js';
-import { SourceCursorController } from '../../../internal/source-cursor-controller.js';
+import { SourceCursorController } from './source-cursor-controller.js';
 import { sourcePageScope } from '../../../internal/source-page-scope.js';
 import { normalizeSourcePageSize } from '../../../internal/source-paging.js';
 import type { TableSortCommitDetail, TableSortDirection, TableSortRequestDetail } from '../table/table.class.js';

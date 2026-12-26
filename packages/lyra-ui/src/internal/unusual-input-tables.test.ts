@@ -4,7 +4,8 @@ import { DropSessionController, type DropSessionHost } from './drop-session-cont
 import { collectComposedFocusTargets, firstComposedFocusTarget } from './focus-navigation.js';
 import { layeredLayout } from './layered-layout.js';
 import { resolveListMove } from './list-navigation.js';
-import { getLyraLocale, registerLyraLocale, resolveLyraServerLocale, resolveLyraStringWithLocale } from './localization-runtime.js';
+import { getLyraLocale, registerLyraLocale, resolveLyraStringWithLocale } from './localization-runtime.js';
+import { resolveLyraServerLocale } from './localization-runtime-core.js';
 import { OrientationBreakpointController } from './orientation-breakpoint.js';
 import { MAX_RESOURCE_STREAM_CHUNKS, readResponseArrayBuffer } from './resource-loader.js';
 import { sanitizeCssColor } from './safe-css.js';

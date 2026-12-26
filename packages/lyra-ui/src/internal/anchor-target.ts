@@ -8,10 +8,6 @@ import {
 } from './anchor-target-base.js';
 import type { LyraAnchor } from './document-anchors.js';
 
-export {
-  HIGHLIGHT_SNAPSHOT_LIMIT,
-  prioritizedHighlightCandidates,
-} from './anchor-target-base.js';
 export type { DocumentAnchorTargetHooks, LyraAnchorTarget, LyraAnchorTargetEventMap } from './anchor-target-base.js';
 
 type PublicConstructor<T> = new (...args: never[]) => T;

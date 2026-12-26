@@ -3,13 +3,9 @@ import { html as litHtml } from 'lit';
 import { property } from 'lit/decorators.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from './announcer.js';
 import { LyraElement } from './lyra-element.js';
-import {
-  DocumentAnchorTarget,
-  HIGHLIGHT_SNAPSHOT_LIMIT,
-  prioritizedHighlightCandidates,
-  type LyraAnchorTargetEventMap,
-} from './anchor-target.js';
-import { HIGHLIGHT_CANDIDATE_LIMIT } from './anchor-target-base.js';
+import { DocumentAnchorTarget, type LyraAnchorTargetEventMap } from './anchor-target.js';
+import { HIGHLIGHT_SNAPSHOT_LIMIT } from './highlight-collection.js';
+import { HIGHLIGHT_CANDIDATE_LIMIT, prioritizedHighlightCandidates } from './anchor-target-base.js';
 import { observeTextSelection } from './text-selection-observer.js';
 import type { LyraAnchor, LyraHighlight } from './document-anchors.js';
 import { defineElement } from './prefix.js';

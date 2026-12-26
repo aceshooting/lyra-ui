@@ -1,16 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import {
-  composedAccessibilityText,
-  composedAccessibilityTextResult,
-  isHostLayoutRendered,
-  isAccessibilitySubtreeExcluded,
-  isAccessibilityVisible,
-  accessibleTextRecordsMatter,
-  bindAccessibleTextObserver,
-  observeAccessibleTextReferences,
-  releaseAccessibleTextReferences,
-} from './accessibility-visibility.js';
-import { isAccessibilityVisibilityHidden } from './accessibility-exposure.js';
+import { composedAccessibilityText, composedAccessibilityTextResult, isHostLayoutRendered, accessibleTextRecordsMatter, bindAccessibleTextObserver, observeAccessibleTextReferences, releaseAccessibleTextReferences } from './accessibility-visibility.js';
+import { isAccessibilityVisibilityHidden, isAccessibilitySubtreeExcluded, isAccessibilityVisible } from './accessibility-exposure.js';
 import { isAriaTrue } from './aria-values.js';
 
 /** WebKit proves nothing about ancestors, see `ancestorsAreRendered()`. */

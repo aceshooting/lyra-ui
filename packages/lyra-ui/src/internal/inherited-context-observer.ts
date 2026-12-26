@@ -1,11 +1,5 @@
-import {
-  invalidateLyraLocaleCache,
-  peekLyraDirection,
-  peekLyraLocale,
-  resolveLyraDirection,
-  resolveLyraLocale,
-  resolveLyraLocaleWithHostOverride,
-} from './localization-runtime.js';
+import { invalidateLyraLocaleCache, peekLyraLocale, resolveLyraDirection, resolveLyraLocale, resolveLyraLocaleWithHostOverride } from './localization-runtime.js';
+import { peekLyraDirection } from './localization-runtime-core.js';
 import {
   assignedSlotOf,
   domParentElement,

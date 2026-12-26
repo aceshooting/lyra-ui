@@ -5,10 +5,10 @@ import * as anchorTarget from './anchor-target.js';
 import {
   DocumentAnchorTargetBase,
   HIGHLIGHT_CANDIDATE_LIMIT,
-  HIGHLIGHT_SNAPSHOT_LIMIT,
   prioritizedHighlightCandidates,
   type LyraAnchorTargetEventMap,
 } from './anchor-target-base.js';
+import { HIGHLIGHT_SNAPSHOT_LIMIT } from './highlight-collection.js';
 import type { LyraAnchor, LyraAnchorKind } from './document-anchors.js';
 import { defineElement } from './prefix.js';
 
@@ -77,8 +77,10 @@ describe('DocumentAnchorTargetBase', () => {
   it('is the base the text-capable mixin shares without re-exporting dead barrel bindings', () => {
     expect('DocumentAnchorTargetBase' in anchorTarget).to.equal(false);
     expect('HIGHLIGHT_CANDIDATE_LIMIT' in anchorTarget).to.equal(false);
-    expect(anchorTarget.prioritizedHighlightCandidates === prioritizedHighlightCandidates).to.equal(true);
-    expect(anchorTarget.HIGHLIGHT_SNAPSHOT_LIMIT).to.equal(HIGHLIGHT_SNAPSHOT_LIMIT);
+    expect('prioritizedHighlightCandidates' in anchorTarget).to.equal(false);
+    expect('HIGHLIGHT_SNAPSHOT_LIMIT' in anchorTarget).to.equal(false);
+    expect(typeof prioritizedHighlightCandidates).to.equal('function');
+    expect(HIGHLIGHT_SNAPSHOT_LIMIT).to.be.greaterThan(0);
     expect(typeof DocumentAnchorTargetBase).to.equal('function');
     expect(HIGHLIGHT_CANDIDATE_LIMIT).to.be.greaterThan(0);
   });

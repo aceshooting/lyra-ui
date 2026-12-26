@@ -2,13 +2,8 @@ import { invalidateLyraLocaleCache } from '../../../internal/localization-runtim
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { sanitizePercentRect } from '../../../internal/safe-css.js';
 import { prioritizedHighlightCandidates } from '../../../internal/anchor-target-base.js';
-import {
-  normalizeQuoteText,
-  rangeFromTextQuoteMatch,
-  rangesFromTextQuoteMatches,
-  TEXT_QUOTE_LIMITS,
-  type TextQuoteMatch,
-} from '../../../internal/text-quote.js';
+import { rangeFromTextQuoteMatch, rangesFromTextQuoteMatches, type TextQuoteMatch } from '../../../internal/text-quote.js';
+import { normalizeQuoteText, TEXT_QUOTE_LIMITS } from '../../../internal/text-selection.js';
 import type { TextQuoteWorkBudget } from '../../../internal/text-quote-index.js';
 import type { LyraHighlightLayer, HighlightLayerItem } from '../highlight-layer/highlight-layer.class.js';
 import type { LyraAnchor, LyraHighlight } from '../../../internal/document-anchors.js';

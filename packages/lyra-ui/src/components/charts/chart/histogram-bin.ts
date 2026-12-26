@@ -1,5 +1,5 @@
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { resolveActiveOrExplicitLocale } from '../../../internal/localization-runtime.js';
+import { resolveActiveOrExplicitLocale } from '../../../internal/localization-runtime-core.js';
 import { finiteInterpolate, finiteRatio } from '../../../internal/numbers.js';
 import { chartValueFractionDigits, significantFractionDigits } from '../../../internal/chart-number-format.js';
 

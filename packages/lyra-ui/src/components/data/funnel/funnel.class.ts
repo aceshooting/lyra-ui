@@ -5,7 +5,8 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { callerFormatterText, chartValueFractionDigits, significantFractionDigits } from '../../../internal/chart-number-format.js';
+import { chartValueFractionDigits, significantFractionDigits } from '../../../internal/chart-number-format.js';
+import { callerFormatterText } from '../../../internal/caller-format.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { finiteInteger, finiteNumber } from '../../../internal/numbers.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
@@ -13,7 +14,7 @@ import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { styles } from './funnel.styles.js';
 import { bdi } from '../../../internal/bidi.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
-import { resolveLocalizedParts } from '../../../internal/localization-runtime.js';
+import { resolveLocalizedParts } from '../../../internal/localization-runtime-parts.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_funnelComparisonShare, LYRA_DEFAULT_funnelDropoffDecreased, LYRA_DEFAULT_funnelDropoffIncreased, LYRA_DEFAULT_funnelStagesInputLimit, LYRA_DEFAULT_funnelStagesLimit, LYRA_DEFAULT_trendUnchanged } from '../../../internal/default-strings/data.generated.js';

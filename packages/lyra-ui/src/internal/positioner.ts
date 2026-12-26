@@ -46,7 +46,7 @@ import {
   type VirtualAnchor,
 } from './positioner-geometry.js';
 
-export { virtualAnchorFromRect, type VirtualAnchor } from './positioner-geometry.js';
+export type { VirtualAnchor } from './positioner-geometry.js';
 export { releaseTopLayer };
 
 /** What `place()` reports back after each recomputation, for a caller that renders an arrow or

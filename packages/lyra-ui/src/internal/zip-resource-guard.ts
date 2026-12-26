@@ -10,8 +10,6 @@ import {
   type ParsedZipStructure,
 } from './zip-resource-guard-parser.js';
 
-export { zipEntryLookupNames };
-
 // Bounded input views cap what one decoder step can expand.
 const INFLATE_INPUT_SLICE_BYTES = 16 * 1024;
 const STORED_YIELD_BYTES = 4 * 1024 * 1024;

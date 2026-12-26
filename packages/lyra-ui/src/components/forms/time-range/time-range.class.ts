@@ -28,13 +28,8 @@ import { styles } from './time-range.styles.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { acquireResolvedAriaRelationship, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
-import {
-  getFormOwner,
-  isBarredFromValidation,
-  isLiveDisabled,
-  setFormOwner,
-  type FormOwnerValue,
-} from '../../../internal/form-associated.js';
+import { isBarredFromValidation, isLiveDisabled, type FormOwnerValue } from '../../../internal/form-associated.js';
+import { getFormOwner, setFormOwner } from '../../../internal/direct-form-associated.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { callerFormattedOptionalText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START

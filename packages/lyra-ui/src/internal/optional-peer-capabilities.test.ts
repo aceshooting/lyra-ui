@@ -1,6 +1,8 @@
 import { expect } from '@open-wc/testing';
 import { isObjectLike } from './object-guards.js';
-import { createOptionalPeerLoader, isPeerObject } from './optional-peer-capabilities.js';
+import * as optionalPeerCapabilities from './optional-peer-capabilities.js';
+
+const { createOptionalPeerLoader } = optionalPeerCapabilities;
 
 interface Greeter {
   greet(): string;
@@ -220,14 +222,14 @@ describe('createOptionalPeerLoader', () => {
   });
 });
 
-describe('isPeerObject', () => {
-  it('re-exports isObjectLike from object-guards without duplicating the predicate', () => {
-    expect(isPeerObject === isObjectLike).to.equal(true);
-    expect(isPeerObject({})).to.equal(true);
-    expect(isPeerObject(() => undefined)).to.equal(true);
-    expect(isPeerObject(null)).to.equal(false);
-    expect(isPeerObject(undefined)).to.equal(false);
-    expect(isPeerObject('x')).to.equal(false);
+describe('optional-peer-capabilities barrel', () => {
+  it('does not re-export isObjectLike as a dead barrel alias', () => {
+    expect('isPeerObject' in optionalPeerCapabilities).to.equal(false);
+    expect(isObjectLike({})).to.equal(true);
+    expect(isObjectLike(() => undefined)).to.equal(true);
+    expect(isObjectLike(null)).to.equal(false);
+    expect(isObjectLike(undefined)).to.equal(false);
+    expect(isObjectLike('x')).to.equal(false);
   });
 });
 

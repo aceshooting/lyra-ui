@@ -1,9 +1,6 @@
 import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
-import { ExternalLabelController, loadExternalLabelAssociation } from './form-control-labels.js';
-import {
-  isCurrentlyAssociatedLabel, observeExternalLabelAssociations,
-  resolveExternalLabels, resolveExternalLabelText,
-} from './form-control-label-core.js';
+import { ExternalLabelController } from './form-control-labels.js';
+import { isCurrentlyAssociatedLabel, observeExternalLabelAssociations, resolveExternalLabels, resolveExternalLabelText, loadExternalLabelAssociation } from './form-control-label-core.js';
 
 describe('external label association boundaries', () => {
   // This file pins the indexed association observer; the lean path before it loads is covered by

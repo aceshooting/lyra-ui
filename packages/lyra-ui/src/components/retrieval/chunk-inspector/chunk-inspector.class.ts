@@ -33,7 +33,7 @@ import {
 } from '../retrieval-semantic-owner.js';
 import { DEFAULT_SCORE_THRESHOLDS, resolveScoreTiers, type LyraScoreThresholds } from '../../../internal/score-tiers.js';
 import { bdi } from '../../../internal/bidi.js';
-import { resolveLocalizedParts } from '../../../internal/localization-runtime.js';
+import { resolveLocalizedParts } from '../../../internal/localization-runtime-parts.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -229,22 +229,13 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
   @property({ attribute: 'active-chunk-id' }) activeChunkId = '';
   /** Row count above which rendering switches to the internal virtual list. */
   @property({ converter: blankNumberConverter(50), attribute: 'virtualize-at' }) virtualizeAt = 50;
-  private _size: LyraSize = 'm';
   /**
    * Row density on the shared size scale. `s` (and the smaller `xs`/`2xs`) renders dense rows:
    * title, score bar and open button only, without the text preview and its toggle. `m` (the
    * default) and larger render the full rows.
    * @default 'm'
    */
-  @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize { return this._size; }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
   /** Ids of the chunks whose text is expanded. The inspector updates its own copy on toggle, then
    *  emits `lr-toggle`; reassign to control. */
   @property({ attribute: false }) expandedChunkIds: readonly string[] = [];

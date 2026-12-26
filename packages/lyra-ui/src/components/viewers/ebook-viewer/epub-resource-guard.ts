@@ -1,10 +1,6 @@
 import { LyraResourceLimitError } from '../../../internal/resource-loader.js';
-import {
-  assertZipArchiveWithinLimits,
-  createXmlComplexityInspectorFactory,
-  zipEntryLookupNames,
-  type ZipEntryInspector,
-} from '../../../internal/zip-resource-guard.js';
+import { assertZipArchiveWithinLimits, createXmlComplexityInspectorFactory, type ZipEntryInspector } from '../../../internal/zip-resource-guard.js';
+import { zipEntryLookupNames } from '../../../internal/zip-resource-guard-parser.js';
 
 const DEFAULT_MAX_EPUB_ENTRIES = 10_000;
 const DEFAULT_MAX_EPUB_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;

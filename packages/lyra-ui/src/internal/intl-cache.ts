@@ -29,7 +29,7 @@ import {
   segmenterOptions,
 } from './intl-cache-options.js';
 
-export { isCacheableLocale, resolveIntlLocale } from './intl-cache-core.js';
+export { resolveIntlLocale } from './intl-cache-core.js';
 
 const numberFormatCache = /* @__PURE__ */ createFormatterCache<Intl.NumberFormat>();
 const dateTimeFormatCache = /* @__PURE__ */ createFormatterCache<Intl.DateTimeFormat>();

@@ -4,7 +4,7 @@ import '../../lr-pdf-viewer.js';
 import '../../lr-virtual-list.js';
 import '../../lr-page-rail.js';
 import type { LyraPdfViewer } from '../../lr-pdf-viewer.js';
-import { TEXT_QUOTE_LIMITS } from '../../../internal/text-quote.js';
+import { TEXT_QUOTE_LIMITS } from '../../../internal/text-selection.js';
 import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
 import { stubFetch, fakeTextContentStream, fakeDocument, installFakeLoader, waitFor, deferred } from '../../../../test/pdf-viewer-fixtures.js';
 

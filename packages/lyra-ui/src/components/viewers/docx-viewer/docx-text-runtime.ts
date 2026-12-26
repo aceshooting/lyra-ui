@@ -18,16 +18,8 @@ import {
   type ResolvedHighlightRange,
   type TextMarkPaintBudget,
 } from '../../../internal/text-highlights.js';
-import {
-  buildQuoteAnchor,
-  rangeFromTextQuoteMatch,
-  rangesFromTextQuoteMatches,
-  scopeFromElement,
-  TEXT_QUOTE_LIMITS,
-  type TextQuoteMatch,
-  type TextQuoteMatches,
-  type TextQuoteScope,
-} from '../../../internal/text-quote.js';
+import { buildQuoteAnchor, rangeFromTextQuoteMatch, rangesFromTextQuoteMatches, scopeFromElement, type TextQuoteMatch, type TextQuoteMatches, type TextQuoteScope } from '../../../internal/text-quote.js';
+import { TEXT_QUOTE_LIMITS } from '../../../internal/text-selection.js';
 import { createTextQuoteIndex, emptyTextQuoteMatches, type TextQuoteIndex } from '../../../internal/text-quote-index.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
 import { ViewerSearchState } from '../../../internal/viewer-search.js';

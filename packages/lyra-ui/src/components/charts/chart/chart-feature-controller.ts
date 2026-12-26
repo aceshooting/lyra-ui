@@ -1,6 +1,6 @@
 import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import type { ChartJsModule } from './chart-core-loader.js';
-import { onAnnotationPluginRegistered } from '../../../internal/chart-annotation-registration.js';
+import { onAnnotationPluginRegistered } from './chart-annotation-registration.js';
 import type {
   AnnotationPlugin,
   ChartFeatureLoadResult,

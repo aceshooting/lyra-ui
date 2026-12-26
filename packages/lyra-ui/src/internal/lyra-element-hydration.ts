@@ -2,7 +2,7 @@ import type { LitElement } from 'lit';
 import { activeElementIn } from './active-element.js';
 import { requestContextUpdate } from './context-update.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from './dev-mode-attribute-warning.js';
-import { resolveLyraServerLocale } from './localization-runtime.js';
+import { resolveLyraServerLocale } from './localization-runtime-core.js';
 
 /** Structural host contract for lazily-loaded SSR hydration recovery and mismatch abandonment. */
 export interface HydrationHost extends HTMLElement {

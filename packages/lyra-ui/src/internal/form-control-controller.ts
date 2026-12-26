@@ -1,12 +1,11 @@
 import {
   FormControlCoreController,
-  reflectFormName,
   type FormControlHost,
   type FormControlOptions,
 } from './form-control-controller-core.js';
 import { registerServerControlLoader } from './lyra-element.js';
 
-export { FormControlCoreController, reflectFormName, type FormControlHost, type FormControlOptions };
+export type { FormControlHost, FormControlOptions };
 
 function loadServerControlSupport(): Promise<void> {
   return import('./server-control-edits.js').then((mod) => {

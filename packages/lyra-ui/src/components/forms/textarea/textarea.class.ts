@@ -748,8 +748,12 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
       length ?? {},
       length
         ? () =>
-            lengthValidityMessage(length, this.minlength, this.maxlength, (key, fallback, values) =>
-              this.localize(key, fallback, values)
+            lengthValidityMessage(
+              length,
+              this.minlength,
+              this.maxlength,
+              (key, fallback, values) => this.localize(key, fallback, values),
+              this.effectiveLocale,
             )
         : ''
     );

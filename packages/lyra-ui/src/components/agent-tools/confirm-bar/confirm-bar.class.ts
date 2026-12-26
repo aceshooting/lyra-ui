@@ -17,7 +17,7 @@ import {
   repairComposedFocus,
 } from '../../../internal/focus-navigation.js';
 import { ApprovalRequestController } from '../../../internal/approval-request-controller.js';
-import { resolveLocalizedParts } from '../../../internal/localization-runtime.js';
+import { resolveLocalizedParts } from '../../../internal/localization-runtime-parts.js';
 import { declaredDefaultConverter, literalSetConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
 import type { ButtonAppearance } from '../../forms/button/button.class.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
@@ -332,23 +332,10 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
   @property({ attribute: 'approve-appearance', converter: declaredDefaultConverter<ButtonAppearance>('accent') })
   approveAppearance: ButtonAppearance = 'accent';
 
-  private _variant: ConfirmBarVariant = 'neutral';
-  private _size: LyraSize = 'm';
-  private _frame: LyraFrame = 'card';
-
   /** Token-mapped emphasis for destructive proposals.
    *  @default 'neutral' */
   @property({ reflect: true, converter: CONFIRM_BAR_VARIANT })
-  get variant(): ConfirmBarVariant {
-    return this._variant;
-  }
-  set variant(next: ConfirmBarVariant) {
-    const normalized = CONFIRM_BAR_VARIANT.normalizeReflected(this, 'variant', next);
-    const previous = this._variant;
-    if (previous === normalized) return;
-    this._variant = normalized;
-    this.requestUpdate('variant', previous);
-  }
+  variant: ConfirmBarVariant = 'neutral';
 
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) collapses the bar from a
@@ -365,16 +352,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
    * @default 'm'
    */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const previous = this._size;
-    if (previous === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', previous);
-  }
+  size: LyraSize = 'm';
 
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps the bordered, filled, padded box. `'plain'` removes the border, background, padding and
@@ -385,23 +363,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
    *  affordance.
    *  @default 'card' */
   @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame {
-    return this._frame;
-  }
-  set frame(next: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
-    const previous = this._frame;
-    if (previous === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', previous);
-  }
-
-  constructor() {
-    super();
-    this.requestUpdate('variant', undefined);
-    this.requestUpdate('size', undefined);
-    this.requestUpdate('frame', undefined);
-  }
+  frame: LyraFrame = 'card';
 
   /** Opt-in focus-on-mount: moves focus into the bar after its own first render, once this
    *  element and (when present) the Deny `<lr-button>` have both completed it. Named after the

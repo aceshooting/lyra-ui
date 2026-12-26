@@ -1,14 +1,7 @@
 import { expect } from '@open-wc/testing';
 import type { TextQuoteScope } from './text-quote.js';
-import {
-  boundedSelectionText,
-  normalizeQuoteText,
-  scopeFromElement,
-  scopeFromItems,
-  rangeFromTextQuoteMatch,
-  rangesFromTextQuoteMatches,
-  buildQuoteAnchor,
-} from './text-quote.js';
+import { scopeFromElement, scopeFromItems, rangeFromTextQuoteMatch, rangesFromTextQuoteMatches, buildQuoteAnchor } from './text-quote.js';
+import { boundedSelectionText, normalizeQuoteText } from './text-selection.js';
 import { createTextQuoteIndex, findTextQuoteMatches, resolveTextQuote } from './text-quote-index.js';
 import * as quoteHelpers from './text-quote.js';
 

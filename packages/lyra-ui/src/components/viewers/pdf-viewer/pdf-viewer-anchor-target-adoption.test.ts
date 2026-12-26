@@ -5,7 +5,7 @@ import '../../lr-virtual-list.js';
 import '../../lr-page-rail.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import type { LyraPdfViewer } from '../../lr-pdf-viewer.js';
-import { TEXT_QUOTE_LIMITS } from '../../../internal/text-quote.js';
+import { TEXT_QUOTE_LIMITS } from '../../../internal/text-selection.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
 import {

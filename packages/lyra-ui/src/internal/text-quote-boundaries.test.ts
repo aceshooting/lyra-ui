@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing';
-import { IncrementalTextQuoteScope, boundedSelectionText, buildQuoteAnchor, rangeFromOffsets, rangeFromTextQuoteMatch, rangesFromTextQuoteMatches, scopeFromElement, scopeFromItems } from './text-quote.js';
+import { IncrementalTextQuoteScope, buildQuoteAnchor, rangeFromOffsets, rangeFromTextQuoteMatch, rangesFromTextQuoteMatches, scopeFromElement, scopeFromItems } from './text-quote.js';
+import { boundedSelectionText } from './text-selection.js';
 import { createTextQuoteIndex, resolveTextQuote } from './text-quote-index.js';
 
 describe('text quote public boundary contracts', () => {

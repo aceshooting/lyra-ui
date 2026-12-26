@@ -1,12 +1,6 @@
 import { LyraResourceLimitError } from './resource-loader.js';
-import {
-  assertZipArchiveWithinLimits,
-  verifyZipEntries,
-  zipEntryLookupNames,
-  type VerifiedZipEntry,
-  type ZipEntryInfo,
-  type ZipEntryInspector,
-} from './zip-resource-guard.js';
+import { assertZipArchiveWithinLimits, verifyZipEntries, type VerifiedZipEntry, type ZipEntryInfo, type ZipEntryInspector } from './zip-resource-guard.js';
+import { zipEntryLookupNames } from './zip-resource-guard-parser.js';
 
 export interface ZipPartLimits {
   /** Document kind named in error messages. */

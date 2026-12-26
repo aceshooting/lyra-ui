@@ -1,6 +1,7 @@
 import type { PropertyValues } from 'lit';
 import { callerFormatted, callerFormattedOptionalText } from '../../../internal/caller-format.js';
-import { downloadBlob, resolveCsvTextOptions } from '../../../internal/csv.js';
+import { resolveCsvTextOptions } from '../../../internal/csv.js';
+import { downloadBlob } from '../../../internal/download.js';
 import {
   getOwnDataDescriptor,
   readOwnArrayLength,

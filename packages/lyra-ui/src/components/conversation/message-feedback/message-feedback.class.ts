@@ -31,7 +31,8 @@ import {
   trueDefaultSpellcheckConverter,
 } from '../../../internal/converters.js';
 import type { LyraTextWrap } from '../../../internal/shared-unions.js';
-import { composedAccessibilityText, isAccessibilityVisible } from '../../../internal/accessibility-visibility.js';
+import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
+import { isAccessibilityVisible } from '../../../internal/accessibility-exposure.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';

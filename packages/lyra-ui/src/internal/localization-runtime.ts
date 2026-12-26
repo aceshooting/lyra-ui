@@ -37,29 +37,20 @@ import {
 } from './localization-runtime-core.js';
 
 export {
-  canonicalizeLyraLocale,
   enableLyraLocaleCache,
   getLyraLocale,
   invalidateLyraLocaleCache,
-  peekLyraDirection,
   peekLyraLocale,
   recordLyraOwnerDocumentConnection,
-  resolveActiveOrExplicitLocale,
   resolveLyraDirection,
   resolveLyraLocale,
   resolveLyraLocaleWithHostOverride,
-  resolveLyraServerLocale,
   snapshotLyraLocaleStrings,
   subscribeLyraLocale,
   subscribeLyraLocaleForHost,
   subscribeLyraLocaleRegistry,
   trustedLyraDefaultStrings,
 } from './localization-runtime-core.js';
-export {
-  resolveLocalizedParts,
-  resolveLocalizedSlots,
-  type LocalizedSlot,
-} from './localization-runtime-parts.js';
 
 // Likely subtags are static per tag, so registration never invalidates this memo.
 const likelySubtagsCache = /* @__PURE__ */ new Map<string, string[]>();

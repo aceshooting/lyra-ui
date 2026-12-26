@@ -20,7 +20,7 @@ import { renderApproveAction, renderDenyAction } from '../approval-action-button
 import type { LyraTextWrap } from '../../../internal/shared-unions.js';
 import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
 import { nextId } from '../../../internal/a11y.js';
-import { resolveLocalizedParts } from '../../../internal/localization-runtime.js';
+import { resolveLocalizedParts } from '../../../internal/localization-runtime-parts.js';
 import { styles } from './tool-approval-dialog.styles.js';
 import {
   approvalDecision,

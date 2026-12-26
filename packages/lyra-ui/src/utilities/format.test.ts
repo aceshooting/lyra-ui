@@ -2,7 +2,7 @@ import '../translations/fr/utility.js';
 import { expect } from '@open-wc/testing';
 import { formatBytes, formatDate, formatNumber, formatRelativeTime, formatScaledUnit } from './format.js';
 import { getNumberFormat } from '../internal/intl-cache.js';
-import { getLyraLocale, setLyraLocale } from '../internal/localization.js';
+import { getLyraLocale, setLyraLocale } from '../internal/localization-runtime.js';
 
 it('rejects invalid native Dates and reads Date subclasses without caller conversion hooks', () => {
   let calls = 0;

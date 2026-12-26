@@ -15,10 +15,8 @@ import {
   DropSessionController,
   type DropSessionState,
 } from '../../../internal/drop-session-controller.js';
-import {
-  classifyFiles, dragInstruction, EMPTY_MIME_TYPES, freezeDetail, handleDrop, mimeTypeFilter, rejectionMessages, selectionMessage, snapshotMimeTypes,
-  type FileIntakeResult,
-} from '../../../internal/file-intake.js';
+import { dragInstruction, freezeDetail, handleDrop, rejectionMessages, selectionMessage, type FileIntakeResult } from '../../../internal/file-intake.js';
+import { classifyFiles, EMPTY_MIME_TYPES, mimeTypeFilter, snapshotMimeTypes } from '../../../internal/file-accept.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import { styles } from './drop-zone.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -252,17 +250,7 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
    *  small-tier `lr-file-input` in the same dense layout. An unsupported value or a removed
    *  attribute reads back as `m`, and a foreign reflected token is repaired. */
   @property({ reflect: true, converter: DROP_ZONE_SIZE })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = DROP_ZONE_SIZE.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
-  private _size: LyraSize = 'm';
+  size: LyraSize = 'm';
   /** Id of an existing element, in this zone's own root, to attach to instead of the default slot:
    *  the zone handles drags over that element and lays its overlay over it, so a server-rendered
    *  region becomes a drop target without being wrapped. An id that matches nothing binds nothing;
@@ -303,8 +291,6 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
 
   constructor() {
     super();
-    // Reflect the initial tier.
-    this.requestUpdate('size', undefined);
     this.internals = attachInternalsSafely(this);
     this.dropSession = new DropSessionController(this, {
       isDisabled: () => this.disabled,

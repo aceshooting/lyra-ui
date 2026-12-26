@@ -7,7 +7,8 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { bdi } from '../../../internal/bidi.js';
-import { callerFormatterString, chartValueFractionDigits } from '../../../internal/chart-number-format.js';
+import { chartValueFractionDigits } from '../../../internal/chart-number-format.js';
+import { callerFormatterString } from '../../../internal/caller-format.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter, declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
@@ -24,7 +25,6 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_radialBarSegment } from '../../../internal/default-strings/data.generated.js';
 import { LYRA_DEFAULT_chart, LYRA_DEFAULT_details, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
-
 
 /** One ranked row of a bar list. */
 export interface LyraBarListItem {
@@ -228,21 +228,11 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
    *  value in `items`. */
   @property({ converter: blankNumberConverter(undefined) }) max?: number;
 
-  private _sort: LyraBarListSort = 'descending';
   /** Row order: `descending` (largest first, the default), `ascending`, or `none` to keep the order
    *  of `items`. Rows without a value always come last when sorting. An unsupported value or a
    *  removed attribute reads as `descending`, repairing a present reflected attribute. */
   @property({ reflect: true, converter: BAR_LIST_SORT })
-  get sort(): LyraBarListSort {
-    return this._sort;
-  }
-  set sort(value: LyraBarListSort) {
-    const normalized = BAR_LIST_SORT.normalizeReflected(this, 'sort', value);
-    const previous = this._sort;
-    if (previous === normalized) return;
-    this._sort = normalized;
-    this.requestUpdate('sort', previous);
-  }
+  sort: LyraBarListSort = 'descending';
 
   /** Enable native toggle buttons for rows with a nonblank, unique key. */
   @property({ type: Boolean, reflect: true }) selectable = false;

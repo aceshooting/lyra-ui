@@ -1,4 +1,5 @@
-import { createOptionalPeerLoader, hasPeerMethods, isPeerObject } from '../../../internal/optional-peer-capabilities.js';
+import { createOptionalPeerLoader, hasPeerMethods } from '../../../internal/optional-peer-capabilities.js';
+import { isObjectLike as isPeerObject } from '../../../internal/object-guards.js';
 import { isFetchableProtocolUrl, optionLocation, type SafeUrlDocumentLocation } from '../../../internal/safe-url.js';
 
 const PDF_JS_WARNING_KEY = 'lyra-pdf-viewer-pdfjs-unavailable';

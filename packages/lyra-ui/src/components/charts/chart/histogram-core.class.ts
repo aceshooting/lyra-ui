@@ -9,7 +9,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { prepareChartModel } from '../../../internal/chart-prepared-data.js';
+import { prepareChartModel } from './chart-prepared-data.js';
 import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import type { LyraHistogramDistribution } from '../../../utilities/data-preparation.js';
 import type {

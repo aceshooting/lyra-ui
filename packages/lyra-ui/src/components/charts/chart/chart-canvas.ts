@@ -4,7 +4,7 @@ import { snapshotArrayStillAdmitted as chartArrayIsStillAdmitted } from '../../.
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import type { ChartJsModule } from './chart-core-loader.js';
 import type { DataLabelsPlugin, AnnotationPlugin } from './chart-feature-loader.js';
-import { callerFormatterText } from '../../../internal/chart-number-format.js';
+import { callerFormatterText } from '../../../internal/caller-format.js';
 import { finiteAdd } from '../../../internal/numbers.js';
 import { CHART_BAND_LOWER_KEY } from './chart-band.js';
 import { MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';

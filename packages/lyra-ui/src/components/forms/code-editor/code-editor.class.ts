@@ -1124,8 +1124,13 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     this[SET_ANCHORED_VALIDITY](
       length ?? {},
       length
-        ? () => lengthValidityMessage(length, this.minlength, this.maxlength, (key, fallback, values) =>
-            this.localize(key, fallback, values))
+        ? () => lengthValidityMessage(
+            length,
+            this.minlength,
+            this.maxlength,
+            (key, fallback, values) => this.localize(key, fallback, values),
+            this.effectiveLocale,
+          )
         : '',
     );
   }

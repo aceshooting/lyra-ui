@@ -1,9 +1,9 @@
-import { callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
+import { formatChartValue } from '../../../internal/chart-number-format.js';
+import { callerFormatterText } from '../../../internal/caller-format.js';
 import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import type { SourceRequestController } from '../../../internal/source-request-controller.js';
 import type { LyraSeriesPointRef } from '../../../utilities/data-preparation.js';
-import { prepareChartModel } from '../../../internal/chart-prepared-data.js';
-import type { LyraChartPreparedData } from './chart-prepared-data.js';
+import { prepareChartModel, type LyraChartPreparedData } from './chart-prepared-data.js';
 import { MAX_LITE_CHART_RECORDS, normalizeChartRecordLimit } from './chart-table-sampling.js';
 import type { LiteChartHost } from './lite-chart-host.js';
 import type { LiteChartModel } from './lite-chart-model.js';

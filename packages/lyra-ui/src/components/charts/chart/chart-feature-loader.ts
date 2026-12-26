@@ -6,7 +6,7 @@ import {
   loadChartModule,
   type ChartJsModule,
 } from './chart-core-loader.js';
-import { notifyAnnotationPluginRegistered } from '../../../internal/chart-annotation-registration.js';
+import { notifyAnnotationPluginRegistered } from './chart-annotation-registration.js';
 
 /** Peer-neutral Chart.js plugin capability used for registration and per-chart configuration. */
 export interface ChartPluginCapability {

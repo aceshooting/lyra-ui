@@ -1,6 +1,6 @@
 import { aTimeout, expect, fixture, fixtureCleanup, oneEvent, waitUntil } from '@open-wc/testing';
 import { setFlagUrlResolver } from '../../media/flag/flag.class.js';
-import { setLyraLocale } from '../../../internal/localization.js';
+import { setLyraLocale } from '../../../internal/localization-runtime.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { restoreLyraLocaleAfterEach } from '../../../../test/active-locale.js';
 import type { LyraLocalePicker } from '../../lr-locale-picker.js';

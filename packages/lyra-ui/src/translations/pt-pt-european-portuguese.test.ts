@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing';
-import { getRegisteredLyraLocaleKeys, resolveLyraString } from '../internal/localization.js';
+import { resolveLyraString } from '../internal/localization.js';
+import { getRegisteredLyraLocaleKeys } from '../internal/localization-runtime.js';
 // Importing the aggregate registers every pt-PT family slice (agent-tools, charts, conversation,
 // data, forms, media, retrieval, shared, utility, viewers) under the 'pt-PT' locale key. This test
 // lives beside the aggregate (src/translations/), not inside src/translations/pt-PT/ itself: that

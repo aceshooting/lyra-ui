@@ -1,5 +1,5 @@
 import { getDurationFormat, getListFormat, getNumberFormat } from './intl-cache.js';
-import { resolveActiveOrExplicitLocale } from './localization-runtime.js';
+import { resolveActiveOrExplicitLocale } from './localization-runtime-core.js';
 import { finiteRange } from './numbers.js';
 import type { LyraFormatDisplay } from './bytes.js';
 

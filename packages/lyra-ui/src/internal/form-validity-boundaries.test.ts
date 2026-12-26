@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import type { LyraElement } from './lyra-element.js';
-import { getLyraLocale, LYRA_DEFAULT_STRINGS, registerLyraLocale, setLyraLocale } from './localization.js';
+import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from './localization.js';
+import { getLyraLocale, setLyraLocale } from './localization-runtime.js';
 import { tag } from './prefix.js';
 import '../components/lr-checkbox.js';
 import '../components/lr-switch.js';

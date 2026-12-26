@@ -24,9 +24,6 @@ type MixedConstructor<Base extends PublicConstructor<object>, Added> = Base & (
 
 const ANCHOR_RETRY_INTERVAL_MS = 250;
 const ANCHOR_TIMEOUT_MS = 5000;
-export {
-  HIGHLIGHT_SNAPSHOT_LIMIT,
-} from './highlight-collection.js';
 /** Maximum records a capped highlight renderer receives from one retained snapshot. */
 export const HIGHLIGHT_CANDIDATE_LIMIT = 1_000;
 

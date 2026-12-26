@@ -6,11 +6,8 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { bdi } from '../../../internal/bidi.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import {
-  syncAriaControlsElements,
-  acquireResolvedAriaRelationship,
-  type ResolvedAriaRelationshipLease,
-} from '../../../internal/aria-controls.js';
+import { acquireResolvedAriaRelationship, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
+import { syncAriaControlsElements } from '../../../internal/aria-reflection.js';
 import { styles } from './icon-button.styles.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';

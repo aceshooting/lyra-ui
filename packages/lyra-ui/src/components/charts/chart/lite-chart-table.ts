@@ -1,7 +1,8 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
+import { formatChartValue } from '../../../internal/chart-number-format.js';
+import { callerFormatterText } from '../../../internal/caller-format.js';
 import { finiteAdd } from '../../../internal/numbers.js';
 import { type ChartTextDirection, isolateHtml, isolatedMessage, type IsolatableMessage } from './chart-bidi.js';
 import { SR_ONLY_SAMPLED_ROW_CAP, subsampleRowIndexes } from './chart-table-sampling.js';

@@ -9,7 +9,8 @@ import { finiteNumber } from '../../../internal/numbers.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { formatAdaptiveShare } from '../../../internal/locale-number.js';
-import { callerFormatterText, chartValueFractionDigits } from '../../../internal/chart-number-format.js';
+import { chartValueFractionDigits } from '../../../internal/chart-number-format.js';
+import { callerFormatterText } from '../../../internal/caller-format.js';
 import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
@@ -331,18 +332,9 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
   /** The full capacity segments are measured against in capacity mode. */
   @property({ converter: blankNumberConverter(0) }) total = 0;
 
-  private _mode: ContextMeterMode = 'capacity';
-
   /** Capacity uses `total`. Proportion measures each segment against the sum of the segments. */
   @property({ reflect: true, converter: CONTEXT_METER_MODE })
-  get mode(): ContextMeterMode { return this._mode; }
-  set mode(value: ContextMeterMode) {
-    const normalized = CONTEXT_METER_MODE.normalizeReflected(this, 'mode', value);
-    const previous = this._mode;
-    if (previous === normalized) return;
-    this._mode = normalized;
-    this.requestUpdate('mode', previous);
-  }
+  mode: ContextMeterMode = 'capacity';
 
   /** Capacity mode: tones segments without their own `tone` from the used amount (`at` in
    *  `total`'s unit; the last entry with `at <= used` wins, as in `<lr-gauge>`). Otherwise `neutral`. */
@@ -351,18 +343,9 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
   /** Caller-provided unit wording for the observed total in proportion mode. */
   @property() unit = '';
 
-  private _shape: ContextMeterShape = 'bar';
-
   /** Meter geometry. Foreign attribute values normalize to the default bar shape. */
   @property({ reflect: true, converter: CONTEXT_METER_SHAPE })
-  get shape(): ContextMeterShape { return this._shape; }
-  set shape(value: ContextMeterShape) {
-    const normalized = CONTEXT_METER_SHAPE.normalizeReflected(this, 'shape', value);
-    const previous = this._shape;
-    if (previous === normalized) return;
-    this._shape = normalized;
-    this.requestUpdate('shape', previous);
-  }
+  shape: ContextMeterShape = 'bar';
 
   /** Overall accessible label/caption, e.g. `"128K context window"`. */
   @property() label = '';

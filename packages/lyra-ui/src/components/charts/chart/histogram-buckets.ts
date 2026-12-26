@@ -2,7 +2,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteInterpolate } from '../../../internal/numbers.js';
 import type { LyraHistogramDistribution } from '../../../utilities/data-preparation.js';
 import { sourceCount, sourceRevision } from '../../../internal/source-request-controller.js';
-import { resolveActiveOrExplicitLocale } from '../../../internal/localization-runtime.js';
+import { resolveActiveOrExplicitLocale } from '../../../internal/localization-runtime-core.js';
 import {
   histogramBucketIndex, histogramBucketsInDomain, histogramNumberFormat,
   normalizeHistogramBinCount, type HistogramBucket, type LyraHistogramBinClosure,

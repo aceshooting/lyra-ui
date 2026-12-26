@@ -22,11 +22,7 @@ import { idReferenceRecordsMatter } from './id-reference-records.js';
 
 import { flattenedAssignedNodesOf } from './safe-dom-read.js';
 export type { AccessibilityElementState } from './accessibility-exposure.js';
-export {
-  isAccessibilitySubtreeExcluded,
-  isAccessibilityVisible,
-  isHostLayoutRendered,
-} from './accessibility-exposure.js';
+export { isHostLayoutRendered } from './accessibility-exposure.js';
 
 const NON_CONTENT_ELEMENTS = new Set(['script', 'style', 'template']);
 const DEFAULT_ACCESSIBILITY_TEXT_MAX_CHARACTERS = 4_096;

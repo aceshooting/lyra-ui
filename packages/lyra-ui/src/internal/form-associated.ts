@@ -1,5 +1,6 @@
 import { installFormControlLabelSupport } from './form-control-labels.js';
-import { FormControlController, reflectFormName } from './form-control-controller.js';
+import { FormControlController } from './form-control-controller.js';
+import { reflectFormName } from './form-control-controller-core.js';
 import type { ComplexAttributeConverter, LitElement, PropertyValues } from 'lit';
 import type { LyraElement, LyraEventMap } from './lyra-element.js';
 import { LYRA_DEFAULT_fieldRequired } from './default-strings/shared.generated.js';
@@ -16,19 +17,12 @@ import { composedContains } from './composed-tree.js';
 import { safeNodeType } from './safe-dom-read.js';
 import { isPlainDataRecord } from './data-descriptors.js';
 import { omittedEmptyStringConverter } from './converters.js';
-import { attachInternalsSafely, createFallbackInternals } from './element-internals.js';
 import {
   getFormOwner,
   setFormOwner,
   type FormOwnerValue,
 } from './direct-form-associated.js';
-// Re-exported so every existing importer of these two keeps resolving from here.
-export { attachInternalsSafely, createFallbackInternals };
-export {
-  getFormOwner,
-  setFormOwner,
-  type FormOwnerValue,
-};
+export type { FormOwnerValue };
 
 type Constructor<T> = new (...args: any[]) => T;
 

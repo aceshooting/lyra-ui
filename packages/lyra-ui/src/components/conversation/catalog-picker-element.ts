@@ -37,14 +37,10 @@ import {
   type LyraSize,
 } from '../../internal/variants.js';
 import { LyraFormControlElement } from '../../internal/form-control-element.js';
-import {
-  getFormOwner,
-  isBarredFromValidation,
-  isLiveDisabled,
-  setFormOwner,
-  type FormOwnerValue,
-} from '../../internal/form-associated.js';
-import { FormControlController, reflectFormName } from '../../internal/form-control-controller.js';
+import { isBarredFromValidation, isLiveDisabled, type FormOwnerValue } from '../../internal/form-associated.js';
+import { getFormOwner, setFormOwner } from '../../internal/direct-form-associated.js';
+import { FormControlController } from '../../internal/form-control-controller.js';
+import { reflectFormName } from '../../internal/form-control-controller-core.js';
 import { GlassScrollLayer } from '../../internal/glass-scroll-layer.js';
 import { syncValidityStates } from '../../internal/custom-states.js';
 import type { LyraSelectionDirection } from '../../internal/shared-unions.js';
@@ -114,7 +110,6 @@ export abstract class LyraCatalogPickerElement<
    * associated name.
    */
   @property() label: string | null = '';
-  private _labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
@@ -122,17 +117,7 @@ export abstract class LyraCatalogPickerElement<
    * @attr label-display
    */
   @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
-  get labelDisplay(): LyraLabelDisplay {
-    return this._labelDisplay;
-  }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
-    const old = this._labelDisplay;
-    if (old === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', old);
-  }
-  private _labelPlacement: LyraLabelPlacement = 'top';
+  labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -141,16 +126,7 @@ export abstract class LyraCatalogPickerElement<
    * @attr label-placement
    */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
-  get labelPlacement(): LyraLabelPlacement {
-    return this._labelPlacement;
-  }
-  set labelPlacement(next: LyraLabelPlacement) {
-    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
-    const old = this._labelPlacement;
-    if (old === normalized) return;
-    this._labelPlacement = normalized;
-    this.requestUpdate('labelPlacement', old);
-  }
+  labelPlacement: LyraLabelPlacement = 'top';
   /** Rounds the trigger or combobox to a pill shape without rounding the popup listbox or options. */
   @property({ type: Boolean, reflect: true }) pill = false;
   /** Hint text below the field. Unset (the default): no hint chrome renders. */
@@ -206,21 +182,11 @@ export abstract class LyraCatalogPickerElement<
     this.catalogPicker.setOpen(next);
   }
 
-  private _size: LyraSize = 'm';
   /** Visual size on the shared six-step ladder (`2xs`–`xl`). `small`/`medium`/`large` are
    *  accepted spellings of `s`/`m`/`l` and render identically.
    *  @default 'm' */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  size: LyraSize = 'm';
 
   /** The current selected catalog id (empty string when nothing is selected). */
   get value(): string {
@@ -294,9 +260,6 @@ export abstract class LyraCatalogPickerElement<
     new GlassScrollLayer(this, '[part="listbox"]', () => (this as unknown as { open: boolean }).open);
     // A native input always submits "" from construction, so an untouched control is still in FormData.
     this.internals.setFormValue('');
-    this.requestUpdate('labelDisplay', undefined);
-    this.requestUpdate('labelPlacement', undefined);
-    this.requestUpdate('size', undefined);
     new InputLimitAnnouncement(this, {
       limited: () => this.inputLimited,
       announce: () => this.announcements.announcePolite(this.localize('catalogPickerInputLimit')),

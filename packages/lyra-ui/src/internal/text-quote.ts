@@ -13,14 +13,7 @@ import {
   type TextQuoteLimits,
 } from './text-selection.js';
 
-export {
-  TEXT_QUOTE_LIMITS,
-  TEXT_SELECTION_RECT_LIMIT,
-  boundedSelectionRects,
-  boundedSelectionText,
-  normalizeQuoteText,
-  type TextQuoteLimits,
-} from './text-selection.js';
+export type { TextQuoteLimits } from './text-selection.js';
 
 const NORMALIZATION_SPECIAL_CHAR_RE = /[\s­]/u;
 

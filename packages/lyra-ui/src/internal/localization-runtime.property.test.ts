@@ -1,7 +1,8 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
-import { resolveLocalizedParts, resolveLocalizedSlots, resolveLyraString, snapshotLyraLocaleStrings } from './localization-runtime.js';
+import { resolveLyraString, snapshotLyraLocaleStrings } from './localization-runtime.js';
+import { resolveLocalizedParts, resolveLocalizedSlots } from './localization-runtime-parts.js';
 
 it('rejects unknown plural categories without discarding neighboring string overrides', () => {
   const host = document.createElement('div');

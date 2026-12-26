@@ -1,7 +1,7 @@
 import { expectLocaleFallback } from '../../test/expected-locale-fallbacks.js';
 import { expect, fixture, html } from '@open-wc/testing';
-import { getRegisteredLyraLocales, registerLyraLocale } from './localization.js';
-import { lyraLocaleCatalogVersion } from './localization-runtime.js';
+import { registerLyraLocale } from './localization.js';
+import { lyraLocaleCatalogVersion, getRegisteredLyraLocales } from './localization-runtime.js';
 import { LyraElement } from './lyra-element.js';
 
 // Module state is per page: nothing in this file registers a catalog before the final case, so

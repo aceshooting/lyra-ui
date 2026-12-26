@@ -1,5 +1,5 @@
 import { motionScrollBehavior } from './motion.js';
-import { TEXT_QUOTE_LIMITS } from './text-quote.js';
+import { TEXT_QUOTE_LIMITS } from './text-selection.js';
 
 const XHTML = 'http://www.w3.org/1999/xhtml';
 const HEADING = /^h[1-6]$/u;

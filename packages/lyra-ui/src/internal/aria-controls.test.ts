@@ -1,14 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import {
-  HostDescriptionController,
-  acquireAriaControls,
-  acquireAriaDescription,
-  acquireResolvedAriaRelationship,
-  syncAriaControlsElements,
-  type ResolvedAriaRelationship,
-} from './aria-controls.js';
-import { resolveIdReferencesIn, syncAriaDescribedByElements } from './aria-reflection.js';
+import { HostDescriptionController, acquireAriaControls, acquireAriaDescription, acquireResolvedAriaRelationship, type ResolvedAriaRelationship } from './aria-controls.js';
+import { resolveIdReferencesIn, syncAriaDescribedByElements, syncAriaControlsElements } from './aria-reflection.js';
 
 function controllerHost(onAdd: (controller: ReactiveController) => void): HTMLElement & ReactiveControllerHost {
   return Object.assign(document.createElement('div'), {

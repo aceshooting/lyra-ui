@@ -5,7 +5,7 @@ import type { LyraSpatialBin, LyraSpatialChartPoint } from '../../../utilities/d
 import { snapshotArrayStillAdmitted as chartArrayIsStillAdmitted } from '../../../internal/structured-snapshot.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { prefersReducedMotion } from '../../../internal/motion.js';
-import { callerFormatterText } from '../../../internal/chart-number-format.js';
+import { callerFormatterText } from '../../../internal/caller-format.js';
 import { MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import { forcedColorEncoding, forcedColorsActive } from './chart-forced-colors.js';
 import { isolateCanvasLabel, type ChartTextDirection, isolateHtml } from './chart-bidi.js';

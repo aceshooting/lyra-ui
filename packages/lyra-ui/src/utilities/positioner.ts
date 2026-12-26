@@ -1,7 +1,8 @@
 /**
  * Anchored positioning over Floating UI: `place()`, `trackRect()`, and virtual anchors.
  */
-export { place, trackRect, virtualAnchorFromRect } from '../internal/positioner.js';
+export { place, trackRect } from '../internal/positioner.js';
+export { virtualAnchorFromRect } from '../internal/positioner-geometry.js';
 export type {
   PlacementResult,
   PlaceAutoSize,

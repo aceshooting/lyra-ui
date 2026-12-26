@@ -1,5 +1,6 @@
 import { elementUpdated, expect, fixture, html, oneEvent } from '@open-wc/testing';
-import { registerLyraLocale, setLyraLocale } from '../../../internal/localization.js';
+import { registerLyraLocale } from '../../../internal/localization.js';
+import { setLyraLocale } from '../../../internal/localization-runtime.js';
 import { restoreLyraLocaleAfterEach } from '../../../../test/active-locale.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';

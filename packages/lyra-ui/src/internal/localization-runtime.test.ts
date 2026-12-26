@@ -1,27 +1,8 @@
 import { expectLocaleFallback } from '../../test/expected-locale-fallbacks.js';
 import { expect } from '@open-wc/testing';
-import {
-  canonicalizeLyraLocale,
-  enableLyraLocaleCache,
-  getLyraLocale,
-  getLyraLocaleDirection,
-  getRegisteredLyraLocaleKeys,
-  registerLyraExactLocale,
-  registerLyraLocale,
-  registerLyraLocaleDelta,
-  peekLyraDirection,
-  resolveLyraDirection,
-  resolveLocalizedParts,
-  resolveLocalizedSlots,
-  resolveLyraLocale,
-  resolveLyraString,
-  resolveLyraStringWithLocale,
-  setLyraLocale,
-  snapshotLyraLocaleStrings,
-  subscribeLyraLocale,
-  subscribeLyraLocaleForHost,
-  trustedLyraDefaultStrings,
-} from './localization-runtime.js';
+import { enableLyraLocaleCache, getLyraLocale, getLyraLocaleDirection, getRegisteredLyraLocaleKeys, registerLyraExactLocale, registerLyraLocale, registerLyraLocaleDelta, resolveLyraDirection, resolveLyraLocale, resolveLyraString, resolveLyraStringWithLocale, setLyraLocale, snapshotLyraLocaleStrings, subscribeLyraLocale, subscribeLyraLocaleForHost, trustedLyraDefaultStrings } from './localization-runtime.js';
+import { canonicalizeLyraLocale, peekLyraDirection } from './localization-runtime-core.js';
+import { resolveLocalizedParts, resolveLocalizedSlots } from './localization-runtime-parts.js';
 
 // Most of localization-runtime.ts is already exercised indirectly, at high volume, through every
 // component that extends LyraElement (src/internal/lyra-element.test.ts) and through the public

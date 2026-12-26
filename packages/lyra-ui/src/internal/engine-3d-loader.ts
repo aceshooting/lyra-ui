@@ -1,10 +1,6 @@
 import { devWarnOnce } from './dev-warning.js';
-import {
-  createOptionalPeerLoader,
-  hasPeerMethods,
-  isPeerObject,
-  type OptionalPeerLoader,
-} from './optional-peer-capabilities.js';
+import { createOptionalPeerLoader, hasPeerMethods, type OptionalPeerLoader } from './optional-peer-capabilities.js';
+import { isObjectLike as isPeerObject } from './object-guards.js';
 
 /**
  * The WebGL engines a component can load from the optional `@aceshooting/lyra-3d` companion, one

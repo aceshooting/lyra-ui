@@ -1,14 +1,8 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
-import {
-  callerFormatterCell,
-  callerFormatterText,
-  chartValueFractionDigits,
-  formatCallerChartValue,
-  formatChartValue,
-  significantFractionDigits,
-} from './chart-number-format.js';
+import { chartValueFractionDigits, formatCallerChartValue, formatChartValue, significantFractionDigits } from './chart-number-format.js';
+import { callerFormatterCell, callerFormatterText } from './caller-format.js';
 
 const magnitudes = fc.double({ min: 1e-30, max: 1e30, noNaN: true });
 

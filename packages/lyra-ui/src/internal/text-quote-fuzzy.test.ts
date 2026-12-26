@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing';
-import { normalizeQuoteText, scopeFromElement } from './text-quote.js';
+import { scopeFromElement } from './text-quote.js';
+import { normalizeQuoteText } from './text-selection.js';
 import {
   TEXT_QUOTE_FUZZY_LIMITS,
   createTextQuoteIndex,

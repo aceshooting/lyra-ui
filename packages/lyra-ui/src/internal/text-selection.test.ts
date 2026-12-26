@@ -10,11 +10,14 @@ import {
 } from './text-selection.js';
 
 describe('text-selection', () => {
-  it('is the implementation text-quote re-exports', () => {
-    expect(quote.boundedSelectionText === boundedSelectionText).to.equal(true);
-    expect(quote.boundedSelectionRects === boundedSelectionRects).to.equal(true);
-    expect(quote.normalizeQuoteText === normalizeQuoteText).to.equal(true);
-    expect(quote.TEXT_SELECTION_RECT_LIMIT).to.equal(TEXT_SELECTION_RECT_LIMIT);
+  it('is not re-exported by the text-quote barrel', () => {
+    expect('boundedSelectionText' in quote).to.equal(false);
+    expect('boundedSelectionRects' in quote).to.equal(false);
+    expect('normalizeQuoteText' in quote).to.equal(false);
+    expect('TEXT_SELECTION_RECT_LIMIT' in quote).to.equal(false);
+    expect('TEXT_QUOTE_LIMITS' in quote).to.equal(false);
+    expect(TEXT_SELECTION_RECT_LIMIT).to.be.greaterThan(0);
+    expect(normalizeQuoteText('  a\u00adb  ')).to.equal('ab');
   });
 
   it('reads normalized, bounded text across elements and copies finite rects', async () => {

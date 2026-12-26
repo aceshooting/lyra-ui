@@ -1,16 +1,6 @@
 import { expect, waitUntil } from '@open-wc/testing';
-import {
-  supportsCustomHighlights,
-  acquireHighlightHandle,
-  wrapTextRangeInMarks,
-  unwrapTextMark,
-  HIGHLIGHT_TONES,
-  hitTestHighlightRanges,
-  paintHighlightTones,
-  paintResolvedHighlights,
-  resolveHighlightRanges,
-  type HighlightHandle,
-} from './text-highlights.js';
+import { supportsCustomHighlights, acquireHighlightHandle, wrapTextRangeInMarks, unwrapTextMark, hitTestHighlightRanges, paintHighlightTones, paintResolvedHighlights, resolveHighlightRanges, type HighlightHandle } from './text-highlights.js';
+import { HIGHLIGHT_TONES } from './highlight-collection.js';
 import { scopeFromElement, TEXT_QUOTE_PAINT_LIMIT } from './text-quote.js';
 import { createTextQuoteIndex } from './text-quote-index.js';
 import type { LyraHighlight, LyraHighlightTone } from './document-anchors.js';

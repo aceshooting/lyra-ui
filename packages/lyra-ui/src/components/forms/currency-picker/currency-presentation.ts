@@ -1,5 +1,6 @@
 import type { LyraCurrencyDisplayEntry, LyraCurrencyEntry } from './currency-types.js';
-import { getDisplayNames, getNumberFormat, isCacheableLocale, resolveIntlLocale } from '../../../internal/intl-cache.js';
+import { getDisplayNames, getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
+import { isCacheableLocale } from '../../../internal/intl-cache-core.js';
 
 export interface ResolvedCurrencyEntry extends LyraCurrencyDisplayEntry {
   readonly searchText: string;

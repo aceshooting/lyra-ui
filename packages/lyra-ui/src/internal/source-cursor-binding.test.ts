@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import type { LyraCursorSource } from '../data-sources.js';
-import { SourceCursorController, type SourceCursorBinding } from './source-cursor-controller.js';
+import { SourceCursorController, type SourceCursorBinding } from '../components/data/document-library/source-cursor-controller.js';
 
 type Row = { readonly text: string };
 type Query = { readonly search: string };

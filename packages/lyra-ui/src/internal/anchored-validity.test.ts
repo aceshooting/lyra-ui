@@ -1,7 +1,8 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import type { ReactiveControllerHost } from 'lit';
 import { AnchoredValidityController, resolveValidityAnchor, VALIDITY_ANCHOR } from './anchored-validity.js';
-import { getLyraLocale, LYRA_DEFAULT_STRINGS, registerLyraLocale, setLyraLocale } from './localization.js';
+import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from './localization.js';
+import { getLyraLocale, setLyraLocale } from './localization-runtime.js';
 import '../components/lr-file-input.js';
 import '../components/lr-date-time-input.js';
 import '../components/lr-country-picker.js';

@@ -1,6 +1,7 @@
 import { getNumberFormat, resolveIntlLocale } from './intl-cache.js';
 import { finiteInteger, finiteRange } from './numbers.js';
-import { resolveActiveOrExplicitLocale, resolveLyraStringWithLocale } from './localization-runtime.js';
+import { resolveLyraStringWithLocale } from './localization-runtime.js';
+import { resolveActiveOrExplicitLocale } from './localization-runtime-core.js';
 
 /** Which Intl unit ladder a quantity is scaled on. */
 export type LyraFormatBytesUnit = 'byte' | 'bit';

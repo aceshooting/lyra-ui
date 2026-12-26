@@ -1,7 +1,7 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { normalizeChartGrid } from './chart-axis-options.js';
 import { svg, nothing } from 'lit';
-import { callerFormatterResult } from '../../../internal/chart-number-format.js';
+import { callerFormatterResult } from '../../../internal/caller-format.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { categoryLabelGrowth, hasCategoryLabelText, sampledPosition, sparseCategoryLabelExtent } from './lite-chart-axis-layout.js';
 import { MAX_SCROLL_CONTENT_WIDTH } from './lite-chart-model.js';

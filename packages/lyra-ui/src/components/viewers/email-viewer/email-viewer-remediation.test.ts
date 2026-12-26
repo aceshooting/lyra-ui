@@ -1,7 +1,7 @@
 import { expect, fixture, html, oneEvent } from '@open-wc/testing';
 import '../../lr-email-viewer.js';
 import type { LyraEmailViewer } from '../../lr-email-viewer.js';
-import { TEXT_QUOTE_LIMITS } from '../../../internal/text-quote.js';
+import { TEXT_QUOTE_LIMITS } from '../../../internal/text-selection.js';
 import { setEmailDeps } from './fixtures/email-deps.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 

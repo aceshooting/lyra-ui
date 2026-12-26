@@ -1,17 +1,7 @@
 import { expectLocaleFallback } from '../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html } from "@open-wc/testing";
-import {
-  getLyraLocale,
-  registerLyraLocale,
-  resolveLyraDirection,
-  resolveLyraLocale,
-  setLyraLocale,
-} from "./localization.js";
-import {
-  registerLyraExactLocale,
-  subscribeLyraLocale,
-  subscribeLyraLocaleForHost,
-} from "./localization-runtime.js";
+import { registerLyraLocale } from './localization.js';
+import { registerLyraExactLocale, subscribeLyraLocale, subscribeLyraLocaleForHost, getLyraLocale, resolveLyraDirection, resolveLyraLocale, setLyraLocale } from './localization-runtime.js';
 import { LyraElement } from "./lyra-element.js";
 import "../components/lr-sparkline.js";
 import type { LyraSparkline } from "../components/lr-sparkline.js";

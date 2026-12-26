@@ -16,7 +16,7 @@ import {
   byteFormat, formatByteAmount, safeByteUnitStep, type ByteFormatResult, type LyraFormatDisplay, type LyraFormatBytesPer, type LyraFormatBytesUnit, type LyraFormatBytesUnitNames,
 } from '../internal/bytes.js';
 import { getDateTimeFormat, getNumberFormat, getRelativeTimeFormat } from '../internal/intl-cache.js';
-import { resolveActiveOrExplicitLocale } from '../internal/localization-runtime.js';
+import { resolveActiveOrExplicitLocale } from '../internal/localization-runtime-core.js';
 import { intlIntegerInput, numberFormatInput } from '../internal/number-format-input.js';
 import { finiteInteger } from '../internal/numbers.js';
 import {

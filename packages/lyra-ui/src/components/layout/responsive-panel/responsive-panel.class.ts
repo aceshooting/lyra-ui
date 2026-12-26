@@ -3,7 +3,7 @@ import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write
 import { AllocationObserverController, OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
-import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-visibility.js';
+import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-exposure.js';
 import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
@@ -219,25 +219,10 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     this._open = Boolean(value);
   }
 
-  private _mode: LyraResponsivePanelMode = 'auto';
-
   /** `'auto'` (default) tracks `overlay-breakpoint` against this element's allocation;
    * `'inline'`/`'overlay'` force that presentation. */
   @property({ reflect: true, converter: RESPONSIVE_PANEL_MODE })
-  get mode(): LyraResponsivePanelMode {
-    return this._mode;
-  }
-  set mode(next: LyraResponsivePanelMode) {
-    const normalized = RESPONSIVE_PANEL_MODE.normalizeReflected(
-      this,
-      'mode',
-      next
-    );
-    const old = this._mode;
-    if (old === normalized) return;
-    this._mode = normalized;
-    this.requestUpdate('mode', old);
-  }
+  mode: LyraResponsivePanelMode = 'auto';
 
   /** Only affects the overlay presentation's visual treatment -- `'fullscreen'` (default) covers
    *  the whole viewport; `'bottom-sheet'` anchors to the block-end edge and doesn't cover the full
@@ -251,17 +236,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
    *  removing the attribute, normalizes to `'fullscreen'`.
    *  @default 'fullscreen' */
   @property({ reflect: true, converter: RESPONSIVE_PANEL_SHAPE })
-  get shape(): LyraResponsivePanelShape {
-    return this._shape;
-  }
-  set shape(next: LyraResponsivePanelShape) {
-    const value = RESPONSIVE_PANEL_SHAPE.normalizeReflected(this, 'shape', next);
-    const old = this._shape;
-    if (value === old) return;
-    this._shape = value;
-    this.requestUpdate('shape', old);
-  }
-  private _shape: LyraResponsivePanelShape = 'fullscreen';
+  shape: LyraResponsivePanelShape = 'fullscreen';
 
   /** Accessible name for the overlay presentation's `role="dialog"`. Unused in the inline
    *  presentation, which has no dialog semantics to name. When empty, falls back to the `header`

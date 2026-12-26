@@ -8,7 +8,8 @@ import {
   stripStaleTopLayer,
   TOP_LAYER_ATTRIBUTE,
 } from './top-layer-escape.js';
-import { placeAnchoredSurface, virtualAnchorFromRect } from './positioner.js';
+import { placeAnchoredSurface } from './positioner.js';
+import { virtualAnchorFromRect } from './positioner-geometry.js';
 import '../components/lr-dropdown.js';
 import '../components/lr-dropdown-item.js';
 import type { LyraDropdown } from '../components/overlays/overlay/dropdown.class.js';

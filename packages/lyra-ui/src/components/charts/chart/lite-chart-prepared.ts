@@ -1,5 +1,6 @@
 import { getDateTimeFormat } from '../../../internal/intl-cache.js';
-import { callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
+import { formatChartValue } from '../../../internal/chart-number-format.js';
+import { callerFormatterText } from '../../../internal/caller-format.js';
 import { resolveChartTimeZone } from './lite-chart-calendar-ticks.js';
 import { nearestTimeSample, type LyraLiteChartTimeComparison } from './lite-chart-time-comparison.js';
 import type { LiteChartModel } from './lite-chart-model.js';

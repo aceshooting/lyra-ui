@@ -1,14 +1,6 @@
 import { expect } from '@open-wc/testing';
-import {
-  escapeCsvField,
-  escapeDelimitedField,
-  buildCsv,
-  csvRow,
-  downloadBlob,
-  formatCsvNumber,
-  localeDecimalMark,
-  resolveCsvTextOptions,
-} from './csv.js';
+import { escapeCsvField, escapeDelimitedField, buildCsv, csvRow, formatCsvNumber, localeDecimalMark, resolveCsvTextOptions } from './csv.js';
+import { downloadBlob } from './download.js';
 
 /** Spelled via `fromCharCode` rather than a source literal so no invisible character sits in
  *  this file. */

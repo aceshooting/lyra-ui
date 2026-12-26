@@ -5,7 +5,7 @@ import { AccessibleTextController } from '../../../internal/accessible-text-cont
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { composedAccessibilityTextResult } from '../../../internal/announcement-text.js';
+import { composedAccessibilityTextResult } from '../../../internal/accessibility-visibility.js';
 import { pauseIcon, playIcon, refreshIcon } from '../../../internal/icons.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -143,21 +143,10 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
 
   static override styles = [LyraElement.styles, styles];
 
-  private _animation: LyraRandomContentAnimation = 'none';
-
   /** Entrance effect applied to a child the instant it becomes shown. An unsupported value or a
    *  removed attribute normalizes to `'none'`. */
   @property({ reflect: true, converter: RANDOM_CONTENT_ANIMATION })
-  get animation(): LyraRandomContentAnimation {
-    return this._animation;
-  }
-  set animation(next: LyraRandomContentAnimation) {
-    const normalized = RANDOM_CONTENT_ANIMATION.normalizeReflected(this, 'animation', next);
-    const old = this._animation;
-    if (old === normalized) return;
-    this._animation = normalized;
-    this.requestUpdate('animation', old);
-  }
+  animation: LyraRandomContentAnimation = 'none';
 
   /** Whether the displayed selection automatically re-rolls on an interval. */
   @property({ type: Boolean, reflect: true }) autoplay = false;
@@ -179,20 +168,9 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
    *  most the pool size -- see `clampedCount()`. */
   @property({ converter: blankNumberConverter(1) }) items = 1;
 
-  private _mode: LyraRandomContentMode = 'unique';
-
   /** Selection algorithm — see `randomize()`: `'unique'` (default), `'random'` or `'sequence'`. Unsupported values normalize to `'unique'`. */
   @property({ reflect: true, converter: RANDOM_CONTENT_MODE })
-  get mode(): LyraRandomContentMode {
-    return this._mode;
-  }
-  set mode(next: LyraRandomContentMode) {
-    const normalized = RANDOM_CONTENT_MODE.normalizeReflected(this, 'mode', next);
-    const old = this._mode;
-    if (old === normalized) return;
-    this._mode = normalized;
-    this.requestUpdate('mode', old);
-  }
+  mode: LyraRandomContentMode = 'unique';
 
   @query('slot') private slotEl?: HTMLSlotElement;
   @query('[part="base"]') private baseEl?: HTMLElement;

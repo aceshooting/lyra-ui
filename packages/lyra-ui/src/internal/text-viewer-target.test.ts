@@ -4,8 +4,8 @@ import { property } from 'lit/decorators.js';
 import { LyraElement } from './lyra-element.js';
 import { TextViewerTarget, type LyraTextViewerTargetEventMap } from './text-viewer-target.js';
 import { defineElement } from './prefix.js';
-import { HIGHLIGHT_SNAPSHOT_LIMIT } from './anchor-target.js';
-import { TEXT_QUOTE_LIMITS } from './text-quote.js';
+import { HIGHLIGHT_SNAPSHOT_LIMIT } from './highlight-collection.js';
+import { TEXT_QUOTE_LIMITS } from './text-selection.js';
 
 const PARAGRAPH_ONE = 'The quick brown fox jumps over the lazy dog.';
 const PARAGRAPH_TWO = 'The fox runs fast under the bright sun.';

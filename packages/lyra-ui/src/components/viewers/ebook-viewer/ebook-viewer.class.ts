@@ -15,11 +15,8 @@ import { getOwnDataDescriptor, isObjectValue, MISSING_OWN_DATA_DESCRIPTOR, readO
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { externalDocumentHref, type LyraViewerLinks } from '../../../internal/viewer-links.js';
-import {
-  DocumentAnchorTarget,
-  prioritizedHighlightCandidates,
-  type LyraAnchorTargetEventMap,
-} from '../../../internal/anchor-target.js';
+import { DocumentAnchorTarget, type LyraAnchorTargetEventMap } from '../../../internal/anchor-target.js';
+import { prioritizedHighlightCandidates } from '../../../internal/anchor-target-base.js';
 import type {
   LyraAnchor,
   LyraHighlightTone,
@@ -38,7 +35,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
 import { boundedViewerSearchQuery, ViewerSearchWorkBudget, VIEWER_SEARCH_QUERY_LIMIT, VIEWER_SEARCH_MATCH_LIMIT, VIEWER_PAINTED_HIGHLIGHT_LIMIT } from '../viewer-search-limits.js';
-import { boundedSelectionRects, boundedSelectionText } from '../../../internal/text-quote.js';
+import { boundedSelectionRects, boundedSelectionText } from '../../../internal/text-selection.js';
 import {
   type EbookSearchMatch,
   type SafeEpubBook,

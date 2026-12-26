@@ -1,4 +1,4 @@
-import { devWarnOnce } from './dev-warning.js';
+import { devWarnOnce } from '../../../internal/dev-warning.js';
 
 type AnnotationRegistrationListener = () => void;
 const annotationRegistrationListeners = new Set<AnnotationRegistrationListener>();

@@ -1,13 +1,8 @@
 import { scrollToHeadingAnchor, scrollToResolvedRange } from '../../../internal/heading-anchor.js';
 import type { LyraAnchor } from '../../../internal/document-anchors.js';
 import type { MarkdownHeadingItem } from './markdown-shared.js';
-import {
-  buildQuoteAnchor,
-  IncrementalTextQuoteScope,
-  rangeFromTextQuoteMatch,
-  scopeFromElement,
-  TEXT_QUOTE_LIMITS,
-} from '../../../internal/text-quote.js';
+import { buildQuoteAnchor, IncrementalTextQuoteScope, rangeFromTextQuoteMatch, scopeFromElement } from '../../../internal/text-quote.js';
+import { TEXT_QUOTE_LIMITS } from '../../../internal/text-selection.js';
 import { createTextQuoteIndex, type TextQuoteIndex } from '../../../internal/text-quote-index.js';
 import {
   acquireHighlightHandle,

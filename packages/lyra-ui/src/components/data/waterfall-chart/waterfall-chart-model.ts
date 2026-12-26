@@ -1,4 +1,5 @@
-import { callerFormatterText, chartValueFractionDigits } from '../../../internal/chart-number-format.js';
+import { chartValueFractionDigits } from '../../../internal/chart-number-format.js';
+import { callerFormatterText } from '../../../internal/caller-format.js';
 import { boundedTicks, niceStep } from '../../../internal/chart-ticks.js';
 import {
   MISSING_OWN_DATA_DESCRIPTOR,

@@ -125,8 +125,6 @@ export function buildCsv(
   return options?.bom ? UTF8_BOM + csv : csv;
 }
 
-export { downloadBlob } from './download.js';
-
 /** Delimiter, decimal mark and row terminator of a component's `exportData('csv', options)` text. */
 export interface LyraCsvTextOptions {
   /** Field separator; an empty string falls back to `,`. Defaults to `,`. `'auto'` picks `';'` when

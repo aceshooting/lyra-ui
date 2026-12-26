@@ -17,7 +17,7 @@ import {
   isAccessibilityVisibilityHidden,
 } from '../../../internal/accessibility-exposure.js';
 import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
-import { composedAccessibilityText } from '../../../internal/announcement-text.js';
+import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -281,20 +281,10 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     this.setPaginationState(Boolean(value));
   }
 
-  private _orientation: LyraCarouselOrientation = 'horizontal';
   /** Scroll axis of the slides.
    * @default 'horizontal' */
   @property({ reflect: true, converter: horizontalOrientationConverter })
-  get orientation(): LyraCarouselOrientation {
-    return this._orientation;
-  }
-  set orientation(next: LyraCarouselOrientation) {
-    const normalized = horizontalOrientationConverter.normalizeReflected(this, 'orientation', next);
-    const old = this._orientation;
-    if (old === normalized) return;
-    this._orientation = normalized;
-    this.requestUpdate('orientation', old);
-  }
+  orientation: LyraCarouselOrientation = 'horizontal';
   /** Lets a mouse drag scroll the slides.
    * @default false */
   @property({ type: Boolean, attribute: 'mouse-dragging', reflect: true })

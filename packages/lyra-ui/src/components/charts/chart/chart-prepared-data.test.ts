@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { preparedResponse, revealPreparedSourcePoint, withPreparedPoint, withPreparedRange } from '../../../internal/chart-prepared-reveal.js';
+import { preparedResponse, revealPreparedSourcePoint, withPreparedPoint, withPreparedRange } from './chart-prepared-reveal.js';
 import { prepareChartModel } from './chart-prepared-data.js';
 import type { LyraPreparedCategoryData, LyraPreparedSeriesData, LyraSeriesRangeRequest, LyraSeriesSample } from '../../../utilities/data-preparation.js';
 

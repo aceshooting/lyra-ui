@@ -5,14 +5,14 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { hasHeadingSemantics, slotHoldsHeading, slottedElements } from '../../../internal/heading-semantics.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
-import { composedAccessibilityText, isAccessibilityVisible } from '../../../internal/accessibility-visibility.js';
+import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
+import { isAccessibilityVisible } from '../../../internal/accessibility-exposure.js';
 import { fastPlainAnnouncementText } from '../../../internal/announcement-text.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { headingLevelConverter, resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import {
-  writeOptionalSize,
   optionalSizeConverter,
   type LyraSize,
 } from '../../../internal/variants.js';
@@ -96,26 +96,14 @@ export class LyraEmpty extends LyraElement {
   /** Short heading, e.g. "No results". */
   @property() heading = '';
 
-  private _headingLevel: LyraHeadingLevel = '3';
-
   /** Semantic level of the visible property/slotted heading. Use `none` for visual-only text;
    *  invalid untyped values use level 3. */
   @property({ attribute: 'heading-level', reflect: true, converter: EMPTY_HEADING_LEVEL })
-  get headingLevel(): LyraHeadingLevel {
-    return this._headingLevel;
-  }
-  set headingLevel(next: LyraHeadingLevel) {
-    const normalized = EMPTY_HEADING_LEVEL.normalizeReflected(this, 'heading-level', next);
-    const old = this._headingLevel;
-    if (old === normalized) return;
-    this._headingLevel = normalized;
-    this.requestUpdate('headingLevel', old);
-  }
+  headingLevel: LyraHeadingLevel = '3';
 
   /** Supporting copy, e.g. "Try a different search." */
   @property() description = '';
 
-  private _size?: LyraSize;
   /** Density on the library's one size ladder, in either spelling — `2xs`/`xs`/`s`/`m`/`l`/`xl`,
    *  or `small`/`medium`/`large`. `s` and the steps below it select the compact density, for use
    *  inside a constrained space (e.g. a widget body or table cell) rather than as a full-page
@@ -123,13 +111,7 @@ export class LyraEmpty extends LyraElement {
    *  centered/spacious default. `m` and the steps above it keep the default density. Opt-in: with
    *  no size the empty state renders at the default density. Unsupported values normalize to the
    *  omitted state and remove the attribute. */
-  @property({ reflect: true, converter: optionalSizeConverter })
-  get size(): LyraSize | undefined {
-    return this._size;
-  }
-  set size(next: LyraSize | undefined) {
-    writeOptionalSize(this, this._size, next, value => { this._size = value; });
-  }
+  @property({ reflect: true, converter: optionalSizeConverter }) size?: LyraSize;
 
   /** Opts this empty state into announcing the heading/description it already carries when it
    *  first mounts, through the same shared light-DOM polite sink later changes use. Leave unset

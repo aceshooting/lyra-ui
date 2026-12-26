@@ -1,5 +1,6 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { callerFormatterCell, callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
+import { formatChartValue } from '../../../internal/chart-number-format.js';
+import { callerFormatterCell, callerFormatterText } from '../../../internal/caller-format.js';
 import { chartBandLowerValues } from './chart-band.js';
 import type { LyraChartDatasetConfiguration, LyraChartPoint } from './chart-types.js';
 import { chartDatasetValues, chartDatumNumericValue } from './chart-dataset-values.js';

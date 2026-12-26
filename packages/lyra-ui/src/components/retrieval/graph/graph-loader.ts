@@ -1,9 +1,5 @@
-import {
-  createOptionalPeerLoader,
-  hasPeerMethods,
-  isPeerObject,
-  resolveOptionalPeerCapability,
-} from '../../../internal/optional-peer-capabilities.js';
+import { createOptionalPeerLoader, hasPeerMethods, resolveOptionalPeerCapability } from '../../../internal/optional-peer-capabilities.js';
+import { isObjectLike as isPeerObject } from '../../../internal/object-guards.js';
 
 export interface D3SimulationNodeDatum {
   index?: number;

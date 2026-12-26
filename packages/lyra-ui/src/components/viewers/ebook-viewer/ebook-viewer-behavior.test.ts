@@ -5,7 +5,7 @@ import '../../lr-ebook-viewer.js';
 import { __setEpubJsForTesting } from './ebook-loader.js';
 import type { LyraEbookViewer } from '../../lr-ebook-viewer.js';
 import { DEFAULT_MAX_RESOURCE_BYTES } from '../../../internal/resource-loader.js';
-import { TEXT_QUOTE_LIMITS, TEXT_SELECTION_RECT_LIMIT } from '../../../internal/text-quote.js';
+import { TEXT_QUOTE_LIMITS, TEXT_SELECTION_RECT_LIMIT } from '../../../internal/text-selection.js';
 import '../../../translations/ar.js';
 import '../../../translations/fr.js';
 import { response, fakeBook, stubFetch, fakeBookWithFeatures } from '../../../../test/ebook-viewer-fixtures.js';

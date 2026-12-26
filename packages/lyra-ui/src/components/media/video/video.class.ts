@@ -19,7 +19,7 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { getDisplayNames } from '../../../internal/intl-cache.js';
-import { resolveLocalizedSlots } from '../../../internal/localization-runtime.js';
+import { resolveLocalizedSlots } from '../../../internal/localization-runtime-parts.js';
 import { formatMediaTime, formatPlaybackRate, withCurrentRate } from '../../../internal/media-time.js';
 import { formatProgressPercent } from '../../../internal/progress-value.js';
 import {
@@ -101,7 +101,6 @@ const VIDEO_CONTROLS = literalSetConverter<LyraVideoControls>(['none', 'standard
 const VIDEO_ASPECT_RATIO = literalSetConverter<LyraVideoAspectRatio>(['fixed', 'auto'], 'fixed');
 const VIDEO_FIT = literalSetConverter<LyraVideoFit>(['default', 'contain'], 'default');
 const VIDEO_PRELOAD = literalSetConverter<LyraVideoPreload>(['auto', 'metadata', 'none'], 'metadata');
-
 
 /**
  * `<lr-video>` — a native, inline video player with three custom-control presets, selectable
@@ -317,24 +316,12 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     super.requestUpdate(name, oldValue, options);
   }
 
-  private _aspectRatio: LyraVideoAspectRatio = 'fixed';
   /** Choose the CSS aspect ratio or use the video's native display dimensions once available. */
   @property({ attribute: 'aspect-ratio', reflect: true, useDefault: true, converter: VIDEO_ASPECT_RATIO })
-  get aspectRatio(): LyraVideoAspectRatio { return this._aspectRatio; }
-  set aspectRatio(value: LyraVideoAspectRatio) {
-    const old = this._aspectRatio;
-    this._aspectRatio = VIDEO_ASPECT_RATIO.normalizeReflected(this, 'aspect-ratio', value);
-    this.requestUpdate('aspectRatio', old);
-  }
-  private _fit: LyraVideoFit = 'default';
+  aspectRatio: LyraVideoAspectRatio = 'fixed';
   /** Center the player inside the available inline and block space when set to contain. */
   @property({ reflect: true, useDefault: true, converter: VIDEO_FIT })
-  get fit(): LyraVideoFit { return this._fit; }
-  set fit(value: LyraVideoFit) {
-    const old = this._fit;
-    this._fit = VIDEO_FIT.normalizeReflected(this, 'fit', value);
-    this.requestUpdate('fit', old);
-  }
+  fit: LyraVideoFit = 'default';
   @state() private intrinsicRatio?: number;
 
   private readVideoRatio = (): void => {
@@ -349,15 +336,9 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   @property({ type: Boolean, attribute: 'autoplay-muted' }) autoplayMuted = false;
   /** Pauses playing video outside the viewport and resumes only playback this behavior paused. */
   @property({ type: Boolean, attribute: 'autoplay-on-visible' }) autoplayOnVisible = false;
-  private _controls: LyraVideoControls = 'standard';
   /** Custom controls: none, standard, or standard plus rate and picture-in-picture. */
   @property({ reflect: true, converter: VIDEO_CONTROLS })
-  get controls(): LyraVideoControls { return this._controls; }
-  set controls(value: LyraVideoControls) {
-    const old = this._controls;
-    this._controls = VIDEO_CONTROLS.normalizeReflected(this, 'controls', value);
-    this.requestUpdate('controls', old);
-  }
+  controls: LyraVideoControls = 'standard';
   /** Current playback position in seconds. Assignments are finite and clamped to duration. */
   @property({ converter: blankNumberConverter(0), attribute: 'currentTime' }) currentTime = 0;
   /** Current finite media duration. Read-only in normal use. */

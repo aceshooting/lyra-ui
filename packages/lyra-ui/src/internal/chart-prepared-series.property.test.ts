@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
-import { prepareChartModel } from './chart-prepared-data.js';
+import { prepareChartModel } from '../components/charts/chart/chart-prepared-data.js';
 import { prepareSparklineSeries } from './chart-prepared-series.js';
 
 it('admits the same bounded series for a sparkline and a chart without gap separators', () => {

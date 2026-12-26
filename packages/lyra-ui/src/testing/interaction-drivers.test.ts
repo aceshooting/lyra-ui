@@ -1,4 +1,4 @@
-import { getLyraLocale, setLyraLocale } from '../internal/localization.js';
+import { getLyraLocale, setLyraLocale } from '../internal/localization-runtime.js';
 import '../translations/fr/forms.js';
 import '../translations/fr/shared.js';
 import { setFlagUrlResolver } from '../components/media/flag/flag.class.js';

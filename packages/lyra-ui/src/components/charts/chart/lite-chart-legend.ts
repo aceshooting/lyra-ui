@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
+import { formatChartValue } from '../../../internal/chart-number-format.js';
+import { callerFormatterText } from '../../../internal/caller-format.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteAdd, finiteRange } from '../../../internal/numbers.js';
 import { styleMap } from '../../../internal/style-map.js';
