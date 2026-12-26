@@ -34,7 +34,6 @@ export const styles = css`
   }
 
   [part='tile-label'] {
-    box-sizing: border-box;
     padding: var(--lr-space-2xs) var(--lr-space-xs) 0;
     overflow: hidden;
     color: var(--lr-color-text);

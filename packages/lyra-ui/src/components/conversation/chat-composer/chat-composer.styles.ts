@@ -10,7 +10,6 @@ export const styles = css`
     display: flex;
     flex-direction: column;
     gap: var(--lr-chat-composer-gap, var(--lr-space-xs));
-    box-sizing: border-box;
     border: var(--lr-border-width-thin) solid
       var(--lr-chat-composer-border-color, var(--lr-color-border));
     border-radius: var(--lr-chat-composer-radius, var(--lr-radius));
@@ -62,9 +61,6 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-xs);
   }
-  [part='toolbar'][hidden] {
-    display: none;
-  }
 
   /* :empty never matches [part='chips'] -- it always contains a literal <slot> child regardless of
      assigned content -- so emptiness is tracked in JS (hasChipsSlot) and reflected via [hidden],
@@ -75,7 +71,6 @@ export const styles = css`
     display: flex;
     flex-wrap: wrap;
     gap: var(--lr-chat-composer-chips-gap, var(--lr-space-xs));
-    box-sizing: border-box;
     max-block-size: var(--lr-chat-composer-chips-max-block-size, none);
   }
   /* Set while the chips do not fit. The padding keeps focus rings clear of the clipped edge. */
@@ -88,9 +83,6 @@ export const styles = css`
   }
   [part='chips']:focus-visible {
     ${focusRingInset}
-  }
-  [part='chips'][hidden] {
-    display: none;
   }
 
   [part='row'] {
@@ -114,14 +106,10 @@ export const styles = css`
   [part='row'][data-multiline] [part='start'] {
     padding-block-end: var(--lr-chat-composer-textarea-padding-block, var(--lr-space-xs));
   }
-  [part='start'][hidden] {
-    display: none;
-  }
 
   [part='textarea'] {
     flex: 1 1 auto;
     min-inline-size: 0;
-    box-sizing: border-box;
     resize: none;
     border: none;
     outline: none;
@@ -238,7 +226,6 @@ export const styles = css`
 
     display: inline-flex;
     flex: 0 0 auto;
-    box-sizing: border-box;
     ${iconHitTarget}
     border: none;
     inline-size: var(--lr-chat-composer-action-size, auto);
@@ -336,10 +323,4 @@ export const styles = css`
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part='base'],
-    [part='action-button'] {
-      transition: none !important;
-    }
-  }
 `;

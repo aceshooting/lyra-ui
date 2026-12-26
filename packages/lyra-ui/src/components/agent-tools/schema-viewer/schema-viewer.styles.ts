@@ -20,7 +20,6 @@ export const styles = css`
   [part~='node'] > :not(ul:not([part='constraints'])) {
     margin-inline-start: var(--_lr-schema-indent);
     max-inline-size: calc(100% - var(--_lr-schema-indent));
-    box-sizing: border-box;
   }
   [part~='node-selected'] {
     border-inline-start-color: var(--lr-json-schema-viewer-selected-border-color, var(--lr-color-brand));

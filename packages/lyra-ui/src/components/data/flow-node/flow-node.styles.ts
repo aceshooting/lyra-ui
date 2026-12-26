@@ -1,8 +1,7 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { flowStatusPaint } from '../../../internal/flow-status.styles.js';
 
-export const styles = css`
-  ${flowStatusPaint}
+export const styles: CSSResultGroup = [flowStatusPaint, css`
   :host {
     display: inline-block;
     min-inline-size: 0;
@@ -14,9 +13,6 @@ export const styles = css`
     align-items: stretch;
     gap: var(--lr-space-xs);
     min-inline-size: 0;
-  }
-  [hidden] {
-    display: none !important;
   }
   :host([orientation='vertical']) [part='base'] {
     flex-direction: column;
@@ -192,4 +188,4 @@ export const styles = css`
       border-color: Highlight;
     }
   }
-`;
+`];

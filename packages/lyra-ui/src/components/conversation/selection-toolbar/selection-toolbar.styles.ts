@@ -24,7 +24,6 @@ export const styles: CSSResultGroup = [css`
     );
     max-block-size: var(--_lr-selection-toolbar-max-block-size, calc(100vh - var(--lr-space-m)));
     overflow: auto;
-    box-sizing: border-box;
     gap: var(--lr-space-2xs);
     /* The surface scrolls, which clips its actions' outer focus rings unless the padding leaves room. */
     padding: max(var(--lr-space-2xs), ${focusRingRoom});

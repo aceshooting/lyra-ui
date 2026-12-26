@@ -1,8 +1,8 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { forcedColorsDataFill } from '../../../internal/forced-colors.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     display: block;
     container: lr-description-list / inline-size;
@@ -47,7 +47,6 @@ export const styles = css`
     color: var(--lr-description-list-lead-color, inherit);
   }
   [part~='swatch'] {
-    box-sizing: border-box;
     --_lr-description-list-swatch-size: var(--lr-description-list-swatch-size, var(--lr-size-0-75em));
     inline-size: var(--_lr-description-list-swatch-size);
     block-size: var(--_lr-description-list-swatch-size);
@@ -83,5 +82,4 @@ export const styles = css`
       --_lr-description-list-value-column: 1;
     }
   }
-  ${forcedColorsDataFill}
-`;
+  `, forcedColorsDataFill];

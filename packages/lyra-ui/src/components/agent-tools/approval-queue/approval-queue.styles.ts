@@ -57,7 +57,6 @@ export const styles = css`
   }
 
   [part='request'] {
-    box-sizing: border-box;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--lr-space-xs);

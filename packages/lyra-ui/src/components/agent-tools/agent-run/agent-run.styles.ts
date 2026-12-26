@@ -12,7 +12,6 @@ export const styles = css`
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-m);
-    box-sizing: border-box;
     inline-size: 100%;
     padding: var(--lr-space-m);
     /* Card chrome behind inline var() fallbacks, same convention as the dense size tier below:
@@ -107,9 +106,6 @@ export const styles = css`
     max-inline-size: 100%;
     font-size: var(--lr-font-size-sm);
   }
-  [part="summary"][hidden] {
-    display: none;
-  }
   [part="metric"] {
     display: inline-flex;
     flex-wrap: wrap;
@@ -160,9 +156,6 @@ export const styles = css`
     max-inline-size: 100%;
     margin-inline-start: auto;
   }
-  [part="actions"][hidden] {
-    display: none;
-  }
   button[part="cancel-button"],
   button[part="retry-button"] {
     font-size: var(--lr-font-size-sm);
@@ -188,20 +181,12 @@ export const styles = css`
     gap: var(--lr-space-m);
     min-inline-size: 0;
   }
-  [part="body"][hidden] {
-    display: none;
-  }
   @keyframes lr-agent-run-spin {
     to {
       transform: rotate(360deg);
     }
   }
-  @media (prefers-reduced-motion: reduce) {
-    [part="cancel-button"],
-    [part="retry-button"] {
-      transition: none !important;
-    }
-    [part="current-step-icon"] svg {
+  @media (prefers-reduced-motion: reduce) {    [part="current-step-icon"] svg {
       animation: none !important;
     }
   }

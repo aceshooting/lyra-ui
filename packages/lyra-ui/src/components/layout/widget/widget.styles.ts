@@ -15,7 +15,6 @@ export const styles = css`
   [part="base"] {
     display: flex;
     flex-direction: column;
-    box-sizing: border-box;
     border: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
     border-radius: var(--lr-radius);
     background: var(--lr-color-surface);
@@ -52,11 +51,6 @@ export const styles = css`
   }
   /* Slotted actions or view toggles may need more room than one row leaves beside the title, so
      that header wraps them onto a row of their own instead of squeezing them. */
-  [part="header"][hidden],
-  [part="title"][hidden],
-  .header-controls[hidden] {
-    display: none;
-  }
   [part="header"]:where([data-wraps]) {
     flex-wrap: wrap;
   }
@@ -83,9 +77,6 @@ export const styles = css`
     flex: 0 0 auto;
     align-items: center;
   }
-  [part="icon"][hidden] {
-    display: none;
-  }
   [part="label-group"] {
     display: flex;
     flex-direction: column;
@@ -106,9 +97,6 @@ export const styles = css`
     flex: 0 0 auto;
     align-items: center;
   }
-  [part="label-end"][hidden] {
-    display: none;
-  }
   [part="label"],
   [part="sublabel"] {
     overflow: hidden;
@@ -126,10 +114,6 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
     color: var(--lr-color-text-quiet);
   }
-  [part="label"][hidden],
-  [part="sublabel"][hidden] {
-    display: none;
-  }
   [part="actions"] {
     /* The row scrolls inline, which clips both axes: room on every side keeps the slotted actions'
        focus rings whole, and the equal negative margin keeps them where they were. */
@@ -144,9 +128,6 @@ export const styles = css`
     gap: var(--lr-space-xs);
     overflow-x: auto;
     overflow-y: hidden;
-  }
-  [part="actions"][hidden] {
-    display: none;
   }
   [part="actions"] ::slotted(*) {
     flex-shrink: 0;
@@ -250,7 +231,7 @@ export const styles = css`
     border-radius: var(--lr-radius);
     font: inherit;
     cursor: pointer;
-    transition: var(--lr-transition-interactive), transform var(--lr-transition-fast);
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive), transform var(--lr-transition-fast));
     ${iconCentring}
   }
   /* The glyph is the flex item itself: its inert wrapper is display: contents. */
@@ -316,9 +297,6 @@ export const styles = css`
     flex: 1 1 auto;
     min-block-size: 0;
   }
-  [part="body"][hidden] {
-    display: none;
-  }
   [part="body"]:focus-visible {
     ${focusRingInset}
   }
@@ -358,7 +336,6 @@ export const styles = css`
      visual (charts, tables, diagrams, gauges) sizes to the height as well as the width. */
   :host([fullscreen]) [part="body"] {
     block-size: 100%;
-    box-sizing: border-box;
     ${fillAvailableProvider}
   }
   :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) [part="header"] {
@@ -370,12 +347,6 @@ export const styles = css`
   }
   :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) [part="body"] {
     padding: var(--lr-widget-body-padding, var(--lr-space-s));
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [part="collapse-button"],
-    [part="fullscreen-button"] {
-      transition: none !important;
-    }
   }
 
   /* The pressed toggle's own rules above out-rank the generic selected-state selectors, so the

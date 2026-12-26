@@ -69,9 +69,4 @@ export const styles = css`
     display: block;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part='stop-button'] {
-      transition: none !important;
-    }
-  }
 `;

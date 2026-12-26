@@ -19,7 +19,6 @@ export const styles = css`
     padding: var(--lr-todo-list-padding, 0);
   }
   [part='summary'], [part='action'] {
-    box-sizing: border-box;
     ${iconHitTarget}
     color: inherit;
     cursor: pointer;
@@ -82,7 +81,7 @@ export const styles = css`
     font-size: var(--lr-todo-list-action-font-size, inherit);
   }
   button { background: transparent; border: none; }
-  .item { padding: var(--lr-space-xs); box-sizing: border-box; }
+  .item { padding: var(--lr-space-xs); }
   [part='text'] {
     flex: 1 1 var(--lr-size-8rem);
     min-inline-size: 0;

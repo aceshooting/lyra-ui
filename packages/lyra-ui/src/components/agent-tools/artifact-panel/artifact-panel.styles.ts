@@ -10,7 +10,6 @@ export const styles = css`
   }
   [part='base'] {
     display: flex;
-    box-sizing: border-box;
     min-inline-size: 0;
     max-inline-size: 100%;
     flex-direction: column;
@@ -21,7 +20,6 @@ export const styles = css`
   }
   [part='header'] {
     display: flex;
-    box-sizing: border-box;
     min-inline-size: 0;
     max-inline-size: 100%;
     align-items: center;
@@ -53,7 +51,6 @@ export const styles = css`
     gap: var(--lr-border-width-thin);
   }
   [part='view-button'] {
-    box-sizing: border-box;
     min-block-size: var(--lr-size-1-5rem);
     font: inherit;
     font-size: var(--lr-font-size-xs);

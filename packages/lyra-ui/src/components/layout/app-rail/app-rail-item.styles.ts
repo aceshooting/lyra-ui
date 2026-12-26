@@ -17,7 +17,17 @@ export const styles = css`
        .row and a REAL [part="children"]. */
     display: flex;
     flex-direction: column;
-    gap: var(--lr-app-rail-item-children-gap, var(--lr-app-rail-item-gap, var(--lr-space-s)));
+    --_lr-ari-gap: var(--lr-app-rail-item-gap, var(--lr-space-s));
+    --_lr-ari-radius: var(--lr-app-rail-item-radius, var(--lr-radius));
+    --_lr-ari-brand-text: var(--_lr-glass-brand-text, var(--lr-color-brand));
+    --_lr-ari-hover-bg: var(--lr-app-rail-item-hover-bg, var(--lr-color-brand-quiet));
+    --_lr-ari-hover-color: var(--lr-app-rail-item-hover-color, var(--_lr-ari-brand-text));
+    --_lr-ari-active-bg: var(--lr-app-rail-item-active-bg, ${activeFill('var(--_lr-ari-hover-bg)')});
+    --_lr-ari-active-color: var(--lr-app-rail-item-active-color, var(--_lr-ari-brand-text));
+    --_lr-ari-current-bg: var(--lr-app-rail-item-current-bg, var(--lr-color-brand-quiet));
+    --_lr-ari-current-hover-bg: var(--lr-app-rail-item-current-hover-bg, ${hoverFill('var(--_lr-ari-current-bg)')});
+    --_lr-ari-current-active-bg: var(--lr-app-rail-item-active-bg, ${activeFill('var(--_lr-ari-current-bg)')});
+    gap: var(--lr-app-rail-item-children-gap, var(--_lr-ari-gap));
     inline-size: 100%;
     min-inline-size: 0;
   }
@@ -27,7 +37,7 @@ export const styles = css`
   .row {
     display: flex;
     align-items: center;
-    gap: var(--lr-app-rail-item-gap, var(--lr-space-s));
+    gap: var(--_lr-ari-gap);
     inline-size: 100%;
     min-inline-size: 0;
   }
@@ -37,7 +47,7 @@ export const styles = css`
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    gap: var(--lr-app-rail-item-gap, var(--lr-space-s));
+    gap: var(--_lr-ari-gap);
     /* Grows to the whole row on its own and absorbs every bit of shrinkage once an adornment is
        slotted, so the trailing wrappers keep their intrinsic width instead of squeezing. */
     flex: 1 1 auto;
@@ -50,7 +60,7 @@ export const styles = css`
     );
     padding: var(--lr-app-rail-item-padding, var(--lr-space-s));
     border: 0;
-    border-radius: var(--lr-app-rail-item-radius, var(--lr-radius));
+    border-radius: var(--_lr-ari-radius);
     background: transparent;
     color: var(--lr-app-rail-item-color, var(--lr-color-text));
     font: inherit;
@@ -73,36 +83,27 @@ export const styles = css`
     }
   }
   [part="base"]:not([aria-disabled="true"]):hover {
-    background: var(--lr-app-rail-item-hover-bg, var(--lr-color-brand-quiet));
-    color: var(--lr-app-rail-item-hover-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+    background: var(--_lr-ari-hover-bg);
+    color: var(--_lr-ari-hover-color);
     ${tintedQuietText}
   }
   /* The current row paints the same brand-quiet fill hover does, so hover steps one mix tier past
      the current fill instead of repainting it unchanged. */
   [part="base"][aria-current="page"]:not([aria-disabled="true"]):hover:not(:active) {
-    background: var(
-      --lr-app-rail-item-current-hover-bg,
-      ${hoverFill('var(--lr-app-rail-item-current-bg, var(--lr-color-brand-quiet))')}
-    );
+    background: var(--_lr-ari-current-hover-bg);
   }
   /* Pressed travels further along hover's own axis: the same brand-quiet fill mixed toward
      --lr-color-mix-partner, which follows the text colour, so it deepens on a light theme and
      lightens on a dark one rather than depending on a brightness multiplier's direction. */
   [part="base"]:not([aria-disabled="true"]):active {
-    background: var(
-      --lr-app-rail-item-active-bg,
-      ${activeFill('var(--lr-app-rail-item-hover-bg, var(--lr-color-brand-quiet))')}
-    );
-    color: var(--lr-app-rail-item-active-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+    background: var(--_lr-ari-active-bg);
+    color: var(--_lr-ari-active-color);
     ${tintedQuietText}
   }
   /* A pressed current item travels from the current fill, so a retinted current row presses from
      its own colour instead of jumping back to the brand tint. */
   [part="base"][aria-current="page"]:not([aria-disabled="true"]):active {
-    background: var(
-      --lr-app-rail-item-active-bg,
-      ${activeFill('var(--lr-app-rail-item-current-bg, var(--lr-color-brand-quiet))')}
-    );
+    background: var(--_lr-ari-current-active-bg);
   }
   [part="base"]:focus-visible {
     ${focusRing}
@@ -116,8 +117,8 @@ export const styles = css`
      --lr-color-brand-quiet/--lr-color-brand tokens was previously the only route, repainting every
      other element reading them. Unset, each falls back to the token used before. */
   [part="base"][aria-current="page"] {
-    background: var(--lr-app-rail-item-current-bg, var(--lr-color-brand-quiet));
-    color: var(--lr-app-rail-item-current-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+    background: var(--_lr-ari-current-bg);
+    color: var(--lr-app-rail-item-current-color, var(--_lr-ari-brand-text));
     ${tintedQuietText}
     font-weight: var(
       --lr-app-rail-item-current-font-weight,
@@ -137,7 +138,6 @@ export const styles = css`
     inset-block: 0;
     inset-inline: var(--lr-app-rail-item-current-indicator-inset-inline, 0 auto);
     inline-size: var(--lr-app-rail-item-current-indicator-width, var(--lr-size-2px));
-    box-sizing: border-box;
     border-radius: var(--lr-radius-xs);
     background: var(--lr-app-rail-item-current-indicator-color, var(--lr-color-brand));
     pointer-events: none;
@@ -157,18 +157,11 @@ export const styles = css`
     min-inline-size: var(--lr-app-rail-item-icon-size, var(--lr-icon-button-size));
   }
   /* Nothing slotted into start: no icon column and, as a display:none flex item, no gap. */
-  [part="icon"][hidden] {
-    display: none;
-  }
   [part="meta"],
   [part="end"] {
     display: inline-flex;
     flex: 0 0 auto;
     align-items: center;
-  }
-  [part="meta"][hidden],
-  [part="end"][hidden] {
-    display: none;
   }
   [part="meta"] {
     color: var(--lr-app-rail-item-meta-color, var(--lr-color-text-quiet));
@@ -282,14 +275,9 @@ export const styles = css`
     flex: 0 0 auto;
     /* The square follows the token, but its used size never drops below the minimum pointer
        target, however small the requested value. */
-    inline-size: max(
-      ${minimumPointerTarget},
-      var(--lr-app-rail-item-toggle-size, var(--lr-icon-button-size))
-    );
-    block-size: max(
-      ${minimumPointerTarget},
-      var(--lr-app-rail-item-toggle-size, var(--lr-icon-button-size))
-    );
+    --_lr-ari-toggle-size: var(--lr-app-rail-item-toggle-size, var(--lr-icon-button-size));
+    inline-size: max(${minimumPointerTarget}, var(--_lr-ari-toggle-size));
+    block-size: max(${minimumPointerTarget}, var(--_lr-ari-toggle-size));
     min-inline-size: var(--lr-app-rail-item-toggle-size, var(--lr-icon-button-size));
     min-block-size: var(--lr-app-rail-item-toggle-size, var(--lr-icon-button-size));
     padding: 0;
@@ -306,15 +294,12 @@ export const styles = css`
     ${iconCentring}
   }
   [part="toggle"]:not(:disabled):hover {
-    background: var(--lr-app-rail-item-hover-bg, var(--lr-color-brand-quiet));
-    color: var(--lr-app-rail-item-hover-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+    background: var(--_lr-ari-hover-bg);
+    color: var(--_lr-ari-hover-color);
   }
   [part="toggle"]:not(:disabled):active {
-    background: var(
-      --lr-app-rail-item-active-bg,
-      ${activeFill('var(--lr-app-rail-item-hover-bg, var(--lr-color-brand-quiet))')}
-    );
-    color: var(--lr-app-rail-item-active-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+    background: var(--_lr-ari-active-bg);
+    color: var(--_lr-ari-active-color);
   }
   [part="toggle"]:focus-visible {
     ${focusRing}
@@ -335,18 +320,10 @@ export const styles = css`
   [part="children"] {
     display: flex;
     flex-direction: column;
-    gap: var(--lr-app-rail-item-gap, var(--lr-space-s));
+    gap: var(--_lr-ari-gap);
     padding-inline-start: var(--lr-app-rail-item-indent, var(--lr-space-l));
     inline-size: 100%;
     min-inline-size: 0;
-  }
-  [part="children"][hidden] {
-    display: none;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [part="toggle"] {
-      transition: none !important;
-    }
   }
   [part="tooltip"] {
     position: fixed;
@@ -356,7 +333,6 @@ export const styles = css`
     color: var(--lr-color-text);
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
     font-size: var(--lr-font-size-sm);
-    box-sizing: border-box;
     max-inline-size: var(
       --lr-positioner-available-inline-size,
       var(--lr-popover-viewport-clamp, calc(100vw - 2 * var(--lr-space-s)))
@@ -430,7 +406,7 @@ export const styles = css`
      so the fill reads as one continuous shape behind base, meta, end and the disclosure. Each
      control keeps its own focus ring. */
   :host([highlight="row"]) [part="row"] {
-    border-radius: var(--lr-app-rail-item-radius, var(--lr-radius));
+    border-radius: var(--_lr-ari-radius);
     ${interactiveTransition}
   }
   :host([highlight="row"]) [part="row"] > [part="base"]:is(:hover, :active, [aria-current="page"]),
@@ -438,40 +414,26 @@ export const styles = css`
     background: transparent;
   }
   :host([highlight="row"]:not([disabled])) [part="row"]:hover {
-    background: var(--lr-app-rail-item-hover-bg, var(--lr-color-brand-quiet));
+    background: var(--_lr-ari-hover-bg);
     ${tintedQuietText}
   }
   /* Not while pressed, so the base's own pressed foreground wins over the row hover one. */
   :host([highlight="row"]:not([disabled])) [part="row"]:hover > [part="base"]:not(:active) {
-    color: var(--lr-app-rail-item-hover-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+    color: var(--_lr-ari-hover-color);
   }
   :host([highlight="row"][current]) [part="row"] {
-    background: var(--lr-app-rail-item-current-bg, var(--lr-color-brand-quiet));
+    background: var(--_lr-ari-current-bg);
     ${tintedQuietText}
   }
   :host([highlight="row"][current]:not([disabled])) [part="row"]:hover {
-    background: var(
-      --lr-app-rail-item-current-hover-bg,
-      ${hoverFill('var(--lr-app-rail-item-current-bg, var(--lr-color-brand-quiet))')}
-    );
+    background: var(--_lr-ari-current-hover-bg);
   }
   :host([highlight="row"]:not([disabled])) [part="row"]:has(> [part="base"]:active, > [part="toggle"]:active) {
-    background: var(
-      --lr-app-rail-item-active-bg,
-      ${activeFill('var(--lr-app-rail-item-hover-bg, var(--lr-color-brand-quiet))')}
-    );
+    background: var(--_lr-ari-active-bg);
     ${tintedQuietText}
   }
   :host([highlight="row"][current]:not([disabled])) [part="row"]:has(> [part="base"]:active, > [part="toggle"]:active) {
-    background: var(
-      --lr-app-rail-item-active-bg,
-      ${activeFill('var(--lr-app-rail-item-current-bg, var(--lr-color-brand-quiet))')}
-    );
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :host([highlight="row"]) [part="row"] {
-      transition: none;
-    }
+    background: var(--_lr-ari-current-active-bg);
   }
   /* Forced colors replace every author fill with the page background, so the current item keeps
      Highlight and HighlightText through hover and press. Each selector repeats the specificity of

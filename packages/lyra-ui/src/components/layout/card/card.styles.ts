@@ -20,6 +20,8 @@ export const styles = css`
        fallback chain to change instead of several textually-identical copies that can drift. */
     --_lr-card-radius: var(--border-radius, var(--lr-radius-container));
     --_lr-card-spacing: var(--spacing, var(--padding, var(--lr-space-m)));
+    --_lr-card-bw: var(--border-width, var(--lr-border-width-thin));
+    --_lr-card-bc: var(--border-color, var(--lr-color-border-subtle));
   }
   :host([orientation="horizontal"]) {
     ${inlineSizeContainer}
@@ -28,8 +30,7 @@ export const styles = css`
     position: relative;
     display: flex;
     flex-direction: column;
-    border: var(--border-width, var(--lr-border-width-thin)) solid
-      var(--lr-card-border-color, var(--border-color, var(--lr-color-border-subtle)));
+    border: var(--_lr-card-bw) solid var(--lr-card-border-color, var(--_lr-card-bc));
     border-radius: var(--_lr-card-radius);
     /* The DEFAULT (outlined) tier's own hook, alongside the filled tiers' existing ones -- the
        tier most cards render was the only one with no card-specific lever, so retinting one
@@ -45,7 +46,6 @@ export const styles = css`
        keeps the border inside that height. */
     block-size: 100%;
     min-block-size: var(--lr-card-min-block-size, auto);
-    box-sizing: border-box;
     color: inherit;
     text-decoration: none;
     /* Load-bearing: it clips a full-bleed media child to the rounded border, so removing it
@@ -96,7 +96,6 @@ export const styles = css`
     flex-direction: column;
     block-size: 100%;
     min-block-size: var(--lr-card-min-block-size, auto);
-    box-sizing: border-box;
     color: inherit;
     text-decoration: none;
     /* Same corner clip and consequence as the base rule above -- the href variant's visible twin,
@@ -168,34 +167,15 @@ export const styles = css`
   .linked-shell:hover > .linked-content:not([data-disabled]) {
     transform: var(--_lr-motion-transform, var(--lr-card-interactive-hover-transform, none));
   }
-  @media (prefers-reduced-motion: reduce) {
-    [part="base"][data-actionable="true"]:not([data-disabled]):hover,
-    .linked-shell:hover > [part="base"][data-actionable="true"]:not([data-disabled]),
-    .linked-shell:hover > .linked-content:not([data-disabled]) {
-      transform: none;
-    }
-    [part="base"][data-actionable="true"],
-    .linked-content {
-      transition: none;
-    }
-  }
   /* Pressed keeps the hover border and tints the whole tile, a step past hover rather than
      another colour of the same step. A background-IMAGE layer, not a background colour: the
      appearance variants own background-color (filled and filled-outlined set brand-quiet), so a
      colour here would replace theirs and flash a filled card back to plain surface. */
   [part="base"][data-actionable="true"]:not([data-disabled]):active,
   .linked-shell:active > [part="base"][data-actionable="true"]:not([data-disabled]) {
+    --_lr-card-active-ov: var(--lr-card-interactive-active-overlay, ${activeFill('transparent')});
     border-color: var(--lr-card-interactive-active-border-color, var(--lr-color-brand));
-    background-image: linear-gradient(
-      var(
-        --lr-card-interactive-active-overlay,
-        ${activeFill('transparent')}
-      ),
-      var(
-        --lr-card-interactive-active-overlay,
-        ${activeFill('transparent')}
-      )
-    );
+    background-image: linear-gradient(var(--_lr-card-active-ov), var(--_lr-card-active-ov));
   }
   :host([appearance="accent"]) [part="base"][data-actionable="true"]:not([data-disabled]),
   :host([appearance="accent"]) .linked-shell:hover > [part="base"][data-actionable="true"]:not([data-disabled]) {
@@ -231,11 +211,6 @@ export const styles = css`
   [part="base"][href]:focus-visible {
     ${focusRingInset}
   }
-  [part~="media"][hidden],
-  [part="header"][hidden],
-  [part="footer"][hidden] {
-    display: none;
-  }
   [part~="media"] ::slotted(*) {
     display: block;
     inline-size: 100%;
@@ -259,8 +234,7 @@ export const styles = css`
     min-inline-size: 0;
     gap: var(--_lr-card-spacing);
     padding: var(--_lr-card-spacing);
-    border-block-end: var(--border-width, var(--lr-border-width-thin)) solid
-      var(--border-color, var(--lr-color-border-subtle));
+    border-block-end: var(--_lr-card-bw) solid var(--_lr-card-bc);
   }
   /* The header content and label-end share their own wrapping row, so the label-end gap applies
      only between the two and a label-end that opens the header, or wraps onto its own line, starts
@@ -273,9 +247,6 @@ export const styles = css`
     gap: var(--lr-card-label-end-gap, var(--lr-space-xs));
     min-inline-size: 0;
   }
-  .heading[hidden] {
-    display: none;
-  }
   ::slotted([slot="header"]) {
     flex: 1 1 auto;
     min-inline-size: 0;
@@ -286,9 +257,6 @@ export const styles = css`
     flex: 0 0 auto;
     align-items: center;
   }
-  [part="label-end"][hidden] {
-    display: none;
-  }
   [part="header"][data-label-end] ::slotted([slot="header"]) {
     flex: 0 1 auto;
   }
@@ -298,9 +266,6 @@ export const styles = css`
     gap: var(--_lr-card-spacing);
     flex: 0 0 auto;
     margin-inline-start: auto;
-  }
-  [part="actions"][hidden] {
-    display: none;
   }
   [part="body"] {
     display: var(--lr-card-body-display, block);
@@ -326,8 +291,7 @@ export const styles = css`
     align-items: center;
     gap: var(--_lr-card-spacing);
     padding: var(--_lr-card-spacing);
-    border-block-start: var(--border-width, var(--lr-border-width-thin)) solid
-      var(--border-color, var(--lr-color-border-subtle));
+    border-block-start: var(--_lr-card-bw) solid var(--_lr-card-bc);
   }
   .footer-actions {
     display: inline-flex;
@@ -335,7 +299,6 @@ export const styles = css`
     gap: var(--_lr-card-spacing);
     margin-inline-start: auto;
   }
-  .footer-actions[hidden] { display: none; }
 
   :host([orientation="horizontal"]) [part="base"],
   :host([orientation="horizontal"]) .linked-content {

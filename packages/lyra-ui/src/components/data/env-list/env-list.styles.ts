@@ -8,7 +8,6 @@ export const styles = css`
     ${blockHost}
   }
   [part='base'] {
-    box-sizing: border-box;
     display: grid;
     grid-template-columns: fit-content(40%) minmax(0, 1fr);
     gap: var(--lr-space-xs) var(--lr-space-s);

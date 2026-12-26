@@ -90,8 +90,6 @@ export const styles = css`
     inline-size: var(--_lr-scroller-effective-shadow-size);
     pointer-events: none;
   }
-  [part="start-shadow"][hidden],
-  [part="end-shadow"][hidden] { display: none; }
   [part="start-shadow"] {
     inset-inline-start: 0;
     background: linear-gradient(to right, var(--_lr-scroller-effective-shadow-color), transparent);
@@ -152,7 +150,6 @@ export const styles = css`
     flex-direction: column;
     min-block-size: max-content;
     min-inline-size: 100%;
-    box-sizing: border-box;
     padding: var(--_lr-scroller-ring-room);
   }
 

@@ -30,7 +30,6 @@ export const styles = css`
   }
 
   [part='region-label'] {
-    box-sizing: border-box;
     max-inline-size: var(--lr-choropleth-label-max-size, 100%);
     padding-inline: var(--lr-space-2xs);
     color: var(--lr-color-text);

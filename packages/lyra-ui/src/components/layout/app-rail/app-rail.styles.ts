@@ -1,6 +1,6 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { forcedColorsDivider, forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
-import { activeFill, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css, unsafeCSS, type CSSResultGroup } from 'lit';
 import { tag } from '../../../internal/prefix.js';
 import { minimumPointerTarget } from '../../../internal/minimum-pointer-target.styles.js';
@@ -22,6 +22,16 @@ export const styles: CSSResultGroup = [css`
     --_lr-app-rail-icon-width: var(--lr-size-4rem);
     --_lr-app-rail-mobile-width: var(--lr-size-18rem);
     --_lr-app-rail-overlay-color: var(--lr-color-overlay);
+    --_lr-ar-icon-w: var(--lr-app-rail-icon-width, var(--_lr-app-rail-icon-width));
+    --_lr-ar-edge-subtle: var(--lr-app-rail-edge-border, var(--lr-border-width-thin) solid var(--lr-color-border-subtle));
+    --_lr-ar-edge-strong: var(--lr-app-rail-edge-border, var(--lr-border-width-thin) solid var(--lr-color-border));
+    --_lr-ar-frame-border: var(--lr-app-rail-frame-border, var(--lr-border-width-thin) solid var(--lr-color-border-subtle));
+  }
+
+  [part="toggle"],
+  [part="collapse-toggle"],
+  [part="pin-button"] {
+    --_lr-ar-brand-text: var(--_lr-glass-brand-text, var(--lr-color-brand));
   }
 
   [part="toggle"] {
@@ -31,13 +41,12 @@ export const styles: CSSResultGroup = [css`
     /* The size hook sets the box; the minimums above keep the pointer-target floor under it. */
     inline-size: var(--lr-app-rail-toggle-size, auto);
     block-size: var(--lr-app-rail-toggle-size, auto);
-    box-sizing: border-box;
     border: var(--lr-app-rail-toggle-border, var(--lr-border-width-thin) solid var(--lr-color-border));
     border-radius: var(--lr-app-rail-toggle-radius, var(--lr-radius));
     background: var(--lr-app-rail-toggle-bg, var(--lr-color-surface));
     color: var(--lr-app-rail-toggle-color, var(--lr-color-text));
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }
   /* Collapsed placement. Static by default, so the insets below are inert until a consumer sets
@@ -83,10 +92,10 @@ export const styles: CSSResultGroup = [css`
   :host([without-toggle][mode="mobile"]) [part="panel"] > [part="toggle"] {
     display: inline-flex;
   }
-  /* without-close-button hides the in-panel close control for an application that renders its
-     own; Escape and the backdrop still dismiss. Same specificity as the rule above and later, so
-     it also wins when without-toggle is set. */
-  :host([without-close-button][mode="mobile"]) [part="panel"] > [part="toggle"] {
+  /* without-close (and deprecated without-close-button) hides the in-panel close control for an
+     application that renders its own; Escape and the backdrop still dismiss. Same specificity as
+     the rule above and later, so it also wins when without-toggle is set. */
+  :host(:is([without-close], [without-close-button])[mode="mobile"]) [part="panel"] > [part="toggle"] {
     display: none;
   }
   [part="toggle-icon"] {
@@ -94,7 +103,7 @@ export const styles: CSSResultGroup = [css`
   }
   [part="toggle"]:hover {
     background: var(--lr-app-rail-toggle-hover-bg, var(--lr-color-brand-quiet));
-    color: var(--lr-app-rail-toggle-hover-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+    color: var(--lr-app-rail-toggle-hover-color, var(--_lr-ar-brand-text));
   }
   /* The hover fill mixed further toward --lr-color-mix-partner (the text colour), so the pressed
      step is always deeper than the hover step whichever way the theme runs. */
@@ -103,7 +112,7 @@ export const styles: CSSResultGroup = [css`
       --lr-app-rail-toggle-active-bg,
       ${activeFill('var(--lr-app-rail-toggle-hover-bg, var(--lr-color-brand-quiet))')}
     );
-    color: var(--lr-app-rail-toggle-active-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+    color: var(--lr-app-rail-toggle-active-color, var(--_lr-ar-brand-text));
   }
   [part="toggle"]:focus-visible {
     ${focusRing}
@@ -113,7 +122,7 @@ export const styles: CSSResultGroup = [css`
     opacity: 0;
     pointer-events: none;
     visibility: hidden;
-    transition: opacity var(--lr-transition-base), visibility var(--lr-transition-base);
+    transition: var(--_lr-motion-animation, opacity var(--lr-transition-base), visibility var(--lr-transition-base));
     position: fixed;
     inset-block-start: var(--lr-app-rail-panel-inset-block-start, 0);
     inset-block-end: 0;
@@ -142,48 +151,33 @@ export const styles: CSSResultGroup = [css`
     flex-direction: column;
     inline-size: var(--lr-app-rail-width, var(--_lr-app-rail-width));
     block-size: 100%;
-    border-inline-end: var(
-      --lr-app-rail-edge-border,
-      var(--lr-border-width-thin) solid var(--lr-color-border-subtle)
-    );
-    background: var(
-      --lr-app-rail-bg,
-      var(--lr-color-surface)
-    );
+    border-inline-end: var(--_lr-ar-edge-subtle);
     --_lr-glass-surface-fill: var(--lr-app-rail-bg, var(--lr-color-surface));
+    background: var(--_lr-glass-surface-fill);
     box-shadow: var(--lr-app-rail-shadow, none);
     padding-block-end: var(--lr-safe-area-bottom);
     overflow-y: auto;
     /* Pin the cross axis: with only overflow-y set, overflow-x computes from visible to auto and
        can add a spurious horizontal scrollbar when slotted header/footer content is wide. */
     overflow-x: clip;
-    transition: inline-size var(--lr-transition-base);
+    transition: var(--_lr-motion-animation, inline-size var(--lr-transition-base));
   }
   /* The resizer-track below is transparent at rest, so while the resizer renders this edge is the
      only visible mark of that focusable separator (WCAG 2.2 SC 1.4.11) -- it stays on the
      control-grade token, like lr-split-panel's and lr-multi-split's dividers. */
   :host([resizable][mode="full"]:where(:not([frame="plain"]):not([placement="end"]))) [part="base"] {
-    border-inline-end: var(
-      --lr-app-rail-edge-border,
-      var(--lr-border-width-thin) solid var(--lr-color-border)
-    );
+    border-inline-end: var(--_lr-ar-edge-strong);
   }
   /* placement="end": the content-facing edge is inline-start, so the edge border moves there. */
   :host([placement="end"]) [part="base"] {
-    border-inline-start: var(
-      --lr-app-rail-edge-border,
-      var(--lr-border-width-thin) solid var(--lr-color-border-subtle)
-    );
+    border-inline-start: var(--_lr-ar-edge-subtle);
     border-inline-end: 0;
   }
   :host([placement="end"][resizable][mode="full"]:where(:not([frame="plain"]))) [part="base"] {
-    border-inline-start: var(
-      --lr-app-rail-edge-border,
-      var(--lr-border-width-thin) solid var(--lr-color-border)
-    );
+    border-inline-start: var(--_lr-ar-edge-strong);
   }
   :host([mode="icon-only"]) [part="base"] {
-    inline-size: var(--lr-app-rail-icon-width, var(--_lr-app-rail-icon-width));
+    inline-size: var(--_lr-ar-icon-w);
   }
   :host([dragging]) [part="base"] {
     transition: none;
@@ -196,9 +190,9 @@ export const styles: CSSResultGroup = [css`
      at every frame of the expansion. Logical properties only: the overlay grows toward the inline
      end and mirrors under dir="rtl" with no second rule. */
   :host([auto-hide]:not([mode="mobile"])) [part="base"] {
-    transition:
+    transition: var(--_lr-motion-animation,
       inline-size var(--lr-transition-base),
-      margin-inline-end var(--lr-transition-base);
+      margin-inline-end var(--lr-transition-base));
   }
   :host([auto-hide][peeking]) [part="base"] {
     --_lr-app-rail-peek-full: var(
@@ -206,9 +200,7 @@ export const styles: CSSResultGroup = [css`
       var(--lr-app-rail-width, var(--_lr-app-rail-width))
     );
     inline-size: var(--_lr-app-rail-peek-full);
-    margin-inline-end: calc(
-      var(--lr-app-rail-icon-width, var(--_lr-app-rail-icon-width)) - var(--_lr-app-rail-peek-full)
-    );
+    margin-inline-end: calc(var(--_lr-ar-icon-w) - var(--_lr-app-rail-peek-full));
     z-index: var(--lr-layer-dropdown);
     background: var(--lr-app-rail-peek-bg, var(--lr-color-surface-overlay));
     border-radius: var(--lr-app-rail-peek-radius, 0);
@@ -216,27 +208,23 @@ export const styles: CSSResultGroup = [css`
   }
   :host([auto-hide][peeking][frame="card"]) [part="base"] {
     margin-inline-end: calc(
-      var(--_lr-app-rail-frame-gap) + var(--lr-app-rail-icon-width, var(--_lr-app-rail-icon-width)) -
-        var(--_lr-app-rail-peek-full)
+      var(--_lr-app-rail-frame-gap) + var(--_lr-ar-icon-w) - var(--_lr-app-rail-peek-full)
     );
     border-radius: var(--lr-app-rail-peek-radius, var(--lr-app-rail-frame-radius, var(--lr-radius)));
   }
   /* placement="end" peeks toward the content at its inline start instead. */
   :host([auto-hide][placement="end"]:not([mode="mobile"])) [part="base"] {
-    transition:
+    transition: var(--_lr-motion-animation,
       inline-size var(--lr-transition-base),
-      margin-inline-start var(--lr-transition-base);
+      margin-inline-start var(--lr-transition-base));
   }
   :host([auto-hide][peeking][placement="end"]) [part="base"] {
-    margin-inline-start: calc(
-      var(--lr-app-rail-icon-width, var(--_lr-app-rail-icon-width)) - var(--_lr-app-rail-peek-full)
-    );
+    margin-inline-start: calc(var(--_lr-ar-icon-w) - var(--_lr-app-rail-peek-full));
     margin-inline-end: 0;
   }
   :host([auto-hide][peeking][placement="end"][frame="card"]) [part="base"] {
     margin-inline-start: calc(
-      var(--_lr-app-rail-frame-gap) + var(--lr-app-rail-icon-width, var(--_lr-app-rail-icon-width)) -
-        var(--_lr-app-rail-peek-full)
+      var(--_lr-app-rail-frame-gap) + var(--_lr-ar-icon-w) - var(--_lr-app-rail-peek-full)
     );
     margin-inline-end: var(--_lr-app-rail-frame-gap);
   }
@@ -268,7 +256,7 @@ export const styles: CSSResultGroup = [css`
   [part="resizer-track"] {
     inline-size: var(--lr-size-3px);
     background: transparent;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   [part="resizer"]:hover [part="resizer-track"] {
     background: var(--lr-app-rail-resizer-hover-bg, var(--lr-color-brand));
@@ -326,34 +314,20 @@ export const styles: CSSResultGroup = [css`
        -start-start/-end-start corners are the ones a flush drawer typically leaves square, and
        -start-end/-end-end are the ones away from that edge it typically rounds -- logical, so
        both pairs swap physical sides under dir="rtl" with no second rule. */
-    border-start-start-radius: var(
-      --lr-app-rail-panel-radius-start-start,
-      var(--lr-app-rail-panel-radius, 0)
-    );
-    border-start-end-radius: var(
-      --lr-app-rail-panel-radius-start-end,
-      var(--lr-app-rail-panel-radius, 0)
-    );
-    border-end-start-radius: var(
-      --lr-app-rail-panel-radius-end-start,
-      var(--lr-app-rail-panel-radius, 0)
-    );
-    border-end-end-radius: var(
-      --lr-app-rail-panel-radius-end-end,
-      var(--lr-app-rail-panel-radius, 0)
-    );
+    --_lr-ar-panel-r: var(--lr-app-rail-panel-radius, 0);
+    border-start-start-radius: var(--lr-app-rail-panel-radius-start-start, var(--_lr-ar-panel-r));
+    border-start-end-radius: var(--lr-app-rail-panel-radius-start-end, var(--_lr-ar-panel-r));
+    border-end-start-radius: var(--lr-app-rail-panel-radius-end-start, var(--_lr-ar-panel-r));
+    border-end-end-radius: var(--lr-app-rail-panel-radius-end-end, var(--_lr-ar-panel-r));
     /* [part="panel"] is this element's mobile OVERLAY promotion (see the [part="base"] note) -- a
        modal drawer over a scrim, hence the modal-panel surface. Docked in the page's flow,
        [part="base"] keeps --lr-color-surface: resting chrome, not an overlay. The shared modal
        surface family sits behind the component hook, like lr-drawer. */
-    background: var(
-      --lr-app-rail-panel-bg,
-      var(--lr-overlay-surface, var(--lr-color-surface-container-highest))
-    );
     --_lr-glass-surface-fill: var(
       --lr-app-rail-panel-bg,
       var(--lr-overlay-surface, var(--lr-color-surface-container-highest))
     );
+    background: var(--_lr-glass-surface-fill);
     padding-block-end: var(--lr-safe-area-bottom);
     /* Both axes are tokenized together, unlike [part="base"]/[part="nav"]'s plain overflow-x:clip:
        a position: fixed descendant (a popup opened by a slotted/nav-item control, e.g. a slotted
@@ -372,7 +346,7 @@ export const styles: CSSResultGroup = [css`
     transform: translateX(calc(-100% - var(--lr-size-1px)));
   }
   [part="panel"][data-sliding] {
-    transition: transform var(--lr-transition-base);
+    transition: var(--_lr-motion-animation, transform var(--lr-transition-base));
   }
   /* translateX is physical and CSS logical properties don't cover it, so RTL flips the offscreen
      direction with :dir() rather than internal/rtl.ts's JS helper -- that helper is for
@@ -416,7 +390,6 @@ export const styles: CSSResultGroup = [css`
       var(--lr-border-width-thin) solid var(--lr-color-border-subtle)
     );
   }
-  [part="header"][hidden],
   :host([without-header]) [part="header"] {
     display: none;
   }
@@ -450,7 +423,7 @@ export const styles: CSSResultGroup = [css`
     background: transparent;
     color: var(--lr-app-rail-collapse-toggle-color, var(--lr-color-text));
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }
   @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
@@ -464,14 +437,14 @@ export const styles: CSSResultGroup = [css`
   }
   [part="collapse-toggle"]:hover {
     background: var(--lr-app-rail-collapse-toggle-hover-bg, var(--lr-color-brand-quiet));
-    color: var(--lr-app-rail-collapse-toggle-hover-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+    color: var(--lr-app-rail-collapse-toggle-hover-color, var(--_lr-ar-brand-text));
   }
   [part="collapse-toggle"]:active {
     background: var(
       --lr-app-rail-collapse-toggle-active-bg,
       ${activeFill('var(--lr-app-rail-collapse-toggle-hover-bg, var(--lr-color-brand-quiet))')}
     );
-    color: var(--lr-app-rail-collapse-toggle-active-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+    color: var(--lr-app-rail-collapse-toggle-active-color, var(--_lr-ar-brand-text));
   }
   [part="collapse-toggle"]:focus-visible {
     ${focusRing}
@@ -532,30 +505,30 @@ export const styles: CSSResultGroup = [css`
     background: transparent;
     color: var(--lr-app-rail-pin-color, var(--lr-color-text));
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }
   /* Pinned hover and press mix from an authored pressed fill. With none set, both privates stay
      invalid at computed-value time, so the plain hover and press fills below apply unchanged. */
   [part="pin-button"]:where([aria-pressed="true"]) {
-    color: var(--lr-app-rail-pin-pressed-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+    color: var(--lr-app-rail-pin-pressed-color, var(--_lr-ar-brand-text));
     background: var(--lr-app-rail-pin-pressed-bg, transparent);
     --_lr-app-rail-pin-hover-bg: ${hoverFill('var(--lr-app-rail-pin-pressed-bg)')};
     --_lr-app-rail-pin-active-bg: ${activeFill('var(--lr-app-rail-pin-pressed-bg)')};
   }
   [part="pin-button"]:hover {
     background: var(--_lr-app-rail-pin-hover-bg, var(--lr-app-rail-pin-hover-bg, var(--lr-color-brand-quiet)));
-    color: var(--lr-app-rail-pin-hover-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+    color: var(--lr-app-rail-pin-hover-color, var(--_lr-ar-brand-text));
   }
   [part="pin-button"]:where([aria-pressed="true"]):hover {
-    color: var(--lr-app-rail-pin-pressed-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+    color: var(--lr-app-rail-pin-pressed-color, var(--_lr-ar-brand-text));
   }
   [part="pin-button"]:active {
     background: var(--_lr-app-rail-pin-active-bg, ${activeFill('var(--lr-app-rail-pin-hover-bg, var(--lr-color-brand-quiet))')});
-    color: var(--lr-app-rail-pin-hover-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+    color: var(--lr-app-rail-pin-hover-color, var(--_lr-ar-brand-text));
   }
   [part="pin-button"]:where([aria-pressed="true"]):active {
-    color: var(--lr-app-rail-pin-pressed-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+    color: var(--lr-app-rail-pin-pressed-color, var(--_lr-ar-brand-text));
   }
   [part="pin-button"]:focus-visible {
     ${focusRing}
@@ -569,9 +542,6 @@ export const styles: CSSResultGroup = [css`
       --lr-app-rail-footer-border,
       var(--lr-border-width-thin) solid var(--lr-color-border-subtle)
     );
-  }
-  [part="footer"][hidden] {
-    display: none;
   }
   [part="nav"] {
     flex: 1 1 auto;
@@ -590,22 +560,7 @@ export const styles: CSSResultGroup = [css`
     align-items: center;
   }
   :host([mode="icon-only"]:not([peeking])) ::slotted(${unsafeCSS(tag('app-rail-item'))}) {
-    max-inline-size: var(
-      --lr-app-rail-icon-width,
-      var(--_lr-app-rail-icon-width)
-    );
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    [part="backdrop"] { transition: none; }
-    [part="base"],
-    [part="panel"],
-    [part="toggle"],
-    [part="collapse-toggle"],
-    [part="pin-button"],
-    [part="resizer-track"] {
-      transition: none !important;
-    }
+    max-inline-size: var(--_lr-ar-icon-w);
   }
 
   :host([frame="card"]:not([mode="mobile"])) {
@@ -615,20 +570,14 @@ export const styles: CSSResultGroup = [css`
   :host([frame="card"]) [part="base"] {
     margin: var(--_lr-app-rail-frame-gap);
     block-size: calc(100% - 2 * var(--_lr-app-rail-frame-gap));
-    border: var(--lr-app-rail-frame-border, var(--lr-border-width-thin) solid var(--lr-color-border-subtle));
-    border-inline-end: var(
-      --lr-app-rail-edge-border,
-      var(--lr-app-rail-frame-border, var(--lr-border-width-thin) solid var(--lr-color-border-subtle))
-    );
+    border: var(--_lr-ar-frame-border);
+    border-inline-end: var(--lr-app-rail-edge-border, var(--_lr-ar-frame-border));
     border-radius: var(--lr-app-rail-frame-radius, var(--lr-radius));
     box-shadow: var(--lr-app-rail-frame-shadow, var(--lr-shadow-s));
   }
   :host([frame="card"][placement="end"]) [part="base"] {
-    border-inline-start: var(
-      --lr-app-rail-edge-border,
-      var(--lr-app-rail-frame-border, var(--lr-border-width-thin) solid var(--lr-color-border-subtle))
-    );
-    border-inline-end: var(--lr-app-rail-frame-border, var(--lr-border-width-thin) solid var(--lr-color-border-subtle));
+    border-inline-start: var(--lr-app-rail-edge-border, var(--_lr-ar-frame-border));
+    border-inline-end: var(--_lr-ar-frame-border);
   }
   :host([frame="card"]) [part="resizer"] {
     inset-block: var(--_lr-app-rail-frame-gap);

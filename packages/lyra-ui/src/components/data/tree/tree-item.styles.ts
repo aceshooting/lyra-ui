@@ -19,10 +19,11 @@ export const styles = css`
   }
   [part~='item'] {
     --_lr-tree-selected-fill: initial;
+    --_lr-tree-row-min: max(${minimumPointerTarget}, var(--lr-tree-row-height, var(--_lr-tree-tier-row-height, ${minimumPointerTarget})));
     border-radius: var(--lr-radius);
     ${interactiveTransition}
     content-visibility: var(--_lr-tree-item-cv, visible);
-    contain-intrinsic-block-size: auto max(${minimumPointerTarget}, var(--lr-tree-row-height, var(--_lr-tree-tier-row-height, ${minimumPointerTarget})));
+    contain-intrinsic-block-size: auto var(--_lr-tree-row-min);
   }
   :host(:focus-visible) [part='row'] {
     ${focusRingInsetOffset}
@@ -35,7 +36,7 @@ export const styles = css`
     display: flex;
     align-items: center;
     gap: var(--lr-space-xs);
-    min-block-size: max(${minimumPointerTarget}, var(--lr-tree-row-height, var(--_lr-tree-tier-row-height, ${minimumPointerTarget})));
+    min-block-size: var(--_lr-tree-row-min);
     padding-block: var(--_lr-tree-tier-row-padding, var(--lr-space-xs));
     padding-inline: var(--lr-space-s);
     /* Depth-based indent is capped at --lr-size-8rem (8rem) so a deeply-nested item can't push its
@@ -99,9 +100,10 @@ export const styles = css`
     block-size: var(--_lr-tree-toggle-min);
   }
   [part='toggle'] {
+    --_lr-tree-toggle-req: var(--_lr-tree-requested-toggle-size, max(var(--lr-size-1-75rem), var(--lr-icon-button-size)));
     font: inherit;
-    min-inline-size: var(--_lr-tree-requested-toggle-size, max(var(--lr-size-1-75rem), var(--lr-icon-button-size)));
-    min-block-size: var(--_lr-tree-requested-toggle-size, max(var(--lr-size-1-75rem), var(--lr-icon-button-size)));
+    min-inline-size: var(--_lr-tree-toggle-req);
+    min-block-size: var(--_lr-tree-toggle-req);
     padding: var(--lr-space-xs);
     display: inline-flex;
     border: none;
@@ -116,10 +118,7 @@ export const styles = css`
   :where([part='toggle']):hover:where(:not(:disabled)) {
     background: var(--lr-color-neutral-fill-quiet);
   }
-  :where([part='toggle']):active:where(:not(:disabled)) {
-    background: ${activeFill('var(--lr-color-neutral-fill-quiet)')};
-  }
-  :where([part='toggle'])[data-pressed]:where(:not(:disabled)) {
+  :where([part='toggle']):is(:active, [data-pressed]):where(:not(:disabled)) {
     background: ${activeFill('var(--lr-color-neutral-fill-quiet)')};
   }
   [part='reorder-handle'] {
@@ -146,7 +145,6 @@ export const styles = css`
     position: absolute;
     inset-block: var(--indent-guide-offset, 0);
     inset-inline-start: 0;
-    box-sizing: border-box;
     inline-size: min(calc(var(--lr-tree-depth, 0) * var(--indent-size, var(--lr-space-l))), var(--lr-size-8rem));
     border-inline-end-width: var(--indent-guide-width, 0);
     border-inline-end-style: var(--indent-guide-style, solid);
@@ -167,7 +165,6 @@ export const styles = css`
     justify-content: center;
   }
   [part~='spinner__base'] {
-    box-sizing: border-box;
     inline-size: var(--lr-size-1rem);
     block-size: var(--lr-size-1rem);
     border: var(--lr-border-width-medium) solid var(--lr-color-border);
@@ -176,8 +173,9 @@ export const styles = css`
     animation: var(--_lr-motion-animation, lr-tree-spin var(--lr-duration-ambient) linear infinite);
   }
   [part='checkbox'] {
-    min-inline-size: var(--_lr-tree-requested-toggle-size, var(--lr-icon-button-size));
-    min-block-size: var(--_lr-tree-requested-toggle-size, var(--lr-icon-button-size));
+    --_lr-tree-cb-req: var(--_lr-tree-requested-toggle-size, var(--lr-icon-button-size));
+    min-inline-size: var(--_lr-tree-cb-req);
+    min-block-size: var(--_lr-tree-cb-req);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -197,16 +195,16 @@ export const styles = css`
     border-color: var(--_lr-tree-checkbox-active-border);
   }
   :host(:not([aria-disabled='true'])) [part='checkbox']:hover [part~='checkbox__control--checked'] {
-    border-color: var(--lr-tree-checkbox-checked-border-color, var(--lr-color-brand));
+    border-color: var(--_lr-tree-cb-checked-border);
   }
   :host(:not([aria-disabled='true'])) [part='checkbox']:hover [part~='checkbox__control--indeterminate'] {
-    border-color: var(--lr-tree-checkbox-indeterminate-border-color, var(--lr-color-brand));
+    border-color: var(--_lr-tree-cb-indet-border);
   }
   :host(:not([aria-disabled='true'])) [part='checkbox']:active [part~='checkbox__control--checked'] {
-    border-color: ${activeFill('var(--lr-tree-checkbox-checked-border-color, var(--lr-color-brand))')};
+    border-color: ${activeFill('var(--_lr-tree-cb-checked-border)')};
   }
   :host(:not([aria-disabled='true'])) [part='checkbox']:active [part~='checkbox__control--indeterminate'] {
-    border-color: ${activeFill('var(--lr-tree-checkbox-indeterminate-border-color, var(--lr-color-brand))')};
+    border-color: ${activeFill('var(--_lr-tree-cb-indet-border)')};
   }
   :host([aria-disabled='true']) [part='checkbox'] {
     cursor: default;
@@ -215,8 +213,9 @@ export const styles = css`
     display: inline-flex;
   }
   [part~='checkbox__control'] {
+    --_lr-tree-cb-checked-border: var(--lr-tree-checkbox-checked-border-color, var(--lr-color-brand));
+    --_lr-tree-cb-indet-border: var(--lr-tree-checkbox-indeterminate-border-color, var(--lr-color-brand));
     display: inline-flex;
-    box-sizing: border-box;
     inline-size: var(--lr-size-1rem);
     block-size: var(--lr-size-1rem);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
@@ -227,12 +226,12 @@ export const styles = css`
     ${iconCentring}
   }
   [part~='checkbox__control--checked'] {
-    border-color: var(--lr-tree-checkbox-checked-border-color, var(--lr-color-brand));
+    border-color: var(--_lr-tree-cb-checked-border);
     background: var(--lr-tree-checkbox-checked-bg, var(--lr-color-brand));
     color: var(--lr-tree-checkbox-checked-color, var(--lr-color-on-brand));
   }
   [part~='checkbox__control--indeterminate'] {
-    border-color: var(--lr-tree-checkbox-indeterminate-border-color, var(--lr-color-brand));
+    border-color: var(--_lr-tree-cb-indet-border);
     background: var(--lr-tree-checkbox-indeterminate-bg, var(--lr-color-brand));
     color: var(--lr-tree-checkbox-indeterminate-color, var(--lr-color-on-brand));
   }

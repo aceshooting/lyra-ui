@@ -3,9 +3,9 @@ import { nativeControlSurface } from '../../../internal/native-control-surface.s
 import { blockHost, panelListItem } from '../../../internal/layout-fragments.styles.js';
 import { activeFill, disabledControl, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { panelFrame, panelFrameLegend, panelFramePlain } from '../../../internal/panel-frame.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     ${blockHost}
   }
@@ -14,7 +14,7 @@ export const styles = css`
     ${panelFrame}
   }
 
-  ${panelFrameLegend}
+  `, panelFrameLegend, css`
 
   [part='list'] {
     display: flex;
@@ -53,7 +53,6 @@ export const styles = css`
   }
 
   [part='decision'] {
-    box-sizing: border-box;
     min-inline-size: var(--lr-icon-button-size);
     max-inline-size: 100%;
     min-block-size: max(var(--lr-icon-button-size), var(--lr-form-control-height, var(--lr-theme-form-control-height-m, var(--lr-size-2-25rem))));
@@ -113,7 +112,7 @@ export const styles = css`
     overflow-wrap: anywhere;
   }
 
-  ${panelFramePlain}
+  `, panelFramePlain, css`
   ${forcedColorsInteractiveOutline("[part='decision']:not(:disabled):not([data-readonly])")}
   @media (forced-colors: active) {
     [part='decision']:disabled {
@@ -122,4 +121,4 @@ export const styles = css`
       border-color: GrayText;
     }
   }
-`;
+`];

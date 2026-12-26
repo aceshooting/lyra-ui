@@ -55,7 +55,6 @@ export const styles = css`
   [part='segment'], .swatch {
     color: var(--_lr-time-strip-paint);
     background-color: currentColor;
-    box-sizing: border-box;
     box-shadow: inset 0 0 0 var(--lr-border-width-thin) var(--_lr-time-strip-edge, var(--lr-time-strip-segment-border, transparent));
   }
   :is([part='segment'], .swatch):where([data-hatch]) {
@@ -88,7 +87,6 @@ export const styles = css`
     overflow: hidden;
   }
   [part='segment-label'], [part='annotation-text'] {
-    box-sizing: border-box;
     max-inline-size: calc(100% - 2 * var(--_lr-time-strip-label-inset));
     max-block-size: calc(100% - 2 * var(--_lr-time-strip-label-inset));
     overflow: hidden;
@@ -120,7 +118,6 @@ export const styles = css`
     z-index: var(--lr-layer-content);
   }
   [part='edge'] {
-    box-sizing: border-box;
     border-block-start: var(--lr-border-width-thick) solid currentColor;
     color: var(--lr-time-strip-edge-color, inherit);
     font-size: var(--lr-font-size-xs);
@@ -181,7 +178,6 @@ export const styles = css`
     position: absolute;
     inset-block-end: 100%;
     max-inline-size: 100%;
-    box-sizing: border-box;
     z-index: var(--lr-layer-popover);
   }
   @media (forced-colors: active) {
@@ -190,7 +186,6 @@ export const styles = css`
       forced-color-adjust: none;
       background: Canvas;
       border: var(--lr-border-width-thin) solid CanvasText;
-      box-sizing: border-box;
     }
     [part='segment'], .swatch {
       forced-color-adjust: none;

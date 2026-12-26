@@ -10,6 +10,10 @@ export const styles = css`
     ${inlineSizeContainer}
     --_lr-scheduler-slot: var(--lr-scheduler-slot-block-size, var(--lr-size-1-5rem));
     --_lr-scheduler-gutter: var(--lr-scheduler-time-gutter-inline-size, var(--lr-size-4rem));
+    --_lr-sched-nav-hover: var(--lr-scheduler-nav-hover-bg, var(--lr-color-brand-quiet));
+    --_lr-sched-nav-active: ${activeFill('var(--lr-scheduler-nav-hover-bg, var(--lr-color-brand-quiet))')};
+    --_lr-sched-sel-bg: var(--lr-scheduler-selection-bg, var(--lr-color-brand-quiet));
+    --_lr-sched-day-active-bg: var(--lr-scheduler-day-header-active-bg, var(--lr-color-brand-quiet));
   }
   [part='base'] { display: flex; flex-direction: column; min-inline-size: 0; }
   /* Observed, never painted: one root em wide (see the allocation observer). */
@@ -25,8 +29,8 @@ export const styles = css`
     border-radius: var(--lr-radius); background: var(--lr-color-surface); color: var(--lr-color-text);
     font: inherit; cursor: pointer; ${interactiveTransition}
   }
-  button[part~='nav']:hover { background: var(--lr-scheduler-nav-hover-bg, var(--lr-color-brand-quiet)); }
-  button[part~='nav']:active { background: ${activeFill('var(--lr-scheduler-nav-hover-bg, var(--lr-color-brand-quiet))')}; }
+  button[part~='nav']:hover { background: var(--_lr-sched-nav-hover); }
+  button[part~='nav']:active { background: var(--_lr-sched-nav-active); }
   button[part~='nav']:focus-visible { ${focusRingInwardOffset} }
   [part='nav-glyph'] { font-size: var(--lr-size-1em); }
   :host(:dir(rtl)) [part='nav-glyph'] { transform: scaleX(-1); }
@@ -69,7 +73,7 @@ export const styles = css`
     padding-block: var(--lr-space-2xs);
   }
   [part~='all-day-event'], [part~='event'] {
-    box-sizing: border-box; min-inline-size: 0; overflow: hidden;
+    min-inline-size: 0; overflow: hidden;
     border: 0; border-radius: var(--lr-scheduler-event-radius, var(--lr-radius));
     background-color: var(--_lr-scheduler-event-fill, var(--lr-scheduler-event-bg, var(--lr-color-brand)));
     color: var(--_lr-scheduler-event-ink, var(--lr-scheduler-event-color, var(--lr-color-on-brand)));
@@ -89,8 +93,8 @@ export const styles = css`
     color: var(--lr-color-text-quiet); font: inherit; font-size: var(--lr-font-size-xs); cursor: pointer;
     ${interactiveTransition}
   }
-  [part~='all-day-limit']:hover { background: var(--lr-scheduler-nav-hover-bg, var(--lr-color-brand-quiet)); color: var(--lr-color-text); }
-  [part~='all-day-limit']:active { background: ${activeFill('var(--lr-scheduler-nav-hover-bg, var(--lr-color-brand-quiet))')}; }
+  [part~='all-day-limit']:hover { background: var(--_lr-sched-nav-hover); color: var(--lr-color-text); }
+  [part~='all-day-limit']:active { background: var(--_lr-sched-nav-active); }
   [part~='all-day-limit']:focus-visible { ${focusRingInwardOffset} }
   :is([part~='all-day-event'], [part~='event']):hover {
     --_lr-scheduler-tint: var(--lr-scheduler-event-hover-tint, ${hoverFill('transparent')});
@@ -128,9 +132,9 @@ export const styles = css`
   [part~='slot']:where(:not([aria-disabled='true'])):active { background: ${activeFill('var(--lr-scheduler-slot-hover-bg, var(--lr-color-brand-quiet))')}; }
   /* A wall time skipped by a daylight-saving change cannot be requested. */
   [part~='slot'][aria-disabled='true'] { cursor: default; }
-  [part~='slot-selected'] { background: var(--lr-scheduler-selection-bg, var(--lr-color-brand-quiet)); }
-  [part~='slot-selected']:hover { background: ${hoverFill('var(--lr-scheduler-selection-bg, var(--lr-color-brand-quiet))')}; }
-  [part~='slot-selected']:active { background: ${activeFill('var(--lr-scheduler-selection-bg, var(--lr-color-brand-quiet))')}; }
+  [part~='slot-selected'] { background: var(--_lr-sched-sel-bg); }
+  [part~='slot-selected']:hover { background: ${hoverFill('var(--_lr-sched-sel-bg)')}; }
+  [part~='slot-selected']:active { background: ${activeFill('var(--_lr-sched-sel-bg)')}; }
   [part~='slot']:focus-visible { ${focusRingInwardOffset} }
   [part='columns'] {
     position: relative;
@@ -192,9 +196,9 @@ export const styles = css`
     [data-collapsible='true'] [part='day-headers'] { grid-template-columns: repeat(var(--_lr-scheduler-days), minmax(0, 1fr)); }
     [data-collapsible='true'] [part='corner'] { display: none; }
     [data-collapsible='true'] [part='day-header-date'] { font-size: var(--lr-font-size-m); }
-    [data-collapsible='true'] [part~='day-header-active'] { background: var(--lr-scheduler-day-header-active-bg, var(--lr-color-brand-quiet)); }
-    [data-collapsible='true'] [part~='day-header-active']:hover { background: ${hoverFill('var(--lr-scheduler-day-header-active-bg, var(--lr-color-brand-quiet))')}; }
-    [data-collapsible='true'] [part~='day-header-active']:active { background: ${activeFill('var(--lr-scheduler-day-header-active-bg, var(--lr-color-brand-quiet))')}; }
+    [data-collapsible='true'] [part~='day-header-active'] { background: var(--_lr-sched-day-active-bg); }
+    [data-collapsible='true'] [part~='day-header-active']:hover { background: ${hoverFill('var(--_lr-sched-day-active-bg)')}; }
+    [data-collapsible='true'] [part~='day-header-active']:active { background: ${activeFill('var(--_lr-sched-day-active-bg)')}; }
     [data-collapsible='true'] :is([part='all-day-row'], [part='body']) { grid-template-columns: var(--_lr-scheduler-gutter) minmax(0, 1fr); }
     [data-collapsible='true'] :is([part='all-day'], [part='slots'], [part='columns']) { grid-template-columns: minmax(0, 1fr); }
     [data-collapsible='true'] :is([part~='slot'], [part='day-column'], [part~='all-day-limit'])[data-active='false'],

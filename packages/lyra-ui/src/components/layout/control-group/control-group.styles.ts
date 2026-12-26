@@ -18,7 +18,6 @@ export const styles = css`
   }
 
   [part='base'] {
-    box-sizing: border-box;
     display: inline-flex;
     flex-wrap: wrap;
     /* center, not stretch: unlike lr-button-group's uniform-height button rows,

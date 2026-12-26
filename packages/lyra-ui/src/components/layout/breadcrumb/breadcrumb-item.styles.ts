@@ -58,10 +58,6 @@ export const styles = css`
     align-items: center;
     flex: 0 0 auto;
   }
-  [part~="start"][hidden],
-  [part~="end"][hidden] {
-    display: none;
-  }
   [part="label"] {
     min-inline-size: 0;
     overflow-wrap: break-word;

@@ -27,7 +27,6 @@ export const styles = css`
     max-inline-size: 100%;
     /* The hover tint and focus ring sit off the figures; the equal negative margin keeps the
        badge's layout footprint unchanged. */
-    box-sizing: border-box;
     padding-inline: var(--lr-space-2xs);
     margin-inline: calc(-1 * var(--lr-space-2xs));
     border-radius: var(--lr-radius);
@@ -37,9 +36,6 @@ export const styles = css`
   }
   :where([part='base'][tabindex]):focus-visible {
     ${focusRing}
-  }
-  [part='summary'][hidden] {
-    display: none;
   }
   [part='base'] > :is([part='tokens-in'], [part='tokens-out'], [part='cost'], [part='latency']):has(+ :is([part='tokens-out'], [part='cost'], [part='latency']))::after {
     content: '·' / '';
@@ -63,7 +59,6 @@ export const styles = css`
   [part='tooltip'] {
     position: fixed;
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-dropdown));
-    box-sizing: border-box;
     max-inline-size: min(var(--lr-popover-viewport-clamp), var(--lr-size-24rem));
     min-inline-size: 0;
     padding: var(--lr-space-s) var(--lr-space-m);
@@ -75,9 +70,6 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
     line-height: var(--lr-line-height-1-4);
     color: var(--lr-color-text);
-  }
-  [part='tooltip'][hidden] {
-    display: none;
   }
   .row {
     display: flex;

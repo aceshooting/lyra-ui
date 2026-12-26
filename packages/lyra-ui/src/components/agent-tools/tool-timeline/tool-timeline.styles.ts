@@ -215,7 +215,6 @@ export const styles = css`
   }
   @media (forced-colors: active) {
     [part="entry-marker"]::before {
-      box-sizing: border-box;
       border: var(--lr-border-width-thin) solid CanvasText;
     }
     [part="entry-marker"]::after {

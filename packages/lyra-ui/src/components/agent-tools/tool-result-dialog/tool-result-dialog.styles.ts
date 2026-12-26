@@ -31,7 +31,7 @@ export const styles: CSSResultGroup = [css`
     ${modalHostStyles}
     ${dialogChrome}
   }
-  ${dialogOpenHost}
+  `, dialogOpenHost, css`
   ${dialogBackdrop('tool-result-dialog')}
   [part="panel"] {
     position: relative;
@@ -40,7 +40,6 @@ export const styles: CSSResultGroup = [css`
     inline-size: min(var(--lr-size-48rem), 100%);
     min-inline-size: 0;
     max-block-size: 100%;
-    box-sizing: border-box;
     --_lr-overlay-surface: var(--lr-color-surface-container-highest);
     --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)));
     ${overlaySurface}
@@ -72,7 +71,6 @@ export const styles: CSSResultGroup = [css`
     gap: var(--lr-space-s);
     min-inline-size: 0;
     max-inline-size: 100%;
-    box-sizing: border-box;
     padding: var(--lr-space-m) var(--lr-space-l);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
   }
@@ -101,7 +99,6 @@ export const styles: CSSResultGroup = [css`
     flex: 0 1 auto;
     min-inline-size: 0;
     max-inline-size: 100%;
-    box-sizing: border-box;
     padding: var(--lr-size-0-125rem) var(--lr-space-xs);
     border-radius: var(--lr-radius);
     font-size: var(--lr-font-size-xs);
@@ -228,16 +225,8 @@ export const styles: CSSResultGroup = [css`
     padding: var(--lr-space-m) var(--lr-space-l);
     border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
   }
-  [part="footer"][hidden] {
-    display: none;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [part="panel"] {
-      transition: none !important;
-    }
-    :host([status="running"]) [part="status"] svg {
+  @media (prefers-reduced-motion: reduce) {    :host([status="running"]) [part="status"] svg {
       animation: none !important;
     }
   }
-  ${toolStatusKeyframes}
-`, glassIndependentRootStyles, ...glassSurfaceSheet];
+  `, toolStatusKeyframes, glassIndependentRootStyles, ...glassSurfaceSheet];

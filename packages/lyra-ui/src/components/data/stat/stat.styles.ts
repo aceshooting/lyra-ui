@@ -32,7 +32,6 @@ export const styles = css`
     background: var(--lr-stat-bg, var(--lr-color-surface));
     box-shadow: var(--lr-stat-shadow, none);
     block-size: 100%;
-    box-sizing: border-box;
     color: inherit;
     text-decoration: none;
   }
@@ -73,7 +72,6 @@ export const styles = css`
     gap: var(--lr-stat-gap, var(--lr-space-xs));
     padding: var(--lr-stat-padding, var(--lr-space-m));
     block-size: 100%;
-    box-sizing: border-box;
     pointer-events: none;
   }
   .linked-content slot,
@@ -127,16 +125,12 @@ export const styles = css`
        both are inert at the auto default, where the box is exactly as large as its content. */
     inline-size: var(--lr-stat-icon-box-size, auto);
     block-size: var(--lr-stat-icon-box-size, auto);
-    box-sizing: border-box;
     align-content: center;
     text-align: center;
     padding: var(--lr-stat-icon-padding, 0);
     border-radius: var(--lr-stat-icon-radius, 0);
     background: var(--lr-stat-icon-bg, transparent);
     color: var(--lr-stat-icon-color, var(--lr-color-text-quiet));
-  }
-  [part='icon'][hidden] {
-    display: none;
   }
   [part='label'] {
     min-inline-size: 0;
@@ -150,9 +144,6 @@ export const styles = css`
   }
   /* An empty label part still takes [part='base']'s gap, leaving a blank line above the value --
      collapse it the way icon/sub/spark/caption/rows do. */
-  [part='label'][hidden] {
-    display: none;
-  }
   /* Transparent to layout until the actions slot is filled, so the label keeps its own place in
      the stack (or on the horizontal baseline row). */
   .label-row {
@@ -173,9 +164,6 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-2xs);
     margin-inline-start: auto;
-  }
-  [part='actions'][hidden] {
-    display: none;
   }
   [part='value-row'] {
     display: flex;
@@ -255,9 +243,6 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
   }
   /* An empty unit takes no place in the value row, so it adds no trailing gap. */
-  [part='unit'][hidden] {
-    display: none;
-  }
   [part='unit'] {
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -311,9 +296,6 @@ export const styles = css`
     display: block;
     margin: var(--lr-stat-spark-margin, 0);
   }
-  [part='spark'][hidden] {
-    display: none;
-  }
   [part='sub'] {
     min-inline-size: 0;
     overflow-wrap: anywhere;
@@ -321,17 +303,11 @@ export const styles = css`
     font-size: var(--lr-stat-sub-font-size, var(--lr-font-size-sm));
     font-weight: var(--lr-font-weight-semibold);
   }
-  [part='sub'][hidden] {
-    display: none;
-  }
   [part='caption'] {
     min-inline-size: 0;
     overflow-wrap: anywhere;
     font-size: var(--lr-stat-caption-font-size, var(--lr-font-size-sm));
     color: var(--lr-stat-caption-color, var(--lr-color-text-quiet));
-  }
-  [part='caption'][hidden] {
-    display: none;
   }
   [part='rows'] {
     display: flex;
@@ -340,9 +316,6 @@ export const styles = css`
     /* Tighter than the card's own --lr-space-xs gap so the breakdown list reads as one nested
        group, not siblings of equal weight with label/value/caption. */
     gap: var(--lr-stat-rows-gap, var(--lr-size-0-125rem));
-  }
-  [part='rows'][hidden] {
-    display: none;
   }
   [part='row'] {
     display: flex;
@@ -515,11 +488,6 @@ export const styles = css`
   :host([orientation='horizontal']) [part='spark'],
   :host([orientation='horizontal']) [part='rows'] {
     flex-basis: 100%;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [part='base'][href] {
-      transition: none;
-    }
   }
   /* Forced colors drop the translucent pill fill, so a system-colour edge keeps its outline. */
   @media (forced-colors: active) {

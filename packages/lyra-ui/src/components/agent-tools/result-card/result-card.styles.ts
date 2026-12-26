@@ -49,9 +49,6 @@ export const styles = css`
   :host([frame='plain']) [part='header'] {
     border-block-end: 0;
   }
-  [part='header'][hidden] {
-    display: none;
-  }
   [part='heading'] {
     flex: 1 1 auto;
     min-inline-size: 0;
@@ -69,16 +66,10 @@ export const styles = css`
     min-inline-size: 0;
     flex-wrap: wrap;
   }
-  [part='actions'][hidden] {
-    display: none;
-  }
   [part='body'] {
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-xs);
     padding: var(--lr-space-s);
-  }
-  [part='body'][hidden] {
-    display: none;
   }
 `;

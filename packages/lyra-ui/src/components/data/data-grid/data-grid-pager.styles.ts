@@ -13,11 +13,6 @@ export const dataGridPagerStyles = css`
   :where([part="page-size"]) {
     transition: var(--lr-transition-interactive);
   }
-  @media (prefers-reduced-motion: reduce) {
-    :where([part="page-size"]) {
-      transition: none;
-    }
-  }
   [part="pager"] {
     display: flex;
     flex-wrap: wrap;
@@ -25,8 +20,7 @@ export const dataGridPagerStyles = css`
     justify-content: flex-end;
     gap: var(--lr-space-xs);
     padding: var(--lr-space-s);
-    border-block-start: var(--border-width, var(--_lr-data-grid-border-width))
-      solid var(--lr-data-grid-line-color, var(--border-color, var(--_lr-data-grid-line-color)));
+    border-block-start: var(--_lr-dg-border);
   }
   .page-size-wrapper {
     position: relative;
@@ -36,31 +30,30 @@ export const dataGridPagerStyles = css`
   [part="page-size"] {
     min-block-size: var(--lr-icon-button-size);
     padding-inline: var(--lr-space-s) var(--lr-space-l);
-    border: var(--border-width, var(--_lr-data-grid-border-width)) solid
-      var(--border-color, var(--_lr-data-grid-border-color));
-    border-radius: var(--border-radius, var(--_lr-data-grid-border-radius));
-    background: var(--background-color, var(--_lr-data-grid-background-color));
-    color: var(--text-color, var(--_lr-data-grid-text-color));
+    border: var(--_lr-dg-border-w) solid var(--_lr-dg-border-color);
+    border-radius: var(--_lr-dg-radius);
+    background: var(--_lr-dg-bg);
+    color: var(--_lr-dg-text);
     font: inherit;
     ${nativeSelectReset}
   }
   [part="page-size"] option {
-    background: var(--background-color, var(--_lr-data-grid-background-color));
-    color: var(--text-color, var(--_lr-data-grid-text-color));
+    background: var(--_lr-dg-bg);
+    color: var(--_lr-dg-text);
   }
   [part="page-size"]:hover {
-    border-color: var(--accent-color, var(--_lr-data-grid-accent-color));
+    border-color: var(--_lr-dg-accent);
     background: var(--_lr-data-grid-control-hover-fill);
   }
   [part="page-size"]:active {
-    border-color: var(--accent-color, var(--_lr-data-grid-accent-color));
+    border-color: var(--_lr-dg-accent);
     background: var(
       --lr-data-grid-page-size-active-bg,
-      ${activeTint('var(--accent-color, var(--_lr-data-grid-accent-color))')}
+      ${activeTint('var(--_lr-dg-accent)')}
     );
   }
   [part="page-size"]:focus-visible {
-    outline: var(--focus-ring, var(--_lr-data-grid-focus-ring));
+    outline: var(--_lr-dg-focus);
     ${focusRingOffset}
   }
   .page-size-chevron {

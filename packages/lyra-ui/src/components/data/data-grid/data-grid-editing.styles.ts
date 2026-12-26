@@ -17,7 +17,7 @@ export function editingStyles({ css, activeTint, focusRingOffsetInsetOffset, for
     [part~="cell-selected"] {
       box-shadow: inset 0 0 0 100vmax var(
         --lr-data-grid-cell-range-bg,
-        ${activeTint('var(--accent-color, var(--_lr-data-grid-accent-color))')}
+        ${activeTint('var(--_lr-dg-accent)')}
       );
     }
 
@@ -34,38 +34,37 @@ export function editingStyles({ css, activeTint, focusRingOffsetInsetOffset, for
     }
 
     [part="cell-editor"] {
-      box-sizing: border-box;
       flex: 1 1 0;
       inline-size: 100%;
       min-inline-size: 0;
       min-block-size: calc(var(--row-height, var(--_lr-data-grid-row-height)) - var(--lr-space-xs));
       margin: 0;
       padding-inline: var(--lr-space-xs);
-      border: var(--border-width, var(--lr-border-width-thin)) solid var(--border-color, var(--lr-color-border));
-      border-radius: var(--border-radius, var(--lr-radius));
-      background: var(--background-color, var(--lr-color-surface));
+      border: var(--_lr-dg-border-w) solid var(--_lr-dg-border-color);
+      border-radius: var(--_lr-dg-radius);
+      background: var(--_lr-dg-bg);
       color: inherit;
       font: inherit;
       transition: var(--lr-transition-interactive);
     }
 
     select[part="cell-editor"] option {
-      background: var(--background-color, var(--_lr-data-grid-background-color));
-      color: var(--text-color, var(--_lr-data-grid-text-color));
+      background: var(--_lr-dg-bg);
+      color: var(--_lr-dg-text);
     }
 
     [part="cell-editor"]:hover {
-      border-color: var(--accent-color, var(--_lr-data-grid-accent-color));
+      border-color: var(--_lr-dg-accent);
       background: var(--_lr-data-grid-control-hover-fill);
     }
 
     [part="cell-editor"]:active {
-      border-color: var(--accent-color, var(--_lr-data-grid-accent-color));
+      border-color: var(--_lr-dg-accent);
       background: var(--_lr-data-grid-control-active-fill);
     }
 
     [part="cell-editor"]:focus-visible {
-      outline: var(--focus-ring, var(--_lr-data-grid-focus-ring));
+      outline: var(--_lr-dg-focus);
       ${focusRingOffsetInsetOffset}
     }
 

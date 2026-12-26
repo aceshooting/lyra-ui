@@ -16,6 +16,11 @@ export const styles = css`
     display: block;
     inline-size: 100%;
     min-inline-size: 0;
+    --_lr-cm-track-bg: var(--lr-context-meter-track-bg, color-mix(in srgb, var(--lr-color-border) 30%, transparent));
+    --_lr-cm-brand: var(--lr-context-meter-tone-brand-bg, var(--lr-color-brand));
+    --_lr-cm-success: var(--lr-context-meter-tone-success-bg, var(--lr-color-success));
+    --_lr-cm-warning: var(--lr-context-meter-tone-warning-bg, var(--lr-color-warning));
+    --_lr-cm-danger: var(--lr-context-meter-tone-danger-bg, var(--lr-color-danger));
   }
   :host([shape='ring']) {
     display: inline-block;
@@ -57,10 +62,7 @@ export const styles = css`
     /* Quiet neutral fill for the unfilled remainder: deliberately lighter than a 'neutral'-tone
        segment (var(--lr-color-border) at full strength below), so counted-but-uncolored data
        stays visually distinct from not counted at all. */
-    background: var(
-      --lr-context-meter-track-bg,
-      color-mix(in srgb, var(--lr-color-border) 30%, transparent)
-    );
+    background: var(--_lr-cm-track-bg);
   }
   [part~='segment'] {
     display: block;
@@ -81,21 +83,6 @@ export const styles = css`
   [part~='segment']:not(:first-of-type) {
     border-inline-start: var(--lr-border-width-thin) solid
       var(--lr-context-meter-segment-seam-color, var(--lr-color-surface));
-  }
-  [part~='segment'][data-tone='brand'] {
-    background: var(--lr-context-meter-tone-brand-bg, var(--lr-color-brand));
-  }
-  [part~='segment'][data-tone='success'] {
-    background: var(--lr-context-meter-tone-success-bg, var(--lr-color-success));
-  }
-  [part~='segment'][data-tone='warning'] {
-    background: var(--lr-context-meter-tone-warning-bg, var(--lr-color-warning));
-  }
-  [part~='segment'][data-tone='danger'] {
-    background: var(--lr-context-meter-tone-danger-bg, var(--lr-color-danger));
-  }
-  [part~='segment'][style*='--lr-context-meter-segment-color'] {
-    background: var(--lr-context-meter-segment-color);
   }
 
   /* --- legend --------------------------------------------------------- */
@@ -121,27 +108,28 @@ export const styles = css`
     border-radius: var(--lr-context-meter-legend-item-radius, 0);
   }
   [part='legend-swatch'] {
+    --_lr-cm-swatch: var(--lr-context-meter-legend-swatch-size, var(--lr-size-0-625rem));
     flex: none;
-    inline-size: var(--lr-context-meter-legend-swatch-size, var(--lr-size-0-625rem));
-    block-size: var(--lr-context-meter-legend-swatch-size, var(--lr-size-0-625rem));
+    inline-size: var(--_lr-cm-swatch);
+    block-size: var(--_lr-cm-swatch);
     border-radius: var(--lr-context-meter-legend-swatch-radius, var(--lr-radius-xs));
     /* The chip reproduces the option's data colour as [part~='segment'] does -- same tone ladder,
        same inline custom-property escape -- so a swatch can never disagree with its band. */
     background: var(--lr-color-border);
   }
-  [part='legend-swatch'][data-tone='brand'] {
-    background: var(--lr-context-meter-tone-brand-bg, var(--lr-color-brand));
+  :is([part~='segment'], [part='legend-swatch'])[data-tone='brand'] {
+    background: var(--_lr-cm-brand);
   }
-  [part='legend-swatch'][data-tone='success'] {
-    background: var(--lr-context-meter-tone-success-bg, var(--lr-color-success));
+  :is([part~='segment'], [part='legend-swatch'])[data-tone='success'] {
+    background: var(--_lr-cm-success);
   }
-  [part='legend-swatch'][data-tone='warning'] {
-    background: var(--lr-context-meter-tone-warning-bg, var(--lr-color-warning));
+  :is([part~='segment'], [part='legend-swatch'])[data-tone='warning'] {
+    background: var(--_lr-cm-warning);
   }
-  [part='legend-swatch'][data-tone='danger'] {
-    background: var(--lr-context-meter-tone-danger-bg, var(--lr-color-danger));
+  :is([part~='segment'], [part='legend-swatch'])[data-tone='danger'] {
+    background: var(--_lr-cm-danger);
   }
-  [part='legend-swatch'][style*='--lr-context-meter-segment-color'] {
+  :is([part~='segment'], [part='legend-swatch'])[style*='--lr-context-meter-segment-color'] {
     background: var(--lr-context-meter-segment-color);
   }
   [part='legend-label'] {
@@ -224,27 +212,21 @@ export const styles = css`
   /* A gradient layer, not the background shorthand, so the hover/press shorthands above (which reset
      background-image) cannot erase it and an unset token computes to none. */
   button[part~='legend-item-selected'] {
-    background-image: linear-gradient(
-      var(--lr-context-meter-legend-item-selected-bg),
-      var(--lr-context-meter-legend-item-selected-bg)
-    );
+    --_lr-cm-sel-bg: var(--lr-context-meter-legend-item-selected-bg);
+    background-image: linear-gradient(var(--_lr-cm-sel-bg), var(--_lr-cm-sel-bg));
   }
   /* A selected row mixes its pointer feedback from its own selected fill, so the resting layer
      never hides the hover or press change and the row keeps its identity under the pointer. Unset,
      the gradient computes to none and the shared hover and press fills show exactly as before. The
      selected text colour, when set, holds through both, so it keeps its contrast with that fill. */
   button[part~='legend-item-selected']:where(:not(:disabled)):where(:hover) {
-    background-image: linear-gradient(
-      ${hoverFill('var(--lr-context-meter-legend-item-selected-bg)')},
-      ${hoverFill('var(--lr-context-meter-legend-item-selected-bg)')}
-    );
+    --_lr-cm-sel-hover: ${hoverFill('var(--_lr-cm-sel-bg)')};
+    background-image: linear-gradient(var(--_lr-cm-sel-hover), var(--_lr-cm-sel-hover));
     color: var(--lr-context-meter-legend-item-selected-color, var(--lr-color-brand-on-quiet));
   }
   button[part~='legend-item-selected']:where(:not(:disabled)):where(:active) {
-    background-image: linear-gradient(
-      ${activeFill('var(--lr-context-meter-legend-item-selected-bg)')},
-      ${activeFill('var(--lr-context-meter-legend-item-selected-bg)')}
-    );
+    --_lr-cm-sel-active: ${activeFill('var(--_lr-cm-sel-bg)')};
+    background-image: linear-gradient(var(--_lr-cm-sel-active), var(--_lr-cm-sel-active));
     color: var(--lr-context-meter-legend-item-selected-color, var(--lr-color-neutral-on-normal));
   }
   /* Selected bands and rows. The state lives in the part NAME because nothing but a pseudo-class
@@ -279,10 +261,7 @@ export const styles = css`
      :focus-visible stop on their own -- so without that gate a disabled band would keep painting
      a hover outline it can never honour. */
   button[part~='segment']:where(:disabled),
-  button[part~='legend-item']:where(:disabled) {
-    cursor: default;
-    opacity: var(--lr-context-meter-disabled-opacity, var(--lr-opacity-disabled));
-  }
+  button[part~='legend-item']:where(:disabled),
   :host([shape='ring']) [part~='segment']:where([aria-disabled='true']) {
     cursor: default;
     opacity: var(--lr-context-meter-disabled-opacity, var(--lr-opacity-disabled));
@@ -316,7 +295,7 @@ export const styles = css`
   }
   :host([shape='ring']) [part='track'] {
     fill: none;
-    stroke: var(--lr-context-meter-track-bg, color-mix(in srgb, var(--lr-color-border) 30%, transparent));
+    stroke: var(--_lr-cm-track-bg);
   }
   :host([shape='ring']) [part~='segment'] {
     fill: none;
@@ -329,16 +308,16 @@ export const styles = css`
       stroke-dashoffset var(--lr-transition-base);
   }
   :host([shape='ring']) [part~='segment'][data-tone='brand'] {
-    stroke: var(--lr-context-meter-tone-brand-bg, var(--lr-color-brand));
+    stroke: var(--_lr-cm-brand);
   }
   :host([shape='ring']) [part~='segment'][data-tone='success'] {
-    stroke: var(--lr-context-meter-tone-success-bg, var(--lr-color-success));
+    stroke: var(--_lr-cm-success);
   }
   :host([shape='ring']) [part~='segment'][data-tone='warning'] {
-    stroke: var(--lr-context-meter-tone-warning-bg, var(--lr-color-warning));
+    stroke: var(--_lr-cm-warning);
   }
   :host([shape='ring']) [part~='segment'][data-tone='danger'] {
-    stroke: var(--lr-context-meter-tone-danger-bg, var(--lr-color-danger));
+    stroke: var(--_lr-cm-danger);
   }
   :host([shape='ring']) [part~='segment'][style*='--lr-context-meter-segment-color'] {
     stroke: var(--lr-context-meter-segment-color);
@@ -459,10 +438,4 @@ export const styles = css`
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part~='segment'],
-    button[part~='legend-item'] {
-      transition: none !important;
-    }
-  }
 `;

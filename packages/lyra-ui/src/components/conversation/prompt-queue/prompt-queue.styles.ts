@@ -1,7 +1,7 @@
 import { focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { wideContainerQuery } from '../../../internal/container-breakpoints.styles.js';
-import { containerHost } from '../../../internal/layout-fragments.styles.js';
+import { containerHost, noticeText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -109,9 +109,7 @@ export const styles = css`
   [part='page-status'],
   [part='input-limit'],
   [part='attachment-limit'] {
-    color: var(--lr-color-text-quiet);
-    font-size: var(--lr-font-size-sm);
-    margin-block: var(--lr-space-xs);
+    ${noticeText}
   }
   [part='attachment-limit'] { grid-column: 1 / -1; }
 `;

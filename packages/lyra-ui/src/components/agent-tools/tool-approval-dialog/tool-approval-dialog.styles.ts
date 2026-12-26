@@ -20,7 +20,7 @@ export const styles: CSSResultGroup = [css`
     ${modalHostStyles}
     ${dialogChrome}
   }
-  ${dialogOpenHost}
+  `, dialogOpenHost, css`
   ${dialogBackdrop('tool-approval-dialog')}
   [part="panel"] {
     position: relative;
@@ -81,7 +81,6 @@ export const styles: CSSResultGroup = [css`
     text-align: start;
     flex: 1 1 auto;
     min-block-size: var(--lr-size-10rem);
-    box-sizing: border-box;
     resize: vertical;
     /* Inline geometry and corner follow the shared form-control chain, like lr-tool-param-form's
        fields, so a theme or size tier that retunes the form controls reaches this editor too. */
@@ -123,9 +122,6 @@ export const styles: CSSResultGroup = [css`
     margin: 0;
     font-size: var(--lr-font-size-sm);
     color: var(--lr-color-danger);
-  }
-  [part="error"][hidden] {
-    display: none;
   }
 
   [part="footer"] {

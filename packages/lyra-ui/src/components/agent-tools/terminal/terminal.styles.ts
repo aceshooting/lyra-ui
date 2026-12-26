@@ -176,7 +176,6 @@ export const styles = css`
     overflow-wrap: normal;
     inline-size: max-content;
     min-inline-size: 100%;
-    box-sizing: border-box;
   }
   :host([without-wrap]) lr-virtual-list::part(base) {
     direction: ltr;

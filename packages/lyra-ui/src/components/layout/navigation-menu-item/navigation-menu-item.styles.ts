@@ -20,7 +20,6 @@ export const styles: CSSResultGroup = [css`
     align-items: center;
     justify-content: center;
     gap: var(--lr-space-xs);
-    box-sizing: border-box;
     max-inline-size: 100%;
     min-inline-size: var(--lr-icon-button-size);
     /* Every var() arm ends in a guaranteed-valid length, so the max() can never become invalid at
@@ -135,12 +134,6 @@ export const styles: CSSResultGroup = [css`
     display: none;
   }
 
-  [part='start'][hidden],
-  [part='end'][hidden],
-  [part='expand-icon'][hidden] {
-    display: none;
-  }
-
   /* The shared chevron points to the inline end; the wrapper turns it down, and up while open. A
      vertical glyph needs no mirroring under RTL. */
   [part='expand-icon'] {
@@ -157,12 +150,7 @@ export const styles: CSSResultGroup = [css`
   }
 
   [part='panel'] {
-    box-sizing: border-box;
     color: var(--lr-color-text);
-  }
-
-  [part='panel'][hidden] {
-    display: none;
   }
 
   /* Floating layout. Fixed from the start rather than only once the positioner runs, so a panel

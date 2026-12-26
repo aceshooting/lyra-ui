@@ -19,7 +19,6 @@ export const styles: CSSResultGroup = [css`
      which is precisely the "uncap to the container" the consumer meant. */
   :host {
     position: relative;
-    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     /* Both width names are read ONLY through these var() fallbacks and are never declared by the
@@ -30,6 +29,7 @@ export const styles: CSSResultGroup = [css`
        are overflow safety, not a style choice, so no value of the hook can make a menu wider than
        its container or the viewport. Take 100% or none to uncap to the container. */
     --_lr-menu-max-inline-size: var(--lr-menu-max-inline-size, var(--lr-size-20rem));
+    --_lr-menu-max-b: var(--lr-menu-max-block-size, var(--lr-size-20rem));
     min-inline-size: min(
       var(--lr-menu-min-inline-size, var(--lr-size-10rem)),
       var(--lr-popover-viewport-clamp),
@@ -54,13 +54,9 @@ export const styles: CSSResultGroup = [css`
     background: transparent;
     border: 0;
   }
-  .submenu-surface[hidden] {
-    display: none !important;
-  }
   .submenu-surface {
     position: fixed;
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-dropdown));
-    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     /* The submenu is this same component's own floating surface, so it answers to the same two
@@ -69,6 +65,7 @@ export const styles: CSSResultGroup = [css`
        the host's copy -- that name is registered with inherits: false precisely so the fallback is
        a deterministic 100% here rather than whatever an ancestor menu happened to carry. */
     --_lr-menu-max-inline-size: var(--lr-menu-max-inline-size, var(--lr-size-20rem));
+    --_lr-menu-max-b: var(--lr-menu-max-block-size, var(--lr-size-20rem));
     min-inline-size: min(
       var(--lr-menu-min-inline-size, var(--lr-size-10rem)),
       var(--lr-popover-viewport-clamp),
@@ -82,8 +79,8 @@ export const styles: CSSResultGroup = [css`
     /* Same block-size cap as the list below, so a raised --lr-menu-max-block-size is not clipped
        by the submenu's own surface. */
     max-block-size: min(
-      var(--lr-menu-max-block-size, var(--lr-size-20rem)),
-      var(--lr-positioner-available-block-size, var(--lr-menu-max-block-size, var(--lr-size-20rem)))
+      var(--_lr-menu-max-b),
+      var(--lr-positioner-available-block-size, var(--_lr-menu-max-b))
     );
     --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
     ${overlaySurface}
@@ -97,21 +94,16 @@ export const styles: CSSResultGroup = [css`
     opacity: 0;
     transform: translateY(var(--lr-size-neg-0-25rem));
     translate: var(--_lr-menu-item-submenu-translation, 0) 0;
-    transition: opacity var(--lr-transition-fast),
-      transform var(--lr-transition-fast), visibility var(--lr-transition-fast);
+    transition: var(--_lr-motion-animation, opacity var(--lr-transition-fast),
+      transform var(--lr-transition-fast), visibility var(--lr-transition-fast));
   }
   .submenu-surface.open {
     visibility: visible;
     opacity: 1;
     /* The transition end state; none interpolates identically and is not a containing block. */
     transform: none;
-    transition: opacity var(--lr-transition-fast),
-      transform var(--lr-transition-fast);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .submenu-surface {
-      transition: none !important;
-    }
+    transition: var(--_lr-motion-animation, opacity var(--lr-transition-fast),
+      transform var(--lr-transition-fast));
   }
   /* Composed content deliberately NOT a menu item, rendered outside the role="menu" list --
      arbitrary content inside role="menu" is an aria-required-children violation. Both wrappers
@@ -147,8 +139,8 @@ export const styles: CSSResultGroup = [css`
        or submenu's) stays a hard limit on top. A standalone menu has no positioner, so that arm
        falls back to the token itself rather than to 20rem. */
     max-block-size: min(
-      var(--lr-menu-max-block-size, var(--lr-size-20rem)),
-      var(--lr-positioner-available-block-size, var(--lr-menu-max-block-size, var(--lr-size-20rem)))
+      var(--_lr-menu-max-b),
+      var(--lr-positioner-available-block-size, var(--_lr-menu-max-b))
     );
     overflow-x: hidden;
     overflow-y: auto;

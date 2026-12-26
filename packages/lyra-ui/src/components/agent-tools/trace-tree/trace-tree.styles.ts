@@ -12,15 +12,15 @@ export const styles = css`
     --_source-row-active-fill: var(--lr-trace-tree-row-pressed-bg, ${activeFill('var(--lr-trace-tree-row-hover-bg)')});
     padding-inline-start: min(
       calc(var(--source-depth) * var(--lr-space-m)),
-      var(--lr-trace-tree-max-indent, var(--lr-size-12rem))
+      var(--_lr-tt-max-indent)
     );
   }
   [part~='source-label'] { flex: 1; }
   [part~='source-row']:where([data-active]) {
-    --_source-row-fill: var(--lr-trace-tree-row-active-bg, var(--lr-color-brand-quiet));
+    --_source-row-fill: var(--_lr-tt-active-bg);
     --_source-row-hover-fill: initial;
     --_source-row-active-fill: initial;
-    color: var(--lr-trace-tree-row-active-color, var(--lr-color-text));
+    color: var(--_lr-tt-active-color);
   }
   .source-span {
     display: flex; align-items: center; flex-wrap: wrap; gap: var(--lr-space-xs);
@@ -29,10 +29,18 @@ export const styles = css`
   .source-span [part='name'] { flex: 1; min-inline-size: var(--lr-size-4rem); }
   .source-span [part='detail']:empty { display: none; }
   .source-span [part='bar-track'] { inline-size: var(--_lr-trace-tree-bar-column); }
-  .source-span:where([data-active]) { color: var(--lr-trace-tree-row-active-color, var(--lr-color-text)); }
+  .source-span:where([data-active]) { color: var(--_lr-tt-active-color); }
 
   :host {
     ${containerHost}
+    --_lr-tt-active-color: var(--lr-trace-tree-row-active-color, var(--lr-color-text));
+    --_lr-tt-active-bg: var(--lr-trace-tree-row-active-bg, var(--lr-color-brand-quiet));
+    --_lr-tt-success: var(--lr-trace-tree-success-color, var(--lr-color-success));
+    --_lr-tt-error: var(--lr-trace-tree-error-color, var(--lr-color-danger));
+    --_lr-tt-denied: var(--lr-trace-tree-denied-color, var(--lr-color-warning));
+    --_lr-tt-running: var(--lr-trace-tree-running-color, var(--lr-color-brand));
+    --_lr-tt-pending: var(--lr-trace-tree-pending-color, var(--lr-color-text-quiet));
+    --_lr-tt-max-indent: var(--lr-trace-tree-max-indent, var(--lr-size-12rem));
     --_lr-trace-tree-detail-column: minmax(0, 0.75fr);
     --_lr-trace-tree-bar-column: var(--lr-size-6rem);
     --_lr-trace-tree-tokens-in-column: ;
@@ -108,7 +116,6 @@ export const styles = css`
     padding-block: var(--lr-space-xs);
     padding-inline-end: var(--lr-space-s);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
-    box-sizing: border-box;
   }
 
   [part='header'] {
@@ -127,7 +134,7 @@ export const styles = css`
     ${focusRingInset}
   }
   [part='row'][data-active] {
-    background: var(--lr-trace-tree-row-active-bg, var(--lr-color-brand-quiet));
+    background: var(--_lr-tt-active-bg);
   }
   /* The selected row needs its own hover step: plain [part='row']:hover above is (0,2,0), exactly
      what [part='row'][data-active] scores, and the active rule wins that tie on source order, so
@@ -136,7 +143,7 @@ export const styles = css`
      the press. Mixed from the active fill, not the plain-row hover fill, so a retinted
      --lr-trace-tree-row-active-bg carries into the hover step; same pattern as lr-tree-item. */
   [part='row']:where([data-active]):hover {
-    background: ${hoverFill('var(--lr-trace-tree-row-active-bg, var(--lr-color-brand-quiet))')};
+    background: ${hoverFill('var(--_lr-tt-active-bg)')};
   }
   /* The row is the click target -- it selects a span, while the nested [part='toggle'] only expands
      it. Mixing the hovered tint a further --lr-color-mix-active toward --lr-color-mix-partner keeps
@@ -149,7 +156,7 @@ export const styles = css`
   /* Pressing the active row mixes from the active fill, not the plain-row surface, so it never reads
      as deselected mid-click. :where() keeps it (0,2,0); MUST stay after the plain :active rule. */
   [part='row']:where([data-active]):active {
-    background: ${activeFill('var(--lr-trace-tree-row-active-bg, var(--lr-color-brand-quiet))')};
+    background: ${activeFill('var(--_lr-tt-active-bg)')};
   }
 
   /* text-quiet against brand-quiet lands at ~4.17:1 against the currently shipped default tokens,
@@ -172,7 +179,7 @@ export const styles = css`
     :is([part='detail'], [part='duration'], [part='tokens-in'], [part='tokens-out'], [part='cost']),
   :is([part='row'], [part~='source-row'])[data-active]
     [part='status-text']:is([data-status='pending'], [data-status='incomplete'], [data-status='unknown']) {
-    color: var(--lr-trace-tree-row-active-color, var(--lr-color-text));
+    color: var(--_lr-tt-active-color);
   }
 
   /* The semantic status labels keep their hue on the active row -- hue is the fastest scan signal in
@@ -187,32 +194,16 @@ export const styles = css`
      [part='status-text'] rather than redefining the tokens inside the active row, which would
      re-point a consumer's own token override and drag [part='bar'] along with it. */
   :is([part='row'], [part~='source-row'])[data-active] [part='status-text'][data-status='success'] {
-    color: color-mix(
-      in srgb,
-      var(--lr-trace-tree-success-color, var(--lr-color-success)) 75%,
-      var(--lr-trace-tree-row-active-color, var(--lr-color-text))
-    );
+    color: color-mix(in srgb, var(--_lr-tt-success) 75%, var(--_lr-tt-active-color));
   }
   :is([part='row'], [part~='source-row'])[data-active] [part='status-text'][data-status='error'] {
-    color: color-mix(
-      in srgb,
-      var(--lr-trace-tree-error-color, var(--lr-color-danger)) 75%,
-      var(--lr-trace-tree-row-active-color, var(--lr-color-text))
-    );
+    color: color-mix(in srgb, var(--_lr-tt-error) 75%, var(--_lr-tt-active-color));
   }
   :is([part='row'], [part~='source-row'])[data-active] [part='status-text'][data-status='denied'] {
-    color: color-mix(
-      in srgb,
-      var(--lr-trace-tree-denied-color, var(--lr-color-warning)) 75%,
-      var(--lr-trace-tree-row-active-color, var(--lr-color-text))
-    );
+    color: color-mix(in srgb, var(--_lr-tt-denied) 75%, var(--_lr-tt-active-color));
   }
   :is([part='row'], [part~='source-row'])[data-active] [part='status-text'][data-status='running'] {
-    color: color-mix(
-      in srgb,
-      var(--lr-trace-tree-running-color, var(--lr-color-brand)) 75%,
-      var(--lr-trace-tree-row-active-color, var(--lr-color-text))
-    );
+    color: color-mix(in srgb, var(--_lr-tt-running) 75%, var(--_lr-tt-active-color));
   }
 
   [part='toggle'] {
@@ -263,7 +254,7 @@ export const styles = css`
     min-inline-size: var(--lr-size-4rem);
     padding-inline-start: min(
       calc(var(--_lr-trace-tree-depth, 0) * var(--lr-space-l)),
-      var(--lr-trace-tree-max-indent, var(--lr-size-12rem))
+      var(--_lr-tt-max-indent)
     );
     overflow: hidden;
     text-overflow: ellipsis;
@@ -282,19 +273,19 @@ export const styles = css`
     font-size: var(--lr-font-size-xs);
   }
   [part='status-text'][data-status='success'] {
-    color: var(--lr-trace-tree-success-color, var(--lr-color-success));
+    color: var(--_lr-tt-success);
   }
   [part='status-text'][data-status='error'] {
-    color: var(--lr-trace-tree-error-color, var(--lr-color-danger));
+    color: var(--_lr-tt-error);
   }
   [part='status-text'][data-status='denied'] {
-    color: var(--lr-trace-tree-denied-color, var(--lr-color-warning));
+    color: var(--_lr-tt-denied);
   }
   [part='status-text'][data-status='running'] {
-    color: var(--lr-trace-tree-running-color, var(--lr-color-brand));
+    color: var(--_lr-tt-running);
   }
   [part='status-text']:is([data-status='pending'], [data-status='incomplete'], [data-status='unknown']) {
-    color: var(--lr-trace-tree-pending-color, var(--lr-color-text-quiet));
+    color: var(--_lr-tt-pending);
   }
 
   [part='bar-track'] {
@@ -313,19 +304,19 @@ export const styles = css`
     border-radius: inherit;
   }
   [part='bar'][data-status='success'] {
-    background: var(--lr-trace-tree-success-color, var(--lr-color-success));
+    background: var(--_lr-tt-success);
   }
   [part='bar'][data-status='error'] {
-    background: var(--lr-trace-tree-error-color, var(--lr-color-danger));
+    background: var(--_lr-tt-error);
   }
   [part='bar'][data-status='denied'] {
-    background: var(--lr-trace-tree-denied-color, var(--lr-color-warning));
+    background: var(--_lr-tt-denied);
   }
   [part='bar']:is([data-status='pending'], [data-status='incomplete'], [data-status='unknown']) {
-    background: var(--lr-trace-tree-pending-color, var(--lr-color-text-quiet));
+    background: var(--_lr-tt-pending);
   }
   [part='bar'][data-status='running'] {
-    --_lr-trace-tree-running-fill: var(--lr-trace-tree-running-color, var(--lr-color-brand));
+    --_lr-trace-tree-running-fill: var(--_lr-tt-running);
     --_lr-trace-tree-running-stripe: var(--lr-trace-tree-running-stripe-bg, var(--lr-color-brand-quiet));
     background-image: repeating-linear-gradient(
       45deg,
@@ -441,7 +432,6 @@ export const styles = css`
     }
     [part='bar'][data-status] {
       forced-color-adjust: none;
-      box-sizing: border-box;
       background-color: Highlight;
       border: var(--lr-border-width-thin) solid CanvasText;
     }

@@ -89,9 +89,6 @@ export const styles = css`
     min-inline-size: 0;
     max-inline-size: 100%;
   }
-  [part='end'][hidden] {
-    display: none;
-  }
   .end-actions {
     display: flex;
     flex-wrap: wrap;
@@ -175,9 +172,6 @@ export const styles = css`
   .validation-spacer {
     display: block;
     block-size: var(--lr-size-1-5rem);
-  }
-  .validation-spacer[hidden] {
-    display: none;
   }
   .reset-field {
     display: flex;

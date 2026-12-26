@@ -21,18 +21,22 @@ export const styles = css`
        --lr-space-m this panel always used, so an un-sized disclosure is unchanged. */
     --_lr-details-font-size: var(--lr-form-control-font-size);
     --_lr-details-spacing: var(--lr-form-control-padding-inline);
+    --_lr-det-spacing: var(--lr-details-spacing, var(--_lr-details-spacing));
+    --_lr-det-radius: var(--lr-details-radius, var(--lr-radius-container));
+    --_lr-det-gap: var(--lr-details-gap, var(--lr-space-s));
+    --_lr-det-summary-color: var(--lr-details-summary-color, var(--lr-color-text));
+    --_lr-det-summary-hover-color: var(--lr-details-summary-hover-color, var(--_lr-det-summary-color));
   }
   [part~='base'] {
     display: flex;
     flex-direction: column;
     /* The frame border belongs inside an explicitly allocated host size. */
-    box-sizing: border-box;
     /* Control tier, not the decorative --lr-color-border-subtle: the summary is a borderless
        disclosure button, so collapsed this frame is that control's only visible boundary
        (WCAG 2.2 SC 1.4.11) -- the same classification as lr-thinking-panel's card edge. */
     border: var(--lr-border-width-thin) solid
       var(--lr-details-outlined-border-color, var(--lr-color-border));
-    border-radius: var(--lr-details-radius, var(--lr-radius-container));
+    border-radius: var(--_lr-det-radius);
     background: var(--lr-details-outlined-bg, var(--lr-color-surface));
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -63,16 +67,17 @@ export const styles = css`
     background: transparent;
   }
   [part='header'] {
+    --_lr-det-header-border: var(--lr-details-header-border, none);
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: var(--lr-details-gap, var(--lr-space-s));
+    gap: var(--_lr-det-gap);
     background: var(--lr-details-header-bg, transparent);
-    border: var(--lr-details-header-border, none);
-    border-block-start: var(--lr-details-header-border-block-start, var(--lr-details-header-border, none));
-    border-block-end: var(--lr-details-header-border-block-end, var(--lr-details-header-border, none));
-    border-inline-start: var(--lr-details-header-border-inline-start, var(--lr-details-header-border, none));
-    border-inline-end: var(--lr-details-header-border-inline-end, var(--lr-details-header-border, none));
+    border: var(--_lr-det-header-border);
+    border-block-start: var(--lr-details-header-border-block-start, var(--_lr-det-header-border));
+    border-block-end: var(--lr-details-header-border-block-end, var(--_lr-det-header-border));
+    border-inline-start: var(--lr-details-header-border-inline-start, var(--_lr-det-header-border));
+    border-inline-end: var(--lr-details-header-border-inline-end, var(--_lr-det-header-border));
     min-inline-size: 0;
     max-inline-size: 100%;
   }
@@ -85,10 +90,9 @@ export const styles = css`
   }
   [part='summary'] {
     display: flex;
-    box-sizing: border-box;
-    border-radius: var(--lr-details-summary-radius, var(--lr-details-radius, var(--lr-radius-container)));
+    border-radius: var(--lr-details-summary-radius, var(--_lr-det-radius));
     align-items: center;
-    gap: var(--lr-details-gap, var(--lr-space-s));
+    gap: var(--_lr-det-gap);
     /* Yields to a smaller size tier's own control height instead of forcing every tier open to the
        same flat --lr-icon-button-size floor, but never below the 24px WCAG 2.5.8 minimum itself --
        same shape as lr-input's clear-button floor. The public hook replaces only the inner term,
@@ -100,22 +104,10 @@ export const styles = css`
         min(var(--lr-icon-button-size), var(--lr-form-control-height))
       )
     );
-    padding-block: var(
-      --spacing,
-      var(
-        --lr-details-summary-padding-block,
-        var(--lr-details-spacing, var(--_lr-details-spacing))
-      )
-    );
-    padding-inline: var(
-      --spacing,
-      var(
-        --lr-details-summary-padding-inline,
-        var(--lr-details-spacing, var(--_lr-details-spacing))
-      )
-    );
+    padding-block: var(--spacing, var(--lr-details-summary-padding-block, var(--_lr-det-spacing)));
+    padding-inline: var(--spacing, var(--lr-details-summary-padding-inline, var(--_lr-det-spacing)));
     background: var(--lr-details-summary-bg, transparent);
-    color: var(--lr-details-summary-color, var(--lr-color-text));
+    color: var(--_lr-det-summary-color);
     cursor: pointer;
     font-family: var(--lr-details-summary-font-family, inherit);
     font-size: var(--lr-details-summary-font-size, inherit);
@@ -138,14 +130,14 @@ export const styles = css`
   }
   :host(:where(:not([disabled]))) [part='summary']:hover {
     background: var(--lr-details-summary-hover-bg, var(--lr-color-brand-quiet));
-    color: var(--lr-details-summary-hover-color, var(--lr-details-summary-color, var(--lr-color-text)));
+    color: var(--_lr-det-summary-hover-color);
   }
   :host(:where(:not([disabled]))) [part='summary']:active {
     background: var(
       --lr-details-summary-active-bg,
       ${activeFill('var(--lr-details-summary-hover-bg, var(--lr-color-brand-quiet))')}
     );
-    color: var(--lr-details-summary-hover-color, var(--lr-details-summary-color, var(--lr-color-text)));
+    color: var(--_lr-det-summary-hover-color);
   }
   [part='summary']:focus-visible {
     ${focusRingInset}
@@ -172,8 +164,9 @@ export const styles = css`
     transition-duration: var(--_lr-motion-duration, var(--show-duration, var(--lr-duration-base)));
   }
   .icon-fallback svg {
-    inline-size: var(--lr-details-icon-size, var(--lr-size-1rem));
-    block-size: var(--lr-details-icon-size, var(--lr-size-1rem));
+    --_lr-det-icon-size: var(--lr-details-icon-size, var(--lr-size-1rem));
+    inline-size: var(--_lr-det-icon-size);
+    block-size: var(--_lr-det-icon-size);
   }
   :host([disabled]) .native-details {
     display: var(--lr-details-disabled-summary-display, block);
@@ -204,7 +197,6 @@ export const styles = css`
     /* This private, layout-contained block preserves find-in-page eligibility while keeping
        consumer styling on the public content part from changing a closed disclosure's geometry. */
     display: block;
-    box-sizing: border-box;
     block-size: 0;
     min-block-size: 0;
     max-block-size: 0;
@@ -219,27 +211,14 @@ export const styles = css`
   }
   [part='content'] {
     padding-block-start: var(--lr-details-content-padding-block-start, 0);
-    padding-block-end: var(
-      --spacing,
-      var(
-        --lr-details-content-padding-block-end,
-        var(--lr-details-spacing, var(--_lr-details-spacing))
-      )
-    );
-    padding-inline: var(
-      --spacing,
-      var(
-        --lr-details-content-padding-inline,
-        var(--lr-details-spacing, var(--_lr-details-spacing))
-      )
-    );
+    padding-block-end: var(--spacing, var(--lr-details-content-padding-block-end, var(--_lr-det-spacing)));
+    padding-inline: var(--spacing, var(--lr-details-content-padding-inline, var(--_lr-det-spacing)));
     min-inline-size: 0;
     max-inline-size: 100%;
     overflow-wrap: break-word;
     /* A shrinkable flex child owns the scrollport once the host reaches its size limit. */
     flex: 1 1 auto;
     min-block-size: 0;
-    box-sizing: border-box;
     overflow: auto;
   }
   [part='content']:focus-visible {
@@ -248,11 +227,6 @@ export const styles = css`
   [part='content'] ::slotted(*) {
     max-inline-size: 100%;
     box-sizing: border-box;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .icon-fallback {
-      transition: none;
-    }
   }
   @media (forced-colors: active) {
     :host([appearance='filled']) [part~='base'] {

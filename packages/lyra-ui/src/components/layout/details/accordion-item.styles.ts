@@ -10,6 +10,10 @@ export const styles = css`
     --_lr-accordion-item-show-duration: var(--lr-duration-base);
     --_lr-accordion-item-hide-duration: var(--lr-duration-base);
     --_lr-accordion-item-easing: var(--lr-easing-standard);
+    --_lr-ai-spacing: var(--lr-accordion-item-spacing, var(--_lr-accordion-item-spacing));
+    --_lr-ai-hide: var(--_lr-motion-duration, var(--hide-duration, var(--lr-accordion-item-hide-duration, var(--_lr-accordion-item-hide-duration))));
+    --_lr-ai-show: var(--_lr-motion-duration, var(--show-duration, var(--lr-accordion-item-show-duration, var(--_lr-accordion-item-show-duration))));
+    --_lr-ai-ease: var(--easing, var(--lr-accordion-item-easing, var(--_lr-accordion-item-easing)));
     ${blockHost}
     color: var(--lr-color-text);
   }
@@ -42,10 +46,7 @@ export const styles = css`
   [part~="button"] {
     display: flex;
     align-items: center;
-    gap: var(
-      --spacing,
-      var(--lr-accordion-item-spacing, var(--_lr-accordion-item-spacing))
-    );
+    gap: var(--spacing, var(--_lr-ai-spacing));
     inline-size: 100%;
     min-block-size: max(
       var(--lr-size-24px),
@@ -54,21 +55,8 @@ export const styles = css`
         min(var(--lr-icon-button-size), var(--lr-form-control-height))
       )
     );
-    box-sizing: border-box;
-    padding-block: var(
-      --spacing,
-      var(
-        --lr-accordion-item-summary-padding-block,
-        var(--lr-accordion-item-spacing, var(--_lr-accordion-item-spacing))
-      )
-    );
-    padding-inline: var(
-      --spacing,
-      var(
-        --lr-accordion-item-summary-padding-inline,
-        var(--lr-accordion-item-spacing, var(--_lr-accordion-item-spacing))
-      )
-    );
+    padding-block: var(--spacing, var(--lr-accordion-item-summary-padding-block, var(--_lr-ai-spacing)));
+    padding-inline: var(--spacing, var(--lr-accordion-item-summary-padding-inline, var(--_lr-ai-spacing)));
     border: none;
     border-radius: 0;
     background: transparent;
@@ -121,18 +109,7 @@ export const styles = css`
     align-items: center;
     justify-content: center;
     color: var(--lr-color-text-quiet);
-    transition: rotate
-      var(--_lr-motion-duration, var(
-        --hide-duration,
-        var(
-          --lr-accordion-item-hide-duration,
-          var(--_lr-accordion-item-hide-duration)
-        )
-      ))
-      var(
-        --easing,
-        var(--lr-accordion-item-easing, var(--_lr-accordion-item-easing))
-      );
+    transition: var(--_lr-motion-animation, rotate var(--_lr-ai-hide) var(--_lr-ai-ease));
   }
   [part~="accordion-item"][data-icon-placement="start"] [part~="icon"] {
     order: -1;
@@ -150,13 +127,7 @@ export const styles = css`
   }
   :host([expanded]) [part~="icon"] {
     rotate: 90deg;
-    transition-duration: var(--_lr-motion-duration, var(
-      --show-duration,
-      var(
-        --lr-accordion-item-show-duration,
-        var(--_lr-accordion-item-show-duration)
-      )
-    ));
+    transition: var(--_lr-motion-animation, rotate var(--_lr-ai-show) var(--_lr-ai-ease));
   }
   :host([expanded]:dir(rtl)) [part~="icon"] {
     rotate: -90deg;
@@ -167,58 +138,20 @@ export const styles = css`
     grid-template-rows: 0fr;
     opacity: 0;
     color: var(--lr-color-text-quiet);
-    transition: grid-template-rows
-        var(--_lr-motion-duration, var(
-          --hide-duration,
-          var(
-            --lr-accordion-item-hide-duration,
-            var(--_lr-accordion-item-hide-duration)
-          )
-        ))
-        var(
-          --easing,
-          var(--lr-accordion-item-easing, var(--_lr-accordion-item-easing))
-        ),
-      opacity
-        var(--_lr-motion-duration, var(
-          --hide-duration,
-          var(
-            --lr-accordion-item-hide-duration,
-            var(--_lr-accordion-item-hide-duration)
-          )
-        ))
-        var(
-          --easing,
-          var(--lr-accordion-item-easing, var(--_lr-accordion-item-easing))
-        );
+    transition: var(
+      --_lr-motion-animation,
+      grid-template-rows var(--_lr-ai-hide) var(--_lr-ai-ease),
+      opacity var(--_lr-ai-hide) var(--_lr-ai-ease)
+    );
   }
   :host([expanded]) [part~="panel"] {
     grid-template-rows: 1fr;
     opacity: 1;
-    transition: grid-template-rows
-        var(--_lr-motion-duration, var(
-          --show-duration,
-          var(
-            --lr-accordion-item-show-duration,
-            var(--_lr-accordion-item-show-duration)
-          )
-        ))
-        var(
-          --easing,
-          var(--lr-accordion-item-easing, var(--_lr-accordion-item-easing))
-        ),
-      opacity
-        var(--_lr-motion-duration, var(
-          --show-duration,
-          var(
-            --lr-accordion-item-show-duration,
-            var(--_lr-accordion-item-show-duration)
-          )
-        ))
-        var(
-          --easing,
-          var(--lr-accordion-item-easing, var(--_lr-accordion-item-easing))
-        );
+    transition: var(
+      --_lr-motion-animation,
+      grid-template-rows var(--_lr-ai-show) var(--_lr-ai-ease),
+      opacity var(--_lr-ai-show) var(--_lr-ai-ease)
+    );
   }
   .panel-clip {
     min-inline-size: 0;
@@ -229,35 +162,12 @@ export const styles = css`
     display: block;
     min-inline-size: 0;
     max-inline-size: 100%;
-    box-sizing: border-box;
-    padding-block-end: var(
-      --spacing,
-      var(
-        --lr-accordion-item-content-padding-block-end,
-        var(--lr-accordion-item-spacing, var(--_lr-accordion-item-spacing))
-      )
-    );
-    padding-inline: var(
-      --spacing,
-      var(
-        --lr-accordion-item-content-padding-inline,
-        var(--lr-accordion-item-spacing, var(--_lr-accordion-item-spacing))
-      )
-    );
+    padding-block-end: var(--spacing, var(--lr-accordion-item-content-padding-block-end, var(--_lr-ai-spacing)));
+    padding-inline: var(--spacing, var(--lr-accordion-item-content-padding-inline, var(--_lr-ai-spacing)));
     overflow-wrap: break-word;
   }
   [part~="content"]::slotted(*) {
     max-inline-size: 100%;
     box-sizing: border-box;
-  }
-  /* The expanded selectors are listed too: their own transition declarations out-rank the bare
-     parts, and a custom show duration would otherwise still animate an expand. */
-  @media (prefers-reduced-motion: reduce) {
-    [part~="panel"],
-    [part~="icon"],
-    :host([expanded]) [part~="panel"],
-    :host([expanded]) [part~="icon"] {
-      transition: none;
-    }
   }
 `;

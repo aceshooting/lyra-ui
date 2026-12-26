@@ -26,7 +26,6 @@ export const styles = css`
     cursor: not-allowed;
   }
   [part='base'] {
-    box-sizing: border-box;
     min-inline-size: 0;
     max-inline-size: 100%;
     display: flex;
@@ -66,10 +65,6 @@ export const styles = css`
     gap: var(--lr-space-s);
   }
   /* Decided with nothing slotted, the row is empty: drop it so it costs no gap at any size. */
-  [part='footer'][hidden],
-  [part='approve-disabled-reason'][hidden] {
-    display: none;
-  }
   [part='approve-disabled-reason'] {
     min-inline-size: 0;
     max-inline-size: 100%;

@@ -1,11 +1,11 @@
 import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRingInsetOffset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { formControlTextWrap } from '../../../internal/form-control.styles.js';
 import { formControlChrome, formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     display: inline-flex;
     /* Lets the host shrink below its row's max-content width as a flex/grid item in a narrow
@@ -28,7 +28,7 @@ export const styles = css`
       --_lr-segmented-segment-min-block-default: var(--_lr-touch-target-min);
     }
   }
-  ${formControlChrome}
+  `, formControlChrome, css`
   [part="form-control"] {
     position: relative;
     display: flex;
@@ -36,7 +36,7 @@ export const styles = css`
     min-inline-size: 0;
     max-inline-size: 100%;
   }
-  ${formControlLabelPlacement}
+  `, formControlLabelPlacement, css`
   :host([label-placement='start']) [part="form-control"] {
     flex: 1 1 auto;
   }
@@ -64,7 +64,6 @@ export const styles = css`
       )
     );
     block-size: var(--lr-segmented-track-height, auto);
-    box-sizing: border-box;
     /* Undeclared background is byte-identical to today's absent one (initial value, transparent);
        set --lr-segmented-track-bg to tint the track without a ::part(base) rule. */
     background: var(--lr-segmented-track-bg, transparent);
@@ -286,4 +285,4 @@ export const styles = css`
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
-`;
+`];

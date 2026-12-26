@@ -1,4 +1,4 @@
-import { activeFill, focusRing, focusRingInwardMax, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, focusRingInwardMax, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -18,7 +18,6 @@ export const styles = css`
       flex-direction: column;
       gap: var(--lr-space-xs);
       padding: var(--lr-space-s);
-      box-sizing: border-box;
     }
     [part='base']:focus-visible {
       ${focusRingInwardMax}
@@ -108,7 +107,7 @@ export const styles = css`
       cursor: pointer;
       /* Overlay step, matching lr-chat-viewport's jump pill: it floats over the feed, not in it. */
       box-shadow: var(--lr-transcript-feed-jump-shadow, var(--lr-shadow-m));
-      ${interactiveTransition}
+      transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     }
     [part='jump-button']:focus-visible {
       ${focusRing}
@@ -126,9 +125,6 @@ export const styles = css`
         background: Highlight;
         color: HighlightText;
       }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      [part='jump-button'] { transition: none; }
     }
     [part='window-notice'],
     [part='limit'] {

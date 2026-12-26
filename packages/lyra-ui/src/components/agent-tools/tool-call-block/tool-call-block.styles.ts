@@ -1,7 +1,7 @@
 import { toolStatusKeyframes } from '../tool-status.styles.js';
 import { containerHost, disclosureHeader } from '../../../internal/layout-fragments.styles.js';
 import { activeFill, disclosureChevron, focusRingInset, iconHitTarget } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 
 // The disclosure shape (chevron first, rotated when expanded, mirrored only while collapsed under
@@ -9,7 +9,7 @@ import { compactContainerQuery } from '../../../internal/container-breakpoints.s
 // pressed colour, the focus-ring inset and the header transition deliberately diverge from it:
 // the pressed text stays readable on the deeper mix, the ring stays inside the card's clip, and
 // the hover repaint animates like every other pointer target.
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     ${containerHost}
     min-inline-size: 0;
@@ -45,7 +45,6 @@ export const styles = css`
     flex-wrap: wrap;
 
     ${iconHitTarget}
-    box-sizing: border-box;
 
     font-size: var(--lr-font-size-md-sm);
     font-weight: var(--lr-font-weight-semibold);
@@ -126,9 +125,6 @@ export const styles = css`
   [part='error'] p, [part='empty'], [part$='-label'] {
     overflow-wrap: anywhere;
   }
-  [part='body'][hidden] {
-    display: none;
-  }
 
   [part='args'],
   [part='result'],
@@ -166,15 +162,10 @@ export const styles = css`
     }
   }
 
-
   @media (prefers-reduced-motion: reduce) {
     [part='icon'] svg {
       animation: none !important;
-    }
-    [part='toggle'] {
-      transition: none !important;
-    }
-  }
+    }  }
 
   @media (forced-colors: active) {
     :where([part='header']):hover:not(:focus-visible) {
@@ -182,5 +173,4 @@ export const styles = css`
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
-  ${toolStatusKeyframes}
-`;
+  `, toolStatusKeyframes];

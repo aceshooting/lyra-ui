@@ -118,7 +118,6 @@ export const styles = css`
     --_lr-span-waterfall-paint-width: max(var(--lr-border-width-thin), var(--_lr-span-waterfall-width));
     --_lr-span-waterfall-paint-start: min(var(--_lr-span-waterfall-start), calc(100% - var(--_lr-span-waterfall-paint-width)));
     display: block;
-    box-sizing: border-box;
     inline-size: var(--_lr-span-waterfall-paint-width);
     block-size: 100%;
     margin-inline-start: var(--_lr-span-waterfall-paint-start);
@@ -139,9 +138,6 @@ export const styles = css`
     --_lr-span-waterfall-target-width: min(100%, max(var(--lr-icon-button-size), var(--_lr-span-waterfall-width)));
     inline-size: var(--_lr-span-waterfall-target-width);
     inset-inline-start: min(var(--_lr-span-waterfall-start), calc(100% - var(--_lr-span-waterfall-target-width)));
-  }
-  [part="bar"][hidden] {
-    display: none;
   }
   button[part="bar"]::after {
     content: "";

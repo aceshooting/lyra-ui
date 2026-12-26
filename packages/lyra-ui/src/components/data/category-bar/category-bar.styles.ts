@@ -19,7 +19,6 @@ export const styles = css`
        shrink-to-fit flex or grid placement from collapsing to zero under inline-size containment. */
     container-type: inline-size;
     contain-intrinsic-inline-size: var(--lr-size-16rem);
-    box-sizing: border-box;
   }
 
   .graphic {
@@ -60,7 +59,7 @@ export const styles = css`
     background: var(--_lr-category-marker-color, var(--lr-category-bar-marker-color, var(--lr-color-text)));
     border-radius: var(--lr-radius-pill);
     box-shadow: 0 0 0 var(--lr-border-width-thin) var(--lr-color-surface);
-    transition: inset-inline-start var(--lr-transition-base);
+    transition: var(--_lr-motion-animation, inset-inline-start var(--lr-transition-base));
   }
 
   [part='marker-legend'] {
@@ -169,9 +168,4 @@ export const styles = css`
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part='marker'] {
-      transition: none;
-    }
-  }
 `;

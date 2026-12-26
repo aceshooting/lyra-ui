@@ -1,14 +1,12 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { flowStatusPaint } from '../../../internal/flow-status.styles.js';
 import { blockHost, plainFrameBase } from '../../../internal/layout-fragments.styles.js';
 
-export const styles = css`
-  ${flowStatusPaint}
+export const styles: CSSResultGroup = [flowStatusPaint, css`
   :host {
     ${blockHost}
   }
   [part='base'] {
-    box-sizing: border-box;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -70,4 +68,4 @@ export const styles = css`
       background: CanvasText;
     }
   }
-`;
+`];

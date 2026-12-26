@@ -32,6 +32,23 @@ export const styles = css`
        chip and the hover/pressed rules, which sit at (0,1,0) and win on source order. */
     --_lr-pagination-control-bg-default: var(--lr-color-surface);
     --_lr-pagination-control-border-color-default: var(--lr-color-border);
+    --_lr-pg-size: max(
+      var(--lr-pagination-control-size, var(--_lr-pagination-control-size)),
+      var(--lr-icon-button-size)
+    );
+    --_lr-pg-font: var(--lr-pagination-font-size, var(--_lr-pagination-font-size));
+    --_lr-pg-pad: var(--lr-pagination-control-padding, var(--_lr-pagination-control-padding));
+    --_lr-pg-radius: var(--lr-pagination-control-radius, var(--_lr-pagination-control-radius));
+    --_lr-pg-bg: var(--lr-pagination-control-bg, var(--_lr-pagination-control-bg-default));
+    --_lr-pg-border-color: var(--lr-pagination-control-border-color, var(--_lr-pagination-control-border-color-default));
+    --_lr-pg-color: var(--lr-pagination-control-color, var(--lr-color-text));
+    --_lr-pg-hover-bg: var(--lr-pagination-hover-bg, var(--lr-color-brand-quiet));
+    --_lr-pg-hover-border: var(--lr-pagination-hover-border-color, var(--lr-color-brand));
+    --_lr-pg-active-bg: var(--lr-pagination-active-bg, ${activeFill('var(--_lr-pg-hover-bg)')});
+    --_lr-pg-active-border: var(--lr-pagination-active-border-color, var(--lr-color-brand));
+    --_lr-pg-current-bg: var(--lr-pagination-current-bg, var(--lr-color-brand));
+    --_lr-pg-current-border: var(--lr-pagination-current-border-color, transparent);
+    --_lr-pg-invalid-border: var(--lr-pagination-invalid-border-color, var(--lr-color-danger));
   }
   :host([appearance="filled"]) {
     --_lr-pagination-control-bg-default: var(--lr-color-surface-raised);
@@ -60,7 +77,7 @@ export const styles = css`
     justify-content: space-between;
     gap: var(--lr-pagination-base-gap, var(--lr-space-m));
     min-inline-size: 0;
-    font-size: var(--lr-pagination-font-size, var(--_lr-pagination-font-size));
+    font-size: var(--_lr-pg-font);
   }
   [part="summary"] {
     flex: 1 1 auto;
@@ -92,44 +109,26 @@ export const styles = css`
   [part="pages"] > li {
     display: flex;
   }
-  [part~="first-button"],
-  [part~="previous-button"],
-  [part~="next-button"],
-  [part~="last-button"],
-  [part~="ellipsis"],
-  [part~="page"] {
+  :is(
+    [part~="first-button"],
+    [part~="previous-button"],
+    [part~="next-button"],
+    [part~="last-button"],
+    [part~="ellipsis"],
+    [part~="page"]
+  ) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    box-sizing: border-box;
-    inline-size: max(
-      var(--lr-pagination-control-size, var(--_lr-pagination-control-size)),
-      var(--lr-icon-button-size)
-    );
+    inline-size: var(--_lr-pg-size);
     min-inline-size: var(--lr-icon-button-size);
-    block-size: max(
-      var(--lr-pagination-control-size, var(--_lr-pagination-control-size)),
-      var(--lr-icon-button-size)
-    );
+    block-size: var(--_lr-pg-size);
     min-block-size: var(--lr-icon-button-size);
-    padding: var(
-      --lr-pagination-control-padding,
-      var(--_lr-pagination-control-padding)
-    );
-    border: var(--lr-border-width-thin) solid
-      var(
-        --lr-pagination-control-border-color,
-        var(--_lr-pagination-control-border-color-default)
-      );
-    border-radius: var(
-      --lr-pagination-control-radius,
-      var(--_lr-pagination-control-radius)
-    );
-    background: var(
-      --lr-pagination-control-bg,
-      var(--_lr-pagination-control-bg-default)
-    );
-    color: var(--lr-pagination-control-color, var(--lr-color-text));
+    padding: var(--_lr-pg-pad);
+    border: var(--lr-border-width-thin) solid var(--_lr-pg-border-color);
+    border-radius: var(--_lr-pg-radius);
+    background: var(--_lr-pg-bg);
+    color: var(--_lr-pg-color);
     font: inherit;
     text-decoration: none;
     cursor: pointer;
@@ -144,8 +143,8 @@ export const styles = css`
   /* The applied page reads as a solid chip in every appearance. Declared after the control rule it
      overrides and at the same (0,1,0), so source order alone decides. */
   [part~="page-current"] {
-    border-color: var(--lr-pagination-current-border-color, transparent);
-    background: var(--lr-pagination-current-bg, var(--lr-color-brand));
+    border-color: var(--_lr-pg-current-border);
+    background: var(--_lr-pg-current-bg);
     color: var(--lr-pagination-current-color, var(--lr-color-on-brand));
     font-weight: var(--lr-font-weight-bold);
   }
@@ -157,106 +156,65 @@ export const styles = css`
      [part='page-input'] is deliberately absent: its resting rule sits further down (it needs the
      sizing tokens declared there) and at the same (0,1,0) would take background and border-color
      back, so its hover/press arms live beside it. */
-  [part~="first-button"]:where(:hover):where(:not(:disabled)):where(
-      :not([aria-disabled="true"])
-    ),
-  [part~="previous-button"]:where(:hover):where(:not(:disabled)):where(
-      :not([aria-disabled="true"])
-    ),
-  [part~="next-button"]:where(:hover):where(:not(:disabled)):where(
-      :not([aria-disabled="true"])
-    ),
-  [part~="last-button"]:where(:hover):where(:not(:disabled)):where(
-      :not([aria-disabled="true"])
-    ),
-  [part~="ellipsis"]:where(:hover):where(:not(:disabled)):where(
-      :not([aria-disabled="true"])
-    ),
-  [part~="page"]:where(:hover):where(:not(:disabled)):where(
-      :not([aria-disabled="true"])
-    ):where(:not([part~="page-current"])) {
-    background: var(--lr-pagination-hover-bg, var(--lr-color-brand-quiet));
-    border-color: var(
-      --lr-pagination-hover-border-color,
-      var(--lr-color-brand)
-    );
+  :is(
+    [part~="first-button"],
+    [part~="previous-button"],
+    [part~="next-button"],
+    [part~="last-button"],
+    [part~="ellipsis"],
+    [part~="page"]:where(:not([part~="page-current"]))
+  ):where(:hover:not(:disabled, [aria-disabled="true"])) {
+    background: var(--_lr-pg-hover-bg);
+    border-color: var(--_lr-pg-hover-border);
   }
   /* Same selectors and zeroed specificity, one step further toward --lr-color-mix-partner (which
      follows the text colour) so the press reads deeper than the hover in either theme; the
      page-current :active arm below still wins on source order. */
-  [part~="first-button"]:where(:active):where(:not(:disabled)):where(
-      :not([aria-disabled="true"])
-    ),
-  [part~="previous-button"]:where(:active):where(:not(:disabled)):where(
-      :not([aria-disabled="true"])
-    ),
-  [part~="next-button"]:where(:active):where(:not(:disabled)):where(
-      :not([aria-disabled="true"])
-    ),
-  [part~="last-button"]:where(:active):where(:not(:disabled)):where(
-      :not([aria-disabled="true"])
-    ),
-  [part~="ellipsis"]:where(:active):where(:not(:disabled)):where(
-      :not([aria-disabled="true"])
-    ),
-  [part~="page"]:where(:active):where(:not(:disabled)):where(
-      :not([aria-disabled="true"])
-    ):where(:not([part~="page-current"])) {
-    background: var(
-      --lr-pagination-active-bg,
-      ${activeFill('var(--lr-pagination-hover-bg, var(--lr-color-brand-quiet))')}
-    );
-    border-color: var(
-      --lr-pagination-active-border-color,
-      var(--lr-color-brand)
-    );
+  :is(
+    [part~="first-button"],
+    [part~="previous-button"],
+    [part~="next-button"],
+    [part~="last-button"],
+    [part~="ellipsis"],
+    [part~="page"]:where(:not([part~="page-current"]))
+  ):where(:active:not(:disabled, [aria-disabled="true"])) {
+    background: var(--_lr-pg-active-bg);
+    border-color: var(--_lr-pg-active-border);
   }
   /* Without its own :hover arm the current page's brand chip falls back to the rule above and
      lightens under the pointer, reading as not selected. Unset hooks start from the current-page
      tokens, so a themed current chip keeps its paint under the pointer. */
-  [part~="page-current"]:where(:hover):where(:not(:disabled)):where(
-      :not([aria-disabled="true"])
-    ) {
-    background: var(
-      --lr-pagination-current-hover-bg,
-      var(--lr-pagination-current-bg, var(--lr-color-brand))
-    );
-    border-color: var(
-      --lr-pagination-current-hover-border-color,
-      var(--lr-pagination-current-border-color, transparent)
-    );
+  [part~="page-current"]:where(:hover:not(:disabled, [aria-disabled="true"])) {
+    background: var(--lr-pagination-current-hover-bg, var(--_lr-pg-current-bg));
+    border-color: var(--lr-pagination-current-hover-border-color, var(--_lr-pg-current-border));
   }
   /* Pressing the page you are on is a no-op but must still acknowledge the click: the chip deepens
      rather than lightening, so it never reads as deselected. MUST stay after the generic :active
      rule above -- both are (0,1,0) after :where(), so source order decides. */
-  [part~="page-current"]:where(:active):where(:not(:disabled)):where(
-      :not([aria-disabled="true"])
-    ) {
-    background: var(
-      --lr-pagination-current-active-bg,
-      ${activeFill('var(--lr-pagination-current-bg, var(--lr-color-brand))')}
-    );
-    border-color: var(
-      --lr-pagination-current-active-border-color,
-      var(--lr-pagination-current-border-color, transparent)
-    );
+  [part~="page-current"]:where(:active:not(:disabled, [aria-disabled="true"])) {
+    background: var(--lr-pagination-current-active-bg, ${activeFill('var(--_lr-pg-current-bg)')});
+    border-color: var(--lr-pagination-current-active-border-color, var(--_lr-pg-current-border));
   }
-  [part~="first-button"]:where(:focus-visible),
-  [part~="previous-button"]:where(:focus-visible),
-  [part~="next-button"]:where(:focus-visible),
-  [part~="last-button"]:where(:focus-visible),
-  [part~="ellipsis"]:where(:focus-visible),
-  [part~="page"]:where(:focus-visible),
-  input[part="page-input"]:where(:focus-visible) {
+  :is(
+    [part~="first-button"],
+    [part~="previous-button"],
+    [part~="next-button"],
+    [part~="last-button"],
+    [part~="ellipsis"],
+    [part~="page"],
+    input[part="page-input"]
+  ):where(:focus-visible) {
     ${focusRing}
   }
-  [part~="first-button"]:where(:disabled),
-  [part~="previous-button"]:where(:disabled),
-  [part~="next-button"]:where(:disabled),
-  [part~="last-button"]:where(:disabled),
-  [part~="ellipsis"]:where(:disabled),
-  [part~="page"]:where(:disabled),
-  input[part="page-input"]:where(:disabled) {
+  :is(
+    [part~="first-button"],
+    [part~="previous-button"],
+    [part~="next-button"],
+    [part~="last-button"],
+    [part~="ellipsis"],
+    [part~="page"],
+    input[part="page-input"]
+  ):where(:disabled) {
     ${disabledControl}
   }
   /* Link mode has no :disabled -- the anchors carry aria-disabled and lose their href instead, so
@@ -305,10 +263,8 @@ export const styles = css`
     white-space: nowrap;
   }
   [part="page-input"] {
-    box-sizing: border-box;
     inline-size: max(
-      var(--lr-pagination-control-size, var(--_lr-pagination-control-size)),
-      var(--lr-icon-button-size),
+      var(--_lr-pg-size),
       calc(var(--_lr-pagination-page-width) + var(--lr-space-l))
     );
     min-inline-size: var(--lr-icon-button-size);
@@ -316,35 +272,17 @@ export const styles = css`
   /* The native field is drawn here; the localized lr-number-input draws its own frame and is only
      fed these values through its tokens below, so it never gains a second border or padding. */
   input[part="page-input"] {
-    block-size: max(
-      var(--lr-pagination-control-size, var(--_lr-pagination-control-size)),
-      var(--lr-icon-button-size)
-    );
+    block-size: var(--_lr-pg-size);
     min-block-size: var(--lr-icon-button-size);
-    padding: var(
-      --lr-pagination-control-padding,
-      var(--_lr-pagination-control-padding)
-    );
-    border: var(--lr-border-width-thin) solid
-      var(
-        --lr-pagination-control-border-color,
-        var(--_lr-pagination-control-border-color-default)
-      );
-    border-radius: var(
-      --lr-pagination-control-radius,
-      var(--_lr-pagination-control-radius)
-    );
-    background: var(
-      --lr-pagination-control-bg,
-      var(--_lr-pagination-control-bg-default)
-    );
-    color: var(--lr-pagination-control-color, var(--lr-color-text));
+    padding: var(--_lr-pg-pad);
+    border: var(--lr-border-width-thin) solid var(--_lr-pg-border-color);
+    border-radius: var(--_lr-pg-radius);
+    background: var(--_lr-pg-bg);
+    color: var(--_lr-pg-color);
     font: inherit;
     text-align: center;
-    ${interactiveTransition}
-  }
-  input[part="page-input"] {
     appearance: textfield;
+    ${interactiveTransition}
   }
   input[part="page-input"]::-webkit-inner-spin-button,
   input[part="page-input"]::-webkit-outer-spin-button {
@@ -357,76 +295,43 @@ export const styles = css`
      placed earlier these lost both back and the field had no hover and no press. Keep them after
      it and before the [aria-invalid='true'] rule, which must stay last so a hovered out-of-range
      field keeps its danger border. */
-  input[part="page-input"]:where(:hover):where(:not(:disabled)) {
-    background: var(--lr-pagination-hover-bg, var(--lr-color-brand-quiet));
-    border-color: var(
-      --lr-pagination-hover-border-color,
-      var(--lr-color-brand)
-    );
+  input[part="page-input"]:where(:hover:not(:disabled)) {
+    background: var(--_lr-pg-hover-bg);
+    border-color: var(--_lr-pg-hover-border);
   }
   /* One step further toward --lr-color-mix-partner (which follows the text colour) than the hover
      arm above, matching the buttons' pressed treatment; after it, so a press reads deeper at their
      shared specificity. */
-  input[part="page-input"]:where(:active):where(:not(:disabled)) {
-    background: var(
-      --lr-pagination-active-bg,
-      ${activeFill('var(--lr-pagination-hover-bg, var(--lr-color-brand-quiet))')}
-    );
-    border-color: var(
-      --lr-pagination-active-border-color,
-      var(--lr-color-brand)
-    );
+  input[part="page-input"]:where(:active:not(:disabled)) {
+    background: var(--_lr-pg-active-bg);
+    border-color: var(--_lr-pg-active-border);
   }
   /* :where() zeroes the [aria-invalid='true'] qualifier, leaving this at the same specificity as
      every other native page-input rule in this sheet; last of them, so it wins on source order. The
      scoped cssprop lets a consumer retint just the invalid state without hijacking the shared
      --lr-color-danger token used everywhere else. */
   input[part="page-input"]:where([aria-invalid="true"]) {
-    border-color: var(--lr-pagination-invalid-border-color, var(--lr-color-danger));
+    border-color: var(--_lr-pg-invalid-border);
   }
   lr-number-input[part="page-input"] {
-    --lr-input-control-height: max(
-      var(--lr-pagination-control-size, var(--_lr-pagination-control-size)),
-      var(--lr-icon-button-size)
-    );
+    --lr-input-control-height: var(--_lr-pg-size);
     --lr-input-padding-block: 0;
-    --lr-input-padding-inline: var(
-      --lr-pagination-control-padding,
-      var(--_lr-pagination-control-padding)
-    );
-    --lr-input-radius: var(
-      --lr-pagination-control-radius,
-      var(--_lr-pagination-control-radius)
-    );
-    --lr-input-fill: var(
-      --lr-pagination-control-bg,
-      var(--_lr-pagination-control-bg-default)
-    );
-    --lr-input-border-color: var(
-      --lr-pagination-control-border-color,
-      var(--_lr-pagination-control-border-color-default)
-    );
-    --lr-input-font-size: var(--lr-pagination-font-size, var(--_lr-pagination-font-size));
+    --lr-input-padding-inline: var(--_lr-pg-pad);
+    --lr-input-radius: var(--_lr-pg-radius);
+    --lr-input-fill: var(--_lr-pg-bg);
+    --lr-input-border-color: var(--_lr-pg-border-color);
+    --lr-input-font-size: var(--_lr-pg-font);
   }
-  lr-number-input[part="page-input"]:where(:hover):where(:not(:disabled)) {
-    --lr-input-fill: var(--lr-pagination-hover-bg, var(--lr-color-brand-quiet));
-    --lr-input-border-color: var(
-      --lr-pagination-hover-border-color,
-      var(--lr-color-brand)
-    );
+  lr-number-input[part="page-input"]:where(:hover:not(:disabled)) {
+    --lr-input-fill: var(--_lr-pg-hover-bg);
+    --lr-input-border-color: var(--_lr-pg-hover-border);
   }
-  lr-number-input[part="page-input"]:where(:active):where(:not(:disabled)) {
-    --lr-input-fill: var(
-      --lr-pagination-active-bg,
-      ${activeFill('var(--lr-pagination-hover-bg, var(--lr-color-brand-quiet))')}
-    );
-    --lr-input-border-color: var(
-      --lr-pagination-active-border-color,
-      var(--lr-color-brand)
-    );
+  lr-number-input[part="page-input"]:where(:active:not(:disabled)) {
+    --lr-input-fill: var(--_lr-pg-active-bg);
+    --lr-input-border-color: var(--_lr-pg-active-border);
   }
   lr-number-input[part="page-input"]:where([aria-invalid="true"]) {
-    --lr-input-border-color: var(--lr-pagination-invalid-border-color, var(--lr-color-danger));
+    --lr-input-border-color: var(--_lr-pg-invalid-border);
   }
   lr-number-input[part="page-input"]::part(input) {
     text-align: center;
@@ -443,30 +348,16 @@ export const styles = css`
     max-inline-size: 100%;
   }
   [part="page-size"] {
-    box-sizing: border-box;
     max-inline-size: 100%;
-    block-size: max(
-      var(--lr-pagination-control-size, var(--_lr-pagination-control-size)),
-      var(--lr-icon-button-size)
-    );
+    block-size: var(--_lr-pg-size);
     min-block-size: var(--lr-icon-button-size);
     min-inline-size: var(--lr-icon-button-size);
     padding-block: 0;
     padding-inline: var(--lr-space-s) var(--lr-space-l);
-    border: var(--lr-border-width-thin) solid
-      var(
-        --lr-pagination-control-border-color,
-        var(--_lr-pagination-control-border-color-default)
-      );
-    border-radius: var(
-      --lr-pagination-control-radius,
-      var(--_lr-pagination-control-radius)
-    );
-    background: var(
-      --lr-pagination-control-bg,
-      var(--_lr-pagination-control-bg-default)
-    );
-    color: var(--lr-pagination-control-color, var(--lr-color-text));
+    border: var(--lr-border-width-thin) solid var(--_lr-pg-border-color);
+    border-radius: var(--_lr-pg-radius);
+    background: var(--_lr-pg-bg);
+    color: var(--_lr-pg-color);
     font: inherit;
     appearance: none;
     -webkit-appearance: none;
@@ -478,22 +369,13 @@ export const styles = css`
     color: var(--lr-color-text);
   }
   /* Hover and press after the resting rule, at its (0,1,0) once :where() zeroes the state. */
-  [part="page-size"]:where(:hover):where(:not(:disabled)) {
-    background: var(--lr-pagination-hover-bg, var(--lr-color-brand-quiet));
-    border-color: var(
-      --lr-pagination-hover-border-color,
-      var(--lr-color-brand)
-    );
+  [part="page-size"]:where(:hover:not(:disabled)) {
+    background: var(--_lr-pg-hover-bg);
+    border-color: var(--_lr-pg-hover-border);
   }
-  [part="page-size"]:where(:active):where(:not(:disabled)) {
-    background: var(
-      --lr-pagination-active-bg,
-      ${activeFill('var(--lr-pagination-hover-bg, var(--lr-color-brand-quiet))')}
-    );
-    border-color: var(
-      --lr-pagination-active-border-color,
-      var(--lr-color-brand)
-    );
+  [part="page-size"]:where(:active:not(:disabled)) {
+    background: var(--_lr-pg-active-bg);
+    border-color: var(--_lr-pg-active-border);
   }
   [part="page-size"]:where(:focus-visible) {
     ${focusRing}
@@ -553,14 +435,16 @@ export const styles = css`
       border-width: var(--lr-border-width-medium);
       border-color: LinkText;
     }
-    [part~="first-button"]:where(:disabled),
-    [part~="previous-button"]:where(:disabled),
-    [part~="next-button"]:where(:disabled),
-    [part~="last-button"]:where(:disabled),
-    [part~="ellipsis"]:where(:disabled),
-    [part~="page"]:where(:disabled),
-    input[part="page-input"]:where(:disabled),
-    [part="page-size"]:where(:disabled),
+    :is(
+      [part~="first-button"],
+      [part~="previous-button"],
+      [part~="next-button"],
+      [part~="last-button"],
+      [part~="ellipsis"],
+      [part~="page"],
+      input[part="page-input"],
+      [part="page-size"]
+    ):where(:disabled),
     [part~="button"]:where([aria-disabled="true"]) {
       forced-color-adjust: auto;
       opacity: 1;

@@ -50,9 +50,6 @@ export const styles = css`
   }
   /* No heading, notice or header action: nothing to paint, so the padded, bordered row drops. The
      body and composer keep their explicit rows so the conversation still takes the 1fr track. */
-  [part='header'][hidden] {
-    display: none;
-  }
   [part='heading'] {
     min-inline-size: 0;
     margin: 0;

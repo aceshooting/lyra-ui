@@ -1,9 +1,9 @@
 import { blockHost, panelListItem } from '../../../internal/layout-fragments.styles.js';
 import { focusRing } from '../../../internal/interactive-control.styles.js';
 import { panelFrame, panelFrameLegend, panelFramePlain } from '../../../internal/panel-frame.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     ${blockHost}
   }
@@ -12,7 +12,7 @@ export const styles = css`
     ${panelFrame}
   }
 
-  ${panelFrameLegend}
+  `, panelFrameLegend, css`
 
   [part='list'] {
     display: flex;
@@ -88,5 +88,4 @@ export const styles = css`
     overflow-wrap: anywhere;
   }
 
-  ${panelFramePlain}
-`;
+  `, panelFramePlain];

@@ -23,7 +23,6 @@ export const styles = css`
     flex: 0 1 auto;
     min-inline-size: 0;
     max-inline-size: var(--lr-size-24rem);
-    box-sizing: border-box;
     padding: var(--lr-space-2xs) var(--lr-handoff-divider-padding-inline, var(--lr-space-s));
     border: var(--lr-border-width-thin) solid var(--lr-handoff-divider-border-color, var(--lr-color-border-subtle));
     border-radius: var(--lr-handoff-divider-radius, var(--lr-radius-pill));
@@ -36,9 +35,6 @@ export const styles = css`
     flex: 0 0 auto;
     display: inline-flex;
     align-items: center;
-  }
-  [part='avatar'][hidden] {
-    display: none;
   }
   [part='label'] {
     flex: 1 1 auto;

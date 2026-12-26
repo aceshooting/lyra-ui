@@ -1,9 +1,9 @@
 import { toolStatusKeyframes } from '../tool-status.styles.js';
 import { activeFill, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     display: inline-flex;
     max-inline-size: 100%;
@@ -47,7 +47,6 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-xs);
     max-inline-size: 100%;
-    box-sizing: border-box;
     padding: var(--lr-size-0-25rem) var(--lr-space-s);
     border: var(--lr-border-width-thin) solid
       var(--lr-tool-call-chip-border, var(--_lr-tool-call-chip-border));
@@ -176,16 +175,12 @@ export const styles = css`
     white-space: nowrap;
   }
 
-  [part="tooltip"][hidden] {
-    display: none !important;
-  }
   /* Positioned by internal/positioner.js's place() -- the same fixed/z-index/max-size shape as
      combobox's [part='listbox'], but with no open/close transition: a tooltip tracking the
      pointer/focus target should appear instantly, not chase a fade. */
   [part="tooltip"] {
     position: fixed;
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-dropdown));
-    box-sizing: border-box;
     min-inline-size: 0;
     max-inline-size: min(
       var(--lr-popover-viewport-clamp),
@@ -214,11 +209,7 @@ export const styles = css`
     color: var(--lr-color-text);
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part="base"] {
-      transition: none !important;
-    }
-    :host(:where([status="running"])) [part="icon"] svg,
+  @media (prefers-reduced-motion: reduce) {    :host(:where([status="running"])) [part="icon"] svg,
     :host(:where([status="pending"])) [part="icon"] svg {
       animation: none !important;
     }
@@ -241,5 +232,4 @@ export const styles = css`
       color: inherit;
     }
   }
-  ${toolStatusKeyframes}
-`;
+  `, toolStatusKeyframes];

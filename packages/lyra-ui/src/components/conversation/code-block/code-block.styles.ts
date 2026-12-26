@@ -34,7 +34,6 @@ export const styles = css`
        size while [part='body'] below grows to fill whatever is left. box-sizing: border-box keeps
        this element's own border from pushing its rendered size past exactly 100% of :host, the
        same reasoning file-input.styles.ts's own bordered [part~="base"] documents. */
-    box-sizing: border-box;
     block-size: 100%;
     border: var(--lr-code-block-border, var(--lr-border-width-thin) solid var(--lr-color-border-subtle));
     border-radius: var(--lr-code-block-radius, var(--lr-radius));
@@ -173,9 +172,6 @@ export const styles = css`
      the display: inline-flex above, collapsing the wrapper so it stops contributing a dead header
      gap between the copy control and the padding edge -- mirrors button.styles.ts's
      [part~="start"][hidden] / [part~="end"][hidden]. */
-  [part='header-actions'][hidden] {
-    display: none;
-  }
   [part='body'] {
     /* The code scrollport starts at the first column, including inside an RTL document. */
     direction: ltr;
@@ -193,9 +189,6 @@ export const styles = css`
     scrollbar-width: var(--lr-theme-scrollbar-width, auto);
     scrollbar-gutter: var(--lr-theme-scrollbar-gutter, auto);
     scrollbar-color: var(--lr-theme-scrollbar-color, auto);
-  }
-  [part='body'][hidden] {
-    display: none;
   }
   [part='body']:focus-visible {
     /* Negative (inward) so the ring isn't clipped by this element's own
@@ -215,7 +208,6 @@ export const styles = css`
        line, not stop at the body's visible width. The 100% minimum keeps short code filling the
        scrollport; max-content extends the background and line-state painting through the full
        overflow range. */
-    box-sizing: border-box;
     inline-size: max-content;
     min-inline-size: 100%;
     /* Source code reads left-to-right whatever the document direction. Without this an ancestor

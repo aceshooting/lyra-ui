@@ -114,7 +114,6 @@ export const styles = css`
   [part~='card'] {
     --_lr-kanban-card-fill: var(--lr-kanban-card-bg, var(--lr-color-surface));
     --_lr-kanban-card-edge: var(--lr-kanban-card-border-color, var(--lr-color-border));
-    box-sizing: border-box;
     contain: layout style;
     min-inline-size: var(--lr-icon-button-size);
     min-block-size: var(--lr-icon-button-size);

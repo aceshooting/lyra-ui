@@ -6,7 +6,8 @@ import { css } from 'lit';
 export const agentActionButtonStyles = css`
   button[data-agent-action] {
     --_lr-agent-action-state-fill: var(--lr-button-fill, var(--_lr-agent-action-fill, var(--lr-color-surface)));
-    box-sizing: border-box;
+    --_lr-aa-accent: var(--lr-button-accent-fill, var(--lr-color-brand));
+    --_lr-aa-hover-base: var(--lr-button-hover-base, var(--_lr-agent-action-hover-base, var(--_lr-agent-action-state-fill)));
     min-inline-size: var(--lr-icon-button-size);
     min-block-size: var(--lr-button-size-m, var(--lr-icon-button-size));
     max-inline-size: 100%;
@@ -19,11 +20,11 @@ export const agentActionButtonStyles = css`
     font: inherit;
     overflow-wrap: anywhere;
     cursor: pointer;
-    transition: var(--lr-transition-interactive);
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   button[data-agent-action='brand'] {
-    --_lr-agent-action-state-fill: var(--lr-button-accent-fill, var(--lr-color-brand));
-    border-color: var(--lr-button-accent-fill, var(--lr-color-brand));
+    --_lr-agent-action-state-fill: var(--_lr-aa-accent);
+    border-color: var(--_lr-aa-accent);
     color: var(--lr-button-accent-on-fill, var(--lr-color-on-brand));
   }
   button[data-agent-action='inline'] {
@@ -41,23 +42,20 @@ export const agentActionButtonStyles = css`
   }
   button[data-agent-action]:where([aria-pressed='true']) {
     --_lr-agent-action-state-fill: var(--_lr-agent-action-selected-fill, var(--lr-color-brand-quiet));
-    border-color: var(--_lr-agent-action-selected-border, var(--lr-button-accent-fill, var(--lr-color-brand)));
+    border-color: var(--_lr-agent-action-selected-border, var(--_lr-aa-accent));
     color: var(--_lr-agent-action-selected-color, var(--lr-button-on-fill, var(--lr-color-text)));
   }
   button[data-agent-action]:where(:not(:disabled)):hover {
-    background: var(--lr-button-hover-bg, ${hoverFill('var(--lr-button-hover-base, var(--_lr-agent-action-hover-base, var(--_lr-agent-action-state-fill)))')});
+    background: var(--lr-button-hover-bg, ${hoverFill('var(--_lr-aa-hover-base)')});
   }
   button[data-agent-action]:where(:not(:disabled)):active {
-    background: var(--lr-button-active-bg, ${activeFill('var(--lr-button-hover-bg, var(--lr-button-hover-base, var(--_lr-agent-action-hover-base, var(--_lr-agent-action-state-fill))))')});
+    background: var(--lr-button-active-bg, ${activeFill('var(--lr-button-hover-bg, var(--_lr-aa-hover-base))')});
   }
   button[data-agent-action]:focus-visible {
     ${focusRing}
   }
   button[data-agent-action]:disabled {
     ${disabledControl}
-  }
-  @media (prefers-reduced-motion: reduce) {
-    button[data-agent-action] { transition: none; }
   }
   ${forcedColorsPart("button[data-agent-action][aria-pressed='true']:where(:not(:disabled):not([aria-disabled='true']))")}
   @media (forced-colors: active) {

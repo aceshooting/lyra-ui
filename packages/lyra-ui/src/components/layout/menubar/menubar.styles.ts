@@ -16,7 +16,6 @@ export const styles: CSSResultGroup = [css`
     flex-wrap: wrap;
     align-items: center;
     gap: var(--lr-menubar-gap, var(--lr-space-xs));
-    box-sizing: border-box;
     padding: var(--lr-menubar-padding, var(--lr-form-control-padding-block));
     min-block-size: var(--lr-form-control-height);
     background: var(--lr-menubar-bg, var(--lr-color-surface));

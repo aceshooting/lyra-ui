@@ -19,7 +19,6 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-m);
     min-inline-size: 0;
-    box-sizing: border-box;
   }
 
   [part='chart'] {
@@ -48,7 +47,7 @@ export const styles = css`
   [part='arc'] {
     stroke: var(--_lr-radial-bar-color);
     stroke-linecap: round;
-    transition: stroke-dasharray var(--lr-transition-base);
+    transition: var(--_lr-motion-animation, stroke-dasharray var(--lr-transition-base));
   }
 
   [part='legend'] {
@@ -115,9 +114,4 @@ export const styles = css`
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part='arc'] {
-      transition: none;
-    }
-  }
 `;

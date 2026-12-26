@@ -1,9 +1,9 @@
 import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { formControlRequiredMarker } from '../../../internal/form-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     ${blockHost}
   }
@@ -37,7 +37,7 @@ export const styles = css`
      "required" is per FIELD, not per host, which is why that sheet carries a second selector on
      [part="field"][data-required] beside the usual :host([required]). Boolean, enum and
      number/integer labels belong to their nested <lr-select>/<lr-number-input>. */
-  ${formControlRequiredMarker}
+  `, formControlRequiredMarker, css`
   /* Keep a required parent fieldset's data-required attribute from painting markers on optional
      descendant fields inside it. */
   [part='field']:not([data-required]) > [part='label']::after,
@@ -54,7 +54,6 @@ export const styles = css`
   }
 
   input.control {
-    box-sizing: border-box;
     min-block-size: var(--lr-form-control-height);
     padding: var(--lr-form-control-padding-block) var(--lr-form-control-padding-inline);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
@@ -116,7 +115,6 @@ export const styles = css`
   }
   [part='group'],
   [part='array'] {
-    box-sizing: border-box;
     inline-size: 100%;
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -151,7 +149,6 @@ export const styles = css`
   }
   [part='array-add'],
   [part='array-remove'] {
-    box-sizing: border-box;
     ${iconHitTarget}
     align-self: flex-start;
     max-inline-size: 100%;
@@ -185,12 +182,6 @@ export const styles = css`
   [part='array-remove']:disabled {
     ${disabledControl}
   }
-  @media (prefers-reduced-motion: reduce) {
-    [part='array-add'],
-    [part='array-remove'] {
-      transition: none;
-    }
-  }
   @media (forced-colors: active) {
     [part='array-add']:where(:hover:not(:disabled)),
     [part='array-remove']:where(:hover:not(:disabled)),
@@ -204,4 +195,4 @@ export const styles = css`
       color: GrayText;
     }
   }
-`;
+`];

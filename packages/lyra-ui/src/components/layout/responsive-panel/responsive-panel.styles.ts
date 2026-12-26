@@ -72,7 +72,6 @@ export const styles: CSSResultGroup = [css`
   [part='base'].overlay [part='panel'] {
     inline-size: 100%;
     block-size: 100%;
-    box-sizing: border-box;
     padding-block-start: var(--lr-safe-area-top);
     padding-block-end: var(--lr-safe-area-bottom);
     padding-inline-start: var(--lr-safe-area-inline-start);
@@ -173,9 +172,6 @@ export const styles: CSSResultGroup = [css`
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
     overflow-wrap: break-word;
   }
-  [part='header'][hidden] {
-    display: none;
-  }
 
   [part='body'] {
     flex: 1;
@@ -202,9 +198,6 @@ export const styles: CSSResultGroup = [css`
     padding: var(--lr-responsive-panel-padding, var(--lr-space-m) var(--lr-space-l));
     border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
     overflow-wrap: break-word;
-  }
-  [part='footer'][hidden] {
-    display: none;
   }
 
 `, glassScrollLayerStyles, css`

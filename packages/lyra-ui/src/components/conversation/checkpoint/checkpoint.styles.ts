@@ -60,7 +60,6 @@ export const styles = css`
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    box-sizing: border-box;
     font: inherit;
     font-size: var(--lr-font-size-xs);
     cursor: pointer;

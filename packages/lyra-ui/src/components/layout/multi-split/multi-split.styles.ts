@@ -32,6 +32,9 @@ export const styles = css`
     --_lr-multi-split-divider-color: var(--lr-color-border);
     --_lr-multi-split-divider-hover-color: var(--lr-color-brand);
     --_lr-multi-split-divider-active-color: ${activeFill('var(--lr-color-brand)')};
+    --_lr-ms-target: var(--lr-multi-split-divider-target-size, var(--_lr-multi-split-divider-target-size));
+    --_lr-ms-inset: calc((100% - var(--lr-multi-split-divider-thickness, var(--_lr-multi-split-divider-thickness))) / 2);
+    --_lr-ms-hover: var(--lr-multi-split-divider-hover-color, var(--_lr-multi-split-divider-hover-color));
   }
   .allocation {
     inline-size: 100%;
@@ -42,9 +45,6 @@ export const styles = css`
   .allocation-reservation {
     max-block-size: 100%;
     pointer-events: none;
-  }
-  .allocation-reservation[hidden] {
-    display: none;
   }
   [part="base"] {
     --_lr-multi-split-panel-min: 0;
@@ -101,17 +101,8 @@ export const styles = css`
   [part="divider"] {
     position: relative;
     flex: 0 0 auto;
-    inline-size: var(
-      --lr-multi-split-divider-target-size,
-      var(--_lr-multi-split-divider-target-size)
-    );
-    min-block-size: min(
-      100%,
-      var(
-        --lr-multi-split-divider-target-size,
-        var(--_lr-multi-split-divider-target-size)
-      )
-    );
+    inline-size: var(--_lr-ms-target);
+    min-block-size: min(100%, var(--_lr-ms-target));
     max-block-size: 100%;
     background: transparent;
     cursor: col-resize;
@@ -122,15 +113,7 @@ export const styles = css`
     content: "";
     position: absolute;
     inset-block: 0;
-    inset-inline: calc(
-      (
-          100% -
-            var(
-              --lr-multi-split-divider-thickness,
-              var(--_lr-multi-split-divider-thickness)
-            )
-        ) / 2
-    );
+    inset-inline: var(--_lr-ms-inset);
     background: var(
       --lr-multi-split-divider-color,
       var(--_lr-multi-split-divider-color)
@@ -144,32 +127,15 @@ export const styles = css`
   :host(:where([orientation="vertical"])) [part="divider"],
   :host(:where([data-effective-orientation="vertical"])) [part="divider"] {
     inline-size: 100%;
-    min-inline-size: min(
-      100%,
-      var(
-        --lr-multi-split-divider-target-size,
-        var(--_lr-multi-split-divider-target-size)
-      )
-    );
+    min-inline-size: min(100%, var(--_lr-ms-target));
     max-inline-size: 100%;
     min-block-size: 0;
-    block-size: var(
-      --lr-multi-split-divider-target-size,
-      var(--_lr-multi-split-divider-target-size)
-    );
+    block-size: var(--_lr-ms-target);
     cursor: row-resize;
   }
   :host(:where([orientation="vertical"])) [part="divider"]::before,
   :host(:where([data-effective-orientation="vertical"])) [part="divider"]::before {
-    inset-block: calc(
-      (
-          100% -
-            var(
-              --lr-multi-split-divider-thickness,
-              var(--_lr-multi-split-divider-thickness)
-            )
-        ) / 2
-    );
+    inset-block: var(--_lr-ms-inset);
     inset-inline: 0;
   }
   /* orientationBreakpoint's live axis, present only when that feature is opted into (updated()).
@@ -186,17 +152,8 @@ export const styles = css`
      [part='divider'][aria-disabled='true'] cursor rule. */
   :host(:where([data-effective-orientation="horizontal"])) [part="divider"] {
     min-inline-size: 0;
-    inline-size: var(
-      --lr-multi-split-divider-target-size,
-      var(--_lr-multi-split-divider-target-size)
-    );
-    min-block-size: min(
-      100%,
-      var(
-        --lr-multi-split-divider-target-size,
-        var(--_lr-multi-split-divider-target-size)
-      )
-    );
+    inline-size: var(--_lr-ms-target);
+    min-block-size: min(100%, var(--_lr-ms-target));
     max-block-size: 100%;
     block-size: auto;
     cursor: col-resize;
@@ -204,33 +161,14 @@ export const styles = css`
   :host(:where([data-effective-orientation="horizontal"]))
     [part="divider"]::before {
     inset-block: 0;
-    inset-inline: calc(
-      (
-          100% -
-            var(
-              --lr-multi-split-divider-thickness,
-              var(--_lr-multi-split-divider-thickness)
-            )
-        ) / 2
-    );
+    inset-inline: var(--_lr-ms-inset);
   }
   /* The engaged fills skip a disabled divider (beside a collapsed pane), which can still hold
      programmatic focus as the collapse-focus fallback: it keeps its focus ring but never tints like
      a resize it refuses. :where() keeps the specificity of the rules unchanged. */
-  [part="divider"]:where(:not([aria-disabled="true"])):hover::before {
-    background: var(
-      --lr-multi-split-divider-hover-color,
-      var(--_lr-multi-split-divider-hover-color)
-    );
-  }
-  /* Keyboard focus tints the hairline like hover, matching lr-split-panel and lr-dock-panel, so
-     the hover token restyles the focused divider too. Before :active, so a focused drag still
-     shows the pressed mix. */
+  [part="divider"]:where(:not([aria-disabled="true"])):hover::before,
   [part="divider"]:where(:not([aria-disabled="true"])):focus-visible::before {
-    background: var(
-      --lr-multi-split-divider-hover-color,
-      var(--_lr-multi-split-divider-hover-color)
-    );
+    background: var(--_lr-ms-hover);
   }
   /* Pointer capture holds :active for the whole gesture, so the deeper mix persists from mousedown
      to release; a divider beside a collapsed pane never reaches it -- [aria-disabled='true'] below

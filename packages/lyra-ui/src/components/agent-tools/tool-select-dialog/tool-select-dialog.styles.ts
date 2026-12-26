@@ -52,9 +52,6 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
     color: var(--lr-color-text-quiet);
   }
-  [part="subtitle"][hidden] {
-    display: none;
-  }
 
   [part="search-row"] {
     padding: var(--lr-space-m) var(--lr-space-l) 0;
@@ -63,7 +60,6 @@ export const styles = css`
   [part="search-input"] {
     appearance: textfield;
     inline-size: 100%;
-    box-sizing: border-box;
     /* Geometry knobs, each falling back to the shared form-control chain (as lr-tool-param-form's
        fields do), so a theme or size tier that retunes the form controls reaches this field too.
        The inline-end gutter is reserved for the overlaid clear button and is therefore not a knob. */
@@ -247,7 +243,6 @@ export const styles = css`
   }
   [part="tool-checkbox"]::part(row) {
     align-items: flex-start;
-    box-sizing: border-box;
     inline-size: 100%;
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -299,7 +294,6 @@ export const styles = css`
     gap: var(--lr-space-s);
     min-inline-size: 0;
     max-inline-size: 100%;
-    box-sizing: border-box;
     padding: var(--lr-space-m) var(--lr-space-l);
     border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
     overflow-wrap: anywhere;
@@ -310,9 +304,6 @@ export const styles = css`
     max-inline-size: 100%;
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-  [part="footer"][hidden] {
-    display: none;
   }
 
   ${glassIndependentRootStyles}

@@ -58,7 +58,6 @@ export const styles: CSSResultGroup = [css`
     margin-inline-start: 0;
     inline-size: var(--lr-navigation-menu-collapsed-actions-inline-size, auto);
   }
-  [part='actions'][hidden] { display: none; }
   [part='actions'][data-measure] {
     position: absolute;
     grid-area: auto;
@@ -90,10 +89,6 @@ export const styles: CSSResultGroup = [css`
     background: var(--lr-navigation-menu-collapsed-bg, transparent);
     border: var(--lr-navigation-menu-collapsed-border, none);
     border-radius: var(--lr-navigation-menu-collapsed-radius, 0);
-  }
-
-  [part~='list'][hidden] {
-    display: none;
   }
 
   /* An automatic breakpoint keeps the hidden collapsed list laid out as an invisible one-row probe,
@@ -135,7 +130,6 @@ export const styles: CSSResultGroup = [css`
     justify-content: center;
     align-self: flex-start;
     gap: var(--lr-space-xs);
-    box-sizing: border-box;
     ${iconHitTarget}
     margin: 0;
     padding-block: var(--lr-navigation-menu-toggle-padding-block, 0);

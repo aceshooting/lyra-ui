@@ -49,15 +49,6 @@ export const styles = css`
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
   }
 
-  [part='header'][hidden],
-  .anchor-wrap[hidden],
-  .header-actions-wrap[hidden],
-  .thread-body[hidden],
-  [part='list'][hidden],
-  .empty-state[hidden] {
-    display: none !important;
-  }
-
   .anchor-wrap {
     flex: 1 1 auto;
     min-inline-size: 0;
@@ -264,7 +255,6 @@ export const styles = css`
     --_lr-reaction-color: var(--lr-comment-thread-reaction-color, var(--lr-color-text));
     --_lr-reaction-border: var(--lr-comment-thread-reaction-border-color, var(--lr-color-border));
     ${iconHitTarget}
-    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -320,12 +310,11 @@ export const styles = css`
   ${outlinedActionStyles('.secondary-btn', {
     padding: 'var(--lr-space-2xs) var(--lr-space-s)',
     extra:
-      'box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: var(--lr-space-2xs); font-size: var(--lr-font-size-xs); max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere;',
+      'display: inline-flex; align-items: center; justify-content: center; gap: var(--lr-space-2xs); font-size: var(--lr-font-size-xs); max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere;',
   })}
 
   .comment-action-btn {
     ${iconHitTarget}
-    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -430,7 +419,6 @@ export const styles = css`
 
   [part='composer-input'],
   .edit-input {
-    box-sizing: border-box;
     inline-size: 100%;
     min-block-size: var(--lr-size-3-5rem);
     padding: var(--lr-space-s);
@@ -476,7 +464,6 @@ export const styles = css`
   .primary-btn {
     --_lr-submit-fill: var(--lr-comment-thread-submit-bg, var(--lr-color-brand));
     ${iconHitTarget}
-    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -580,16 +567,4 @@ export const styles = css`
     transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part='reaction'],
-    [part='submit-button'],
-    [part='composer-input'],
-    .edit-input,
-    .secondary-btn,
-    .primary-btn,
-    .comment-action-btn,
-    .reply-cancel-btn {
-      transition: none;
-    }
-  }
 `;

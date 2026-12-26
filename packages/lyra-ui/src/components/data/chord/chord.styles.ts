@@ -42,7 +42,6 @@ export const styles = css`
   }
 
   [part='entity-label'] {
-    box-sizing: border-box;
     max-inline-size: var(--lr-chord-label-max-size, 100%);
     padding-inline: var(--lr-space-2xs);
     color: var(--lr-color-text);

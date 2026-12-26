@@ -58,12 +58,14 @@ export const styles = css`
   }
 
   [part='marker'] {
-    inline-size: var(--_lr-timeline-marker-extent, var(--lr-timeline-marker-size, var(--lr-size-1em)));
-    block-size: var(--_lr-timeline-marker-extent, var(--lr-timeline-marker-size, var(--lr-size-1em)));
+    --_lr-ti-marker-size: var(--_lr-timeline-marker-extent, var(--lr-timeline-marker-size, var(--lr-size-1em)));
+    --_lr-ti-marker-color: var(--lr-timeline-marker-color, var(--_lr-timeline-marker-color-default));
+    inline-size: var(--_lr-ti-marker-size);
+    block-size: var(--_lr-ti-marker-size);
     border-radius: 50%;
     flex: 0 0 auto;
-    background: var(--lr-timeline-marker-color, var(--_lr-timeline-marker-color-default));
-    color: var(--lr-timeline-marker-color, var(--_lr-timeline-marker-color-default));
+    background: var(--_lr-ti-marker-color);
+    color: var(--_lr-ti-marker-color);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -79,13 +81,11 @@ export const styles = css`
      number instead of clipping it. */
   [part='marker'][data-ordered] {
     --_lr-timeline-ordered-marker-size: var(--lr-timeline-ordered-marker-size, var(--lr-timeline-marker-size, var(--lr-size-1-5rem)));
-    box-sizing: border-box;
     inline-size: auto;
     min-inline-size: var(--_lr-timeline-ordered-marker-size);
     block-size: var(--_lr-timeline-ordered-marker-size);
     padding-inline: var(--lr-space-2xs);
-    border: var(--lr-border-width-medium) solid
-      var(--lr-timeline-marker-color, var(--_lr-timeline-marker-color-default));
+    border: var(--lr-border-width-medium) solid var(--_lr-ti-marker-color);
     border-radius: var(--lr-radius-pill);
     background: transparent;
     color: var(--lr-timeline-marker-number-color, var(--lr-color-text));
@@ -97,10 +97,7 @@ export const styles = css`
 
   :host([active]) [part='marker'] {
     outline: var(--lr-border-width-medium) solid
-      var(
-        --lr-timeline-active-ring-color,
-        var(--lr-timeline-marker-color, var(--_lr-timeline-marker-color-default))
-      );
+      var(--lr-timeline-active-ring-color, var(--_lr-ti-marker-color));
     outline-offset: var(--lr-space-2xs);
     animation: var(--_lr-motion-animation, lr-timeline-item-pulse var(--lr-transition-ambient) infinite);
   }
@@ -122,12 +119,13 @@ export const styles = css`
   }
 
   [part~='rail'] {
+    --_lr-ti-connector-gap: var(--lr-timeline-connector-gap, var(--lr-size-0-35em));
     flex: 1 1 auto;
     position: var(--_lr-timeline-item-rail-position, static);
     inset: 0;
     inline-size: var(--_lr-timeline-item-rail-inline, var(--_lr-timeline-rail-width));
     block-size: var(--_lr-timeline-item-rail-block, var(--_lr-timeline-rail-width));
-    margin-block: var(--_lr-timeline-item-rail-gap-block, var(--lr-timeline-connector-gap, var(--lr-size-0-35em)));
+    margin-block: var(--_lr-timeline-item-rail-gap-block, var(--_lr-ti-connector-gap));
     margin-inline: var(--_lr-timeline-item-rail-gap-inline, 0);
     background: var(--_lr-timeline-item-rail-bg, var(--_lr-timeline-rail-color));
     /* Suppressed for the last item by <lr-timeline>'s own ::slotted(:last-child) rule; visibility,
@@ -152,14 +150,14 @@ export const styles = css`
     inset-block-start: 0;
     block-size: calc(
       (100% - var(--_lr-timeline-item-gap-block-end, 0px)) / 2 - var(--_lr-timeline-marker-extent) / 2 -
-        var(--lr-timeline-connector-gap, var(--lr-size-0-35em))
+        var(--_lr-ti-connector-gap)
     );
   }
   [part~='rail']::after {
     inset-block-end: 0;
     block-size: calc(
       (100% + var(--_lr-timeline-item-gap-block-end, 0px)) / 2 - var(--_lr-timeline-marker-extent) / 2 -
-        var(--lr-timeline-connector-gap, var(--lr-size-0-35em))
+        var(--_lr-ti-connector-gap)
     );
   }
   :host(:first-child) [part~='rail']::before,
@@ -197,9 +195,6 @@ export const styles = css`
     overflow-wrap: anywhere;
     text-align: var(--_lr-timeline-item-opposite-align, end);
   }
-  [part='opposite'][hidden] {
-    display: none;
-  }
 
   /* Every other item of an alternating timeline switches sides. */
   :host(:nth-of-type(even)) [part='content'] {
@@ -235,9 +230,6 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-xs);
   }
-  [part='timestamp'][hidden] {
-    display: none;
-  }
 
   [part='description'] {
     min-inline-size: 0;
@@ -246,15 +238,11 @@ export const styles = css`
     line-height: var(--lr-line-height-1-4);
     overflow-wrap: anywhere;
   }
-  [part='description'][hidden] {
-    display: none;
-  }
 
   [part='cluster'] {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    box-sizing: border-box;
     ${iconHitTarget}
     margin: 0;
     padding: 0;
@@ -266,15 +254,16 @@ export const styles = css`
     -webkit-tap-highlight-color: transparent;
   }
   [part='cluster-count'] {
+    --_lr-ti-cluster-size: var(--lr-timeline-cluster-size, var(--lr-size-2rem));
+    --_lr-ti-cluster-bg: var(--lr-timeline-cluster-bg, var(--lr-color-brand));
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    box-sizing: border-box;
-    min-inline-size: var(--lr-timeline-cluster-size, var(--lr-size-2rem));
-    min-block-size: var(--lr-timeline-cluster-size, var(--lr-size-2rem));
+    min-inline-size: var(--_lr-ti-cluster-size);
+    min-block-size: var(--_lr-ti-cluster-size);
     padding-inline: var(--lr-space-xs);
     border-radius: var(--lr-radius-pill);
-    background: var(--lr-timeline-cluster-bg, var(--lr-color-brand));
+    background: var(--_lr-ti-cluster-bg);
     color: var(--lr-timeline-cluster-color, var(--lr-color-on-brand));
     font-size: var(--lr-font-size-sm);
     font-weight: var(--lr-font-weight-semibold);
@@ -282,10 +271,10 @@ export const styles = css`
     ${interactiveTransition}
   }
   [part='cluster']:hover [part='cluster-count'] {
-    background: ${hoverFill('var(--lr-timeline-cluster-bg, var(--lr-color-brand))')};
+    background: ${hoverFill('var(--_lr-ti-cluster-bg)')};
   }
   [part='cluster']:active [part='cluster-count'] {
-    background: ${activeFill('var(--lr-timeline-cluster-bg, var(--lr-color-brand))')};
+    background: ${activeFill('var(--_lr-ti-cluster-bg)')};
   }
   [part='cluster']:focus-visible {
     ${focusRing}

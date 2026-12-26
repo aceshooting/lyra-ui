@@ -171,7 +171,6 @@ export const styles = css`
   @media (hover: none), (pointer: coarse) {
     button[part="frame"],
     [part="internal-toggle"] {
-      box-sizing: border-box;
       min-inline-size: var(--_lr-touch-target-min);
       min-block-size: var(--_lr-touch-target-min);
     }

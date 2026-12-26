@@ -29,7 +29,6 @@ export const histogramCoreStyles = css`
     inline-size: 100%;
     min-inline-size: 0;
     block-size: 100%;
-    box-sizing: border-box;
     display: grid;
     grid-template-areas:
       'plot'

@@ -49,9 +49,6 @@ export const styles = css`
   }
 
   /* Important, so a fallen-back viewport leaves layout even when a ::part(engine) rule sets display. */
-  [part='engine'][hidden] {
-    display: none !important;
-  }
 
   [part='toolbar'],
   [part='pagination'] {

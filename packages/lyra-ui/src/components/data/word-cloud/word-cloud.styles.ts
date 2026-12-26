@@ -126,11 +126,6 @@ export const styles = css`
     font-variant-numeric: tabular-nums;
     text-align: end;
   }
-  @media (prefers-reduced-motion: reduce) {
-    [part='word'] {
-      transition: none !important;
-    }
-  }
   @media (forced-colors: active) {
     [part='legend-swatch'] {
       forced-color-adjust: none;

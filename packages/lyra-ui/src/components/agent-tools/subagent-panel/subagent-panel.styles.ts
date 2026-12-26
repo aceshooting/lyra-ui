@@ -4,32 +4,35 @@ import { compactContainerQuery } from '../../../internal/container-breakpoints.s
 import { containerHost, noticeText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
-  :host { ${containerHost} }
+  :host {
+    ${containerHost}
+    --_lr-sp-bg: var(--lr-subagent-panel-bg, var(--lr-color-surface));
+    --_lr-sp-border: var(--lr-subagent-panel-border-color, var(--lr-color-border));
+    --_lr-sp-hover-bg: var(--lr-subagent-panel-hover-bg, var(--lr-color-surface-raised));
+    --_lr-sp-active-bg: ${activeFill('var(--lr-subagent-panel-hover-bg, var(--lr-color-surface-raised))')};
+    --_lr-sp-selected-border: var(--lr-subagent-panel-selected-border-color, var(--lr-color-brand));
+  }
   [part='list'], .navigation-children { display: flex; flex-direction: column; gap: var(--lr-space-xs); margin: 0; padding: 0; list-style: none; }
   .navigation-children { margin-block-start: var(--lr-space-xs); }
-  [part='run-row'].navigation-row { align-items: center; gap: var(--lr-space-xs); padding: var(--lr-space-s); background: var(--lr-subagent-panel-bg, var(--lr-color-surface)); }
+  [part='run-row'].navigation-row { align-items: center; gap: var(--lr-space-xs); padding: var(--lr-space-s); background: var(--_lr-sp-bg); }
   [part='run-link'] { display: inline-flex; align-items: center; justify-self: start; min-inline-size: var(--lr-icon-button-size); min-block-size: var(--lr-icon-button-size); max-inline-size: 100%; color: var(--lr-color-brand); }
   [part='run-link']:hover { text-decoration-thickness: var(--lr-border-width-thick); }
   [part='run-link']:active { color: var(--lr-color-text); }
   [part='run-link']:focus-visible { ${focusRingInsetOffset} }
   [part='detail'] { grid-column: 1 / -1; overflow-wrap: anywhere; }
-  :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) .navigation-row {
-    padding: var(--lr-subagent-panel-compact-trigger-padding, var(--lr-space-2xs) var(--lr-space-s));
-    gap: var(--lr-subagent-panel-compact-trigger-gap, var(--lr-space-2xs));
-  }
-  /* Run-row chrome behind inline var() fallbacks, same convention as the dense size tier below:
+  /* Run-row chrome behind private :host aliases, same convention as the dense size tier below:
      each fallback is the pre-existing token, so an unset panel paints exactly as before while a
      transcript can retune every nested run row without a ::part(run) override. */
   /* Reserve room for the row even when its logical nesting outgrows the panel. Descendant
      controls query the remaining row allocation rather than the unindented panel width. */
-  [part~='run'] { margin-inline-start: min(calc(var(--lr-subagent-depth, 0) * var(--lr-space-l)), max(0px, calc(100% - var(--lr-size-12rem)))); container-type: inline-size; contain-intrinsic-inline-size: var(--lr-size-12rem); border: var(--lr-border-width-thin) solid var(--lr-subagent-panel-border-color, var(--lr-color-border)); border-radius: var(--lr-subagent-panel-radius, var(--lr-radius)); overflow: hidden; }
+  [part~='run'] { margin-inline-start: min(calc(var(--lr-subagent-depth, 0) * var(--lr-space-l)), max(0px, calc(100% - var(--lr-size-12rem)))); container-type: inline-size; contain-intrinsic-inline-size: var(--lr-size-12rem); border: var(--lr-border-width-thin) solid var(--_lr-sp-border); border-radius: var(--lr-subagent-panel-radius, var(--lr-radius)); overflow: hidden; }
   [part~='run-selected'] {
-    border-color: var(--lr-subagent-panel-selected-border-color, var(--lr-color-brand));
+    border-color: var(--_lr-sp-selected-border);
   }
   [part='run-row'] { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   [part='run-trigger'] {
     display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--lr-space-xs); min-inline-size: 0; min-block-size: var(--lr-icon-button-size);
-    padding: var(--lr-space-s); border: 0; background: var(--lr-subagent-panel-bg, var(--lr-color-surface)); color: var(--lr-color-text); font: inherit; text-align: start; cursor: pointer;
+    padding: var(--lr-space-s); border: 0; background: var(--_lr-sp-bg); color: var(--lr-color-text); font: inherit; text-align: start; cursor: pointer;
     transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
   }
   /* Hover carries its own hook rather than the resting one: a transcript that retunes the resting
@@ -37,13 +40,13 @@ export const styles = css`
      hover, so the resting hook could not be used coherently on its own. The fallback is the
      pre-existing token, so an unretuned panel paints exactly as before. */
   [part='run-trigger']:hover {
-    background: var(--lr-subagent-panel-hover-bg, var(--lr-color-surface-raised));
+    background: var(--_lr-sp-hover-bg);
   }
   /* Pressed is the hover tint pushed a further --lr-color-mix-active toward --lr-color-mix-partner,
      which follows the text colour -- a distinctly deeper step in both light and dark themes. It
      mixes from the hover hook, not the raw token, so a retuned hover keeps its deeper press. */
   [part='run-trigger']:active {
-    background: ${activeFill('var(--lr-subagent-panel-hover-bg, var(--lr-color-surface-raised))')};
+    background: var(--_lr-sp-active-bg);
   }
   [part='run-trigger']:focus-visible { ${focusRingInsetOffset} }
   [part='label'], [part='task'], [part='model'] { min-inline-size: 0; overflow-wrap: break-word; }
@@ -62,16 +65,16 @@ export const styles = css`
   }
   [part='actions'] { display: flex; }
   [part='cancel'], [part='retry'] {
-    --_lr-agent-action-fill: var(--lr-subagent-panel-bg, var(--lr-color-surface));
-    --_lr-agent-action-hover-base: var(--lr-subagent-panel-hover-bg, var(--lr-color-surface-raised));
-    --_lr-agent-action-separator-color: var(--lr-subagent-panel-border-color, var(--lr-color-border));
+    --_lr-agent-action-fill: var(--_lr-sp-bg);
+    --_lr-agent-action-hover-base: var(--_lr-sp-hover-bg);
+    --_lr-agent-action-separator-color: var(--_lr-sp-border);
     --_lr-agent-action-padding-inline: var(--lr-space-xs);
   }
   /* Density escape -- same convention as lr-task-list/lr-stack-trace/lr-thinking-panel/
      lr-terminal's dense size tier. Values sit behind inline var() fallbacks, not :host declarations that
      every instance re-declares and so shadows an ancestor value, so a transcript can retune every
      embedded panel at once. */
-  :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) [part='run-trigger'] {
+  :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) :is(.navigation-row, [part='run-trigger']) {
     padding: var(--lr-subagent-panel-compact-trigger-padding, var(--lr-space-2xs) var(--lr-space-s));
     gap: var(--lr-subagent-panel-compact-trigger-gap, var(--lr-space-2xs));
   }
@@ -92,7 +95,7 @@ export const styles = css`
      selected row keeps an inline-start rule in the same token. Logical, so it mirrors under RTL.
      MUST stay after the plain rule above: both are equal-specificity. */
   :host([frame="plain"]) [part~='run-selected'] {
-    border-inline-start: var(--lr-border-width-thick) solid var(--lr-subagent-panel-selected-border-color, var(--lr-color-brand));
+    border-inline-start: var(--lr-border-width-thick) solid var(--_lr-sp-selected-border);
   }
   /* no-hover-state: the run row is a roving-focus treeitem that only takes focus from the keyboard
      or by script; its pointer target is [part='run-trigger'], which carries the hover. Inset so the
@@ -125,15 +128,15 @@ export const styles = css`
     [part='status'] { justify-self: start; min-inline-size: 0; max-inline-size: 100%; }
     [part='run-row'] { grid-template-columns: minmax(0, 1fr); }
     [part='actions']:has(> button) {
-      background: var(--lr-subagent-panel-bg, var(--lr-color-surface));
-      border-block-start: var(--lr-border-width-thin) solid var(--lr-subagent-panel-border-color, var(--lr-color-border));
+      background: var(--_lr-sp-bg);
+      border-block-start: var(--lr-border-width-thin) solid var(--_lr-sp-border);
     }
     [part='actions'] > button:is([part='cancel'], [part='retry']) {
       border-inline-start: 0;
       --_lr-agent-action-padding-inline: var(--lr-space-s);
     }
     [part='actions'] > button:is([part='cancel'], [part='retry']) + button {
-      border-inline-start: var(--lr-border-width-thin) solid var(--lr-subagent-panel-border-color, var(--lr-color-border));
+      border-inline-start: var(--lr-border-width-thin) solid var(--_lr-sp-border);
     }
   }
 
@@ -144,7 +147,6 @@ export const styles = css`
     }
     [part='progress'] > span {
       forced-color-adjust: none;
-      box-sizing: border-box;
       background: Highlight;
       border: var(--lr-border-width-thin) solid CanvasText;
     }

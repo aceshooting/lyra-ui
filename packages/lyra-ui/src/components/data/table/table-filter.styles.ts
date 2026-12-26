@@ -66,7 +66,7 @@ export const tableFilterStyles = css`
   [part='filter-clear']:focus-visible {
     ${focusRingInset}
   }
-  @media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  @media (forced-colors: active) {
     :where([part='filter']),
     [part='filter-clear'] {
       transition: none;

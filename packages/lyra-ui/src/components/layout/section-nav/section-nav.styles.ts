@@ -6,10 +6,9 @@ import { blockHost } from '../../../internal/layout-fragments.styles.js';
 export const styles = css`
   :host { ${blockHost} position: sticky; inset-block-start: var(--lr-section-nav-inset, 0); z-index: var(--lr-layer-sticky); }
   [part='base'] { display: flex; flex-wrap: wrap; gap: var(--lr-space-xs); background: var(--lr-color-surface); }
-  [part='base'][hidden] { display: none; }
   [part='link'] {
     display: inline-flex; align-items: center; min-block-size: var(--lr-icon-button-size);
-    min-inline-size: var(--lr-icon-button-size); max-inline-size: 100%; box-sizing: border-box;
+    min-inline-size: var(--lr-icon-button-size); max-inline-size: 100%; 
     padding-inline: var(--lr-space-s); border-radius: var(--lr-radius-xs); overflow-wrap: anywhere;
     color: var(--lr-color-text); text-decoration: none;
     ${interactiveTransition}

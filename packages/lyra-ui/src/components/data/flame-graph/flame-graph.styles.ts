@@ -28,7 +28,6 @@ export const styles: CSSResultGroup = [chartTokens, css`
     gap: var(--lr-space-s);
     min-inline-size: 0;
     max-inline-size: 100%;
-    box-sizing: border-box;
     padding: var(--lr-flame-graph-padding, var(--lr-space-s));
     background: var(--lr-flame-graph-bg, var(--lr-color-surface));
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
@@ -84,7 +83,6 @@ export const styles: CSSResultGroup = [chartTokens, css`
     justify-content: center;
     gap: var(--lr-space-2xs);
     max-inline-size: 100%;
-    box-sizing: border-box;
     padding: var(--lr-space-2xs) var(--lr-space-s);
     font: inherit;
     font-size: var(--lr-font-size-xs);
@@ -189,7 +187,6 @@ export const styles: CSSResultGroup = [chartTokens, css`
     inset-inline-start: var(--_lr-flame-tooltip-x, var(--lr-space-xs));
     z-index: var(--lr-layer-content);
     max-inline-size: calc(100% - var(--lr-space-m));
-    box-sizing: border-box;
     padding: var(--lr-space-xs) var(--lr-space-s);
     font-size: var(--lr-font-size-xs);
     line-height: var(--lr-line-height-snug);
@@ -299,7 +296,6 @@ export const styles: CSSResultGroup = [chartTokens, css`
     align-items: center;
     justify-content: flex-start;
     max-inline-size: 100%;
-    box-sizing: border-box;
     padding: var(--lr-space-2xs) var(--lr-space-xs);
     font-family: var(--lr-font-mono);
     font-size: inherit;
@@ -350,15 +346,6 @@ export const styles: CSSResultGroup = [chartTokens, css`
     [part='details'] {
       flex-direction: column;
       align-items: flex-start;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    [part~='breadcrumb-item'],
-    [part='reset-button'],
-    [part='table-toggle'],
-    [part='table-row-button'] {
-      transition: none;
     }
   }
 

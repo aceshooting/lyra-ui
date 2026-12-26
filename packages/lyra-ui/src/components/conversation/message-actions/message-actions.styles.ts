@@ -34,11 +34,6 @@ export const styles = css`
       opacity: 1;
     }
   }
-  @media (prefers-reduced-motion: reduce) {
-    :host([reveal-on-interaction]) {
-      transition: none;
-    }
-  }
   [part='base'] {
     display: flex;
     flex-wrap: wrap;

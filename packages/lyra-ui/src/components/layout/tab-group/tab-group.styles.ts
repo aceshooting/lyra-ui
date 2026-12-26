@@ -4,7 +4,7 @@ import {
   forcedColorsInteractiveOutline,
   forcedColorsPart,
 } from '../../../internal/forced-colors.styles.js';
-import { activeFill, disabledControl, focusRing, focusRingInsetOffset, focusRingInwardOffset, focusRingShorthandInsetPastFrame, focusRingOffsetFrom, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, focusRingInsetOffset, focusRingInwardOffset, focusRingShorthandInsetPastFrame, focusRingOffsetFrom, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css, unsafeCSS } from 'lit';
 import { tag } from '../../../internal/prefix.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
@@ -13,6 +13,10 @@ export const styles = css`
   :host {
     ${blockHost}
     min-block-size: 0;
+    --_lr-tg-track-w: var(--track-width, var(--lr-tab-group-track-width, var(--lr-border-width-thin)));
+    --_lr-tg-track: var(--_lr-tg-track-w) solid var(--track-color, var(--lr-color-border-subtle));
+    --_lr-tg-indicator: var(--indicator-color, var(--lr-tab-group-indicator-color, var(--lr-color-brand)));
+    --_lr-tg-nav-gap: var(--lr-tab-group-nav-slot-gap, var(--lr-space-m));
   }
   :host([no-panels]) ::slotted(${unsafeCSS(tag('tab-panel'))}) { display: none; }
   [part~="base"] {
@@ -23,7 +27,6 @@ export const styles = css`
     min-block-size: 0;
     max-block-size: 100%;
     block-size: 100%;
-    box-sizing: border-box;
   }
   /* Tablist plus its two overflow controls: an own row lets the controls flank the scroll
      container without becoming children of role="tablist", whose only legal children are tabs.
@@ -50,10 +53,10 @@ export const styles = css`
     align-items: center;
   }
   :where([part="nav-start"]) ::slotted(*) {
-    margin-inline-end: var(--lr-tab-group-nav-slot-gap, var(--lr-space-m));
+    margin-inline-end: var(--_lr-tg-nav-gap);
   }
   :where([part="nav-end"]) ::slotted(*) {
-    margin-inline-start: var(--lr-tab-group-nav-slot-gap, var(--lr-space-m));
+    margin-inline-start: var(--_lr-tg-nav-gap);
   }
   /* Keep descriptor CSS measurable without painting, accepting input, or extending scrollable
      document bounds. This box introduces no containment or container-query context. */
@@ -69,8 +72,7 @@ export const styles = css`
     align-items: stretch;
     flex-wrap: var(--lr-tab-group-tablist-wrap, nowrap);
     gap: var(--lr-space-m);
-    border-block-end: var(--track-width, var(--lr-tab-group-track-width, var(--lr-border-width-thin))) solid
-      var(--track-color, var(--lr-color-border-subtle));
+    border-block-end: var(--_lr-tg-track);
     overflow-x: auto;
     overflow-y: hidden;
     flex: 1 1 auto;
@@ -114,7 +116,7 @@ export const styles = css`
     background: transparent;
     border: none;
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   [part="overflow-trigger"] {
     position: relative;
@@ -143,13 +145,11 @@ export const styles = css`
     justify-content: start;
     text-align: start;
   }
-  [part="overflow-trigger"][hidden] { display: none; }
   [part="overflow-trigger"] [part="active-tab-indicator"] { inset-block-end: 0; }
   :host([placement="bottom"]) [part="overflow-trigger"] [part="active-tab-indicator"] { inset-block-start: 0; }
   [part="overflow-menu"] {
     position: fixed;
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-dropdown));
-    box-sizing: border-box;
     overflow: auto;
     max-inline-size: var(--lr-positioner-available-inline-size, 100vi);
     max-block-size: var(--lr-positioner-available-block-size, 100vb);
@@ -162,7 +162,6 @@ export const styles = css`
   [part="overflow-item"] {
     display: grid;
     align-items: center;
-    box-sizing: border-box;
     inline-size: 100%;
     text-align: start;
     overflow-wrap: anywhere;
@@ -205,7 +204,6 @@ export const styles = css`
   :where([part~="scroll-button"]) + [part~="tablist"]::-webkit-scrollbar {
     display: none;
   }
-  [part~="tablist"][hidden] { display: none; }
   :where([part~="scroll-button"]) {
     /* Never shrinks: at the narrow allocations that cause overflow, a shrinkable control would be
        squeezed through the WCAG 2.5.8 floor. */
@@ -220,11 +218,10 @@ export const styles = css`
     border: none;
     font: inherit;
     /* Continues the tablist's own rule so the line under the strip runs unbroken edge to edge. */
-    border-block-end: var(--track-width, var(--lr-tab-group-track-width, var(--lr-border-width-thin))) solid
-      var(--track-color, var(--lr-color-border-subtle));
+    border-block-end: var(--_lr-tg-track);
     color: var(--lr-color-text-quiet);
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }
   /* Out of layout, and the accessibility tree with it, until ScrollOverflowController measures
@@ -237,9 +234,6 @@ export const styles = css`
     [part~="scroll-button"] {
     display: none;
   }
-  :where([part~="scroll-button"][hidden]) {
-    display: none;
-  }
   /* fixed-scroll-controls keeps an exhausted control in place as a no-op; it reads as unavailable
      and takes none of the pointer states below. */
   :where([part~="scroll-button"][data-inactive]) {
@@ -250,16 +244,7 @@ export const styles = css`
   :where([part~="scroll-button"]):where(:hover:not([data-inactive])) {
     color: var(--lr-tab-group-scroll-button-hover-color, var(--lr-color-text));
   }
-  :where([part~="scroll-button"]):where(:active:not([data-inactive])) {
-    background: var(
-      --lr-tab-group-scroll-button-active-bg,
-      ${activeFill('transparent')}
-    );
-    color: var(--lr-tab-group-scroll-button-active-color, var(--lr-color-text));
-  }
-  /* Firefox suppresses native :active when the control's mousedown keeps focus on the tab; this
-     short-lived attribute mirrors that state there. Every scroll-button rule is :where()-wrapped
-     to (0,1,0), so source order alone decides which state paints. */
+  :where([part~="scroll-button"]):where(:active:not([data-inactive])),
   :where([part~="scroll-button"]):where([data-pressed]:not([data-inactive])) {
     background: var(
       --lr-tab-group-scroll-button-active-bg,
@@ -303,7 +288,7 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font: inherit;
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   [data-close-tab]:hover {
     background: var(--lr-color-surface-raised);
@@ -330,7 +315,7 @@ export const styles = css`
     /* Sits over the tablist's own border-block-end so the selected accent underline replaces it
        pixel for pixel. */
     border-block-end: var(--lr-border-width-medium) solid transparent;
-    margin-block-end: calc(-1 * var(--track-width, var(--lr-tab-group-track-width, var(--lr-border-width-thin))));
+    margin-block-end: calc(-1 * var(--_lr-tg-track-w));
     padding: var(--lr-tab-group-tab-padding, var(--lr-space-s) var(--lr-space-xs));
     min-inline-size: var(--lr-size-1-5rem);
     min-block-size: var(--lr-tab-group-tab-min-block-size, auto);
@@ -347,7 +332,7 @@ export const styles = css`
     display: inline-flex;
     align-items: center;
     gap: var(--lr-space-xs);
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   /* An uncapped label is as wide as its content, so this cuts nothing until a tab is narrower. Only
      the inline axis clips: a badge or marker may still stand above the label. */
@@ -391,20 +376,14 @@ export const styles = css`
   [part="tab"]:is([aria-selected="true"], [aria-current="page"]) {
     --_lr-tab-group-tab-resting-bg: var(--lr-tab-group-tab-selected-bg, transparent);
     color: var(--lr-tab-group-selected-color, var(--lr-color-brand));
-    border-block-end-color: var(
-      --indicator-color,
-      var(--lr-tab-group-indicator-color, var(--lr-color-brand))
-    );
+    border-block-end-color: var(--_lr-tg-indicator);
   }
   [part="active-tab-indicator"] {
     position: absolute;
     inset-inline: 0;
     inset-block-end: calc(-1 * var(--lr-border-width-medium));
     block-size: var(--lr-border-width-medium);
-    background: var(
-      --indicator-color,
-      var(--lr-tab-group-indicator-color, var(--lr-color-brand))
-    );
+    background: var(--_lr-tg-indicator);
     pointer-events: none;
   }
   [part="tab"][aria-disabled="true"] {
@@ -442,10 +421,6 @@ export const styles = css`
     flex-direction: column;
     block-size: 100%;
     min-block-size: 0;
-    box-sizing: border-box;
-  }
-  :host([fill-body]) [part="panel"][hidden] {
-    display: none;
   }
   :host([fill-body]) [part="panel"] ::slotted(${unsafeCSS(tag('tab-panel'))}) {
     --_lr-tab-panel-block-size: 100%;
@@ -474,17 +449,6 @@ export const styles = css`
     ${focusRingInsetOffset}
     border-radius: var(--lr-radius);
   }
-  /* Also guards a --lr-transition-fast override set on the group or an ancestor, which the
-     token layer's own reduced-motion flattening cannot reach. */
-  @media (prefers-reduced-motion: reduce) {
-    [part="tab"],
-    [part="overflow-trigger"],
-    [part="overflow-item"],
-    [part~="scroll-button"],
-    [data-close-tab] {
-      transition: none !important;
-    }
-  }
 
   /* Placement: the base flex direction moves the strip relative to the panels. start/end are
      logical, so row/row-reverse mirror under RTL with no :dir() rule; a vertical strip trades its
@@ -495,8 +459,7 @@ export const styles = css`
   :host([placement="bottom"]) [part~="tablist"],
   :host([placement="bottom"]) [part~="scroll-button"] {
     border-block-end: none;
-    border-block-start: var(--track-width, var(--lr-tab-group-track-width, var(--lr-border-width-thin))) solid
-      var(--track-color, var(--lr-color-border-subtle));
+    border-block-start: var(--_lr-tg-track);
   }
   /* Mirrors the top strip: the tab overhangs the rule on the panel side by the track width, and the
      selected border plus its indicator paint the part of that edge the tablist does not clip. */
@@ -504,13 +467,10 @@ export const styles = css`
     border-block-end: none;
     border-block-start: var(--lr-border-width-medium) solid transparent;
     margin-block-end: 0;
-    margin-block-start: calc(-1 * var(--track-width, var(--lr-tab-group-track-width, var(--lr-border-width-thin))));
+    margin-block-start: calc(-1 * var(--_lr-tg-track-w));
   }
   :host([placement="bottom"]) [part="tab"]:is([aria-selected="true"], [aria-current="page"]) {
-    border-block-start-color: var(
-      --indicator-color,
-      var(--lr-tab-group-indicator-color, var(--lr-color-brand))
-    );
+    border-block-start-color: var(--_lr-tg-indicator);
   }
   :host([placement="bottom"]) [part="active-tab-indicator"] {
     inset-block-start: calc(-1 * var(--lr-border-width-medium));
@@ -535,11 +495,11 @@ export const styles = css`
   }
   :host(:is([placement="start"], [placement="end"])) :where([part="nav-start"]) ::slotted(*) {
     margin-inline-end: 0;
-    margin-block-end: var(--lr-tab-group-nav-slot-gap, var(--lr-space-m));
+    margin-block-end: var(--_lr-tg-nav-gap);
   }
   :host(:is([placement="start"], [placement="end"])) :where([part="nav-end"]) ::slotted(*) {
     margin-inline-start: 0;
-    margin-block-start: var(--lr-tab-group-nav-slot-gap, var(--lr-space-m));
+    margin-block-start: var(--_lr-tg-nav-gap);
   }
   :host([placement="start"]) [part~="base"],
   :host([placement="end"]) [part~="base"] {
@@ -591,12 +551,10 @@ export const styles = css`
     white-space: nowrap;
   }
   :host([placement="start"]) [part~="tablist"] {
-    border-inline-end: var(--track-width, var(--lr-tab-group-track-width, var(--lr-border-width-thin))) solid
-      var(--track-color, var(--lr-color-border-subtle));
+    border-inline-end: var(--_lr-tg-track);
   }
   :host([placement="end"]) [part~="tablist"] {
-    border-inline-start: var(--track-width, var(--lr-tab-group-track-width, var(--lr-border-width-thin))) solid
-      var(--track-color, var(--lr-color-border-subtle));
+    border-inline-start: var(--_lr-tg-track);
   }
   /* The edge fade measures inline overflow; a vertical strip scrolls in block, so the mask would
      dim the wrong ends. */
@@ -612,16 +570,10 @@ export const styles = css`
     border-block-end-color: transparent;
   }
   :host([placement="start"]) [part="tab"]:is([aria-selected="true"], [aria-current="page"]) {
-    border-inline-end-color: var(
-      --indicator-color,
-      var(--lr-tab-group-indicator-color, var(--lr-color-brand))
-    );
+    border-inline-end-color: var(--_lr-tg-indicator);
   }
   :host([placement="end"]) [part="tab"]:is([aria-selected="true"], [aria-current="page"]) {
-    border-inline-start-color: var(
-      --indicator-color,
-      var(--lr-tab-group-indicator-color, var(--lr-color-brand))
-    );
+    border-inline-start-color: var(--_lr-tg-indicator);
   }
   :host([placement="start"]) [part="active-tab-indicator"] {
     inset-block: 0;

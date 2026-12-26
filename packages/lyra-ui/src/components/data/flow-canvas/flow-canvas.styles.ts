@@ -61,9 +61,6 @@ export const styles = css`
     touch-action: none;
     cursor: grab;
   }
-  [part='viewport'][hidden] {
-    display: none;
-  }
   /* A locked canvas takes no gesture, so a finger on it scrolls the page. */
   :host([readonly]) [part='viewport'] {
     touch-action: auto;
@@ -297,7 +294,6 @@ export const styles = css`
     overflow: auto;
   }
   [part='base'].list-mode {
-    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-s);

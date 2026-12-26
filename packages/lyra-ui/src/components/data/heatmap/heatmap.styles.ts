@@ -22,8 +22,9 @@ export const styles = css`
   /* A selected exact-window cell carries the same selected-ring color the canvas paints, doubled
      inward so it reads beside the resting border. */
   [part="source-exact-window"] [role="gridcell"][aria-selected="true"] [part="cell"] {
-    border-color: var(--lr-heatmap-selected-color, var(--_lr-heatmap-selected-color));
-    box-shadow: inset 0 0 0 var(--lr-border-width-thin) var(--lr-heatmap-selected-color, var(--_lr-heatmap-selected-color));
+    --_lr-hm-selected: var(--lr-heatmap-selected-color, var(--_lr-heatmap-selected-color));
+    border-color: var(--_lr-hm-selected);
+    box-shadow: inset 0 0 0 var(--lr-border-width-thin) var(--_lr-hm-selected);
   }
 
   :host {
@@ -34,7 +35,8 @@ export const styles = css`
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     justify-items: var(--lr-heatmap-grid-justify, normal);
-    scroll-margin-block-start: var(--lr-heatmap-scroll-margin-block-start, 0);
+    --_lr-hm-scroll-margin: var(--lr-heatmap-scroll-margin-block-start, 0);
+    scroll-margin-block-start: var(--_lr-hm-scroll-margin);
     /* Sequential ramp endpoints for the data-driven cell colors. Canvas can't consume var(), so
        heatmap.class.ts resolves these through getComputedStyle and interpolates between them; tokens,
        not literals, so hosts retheme the ramp without raw hex in the public API. */
@@ -54,6 +56,8 @@ export const styles = css`
        token, defaulting to --lr-focus-ring-color, so it retunes apart from every other
        :focus-visible outline; [part="canvas"]:focus-visible below reuses it. */
     --_lr-heatmap-focus-ring-color: var(--lr-focus-ring-color);
+    --_lr-hm-focus-ring: var(--lr-heatmap-focus-ring-color, var(--_lr-heatmap-focus-ring-color));
+    --_lr-hm-hover-ring: var(--lr-heatmap-hover-ring-color, var(--_lr-hm-focus-ring));
     /* Canvas-drawn ring around annotated cells, resolved like the ramp above. --lr-color-danger is
        loud and distinct from the sequential data ramp, so it reads against any point on it. */
     --_lr-heatmap-annotation-color: var(--lr-color-danger);
@@ -77,7 +81,7 @@ export const styles = css`
   /* A maximized surface gives the heatmap its block size the way [fill] does: the scrollport takes
      what the legend leaves. */
   :host { block-size: var(--_lr-fill-block-size, auto); }
-  [part="base"] { block-size: var(--_lr-fill-stretch, auto); box-sizing: border-box; }
+  [part="base"] { block-size: var(--_lr-fill-stretch, auto); }
   [part="grid"] { min-block-size: 0; }
   /* A suspended fitted bitmap can outlive its previous allocation. Keep that stale frame and
      its cell projection contained until the next visible draw restores their shared geometry. */
@@ -92,7 +96,6 @@ export const styles = css`
   }
   :host([fill]) [part="base"] {
     block-size: 100%;
-    box-sizing: border-box;
   }
   :host([fill]) [part="grid"] {
     flex: 1 1 auto;
@@ -106,7 +109,6 @@ export const styles = css`
   }
   :host([fit-block]) [part="base"] {
     max-block-size: inherit;
-    box-sizing: border-box;
   }
   :host([fit-block]) [part="grid"] {
     flex: 1 1 auto;
@@ -121,7 +123,7 @@ export const styles = css`
   canvas {
     display: block;
     inline-size: 100%;
-    scroll-margin-block-start: var(--lr-heatmap-scroll-margin-block-start, 0);
+    scroll-margin-block-start: var(--_lr-hm-scroll-margin);
     /* ctx.direction defaults to 'inherit' and labels use the default textAlign:'start', so under
        an ancestor dir="rtl" a left-drawn row label (x=2/x=4) anchors right, runs off the left edge
        and keeps only its trailing glyph. The grid is positioned physically either way (see the
@@ -133,23 +135,11 @@ export const styles = css`
        hit-testing, so no pointer appears over a canvas the mouse can't use. */
     cursor: pointer;
   }
-  [part="canvas"]:hover {
-    outline: var(--lr-border-width-thin) solid
-      var(--lr-heatmap-hover-ring-color, var(--lr-heatmap-focus-ring-color, var(--_lr-heatmap-focus-ring-color)));
-    ${focusRingOffset}
-  }
   /* Drag-to-select surfaces only; the matrix-source exact window's cells keep touch scrolling. */
   :host([multiple]) [part='canvas'],
   :host([multiple]) [part='cells'] [part='cell'] {
     touch-action: none;
     user-select: none;
-  }
-  /* Neither the canvas nor a cell has a background to tint -- the fill under the pointer is
-     painted into the bitmap from consumer data -- so the outline carries the feedback, and the
-     pressed step is the ring thickening from a hairline to the full focus-ring width. */
-  [part="canvas"]:active {
-    ${focusRingOutline('var(--lr-heatmap-focus-ring-color, var(--_lr-heatmap-focus-ring-color))')}
-    ${focusRingOffset}
   }
   [part="cells"] {
     position: absolute;
@@ -238,7 +228,6 @@ export const styles = css`
   [part~="row-label"],
   [part~="col-label"] {
     position: absolute;
-    box-sizing: border-box;
     padding: 0;
     border: 0;
     border-radius: var(--lr-radius-xs);
@@ -247,7 +236,7 @@ export const styles = css`
     font: inherit;
     cursor: pointer;
     pointer-events: auto;
-    scroll-margin-block-start: var(--lr-heatmap-scroll-margin-block-start, 0);
+    scroll-margin-block-start: var(--_lr-hm-scroll-margin);
     transition: var(--lr-transition-interactive);
     ${iconHitTarget}
   }
@@ -271,7 +260,7 @@ export const styles = css`
   }
   [part~="row-label"]:focus-visible,
   [part~="col-label"]:focus-visible {
-    ${focusRingOutline('var(--lr-heatmap-focus-ring-color, var(--_lr-heatmap-focus-ring-color))')}
+    ${focusRingOutline('var(--_lr-hm-focus-ring)')}
     ${focusRingOffsetInset}
   }
   [part="cell"] {
@@ -284,28 +273,26 @@ export const styles = css`
     color: transparent;
     cursor: pointer;
     pointer-events: auto;
-    scroll-margin-block-start: var(--lr-heatmap-scroll-margin-block-start, 0);
+    scroll-margin-block-start: var(--_lr-hm-scroll-margin);
     ${iconHitTarget}
   }
   /* A non-interactive cell (disabled in the matrix-source exact window) is not a pointer target. */
   [part="cell"]:disabled {
     cursor: default;
   }
+  /* Neither the canvas nor a cell has a background to tint -- the fill under the pointer is
+     painted into the bitmap from consumer data -- so the outline carries the feedback, and the
+     pressed step is the ring thickening from a hairline to the full focus-ring width. */
+  [part="canvas"]:hover,
   [part="cell"]:where(:not(:disabled)):hover {
-    outline: var(--lr-border-width-thin) solid
-      var(--lr-heatmap-hover-ring-color, var(--lr-heatmap-focus-ring-color, var(--_lr-heatmap-focus-ring-color)));
+    outline: var(--lr-border-width-thin) solid var(--_lr-hm-hover-ring);
     ${focusRingOffset}
   }
-  [part="cell"]:where(:not(:disabled)):active {
-    ${focusRingOutline('var(--lr-heatmap-focus-ring-color, var(--_lr-heatmap-focus-ring-color))')}
-    ${focusRingOffset}
-  }
-  [part="cell"]:focus-visible {
-    ${focusRingOutline('var(--lr-heatmap-focus-ring-color, var(--_lr-heatmap-focus-ring-color))')}
-    ${focusRingOffset}
-  }
+  [part="canvas"]:active,
+  [part="cell"]:where(:not(:disabled)):active,
+  [part="cell"]:focus-visible,
   [part="canvas"]:focus-visible {
-    ${focusRingOutline('var(--lr-heatmap-focus-ring-color, var(--_lr-heatmap-focus-ring-color))')}
+    ${focusRingOutline('var(--_lr-hm-focus-ring)')}
     ${focusRingOffset}
   }
   [part="tooltip"] {
@@ -343,9 +330,6 @@ export const styles = css`
     transform: translate(-50%, 0);
     margin-block-start: var(--lr-size-6px);
   }
-  [part="tooltip"][hidden] {
-    display: none;
-  }
   [part="legend"] {
     display: flex;
     flex: none;
@@ -359,7 +343,6 @@ export const styles = css`
     margin-block-start: var(--_lr-heatmap-legend-offset);
     min-inline-size: 0;
     max-inline-size: 100%;
-    box-sizing: border-box;
     padding: var(--lr-heatmap-legend-padding, 0);
     border-radius: var(--lr-heatmap-legend-radius, 0);
     background: var(--lr-heatmap-legend-bg, transparent);
@@ -376,9 +359,10 @@ export const styles = css`
     border-block-end: var(--lr-heatmap-legend-divider, none);
   }
   [part="legend"] .bar {
-    flex: 0 1 var(--lr-heatmap-legend-ramp-inline-size, var(--lr-size-6rem));
+    --_lr-hm-ramp-w: var(--lr-heatmap-legend-ramp-inline-size, var(--lr-size-6rem));
+    flex: 0 1 var(--_lr-hm-ramp-w);
     min-inline-size: 0;
-    inline-size: var(--lr-heatmap-legend-ramp-inline-size, var(--lr-size-6rem));
+    inline-size: var(--_lr-hm-ramp-w);
     block-size: var(--lr-heatmap-legend-ramp-block-size, var(--lr-size-0-5rem));
     border-radius: var(--lr-heatmap-legend-ramp-radius, var(--lr-size-2px));
     background: var(
@@ -396,9 +380,9 @@ export const styles = css`
   :host(:dir(rtl)) [part="legend"] .bar {
     transform: scaleX(-1);
   }
-  /* One discrete legendStops entry. Same swatch-then-text shape (and the same gap) as
-     [part='legend-annotation'] below, so a legend mixing stops and annotations reads as one row. */
-  [part="legend-stop"] {
+  /* Discrete legendStops and legend annotations share the same swatch-then-text row geometry. */
+  [part="legend-stop"],
+  [part="legend-annotation"] {
     display: inline-flex;
     align-items: center;
     gap: var(--lr-size-3px);
@@ -408,18 +392,17 @@ export const styles = css`
   }
   /* The swatch's background is the consumer-supplied stop color, applied inline per stop --
      it's data, not a themeable design value, so it can't live here. */
-  [part="legend-swatch"] {
+  [part="legend-swatch"],
+  [part="legend-annotation"] .ring-swatch {
+    --_lr-hm-swatch-size: var(--lr-heatmap-legend-swatch-size, var(--lr-size-0-6rem));
     flex: 0 0 auto;
-    inline-size: var(--lr-heatmap-legend-swatch-size, var(--lr-size-0-6rem));
-    block-size: var(--lr-heatmap-legend-swatch-size, var(--lr-size-0-6rem));
+    inline-size: var(--_lr-hm-swatch-size);
+    block-size: var(--_lr-hm-swatch-size);
+  }
+  [part="legend-swatch"] {
     border-radius: var(--lr-heatmap-legend-swatch-radius, var(--lr-radius-xs));
   }
-  [part="legend-stop-label"] {
-    min-inline-size: 0;
-    max-inline-size: 100%;
-    overflow-wrap: anywhere;
-    font-variant-numeric: var(--lr-heatmap-legend-font-variant-numeric, tabular-nums);
-  }
+  [part="legend-stop-label"],
   [part="legend-lo"],
   [part="legend-hi"] {
     min-inline-size: 0;
@@ -432,18 +415,7 @@ export const styles = css`
     max-inline-size: 100%;
     overflow-wrap: anywhere;
   }
-  [part="legend-annotation"] {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--lr-size-3px);
-    min-inline-size: 0;
-    max-inline-size: 100%;
-    overflow-wrap: anywhere;
-  }
   [part="legend-annotation"] .ring-swatch {
-    flex: 0 0 auto;
-    inline-size: var(--lr-heatmap-legend-swatch-size, var(--lr-size-0-6rem));
-    block-size: var(--lr-heatmap-legend-swatch-size, var(--lr-size-0-6rem));
     border-radius: 50%;
     border: var(--lr-border-width-medium) solid
       var(--lr-heatmap-annotation-color, var(--_lr-heatmap-annotation-color));

@@ -5,7 +5,6 @@ export const chartSyncStyles = css`
   [part='sync-tooltip'] {
     position: absolute;
     pointer-events: none;
-    box-sizing: border-box;
   }
   [part='sync-crosshair'] {
     border-inline-start: var(--lr-chart-sync-crosshair-width, var(--lr-border-width-thin)) solid

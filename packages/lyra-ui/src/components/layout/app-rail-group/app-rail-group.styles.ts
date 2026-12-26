@@ -89,17 +89,11 @@ export const styles = css`
     flex: 0 0 auto;
     align-items: center;
   }
-  [part="header-actions"][hidden] {
-    display: none;
-  }
   [part="content"] {
     display: flex;
     flex-direction: column;
     gap: var(--lr-app-rail-group-gap, var(--lr-space-xs));
     min-inline-size: 0;
-  }
-  [part="content"][hidden] {
-    display: none;
   }
   /* The narrow rail has no room for a section title, but the group still has to keep its name:
      clipped out of layout, left in the accessibility tree, exactly as the item's own label is. */
@@ -162,14 +156,6 @@ export const styles = css`
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part="toggle"],
-    [part="toggle-icon"],
-    [part="header"],
-    [part="header-actions"] {
-      transition: none !important;
-    }
-  }
   ${forcedColorsInteractiveOutline(':host(:not([highlight="header"])) [part="toggle"]')}
   @media (forced-colors: active) {
     :host([collapsible][highlight="header"]) [part="header"]:hover:not(:has(:focus-visible)) {

@@ -21,7 +21,6 @@ export const styles = css`
     padding: var(--padding, 0);
     block-size: var(--_lr-tab-panel-block-size, auto);
     overflow: var(--lr-tab-panel-overflow, var(--_lr-tab-panel-overflow, visible));
-    box-sizing: border-box;
   }
   :host([fill]) [part~='base'] {
     display: flex;

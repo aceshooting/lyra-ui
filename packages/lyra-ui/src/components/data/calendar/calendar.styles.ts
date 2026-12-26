@@ -9,6 +9,10 @@ export const styles = css`
        without it, that query fires only if a consumer's page happens to declare container-type on
        some ancestor crossing the same threshold, leaving it dead code. */
     ${inlineSizeContainer}
+    --_lr-cal-nav-hover: var(--lr-calendar-nav-hover-bg, var(--lr-color-brand-quiet));
+    --_lr-cal-nav-active: var(--lr-calendar-nav-active-bg, ${activeFill('var(--lr-calendar-nav-hover-bg, var(--lr-color-brand-quiet))')});
+    --_lr-cal-day-selected: var(--lr-calendar-day-selected-bg, var(--lr-color-brand-quiet));
+    --_lr-cal-day-outside-bg: var(--lr-calendar-day-outside-bg, var(--lr-color-surface));
   }
   [part~='header'] { display: flex; align-items: center; justify-content: space-between; gap: var(--lr-space-s); margin-block-end: var(--lr-space-s); }
   [part='title']:only-child { margin-inline: auto; text-align: center; overflow-wrap: anywhere; }
@@ -31,21 +35,21 @@ export const styles = css`
   button[part~='nav']:disabled, [part='month-select']:disabled, [part~='day'][aria-disabled='true'] {
     cursor: default;
     pointer-events: none;
+    opacity: var(--lr-opacity-disabled);
   }
-  button[part~='nav']:disabled, [part='month-select']:disabled, [part~='day'][aria-disabled='true'] { opacity: var(--lr-opacity-disabled); }
   [part='nav-glyph'] { font-size: var(--lr-size-1em); }
-  button[part~='nav']:hover { background: var(--lr-calendar-nav-hover-bg, var(--lr-color-brand-quiet)); }
+  button[part~='nav']:hover { background: var(--_lr-cal-nav-hover); }
   /* Pressed: the hovered fill carried further toward --lr-color-mix-partner, which follows the
      text colour, so the step shows in either theme instead of relying on a fixed lighten. */
-  button[part~='nav']:active { background: var(--lr-calendar-nav-active-bg, ${activeFill('var(--lr-calendar-nav-hover-bg, var(--lr-color-brand-quiet))')}); }
+  button[part~='nav']:active { background: var(--_lr-cal-nav-active); }
   button[part~='nav']:focus-visible, [part='agenda-event']:focus-visible {
     ${focusRingInwardOffset}
   }
   /* Paint priority runs from month context through selection, pointer feedback and focus. */
-  [part~='day'][data-outside='true'] { color: var(--lr-calendar-day-outside-color, var(--lr-color-text-quiet)); background: var(--lr-calendar-day-outside-bg, var(--lr-color-surface)); }
+  [part~='day'][data-outside='true'] { color: var(--lr-calendar-day-outside-color, var(--lr-color-text-quiet)); background: var(--_lr-cal-day-outside-bg); }
   [part~='day'][data-today='true'] { outline: var(--lr-border-width-medium) solid var(--lr-calendar-day-today-outline-color, var(--lr-color-brand)); outline-offset: calc(var(--lr-border-width-medium) * -1); }
   [part~='day'][data-selected='true'] {
-    background: var(--lr-calendar-day-selected-bg, var(--lr-color-brand-quiet));
+    background: var(--_lr-cal-day-selected);
     ${tintedQuietText}
   }
   /* An unselected day hovers with a neutral step off the surface, never the selected fill, so the
@@ -57,10 +61,10 @@ export const styles = css`
     background: var(--lr-calendar-day-active-bg, ${activeFill(`var(--lr-calendar-day-hover-bg, ${hoverFill('var(--lr-color-surface)').cssText})`)});
   }
   [part~='day'][data-selected='true']:hover {
-    background: var(--lr-calendar-day-hover-bg, ${hoverFill('var(--lr-calendar-day-selected-bg, var(--lr-color-brand-quiet))')});
+    background: var(--lr-calendar-day-hover-bg, ${hoverFill('var(--_lr-cal-day-selected)')});
   }
   [part~='day'][data-selected='true']:active {
-    background: var(--lr-calendar-day-active-bg, ${activeFill('var(--lr-calendar-day-selected-bg, var(--lr-color-brand-quiet))')});
+    background: var(--lr-calendar-day-active-bg, ${activeFill('var(--_lr-cal-day-selected)')});
   }
   [part~='day']:focus-visible {
     ${focusRingInwardOffset}
@@ -83,9 +87,9 @@ export const styles = css`
   [part='week'] { display: contents; }
   /* border-box keeps the hit-area floor, padding and border inside the grid column, so a narrow
      grid (320px with week numbers, or the coarse-pointer floor) never overlaps neighbouring days. */
-  [part~='day'] { display: flex; flex-direction: column; align-items: stretch; box-sizing: border-box; min-block-size: var(--lr-calendar-day-min-block-size, var(--lr-size-6rem)); padding: var(--lr-calendar-day-padding, var(--lr-space-xs)); border-block-start: 0; border-inline-start: 0; text-align: start; }
+  [part~='day'] { display: flex; flex-direction: column; align-items: stretch; min-block-size: var(--lr-calendar-day-min-block-size, var(--lr-size-6rem)); padding: var(--lr-calendar-day-padding, var(--lr-space-xs)); border-block-start: 0; border-inline-start: 0; text-align: start; }
   [part='date'] { font-weight: var(--lr-font-weight-semibold); }
-  [part='event'] { overflow: hidden; box-sizing: border-box; inline-size: 100%; min-inline-size: var(--lr-size-1-5rem); min-block-size: var(--lr-size-1-5rem); margin-block-start: var(--lr-space-2xs); padding: var(--lr-space-2xs); border: 0; border-radius: var(--lr-radius); background: var(--lr-calendar-event-bg, var(--lr-color-brand)); color: var(--lr-calendar-event-color, var(--lr-color-on-brand)); font: inherit; font-size: var(--lr-font-size-sm); text-align: start; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; ${interactiveTransition} }
+  [part='event'] { overflow: hidden; inline-size: 100%; min-inline-size: var(--lr-size-1-5rem); min-block-size: var(--lr-size-1-5rem); margin-block-start: var(--lr-space-2xs); padding: var(--lr-space-2xs); border: 0; border-radius: var(--lr-radius); background: var(--lr-calendar-event-bg, var(--lr-color-brand)); color: var(--lr-calendar-event-color, var(--lr-color-on-brand)); font: inherit; font-size: var(--lr-font-size-sm); text-align: start; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; ${interactiveTransition} }
   [part='day-content'] { min-inline-size: 0; margin-block-start: var(--lr-space-2xs); font-size: var(--lr-font-size-xs); overflow-wrap: anywhere; }
   [part='event-limit'] { display: block; margin-block-start: var(--lr-space-2xs); color: var(--lr-color-text-quiet); font-size: var(--lr-font-size-xs); }
   [part='agenda-event']:hover { background: var(--lr-calendar-agenda-event-hover-bg, var(--_lr-calendar-agenda-event-background, var(--lr-color-brand-quiet))); }
@@ -133,7 +137,6 @@ export const styles = css`
   [part='year-month'] {
     min-inline-size: 0;
     padding: var(--lr-calendar-year-month-padding, 0);
-    box-sizing: border-box;
     overflow: auto;
   }
   [part='year-month'] [part='grid'], :host([with-week-numbers]) [part='year-month'] [part='grid'] {
@@ -141,7 +144,6 @@ export const styles = css`
   }
   [part='month-select'] {
     display: block;
-    box-sizing: border-box;
     inline-size: 100%;
     min-inline-size: var(--lr-icon-button-size);
     min-block-size: var(--lr-icon-button-size);
@@ -156,10 +158,10 @@ export const styles = css`
     ${interactiveTransition}
   }
   [part='month-select']:hover:not(:disabled) {
-    background: var(--lr-calendar-nav-hover-bg, var(--lr-color-brand-quiet));
+    background: var(--_lr-cal-nav-hover);
   }
   [part='month-select']:active:not(:disabled) {
-    background: var(--lr-calendar-nav-active-bg, ${activeFill('var(--lr-calendar-nav-hover-bg, var(--lr-color-brand-quiet))')});
+    background: var(--_lr-cal-nav-active);
   }
   [part='month-select']:disabled {
     opacity: var(--lr-opacity-disabled);
@@ -175,7 +177,6 @@ export const styles = css`
     overflow-wrap: anywhere;
   }
   [part='year-month'] [part~='day'], [part='year-blank'] {
-    box-sizing: border-box;
     min-block-size: var(--lr-icon-button-size);
     padding: var(--lr-calendar-year-day-padding, var(--lr-space-2xs));
     text-align: center;
@@ -194,7 +195,7 @@ export const styles = css`
   [part='year-blank'] {
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-inline-end: var(--lr-border-width-thin) solid var(--lr-color-border);
-    background: var(--lr-calendar-day-outside-bg, var(--lr-color-surface));
+    background: var(--_lr-cal-day-outside-bg);
   }
   [part='year-month'] [part='weekday'] {
     padding: var(--lr-calendar-year-weekday-padding, var(--lr-space-2xs));

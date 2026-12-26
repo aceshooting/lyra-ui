@@ -47,7 +47,6 @@ export const styles = css`
   }
   @media (forced-colors: active) {
     [part='color-legend-bar'] {
-      box-sizing: border-box;
       border: var(--lr-border-width-thin) solid CanvasText;
     }
   }

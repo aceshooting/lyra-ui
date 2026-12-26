@@ -17,7 +17,7 @@ export const tableControlsStyles = css`
     transition: var(--lr-transition-interactive);
     transition-property: background-color;
   }
-  @media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  @media (forced-colors: active) {
     :where([part='row-expand-toggle'], [part='more-button'], [part='reveal-columns-button']) {
       transition: none;
     }

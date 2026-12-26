@@ -13,7 +13,6 @@ export const styles = css`
   [part='base'] {
     display: flex;
     align-items: center;
-    box-sizing: border-box;
     min-inline-size: var(--lr-size-24px);
     min-block-size: max(
       calc(
@@ -70,7 +69,6 @@ export const styles = css`
     ${disabledControl}
   }
   .menu { display: contents; }
-  .menu[hidden] { display: none; }
   @media (forced-colors: active) {
     :host(:not([disabled]):not([aria-expanded='true']):not(:focus-visible):hover) [part='base'] {
       outline: var(--lr-border-width-thin) solid Highlight;

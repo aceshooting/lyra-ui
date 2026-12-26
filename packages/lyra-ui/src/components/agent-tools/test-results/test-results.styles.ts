@@ -107,9 +107,6 @@ export const styles = css`
     flex-basis: 100%;
     margin-block-start: var(--lr-space-xs);
   }
-  [part='failure'][hidden] {
-    display: none;
-  }
   [part='failure-message'] {
     unicode-bidi: plaintext;
     font-family: var(--lr-font-mono);

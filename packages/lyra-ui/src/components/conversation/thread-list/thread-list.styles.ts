@@ -4,10 +4,10 @@ import { nativeControlSurface } from '../../../internal/native-control-surface.s
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { dataStateRetryStyles } from '../../../internal/data-state-renderer.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   [part='source-pagination'] { display: block; margin-block-start: var(--lr-space-s); }
   [part='source-status'] { margin: 0; padding: var(--lr-space-s); color: var(--lr-color-text-quiet); }
 
@@ -53,7 +53,6 @@ export const styles = css`
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
   }
   [part='search-input'] {
-    box-sizing: border-box;
     flex: 1 1 auto;
     min-inline-size: 0;
     min-block-size: var(
@@ -77,8 +76,6 @@ export const styles = css`
       --lr-thread-list-search-radius,
       var(--_lr-thread-list-search-radius)
     );
-
-
 
     /* Follows the font shorthand deliberately: the shorthand pins every other font longhand to the
        inherited value, and this one declaration then re-points only the size. With neither the
@@ -117,9 +114,10 @@ export const styles = css`
   })}
   [part='clear-button'] {
     --_lr-icon-button-radius-default: var(--lr-radius-xs);
+    --_lr-tl-clear-size: var(--lr-thread-list-search-clear-size, var(--lr-icon-button-size));
     flex: 0 0 auto;
-    inline-size: var(--lr-thread-list-search-clear-size, var(--lr-icon-button-size));
-    block-size: var(--lr-thread-list-search-clear-size, var(--lr-icon-button-size));
+    inline-size: var(--_lr-tl-clear-size);
+    block-size: var(--_lr-tl-clear-size);
   }
   [part='list'] {
     ${inlineSizeContainer}
@@ -155,7 +153,6 @@ export const styles = css`
     text-align: center;
   }
   lr-virtual-list::part(group-header) {
-    box-sizing: border-box;
     display: flex;
     align-items: center;
     gap: var(--lr-space-xs);
@@ -170,6 +167,9 @@ export const styles = css`
   /* sticky-groups keeps lr-virtual-list's pinned copy pointer-transparent and inert. Only the real
      measured group row owns the collapse toggle; the copy repeats its label and icon visually. */
   lr-virtual-list::part(group-toggle) {
+    --_lr-tl-gt-hover-bg: var(--lr-thread-list-group-toggle-hover-bg, var(--lr-color-surface-raised));
+    --_lr-tl-gt-hover-color: var(--lr-thread-list-group-toggle-hover-color, var(--lr-color-text));
+    --_lr-tl-gt-active-bg: var(--lr-thread-list-group-toggle-active-bg, ${activeFill('var(--lr-thread-list-group-toggle-hover-bg, var(--lr-color-surface-raised))')});
     display: flex;
     flex: 1 1 auto;
     align-items: center;
@@ -187,21 +187,12 @@ export const styles = css`
     ${interactiveTransition}
   }
   lr-virtual-list::part(group-toggle):hover {
-    background: var(
-      --lr-thread-list-group-toggle-hover-bg,
-      var(--lr-color-surface-raised)
-    );
-    color: var(--lr-thread-list-group-toggle-hover-color, var(--lr-color-text));
+    background: var(--_lr-tl-gt-hover-bg);
+    color: var(--_lr-tl-gt-hover-color);
   }
   lr-virtual-list::part(group-toggle):active {
-    background: var(
-      --lr-thread-list-group-toggle-active-bg,
-      ${activeFill('var( --lr-thread-list-group-toggle-hover-bg, var(--lr-color-surface-raised) )')}
-    );
-    color: var(
-      --lr-thread-list-group-toggle-active-color,
-      var(--lr-thread-list-group-toggle-hover-color, var(--lr-color-text))
-    );
+    background: var(--_lr-tl-gt-active-bg);
+    color: var(--lr-thread-list-group-toggle-active-color, var(--_lr-tl-gt-hover-color));
   }
   lr-virtual-list::part(group-toggle):focus-visible {
     ${focusRing}
@@ -254,11 +245,19 @@ export const styles = css`
     align-items: center;
   }
   lr-virtual-list::part(row-action) {
+    --_lr-tl-ra-border: var(--lr-icon-button-border, 0);
+    --_lr-tl-ra-hover-border: var(--lr-icon-button-hover-border, var(--_lr-tl-ra-border));
+    --_lr-tl-ra-hover-bg: var(--lr-thread-list-row-action-hover-bg, var(--lr-icon-button-hover-bg, var(--lr-color-surface-raised)));
+    --_lr-tl-ra-hover-color: var(--lr-thread-list-row-action-hover-color, var(--lr-icon-button-hover-color, var(--lr-color-text)));
+    --_lr-tl-ra-active-bg: var(
+      --lr-thread-list-row-action-active-bg,
+      var(--lr-icon-button-active-bg, ${activeFill('var(--_lr-tl-ra-hover-bg)')})
+    );
     display: inline-flex;
     /* Compact glyph in an interactive box at the shared minimum target size. */
     ${iconHitTarget}
     padding: 0;
-    border: var(--lr-icon-button-border, 0);
+    border: var(--_lr-tl-ra-border);
     border-radius: var(--lr-icon-button-radius, var(--lr-radius-xs));
     background: var(--lr-icon-button-bg, transparent);
     color: var(--lr-icon-button-color, var(--lr-color-text-quiet));
@@ -268,32 +267,14 @@ export const styles = css`
     ${iconCentring}
   }
   lr-virtual-list::part(row-action):hover {
-    border: var(--lr-icon-button-hover-border, var(--lr-icon-button-border, 0));
-    background: var(
-      --lr-thread-list-row-action-hover-bg,
-      var(--lr-icon-button-hover-bg, var(--lr-color-surface-raised))
-    );
-    color: var(
-      --lr-thread-list-row-action-hover-color,
-      var(--lr-icon-button-hover-color, var(--lr-color-text))
-    );
+    border: var(--_lr-tl-ra-hover-border);
+    background: var(--_lr-tl-ra-hover-bg);
+    color: var(--_lr-tl-ra-hover-color);
   }
   lr-virtual-list::part(row-action):active {
-    border: var(--lr-icon-button-active-border, var(--lr-icon-button-hover-border, var(--lr-icon-button-border, 0)));
-    background: var(
-      --lr-thread-list-row-action-active-bg,
-      var(
-        --lr-icon-button-active-bg,
-        ${activeFill('var( --lr-thread-list-row-action-hover-bg, var(--lr-icon-button-hover-bg, var(--lr-color-surface-raised)) )')}
-      )
-    );
-    color: var(
-      --lr-thread-list-row-action-active-color,
-      var(
-        --lr-icon-button-active-color,
-        var(--lr-thread-list-row-action-hover-color, var(--lr-icon-button-hover-color, var(--lr-color-text)))
-      )
-    );
+    border: var(--lr-icon-button-active-border, var(--_lr-tl-ra-hover-border));
+    background: var(--_lr-tl-ra-active-bg);
+    color: var(--lr-thread-list-row-action-active-color, var(--lr-icon-button-active-color, var(--_lr-tl-ra-hover-color)));
   }
   lr-virtual-list::part(row-action):focus-visible {
     ${focusRing}
@@ -302,11 +283,7 @@ export const styles = css`
      and pressed controls distinguishable, as the search clear button already is. */
   @media (forced-colors: active) {
     lr-virtual-list::part(group-toggle):hover,
-    lr-virtual-list::part(row-action):hover {
-      forced-color-adjust: none;
-      background: Highlight;
-      color: HighlightText;
-    }
+    lr-virtual-list::part(row-action):hover,
     lr-virtual-list::part(group-toggle):active,
     lr-virtual-list::part(row-action):active {
       forced-color-adjust: none;
@@ -341,7 +318,7 @@ export const styles = css`
       justify-content: flex-end;
     }
   }
-  ${dataStateRetryStyles}
+  `, dataStateRetryStyles, css`
 
   [part='limit'] {
     margin: 0;
@@ -350,4 +327,4 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
     overflow-wrap: anywhere;
   }
-`;
+`];

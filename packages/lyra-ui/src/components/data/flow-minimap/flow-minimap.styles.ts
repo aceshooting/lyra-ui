@@ -1,10 +1,9 @@
 import { plainFrameSurface } from '../../../internal/layout-fragments.styles.js';
 import { activeFill, focusRingInset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { flowStatusPaint } from '../../../internal/flow-status.styles.js';
 
-export const styles = css`
-  ${flowStatusPaint}
+export const styles: CSSResultGroup = [flowStatusPaint, css`
   :host {
     display: block;
     inline-size: var(--lr-flow-minimap-inline-size, var(--lr-size-12rem));
@@ -163,4 +162,4 @@ export const styles = css`
     fill: color-mix(in srgb, var(--_lr-flow-minimap-viewport) 15%, transparent);
     stroke-width: 2;
   }
-`;
+`];

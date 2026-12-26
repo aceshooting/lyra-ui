@@ -59,15 +59,11 @@ export const styles = css`
      leaking through during the transition. A closed panel fills the control but adds nothing to its
      width: a percentage minimum counts as zero while the control is sized to its content. Its width
      goes at the end of the closing transition, so the text is not wrapped anew meanwhile. */
-  [part="panel"][hidden] {
-    display: none !important;
-  }
   [part="panel"] {
     display: grid;
     grid-template-rows: 0fr;
     inline-size: 0;
     min-inline-size: 100%;
-    box-sizing: border-box;
     overflow: hidden;
     border: 0 solid var(--lr-color-border-subtle);
     border-radius: var(--lr-radius);
@@ -94,12 +90,6 @@ export const styles = css`
   }
   [part="panel"]:where([data-open]) .panel-inner {
     padding-block: var(--lr-space-m);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [part="panel"],
-    [part="panel"] .panel-inner {
-      transition: none;
-    }
   }
   [part="reasons"] {
     display: flex;
@@ -132,11 +122,6 @@ export const styles = css`
     font-size: var(--lr-font-size-xs);
     color: var(--lr-color-text-quiet);
   }
-  .comment-footer[hidden],
-  [part="comment-hint"][hidden],
-  [part="error"][hidden] {
-    display: none;
-  }
   [part="comment-hint"] {
     flex: 1 1 auto;
     min-inline-size: 0;
@@ -148,7 +133,6 @@ export const styles = css`
     white-space: nowrap;
   }
   [part="comment"] {
-    box-sizing: border-box;
     inline-size: 100%;
     min-block-size: var(--lr-size-2-5rem);
     padding: var(--lr-space-s);
@@ -183,10 +167,9 @@ export const styles = css`
   }
   ${outlinedActionStyles(":is([part='withdraw-button'], [part='close-button'])", {
     padding: 'var(--lr-space-xs) var(--lr-space-m)',
-    extra: 'box-sizing: border-box; max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere;',
+    extra: 'max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere;',
   })}
   [part="submit-button"] {
-    box-sizing: border-box;
     ${iconHitTarget}
     align-self: flex-end;
     max-inline-size: 100%;

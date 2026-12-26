@@ -120,7 +120,6 @@ export const styles = css`
     inset-inline-start: 50%;
     transform: translate(-50%, calc(-1 * var(--lr-size-6px)));
     inline-size: max-content;
-    box-sizing: border-box;
     max-inline-size: min(var(--lr-size-20rem), 100%);
     padding: var(--lr-size-2px) var(--lr-size-6px);
     border-radius: var(--lr-radius);
@@ -134,9 +133,6 @@ export const styles = css`
   }
   :host(:dir(rtl)) [part='tooltip'] {
     transform: translate(50%, calc(-1 * var(--lr-size-6px)));
-  }
-  [part='tooltip'][hidden] {
-    display: none;
   }
   /* Legend rows grow with the consumer's categories and labels grow with translation, so it wraps
      rather than overflowing, and each item keeps min-inline-size: 0 so a long label shrinks inside

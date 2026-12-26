@@ -127,9 +127,6 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-xs);
   }
-  [part='actions'][hidden] {
-    display: none;
-  }
   [part='resume'] {
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -139,7 +136,6 @@ export const styles = css`
   @media (forced-colors: active) {
     [part='indicator'] {
       border: var(--lr-border-width-thin) solid CanvasText;
-      box-sizing: border-box;
     }
   }
 `;

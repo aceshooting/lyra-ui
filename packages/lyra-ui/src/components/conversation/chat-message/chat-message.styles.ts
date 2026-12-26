@@ -107,9 +107,6 @@ export const styles = css`
     flex-direction: column;
     gap: var(--lr-space-xs);
   }
-  .details[hidden] {
-    display: none;
-  }
   [part='body'] {
     min-inline-size: 0;
   }
@@ -118,15 +115,6 @@ export const styles = css`
     display: flex;
     align-items: center;
     gap: var(--lr-space-xs);
-  }
-  [part='header'][hidden],
-  [part='avatar'][hidden],
-  [part='badges'][hidden],
-  [part='attachments'][hidden],
-  [part='footer'][hidden],
-  [part='actions'][hidden],
-  [part='body'][hidden] {
-    display: none;
   }
   [part='avatar'] {
     flex: 0 0 auto;
@@ -266,7 +254,6 @@ export const styles = css`
      --lr-icon-button-size hit-area floor despite its compact text. */
   [part='retry-button'] {
     ${iconHitTarget}
-    box-sizing: border-box;
     flex: 0 0 auto;
     display: inline-flex;
     align-items: center;

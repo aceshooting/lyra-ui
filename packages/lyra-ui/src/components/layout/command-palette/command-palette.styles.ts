@@ -30,7 +30,6 @@ export const styles: CSSResultGroup = [css`
     );
     display: grid;
     place-items: start center;
-    box-sizing: border-box;
     /* The offset still wins wherever it is larger than a device's safe-area inset. */
     padding-block-start: max(
       var(
@@ -164,7 +163,6 @@ export const styles: CSSResultGroup = [css`
       --lr-command-palette-group-height,
       var(--_lr-command-palette-group-height)
     );
-    box-sizing: border-box;
     overflow: hidden;
     padding: var(--lr-space-xs) var(--lr-space-s);
     color: var(--lr-color-text-quiet);
@@ -183,7 +181,6 @@ export const styles: CSSResultGroup = [css`
       --lr-command-palette-row-height,
       var(--_lr-command-palette-row-height)
     );
-    box-sizing: border-box;
     /* A shortcut takes at most 40%. Fit the icon and up to three gaps in the rest. */
     column-gap: clamp(0px, (60% - var(--lr-size-1-25rem)) / 3, var(--lr-space-s));
     inline-size: 100%;
@@ -257,7 +254,7 @@ export const styles: CSSResultGroup = [css`
     font-family: var(--lr-font-mono);
     font-size: var(--lr-font-size-sm);
   }
-  ${dataStateRetryStyles}
+  `, dataStateRetryStyles, css`
   [part="retry-button"] {
     ${iconHitTarget}
   }

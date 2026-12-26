@@ -10,6 +10,10 @@ export const styles: CSSResultGroup = [
   :host {
     --_lr-voice-picker-gap-default: var(--lr-space-xs);
     --_lr-voice-picker-radius-default: var(--lr-form-control-radius);
+    --_lr-vp-radius: var(--lr-voice-picker-radius, var(--_lr-voice-picker-radius-default));
+    --_lr-vp-preview-hover-bg: var(--lr-voice-picker-preview-hover-bg, var(--lr-color-brand-quiet));
+    --_lr-vp-preview-active-bg: ${activeFill('var(--lr-voice-picker-preview-hover-bg, var(--lr-color-brand-quiet))')};
+    --_lr-vp-preview-hover-color: var(--lr-voice-picker-preview-hover-color, var(--lr-color-brand));
   }
 
   [part='form-control-label'] {
@@ -37,7 +41,7 @@ export const styles: CSSResultGroup = [
     ${iconHitTarget}
     /* The adjacent trigger's resting tokens, so retinting the field retints the preview with it. */
     border: var(--lr-border-width-thin) solid var(--lr-voice-picker-trigger-border-color, var(--lr-color-border));
-    border-radius: var(--lr-voice-picker-radius, var(--_lr-voice-picker-radius-default));
+    border-radius: var(--_lr-vp-radius);
     background: var(--lr-voice-picker-trigger-fill, var(--lr-color-surface));
     color: var(--lr-color-text);
     font: inherit;
@@ -47,12 +51,12 @@ export const styles: CSSResultGroup = [
   }
   [part='preview-button']:hover:where(:not(:disabled)) {
     border-color: var(--lr-voice-picker-trigger-hover-border-color, var(--lr-voice-picker-trigger-border-color, var(--lr-color-border)));
-    background: var(--lr-voice-picker-preview-hover-bg, var(--lr-color-brand-quiet));
-    color: var(--lr-voice-picker-preview-hover-color, var(--lr-color-brand));
+    background: var(--_lr-vp-preview-hover-bg);
+    color: var(--_lr-vp-preview-hover-color);
   }
   [part='preview-button']:active:where(:not(:disabled)) {
-    background: ${activeFill('var(--lr-voice-picker-preview-hover-bg, var(--lr-color-brand-quiet))')};
-    color: var(--lr-voice-picker-preview-hover-color, var(--lr-color-brand));
+    background: var(--_lr-vp-preview-active-bg);
+    color: var(--_lr-vp-preview-hover-color);
   }
   [part='preview-button']:focus-visible {
     ${focusRing}
@@ -97,7 +101,7 @@ export const styles: CSSResultGroup = [
     display: inline-flex;
     ${iconCentring}
     ${iconHitTarget}
-    border-radius: var(--lr-voice-picker-radius, var(--_lr-voice-picker-radius-default));
+    border-radius: var(--_lr-vp-radius);
     color: var(--lr-color-text-quiet);
     cursor: pointer;
     ${interactiveTransition}
@@ -107,18 +111,15 @@ export const styles: CSSResultGroup = [
     color: var(--lr-color-text);
   }
   [part='option-preview']:hover {
-    background: var(--lr-voice-picker-preview-hover-bg, var(--lr-color-brand-quiet));
-    color: var(--lr-voice-picker-preview-hover-color, var(--lr-color-brand));
+    background: var(--_lr-vp-preview-hover-bg);
+    color: var(--_lr-vp-preview-hover-color);
   }
   [part='option-preview']:active {
-    background: ${activeFill('var(--lr-voice-picker-preview-hover-bg, var(--lr-color-brand-quiet))')};
-    color: var(--lr-voice-picker-preview-hover-color, var(--lr-color-brand));
+    background: var(--_lr-vp-preview-active-bg);
+    color: var(--_lr-vp-preview-hover-color);
   }
 
-  [part='hint'] {
-    overflow-wrap: anywhere;
-  }
-
+  [part='hint'],
   [part='error'] {
     overflow-wrap: anywhere;
   }

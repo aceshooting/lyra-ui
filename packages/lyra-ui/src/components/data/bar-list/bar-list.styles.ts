@@ -16,7 +16,6 @@ export const styles = css`
        containment removes content-based sizing. */
     container-type: inline-size;
     contain-intrinsic-inline-size: var(--lr-size-16rem);
-    box-sizing: border-box;
   }
 
   [part='list'] {
@@ -47,7 +46,7 @@ export const styles = css`
     position: relative;
     background-color: var(--_lr-bar-list-color, var(--lr-bar-list-bar-color, var(--lr-color-brand-fill-quiet)));
     border-radius: var(--lr-radius-xs);
-    transition: inline-size var(--lr-transition-base);
+    transition: var(--_lr-motion-animation, inline-size var(--lr-transition-base));
   }
 
   [part='bar']:where([data-variant='neutral']) {
@@ -91,7 +90,6 @@ export const styles = css`
   [part='label']:where([data-tooltip]) {
     justify-self: start;
     max-inline-size: 100%;
-    box-sizing: border-box;
   }
   /* no-pressed-state: the label reveals a description on hover and focus without a press action. */
   [part='label']:where([data-tooltip]):hover { text-decoration: underline dotted; }
@@ -112,7 +110,6 @@ export const styles = css`
     position: absolute;
     inset-inline-start: 0;
     inset-block-start: 100%;
-    box-sizing: border-box;
     inline-size: max-content;
     max-inline-size: min(100cqi, var(--lr-size-24rem));
     overflow-wrap: anywhere;
@@ -146,13 +143,11 @@ export const styles = css`
     position: absolute;
     inset-block: 0;
     inset-inline-end: 0;
-    box-sizing: border-box;
     border-inline-start: var(--lr-border-width-thin) solid currentColor;
     background-image: repeating-linear-gradient(135deg, transparent 0 var(--lr-size-3px), currentColor var(--lr-size-3px) var(--lr-size-4px));
   }
 
   [part='toggle'], [part='link'], [part='hint-trigger'] {
-    box-sizing: border-box;
     ${iconHitTarget}
     cursor: pointer;
     ${interactiveTransition}
@@ -245,13 +240,7 @@ export const styles = css`
       forced-color-adjust: none;
       background: Canvas;
       border: var(--lr-border-width-thin) solid CanvasText;
-      box-sizing: border-box;
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part='bar'], [part='toggle'], [part='link'], [part='hint-trigger'] {
-      transition: none;
-    }
-  }
 `;

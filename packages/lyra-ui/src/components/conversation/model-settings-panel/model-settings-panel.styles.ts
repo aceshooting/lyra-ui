@@ -15,7 +15,6 @@ export const styles = css`
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-l);
-    box-sizing: border-box;
     padding: var(--lr-model-settings-panel-padding, var(--lr-space-l));
     border: var(--lr-border-width-thin) solid var(--lr-model-settings-panel-border-color, var(--lr-color-border-subtle));
     border-radius: var(--lr-model-settings-panel-radius, var(--lr-radius));

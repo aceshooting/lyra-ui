@@ -111,7 +111,7 @@ export const styles = css`
     position: absolute;
     inset-inline-start: 0;
     border-radius: inherit;
-    transition: inline-size var(--lr-transition-base);
+    transition: var(--_lr-motion-animation, inline-size var(--lr-transition-base));
   }
 
   /* The comparison outline spans the full track height while the value bar is inset, so the
@@ -168,13 +168,6 @@ export const styles = css`
     }
     [part='comparison-bar'] {
       border-color: GrayText;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    [part~='bar'],
-    [part='comparison-bar'] {
-      transition: none;
     }
   }
 

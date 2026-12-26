@@ -15,13 +15,19 @@ export const styles = css`
        attribute -- same rationale as lr-json-viewer's/lr-diff-view's identical
        --_lr-json-viewer-max-height/--_lr-diff-view-max-height. */
     --_lr-markdown-max-height: none;
+    --_lr-md-block-gap: var(--lr-markdown-block-gap, var(--lr-space-s));
+    --_lr-md-code-border: var(--lr-markdown-code-block-border-color, var(--lr-color-border-subtle));
+    --_lr-md-code-lh: var(--lr-markdown-code-block-line-height, var(--lr-line-height-normal));
+    --_lr-md-code-radius: var(--lr-markdown-code-block-radius, var(--lr-radius));
+    --_lr-md-mono: var(--lr-markdown-font-mono, var(--lr-font-mono));
+    --_lr-md-code-bg: var(--lr-markdown-code-bg, var(--lr-color-brand-quiet));
+    --_lr-md-link-color: var(--lr-markdown-link-color, var(--lr-color-brand));
   }
   [part='content'] {
     /* A document-sized reading region, not an icon-sized target: no floor unless a consumer sets one,
        so a one-line reply keeps its own line box. */
     --_lr-markdown-content-min-size: var(--lr-markdown-content-min-size, 0);
     min-block-size: var(--_lr-markdown-content-min-size);
-    box-sizing: border-box;
     min-inline-size: var(--_lr-markdown-content-min-size);
     max-inline-size: 100%;
     max-block-size: var(--lr-markdown-max-height, var(--_lr-markdown-max-height));
@@ -80,13 +86,13 @@ export const styles = css`
      fallbacks restate the browser's own h1-h4 scale, so an unset token keeps it; h5 and h6 keep the
      browser's sizes. */
   ${proseContentStyles("[part='content']", {
-    linkColor: 'var(--lr-markdown-link-color, var(--lr-color-brand))',
-    codeFill: 'var(--lr-markdown-code-bg, var(--lr-color-brand-quiet))',
+    linkColor: 'var(--_lr-md-link-color)',
+    codeFill: 'var(--_lr-md-code-bg)',
     quoteBorderColor: 'var(--lr-markdown-blockquote-border-color, var(--lr-color-border-subtle))',
     quoteColor: 'var(--lr-markdown-blockquote-color, var(--lr-color-text-quiet))',
-    blockGap: 'var(--lr-markdown-block-gap, var(--lr-space-s))',
-    paragraphGap: 'var(--lr-markdown-paragraph-gap, var(--lr-markdown-block-gap, var(--lr-space-s)))',
-    listGap: 'var(--lr-markdown-list-gap, var(--lr-markdown-block-gap, var(--lr-space-s)))',
+    blockGap: 'var(--_lr-md-block-gap)',
+    paragraphGap: 'var(--lr-markdown-paragraph-gap, var(--_lr-md-block-gap))',
+    listGap: 'var(--lr-markdown-list-gap, var(--_lr-md-block-gap))',
     listIndent: 'var(--lr-markdown-list-indent, var(--lr-size-2-5rem))',
     headingMarginBlockStart: 'var(--lr-markdown-heading-margin-block-start, var(--lr-space-l))',
     headingLineHeight: 'var(--lr-line-height-compact)',
@@ -98,7 +104,7 @@ export const styles = css`
       'var(--lr-markdown-heading-3-font-size, calc(var(--lr-size-1em) * 1.17))',
       'var(--lr-markdown-heading-4-font-size, var(--lr-size-1em))',
     ],
-    codeFont: 'var(--lr-markdown-font-mono, var(--lr-font-mono))',
+    codeFont: 'var(--_lr-md-mono)',
     codeFontSize: 'var(--lr-markdown-code-font-size, var(--lr-size-0-875em))',
     codeColor: 'var(--lr-markdown-code-color, var(--lr-markdown-color, var(--lr-color-brand-on-quiet)))',
     codeRadius: 'var(--lr-markdown-code-radius, calc(var(--lr-radius) * 0.5))',
@@ -120,7 +126,6 @@ export const styles = css`
   [part~='task-checkbox'] {
     --_lr-markdown-task-box: var(--lr-markdown-task-checkbox-size, var(--lr-size-0-875em));
     appearance: none;
-    box-sizing: border-box;
     display: inline-grid;
     place-content: center;
     inline-size: var(--_lr-markdown-task-box);
@@ -156,14 +161,14 @@ export const styles = css`
     transform: translateY(-10%) rotate(45deg);
   }
   [part='code-block'] {
-    font-family: var(--lr-markdown-font-mono, var(--lr-font-mono));
-    line-height: var(--lr-markdown-code-block-line-height, var(--lr-line-height-normal));
-    margin-block: 0 var(--lr-markdown-block-gap, var(--lr-space-s));
+    font-family: var(--_lr-md-mono);
+    line-height: var(--_lr-md-code-lh);
+    margin-block: 0 var(--_lr-md-block-gap);
     padding: var(--lr-markdown-code-block-padding, var(--lr-space-s) var(--lr-space-m));
-    border-radius: var(--lr-markdown-code-block-radius, var(--lr-radius));
-    border: var(--lr-markdown-code-block-border-width, 0) solid var(--lr-markdown-code-block-border-color, var(--lr-color-border-subtle));
+    border-radius: var(--_lr-md-code-radius);
+    border: var(--lr-markdown-code-block-border-width, 0) solid var(--_lr-md-code-border);
     color: var(--lr-markdown-code-block-color, var(--lr-markdown-color, var(--lr-color-brand-on-quiet)));
-    background: var(--lr-markdown-code-block-bg, var(--lr-markdown-code-bg, var(--lr-color-brand-quiet)));
+    background: var(--lr-markdown-code-block-bg, var(--_lr-md-code-bg));
     white-space: pre;
     overflow-wrap: normal;
     overflow-x: auto;
@@ -201,7 +206,7 @@ export const styles = css`
     background: none;
     color: inherit;
     font-size: var(--lr-markdown-code-block-font-size, var(--lr-font-size-sm));
-    line-height: var(--lr-markdown-code-block-line-height, var(--lr-line-height-normal));
+    line-height: var(--_lr-md-code-lh);
   }
   /*
    * Activates shiki's dual-themes dark variant for highlighted fenced blocks, as
@@ -227,13 +232,13 @@ export const styles = css`
   /* no-pressed-state: a prose link navigates on activation; the hover colour is its only pointer
      feedback, matching the browser's own link behaviour. */
   [part='link']:hover {
-    color: var(--lr-markdown-link-hover-color, var(--lr-markdown-link-color, var(--lr-color-brand)));
+    color: var(--lr-markdown-link-hover-color, var(--_lr-md-link-color));
   }
   [part='link']:focus-visible {
     ${focusRing}
   }
   [part='table-wrapper'] {
-    margin-block: 0 var(--lr-markdown-block-gap, var(--lr-space-s));
+    margin-block: 0 var(--_lr-md-block-gap);
     overflow-x: auto;
     overflow-y: hidden;
     overflow-inline: auto;
@@ -241,7 +246,7 @@ export const styles = css`
   }
   [part='table'] {
     border-collapse: collapse;
-    margin-block: 0 var(--lr-markdown-block-gap, var(--lr-space-s));
+    margin-block: 0 var(--_lr-md-block-gap);
     inline-size: 100%;
   }
   [part='table-wrapper'] > [part='table'] {
@@ -281,9 +286,9 @@ export const styles = css`
   ${highlightToneStyles('markdown', { neutralBackground: 'var(--lr-color-surface)' })}
 
   [part~='code-block-frame']:where([data-lr-code-chrome]) {
-    margin-block: 0 var(--lr-markdown-block-gap, var(--lr-space-s));
-    border: var(--lr-markdown-code-block-border-width, var(--lr-border-width-thin)) solid var(--lr-markdown-code-block-border-color, var(--lr-color-border-subtle));
-    border-radius: var(--lr-markdown-code-block-radius, var(--lr-radius));
+    margin-block: 0 var(--_lr-md-block-gap);
+    border: var(--lr-markdown-code-block-border-width, var(--lr-border-width-thin)) solid var(--_lr-md-code-border);
+    border-radius: var(--_lr-md-code-radius);
     overflow: clip;
   }
   [part~='code-block-frame']:where([data-lr-code-chrome]) > [part='code-block'] {
@@ -293,7 +298,7 @@ export const styles = css`
   }
   /* A host renderer's output stands in for the hidden code block, at the same distance from its neighbours. */
   [data-lr-fence-output] {
-    margin-block: 0 var(--lr-markdown-block-gap, var(--lr-space-s));
+    margin-block: 0 var(--_lr-md-block-gap);
   }
   [part~='code-block-frame']:where([data-lr-code-chrome]) > [data-lr-fence-output] {
     margin-block-end: 0;
@@ -306,7 +311,7 @@ export const styles = css`
     padding-inline: var(--lr-space-s) var(--lr-space-2xs);
     background: var(--lr-markdown-code-header-bg, var(--lr-color-surface));
     color: var(--lr-markdown-code-header-color, var(--lr-color-text-quiet));
-    border-block-end: var(--lr-border-width-thin) solid var(--lr-markdown-code-header-border-color, var(--lr-markdown-code-block-border-color, var(--lr-color-border-subtle)));
+    border-block-end: var(--lr-border-width-thin) solid var(--lr-markdown-code-header-border-color, var(--_lr-md-code-border));
     font: var(--lr-font-size-xs)/var(--lr-line-height-normal) var(--lr-font);
     user-select: none;
   }

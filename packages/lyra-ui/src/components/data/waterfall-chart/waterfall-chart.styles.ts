@@ -24,7 +24,6 @@ export const styles = css`
     max-inline-size: 100%;
     background: var(--lr-color-surface);
     color: var(--lr-color-text);
-    box-sizing: border-box;
   }
 
   [part='header'] {
@@ -428,10 +427,4 @@ export const styles = css`
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part='table-toggle'],
-    .bar-fill {
-      transition: none;
-    }
-  }
 `;

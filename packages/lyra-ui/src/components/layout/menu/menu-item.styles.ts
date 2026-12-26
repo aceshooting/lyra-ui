@@ -30,7 +30,6 @@ export const styles = css`
     ${focusRingInset}
   }
   [part='base'] {
-    box-sizing: border-box;
     display: flex;
     align-items: center;
     /* Deliberately NOT --lr-form-control-gap: that knob is the 2px rhythm between an input's own
@@ -154,9 +153,6 @@ export const styles = css`
   /* [hidden] rather than :empty -- the part always contains a literal <slot> child, so :empty never
      matches (same fix as lr-select's [part='hint']/[part='error']). Emptiness is tracked in JS
      (hasIconSlot). */
-  [part~='icon'][hidden] {
-    display: none;
-  }
   /* The label absorbs a row's deficit before the short trailing hints do: flex shares shrink in
      proportion to shrink factor x basis, so a large factor keeps a shortcut whole while the label
      ellipsizes, and details/suffix still shrink once the label has nothing left to give. */
@@ -204,10 +200,6 @@ export const styles = css`
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  [part='details'][hidden],
-  [part~='end'][hidden] {
-    display: none;
   }
   [part~='spinner'] {
     display: inline-flex;

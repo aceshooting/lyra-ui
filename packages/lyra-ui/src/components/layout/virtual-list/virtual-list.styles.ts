@@ -85,7 +85,6 @@ export const styles = css`
     inset-block-start: 0;
     min-inline-size: 0;
     inline-size: 100%;
-    box-sizing: border-box;
     /* Caller-supplied renderItem content: a wrapping opportunity keeps a long unbroken value from
        widening the list or staying at the fallback auto-row estimate. A consumer opts out with
        white-space: nowrap for horizontal scrolling. */

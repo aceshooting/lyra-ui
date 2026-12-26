@@ -6,10 +6,6 @@ export const styles = css`
     min-inline-size: 0;
   }
 
-  :host([hidden]) {
-    display: none;
-  }
-
   [part~='base'] {
     display: block;
     min-inline-size: 0;
@@ -41,8 +37,4 @@ export const styles = css`
     min-inline-size: 0;
   }
 
-  lr-table[hidden],
-  lr-lite-chart[hidden] {
-    display: none;
-  }
 `;

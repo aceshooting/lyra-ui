@@ -1,5 +1,5 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -10,6 +10,12 @@ export const styles = css`
     --_lr-page-main-width: var(--main-width, 1fr);
     --_lr-page-menu-width: var(--menu-width, auto);
     --_lr-page-subheader-height: var(--subheader-height, calc(0 * var(--lr-size-1px)));
+    --_lr-page-aside-w: var(--lr-page-aside-width, var(--_lr-page-aside-width));
+    --_lr-page-banner-h: var(--lr-page-banner-height, var(--_lr-page-banner-height));
+    --_lr-page-header-h: var(--lr-page-header-height, var(--_lr-page-header-height));
+    --_lr-page-main-w: var(--lr-page-main-width, var(--_lr-page-main-width));
+    --_lr-page-menu-w: var(--lr-page-menu-width, var(--_lr-page-menu-width));
+    --_lr-page-subheader-h: var(--lr-page-subheader-height, var(--_lr-page-subheader-height));
     display: block;
     min-inline-size: 0;
     color: var(--lr-color-text);
@@ -19,9 +25,9 @@ export const styles = css`
     --_lr-page-banner-measured-size: initial;
     --_lr-page-header-measured-size: initial;
     --_lr-page-subheader-measured-size: initial;
-    --_lr-page-banner-offset: var(--_lr-page-banner-measured-size, var(--lr-page-banner-height, var(--_lr-page-banner-height)));
-    --_lr-page-header-offset: var(--_lr-page-header-measured-size, var(--lr-page-header-height, var(--_lr-page-header-height)));
-    --_lr-page-subheader-offset: var(--_lr-page-subheader-measured-size, var(--lr-page-subheader-height, var(--_lr-page-subheader-height)));
+    --_lr-page-banner-offset: var(--_lr-page-banner-measured-size, var(--_lr-page-banner-h));
+    --_lr-page-header-offset: var(--_lr-page-header-measured-size, var(--_lr-page-header-h));
+    --_lr-page-subheader-offset: var(--_lr-page-subheader-measured-size, var(--_lr-page-subheader-h));
     --_lr-page-above-subheader: calc(var(--_lr-page-banner-offset) + var(--_lr-page-header-offset));
     --_lr-page-above-body: calc(var(--_lr-page-above-subheader) + var(--_lr-page-subheader-offset));
     --_lr-page-sticky-viewport: 100dvh;
@@ -61,7 +67,6 @@ export const styles = css`
     align-items: center;
     justify-content: center;
     ${iconHitTarget}
-    box-sizing: border-box;
     padding-inline: var(--lr-space-m);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius);
@@ -72,9 +77,9 @@ export const styles = css`
     box-shadow: var(--lr-shadow-m);
     text-decoration: none;
     transform: translateY(calc(-100% - var(--lr-space-l)));
-    transition: opacity var(--lr-transition-fast),
+    transition: var(--_lr-motion-animation, opacity var(--lr-transition-fast),
       transform var(--lr-transition-fast),
-      background-color var(--lr-transition-fast);
+      background-color var(--lr-transition-fast));
     cursor: pointer;
   }
   [part~="skip-to-content"]:where(:hover) {
@@ -114,7 +119,7 @@ export const styles = css`
   }
 
   [part~="banner"] {
-    min-block-size: var(--lr-page-banner-height, var(--_lr-page-banner-height));
+    min-block-size: var(--_lr-page-banner-h);
   }
   [part~="header"] {
     position: var(--lr-page-header-position, static);
@@ -122,13 +127,10 @@ export const styles = css`
     align-items: center;
     justify-content: space-between;
     gap: var(--lr-space-s);
-    min-block-size: var(--lr-page-header-height, var(--_lr-page-header-height));
+    min-block-size: var(--_lr-page-header-h);
   }
   [part~="subheader"] {
-    min-block-size: var(
-      --lr-page-subheader-height,
-      var(--_lr-page-subheader-height)
-    );
+    min-block-size: var(--_lr-page-subheader-h);
   }
 
   /* The stuck top regions sit on the sticky layer, above positioned page content (a later sibling
@@ -164,7 +166,6 @@ export const styles = css`
   [part~="navigation-toggle"] {
     display: inline-flex;
     ${iconHitTarget}
-    box-sizing: border-box;
     padding: var(--lr-space-s);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius);
@@ -172,7 +173,7 @@ export const styles = css`
     color: var(--lr-color-text);
     font: inherit;
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }
   :host([disable-navigation-toggle]) [part~="navigation-toggle"] {
@@ -217,25 +218,25 @@ export const styles = css`
     flex: 1 1 auto;
     grid-template-areas: "menu navigation main aside";
     grid-template-columns:
-      var(--lr-page-menu-width, var(--_lr-page-menu-width))
+      var(--_lr-page-menu-w)
       auto
-      minmax(0, var(--lr-page-main-width, var(--_lr-page-main-width)))
-      var(--lr-page-aside-width, var(--_lr-page-aside-width));
+      minmax(0, var(--_lr-page-main-w))
+      var(--_lr-page-aside-w);
     min-inline-size: 0;
     align-items: stretch;
   }
   :host([navigation-placement="end"]) [part~="body"] {
     grid-template-areas: "menu main aside navigation";
     grid-template-columns:
-      var(--lr-page-menu-width, var(--_lr-page-menu-width))
-      minmax(0, var(--lr-page-main-width, var(--_lr-page-main-width)))
-      var(--lr-page-aside-width, var(--_lr-page-aside-width))
+      var(--_lr-page-menu-w)
+      minmax(0, var(--_lr-page-main-w))
+      var(--_lr-page-aside-w)
       auto;
   }
 
   [part~="menu"] {
     grid-area: menu;
-    inline-size: var(--lr-page-menu-width, var(--_lr-page-menu-width));
+    inline-size: var(--_lr-page-menu-w);
   }
   [part~="dialog-wrapper"],
   [part~="drawer"] {
@@ -253,7 +254,7 @@ export const styles = css`
   [part~="main"] {
     grid-area: main;
     min-inline-size: 0;
-    inline-size: var(--lr-page-main-width, var(--_lr-page-main-width));
+    inline-size: var(--_lr-page-main-w);
     max-inline-size: 100%;
     outline: none;
   }
@@ -278,7 +279,7 @@ export const styles = css`
   }
   [part~="aside"] {
     grid-area: aside;
-    inline-size: var(--lr-page-aside-width, var(--_lr-page-aside-width));
+    inline-size: var(--_lr-page-aside-w);
     max-inline-size: 100%;
   }
 
@@ -287,10 +288,6 @@ export const styles = css`
   }
   :host(:not([disable-sticky~="aside"])) [part~="aside"] {
     background: var(--lr-page-aside-bg, var(--lr-color-surface));
-  }
-  [part~="aside"][hidden],
-  [part~="footer"][hidden] {
-    display: none;
   }
 
   :host(:not([disable-sticky~="menu"])) [part~="menu"],
@@ -327,10 +324,9 @@ export const styles = css`
     visibility: hidden;
     pointer-events: none;
     background: transparent;
-    transition: background-color var(--lr-transition-base),
-      visibility var(--lr-transition-base);
+    transition: var(--_lr-motion-animation, background-color var(--lr-transition-base),
+      visibility var(--lr-transition-base));
   }
-  :host([view="mobile"]) [part~="dialog-wrapper"][hidden],
   :host([view="mobile"][disable-navigation-toggle]:not([nav-open])) [part~="dialog-wrapper"] {
     display: none !important;
   }
@@ -338,7 +334,7 @@ export const styles = css`
     visibility: visible;
     pointer-events: auto;
     background: var(--lr-page-navigation-backdrop-bg, var(--lr-color-overlay));
-    transition: background-color var(--lr-transition-base), visibility 0s;
+    transition: var(--_lr-motion-animation, background-color var(--lr-transition-base), visibility 0s);
   }
   :host([view="mobile"]) [part~="drawer"] {
     position: absolute;
@@ -348,7 +344,6 @@ export const styles = css`
     inline-size: min(var(--lr-size-18rem), calc(100% - var(--lr-space-l)));
     max-inline-size: 100%;
     min-inline-size: 0;
-    box-sizing: border-box;
     padding-block-start: var(--lr-safe-area-top);
     padding-block-end: var(--lr-safe-area-bottom);
     padding-inline-start: var(--lr-safe-area-inline-start);
@@ -364,7 +359,7 @@ export const styles = css`
     );
     overflow-y: auto;
     overflow-x: clip;
-    transition: transform var(--lr-transition-base);
+    transition: var(--_lr-motion-animation, transform var(--lr-transition-base));
   }
   /* Start is also the edge while navigation-placement is absent or unsupported. */
   :host([view="mobile"]:not([navigation-placement="end"])) [part~="drawer"] {
@@ -412,12 +407,4 @@ export const styles = css`
     max-inline-size: 100%;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part~="skip-to-content"],
-    [part~="navigation-toggle"],
-    [part~="dialog-wrapper"],
-    [part~="drawer"] {
-      transition: none !important;
-    }
-  }
 `;

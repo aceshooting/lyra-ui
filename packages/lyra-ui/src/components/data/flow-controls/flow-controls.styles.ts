@@ -10,7 +10,6 @@ export const styles = css`
     max-inline-size: 100%;
   }
   [part='base'] {
-    box-sizing: border-box;
     display: flex;
     flex-direction: row;
     flex-wrap: wrap;

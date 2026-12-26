@@ -3,9 +3,9 @@ import { formControlLabelDisplay, formControlLabelTypography, formControlRequire
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { activeFill, disabledControl, focusRing, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     ${blockHost}
   }
@@ -25,9 +25,7 @@ export const styles = css`
   [part~='label'] {
     ${formControlLabelTypography({ size: css`inherit` })}
   }
-  ${formControlLabelDisplay}
-  ${formControlRequiredMarker}
-  ${formControlLabelPlacement}
+  `, formControlLabelDisplay, formControlRequiredMarker, formControlLabelPlacement, css`
   :host([label-placement='start']) [part='form-control'] {
     row-gap: 0;
   }
@@ -54,10 +52,6 @@ export const styles = css`
   }
   [part='error'] {
     color: var(--lr-color-danger);
-  }
-  [part='hint'][hidden],
-  [part='error'][hidden] {
-    display: none;
   }
 
   [part='path-fields'] {
@@ -223,4 +217,4 @@ export const styles = css`
     margin: 0;
     color: var(--lr-color-text-quiet);
   }
-`;
+`];

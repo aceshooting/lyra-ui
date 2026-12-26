@@ -38,7 +38,6 @@ export const styles = css`
     inset-block: 0;
     inset-inline: var(--lr-conversation-item-active-indicator-inset-inline, 0 auto);
     inline-size: var(--lr-conversation-item-active-indicator-width, var(--lr-size-2px));
-    box-sizing: border-box;
     border-radius: var(--lr-radius-xs);
     background: var(--lr-conversation-item-active-indicator-color, var(--lr-color-brand));
     pointer-events: none;
@@ -131,9 +130,6 @@ export const styles = css`
     min-inline-size: var(--lr-size-1-5rem);
     min-block-size: var(--lr-size-1-5rem);
   }
-  [part='start'][hidden] {
-    display: none;
-  }
   [part='select-button']:focus-visible {
     ${focusRing}
   }
@@ -163,7 +159,6 @@ export const styles = css`
   [part='label-input'] {
     display: block;
     inline-size: 100%;
-    box-sizing: border-box;
     padding: var(--lr-size-0-125rem) var(--lr-space-xs);
     border: var(--lr-border-width-thin) solid var(--lr-color-brand);
     border-radius: calc(var(--lr-radius) * 0.6);
@@ -189,9 +184,6 @@ export const styles = css`
      [part='actions'][hidden] below and lr-timeline-item's [part='timestamp'][hidden] and
      [part='description'][hidden]. [part='meta'] declares no display, so UA [hidden] handling
      applies. */
-  [part='excerpt'][hidden] {
-    display: none;
-  }
   :host(:dir(ltr)) :is([part='label'], [part='excerpt']) {
     text-align: left;
   }
@@ -229,16 +221,7 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-xs);
   }
-  [part='actions'][hidden] {
-    display: none;
-  }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part~='base'],
-    [part='rename-button'] {
-      transition: none !important;
-    }
-  }
   /* The open row's tint and bar are author fills that forced colours drop, so the row takes the
      shared system-colour state paint and the bar and descendants contrast with it. */
   ${forcedColorsPart(":host([active]:not([disabled])) [part~='base'], :host([active]:where(:not([disabled])):active) [part~='base']")}

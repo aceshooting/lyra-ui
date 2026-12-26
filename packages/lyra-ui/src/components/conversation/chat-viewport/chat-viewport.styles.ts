@@ -135,7 +135,6 @@ export const styles = css`
   }
   [part='jump-pill']:where([data-icon-only]) {
     display: grid;
-    box-sizing: border-box;
     inline-size: var(--lr-icon-button-size);
     block-size: var(--lr-icon-button-size);
     padding: 0;
@@ -152,11 +151,6 @@ export const styles = css`
    * properties don't cover transforms). */
   :host(:dir(rtl)) [part='jump-pill'] {
     transform: translateX(50%);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [part='jump-pill'] {
-      transition: none;
-    }
   }
   [part='jump-pill']:focus-visible {
     ${focusRing}

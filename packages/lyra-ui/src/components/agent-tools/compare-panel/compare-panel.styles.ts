@@ -1,4 +1,4 @@
-import { activeFill, disabledControl, focusRing, focusRingInset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, focusRingInset } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { wideContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
@@ -31,9 +31,6 @@ export const styles = css`
     border: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
     border-radius: var(--lr-radius);
     background: var(--lr-color-surface-raised);
-  }
-  [part="prompt"][hidden] {
-    display: none;
   }
 
   [part="panes"] {
@@ -97,7 +94,7 @@ export const styles = css`
     background: var(--lr-color-surface);
     color: var(--lr-color-text);
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   [part="vote-button"]:where(:not(:disabled)):hover {
     background: var(--lr-color-brand-quiet);
@@ -146,12 +143,6 @@ export const styles = css`
   /* The second selector matches the held rule's (0,3,0), or the press would drop the system fill
      while keeping HighlightText. */
   ${forcedColorsPart('[part="vote-button"][data-selected], [part="vote-button"][data-selected]:where(:not(:disabled)):active')}
-
-  @media (prefers-reduced-motion: reduce) {
-    [part="vote-button"] {
-      transition: none !important;
-    }
-  }
 
   @container ${wideContainerQuery} {
     [part="panes"] {

@@ -14,19 +14,13 @@ export const dataGridToolbarStyles = css`
   :where([part="search"]) {
     transition: var(--lr-transition-interactive);
   }
-  @media (prefers-reduced-motion: reduce) {
-    :where([part="search"]) {
-      transition: none;
-    }
-  }
   [part="toolbar"] {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--lr-space-s);
     padding: var(--lr-space-s);
-    border-block-end: var(--border-width, var(--_lr-data-grid-border-width))
-      solid var(--lr-data-grid-line-color, var(--border-color, var(--_lr-data-grid-line-color)));
+    border-block-end: var(--_lr-dg-border);
   }
   [part="search-wrapper"] {
     display: flex;
@@ -36,16 +30,14 @@ export const dataGridToolbarStyles = css`
     gap: var(--lr-space-2xs);
   }
   [part="search"] {
-    box-sizing: border-box;
     flex: 1 1 auto;
     min-inline-size: 0;
     min-block-size: var(--lr-icon-button-size);
     padding: var(--lr-space-s) var(--lr-space-m);
-    border: var(--border-width, var(--_lr-data-grid-border-width)) solid
-      var(--border-color, var(--_lr-data-grid-border-color));
-    border-radius: var(--border-radius, var(--_lr-data-grid-border-radius));
-    background: var(--background-color, var(--_lr-data-grid-background-color));
-    color: var(--text-color, var(--_lr-data-grid-text-color));
+    border: var(--_lr-dg-border-w) solid var(--_lr-dg-border-color);
+    border-radius: var(--_lr-dg-radius);
+    background: var(--_lr-dg-bg);
+    color: var(--_lr-dg-text);
     font: inherit;
   }
   [part="search"]::placeholder {
@@ -55,8 +47,8 @@ export const dataGridToolbarStyles = css`
   [part="search-clear"] {
     ${iconHitTarget}
     ${searchClearChrome}
-    border-radius: var(--border-radius, var(--_lr-data-grid-border-radius));
-    color: var(--text-color, var(--_lr-data-grid-text-color));
+    border-radius: var(--_lr-dg-radius);
+    color: var(--_lr-dg-text);
     ${iconCentring}
   }
   [part="search-clear"]:hover {
@@ -69,15 +61,15 @@ export const dataGridToolbarStyles = css`
     ${focusRingInset}
   }
   [part="search"]:hover {
-    border-color: var(--accent-color, var(--_lr-data-grid-accent-color));
+    border-color: var(--_lr-dg-accent);
     background: var(--_lr-data-grid-control-hover-fill);
   }
   [part="search"]:active {
-    border-color: var(--accent-color, var(--_lr-data-grid-accent-color));
+    border-color: var(--_lr-dg-accent);
     background: var(--_lr-data-grid-control-active-fill);
   }
   [part="search"]:focus-visible {
-    outline: var(--focus-ring, var(--_lr-data-grid-focus-ring));
+    outline: var(--_lr-dg-focus);
     ${focusRingOffset}
   }
   @container ${compactContainerQuery} {

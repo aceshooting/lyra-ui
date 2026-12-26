@@ -53,9 +53,6 @@ export const stepStyles = css`
   .visually-hidden {
     ${visuallyHidden}
   }
-  [hidden] {
-    display: none !important;
-  }
   .step {
     position: relative;
   }
@@ -64,7 +61,6 @@ export const stepStyles = css`
     flex-direction: column;
     align-items: center;
     gap: var(--lr-space-xs);
-    box-sizing: border-box;
     inline-size: 100%;
     margin: 0;
     padding: var(--_pad);
@@ -117,7 +113,6 @@ export const stepStyles = css`
     align-items: center;
     justify-content: center;
     flex: 0 0 auto;
-    box-sizing: border-box;
     inline-size: var(--_size);
     block-size: var(--_size);
     border-radius: var(--lr-radius-pill);
@@ -159,7 +154,6 @@ export const stepStyles = css`
   }
   .connector {
     position: absolute;
-    box-sizing: border-box;
     background: var(--_line);
     pointer-events: none;
   }
@@ -172,20 +166,23 @@ export const stepStyles = css`
   .connector-start {
     background: var(--_line);
   }
+  .connector-start[data-variant] {
+    background: var(--lr-stepper-connector-active-color, var(--connector-color-active, var(--_conn-edge)));
+  }
   .connector-start[data-variant='neutral'] {
-    background: var(--lr-stepper-connector-active-color, var(--connector-color-active, var(--lr-color-neutral-border-normal)));
+    --_conn-edge: var(--lr-color-neutral-border-normal);
   }
   .connector-start[data-variant='brand'] {
-    background: var(--lr-stepper-connector-active-color, var(--connector-color-active, var(--lr-color-brand)));
+    --_conn-edge: var(--lr-color-brand);
   }
   .connector-start[data-variant='success'] {
-    background: var(--lr-stepper-connector-active-color, var(--connector-color-active, var(--lr-color-success)));
+    --_conn-edge: var(--lr-color-success);
   }
   .connector-start[data-variant='warning'] {
-    background: var(--lr-stepper-connector-active-color, var(--connector-color-active, var(--lr-color-warning)));
+    --_conn-edge: var(--lr-color-warning);
   }
   .connector-start[data-variant='danger'] {
-    background: var(--lr-stepper-connector-active-color, var(--connector-color-active, var(--lr-color-danger)));
+    --_conn-edge: var(--lr-color-danger);
   }
   .step[data-first] .connector-start,
   .step[data-last] .connector-end {
@@ -206,7 +203,8 @@ export const stepStyles = css`
   }
   /* Vertical: the marker sits in a leading column with the lines above and below it. */
   .step[data-vertical] {
-    padding-block: var(--lr-stepper-step-gap, var(--gap, var(--lr-space-m))) 0;
+    --_step-gap: var(--lr-stepper-step-gap, var(--gap, var(--lr-space-m)));
+    padding-block: var(--_step-gap) 0;
   }
   .step[data-vertical] .body {
     flex-direction: row;
@@ -226,10 +224,10 @@ export const stepStyles = css`
   .step[data-vertical] .connector-start {
     inset-block-start: 0;
     inset-block-end: auto;
-    block-size: calc(var(--lr-stepper-step-gap, var(--gap, var(--lr-space-m))) + var(--_pad) - var(--_gap));
+    block-size: calc(var(--_step-gap) + var(--_pad) - var(--_gap));
   }
   .step[data-vertical] .connector-end {
-    inset-block-start: calc(var(--lr-stepper-step-gap, var(--gap, var(--lr-space-m))) + var(--_pad) + var(--_size) + var(--_gap));
+    inset-block-start: calc(var(--_step-gap) + var(--_pad) + var(--_size) + var(--_gap));
     inset-block-end: 0;
   }
   .step[data-vertical][data-first] {

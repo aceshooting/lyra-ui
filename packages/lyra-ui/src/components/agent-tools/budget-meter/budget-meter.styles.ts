@@ -15,7 +15,6 @@ export const styles = css`
   }
 
   [part='base'] {
-    box-sizing: border-box;
     min-inline-size: 0;
     max-inline-size: 100%;
     padding: var(--lr-space-s);
@@ -44,7 +43,6 @@ export const styles = css`
   }
 
   [part='fill'] {
-    box-sizing: border-box;
     display: block;
     max-inline-size: 100%;
     block-size: 100%;

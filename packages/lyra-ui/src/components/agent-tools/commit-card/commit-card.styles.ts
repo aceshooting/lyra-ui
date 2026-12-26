@@ -12,7 +12,6 @@ export const styles = css`
      the surface it sits on -- so an unset card renders unchanged while a consumer can now give it
      its own fill without a ::part(base) override. */
   [part='base'] {
-    box-sizing: border-box;
     min-inline-size: 0;
     max-inline-size: 100%;
     border: var(--lr-border-width-thin) solid
@@ -109,7 +108,6 @@ export const styles = css`
     ${focusRing}
   }
   [part='file'] {
-    box-sizing: border-box;
     display: flex;
     align-items: flex-start;
     justify-content: space-between;

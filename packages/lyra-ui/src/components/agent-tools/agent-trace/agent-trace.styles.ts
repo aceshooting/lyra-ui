@@ -22,7 +22,6 @@ export const styles = css`
     flex-direction: column;
     gap: var(--lr-space-m);
     max-inline-size: 100%;
-    box-sizing: border-box;
   }
 
   [part='limit'] {
@@ -41,7 +40,6 @@ export const styles = css`
     border: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
     border-radius: var(--lr-radius);
     background: var(--lr-color-surface-raised);
-    box-sizing: border-box;
     max-inline-size: 100%;
   }
 
@@ -50,7 +48,6 @@ export const styles = css`
     inline-size: 100%;
     ${iconHitTarget}
     max-inline-size: 100%;
-    box-sizing: border-box;
     padding: 0;
     border: none;
     background: none;

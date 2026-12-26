@@ -15,6 +15,12 @@ export const styles = css`
     ${blockHost}
     color: var(--lr-color-text);
     font-family: var(--lr-font);
+    --_lr-pt-border: var(--lr-pivot-table-border-color, var(--lr-color-border-subtle));
+    --_lr-pt-surface: var(--lr-pivot-table-surface, var(--lr-color-surface));
+    --_lr-pt-header-bg: var(--lr-pivot-table-header-bg, var(--lr-color-surface-raised));
+    --_lr-pt-zone-drop: var(--lr-pivot-table-zone-drop-bg, var(--lr-color-brand-quiet));
+    --_lr-pt-chip-hover: var(--lr-pivot-table-chip-hover-bg, var(--lr-color-surface-raised));
+    --_lr-pt-chip-active: ${activeFill('var(--lr-pivot-table-chip-hover-bg, var(--lr-color-surface-raised))')};
   }
   [part='base'] {
     display: flex;
@@ -35,9 +41,9 @@ export const styles = css`
     max-block-size: var(--lr-pivot-table-max-block-size, none);
     overflow-x: auto;
     overflow-y: auto;
-    border: var(--lr-border-width-thin) solid var(--lr-pivot-table-border-color, var(--lr-color-border-subtle));
+    border: var(--lr-border-width-thin) solid var(--_lr-pt-border);
     border-radius: var(--lr-radius-container);
-    background: var(--lr-pivot-table-surface, var(--lr-color-surface));
+    background: var(--_lr-pt-surface);
   }
   [part='scroller']:focus-visible {
     ${focusRingInset}
@@ -51,10 +57,10 @@ export const styles = css`
   th,
   td {
     padding: var(--lr-pivot-table-cell-padding, var(--lr-space-xs) var(--lr-space-s));
-    border-block-end: var(--lr-border-width-thin) solid var(--lr-pivot-table-border-color, var(--lr-color-border-subtle));
-    border-inline-end: var(--lr-border-width-thin) solid var(--lr-pivot-table-border-color, var(--lr-color-border-subtle));
+    border-block-end: var(--lr-border-width-thin) solid var(--_lr-pt-border);
+    border-inline-end: var(--lr-border-width-thin) solid var(--_lr-pt-border);
     white-space: nowrap;
-    background: var(--lr-pivot-table-surface, var(--lr-color-surface));
+    background: var(--_lr-pt-surface);
   }
   thead {
     position: sticky;
@@ -63,7 +69,7 @@ export const styles = css`
   }
   thead th,
   thead td {
-    background: var(--lr-pivot-table-header-bg, var(--lr-color-surface-raised));
+    background: var(--_lr-pt-header-bg);
     font-weight: var(--lr-font-weight-semibold);
     text-align: center;
   }
@@ -93,7 +99,7 @@ export const styles = css`
     padding-inline-start: calc(var(--lr-space-s) + var(--_lr-pivot-depth, 0) * var(--lr-pivot-table-indent, var(--lr-space-m)));
     text-align: start;
     font-weight: var(--lr-font-weight-normal);
-    background: var(--lr-pivot-table-header-bg, var(--lr-color-surface-raised));
+    background: var(--_lr-pt-header-bg);
   }
   [part~='row-group'] > [part~='row-header'],
   [part~='row-header-total'] {
@@ -209,7 +215,7 @@ export const styles = css`
     margin: 0;
     padding: var(--lr-space-2xs, var(--lr-space-xs));
     list-style: none;
-    border: var(--lr-border-width-thin) dashed var(--lr-pivot-table-border-color, var(--lr-color-border-subtle));
+    border: var(--lr-border-width-thin) dashed var(--_lr-pt-border);
     border-radius: var(--lr-radius);
     ${interactiveTransition}
   }
@@ -221,10 +227,10 @@ export const styles = css`
     pointer-events: none;
   }
   [part~='zone-drop-target'] {
-    background: var(--lr-pivot-table-zone-drop-bg, var(--lr-color-brand-quiet));
+    background: var(--_lr-pt-zone-drop);
   }
   [part~='zone-drop-target'] [part='zone-list'] {
-    background: var(--lr-pivot-table-zone-drop-bg, var(--lr-color-brand-quiet));
+    background: var(--_lr-pt-zone-drop);
     border-style: solid;
     border-color: var(--lr-color-brand);
   }
@@ -233,7 +239,6 @@ export const styles = css`
     display: inline-flex;
     align-items: center;
     gap: var(--lr-space-xs);
-    box-sizing: border-box;
     min-inline-size: var(--lr-icon-button-size);
     min-block-size: var(--lr-icon-button-size);
     max-inline-size: 100%;
@@ -251,7 +256,7 @@ export const styles = css`
   /* no-pressed-state: a press on a chip starts a drag, which the dragging paint already shows. */
   /* A dragged chip keeps its dragging fill under the pointer. */
   [part~='chip']:not([part~='chip-dragging']):hover {
-    --_lr-pivot-chip-fill: var(--lr-pivot-table-chip-hover-bg, var(--lr-color-surface-raised));
+    --_lr-pivot-chip-fill: var(--_lr-pt-chip-hover);
   }
   [part~='chip']:focus-visible {
     ${focusRing}
@@ -296,10 +301,10 @@ export const styles = css`
   }
   ${nativeSelectOption("[part='aggregation']")}
   [part='aggregation']:hover {
-    background: var(--lr-pivot-table-chip-hover-bg, var(--lr-color-surface-raised));
+    background: var(--_lr-pt-chip-hover);
   }
   [part='aggregation']:active {
-    background: ${activeFill('var(--lr-pivot-table-chip-hover-bg, var(--lr-color-surface-raised))')};
+    background: var(--_lr-pt-chip-active);
   }
   [part='aggregation']:focus-visible {
     ${focusRing}

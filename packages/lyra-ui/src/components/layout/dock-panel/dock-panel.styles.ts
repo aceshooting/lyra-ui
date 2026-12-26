@@ -10,12 +10,17 @@ export const styles = css`
      axis plus filling the cross axis. */
   :host {
     display: block;
-    box-sizing: border-box;
     /* Themeable persistent-rail width/height while collapsed -- a plain custom property, not a JS
        prop, so it overrides from outside (the class doc says why collapse hides content rather
        than zeroing the box). Reuses the shared icon-button tap-target token so the toggle on the
        rail stays comfortably tappable. */
     --_lr-dock-panel-collapsed-size: var(--lr-icon-button-size);
+    --_lr-dp-collapsed: var(--lr-dock-panel-collapsed-size, var(--_lr-dock-panel-collapsed-size));
+    --_lr-dp-handle-size: var(--lr-dock-panel-handle-size, var(--lr-size-3px));
+    --_lr-dp-handle-hover: var(--lr-dock-panel-handle-hover-color, var(--lr-color-brand));
+    --_lr-dp-toggle-hover-bg: var(--lr-dock-panel-collapse-toggle-hover-bg, var(--lr-color-brand-quiet));
+    --_lr-dp-toggle-active-bg: ${activeFill('var(--lr-dock-panel-collapse-toggle-hover-bg, var(--lr-color-brand-quiet))')};
+    --_lr-dp-toggle-hover-color: var(--lr-dock-panel-collapse-toggle-hover-color, var(--lr-color-brand));
     position: relative;
   }
   :host([placement="start"]),
@@ -33,21 +38,14 @@ export const styles = css`
      style, whatever applySize() computed and announced via aria-valuenow. */
   :host([placement="start"][collapsed]),
   :host(:is([placement="end"], :not([placement]))[collapsed]) {
-    min-inline-size: var(
-      --lr-dock-panel-collapsed-size,
-      var(--_lr-dock-panel-collapsed-size)
-    );
+    min-inline-size: var(--_lr-dp-collapsed);
   }
   :host([placement="top"][collapsed]),
   :host([placement="bottom"][collapsed]) {
-    min-block-size: var(
-      --lr-dock-panel-collapsed-size,
-      var(--_lr-dock-panel-collapsed-size)
-    );
+    min-block-size: var(--_lr-dp-collapsed);
   }
 
   [part="base"] {
-    box-sizing: border-box;
     position: relative;
     inline-size: 100%;
     block-size: 100%;
@@ -62,9 +60,6 @@ export const styles = css`
     block-size: 100%;
     min-block-size: 0;
     overflow: var(--lr-dock-panel-content-overflow, auto);
-  }
-  [part="content"][hidden] {
-    display: none;
   }
   [part="content"]:focus-visible {
     ${focusRingInset}
@@ -83,13 +78,13 @@ export const styles = css`
      a button's hover/active feedback are different purposes that shared a token by coincidence.
      Each has its own scoped override, defaulting to the same rendered color. */
   [part="handle"]:hover {
-    background: var(--lr-dock-panel-handle-hover-color, var(--lr-color-brand));
+    background: var(--_lr-dp-handle-hover);
   }
   /* Split out of the :hover selector list so the pressed rule below can be that rule's exact twin:
      swapping :hover for :active in a list also carrying :focus-visible would have repainted the
      focus state as pressed. */
   [part="handle"]:focus-visible {
-    background: var(--lr-dock-panel-handle-hover-color, var(--lr-color-brand));
+    background: var(--_lr-dp-handle-hover);
     ${focusRingInset}
   }
   /* After :focus-visible, so a keyboard-focused handle still shows the deeper pressed fill for the
@@ -97,10 +92,7 @@ export const styles = css`
      --lr-dock-panel-handle-active-color falls back through color-mix() on the hover token, so
      overriding hover alone retints the pressed state too; an explicit active override opts out. */
   [part="handle"]:active {
-    background: var(
-      --lr-dock-panel-handle-active-color,
-      ${activeFill('var(--lr-dock-panel-handle-hover-color, var(--lr-color-brand))')}
-    );
+    background: var(--lr-dock-panel-handle-active-color, ${activeFill('var(--_lr-dp-handle-hover)')});
   }
   /* Keep the target inside the clipped panel while leaving its visible line thin. The band lies
      over the panel's own content along its inner edge, so a precise pointer gets exactly the
@@ -143,25 +135,25 @@ export const styles = css`
   :host([placement="start"]) [part="handle"] {
     inset-block: 0;
     inset-inline-end: 0;
-    inline-size: var(--lr-dock-panel-handle-size, var(--lr-size-3px));
+    inline-size: var(--_lr-dp-handle-size);
     cursor: col-resize;
   }
   :host(:is([placement="end"], :not([placement]))) [part="handle"] {
     inset-block: 0;
     inset-inline-start: 0;
-    inline-size: var(--lr-dock-panel-handle-size, var(--lr-size-3px));
+    inline-size: var(--_lr-dp-handle-size);
     cursor: col-resize;
   }
   :host([placement="top"]) [part="handle"] {
     inset-inline: 0;
     inset-block-end: 0;
-    block-size: var(--lr-dock-panel-handle-size, var(--lr-size-3px));
+    block-size: var(--_lr-dp-handle-size);
     cursor: row-resize;
   }
   :host([placement="bottom"]) [part="handle"] {
     inset-inline: 0;
     inset-block-start: 0;
-    block-size: var(--lr-dock-panel-handle-size, var(--lr-size-3px));
+    block-size: var(--_lr-dp-handle-size);
     cursor: row-resize;
   }
 
@@ -186,21 +178,12 @@ export const styles = css`
      color -- rather than an active-only pair, mirroring this file's [part="handle"] precedent
      above, where :active derives straight from the color :hover uses. */
   [part="collapse-toggle"]:hover {
-    background: var(
-      --lr-dock-panel-collapse-toggle-hover-bg,
-      var(--lr-color-brand-quiet)
-    );
-    color: var(
-      --lr-dock-panel-collapse-toggle-hover-color,
-      var(--lr-color-brand)
-    );
+    background: var(--_lr-dp-toggle-hover-bg);
+    color: var(--_lr-dp-toggle-hover-color);
   }
   [part="collapse-toggle"]:active {
-    background: ${activeFill('var( --lr-dock-panel-collapse-toggle-hover-bg, var(--lr-color-brand-quiet) )')};
-    color: var(
-      --lr-dock-panel-collapse-toggle-hover-color,
-      var(--lr-color-brand)
-    );
+    background: var(--_lr-dp-toggle-active-bg);
+    color: var(--_lr-dp-toggle-hover-color);
   }
   /* Inset: an outer ring would leave the collapsed rail, which the toggle fills and which sits
      against the edge of the viewport or a clipping shell, and the expanded base clips its overflow. */
@@ -278,9 +261,6 @@ export const styles = css`
      the host's max-content floor (set with the collapsed size) lets the rail grow to fit them. */
   [part="rail"] {
     display: contents;
-  }
-  [part="rail"][hidden] {
-    display: none;
   }
   [part="base"]:where([data-rail]) {
     display: flex;

@@ -164,7 +164,6 @@ export const styles = css`
     justify-content: center;
     inline-size: var(--lr-size-1-5rem);
     block-size: var(--lr-size-1-5rem);
-    box-sizing: border-box;
     border: var(--lr-stepper-index-border, none);
     border-radius: var(--lr-radius-pill);
     background: var(--lr-stepper-index-bg, var(--lr-color-neutral-fill-normal));

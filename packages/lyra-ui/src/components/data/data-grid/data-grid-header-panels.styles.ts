@@ -13,11 +13,6 @@ export const dataGridHeaderPanelStyles = css`
   :where([part="filter-panel"] input[type="search"]) {
     transition: var(--lr-transition-interactive);
   }
-  @media (prefers-reduced-motion: reduce) {
-    :where([part="filter-panel"] input[type="search"]) {
-      transition: none;
-    }
-  }
   [part="column-menu"],
   [part="filter-panel"] {
     display: flex;
@@ -27,16 +22,14 @@ export const dataGridHeaderPanelStyles = css`
     min-inline-size: 0;
   }
   [part="filter-panel"] input[type="search"] {
-    box-sizing: border-box;
     flex: 1 1 0;
     min-inline-size: 0;
     min-block-size: var(--lr-icon-button-size);
     padding: var(--lr-space-s) var(--lr-space-m);
-    border: var(--border-width, var(--_lr-data-grid-border-width)) solid
-      var(--border-color, var(--_lr-data-grid-border-color));
-    border-radius: var(--border-radius, var(--_lr-data-grid-border-radius));
-    background: var(--background-color, var(--_lr-data-grid-background-color));
-    color: var(--text-color, var(--_lr-data-grid-text-color));
+    border: var(--_lr-dg-border-w) solid var(--_lr-dg-border-color);
+    border-radius: var(--_lr-dg-radius);
+    background: var(--_lr-dg-bg);
+    color: var(--_lr-dg-text);
     font: inherit;
   }
   [part="filter-panel"] input[type="search"]::placeholder {
@@ -44,22 +37,22 @@ export const dataGridHeaderPanelStyles = css`
   }
   ${webkitSearchInputReset('[part="filter-panel"] input[type="search"]')}
   [part="filter-panel"] input[type="search"]:hover {
-    border-color: var(--accent-color, var(--_lr-data-grid-accent-color));
+    border-color: var(--_lr-dg-accent);
     background: var(--_lr-data-grid-control-hover-fill);
   }
   [part="filter-panel"] input[type="search"]:active {
-    border-color: var(--accent-color, var(--_lr-data-grid-accent-color));
+    border-color: var(--_lr-dg-accent);
     background: var(--_lr-data-grid-control-active-fill);
   }
   [part="filter-panel"] input[type="search"]:focus-visible {
-    outline: var(--focus-ring, var(--_lr-data-grid-focus-ring));
+    outline: var(--_lr-dg-focus);
     ${focusRingOffset}
   }
   [part="filter-panel-clear"] {
     ${iconHitTarget}
     ${searchClearChrome}
-    border-radius: var(--border-radius, var(--_lr-data-grid-border-radius));
-    color: var(--text-color, var(--_lr-data-grid-text-color));
+    border-radius: var(--_lr-dg-radius);
+    color: var(--_lr-dg-text);
     ${iconCentring}
   }
   [part="filter-panel-clear"]:hover {

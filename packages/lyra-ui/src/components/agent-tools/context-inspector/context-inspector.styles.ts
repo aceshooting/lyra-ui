@@ -6,7 +6,6 @@ export const styles = css`
     display: block;
     inline-size: 100%;
     min-inline-size: 0;
-    box-sizing: border-box;
     font-family: var(--lr-font);
     color: var(--lr-color-text);
   }

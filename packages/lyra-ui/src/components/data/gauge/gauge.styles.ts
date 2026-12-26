@@ -49,7 +49,7 @@ export const styles = css`
     fill: none;
     stroke: var(--_lr-gauge-fill);
     stroke-linecap: round;
-    transition: stroke-dashoffset var(--lr-transition-base);
+    transition: var(--_lr-motion-animation, stroke-dashoffset var(--lr-transition-base));
   }
   :host([uncertain]) [part='fill'] {
     stroke: url(#gauge-uncertain-pattern) var(--_lr-gauge-fill);
@@ -140,11 +140,6 @@ export const styles = css`
     [part='value'],
     [part='label'] {
       fill: CanvasText;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [part='fill'] {
-      transition: none !important;
     }
   }
 `;

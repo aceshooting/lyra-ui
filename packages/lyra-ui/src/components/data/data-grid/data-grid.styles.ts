@@ -6,10 +6,7 @@ import { raiseWhileOverlayOpen } from '../../../internal/open-overlay-raise.styl
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
-  :where([part~="header-cell"][data-sortable]:not([data-pin]), [part="resize-handle"]) { transition: var(--lr-transition-interactive); }
-  @media (prefers-reduced-motion: reduce) {
-    :where([part~="header-cell"][data-sortable]:not([data-pin]), [part="resize-handle"]) { transition: none; }
-  }
+  :where([part~="header-cell"][data-sortable]:not([data-pin]), [part="resize-handle"]) { transition: var(--_lr-motion-animation, var(--lr-transition-interactive)); }
   :host {
     --_lr-data-grid-accent-color: var(--lr-color-brand);
     --_lr-data-grid-background-color: var(--lr-color-surface);
@@ -34,23 +31,38 @@ export const styles = css`
       var(--_lr-density-target-min, 0px),
       calc(max(var(--lr-table-row-min-height), var(--_lr-data-grid-row-size)) * var(--_lr-density-control, 1))
     );
-    --_lr-data-grid-row-hover-background: ${hoverTint('var(--accent-color, var(--_lr-data-grid-accent-color))')};
+    --_lr-dg-accent: var(--accent-color, var(--_lr-data-grid-accent-color));
+    --_lr-dg-bg: var(--background-color, var(--_lr-data-grid-background-color));
+    --_lr-dg-border-color: var(--border-color, var(--_lr-data-grid-border-color));
+    --_lr-dg-border-w: var(--border-width, var(--_lr-data-grid-border-width));
+    --_lr-dg-line: var(--lr-data-grid-line-color, var(--border-color, var(--_lr-data-grid-line-color)));
+    --_lr-dg-border: var(--_lr-dg-border-w) solid var(--_lr-dg-line);
+    --_lr-dg-radius: var(--border-radius, var(--_lr-data-grid-border-radius));
+    --_lr-dg-pad: var(--cell-padding, var(--_lr-data-grid-cell-padding));
+    --_lr-dg-focus: var(--focus-ring, var(--_lr-data-grid-focus-ring));
+    --_lr-dg-header-bg: var(--header-background, var(--_lr-data-grid-header-background));
+    --_lr-dg-text: var(--text-color, var(--_lr-data-grid-text-color));
+    --_lr-dg-row-h: max(var(--lr-size-24px), var(--_lr-density-target-min, 0px), var(--row-height, var(--_lr-data-grid-row-height)));
+    --_lr-dg-header-h: max(var(--lr-size-24px), var(--_lr-density-target-min, 0px), var(--header-row-height, var(--_lr-data-grid-header-row-height)));
+    --_lr-dg-sortable-hover: var(--lr-data-grid-sortable-header-hover-bg, ${hoverTint('var(--_lr-dg-accent)')});
+    --_lr-dg-sortable-active: var(--lr-data-grid-sortable-header-active-bg, ${activeTint('var(--_lr-dg-accent)')});
+    --_lr-data-grid-row-hover-background: ${hoverTint('var(--_lr-dg-accent)')};
     --_lr-data-grid-selected-background: var(--lr-color-brand-quiet);
     /* Shared hover/press fills of the toolbar, filter, pager and resize controls. */
     --_lr-data-grid-control-hover-fill: var(
       --lr-data-grid-control-hover-bg,
-      ${hoverTint('var(--accent-color, var(--_lr-data-grid-accent-color))')}
+      ${hoverTint('var(--_lr-dg-accent)')}
     );
     --_lr-data-grid-control-active-fill: var(
       --lr-data-grid-control-active-bg,
-      ${activeTint('var(--accent-color, var(--_lr-data-grid-accent-color))')}
+      ${activeTint('var(--_lr-dg-accent)')}
     );
     --_lr-data-grid-stripe-background: var(--lr-color-surface-raised);
     --_lr-data-grid-text-color: var(--lr-color-text);
     --_lr-data-grid-transition-duration: var(--_lr-motion-duration, var(--transition-duration, var(--lr-duration-fast)));
     display: block;
     min-inline-size: 0;
-    color: var(--text-color, var(--_lr-data-grid-text-color));
+    color: var(--_lr-dg-text);
   }
 
   /* Wires the size density ladder into the values above; "m" is the :host block's own default and
@@ -85,10 +97,9 @@ export const styles = css`
     isolation: isolate;
     ${inlineSizeContainer}
     overflow: hidden;
-    border: var(--border-width, var(--_lr-data-grid-border-width)) solid
-      var(--lr-data-grid-line-color, var(--border-color, var(--_lr-data-grid-line-color)));
+    border: var(--_lr-dg-border);
     border-radius: var(--border-radius, var(--lr-radius-container));
-    background: var(--background-color, var(--_lr-data-grid-background-color));
+    background: var(--_lr-dg-bg);
   }
 
   :host([frame="plain"]) [part="data-grid"] {
@@ -99,8 +110,7 @@ export const styles = css`
   [part="tree-limit"],
   [part="row-limit"] {
     padding: var(--lr-space-s) var(--lr-space-m);
-    border-block-start: var(--border-width, var(--_lr-data-grid-border-width))
-      solid var(--lr-data-grid-line-color, var(--border-color, var(--_lr-data-grid-line-color)));
+    border-block-start: var(--_lr-dg-border);
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-sm);
   }
@@ -109,38 +119,35 @@ export const styles = css`
   [part="resize-handle"]:focus-visible,
   [role="gridcell"]:focus-visible,
   [role="columnheader"]:focus-visible {
-    outline: var(--focus-ring, var(--_lr-data-grid-focus-ring));
+    outline: var(--_lr-dg-focus);
     ${focusRingOffset}
     ${focusRingOffsetInsetOffset}
   }
 
   button {
-    box-sizing: border-box;
     min-block-size: var(--lr-icon-button-size);
     min-inline-size: var(--lr-icon-button-size);
     padding: var(--lr-space-s);
-    border: var(--border-width, var(--_lr-data-grid-border-width)) solid
-      var(--border-color, var(--_lr-data-grid-border-color));
-    border-radius: var(--border-radius, var(--_lr-data-grid-border-radius));
-    background: var(--background-color, var(--_lr-data-grid-background-color));
-    color: var(--text-color, var(--_lr-data-grid-text-color));
+    border: var(--_lr-dg-border-w) solid var(--_lr-dg-border-color);
+    border-radius: var(--_lr-dg-radius);
+    background: var(--_lr-dg-bg);
+    color: var(--_lr-dg-text);
     font: inherit;
     cursor: pointer;
-    transition: background-color
-        var(--_lr-data-grid-transition-duration)
-        var(--lr-easing-standard),
-      border-color
-        var(--_lr-data-grid-transition-duration)
-        var(--lr-easing-standard);
+    transition: var(
+      --_lr-motion-animation,
+      background-color var(--_lr-data-grid-transition-duration) var(--lr-easing-standard),
+      border-color var(--_lr-data-grid-transition-duration) var(--lr-easing-standard)
+    );
   }
 
   :where(button:not(:disabled):not([part="retry-button"])):hover {
-    border-color: var(--accent-color, var(--_lr-data-grid-accent-color));
+    border-color: var(--_lr-dg-accent);
     background: var(--_lr-data-grid-control-hover-fill);
   }
 
   :where(button:not(:disabled):not([part="retry-button"])):active {
-    border-color: var(--accent-color, var(--_lr-data-grid-accent-color));
+    border-color: var(--_lr-dg-accent);
     background: var(--_lr-data-grid-control-active-fill);
   }
 
@@ -164,26 +171,20 @@ export const styles = css`
     display: grid;
     grid-template-columns: var(--data-grid-columns);
     min-inline-size: var(--data-grid-min-inline-size);
-    min-block-size: max(var(--lr-size-24px), var(--_lr-density-target-min, 0px), var(--header-row-height, var(--_lr-data-grid-header-row-height)));
-    border-block-end: var(--border-width, var(--_lr-data-grid-border-width))
-      solid var(--lr-data-grid-line-color, var(--border-color, var(--_lr-data-grid-line-color)));
-    background: var(
-      --header-background,
-      var(--_lr-data-grid-header-background)
-    );
+    min-block-size: var(--_lr-dg-header-h);
+    border-block-end: var(--_lr-dg-border);
+    background: var(--_lr-dg-header-bg);
     color: var(--header-text-color, var(--_lr-data-grid-header-text-color));
   }
 
   [part~="header-cell"],
   [part~="cell"],
   [part~="footer-cell"] {
-    box-sizing: border-box;
     display: flex;
     align-items: center;
     min-inline-size: 0;
-    padding: var(--cell-padding, var(--_lr-data-grid-cell-padding));
-    border-inline-end: var(--border-width, var(--_lr-data-grid-border-width))
-      solid var(--lr-data-grid-line-color, var(--border-color, var(--_lr-data-grid-line-color)));
+    padding: var(--_lr-dg-pad);
+    border-inline-end: var(--_lr-dg-border);
     overflow: hidden;
     text-align: start;
   }
@@ -195,7 +196,7 @@ export const styles = css`
   [part~="header-cell"] {
     position: relative;
     gap: var(--lr-space-xs);
-    min-block-size: max(var(--lr-size-24px), var(--_lr-density-target-min, 0px), var(--header-row-height, var(--_lr-data-grid-header-row-height)));
+    min-block-size: var(--_lr-dg-header-h);
     font-weight: var(--lr-font-weight-semibold);
     cursor: default;
     user-select: none;
@@ -206,43 +207,25 @@ export const styles = css`
   }
 
   [part~="header-cell"][data-sortable]:hover {
-    background: var(
-      --lr-data-grid-sortable-header-hover-bg,
-      ${hoverTint('var(--accent-color, var(--_lr-data-grid-accent-color))')}
-    );
+    background: var(--_lr-dg-sortable-hover);
   }
 
   [part~="header-cell"][data-sortable]:active {
-    background: var(
-      --lr-data-grid-sortable-header-active-bg,
-      ${activeTint('var(--accent-color, var(--_lr-data-grid-accent-color))')}
-    );
+    background: var(--_lr-dg-sortable-active);
   }
 
   /* A pinned header cell must stay opaque so scrolled columns do not show through: the hover and
      press tints layer over the opaque header fill instead of replacing it. */
   [part="header"] > [part~="header-cell"][data-sortable][data-pin]:hover {
     background:
-      linear-gradient(var(
-          --lr-data-grid-sortable-header-hover-bg,
-          ${hoverTint('var(--accent-color, var(--_lr-data-grid-accent-color))')}
-        ), var(
-          --lr-data-grid-sortable-header-hover-bg,
-          ${hoverTint('var(--accent-color, var(--_lr-data-grid-accent-color))')}
-        )),
-      var(--header-background, var(--_lr-data-grid-header-background));
+      linear-gradient(var(--_lr-dg-sortable-hover), var(--_lr-dg-sortable-hover)),
+      var(--_lr-dg-header-bg);
   }
 
   [part="header"] > [part~="header-cell"][data-sortable][data-pin]:active {
     background:
-      linear-gradient(var(
-          --lr-data-grid-sortable-header-active-bg,
-          ${activeTint('var(--accent-color, var(--_lr-data-grid-accent-color))')}
-        ), var(
-          --lr-data-grid-sortable-header-active-bg,
-          ${activeTint('var(--accent-color, var(--_lr-data-grid-accent-color))')}
-        )),
-      var(--header-background, var(--_lr-data-grid-header-background));
+      linear-gradient(var(--_lr-dg-sortable-active), var(--_lr-dg-sortable-active)),
+      var(--_lr-dg-header-bg);
   }
 
   [part="body"] {
@@ -297,13 +280,13 @@ export const styles = css`
     display: grid;
     grid-template-columns: var(--data-grid-columns);
     min-inline-size: var(--data-grid-min-inline-size);
-    min-block-size: max(var(--lr-size-24px), var(--_lr-density-target-min, 0px), var(--row-height, var(--_lr-data-grid-row-height)));
-    border-block-end: var(--border-width, var(--_lr-data-grid-border-width))
-      solid var(--lr-data-grid-line-color, var(--border-color, var(--_lr-data-grid-line-color)));
-    background: var(--background-color, var(--_lr-data-grid-background-color));
-    transition: background-color
-      var(--_lr-data-grid-transition-duration)
-      var(--lr-easing-standard);
+    min-block-size: var(--_lr-dg-row-h);
+    border-block-end: var(--_lr-dg-border);
+    background: var(--_lr-dg-bg);
+    transition: var(
+      --_lr-motion-animation,
+      background-color var(--_lr-data-grid-transition-duration) var(--lr-easing-standard)
+    );
   }
 
   [part~="row"],
@@ -315,7 +298,7 @@ export const styles = css`
      scroll updates cannot invalidate sibling rows. */
   [part~="row"][data-fixed-height] {
     inline-size: max(100%, var(--data-grid-min-inline-size));
-    block-size: max(var(--lr-size-24px), var(--_lr-density-target-min, 0px), var(--row-height, var(--_lr-data-grid-row-height)));
+    block-size: var(--_lr-dg-row-h);
     contain: strict;
   }
 
@@ -341,7 +324,7 @@ export const styles = css`
 
   /* Horizontally recycled fast-pool cells preserve the true trailing column divider regardless of DOM order. */
   [part~="row"][data-pool-fast] > [part~="cell"]:last-child:not([data-last-col]) {
-    border-inline-end-width: var(--border-width, var(--_lr-data-grid-border-width));
+    border-inline-end-width: var(--_lr-dg-border-w);
   }
 
   [part~="row"][data-pool-fast] > [part~="cell"][data-last-col] {
@@ -385,13 +368,13 @@ export const styles = css`
   [part~="row"]:active {
     --_lr-data-grid-row-fill: var(
       --lr-data-grid-row-active-bg,
-      ${activeTint('var(--accent-color, var(--_lr-data-grid-accent-color))')}
+      ${activeTint('var(--_lr-dg-accent)')}
     );
     background: var(--_lr-data-grid-row-fill);
   }
 
   [part~="cell"] {
-    min-block-size: max(var(--lr-size-24px), var(--_lr-density-target-min, 0px), var(--row-height, var(--_lr-data-grid-row-height)));
+    min-block-size: var(--_lr-dg-row-h);
     color: var(--lr-data-grid-cell-color, inherit);
     contain: layout style paint;
   }
@@ -542,7 +525,7 @@ export const styles = css`
   [part~="row"] > [data-pin] {
     background:
       linear-gradient(var(--_lr-data-grid-row-fill, transparent), var(--_lr-data-grid-row-fill, transparent)),
-      var(--background-color, var(--_lr-data-grid-background-color));
+      var(--_lr-dg-bg);
   }
 
   /* The body is the only scrollport. A vertical scrollbar reduces its logical inline-end edge,
@@ -565,8 +548,8 @@ export const styles = css`
   [part="pin-indicator"] {
     position: absolute;
     inset-block: 0;
-    inline-size: var(--border-width, var(--_lr-data-grid-border-width));
-    background: var(--accent-color, var(--_lr-data-grid-accent-color));
+    inline-size: var(--_lr-dg-border-w);
+    background: var(--_lr-dg-accent);
     pointer-events: none;
   }
 
@@ -606,9 +589,10 @@ export const styles = css`
 
   [part="sort-indicator"] {
     display: inline-flex;
-    transition: transform
-      var(--_lr-data-grid-transition-duration)
-      var(--lr-easing-standard);
+    transition: var(
+      --_lr-motion-animation,
+      transform var(--_lr-data-grid-transition-duration) var(--lr-easing-standard)
+    );
   }
 
   [part="sort-indicator"][data-direction="ascending"] {
@@ -630,9 +614,10 @@ export const styles = css`
   [part="expand-button"] > span {
     display: inline-flex;
     transform: rotate(0deg);
-    transition: transform
-      var(--_lr-data-grid-transition-duration)
-      var(--lr-easing-standard);
+    transition: var(
+      --_lr-motion-animation,
+      transform var(--_lr-data-grid-transition-duration) var(--lr-easing-standard)
+    );
   }
 
   [part="expand-button"] > span[data-expanded="true"] {
@@ -648,9 +633,8 @@ export const styles = css`
   }
 
   [part="row-detail"] {
-    padding: var(--cell-padding, var(--_lr-data-grid-cell-padding));
-    border-block-end: var(--border-width, var(--_lr-data-grid-border-width))
-      solid var(--lr-data-grid-line-color, var(--border-color, var(--_lr-data-grid-line-color)));
+    padding: var(--_lr-dg-pad);
+    border-block-end: var(--_lr-dg-border);
     background: var(--lr-color-surface-raised);
   }
 
@@ -663,22 +647,18 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-s);
     grid-column: 1 / -1;
-    padding: var(--cell-padding, var(--_lr-data-grid-cell-padding));
+    padding: var(--_lr-dg-pad);
   }
 
   [part="footer"] {
     position: sticky;
     inset-block-end: 0;
     z-index: var(--lr-layer-dropdown);
-    background: var(
-      --header-background,
-      var(--_lr-data-grid-header-background)
-    );
+    background: var(--_lr-dg-header-bg);
   }
 
   [part="footer-row"] {
-    border-block-start: var(--border-width, var(--_lr-data-grid-border-width))
-      solid var(--lr-data-grid-line-color, var(--border-color, var(--_lr-data-grid-line-color)));
+    border-block-start: var(--_lr-dg-border);
     border-block-end: 0;
     font-weight: var(--lr-font-weight-semibold);
   }
@@ -696,9 +676,9 @@ export const styles = css`
     z-index: var(--lr-layer-popover);
     display: grid;
     place-items: center;
-    min-block-size: max(var(--lr-size-24px), var(--_lr-density-target-min, 0px), var(--row-height, var(--_lr-data-grid-row-height)));
+    min-block-size: var(--_lr-dg-row-h);
     padding: var(--lr-space-l);
-    background: var(--background-color, var(--_lr-data-grid-background-color));
+    background: var(--_lr-dg-bg);
     opacity: var(--lr-opacity-muted);
   }
 
@@ -714,22 +694,11 @@ export const styles = css`
     white-space: nowrap;
     pointer-events: none;
     padding: var(--lr-space-s);
-    border: var(--border-width, var(--_lr-data-grid-border-width)) solid
-      var(--accent-color, var(--_lr-data-grid-accent-color));
-    border-radius: var(--border-radius, var(--_lr-data-grid-border-radius));
-    background: var(--background-color, var(--_lr-data-grid-background-color));
+    border: var(--_lr-dg-border-w) solid var(--_lr-dg-accent);
+    border-radius: var(--_lr-dg-radius);
+    background: var(--_lr-dg-bg);
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    button,
-    [part~="row"],
-    [part="group-row"],
-    [part="footer-row"],
-    [part="sort-indicator"],
-    [part="expand-button"] > span {
-      transition: none !important;
-    }
-  }
   @media (forced-colors: active) {
     [part="pin-indicator"] { border-inline-start: var(--lr-border-width-thin) solid ButtonText; }
     [part~="row"][aria-selected="true"] {
