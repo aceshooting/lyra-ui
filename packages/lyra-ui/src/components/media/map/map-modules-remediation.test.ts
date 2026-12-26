@@ -19,8 +19,8 @@ import { MAP_IMAGE_LIMITS } from './map-image-admission.js';
 import { exportMapImage, type MapImageExportServices } from './map-image-export.js';
 import { MapImageProvider, type MapImageProviderContext } from './map-image-provider.js';
 import { prepareMapImages, type MapImagePreparationServices } from './map-images.js';
-import { loadMaplibreModule, type MapLibreMapCapability } from './map-loader.js';
-import * as mapLoader from './map-loader.js';
+import { createMapEngineLoader, loadMaplibreModule } from '../../../internal/maplibre-loader.js';
+import type { MapLibreMapCapability } from './map-loader.js';
 import { MapGlobeControl } from './map-scene-controls.js';
 import type { LyraMapDrawingSnapshot } from './map-drawing.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
@@ -30,11 +30,11 @@ describe('map loaders after a transient failure', () => {
   it('retries a rejected import but keeps an unusable module', async () => {
     let attempts = 0, unusable = 0;
     const valid = (value: unknown): value is string => value === 'ok';
-    const load = mapLoader.createMapEngineLoader('test-peer', async () => {
+    const load = createMapEngineLoader('test-peer', async () => {
       if (++attempts === 1) throw new Error('chunk unavailable');
       return 'ok';
     }, valid, () => 'Map');
-    const keep = mapLoader.createMapEngineLoader('test-peer', async () => { unusable++; return {}; }, valid, () => 'Map');
+    const keep = createMapEngineLoader('test-peer', async () => { unusable++; return {}; }, valid, () => 'Map');
     const warnings = await captureDevWarnings(async () => {
       const first = load.get();
       expect(first === load.get()).to.equal(true);

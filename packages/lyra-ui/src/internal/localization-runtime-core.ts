@@ -33,7 +33,7 @@ export interface LocaleIdentity {
   readonly storable: boolean;
 }
 
-/** @internal */
+/** Minimal host contract observed by per-host locale subscriptions. */
 export interface HostLocaleTarget extends Element {
   requestUpdate(): unknown;
 }
@@ -435,8 +435,6 @@ export function snapshotLocaleMeta(
 /**
  * Creates the immutable, bounded per-instance `.strings` snapshot stored by {@link LyraElement}.
  * Invalid/accessor entries are omitted per key and cannot execute while rendering.
- *
- * @internal
  */
 export function snapshotLyraLocaleStrings(strings: unknown): LyraLocaleStrings {
   return snapshotCatalog(strings) as LyraLocaleStrings;
@@ -450,7 +448,7 @@ const trustedDefaultCatalogs = /* @__PURE__ */ new WeakMap<object, Readonly<Lyra
  * descriptors and re-freezing plural records on every lookup. A record larger than the snapshot
  * bound keeps the exact per-key reads.
  *
- * @internal Used by LyraElement for class defaults only; caller-owned defaults stay live.
+ * Used by LyraElement for class defaults only; caller-owned defaults stay live.
  */
 export function trustedLyraDefaultStrings(
   defaults: Readonly<LyraLocaleStrings>,
@@ -583,8 +581,6 @@ export function subscribeLyraLocale(listener: () => void): () => void {
 /**
  * Subscribes one component host to active changes that alter its effective locale and catalog
  * registrations reachable through that host's own document/ancestor/host candidate chain.
- *
- * @internal
  */
 export function subscribeLyraLocaleForHost(host: HostLocaleTarget): () => void {
   const registry = ensureLocaleRegistry();

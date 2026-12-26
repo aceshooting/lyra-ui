@@ -40,7 +40,7 @@ export type LyraCatalog<T extends LyraCatalogEntry = LyraCatalogEntry> =
   | readonly string[]
   | readonly T[];
 
-/** @internal */
+/** A catalog row prepared for display, flagging a synthetic committed value absent from the catalog. */
 export type DisplayCatalogEntry<T extends LyraCatalogEntry> = T & { synthetic: boolean };
 
 const normalizedCatalogs = new WeakMap<object, readonly LyraCatalogEntry[]>();

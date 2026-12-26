@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing';
-import { loadMapControl, loadMaplibre, loadMaplibreModule, loadModularMap, loadModularMapModule, mapControlExport, type MaplibreModule } from './map-loader.js';
+import { loadMaplibreModule } from '../../../internal/maplibre-loader.js';
+import { loadMapControl, loadMaplibre, loadModularMap, loadModularMapModule, mapControlExport, type MaplibreModule } from './map-loader.js';
 import { rearmDevWarnings } from '../../../../test/expected-dev-warnings.js';
 beforeEach(() => rearmDevWarnings('lyra-map:'));
 

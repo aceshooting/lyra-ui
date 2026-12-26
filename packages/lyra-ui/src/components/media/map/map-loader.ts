@@ -5,7 +5,6 @@ import {
   createMapEngineLoader,
   isMaplibreModule,
   loadMaplibre,
-  loadMaplibreModule,
   missingMaplibreCapability,
   type LyraMapFeatureRequirements,
   type MapLibreControlConstructor,
@@ -19,8 +18,6 @@ import {
 } from '../../../internal/maplibre-loader.js';
 
 export { loadMaplibre };
-/** @internal */
-export { createMapEngineLoader, loadMaplibreModule };
 export type {
   LyraMapFeatureRequirements,
   MapLibreGeoJsonDiff,

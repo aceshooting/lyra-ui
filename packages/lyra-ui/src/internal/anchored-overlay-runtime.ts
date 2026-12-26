@@ -1,19 +1,31 @@
 import { afterFrameOrHidden } from './owner-animation-frame.js';
 import type {
+  AnchoredSurfaceOptions,
   AnchoredSurfaceSession,
   PlaceStrategy,
-  placeAnchoredSurface,
-  placeAnchoredSurfaceSession,
+  VirtualAnchor,
   releaseTopLayer,
   trackRect,
 } from './positioner.js';
 
+type AnchoredSurfacePlacement = (
+  anchor: Element | VirtualAnchor,
+  popup: HTMLElement,
+  opts?: AnchoredSurfaceOptions,
+) => () => void;
+
+type AnchoredSurfaceSessionPlacement = (
+  anchor: Element | VirtualAnchor,
+  popup: HTMLElement,
+  opts?: AnchoredSurfaceOptions,
+) => AnchoredSurfaceSession;
+
 /** The positioning capability loaded on the first anchored surface open. */
 export interface AnchoredOverlayRuntime {
   /** `placeAnchoredSurface()` in the default runtime: `place()` plus the top-layer escape. */
-  place: typeof placeAnchoredSurface;
+  place: AnchoredSurfacePlacement;
   /** Retained geometry updates; optional for injected runtimes implementing only `place()`. */
-  placeSession?: typeof placeAnchoredSurfaceSession;
+  placeSession?: AnchoredSurfaceSessionPlacement;
   trackRect: typeof trackRect;
   /** Releases a top-layer promotion explicitly, for a surface that stops being an overlay without
    *  settling through `[hidden]`. Optional so injected test runtimes stay valid. */
@@ -104,7 +116,7 @@ function releasePendingPopup(popup: HTMLElement, pending: PendingVisibility): vo
 }
 
 /** Starts positioning after the shared runtime chunk resolves and remains synchronously disposable. */
-export function deferredPlace(...args: Parameters<typeof placeAnchoredSurface>): () => void {
+export function deferredPlace(...args: Parameters<AnchoredSurfacePlacement>): () => void {
   // The same operation without a caller for its readiness: a placement failure keeps the surface
   // concealed and a later generation retries, just as when the runtime chunk cannot load.
   return deferredPlaceReady(...args);
@@ -112,7 +124,7 @@ export function deferredPlace(...args: Parameters<typeof placeAnchoredSurface>):
 
 /** Adds first-placement readiness for callers whose open lifecycle must wait for real geometry. */
 export function deferredPlaceReady(
-  ...args: Parameters<typeof placeAnchoredSurface>
+  ...args: Parameters<AnchoredSurfacePlacement>
 ): DeferredOperationHandle {
   const [anchor, popup, options = {}] = args;
   if (options.topLayer) bumpTopLayerReleaseGeneration(popup);
@@ -165,7 +177,7 @@ export function deferredPlaceReady(
 
 /** Defers one retained placement session, including invalidation while its runtime is loading. */
 export function deferredPlaceSession(
-  ...args: Parameters<typeof placeAnchoredSurface>
+  ...args: Parameters<AnchoredSurfacePlacement>
 ): DeferredPlacementSession {
   const [anchor, popup, options = {}] = args;
   if (options.topLayer) bumpTopLayerReleaseGeneration(popup);
@@ -195,7 +207,7 @@ export function deferredPlaceSession(
     const installed = generation, capability = runtime.placeSession;
     starting = true;
     try {
-      const placementOptions: Parameters<typeof placeAnchoredSurface>[2] = {
+      const placementOptions: AnchoredSurfaceOptions = {
         ...options,
         onPlaced: result => {
           if (!active || suspended || !capability && installed !== generation) return;

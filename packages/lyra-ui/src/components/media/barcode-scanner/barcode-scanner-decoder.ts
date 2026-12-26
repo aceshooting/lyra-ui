@@ -36,7 +36,7 @@ export type LyraBarcodeScannerDecodeSource =
   | HTMLCanvasElement;
 
 export interface LyraBarcodeScannerDecodeOptions {
-  readonly formats?: readonly string[];
+  readonly formats?: readonly string[] | undefined;
   readonly signal: AbortSignal;
 }
 
