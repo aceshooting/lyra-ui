@@ -1,4 +1,33 @@
-import { css } from 'lit';
+import { css, type CSSResultArray, type CSSResultGroup } from 'lit';
+
+/**
+ * A `CSSResultArray` that also exposes a lazy `cssText` getter flattening every contained sheet.
+ * Lets a component stylesheet adopt shared Constructable Stylesheet singletons as an array while
+ * staying compatible with callers that inspect `styles.cssText`.
+ */
+export type StyleGroupWithText = CSSResultArray & { readonly cssText: string };
+
+function collectCssText(group: CSSResultGroup, parts: string[]): void {
+  if (Array.isArray(group)) {
+    for (const item of group) collectCssText(item, parts);
+  } else if (group && 'cssText' in group && typeof group.cssText === 'string') {
+    parts.push(group.cssText);
+  }
+}
+
+/** Composes shared Constructable Stylesheet singletons into one array with a lazy `cssText` view. */
+export function composeStyleGroup(...sheets: CSSResultGroup[]): StyleGroupWithText {
+  Object.defineProperty(sheets, 'cssText', {
+    configurable: true,
+    enumerable: false,
+    get(): string {
+      const parts: string[] = [];
+      collectCssText(sheets, parts);
+      return parts.join('\n');
+    },
+  });
+  return sheets as StyleGroupWithText;
+}
 
 /** Shared disclosure header button declarations. */
 export const disclosureHeader = css`

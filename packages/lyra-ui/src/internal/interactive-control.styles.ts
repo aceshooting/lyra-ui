@@ -215,9 +215,9 @@ export function activeWash(accent: string, underlay: string): CSSResult {
   return unsafeCSS(`color-mix(in srgb, ${accent} var(--lr-color-mix-active), ${underlay})`);
 }
 
-/** The one pointer-interaction transition (fill, text and border); flattened by the reduced-motion token. */
+/** The one pointer-interaction transition (fill, text and border); collapsed under OS and scoped reduced motion. */
 export const interactiveTransition = css`
-  transition: var(--lr-transition-interactive);
+  transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
 `;
 
 /** Disabled affordance: dimmed and not-allowed. Gate hover and press rules with :not(:disabled) separately. */
@@ -261,8 +261,7 @@ export interface DisclosureChevronSelectors {
  */
 export function disclosureChevron(selectors: DisclosureChevronSelectors): CSSResult {
   const { glyph, expanded, collapsedRtl } = selectors;
-  return unsafeCSS(`${glyph} { display: inline-flex; flex: 0 0 auto; transition: transform var(--lr-transition-fast); }
+  return unsafeCSS(`${glyph} { display: inline-flex; flex: 0 0 auto; transition: var(--_lr-motion-animation, transform var(--lr-transition-fast)); }
   ${expanded} { transform: rotate(90deg); }
-  ${collapsedRtl} { transform: scaleX(-1); }
-  @media (prefers-reduced-motion: reduce) { ${glyph} { transition: none; } }`);
+  ${collapsedRtl} { transform: scaleX(-1); }`);
 }

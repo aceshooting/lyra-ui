@@ -1,6 +1,6 @@
-import { css, unsafeCSS, type CSSResult } from 'lit';
+import { css, unsafeCSS, type CSSResult, type CSSResultGroup } from 'lit';
 import { forcedColorsInteractiveOutline } from './forced-colors.styles.js';
-import { activeFill, focusRing, iconHitTarget } from './interactive-control.styles.js';
+import { activeFill, focusRing, iconHitTarget, interactiveTransition } from './interactive-control.styles.js';
 
 /**
  * The retry control rendered by `renderDataState()`'s failure branch
@@ -33,7 +33,7 @@ export const dataStateRetryStyles = css`
     color: var(--lr-color-brand);
     font: inherit;
     cursor: pointer;
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
   }
   [part='retry-button']:hover {
     background: var(--lr-color-brand-quiet);
@@ -98,3 +98,45 @@ export function dataStateSurfaceStyles(partPrefix: string): CSSResult {
     }
   `;
 }
+
+/** Shared Constructable Stylesheet for bounded-collection truncation notices (`[part='limit']`). */
+export const limitNoticeStyles = css`
+  [part='limit'] {
+    margin: 0;
+    padding: var(--lr-space-s);
+    color: var(--lr-color-text-quiet);
+    font-size: var(--lr-font-size-sm);
+    overflow-wrap: anywhere;
+  }
+`;
+
+/** Shared Constructable Stylesheet for empty-state placeholder regions (`[part='empty']`). */
+export const emptyStateStyles = css`
+  [part='empty'] {
+    padding: var(--lr-space-m);
+    text-align: center;
+    color: var(--lr-color-text-quiet);
+    font-size: var(--lr-font-size-sm);
+    overflow-wrap: anywhere;
+  }
+`;
+
+/** Shared Constructable Stylesheet for centered failure messages (`[part='error']`). */
+export const errorStateStyles = css`
+  [part='error'] {
+    margin: 0;
+    padding: var(--lr-space-l);
+    color: var(--lr-color-danger);
+    font-size: var(--lr-font-size-md-sm);
+    text-align: center;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+`;
+
+/** Combined Constructable Stylesheet group covering limit, empty, and error state notices. */
+export const stateNoticeStyles: CSSResultGroup = [
+  limitNoticeStyles,
+  emptyStateStyles,
+  errorStateStyles,
+];

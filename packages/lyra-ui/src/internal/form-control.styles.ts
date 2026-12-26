@@ -191,7 +191,6 @@ export const formControlSupportingText = css`
     overflow-wrap: anywhere;
   }
   ${formControlSupportingTone}
-  [part~='hint'][hidden], [part~='error'][hidden] { display: none; }
 `;
 
 /**

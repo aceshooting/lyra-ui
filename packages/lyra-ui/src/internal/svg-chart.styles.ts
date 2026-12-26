@@ -14,7 +14,6 @@ export const svgChartStyles: CSSResultGroup = [chartTokens, css`
   }
   [part='base'] {
     display: grid;
-    box-sizing: border-box;
     block-size: var(--_lr-fill-stretch, auto);
     grid-template-rows: var(--_lr-fill-track, auto);
     gap: var(--lr-space-s);
@@ -33,7 +32,6 @@ export const svgChartStyles: CSSResultGroup = [chartTokens, css`
     inset-inline-start: 0;
     inset-block-end: 0;
     max-inline-size: 100%;
-    box-sizing: border-box;
     padding: var(--lr-space-xs) var(--lr-space-s);
     background: var(--lr-color-surface);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
@@ -68,7 +66,7 @@ export const svgChartStyles: CSSResultGroup = [chartTokens, css`
     background: var(--lr-color-surface);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius);
-    transition: var(--lr-transition-interactive);
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     cursor: pointer;
   }
   [part='data-table-toggle']:hover { background: var(--lr-color-brand-quiet); }
@@ -91,8 +89,5 @@ export const svgChartStyles: CSSResultGroup = [chartTokens, css`
       border-color: Highlight;
       outline: var(--lr-border-width-medium) solid Highlight;
     }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [part='data-table-toggle'] { transition: none; }
   }
 `];

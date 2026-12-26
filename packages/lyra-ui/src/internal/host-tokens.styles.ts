@@ -42,8 +42,16 @@ export const hostTokens = css`
     *::after {
       animation-duration: 0.001ms;
       animation-iteration-count: 1;
+      transition: none !important;
       scroll-behavior: auto;
     }
+  }
+
+  :host([data-lr-motion='reduce']) :where(*, *::before, *::after) {
+    animation-duration: 0.001ms;
+    animation-iteration-count: 1;
+    transition: none !important;
+    scroll-behavior: auto;
   }
 
   :host([hidden]) {

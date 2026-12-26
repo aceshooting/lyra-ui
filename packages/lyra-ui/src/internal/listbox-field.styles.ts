@@ -7,43 +7,51 @@ import { glassIndependentRootStyles } from './glass-independent-root.styles.js';
 import { formControlListboxOptionSizes, formControlTextWrap } from './form-control.styles.js';
 import { overlaySurface, overlaySurfaceControlEdge } from './overlay-surface.styles.js';
 
-/** Shared trigger-chrome fragments for listbox-backed form fields (`lr-select`, `lr-combobox`). */
+/** Shared trigger-chrome rules for listbox-backed form fields (`lr-select`, `lr-combobox`, `lr-tree-select`, `lr-locale-picker`). */
 export const listboxControlCommon = css`
-  @media (prefers-reduced-motion: reduce) {
-    :host {
-      --_lr-form-control-transition: none;
-    }
-  }
-  [part="start"][hidden],
-  [part="end"][hidden] {
-    display: none;
-  }
-  [part~="tag-overflow"] {
+  [part='start'],
+  [part='end'] {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
     color: var(--lr-color-text-quiet);
-    white-space: nowrap;
   }
-  [part="tag-label"] {
+  [part='end']:not([hidden]),
+  [part='end'][hidden] + [part='expand-icon'] {
+    margin-inline-start: auto;
+  }
+  .trigger-label {
+    flex: 1 1 auto;
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  [part="expand-icon"] svg {
+  .trigger-label[data-placeholder] {
+    color: var(--lr-color-text-quiet);
+  }
+  [part~='tag-overflow'] {
+    color: var(--lr-color-text-quiet);
+    white-space: nowrap;
+  }
+  [part='tag-label'] {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  [part='expand-icon'] svg {
     transform: rotate(90deg);
   }
 `;
 
-/** Shared popup container, width-sync sizing, reduced-motion, and base option row layout. */
-export const listboxPopupBase = css`
+/** Shared popup container, width-sync sizing, and base option row layout without size-tier rules. */
+export const listboxPopupChrome = css`
   /* @internalcssprop --lr-overlay-stack-index - Leased by the overlay stack manager.
      @internalcssprop --lr-positioner-available-block-size - Written by the popup positioner.
      @internalcssprop --lr-positioner-available-inline-size - Written by the popup positioner. */
-  [part="listbox"][hidden] {
-    display: none;
-  }
-  [part="listbox"] {
+  [part='listbox'] {
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-dropdown));
-    box-sizing: border-box;
     max-block-size: min(
       var(--lr-size-18rem),
       var(--lr-positioner-available-block-size, var(--lr-size-18rem))
@@ -59,7 +67,7 @@ export const listboxPopupBase = css`
     ${overlaySurfaceControlEdge}
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
   }
-  :host(:not([sync="width"]):not([sync="both"])) [part="listbox"] {
+  :host(:not([sync='width']):not([sync='both'])) [part='listbox'] {
     min-inline-size: min(
       var(--lr-size-12rem),
       var(--lr-positioner-available-inline-size, var(--lr-size-12rem))
@@ -70,16 +78,11 @@ export const listboxPopupBase = css`
       var(--lr-positioner-available-inline-size, 100vw)
     );
   }
-  :host([sync="width"]) [part="listbox"],
-  :host([sync="both"]) [part="listbox"] {
+  :host([sync='width']) [part='listbox'],
+  :host([sync='both']) [part='listbox'] {
     max-inline-size: var(--lr-positioner-available-inline-size, 100vw);
   }
-  @media (prefers-reduced-motion: reduce) {
-    [part="listbox"] {
-      transition: none !important;
-    }
-  }
-  [part="option"] {
+  [part='option'] {
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -91,22 +94,33 @@ export const listboxPopupBase = css`
     font: inherit;
     text-align: start;
   }
+`;
+
+/** Shared Constructable Stylesheet group combining popup container chrome and option size tiers. */
+export const listboxPopupStyles: CSSResultGroup = [
+  listboxPopupChrome,
+  formControlListboxOptionSizes,
+];
+
+/** Single-sheet view combining popup container chrome and option size tiers for legacy template composition. */
+export const listboxPopupBase = css`
+  ${listboxPopupChrome}
   ${formControlListboxOptionSizes}
 `;
 
-/** Shared option adornments, group heading, form-control wrap, glass surface, and forced-colors selection. */
+/** Shared option adornments, group heading, form-control wrap, and forced-colors selection. */
 export const listboxOptionChrome = css`
-  [part="option"][aria-disabled="true"] {
+  [part='option'][aria-disabled='true'] {
     ${disabledControl}
   }
-  [part="option-dot"] {
+  [part='option-dot'] {
     inline-size: var(--lr-size-0-5rem);
     block-size: var(--lr-size-0-5rem);
     border-radius: 50%;
     flex: 0 0 auto;
   }
-  [part="option-start"],
-  [part="option-end"] {
+  [part='option-start'],
+  [part='option-end'] {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -114,21 +128,21 @@ export const listboxOptionChrome = css`
     max-inline-size: 40%;
     overflow: hidden;
   }
-  [part="option-start"] > *,
-  [part="option-end"] > * {
+  [part='option-start'] > *,
+  [part='option-end'] > * {
     min-inline-size: 0;
     max-inline-size: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  [part="option-label"] {
+  [part='option-label'] {
     display: flex;
     flex-direction: column;
     flex: 1 1 auto;
     min-inline-size: 0;
   }
-  [part="option-sub"] {
+  [part='option-sub'] {
     font-size: var(--lr-font-size-xs);
     color: var(--lr-color-text-quiet);
   }
@@ -140,10 +154,10 @@ export const listboxOptionChrome = css`
     letter-spacing: var(--lr-size-0-04em);
     color: var(--lr-color-text-quiet);
   }
-  [part="form-control"],
-  [part="form-control-label"],
-  [part~="hint"],
-  [part="error"] {
+  [part='form-control'],
+  [part='form-control-label'],
+  [part~='hint'],
+  [part='error'] {
     ${formControlTextWrap}
   }
   ${forcedColorsPart(
@@ -154,6 +168,36 @@ export const listboxOptionChrome = css`
     [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active) [part='option-sub'] {
       color: inherit;
     }
+  }
+`;
+
+/**
+ * Shared Constructable Stylesheet for unmatched/stale committed values in listbox fields
+ * (`lr-select`, `lr-combobox`). Adopting sheets bind `--_lr-unknown-value-border-style` and
+ * `--_lr-unknown-value-border-color` to their component-scoped public hooks on `:host`.
+ */
+export const listboxUnknownValueStyles = css`
+  .trigger-label[data-unknown-value],
+  [part='combobox-input'][data-unknown-value],
+  [part~='tag'][data-unknown-value] [part='tag__content'],
+  [part~='option'][data-unknown-value] [part='option-label'] {
+    font-style: italic;
+  }
+  [part~='tag'][data-unknown-value],
+  [part~='option'][data-unknown-value] {
+    border: var(--lr-border-width-thin)
+      var(--_lr-unknown-value-border-style, dashed)
+      var(--_lr-unknown-value-border-color, var(--lr-color-border));
+  }
+  [part='unknown-value'] {
+    margin-inline-start: var(--lr-space-2xs);
+    font-size: var(--lr-size-0-6875rem);
+    font-style: normal;
+    font-weight: var(--lr-font-weight-normal);
+    color: var(--lr-color-text-quiet);
+  }
+  [part~='tag'] [part='unknown-value'] {
+    color: inherit;
   }
 `;
 

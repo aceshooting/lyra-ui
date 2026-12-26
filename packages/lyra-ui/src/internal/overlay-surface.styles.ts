@@ -114,7 +114,6 @@ export const overlaySurface = css`
 export const anchoredPreviewPanel = css`
   position: fixed;
   z-index: var(--lr-layer-dropdown);
-  box-sizing: border-box;
   max-inline-size: min(var(--lr-popover-viewport-clamp), var(--lr-size-22rem));
   padding: var(--lr-space-s) var(--lr-space-m);
   ${overlaySurface}
@@ -132,12 +131,14 @@ export const anchoredPreviewPanel = css`
 export const anchoredPopupReveal = css`
   visibility: hidden;
   opacity: 0;
-  /* A reduced-motion scope (data-lr-motion="reduce") drops the slide, not only its duration. */
+  /* A reduced-motion scope (data-lr-motion="reduce") drops the slide and transition. */
   transform: var(--_lr-motion-transform, translateY(var(--lr-size-neg-0-25rem)));
-  transition:
+  transition: var(
+    --_lr-motion-animation,
     opacity var(--lr-transition-fast),
     transform var(--lr-transition-fast),
-    visibility var(--lr-transition-fast);
+    visibility var(--lr-transition-fast)
+  );
 `;
 
 /** The open arm of `anchoredPopupReveal`. */
@@ -159,8 +160,6 @@ export const anchoredPopupOpen = css`
  * in the tree.
  */
 export const anchoredPopupSettle = css`
-  /* Settled closed: out of layout, so a stale placed box cannot inflate an ancestor's containing block. */
-  [part~='popup'][hidden] { display: none !important; }
   [part~='popup'][data-hidden] {
     visibility: hidden;
     opacity: 0;

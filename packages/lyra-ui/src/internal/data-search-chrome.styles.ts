@@ -1,4 +1,9 @@
 import { css, unsafeCSS, type CSSResult } from 'lit';
+export {
+  nativeSelectChevron,
+  nativeSelectChevronStyles,
+  nativeSelectReset,
+} from './native-select-chevron.styles.js';
 
 /**
  * Unconditionally suppresses native WebKit search input chrome (`::-webkit-search-cancel-button`
@@ -32,22 +37,9 @@ export const searchClearChrome = css`
   background: transparent;
   cursor: pointer;
   padding: var(--lr-space-xs);
-  transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
-`;
-
-/** Resets native `<select>` appearance so a themed chevron overlay owns the disclosure glyph. */
-export const nativeSelectReset = css`
-  appearance: none;
-  -webkit-appearance: none;
-  cursor: pointer;
-`;
-
-/** Positioned SVG chevron wrapper aligned to the inline-end edge of a reset native `<select>`. */
-export const nativeSelectChevron = css`
-  position: absolute;
-  inset-inline-end: var(--lr-space-xs);
-  display: inline-flex;
-  color: var(--lr-color-text-quiet);
-  line-height: var(--lr-line-height-none);
-  pointer-events: none;
+  transition: var(
+    --_lr-motion-animation,
+    background-color var(--lr-transition-fast),
+    color var(--lr-transition-fast)
+  );
 `;

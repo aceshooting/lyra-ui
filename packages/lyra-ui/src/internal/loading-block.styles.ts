@@ -10,7 +10,6 @@ import { css } from 'lit';
 export const loadingBlockStyles = css`
   .lr-loading-block {
     display: block;
-    box-sizing: border-box;
     background: var(--lr-skeleton-color, var(--lr-color-neutral-fill-normal));
     border-radius: var(--lr-skeleton-border-radius, var(--lr-radius));
     animation: var(--_lr-motion-animation, lr-loading-block-pulse var(--lr-transition-ambient) infinite);
@@ -22,11 +21,6 @@ export const loadingBlockStyles = css`
     }
     50% {
       opacity: 0.4;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .lr-loading-block {
-      animation: none;
     }
   }
   /* Forced colors replace the background-only fill with the page background; an inset edge keeps

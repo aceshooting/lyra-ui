@@ -28,6 +28,7 @@
     --_lr-motion-animation: initial;
     --_lr-motion-transform: initial;
     --_lr-motion-scroll: initial;
+    scroll-behavior: initial;
   }
 
   :where([data-lr-motion='reduce']) {
@@ -37,6 +38,8 @@
     --_lr-motion-animation: none;
     --_lr-motion-transform: none;
     --_lr-motion-scroll: auto;
+    transition: none !important;
+    scroll-behavior: auto;
   }
 
   /* A system scope may reset a parent choice, but never the OS preference itself. */
@@ -59,6 +62,7 @@
       --_lr-motion-animation: none;
       --_lr-motion-transform: none;
       --_lr-motion-scroll: auto;
+      scroll-behavior: auto;
     }
   }
 }

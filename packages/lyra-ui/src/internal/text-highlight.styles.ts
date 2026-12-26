@@ -47,7 +47,7 @@ export function highlightToneStyles(prefix: string, options: HighlightToneStyleO
     rules.push(`${scope} mark[data-lr-highlight-tone='${tone}'] { ${carrier}: ${fill(tone, fallback)}; }`);
   }
   if (options.interactive) {
-    rules.push(`${mark} { cursor: pointer; transition: var(--lr-transition-interactive); }`);
+    rules.push(`${mark} { cursor: pointer; transition: var(--_lr-motion-animation, var(--lr-transition-interactive)); }`);
     rules.push(`${mark}:hover { background: ${hoverFill(`var(${carrier})`).cssText}; }`);
     rules.push(`${mark}:active { background: ${activeFill(`var(${carrier})`).cssText}; }`);
   }
@@ -57,6 +57,5 @@ export function highlightToneStyles(prefix: string, options: HighlightToneStyleO
     ${toneHighlights}, ${mark} { text-decoration: underline; }
     ::highlight(lr-highlight-active), ${scope} mark[data-lr-highlight-name='lr-highlight-active'] { text-decoration: double underline; }
   }`);
-  rules.push(`@media (prefers-reduced-motion: reduce) { ${mark} { transition: none; } }`);
   return unsafeCSS(rules.join('\n'));
 }
