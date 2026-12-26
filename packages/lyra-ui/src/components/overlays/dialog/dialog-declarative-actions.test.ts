@@ -40,7 +40,7 @@ describe('declarative dialog and drawer actions', () => {
     expect(dialog.open).to.equal(false);
   });
 
-  it('closes the owning dialog from data-dialog="close" with the close-action reason and the action as source', async () => {
+  it('closes the owning dialog from data-dialog="close" with the close-action reason', async () => {
     const dialog = await fixture<LyraDialog>(html`
       <lr-dialog open label="Edit user" style=${FAST}>
         Body
@@ -48,19 +48,22 @@ describe('declarative dialog and drawer actions', () => {
       </lr-dialog>
     `);
     const action = dialog.querySelector('button')!;
-    let source: Element | undefined;
+    let hideReason: string | undefined;
+    let hideCancelable: boolean | undefined;
     dialog.addEventListener('lr-hide', (event) => {
-      source = (event as CustomEvent<LyraDialogHideDetail>).detail.source;
+      hideCancelable = event.cancelable;
+      hideReason = (event as CustomEvent<LyraDialogHideDetail>).detail.reason;
     });
     const closed = oneEvent(dialog, 'lr-close');
     action.click();
     const event = (await closed) as CustomEvent<LyraDialogCloseDetail>;
     expect(event.detail.reason).to.equal('close-action');
-    expect(source === action, 'lr-hide names the activated action').to.equal(true);
+    expect(hideReason).to.equal('close-action');
+    expect(hideCancelable).to.equal(false);
     expect(dialog.open).to.equal(false);
   });
 
-  it('respects a vetoed lr-close-request and a vetoed lr-hide', async () => {
+  it('respects a vetoed lr-close-request and treats lr-hide as post-acceptance notification', async () => {
     const dialog = await fixture<LyraDialog>(html`
       <lr-dialog open label="Veto" style=${FAST}>
         <button data-dialog="close">Close</button>
@@ -72,9 +75,14 @@ describe('declarative dialog and drawer actions', () => {
     action.click();
     expect(dialog.open, 'lr-close-request veto').to.equal(true);
     dialog.removeEventListener('lr-close-request', vetoRequest);
-    dialog.addEventListener('lr-hide', (event) => event.preventDefault());
+    let hideCancelable: boolean | undefined;
+    dialog.addEventListener('lr-hide', (event) => {
+      hideCancelable = event.cancelable;
+      event.preventDefault();
+    });
     action.click();
-    expect(dialog.open, 'lr-hide veto').to.equal(true);
+    expect(hideCancelable).to.equal(false);
+    expect(dialog.open, 'post-acceptance lr-hide is not cancelable').to.equal(false);
   });
 
   it('activates from the keyboard, because Enter on a button is a click', async () => {

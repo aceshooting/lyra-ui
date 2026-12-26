@@ -1,7 +1,7 @@
 import { composedParentElement } from '../../../internal/active-element.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { collectComposedFocusTargets, isSemanticActionElement } from '../../../internal/focus-navigation.js';
-import { FORMAT_BASE_ACTIONS } from '../../../internal/format-actions.js';
+import { FORMAT_BASE_ACTIONS, isFormatAction } from '../../../internal/format-actions.js';
 import {
   formatShortcutAction,
   type FormatShortcutWords,
@@ -30,6 +30,32 @@ export const RICH_TEXT_ACTIONS: readonly RichTextAction[] = [
   'undo',
   'redo',
 ];
+
+export const DEFAULT_ACTIONS = 'heading bold italic underline link quote bulleted-list numbered-list code clear-formatting undo redo';
+
+export const ACTION_LABELS = {
+  heading: 'markdownEditorHeading',
+  bold: 'markdownEditorBold',
+  italic: 'markdownEditorItalic',
+  code: 'markdownEditorCode',
+  link: 'markdownEditorLink',
+  quote: 'markdownEditorQuote',
+  'bulleted-list': 'markdownEditorBulletedList',
+  'numbered-list': 'markdownEditorNumberedList',
+  'task-list': 'taskListLabel',
+  table: 'markdownTableRegion',
+  underline: 'richTextEditorUnderline',
+  strikethrough: 'richTextEditorStrikethrough',
+  'code-block': 'richTextEditorCodeBlock',
+  'horizontal-rule': 'richTextEditorHorizontalRule',
+  'clear-formatting': 'richTextEditorClearFormatting',
+  undo: 'richTextEditorUndo',
+  redo: 'richTextEditorRedo',
+} as const satisfies Record<RichTextAction, string>;
+
+export function isRichTextAction(value: unknown): value is RichTextAction {
+  return isFormatAction(value, RICH_TEXT_ACTIONS);
+}
 
 /** Actions with an on/off state, rendered with `aria-pressed`. */
 export const TOGGLE_ACTIONS: ReadonlySet<RichTextAction> = new Set<RichTextAction>([

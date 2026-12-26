@@ -906,4 +906,18 @@ describe('lr-option label observation cost', () => {
     expect(el.label).to.equal('Alpha Beta Gamma');
     expect(walks, 'one recomputation for the mutation').to.equal(1);
   });
+
+  it('resolves non-IACVT sizing fallbacks when rendered standalone without ancestor form-control tokens', async () => {
+    const option = await fixture<HTMLElement & { updateComplete: Promise<boolean> }>(
+      html`<lr-option value="standalone">Standalone option</lr-option>`,
+    );
+    await option.updateComplete;
+    const base = option.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+    const style = getComputedStyle(base);
+    expect(parseFloat(style.minBlockSize)).to.be.at.least(36);
+    expect(parseFloat(style.paddingBlockStart)).to.be.greaterThan(0);
+    expect(parseFloat(style.paddingInlineStart)).to.be.greaterThan(0);
+    expect(parseFloat(style.fontSize)).to.be.greaterThan(0);
+    expect(base.getBoundingClientRect().height).to.be.at.least(36);
+  });
 });

@@ -1100,17 +1100,22 @@ it('lets an opposite close request supersede an in-flight show preflight', async
   expect(afterShows).to.equal(0);
 });
 
-it('coalesces close calls and lets an opposite show request supersede lr-hide preflight', async () => {
+it('coalesces close calls and lets an opposite show request supersede lr-close-request preflight', async () => {
   const el = (await fixture(html`<lr-dialog open label="Title"></lr-dialog>`)) as LyraDialog;
   await el.updateComplete;
+  let requests = 0;
   let hides = 0;
-  el.addEventListener('lr-hide', () => {
-    hides++;
+  el.addEventListener('lr-close-request', () => {
+    requests++;
     void el.close('nested');
     void el.show();
   }, { once: true });
+  el.addEventListener('lr-hide', () => {
+    hides++;
+  });
   await el.close('outer');
-  expect(hides).to.equal(1);
+  expect(requests).to.equal(1);
+  expect(hides).to.equal(0);
   expect(el.open).to.equal(true);
   await el.hide();
 });
@@ -1389,7 +1394,7 @@ it('shares the dialog transition completion with lifecycle listeners', async () 
   let shown = false;
   el.addEventListener('lr-after-show', () => { shown = true; }, { once: true });
   const opening = el.show();
-  el.addEventListener('lr-hide', event => event.preventDefault(), { once: true });
+  el.addEventListener('lr-close-request', event => event.preventDefault(), { once: true });
   const refused = el.hide();
   expect(el.show() === opening, 'a veto preserves the accepted transition').to.equal(true);
   await Promise.all([opening, refused]);
@@ -1534,7 +1539,7 @@ it('closes without data-closing under reduced motion, releasing scroll lock and 
     expect(el.open).to.equal(false);
     expect(el.hasAttribute('data-closing')).to.equal(false);
     expect(root.style.overflow).to.equal('');
-    expect(events).to.deep.equal(['lr-hide', 'lr-close-request', 'lr-close', 'lr-after-hide']);
+    expect(events).to.deep.equal(['lr-close-request', 'lr-hide', 'lr-close', 'lr-after-hide']);
   } finally {
     if (previousMotion === null) root.removeAttribute('data-lr-motion');
     else root.setAttribute('data-lr-motion', previousMotion);

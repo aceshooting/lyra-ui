@@ -168,7 +168,7 @@ export const styles = css`
     white-space: nowrap;
   }
   [part='details'],
-  [part='suffix'] {
+  [part~='end'] {
     flex: 0 1 auto;
     min-inline-size: 0;
     max-inline-size: 50%;
@@ -199,14 +199,14 @@ export const styles = css`
     text-overflow: ellipsis;
     white-space: var(--lr-menu-item-details-white-space, nowrap);
   }
-  [part='suffix'] ::slotted(*) {
+  [part~='end'] ::slotted(*) {
     max-inline-size: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   [part='details'][hidden],
-  [part='suffix'][hidden] {
+  [part~='end'][hidden] {
     display: none;
   }
   [part~='spinner'] {

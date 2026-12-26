@@ -47,13 +47,13 @@ a stored value.
 | `link-target` | `''` | `'_blank'` gives every link `target="_blank"`. |
 | `link-rel` | `''` | Author `rel` tokens; `opener` is stripped and `noopener noreferrer` is always added while a target is set. |
 | `link-schemes` | unset (`https http mailto relative`) | Link schemes to admit; other links lose their `href`. |
-| `input-rules` | `true` | Typing `# `–`###### `, `> `, `- `, `1. ` or three backticks at the start of a paragraph converts it. |
+| `without-input-rules` | `false` | Disables Markdown-style prefix conversion (`# `–`###### `, `> `, `- `, `1. `, three backticks) at the start of a paragraph. |
 | `spellcheck`, `autocapitalize`, `autocorrect`, `autofocus` | | Forwarded to the content. |
 | `aria-label` | | Accessible name of the content; wins over the label (property `accessibleLabel`). |
 | `custom-error` | | Reflected consumer validation message (property `customError`), as for `<lr-textarea>`. |
 
 Property names for the dashed attributes: `headingLevels`, `labelDisplay`, `errorText`, `withLabel`,
-`withHint`, `linkTarget`, `linkRel`, `linkSchemes`, `inputRules`, `taskList`, `accessibleLabel`, `customError`.
+`withHint`, `linkTarget`, `linkRel`, `linkSchemes`, `withoutInputRules`, `taskList`, `accessibleLabel`, `customError`.
 `defaultValue` is the reset value (the `value` attribute).
 
 `appearance`, `size`, `pill`, `label-placement`, a character count and `debounce` are not offered.

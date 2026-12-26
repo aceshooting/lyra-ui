@@ -18,7 +18,7 @@ import { virtualAnchorFromRect } from '../../../internal/positioner-geometry.js'
 import { rtlAwarePlacement } from '../../../internal/rtl.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
-import { applyOverlayArrow, type LyraArrowPlacement } from '../overlay/overlay-arrow.js';
+import { applyOverlayArrow, type LyraArrowPlacement } from '../../../internal/overlay-arrow.js';
 import { observeOverlayAnchorRoots } from '../../../internal/overlay-shared.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { styles } from './popup.styles.js';

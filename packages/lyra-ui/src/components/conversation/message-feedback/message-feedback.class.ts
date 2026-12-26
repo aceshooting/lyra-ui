@@ -1,3 +1,5 @@
+import { installServerControlSupport } from '../../../internal/server-control-edits.js';
+import { SERVER_TEXTAREA_TEXT } from '../../../internal/server-textarea.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { normalizeLengthLimit } from '../../../internal/length-constraints.js';
@@ -257,6 +259,10 @@ interface PendingMessageFeedbackSubmission {
  * @since 4.0.0
  */
 export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap> {
+  static {
+    installServerControlSupport();
+  }
+
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -458,6 +464,11 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
         return target !== undefined && path.includes(target);
       },
     };
+  }
+
+  /** @internal */
+  [SERVER_TEXTAREA_TEXT](): string {
+    return this.commentDraft;
   }
 
   /** Ordered logical actions exposed to an enclosing toolbar without exposing shadow nodes.

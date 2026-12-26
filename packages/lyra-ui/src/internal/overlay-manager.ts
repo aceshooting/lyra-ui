@@ -12,6 +12,7 @@ import {
   type OverlayStackEntrySnapshot,
   type OverlayStackSnapshot,
 } from './overlay-stack.js';
+import { flattenedParentElement } from './composed-tree.js';
 import { isShadowRootNode } from './dom-guards.js';
 
 /** A fixed return target or a live target resolved after modal resources have been released. */
@@ -184,49 +185,99 @@ function pruneExternalModalSuspensions(state: ModalDocumentState): boolean {
   return changed;
 }
 
-/** Whether a childList record added or removed a subtree holding an active overlay's roots. */
-function movesStackHost(state: ModalDocumentState, record: MutationRecord): boolean {
-  const moved: Element[] = [];
-  for (const list of [record.addedNodes, record.removedNodes]) {
-    for (const node of list) {
-      if (node.nodeType === 1) moved.push(node as Element);
+/**
+ * Collects every active overlay root and its composed ancestors once per mutation batch, stopping
+ * at already-visited nodes so K stacked overlays cost O(K + depth) rather than O(K * M * depth).
+ */
+function buildStackRootAncestors(state: ModalDocumentState): Set<Node> {
+  const ancestors = new Set<Node>();
+  const addChain = (root: Element | null | undefined): void => {
+    for (let current = root; current && !ancestors.has(current); current = flattenedParentElement(current)) {
+      ancestors.add(current);
     }
-  }
-  if (moved.length === 0) return false;
+  };
   for (const entry of state.snapshot.entries) {
-    const modalRoot = entry.modalRoot?.() ?? null;
-    const auxiliary = entry.auxiliaryRoots?.();
-    for (const node of moved) {
-      if (composedContains(node, entry.host)) return true;
-      if (modalRoot && composedContains(node, modalRoot)) return true;
-      if (auxiliary?.some((root) => composedContains(node, root))) return true;
-    }
+    addChain(entry.host);
+    addChain(entry.modalRoot?.());
+    for (const auxiliary of entry.auxiliaryRoots?.() ?? []) addChain(auxiliary);
+  }
+  return ancestors;
+}
+
+/** Whether a childList record added or removed an element holding an active overlay's roots. */
+function movesStackHost(ancestors: ReadonlySet<Node>, record: MutationRecord): boolean {
+  if (ancestors.size === 0) return false;
+  for (let index = 0; index < record.addedNodes.length; index++) {
+    const node = record.addedNodes[index]!;
+    if (node.nodeType === 1 && ancestors.has(node)) return true;
+  }
+  for (let index = 0; index < record.removedNodes.length; index++) {
+    const node = record.removedNodes[index]!;
+    if (node.nodeType === 1 && ancestors.has(node)) return true;
   }
   return false;
+}
+
+/**
+ * Links each `inert` attribute record to the next `inert` record for the same target in a single
+ * reverse pass so `recordInertChange` resolves intermediate writes in O(1) instead of O(R).
+ */
+function buildNextInertRecords(records: readonly MutationRecord[]): Map<number, MutationRecord> | undefined {
+  let nextByIndex: Map<number, MutationRecord> | undefined;
+  let latestByTarget: Map<Node, MutationRecord> | undefined;
+  for (let index = records.length - 1; index >= 0; index--) {
+    const record = records[index];
+    if (!record || record.type !== 'attributes' || record.attributeName !== 'inert') continue;
+    latestByTarget ??= new Map();
+    const next = latestByTarget.get(record.target);
+    if (next) {
+      nextByIndex ??= new Map();
+      nextByIndex.set(index, next);
+    }
+    latestByTarget.set(record.target, record);
+  }
+  return nextByIndex;
 }
 
 function handleMutations(state: ModalDocumentState, records: MutationRecord[]): void {
   if (!state.started) return;
   const prunedExternalModal = pruneExternalModalSuspensions(state);
   let needsInertUpdate = prunedExternalModal;
+  let stackRootAncestors: Set<Node> | undefined;
+  let nextInertBuilt = false;
+  let nextInertRecords: Map<number, MutationRecord> | undefined;
   for (let index = 0; index < records.length; index++) {
     const record = records[index]!;
     if (record.type === 'childList') {
-      if (state.allowedParents.has(record.target as ParentNode) || movesStackHost(state, record)) {
+      if (needsInertUpdate) continue;
+      if (state.allowedParents.has(record.target as ParentNode)) {
+        needsInertUpdate = true;
+        continue;
+      }
+      stackRootAncestors ??= buildStackRootAncestors(state);
+      if (movesStackHost(stackRootAncestors, record)) needsInertUpdate = true;
+      continue;
+    }
+    if (record.attributeName === 'open') {
+      // Only a native `<dialog>` opening or closing can change native modal isolation; reflected
+      // `open` attributes on custom elements or `<details>` need no background inert recompute.
+      if (!needsInertUpdate && (record.target as Element).localName === 'dialog') {
         needsInertUpdate = true;
       }
       continue;
     }
-    if (record.attributeName === 'open') {
-      needsInertUpdate = true;
-      continue;
-    }
     if (record.attributeName === 'slot') {
       // A light-DOM child reassigned into or out of a slot on a modal's path changes its siblings.
-      if (state.allowedParents.has((record.target as Node).parentNode as ParentNode)) needsInertUpdate = true;
+      if (!needsInertUpdate && state.allowedParents.has((record.target as Node).parentNode as ParentNode)) {
+        needsInertUpdate = true;
+      }
       continue;
     }
-    if (recordInertChange(state, records, index)) needsInertUpdate = true;
+    if (!nextInertBuilt) {
+      nextInertBuilt = true;
+      nextInertRecords = buildNextInertRecords(records);
+    }
+    if (recordInertChange(state, record, nextInertRecords?.get(index))) needsInertUpdate = true;
   }
   if (needsInertUpdate) {
     if (prunedExternalModal) applyTopmostInert(state);
@@ -237,21 +288,12 @@ function handleMutations(state: ModalDocumentState, records: MutationRecord[]): 
 
 /** Applies one `inert` attribute record to the authored baselines. Returns whether a managed
  *  element's authored state changed. Our own writes are matched against `pendingInertWrites`. */
-function recordInertChange(state: ModalDocumentState, records: MutationRecord[], index: number): boolean {
-  const record = records[index]!;
+function recordInertChange(
+  state: ModalDocumentState,
+  record: MutationRecord,
+  nextRecord: MutationRecord | undefined,
+): boolean {
   const element = record.target as HTMLElement;
-  let nextRecord: MutationRecord | undefined;
-  for (let nextIndex = index + 1; nextIndex < records.length; nextIndex++) {
-    const candidate = records[nextIndex];
-    if (
-      candidate?.type === 'attributes' &&
-      candidate.attributeName === 'inert' &&
-      candidate.target === element
-    ) {
-      nextRecord = candidate;
-      break;
-    }
-  }
   const newValue = nextRecord ? nextRecord.oldValue !== null : element.hasAttribute('inert');
   const pending = state.pendingInertWrites.get(element);
   if (pending?.[0] === newValue) {
@@ -271,9 +313,12 @@ function absorbPendingInertRecords(state: ModalDocumentState): void {
   if (!records?.length) return;
   // The observer callback will not see these records: keep its external-modal pruning too.
   pruneExternalModalSuspensions(state);
+  const nextInertRecords = buildNextInertRecords(records);
   for (let index = 0; index < records.length; index++) {
     const record = records[index];
-    if (record?.type === 'attributes' && record.attributeName === 'inert') recordInertChange(state, records, index);
+    if (record?.type === 'attributes' && record.attributeName === 'inert') {
+      recordInertChange(state, record, nextInertRecords?.get(index));
+    }
   }
 }
 

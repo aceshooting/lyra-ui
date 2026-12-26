@@ -65,17 +65,21 @@ describe('lr-dialog: built-in close button', () => {
     closeButton(el).focus();
     await el.updateComplete;
     expect(el.shadowRoot!.activeElement === closeButton(el), 'focus landed on the control').to.equal(true);
-    const reasons: string[] = [];
-    el.addEventListener('lr-request-close', (event) => {
-      reasons.push((event as CustomEvent<{ source: string }>).detail.source);
+    let legacyRequests = 0;
+    const requestedReasons: string[] = [];
+    el.addEventListener('lr-request-close', () => {
+      legacyRequests++;
+    });
+    el.addEventListener('lr-close-request', (event) => {
+      requestedReasons.push((event as CustomEvent<{ reason: string }>).detail.reason);
     });
     const hidden = oneEvent(el, 'lr-hide');
     await sendKeys({ press: 'Enter' });
     const event = await hidden;
-    // The detail carries the requesting ELEMENT; compare its part tokens, never the node itself.
-    const source = (event as CustomEvent<{ source: Element }>).detail.source;
-    expect(source === closeButton(el)).to.equal(true);
-    expect(reasons).to.deep.equal(['close-button']);
+    expect((event as CustomEvent<{ reason: string }>).detail).to.deep.equal({ reason: 'close-button' });
+    expect((event as Event).cancelable).to.equal(false);
+    expect(requestedReasons).to.deep.equal(['close-button']);
+    expect(legacyRequests).to.equal(0);
     expect(el.open, 'the dialog closed').to.equal(false);
   });
 

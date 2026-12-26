@@ -167,28 +167,33 @@ it('renders forwarded title, actions and footer only for content the wrapper act
   }
 });
 
-it('announces a vetoed drawer removal once and releases its overlay until it reconnects', async () => {
+it('announces drawer removal once with non-cancelable unmount events and releases its overlay until reopened', async () => {
   const host = await fixture<HTMLDivElement>(html`<div></div>`);
   const drawer = document.createElement('lr-drawer') as LyraDrawer;
-  drawer.label = 'Veto';
+  drawer.label = 'Unmount';
   drawer.open = true;
   host.append(drawer);
   await drawer.updateComplete;
   let hides = 0;
-  const veto = (event: Event): void => { hides++; event.preventDefault(); };
-  drawer.addEventListener('lr-hide', veto);
+  let closes = 0;
+  const onHide = (event: Event): void => { hides++; event.preventDefault(); };
+  const onClose = (): void => { closes++; };
+  drawer.addEventListener('lr-hide', onHide);
+  drawer.addEventListener('lr-close', onClose);
   drawer.remove();
   host.append(drawer);
   drawer.remove();
   await Promise.resolve();
   await Promise.resolve();
   const released = (drawer as unknown as { overlay?: unknown }).overlay === undefined;
+  const closedAfterRemoval = drawer.open === false;
   host.append(drawer);
-  await drawer.updateComplete;
+  await drawer.show();
   const reactivated = (drawer as unknown as { overlay?: { isActive(): boolean } }).overlay?.isActive() === true;
-  drawer.removeEventListener('lr-hide', veto);
+  drawer.removeEventListener('lr-hide', onHide);
+  drawer.removeEventListener('lr-close', onClose);
   await drawer.close('api');
-  expect([hides, released, reactivated]).to.deep.equal([1, true, true]);
+  expect([hides, closes, released, closedAfterRemoval, reactivated]).to.deep.equal([1, 1, true, true, true]);
 });
 
 it('gives the body a tab stop only on an axis it can actually scroll', async () => {

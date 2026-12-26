@@ -7,6 +7,7 @@ import type { LyraSwitch } from '../../lr-switch.js';
 it('synchronizes a checked child after a user edit and parent selection replacement', async () => {
   const el = await fixture<LyraToolSelectDialog>(html`<lr-tool-select-dialog open .tools=${[{ id: 'tool', name: 'Tool' }]}></lr-tool-select-dialog>`);
   const child = el.shadowRoot!.querySelector<LyraCheckbox>('lr-checkbox')!;
+  await child.updateComplete;
   child.click();
   await child.updateComplete;
   await el.updateComplete;
@@ -30,6 +31,7 @@ it('synchronizes a checked child after a user edit and parent selection replacem
 it('synchronizes a dirty defaults switch after a parent override', async () => {
   const el = await fixture<LyraToolSelectDialog>(html`<lr-tool-select-dialog open></lr-tool-select-dialog>`);
   const child = el.shadowRoot!.querySelector<LyraSwitch>('lr-switch')!;
+  await child.updateComplete;
   child.click();
   await child.updateComplete;
   await el.updateComplete;
@@ -166,4 +168,39 @@ it('wraps an unbroken empty-state query without horizontal overflow at 320px', a
   const empty = el.shadowRoot!.querySelector<HTMLElement>('[part="empty"]')!;
   expect(getComputedStyle(empty).overflowWrap).to.equal('anywhere');
   expect(body.scrollWidth).to.be.at.most(body.clientWidth + 1);
+});
+
+it('contains focus, blur, and lr-invalid from internal switch and checkbox controls while relaying search focus', async () => {
+  const el = await fixture<LyraToolSelectDialog>(html`
+    <lr-tool-select-dialog
+      open
+      .useDefaults=${false}
+      .tools=${[{ id: 'search', name: 'Search' }]}
+    ></lr-tool-select-dialog>
+  `);
+  await el.updateComplete;
+
+  const toggle = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('[part="defaults-toggle"]')!;
+  const checkbox = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('[part="tool-checkbox"]')!;
+  const search = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!;
+  await Promise.all([toggle.updateComplete, checkbox.updateComplete]);
+  search.blur();
+
+  const observed: string[] = [];
+  for (const type of ['focus', 'blur', 'lr-invalid'] as const) {
+    el.addEventListener(type, () => observed.push(type));
+  }
+
+  toggle.focus();
+  expect(el.shadowRoot!.activeElement === toggle).to.equal(true);
+  checkbox.focus();
+  expect(el.shadowRoot!.activeElement === checkbox).to.equal(true);
+  checkbox.blur();
+  toggle.dispatchEvent(new CustomEvent('lr-invalid', { bubbles: true, composed: true }));
+  checkbox.dispatchEvent(new CustomEvent('lr-invalid', { bubbles: true, composed: true }));
+  expect(observed).to.deep.equal([]);
+
+  search.focus();
+  search.blur();
+  expect(observed).to.deep.equal(['focus', 'blur']);
 });

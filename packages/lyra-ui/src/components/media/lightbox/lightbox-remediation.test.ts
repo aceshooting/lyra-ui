@@ -18,15 +18,15 @@ it('honors the last open write during a close request and accepts the next close
     el.open = false;
     el.open = true;
   }, { once: true });
-  for (const name of ['lr-hide', 'lr-close-request', 'lr-close', 'lr-after-hide']) {
+  for (const name of ['lr-close-request', 'lr-hide', 'lr-close', 'lr-after-hide']) {
     el.addEventListener(name, () => events.push(name));
   }
   await el.hide();
   expect(el.hasAttribute('open')).to.equal(true);
-  expect(events).to.deep.equal(['lr-hide', 'lr-close-request']);
+  expect(events).to.deep.equal(['lr-close-request']);
   await el.hide();
   expect(el.hasAttribute('open')).to.equal(false);
-  expect(events.slice(2)).to.deep.equal(['lr-hide', 'lr-close-request', 'lr-close', 'lr-after-hide']);
+  expect(events.slice(1)).to.deep.equal(['lr-close-request', 'lr-hide', 'lr-close', 'lr-after-hide']);
 });
 
 for (const mode of ['light', 'dark']) {

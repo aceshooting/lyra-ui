@@ -7,6 +7,8 @@ import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/he
 import { createHaystackMemo, foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
+import { requestLayoutPass } from '../../../internal/layout-pass.js';
+import { scheduleFrameOrHidden } from '../../../internal/owner-animation-frame.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
@@ -228,9 +230,10 @@ interface ToolProjection {
  *
  * Public collection properties take bounded, clone-owned readonly snapshots. Create a new
  * collection and reassign it after changes; mutating the assigned array does not update the view.
- * Native/prefixed input and change events from the composed checkbox and switch controls stop at
- * this dialog's boundary, as do their own `lr-change-request` proposals; consumers
- * receive only the aggregate `lr-change-request` proposal above.
+ * Native/prefixed input, change, invalid, focus and blur events from the composed checkbox and
+ * switch controls stop at this dialog's boundary, as do their own `lr-change-request` proposals;
+ * consumers receive only the aggregate `lr-change-request` proposal above and the search field's
+ * relayed `focus`/`blur` events.
  *
  * When opened above a native modal, the dialog remains interactive without moving its host or slots.
  * Closing returns focus to the element that held it when the dialog opened, including an opener
@@ -478,6 +481,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
       this.canonicalSelectedToolIdsSource = undefined;
     }
     if (changed.has('open')) {
+      this.loadMoreGeneration++;
       if (this.open) {
         this.query = '';
         this.renderedToolLimit = MAX_RENDERED_TOOLS;
@@ -545,6 +549,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
   }
 
   override disconnectedCallback(): void {
+    this.loadMoreGeneration++;
     this.searchAnnouncer.setTimerHost(undefined);
     super.disconnectedCallback();
     this.modalSurface.disconnect();
@@ -854,14 +859,48 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
     };
   }
 
+  private loadMoreGeneration = 0;
+  private readonly loadMoreFocusPassKey = {};
+
   private onLoadMore = (): void => {
+    const generation = ++this.loadMoreGeneration;
     this.renderedToolLimit += MAX_RENDERED_TOOLS;
     void this.updateComplete.then(() => {
-      if (!this.isConnected || !this.open) return;
-      const nextTarget = this.renderRoot.querySelector<HTMLElement>('[part="load-more"]') ??
-        this.renderRoot.querySelector<HTMLElement>('[part="body"][tabindex="0"]') ??
-        this.renderRoot.querySelector<HTMLElement>('[part="panel"]')!;
-      nextTarget.focus();
+      if (generation !== this.loadMoreGeneration || !this.isConnected || !this.open) return;
+      const loadMore = this.renderRoot.querySelector<HTMLElement>('[part="load-more"]');
+      if (loadMore) {
+        loadMore.focus();
+        return;
+      }
+      const body = this.renderRoot.querySelector<HTMLElement>('[part="body"][tabindex="0"]');
+      if (body) {
+        body.focus();
+        return;
+      }
+      const panel = this.renderRoot.querySelector<HTMLElement>('[part="panel"]');
+      if (!panel) return;
+      panel.focus();
+      // ScrollRegionController assigns `tabindex="0"` asynchronously in the shared layout pass (or
+      // after a ResizeObserver frame). Promote panel fallback focus onto the scrollable body once
+      // that attribute lands, unless focus moved elsewhere or the catalog/dialog state changed.
+      const doc = this.ownerDocument;
+      const promoteIfReady = (): boolean => {
+        if (generation !== this.loadMoreGeneration || !this.isConnected || !this.open || this.ownerDocument !== doc) {
+          return true;
+        }
+        if (this.shadowRoot?.activeElement !== panel) return true;
+        const focusableBody = this.renderRoot.querySelector<HTMLElement>('[part="body"][tabindex="0"]');
+        if (!focusableBody) return false;
+        focusableBody.focus();
+        return true;
+      };
+      requestLayoutPass(doc, this.loadMoreFocusPassKey, () => () => {
+        if (!promoteIfReady()) {
+          scheduleFrameOrHidden(doc, () => {
+            promoteIfReady();
+          });
+        }
+      });
     });
   };
 
@@ -878,6 +917,9 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
           @lr-input=${this.stopNestedControlEvent}
           @change=${this.stopNestedControlEvent}
           @lr-change=${this.stopNestedControlEvent}
+          @lr-invalid=${this.stopNestedControlEvent}
+          @focus=${this.stopNestedControlEvent}
+          @blur=${this.stopNestedControlEvent}
           @lr-change-request=${(e: CustomEvent<{ checked: boolean }>) =>
             this.onToolToggleRequest(tool, e)}
         >
@@ -1005,6 +1047,9 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
             @lr-input=${this.stopNestedControlEvent}
             @change=${this.stopNestedControlEvent}
             @lr-change=${this.stopNestedControlEvent}
+            @lr-invalid=${this.stopNestedControlEvent}
+            @focus=${this.stopNestedControlEvent}
+            @blur=${this.stopNestedControlEvent}
             @lr-change-request=${this.onDefaultsToggleRequest}
           >
             ${this.localize('useDefaultTools')}

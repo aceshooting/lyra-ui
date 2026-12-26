@@ -49,11 +49,11 @@ const DRAWER_PLACEMENT = literalSetConverter<LyraDrawerPlacement>(['start', 'end
  * @slot footer - Action buttons rendered in the footer row.
  * @event lr-show - The drawer is about to open. Cancelable.
  * @event lr-after-show - The drawer is open and has finished sliding in.
- * @event lr-hide - The drawer is about to close. Cancelable.
+ * @event lr-close-request - Inherited single cancelable proposal with `{ reason }` detail.
+ * @event lr-hide - Inherited non-cancelable notification after a close is accepted (or on unmount)
+ *   with `{ reason }` detail.
  * @event lr-after-hide - The drawer is closed and has finished sliding out.
  * @event lr-initial-focus - Inherited cancelable event before automatic modal focus movement.
- * @event lr-request-close - Inherited cancelable built-in dismissal request with a source detail.
- * @event lr-close-request - Inherited cancelable proposal with `{ reason }` detail.
  * @event lr-close - Inherited non-cancelable accepted dismissal with `{ reason }` detail.
  *   Removal while open uses reason `unmount`. Filter `event.target === event.currentTarget`
  *   to distinguish this drawer's dismissal from composed descendant notifications.
@@ -130,11 +130,6 @@ export class LyraDrawer extends LyraDialog {
 
   protected override get declarativeKind(): 'dialog' | 'drawer' {
     return 'drawer';
-  }
-
-  /** A mapped drawer's hide request is cancelable on every path, including external removal. */
-  protected override get disconnectHideCancelable(): boolean {
-    return true;
   }
 
   protected override panelAnimationName(showing: boolean): string {

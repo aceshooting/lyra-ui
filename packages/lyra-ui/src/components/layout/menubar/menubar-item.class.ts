@@ -1,4 +1,4 @@
-import { html, type PropertyValues, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
@@ -14,7 +14,7 @@ import {
   type MenuFocusTarget,
   type OwnedAriaLabel,
   type SubmenuPanel,
-} from '../menu/menu-shared.js';
+} from '../../../internal/menu-shared.js';
 import { menubarItemOwner, type MenubarItemOwner } from './menubar-shared.js';
 import { styles } from './menubar-item.styles.js';
 
@@ -135,6 +135,13 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (!this.hasUpdated) {
+      // Static SSR leaves the label slot unfenced so the host menuitem has an accessible name;
+      // reconcile to the presentation fence once hydration finishes.
+      this.seedFirstRenderState(() => {
+        this.requestUpdate();
+      });
+    }
     this.setAttribute('role', 'menuitem');
     this.setAttribute('aria-disabled', String(this.disabled));
     // Before the expanded state is written: disabling an open title closes its menu.
@@ -323,7 +330,8 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
   };
 
   override render(): TemplateResult {
-    return html`<span part="base"><span part="label" aria-hidden="true" inert><slot @slotchange=${() => this.syncLabel()}></slot></span></span><span class="menu" ?hidden=${!this.attached} inert><slot name="menu" @slotchange=${this.syncMenu}></slot></span>`;
+    const fenceLabel = !this.renderSlotPresence(false);
+    return html`<span part="base"><span part="label" aria-hidden=${fenceLabel ? 'true' : nothing} ?inert=${fenceLabel}><slot @slotchange=${() => this.syncLabel()}></slot></span></span><span class="menu" ?hidden=${!this.attached} inert><slot name="menu" @slotchange=${this.syncMenu}></slot></span>`;
   }
 }
 

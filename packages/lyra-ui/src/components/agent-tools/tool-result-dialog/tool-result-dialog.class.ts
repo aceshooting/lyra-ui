@@ -273,9 +273,10 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
     super.willUpdate(changed);
     if (this.open) this.hasOpened = true;
     // A hydrating first render must reproduce the server markup, which never saw the light DOM;
-    // the seed re-reads the children right after it, so a slotted footer is revealed.
+    // the seed re-reads the children right after it, so an empty footer hides after hydration.
     this.seedFirstRenderState(() => {
       this.hasFooterSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'footer');
+      this.requestUpdate();
     });
     if (changed.has('open') && this.open) {
       this.hasFooterSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'footer');
@@ -460,7 +461,7 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
         <div part="body">
           <slot name="body"></slot>
         </div>
-        <div part="footer" ?hidden=${!this.hasFooterSlot}>
+        <div part="footer" ?hidden=${!this.renderSlotPresence(this.hasFooterSlot)}>
           <slot name="footer" @slotchange=${this.onFooterSlotChange}></slot>
         </div>
         ${this.nativeModal.renderHelperSlot()}

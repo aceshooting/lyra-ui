@@ -74,4 +74,67 @@ describe('lr-rubric-form contracts', () => {
       await setForcedColors('none');
     }
   });
+
+  it('exposes canonical hint and error parts on the aggregate wrappers alongside aggregate aliases', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div>
+        <style>
+          lr-rubric-form::part(hint) { color: rgb(12, 34, 56); }
+          lr-rubric-form::part(error) { color: rgb(78, 90, 12); }
+        </style>
+        <lr-rubric-form
+          label="Review"
+          hint="Score all criteria"
+          error-text="Missing score"
+          .keys=${[{ key: 'q', label: 'Quality', type: 'score', min: 1, max: 5 }]}
+        ></lr-rubric-form>
+      </div>
+    `);
+    const el = wrapper.querySelector<LyraRubricForm>('lr-rubric-form')!;
+    await el.updateComplete;
+    const hint = el.shadowRoot!.querySelector<HTMLElement>('[part~="aggregate-hint"]')!;
+    const error = el.shadowRoot!.querySelector<HTMLElement>('[part~="aggregate-error"]')!;
+    expect(hint.getAttribute('part')!.split(/\s+/)).to.include.members(['hint', 'aggregate-hint', 'form-control-help-text']);
+    expect(error.getAttribute('part')!.split(/\s+/)).to.include.members(['error', 'aggregate-error', 'form-control-error']);
+    expect(getComputedStyle(hint).color).to.equal('rgb(12, 34, 56)');
+    expect(getComputedStyle(error).color).to.equal('rgb(78, 90, 12)');
+  });
+
+  it('contains composed focus and blur events raised by internal field controls', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div>
+        <lr-rubric-form
+          label="Review"
+          .keys=${[
+            { key: 'score', label: 'Quality', type: 'score', min: 0, max: 100 },
+            { key: 'notes', label: 'Notes', type: 'comment' },
+          ]}
+        ></lr-rubric-form>
+        <button id="outside" type="button">Outside</button>
+      </div>
+    `);
+    const el = wrapper.querySelector<LyraRubricForm>('lr-rubric-form')!;
+    const outside = wrapper.querySelector<HTMLButtonElement>('#outside')!;
+    await el.updateComplete;
+
+    const slider = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('lr-slider')!;
+    const textarea = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('lr-textarea')!;
+    await Promise.all([slider.updateComplete, textarea.updateComplete]);
+
+    const leaked: string[] = [];
+    for (const type of ['focus', 'blur'] as const) {
+      el.addEventListener(type, () => leaked.push(`host:${type}`));
+      wrapper.addEventListener(type, (event) => {
+        if (event.target === el) leaked.push(`ancestor:${type}`);
+      });
+    }
+
+    slider.focus();
+    expect(el.shadowRoot!.activeElement === slider).to.equal(true);
+    textarea.focus();
+    expect(el.shadowRoot!.activeElement === textarea).to.equal(true);
+    outside.focus();
+
+    expect(leaked).to.deep.equal([]);
+  });
 });

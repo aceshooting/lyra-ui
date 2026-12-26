@@ -177,4 +177,30 @@ describe('native modal discovery fallbacks', () => {
       else Reflect.deleteProperty(view, 'MutationObserver');
     }
   });
+
+  it('finds a blurred native modal inside a non-Lyra open shadow root without breaking the zero-observer fast path', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const doc = frame.contentDocument!;
+    const host = doc.createElement('div');
+    const root = host.attachShadow({ mode: 'open' });
+    const dialog = doc.createElement('dialog');
+    const button = doc.createElement('button');
+    button.textContent = 'Action';
+    dialog.append(button);
+    root.append(dialog);
+    doc.body.append(host);
+
+    // No modal open yet: returns null cleanly.
+    expect(getActiveNativeModal(doc) === null).to.equal(true);
+
+    dialog.showModal();
+    button.blur();
+    try {
+      expect(doc.activeElement === null || doc.activeElement === doc.body).to.equal(true);
+      expect(getActiveNativeModal(doc) === dialog).to.equal(true);
+    } finally {
+      if (dialog.open) dialog.close();
+      host.remove();
+    }
+  });
 });

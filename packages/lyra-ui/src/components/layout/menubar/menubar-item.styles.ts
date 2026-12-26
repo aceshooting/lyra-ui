@@ -8,7 +8,7 @@ export const styles = css`
     min-inline-size: 0;
     max-inline-size: 100%;
     outline: none;
-    border-radius: var(--lr-form-control-radius);
+    border-radius: var(--lr-form-control-radius, var(--lr-theme-form-control-radius, var(--lr-radius)));
   }
   [part='base'] {
     display: flex;
@@ -16,13 +16,17 @@ export const styles = css`
     box-sizing: border-box;
     min-inline-size: var(--lr-size-24px);
     min-block-size: max(
-      calc(var(--lr-form-control-height) - 2 * var(--lr-form-control-padding-block) - 2 * var(--lr-border-width-thin)),
+      calc(
+        var(--lr-form-control-height, var(--lr-icon-button-size))
+          - 2 * var(--lr-form-control-padding-block, var(--lr-space-xs))
+          - 2 * var(--lr-border-width-thin)
+      ),
       var(--lr-size-24px)
     );
     padding-block: 0;
-    padding-inline: var(--lr-form-control-padding-inline);
-    border-radius: var(--lr-form-control-radius);
-    font-size: var(--lr-form-control-font-size);
+    padding-inline: var(--lr-form-control-padding-inline, var(--lr-space-m));
+    border-radius: var(--lr-form-control-radius, var(--lr-theme-form-control-radius, var(--lr-radius)));
+    font-size: var(--lr-form-control-font-size, var(--lr-theme-form-control-font-size, var(--lr-font-size-m)));
     font-weight: var(--lr-font-weight-medium);
     line-height: var(--lr-line-height-none);
     color: var(--lr-color-text);
@@ -30,6 +34,19 @@ export const styles = css`
     user-select: none;
     white-space: nowrap;
     ${interactiveTransition}
+  }
+  @media (hover: none), (pointer: coarse) {
+    [part='base'] {
+      min-inline-size: var(--_lr-touch-target-min, var(--lr-icon-button-size));
+      min-block-size: max(
+        calc(
+          var(--lr-form-control-height, var(--lr-icon-button-size))
+            - 2 * var(--lr-form-control-padding-block, var(--lr-space-xs))
+            - 2 * var(--lr-border-width-thin)
+        ),
+        var(--_lr-touch-target-min, var(--lr-icon-button-size))
+      );
+    }
   }
   [part='label'] {
     min-inline-size: 0;

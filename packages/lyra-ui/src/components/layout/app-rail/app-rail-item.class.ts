@@ -392,6 +392,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   private tooltipHovered = false;
   private tooltipFocused = false;
   @state() private showTooltip = false;
+  @state() private hasChildren = false;
 
   private dismissTooltip(): void {
     this.tooltipHovered = false;
@@ -411,8 +412,11 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     super();
     new HostChildrenObserver(this, { subtree: true, attributeFilter: ['slot'], onChange: (records) => {
       if (!records.some(this.affectsOwnedChildren)) return;
-      this.syncOwnedChildren();
-      this.requestUpdate();
+      this.updateBrowserDerivedState(() => {
+        this.syncHasChildren();
+        this.syncOwnedChildren();
+        this.requestUpdate();
+      });
     } });
   }
 
@@ -437,21 +441,21 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   private focusReturnTarget?: HTMLElement;
   private readonly childrenId = nextId('app-rail-item-children');
 
-  /** Reads the light-DOM `slot` attribute directly rather than a live `assignedNodes()` snapshot,
-   *  so the very first render (before any mutation has ever fired) already renders the
-   *  disclosure and `[part="children"]` when the item was authored with children in markup,
-   *  with no flash of the childless state. Only ELEMENT children can carry a `slot` attribute, so
-   *  reading `this.children` (not `this.childNodes`) already excludes stray text nodes. */
-  private get hasChildrenSlotted(): boolean {
-    return Array.from(this.children).some((el) => el.getAttribute('slot') === 'children');
+  /** Reads direct element children for `slot="children"` only in browser contexts, keeping SSR
+   *  and hydrating first render free of direct `this.children` reads. */
+  private syncHasChildren(): void {
+    if (typeof Node === 'undefined') return;
+    this.hasChildren = Array.from(this.children).some((el) => el.getAttribute('slot') === 'children');
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
     this.syncRailTopLayer();
     this.syncRailPlacement();
-
-    this.syncOwnedChildren();
+    this.updateBrowserDerivedState(() => {
+      this.syncHasChildren();
+      this.syncOwnedChildren();
+    });
   }
 
   /** Mirrors this item's own `icon-only` state onto every `<lr-app-rail-item>` it DIRECTLY owns
@@ -598,6 +602,12 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (!this.hasUpdated) {
+      this.seedFirstRenderState(() => {
+        this.syncHasChildren();
+        this.requestUpdate();
+      });
+    }
     if (changed.has('tooltip') && !this.tooltip) this.dismissTooltip();
     const children = this.renderRoot?.querySelector('[part="children"]');
     if (changed.has('expanded') && !this._expanded && children) {
@@ -629,7 +639,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     // Removing every `children` item unmounts the disclosure and the nested list; focus held by
     // either moves to the item's own control instead of falling to the document body.
     const disclosure = this.renderRoot?.querySelector<HTMLElement>('[part="toggle"]') ?? null;
-    if (disclosure && !this.hasChildrenSlotted) {
+    if (disclosure && !this.hasChildren) {
       const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
       const nested = this.nestedFocus;
       this.nestedFocus = undefined;
@@ -645,7 +655,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
       this.nestedFocus = undefined;
     }
     // The tooltip and the disclosure's accessible name both interpolate the label text.
-    this.labelTextObserver.setEnabled(this.showTooltip || this.hasChildrenSlotted);
+    this.labelTextObserver.setEnabled(this.showTooltip || this.hasChildren);
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -797,7 +807,15 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     const label = hostAriaLabel(this);
     const href = safeLinkHref(this.href);
     const hasMeta = this.slots.has('meta');
-    const metaDescription = (this.overlayMeta || this.stacked) && hasMeta ? 'meta-description' : nothing;
+    const desiredMetaDescription = (this.overlayMeta || this.stacked) && hasMeta ? 'meta-description' : nothing;
+    // An ancestor such as `<lr-bottom-nav>` can upgrade before this item and set `stacked` prior
+    // to hydration; keep the first hydrating render aligned with the server shadow root's `[part="meta"]`
+    // id, then let the post-hydration seed apply the upgraded `aria-describedby` relationship.
+    const metaDescription = this.hydratingRender
+      ? (this.shadowRoot?.querySelector('[part="meta"]')?.getAttribute('id') === 'meta-description'
+        ? 'meta-description'
+        : nothing)
+      : desiredMetaDescription;
     const content = html`
       ${this.current ? html`<span part="current-indicator" aria-hidden="true"></span>` : nothing}
       ${renderInertPresentation(
@@ -817,7 +835,8 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
       ><span part="end" ?hidden=${!this.slots.has('end')}
         ><slot name="end"></slot></span
       >`;
-    const hasChildren = this.hasChildrenSlotted;
+    const hasChildren = this.hasChildren;
+    const renderChildrenSlot = this.renderSlotPresence(hasChildren);
     // A sibling of [part="base"], never nested inside it -- the link keeps navigating on its own
     // and this keeps toggling on its own (see the class doc). Omitted entirely, not merely
     // hidden, while nothing is slotted into `children`, so an item with no nested items renders
@@ -834,9 +853,9 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
           @click=${this.onToggleClick}
         ><span part="toggle-icon" aria-hidden="true">${chevronIcon()}</span></button>`
       : nothing;
-    // Rendered (hidden while collapsed, never removed) only alongside the toggle that controls
-    // it, so `aria-controls` always resolves to a real element whenever the toggle exists.
-    const childrenList = hasChildren
+    // Keep `<slot name="children">` present during SSR and hydrating first render so pre-expanded
+    // nested items project cleanly without JS, then unmount the wrapper after hydration when empty.
+    const childrenList = renderChildrenSlot
       ? html`<span part="children" id=${this.childrenId} ?hidden=${!this._expanded}
           @focusin=${this.onChildrenFocusIn} @focusout=${this.onChildrenFocusOut}
           ><slot name="children"></slot

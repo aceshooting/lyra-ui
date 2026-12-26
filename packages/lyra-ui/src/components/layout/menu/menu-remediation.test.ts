@@ -371,7 +371,7 @@ describe('menu item state, naming and paint', () => {
     const item = row(shadow, 'row');
     await item.updateComplete;
     await nextFrame();
-    const part = (name: string): HTMLElement => item.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`)!;
+    const part = (name: string): HTMLElement => item.shadowRoot!.querySelector<HTMLElement>(`[part~="${name}"]`)!;
     expect(part('icon').hidden, 'empty icon').to.equal(true);
     expect(part('suffix').hidden, 'empty suffix').to.equal(true);
     expect(item.hasAttribute('aria-describedby'), 'no description from an empty forward').to.equal(false);

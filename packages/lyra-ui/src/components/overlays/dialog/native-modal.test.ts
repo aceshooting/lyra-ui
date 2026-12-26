@@ -59,7 +59,7 @@ describe('native modal interoperability', () => {
     }
   }
 
-  it('honors a hide veto while a native modal remains underneath', async () => {
+  it('honors a close-request veto while a native modal remains underneath', async () => {
     const wrapper = await fixture<HTMLElement>(html`
       <div><dialog><button>Open</button></dialog><lr-dialog label="Details">Content</lr-dialog></div>
     `);
@@ -69,16 +69,16 @@ describe('native modal interoperability', () => {
     try {
       native.showModal();
       await overlay.show();
-      overlay.addEventListener('lr-hide', veto);
+      overlay.addEventListener('lr-close-request', veto);
       await sendKeys({ press: 'Escape' });
       expect(overlay.open).to.equal(true);
       expect(native.open).to.equal(true);
-      overlay.removeEventListener('lr-hide', veto);
+      overlay.removeEventListener('lr-close-request', veto);
       await sendKeys({ press: 'Escape' });
       await waitUntil(() => !overlay.open);
       expect(native.open).to.equal(true);
     } finally {
-      overlay.removeEventListener('lr-hide', veto);
+      overlay.removeEventListener('lr-close-request', veto);
       overlay.remove();
       native.close();
     }
@@ -104,40 +104,40 @@ describe('native modal interoperability', () => {
       if (typeof carrier.requestClose !== 'function') this.skip();
       expect(carrier.matches(':modal')).to.equal(true);
       await click(action);
-      overlay.addEventListener('lr-request-close', (event) => events.push(`request:${(event as CustomEvent<{ source: string }>).detail.source}`));
+      overlay.addEventListener('lr-close-request', (event) => events.push(`close-request:${(event as CustomEvent<{ reason: string }>).detail.reason}`));
       overlay.addEventListener('lr-hide', () => events.push('hide'));
       overlay.addEventListener('lr-close', () => events.push('close'));
       overlay.addEventListener('lr-after-hide', () => events.push('after-hide'));
-      overlay.addEventListener('lr-hide', veto);
+      overlay.addEventListener('lr-close-request', veto);
 
       const firstCancel = oneEvent(carrier, 'cancel');
       carrier.requestClose();
       await firstCancel;
-      expect(events).to.deep.equal(['request:keyboard', 'hide']);
+      expect(events).to.deep.equal(['close-request:escape']);
       expect(overlay.open).to.equal(true);
       expect(carrier.matches(':modal'), 'a veto keeps the native carrier modal').to.equal(true);
       expect(native.matches(':modal'), 'the author modal remains open underneath').to.equal(true);
       expect(deepActiveElement(document) === action, 'focus remains in the vetoed overlay').to.equal(true);
 
-      overlay.removeEventListener('lr-hide', veto);
+      overlay.removeEventListener('lr-close-request', veto);
       const afterHide = oneEvent(overlay, 'lr-after-hide');
       const secondCancel = oneEvent(carrier, 'cancel');
       carrier.requestClose();
       await secondCancel;
       await afterHide;
-      expect(events).to.deep.equal(['request:keyboard', 'hide', 'request:keyboard', 'hide', 'close', 'after-hide']);
+      expect(events).to.deep.equal(['close-request:escape', 'close-request:escape', 'hide', 'close', 'after-hide']);
       expect(overlay.open).to.equal(false);
       expect(carrier.matches(':modal')).to.equal(false);
       expect(native.matches(':modal')).to.equal(true);
       await waitUntil(() => deepActiveElement(document) === opener, 'focus returns to the author modal opener');
     } finally {
-      overlay.removeEventListener('lr-hide', veto);
+      overlay.removeEventListener('lr-close-request', veto);
       overlay.remove();
       if (native.open) native.close();
     }
   });
 
-  it('reconciles a directly closed native carrier or restores it after a public hide veto', async () => {
+  it('reconciles a directly closed native carrier or restores it after a public close-request veto', async () => {
     const wrapper = await fixture<HTMLElement>(html`
       <div><dialog><button>Open details</button></dialog>
         <lr-dialog label="Details" style="--show-duration:0ms;--hide-duration:0ms"><button>Apply</button></lr-dialog>
@@ -147,7 +147,7 @@ describe('native modal interoperability', () => {
     const opener = native.querySelector('button')!;
     const overlay = wrapper.querySelector('lr-dialog') as LyraDialog;
     const action = overlay.querySelector('button')!;
-    const hideSources: Element[] = [];
+    const hideReasons: string[] = [];
     const reasons: string[] = [];
     const veto = (event: Event): void => event.preventDefault();
     try {
@@ -157,33 +157,33 @@ describe('native modal interoperability', () => {
       const carrier = overlay.shadowRoot!.querySelector<HTMLDialogElement>('dialog[data-native-modal-carrier]')!;
       expect(carrier.matches(':modal')).to.equal(true);
       await click(action);
-      overlay.addEventListener('lr-hide', (event) => hideSources.push((event as CustomEvent<{ source: Element }>).detail.source));
+      overlay.addEventListener('lr-hide', (event) => hideReasons.push((event as CustomEvent<{ reason: string }>).detail.reason));
       overlay.addEventListener('lr-close', (event) => reasons.push((event as CustomEvent<{ reason: string }>).detail.reason));
-      overlay.addEventListener('lr-hide', veto);
+      overlay.addEventListener('lr-close-request', veto);
 
-      const vetoedHide = oneEvent(overlay, 'lr-hide');
+      const vetoedRequest = oneEvent(overlay, 'lr-close-request');
       carrier.close();
-      await vetoedHide;
-      await waitUntil(() => carrier.matches(':modal'), 'hide veto re-enters the native top layer');
+      await vetoedRequest;
+      await waitUntil(() => carrier.matches(':modal'), 'close-request veto re-enters the native top layer');
       expect(overlay.open).to.equal(true);
       expect(native.matches(':modal')).to.equal(true);
+      expect(hideReasons).to.deep.equal([]);
       expect(reasons).to.deep.equal([]);
       await click(action);
       expect(deepActiveElement(document) === action, 'restored carrier accepts focus').to.equal(true);
 
-      overlay.removeEventListener('lr-hide', veto);
+      overlay.removeEventListener('lr-close-request', veto);
       const afterHide = oneEvent(overlay, 'lr-after-hide');
       carrier.close();
       await afterHide;
       expect(overlay.open).to.equal(false);
       expect(carrier.matches(':modal')).to.equal(false);
       expect(native.matches(':modal')).to.equal(true);
-      expect(hideSources.length).to.equal(2);
-      expect(hideSources.every((source) => source === carrier), 'the native carrier is the hide source').to.equal(true);
+      expect(hideReasons).to.deep.equal(['api']);
       expect(reasons).to.deep.equal(['api']);
       await waitUntil(() => deepActiveElement(document) === opener, 'focus returns to the author modal opener');
     } finally {
-      overlay.removeEventListener('lr-hide', veto);
+      overlay.removeEventListener('lr-close-request', veto);
       overlay.remove();
       if (native.open) native.close();
     }

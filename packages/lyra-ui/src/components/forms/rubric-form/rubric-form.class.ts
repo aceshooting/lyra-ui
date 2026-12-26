@@ -5,7 +5,11 @@ import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { StructuredFormValidityController } from '../../../internal/form-validator-runtime.js';
 import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/list-navigation.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
-import { BUILDER_CHILD_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
+import {
+  BUILDER_CHILD_EVENTS,
+  BUILDER_CHILD_FOCUS_EVENTS,
+  containShadowChildEvents,
+} from '../../../internal/child-event-containment.js';
 import { omittedEmptyStringConverter } from '../../../internal/converters.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -60,12 +64,12 @@ const RUBRIC_CHILDREN = {
   'checkbox-group': () => import('../../lr-checkbox-group.js'),
 };
 
-// Value, request, popup and validity events of the rubric's own composed controls; the rubric
+// Value, request, popup, focus and validity events of the rubric's own composed controls; the rubric
 // re-emits its aggregate value events from the host instead.
 const RUBRIC_CHILD_EVENTS = Object.freeze([
   ...BUILDER_CHILD_EVENTS,
+  ...BUILDER_CHILD_FOCUS_EVENTS,
   'lr-change-request',
-  'lr-input-settled',
 ]);
 
 installFormControlLabelSupport();
@@ -468,12 +472,14 @@ export interface LyraRubricFormEventMap {
  * @csspart form-control-help-text - Shared form-control alias on the aggregate hint.
  * @csspart aggregate-error - Aggregate error text; also carries `form-control-error`.
  * @csspart form-control-error - Shared form-control alias on the aggregate error.
+ * @csspart hint - Canonical form-control alias on the aggregate hint wrapper.
  * @csspart field - One key's wrapper (label + control + description + error).
  * @csspart label - A field's label.
  * @csspart description - A field's helper text.
  * @csspart scale - The rendered score/category/comment control's wrapper.
- * @csspart error - Ordinary field-level validation text composed into its control's accessible
- *   name/description; it is not a live region, avoiding duplicate report-validity announcements.
+ * @csspart error - Aggregate error wrapper (`aggregate-error`) and ordinary field-level validation
+ *   text composed into each control's accessible name/description; it is not a live region,
+ *   avoiding duplicate report-validity announcements.
  * @csspart footer - The row containing the actions slot and Submit/Skip buttons.
  * @csspart submit - The Submit button.
  * @csspart skip - The Skip button (only rendered when `skippable`).
@@ -1373,12 +1379,12 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
                 })}</p>`}</div>
           <div
             id=${errorId}
-            part="aggregate-error form-control-error"
+            part="error aggregate-error form-control-error"
             ?hidden=${!hasError}
           >${aggregateError}<slot name="error"></slot></div>
           <div
             id=${hintId}
-            part="aggregate-hint form-control-help-text"
+            part="hint aggregate-hint form-control-help-text"
             ?hidden=${!hasHint}
           >${this.hint}<slot name="hint"></slot></div>
         </div>

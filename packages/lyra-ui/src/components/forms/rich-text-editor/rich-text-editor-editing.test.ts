@@ -164,7 +164,7 @@ describe('<lr-rich-text-editor> editing', () => {
     el.focus();
     await sendKeys({ type: '## Title' });
     expect(el.value).to.equal('<h2>Title</h2>');
-    const plain = await mounted(html`<lr-rich-text-editor input-rules="false"></lr-rich-text-editor>`);
+    const plain = await mounted(html`<lr-rich-text-editor without-input-rules></lr-rich-text-editor>`);
     plain.focus();
     await sendKeys({ type: '- item' });
     expect(plain.value).to.equal('<p>- item</p>');

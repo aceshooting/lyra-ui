@@ -21,7 +21,7 @@ import { LYRA_SIZE_VALUES } from '../../../internal/variant-values.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { isRtl } from '../../../internal/rtl.js';
 import type { MenuItemSelectDetail } from '../menu/menu.class.js';
-import type { MenuFocusTarget } from '../menu/menu-shared.js';
+import type { MenuFocusTarget } from '../../../internal/menu-shared.js';
 import type { LyraMenubarItem } from './menubar-item.class.js';
 import { menubarItemOwner, type MenubarItemOwner } from './menubar-shared.js';
 import { styles } from './menubar.styles.js';

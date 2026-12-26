@@ -103,14 +103,19 @@ function firstTargetExcluding(
 }
 
 /** For an opener that was removed while its surface was open: the control that took its place, else
- *  the nearest one around it. When `scope` is supplied (an enclosing modal panel), candidates
- *  outside `scope` are excluded so focus stays within the active modal boundary. */
+ *  the nearest one around it. When `scope` is supplied (a surviving overlay panel beneath), only
+ *  openers that actually lived inside `scope` recover within it; outside openers return `null` so
+ *  the surviving overlay can run its own focus handoff. */
 export function targetNearRemoved(
   opener: HTMLElement,
   host: HTMLElement,
   scope?: HTMLElement | null,
 ): HTMLElement | null {
-  for (const { parent, next, previous } of openerSurroundings.get(opener) ?? []) {
+  const surroundings = openerSurroundings.get(opener) ?? [];
+  if (scope && !surroundings.some(({ parent }) => composedContains(scope, parent))) {
+    return null;
+  }
+  for (const { parent, next, previous } of surroundings) {
     for (const root of [next, previous, parent]) {
       if (!root?.isConnected || root.ownerDocument !== host.ownerDocument || composedContains(host, root)) continue;
       if (scope && !composedContains(scope, root) && !composedContains(root, scope)) continue;

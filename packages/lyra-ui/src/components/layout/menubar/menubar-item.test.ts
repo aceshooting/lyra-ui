@@ -66,4 +66,16 @@ describe('lr-menubar-item', () => {
     expect(help.hasAttribute('data-pressed') || help.hasAttribute('data-focus-visible')).to.equal(false);
     await resetMouse();
   });
+
+  it('resolves non-IACVT sizing tokens standalone outside lr-menubar', async () => {
+    const item = await fixture<LyraMenubarItem>(html`<lr-menubar-item>File</lr-menubar-item>`);
+    await item.updateComplete;
+    const base = item.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    const style = getComputedStyle(base);
+    expect(parseFloat(style.minBlockSize)).to.be.at.least(24);
+    expect(parseFloat(style.paddingInlineStart)).to.be.greaterThan(0);
+    expect(parseFloat(style.fontSize)).to.be.greaterThan(0);
+    expect(parseFloat(style.borderTopLeftRadius)).to.be.at.least(0);
+    expect(base.getBoundingClientRect().height).to.be.at.least(24);
+  });
 });

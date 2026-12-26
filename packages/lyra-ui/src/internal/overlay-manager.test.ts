@@ -924,3 +924,81 @@ it('reuses its document-wide modal MutationObservers and ResizeObserver across r
     overlay.host.remove();
   }
 });
+
+it('handles stacked modals, sibling inert bursts, unrelated open attributes, and host-ancestor moves cleanly', async () => {
+  const container = document.createElement('div');
+  const feed = document.createElement('div');
+  const details = document.createElement('details');
+  const sibling = document.createElement('button');
+  sibling.textContent = 'Background';
+  const movedWrapper = document.createElement('div');
+  container.append(feed, details, sibling, movedWrapper);
+  document.body.append(container);
+
+  const overlays = Array.from({ length: 10 }, (_, index) => {
+    const host = document.createElement('div');
+    const panel = document.createElement('div');
+    panel.tabIndex = -1;
+    const btn = document.createElement('button');
+    btn.textContent = `Modal ${index}`;
+    panel.append(btn);
+    host.append(panel);
+    (index === 9 ? movedWrapper : container).append(host);
+    return { host, panel, btn };
+  });
+  const handles: OverlayHandle[] = [];
+  try {
+    for (const overlay of overlays) {
+      handles.push(activateOverlay({
+        host: overlay.host,
+        panel: () => overlay.panel,
+        onEscape: () => undefined,
+      }));
+    }
+    expect(sibling.inert).to.equal(true);
+    expect(overlays[9]!.host.inert).to.equal(false);
+
+    // Author flips `inert` repeatedly in a single burst; final authored baseline must be preserved.
+    sibling.inert = false;
+    sibling.inert = true;
+    sibling.inert = false;
+    sibling.inert = true;
+    await Promise.resolve();
+    expect(sibling.inert).to.equal(true);
+
+    // Toggling `open` on a non-dialog element and streaming childList churn inside an unrelated
+    // subtree must not break background inerting.
+    details.open = true;
+    details.open = false;
+    for (let i = 0; i < 60; i += 1) {
+      const span = document.createElement('span');
+      span.textContent = String(i);
+      feed.append(span);
+    }
+    await Promise.resolve();
+    expect(sibling.inert).to.equal(true);
+    expect(overlays[9]!.host.inert).to.equal(false);
+
+    // Reparenting the topmost modal's wrapper still re-computes allowed paths.
+    const nextParent = document.createElement('div');
+    const newcomer = document.createElement('button');
+    newcomer.textContent = 'Newcomer';
+    nextParent.append(newcomer, movedWrapper);
+    document.body.append(nextParent);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(newcomer.inert, 'sibling beside reparented modal wrapper becomes inert').to.equal(true);
+    expect(overlays[9]!.host.inert).to.equal(false);
+
+    for (let index = handles.length - 1; index >= 0; index -= 1) {
+      handles[index]!.deactivate({ restoreFocus: false });
+    }
+    // Authored `inert = true` from the burst above is restored on final modal close.
+    expect(sibling.inert).to.equal(true);
+    expect(newcomer.inert).to.equal(false);
+    nextParent.remove();
+  } finally {
+    for (const handle of handles) handle.deactivate({ restoreFocus: false });
+    container.remove();
+  }
+});

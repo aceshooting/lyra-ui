@@ -16,7 +16,7 @@ import '../../lr-menu-item.js';
 import '../../lr-menu-label.js';
 import type { LyraMenu } from '../../lr-menu.js';
 import type { LyraMenuItem } from '../../lr-menu-item.js';
-import type { ContainedMenuOwner } from './menu-shared.js';
+import type { ContainedMenuOwner } from '../../../internal/menu-shared.js';
 
 const basic = () => html`
   <lr-menu label="Row actions">
@@ -1647,7 +1647,7 @@ it('exposes details typography tokens, fixed-width icon sizing, and forced-color
   const itemA = byId<LyraMenuItem>(menu, 'a');
   const itemB = byId<LyraMenuItem>(menu, 'b');
   await Promise.all([itemA.updateComplete, itemB.updateComplete]);
-  const iconPart = itemA.shadowRoot!.querySelector<HTMLElement>('[part="icon"]')!;
+  const iconPart = itemA.shadowRoot!.querySelector<HTMLElement>('[part~="icon"]')!;
   const detailsPart = itemA.shadowRoot!.querySelector<HTMLElement>('[part="details"]')!;
   expect(getComputedStyle(iconPart).inlineSize).to.equal('18px');
   expect(getComputedStyle(iconPart).blockSize).to.equal('18px');

@@ -165,7 +165,7 @@ it('contains long details and suffix content in narrow LTR and RTL rows', async 
     const item = wrapper.querySelector('lr-menu-item') as LyraMenuItem;
     const row = item.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
     const details = item.shadowRoot!.querySelector<HTMLElement>('[part="details"]')!;
-    const suffix = item.shadowRoot!.querySelector<HTMLElement>('[part="suffix"]')!;
+    const suffix = item.shadowRoot!.querySelector<HTMLElement>('[part~="suffix"]')!;
     const rowRect = row.getBoundingClientRect();
 
     for (const trailing of [details, suffix]) {
@@ -194,7 +194,7 @@ it('keeps short details and suffix hints whole beside an overflowing label', asy
   const label = item.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!;
   expect(label.scrollWidth, 'label overflows').to.be.greaterThan(label.clientWidth);
   for (const name of ['details', 'suffix']) {
-    const part = item.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`)!;
+    const part = item.shadowRoot!.querySelector<HTMLElement>(`[part~="${name}"]`)!;
     expect(part.scrollWidth, name).to.be.at.most(part.clientWidth);
   }
 });
@@ -516,14 +516,14 @@ it('hides the icon part when the icon slot is empty, shows it once populated', a
   const el = (await fixture(
     html`<lr-menu-item>Rename</lr-menu-item>`
   )) as LyraMenuItem;
-  const iconPart = el.shadowRoot!.querySelector('[part="icon"]') as HTMLElement;
+  const iconPart = el.shadowRoot!.querySelector('[part~="icon"]') as HTMLElement;
   expect(iconPart.hidden).to.be.true;
 
   const el2 = (await fixture(html`
     <lr-menu-item><span slot="icon">✏️</span>Rename</lr-menu-item>
   `)) as LyraMenuItem;
   const iconPart2 = el2.shadowRoot!.querySelector(
-    '[part="icon"]'
+    '[part~="icon"]'
   ) as HTMLElement;
   expect(iconPart2.hidden).to.be.false;
 });

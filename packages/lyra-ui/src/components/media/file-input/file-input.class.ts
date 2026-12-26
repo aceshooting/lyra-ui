@@ -534,7 +534,6 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   *  subsequent classification rejects nothing. */
   @state() private rejectedFiles: readonly LyraFileInputRejectedFile[] = Object.freeze([]);
   @state() private touched = false;
-  private truncatedSelection = false;
   /** Bumped whenever an out-of-band revalidation (a validator's `observedAttributes` firing)
    *  changes published validity, so the rendered `[part="error"]` text refreshes without any
    *  reactive property of this host having changed. */
@@ -623,7 +622,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   }
   set files(next: readonly File[]) {
     if (next === this.inputs.files) return;
-    const snapshot = snapshotAssignedFiles(next, this.ownerDocument.defaultView);
+    const snapshot = snapshotAssignedFiles(next, this.ownerDocument?.defaultView);
     // An unreadable value selects nothing and is not remembered, so a later retry is read again.
     if (snapshot) this.inputs.files = next;
     else this.inputs.files = undefined;
@@ -718,13 +717,12 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     super.willUpdate(changed);
     if (changed.has('multiple') || changed.has('directory') || changed.has('files')) {
       if (!this.effectiveMultiple && this._files.length > 1) {
-        // Only an option change that trims held files is reported; a programmatic `files` write or
-        // a form-state restore stays silent, as every programmatic write is.
-        const silent = changed.has('files');
+        // Programmatic option and `files` writes stay silent while keeping held selection and form
+        // state valid for single-file mode.
         this.files = this._files.slice(0, 1);
-        this.truncatedSelection = !silent;
+      } else {
+        this.syncFormValue();
       }
-      else this.syncFormValue();
     }
     // Before render, so the error text and aria-invalid read the validity these inputs produce.
     // `valuePresent`/`nonRetaining` both feed `hasEffectiveValue`, which `required`/`blank` read.
@@ -762,13 +760,6 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   // on private `@state()` fields, which `keyof this` does not include.
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.truncatedSelection) {
-      // Turning `multiple` off with several files held keeps the first; a controlled host learns of it.
-      this.truncatedSelection = false;
-      const value = Object.freeze([...this._files]);
-      emitValueEvents(this, 'input', { value }, detail => this.emit('lr-input', detail));
-      emitValueEvents(this, 'change', { value }, detail => this.emit('lr-change', detail));
-    }
     if (changed.has('validators')) this.syncValidatorAttributeObserver();
     // The very first render is a mount, not a transition: a component appearing on the page must
     // not announce its resting state.
@@ -926,7 +917,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   ): void {
     void reason;
     this.dropSession.reset();
-    if (isFileValue(state, this.ownerDocument.defaultView)) {
+    if (isFileValue(state, this.ownerDocument?.defaultView)) {
       this.files = [state];
       return;
     }
@@ -940,7 +931,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
 
   private readFormDataFiles(value: unknown): File[] | undefined {
     if (value === null || typeof value !== 'object') return undefined;
-    const FormDataCtor = this.ownerDocument.defaultView?.FormData ?? globalThis.FormData;
+    const FormDataCtor = this.ownerDocument?.defaultView?.FormData ?? globalThis.FormData;
     try {
       // Brand-check with an intrinsic before consulting the instance. A plain object can borrow a
       // `values()` method, and a genuine FormData can still have a hostile/throwing instance
@@ -955,7 +946,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
         if (next.done) return files;
         if (entries === MAX_DROPPED_FOLDER_ENTRIES) return undefined;
         entries += 1;
-        if (isFileValue(next.value, this.ownerDocument.defaultView)) files.push(next.value);
+        if (isFileValue(next.value, this.ownerDocument?.defaultView)) files.push(next.value);
       }
     } catch {
       return undefined;
@@ -976,7 +967,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   }
 
   private syncThumbnailUrls(): void {
-    const urlApi = this.ownerDocument.defaultView?.URL ?? globalThis.URL;
+    const urlApi = this.ownerDocument?.defaultView?.URL ?? globalThis.URL;
     const canCreate = typeof urlApi.createObjectURL === 'function';
     const canRevoke = typeof urlApi.revokeObjectURL === 'function';
     const previewFiles = new Set(this._files.slice(0, MAX_THUMBNAIL_ROWS));
@@ -1067,7 +1058,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
    * `File` objects themselves, and so the submitted form value, are never modified.
    */
   relativePathOf(file: File): string {
-    return isFileLike(file, this.ownerDocument.defaultView) ? fileRelativePath(file) : '';
+    return isFileLike(file, this.ownerDocument?.defaultView) ? fileRelativePath(file) : '';
   }
 
   /** Programmatically open the native file picker. */
@@ -1102,7 +1093,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
 
   private onPaste = (e: ClipboardEvent): void => {
     if (this.withoutPaste || isLiveDisabled(this)) return;
-    const files = readFileList(e.clipboardData?.files, this.ownerDocument.defaultView);
+    const files = readFileList(e.clipboardData?.files, this.ownerDocument?.defaultView);
     if (files.length) { e.preventDefault(); this.emitFiles(files); }
   };
 

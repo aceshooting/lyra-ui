@@ -14,13 +14,14 @@ import {
   spellcheckConverter,
   trueDefaultBooleanConverter,
 } from '../../../internal/converters.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import { isActionableElement } from '../../../internal/focus-navigation.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
-import { isFormatAction, parseFormatActions } from '../../../internal/format-actions.js';
+import { parseFormatActions } from '../../../internal/format-actions.js';
 import type { FormatShortcutWords } from '../../../internal/format-toolbar.js';
 import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
 import { lengthLimitConverter, lengthValidityFlags, lengthValidityMessage } from '../../../internal/length-constraints.js';
@@ -28,7 +29,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { isHandledOrComposingKey, resolveListMove } from '../../../internal/list-navigation.js';
 import { AutocorrectState } from '../../../internal/native-text-control.js';
 import { dispatchNativeEvent, dispatchNativeInputEvent, relayNativeEvent } from '../../../internal/native-event-relay.js';
-import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
+import type { OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
 import { detectPlatform } from '../../../internal/platform.js';
 import { loadProseMirror } from '../../../internal/prosemirror-loader.js';
 import { richTextLinkSchemes, safeRichTextImageSrc } from '../../../internal/rich-text-sanitize.js';
@@ -41,10 +42,13 @@ import { labelDisplayConverter, type LyraLabelDisplay } from '../../../internal/
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import type { RichTextEngine } from './rich-text-engine.js';
 import {
+  ACTION_LABELS,
   collectSlottedToolbarStops,
   CONDITIONAL_ACTIONS,
+  DEFAULT_ACTIONS,
   focusToolbarStop,
   INPUT_TYPES,
+  isRichTextAction,
   isToolbarStopAvailable,
   RICH_TEXT_ACTIONS,
   richTextShortcutAction,
@@ -117,28 +121,6 @@ export interface LyraRichTextEditorEventMap {
 }
 class LyraRichTextEditorBase extends LyraElement<LyraRichTextEditorEventMap> {}
 
-const DEFAULT_ACTIONS = 'heading bold italic underline link quote bulleted-list numbered-list code clear-formatting undo redo';
-
-const ACTION_LABELS = {
-  heading: 'markdownEditorHeading',
-  bold: 'markdownEditorBold',
-  italic: 'markdownEditorItalic',
-  code: 'markdownEditorCode',
-  link: 'markdownEditorLink',
-  quote: 'markdownEditorQuote',
-  'bulleted-list': 'markdownEditorBulletedList',
-  'numbered-list': 'markdownEditorNumberedList',
-  'task-list': 'taskListLabel',
-  table: 'markdownTableRegion',
-  underline: 'richTextEditorUnderline',
-  strikethrough: 'richTextEditorStrikethrough',
-  'code-block': 'richTextEditorCodeBlock',
-  'horizontal-rule': 'richTextEditorHorizontalRule',
-  'clear-formatting': 'richTextEditorClearFormatting',
-  undo: 'richTextEditorUndo',
-  redo: 'richTextEditorRedo',
-} as const satisfies Record<LyraRichTextAction, string>;
-
 const RICH_TEXT_RESIZE = literalSetConverter<LyraRichTextResize>(['none', 'vertical', 'auto'], 'auto');
 const RICH_TEXT_IMAGES = literalSetConverter<LyraRichTextImages>(['none', 'remote'], 'none');
 
@@ -156,10 +138,6 @@ const ENGINE_SILENT_PROPS: ReadonlySet<PropertyKey> = new Set<PropertyKey>([
   'labelDisplay',
   'withLabel',
 ]);
-
-function isRichTextAction(value: unknown): value is LyraRichTextAction {
-  return isFormatAction(value, RICH_TEXT_ACTIONS);
-}
 
 type EngineState = 'idle' | 'loading' | 'ready' | 'unavailable';
 
@@ -215,8 +193,8 @@ function loadRichTextEngineModule(): Promise<typeof import('./rich-text-engine.j
  * formatting `Mod+\`, undo `Mod+Z` and redo `Mod+Shift+Z` (also `Ctrl+Y` outside Apple platforms).
  * Undo and redo always work from the keyboard; other chords act only for offered actions. `Enter`
  * splits, `Shift+Enter` inserts a line break, `Tab`/`Shift+Tab` indent and outdent inside a list item
- * and otherwise move focus as usual, and `Alt+F10` moves focus to the toolbar. With `input-rules`
- * (default on), typing `# `–`###### `, `> `, `- `, `1. ` or three backticks at the start of a
+ * and otherwise move focus as usual, and `Alt+F10` moves focus to the toolbar. By default (unless
+ * `without-input-rules` is set), typing `# `–`###### `, `> `, `- `, `1. ` or three backticks at the start of a
  * paragraph converts it. The toolbar is one tab stop; arrow keys (mirrored right-to-left), Home and End
  * move between its buttons and any buttons slotted into `toolbar-start`/`toolbar-end`. Disabling,
  * hiding or enabling a slotted item moves the tab stop with it. Pressing a
@@ -397,6 +375,10 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   }
 
   static override styles = [LyraElement.styles, styles];
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    inputRules: ['withoutInputRules', (value) => !value, (value) => !value],
+  };
   protected static override collectionSupport = collectionSupport;
   protected static override readonly immutableEventDetails = Object.freeze(['lr-selection-change']);
 
@@ -499,7 +481,12 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   /** Space- or comma-separated link schemes to admit (`https`, `http`, `mailto`, `relative`). Unset
    *  admits all four; tokens outside that set are ignored. */
   @property({ attribute: 'link-schemes' }) linkSchemes: string | null = null;
-  /** Typing Markdown-style prefixes converts the paragraph (`## `, `- `, `1. `, `> `, three backticks). */
+  /** Disables Markdown-style prefix conversion (`## `, `- `, `1. `, `> `, three backticks). */
+  @property({ type: Boolean, attribute: 'without-input-rules', reflect: true }) withoutInputRules = false;
+  /**
+   * Typing Markdown-style prefixes converts the paragraph (`## `, `- `, `1. `, `> `, three backticks).
+   * @deprecated Use `without-input-rules` (`withoutInputRules`), which has the opposite meaning.
+   */
   @property({ attribute: 'input-rules', converter: trueDefaultBooleanConverter, useDefault: true }) inputRules = true;
 
   @state() private engineState: EngineState = 'idle';
@@ -745,6 +732,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.toolbarSyncGeneration++;
+    this.linkOverlayGeneration++;
     this.releaseSlottedToolbarStops();
     this.announcer.adopted();
     this.hostDescription.adopted();
@@ -976,7 +964,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
         linkSchemes: () => this.linkSchemes,
         linkTarget: () => this.linkTarget,
         linkRel: () => this.linkRel,
-        inputRules: () => this.inputRules !== false,
+        inputRules: () => !this.withoutInputRules,
         editable: () => !this.readonly && !isLiveDisabled(this),
         disabled: () => isLiveDisabled(this),
         taskList: () => this.taskList,
@@ -1472,27 +1460,37 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     if (isElementNode(target) && target.closest('[data-tool][data-action]')) event.preventDefault();
   };
 
+  private linkOverlayGeneration = 0;
+
   private openLinkEditor(): void {
     const engine = this.engine;
     if (!engine || this.readonly || isLiveDisabled(this) || !engine.canApply('link')) return;
     this.linkDraft = engine.linkHref() ?? '';
     this.linkInvalid = false;
     this.linkEditorOpen = true;
-    void this.updateComplete.then(() => {
-      if (!this.linkEditorOpen || !this.isConnected || this.readonly || isLiveDisabled(this)) return;
+    const generation = ++this.linkOverlayGeneration;
+    // Load the nonmodal overlay stack lazily so editing without the link popover avoids pulling
+    // the overlay stack into the editor's eager bundle.
+    const overlayLoader = import('../../../internal/nonmodal-overlay-manager.js').catch(() => undefined);
+    void Promise.all([this.updateComplete, overlayLoader]).then(([, overlayModule]) => {
+      if (
+        generation !== this.linkOverlayGeneration ||
+        !this.linkEditorOpen ||
+        !this.isConnected ||
+        this.readonly ||
+        isLiveDisabled(this)
+      ) return;
       const panel = this.renderRoot.querySelector<HTMLElement>('[part="link-editor"]');
       if (!panel) {
         this.linkEditorOpen = false;
         return;
       }
       this.linkOverlay?.deactivate({ restoreFocus: false });
-      this.linkOverlay = activateOverlay({
+      this.linkOverlay = overlayModule?.activateNonmodalOverlay({
         host: this,
         panel: () => this.renderRoot.querySelector<HTMLElement>('[part="link-editor"]'),
         onEscape: () => this.closeLinkEditor(true),
         restoreFocusTo: () => this.contentEl ?? null,
-        modal: false,
-        trapFocus: false,
       });
       this.linkInputEl?.focus();
       this.linkInputEl?.select();
@@ -1500,6 +1498,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   }
 
   private closeLinkEditor(returnFocus: boolean): void {
+    this.linkOverlayGeneration++;
     if (!this.linkEditorOpen && !this.linkOverlay) return;
     this.linkEditorOpen = false;
     this.linkInvalid = false;

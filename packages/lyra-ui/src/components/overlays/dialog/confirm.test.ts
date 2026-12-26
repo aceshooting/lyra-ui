@@ -492,6 +492,7 @@ it('mounts into the requested owner document and rejects when that window has no
     const result = confirm({ title: 'Proceed?', description: 'Inside the frame.', ownerDocument: owner });
     await waitUntil(() => owner.querySelector<LyraDialog>('lr-dialog')?.open === true, 'the dialog mounts in the frame');
     const dialog = owner.querySelector<LyraDialog>('lr-dialog')!;
+    await dialog.updateComplete;
     expect(dialog.parentNode === owner.body).to.equal(true);
     expect(document.querySelectorAll('lr-dialog').length).to.equal(0);
     expect(frame.contentWindow!.getComputedStyle(dialog.querySelector('p')!).marginBlockStart).to.equal('0px');

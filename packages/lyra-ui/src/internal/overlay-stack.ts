@@ -94,6 +94,9 @@ interface OverlayEntry {
   stackOrder: number;
   state: OverlayDocumentState;
   stackStyleLease?: InlineStylePropertyLease;
+  cachedStackBase?: number;
+  cachedStackBaseInline?: string;
+  lastStackIndex?: string;
   deferredResourceRelease?: OverlayResourceRelease;
   handle: OverlayStackHandle;
 }
@@ -244,12 +247,21 @@ function focusEntry(entry: OverlayEntry, preserveCurrent = true): void {
   const candidates = collectAutofocusElements(panel);
   if (focusAutofocusTarget(panel, candidates)) return;
   const preferred = entry.options.preferredInitialFocus?.() ?? null;
-  if (!(preferred && composedContains(panel, preferred) && tryFocus(preferred)) &&
-      !collectFocusableElements(panel).some(tryFocus)) panel.focus();
+  let focusedDescendant = false;
+  if (preferred && composedContains(panel, preferred) && tryFocus(preferred)) {
+    focusedDescendant = preferred !== panel;
+  } else if (collectFocusableElements(panel).some(tryFocus)) {
+    focusedDescendant = true;
+  } else {
+    panel.focus();
+  }
 
   // A just-connected custom control can have no shadow focus target on the first pass.
-  // Keep the synchronous fallback, then retry once if this opening still owns that focus.
-  retryPendingAutofocus(entry, panel, candidates);
+  // Skip the subtree scan when synchronous focus already landed on an interactive descendant
+  // and no pending `[autofocus]` candidates remain.
+  if (candidates.length > 0 || !focusedDescendant) {
+    retryPendingAutofocus(entry, panel, candidates);
+  }
 }
 
 const MAX_PENDING_SCAN_NODES = 2_000;
@@ -500,7 +512,19 @@ export function acquireOverlayRoutingSuspension(doc: Document): () => void {
 function restoreStackStyle(entry: OverlayEntry): void {
   const lease = entry.stackStyleLease;
   entry.stackStyleLease = undefined;
+  entry.lastStackIndex = undefined;
   lease?.release();
+}
+
+function resolveEntryStackBase(entry: OverlayEntry, doc: Document): number {
+  const inline = entry.options.host.style.getPropertyValue(STACK_BASE_PROPERTY).trim();
+  if (entry.cachedStackBase !== undefined && entry.cachedStackBaseInline === inline) {
+    return entry.cachedStackBase;
+  }
+  const base = resolveStackBase(entry.options.host, doc);
+  entry.cachedStackBase = base;
+  entry.cachedStackBaseInline = inline;
+  return base;
 }
 
 function resolveStackBase(host: HTMLElement, doc: Document): number {
@@ -540,7 +564,7 @@ function resolveStackBase(host: HTMLElement, doc: Document): number {
  */
 function readStackBases(state: OverlayDocumentState, entries: readonly OverlayEntry[]): void {
   if (state.flushing || state.flushDepth > 0) return;
-  state.stackBases = new Map(entries.map((entry) => [entry, resolveStackBase(entry.options.host, state.document)]));
+  state.stackBases = new Map(entries.map((entry) => [entry, resolveEntryStackBase(entry, state.document)]));
 }
 
 function updateStackStyles(state: OverlayDocumentState): void {
@@ -548,7 +572,7 @@ function updateStackStyles(state: OverlayDocumentState): void {
   const snapshot = [...state.stack];
   const known = state.stackBases;
   state.stackBases = undefined;
-  const bases = snapshot.map((entry) => known?.get(entry) ?? resolveStackBase(entry.options.host, state.document));
+  const bases = snapshot.map((entry) => known?.get(entry) ?? resolveEntryStackBase(entry, state.document));
   let previous = Number.NEGATIVE_INFINITY;
   for (let index = 0; index < snapshot.length; index += 1) {
     const entry = snapshot[index]!;
@@ -557,8 +581,15 @@ function updateStackStyles(state: OverlayDocumentState): void {
     const resolved = candidate > previous ? candidate : previous + STACK_STEP;
     previous = resolved;
     const value = String(resolved);
-    if (entry.stackStyleLease) entry.stackStyleLease.set(value);
-    else entry.stackStyleLease = leaseInlineStyleProperty(entry.options.host, STACK_PROPERTY, value);
+    if (entry.stackStyleLease) {
+      if (entry.lastStackIndex !== value) {
+        entry.lastStackIndex = value;
+        entry.stackStyleLease.set(value);
+      }
+    } else {
+      entry.lastStackIndex = value;
+      entry.stackStyleLease = leaseInlineStyleProperty(entry.options.host, STACK_PROPERTY, value);
+    }
     // Stop early if a [CEReactions] callback mutated the stack during style writes; the outer
     // flush loop will drain pending restores and recompute indices once for the resulting stack.
     if (state.pendingRestores.size > 0 || state.needsFlush) return;
@@ -630,6 +661,9 @@ function unregisterEntry(entry: OverlayEntry, deferResourceRelease = false): boo
   if (index !== -1) state.stack.splice(index, 1);
   entry.registered = false;
   entry.wasTopmostOnSuspend = wasTopmost;
+  entry.cachedStackBase = undefined;
+  entry.cachedStackBaseInline = undefined;
+  entry.lastStackIndex = undefined;
   readStackBases(state, state.stack);
   state.flushDepth += 1;
   try {
@@ -757,7 +791,11 @@ registerOverlayOpenerHooks({
 
 type FocusReturnOutcome = 'preserved' | 'moved' | 'fallback' | 'none';
 
-function restoreEntryFocus(entry: OverlayEntry): FocusReturnOutcome {
+function restoreEntryFocus(
+  entry: OverlayEntry,
+  activeBeforeCleanup: Element | null,
+  availableBeforeCleanup: boolean,
+): FocusReturnOutcome {
   const doc = entry.state.document;
   const active = deepActiveElement(doc);
   const panel = entry.options.panel();
@@ -765,11 +803,16 @@ function restoreEntryFocus(entry: OverlayEntry): FocusReturnOutcome {
     active !== null &&
     (composedContains(entry.options.host, active) ||
       (panel !== null && entryContainsFocus(entry, panel, active)));
+  // A control that only became focus-available because `unregisterEntry` lifted this modal's
+  // inerting was unavailable while the overlay was active, so treat it as lost rather than an
+  // intentional outside focus move.
+  const staleInertFocus = active !== null && active === activeBeforeCleanup && !availableBeforeCleanup;
   const lost =
     !active ||
     active === doc.body ||
     active === doc.documentElement ||
     !active.isConnected ||
+    staleInertFocus ||
     !isComposedFocusAvailable(active);
   const next = entry.state.stack[entry.state.stack.length - 1];
   if (!lost && !insideClosing) {
@@ -786,9 +829,13 @@ function restoreEntryFocus(entry: OverlayEntry): FocusReturnOutcome {
   if (deepActiveElement(doc) !== active) return 'preserved';
   if (fallbacks.some(tryFocus)) return 'fallback';
   if (target && !target.isConnected) {
-    const scope = next?.options.modal ? next.options.panel() : null;
-    const neighbor = targetNearRemoved(target, entry.options.host, scope);
-    if (tryFocus(neighbor)) return 'fallback';
+    // When another overlay still sits beneath this one, never escape into document siblings
+    // outside that overlay's panel; recover inside its panel or fall through to `focusEntry(next)`.
+    const scope = next ? next.options.panel() : null;
+    if (!next || scope) {
+      const neighbor = targetNearRemoved(target, entry.options.host, scope);
+      if (tryFocus(neighbor)) return 'fallback';
+    }
   }
   if (next) {
     focusEntry(next, false);
@@ -824,7 +871,15 @@ function deactivateActiveEntry(
   restoreFocus: boolean,
   deferResourceRelease: boolean,
 ): { readonly release: (() => void) | undefined; readonly outcome: FocusReturnOutcome } {
-  // Read before any cleanup: unregistering can run consumer hooks and DOM writes that move focus.
+  // Read before any cleanup: unregistering can run consumer hooks, lift inerting, and move focus.
+  const docBeforeCleanup = entry.state.document;
+  const activeBeforeCleanup = deepActiveElement(docBeforeCleanup);
+  const availableBeforeCleanup =
+    activeBeforeCleanup !== null &&
+    activeBeforeCleanup !== docBeforeCleanup.body &&
+    activeBeforeCleanup !== docBeforeCleanup.documentElement &&
+    activeBeforeCleanup.isConnected &&
+    isComposedFocusAvailable(activeBeforeCleanup);
   const heldFocus = panelHoldsFocus(entry);
   rebaseReturnTargets(entry);
   const wasTopmost = unregisterEntry(entry, deferResourceRelease);
@@ -836,7 +891,7 @@ function deactivateActiveEntry(
   entry.options.onDeactivate?.();
   if (!wasTopmost) return { release: deferredResourceRelease, outcome: 'none' };
   if (restoreFocus) {
-    const outcome = restoreEntryFocus(entry);
+    const outcome = restoreEntryFocus(entry, activeBeforeCleanup, availableBeforeCleanup);
     return { release: deferredResourceRelease, outcome };
   }
   // Hand focus to the surviving top overlay only when the closing one held it. An overlay that closes

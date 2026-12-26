@@ -73,7 +73,7 @@ const registerPromptElements = /* @__PURE__ */ mapFeatureLoader(async (): Promis
  * a returned message renders as the field's error text, marks it invalid and keeps the dialog
  * open, and typing clears it again. Like `confirm()`, it mounts a transient `<lr-dialog>` for the
  * duration of the call and removes it after the exit animation, and every dismissal funnels
- * through the dialog's own `close()`/`lr-close` path. Veto through `lr-hide` or `lr-close-request`
+ * through the dialog's own `close()`/`lr-close` path. Veto through `lr-close-request`
  * to keep it open. Focus returns to the opener once it settles.
  *
  * The dialog code loads on the first call, so the dialog mounts asynchronously: never look for it in

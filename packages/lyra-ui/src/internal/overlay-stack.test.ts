@@ -649,7 +649,8 @@ describe('overlay-stack base readings', () => {
       expect(stackLog()).to.deep.equal(['read 0', 'acquire 0']);
       hosts[1]!.host.style.setProperty('--lr-overlay-stack-base', '3000');
       activate(1);
-      expect(stackLog()).to.deep.equal(['read 0', 'read 1', 'acquire 1']);
+      // Existing entries reuse their cached stack base while their inline override is unchanged.
+      expect(stackLog()).to.deep.equal(['read 1', 'acquire 1']);
       expect([indexOf(0), indexOf(1)]).to.deep.equal(['1000', '3002']);
 
       // A base changed in between is picked up by the next registration change.
@@ -764,6 +765,132 @@ describe('overlay-stack focus preservation and nested modal recovery', () => {
       menuOverlay.host.remove();
       outside.remove();
       parentTrigger.remove();
+    }
+  });
+
+  it('restores focus to the recorded target when the active element outside a closing modal was inert before cleanup', () => {
+    const opener = document.createElement('button');
+    opener.textContent = 'Opener';
+    const inertedOutside = document.createElement('button');
+    inertedOutside.textContent = 'Inerted outside';
+    document.body.append(opener, inertedOutside);
+    const modal = createPanelHost();
+    let handle: OverlayStackHandle | undefined;
+    try {
+      opener.focus();
+      handle = activateOverlayStack({
+        host: modal.host,
+        panel: () => modal.panel,
+        modal: true,
+        trapFocus: true,
+        restoreFocusTo: opener,
+        onEscape: () => undefined,
+        onRegistered: () => {
+          inertedOutside.focus();
+          inertedOutside.inert = true;
+        },
+        onUnregistered: () => {
+          inertedOutside.inert = false;
+          return undefined;
+        },
+      });
+      handle.deactivate();
+      expect(deepActiveElement(document) === opener).to.equal(true);
+    } finally {
+      handle?.deactivate({ restoreFocus: false });
+      inertedOutside.inert = false;
+      modal.host.remove();
+      opener.remove();
+      inertedOutside.remove();
+    }
+  });
+
+  it('hands focus to a surviving non-modal overlay when the closing upper overlay loses its outside opener', () => {
+    const wrapper = document.createElement('div');
+    const sibling = document.createElement('button');
+    sibling.textContent = 'Sibling';
+    const opener = document.createElement('button');
+    opener.textContent = 'Opener';
+    wrapper.append(sibling, opener);
+    document.body.append(wrapper);
+    const lower = createPanelHost();
+    const upper = createPanelHost();
+    let lowerHandle: OverlayStackHandle | undefined;
+    let upperHandle: OverlayStackHandle | undefined;
+    try {
+      opener.focus();
+      lowerHandle = activateOverlayStack({
+        host: lower.host,
+        panel: () => lower.panel,
+        modal: false,
+        trapFocus: false,
+        onEscape: () => undefined,
+      });
+      upperHandle = activateOverlayStack({
+        host: upper.host,
+        panel: () => upper.panel,
+        modal: false,
+        trapFocus: false,
+        onEscape: () => undefined,
+      });
+      upper.first.focus();
+      opener.remove();
+      upperHandle.deactivate();
+      expect(deepActiveElement(document) === lower.first).to.equal(true);
+    } finally {
+      upperHandle?.deactivate({ restoreFocus: false });
+      lowerHandle?.deactivate({ restoreFocus: false });
+      upper.host.remove();
+      lower.host.remove();
+      wrapper.remove();
+    }
+  });
+
+  it('scales stack-base style reads linearly across K stacked overlays and skips pending-autofocus scans when a control takes focus', () => {
+    const count = 16;
+    const hosts = Array.from({ length: count }, () => createPanelHost());
+    const handles: OverlayStackHandle[] = [];
+    const hostSet = new Set<Element>(hosts.map(({ host }) => host));
+    let styleReads = 0;
+    const nativeComputed = window.getComputedStyle;
+    window.getComputedStyle = ((element: Element, pseudo?: string | null) => {
+      if (hostSet.has(element)) styleReads += 1;
+      return nativeComputed.call(window, element, pseudo);
+    }) as typeof window.getComputedStyle;
+    const neverReady = document.createElement('stack-never-ready-fallback') as NeverReadyFallbackControl;
+    hosts[count - 1]!.panel.append(neverReady);
+    try {
+      for (let index = 0; index < count; index += 1) {
+        const entry = hosts[index]!;
+        handles.push(activateOverlayStack({
+          host: entry.host,
+          panel: () => entry.panel,
+          modal: true,
+          trapFocus: true,
+          onEscape: () => undefined,
+        }));
+      }
+      expect(styleReads, 'stack base reads are O(K), not O(K^2)').to.be.at.most(count * 2);
+      for (let index = 1; index < count; index += 1) {
+        const prev = Number(hosts[index - 1]!.host.style.getPropertyValue('--lr-overlay-stack-index'));
+        const curr = Number(hosts[index]!.host.style.getPropertyValue('--lr-overlay-stack-index'));
+        expect(curr).to.be.greaterThan(prev);
+      }
+
+      // When synchronous focus lands on an interactive descendant with no [autofocus] candidates,
+      // focusInitial skips scanning custom elements for pending autofocus.
+      handles[count - 1]!.focusInitial();
+      expect(deepActiveElement(document) === hosts[count - 1]!.first).to.equal(true);
+      expect(neverReady.reads).to.equal(0);
+
+      for (let index = count - 1; index >= 0; index -= 1) {
+        handles[index]!.deactivate({ restoreFocus: false });
+      }
+      expect(styleReads, 'teardown performs zero extra base reads for unchanged overlays').to.be.at.most(count * 2);
+    } finally {
+      for (const handle of handles) handle.deactivate({ restoreFocus: false });
+      window.getComputedStyle = nativeComputed;
+      for (const { host } of hosts) host.remove();
     }
   });
 });

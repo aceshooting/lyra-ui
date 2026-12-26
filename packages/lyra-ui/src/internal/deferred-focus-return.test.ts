@@ -241,6 +241,11 @@ describe('DeferredFocusReturn frame cancellation', () => {
     recordOpenerSurroundings(onlyUnfocusable);
     onlyUnfocusable.remove();
     expect(targetNearRemoved(onlyUnfocusable, scopedClosing, unfocusableModal) === null).to.equal(true);
+    // An opener that lived outside the surviving scope must not hijack its panel container.
+    const outsideOpener = loneWrapper.querySelector<HTMLButtonElement>('#outside')!;
+    recordOpenerSurroundings(outsideOpener);
+    outsideOpener.remove();
+    expect(targetNearRemoved(outsideOpener, scopedClosing, scopedModal) === null).to.equal(true);
   });
 
   it('preserves a surviving deferred return across disconnect when requested and honors synchronous focus moves', async () => {

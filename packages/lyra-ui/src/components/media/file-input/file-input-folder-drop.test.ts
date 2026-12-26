@@ -931,15 +931,24 @@ it("a remove click ignores a row whose file was replaced after render", async ()
   expect(el.files.map((file) => file.name)).to.deep.equal(["b.csv"]);
 });
 
-it("turning multiple off with several files held keeps the first and emits the value events", async () => {
-  const el = (await fixture(html`<lr-file-input multiple></lr-file-input>`)) as LyraFileInput;
-  el.files = [makeFile("a.csv", "text/csv"), makeFile("b.csv", "text/csv")];
-  await el.updateComplete;
-  const changed = oneEvent(el, "lr-change");
-  el.multiple = false;
-  const event = (await changed) as CustomEvent<{ value: readonly File[] }>;
-  expect(event.detail.value.map((file) => file.name)).to.deep.equal(["a.csv"]);
-  expect(el.files.length).to.equal(1);
+it("turning multiple or directory off with several files held trims silently without emitting value events", async () => {
+  for (const prop of ["multiple", "directory"] as const) {
+    const el = (await fixture(
+      prop === "multiple"
+        ? html`<lr-file-input multiple></lr-file-input>`
+        : html`<lr-file-input directory></lr-file-input>`
+    )) as LyraFileInput;
+    el.files = [makeFile("a.csv", "text/csv"), makeFile("b.csv", "text/csv")];
+    await el.updateComplete;
+    const fired: string[] = [];
+    for (const name of ["input", "lr-input", "change", "lr-change"]) {
+      el.addEventListener(name, () => fired.push(name));
+    }
+    el[prop] = false;
+    await el.updateComplete;
+    expect(el.files.map((file) => file.name)).to.deep.equal(["a.csv"]);
+    expect(fired, `programmatic ${prop} = false emits no user value events`).to.deep.equal([]);
+  }
 });
 
 it("places the label in an inline-start column with label-placement=\"start\" and keeps it above by default", async () => {
@@ -961,4 +970,14 @@ it("places the label in an inline-start column with label-placement=\"start\" an
   expect((await geometry("start", 200)).beside, "collapses above the field when narrow").to.equal(false);
   const unset = await geometry(null, 640);
   expect([unset.el.labelPlacement, unset.beside]).to.deep.equal(["top", false]);
+});
+
+it("accepts populated files writes without throwing when ownerDocument is absent (SSR shim)", () => {
+  const el = document.createElement("lr-file-input") as LyraFileInput;
+  Object.defineProperty(el, "ownerDocument", { configurable: true, value: undefined });
+  const sample = makeFile("report.csv", "text/csv");
+  el.files = [sample];
+  expect(el.fileCount).to.equal(1);
+  expect(el.files.map((file) => file.name)).to.deep.equal(["report.csv"]);
+  expect(el.relativePathOf(sample)).to.equal("");
 });

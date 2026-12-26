@@ -71,9 +71,9 @@ export type LyraLightboxCloseReason =
   | 'unmount'
   | (string & Record<never, never>);
 
-/** The close affordance, or the lightbox host for `close()`/`hide()` and unmount dismissal. */
+/** Accepted dismissal reason carried by `lr-hide`. */
 export interface LyraLightboxHideDetail {
-  source: Element;
+  reason: LyraLightboxCloseReason;
 }
 
 /** The reason lightbox dismissal was requested. */
@@ -140,9 +140,10 @@ function queueDocumentMicrotask(ownerDocument: Document, callback: VoidFunction)
  *
  * Lifecycle: `show()` emits cancelable `lr-show` before committing `open=true`, followed by
  * `lr-after-show` once the open panel has rendered and its enter animation has finished.
- * `hide()`/`close()` and post-render writes to `open=false` emit cancelable `lr-hide` and
- * `lr-close-request`, followed by `lr-close` with `{ reason }` after the state commits, and
- * `lr-after-hide` once the exit animation has finished. Under `prefers-reduced-motion` or a zero
+ * `hide()`/`close()`, built-in dismiss controls, and post-render writes to `open=false` emit one
+ * cancelable proposal (`lr-close-request` with `{ reason }`), then — after acceptance — commit
+ * `open=false`, emit non-cancelable `lr-hide` and `lr-close` (both carrying `{ reason }`), and
+ * emit `lr-after-hide` once the exit animation has finished. Under `prefers-reduced-motion` or a zero
  * `--show-duration`/`--hide-duration` the animations finish at once, so both events follow the
  * render directly. A transition interrupted by the opposite one emits no after-event of its own.
  * The closing surface keeps its top-layer stacking and scroll lock until the exit animation has
@@ -199,10 +200,10 @@ function queueDocumentMicrotask(ownerDocument: Document, callback: VoidFunction)
  * @slot next-icon - Optional next icon used instead of the default.
  * @slot zoom-in-icon - Optional icon on the zoom button while the image can be zoomed in.
  * @slot zoom-out-icon - Optional icon on the zoom button while the image is zoomed in.
- * @event lr-hide - Conditionally cancelable visibility event with the close source in its detail:
- *   cancelable before a requested close, non-cancelable when an open instance unmounts.
- * @event lr-close-request - Cancelable proposal before dismissal; `detail: { reason }`.
+ * @event lr-close-request - Single cancelable proposal before dismissal; `detail: { reason }`.
  *   Calling `preventDefault()` keeps the lightbox open.
+ * @event lr-hide - Non-cancelable notification emitted immediately after a close is accepted
+ *   (or when an open instance unmounts); `detail: { reason }`.
  * @event lr-close - Non-cancelable accepted dismissal with `{ reason }` detail, including unmount.
  * @event lr-show - Cancelable request fired by `show()` before `open` changes.
  * @event lr-after-show - Fired after a successful `show()` has rendered the open panel and its
@@ -644,8 +645,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
 
   private overlay?: OverlayHandle;
   private readonly nativeModal = new NativeModalCarrier(this, {
-    // A native cancel comes from the rendered dialog, which holds the panel.
-    onCancel: () => { if (this.overlay?.isTopmost()) void this.closeFrom('escape', this.renderRoot.querySelector('[part~="panel"]')!); },
+    onCancel: () => { if (this.overlay?.isTopmost()) void this.close('escape'); },
     onUnexpectedClose: () => {
       void this.hide().then(() => { if (this.open) this.modalSurface.show(); });
     },
@@ -746,23 +746,11 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
 
   /**
    * Close the lightbox and return focus to whatever had it before the lightbox opened. `reason`
-   * is forwarded as the `lr-close-request` and `lr-close` detail.
+   * is forwarded as the `lr-close-request`, `lr-hide`, and `lr-close` detail.
    */
   async close(reason: LyraLightboxCloseReason = 'api'): Promise<void> {
-    return this.closeFrom(reason, this);
-  }
-
-  private async closeFrom(reason: LyraLightboxCloseReason, source: Element): Promise<void> {
     if (this.openRequest.coalesce(false) || !this._open) return;
     this.openRequest.begin(false);
-    if (
-      this.emit('lr-hide', { source }, { cancelable: true }).defaultPrevented ||
-      this.openRequest.superseded(false)
-    ) {
-      this.openRequest.finish();
-      this.syncOpenAttribute();
-      return;
-    }
     const proposal = this.emit('lr-close-request', { reason }, { cancelable: true });
     if (proposal.defaultPrevented || this.openRequest.superseded(false)) {
       this.openRequest.finish();
@@ -783,6 +771,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
       this.pauseVideos();
       this.applyOpenState(false);
       const generation = ++this.transitionGeneration;
+      this.emit('lr-hide', { reason });
       this.emit('lr-close', { reason });
       await this.updateComplete;
       if (generation !== this.transitionGeneration || this._open) {
@@ -1122,12 +1111,12 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
           this.open
         ) {
           this.transitionGeneration++;
-          this.emit('lr-hide', { source: this });
           this.applyOpenState(false);
           this.zoomLevel = 1;
           this.syncActiveItem();
           setCustomState(this.lightboxInternals, 'open', false);
           setCustomState(this.lightboxInternals, 'zoomed', false);
+          this.emit('lr-hide', { reason: 'unmount' });
           this.emit('lr-close', { reason: 'unmount' });
           this.emit('lr-after-hide', null);
         }
@@ -1141,9 +1130,9 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
       host: this,
       // The overlay activates only after a render, which always draws the panel chrome.
       panel: () => this.renderRoot.querySelector<HTMLElement>('[part~="panel"]'),
-      onEscape: () => void this.closeFrom('escape', this.renderRoot.querySelector('[part~="panel"]')!),
+      onEscape: () => void this.close('escape'),
       // Only the rendered backdrop's own click handler dismisses through the backdrop.
-      onBackdrop: () => void this.closeFrom('backdrop', this.renderRoot.querySelector('[part="backdrop"]')!),
+      onBackdrop: () => void this.close('backdrop'),
       // Slotted gallery items stay outside the viewer: only its surface remains interactive.
       modalRoot: () => (this.itemMode ? this.viewerSurface() : null),
       preferredInitialFocus: () => this.renderRoot.querySelector<HTMLElement>('[part="close-button"]'),
@@ -1157,8 +1146,8 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     this.overlay?.dismissBackdrop();
   };
 
-  private onCloseButtonClick = (event: Event): void => {
-    void this.closeFrom('close-button', event.currentTarget as Element);
+  private onCloseButtonClick = (): void => {
+    void this.close('close-button');
   };
 
   private onPanelKeyDown = (event: KeyboardEvent): void => {

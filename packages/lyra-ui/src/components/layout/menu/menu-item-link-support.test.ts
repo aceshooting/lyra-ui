@@ -209,9 +209,9 @@ describe('collecting already-slotted icon/details/suffix content without relying
         intercepted,
         "a real browser does fire each rendered slot's initial slotchange -- this test suppresses all of them to reproduce happy-dom, which fires none"
       ).to.be.greaterThan(0);
-      const iconPart = el.shadowRoot!.querySelector('[part="icon"]') as HTMLElement;
+      const iconPart = el.shadowRoot!.querySelector('[part~="icon"]') as HTMLElement;
       const detailsPart = el.shadowRoot!.querySelector('[part="details"]') as HTMLElement;
-      const suffixPart = el.shadowRoot!.querySelector('[part="suffix"]') as HTMLElement;
+      const suffixPart = el.shadowRoot!.querySelector('[part~="suffix"]') as HTMLElement;
       expect(
         iconPart.hasAttribute('hidden'),
         "firstUpdated() collected the already-slotted icon with no slotchange ever reaching the component's own listener"
@@ -244,9 +244,9 @@ describe('collecting already-slotted icon/details/suffix content without relying
         realSlotchangeCount,
         'the real initial slotchange(s) must actually have fired for this to prove anything about double-invocation'
       ).to.be.greaterThan(0);
-      const iconPart = el.shadowRoot!.querySelector('[part="icon"]') as HTMLElement;
+      const iconPart = el.shadowRoot!.querySelector('[part~="icon"]') as HTMLElement;
       const detailsPart = el.shadowRoot!.querySelector('[part="details"]') as HTMLElement;
-      const suffixPart = el.shadowRoot!.querySelector('[part="suffix"]') as HTMLElement;
+      const suffixPart = el.shadowRoot!.querySelector('[part~="suffix"]') as HTMLElement;
       expect(iconPart.hasAttribute('hidden')).to.equal(false);
       expect(detailsPart.hasAttribute('hidden')).to.equal(false);
       expect(suffixPart.hasAttribute('hidden')).to.equal(false);

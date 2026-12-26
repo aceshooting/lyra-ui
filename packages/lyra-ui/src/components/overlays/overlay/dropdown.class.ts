@@ -18,7 +18,7 @@ import type { PlaceStrategy, PlaceSync } from '../../../internal/positioner.js';
 import { collectInitialSlotAssignment, futureSlotElements } from '../../../internal/initial-slot-collection.js';
 import { tag } from '../../../internal/prefix.js';
 import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
-import type { MenuFocusTarget } from '../../layout/menu/menu-shared.js';
+import type { MenuFocusTarget } from '../../../internal/menu-shared.js';
 import type { LyraMenu, MenuItemSelectDetail } from '../../layout/menu/menu.class.js';
 import {
   LyraPopover,

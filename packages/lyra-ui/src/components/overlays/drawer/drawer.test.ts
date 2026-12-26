@@ -107,28 +107,31 @@ it("closes through the inherited cancelable close contract", async () => {
   expect(el.open).to.be.false;
 });
 
-it("keeps lr-hide cancelable when an open drawer is externally removed", async () => {
+it("emits non-cancelable lr-hide and lr-close with unmount reason when an open drawer is externally removed", async () => {
   const el = (await fixture(
     html`<lr-drawer open heading="Details"></lr-drawer>`
   )) as LyraDrawer;
   let hideCancelable: boolean | undefined;
-  let closeCount = 0;
+  let hideDetail: unknown;
+  let closeDetail: unknown;
   el.addEventListener("lr-hide", (event) => {
     hideCancelable = event.cancelable;
+    hideDetail = (event as CustomEvent).detail;
     event.preventDefault();
   });
-  el.addEventListener("lr-close", () => closeCount++);
+  el.addEventListener("lr-close", (event) => {
+    closeDetail = (event as CustomEvent).detail;
+  });
 
   el.remove();
   await Promise.resolve();
   await Promise.resolve();
 
-  expect(hideCancelable).to.equal(true);
-  expect(closeCount).to.equal(0);
-  expect(el.open, "a veto preserves state for a later reconnect").to.equal(
-    true
-  );
-  expect(el.hasAttribute("open")).to.equal(true);
+  expect(hideCancelable).to.equal(false);
+  expect(hideDetail).to.deep.equal({ reason: "unmount" });
+  expect(closeDetail).to.deep.equal({ reason: "unmount" });
+  expect(el.open).to.equal(false);
+  expect(el.hasAttribute("open")).to.equal(false);
 });
 
 it("does not activate inherited modal infrastructure when opened while detached", async () => {
@@ -995,42 +998,22 @@ describe('lr-drawer renamed members', () => {
 });
 
 describe('external removal while open', () => {
-  it('lets a vetoed lr-hide keep the drawer open without a close notification, then re-attaches still open', async () => {
-    const host = (await fixture(html`<div></div>`)) as HTMLDivElement;
-    const el = document.createElement('lr-drawer') as LyraDrawer;
-    el.label = 'Veto';
-    el.open = true;
-    host.append(el);
-    await el.updateComplete;
+  it('closes with non-cancelable unmount lr-hide and lr-close matching lr-dialog', async () => {
+    const el = (await fixture(html`<lr-drawer open label="Plain">Body</lr-drawer>`)) as LyraDrawer;
     let cancelable: boolean | undefined;
-    let closes = 0;
+    const hideReasons: string[] = [];
+    const reasons: string[] = [];
     el.addEventListener('lr-hide', (event) => {
       cancelable = event.cancelable;
+      hideReasons.push((event as CustomEvent<{ reason: string }>).detail.reason);
       event.preventDefault();
     });
-    el.addEventListener('lr-close', () => closes++);
-
-    el.remove();
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(cancelable, 'a mapped drawer hide request is cancelable on external removal').to.equal(true);
-    expect(el.open).to.be.true;
-    expect(closes).to.equal(0);
-
-    host.append(el);
-    await el.updateComplete;
-    expect(el.open).to.be.true;
-    await el.close('api');
-  });
-
-  it('closes with the unmount reason when the removal hide request is not vetoed', async () => {
-    const el = (await fixture(html`<lr-drawer open label="Plain">Body</lr-drawer>`)) as LyraDrawer;
-    const reasons: string[] = [];
     el.addEventListener('lr-close', (event) => reasons.push((event as CustomEvent<{ reason: string }>).detail.reason));
     el.remove();
     await Promise.resolve();
     await Promise.resolve();
+    expect(cancelable, 'unmount lr-hide is non-cancelable').to.equal(false);
+    expect(hideReasons).to.deep.equal(['unmount']);
     expect(reasons).to.deep.equal(['unmount']);
     expect(el.open).to.be.false;
   });

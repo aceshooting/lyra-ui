@@ -35,11 +35,11 @@ describe('lightbox native modal interoperability', () => {
         expect(overlay.shadowRoot!.querySelectorAll('dialog:modal').length).to.equal(nativeOpen ? 1 : 0);
         expect(overlay.parentNode === wrapper).to.equal(true);
         const veto = (event: Event) => event.preventDefault();
-        overlay.addEventListener('lr-hide', veto);
+        overlay.addEventListener('lr-close-request', veto);
         await sendKeys({ press: 'Escape' });
         expect(overlay.open, 'the close veto preserves the surface').to.equal(true);
         expect(native.open).to.equal(nativeOpen);
-        overlay.removeEventListener('lr-hide', veto);
+        overlay.removeEventListener('lr-close-request', veto);
         if (nativeOpen) {
           overlay.remove();
           wrapper.append(overlay);

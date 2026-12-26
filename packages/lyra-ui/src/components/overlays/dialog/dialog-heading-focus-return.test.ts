@@ -272,11 +272,11 @@ it('routes a native carrier cancel through the dialog request and honours its ve
     await dialog.show();
     const carrier = dialog.shadowRoot!.querySelector('dialog')!;
     expect(carrier.matches(':modal')).to.equal(true);
-    dialog.addEventListener('lr-request-close', (event) => event.preventDefault(), { once: true });
-    const vetoed = oneEvent(dialog, 'lr-request-close');
+    dialog.addEventListener('lr-close-request', (event) => event.preventDefault(), { once: true });
+    const vetoed = oneEvent(dialog, 'lr-close-request');
     const first = new Event('cancel', { cancelable: true });
     carrier.dispatchEvent(first);
-    expect((await vetoed).detail.source).to.equal('keyboard');
+    expect((await vetoed).detail.reason).to.equal('escape');
     expect(first.defaultPrevented).to.equal(true);
     expect(dialog.open).to.equal(true);
 
@@ -306,8 +306,8 @@ it('ignores a native carrier cancel aimed at a dialog that a stacked dialog cove
     await lower.show();
     await upper.show();
     const requests: string[] = [];
-    lower.addEventListener('lr-request-close', () => requests.push('lower'));
-    upper.addEventListener('lr-request-close', () => requests.push('upper'));
+    lower.addEventListener('lr-close-request', () => requests.push('lower'));
+    upper.addEventListener('lr-close-request', () => requests.push('upper'));
     const cancel = new Event('cancel', { cancelable: true });
     lower.shadowRoot!.querySelector('dialog')!.dispatchEvent(cancel);
     expect(cancel.defaultPrevented, 'the carrier never closes itself natively').to.equal(true);

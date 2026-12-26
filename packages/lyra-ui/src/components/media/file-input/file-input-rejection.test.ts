@@ -302,7 +302,7 @@ it("renders intrinsic and custom validity errors, preserves a custom error throu
   await el.updateComplete;
   expect(error?.hasAttribute("hidden") ?? false).to.equal(true);
   expect(base?.getAttribute("aria-describedby") ?? null).to.equal(
-    "file-input-hint"
+    "file-input-hint file-input-required"
   );
   expect(base?.getAttribute("aria-invalid") ?? null).to.equal("false");
 
@@ -316,7 +316,7 @@ it("renders intrinsic and custom validity errors, preserves a custom error throu
     "The document service rejected this upload."
   );
   expect(base?.getAttribute("aria-describedby") ?? null).to.equal(
-    "file-input-error file-input-hint"
+    "file-input-error file-input-hint file-input-required"
   );
   expect(base?.getAttribute("aria-invalid") ?? null).to.equal("true");
 
@@ -336,7 +336,7 @@ it("renders intrinsic and custom validity errors, preserves a custom error throu
   expect(el.validity.valueMissing).to.equal(true);
   expect(error?.hasAttribute("hidden") ?? false).to.equal(true);
   expect(base?.getAttribute("aria-describedby") ?? null).to.equal(
-    "file-input-hint"
+    "file-input-hint file-input-required"
   );
   expect(base?.getAttribute("aria-invalid") ?? null).to.equal("false");
 });

@@ -45,6 +45,11 @@ export const Disabled: StoryObj = {
   render: () => html`<lr-rich-text-editor label="Locked" disabled .value=${SAMPLE}></lr-rich-text-editor>`,
 };
 
+export const WithoutInputRules: StoryObj = {
+  render: () => html`<lr-rich-text-editor label="Literal Markdown prefixes" without-input-rules
+    placeholder="Typing ## or - stays plain text."></lr-rich-text-editor>`,
+};
+
 export const Invalid: StoryObj = {
   render: () => html`<form @submit=${(event: Event) => event.preventDefault()}>
     <lr-rich-text-editor label="Summary" name="summary" required minlength="20"

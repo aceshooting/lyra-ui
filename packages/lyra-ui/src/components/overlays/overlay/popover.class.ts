@@ -54,7 +54,7 @@ import type { FocusReturnTarget } from '../../../internal/deferred-focus-return.
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { animateRegistered } from '../../../internal/registered-animation.js';
-import { applyOverlayArrow, type LyraArrowPlacement } from './overlay-arrow.js';
+import { applyOverlayArrow, type LyraArrowPlacement } from '../../../internal/overlay-arrow.js';
 import {
   liveVirtualElement,
   isHovered,

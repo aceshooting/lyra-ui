@@ -185,20 +185,21 @@ describe('mapped dialog compatibility', () => {
     destination.remove();
   });
 
-  it('emits cancelable request-close sources before user-driven close', async () => {
+  it('routes built-in dismiss controls through a single cancelable lr-close-request without lr-request-close', async () => {
     const el = (await fixture(html`<lr-dialog open label="Title" light-dismiss>Body</lr-dialog>`)) as LyraDialog;
     await el.updateComplete;
-    const sources: string[] = [];
-    const hideSourceParts: string[][] = [];
-    const vetoOverlay = (event: Event): void => {
-      const detail = (event as CustomEvent<{ source: string }>).detail;
-      sources.push(detail.source);
-      if (detail.source === 'overlay') event.preventDefault();
+    const requestedReasons: string[] = [];
+    const hideReasons: string[] = [];
+    let legacyRequests = 0;
+    const vetoBackdrop = (event: Event): void => {
+      const detail = (event as CustomEvent<{ reason: string }>).detail;
+      requestedReasons.push(detail.reason);
+      if (detail.reason === 'backdrop') event.preventDefault();
     };
-    el.addEventListener('lr-request-close', vetoOverlay);
+    el.addEventListener('lr-request-close', () => legacyRequests++);
+    el.addEventListener('lr-close-request', vetoBackdrop);
     el.addEventListener('lr-hide', (event) => {
-      const source = (event as CustomEvent<{ source: Element }>).detail.source;
-      hideSourceParts.push((source.getAttribute('part') ?? source.localName).split(/\s+/));
+      hideReasons.push((event as CustomEvent<{ reason: string }>).detail.reason);
     });
 
     (el.shadowRoot!.querySelector('[part~="backdrop"]') as HTMLElement).click();
@@ -208,8 +209,9 @@ describe('mapped dialog compatibility', () => {
     (el.shadowRoot!.querySelector('[part~="close-button"]') as HTMLButtonElement).click();
     await el.updateComplete;
     expect(el.open).to.equal(false);
-    expect(sources).to.deep.equal(['overlay', 'close-button']);
-    expect(hideSourceParts).to.deep.equal([['close-button', 'close-button__base', 'close-button-control', 'close-button__button']]);
+    expect(legacyRequests).to.equal(0);
+    expect(requestedReasons).to.deep.equal(['backdrop', 'close-button']);
+    expect(hideReasons).to.deep.equal(['close-button']);
   });
 
   it('exposes modal activateExternal/deactivateExternal compatibility', async () => {

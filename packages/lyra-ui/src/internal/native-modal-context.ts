@@ -26,6 +26,10 @@ const contexts = new WeakMap<HTMLDialogElement, NativeModalContext>();
 const registeredCarriers = new WeakMap<Document, Set<HTMLDialogElement>>();
 /** Live `dialog` collections cached per document so the zero-dialog check stays O(1). */
 const lightDialogs = new WeakMap<Document, HTMLCollectionOf<HTMLDialogElement>>();
+/** Live element collections cached per document to detect non-Lyra open shadow roots without TreeWalker. */
+const lightElements = new WeakMap<Document, HTMLCollectionOf<Element>>();
+const LYRA_TAG_PREFIX = tag('x').slice(0, -1);
+const MAX_LIGHT_SHADOW_HOST_SCAN = 4_096;
 
 /** Associate a shadow-root modal carrier with the light-DOM host whose slots it renders. */
 export function registerNativeModalContext(
@@ -102,7 +106,7 @@ export function modalAncestor(element: Element | null): HTMLDialogElement | null
   return null;
 }
 
-/** O(1) check when no light-DOM `<dialog>` or registered modal carrier is currently `:modal`. */
+/** Fast check when no light-DOM `<dialog>`, registered carrier, or non-Lyra open shadow root exists. */
 function hasCandidateNativeModal(doc: Document): boolean {
   const carriers = registeredCarriers.get(doc);
   if (carriers) {
@@ -119,6 +123,22 @@ function hasCandidateNativeModal(doc: Document): boolean {
     for (let index = 0; index < dialogs.length; index += 1) {
       const dialog = dialogs[index];
       if (dialog && dialog.open && isNativeModal(dialog)) return true;
+    }
+  }
+  let elements = lightElements.get(doc);
+  if (!elements && typeof doc.getElementsByTagName === 'function') {
+    elements = doc.getElementsByTagName('*');
+    lightElements.set(doc, elements);
+  }
+  if (elements) {
+    if (elements.length > MAX_LIGHT_SHADOW_HOST_SCAN) return true;
+    for (let index = 0; index < elements.length; index += 1) {
+      const element = elements[index];
+      // Every library modal registers its carrier above; only an external open shadow root can
+      // hold an unregistered native `<dialog>` that is blurred out of `deepActiveElementIn(doc)`.
+      if (element && element.shadowRoot !== null && !element.localName.startsWith(LYRA_TAG_PREFIX)) {
+        return true;
+      }
     }
   }
   return false;
@@ -154,6 +174,7 @@ export function getActiveNativeModal(doc: Document | null | undefined): HTMLDial
   const focused = modalAncestor(deepActiveElementIn(doc));
   if (!focused && !hasCandidateNativeModal(doc)) return null;
   const modal = probeActiveNativeModal(doc, focused);
+  if (!modal) return null;
   // `showModal()` and `close()` toggle `open` and normally move focus synchronously, so capture
   // focus listeners plus a short-lived `open`-attribute observer invalidate the cache within the
   // same task and detach immediately once the cache clears at the microtask checkpoint.

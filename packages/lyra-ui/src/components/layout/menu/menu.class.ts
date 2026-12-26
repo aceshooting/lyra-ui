@@ -40,7 +40,7 @@ import {
   type MenuItemOwned,
   type MenuItemOwner,
   type SubmenuPanelController,
-} from './menu-shared.js';
+} from '../../../internal/menu-shared.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { tag } from '../../../internal/prefix.js';
 import { activeFocusFromHost, captureFocusContinuity, composedParentElement, isUsableActiveElement, safeDeepActiveElement } from '../../../internal/active-element.js';
@@ -50,7 +50,7 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_menuLabel } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-export type { MenuFocusTarget } from './menu-shared.js';
+export type { MenuFocusTarget } from '../../../internal/menu-shared.js';
 
 /** WA-compatible selection detail. The complete item keeps `value`, checkbox state, and any
  * consumer metadata available without translating the activation into a lossy string. */

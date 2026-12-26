@@ -78,16 +78,17 @@ export type DialogCloseReason =
   | 'unmount'
   | (string & Record<never, never>);
 
-/** Shoelace-compatible reason a built-in affordance asked a dialog to close. */
+/** Transitional type retained until generated event maps remove `lr-request-close`. */
 export type LyraDialogRequestCloseSource = 'close-button' | 'keyboard' | 'overlay';
 
+/** Transitional detail type retained until generated event maps remove `lr-request-close`. */
 export interface LyraDialogRequestCloseDetail {
   source: LyraDialogRequestCloseSource;
 }
 
-/** Web Awesome-compatible source element carried by `lr-hide`. */
+/** Accepted dismissal reason carried by `lr-hide`. */
 export interface LyraDialogHideDetail {
-  source: Element;
+  reason: DialogCloseReason;
 }
 
 /** Compatibility controller used while a third-party modal temporarily owns focus. */
@@ -128,9 +129,10 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * spellings, neither is deprecated, and both are read.
  *
  * Lifecycle: `show()` emits `lr-show` (cancelable) and then, once the enter animation has
- * finished, `lr-after-show`. `hide()`/`close()` emit `lr-hide` (cancelable), then
- * `lr-close-request` (cancelable, carrying `{ reason }`), then `lr-close` after acceptance and —
- * once the exit animation has finished — `lr-after-hide`. Assigning `open` runs the same lifecycle, so the property, the
+ * finished, `lr-after-show`. `hide()`/`close()` and built-in dismiss affordances emit one
+ * cancelable proposal (`lr-close-request`, carrying `{ reason }`), then — after acceptance —
+ * commit `open = false`, emit non-cancelable `lr-hide` and `lr-close` (both carrying `{ reason }`),
+ * and emit `lr-after-hide` once the exit animation has finished. Assigning `open` runs the same lifecycle, so the property, the
  * reflected attribute, and the two method calls can never disagree. Markup that renders open
  * from the start emits nothing, matching `<lr-menu>`.
  *
@@ -230,10 +232,11 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * @event lr-initial-focus - Emitted immediately before the first automatic focus movement for an
  *   open activation. Cancelable; vetoing it leaves focus where the caller put it. CSS-hidden
  *   dialogs defer it until rendered, and reconnecting the same open dialog does not repeat it.
- * @event lr-request-close - A built-in affordance requested dismissal. Cancelable; detail is
- *   `{ source: 'close-button' | 'keyboard' | 'overlay' }`.
- * @event lr-close-request - Cancelable proposal before closing; detail is `{ reason: DialogCloseReason }`.
- *   It follows `lr-hide` and covers built-in controls, `hide()`, `open = false` and `close()`.
+ * @event lr-close-request - Single cancelable proposal before closing; detail is `{ reason: DialogCloseReason }`.
+ *   Covers built-in controls (`'escape'`, `'backdrop'`, `'close-button'`, `'close-action'`),
+ *   `hide()`, `open = false`, and `close()`.
+ * @event lr-hide - Non-cancelable notification emitted immediately after a close is accepted
+ *   (or when an open dialog unmounts); detail is `{ reason: DialogCloseReason }`.
  * @event lr-close - Non-cancelable notification after the close is accepted; detail is
  *   `{ reason: DialogCloseReason }`. Removing an open dialog reports `{ reason: 'unmount' }`.
  *   Events from descendants bubble too: check `event.target === event.currentTarget` when
@@ -537,9 +540,9 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   private hideSettled?: Promise<void>;
   private readonly nativeModal = new NativeModalCarrier(this, {
     onCancel: (event) => this.onNativeCancel(event),
-    onUnexpectedClose: (carrier) => {
+    onUnexpectedClose: () => {
       if (!this.open || !this.modalSurface) return;
-      void this.closeFrom('api', carrier);
+      void this.close('api');
       if (this.open) this.enterTopLayer();
     },
   });
@@ -661,9 +664,10 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     if (changed.has('fullscreenNarrow')) this.syncFullscreenQuery();
     if (!this.hasUpdated) {
       // A hydrating first render must reproduce the server markup, which never saw the light DOM;
-      // the seed then re-reads the children right after it, so a slotted footer is revealed.
+      // the seed then re-reads the children right after it, so an empty footer hides after hydration.
       this.seedFirstRenderState(() => {
         if (this.open || this.withLabel || this.withFooter) this.detectLightDomChrome();
+        this.requestUpdate();
       });
     } else if (changed.has('open') && this.open) {
       this.detectLightDomChrome();
@@ -811,7 +815,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.releaseDeclarativeActions = registerDeclarativeOverlay(this, {
       kind: () => this.declarativeKind,
       open: () => void this.show(),
-      close: (source) => void this.closeFrom('close-action', source),
+      close: () => void this.close('close-action'),
     });
   }
 
@@ -908,22 +912,11 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       queueMicrotask(() => {
         if (generation !== this.connectionGeneration) return;
         if (!this.isConnected && this.open) {
-          // Dialog removal cannot be vetoed because the element is already gone. A mapped drawer,
-          // however, promises an always-cancelable hide request; vetoing that request keeps its
-          // open state ready for a later reconnect and suppresses the settled close lifecycle.
-          const hide = this.emit(
-            'lr-hide',
-            { source: this },
-            { cancelable: this.disconnectHideCancelable },
-          );
           // A detached surface owns nothing in the document meanwhile: release its stack entry and
-          // rendered-state tracking before settling the close or preserving open state for reconnect.
+          // rendered-state tracking before settling the non-cancelable unmount lifecycle.
           this.deactivateOverlay({ restoreFocus: false });
-          if (hide.defaultPrevented) {
-            this.syncOpenAttribute();
-            return;
-          }
           this.applyOpenState(false);
+          this.emit('lr-hide', { reason: 'unmount' });
           this.emit('lr-close', { reason: 'unmount' });
           this.emit('lr-after-hide');
         }
@@ -1030,11 +1023,6 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
 
   private defaultSlotNodes(): Node[] {
     return this.q<HTMLSlotElement>('[part="body"] slot:not([name])')?.assignedNodes({ flatten: true }) ?? [];
-  }
-
-  /** Whether an external-removal hide request can preserve open state for a later reconnect. */
-  protected get disconnectHideCancelable(): boolean {
-    return false;
   }
 
   private onDefaultSlotChange = (): void => {
@@ -1167,25 +1155,19 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
 
   /**
    * Close the dialog and return focus to whatever had it before the dialog
-   * opened. `reason` is forwarded as `lr-close` detail.reason --
-   * built-in triggers pass `'escape'`/`'backdrop'`/`'close-button'`; a
-   * consumer's own close affordance (e.g. a footer Cancel button) should
+   * opened. `reason` is forwarded as `lr-close-request`, `lr-hide`, and `lr-close`
+   * detail.reason -- built-in triggers pass `'escape'`/`'backdrop'`/`'close-button'`/
+   * `'close-action'`; a consumer's own close affordance (e.g. a footer Cancel button) should
    * call this directly with its own reason string, so every dismissal path
    * funnels through the same event instead of the consumer having to also
-   * toggle `open` itself. `lr-hide` is emitted first and vetoing it stops
-   * `lr-close` from being emitted at all.
+   * toggle `open` itself. `lr-close-request` is the single cancelable veto; vetoing it stops
+   * `lr-hide`, `lr-close`, and `lr-after-hide` from being emitted at all.
    */
   close(reason: DialogCloseReason = 'api'): Promise<void> {
-    return this.closeFrom(reason, this);
-  }
-
-  private closeFrom(reason: DialogCloseReason, source: Element): Promise<void> {
     if (this.openRequest.coalesce(false)) return this.transitionCompletion?.promise ?? Promise.resolve();
     if (!this._open) return this.transitionCompletion?.opening === false ? this.transitionCompletion.promise : Promise.resolve();
     const finish = this.beginPreflight(false);
     if (
-      this.emit('lr-hide', { source }, { cancelable: true }).defaultPrevented ||
-      this.openRequest.superseded(false) ||
       this.emit('lr-close-request', { reason }, { cancelable: true }).defaultPrevented ||
       this.openRequest.superseded(false)
     ) {
@@ -1199,6 +1181,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.applyOpenState(false);
     const settled = this.settleTransition('lr-after-hide');
     this.hideSettled = settled;
+    this.emit('lr-hide', { reason });
     this.emit('lr-close', { reason });
     return finish(settled);
   }
@@ -1332,8 +1315,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   private onNativeCancel = (event: Event): void => {
     event.preventDefault();
     if (!this.open || !this.overlay?.isTopmost()) return;
-    // A native cancel comes from the rendered dialog, which holds the panel.
-    this.requestClose('keyboard', 'escape', this.renderRoot.querySelector('[part~="panel"]')!);
+    void this.close('escape');
   };
 
   private onBackdropClick = (): void => {
@@ -1341,20 +1323,9 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.overlay?.dismissBackdrop();
   };
 
-  private onCloseButtonClick = (event: Event): void => {
-    this.requestClose('close-button', 'close-button', event.currentTarget as Element);
+  private onCloseButtonClick = (): void => {
+    void this.close('close-button');
   };
-
-  private requestClose(
-    source: LyraDialogRequestCloseSource,
-    reason: DialogCloseReason,
-    sourceElement: Element,
-  ): void {
-    if (this.emit('lr-request-close', { source }, { cancelable: true }).defaultPrevented) {
-      return;
-    }
-    void this.closeFrom(reason, sourceElement);
-  }
 
   protected focusInitial(): void {
     this.overlay?.focusInitial();
@@ -1394,8 +1365,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       ...(restoreFocusTo ? { restoreFocusTo } : {}),
       host: this,
       panel: () => this.panelEl,
-      onEscape: () => this.requestClose('keyboard', 'escape', this.panelEl!),
-      onBackdrop: () => this.requestClose('overlay', 'backdrop', this.backdropEl!),
+      onEscape: () => void this.close('escape'),
+      onBackdrop: () => void this.close('backdrop'),
       preferredInitialFocus: () => {
         const panel = this.panelEl;
         const body = this.bodyEl;
@@ -1476,7 +1447,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
                           @click=${this.onCloseButtonClick}
                           >${closeIcon()}</button>`
                     : nothing}</div>`
-            : nothing}<div part="body" tabindex="-1"><slot @slotchange=${this.onDefaultSlotChange}></slot></div><div part="footer" ?hidden=${!this.hasFooterSlot && !this.withFooter}><slot name="footer" @slotchange=${this.onFooterSlotChange}></slot></div>${this.nativeModal.renderHelperSlot()}</div>`, {
+            : nothing}<div part="body" tabindex="-1"><slot @slotchange=${this.onDefaultSlotChange}></slot></div><div part="footer" ?hidden=${!this.renderSlotPresence(this.hasFooterSlot || this.withFooter)}><slot name="footer" @slotchange=${this.onFooterSlotChange}></slot></div>${this.nativeModal.renderHelperSlot()}</div>`, {
       part: 'base',
       label: hasExplicitName ? explicitName : undefined,
       labelledBy: useHeadingForName ? this.headingId : undefined,

@@ -316,14 +316,23 @@ describe('unified show/hide lifecycle', () => {
     el.close('api');
   });
 
-  it('emits lr-hide before the dialog closes, then lr-after-hide once the exit animation finishes', async () => {
+  it('emits cancelable lr-close-request before committing, then non-cancelable lr-hide, lr-close, and lr-after-hide', async () => {
     const el = (await fixture(html`<lr-dialog label="Untitled" open>body</lr-dialog>`)) as LyraDialog;
     await el.updateComplete;
     const order: string[] = [];
+    let openWhenCloseRequestFired: boolean | undefined;
     let openWhenHideFired: boolean | undefined;
-    el.addEventListener('lr-hide', () => {
+    let hideCancelable: boolean | undefined;
+    let hideDetail: unknown;
+    el.addEventListener('lr-close-request', () => {
+      order.push('lr-close-request');
+      openWhenCloseRequestFired = el.open;
+    });
+    el.addEventListener('lr-hide', (event) => {
       order.push('lr-hide');
       openWhenHideFired = el.open;
+      hideCancelable = event.cancelable;
+      hideDetail = (event as CustomEvent).detail;
     });
     el.addEventListener('lr-close', () => order.push('lr-close'));
     el.addEventListener('lr-after-hide', () => order.push('lr-after-hide'));
@@ -333,8 +342,11 @@ describe('unified show/hide lifecycle', () => {
     expect(el.open).to.be.false;
     await afterHide;
 
-    expect(order).to.deep.equal(['lr-hide', 'lr-close', 'lr-after-hide']);
-    expect(openWhenHideFired, 'lr-hide announces an impending close').to.be.true;
+    expect(order).to.deep.equal(['lr-close-request', 'lr-hide', 'lr-close', 'lr-after-hide']);
+    expect(openWhenCloseRequestFired, 'lr-close-request precedes the state commit').to.be.true;
+    expect(openWhenHideFired, 'lr-hide follows acceptance once open commits false').to.be.false;
+    expect(hideCancelable, 'lr-hide is a non-cancelable post-acceptance notification').to.be.false;
+    expect(hideDetail).to.deep.equal({ reason: 'api' });
   });
 
   it('lr-show is cancelable and a veto leaves both the property and the attribute closed', async () => {
@@ -354,13 +366,15 @@ describe('unified show/hide lifecycle', () => {
     expect(pageOverflow()).to.equal('');
   });
 
-  it('lr-hide is cancelable and a veto keeps the dialog open for every close path', async () => {
+  it('lr-close-request is the single cancelable veto and keeps the dialog open for every close path', async () => {
     const el = (await fixture(html`<lr-dialog label="Untitled" open>body</lr-dialog>`)) as LyraDialog;
     await el.updateComplete;
+    let hideCount = 0;
     let closeCount = 0;
+    el.addEventListener('lr-hide', () => hideCount++);
     el.addEventListener('lr-close', () => closeCount++);
     const veto = (event: Event): void => event.preventDefault();
-    el.addEventListener('lr-hide', veto);
+    el.addEventListener('lr-close-request', veto);
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await el.updateComplete;
@@ -378,13 +392,15 @@ describe('unified show/hide lifecycle', () => {
     await el.updateComplete;
     expect(el.open, 'open = false').to.be.true;
     expect(el.hasAttribute('open'), 'the reflected attribute must not drift from the vetoed state').to.be.true;
-    expect(closeCount, 'a vetoed lr-hide never reaches lr-close').to.equal(0);
+    expect(hideCount, 'a vetoed lr-close-request never reaches lr-hide').to.equal(0);
+    expect(closeCount, 'a vetoed lr-close-request never reaches lr-close').to.equal(0);
 
     // Positive control: with the veto listener removed, the same request closes the dialog.
-    el.removeEventListener('lr-hide', veto);
+    el.removeEventListener('lr-close-request', veto);
     await el.hide();
     expect(el.open, 'hide() once the veto listener is removed').to.be.false;
-    expect(closeCount, 'the unvetoed hide reaches lr-close').to.equal(1);
+    expect(hideCount, 'the unvetoed close reaches lr-hide').to.equal(1);
+    expect(closeCount, 'the unvetoed close reaches lr-close').to.equal(1);
   });
 
   it('assigning open drives the same lifecycle as show()/hide()', async () => {

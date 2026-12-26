@@ -241,7 +241,8 @@ it('runs one promise-based show/hide lifecycle in order and keeps vetoed state r
   const el = (await fixture(html`<lr-lightbox .images=${[image]}></lr-lightbox>`)) as LyraLightbox;
   const lifecycle: string[] = [];
   const phaseDetails: unknown[] = [];
-  let hideSource: Element | undefined;
+  let hideReason: string | undefined;
+  let hideCancelable: boolean | undefined;
   el.addEventListener('lr-show', (event) => {
     lifecycle.push('show');
     phaseDetails.push((event as CustomEvent).detail);
@@ -250,9 +251,11 @@ it('runs one promise-based show/hide lifecycle in order and keeps vetoed state r
     lifecycle.push('after-show');
     phaseDetails.push((event as CustomEvent).detail);
   });
+  el.addEventListener('lr-close-request', () => lifecycle.push('close-request'));
   el.addEventListener('lr-hide', (event) => {
     lifecycle.push('hide');
-    hideSource = (event as CustomEvent<{ source: Element }>).detail.source;
+    hideCancelable = event.cancelable;
+    hideReason = (event as CustomEvent<{ reason: string }>).detail.reason;
   });
   el.addEventListener('lr-close', () => lifecycle.push('close'));
   el.addEventListener('lr-after-hide', (event) => {
@@ -268,8 +271,9 @@ it('runs one promise-based show/hide lifecycle in order and keeps vetoed state r
   await el.hide();
   expect(el.open).to.be.false;
   expect(el.hasAttribute('open')).to.be.false;
-  expect(hideSource === el).to.be.true;
-  expect(lifecycle).to.deep.equal(['show', 'after-show', 'hide', 'close', 'after-hide']);
+  expect(hideReason).to.equal('api');
+  expect(hideCancelable).to.equal(false);
+  expect(lifecycle).to.deep.equal(['show', 'after-show', 'close-request', 'hide', 'close', 'after-hide']);
   expect(phaseDetails).to.deep.equal([null, null, null]);
 
   const vetoShow = (event: Event): void => event.preventDefault();
@@ -279,12 +283,12 @@ it('runs one promise-based show/hide lifecycle in order and keeps vetoed state r
   expect(el.hasAttribute('open')).to.be.false;
 
   await el.show();
-  const vetoHide = (event: Event): void => event.preventDefault();
-  el.addEventListener('lr-hide', vetoHide, { once: true });
+  const vetoClose = (event: Event): void => event.preventDefault();
+  el.addEventListener('lr-close-request', vetoClose, { once: true });
   await el.hide();
   expect(el.open).to.be.true;
   expect(el.hasAttribute('open')).to.be.true;
-  el.removeEventListener('lr-hide', vetoHide);
+  el.removeEventListener('lr-close-request', vetoClose);
   el.open = false;
   await el.updateComplete;
 });
@@ -405,7 +409,7 @@ it('does not respond to Escape while closed', async () => {
   expect(fired).to.be.false;
 });
 
-for (const veto of [undefined, 'lr-hide', 'lr-close-request'] as const) {
+for (const veto of [undefined, 'lr-close-request'] as const) {
   it(`recovers from an externally closed native dialog ${veto ? `when ${veto} is vetoed` : 'through its public close lifecycle'}`, async () => {
     const wrapper = await fixture<HTMLDivElement>(html`<div>
       <dialog><button>Background dialog</button></dialog>
@@ -415,7 +419,7 @@ for (const veto of [undefined, 'lr-hide', 'lr-close-request'] as const) {
     const el = wrapper.querySelector<LyraLightbox>('lr-lightbox')!;
     const events: string[] = [];
     const reasons: string[] = [];
-    for (const name of ['lr-hide', 'lr-close-request', 'lr-close']) {
+    for (const name of ['lr-close-request', 'lr-hide', 'lr-close']) {
       el.addEventListener(name, () => { events.push(name); });
     }
     el.addEventListener('lr-close', event => { reasons.push(event.detail.reason); });
@@ -431,7 +435,7 @@ for (const veto of [undefined, 'lr-hide', 'lr-close-request'] as const) {
       if (veto) {
         await waitUntil(() => carrier.matches(':modal'), 'a veto restores native modality');
         expect(el.open).to.equal(true);
-        expect(events).to.deep.equal(veto === 'lr-hide' ? ['lr-hide'] : ['lr-hide', 'lr-close-request']);
+        expect(events).to.deep.equal(['lr-close-request']);
         expect(reasons).to.deep.equal([]);
         events.length = 0;
         const retried = oneEvent(carrier, 'close');
@@ -439,7 +443,7 @@ for (const veto of [undefined, 'lr-hide', 'lr-close-request'] as const) {
         await retried;
       }
       await waitUntil(() => !el.open && !carrier.matches(':modal'), 'an accepted native close retires the lightbox');
-      expect(events).to.deep.equal(['lr-hide', 'lr-close-request', 'lr-close']);
+      expect(events).to.deep.equal(['lr-close-request', 'lr-hide', 'lr-close']);
       expect(reasons).to.deep.equal(['api']);
       expect(underlying.open).to.equal(true);
       await el.show();
@@ -507,10 +511,10 @@ it('emits non-cancelable lr-hide and lr-close with the unmount reason when remov
   const el = (await fixture(html`<lr-lightbox .images=${[image]} open></lr-lightbox>`)) as LyraLightbox;
   let detail: unknown;
   let hideCancelable: boolean | undefined;
-  let hideSourceIsHost = false;
+  let hideReason: string | undefined;
   el.addEventListener('lr-hide', (event) => {
     hideCancelable = event.cancelable;
-    hideSourceIsHost = (event as CustomEvent<{ source: Element }>).detail.source === el;
+    hideReason = (event as CustomEvent<{ reason: string }>).detail.reason;
     event.preventDefault();
   });
   el.addEventListener('lr-close', (e) => (detail = (e as CustomEvent<{ reason: string }>).detail.reason));
@@ -520,7 +524,7 @@ it('emits non-cancelable lr-hide and lr-close with the unmount reason when remov
   await Promise.resolve();
 
   expect(hideCancelable).to.equal(false);
-  expect(hideSourceIsHost).to.equal(true);
+  expect(hideReason).to.equal('unmount');
   expect(detail).to.equal('unmount');
   expect(el.open).to.equal(false);
 });
@@ -1440,14 +1444,14 @@ it('does not open when a show listener supersedes the request with close()', asy
   expect(lifecycle).to.deep.equal(['show']);
 });
 
-it('keeps the lightbox open when a hide listener supersedes close() with show()', async () => {
+it('keeps the lightbox open when a close-request listener supersedes close() with show()', async () => {
   const el = (await fixture(html`<lr-lightbox open .images=${[image]}></lr-lightbox>`)) as LyraLightbox;
   const lifecycle: string[] = [];
-  el.addEventListener('lr-hide', () => {
-    lifecycle.push('hide');
+  el.addEventListener('lr-close-request', () => {
+    lifecycle.push('close-request');
     void el.show();
   });
-  el.addEventListener('lr-close-request', () => lifecycle.push('close-request'));
+  el.addEventListener('lr-hide', () => lifecycle.push('hide'));
   el.addEventListener('lr-close', () => lifecycle.push('close'));
   el.addEventListener('lr-after-hide', () => lifecycle.push('after-hide'));
 
@@ -1456,7 +1460,7 @@ it('keeps the lightbox open when a hide listener supersedes close() with show()'
 
   expect(el.open).to.be.true;
   expect(el.hasAttribute('open')).to.be.true;
-  expect(lifecycle).to.deep.equal(['hide']);
+  expect(lifecycle).to.deep.equal(['close-request']);
 });
 
 it('projects a host description onto the dialog panel', async function () {
@@ -1500,13 +1504,13 @@ it('treats a gallery of only non-record or src-less entries as empty', async () 
   expect(el.images.map((entry) => entry.caption)).to.deep.equal(['Only valid record']);
 });
 
-for (const phase of ['lr-show', 'lr-hide'] as const) {
+for (const phase of ['lr-show', 'lr-close-request'] as const) {
   it(`lets an open write during ${phase} supersede the pending transition`, async () => {
     const el = await fixture<LyraLightbox>(html`<lr-lightbox .images=${[image]}></lr-lightbox>`);
-    if (phase === 'lr-hide') await el.show();
+    if (phase === 'lr-close-request') await el.show();
     const reentrant = phase === 'lr-show' ? false : true;
     const events: string[] = [];
-    for (const name of ['lr-show', 'lr-after-show', 'lr-hide', 'lr-close', 'lr-after-hide']) {
+    for (const name of ['lr-show', 'lr-after-show', 'lr-close-request', 'lr-hide', 'lr-close', 'lr-after-hide']) {
       el.addEventListener(name, () => events.push(name));
     }
     el.addEventListener(phase, () => { el.open = reentrant; }, { once: true });

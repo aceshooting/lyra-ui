@@ -35,7 +35,7 @@ import {
   type MenuFocusTarget,
   type MenuItemOwner,
   type SubmenuPanel,
-} from './menu-shared.js';
+} from '../../../internal/menu-shared.js';
 import { styles } from './menu-item.styles.js';
 import { activeFocusFromHost } from '../../../internal/active-element.js';
 
@@ -155,15 +155,19 @@ export interface LyraMenuItemEventMap {
  * @customElement lr-menu-item
  * @slot - The item's visual label content. Its flattened subtree is inert and hidden from assistive
  *   technology; its accessible text names the host menu item.
- * @slot icon - Optional decorative leading icon. Its flattened subtree is inert and hidden from
- *   assistive technology.
+ * @slot start - Canonical decorative leading content (icon or prefix). Its flattened subtree is
+ *   inert and hidden from assistive technology.
+ * @slot icon - Optional decorative leading icon alias. Its flattened subtree is inert and hidden
+ *   from assistive technology.
  * @slot prefix - Shoelace-compatible decorative alias for leading content. Its flattened subtree is
  *   inert and hidden from assistive technology.
  * @slot details - Decorative secondary WA-compatible detail content after the label. Any assigned
  *   element counts as content, including a shadow-rendered `<lr-kbd keys>` chip. Its flattened
  *   subtree is inert and hidden from assistive technology.
- * @slot suffix - Shoelace-compatible decorative trailing content. Its flattened subtree is inert and
- *   hidden from assistive technology.
+ * @slot end - Canonical decorative trailing content. Its flattened subtree is inert and hidden from
+ *   assistive technology.
+ * @slot suffix - Shoelace-compatible decorative trailing content alias. Its flattened subtree is
+ *   inert and hidden from assistive technology.
  * @slot submenu - A nested `<lr-menu>` or direct mapped menu items that open beside this row.
  * @event lr-menu-item-change-request - A `type="checkbox"` item was activated, or a `type="radio"`
  * item was activated while unchecked (an already-checked radio never fires this).
@@ -180,14 +184,17 @@ export interface LyraMenuItemEventMap {
  *   reactive properties, so they are watched with the item's own `MutationObserver`; `aria-hidden`
  *   fires the event without appearing in the detail, which carries only the item's own state flags.
  * @csspart base - The row (`role` lives on the host — see the class doc).
- * @csspart icon - Wrapper around the `icon` slot. Hidden while neither `icon` nor `prefix` has content.
+ * @csspart start - Canonical wrapper around leading content (`start`, `icon`, `prefix` slots).
+ *   Hidden while none of those slots has content.
+ * @csspart icon - Alias on the leading content wrapper (`part="start icon"`).
  * @csspart prefix - Wrapper around the `prefix` slot.
  * @csspart label - Wrapper around the default slot.
  * @csspart checkmark - The checkmark glyph shown when a `type="checkbox"`/`type="radio"` item is
  *   `checked`. Not rendered at all for `type="normal"`.
  * @csspart checked-icon - Shoelace-compatible wrapper around the checked glyph.
  * @csspart details - Wrapper around the `details` slot.
- * @csspart suffix - Wrapper around the `suffix` slot.
+ * @csspart end - Canonical wrapper around trailing content (`end` and `suffix` slots).
+ * @csspart suffix - Alias on the trailing content wrapper (`part="end suffix"`).
  * @csspart spinner - Loading spinner.
  * @csspart spinner__base - Shoelace-compatible alias on the loading spinner.
  * @csspart submenu-icon - Wrapper around the chevron shown on a submenu parent. Not rendered at all without a `submenu` slot. Mirrors under RTL through this wrapper, never by swapping the glyph.
@@ -583,6 +590,15 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (!this.hasUpdated) {
+      // On SSR and hydrating first render, named slot wrappers stay unhidden and the label fence
+      // stays transparent so static markup exposes slotted text and chrome; reconcile after hydration.
+      this.seedFirstRenderState(() => {
+        this.onIconSlotChange();
+        this.onSuffixSlotChange();
+        this.requestUpdate();
+      });
+    }
     // A row that stops being interactive cannot keep a branch open beneath it: the open submenu
     // would stay operable under a parent announced as disabled. Closing first lets this same
     // update write the settled aria-expanded and submenu-open state.
@@ -756,7 +772,10 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
   // changed. A forwarding slot counts only for what is really assigned to it, so an empty one
   // leaves the part hidden instead of reserving a gap.
   private onIconSlotChange = (): void => {
-    this.hasIconSlot = hasSlotContent(this, 'icon') || hasSlotContent(this, 'prefix');
+    this.hasIconSlot =
+      hasSlotContent(this, 'start') ||
+      hasSlotContent(this, 'icon') ||
+      hasSlotContent(this, 'prefix');
   };
 
   // `hasDetailsSlot` counts assigned elements or non-whitespace text, not a plain
@@ -790,7 +809,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     const resolve = (element: Element): Element[] =>
       isSlotElement(element) ? element.assignedElements().flatMap(resolve) : [element];
     return Array.from(this.children)
-      .filter((child) => child.slot === 'details' || child.slot === 'suffix')
+      .filter((child) => child.slot === 'details' || child.slot === 'end' || child.slot === 'suffix')
       .flatMap(resolve);
   }
 
@@ -808,7 +827,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
 
   private onSuffixSlotChange = (): void => {
     this.syncDetailDescription();
-    this.hasSuffixSlot = hasSlotContent(this, 'suffix');
+    this.hasSuffixSlot = hasSlotContent(this, 'end') || hasSlotContent(this, 'suffix');
   };
 
   private defaultLabelSlot(): HTMLSlotElement | null {
@@ -1069,30 +1088,40 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
   }
 
   override render(): TemplateResult {
+    // Keep the label slot accessible during static SSR and hydrating first render while the host
+    // cannot compute `aria-label` from light DOM; enable the presentation fence once hydrated.
+    const fenceLabel = !this.renderSlotPresence(false);
     const baseContent = html`
-      <span part="icon" aria-hidden="true" inert ?hidden=${!this.hasIconSlot}>
+      <span
+        part="start icon"
+        aria-hidden="true"
+        inert
+        ?hidden=${!this.renderSlotPresence(this.hasIconSlot)}
+      >
+        <slot name="start" @slotchange=${this.onIconSlotChange}></slot>
         <slot name="icon" @slotchange=${this.onIconSlotChange}></slot>
         <span part="prefix"
           ><slot name="prefix" @slotchange=${this.onIconSlotChange}></slot
         ></span>
       </span>
-      <span part="label" aria-hidden="true" inert
+      <span part="label" aria-hidden=${fenceLabel ? 'true' : nothing} ?inert=${fenceLabel}
         ><slot @slotchange=${this.onLabelSlotChange}></slot
       ></span>
       <span
         part="details"
         aria-hidden="true"
         inert
-        ?hidden=${!this.hasDetailsSlot}
+        ?hidden=${!this.renderSlotPresence(this.hasDetailsSlot)}
       >
         <slot name="details" @slotchange=${this.onDetailsSlotChange}></slot>
       </span>
       <span
-        part="suffix"
+        part="end suffix"
         aria-hidden="true"
         inert
-        ?hidden=${!this.hasSuffixSlot}
+        ?hidden=${!this.renderSlotPresence(this.hasSuffixSlot)}
       >
+        <slot name="end" @slotchange=${this.onSuffixSlotChange}></slot>
         <slot name="suffix" @slotchange=${this.onSuffixSlotChange}></slot>
       </span>
       ${this.loading

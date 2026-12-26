@@ -280,10 +280,10 @@ it('resolves the current value, not a vetoed submission, when a later close conf
   const dialog = await getMountedDialog();
   const field = await ready(dialog);
   const veto = (event: Event): void => event.preventDefault();
-  dialog.addEventListener('lr-hide', veto);
+  dialog.addEventListener('lr-close-request', veto);
   await press(actions(dialog)[1]);
   expect(dialog.open, 'the vetoed submission keeps the prompt open').to.equal(true);
-  dialog.removeEventListener('lr-hide', veto);
+  dialog.removeEventListener('lr-close-request', veto);
   nativeOf(field).select();
   await sendKeys({ type: 'Second' });
   await waitUntil(() => field.value === 'Second', 'the edit reaches the field');

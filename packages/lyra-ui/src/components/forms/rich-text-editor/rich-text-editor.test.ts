@@ -6,6 +6,7 @@ import { setReducedMotion, type ReducedMotionPreference } from '../../../../test
 import { __setDompurifyImporterForTesting, clearDompurifyCache } from '../../../internal/dompurify-loader.js';
 import { __setProseMirrorImporterForTesting, clearProseMirrorCache } from '../../../internal/prosemirror-loader.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import type { LyraRichTextEditor } from './rich-text-editor.class.js';
 import '../../lr-rich-text-editor.js';
 
@@ -189,16 +190,41 @@ describe('<lr-rich-text-editor>', () => {
 
   it('restores declared defaults when attributes are removed', async () => {
     const el = await mounted(html`<lr-rich-text-editor actions="bold" heading-levels="1" rows="2" resize="none"
-      images="remote" input-rules="false"></lr-rich-text-editor>`);
+      images="remote" without-input-rules></lr-rich-text-editor>`);
+    expect(el.withoutInputRules).to.equal(true);
     expect(el.inputRules).to.equal(false);
-    for (const name of ['actions', 'heading-levels', 'rows', 'resize', 'images', 'input-rules']) el.removeAttribute(name);
+    for (const name of ['actions', 'heading-levels', 'rows', 'resize', 'images', 'without-input-rules']) el.removeAttribute(name);
     await el.updateComplete;
     expect(el.actions).to.equal('heading bold italic underline link quote bulleted-list numbered-list code clear-formatting undo redo');
     expect(el.headingLevels).to.equal('2 3');
     expect(el.rows).to.equal(6);
     expect(el.resize).to.equal('auto');
     expect(el.images).to.equal('none');
+    expect(el.withoutInputRules).to.equal(false);
     expect(el.inputRules).to.equal(true);
+  });
+
+  it('supports canonical without-input-rules without reflection leaks and keeps deprecated input-rules working', async () => {
+    const INPUT_RULES = { tag: 'lr-rich-text-editor', kind: 'property', name: 'inputRules' } as const;
+    const cleanWarnings = await captureDeprecationWarnings([INPUT_RULES], async () => {
+      const el = await mounted(html`<lr-rich-text-editor without-input-rules></lr-rich-text-editor>`);
+      expect([el.withoutInputRules, el.inputRules]).to.deep.equal([true, false]);
+      expect(el.hasAttribute('without-input-rules')).to.equal(true);
+      expect(el.hasAttribute('input-rules')).to.equal(false);
+      el.withoutInputRules = false;
+      await el.updateComplete;
+      expect([el.withoutInputRules, el.inputRules, el.hasAttribute('input-rules')]).to.deep.equal([false, true, false]);
+    });
+    expect(cleanWarnings).to.have.length(0);
+
+    const aliasWarnings = await captureDeprecationWarnings([INPUT_RULES], async () => {
+      const el = await mounted(html`<lr-rich-text-editor input-rules="false"></lr-rich-text-editor>`);
+      expect([el.withoutInputRules, el.inputRules]).to.deep.equal([true, false]);
+      el.inputRules = true;
+      await el.updateComplete;
+      expect([el.withoutInputRules, el.inputRules]).to.deep.equal([false, true]);
+    });
+    expect(aliasWarnings.length).to.be.greaterThan(0);
   });
 
   it('moves through the toolbar with arrow keys, mirrored under RTL, skipping disabled buttons', async () => {

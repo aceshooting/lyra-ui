@@ -3,7 +3,7 @@ import { property } from 'lit/decorators.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { LyraMenuItem, type LyraMenuItemEventMap } from './menu-item.class.js';
-import type { MenuFocusTarget } from './menu-shared.js';
+import type { MenuFocusTarget } from '../../../internal/menu-shared.js';
 
 export interface LyraDropdownItemEventMap extends LyraMenuItemEventMap {
   focus: FocusEvent;
@@ -21,14 +21,18 @@ export interface LyraDropdownItemEventMap extends LyraMenuItemEventMap {
  * @customElement lr-dropdown-item
  * @slot - The item's visual label content. Its flattened subtree is inert and hidden from assistive
  *   technology; its accessible text names the host menu item.
- * @slot icon - Optional decorative leading icon. Its flattened subtree is inert and hidden from
- *   assistive technology.
+ * @slot start - Canonical decorative leading content (icon or prefix). Its flattened subtree is
+ *   inert and hidden from assistive technology.
+ * @slot icon - Optional decorative leading icon alias. Its flattened subtree is inert and hidden
+ *   from assistive technology.
  * @slot prefix - Shoelace-compatible decorative alias for leading content. Its flattened subtree is
  *   inert and hidden from assistive technology.
  * @slot details - Decorative WA-compatible secondary detail text. Its flattened subtree is inert and
  *   hidden from assistive technology.
- * @slot suffix - Shoelace-compatible decorative trailing content. Its flattened subtree is inert and
- *   hidden from assistive technology.
+ * @slot end - Canonical decorative trailing content. Its flattened subtree is inert and hidden from
+ *   assistive technology.
+ * @slot suffix - Shoelace-compatible decorative trailing content alias. Its flattened subtree is
+ *   inert and hidden from assistive technology.
  * @slot submenu - A nested `<lr-menu>` or direct mapped dropdown items that open beside this row.
  * @event lr-menu-item-change-request - Cancelable proposal shared with `<lr-menu-item>`: a
  * `type="checkbox"` dropdown item was activated, or an unchecked `type="radio"` one was.
@@ -43,11 +47,13 @@ export interface LyraDropdownItemEventMap extends LyraMenuItemEventMap {
  * @csspart base - The visual item row.
  * @csspart checkmark - WA-compatible checkbox glyph.
  * @csspart checked-icon - Shoelace-compatible checkbox-glyph wrapper.
- * @csspart icon - Leading icon wrapper.
+ * @csspart start - Canonical leading content wrapper (`start`, `icon`, `prefix` slots).
+ * @csspart icon - Leading icon wrapper alias (`part="start icon"`).
  * @csspart prefix - Shoelace-compatible leading-content wrapper.
  * @csspart label - Label wrapper.
  * @csspart details - WA-compatible detail wrapper.
- * @csspart suffix - Shoelace-compatible trailing-content wrapper.
+ * @csspart end - Canonical trailing content wrapper (`end`, `suffix` slots).
+ * @csspart suffix - Shoelace-compatible trailing-content wrapper alias (`part="end suffix"`).
  * @csspart spinner - Loading spinner.
  * @csspart spinner-base - Second name for the loading spinner node.
  * @csspart submenu-icon - Submenu chevron wrapper.

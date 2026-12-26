@@ -38,7 +38,7 @@ import {
   type NavigationMenuMorph,
   type NavigationMenuOwnerContext,
   type NavigationMenuToggleSource,
-} from './navigation-menu-owner.js';
+} from '../../../internal/navigation-menu-owner.js';
 import { styles } from './navigation-menu.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';

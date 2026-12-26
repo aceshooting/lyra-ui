@@ -56,8 +56,8 @@ const DESCRIPTION_STYLE = `:where([${DESCRIPTION_ATTRIBUTE}]) { margin: 0; color
  * Every dismissal path (confirm button, cancel button, Escape, backdrop
  * click) funnels through `<lr-dialog>`'s own `close()`/`lr-close`
  * event, so there is exactly one place that resolves the promise; the dialog
- * is removed after its exit animation. Veto through `lr-hide` or
- * `lr-close-request` to keep the confirmation open.
+ * is removed after its exit animation. Veto through `lr-close-request` to keep
+ * the confirmation open.
  *
  * The dialog code loads on the first call, so the dialog mounts asynchronously: never look for it in
  * the same task as the call. The promise rejects when that code fails to load.

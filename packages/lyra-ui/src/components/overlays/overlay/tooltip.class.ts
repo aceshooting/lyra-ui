@@ -52,7 +52,7 @@ import {
   type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
 import { animateRegistered } from '../../../internal/registered-animation.js';
-import { applyOverlayArrow, type LyraArrowPlacement } from './overlay-arrow.js';
+import { applyOverlayArrow, type LyraArrowPlacement } from '../../../internal/overlay-arrow.js';
 import {
   isHovered,
   normalizeVirtualRect,
