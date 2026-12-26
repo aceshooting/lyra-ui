@@ -286,7 +286,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     invalidateActivation: () => this.detailController.invalidateActivation(),
     clearInternalSelectionAssignment: () => { this.detailController.internalSelectionAssignment = undefined; },
     setInternalSelectedNodeId: (value, request) => this.setInternalSelectedNodeId(value, request),
-    openDetailAt: (id, rect) => this.openDetailAt(id, rect),
+    openDetailAt: (id, rect, onOpened) => this.openDetailAt(id, rect, onOpened),
     closePopoverSilently: () => this.detailController.closePopoverSilently(),
     popoverOpen: () => Boolean(this.popoverEl?.open),
     emitSearchChange: (detail) => this.emit('lr-search-change', detail),
@@ -533,8 +533,12 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   protected get activationGeneration(): number { return this.detailController.activationGeneration; }
   protected set activationGeneration(value: number) { this.detailController.activationGeneration = value; }
   protected activateEntity(id: string): Promise<void> { return this.detailController.activateEntity(id); }
-  protected openDetailAt(id: string, rect: { x: number; y: number; width?: number; height?: number }): void {
-    this.detailController.openDetailAt(id, rect);
+  protected openDetailAt(
+    id: string,
+    rect: { x: number; y: number; width?: number; height?: number },
+    onOpened?: () => void,
+  ): void {
+    this.detailController.openDetailAt(id, rect, onOpened);
   }
   protected resolveDirectClickAnchor(event: MouseEvent): { x: number; y: number; width: number; height: number } {
     return this.detailController.resolveDirectClickAnchor(event);

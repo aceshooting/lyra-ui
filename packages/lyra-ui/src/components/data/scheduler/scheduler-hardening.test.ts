@@ -28,7 +28,7 @@ async function mount(template: ReturnType<typeof html>): Promise<LyraScheduler> 
 /** Requests a one-slot event from the focused slot grid and leaves it drawn as pending. */
 async function createPending(el: LyraScheduler): Promise<HTMLElement> {
   await focusByKeyboard(root(el).querySelector<HTMLElement>('[role="gridcell"][tabindex="0"]')!);
-  const created = oneEvent(el, 'lr-event-create');
+  const created = oneEvent(el, 'lr-event-create-request');
   await sendKeys({ press: 'Enter' });
   await created;
   await el.updateComplete;
@@ -47,7 +47,7 @@ describe('<lr-scheduler> hardening', () => {
     await el.updateComplete;
     expect(activeElement(el)?.dataset['dayIndex']).to.equal('0');
     await sendKeys({ press: 'ArrowRight' });
-    const moved = oneEvent(el, 'lr-event-move');
+    const moved = oneEvent(el, 'lr-event-move-request');
     await sendKeys({ press: 'Enter' });
     expect((await moved as CustomEvent<SchedulerChangeDetail>).detail.start.toISOString()).to.equal('2026-03-09T22:00:00.000Z');
   });
@@ -79,7 +79,7 @@ describe('<lr-scheduler> hardening', () => {
     expect([activeElement(el)?.dataset['eventKey'], eventButton(el, 'id:late')?.dataset['preview']]).to.deep.equal(['id:late', 'true']);
     await sendKeys({ press: 'ArrowUp' });
     await settle(el);
-    const moved = oneEvent(el, 'lr-event-move');
+    const moved = oneEvent(el, 'lr-event-move-request');
     await sendKeys({ press: 'Enter' });
     const { detail } = await moved as CustomEvent<SchedulerChangeDetail>;
     expect(detail.start.toISOString()).to.equal('2026-03-10T10:00:00.000Z');
@@ -98,7 +98,7 @@ describe('<lr-scheduler> hardening', () => {
     const active = activeElement(el);
     expect([active?.dataset['eventKey'], active?.dataset['dayIndex'], active?.dataset['preview']]).to.deep.equal(['id:night', '2', 'true']);
     expect(root(el).querySelector(`[part~="day-header"][data-day="${dayNumber('2026-03-11')}"]`)!.getAttribute('aria-pressed')).to.equal('true');
-    const moved = oneEvent(el, 'lr-event-move');
+    const moved = oneEvent(el, 'lr-event-move-request');
     await sendKeys({ press: 'Enter' });
     const { detail } = await moved as CustomEvent<SchedulerChangeDetail>;
     expect(detail.start.toISOString()).to.equal('2026-03-11T00:00:00.000Z');
@@ -302,7 +302,7 @@ describe('<lr-scheduler> hardening', () => {
   it('emits no hit-area policy Comment nodes in editable week view and delegates day-header selection', async () => {
     const events: SchedulerEvent[] = [
       { id: 'all-1', date: '2026-03-10', title: 'All day' },
-      { id: 'timed-1', start: '2026-03-10T09:00:00Z', end: '2026-03-10T10:00:00Z', title: 'Standup' },
+      { id: 'timed-1', date: '2026-03-10T09:00:00Z', end: '2026-03-10T10:00:00Z', title: 'Standup' },
     ];
     const el = await mount(html`<div style="inline-size: 60rem"><lr-scheduler editable time-zone="UTC"
       view-date="2026-03-10" first-day-of-week="mon" .events=${events}></lr-scheduler></div>`);

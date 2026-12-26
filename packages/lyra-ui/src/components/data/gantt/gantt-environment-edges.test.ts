@@ -185,7 +185,7 @@ describe('<lr-gantt> environment edges', () => {
     grid.setPointerCapture = () => {};
     grid.hasPointerCapture = () => true;
     grid.releasePointerCapture = () => {};
-    const moved = oneEvent(scaled, 'lr-task-move');
+    const moved = oneEvent(scaled, 'lr-task-move-request');
     const unitVisualPx = barRect.width / 3;
     firstBar.dispatchEvent(new PointerEvent('pointerdown', {
       bubbles: true, composed: true, pointerId: 7, button: 0, pointerType: 'mouse',

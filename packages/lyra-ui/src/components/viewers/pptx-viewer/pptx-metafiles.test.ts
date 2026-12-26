@@ -107,3 +107,34 @@ it('rejects duplicate entries, avoids .svg name collisions, enforces rewritten r
   });
   expect(lateStale).to.equal(longRels);
 });
+
+it('uses the document realm DOMParser and XMLSerializer when rewriting cross-realm archives', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const foreignDoc = frame.contentDocument!;
+    const foreignWin = frame.contentWindow as unknown as {
+      DOMParser: typeof DOMParser;
+      XMLSerializer: typeof XMLSerializer;
+    };
+    const NativeParser = foreignWin.DOMParser;
+    const NativeSerializer = foreignWin.XMLSerializer;
+    let parserConstructed = 0;
+    let serializerConstructed = 0;
+    foreignWin.DOMParser = class extends NativeParser {
+      constructor() { super(); parserConstructed += 1; }
+    };
+    foreignWin.XMLSerializer = class extends NativeSerializer {
+      constructor() { super(); serializerConstructed += 1; }
+    };
+
+    const source = build({ 'a.emf': EMF });
+    const rewritten = await drawPptxMetafiles(source, pptxMetafileEntries(source)!, foreignDoc, LIMITS, () => false);
+    const after = unzipSync(new Uint8Array(rewritten));
+    expect(parserConstructed).to.equal(1);
+    expect(serializerConstructed).to.be.greaterThanOrEqual(2);
+    expect(targets(after[RELATIONSHIPS]!)?.[0]).to.equal('../media/a.emf.svg');
+  } finally {
+    frame.remove();
+  }
+});

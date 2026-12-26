@@ -1,5 +1,5 @@
 import { expect, html, waitUntil } from '@open-wc/testing';
-import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { captureDevWarnings, expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { RESOURCES, TASKS, bar, mountGantt, root, rowIds } from '../../../../test/gantt-fixtures.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
@@ -144,8 +144,10 @@ describe('<lr-gantt>', () => {
   });
 
   it('marks the selected task and leaves optional chrome on by default', async () => {
-    const el = await mountGantt(html`<lr-gantt time-zone="UTC" selected-id="review" .tasks=${TASKS}
+    const el = await mountGantt(html`<lr-gantt time-zone="UTC" selected-key="review" .tasks=${TASKS}
       .dependencies=${[{ from: 'spec', to: 'review' }]}></lr-gantt>`);
+    expect(el.selectedKey).to.equal('review');
+    expect(el.selectedId).to.equal('review');
     expect(root(el).querySelector('[data-row="2"]')!.getAttribute('part')).to.equal('row row-selected');
     expect(bar(el, 'review')!.getAttribute('part')).to.contain('bar-selected');
     expect(root(el).querySelector('[part="header"]') !== null).to.equal(true);
@@ -485,5 +487,29 @@ describe('<lr-gantt>', () => {
     });
     expect(label).to.not.include(', ');
     expect(label).to.include('غير مجدول');
+  });
+
+  it('keeps deprecated selected-id synced with selected-key without reflecting and warns once in dev', async () => {
+    const warnings = await captureDevWarnings(async () => {
+      const el = await mountGantt(html`<lr-gantt time-zone="UTC" selected-id="spec" .tasks=${TASKS}></lr-gantt>`);
+      expect(el.selectedKey).to.equal('spec');
+      expect(el.selectedId).to.equal('spec');
+      expect(el.hasAttribute('selected-key')).to.equal(false);
+      expect(bar(el, 'spec')!.getAttribute('part')).to.contain('bar-selected');
+
+      el.selectedKey = 'review';
+      await el.updateComplete;
+      expect(el.selectedId).to.equal('review');
+      expect(el.hasAttribute('selected-key')).to.equal(false);
+      expect(el.getAttribute('selected-id')).to.equal('spec');
+      expect(bar(el, 'review')!.getAttribute('part')).to.contain('bar-selected');
+
+      el.selectedId = 'ship';
+      await el.updateComplete;
+      expect(el.selectedKey).to.equal('ship');
+      expect(bar(el, 'ship')!.getAttribute('part')).to.contain('bar-selected');
+    }, ['lyra-deprecated:lr-gantt:']);
+    expect(warnings).to.have.length(1);
+    expect(warnings[0]).to.include('selectedId').and.include('selected-key');
   });
 });

@@ -39,7 +39,7 @@ export const HostAppliedEditing: Story = {
   render: () => {
     const apply = (event: Event) => {
       const scheduler = event.currentTarget as LyraScheduler;
-      if (event.type === 'lr-event-create') {
+      if (event.type === 'lr-event-create-request') {
         const { start, end, allDay, startDay, endDay } = (event as CustomEvent<SchedulerCreateDetail>).detail;
         const placement = allDay ? { date: startDay!, end: endDay, allDay } : { date: start, end, allDay };
         scheduler.events = [...scheduler.events, { id: `new-${start.getTime()}`, title: 'New meeting', ...placement }];
@@ -51,14 +51,14 @@ export const HostAppliedEditing: Story = {
       scheduler.events = scheduler.events.map(item => item === record ? { ...item, ...placement } : item);
     };
     return html`<lr-scheduler editable time-zone="UTC" view-date="2026-03-11" first-day-of-week="mon" .events=${EVENTS}
-      @lr-event-create=${apply} @lr-event-move=${apply} @lr-event-resize=${apply}></lr-scheduler>`;
+      @lr-event-create-request=${apply} @lr-event-move-request=${apply} @lr-event-resize-request=${apply}></lr-scheduler>`;
   },
 };
 
 /** A listener vetoes moves on weekends; the event returns to its original placement. */
 export const Veto: Story = {
   render: () => html`<lr-scheduler editable time-zone="UTC" view-date="2026-03-11" first-day-of-week="mon" .events=${EVENTS}
-    @lr-event-move=${(event: CustomEvent<SchedulerChangeDetail>) => {
+    @lr-event-move-request=${(event: CustomEvent<SchedulerChangeDetail>) => {
       const day = event.detail.start.getUTCDay();
       if (day === 0 || day === 6) event.preventDefault();
     }}></lr-scheduler>`,

@@ -141,6 +141,26 @@ describe('lr-ebook-viewer hardening', () => {
     expect(fake.listeners.has('openFailed')).to.equal(false);
   });
 
+  it('preserves a cross-realm Error reported through openFailed', async () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const ForeignError = (frame.contentWindow as unknown as { Error: ErrorConstructor }).Error;
+      const foreignError = new ForeignError('Cross-realm container failure');
+      expect(foreignError instanceof Error).to.equal(false);
+      const fake = fakeBook({ ready: new Promise<void>(() => {}) });
+      __setEpubJsForTesting(fake.factory);
+      const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer src="https://example.test/foreign.epub"></lr-ebook-viewer>`);
+      await waitUntil(() => fake.listeners.has('openFailed'), 'openFailed observed');
+      const failed = oneEvent(el, 'lr-render-error');
+      fake.listeners.get('openFailed')!(foreignError);
+      const event = (await failed) as CustomEvent<{ error: unknown }>;
+      expect(event.detail.error).to.equal(foreignError);
+    } finally {
+      frame.remove();
+    }
+  });
+
   it('cancels a pending anchor retry when the source is replaced or cleared', async () => {
     const first = fakeBook({ spine: { 'a.xhtml': 'nothing here' } });
     const second = fakeBook({ spine: { 'b.xhtml': 'the needle is here' } });

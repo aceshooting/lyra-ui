@@ -98,19 +98,26 @@ describe('LYRA_SSR_STATIC_SAFETY', () => {
     const values = Object.values(LYRA_SSR_STATIC_SAFETY);
     const staticSafeCount = values.filter((value) => value === 'static-safe').length;
     const hydrationRequiredCount = values.filter((value) => value === 'hydration-required').length;
-    expect(staticSafeCount).to.equal(235);
-    expect(hydrationRequiredCount).to.equal(121);
+    expect(staticSafeCount).to.equal(237);
+    expect(hydrationRequiredCount).to.equal(124);
     expect(staticSafeCount + hydrationRequiredCount).to.equal(LYRA_SSR_RENDER_AND_HYDRATE_TAGS.length);
   });
 
-  it('renders the data view shell before its chart layout and default export control settle', () => {
+  it('renders the data view shell before its chart layout settles and server-renders the 5 promoted tags', () => {
     expect(getLyraSsrMode('lr-data-view')).to.equal('render-and-hydrate');
     expect(getLyraSsrStaticSafety('lr-data-view')).to.equal('hydration-required');
     expect(LYRA_SSR_TAG_CAPABILITIES['lr-data-view']).to.deep.equal({
       layoutMeasurement: 'after-hydration',
       observers: 'after-hydration',
     });
-    expect(getLyraSsrMode('lr-export-button')).to.equal('client-render');
+    for (const tagName of ['lr-export-button', 'lr-source-picker']) {
+      expect(getLyraSsrMode(tagName), tagName).to.equal('render-and-hydrate');
+      expect(getLyraSsrStaticSafety(tagName), tagName).to.equal('static-safe');
+    }
+    for (const tagName of ['lr-page-rail', 'lr-video', 'lr-word-cloud']) {
+      expect(getLyraSsrMode(tagName), tagName).to.equal('render-and-hydrate');
+      expect(getLyraSsrStaticSafety(tagName), tagName).to.equal('hydration-required');
+    }
   });
 
   it('classifies document loading and slot or section discovery separately from computed markup', () => {

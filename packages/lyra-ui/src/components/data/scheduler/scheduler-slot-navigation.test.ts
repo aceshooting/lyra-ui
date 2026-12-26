@@ -44,7 +44,7 @@ describe('<lr-scheduler> editable slot navigation', () => {
       await position('2026-12-28', 2);
       await sendKeys({ press: 'Shift+ArrowUp' });
       await position('2026-12-28', 1);
-      const request = oneEvent(el, 'lr-event-create');
+      const request = oneEvent(el, 'lr-event-create-request');
       await sendKeys({ press: 'Enter' });
       const { detail } = await request as CustomEvent<SchedulerCreateDetail>;
       expect([detail.start.toISOString(), detail.end.toISOString()]).to.deep.equal([

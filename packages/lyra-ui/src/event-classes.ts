@@ -1499,35 +1499,35 @@ export class LyraErrorEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventM
 }
 
 /**
- * Class of every `lr-event-create` event; `event instanceof LyraEventCreateEvent` is true for the
- * events components dispatch and narrows `detail`.
+ * Class of every `lr-event-create-request` event; `event instanceof LyraEventCreateRequestEvent` is
+ * true for the events components dispatch and narrows `detail`.
  */
-export class LyraEventCreateEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-event-create']>> {
-  static override get eventName(): 'lr-event-create' { return 'lr-event-create'; }
-  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-event-create']>, options?: LyraEventOptions) {
-    super('lr-event-create', detail, options);
+export class LyraEventCreateRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-event-create-request']>> {
+  static override get eventName(): 'lr-event-create-request' { return 'lr-event-create-request'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-event-create-request']>, options?: LyraEventOptions) {
+    super('lr-event-create-request', detail, options);
   }
 }
 
 /**
- * Class of every `lr-event-move` event; `event instanceof LyraEventMoveEvent` is true for the
- * events components dispatch and narrows `detail`.
+ * Class of every `lr-event-move-request` event; `event instanceof LyraEventMoveRequestEvent` is
+ * true for the events components dispatch and narrows `detail`.
  */
-export class LyraEventMoveEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-event-move']>> {
-  static override get eventName(): 'lr-event-move' { return 'lr-event-move'; }
-  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-event-move']>, options?: LyraEventOptions) {
-    super('lr-event-move', detail, options);
+export class LyraEventMoveRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-event-move-request']>> {
+  static override get eventName(): 'lr-event-move-request' { return 'lr-event-move-request'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-event-move-request']>, options?: LyraEventOptions) {
+    super('lr-event-move-request', detail, options);
   }
 }
 
 /**
- * Class of every `lr-event-resize` event; `event instanceof LyraEventResizeEvent` is true for the
- * events components dispatch and narrows `detail`.
+ * Class of every `lr-event-resize-request` event; `event instanceof LyraEventResizeRequestEvent` is
+ * true for the events components dispatch and narrows `detail`.
  */
-export class LyraEventResizeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-event-resize']>> {
-  static override get eventName(): 'lr-event-resize' { return 'lr-event-resize'; }
-  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-event-resize']>, options?: LyraEventOptions) {
-    super('lr-event-resize', detail, options);
+export class LyraEventResizeRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-event-resize-request']>> {
+  static override get eventName(): 'lr-event-resize-request' { return 'lr-event-resize-request'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-event-resize-request']>, options?: LyraEventOptions) {
+    super('lr-event-resize-request', detail, options);
   }
 }
 
@@ -5252,35 +5252,35 @@ export class LyraTakeOverEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEve
 }
 
 /**
- * Class of every `lr-task-move` event; `event instanceof LyraTaskMoveEvent` is true for the events
- * components dispatch and narrows `detail`.
+ * Class of every `lr-task-move-request` event; `event instanceof LyraTaskMoveRequestEvent` is true
+ * for the events components dispatch and narrows `detail`.
  */
-export class LyraTaskMoveEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-task-move']>> {
-  static override get eventName(): 'lr-task-move' { return 'lr-task-move'; }
-  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-task-move']>, options?: LyraEventOptions) {
-    super('lr-task-move', detail, options);
+export class LyraTaskMoveRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-task-move-request']>> {
+  static override get eventName(): 'lr-task-move-request' { return 'lr-task-move-request'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-task-move-request']>, options?: LyraEventOptions) {
+    super('lr-task-move-request', detail, options);
   }
 }
 
 /**
- * Class of every `lr-task-progress` event; `event instanceof LyraTaskProgressEvent` is true for
- * the events components dispatch and narrows `detail`.
+ * Class of every `lr-task-progress-request` event; `event instanceof LyraTaskProgressRequestEvent`
+ * is true for the events components dispatch and narrows `detail`.
  */
-export class LyraTaskProgressEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-task-progress']>> {
-  static override get eventName(): 'lr-task-progress' { return 'lr-task-progress'; }
-  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-task-progress']>, options?: LyraEventOptions) {
-    super('lr-task-progress', detail, options);
+export class LyraTaskProgressRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-task-progress-request']>> {
+  static override get eventName(): 'lr-task-progress-request' { return 'lr-task-progress-request'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-task-progress-request']>, options?: LyraEventOptions) {
+    super('lr-task-progress-request', detail, options);
   }
 }
 
 /**
- * Class of every `lr-task-resize` event; `event instanceof LyraTaskResizeEvent` is true for the
- * events components dispatch and narrows `detail`.
+ * Class of every `lr-task-resize-request` event; `event instanceof LyraTaskResizeRequestEvent` is
+ * true for the events components dispatch and narrows `detail`.
  */
-export class LyraTaskResizeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-task-resize']>> {
-  static override get eventName(): 'lr-task-resize' { return 'lr-task-resize'; }
-  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-task-resize']>, options?: LyraEventOptions) {
-    super('lr-task-resize', detail, options);
+export class LyraTaskResizeRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-task-resize-request']>> {
+  static override get eventName(): 'lr-task-resize-request' { return 'lr-task-resize-request'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-task-resize-request']>, options?: LyraEventOptions) {
+    super('lr-task-resize-request', detail, options);
   }
 }
 

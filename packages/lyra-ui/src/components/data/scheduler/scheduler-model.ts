@@ -28,7 +28,7 @@ export interface SchedulerEvent extends CalendarEvent {
 /** Time-grid presentations. */
 export type SchedulerView = 'day' | 'week' | 'work-week';
 
-/** Proposal carried by `lr-event-create`. */
+/** Proposal carried by `lr-event-create-request`. */
 export interface SchedulerCreateDetail {
   readonly start: Date;
   readonly end: Date;
@@ -39,7 +39,7 @@ export interface SchedulerCreateDetail {
   readonly endDay?: string;
 }
 
-/** Proposal carried by `lr-event-move` and `lr-event-resize`. */
+/** Proposal carried by `lr-event-move-request` and `lr-event-resize-request`. */
 export interface SchedulerChangeDetail {
   /** The caller's event, by identity. */
   readonly event: SchedulerEvent;

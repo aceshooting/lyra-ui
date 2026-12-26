@@ -39,7 +39,7 @@ describe('<lr-scheduler> keyboard pick-up focus', () => {
       await el.updateComplete;
       expect([activeKey(el), eventButton(el, 'standup').dataset['preview']]).to.deep.equal(['id:standup', 'true']);
 
-      const moved = oneEvent(el, 'lr-event-move');
+      const moved = oneEvent(el, 'lr-event-move-request');
       await sendKeys({ press: 'Enter' });
       const { detail } = (await moved) as CustomEvent<SchedulerChangeDetail>;
       expect([detail.event.title, detail.start.toISOString()]).to.deep.equal(['Standup', start]);

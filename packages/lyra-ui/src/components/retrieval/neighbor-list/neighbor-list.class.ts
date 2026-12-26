@@ -672,7 +672,7 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     const total = this.sourceTotal;
     const numberFormat = getNumberFormat(this.effectiveLocale);
     return html`<div part="base" role=${role ?? nothing} aria-label=${label ?? nothing} aria-busy=${String(state.pending)}
-      >${status ? html`<p part="source-status">${status}</p>` : nothing}${failed ? html`<button part="source-retry" type="button" @click=${() => { if (current() && this.sourcePages.state === state && (this.sourceError || Boolean(state.error))) this.requestUpdate(); }}>${this.localize('retry')}</button>` : nothing}${total !== null ? html`<p part="source-summary">${this.localize('neighborSourceSummary', undefined, { shown: numberFormat.format(rows.length), total: numberFormat.format(total) })}</p>` : nothing}${rows.length ? html`<div role="list">${repeat(rows, (row) => row.key, (row, index) => {
+      >${status ? html`<p part="source-status">${status}</p>` : nothing}${failed ? html`<button part="source-retry" type="button" @click=${() => { if (current() && this.sourcePages.state === state && (this.sourceError || Boolean(state.error))) this.requestUpdate(); }}>${this.localize('retry')}</button>` : nothing}${total !== null ? html`<p part="source-summary">${this.localize('neighborSourceSummary', undefined, { shown: numberFormat.format(rows.length), total: numberFormat.format(total) })}</p>` : nothing}${rows.length ? html`<div role="list">${repeat(rows, (row) => `${this.sourceEpoch}:${row.key}`, (row, index) => {
         const visible = row.value.label || row.value.id;
         const custom = normalizeLabel(row.value.accessibleLabel);
         const name = custom === undefined ? visible

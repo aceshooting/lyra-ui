@@ -113,7 +113,7 @@ describe('<lr-scheduler>', () => {
     await focusByKeyboard(cell(3));
     await sendKeys({ press: 'ArrowDown' });
     await waitUntil(() => (root(el).activeElement as HTMLElement | null)?.dataset['slot'] === '6');
-    const created = oneEvent(el, 'lr-event-create');
+    const created = oneEvent(el, 'lr-event-create-request');
     await sendKeys({ press: 'Enter' });
     const { detail } = (await created) as CustomEvent<SchedulerCreateDetail>;
     expect(detail.start.toISOString()).to.equal('2026-03-08T07:00:00.000Z');
@@ -163,7 +163,7 @@ describe('<lr-scheduler>', () => {
     await sendKeys({ press: 'ArrowDown' });
     await sendKeys({ press: 'ArrowRight' });
     await waitUntil(() => eventButton(el, 'thu')?.dataset['dayIndex'] === '4');
-    const moved = oneEvent(el, 'lr-event-move');
+    const moved = oneEvent(el, 'lr-event-move-request');
     await sendKeys({ press: 'Space' });
     const { detail } = (await moved) as CustomEvent<SchedulerChangeDetail>;
     expect(detail.event).to.equal(EVENTS[4]);
@@ -183,12 +183,12 @@ describe('<lr-scheduler>', () => {
 
   it('resizes by keyboard and restores the original when the host vetoes', async () => {
     const el = await mount(EVENTS, { editable: true });
-    el.addEventListener('lr-event-resize', event => event.preventDefault());
+    el.addEventListener('lr-event-resize-request', event => event.preventDefault());
     await focusByKeyboard(eventButton(el, 'thu'));
     await sendKeys({ press: 'Space' });
     await sendKeys({ press: 'Shift+ArrowDown' });
     await waitUntil(() => cssVar(eventButton(el, 'thu'), '--_lr-scheduler-length') === 3);
-    const resized = oneEvent(el, 'lr-event-resize');
+    const resized = oneEvent(el, 'lr-event-resize-request');
     await sendKeys({ press: 'Enter' });
     const event = (await resized) as CustomEvent<SchedulerChangeDetail>;
     expect(event.defaultPrevented).to.equal(true);
@@ -203,7 +203,7 @@ describe('<lr-scheduler>', () => {
   it('cancels a keyboard pick-up with Escape without a request', async () => {
     const el = await mount(EVENTS, { editable: true });
     let requests = 0;
-    el.addEventListener('lr-event-move', () => { requests += 1; });
+    el.addEventListener('lr-event-move-request', () => { requests += 1; });
     await focusByKeyboard(eventButton(el, 'thu'));
     await sendKeys({ press: 'Space' });
     await sendKeys({ press: 'ArrowDown' });
@@ -234,7 +234,7 @@ describe('<lr-scheduler>', () => {
       pointer(slots, 'pointermove', to.x, to.y);
       await el.updateComplete;
       expect(root(el).querySelectorAll('[part~="event-preview"]')).to.have.length(1);
-      const created = oneEvent(el, 'lr-event-create');
+      const created = oneEvent(el, 'lr-event-create-request');
       pointer(slots, 'pointerup', to.x, to.y);
       const { detail } = (await created) as CustomEvent<SchedulerCreateDetail>;
       expect(detail.start.toISOString()).to.equal('2026-03-09T10:00:00.000Z');
@@ -250,7 +250,7 @@ describe('<lr-scheduler>', () => {
       pointer(eventButton(el, 'thu'), 'pointerdown', start.x, start.y);
       pointer(eventButton(el, 'thu'), 'pointermove', target.x, target.y);
       await el.updateComplete;
-      const moved = oneEvent(el, 'lr-event-move');
+      const moved = oneEvent(el, 'lr-event-move-request');
       pointer(eventButton(el, 'thu'), 'pointerup', target.x, target.y);
       await moved;
       el.events = [...EVENTS];
@@ -269,7 +269,7 @@ describe('<lr-scheduler>', () => {
       pointer(thu, 'pointerdown', start.x, start.y);
       pointer(thu, 'pointermove', target.x, target.y);
       await el.updateComplete;
-      const moved = oneEvent(el, 'lr-event-move');
+      const moved = oneEvent(el, 'lr-event-move-request');
       pointer(eventButton(el, 'thu'), 'pointerup', target.x, target.y);
       const move = ((await moved) as CustomEvent<SchedulerChangeDetail>).detail;
       expect(move.start.toISOString()).to.equal('2026-03-13T16:00:00.000Z');
@@ -282,14 +282,14 @@ describe('<lr-scheduler>', () => {
       pointer(handle, 'pointerdown', end.x, end.y);
       pointer(handle, 'pointermove', end.x, end.y + 8);
       await el.updateComplete;
-      const resized = oneEvent(el, 'lr-event-resize');
+      const resized = oneEvent(el, 'lr-event-resize-request');
       pointer(handle, 'pointerup', end.x, end.y + 8);
       expect(((await resized) as CustomEvent<SchedulerChangeDetail>).detail.end.toISOString()).to.equal('2026-03-12T16:00:00.000Z');
 
       el.events = [...EVENTS];
       await el.updateComplete;
       let requests = 0;
-      el.addEventListener('lr-event-move', () => { requests += 1; });
+      el.addEventListener('lr-event-move-request', () => { requests += 1; });
       pointer(eventButton(el, 'thu'), 'pointerdown', start.x, start.y);
       pointer(eventButton(el, 'thu'), 'pointermove', target.x, target.y);
       await el.updateComplete;
@@ -308,7 +308,7 @@ describe('<lr-scheduler>', () => {
       expect(root(el).querySelectorAll('[part="slots"]')).to.have.length(0);
       expect(root(el).querySelectorAll('[part="event-resize-handle"]')).to.have.length(0);
       let requests = 0;
-      for (const name of ['lr-event-create', 'lr-event-move', 'lr-event-resize']) el.addEventListener(name, () => { requests += 1; });
+      for (const name of ['lr-event-create-request', 'lr-event-move-request', 'lr-event-resize-request']) el.addEventListener(name, () => { requests += 1; });
       const thu = eventButton(el, 'thu');
       const start = point(el, 3, 14 * 60 + 10);
       pointer(thu, 'pointerdown', start.x, start.y);

@@ -22,7 +22,7 @@ describe('<lr-scheduler> drag click', () => {
     const rect = button.getBoundingClientRect();
     const x = rect.left + rect.width / 2;
     const y = rect.top + 4;
-    const moved = oneEvent(el, 'lr-event-move');
+    const moved = oneEvent(el, 'lr-event-move-request');
     pointer(button, 'pointerdown', x, y);
     pointer(button, 'pointermove', x, y + 60);
     pointer(button, 'pointerup', x, y + 60);

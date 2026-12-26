@@ -31,6 +31,7 @@ export interface PptxSpeakerNotes {
 
 export interface PptxSpeakerNotesOptions {
   signal?: AbortSignal | undefined;
+  ownerDocument?: Document | undefined;
 }
 
 function isType(relationship: OoxmlRelationship, kind: string): boolean {
@@ -112,7 +113,7 @@ export async function readPptxSpeakerNotes(
   source: ArrayBuffer,
   options: PptxSpeakerNotesOptions = {},
 ): Promise<PptxSpeakerNotes> {
-  const Parser = globalThis.DOMParser;
+  const Parser = options.ownerDocument?.defaultView?.DOMParser ?? globalThis.DOMParser;
   const parser = typeof Parser === 'function' ? new Parser() : null;
   const reader = new ZipPartReader(source, {
     description: 'PPTX',

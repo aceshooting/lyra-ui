@@ -192,7 +192,7 @@ describe('<lr-gantt> caller data', () => {
     expect(bar(el, 'b')!.getAttribute('part')).to.equal('bar bar-critical');
     await press(' ');
     await press('ArrowRight');
-    const moved = oneEvent(el, 'lr-task-move');
+    const moved = oneEvent(el, 'lr-task-move-request');
     await press(' ');
     const { detail } = await moved;
     expect(['startDay' in detail, detail.start.getTime() - detail.previousStart.getTime()]).to.deep.equal([false, DAY / 24]);

@@ -13,7 +13,7 @@ import type { LyraHighlight } from "../../../internal/document-anchors.js";
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
-import { sendMouse } from '@web/test-runner-commands';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { SAMPLE_EML, TEXT_EML, ATTACHMENT_EML, QUOTED_TEXT_EML, response, stubFetch, LOAD_WAIT, untilRendered } from '../../../../test/email-viewer-fixtures.js';
 
 expectDevWarning('lyra-dompurify-unavailable');
@@ -812,8 +812,8 @@ it('paints forced-colors border and hover outline cues on attachment and quote-t
     expect(getComputedStyle(button).outlineColor).to.equal(
       getComputedStyle(probe.querySelector('#hlProbe')!).outlineColor,
     );
-    await sendMouse({ type: 'move', position: [0, 0] });
   } finally {
+    await resetMouse();
     restore();
     await setForcedColors('none');
   }

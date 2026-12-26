@@ -851,7 +851,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
         const { alignPptxSpeakerNotes, readPptxSpeakerNotes } = await import('./pptx-notes.js');
         if (abort.signal.aborted || viewer !== this.currentViewer()) return;
         notes = alignPptxSpeakerNotes(
-          await readPptxSpeakerNotes(source, { signal: abort.signal }),
+          await readPptxSpeakerNotes(source, { signal: abort.signal, ownerDocument: this.ownerDocument }),
           viewer.slidePaths?.() ?? null,
           viewer.slideCount,
         );

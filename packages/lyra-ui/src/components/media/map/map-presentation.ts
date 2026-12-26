@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit';
+import { keyed } from 'lit/directives/keyed.js';
 import { loadMapDrawingRuntime } from './map-feature-loader.js';
 import type { LyraMapInteractionDetail } from './map-types.js';
 import type { MapHost, MapServices } from './map-session-context.js';
@@ -82,7 +83,7 @@ declare module './map-session-context.js' {
   interface MapServices { readonly presentation: MapPresentation; }
 }
 
-type Session = Pick<MapServices, 'map' | 'anchors' | 'controls' | 'drawing' | 'engine' | 'legend'
+type Session = Pick<MapServices, 'map' | 'anchors' | 'connection' | 'controls' | 'drawing' | 'engine' | 'legend'
   | 'playback' | 'pointer' | 'scene' | 'trackUiLoad' | 'view'>;
 
 // @renderHelper renderDrawingOverlays from ./map-drawing-ui.js
@@ -132,7 +133,10 @@ export class MapPresentation {
           ? html`<div part="error">${engine.failureMessage()}</div>`
           : view.loading
             ? html`<span class="sr-only">${view.localize('loading')}</span><lr-skeleton shape="rect" .announce=${false} .strings=${host.strings}></lr-skeleton>`
-            : html`<div part="container" id="map-container" tabindex="-1" lang=${view.effectiveLocale}></div>`}${
+            : keyed(
+                session.connection,
+                html`<div part="container" id="map-container" tabindex="-1" lang=${view.effectiveLocale}></div>`,
+              )}${
         placeholder ? html`<div part="initialization-placeholder">${
           engine.awaitingActivation
             ? html`<button type="button" part="initialization-activate" aria-label=${view.localize('mapActivate')}><span class="activate-label" part="initialization-activate-label">${view.localize('mapActivate')}</span></button>`

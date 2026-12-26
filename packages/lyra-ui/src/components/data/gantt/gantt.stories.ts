@@ -51,7 +51,7 @@ export const HostAppliedEditing: Story = {
   render: () => {
     const apply = (event: Event) => {
       const gantt = event.currentTarget as LyraGantt;
-      if (event.type === 'lr-task-progress') {
+      if (event.type === 'lr-task-progress-request') {
         const { task, progress } = (event as CustomEvent<{ task: GanttTask; progress: number }>).detail;
         gantt.tasks = gantt.tasks.map(item => item === task ? { ...item, progress } : item);
         return;
@@ -63,7 +63,7 @@ export const HostAppliedEditing: Story = {
       gantt.tasks = gantt.tasks.map(item => item === task ? { ...item, ...placement, ...(resourceId ? { resourceId } : {}) } : item);
     };
     return html`<lr-gantt editable time-zone="UTC" .tasks=${TASKS} .dependencies=${DEPENDENCIES} .resources=${RESOURCES}
-      @lr-task-move=${apply} @lr-task-resize=${apply} @lr-task-progress=${apply}></lr-gantt>`;
+      @lr-task-move-request=${apply} @lr-task-resize-request=${apply} @lr-task-progress-request=${apply}></lr-gantt>`;
   },
 };
 

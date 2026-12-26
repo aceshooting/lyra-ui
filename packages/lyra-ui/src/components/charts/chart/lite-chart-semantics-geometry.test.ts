@@ -815,9 +815,7 @@ describe('axis band and empty legend layout compaction', () => {
       .datasets=${[{ label: 'Sales', data: [10, 20] }]}
       .formatter=${({ axis, value }: { axis?: string; value: number }) => (axis === 'y' ? '' : String(value))}
     ></lr-lite-chart>`);
-    await el.updateComplete;
-    await aTimeout(0);
-    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="grid-line"]') !== null);
     const grid = el.shadowRoot!.querySelector<SVGLineElement>('[part="grid-line"]')!;
     expect(Number.parseFloat(grid.getAttribute('x1') ?? 'NaN')).to.equal(8);
   });

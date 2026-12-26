@@ -508,7 +508,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     if (available <= 0) return;
     if (!this.thumbnailResize.active) this.thumbnailResize.observe(wrapper);
     const cueWidth = this.activeThumbnail?.width;
-    const view = this.ownerDocument.defaultView;
+    const view = this.ownerDocument?.defaultView;
     const style = view?.getComputedStyle(thumbnail);
     const parsedMax = parseFloat(style?.maxInlineSize ?? '');
     let cap = parsedMax;
@@ -735,7 +735,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
 
     if (changed.has('isPlaying')) this.toggleAttribute('playing', this.isPlaying);
     if ((changed.has('posterVisible') || changed.has('loadFailed')) && !this.posterShown) {
-      const poster = this.renderRoot.querySelector('[part="poster-play-button"]');
+      const poster = this.renderRoot?.querySelector('[part="poster-play-button"]') ?? null;
       this.posterHadFocus = poster !== null && poster === shadowFocusTarget(this);
     }
     if (changed.has('muted')) this.mediaController.muted = this.muted;
@@ -966,7 +966,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   }
 
   private dispatchHostTimeupdate(): void {
-    const EventConstructor = this.ownerDocument.defaultView?.Event ?? Event;
+    const EventConstructor = this.ownerDocument?.defaultView?.Event ?? Event;
     this.dispatchEvent(new EventConstructor('timeupdate'));
   }
 
@@ -1052,7 +1052,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     // A player removed before its rejected source was reported keeps the notice but stays silent.
     if (!this.isConnected) return;
     this.failureAnnouncements.announceAssertive(this.localize('avPlayerFailedToLoad'));
-    if (rejected) this.dispatchEvent(new (this.ownerDocument.defaultView?.Event ?? Event)('error'));
+    if (rejected) this.dispatchEvent(new (this.ownerDocument?.defaultView?.Event ?? Event)('error'));
   }
 
   private onNativeMediaEvent(event: Event): void {
@@ -1161,13 +1161,13 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
 
   /** Picture-in-picture capability read from the current owner realm for the full preset. */
   private canRenderPictureInPicture(): boolean {
-    const ownerWindow = this.ownerDocument.defaultView;
-    const documentRef = this.ownerDocument as Document & { pictureInPictureEnabled?: boolean };
+    const ownerWindow = this.ownerDocument?.defaultView;
+    const documentRef = this.ownerDocument as (Document & { pictureInPictureEnabled?: boolean }) | null | undefined;
     // An active session keeps its exit control even after the page or user agent withdraws entry.
     if (this.controls === 'full' && this.pictureInPicture) return true;
     return this.controls === 'full' &&
       typeof ownerWindow?.HTMLVideoElement?.prototype?.requestPictureInPicture === 'function' &&
-      documentRef.pictureInPictureEnabled !== false;
+      documentRef?.pictureInPictureEnabled !== false;
   }
 
   private onFullscreenButton = (): void => {
@@ -1189,15 +1189,15 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
 
   private togglePictureInPicture = (): void => {
     const video = this.videoEl;
-    const documentRef = this.ownerDocument as Document & {
+    const documentRef = this.ownerDocument as (Document & {
       exitPictureInPicture?: () => Promise<void>;
-    };
+    }) | null | undefined;
     if (!video) return;
     // Leaving an active session never depends on entry still being permitted: a page that sets
     // `disablePictureInPicture`, or a user agent that withdraws the feature, must not trap the
     // user in the floating window.
     if (this.isPictureInPicture) {
-      void documentRef.exitPictureInPicture?.()?.catch(() => undefined);
+      void documentRef?.exitPictureInPicture?.()?.catch(() => undefined);
       return;
     }
     if (!canRequestPictureInPicture(video)) return;

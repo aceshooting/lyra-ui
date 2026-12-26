@@ -18,7 +18,7 @@ describe('<lr-gantt> drag click', () => {
     const x = Math.round(rect.left + rect.width / 2);
     const y = Math.round(rect.top + rect.height / 2);
     const unit = parseFloat(getComputedStyle(el).fontSize) * 2.5;
-    const moved = oneEvent(el, 'lr-task-move');
+    const moved = oneEvent(el, 'lr-task-move-request');
     pointer(spec, 'pointerdown', x, y);
     pointer(spec, 'pointermove', x + Math.round(unit * 2), y);
     pointer(spec, 'pointerup', x + Math.round(unit * 2), y);

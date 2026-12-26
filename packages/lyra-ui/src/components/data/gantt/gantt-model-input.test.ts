@@ -154,7 +154,7 @@ describe('gantt geometry and keyboard edges', () => {
     expect(back.handled && back.placement.start).to.equal(base.start - DAY_MS);
     const resized = buildGanttChangeProposal({ kind: 'resize', node, next: base, locale: 'en', localize,
       instant: (wall) => new Date(wall), resourceNames: new Map() });
-    expect(resized.eventName === 'lr-task-resize' && resized.detail.edge).to.equal('end');
+    expect(resized.eventName === 'lr-task-resize-request' && resized.detail.edge).to.equal('end');
 
     const linked = normalizeTasks([{ id: 'x', title: 'X' }, { id: 'y', title: 'Y' }, { id: 'z', title: 'Z' }], utc);
     const byTask = new Map([['y', normalizeDependencies([{ from: 'x', to: 'y' }, { from: 'z', to: 'y' }], linked)]]);

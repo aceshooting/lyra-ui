@@ -74,7 +74,7 @@ export const WithDataTable: StoryObj = {
     <lr-waterfall-chart
       label="ARR bridge with visible table"
       with-data-table
-      selected-id="expansion"
+      selected-key="expansion"
       .steps=${PNL_STEPS}
       style="max-inline-size: 46rem"
     ></lr-waterfall-chart>

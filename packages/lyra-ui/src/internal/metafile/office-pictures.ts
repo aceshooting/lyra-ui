@@ -1,4 +1,5 @@
 import { BinaryReader } from '../binary-reader.js';
+import { isErrorLike } from '../object-guards.js';
 import type { RasterPicture, StoredPicture } from '../office-art.js';
 import { decodeDib, finishedPicture } from './dib-decoder.js';
 import { parseEmf } from './emf-parser.js';
@@ -62,10 +63,17 @@ async function inflate(
 }
 
 /** The drawing as a stand-alone SVG file, stretched to whatever box shows it, as documents do. */
-function svgPicture(drawing: SVGSVGElement): RasterPicture {
+function svgPicture(drawing: SVGSVGElement, document: Document): RasterPicture {
+  const Serializer =
+    drawing.ownerDocument?.defaultView?.XMLSerializer ??
+    document.defaultView?.XMLSerializer ??
+    globalThis.XMLSerializer;
+  if (typeof Serializer !== 'function') {
+    throw new TypeError('XMLSerializer is unavailable in this document realm.');
+  }
   drawing.setAttribute('preserveAspectRatio', 'none');
   drawing.removeAttribute('style');
-  return { mimeType: 'image/svg+xml', bytes: new TextEncoder().encode(new XMLSerializer().serializeToString(drawing)) };
+  return { mimeType: 'image/svg+xml', bytes: new TextEncoder().encode(new Serializer().serializeToString(drawing)) };
 }
 
 /**
@@ -106,12 +114,12 @@ export async function drawStoredPictures(
         picture.drawn = dib && finishedPicture(dib.content, budget);
         continue;
       }
-      const drawn = svgPicture((picture.format === 'emf' ? parseEmf : parseWmf)(bytes, document, budget));
+      const drawn = svgPicture((picture.format === 'emf' ? parseEmf : parseWmf)(bytes, document, budget), document);
       budget.output.spend(drawn.bytes.length);
       picture.drawn = drawn;
     } catch (error) {
       // Only document data can fail here, and only its own picture is lost.
-      if (!(error instanceof Error)) throw error;
+      if (!isErrorLike(error)) throw error;
     }
   }
 }

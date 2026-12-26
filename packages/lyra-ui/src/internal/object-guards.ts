@@ -67,3 +67,31 @@ export function isConstructor(value: unknown): value is new (...args: never[]) =
     return false;
   }
 }
+
+/**
+ * Whether a value is an `Error` or `DOMException` from any realm, failing closed on plain objects
+ * and revoked or throwing proxies.
+ */
+export function isErrorLike(value: unknown): value is Error {
+  if (typeof value !== 'object' || value === null) return false;
+  try {
+    if (value instanceof Error) return true;
+    const isError = (Error as { isError?: (candidate: unknown) => boolean }).isError;
+    if (typeof isError === 'function') {
+      if (isError(value)) return true;
+    } else if (
+      !Object.hasOwn(value, Symbol.toStringTag) &&
+      Object.prototype.toString.call(value) === '[object Error]'
+    ) {
+      return true;
+    }
+    return (
+      !Object.hasOwn(value, Symbol.toStringTag) &&
+      Object.prototype.toString.call(value) === '[object DOMException]' &&
+      typeof (value as { name?: unknown }).name === 'string' &&
+      typeof (value as { message?: unknown }).message === 'string'
+    );
+  } catch {
+    return false;
+  }
+}

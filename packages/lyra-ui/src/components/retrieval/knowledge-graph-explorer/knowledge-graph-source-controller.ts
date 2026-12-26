@@ -86,7 +86,11 @@ export interface KnowledgeGraphSourceHooks {
   readonly invalidateActivation: () => number;
   readonly clearInternalSelectionAssignment: () => void;
   readonly setInternalSelectedNodeId: (value: string | null, request?: boolean) => boolean;
-  readonly openDetailAt: (id: string, rect: { x: number; y: number; width?: number; height?: number }) => void;
+  readonly openDetailAt: (
+    id: string,
+    rect: { x: number; y: number; width?: number; height?: number },
+    onOpened?: () => void,
+  ) => void;
   readonly closePopoverSilently: () => void;
   readonly popoverOpen: () => boolean;
   readonly emitSearchChange: (detail: LyraSearchChangeDetail) => void;
@@ -383,8 +387,9 @@ export class KnowledgeGraphSourceController implements ReactiveController {
       y: bounds.top + (position?.y ?? bounds.height / 2),
       width: 0,
       height: 0,
+    }, () => {
+      if (current() && focused() && this.hooks.popoverOpen()) this.sourceDetailsOpen = true;
     });
-    if (current() && focused() && this.hooks.popoverOpen()) this.sourceDetailsOpen = true;
   }
 
   clearInspect(): void {

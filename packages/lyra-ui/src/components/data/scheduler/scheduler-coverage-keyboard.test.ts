@@ -77,7 +77,7 @@ describe('<lr-scheduler> keyboard and pointer edges', () => {
     let selections = 0;
     el.addEventListener('lr-event-select', () => { selections += 1; });
     eventButton(el, 'id:thu').click();
-    const moved = oneEvent(el, 'lr-event-move');
+    const moved = oneEvent(el, 'lr-event-move-request');
     await sendKeys({ press: 'Enter' });
     const { detail } = (await moved) as CustomEvent<SchedulerChangeDetail>;
     expect([detail.start.toISOString(), detail.end.toISOString()]).to.deep.equal([
@@ -89,7 +89,7 @@ describe('<lr-scheduler> keyboard and pointer edges', () => {
   it('drops a pick-up that returns to its origin without a request', async () => {
     const el = await mount(EVENTS, { editable: true });
     let requests = 0;
-    for (const name of ['lr-event-move', 'lr-event-resize']) el.addEventListener(name, () => { requests += 1; });
+    for (const name of ['lr-event-move-request', 'lr-event-resize-request']) el.addEventListener(name, () => { requests += 1; });
     await focusByKeyboard(eventButton(el, 'id:thu'));
     await sendKeys({ press: 'Space' });
     await sendKeys({ press: 'ArrowDown' });
@@ -111,7 +111,7 @@ describe('<lr-scheduler> keyboard and pointer edges', () => {
     expect(bar().dataset['dayIndex']).to.equal('2');
     await sendKeys({ press: 'ArrowRight' });
     await waitUntil(() => bar().dataset['dayIndex'] === '3');
-    const moved = oneEvent(el, 'lr-event-move');
+    const moved = oneEvent(el, 'lr-event-move-request');
     await sendKeys({ press: 'Enter' });
     const { detail } = (await moved) as CustomEvent<SchedulerChangeDetail & { startDay?: string; endDay?: string }>;
     expect([detail.startDay, detail.endDay]).to.deep.equal(['2026-03-12', '2026-03-14']);
@@ -120,7 +120,7 @@ describe('<lr-scheduler> keyboard and pointer edges', () => {
   it('cancels a pointer drag with Escape', async () => {
     const el = await mount(EVENTS, { editable: true });
     let requests = 0;
-    el.addEventListener('lr-event-move', () => { requests += 1; });
+    el.addEventListener('lr-event-move-request', () => { requests += 1; });
     const thu = eventButton(el, 'id:thu');
     await focusByKeyboard(thu);
     const columns = root(el).querySelectorAll<HTMLElement>('[part="day-column"]');
@@ -145,7 +145,7 @@ describe('<lr-scheduler> keyboard and pointer edges', () => {
     const el = await mount(EVENTS, { editable: true });
     const cell = root(el).querySelector<HTMLElement>('[role="gridcell"][tabindex="0"]')!;
     await focusByKeyboard(cell);
-    const created = oneEvent(el, 'lr-event-create');
+    const created = oneEvent(el, 'lr-event-create-request');
     await sendKeys({ press: 'Enter' });
     await created;
     await el.updateComplete;
@@ -172,7 +172,7 @@ describe('<lr-scheduler> keyboard and pointer edges', () => {
     el.events = replacement;
     await el.updateComplete;
     expect(eventButton(el, 'id:42').dataset['preview']).to.equal('true');
-    const moved = oneEvent(el, 'lr-event-move');
+    const moved = oneEvent(el, 'lr-event-move-request');
     await sendKeys({ press: 'Space' });
     const { detail } = (await moved) as CustomEvent<SchedulerChangeDetail>;
     expect(detail.event).to.equal(replacement[0]);
@@ -188,14 +188,14 @@ describe('<lr-scheduler> keyboard and pointer edges', () => {
     const cells = [...root(el).querySelectorAll<HTMLElement>('[role="gridcell"]')];
     expect(cells.map(cell => cell.getAttribute('aria-disabled'))).to.deep.equal(['true', 'true', null, null, null, null]);
     let created = 0;
-    el.addEventListener('lr-event-create', () => { created += 1; });
+    el.addEventListener('lr-event-create-request', () => { created += 1; });
     await focusByKeyboard(cells[0]!);
     await sendKeys({ press: 'Enter' });
     await el.updateComplete;
     expect(created).to.equal(0);
     await sendKeys({ press: 'ArrowDown' });
     await waitUntil(() => (root(el).activeElement as HTMLElement | null)?.dataset['slot'] === '2');
-    const request = oneEvent(el, 'lr-event-create');
+    const request = oneEvent(el, 'lr-event-create-request');
     await sendKeys({ press: 'Enter' });
     const { detail } = (await request) as CustomEvent<SchedulerCreateDetail>;
     expect(detail.start.toISOString()).to.equal('2026-03-08T07:00:00.000Z');

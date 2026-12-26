@@ -107,7 +107,7 @@ describe('<lr-scheduler> change details and data changes', () => {
     await focusByKeyboard(eventButton(el, 'offsite'));
     await sendKeys({ press: 'Space' });
     await sendKeys({ press: 'ArrowRight' });
-    const moved = oneEvent(el, 'lr-event-move');
+    const moved = oneEvent(el, 'lr-event-move-request');
     await sendKeys({ press: 'Space' });
     const { detail } = (await moved) as CustomEvent<SchedulerChangeDetail>;
     expect(detail.allDay).to.equal(true);
@@ -116,7 +116,7 @@ describe('<lr-scheduler> change details and data changes', () => {
 
   it('abandons a pick-up whose event disappears from new data', async () => {
     const el = await mount(EVENTS, { editable: true });
-    const requests = countEvents(el, ['lr-event-move', 'lr-event-resize']);
+    const requests = countEvents(el, ['lr-event-move-request', 'lr-event-resize-request']);
     await focusByKeyboard(eventButton(el, 'thu'));
     await sendKeys({ press: 'Space' });
     await sendKeys({ press: 'ArrowDown' });
@@ -137,7 +137,7 @@ describe('<lr-scheduler> change details and data changes', () => {
     await el.updateComplete;
     await waitUntil(() => activeKey(el) === 'id:thu');
     expect(eventButton(el, 'thu').dataset['preview']).to.equal('true');
-    const moved = oneEvent(el, 'lr-event-move');
+    const moved = oneEvent(el, 'lr-event-move-request');
     await sendKeys({ press: 'Space' });
     const { detail } = (await moved) as CustomEvent<SchedulerChangeDetail>;
     expect(detail.event).to.equal(fresh[2]);
@@ -175,7 +175,7 @@ describe('<lr-scheduler> change details and data changes', () => {
 describe('<lr-scheduler> pointer details', () => {
   it('drags an all-day event across days', async () => {
     const el = await mount(EVENTS, { editable: true });
-    const requests = countEvents(el, ['lr-event-move']);
+    const requests = countEvents(el, ['lr-event-move-request']);
     const bar = eventButton(el, 'offsite');
     const rect = bar.getBoundingClientRect();
     const from = { x: point(el, 2, 0).x, y: rect.top + rect.height / 2 };
@@ -201,7 +201,7 @@ describe('<lr-scheduler> pointer details', () => {
 
   it('abandons a drag on lostpointercapture and on disconnect', async () => {
     const el = await mount(EVENTS, { editable: true });
-    const requests = countEvents(el, ['lr-event-move']);
+    const requests = countEvents(el, ['lr-event-move-request']);
     const start = point(el, 3, 14 * 60 + 10);
     const target = point(el, 4, 16 * 60 + 10);
     pointer(eventButton(el, 'thu'), 'pointerdown', start.x, start.y);
@@ -226,7 +226,7 @@ describe('<lr-scheduler> pointer details', () => {
 
   it('keeps a drag under the pointer while the grid scrolls, also when it drops without moving again', async () => {
     const el = await mount(EVENTS, { editable: true });
-    const requests = countEvents(el, ['lr-event-move']);
+    const requests = countEvents(el, ['lr-event-move-request']);
     const body = root(el).querySelector<HTMLElement>('[part="body"]')!;
     const starts = () => requests.map(event => (event as CustomEvent<SchedulerChangeDetail>).detail.start.toISOString().slice(11, 16));
     for (const moveAgain of [true, false]) {
@@ -250,7 +250,7 @@ describe('<lr-scheduler> pointer details', () => {
   it('does not select the event a real mouse drag just moved', async () => {
     const el = await mount(EVENTS, { editable: true });
     const selects = countEvents(el, ['lr-event-select']);
-    const moves = countEvents(el, ['lr-event-move']);
+    const moves = countEvents(el, ['lr-event-move-request']);
     const rect = eventButton(el, 'thu').getBoundingClientRect();
     const x = Math.round(rect.left + rect.width / 2);
     const y = Math.round(rect.top + 6);
@@ -332,7 +332,7 @@ describe('<lr-scheduler> gesture ownership and focus continuity', () => {
     it(`abandons a keyboard ${edit} when an unrelated ID-less event replaces its source`, async () => {
       const first = { date: '2026-03-10T09:00', end: '2026-03-10T10:00', title: 'Original' };
       const el = await mount([first], { editable: true });
-      const requests = countEvents(el, ['lr-event-move', 'lr-event-resize']);
+      const requests = countEvents(el, ['lr-event-move-request', 'lr-event-resize-request']);
       await focusByKeyboard(root(el).querySelector<HTMLElement>('[part~="event"]')!);
       await sendKeys({ press: 'Space' });
       await sendKeys({ press: edit === 'resize' ? 'Shift+ArrowDown' : 'ArrowDown' });
@@ -367,7 +367,7 @@ describe('<lr-scheduler> gesture ownership and focus continuity', () => {
     const control = root(el).querySelector<HTMLElement>('[part~="event"]')!;
     const start = point(el, 1, 10 * 60);
     const end = point(el, 1, 11 * 60);
-    const requests = countEvents(el, ['lr-event-resize']);
+    const requests = countEvents(el, ['lr-event-resize-request']);
     pointer(control.querySelector('[data-resize]')!, 'pointerdown', start.x, start.y);
     pointer(control, 'pointermove', end.x, end.y);
     el.events = [{ ...first, title: 'Replacement' }];
@@ -377,7 +377,7 @@ describe('<lr-scheduler> gesture ownership and focus continuity', () => {
 
   it('leaves consumed arrows and modified or composing activation keys to their owners', async () => {
     const el = await mount(EVENTS, { editable: true });
-    const requests = countEvents(el, ['lr-event-move']);
+    const requests = countEvents(el, ['lr-event-move-request']);
     await focusByKeyboard(eventButton(el, 'standup'));
     await sendKeys({ press: 'Space' });
     const emitKey = (key: string, init: KeyboardEventInit = {}, handled = false) => {
@@ -398,7 +398,7 @@ describe('<lr-scheduler> gesture ownership and focus continuity', () => {
 
   it('ignores composing Escape during a pointer move', async () => {
     const el = await mount(EVENTS, { editable: true });
-    const requests = countEvents(el, ['lr-event-move']);
+    const requests = countEvents(el, ['lr-event-move-request']);
     const start = point(el, 3, 14 * 60 + 10);
     const target = point(el, 4, 16 * 60 + 10);
     pointer(eventButton(el, 'thu'), 'pointerdown', start.x, start.y);
@@ -419,7 +419,7 @@ describe('<lr-scheduler> gesture ownership and focus continuity', () => {
     await focusByKeyboard(eventButton(el, 'release'));
     await sendKeys({ press: 'Space' });
     await sendKeys({ press: 'ArrowRight' });
-    const moved = oneEvent(el, 'lr-event-move');
+    const moved = oneEvent(el, 'lr-event-move-request');
     await sendKeys({ press: 'Enter' });
     const { detail } = (await moved) as CustomEvent<SchedulerChangeDetail>;
     expect([detail.startDay, detail.endDay]).to.deep.equal(['2026-03-08', '2026-03-09']);

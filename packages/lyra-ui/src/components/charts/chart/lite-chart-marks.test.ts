@@ -18,20 +18,14 @@ it('scale-type="sqrt" produces a measurably different bar height than scale-type
   const labels = ['tiny', 'small', 'big'];
   const datasets = [{ label: 's', data: [1, 25, 100] }];
 
-  const linearEl = (await fixture(
-    html`<lr-lite-chart type="bar" scale-type="linear" .labels=${labels} .datasets=${datasets}></lr-lite-chart>`,
-  )) as LyraLiteChart;
-  (linearEl as unknown as { plotWidth: number; plotHeight: number }).plotWidth = 300;
-  (linearEl as unknown as { plotHeight: number }).plotHeight = 150;
-  await linearEl.updateComplete;
+  const linearEl = await mount(
+    html`<lr-lite-chart type="bar" scale-type="linear" style="inline-size: 300px; block-size: 150px" .labels=${labels} .datasets=${datasets}></lr-lite-chart>`,
+  );
   const linearBars = [...linearEl.shadowRoot!.querySelectorAll('[part="bar"]')] as SVGRectElement[];
 
-  const sqrtEl = (await fixture(
-    html`<lr-lite-chart type="bar" scale-type="sqrt" .labels=${labels} .datasets=${datasets}></lr-lite-chart>`,
-  )) as LyraLiteChart;
-  (sqrtEl as unknown as { plotWidth: number; plotHeight: number }).plotWidth = 300;
-  (sqrtEl as unknown as { plotHeight: number }).plotHeight = 150;
-  await sqrtEl.updateComplete;
+  const sqrtEl = await mount(
+    html`<lr-lite-chart type="bar" scale-type="sqrt" style="inline-size: 300px; block-size: 150px" .labels=${labels} .datasets=${datasets}></lr-lite-chart>`,
+  );
   const sqrtBars = [...sqrtEl.shadowRoot!.querySelectorAll('[part="bar"]')] as SVGRectElement[];
 
   // At 25 of 100, square-root height is one half versus one quarter on the linear scale.
@@ -47,17 +41,15 @@ it('scale-type="sqrt" produces a measurably different bar height than scale-type
 });
 
 it('scale-type="sqrt" paints a non-stacked negative bar below the shared zero baseline', async () => {
-  const el = (await fixture(
+  const el = await mount(
     html`<lr-lite-chart
       type="bar"
       scale-type="sqrt"
+      style="inline-size: 300px; block-size: 150px"
       .labels=${['negative', 'positive']}
       .datasets=${[{ label: 'values', data: [-25, 100] }]}
     ></lr-lite-chart>`,
-  )) as LyraLiteChart;
-  (el as unknown as { plotWidth: number; plotHeight: number }).plotWidth = 300;
-  (el as unknown as { plotHeight: number }).plotHeight = 150;
-  await el.updateComplete;
+  );
 
   const bars = [...el.shadowRoot!.querySelectorAll('[part="bar"]')] as SVGRectElement[];
   const negativeY = Number(bars[0]!.getAttribute('y'));
@@ -73,20 +65,14 @@ it('scale has no effect on type="line" (regression)', async () => {
   const labels = ['tiny', 'small', 'big'];
   const datasets = [{ label: 's', data: [1, 25, 100] }];
 
-  const linearEl = (await fixture(
-    html`<lr-lite-chart type="line" scale-type="linear" .labels=${labels} .datasets=${datasets}></lr-lite-chart>`,
-  )) as LyraLiteChart;
-  (linearEl as unknown as { plotWidth: number; plotHeight: number }).plotWidth = 300;
-  (linearEl as unknown as { plotHeight: number }).plotHeight = 150;
-  await linearEl.updateComplete;
+  const linearEl = await mount(
+    html`<lr-lite-chart type="line" scale-type="linear" style="inline-size: 300px; block-size: 150px" .labels=${labels} .datasets=${datasets}></lr-lite-chart>`,
+  );
   const linearPoints = [...linearEl.shadowRoot!.querySelectorAll('[part="point"]')] as SVGCircleElement[];
 
-  const sqrtEl = (await fixture(
-    html`<lr-lite-chart type="line" scale-type="sqrt" .labels=${labels} .datasets=${datasets}></lr-lite-chart>`,
-  )) as LyraLiteChart;
-  (sqrtEl as unknown as { plotWidth: number; plotHeight: number }).plotWidth = 300;
-  (sqrtEl as unknown as { plotHeight: number }).plotHeight = 150;
-  await sqrtEl.updateComplete;
+  const sqrtEl = await mount(
+    html`<lr-lite-chart type="line" scale-type="sqrt" style="inline-size: 300px; block-size: 150px" .labels=${labels} .datasets=${datasets}></lr-lite-chart>`,
+  );
   const sqrtPoints = [...sqrtEl.shadowRoot!.querySelectorAll('[part="point"]')] as SVGCircleElement[];
 
   linearPoints.forEach((p, i) => {

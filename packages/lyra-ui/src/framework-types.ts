@@ -7973,6 +7973,7 @@ export interface LyraComponentTypeMap {
       | 'resources'
       | 'scale'
       | 'selectedId'
+      | 'selectedKey'
       | 'strings'
       | 'tableInlineSize'
       | 'tasks'
@@ -7989,9 +7990,9 @@ export interface LyraComponentTypeMap {
     eventNames:       | 'lr-range-change'
       | 'lr-scale-change'
       | 'lr-table-resize'
-      | 'lr-task-move'
-      | 'lr-task-progress'
-      | 'lr-task-resize'
+      | 'lr-task-move-request'
+      | 'lr-task-progress-request'
+      | 'lr-task-resize-request'
       | 'lr-task-select'
       | 'lr-task-toggle';
     cssNames:       | '--lr-gantt-bar-bg'
@@ -8021,6 +8022,7 @@ export interface LyraComponentTypeMap {
       'range-end'?: LyraGantt['rangeEnd'];
       'range-start'?: LyraGantt['rangeStart'];
       'selected-id'?: LyraGantt['selectedId'];
+      'selected-key'?: LyraGantt['selectedKey'];
       'table-inline-size'?: LyraGantt['tableInlineSize'];
       'time-zone'?: LyraGantt['timeZone'];
       'without-dependencies'?: LyraGantt['withoutDependencies'];
@@ -15607,9 +15609,9 @@ export interface LyraComponentTypeMap {
     >;
     events: LyraSchedulerEventMap;
     eventNames:       | 'lr-date-select'
-      | 'lr-event-create'
-      | 'lr-event-move'
-      | 'lr-event-resize'
+      | 'lr-event-create-request'
+      | 'lr-event-move-request'
+      | 'lr-event-resize-request'
       | 'lr-event-select'
       | 'lr-range-change';
     cssNames:       | '--lr-scheduler-body-max-block-size'
@@ -20246,6 +20248,7 @@ export interface LyraComponentTypeMap {
       | 'locale'
       | 'orientation'
       | 'selectedId'
+      | 'selectedKey'
       | 'showConnectors'
       | 'showTable'
       | 'showValues'
@@ -20268,6 +20271,7 @@ export interface LyraComponentTypeMap {
     attributeAliases: {
       'empty-label'?: LyraWaterfallChart['emptyLabel'];
       'selected-id'?: LyraWaterfallChart['selectedId'];
+      'selected-key'?: LyraWaterfallChart['selectedKey'];
       'show-connectors'?: LyraWaterfallChart['showConnectors'];
       'show-table'?: LyraWaterfallChart['showTable'];
       'show-values'?: LyraWaterfallChart['showValues'];

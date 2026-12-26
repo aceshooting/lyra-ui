@@ -201,7 +201,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
     () => {
       this.digitBuffer = '';
     },
-    () => this.ownerDocument.defaultView,
+    () => this.ownerDocument?.defaultView ?? null,
   );
   private thumbnailGeneration = 0;
   private resizeObserver?: ResizeObserver;
@@ -289,7 +289,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    const ResizeObserverCtor = this.ownerDocument.defaultView?.ResizeObserver;
+    const ResizeObserverCtor = this.ownerDocument?.defaultView?.ResizeObserver;
     if (ResizeObserverCtor) {
       this.resizeObserver = new ResizeObserverCtor((entries) => {
         const width = finiteRange(
@@ -368,7 +368,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
   private observeForTarget(): void {
     this.targetObserver?.disconnect();
     this.targetObserver = undefined;
-    const MutationObserverCtor = this.ownerDocument.defaultView?.MutationObserver;
+    const MutationObserverCtor = this.ownerDocument?.defaultView?.MutationObserver;
     if (!this.isConnected || this.viewer || !this.for || !MutationObserverCtor) return;
     const observer = new MutationObserverCtor(() => {
       this.resolveViewer();
@@ -736,7 +736,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
     const target = Number(buffer);
     this.cancelDigitTimer();
     // A realm-less rail arms nothing and drops the buffer immediately; `target` is already read.
-    if (this.ownerDocument.defaultView) this.digitBufferReset.push(undefined);
+    if (this.ownerDocument?.defaultView) this.digitBufferReset.push(undefined);
     else this.digitBuffer = '';
     if (target >= 1 && target <= count) {
       this.rovingPage = target;

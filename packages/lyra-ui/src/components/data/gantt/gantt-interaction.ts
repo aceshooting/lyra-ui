@@ -213,19 +213,19 @@ interface GanttProgressDetail {
 
 export type BuiltGanttProposal =
   | {
-    readonly eventName: 'lr-task-progress';
+    readonly eventName: 'lr-task-progress-request';
     readonly detail: Readonly<GanttProgressDetail>;
     readonly patch: Partial<Placement>;
     readonly message: string;
   }
   | {
-    readonly eventName: 'lr-task-resize';
+    readonly eventName: 'lr-task-resize-request';
     readonly detail: Readonly<GanttResizeDetail>;
     readonly patch: Partial<Placement>;
     readonly message: string;
   }
   | {
-    readonly eventName: 'lr-task-move';
+    readonly eventName: 'lr-task-move-request';
     readonly detail: Readonly<GanttMoveDetail>;
     readonly patch: Partial<Placement>;
     readonly message: string;
@@ -247,7 +247,7 @@ export function buildGanttChangeProposal(params: {
   if (kind === 'progress') {
     const progress = Math.round(next.progress * 100) / 100;
     return {
-      eventName: 'lr-task-progress',
+      eventName: 'lr-task-progress-request',
       detail: Object.freeze({ task: node.source, progress, previousProgress: original.progress }),
       patch: { progress },
       message: localize('ganttProgressChanged', { title: node.title, percent: progressPercent(locale, progress) }),
@@ -263,7 +263,7 @@ export function buildGanttChangeProposal(params: {
   const range = rangeText(locale, next.start, next.end, node.allDay);
   if (kind === 'resize') {
     return {
-      eventName: 'lr-task-resize',
+      eventName: 'lr-task-resize-request',
       detail: Object.freeze({ task: node.source, edge: edge ?? 'end', ...times }),
       patch: { start: next.start, end: next.end },
       message: localize('ganttResized', { title: node.title, range }),
@@ -274,7 +274,7 @@ export function buildGanttChangeProposal(params: {
     ? (next.resourceId !== undefined ? resourceNames.get(next.resourceId) : undefined) ?? localize('ganttUnassigned')
     : '';
   return {
-    eventName: 'lr-task-move',
+    eventName: 'lr-task-move-request',
     detail: Object.freeze({
       task: node.source,
       ...times,

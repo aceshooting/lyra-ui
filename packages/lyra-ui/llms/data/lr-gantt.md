@@ -63,7 +63,8 @@ with `GanttColumnField = 'title' | 'start' | 'end' | 'duration' | 'progress' | '
   and snapping; `auto` follows the locale.
 - `editable: boolean = false` (reflected) — enables move, resize, progress and reassignment
   requests.
-- `selectedId: string = ''` (attribute `selected-id`) — the selected task; selection writes it.
+- `selectedKey: string = ''` (attribute `selected-key`) — the selected task; selection writes it.
+- `selectedId: string = ''` (attribute `selected-id`) — deprecated; use `selectedKey` (`selected-key`).
 - `tableInlineSize: string = ''` (attribute `table-inline-size`) — CSS width of the table; empty
   uses `--lr-gantt-table-inline-size`. The splitter writes it.
 - `withoutTable`, `withoutHeader`, `withoutDependencies`, `withoutTodayMarker`,
@@ -80,10 +81,10 @@ ancestors), `expandAll()`, `collapseAll()`. Smooth scrolling stops under reduced
 
 - `lr-task-select` — `{ task }`, the caller's record.
 - `lr-task-toggle` — `{ task, expanded }`: a parent row was expanded or collapsed.
-- `lr-task-move` — cancelable, `GanttMoveDetail`; in the resource view a vertical move also carries
+- `lr-task-move-request` — cancelable, `GanttMoveDetail`; in the resource view a vertical move also carries
   `resourceId` and `previousResourceId`.
-- `lr-task-resize` — cancelable, `GanttResizeDetail`.
-- `lr-task-progress` — cancelable, `{ task, progress, previousProgress }` (0–1).
+- `lr-task-resize-request` — cancelable, `GanttResizeDetail`.
+- `lr-task-progress-request` — cancelable, `{ task, progress, previousProgress }` (0–1).
 - `lr-scale-change` — `{ scale, previousScale }`: zooming changed the scale.
 - `lr-range-change` — `{ start: Date, end: Date }`: the visible time span settled after scrolling
   or zooming.
@@ -96,7 +97,7 @@ restores the original placement and announces the cancellation. Moving a task ne
 successors or children.
 
 ```js
-gantt.addEventListener('lr-task-move', (event) => {
+gantt.addEventListener('lr-task-move-request', (event) => {
   const { task, start, end, startDay, endDay, resourceId } = event.detail;
   const placement = startDay ? { start: startDay, end: endDay } : { start, end };
   gantt.tasks = gantt.tasks.map((item) => item === task

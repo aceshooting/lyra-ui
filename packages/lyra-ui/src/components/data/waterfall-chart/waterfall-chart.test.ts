@@ -55,7 +55,7 @@ describe('<lr-waterfall-chart> model, rendering, formatting, localization, and b
 
     el.removeAttribute('empty-label');
     el.removeAttribute('label');
-    el.removeAttribute('selected-id');
+    el.removeAttribute('selected-key');
     el.removeAttribute('orientation');
     await el.updateComplete;
 
@@ -584,7 +584,7 @@ describe('<lr-waterfall-chart> model, rendering, formatting, localization, and b
         dir="rtl"
         locale="ar"
         with-data-table
-        selected-id="new"
+        selected-key="new"
         label="جسر الإيرادات"
         .steps=${PNL_STEPS}
       ></lr-waterfall-chart>
@@ -607,7 +607,7 @@ describe('<lr-waterfall-chart> model, rendering, formatting, localization, and b
       <div style="width: 560px" dir="rtl">
         <lr-waterfall-chart
           dir="rtl"
-          selected-id="loss"
+          selected-key="loss"
           with-data-table
           .steps=${rtlSteps}
         ></lr-waterfall-chart>
@@ -685,7 +685,7 @@ it('formats readout running total and table caption using localized chartValueLa
   const el = await fixture<LyraWaterfallChart>(html`
     <lr-waterfall-chart
       label="Budget"
-      selected-id="a"
+      selected-key="a"
       .steps=${[
         { id: 'a', label: 'Start', value: 120, kind: 'total' as const },
         { id: 'b', label: 'Bonus', value: 30 },
@@ -729,4 +729,53 @@ it('reflects without-legend and omits the legend while keeping the table toggle,
   await el.updateComplete;
   expect(el.hasAttribute('without-legend')).to.equal(false);
   expect(el.shadowRoot!.querySelector('[part="legend"]') !== null).to.equal(true);
+});
+
+it('keeps deprecated selected-id synced with selected-key without reflecting and warns once in dev', async () => {
+  const warnings = await captureDevWarnings(async () => {
+    const el = await fixture<LyraWaterfallChart>(html`
+      <lr-waterfall-chart label="Alias" selected-id="new" .steps=${PNL_STEPS}></lr-waterfall-chart>
+    `);
+    expect(el.selectedKey).to.equal('new');
+    expect(el.selectedId).to.equal('new');
+    expect(el.hasAttribute('selected-key')).to.equal(false);
+    expect(el.shadowRoot!.querySelector<SVGGElement>('[part~="bar-selected"]')?.dataset['stepId']).to.equal('new');
+
+    el.selectedKey = 'churn';
+    await el.updateComplete;
+    expect(el.selectedId).to.equal('churn');
+    expect(el.hasAttribute('selected-key')).to.equal(false);
+    expect(el.getAttribute('selected-id')).to.equal('new');
+    expect(el.shadowRoot!.querySelector<SVGGElement>('[part~="bar-selected"]')?.dataset['stepId']).to.equal('churn');
+
+    el.selectedId = 'close';
+    await el.updateComplete;
+    expect(el.selectedKey).to.equal('close');
+    expect(el.shadowRoot!.querySelector<SVGGElement>('[part~="bar-selected"]')?.dataset['stepId']).to.equal('close');
+  }, ['lyra-deprecated:lr-waterfall-chart:']);
+  expect(warnings).to.have.length(1);
+  expect(warnings[0]).to.include('selectedId').and.include('selected-key');
+});
+
+it('does not stamp deprecated alias attributes onto the host when canonical properties change', async () => {
+  const el = await fixture<LyraWaterfallChart>(html`
+    <lr-waterfall-chart label="Canonical writes" .steps=${PNL_STEPS}></lr-waterfall-chart>
+  `);
+  el.withoutConnectors = true;
+  el.withoutValues = true;
+  el.withDataTable = true;
+  el.selectedKey = 'new';
+  await el.updateComplete;
+
+  expect(el.showConnectors).to.equal(false);
+  expect(el.showValues).to.equal(false);
+  expect(el.showTable).to.equal(true);
+  expect(el.selectedId).to.equal('new');
+  expect(el.hasAttribute('show-connectors')).to.equal(false);
+  expect(el.hasAttribute('show-values')).to.equal(false);
+  expect(el.hasAttribute('show-table')).to.equal(false);
+  expect(el.hasAttribute('selected-id')).to.equal(false);
+  expect(el.hasAttribute('without-connectors')).to.equal(true);
+  expect(el.hasAttribute('without-values')).to.equal(true);
+  expect(el.hasAttribute('with-data-table')).to.equal(true);
 });

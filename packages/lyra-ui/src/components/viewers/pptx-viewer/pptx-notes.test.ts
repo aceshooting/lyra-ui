@@ -240,6 +240,25 @@ describe('readPptxSpeakerNotes', () => {
     }
     expect(name).to.equal('AbortError');
   });
+
+  it('parses speaker notes with the supplied ownerDocument realm DOMParser', async () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const foreignDoc = frame.contentDocument!;
+      const foreignWin = frame.contentWindow as unknown as { DOMParser: typeof DOMParser };
+      const NativeParser = foreignWin.DOMParser;
+      let parserConstructed = 0;
+      foreignWin.DOMParser = class extends NativeParser {
+        constructor() { super(); parserConstructed += 1; }
+      };
+      const notes = await readPptxSpeakerNotes(await sampleDeck(), { ownerDocument: foreignDoc });
+      expect(parserConstructed).to.equal(1);
+      expect(notes.bySlidePath.get('ppt/slides/slide3.xml')).to.include('Open with');
+    } finally {
+      frame.remove();
+    }
+  });
 });
 
 describe('alignPptxSpeakerNotes', () => {

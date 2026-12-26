@@ -9,6 +9,7 @@ import { DAY_MS, parseEventTime, wallOf, wallToInstant, zoneOffsetReader, type Z
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { focusFirstAvailable, isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
@@ -116,9 +117,9 @@ export type { GanttMoveDetail, GanttResizeDetail } from './gantt-interaction.js'
 export interface LyraGanttEventMap {
   'lr-task-select': CustomEvent<{ task: GanttTask }>;
   'lr-task-toggle': CustomEvent<{ task: GanttTask; expanded: boolean }>;
-  'lr-task-move': CustomEvent<GanttMoveDetail>;
-  'lr-task-resize': CustomEvent<GanttResizeDetail>;
-  'lr-task-progress': CustomEvent<{ task: GanttTask; progress: number; previousProgress: number }>;
+  'lr-task-move-request': CustomEvent<GanttMoveDetail>;
+  'lr-task-resize-request': CustomEvent<GanttResizeDetail>;
+  'lr-task-progress-request': CustomEvent<{ task: GanttTask; progress: number; previousProgress: number }>;
   'lr-scale-change': CustomEvent<{ scale: GanttScale; previousScale: GanttScale }>;
   'lr-range-change': CustomEvent<{ start: Date; end: Date }>;
   'lr-table-resize': CustomEvent<{ inlineSize: string }>;
@@ -180,9 +181,9 @@ interface Gesture {
  * when needed) with its leaf tasks and milestones packed into lanes.
  *
  * The component never changes `tasks`, `dependencies` or `resources`. With `editable`, dragging a
- * bar requests a move (`lr-task-move`; vertical motion in the resource view also requests a
- * reassignment), dragging an edge handle a new start or end (`lr-task-resize`), and the progress
- * handle a new progress (`lr-task-progress`). Summary bars and milestones only move. Unless a
+ * bar requests a move (`lr-task-move-request`; vertical motion in the resource view also requests a
+ * reassignment), dragging an edge handle a new start or end (`lr-task-resize-request`), and the progress
+ * handle a new progress (`lr-task-progress-request`). Summary bars and milestones only move. Unless a
  * listener calls `preventDefault()`, the proposal stays drawn as pending (`data-pending`, part
  * `bar-pending`) until `tasks` is next assigned; a prevented request restores the original
  * placement and is announced as cancelled. `pointercancel`, lost pointer capture, Escape and
@@ -218,9 +219,9 @@ interface Gesture {
  * @slot empty - Replaces the localized empty state when no task is admitted.
  * @event lr-task-select - A task was activated. Detail: `{ task }` (the caller's record).
  * @event lr-task-toggle - A parent row was expanded or collapsed. Detail: `{ task, expanded }`.
- * @event lr-task-move - Cancelable. A move (or, in the resource view, a reassignment) was requested. Detail: `{ task, start, end, previousStart, previousEnd, resourceId?, previousResourceId?, startDay?, endDay? }`.
- * @event lr-task-resize - Cancelable. A new start or end was requested. Detail: `{ task, edge, start, end, previousStart, previousEnd, startDay?, endDay? }`.
- * @event lr-task-progress - Cancelable. A new progress was requested. Detail: `{ task, progress, previousProgress }`.
+ * @event lr-task-move-request - Cancelable. A move (or, in the resource view, a reassignment) was requested. Detail: `{ task, start, end, previousStart, previousEnd, resourceId?, previousResourceId?, startDay?, endDay? }`.
+ * @event lr-task-resize-request - Cancelable. A new start or end was requested. Detail: `{ task, edge, start, end, previousStart, previousEnd, startDay?, endDay? }`.
+ * @event lr-task-progress-request - Cancelable. A new progress was requested. Detail: `{ task, progress, previousProgress }`.
  * @event lr-scale-change - The scale changed by zoom. Detail: `{ scale, previousScale }`.
  * @event lr-range-change - The visible time span settled after scrolling or zooming. Detail: `{ start, end }`.
  * @event lr-table-resize - The splitter resized the table. Detail: `{ inlineSize }`.
@@ -345,6 +346,11 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   protected static readonly ownedCollectionLimits = Object.freeze({ resources: { entries: 1000 } });
   static override styles = [LyraElement.styles, srOnly, styles];
 
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    selectedId: 'selectedKey',
+  };
+
   /** Tasks to show. Assign a new array to update: mutating an assigned array does not. */
   @property({ attribute: false }) tasks: readonly GanttTask[] = [];
   private _dependencies: readonly GanttDependency[] = snapshotGanttDependencies(undefined);
@@ -396,7 +402,9 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   @property({ attribute: 'first-day-of-week', converter: declaredDefaultConverter('auto') }) firstDayOfWeek: LyraCalendarFirstDayOfWeek = 'auto';
   /** Enable move, resize, progress and reassignment requests by pointer and keyboard. */
   @property({ type: Boolean, reflect: true }) editable = false;
-  /** Id of the selected task (attribute `selected-id`); updated when a task is selected. */
+  /** Key of the selected task (attribute `selected-key`); updated when a task is selected. */
+  @property({ attribute: 'selected-key', converter: declaredDefaultConverter('') }) selectedKey = '';
+  /** Key of the selected task (attribute `selected-id`). @deprecated Use `selected-key` (`selectedKey`). */
   @property({ attribute: 'selected-id', converter: declaredDefaultConverter('') }) selectedId = '';
   /** Width of the table (attribute `table-inline-size`), a CSS length; empty uses the token. The splitter writes it. */
   @property({ attribute: 'table-inline-size', converter: declaredDefaultConverter('') }) tableInlineSize = '';
@@ -721,7 +729,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   private initialScroll(): void {
     if (this.didInitialScroll) return;
     this.didInitialScroll = true;
-    const selected = this.selectedId ? this.model.nodes.get(this.selectedId) : undefined;
+    const selected = this.selectedKey ? this.model.nodes.get(this.selectedKey) : undefined;
     if (selected?.start !== undefined) { this.scrollToTask(selected.id); return; }
     const { origin, end } = this.range;
     const now = this.now === undefined ? undefined : wallOf(this.now, this.offset);
@@ -960,12 +968,12 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
       if (this.tasks === tasksBefore && this.timeZone === zoneBefore) this.mergePending(node, built.patch);
       this.announcements.announcePolite(built.message);
     };
-    if (built.eventName === 'lr-task-progress') {
-      requestProposal({ host: this, vetoed, commit, detail: built.detail, emit: (detail, init: { cancelable: true }) => this.emit('lr-task-progress', detail, init) });
-    } else if (built.eventName === 'lr-task-resize') {
-      requestProposal({ host: this, vetoed, commit, detail: built.detail, emit: (detail, init: { cancelable: true }) => this.emit('lr-task-resize', detail, init) });
+    if (built.eventName === 'lr-task-progress-request') {
+      requestProposal({ host: this, vetoed, commit, detail: built.detail, emit: (detail, init: { cancelable: true }) => this.emit('lr-task-progress-request', detail, init) });
+    } else if (built.eventName === 'lr-task-resize-request') {
+      requestProposal({ host: this, vetoed, commit, detail: built.detail, emit: (detail, init: { cancelable: true }) => this.emit('lr-task-resize-request', detail, init) });
     } else {
-      requestProposal({ host: this, vetoed, commit, detail: built.detail, emit: (detail, init: { cancelable: true }) => this.emit('lr-task-move', detail, init) });
+      requestProposal({ host: this, vetoed, commit, detail: built.detail, emit: (detail, init: { cancelable: true }) => this.emit('lr-task-move-request', detail, init) });
     }
   }
 
@@ -1233,7 +1241,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   }
 
   private select(node: GanttNode): void {
-    this.selectedId = node.id;
+    this.selectedKey = node.id;
     this.emit('lr-task-select', { task: node.source });
   }
 
@@ -1496,7 +1504,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
       scale: this.scale,
       range: this.range,
       editable: this.editable,
-      selectedId: this.selectedId,
+      selectedId: this.selectedKey,
       withoutDependencies: this.withoutDependencies,
       pending: this.pending,
       previewNodeId: this.preview?.node.id,
@@ -1519,7 +1527,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
       index,
       cursor,
       columns,
-      selectedId: this.selectedId,
+      selectedId: this.selectedKey,
       tableHidden: this.isTableHidden,
       lastCol: this.lastCol,
       localize: this.localizeKey,

@@ -752,3 +752,82 @@ it('honours preventDefault() on lr-show and lr-hide for the format menu', async 
   expect(el.open, 'a vetoed close stays open').to.be.true;
   expect(el.hasAttribute('open')).to.be.true;
 });
+
+it('does not self-invert open when a show/hide listener mutates open and calls preventDefault()', async () => {
+  const el = await fixture<LyraExportButton>(html`<lr-export-button .formats=${['csv', 'json']}></lr-export-button>`);
+  el.addEventListener('lr-show', (event) => {
+    el.open = false;
+    event.preventDefault();
+  }, { once: true });
+  el.open = true;
+  await el.updateComplete;
+  expect(el.open).to.equal(false);
+  expect(el.hasAttribute('open')).to.equal(false);
+  expect(menuOverlay(el)?.isActive() ?? false).to.equal(false);
+  expect(el.shadowRoot!.querySelector<HTMLElement>('[part="menu"]')!.hidden).to.equal(true);
+
+  el.open = true;
+  await el.updateComplete;
+  await waitForOpenMenu(el);
+  expect(menuOverlay(el)?.isActive()).to.equal(true);
+
+  el.addEventListener('lr-hide', (event) => {
+    el.open = true;
+    event.preventDefault();
+  }, { once: true });
+  el.open = false;
+  await el.updateComplete;
+  expect(el.open).to.equal(true);
+  expect(el.hasAttribute('open')).to.equal(true);
+  expect(menuOverlay(el)?.isActive()).to.equal(true);
+});
+
+for (const mutation of ['disable', 'loading', 'collapse', 'disconnect'] as const) {
+  it(`enforces post-veto invariants when lr-show or lr-hide triggers ${mutation}`, async () => {
+    const applyMutation = (el: LyraExportButton) => {
+      if (mutation === 'disable') el.disabled = true;
+      else if (mutation === 'loading') el.loading = true;
+      else if (mutation === 'collapse') el.formats = ['csv'];
+      else el.remove();
+    };
+
+    // lr-show listener renders the host unable to stay open without calling preventDefault().
+    const opening = await fixture<LyraExportButton>(html`<lr-export-button .formats=${['csv', 'json']}></lr-export-button>`);
+    opening.addEventListener('lr-show', () => applyMutation(opening), { once: true });
+    opening.open = true;
+    await opening.updateComplete;
+    expect(opening.open).to.equal(false);
+    expect(opening.hasAttribute('open')).to.equal(false);
+    expect(menuOverlay(opening)?.isActive() ?? false).to.equal(false);
+
+    // lr-hide listener renders the host unable to stay open while also calling preventDefault().
+    const closing = await fixture<LyraExportButton>(html`<lr-export-button .formats=${['csv', 'json']}></lr-export-button>`);
+    closing.open = true;
+    await closing.updateComplete;
+    await waitForOpenMenu(closing);
+    closing.addEventListener('lr-hide', (event) => {
+      applyMutation(closing);
+      event.preventDefault();
+    }, { once: true });
+    closing.open = false;
+    await closing.updateComplete;
+    expect(closing.open).to.equal(false);
+    expect(closing.hasAttribute('open')).to.equal(false);
+    expect(menuOverlay(closing)?.isActive() ?? false).to.equal(false);
+  });
+}
+
+it('emits neither lr-show nor lr-hide when open is set while detached', async () => {
+  const el = await fixture<LyraExportButton>(html`<lr-export-button .formats=${['csv', 'json']}></lr-export-button>`);
+  const seen: string[] = [];
+  el.addEventListener('lr-show', () => seen.push('lr-show'));
+  el.addEventListener('lr-hide', () => seen.push('lr-hide'));
+  el.remove();
+  await Promise.resolve();
+  el.open = true;
+  await el.updateComplete;
+  expect(seen).to.deep.equal([]);
+  expect(el.open).to.equal(true);
+  expect(menuOverlay(el)?.isActive() ?? false).to.equal(false);
+  expect(el.shadowRoot!.querySelector<HTMLElement>('[part="menu"]')!.hidden).to.equal(true);
+});

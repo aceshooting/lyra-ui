@@ -9,6 +9,7 @@ import {
 import { observeAncestorFences } from '../../../internal/engine-admission.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
+import { isErrorLike } from '../../../internal/object-guards.js';
 import { yieldViewerTask } from '../../../internal/resource-loader.js';
 import { GraphEngineAdapter, type GraphComponentEngine } from './graph-engine-adapter.js';
 import type { GraphEngineColumns } from './graph-engine-columns.js';
@@ -44,7 +45,7 @@ function isNodeRendererError(error: unknown): error is Error & {
   readonly reason: LyraGraphNodeRenderErrorDetail['reason'];
   readonly nodeId?: string;
 } {
-  if (!(error instanceof Error) || error.name !== 'GraphNodeRendererError') return false;
+  if (!isErrorLike(error) || error.name !== 'GraphNodeRendererError') return false;
   const reason = (error as { reason?: unknown }).reason;
   return reason === 'callback' || reason === 'invalid' || reason === 'budget';
 }

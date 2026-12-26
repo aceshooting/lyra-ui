@@ -284,6 +284,31 @@ describe('graph-spatial-controller WebGL lifecycle and custom-node edge cases', 
     await waitUntil(() => plainDetails.length === 1, 'non-domain rejection emitted as invalid');
     expect(plainDetails[0]).to.deep.equal({ reason: 'invalid' });
     plainReject.graph.remove();
+
+    // 5. Cross-realm GraphNodeRendererError preserves its domain reason and nodeId.
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const ForeignError = (frame.contentWindow as unknown as { Error: ErrorConstructor }).Error;
+      const crossRealmError = Object.assign(new ForeignError('budget exceeded'), {
+        name: 'GraphNodeRendererError',
+        reason: 'budget' as const,
+        nodeId: 'n1',
+      });
+      expect(crossRealmError instanceof Error).to.equal(false);
+      const foreignReject = setupMockWebgl({
+        admitOverride: () => Promise.reject(crossRealmError),
+      });
+      const foreignDetails: unknown[] = [];
+      foreignReject.graph.addEventListener('lr-node-render-error', (e) => foreignDetails.push(e.detail));
+      foreignReject.graph.nodeRenderer = () => simpleMesh();
+      await mountMockWebgl(foreignReject);
+      await waitUntil(() => foreignDetails.length === 1, 'cross-realm renderer error preserved');
+      expect(foreignDetails[0]).to.deep.equal({ reason: 'budget', nodeId: 'n1' });
+      foreignReject.graph.remove();
+    } finally {
+      frame.remove();
+    }
   });
 
   it('skips out-of-bounds projected labels and paints fallback ids for unlabeled nodes in WebGL', async () => {

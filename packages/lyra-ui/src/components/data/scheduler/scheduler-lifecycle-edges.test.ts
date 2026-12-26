@@ -41,7 +41,7 @@ async function pickUp(el: LyraScheduler, key: string): Promise<void> {
 
 const requests = (el: LyraScheduler) => {
   const seen: string[] = [];
-  for (const name of ['lr-event-create', 'lr-event-move', 'lr-event-resize']) el.addEventListener(name, () => seen.push(name));
+  for (const name of ['lr-event-create-request', 'lr-event-move-request', 'lr-event-resize-request']) el.addEventListener(name, () => seen.push(name));
   return seen;
 };
 
@@ -240,7 +240,7 @@ describe('<lr-scheduler> keyboard pick-up boundaries', () => {
     expect(active(el)?.['dayIndex']).to.equal('1');
     await sendKeys({ press: 'ArrowDown' });
     await waitUntil(() => active(el)?.['dayIndex'] === '2');
-    const moved = oneEvent(el, 'lr-event-move');
+    const moved = oneEvent(el, 'lr-event-move-request');
     await sendKeys({ press: 'Enter' });
     expect((await moved as CustomEvent<SchedulerChangeDetail>).detail.start.toISOString()).to.equal('2026-03-10T12:00:00.000Z');
   });
@@ -253,7 +253,7 @@ describe('<lr-scheduler> keyboard pick-up boundaries', () => {
     await sendKeys({ press: 'ArrowRight' });
     await waitUntil(() => root(el).querySelectorAll('[data-event-key="id:weekend"]').length === 1);
     await waitUntil(() => active(el)?.['dayIndex'] === '6');
-    const moved = oneEvent(el, 'lr-event-move');
+    const moved = oneEvent(el, 'lr-event-move-request');
     await sendKeys({ press: 'Enter' });
     expect((await moved as CustomEvent<SchedulerChangeDetail>).detail.start.toISOString()).to.equal('2026-03-15T22:00:00.000Z');
   });
@@ -262,7 +262,7 @@ describe('<lr-scheduler> keyboard pick-up boundaries', () => {
     const el = await mount({ editable: true, events: [{ id: 'early', date: '2026-03-08T22:00', end: '2026-03-09T02:00', title: 'Early' }] });
     await pickUp(el, 'id:early');
     await sendKeys({ press: 'ArrowRight' });
-    const moved = oneEvent(el, 'lr-event-move');
+    const moved = oneEvent(el, 'lr-event-move-request');
     await sendKeys({ press: 'Enter' });
     expect((await moved as CustomEvent<SchedulerChangeDetail>).detail.start.toISOString()).to.equal('2026-03-09T22:00:00.000Z');
   });
@@ -299,7 +299,7 @@ describe('<lr-scheduler> slot grid boundaries', () => {
     expect(keydown(grid, 'ArrowDown', { isComposing: true }).defaultPrevented).to.equal(false);
     await el.updateComplete;
     expect(tabStop(el).slot).to.equal('0');
-    const created = oneEvent(el, 'lr-event-create');
+    const created = oneEvent(el, 'lr-event-create-request');
     expect(keydown(grid, 'Enter').defaultPrevented).to.equal(true);
     expect((await created as CustomEvent<SchedulerCreateDetail>).detail.start.toISOString()).to.equal('2026-03-11T00:00:00.000Z');
   });
@@ -353,7 +353,7 @@ describe('<lr-scheduler> pointer gesture boundaries', () => {
     el.events = replacement;
     await el.updateComplete;
     pointer(eventButton(el, 'id:thu'), 'pointermove', ...columnPoint(el, 4, 14.25));
-    const moved = oneEvent(el, 'lr-event-move');
+    const moved = oneEvent(el, 'lr-event-move-request');
     pointer(eventButton(el, 'id:thu'), 'pointerup', ...columnPoint(el, 4, 14.25));
     const { detail } = await moved as CustomEvent<SchedulerChangeDetail>;
     expect(detail.event === replacement[1]).to.equal(true);

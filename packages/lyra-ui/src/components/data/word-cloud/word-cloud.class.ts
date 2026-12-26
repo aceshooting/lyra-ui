@@ -696,16 +696,16 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     this.announcements.transition('prepared', state, this.preparedMessage(), this.preparedInvalid ? 'assertive' : 'polite', true);
   }
 
-  private fontFamily(cs = this.ownerDocument.defaultView?.getComputedStyle(this)): string {
+  private fontFamily(cs = this.ownerDocument?.defaultView?.getComputedStyle(this)): string {
     return cs?.getPropertyValue('--lr-font').trim() || 'sans-serif';
   }
 
-  private fontWeight(cs = this.ownerDocument.defaultView?.getComputedStyle(this)): string {
+  private fontWeight(cs = this.ownerDocument?.defaultView?.getComputedStyle(this)): string {
     return cs?.getPropertyValue('--lr-font-weight-semibold').trim() || DEFAULT_WORD_FONT_WEIGHT;
   }
 
   private computedHostStyle(): CSSStyleDeclaration | undefined {
-    return this.ownerDocument.defaultView?.getComputedStyle(this);
+    return this.ownerDocument?.defaultView?.getComputedStyle(this);
   }
 
   private fontMetrics(cs = this.computedHostStyle()): { fontFamily: string; fontWeight: string } {
@@ -809,7 +809,7 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     const { fontWeight, fontFamily } = this.fontMetrics();
     // The typography a later theme invalidation compares against is the one actually measured.
     this.typographyThemeSignature = `${fontWeight}\u0000${fontFamily}`;
-    const ctx = getScratchCtx(this.ownerDocument);
+    const ctx = getScratchCtx(this.ownerDocument ?? null);
     const measureText = (text: string, fontSize: number): number => {
       if (!ctx) return text.length * fontSize * 0.6;
       ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
@@ -913,7 +913,7 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     let y: number;
     try {
       const matrix = svgElement.getScreenCTM();
-      const DOMPointCtor = this.ownerDocument.defaultView?.DOMPoint;
+      const DOMPointCtor = this.ownerDocument?.defaultView?.DOMPoint;
       if (!matrix || !DOMPointCtor) throw new Error('No SVG transform');
       const point = new DOMPointCtor(event.clientX, event.clientY).matrixTransform(matrix.inverse());
       x = point.x;

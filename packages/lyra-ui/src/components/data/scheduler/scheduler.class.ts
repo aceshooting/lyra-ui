@@ -92,9 +92,9 @@ export interface LyraSchedulerEventMap {
   'lr-event-select': CustomEvent<{ event: SchedulerEvent }>;
   'lr-date-select': CustomEvent<{ date: string }>;
   'lr-range-change': CustomEvent<{ viewDate: string; start: Date; end: Date; startDay: string; endDay: string }>;
-  'lr-event-create': CustomEvent<SchedulerCreateDetail>;
-  'lr-event-move': CustomEvent<SchedulerChangeDetail>;
-  'lr-event-resize': CustomEvent<SchedulerChangeDetail>;
+  'lr-event-create-request': CustomEvent<SchedulerCreateDetail>;
+  'lr-event-move-request': CustomEvent<SchedulerChangeDetail>;
+  'lr-event-resize-request': CustomEvent<SchedulerChangeDetail>;
 }
 /**
  * `<lr-scheduler>` — day, week and work-week time-grid views of the same events `lr-calendar`
@@ -121,9 +121,9 @@ export interface LyraSchedulerEventMap {
  * caller's identity. Assign a new array to update.
  *
  * The component never changes `events`. With `editable`, a drag on empty time (or Enter/Space
- * on a focused slot) requests a new event with the cancelable `lr-event-create`; dragging an event
- * requests a move with `lr-event-move`, and dragging its end handle a new end with
- * `lr-event-resize`; all-day bars drag across days. Each detail carries `Date` instants; an all-day
+ * on a focused slot) requests a new event with the cancelable `lr-event-create-request`; dragging an event
+ * requests a move with `lr-event-move-request`, and dragging its end handle a new end with
+ * `lr-event-resize-request`; all-day bars drag across days. Each detail carries `Date` instants; an all-day
  * proposal also carries ISO `startDay` and exclusive `endDay`, which keep the record all-day when
  * stored. Unless a listener calls `preventDefault()`, the proposal stays drawn as pending
  * (`data-pending`) and is announced as requested until `events`, `view`, `viewDate` or `timeZone`
@@ -159,9 +159,9 @@ export interface LyraSchedulerEventMap {
  * @event lr-event-select - An event was activated. Detail: `{ event }` (the caller's record).
  * @event lr-date-select - A day header was activated. Detail: `{ date }` (ISO day).
  * @event lr-range-change - Navigation changed the visible days. Detail: `{ viewDate, start, end, startDay, endDay }`; `start` and `end` are `Date` values at midnight in `timeZone`, `startDay` and `endDay` the same bounds as ISO days, and the end is exclusive.
- * @event lr-event-create - Cancelable. A new event was requested. Detail: `{ start, end, allDay, startDay?, endDay? }`.
- * @event lr-event-move - Cancelable. An event move was requested. Detail: `{ event, start, end, allDay, previousStart, previousEnd, startDay?, endDay? }`.
- * @event lr-event-resize - Cancelable. A new end for an event was requested. Same detail as `lr-event-move`.
+ * @event lr-event-create-request - Cancelable. A new event was requested. Detail: `{ start, end, allDay, startDay?, endDay? }`.
+ * @event lr-event-move-request - Cancelable. An event move was requested. Detail: `{ event, start, end, allDay, previousStart, previousEnd, startDay?, endDay? }`.
+ * @event lr-event-resize-request - Cancelable. A new end for an event was requested. Same detail as `lr-event-move-request`.
  * @csspart base - The labelled section wrapping everything.
  * @csspart limit - Localized notice shown when events were omitted by the input or render limit.
  * @csspart header - Header with navigation and title.
@@ -724,14 +724,14 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
       requestProposal({
         host: this, commit, vetoed,
         detail: Object.freeze({ start, end, allDay: proposal.allDay, ...days }),
-        emit: (detail, init: { cancelable: true }) => this.emit('lr-event-create', detail, init),
+        emit: (detail, init: { cancelable: true }) => this.emit('lr-event-create-request', detail, init),
       });
     } else {
       const previousStart = new Date(item.allDay ? wallToInstant(item.start * DAY_MS, offset) : item.start);
       const previousEnd = new Date(item.allDay ? wallToInstant(item.end * DAY_MS, offset) : Math.max(item.end, item.start));
       const detail = Object.freeze({ event: item.source, start, end, allDay: proposal.allDay, previousStart, previousEnd, ...days });
-      if (proposal.kind === 'move') requestProposal({ host: this, commit, vetoed, detail, emit: (value, init: { cancelable: true }) => this.emit('lr-event-move', value, init) });
-      else requestProposal({ host: this, commit, vetoed, detail, emit: (value, init: { cancelable: true }) => this.emit('lr-event-resize', value, init) });
+      if (proposal.kind === 'move') requestProposal({ host: this, commit, vetoed, detail, emit: (value, init: { cancelable: true }) => this.emit('lr-event-move-request', value, init) });
+      else requestProposal({ host: this, commit, vetoed, detail, emit: (value, init: { cancelable: true }) => this.emit('lr-event-resize-request', value, init) });
     }
     this.preview = undefined;
   }

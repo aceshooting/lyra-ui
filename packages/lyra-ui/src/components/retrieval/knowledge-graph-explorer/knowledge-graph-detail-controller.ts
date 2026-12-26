@@ -201,12 +201,17 @@ export class KnowledgeGraphDetailController implements ReactiveController {
     });
   }
 
-  openDetailAt(id: string, rect: { x: number; y: number; width?: number; height?: number }): void {
+  openDetailAt(
+    id: string,
+    rect: { x: number; y: number; width?: number; height?: number },
+    onOpened?: () => void,
+  ): void {
     const popover = this.hooks.popoverEl();
     if (!popover) return;
     if (typeof popover.showAt === 'function') {
       popover.accessibleLabel = this.hooks.entityLabel(id);
       popover.showAt(rect);
+      onOpened?.();
       return;
     }
     const pending = this.hooks.ensurePopover();
@@ -218,6 +223,7 @@ export class KnowledgeGraphDetailController implements ReactiveController {
       if (!current || typeof current.showAt !== 'function') return;
       current.accessibleLabel = this.hooks.entityLabel(id);
       current.showAt(rect);
+      onOpened?.();
     });
   }
 

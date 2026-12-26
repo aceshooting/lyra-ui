@@ -69,6 +69,7 @@ describe('<lr-gantt> keyboard', () => {
     const selected = oneEvent(el, 'lr-task-select');
     await press(el, 'Enter');
     expect(((await selected).detail.task as GanttTask).id).to.equal('plan');
+    expect(el.selectedKey).to.equal('plan');
     expect(el.selectedId).to.equal('plan');
   });
 
@@ -82,7 +83,7 @@ describe('<lr-gantt> keyboard', () => {
     await press(el, 'ArrowRight');
     await press(el, 'Shift+ArrowRight');
     expect(bar(el, 'spec')!.dataset['preview']).to.equal('true');
-    const moved = oneEvent(el, 'lr-task-move');
+    const moved = oneEvent(el, 'lr-task-move-request');
     await press(el, ' ');
     const detail = (await moved).detail as GanttMoveDetail;
     expect(detail.task.id).to.equal('spec');
@@ -98,7 +99,7 @@ describe('<lr-gantt> keyboard', () => {
 
   it('changes progress, cancels with Escape and restores a vetoed request', async () => {
     const el = await mountGantt(html`<lr-gantt editable time-zone="UTC" range-start="2026-03-01" range-end="2026-03-15" .tasks=${TASKS}></lr-gantt>`);
-    el.addEventListener('lr-task-progress', event => event.preventDefault());
+    el.addEventListener('lr-task-progress-request', event => event.preventDefault());
     await focusByKeyboard(firstStop(el));
     await press(el, 'ArrowDown');
     await press(el, 'ArrowDown');
@@ -108,7 +109,7 @@ describe('<lr-gantt> keyboard', () => {
     expect(bar(el, 'review')!.dataset['preview']).to.equal(undefined);
     await press(el, ' ');
     await press(el, 'Shift+ArrowUp');
-    const request = oneEvent(el, 'lr-task-progress');
+    const request = oneEvent(el, 'lr-task-progress-request');
     await press(el, 'Enter');
     const { detail } = await request;
     expect([detail.progress, detail.previousProgress]).to.deep.equal([0.6, 0.5]);
@@ -131,7 +132,7 @@ describe('<lr-gantt> keyboard', () => {
     await press(el, 'Enter');
     await press(el, ' ');
     await press(el, 'ArrowDown');
-    const moved = oneEvent(el, 'lr-task-move');
+    const moved = oneEvent(el, 'lr-task-move-request');
     await press(el, 'Enter');
     const detail = (await moved).detail as GanttMoveDetail;
     expect([detail.resourceId, detail.previousResourceId]).to.deep.equal(['ben', 'ana']);
@@ -182,7 +183,7 @@ describe('<lr-gantt> keyboard', () => {
     expect(active(el)!.dataset['bar']).to.equal('spec');
     expect(activeRow(el)).to.equal('1');
     expect(bar(el, 'spec')!.dataset['preview']).to.equal('true');
-    const moved = oneEvent(el, 'lr-task-move');
+    const moved = oneEvent(el, 'lr-task-move-request');
     await press(el, 'Enter');
     expect(((await moved).detail as GanttMoveDetail).resourceId).to.equal('ben');
 
@@ -201,7 +202,7 @@ describe('<lr-gantt> keyboard', () => {
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(active(el)!.dataset['bar']).to.equal('orphan');
     expect(activeRow(el)).to.equal('1');
-    const reassigned = oneEvent(el, 'lr-task-move');
+    const reassigned = oneEvent(el, 'lr-task-move-request');
     await press(el, 'Enter');
     const detail = (await reassigned).detail as GanttMoveDetail;
     expect([detail.resourceId, detail.previousResourceId]).to.deep.equal(['ben', 'gone']);
@@ -211,8 +212,8 @@ describe('<lr-gantt> keyboard', () => {
     const el = await mountGantt(html`<lr-gantt editable time-zone="UTC" range-start="2026-03-01" range-end="2026-03-15"
       .tasks=${TASKS} .resources=${RESOURCES} .columns=${[{ field: 'title' }, { field: 'duration' }, { field: 'resource' }]}></lr-gantt>`);
     const emitted: string[] = [];
-    el.addEventListener('lr-task-move', () => emitted.push('move'));
-    el.addEventListener('lr-task-progress', (event) => { emitted.push('progress'); event.preventDefault(); });
+    el.addEventListener('lr-task-move-request', () => emitted.push('move'));
+    el.addEventListener('lr-task-progress-request', (event) => { emitted.push('progress'); event.preventDefault(); });
     await focusByKeyboard(firstStop(el));
     await press(el, 'ArrowDown');
     await press(el, 'ArrowDown'); // review: Mar 5-7, 50%
@@ -285,7 +286,7 @@ describe('<lr-gantt> keyboard', () => {
 
   it('skips pending write when listener synchronously assigns tasks', async () => {
     const el = await mountGantt(html`<lr-gantt editable time-zone="UTC" range-start="2026-03-01" range-end="2026-03-15" .tasks=${TASKS}></lr-gantt>`);
-    el.addEventListener('lr-task-move', (event) => {
+    el.addEventListener('lr-task-move-request', (event) => {
       const { task, startDay, endDay } = (event as CustomEvent<GanttMoveDetail>).detail;
       el.tasks = el.tasks.map(item => item === task ? { ...item, start: startDay!, end: endDay! } : item);
     });
@@ -366,10 +367,10 @@ describe('<lr-gantt> keyboard below the 40rem column breakpoint', () => {
     ['turns editing off on', (el: Gantt) => { el.editable = false; }],
   ] as const) {
     it(`requests no progress change when a listener ${name} the chart during a combined drop`, async () => {
-      for (const [key, type] of [['ArrowRight', 'lr-task-move'], ['Shift+ArrowRight', 'lr-task-resize']] as const) {
+      for (const [key, type] of [['ArrowRight', 'lr-task-move-request'], ['Shift+ArrowRight', 'lr-task-resize-request']] as const) {
         const el = await mountGantt(html`<lr-gantt editable time-zone="UTC" range-start="2026-03-01" range-end="2026-03-15" .tasks=${TASKS}></lr-gantt>`);
         const emitted: string[] = [];
-        for (const event of ['lr-task-move', 'lr-task-resize', 'lr-task-progress']) el.addEventListener(event, () => emitted.push(event));
+        for (const event of ['lr-task-move-request', 'lr-task-resize-request', 'lr-task-progress-request']) el.addEventListener(event, () => emitted.push(event));
         el.addEventListener(type, () => stop(el));
         await focusByKeyboard(firstStop(el));
         await press(el, 'ArrowDown');

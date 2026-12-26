@@ -1500,22 +1500,22 @@ export type LyraErrorEvent =
   | LyraOpenapiViewerEventMap['lr-error'];
 
 /**
- * `lr-event-create` — dispatched by `<lr-scheduler>`; detail
- * `LyraSchedulerEventMap['lr-event-create']`.
+ * `lr-event-create-request` — dispatched by `<lr-scheduler>`; detail
+ * `LyraSchedulerEventMap['lr-event-create-request']`.
  */
-export type LyraEventCreateEvent = LyraSchedulerEventMap['lr-event-create'];
+export type LyraEventCreateRequestEvent = LyraSchedulerEventMap['lr-event-create-request'];
 
 /**
- * `lr-event-move` — dispatched by `<lr-scheduler>`; detail
- * `LyraSchedulerEventMap['lr-event-move']`.
+ * `lr-event-move-request` — dispatched by `<lr-scheduler>`; detail
+ * `LyraSchedulerEventMap['lr-event-move-request']`.
  */
-export type LyraEventMoveEvent = LyraSchedulerEventMap['lr-event-move'];
+export type LyraEventMoveRequestEvent = LyraSchedulerEventMap['lr-event-move-request'];
 
 /**
- * `lr-event-resize` — dispatched by `<lr-scheduler>`; detail
- * `LyraSchedulerEventMap['lr-event-resize']`.
+ * `lr-event-resize-request` — dispatched by `<lr-scheduler>`; detail
+ * `LyraSchedulerEventMap['lr-event-resize-request']`.
  */
-export type LyraEventResizeEvent = LyraSchedulerEventMap['lr-event-resize'];
+export type LyraEventResizeRequestEvent = LyraSchedulerEventMap['lr-event-resize-request'];
 
 /**
  * `lr-event-select` — dispatched by 2 components: `<lr-calendar>`, `<lr-scheduler>`; detail union
@@ -4121,19 +4121,22 @@ export type LyraTableResizeEvent = LyraGanttEventMap['lr-table-resize'];
 export type LyraTakeOverEvent = LyraBrowserFrameEventMap['lr-take-over'];
 
 /**
- * `lr-task-move` — dispatched by `<lr-gantt>`; detail `LyraGanttEventMap['lr-task-move']`.
+ * `lr-task-move-request` — dispatched by `<lr-gantt>`; detail
+ * `LyraGanttEventMap['lr-task-move-request']`.
  */
-export type LyraTaskMoveEvent = LyraGanttEventMap['lr-task-move'];
+export type LyraTaskMoveRequestEvent = LyraGanttEventMap['lr-task-move-request'];
 
 /**
- * `lr-task-progress` — dispatched by `<lr-gantt>`; detail `LyraGanttEventMap['lr-task-progress']`.
+ * `lr-task-progress-request` — dispatched by `<lr-gantt>`; detail
+ * `LyraGanttEventMap['lr-task-progress-request']`.
  */
-export type LyraTaskProgressEvent = LyraGanttEventMap['lr-task-progress'];
+export type LyraTaskProgressRequestEvent = LyraGanttEventMap['lr-task-progress-request'];
 
 /**
- * `lr-task-resize` — dispatched by `<lr-gantt>`; detail `LyraGanttEventMap['lr-task-resize']`.
+ * `lr-task-resize-request` — dispatched by `<lr-gantt>`; detail
+ * `LyraGanttEventMap['lr-task-resize-request']`.
  */
-export type LyraTaskResizeEvent = LyraGanttEventMap['lr-task-resize'];
+export type LyraTaskResizeRequestEvent = LyraGanttEventMap['lr-task-resize-request'];
 
 /**
  * `lr-task-select` — dispatched by `<lr-gantt>`; detail `LyraGanttEventMap['lr-task-select']`.
@@ -4779,9 +4782,9 @@ export interface LyraGlobalEventMap {
   'lr-entry-add': LyraEntryAddEvent;
   'lr-entry-remove': LyraEntryRemoveEvent;
   'lr-error': LyraErrorEvent;
-  'lr-event-create': LyraEventCreateEvent;
-  'lr-event-move': LyraEventMoveEvent;
-  'lr-event-resize': LyraEventResizeEvent;
+  'lr-event-create-request': LyraEventCreateRequestEvent;
+  'lr-event-move-request': LyraEventMoveRequestEvent;
+  'lr-event-resize-request': LyraEventResizeRequestEvent;
   'lr-event-select': LyraEventSelectEvent;
   'lr-example-add-request': LyraExampleAddRequestEvent;
   'lr-example-citation-open': LyraExampleCitationOpenEvent;
@@ -5118,9 +5121,9 @@ export interface LyraGlobalEventMap {
   'lr-tab-show': LyraTabShowEvent;
   'lr-table-resize': LyraTableResizeEvent;
   'lr-take-over': LyraTakeOverEvent;
-  'lr-task-move': LyraTaskMoveEvent;
-  'lr-task-progress': LyraTaskProgressEvent;
-  'lr-task-resize': LyraTaskResizeEvent;
+  'lr-task-move-request': LyraTaskMoveRequestEvent;
+  'lr-task-progress-request': LyraTaskProgressRequestEvent;
+  'lr-task-resize-request': LyraTaskResizeRequestEvent;
   'lr-task-select': LyraTaskSelectEvent;
   'lr-task-toggle': LyraTaskToggleEvent;
   'lr-test-select': LyraTestSelectEvent;

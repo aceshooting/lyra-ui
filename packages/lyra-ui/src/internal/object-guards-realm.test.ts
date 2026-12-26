@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { isCrossRealmPlainRecord, isPlainRecord } from './object-guards.js';
+import { isCrossRealmPlainRecord, isErrorLike, isPlainRecord } from './object-guards.js';
 
 it('accepts a record from another realm that the same-realm guard rejects', async () => {
   const frame = document.createElement('iframe');
@@ -18,4 +18,37 @@ it('accepts a record from another realm that the same-realm guard rejects', asyn
   expect(isCrossRealmPlainRecord([])).to.equal(false);
   expect(isCrossRealmPlainRecord(new (class Sample {})())).to.equal(false);
   expect(isCrossRealmPlainRecord(null)).to.equal(false);
+});
+
+it('recognizes Error and DOMException instances across realms while rejecting plain objects and revoked proxies', () => {
+  expect(isErrorLike(new Error('local'))).to.equal(true);
+  expect(isErrorLike(new TypeError('local type'))).to.equal(true);
+  expect(isErrorLike(new DOMException('local abort', 'AbortError'))).to.equal(true);
+  expect(isErrorLike(null)).to.equal(false);
+  expect(isErrorLike('error')).to.equal(false);
+  expect(isErrorLike({ name: 'Error', message: 'spoofed' })).to.equal(false);
+  expect(isErrorLike({ [Symbol.toStringTag]: 'Error', name: 'Error', message: 'spoofed' })).to.equal(false);
+
+  const revoked = Proxy.revocable(new Error('revoked'), {});
+  revoked.revoke();
+  expect(isErrorLike(revoked.proxy)).to.equal(false);
+
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const foreignWindow = frame.contentWindow as unknown as {
+      Error: ErrorConstructor;
+      TypeError: TypeErrorConstructor;
+      DOMException: typeof DOMException;
+    };
+    const foreignError = new foreignWindow.Error('cross-realm');
+    const foreignTypeError = new foreignWindow.TypeError('cross-realm type');
+    const foreignDomException = new foreignWindow.DOMException('cross-realm abort', 'AbortError');
+    expect(foreignError instanceof Error).to.equal(false);
+    expect(isErrorLike(foreignError)).to.equal(true);
+    expect(isErrorLike(foreignTypeError)).to.equal(true);
+    expect(isErrorLike(foreignDomException)).to.equal(true);
+  } finally {
+    frame.remove();
+  }
 });

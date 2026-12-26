@@ -93,3 +93,33 @@ it('avoids huge upfront allocations on untrusted inflated sizes and stops when s
   });
   expect(cancelled.drawn).to.equal(null);
 });
+
+it('serializes SVGs via the document realm XMLSerializer and isolates cross-realm errors per picture', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const foreignDoc = frame.contentDocument!;
+    const foreignWin = frame.contentWindow as unknown as {
+      XMLSerializer: typeof XMLSerializer;
+      Error: ErrorConstructor;
+    };
+    const NativeSerializer = foreignWin.XMLSerializer;
+    let calls = 0;
+    foreignWin.XMLSerializer = class extends NativeSerializer {
+      override serializeToString(root: Node): string {
+        calls += 1;
+        if (calls === 1) throw new foreignWin.Error('cross-realm serializer failure');
+        return super.serializeToString(root);
+      }
+    };
+
+    const first: StoredPicture = { format: 'emf', bytes: EMF, size: 0, drawn: null };
+    const second: StoredPicture = { format: 'emf', bytes: EMF, size: 0, drawn: null };
+    await drawStoredPictures([first, second], foreignDoc, live);
+    expect(calls).to.equal(2);
+    expect(first.drawn).to.equal(null);
+    expect(second.drawn?.mimeType).to.equal('image/svg+xml');
+  } finally {
+    frame.remove();
+  }
+});

@@ -24,7 +24,7 @@ async function key(el: LyraGantt, name: string, init: KeyboardEventInit = {}): P
 /** Records every request and selection event of a chart. */
 function record(el: LyraGantt): string[] {
   const log: string[] = [];
-  for (const name of ['lr-task-move', 'lr-task-resize', 'lr-task-progress', 'lr-task-select', 'lr-table-resize', 'lr-scale-change']) el.addEventListener(name, () => { log.push(name); });
+  for (const name of ['lr-task-move-request', 'lr-task-resize-request', 'lr-task-progress-request', 'lr-task-select', 'lr-table-resize', 'lr-scale-change']) el.addEventListener(name, () => { log.push(name); });
   return log;
 }
 async function grab(el: LyraGantt, id: string) {
@@ -193,7 +193,7 @@ describe('<lr-gantt> keyboard edges', () => {
     expect(row()).to.equal('2');
     await key(el, 'ArrowUp');
     expect(row()).to.equal('1');
-    const moved = oneEvent(el, 'lr-task-move');
+    const moved = oneEvent(el, 'lr-task-move-request');
     await key(el, 'Enter');
     const { detail } = await moved;
     expect([detail.resourceId, detail.previousResourceId]).to.deep.equal(['ben', undefined]);
@@ -228,7 +228,7 @@ describe('<lr-gantt> keyboard edges', () => {
     const replacement = { ...TASKS[1]!, title: 'Renamed' };
     el.tasks = TASKS.map(task => (task.id === 'spec' ? replacement : task));
     await el.updateComplete;
-    const moved = oneEvent(el, 'lr-task-move');
+    const moved = oneEvent(el, 'lr-task-move-request');
     await key(el, 'Enter');
     expect((await moved).detail.task === replacement).to.equal(true);
     await grab(el, 'review');
@@ -237,7 +237,7 @@ describe('<lr-gantt> keyboard edges', () => {
     await el.updateComplete;
     expect(root(el).querySelector('[data-preview]') === null).to.equal(true);
     expect(sinkTexts()).to.include('Change cancelled');
-    expect(log).to.deep.equal(['lr-task-move']);
+    expect(log).to.deep.equal(['lr-task-move-request']);
   });
 
   it('requests nothing for an untouched pick-up of a task new data moved, and carries a move over it', async () => {
@@ -255,7 +255,7 @@ describe('<lr-gantt> keyboard edges', () => {
     await grab(el, 'spec');
     await key(el, 'ArrowRight');
     await reschedule('2026-03-06', '2026-03-08');
-    const moved = oneEvent(el, 'lr-task-move');
+    const moved = oneEvent(el, 'lr-task-move-request');
     await key(el, 'Enter');
     const { detail } = await moved;
     expect([detail.startDay, detail.endDay]).to.deep.equal(['2026-03-07', '2026-03-09']);
@@ -340,7 +340,7 @@ describe('<lr-gantt> pointer edges', () => {
     el.tasks = TASKS.map(task => (task.id === 'spec' ? replacement : task));
     await el.updateComplete;
     pointer(bar(el, 'spec')!, 'pointermove', x + 80, y);
-    const moved = oneEvent(el, 'lr-task-move');
+    const moved = oneEvent(el, 'lr-task-move-request');
     pointer(bar(el, 'spec')!, 'pointerup', x + 80, y);
     const { detail } = await moved;
     expect([detail.task === replacement, detail.startDay]).to.deep.equal([true, '2026-03-04']);
@@ -352,7 +352,7 @@ describe('<lr-gantt> pointer edges', () => {
     const grid = root(el).querySelector('[data-grid]')!;
     pointer(grid, 'pointermove', review.x + 90, review.y);
     pointer(grid, 'pointerup', review.x + 90, review.y);
-    expect(log).to.deep.equal(['lr-task-move']);
+    expect(log).to.deep.equal(['lr-task-move-request']);
     expect(sinkTexts()).to.include('Change cancelled');
   });
 
@@ -374,7 +374,7 @@ describe('<lr-gantt> pointer edges', () => {
     const grid = root(el).querySelector('[data-grid]')!;
     pointer(grid, 'pointermove', end.x + 40, end.y);
     pointer(grid, 'pointerup', end.x + 40, end.y);
-    expect(log).to.deep.equal(['lr-task-move']);
+    expect(log).to.deep.equal(['lr-task-move-request']);
   });
 
   it('keeps the resource when a bar is dropped below the last row', async () => {
@@ -382,7 +382,7 @@ describe('<lr-gantt> pointer edges', () => {
     const spec = bar(el, 'spec')!;
     const { x, y } = center(spec);
     const below = root(el).querySelector('[part="rows"]')!.getBoundingClientRect().bottom + 40;
-    const moved = oneEvent(el, 'lr-task-move');
+    const moved = oneEvent(el, 'lr-task-move-request');
     pointer(spec, 'pointerdown', x, y);
     pointer(spec, 'pointermove', x + 40, below);
     pointer(spec, 'pointerup', x + 40, below);
@@ -398,7 +398,7 @@ describe('<lr-gantt> pointer edges', () => {
     await el.updateComplete;
     el.tasks = TASKS.map(task => (task.id === 'spec' ? { ...task, start: '2026-03-04', end: '2026-03-07' } : task));
     await el.updateComplete;
-    const moved = oneEvent(el, 'lr-task-move');
+    const moved = oneEvent(el, 'lr-task-move-request');
     pointer(bar(el, 'spec')!, 'pointerup', x + 40, y);
     expect((await moved).detail.startDay).to.equal('2026-03-05');
   });

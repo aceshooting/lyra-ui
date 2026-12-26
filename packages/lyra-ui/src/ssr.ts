@@ -76,12 +76,7 @@ const reason = (
  */
 export const LYRA_SSR_CLIENT_RENDER_REASONS = Object.freeze({
   [tag('dock-panel')]: reason('layout-measurement', 'measures dock bounds with getClientRects during its first update'),
-  [tag('export-button')]: reason('shadow-dom-query', 'queries rendered menu items during its first update'),
-  [tag('page-rail')]: reason('browser-global', 'reads ownerDocument during its first update without a server guard'),
-  [tag('source-picker')]: reason('shadow-dom-query', 'queries rendered source controls during its first update'),
   [tag('tree')]: reason('browser-global', 'creates tree items through ownerDocument during its initial render'),
-  [tag('video')]: reason('browser-global', 'reads ownerDocument during its initial render without a server guard'),
-  [tag('word-cloud')]: reason('browser-global', 'reads ownerDocument during its initial layout without a server guard'),
 } satisfies Record<string, Readonly<LyraSsrClientRenderReason>>);
 
 const allTags = [...ROOT_BARREL_TAGS, ...ROOT_BARREL_OPTIONAL_PEER_TAGS];
@@ -106,6 +101,17 @@ export const LYRA_SSR_CLIENT_RENDER_TAGS = Object.freeze(
  * depends on the capability.
  */
 export const LYRA_SSR_TAG_CAPABILITIES = Object.freeze({
+  [tag('video')]: {
+    mediaPlayback: 'after-hydration', // binds native video playback, fullscreen, picture-in-picture and visibility observers after hydration
+  },
+  [tag('page-rail')]: {
+    layoutMeasurement: 'after-hydration', // composes lr-virtual-list and measures thumbnail rail allocation
+    observers: 'after-hydration', // tracks resize and viewer target mutations after hydration
+  },
+  [tag('word-cloud')]: {
+    layoutMeasurement: 'after-hydration', // measures text metrics and container allocation before settling final word positions
+    observers: 'after-hydration', // ResizeObserver tracks container allocation
+  },
   [tag('image-editor')]: {
     canvas: 'after-hydration', // the browser decodes the source before painting the editable preview
   },
@@ -625,6 +631,7 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-entity-card',
   'lr-entity-chip',
   'lr-env-list',
+  'lr-export-button',
   'lr-file-icon',
   'lr-file-input',
   'lr-filter-bar',
@@ -724,6 +731,7 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-slider',
   'lr-source-card',
   'lr-source-list',
+  'lr-source-picker',
   'lr-span-waterfall',
   'lr-sparkline',
   'lr-spinner',

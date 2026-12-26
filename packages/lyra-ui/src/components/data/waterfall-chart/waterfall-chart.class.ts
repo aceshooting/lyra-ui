@@ -150,6 +150,7 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
     showConnectors: ['withoutConnectors', (value) => !value, (value) => !value],
     showValues: ['withoutValues', (value) => !value, (value) => !value],
     showTable: 'withDataTable',
+    selectedId: 'selectedKey',
   };
 
   /** Ordered waterfall steps. Assigned arrays are detached, bounded, and frozen on admission. */
@@ -191,25 +192,28 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
    * Draws the bridge connectors.
    * @deprecated Use `without-connectors` (`withoutConnectors`), which has the opposite meaning.
    */
-  @property({ type: Boolean, reflect: true, attribute: 'show-connectors', converter: trueDefaultBooleanConverter })
+  @property({ type: Boolean, attribute: 'show-connectors', converter: trueDefaultBooleanConverter })
   showConnectors = true;
 
   /**
    * Displays formatted value labels beside each bar.
    * @deprecated Use `without-values` (`withoutValues`), which has the opposite meaning.
    */
-  @property({ type: Boolean, reflect: true, attribute: 'show-values', converter: trueDefaultBooleanConverter })
+  @property({ type: Boolean, attribute: 'show-values', converter: trueDefaultBooleanConverter })
   showValues = true;
 
   /** Shows the data table. @deprecated Use `with-data-table` (`withDataTable`). */
-  @property({ type: Boolean, reflect: true, attribute: 'show-table' })
+  @property({ type: Boolean, attribute: 'show-table' })
   showTable = false;
 
   /** Custom numeric value formatter. Falls back to locale-aware `Intl.NumberFormat` when unset, throwing, or returning nullish. */
   @property({ attribute: false })
   formatValue?: (value: number, step?: LyraWaterfallStep) => string;
 
-  /** Identifier of the currently selected step. */
+  /** Key of the currently selected step. */
+  @property({ attribute: 'selected-key' }) selectedKey?: string;
+
+  /** Identifier of the currently selected step. @deprecated Use `selected-key` (`selectedKey`). */
   @property({ attribute: 'selected-id' }) selectedId?: string;
 
   /** Accessible chart name. A host `aria-label` takes precedence. */
@@ -412,7 +416,7 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
 
   private selectStep(step: ResolvedWaterfallStep): void {
     if (!this.isConnected) return;
-    this.selectedId = step.id;
+    this.selectedKey = step.id;
     this.focusedId = step.id;
     this.emit('lr-step-select', waterfallStepDetail(step));
     this.announcer.announcePolite(
@@ -775,7 +779,7 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
       </div>`;
     }
 
-    const selectedId = normalizeLabel(this.selectedId);
+    const selectedId = normalizeLabel(this.selectedKey);
     const idSet = new Set(model.steps.map((step) => step.id));
     const effectiveSelectedId = selectedId && idSet.has(selectedId) ? selectedId : undefined;
     const effectiveFocusedId =

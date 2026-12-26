@@ -165,8 +165,13 @@ export async function drawPptxMetafiles(
     growth += Math.max(0, drawn.bytes.length - bytes.length);
   }
   if (replacements.size === 0) return source;
+  const view = document.defaultView;
+  const Parser = view?.DOMParser ?? globalThis.DOMParser;
+  const Serializer = view?.XMLSerializer ?? globalThis.XMLSerializer;
+  if (typeof Parser !== 'function' || typeof Serializer !== 'function') return source;
   const drawnNames = new Set(replacements.keys());
-  const parser = new DOMParser();
+  const parser = new Parser();
+  const serializer = new Serializer();
   const relationships = await reader.read(new Set(names.filter((name) => RELATIONSHIPS.test(name))));
   if (stale()) return source;
   for (const [name, bytes] of relationships) {
@@ -179,7 +184,7 @@ export async function drawPptxMetafiles(
       changed = true;
     }
     if (!xml || !changed) continue;
-    const rewritten = new TextEncoder().encode(new XMLSerializer().serializeToString(xml));
+    const rewritten = new TextEncoder().encode(serializer.serializeToString(xml));
     if (rewritten.length > limits.maxEntryUncompressedBytes) return source;
     replacements.set(name, { name, bytes: rewritten });
     growth += rewritten.length;

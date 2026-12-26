@@ -510,8 +510,23 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
    * When unset, a nonempty visible `label` provides the name; an empty visible label uses the
    * localized default. An explicit empty `aria-label` remains authoritative by presence. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
-  /** Whether the format menu is open. Reflects to the `open` attribute; only opens when more than one format is available. */
-  @property({ type: Boolean, reflect: true }) open = false;
+  private _open = false;
+  private openGeneration = 0;
+
+  /** Whether the format menu is open. Reflects to the `open` attribute; only opens when more than one format is available.
+   * @default false */
+  @property({ type: Boolean, reflect: true })
+  get open(): boolean {
+    return this._open;
+  }
+  set open(next: boolean) {
+    const normalized = Boolean(next);
+    if (normalized === this._open) return;
+    const previous = this._open;
+    this._open = normalized;
+    this.openGeneration += 1;
+    this.requestUpdate('open', previous);
+  }
   /**
    * Shows the open format menu in the browser top layer wherever the native Popover API exists, so
    * it paints above every page layer whatever the stacking contexts around it. Use it for a button
@@ -841,7 +856,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
           this.tabIndex = -1;
           this.injectedHostTabIndex = true;
         }
-        const ownerHTMLElement = this.ownerDocument.defaultView?.HTMLElement;
+        const ownerHTMLElement = this.ownerDocument?.defaultView?.HTMLElement;
         const nativeFocus = ownerHTMLElement
           ? Reflect.get(ownerHTMLElement.prototype, 'focus', this)
           : undefined;
@@ -857,8 +872,8 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     }
     if (changed.has('formats')) {
       const active = shadowFocusTarget(this);
-      const items = this.#menuItemEls();
-      const index = items.indexOf(active as HTMLButtonElement);
+      const items = active ? this.#menuItemEls() : [];
+      const index = active ? items.indexOf(active as HTMLButtonElement) : -1;
       const previousFormats = changed.get('formats') as readonly LyraExportFormatOption[] | undefined;
       const previous = previousFormats?.[index];
       this.formatsFocusSnapshot =
@@ -879,7 +894,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     // `announceMenuTransition()` has settled this update's final `open` value (a veto flips it
     // back), rather than from `updated()` -- avoids scheduling a second render and Lit's
     // change-in-update warning.
-    if (this.open) this.menuHidden = false;
+    if (this.open && this.isConnected) this.menuHidden = false;
     // `menuPositioned` gates the CSS `[data-positioned]` opacity/transform transition (see
     // export-button.styles.ts). `syncMenuOverlay()` (called from `updated()`, synchronously for
     // this same open/close transition) also resets it, but only that call ever runs from inside
@@ -899,11 +914,23 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
    */
   #announceMenuTransition(changed: PropertyValues): void {
     this.openVetoed = false;
-    if (!changed.has('open') || this._isFirstUpdate || this.forcedMenuClose) return;
-    const name = this.open ? 'lr-show' : 'lr-hide';
-    if (!this.emit(name, null, { cancelable: true }).defaultPrevented) return;
-    this.openVetoed = true;
-    this.open = !this.open;
+    if (!changed.has('open') || this._isFirstUpdate || this.forcedMenuClose || !this.isConnected) return;
+    const previousOpen = Boolean(changed.get('open'));
+    const opening = this._open;
+    const generation = this.openGeneration;
+    const name = opening ? 'lr-show' : 'lr-hide';
+    const prevented = this.emit(name, null, { cancelable: true }).defaultPrevented;
+    const canStayOpen = this.isConnected && !this.disabled && !this.loading && this.formats.length > 1;
+    if (prevented && this.openGeneration === generation && (opening || canStayOpen)) {
+      this._open = !opening;
+      this.openGeneration += 1;
+    }
+    if (this._open && !canStayOpen) {
+      this._open = false;
+      this.openGeneration += 1;
+      if (previousOpen) this.forcedMenuClose = 'state';
+    }
+    this.openVetoed = this._open === previousOpen;
   }
 
   private descriptionLease?: NativeControlDescriptionLease;

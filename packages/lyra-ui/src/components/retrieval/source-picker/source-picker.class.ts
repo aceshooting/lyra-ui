@@ -504,12 +504,10 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
     )
       return;
 
-    const renderedRows = Array.from(
-      this.renderRoot.querySelectorAll<HTMLElement>('[part~="item"]')
-    );
-    const focusedIndex = renderedRows.indexOf(
-      shadowFocusTarget(this) as HTMLElement
-    );
+    const renderedRows = active
+      ? Array.from(this.renderRoot.querySelectorAll<HTMLElement>('[part~="item"]'))
+      : [];
+    const focusedIndex = active ? renderedRows.indexOf(active as HTMLElement) : -1;
     const rows = this.visibleRows();
     const retainedIndex = rows.findIndex(
       (row) => row.entry.id === this.activeId

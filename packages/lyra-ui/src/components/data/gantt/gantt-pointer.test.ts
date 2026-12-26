@@ -26,7 +26,7 @@ describe('<lr-gantt> pointer', () => {
     await sendMouse({ type: 'down' });
     await sendMouse({ type: 'move', position: [start.x + Math.round(unitPx(el) * 2), start.y] });
     await waitUntil(() => bar(el, 'spec')!.dataset['preview'] === 'true');
-    const moved = oneEvent(el, 'lr-task-move');
+    const moved = oneEvent(el, 'lr-task-move-request');
     await sendMouse({ type: 'up' });
     const detail = (await moved).detail as GanttMoveDetail;
     expect([detail.startDay, detail.endDay]).to.deep.equal(['2026-03-04', '2026-03-07']);
@@ -42,7 +42,7 @@ describe('<lr-gantt> pointer', () => {
     const el = await mountGantt(editable());
     const handle = bar(el, 'spec')!.querySelector('[part="resize-handle-start"]')!;
     const point = center(handle);
-    const resized = oneEvent(el, 'lr-task-resize');
+    const resized = oneEvent(el, 'lr-task-resize-request');
     pointer(handle, 'pointerdown', point.x, point.y);
     pointer(handle, 'pointermove', point.x + Math.round(unitPx(el) * 10), point.y);
     pointer(handle, 'pointerup', point.x + Math.round(unitPx(el) * 10), point.y);
@@ -51,7 +51,7 @@ describe('<lr-gantt> pointer', () => {
     expect([detail.startDay, detail.endDay]).to.deep.equal(['2026-03-04', '2026-03-05']);
     const end = bar(el, 'review')!.querySelector('[part="resize-handle-end"]')!;
     const at = center(end);
-    const grown = oneEvent(el, 'lr-task-resize');
+    const grown = oneEvent(el, 'lr-task-resize-request');
     pointer(end, 'pointerdown', at.x, at.y);
     pointer(end, 'pointermove', at.x + Math.round(unitPx(el)), at.y);
     pointer(end, 'pointerup', at.x + Math.round(unitPx(el)), at.y);
@@ -60,10 +60,10 @@ describe('<lr-gantt> pointer', () => {
 
   it('drags progress and a prevented request restores the original placement', async () => {
     const el = await mountGantt(editable());
-    el.addEventListener('lr-task-progress', event => event.preventDefault());
+    el.addEventListener('lr-task-progress-request', event => event.preventDefault());
     const handle = bar(el, 'review')!.querySelector('[part="progress-handle"]')!;
     const point = center(handle);
-    const request = oneEvent(el, 'lr-task-progress');
+    const request = oneEvent(el, 'lr-task-progress-request');
     pointer(handle, 'pointerdown', point.x, point.y);
     pointer(handle, 'pointermove', point.x + 20, point.y);
     pointer(handle, 'pointerup', point.x + 20, point.y);
@@ -78,7 +78,7 @@ describe('<lr-gantt> pointer', () => {
     const spec = bar(el, 'spec')!;
     const point = center(spec);
     const target = center(root(el).querySelector('[data-row="1"] [part="chart"]')!);
-    const moved = oneEvent(el, 'lr-task-move');
+    const moved = oneEvent(el, 'lr-task-move-request');
     pointer(spec, 'pointerdown', point.x, point.y);
     pointer(spec, 'pointermove', point.x, target.y);
     pointer(spec, 'pointerup', point.x, target.y);
@@ -89,7 +89,7 @@ describe('<lr-gantt> pointer', () => {
   it('abandons a drag on pointercancel, lost capture, Escape and disconnect without an event', async () => {
     const el = await mountGantt(editable());
     let requests = 0;
-    for (const name of ['lr-task-move', 'lr-task-resize', 'lr-task-progress']) el.addEventListener(name, () => { requests += 1; });
+    for (const name of ['lr-task-move-request', 'lr-task-resize-request', 'lr-task-progress-request']) el.addEventListener(name, () => { requests += 1; });
     const drag = (end: (spec: HTMLElement, x: number, y: number) => void) => {
       const spec = bar(el, 'spec')!;
       const point = center(spec);
@@ -166,13 +166,13 @@ describe('<lr-gantt> pointer', () => {
     const progPt = center(halfProgress);
     expect((root(el).elementFromPoint(progPt.x, progPt.y) as HTMLElement | null)?.getAttribute('part')).to.equal('progress-handle');
 
-    // Real mouse drag from the center of a 1-day 50% bar triggers lr-task-move.
+    // Real mouse drag from the center of a 1-day 50% bar triggers lr-task-move-request.
     const half = bar(el, 'half')!;
     const mid = center(half);
     await sendMouse({ type: 'move', position: [mid.x, mid.y] });
     await sendMouse({ type: 'down' });
     await sendMouse({ type: 'move', position: [mid.x + Math.round(unitPx(el)), mid.y] });
-    const moved = oneEvent(el, 'lr-task-move');
+    const moved = oneEvent(el, 'lr-task-move-request');
     await sendMouse({ type: 'up' });
     expect(((await moved).detail as GanttMoveDetail).startDay).to.equal('2026-03-03');
   });
@@ -200,7 +200,7 @@ describe('<lr-gantt> pointer', () => {
       await waitUntil(() => root(el).querySelector('[data-row="70"]') !== null);
       // Both cursor row 0 and dragged row 1 remain pinned while scrolled to row 70+.
       expect(root(el).querySelector('[data-row="1"]') !== null).to.equal(true);
-      const moved = oneEvent(el, 'lr-task-move');
+      const moved = oneEvent(el, 'lr-task-move-request');
       pointer(grid, 'pointerup', pt.x + Math.round(unitPx(el)), pt.y);
       expect(((await moved).detail as GanttMoveDetail).task.id).to.equal('t1');
     } finally {
@@ -214,7 +214,7 @@ describe('<lr-gantt> pointer', () => {
     const pt = center(spec);
     const step = Math.round(unitPx(el));
     // First drag: Mar 2 -> Mar 4 (kept pending because host does not update tasks).
-    const first = oneEvent(el, 'lr-task-move');
+    const first = oneEvent(el, 'lr-task-move-request');
     pointer(spec, 'pointerdown', pt.x, pt.y);
     pointer(spec, 'pointermove', pt.x + step * 2, pt.y);
     pointer(spec, 'pointerup', pt.x + step * 2, pt.y);
@@ -228,7 +228,7 @@ describe('<lr-gantt> pointer', () => {
 
     // Second drag of pending spec (+1 day from Mar 4 -> Mar 5, not Mar 3).
     const pt2 = center(bar(el, 'spec')!);
-    const second = oneEvent(el, 'lr-task-move');
+    const second = oneEvent(el, 'lr-task-move-request');
     pointer(bar(el, 'spec')!, 'pointerdown', pt2.x, pt2.y);
     pointer(bar(el, 'spec')!, 'pointermove', pt2.x + step, pt2.y);
     pointer(bar(el, 'spec')!, 'pointerup', pt2.x + step, pt2.y);
@@ -309,7 +309,7 @@ describe('<lr-gantt> pointer', () => {
       const fire = (type: string, x: number) => handle.dispatchEvent(new frame.contentWindow!.PointerEvent(type, {
         bubbles: true, composed: true, cancelable: true, pointerId: 7, button: 0, clientX: x, clientY: at.y, isPrimary: true, pointerType: 'mouse',
       }));
-      const grown = oneEvent(el, 'lr-task-resize');
+      const grown = oneEvent(el, 'lr-task-resize-request');
       fire('pointerdown', at.x);
       fire('pointermove', at.x + step);
       fire('pointerup', at.x + step);
@@ -370,7 +370,7 @@ describe('<lr-gantt> pointer', () => {
         { id: 'full', title: 'Full', start: '2026-03-03', end: '2026-03-06', progress: 1 },
       ]}></lr-gantt>`);
       const requests: string[] = [];
-      for (const name of ['lr-task-move', 'lr-task-resize', 'lr-task-progress']) el.addEventListener(name, () => requests.push(name));
+      for (const name of ['lr-task-move-request', 'lr-task-resize-request', 'lr-task-progress-request']) el.addEventListener(name, () => requests.push(name));
       for (const [id, from, sign] of [['zero', 0, 1], ['full', 1, -1]] as const) {
         const at = center(bar(el, id)!.querySelector('[part="progress-handle"]')!);
         const dx = Math.round(unitPx(el)) * sign * (dir === 'rtl' ? -1 : 1);
@@ -383,7 +383,7 @@ describe('<lr-gantt> pointer', () => {
         const progress = Number(bar(el, id)!.style.getPropertyValue('--_lr-gantt-progress'));
         expect(progress, id).to.be.closeTo(from + sign / 3, 0.03);
       }
-      expect(requests).to.deep.equal(['lr-task-progress', 'lr-task-progress']);
+      expect(requests).to.deep.equal(['lr-task-progress-request', 'lr-task-progress-request']);
     });
   }
 

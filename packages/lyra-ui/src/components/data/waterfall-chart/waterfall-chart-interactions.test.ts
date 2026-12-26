@@ -18,7 +18,7 @@ const STEPS: readonly LyraWaterfallStep[] = [
 ];
 
 describe('<lr-waterfall-chart> interactions, keyboard, RTL, responsive, motion, and lifecycle', () => {
-  it('emits frozen lr-step-select on click, updates selectedId/readout, and announces politely', async () => {
+  it('emits frozen lr-step-select on click, updates selectedKey/readout, and announces politely', async () => {
     const el = await fixture<LyraWaterfallChart>(html`
       <lr-waterfall-chart label="Revenue waterfall" .steps=${STEPS}></lr-waterfall-chart>
     `);
@@ -41,6 +41,7 @@ describe('<lr-waterfall-chart> interactions, keyboard, RTL, responsive, motion, 
     expect(events[0]?.runningTotal).to.equal(1350);
     expect(Object.isFrozen(events[0])).to.equal(true);
     expect(Object.isFrozen(events[0]?.step)).to.equal(true);
+    expect(el.selectedKey).to.equal('growth');
     expect(el.selectedId).to.equal('growth');
 
     const selected = el.shadowRoot!.querySelector<SVGGElement>('[part~="bar-selected"]');
@@ -201,7 +202,7 @@ describe('<lr-waterfall-chart> interactions, keyboard, RTL, responsive, motion, 
 
   it('restores focus and clears hovered state when active bars are removed from steps', async () => {
     const el = await fixture<LyraWaterfallChart>(html`
-      <lr-waterfall-chart label="Focus rescue" selected-id="nonexistent" .steps=${STEPS}></lr-waterfall-chart>
+      <lr-waterfall-chart label="Focus rescue" selected-key="nonexistent" .steps=${STEPS}></lr-waterfall-chart>
     `);
 
     expect(el.shadowRoot!.querySelector('[part~="bar-selected"]') === null).to.equal(true);
@@ -309,7 +310,7 @@ describe('<lr-waterfall-chart> interactions, keyboard, RTL, responsive, motion, 
 
   it('activates full-contrast pattern overlays and system-color fills under forced-colors: active', async () => {
     const el = await fixture<LyraWaterfallChart>(html`
-      <lr-waterfall-chart with-data-table selected-id="growth" .steps=${STEPS}></lr-waterfall-chart>
+      <lr-waterfall-chart with-data-table selected-key="growth" .steps=${STEPS}></lr-waterfall-chart>
     `);
     const patternRect = el.shadowRoot!.querySelector<SVGRectElement>('.bar-pattern')!;
     const totalFill = el.shadowRoot!.querySelector<SVGRectElement>('.bar-fill-total')!;
