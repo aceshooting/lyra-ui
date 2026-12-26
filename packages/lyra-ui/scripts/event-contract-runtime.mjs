@@ -5,6 +5,7 @@ import {
   RUNTIME_EVENT_MIXINS,
   propertyName,
   resolveBaseClass,
+  resolveNamedDeclaration,
   unwrapDeclaration,
   unwrapExpression,
 } from './event-contract-graph.mjs';
@@ -846,16 +847,27 @@ function effectiveClassLiteralBooleanMembers(graph, module, classDeclaration, se
   return literalBooleanMembersForClassBody(classDeclaration.body, members);
 }
 
+const FORM_CONTROL_CONTROLLERS = [
+  { relativePath: 'src/internal/form-control-controller.ts', className: 'FormControlController' },
+  { relativePath: 'src/internal/form-control-controller-core.ts', className: 'FormControlCoreController' },
+];
+
 /** Resolve the callback's exact EventInit contract from the controller declaration. */
-function formControlInvalidInitValues(controller) {
-  const constructor = controller.classes.get('FormControlController')?.body.body.find(
+function formControlInvalidInitValues(controller, graph = undefined, className = undefined) {
+  const resolvedClass = className ?? (
+    controller.classes.has('FormControlController') ? 'FormControlController' : 'FormControlCoreController'
+  );
+  const constructor = controller.classes.get(resolvedClass)?.body.body.find(
     (member) => member.type === 'MethodDefinition' && member.kind === 'constructor',
   );
   const optionsType = callableParameterTarget(constructor?.value?.params?.[1])?.typeAnnotation?.typeAnnotation;
   if (optionsType?.type !== 'TSTypeReference' || optionsType.typeName?.name !== 'FormControlOptions') {
     return undefined;
   }
-  const invalidOption = controller.interfaces.get('FormControlOptions')?.body.body.find(
+  const optionsInterface = graph
+    ? resolveNamedDeclaration(graph, controller, 'FormControlOptions', 'interfaces')?.declaration
+    : controller.interfaces.get('FormControlOptions');
+  const invalidOption = optionsInterface?.body.body.find(
     (member) => member.type === 'TSPropertySignature' && propertyName(member.key) === 'invalid',
   );
   const invalidType = invalidOption?.typeAnnotation?.typeAnnotation;
@@ -865,7 +877,7 @@ function formControlInvalidInitValues(controller) {
 }
 
 export function formControlInvalidInitValuesFromSource(source) {
-  const program = parseProgram('form-control-controller.ts', source);
+  const program = parseProgram('form-control-controller-core.ts', source);
   const interfaces = new Map();
   const classes = new Map();
   for (const statement of program.body) {
@@ -878,20 +890,24 @@ export function formControlInvalidInitValuesFromSource(source) {
 
 /** Read the imported API before treating a contextually typed `init` as known. */
 function contextualFormInvalidCallbackInits(graph, module, classDeclaration) {
-  const controllerFile = path.resolve(graph.root, 'src/internal/form-control-controller.ts');
-  const controllerImports = new Set(
-    [...module.imports].filter(([, imported]) =>
-      imported.imported === 'FormControlController' && imported.file === controllerFile,
-    ).map(([local]) => local),
-  );
-  if (controllerImports.size === 0) return new Map();
-  const allowedInit = formControlInvalidInitValues(graph.get(controllerFile));
-  if (!allowedInit) return new Map();
+  const allowedByLocal = new Map();
+  for (const { relativePath, className } of FORM_CONTROL_CONTROLLERS) {
+    const controllerFile = path.resolve(graph.root, relativePath);
+    const localNames = [...module.imports]
+      .filter(([, imported]) => imported.imported === className && imported.file === controllerFile)
+      .map(([local]) => local);
+    if (localNames.length === 0) continue;
+    const allowedInit = formControlInvalidInitValues(graph.get(controllerFile), graph, className);
+    if (!allowedInit) continue;
+    for (const local of localNames) allowedByLocal.set(local, allowedInit);
+  }
+  if (allowedByLocal.size === 0) return new Map();
 
   const callbacks = new Map();
   walkAst(classDeclaration.body, (candidate) => {
-    if (candidate.type !== 'NewExpression' || candidate.callee?.type !== 'Identifier' ||
-        !controllerImports.has(candidate.callee.name)) return;
+    if (candidate.type !== 'NewExpression' || candidate.callee?.type !== 'Identifier') return;
+    const allowedInit = allowedByLocal.get(candidate.callee.name);
+    if (!allowedInit) return;
     const options = unwrapExpression(candidate.arguments?.[1]);
     if (options?.type !== 'ObjectExpression') return;
     for (const property of options.properties) {

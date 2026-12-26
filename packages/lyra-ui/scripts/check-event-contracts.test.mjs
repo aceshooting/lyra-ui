@@ -221,17 +221,20 @@ assert.throws(
   'a block-local write prevents an enclosing literal parameter from masking a dynamic capture',
 );
 
+const controllerCoreSource = readFileSync(
+  new URL('../src/internal/form-control-controller-core.ts', import.meta.url), 'utf8',
+);
 const controllerSource = readFileSync(
   new URL('../src/internal/form-control-controller.ts', import.meta.url), 'utf8',
 );
-assert.deepEqual(formControlInvalidInitValuesFromSource(controllerSource), [true]);
+assert.deepEqual(formControlInvalidInitValuesFromSource(controllerCoreSource), [true]);
 assert.deepEqual(
-  formControlInvalidInitValuesFromSource(controllerSource.replace('init: { cancelable: true }', 'init: { cancelable: false }')),
+  formControlInvalidInitValuesFromSource(controllerCoreSource.replace('init: { cancelable: true }', 'init: { cancelable: false }')),
   [false],
   'changing the imported controller callback contract changes the observed cancelability',
 );
 assert.equal(
-  formControlInvalidInitValuesFromSource(controllerSource.replace('init: { cancelable: true }', 'init: CustomEventInit')),
+  formControlInvalidInitValuesFromSource(controllerCoreSource.replace('init: { cancelable: true }', 'init: CustomEventInit')),
   undefined,
   'an opaque controller callback contract remains unresolved',
 );
@@ -945,20 +948,32 @@ try {
 const controllerRoot = mkdtempSync(path.join(tmpdir(), 'lyra-controller-events-'));
 try {
   mkdirSync(path.join(controllerRoot, 'src/internal'), { recursive: true });
+  writeFileSync(path.join(controllerRoot, 'src/internal/form-control-controller-core.ts'), controllerCoreSource);
   writeFileSync(path.join(controllerRoot, 'src/internal/form-control-controller.ts'), controllerSource);
   writeFileSync(path.join(controllerRoot, 'src/fixture.ts'), `
     import { FormControlController } from './internal/form-control-controller.js';
+    import { FormControlCoreController } from './internal/form-control-controller-core.js';
     export class Fixture {
       constructor() {
         this.controller = new FormControlController(this, { invalid: (init) => this.emit('lr-invalid', null, init) });
       }
     }
+    export class CoreFixture {
+      constructor() {
+        this.controller = new FormControlCoreController(this, { invalid: (init) => this.emit('lr-invalid', null, init) });
+      }
+    }
   `);
-  const { components: [fixture] } = collectRepositoryEventContracts(controllerRoot, { modules: [{
-    path: 'src/fixture.ts', declarations: [{ name: 'Fixture', customElement: true, tagName: 'lr-fixture' }],
+  const { components: [fixture, coreFixture] } = collectRepositoryEventContracts(controllerRoot, { modules: [{
+    path: 'src/fixture.ts', declarations: [
+      { name: 'Fixture', customElement: true, tagName: 'lr-fixture' },
+      { name: 'CoreFixture', customElement: true, tagName: 'lr-core-fixture' },
+    ],
   }] });
   assert.deepEqual([...fixture.runtimeEventCancelability], [['lr-invalid', 'always']],
     'the controller contract is read from the repository being checked');
+  assert.deepEqual([...coreFixture.runtimeEventCancelability], [['lr-invalid', 'always']],
+    'the core controller contract is read from the repository being checked');
 } finally {
   rmSync(controllerRoot, { recursive: true, force: true });
 }

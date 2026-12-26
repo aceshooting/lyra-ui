@@ -51,6 +51,7 @@ export const IMMUTABLE_COLLECTION_PAIRS = Object.freeze([
   { tag: 'lr-memory-panel', className: 'LyraMemoryPanel', properties: ['longTerm', 'shortTerm'] },
   { tag: 'lr-mention-popover', className: 'LyraMentionPopover', properties: ['items'] },
   { tag: 'lr-node-palette', className: 'LyraNodePalette', properties: ['items'] },
+  { tag: 'lr-org-chart', className: 'LyraOrgChart', properties: ['nodes'] },
   { tag: 'lr-prompt-input', className: 'LyraPromptInput', properties: ['queue'] },
   { tag: 'lr-prompt-queue', className: 'LyraPromptQueue', properties: ['items'] },
   { tag: 'lr-retrieval-results', className: 'LyraRetrievalResults', properties: ['chunks'] },

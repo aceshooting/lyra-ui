@@ -156,7 +156,7 @@ test('every retired v25 alias still produces a rewrite or an explicit migration 
   const records = retired.capture.records.filter(record => record.policy.removalNotBefore === '28.0.0');
   assert.equal(records.length, 28);
   const current = buildMigrationContract(checkedInventory, {
-    renameLedger: readRenameLedger(), compatibilityContext: checkedCompatibilityContext,
+    renameLedger: readRenameLedger(), exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext,
   });
   for (const { key } of records) {
     const input = key.kind === 'slot'
@@ -178,7 +178,7 @@ test('v30 exact event aliases have explicit edit or reach-review witnesses', () 
   assert.equal(typed.split('// Reviewed shared-target replacement fixtures.\n')[1].trim(), cases.filter(item => item.warning !== null)
     .map(item => item.resolved.replace("').addEventListener", "')!.addEventListener")).join('\n'));
   const current = buildMigrationContract(checkedInventory, {
-    renameLedger: readRenameLedger(), compatibilityContext: checkedCompatibilityContext,
+    renameLedger: readRenameLedger(), exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext,
   });
   for (const item of cases) {
     const result = migrateText(item.input, current, { file: 'alias.ts', origin: 'lyra-v25' });
@@ -199,7 +199,7 @@ test('reviewed v30 slot recipes preserve canonical-content precedence', () => {
   const cases = readJson(path.join(fixtureDir, 'v30-reviewed-slots.json'));
   assert.deepEqual(cases.map(item => item.tag), ['lr-app-rail-item', 'lr-flow-node', 'lr-widget', 'lr-tool-call-chip']);
   const current = buildMigrationContract(checkedInventory, {
-    renameLedger: readRenameLedger(), compatibilityContext: checkedCompatibilityContext,
+    renameLedger: readRenameLedger(), exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext,
   });
   for (const item of cases) {
     const result = migrateText(item.input, current, { file: 'slots.html', origin: 'lyra-v25' });

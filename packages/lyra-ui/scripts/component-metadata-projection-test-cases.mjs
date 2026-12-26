@@ -32,7 +32,7 @@ import {
 test('checked-in metadata covers the current manifest and inventory', () => {
   const state = fixture();
   assert.deepEqual(validateComponentMetadata(state.metadata, state), []);
-  assert.equal(state.metadata.assignments['new-component-experimental'].length, 0);
+  assert.deepEqual(state.metadata.assignments['new-component-experimental'], ['lr-barcode-scanner', 'lr-org-chart']);
   for (const tag of ['lr-action-bar', 'lr-barcode', 'lr-bottom-nav', 'lr-diagram-viewer', 'lr-editable', 'lr-flame-graph', 'lr-key-value-input', 'lr-masonry', 'lr-sheet', 'lr-transfer-list', 'lr-waterfall-chart']) {
     assert.ok(state.metadata.assignments['published-experimental'].includes(tag), tag);
   }
@@ -65,7 +65,11 @@ test('checked-in metadata covers the current manifest and inventory', () => {
     ['41.0.0'],
   );
   assert.deepEqual(validateComponentMetadata(state.metadata, { ...state, pendingMajorRelease: true }), []);
-  assert.deepEqual(state.metadata.exportDeprecations, []);
+  assert.equal(state.metadata.exportDeprecations.length, 56);
+  assert.deepEqual(
+    [...new Set(state.metadata.exportDeprecations.map((record) => record.removalNotBefore))],
+    ['41.0.0'],
+  );
 });
 
 test('validation rejects published components left in new-component-experimental', () => {
@@ -166,8 +170,21 @@ test('new mirrors of experimental upstream media surfaces remain experimental ev
   }
 
   const mediaDocs = readAuthoredDoc(packageDir, 'llms/media.md');
-  assert.match(mediaDocs, /## `lr-video`\n\nExperimental\b/);
-  assert.match(mediaDocs, /## `lr-video-playlist`\n\nExperimental\b/);
+  assert.match(mediaDocs, /## `lr-video`\n\n/);
+  assert.match(mediaDocs, /## `lr-video-playlist`\n\n/);
+  const declarations = state.manifest.modules.flatMap((module) => module.declarations ?? []);
+  for (const tag of ['lr-video', 'lr-video-playlist']) {
+    assert.equal(
+      declarations.find((entry) => entry.tagName === tag)?.status,
+      'experimental',
+      `${tag} manifest status`,
+    );
+    assert.match(
+      fs.readFileSync(path.join(packageDir, `llms/components/${tag}.md`), 'utf8'),
+      /- \*\*Status\*\* `experimental` since `/,
+      `${tag} generated llms status`,
+    );
+  }
 });
 
 test('manifest tag discovery ignores non-elements and sorts exact public tags', () => {

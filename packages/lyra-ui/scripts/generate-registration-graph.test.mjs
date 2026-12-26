@@ -69,16 +69,16 @@ assert.deepEqual(
 );
 
 // The concrete case this artifact exists for: importing lr-table's stable entry
-// also registers its composed children, because table.ts imports their registration entries
-// (empty.js, pagination.js, spinner.js, skeleton.js) before calling defineElement('table', ...).
+// registers lr-table immediately and lazily registers its conditional children (empty, spinner,
+// number-input, pagination, skeleton) through defineLazyChildren on first use.
 const table = entries.find((entry) => entry.tag === 'lr-table');
 assert.ok(table, 'lr-table must have a registration-graph entry');
 assert.equal(table.entry, './components/lr-table.js');
 assert.equal(table.registrationModule, 'src/components/lr-table.ts');
 assert.equal(table.distModule, table.entry, 'the stable tag-shaped route is canonical after nested registration retirement');
 assert.deepEqual(table.registers, ['lr-empty', 'lr-number-input', 'lr-pagination', 'lr-skeleton', 'lr-spinner', 'lr-table']);
-// The pager, its numeric input and the skeleton rows load on first use.
-assert.deepEqual(table.lazyRegisters, ['lr-number-input', 'lr-pagination', 'lr-skeleton']);
+// The conditional states, numeric editor, pager and skeleton rows load on first use.
+assert.deepEqual(table.lazyRegisters, ['lr-empty', 'lr-number-input', 'lr-pagination', 'lr-skeleton', 'lr-spinner']);
 
 assert.ok(entries.find(candidate => candidate.tag === 'lr-date-input')?.lazyRegisters.includes('lr-date-picker'));
 for (const tag of ['lr-date-input', 'lr-date-picker']) {
@@ -172,9 +172,9 @@ assert.ok(flagPeer, 'flag-peer.js must have a registration-graph entry');
 assert.equal(flagPeer.registrationModule, 'src/components/media/flag/flag-peer.ts');
 assert.equal(flagPeer.distModule, flagPeer.entry);
 assert.equal('tag' in flagPeer, false, 'an integration-bridge entry has no single owning tag');
-// flag-peer.ts imports flag.js (registers lr-flag, which itself imports skeleton.js) -- it never
-// calls defineElement() itself, but transitively registers both.
-assert.deepEqual(flagPeer.registers, ['lr-flag', 'lr-skeleton']);
+// flag-peer.ts imports lr-flag.js -- it never calls defineElement() itself, but transitively
+// registers lr-flag.
+assert.deepEqual(flagPeer.registers, ['lr-flag']);
 assert.deepEqual(flagPeer.lazyRegisters, []);
 
 const archiveViewerRegister = integrations.find(

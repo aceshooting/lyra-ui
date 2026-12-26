@@ -204,7 +204,7 @@ export abstract class LyraCatalogPickerElement<
     this.catalogPicker.defaultValue = next;
   }
 
-  protected abstract catalog?: LyraCatalog<Entry>;
+  abstract catalog?: LyraCatalog<Entry>;
   protected abstract readonly idPrefix: string;
   protected abstract readonly catalogPicker: CatalogPickerController<Entry>;
   protected get catalogEditing(): CatalogPickerController<Entry> {

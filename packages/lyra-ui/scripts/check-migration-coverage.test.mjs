@@ -27,6 +27,8 @@ import {
 assert.equal(hasInvertedPolarity('light-dismiss', 'no-light-dismiss'), true);
 assert.equal(hasInvertedPolarity('with-legend', 'without-legend'), true);
 assert.equal(hasInvertedPolarity('show-header', 'hide-header'), true);
+assert.equal(hasInvertedPolarity('suppress-download', 'without-download'), false);
+assert.equal(hasInvertedPolarity('suppress-download', 'with-download'), true);
 assert.equal(hasInvertedPolarity('without-legend', 'without-legend'), false);
 assert.equal(hasInvertedPolarity('size', 'scale'), false, 'two polarity-neutral names never invert');
 
@@ -34,6 +36,7 @@ assert.equal(invertedName('without-legend'), 'with-legend');
 assert.equal(invertedName('with-legend'), 'without-legend');
 assert.equal(invertedName('hide-header'), 'show-header');
 assert.equal(invertedName('disable-x'), 'enable-x');
+assert.equal(invertedName('suppress-download'), 'with-download');
 assert.equal(invertedName('size'), null, 'a polarity-neutral name has no inverted twin');
 
 // The regression that made the gate vacuous: identity entries and polarity-neutral renames are

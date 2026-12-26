@@ -222,8 +222,11 @@ test('same-version writes retain unreleased notices and rollover persists stamps
   });
   commitComponentMetadataWritePlan(createComponentMetadataWritePlan(sources, next));
   assert.equal(read(path.join(root, sourceDirectory, 'families/utility.json')).deprecations[0].since, '25.0.0');
-  assert.equal(read(path.join(root, sourceDirectory, 'exports.json')).exportDeprecations[0].since, '25.0.0');
-  assert.equal(read(path.join(root, sourceDirectory, 'exports.json')).exportDeprecations[0].removalNotBefore, '27.0.0');
+  const stampedExport = read(path.join(root, sourceDirectory, 'exports.json')).exportDeprecations.find(
+    entry => entry.kind === syntheticExportNotice.kind && entry.name === syntheticExportNotice.name,
+  );
+  assert.equal(stampedExport?.since, '25.0.0');
+  assert.equal(stampedExport?.removalNotBefore, '27.0.0');
   sources = readComponentMetadataSources(root);
   assert.deepEqual(componentMetadataSourceFindings(sources), []);
   assert.ok(createComponentMetadataWritePlan(sources, assembleComponentMetadata(sources)).entries.every(entry => entry.original === entry.expected));

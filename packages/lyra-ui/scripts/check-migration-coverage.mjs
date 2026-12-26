@@ -31,7 +31,7 @@ const CLASSIFICATIONS = [
   'conceptual-only',
   'unsupported',
 ];
-const NEGATING = /^(?:no|not|without|hide|disable)-/;
+const NEGATING = /^(?:no|not|without|hide|disable|suppress)-/;
 const ASSERTING = /^(?:with|show|enable)-/;
 
 function manifestDeclarations(manifest) {
@@ -111,6 +111,7 @@ export function invertedName(name) {
     [/^not-/, 'with-'],
     [/^hide-/, 'show-'],
     [/^disable-/, 'enable-'],
+    [/^suppress-/, 'with-'],
     [/^with-/, 'without-'],
     [/^show-/, 'hide-'],
     [/^enable-/, 'disable-'],

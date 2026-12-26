@@ -27,15 +27,17 @@ import {
 
 test('module reviews derive canonical guidance, cover both cohorts, and retain the whole v23 compatibility window', () => {
   const records = moduleMigrationFixture().records;
+  const currentExportDeprecations = readExportDeprecations();
   const checked = readRenameLedger();
   const publishedRecords = Object.values(checkedCompatibilityContext.records).filter(entry => entry.key.scope === 'export').map(entry => entry.policy);
   assert.equal(checked.profiles[0].moduleReviews.length, publishedRecords.filter((record) => record.removalNotBefore === '23.0.0').length);
   assert.equal(checked.profiles[1].moduleReviews.length, records.filter((record) => record.removalNotBefore === '24.0.0').length);
-  assert.deepEqual(validateRenameLedger(checked, { inventory: checkedInventory, exportDeprecations: records, compatibilityContext: checkedCompatibilityContext, requireCoverage: true, sharedTokens }), []);
-  const projection = projectRenameLedger(checked, checkedInventory, { exportDeprecations: records, compatibilityContext: checkedCompatibilityContext });
+  assert.deepEqual(validateRenameLedger(checked, { inventory: checkedInventory, exportDeprecations: currentExportDeprecations, compatibilityContext: checkedCompatibilityContext, requireCoverage: true, sharedTokens }), []);
+  const projection = projectRenameLedger(checked, checkedInventory, { exportDeprecations: currentExportDeprecations, compatibilityContext: checkedCompatibilityContext });
+  const canonicalRecords = [...publishedRecords, ...currentExportDeprecations];
   for (const profile of projection.profiles) {
     for (const entry of profile.moduleReviews) {
-      const record = publishedRecords.find((candidate) => candidate.kind === entry.kind && candidate.module === entry.module && candidate.name === entry.name);
+      const record = canonicalRecords.find((candidate) => candidate.kind === entry.kind && candidate.module === entry.module && candidate.name === entry.name);
       assert.equal(entry.replacement, record.replacement.usage);
       assert.equal(entry.since, record.since);
       assert.equal(entry.removalNotBefore, `${profile.aliasRemovalMajor}.0.0`);

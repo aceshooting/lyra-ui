@@ -276,6 +276,10 @@ test('a post-tag component remains unreleased until the package version advances
   // the 'lr-page' this test strips from the synthetic taggedCurrent) still resolves a since
   // version from history.releases, defeating the "unreleased" assertion below.
   metadata.history.releases = [];
+  const unreleasedTags = new Set([
+    'lr-page',
+    ...metadata.assignments['new-component-experimental'],
+  ]);
   metadata.history.taggedCurrent = {
     tag: `lyra-ui@${state.packageJson.version}`,
     version: state.packageJson.version,
@@ -283,7 +287,7 @@ test('a post-tag component remains unreleased until the package version advances
     manifestPresent: true,
     manifestBlob: '6'.repeat(40),
     manifestSha256: '7'.repeat(64),
-    tags: metadata.history.current.tags.filter((tag) => tag !== 'lr-page'),
+    tags: metadata.history.current.tags.filter((tag) => !unreleasedTags.has(tag)),
   };
 
   assert.equal(deriveSinceByTag(metadata.history).has('lr-page'), false);
