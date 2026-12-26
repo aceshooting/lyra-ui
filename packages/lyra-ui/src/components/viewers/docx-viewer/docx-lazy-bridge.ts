@@ -10,12 +10,20 @@ type DocxTextRuntimeModule = typeof import('./docx-text-runtime.js');
 const EMPTY_RANGES: ResolvedHighlightRange[] = [];
 const EMPTY_MARKS: HTMLElement[] = [];
 
+const defaultImportDocxTextRuntime = (): Promise<DocxTextRuntimeModule> => import('./docx-text-runtime.js');
+let importDocxTextRuntime = defaultImportDocxTextRuntime;
 let runtimeModule: DocxTextRuntimeModule | undefined;
 let runtimeModulePromise: Promise<DocxTextRuntimeModule> | undefined;
 
+/** @internal Resets cached runtime state and optionally overrides the dynamic loader for tests. */
+export function setDocxTextRuntimeLoaderForTest(loader?: () => Promise<DocxTextRuntimeModule>): void {
+  runtimeModule = undefined;
+  runtimeModulePromise = undefined;
+  importDocxTextRuntime = loader ?? defaultImportDocxTextRuntime;
+}
+
 function loadDocxTextRuntime(): Promise<DocxTextRuntimeModule> {
-  if (runtimeModule) return Promise.resolve(runtimeModule);
-  return (runtimeModulePromise ??= import('./docx-text-runtime.js').then(
+  return (runtimeModulePromise ??= importDocxTextRuntime().then(
     (mod) => {
       runtimeModule = mod;
       return mod;

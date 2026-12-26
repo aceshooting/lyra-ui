@@ -37,6 +37,13 @@ const EMPTY_ANNOTATIONS: readonly LyraPdfAnnotation[] = Object.freeze([]);
 const EMPTY_FORM_VALUES: LyraPdfFormValues = Object.freeze(Object.create(null) as Record<string, never>);
 const EMPTY_HIGHLIGHT_MAP = new Map<number, HighlightLayerItem[]>();
 
+const defaultLoaders = {
+  text: (): Promise<typeof import('./pdf-page-text.js')> => import('./pdf-page-text.js'),
+  search: (): Promise<typeof import('./pdf-search.js')> => import('./pdf-search.js'),
+  forms: (): Promise<PdfFormsModule> => import('./pdf-forms-controller.js'),
+  annotations: (): Promise<PdfAnnotationsModule> => import('./pdf-annotations-controller.js'),
+};
+let loaders = defaultLoaders;
 let searchModules: PdfSearchModules | undefined;
 let searchModulesPromise: Promise<PdfSearchModules> | undefined;
 let formsModule: PdfFormsModule | undefined;
@@ -44,11 +51,21 @@ let formsModulePromise: Promise<PdfFormsModule> | undefined;
 let annotationsModule: PdfAnnotationsModule | undefined;
 let annotationsModulePromise: Promise<PdfAnnotationsModule> | undefined;
 
+/** @internal Resets cached lazy modules and optionally overrides dynamic loaders for tests. */
+export function setPdfLazyBridgeLoadersForTest(overrides?: Partial<typeof defaultLoaders>): void {
+  searchModules = undefined;
+  searchModulesPromise = undefined;
+  formsModule = undefined;
+  formsModulePromise = undefined;
+  annotationsModule = undefined;
+  annotationsModulePromise = undefined;
+  loaders = overrides ? { ...defaultLoaders, ...overrides } : defaultLoaders;
+}
+
 function loadPdfSearchModules(): Promise<PdfSearchModules> {
-  if (searchModules) return Promise.resolve(searchModules);
   return (searchModulesPromise ??= Promise.all([
-    import('./pdf-page-text.js'),
-    import('./pdf-search.js'),
+    loaders.text(),
+    loaders.search(),
   ]).then(
     ([text, search]) => {
       searchModules = { text, search };
@@ -62,8 +79,7 @@ function loadPdfSearchModules(): Promise<PdfSearchModules> {
 }
 
 function loadPdfFormsModule(): Promise<PdfFormsModule> {
-  if (formsModule) return Promise.resolve(formsModule);
-  return (formsModulePromise ??= import('./pdf-forms-controller.js').then(
+  return (formsModulePromise ??= loaders.forms().then(
     (mod) => {
       formsModule = mod;
       return mod;
@@ -76,8 +92,7 @@ function loadPdfFormsModule(): Promise<PdfFormsModule> {
 }
 
 function loadPdfAnnotationsModule(): Promise<PdfAnnotationsModule> {
-  if (annotationsModule) return Promise.resolve(annotationsModule);
-  return (annotationsModulePromise ??= import('./pdf-annotations-controller.js').then(
+  return (annotationsModulePromise ??= loaders.annotations().then(
     (mod) => {
       annotationsModule = mod;
       return mod;
@@ -134,8 +149,8 @@ export class PdfSearchBridge {
     const work = loadPdfSearchModules().then(
       () => {
         if (this.#pending === work) this.#pending = undefined;
-        const attached = this.#attachSync();
-        if (attached && this.host.isConnected && this.host.highlights.length > 0) {
+        const attached = this.#attachSync()!;
+        if (this.host.isConnected && this.host.highlights.length > 0) {
           attached.search.resolveMountedPageHighlights();
         }
       },
@@ -367,8 +382,8 @@ export class PdfFormsBridge {
     const work = loadPdfFormsModule().then(
       () => {
         if (this.#pending === work) this.#pending = undefined;
-        const controller = this.#attachSync();
-        if (controller && this.host.isConnected && this.host.forms) {
+        this.#attachSync();
+        if (this.host.isConnected && this.host.forms) {
           this.hooks.refreshPageRows();
         }
       },
@@ -541,8 +556,7 @@ export class PdfAnnotationsBridge {
         if (this.#pending === work) this.#pending = undefined;
         const hadAnnotationsChanged = this.#pendingAnnotationsChanged;
         this.#pendingAnnotationsChanged = false;
-        const controller = this.#attachSync();
-        if (!controller) return;
+        const controller = this.#attachSync()!;
         if (hadAnnotationsChanged) controller.onUpdated(new Map([['annotations', undefined]]));
         else controller.ensureRuntime();
         if (this.host.isConnected) {

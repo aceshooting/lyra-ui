@@ -16,6 +16,13 @@ type OpenapiDetailModule = typeof import('./openapi-detail.js');
 type OpenapiSamplesModule = typeof import('./openapi-samples.js');
 type OpenapiTryItModule = typeof import('./openapi-try-it.js');
 
+const defaultLoaders = {
+  navigation: (): Promise<OpenapiNavigationModule> => import('./openapi-navigation.js'),
+  detail: (): Promise<OpenapiDetailModule> => import('./openapi-detail.js'),
+  samples: (): Promise<OpenapiSamplesModule> => import('./openapi-samples.js'),
+  tryIt: (): Promise<OpenapiTryItModule> => import('./openapi-try-it.js'),
+};
+let loaders = defaultLoaders;
 let navigationModule: OpenapiNavigationModule | undefined;
 let navigationPromise: Promise<OpenapiNavigationModule> | undefined;
 let detailModules: { readonly detail: OpenapiDetailModule; readonly samples: OpenapiSamplesModule } | undefined;
@@ -23,9 +30,19 @@ let detailPromise: Promise<{ readonly detail: OpenapiDetailModule; readonly samp
 let tryItModule: OpenapiTryItModule | undefined;
 let tryItPromise: Promise<OpenapiTryItModule> | undefined;
 
+/** @internal Resets cached lazy modules and optionally overrides dynamic loaders for tests. */
+export function setOpenapiLazyBridgeLoadersForTest(overrides?: Partial<typeof defaultLoaders>): void {
+  navigationModule = undefined;
+  navigationPromise = undefined;
+  detailModules = undefined;
+  detailPromise = undefined;
+  tryItModule = undefined;
+  tryItPromise = undefined;
+  loaders = overrides ? { ...defaultLoaders, ...overrides } : defaultLoaders;
+}
+
 function loadNavigationModule(): Promise<OpenapiNavigationModule> {
-  if (navigationModule) return Promise.resolve(navigationModule);
-  return (navigationPromise ??= import('./openapi-navigation.js').then(
+  return (navigationPromise ??= loaders.navigation().then(
     (mod) => {
       navigationModule = mod;
       return mod;
@@ -38,10 +55,9 @@ function loadNavigationModule(): Promise<OpenapiNavigationModule> {
 }
 
 function loadDetailModules(): Promise<{ readonly detail: OpenapiDetailModule; readonly samples: OpenapiSamplesModule }> {
-  if (detailModules) return Promise.resolve(detailModules);
   return (detailPromise ??= Promise.all([
-    import('./openapi-detail.js'),
-    import('./openapi-samples.js'),
+    loaders.detail(),
+    loaders.samples(),
   ]).then(
     ([detail, samples]) => {
       detailModules = { detail, samples };
@@ -55,8 +71,7 @@ function loadDetailModules(): Promise<{ readonly detail: OpenapiDetailModule; re
 }
 
 function loadTryItModule(): Promise<OpenapiTryItModule> {
-  if (tryItModule) return Promise.resolve(tryItModule);
-  return (tryItPromise ??= import('./openapi-try-it.js').then(
+  return (tryItPromise ??= loaders.tryIt().then(
     (mod) => {
       tryItModule = mod;
       return mod;
@@ -94,8 +109,8 @@ export class OpenapiNavigationBridge {
       () => {
         if (this.#pending === work) this.#pending = undefined;
         if (!this.host.isConnected) return;
-        const spy = this.#ensureSpy();
-        if (spy && this.#pinnedTarget?.isConnected) {
+        const spy = this.#ensureSpy()!;
+        if (this.#pinnedTarget?.isConnected) {
           spy.pin(this.#pinnedTarget);
           this.#pinnedTarget = undefined;
         }
@@ -261,11 +276,8 @@ export class OpenapiTryItBridge {
     private readonly onLoaded: () => Promise<unknown> | void,
   ) {}
 
-  #ensureExecution(): OperationExecution | undefined {
-    if (this.#execution) return this.#execution;
-    if (!tryItModule) return undefined;
-    this.#execution = new tryItModule.OperationExecution(this.host, this.onChanged);
-    return this.#execution;
+  #ensureExecution(mod: OpenapiTryItModule): OperationExecution {
+    return (this.#execution ??= new mod.OperationExecution(this.host, this.onChanged));
   }
 
   get outcome(): ExecutionOutcome | undefined { return this.#execution?.outcome; }
@@ -276,10 +288,10 @@ export class OpenapiTryItBridge {
     if (tryItModule) return true;
     if (this.#pending) return false;
     const work = loadTryItModule().then(
-      () => {
+      (mod) => {
         if (this.#pending === work) this.#pending = undefined;
         if (!this.host.isConnected) return;
-        this.#ensureExecution();
+        this.#ensureExecution(mod);
         return this.onLoaded();
       },
       () => {
@@ -305,8 +317,8 @@ export class OpenapiTryItBridge {
 
   async submit(options: OpenapiTryItSubmitOptions): Promise<void> {
     const mod = tryItModule ?? await loadTryItModule();
-    const execution = this.#ensureExecution();
-    if (!execution || execution.running || !options.isCurrent()) return;
+    const execution = this.#ensureExecution(mod);
+    if (execution.running || !options.isCurrent()) return;
     if (!mod.checkJsonFields(options.form, options.invalidJsonMessage)) return;
     options.onFocusInForm();
     const data = new options.view.FormData(options.form);
@@ -346,7 +358,7 @@ export class OpenapiTryItBridge {
       this.ensureLoaded();
       return nothing;
     }
-    this.#ensureExecution();
+    this.#ensureExecution(tryItModule);
     this.#serverTextareaTexts = tryItModule.tryItTextareaTexts(model);
     return tryItModule.renderTryIt(context, model);
   }

@@ -143,10 +143,7 @@ export class PptxTextRuntime {
     const next = scopeFromElement(root);
     this.textScope = next;
     this.observedNodeMappingGeneration++;
-    const semanticChange = previous.text !== next.text || previous.truncated !== next.truncated;
-    if (semanticChange) {
-      this.invalidateTextIndex();
-    } else if (this.textIndex && !this.textIndex.rebindScope(next)) {
+    if (this.textIndex && !this.textIndex.rebindScope(next)) {
       this.invalidateTextIndex();
     }
   }
@@ -173,21 +170,13 @@ export class PptxTextRuntime {
     return this.textIndex;
   }
 
-  private discardFallbackNodeCache(root: Element | null = this.observedRoot): void {
+  private discardFallbackNodeCache(root: Element): void {
     if (supportsCustomHighlights(this.host.ownerDocument)) return;
     this.observer?.takeRecords();
-    if (!root) {
-      this.textScope = undefined;
-      this.invalidateTextIndex();
-      return;
-    }
-    const previous = this.textScope;
     const next = scopeFromElement(root);
     this.textScope = next;
     this.observedNodeMappingGeneration++;
-    if (!previous || previous.text !== next.text || previous.truncated !== next.truncated) {
-      this.invalidateTextIndex();
-    } else if (this.textIndex && !this.textIndex.rebindScope(next)) {
+    if (this.textIndex && !this.textIndex.rebindScope(next)) {
       this.invalidateTextIndex();
     }
   }
@@ -202,7 +191,7 @@ export class PptxTextRuntime {
     if (!hasTextHighlight && !this.highlightHandle) return;
     this.highlightHandle ??= acquireHighlightHandle(this.host, this.host.ownerDocument, {
       onFallbackUnwrap: () => {
-        if (this.host.isConnected) this.discardFallbackNodeCache();
+        if (this.host.isConnected) this.discardFallbackNodeCache(this.observedRoot!);
       },
     });
     if (
