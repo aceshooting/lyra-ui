@@ -5,7 +5,7 @@
  * keeps the library's `--lr-icon-button-size` hit-area floor in both axes, which the token raises
  * under a coarse pointer, so the pad grows to touch size without a component rule.
  */
-export const keypadCssText = `
+const KEYPAD_CSS_TEMPLATE = `
   [part='keypad'] {
     display: grid;
     gap: var(--lr-space-xs);
@@ -37,8 +37,7 @@ export const keypadCssText = `
     background-color: color-mix(in oklab, var(--lr-color-surface), var(--lr-color-mix-partner) var(--lr-color-mix-active));
   }
   [part='keypad-key']:focus-visible {
-    outline: var(--lr-focus-ring-width) solid var(--lr-focus-ring-color);
-    outline-offset: var(--lr-focus-ring-offset);
+    /* __LR_KEYPAD_FOCUS_RING__ */
   }
   @media (forced-colors: active) {
     [part='keypad-key']:not(:disabled):hover:not(:focus-visible) {
@@ -56,3 +55,7 @@ export const keypadCssText = `
     }
   }
 `;
+
+export function buildKeypadCssText(focusRingDeclarations: string): string {
+  return KEYPAD_CSS_TEMPLATE.replace('/* __LR_KEYPAD_FOCUS_RING__ */', focusRingDeclarations);
+}

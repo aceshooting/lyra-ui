@@ -44,8 +44,7 @@ export const POINT_COLUMN_LIMIT = 1_000_000;
 /** Rows per page when a built-in renderer or the list alternative pages through large input. */
 export const LARGE_DATA_PAGE_SIZE = 200;
 
-/** @internal */
-export type TypedColumnIssueCode =
+type TypedColumnIssueCode =
   | 'not-an-object'
   | 'missing'
   | 'wrong-type'

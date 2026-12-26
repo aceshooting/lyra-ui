@@ -10,7 +10,6 @@ import type {
   LyraMultiSplitOrientationChangeDetail,
   LyraMultiSplitPanelCollapseChangeDetail,
   LyraMultiSplitResizeDetail,
-  LyraMultiSplitToggleDetail,
 } from './multi-split-panel-layout.js';
 import {
   hasMinPxConstraint,
@@ -58,8 +57,12 @@ export type {
   LyraMultiSplitOrientationChangeDetail,
   LyraMultiSplitPanelCollapseChangeDetail,
   LyraMultiSplitResizeDetail,
-  LyraMultiSplitToggleDetail,
 };
+
+export interface LyraMultiSplitToggleDetail {
+  /** Whether the floating drawer is (or, on a cancelable proposal, would be) open. */
+  readonly expanded: boolean;
+}
 
 export interface LyraMultiSplitEventMap {
   'lr-resize-request': CustomEvent<LyraEventDetailSnapshot<LyraMultiSplitResizeDetail>>;

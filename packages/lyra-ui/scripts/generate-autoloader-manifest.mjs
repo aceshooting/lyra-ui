@@ -141,6 +141,12 @@ function renderStringArray(values) {
 }
 
 export function renderAutoloaderTags(entries) {
+  const tagUnion = entries.length === 0
+    ? ['export type AutoloadableTagName = never;']
+    : [
+      'export type AutoloadableTagName =',
+      ...entries.map((entry, index) => `  | '${entry.tag}'${index === entries.length - 1 ? ';' : ''}`),
+    ];
   return [
     '// Generated from scripts/fixtures/component-inventory.json by generate-autoloader-manifest.mjs.',
     '// Do not edit by hand.',
@@ -150,7 +156,7 @@ export function renderAutoloaderTags(entries) {
     ...entries.map((entry) => `  '${entry.tag}',`),
     '] as const;',
     '',
-    'export type AutoloadableTagName = (typeof AUTOLOADER_TAGS)[number];',
+    ...tagUnion,
     '',
     'export const AUTOLOADER_TAG_SET: ReadonlySet<string> = new Set(AUTOLOADER_TAGS);',
     '',

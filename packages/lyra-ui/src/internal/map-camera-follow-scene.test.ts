@@ -1,11 +1,11 @@
 import { expect } from '@open-wc/testing';
 import { createGroundFollowScene } from '../components/media/map/map-camera-ground-follow-scene.js';
-import { createMapCameraFollowScene } from './fixtures/map-camera-follow-scene.js';
+import { createMapCameraFollowScene, type MapCameraFollowFrame, type MapCameraFollowNotice,
+  type MapCameraFollowScene } from './fixtures/map-camera-follow-scene.js';
 import { createMapSceneSessionFacade } from './fixtures/map-scene-session.js';
 import { admitMapCameraFollowProfile } from './map-camera-follow-data.js';
 import { prepareMapCameraFollow, startMapCameraFollow } from './map-camera-follow-controller.js';
-import type { MapCameraFollowFrame, MapCameraFollowNotice, MapCameraFollowOwner,
-  MapCameraFollowScene } from './map-camera-follow-controller.js';
+import type { MapCameraFollowOwner } from './map-camera-follow-controller.js';
 import type { MapViewpoint } from './map-camera-session-data.js';
 import type { MapSceneSessionAttachment, SceneTargetFact, SceneTargetProjection } from './map-scene-contract.js';
 import { sceneBackingHarness, sceneStateHarness, sceneTarget, sceneViewport } from '../../test/map-scene-session-fixtures.js';

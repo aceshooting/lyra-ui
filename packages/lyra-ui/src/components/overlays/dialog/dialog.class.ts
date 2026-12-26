@@ -109,7 +109,6 @@ export interface LyraDialogEventMap {
   'lr-hide': CustomEvent<LyraDialogHideDetail>;
   'lr-after-hide': CustomEvent<null>;
   'lr-initial-focus': CustomEvent<null>;
-  'lr-request-close': CustomEvent<LyraDialogRequestCloseDetail>;
   'lr-close-request': CustomEvent<LyraDialogCloseDetail>;
   'lr-close': CustomEvent<LyraDialogCloseDetail>;
 }
@@ -366,10 +365,6 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * @since 4.0.0
  */
 export class LyraDialog extends LyraElement<LyraDialogEventMap> {
-  static { installDeprecatedAliases(); }
-  protected static override deprecatedAliases: LyraDeprecatedAliases = {
-    withoutCloseButton: 'withoutClose',
-  };
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -377,6 +372,11 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     close: LYRA_DEFAULT_close,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    withoutCloseButton: 'withoutClose',
+  };
 
   constructor() {
     super();

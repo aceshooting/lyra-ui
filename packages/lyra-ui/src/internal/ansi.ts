@@ -56,8 +56,7 @@ export interface AnsiStyles {
   bg?: string;
 }
 
-/** @internal */
-export interface AnsiSegment {
+interface AnsiSegment {
   text: string;
   styles: AnsiStyles;
   /** A terminal line erase operation at this position in the stream (no visible text). */

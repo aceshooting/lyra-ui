@@ -1,7 +1,8 @@
 import { expect } from '@open-wc/testing';
-import { prepareMapCameraFollow, startMapCameraFollow, type MapCameraFollowDependencies,
-  type MapCameraFollowOwner, type MapCameraFollowScene, type MapCameraFollowTarget,
-  type MapCameraFollowNotice, type MapCameraFollowSnapshot } from './map-camera-follow-controller.js';
+import { prepareMapCameraFollow, startMapCameraFollow,
+  type MapCameraFollowOwner, type MapCameraFollowTarget,
+  type MapCameraFollowSnapshot } from './map-camera-follow-controller.js';
+import type { MapCameraFollowDependencies, MapCameraFollowNotice, MapCameraFollowScene } from './fixtures/map-camera-follow-scene.js';
 import { admitMapViewpoint, type MapViewpoint } from './map-camera-session-data.js';
 
 const eligible = (positionRevision = 1, center: readonly [number, number] = [10, 20]): MapCameraFollowTarget =>

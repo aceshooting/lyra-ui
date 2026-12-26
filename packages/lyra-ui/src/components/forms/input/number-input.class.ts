@@ -17,7 +17,8 @@ import {
   type LyraDeprecatedAliases,
 } from '../../../internal/deprecated-aliases.js';
 import { LyraInputShared, type LyraInputEventMap } from './input-shared.js';
-import { keypadCssText } from './keypad.styles.js';
+import { focusRing } from '../../../internal/interactive-control.styles.js';
+import { buildKeypadCssText } from './keypad.styles.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { styles as numberInputStyles } from './number-input.styles.js';
@@ -412,7 +413,7 @@ export class LyraNumberInput extends LyraInputShared {
   }
 
   private ensureKeypadStyles(): void {
-    if (this.keypad && this.shadowRoot) adoptStyles(this.shadowRoot, keypadCssText);
+    if (this.keypad && this.shadowRoot) adoptStyles(this.shadowRoot, buildKeypadCssText(focusRing.cssText));
   }
 
   /** A text field loses the implicit spinbutton role of `type="number"`; restore it, and its

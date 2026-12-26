@@ -329,6 +329,7 @@ export class LyraSignaturePad extends FormAssociated(
   override get defaultValue(): string {
     return '';
   }
+  /** @internal */
   override set defaultValue(_next: string | null) {}
 
   /** Removes every stroke without firing events. */

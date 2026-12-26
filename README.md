@@ -36,7 +36,7 @@ actually proves for each:
 Lyra UI is an open-source web-component library for dashboards, chat, forms, and AI agent
 interfaces. It works with Lit, React, Vue, Angular, Svelte, and plain JavaScript.
 
-The core package, `@aceshooting/lyra-ui`, provides 363 MIT-licensed custom elements that you import
+The core package, `@aceshooting/lyra-ui`, provides 366 MIT-licensed custom elements that you import
 one at a time. The optional companion `@aceshooting/lyra-gen` adds generative UI: it can render an
 AI answer as an interactive dashboard. For example, ask for sales by region, then change the date
 range, and the chart and table refresh from your application's data. Your application keeps control
@@ -66,7 +66,7 @@ Integration guides: [frameworks](#framework-integration-react-vue-angular-svelte
   <a href="https://www.lyra-ui.com/components/"><img src=".github/readme/preview-table.png" width="32%" alt="Lyra UI table with Name and Score columns" /></a>
   <a href="https://www.lyra-ui.com/components/"><img src=".github/readme/preview-chart.png" width="32%" alt="Lyra UI line chart of sessions and errors from January to May" /></a>
 </p>
-<p align="center"><sub>Three of 363 custom elements. <a href="https://www.lyra-ui.com/components/">Browse them all with live previews</a>.</sub></p>
+<p align="center"><sub>Three of 366 custom elements. <a href="https://www.lyra-ui.com/components/">Browse them all with live previews</a>.</sub></p>
 
 ## Table of Contents
 
@@ -344,7 +344,7 @@ list every library and run, including the tests Lyra loses, and the
 
 ## Components
 
-363 custom elements across eleven component families. Every tag has a live, interactive example on the
+366 custom elements across eleven component families. Every tag has a live, interactive example on the
 [docs site](https://aceshooting.github.io/lyra-ui/); for the full per-tag reference (Web Awesome
 mirror, props, events, slots, parts) see
 [`packages/lyra-ui/README.md#components`](./packages/lyra-ui/README.md#components).
@@ -358,18 +358,18 @@ the entry stays valid if the component's internal family changes. Import
 | `forms` | button, input, textarea, editable, select, combobox, tree select, transfer list, key-value input, search query input, date, time, recurrence and period pickers, phone/token input, color and swatch pickers, emoji picker, locale/currency pickers, code editor, signature pad, checkbox/radio/switch/slider, toggle and toggle group, time range, rubric form |
 | `layout` | page, tabs, menu, menubar, navigation menu, command palette, breadcrumb, details, card, widget, split, stepper, carousel, scroller, masonry, app rail, bottom navigation bar, dock panel, dashboard grid, drilldown panel, filter bar, segmented, virtual list, responsive panel |
 | `overlays` | dialog, drawer, sheet (bottom sheet), action bar, popover, popup, tooltip, dropdown, context menu, help disclosure, toast, callout, badge, chip, kbd, rating, progress, spinner, skeleton, empty |
-| `data` | table, data grid, data view, tree, kanban, gantt, scheduler, pivot table, log viewer, waterfall chart, flame graph, timeline, calendar, gauge, heatmap, sparkline, word cloud, treemap, Sankey and chord diagrams, choropleth map, stat, pagination, query builder, flow canvas and nodes, sequence and time strips, file tree, env list, context meter |
+| `data` | table, data grid, data view, tree, org chart, kanban, gantt, scheduler, pivot table, log viewer, waterfall chart, flame graph, timeline, calendar, gauge, heatmap, sparkline, word cloud, treemap, Sankey and chord diagrams, choropleth map, stat, pagination, query builder, flow canvas and nodes, sequence and time strips, file tree, env list, context meter |
 | `charts` | peer-free `lr-lite-chart`, histogram, box plot, 3D chart (`lr-chart-3d`), and Chart.js-backed `lr-chart` (optional peer) |
 | `conversation` | chat message, composer and viewport, comment thread, structured message parts, prompt input and queue, streaming text, markdown, code block, model select, realtime session, selection toolbar, branch picker, checkpoint, message actions and feedback, push-to-talk, audio visualizer, thread list |
 | `agent-tools` | agent run and trace, thinking panel, subagent panel, MCP app, prompt studio, schema viewer, tool call chip, tool approval dialog and approval queue, task list, terminal, span waterfall, stack trace, test results, activity feed, context inspector, artifact panel, commit card, eval dataset/run/result, evaluation dashboard, policy summary |
 | `retrieval` | retrieval search and results, retrieval comparison, grounded RAG answer, claim evidence, grounding summary, RAG evaluation dashboard, citation badge, chunk inspector, knowledge base and admin, ingestion queue, knowledge-graph explorer, graph, mind map, embedding explorer, entity card/chip/dossier, provenance panel, memory panel, neighbor list, path strip |
 | `viewers` | document, PDF, DOCX, PPTX, spreadsheet (Excel/ODS), CSV, notebook, ebook, email, calendar, contact, archive, XML, SVG, HTML, GeoJSON, OpenAPI, diagram and 3D model viewers, document compare and preview, dataset viewer, highlight layer, page rail |
-| `media` | video and video playlist, image viewer, photo editor (`lr-image-editor`) and comparer, lightbox, sandboxed zoomable frame (embedded viewer), pan/zoom, AV player, playback, animated image, avatar and avatar group, file icon, file input, attachment chip, map, barcode generator, QR code, flag |
+| `media` | video and video playlist, audio player, image viewer, photo editor (`lr-image-editor`) and comparer, lightbox, sandboxed zoomable frame (embedded viewer), pan/zoom, AV player, playback, animated image, avatar and avatar group, file icon, file input, attachment chip, map, barcode generator and scanner, QR code, flag |
 | `utility` | icon, format, copy and export buttons, transfer manager, diff view, JSON viewer, divider, live region, mention popover, element picker, tour, poll status, known date, resize/intersection/mutation observers |
 
 ## Theming, internationalization & RTL
 
-All 363 tags share three guarantees, not opt-in per component: **theming** through `--lr-*` design tokens (declared once per document and
+All 366 tags share three guarantees, not opt-in per component: **theming** through `--lr-*` design tokens (declared once per document and
 re-derived at [theme scopes](./packages/lyra-ui/llms/shared/styles-and-tokens.md#theme-scopes); a light/dark base in `theme.css`, optional looks, and an independent style API for look, surface, density, mode and accent;
 [styling guide](./packages/lyra-ui/llms/shared/styles-and-tokens.md#composing-looks-surfaces-and-density)),
 **internationalization** through one runtime (`registerLyraLocale`/`setLyraLocale` or a per-instance `.strings`

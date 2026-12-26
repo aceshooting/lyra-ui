@@ -1,7 +1,9 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
-import { createAnsiParser, type AnsiSegment } from './ansi.js';
+import { createAnsiParser, type AnsiParser } from './ansi.js';
+
+type AnsiSegment = ReturnType<AnsiParser['push']>[number];
 
 // Terminal output is assembled from plain-data fragments: text (multi-byte and right-to-left
 // included), well-formed SGR, CSI, string and nF escapes, and deliberately truncated or stray

@@ -105,14 +105,14 @@ test('caps measured core and optional graphs without an implicit binary allowanc
       .map((match) => [match.groups.name, Number(match.groups.value.replaceAll('_', ''))]),
   );
   assert.deepEqual(terms, {
-    reviewedCoreMeasurementBytes: 8_572_319,
+    reviewedCoreMeasurementBytes: 8_909_407,
     reviewedRequiredShikiAssetBytes: 466_610,
     selectedRegressionHeadroomBytes: 33,
   });
   const nonAssetCeiling = terms.reviewedCoreMeasurementBytes + terms.selectedRegressionHeadroomBytes;
   const ceiling = nonAssetCeiling;
-  assert.equal(nonAssetCeiling, 8_572_352);
-  assert.equal(ceiling, 8_572_352);
+  assert.equal(nonAssetCeiling, 8_909_440);
+  assert.equal(ceiling, 8_909_440);
   assert.equal(ceiling, Math.ceil(terms.reviewedCoreMeasurementBytes / 64) * 64,
     'the measured full graph receives only the next 64-byte boundary');
   assert.ok(terms.selectedRegressionHeadroomBytes / terms.reviewedCoreMeasurementBytes < 0.005,

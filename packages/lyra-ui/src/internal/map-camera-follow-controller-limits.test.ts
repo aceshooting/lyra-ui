@@ -1,6 +1,7 @@
 import { expect } from '@open-wc/testing';
-import { prepareMapCameraFollow, startMapCameraFollow, type MapCameraFollowFrame, type MapCameraFollowOwner,
-  type MapCameraFollowSnapshot, type MapCameraFollowStamp } from './map-camera-follow-controller.js';
+import { prepareMapCameraFollow, startMapCameraFollow, type MapCameraFollowOwner,
+  type MapCameraFollowSnapshot } from './map-camera-follow-controller.js';
+import type { MapCameraFollowFrame, MapCameraFollowStamp } from './fixtures/map-camera-follow-scene.js';
 
 function follow() {
   const state = { current: true, unreadableFrames: false, released: 0, lateRelease: false };

@@ -832,11 +832,56 @@ function buildDocumentTokenCssModule(source, layerOrder) {
 
   const subModePairs = (value) => {
     if (!canUseModePairs) return value;
-    return value.replace(/var\(--_lr-dark-on,([^)|<>]+)\)var\(--_lr-light-on,((?:[^()|<>]+|\([^)|<>]*\))+)\)/g, (match, dark, light) => {
-      if (!hasBalancedParens(light)) return match;
+    const darkPrefix = 'var(--_lr-dark-on,';
+    const lightPrefix = ')var(--_lr-light-on,';
+    let out = '';
+    let pos = 0;
+    while (pos < value.length) {
+      const start = value.indexOf(darkPrefix, pos);
+      if (start < 0) {
+        out += value.slice(pos);
+        break;
+      }
+      const darkStart = start + darkPrefix.length;
+      const mid = value.indexOf(lightPrefix, darkStart);
+      if (mid < 0) {
+        out += value.slice(pos);
+        break;
+      }
+      const dark = value.slice(darkStart, mid);
+      if (dark.length === 0 || dark.includes(')') || dark.includes('|') || dark.includes('<') || dark.includes('>')) {
+        out += value.slice(pos, darkStart);
+        pos = darkStart;
+        continue;
+      }
+      const lightStart = mid + lightPrefix.length;
+      let depth = 0;
+      let end = lightStart;
+      let valid = true;
+      while (end < value.length) {
+        const ch = value[end];
+        if (ch === '|' || ch === '<' || ch === '>') {
+          valid = false;
+          break;
+        }
+        if (ch === '(') depth += 1;
+        else if (ch === ')') {
+          if (depth === 0) break;
+          depth -= 1;
+        }
+        end += 1;
+      }
+      const light = value.slice(lightStart, end);
+      if (!valid || end >= value.length || value[end] !== ')' || light.length === 0) {
+        out += value.slice(pos, darkStart);
+        pos = darkStart;
+        continue;
+      }
+      out += `${value.slice(pos, start)}<${dark}|${light}>`;
       usedModePairs = true;
-      return `<${dark}|${light}>`;
-    });
+      pos = end + 1;
+    }
+    return out;
   };
 
   const subSameStem = (value) => {

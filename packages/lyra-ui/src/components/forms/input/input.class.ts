@@ -2,6 +2,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraInputShared, createInputValidators, type LyraInputType } from './input-shared.js';
 import { eyeIcon, eyeOffIcon } from '../../../internal/icons.js';
+import { focusRing } from '../../../internal/interactive-control.styles.js';
 import type { LyraFormValidator } from '../form-validator.js';
 import { styles as passwordToggleStyles } from './password-toggle.styles.js';
 import { normalizeLengthLimit } from '../../../internal/length-constraints.js';
@@ -346,7 +347,7 @@ export class LyraInput extends LyraInputShared {
 
   private ensureKeypadStyles(): void {
     if (this.keypad && this.shadowRoot && stagedKeypadModule) {
-      stagedKeypadModule.adoptInputKeypadStyles(this.shadowRoot);
+      stagedKeypadModule.adoptInputKeypadStyles(this.shadowRoot, focusRing.cssText);
     }
   }
 

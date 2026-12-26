@@ -7,8 +7,7 @@ export type MapCameraFollowTarget =
   | { readonly kind: 'unsupported'; readonly objectKind: 'path' | 'arc' }
   | { readonly kind: 'eligible'; readonly objectKind: 'marker' | 'model'; readonly positionRevision: number;
     readonly center: readonly [number, number]; readonly altitude: number; readonly altitudeReference: 'sea-level' | 'terrain' };
-/** @internal */
-export interface MapCameraFollowStamp {
+interface MapCameraFollowStamp {
   readonly owner: object;
   readonly context: number;
   readonly style: number;
@@ -16,8 +15,7 @@ export interface MapCameraFollowStamp {
   readonly position: number;
   readonly placement: number;
 }
-/** @internal */
-export interface MapCameraFollowFrame {
+interface MapCameraFollowFrame {
   readonly serial: number;
   readonly stamp: MapCameraFollowStamp;
   readonly profile: unknown;
@@ -26,11 +24,10 @@ export interface MapCameraFollowFrame {
   readonly width: number;
   readonly height: number;
 }
-/** @internal */
-export type MapCameraFollowNotice = { readonly kind: 'target'; readonly objectId: string } |
+type MapCameraFollowNotice = { readonly kind: 'target'; readonly objectId: string } |
   { readonly kind: 'viewport'; readonly revision: number };
-/** @internal An injected completed-frame capability; acquiring it never acquires a camera. */
-export interface MapCameraFollowScene {
+/** An injected completed-frame capability; acquiring it never acquires a camera. */
+interface MapCameraFollowScene {
   target(objectId: string): MapCameraFollowTarget;
   subscribeTargets(listener: (notice: MapCameraFollowNotice) => void): () => void;
   watchTarget(objectId: string): () => void;
@@ -39,8 +36,7 @@ export interface MapCameraFollowScene {
   requestFrame(objectId: string): void;
 }
 export type MapCameraFollowTargets = Pick<MapCameraFollowScene, 'target' | 'subscribeTargets'>;
-/** @internal */
-export interface MapCameraFollowDependencies<Scene extends MapCameraFollowTargets = MapCameraFollowScene> {
+interface MapCameraFollowDependencies<Scene extends MapCameraFollowTargets = MapCameraFollowScene> {
   current(): boolean;
   capture(): MapViewpoint;
   reducedMotion(): boolean;

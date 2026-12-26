@@ -16,10 +16,8 @@ import type {
   LyraPluralMessage,
 } from './localization-types.js';
 
-/** @internal */
-export type LocaleCatalog = Readonly<LyraLocaleStrings>;
+type LocaleCatalog = Readonly<LyraLocaleStrings>;
 
-/** @internal */
 export interface LocaleIdentity {
   /** Canonical public spelling (`pt-BR`) or the normalized lowercase legacy/custom spelling. */
   readonly publicTag: string;
@@ -38,8 +36,7 @@ export interface HostLocaleTarget extends Element {
   requestUpdate(): unknown;
 }
 
-/** @internal */
-export type HostLocaleSubscription = WeakRef<HostLocaleTarget>;
+type HostLocaleSubscription = WeakRef<HostLocaleTarget>;
 
 /**
  * Per-host memos for `resolveLyraLocale()`/`resolveLyraDirection()`. The
@@ -48,17 +45,14 @@ export type HostLocaleSubscription = WeakRef<HostLocaleTarget>;
  * render pass. Caching is strictly opt-in via `enableLyraLocaleCache()`
  * because a host must guarantee invalidation for the memo to stay honest —
  * arbitrary elements passed to the public resolvers get no caching.
- *
- * @internal
  */
-export interface HostContextCache {
+interface HostContextCache {
   attribute?: string | undefined;
   locale?: string | undefined;
   direction?: 'ltr' | 'rtl' | undefined;
 }
 
-/** @internal */
-export interface LocaleRegistry {
+interface LocaleRegistry {
   readonly locales: Map<string, LocaleCatalog>;
   readonly localePublicTags: Map<string, string>;
   readonly localeMeta: Map<string, LyraLocaleMeta>;

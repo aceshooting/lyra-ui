@@ -1,5 +1,7 @@
 import { expect } from '@open-wc/testing';
-import { ansiSegmentStyle, createAnsiParser, type AnsiSegment } from './ansi.js';
+import { ansiSegmentStyle, createAnsiParser, type AnsiParser } from './ansi.js';
+
+type AnsiSegment = ReturnType<AnsiParser['push']>[number];
 
 function flat(segments: AnsiSegment[]): { text: string; fg?: string; bg?: string; bold?: boolean }[] {
   return segments.map((s) => ({

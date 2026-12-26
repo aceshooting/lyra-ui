@@ -202,17 +202,18 @@ function isFrozenLiteral(node) {
  */
 export const PURE_STYLE_HELPERS = new Set([
   'activeFill',
+  'activeFillTowardText',
+  'disclosureChevron',
   'forcedColorsInteractiveOutline',
   'forcedColorsPart',
   'formControlLabelTypography',
   'formControlTouchFontFloor',
-  'glassSurface',
-  'glassSurfaceFor',
   'glassSurfaceRules',
   'highlightToneStyles',
   'hoverFill',
-  'iconActionStyles',
+  'hoverFillTowardText',
   'nativeSelectOption',
+  'webkitSearchInputReset',
 ]);
 const PURE_ARRAY_METHODS = new Set(['filter', 'join', 'map']);
 

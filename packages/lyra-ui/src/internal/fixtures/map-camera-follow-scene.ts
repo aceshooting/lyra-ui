@@ -1,8 +1,14 @@
 import { followTarget } from '../../components/media/map/map-camera-ground-follow-scene.js';
-import type { MapCameraFollowFrame, MapCameraFollowNotice, MapCameraFollowScene, MapCameraFollowStamp,
-  MapCameraFollowTarget } from '../map-camera-follow-controller.js';
+import type { MapCameraFollowOwner, MapCameraFollowTarget, prepareMapCameraFollow } from '../map-camera-follow-controller.js';
 import type { MapSceneSessionAttachment, SceneCameraProfile, SceneCompletedFrame,
   SceneTargetFact, SceneTargetProjection } from '../map-scene-contract.js';
+
+type RawMapCameraFollowDependencies = Parameters<typeof prepareMapCameraFollow>[1];
+export type MapCameraFollowStamp = Parameters<MapCameraFollowOwner['preparePan']>[1];
+export type MapCameraFollowScene = Extract<NonNullable<RawMapCameraFollowDependencies['scene']>, { requestFrame(objectId: string): void }>;
+export type MapCameraFollowDependencies = Omit<RawMapCameraFollowDependencies, 'scene'> & { readonly scene?: MapCameraFollowScene };
+export type MapCameraFollowNotice = Parameters<Parameters<MapCameraFollowScene['subscribeTargets']>[0]>[0];
+export type MapCameraFollowFrame = Parameters<Parameters<MapCameraFollowScene['subscribeFrames']>[1]>[0];
 
 interface ObservationReceipt {
   readonly frame: SceneCompletedFrame;

@@ -31,11 +31,6 @@ export interface LyraMultiSplitPanelCollapseChangeDetail {
   readonly sizes: readonly number[];
 }
 
-export interface LyraMultiSplitToggleDetail {
-  /** Whether the floating drawer is (or, on a cancelable proposal, would be) open. */
-  readonly expanded: boolean;
-}
-
 export interface LyraMultiSplitResizeDetail {
   readonly sizes: readonly number[];
 }

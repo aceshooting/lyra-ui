@@ -13,9 +13,10 @@ import {
   type LyraGraphColumns,
   type LyraPointColumns,
   type TypedColumnIssue,
-  type TypedColumnIssueCode,
   type TypedColumnResult,
 } from './typed-columns.js';
+
+type TypedColumnIssueCode = TypedColumnIssue['code'];
 
 function graph(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {

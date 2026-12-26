@@ -1,7 +1,9 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
-import { mapLayerHittable, queryMapHit, selectMapHit, zoomPaintValue, type MapHit, type MapHitResult } from './map-hit-test.js';
+import { mapLayerHittable, queryMapHit, selectMapHit, zoomPaintValue, type MapHitResult } from './map-hit-test.js';
+
+type MapHit = Extract<MapHitResult, { status: 'hit' }>['hit'];
 
 const rules = [{ layerId: 'active', owner: 'overlay' as const }];
 const point = { x: 12, y: 24 };

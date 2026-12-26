@@ -692,7 +692,6 @@ test('--check-peers distinguishes feature-only advisories (exit 0) from missing 
     [
       '<lr-combobox></lr-combobox>',
       '<lr-description-list></lr-description-list>',
-      '<lr-geojson-viewer></lr-geojson-viewer>',
       '<lr-help></lr-help>',
       '<lr-icon name="check"></lr-icon>',
       '<lr-icon-button name="check" label="OK"></lr-icon-button>',
@@ -715,7 +714,6 @@ test('--check-peers distinguishes feature-only advisories (exit 0) from missing 
     'lr-combobox',
     'lr-dashboard-grid',
     'lr-description-list',
-    'lr-geojson-viewer',
     'lr-help',
     'lr-icon',
     'lr-icon-button',

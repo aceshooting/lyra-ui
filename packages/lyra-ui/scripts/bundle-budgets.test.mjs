@@ -266,7 +266,7 @@ const deferredPositionerConsumers = {
   'dist/components/lr-color-picker.js':
     'src/components/forms/color-picker/color-picker.class.ts',
   'dist/components/lr-date-input.js':
-    'src/components/forms/date-picker/date-input.class.ts',
+    'src/components/forms/date-picker/date-input-popup-controller.ts',
   'dist/components/lr-time-input.js':
     'src/components/forms/input/time-input.class.ts',
   'dist/components/lr-locale-picker.js':
@@ -799,24 +799,13 @@ test('granular tool-param-form executes only its declared control registration g
   const toolParamRegistrationProbe = await probeToolParamFormRegistrationGraph();
   assert.equal(
     toolParamRegistrationProbe.registrations.length,
-    4,
-    'each rendered control must register exactly once even when reached transitively',
+    1,
+    'only tool-param-form registers eagerly; schema-gated select/number-input stay lazy',
   );
   assert.deepEqual(
-    [...toolParamRegistrationProbe.registrations].sort(([left], [right]) =>
-      left.localeCompare(right)
-    ),
-    [
-      ['number-input', 'LyraNumberInput'],
-      ['option', 'LyraOption'],
-      ['select', 'LyraSelect'],
-      ['tool-param-form', 'LyraToolParamForm'],
-    ],
-    // `number-input` joined this set when a number/integer field's `control` part stopped being a
-    // raw `<input type="number">` whose native spin buttons were hidden with no replacement, and
-    // became the composed `<lr-number-input>` that ships its own stepper. That is a declared
-    // breaking change for this release, so the registration graph legitimately grew by one.
-    'the executed granular module graph must register the form, select, option and number-input controls',
+    toolParamRegistrationProbe.registrations,
+    [['tool-param-form', 'LyraToolParamForm']],
+    'the eager granular module graph must register only tool-param-form while deferring select, option, and number-input via defineLazyChildren',
   );
   for (const input of [
     'src/components/lr-tool-param-form.ts',
@@ -826,7 +815,20 @@ test('granular tool-param-form executes only its declared control registration g
   ]) {
     assert.ok(
       toolParamRegistrationProbe.inputs.includes(input),
-      `the actual registration graph must include ${input}`,
+      `the declared lazy registration graph must include ${input}`,
+    );
+  }
+  const eagerClosure = staticValueImportClosure(
+    path.join(packageDir, 'src/components/lr-tool-param-form.ts'),
+  );
+  for (const lazyChild of [
+    'src/components/lr-select.ts',
+    'src/components/lr-option.ts',
+    'src/components/lr-number-input.ts',
+  ]) {
+    assert.ok(
+      !eagerClosure.has(path.join(packageDir, lazyChild)),
+      `${lazyChild} must stay out of lr-tool-param-form static value imports`,
     );
   }
   assert.ok(

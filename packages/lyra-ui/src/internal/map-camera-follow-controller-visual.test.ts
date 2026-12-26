@@ -1,8 +1,9 @@
 import { expect } from '@open-wc/testing';
 import { admitMapViewpoint } from './map-camera-session-data.js';
-import { prepareMapCameraFollow, startMapCameraFollow, type MapCameraFollowDependencies,
-  type MapCameraFollowOwner, type MapCameraFollowTarget, type MapCameraFollowFrame,
-  type MapCameraFollowNotice, type MapCameraFollowSnapshot, type MapCameraFollowStamp } from './map-camera-follow-controller.js';
+import { prepareMapCameraFollow, startMapCameraFollow,
+  type MapCameraFollowOwner, type MapCameraFollowTarget,
+  type MapCameraFollowSnapshot } from './map-camera-follow-controller.js';
+import type { MapCameraFollowDependencies, MapCameraFollowFrame, MapCameraFollowNotice, MapCameraFollowStamp } from './fixtures/map-camera-follow-scene.js';
 
 function profile() {
   return { latitude: 0, zoom: 8, pitch: 60, width: 640, height: 480, projectionTransition: 1,

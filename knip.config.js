@@ -153,6 +153,7 @@ export default {
     },
     'packages/lyra-translations': {
       project: ['scripts/**/*.mjs'],
+      ignoreDependencies: ['@aceshooting/lyra-ui'],
     },
   },
   // These modules export block expanders, diagnostic-code tables and a schema-cache counter only for

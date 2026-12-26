@@ -7,8 +7,7 @@ export interface MapHitRule {
   readonly priority?: number;
 }
 export type LyraMapFeatureValue = null | boolean | number | string | readonly LyraMapFeatureValue[] | { readonly [key: string]: LyraMapFeatureValue };
-/** @internal */
-export interface MapHit {
+interface MapHit {
   readonly layerId: string;
   readonly owner: MapHitRule['owner'];
   readonly source?: string;

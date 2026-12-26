@@ -3,7 +3,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { KEYPAD_BACKSPACE_GLYPH, KEYPAD_DIGIT_ROWS, renderKeypad } from './keypad.js';
-import { keypadCssText } from './keypad.styles.js';
+import { buildKeypadCssText } from './keypad.styles.js';
 export {
   formatMaskedValue,
   invokeInputAdapter,
@@ -32,8 +32,8 @@ export interface InputKeypadRenderOptions {
 }
 
 /** Adopts the shared keypad stylesheet onto `root`. */
-export function adoptInputKeypadStyles(root: ShadowRoot): void {
-  adoptStyles(root, keypadCssText);
+export function adoptInputKeypadStyles(root: ShadowRoot, focusRingDeclarations: string): void {
+  adoptStyles(root, buildKeypadCssText(focusRingDeclarations));
 }
 
 /** Renders `<lr-input>`'s on-screen digit keypad and optional staged draft controls. */

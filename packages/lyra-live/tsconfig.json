@@ -24,6 +24,7 @@
     "noEmitOnError": true,
     "skipLibCheck": true,
     "types": [],
+    "importHelpers": true,
     "experimentalDecorators": true,
     "useDefineForClassFields": false
   },

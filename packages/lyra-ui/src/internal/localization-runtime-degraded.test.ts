@@ -13,9 +13,10 @@ import {
   resolveLyraLocaleWithHostOverride,
   resolveLyraServerLocale,
   snapshotLyraLocaleStrings,
-  type HostLocaleSubscription,
-  type LocaleRegistry,
 } from './localization-runtime-core.js';
+
+type LocaleRegistry = Parameters<typeof liveHostLocaleSubscriptions>[0];
+type HostLocaleSubscription = LocaleRegistry['hostLocaleListeners'] extends Set<infer T> ? T : never;
 
 describe('localization with missing or unusual data', () => {
   it('reads as left-to-right when the platform cannot describe a locale', () => {
