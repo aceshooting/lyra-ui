@@ -37,5 +37,19 @@ export const hierarchySourceStyles = css`
   .source-toggle-space { inline-size: var(--lr-icon-button-size); flex-shrink: 0; }
   [part~='source-status'], [part~='source-error'] { padding: var(--lr-space-xs); overflow-wrap: anywhere; }
   [part~='source-error'] { color: var(--lr-color-danger); }
-  ${forcedColorsPart("[part~='source-row'][aria-selected='true']")}
+  ${forcedColorsPart("[part~='source-row'][aria-selected='true']:where(:not([aria-disabled='true']))")}
+  @media (forced-colors: active) {
+    [part~='source-row']:where([aria-disabled='true']) {
+      background: Canvas;
+      color: GrayText;
+      opacity: 1;
+    }
+    [part~='source-row']:where([aria-disabled='true'][aria-selected='true']) {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part~='source-row'][aria-selected='true']:where(:not([aria-disabled='true'])) :is([part~='source-toggle'], [part~='source-label']) {
+      color: inherit;
+    }
+  }
 `;

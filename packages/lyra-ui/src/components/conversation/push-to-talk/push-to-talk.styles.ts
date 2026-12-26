@@ -113,23 +113,33 @@ export const styles = css`
   }
   @media (forced-colors: active) {
     :where([part='trigger']):hover:where(:not(:disabled)) {
+      forced-color-adjust: none;
       background: Highlight;
       border-color: Highlight;
       color: HighlightText;
     }
     :where([part='trigger']):active:where(:not(:disabled)) {
+      forced-color-adjust: none;
       background: Highlight;
       border-color: HighlightText;
       color: HighlightText;
     }
-    [part='trigger']:disabled {
+    :host([data-state='recording']) [part='trigger']:not(:disabled) {
+      forced-color-adjust: none;
+      background: Highlight;
+      border-color: HighlightText;
+      color: HighlightText;
+    }
+    [part='trigger']:disabled,
+    :host([data-state='recording']) [part='trigger']:disabled {
+      background: ButtonFace;
       border-color: GrayText;
       color: GrayText;
+      opacity: 1;
     }
-    :host([data-state='recording']) [part='trigger'] {
-      background: Highlight;
-      border-color: HighlightText;
-      color: HighlightText;
+    :host([data-state='recording']) [part='trigger']:disabled {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
     :host([data-state='recording']) [part='pulse'] {
       border-color: Highlight;

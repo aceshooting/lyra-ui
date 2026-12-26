@@ -243,7 +243,7 @@ export const styles = css`
     ${focusRingInsetOffset}
   }
   [part='toggle'][hidden] {
-    display: inline-flex;
+    display: inline-flex !important;
     visibility: hidden;
   }
   [part='row'][aria-expanded='true'] [part='toggle'] {

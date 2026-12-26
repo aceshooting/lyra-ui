@@ -25,12 +25,12 @@ export const iconAction = css`
 
 export const iconActionHover = css`
   border: var(--lr-icon-button-hover-border, var(--_lr-icon-button-border-hover-default, var(--lr-icon-button-border, var(--_lr-icon-button-border-default, 0)))); background: var(--lr-icon-button-hover-bg, var(--_lr-icon-button-background-hover-default, ${hoverFill(restingFill)})); color: var(--lr-icon-button-hover-color, var(--_lr-icon-button-color-hover-default, var(--lr-icon-button-color, var(--_lr-icon-button-color-default, inherit))));
-  @media (forced-colors: active) { background: Highlight; color: HighlightText; }
+  @media (forced-colors: active) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 `;
 
 export const iconActionActive = css`
   border: var(--lr-icon-button-active-border, var(--_lr-icon-button-border-active-default, var(--lr-icon-button-hover-border, var(--_lr-icon-button-border-hover-default, var(--lr-icon-button-border, var(--_lr-icon-button-border-default, 0)))))); background: var(--lr-icon-button-active-bg, var(--_lr-icon-button-background-active-default, ${activeFill(activeBaseFill)})); color: var(--lr-icon-button-active-color, var(--_lr-icon-button-color-active-default, var(--lr-icon-button-hover-color, var(--_lr-icon-button-color-hover-default, var(--lr-icon-button-color, var(--_lr-icon-button-color-default, inherit))))));
-  @media (forced-colors: active) { background: Highlight; color: HighlightText; }
+  @media (forced-colors: active) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 `;
 
 /**
@@ -136,8 +136,8 @@ export function outlinedActionStyles(selector: string, options: OutlinedActionOp
   ${selector}:focus-visible { ${focusRing.cssText} }
   ${selector}:disabled, ${selector}[aria-disabled='true'] { ${disabledControl.cssText} }
   @media (forced-colors: active) {
-    ${enabled}:hover { background: Highlight; color: HighlightText; border-color: Highlight; }
-    ${enabled}:active { background: Highlight; color: HighlightText; border-color: HighlightText; }
-    ${selector}:disabled, ${selector}[aria-disabled='true'] { color: GrayText; border-color: GrayText; }
+    ${enabled}:hover { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+    ${enabled}:active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: HighlightText; }
+    ${selector}:disabled, ${selector}[aria-disabled='true'] { background: Canvas; color: GrayText; border-color: GrayText; opacity: 1; }
   }`);
 }

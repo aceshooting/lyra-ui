@@ -54,7 +54,7 @@ export const styles = css`
     border: 0;
   }
   .submenu-surface[hidden] {
-    display: none;
+    display: none !important;
   }
   .submenu-surface {
     position: fixed;

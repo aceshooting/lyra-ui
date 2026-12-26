@@ -469,7 +469,21 @@ export const styles = css`
     [part='hull'] {
       forced-color-adjust: none;
     }
+    [part='spatial-control']:disabled,
+    [part~='source-row'][aria-disabled='true'],
+    [part='spatial-list-item'][aria-disabled='true'] {
+      background: Canvas;
+      color: GrayText;
+      border-color: GrayText;
+      opacity: 1;
+    }
+    [part='spatial-control'][aria-pressed='true']:disabled,
+    [part~='source-row'][aria-pressed='true'][aria-disabled='true'],
+    [part='spatial-list-item']:is([aria-pressed='true'], [aria-current='true'])[aria-disabled='true'] {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
   }
   ${forcedColorsInteractiveOutline('[part="source-navigator"] button:not([part="search-clear"]):not(:disabled):not([aria-pressed="true"]), [part="source-status"] button:not(:disabled), [part="spatial-control"]:not(:disabled):not([aria-pressed="true"]), [part="spatial-list-item"]:not([aria-pressed="true"]):not([aria-current="true"])')}
-  ${forcedColorsPart("[part~='source-row'][aria-pressed='true'], [part='spatial-control'][aria-pressed='true'], [part='spatial-list-item']:is([aria-pressed='true'], [aria-current='true'])")}
+  ${forcedColorsPart("[part~='source-row'][aria-pressed='true']:where(:not([aria-disabled='true'])), [part='spatial-control'][aria-pressed='true']:not(:disabled), [part='spatial-list-item']:is([aria-pressed='true'], [aria-current='true']):where(:not([aria-disabled='true']))")}
 `;

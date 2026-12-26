@@ -146,21 +146,34 @@ export const styles = css`
   /* Forced colors replace tinted row fills with the canvas; system colors keep the active,
      selected, and hovered option distinguishable and ensure descriptions inherit HighlightText. */
   @media (forced-colors: active) {
-    [part='option'][data-active],
-    [part='option'][aria-selected='true'],
+    [part='option'][data-active]:where(:not([aria-disabled='true'])),
+    [part='option'][aria-selected='true']:where(:not([aria-disabled='true'])),
     [part='option']:where(:not([aria-disabled='true'])):hover {
+      forced-color-adjust: none;
       background-color: Highlight;
       color: HighlightText;
     }
-    [part='option'][data-active]:not(:focus-visible),
-    [part='option'][aria-selected='true']:not(:focus-visible),
+    [part='option'][data-active]:where(:not([aria-disabled='true'])):not(:focus-visible),
+    [part='option'][aria-selected='true']:where(:not([aria-disabled='true'])):not(:focus-visible),
     [part='option']:where(:not([aria-disabled='true'])):hover:not(:focus-visible) {
       outline: var(--lr-border-width-thin) solid CanvasText;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
-    [part='option'][data-active] [part='option-description'],
-    [part='option'][aria-selected='true'] [part='option-description'],
+    [part='option'][data-active]:where(:not([aria-disabled='true'])) [part='option-description'],
+    [part='option'][aria-selected='true']:where(:not([aria-disabled='true'])) [part='option-description'],
     [part='option']:where(:not([aria-disabled='true'])):hover [part='option-description'] {
+      color: inherit;
+    }
+    [part='option'][aria-disabled='true'] {
+      background-color: Canvas;
+      color: GrayText;
+      opacity: 1;
+    }
+    [part='option'][aria-disabled='true']:is([aria-selected='true'], [data-active]) {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part='option'][aria-disabled='true'] [part='option-description'] {
       color: inherit;
     }
   }

@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { forcedColorsInteractiveOutline } from './forced-colors.styles.js';
 import { focusRingOffsetInset, focusRingShorthand, focusRingShorthandOutline } from './interactive-control.styles.js';
 
 export const panoramaStyles = css`
@@ -17,7 +18,7 @@ export const panoramaStyles = css`
   [part='panorama']:hover { outline: var(--lr-border-width-thin) solid var(--lr-color-border); }
   [part='panorama']:focus-visible { ${focusRingShorthandOutline} }
   [part='panorama']:active { cursor: grabbing; }
-  [part='panorama'][hidden] { display: none; }
+  [part='panorama'][hidden] { display: none !important; }
   [part='panorama-engine'] { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: hidden; border-radius: inherit; }
   [part='panorama-engine'] canvas { display: block; inline-size: 100%; block-size: 100%; }
   [part='panorama-notice'] { color: var(--lr-color-text-quiet); overflow-wrap: anywhere; }
@@ -41,4 +42,9 @@ export const panoramaStyles = css`
   [part='panorama-hotspot']:focus-visible, [part='panorama-page']:focus-visible { ${focusRingShorthand} }
   [part='panorama-hotspot']:active, [part='panorama-page']:not(:disabled):active { border-color: var(--lr-color-brand); }
   [part='panorama-page']:disabled { opacity: var(--lr-opacity-disabled); cursor: default; }
+  ${forcedColorsInteractiveOutline("[part='panorama-hotspot'], [part='panorama-page']:not(:disabled)")}
+  @media (forced-colors: active) {
+    [part='panorama']:hover:not(:focus-visible) { outline-color: Highlight; }
+    [part='panorama-page']:disabled { background: ButtonFace; color: GrayText; border-color: GrayText; opacity: 1; }
+  }
 `;

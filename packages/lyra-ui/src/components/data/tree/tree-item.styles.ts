@@ -158,6 +158,7 @@ export const styles = css`
   [part='toggle'][hidden] {
     /* visibility, not display, so the placeholder keeps its layout box and a leaf row still lines
        up with sibling rows that do have a chevron. */
+    display: inline-flex !important;
     visibility: hidden;
   }
   [part='spinner'] {
@@ -370,27 +371,56 @@ export const styles = css`
     }
   }
 
-  ${forcedColorsPart(':host(:is([aria-selected="true"], [aria-checked="true"])) [part~="item"]')}
+  ${forcedColorsPart(':host(:is([aria-selected="true"], [aria-checked="true"]):not([aria-disabled="true"])) [part~="item"]')}
   @media (forced-colors: active) {
-    /* A selected row paints Highlight, so its secondary text, glyphs and focus ring switch to
-       HighlightText; quiet text (CanvasText) and the Highlight focus ring would vanish into it. */
-    :host(:is([aria-selected='true'], [aria-checked='true'])) :is([part='description'], [part='icon'], [part='toggle'], [part='reorder-handle']) {
+    /* A selected row paints Highlight, so its secondary text, badges, glyphs and focus ring switch
+       to HighlightText / system surfaces; quiet text and raw badge tints would otherwise lose contrast. */
+    :host(:is([aria-selected='true'], [aria-checked='true']):not([aria-disabled='true'])) :is([part='description'], [part='icon'], [part='toggle'], [part='reorder-handle']) {
       color: HighlightText;
     }
-    :host(:focus-visible:is([aria-selected='true'], [aria-checked='true'])) [part='row'] {
+    :host(:is([aria-selected='true'], [aria-checked='true']):not([aria-disabled='true'])) [part='badge'] {
+      background: Canvas;
+      color: CanvasText;
+      border: var(--lr-border-width-thin) solid HighlightText;
+    }
+    :host(:focus-visible:is([aria-selected='true'], [aria-checked='true']):not([aria-disabled='true'])) [part='row'] {
       outline-color: HighlightText;
     }
     /* The focusable host carries :focus-visible, so the shared rule's own opt-out never sees it;
        without this the selected box's hairline runs through the focus ring. */
-    :host(:focus-visible:is([aria-selected='true'], [aria-checked='true'])) [part~='item'] {
+    :host(:focus-visible:is([aria-selected='true'], [aria-checked='true']):not([aria-disabled='true'])) [part~='item'] {
       outline: none;
     }
+    :host([aria-disabled='true']) [part~='item'] {
+      background: Canvas;
+      color: GrayText;
+      opacity: 1;
+    }
+    :host([aria-disabled='true']:is([aria-selected='true'], [aria-checked='true'])) [part~='item'] {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    :host([aria-disabled='true']) :is([part='description'], [part='icon'], [part='toggle'], [part='reorder-handle']) {
+      color: GrayText;
+    }
+    :host([aria-disabled='true']) [part='badge'] {
+      background: Canvas;
+      color: GrayText;
+      border: var(--lr-border-width-thin) solid GrayText;
+    }
     /* A CanvasText edge keeps the box visible inside a highlighted row. */
-    [part~='checkbox__control--checked'],
-    [part~='checkbox__control--indeterminate'] {
+    :host(:not([aria-disabled='true'])) [part~='checkbox__control--checked'],
+    :host(:not([aria-disabled='true'])) [part~='checkbox__control--indeterminate'] {
+      forced-color-adjust: none;
       border-color: CanvasText;
       background: Highlight;
       color: HighlightText;
+    }
+    :host([aria-disabled='true']) [part~='checkbox__control--checked'],
+    :host([aria-disabled='true']) [part~='checkbox__control--indeterminate'] {
+      border-color: GrayText;
+      background: Canvas;
+      color: GrayText;
     }
     /* The arc that spins must differ from the ring, which forced colors paint in CanvasText. */
     [part~='spinner__base'] {

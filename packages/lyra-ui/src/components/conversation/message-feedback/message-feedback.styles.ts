@@ -52,7 +52,7 @@ export const styles = css`
     background: var(--lr-icon-button-active-bg, ${activeFill('var(--_lr-thumb-selected-bg)')});
   }
   ${forcedColorsPart(
-    ":is([part='up-button'], [part='down-button'])[aria-pressed='true'], :is([part='up-button'], [part='down-button'])[aria-pressed='true']:not(:disabled):is(:hover, :active)"
+    ":is([part='up-button'], [part='down-button'])[aria-pressed='true']:where(:not(:disabled):not([aria-disabled='true'])), :is([part='up-button'], [part='down-button'])[aria-pressed='true']:not(:disabled):is(:hover, :active)"
   )}
   /* A 0fr/1fr grid row animates the disclosure's block size without measuring content;
      min-block-size: 0 on the inner wrapper plus overflow: hidden here stops collapsed content
@@ -232,8 +232,19 @@ export const styles = css`
   ${forcedColorsPart('[part="submit-button"]:not(:disabled):is(:hover, :active):not(:focus-visible)')}
   @media (forced-colors: active) {
     [part="submit-button"]:not(:disabled):is(:hover, :active):focus-visible {
+      forced-color-adjust: none;
       background-color: Highlight;
       color: HighlightText;
+    }
+    :is([part='up-button'], [part='down-button'], [part="submit-button"]):disabled {
+      background-color: ButtonFace;
+      border-color: GrayText;
+      color: GrayText;
+      opacity: 1;
+    }
+    :is([part='up-button'], [part='down-button'])[aria-pressed='true']:disabled {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
   /* 320px baseline needs no extra rule: the panel already stacks in a flex column and the comment

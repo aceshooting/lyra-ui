@@ -159,12 +159,11 @@ export const styles = css`
     block-size: var(--lr-icon-button-size);
     flex: 0 0 auto;
   }
-  /* An author declaration beats the UA '[hidden] { display: none }' regardless of specificity,
-     !important aside, so this only needs to add visibility, not re-declare display. Keeping the box
-     rather than display:none preserves this leaf/empty row's inline alignment with sibling rows
-     that do have a chevron, while negative block margins drop its icon-button-sized floor from
-     leaf row height in every layout. */
+  /* Keep the box rather than display:none so leaf/empty rows stay aligned with sibling rows that
+     have a chevron, while negative block margins drop its icon-button-sized floor from leaf row
+     height in every layout. The !important beats hostTokens' [hidden] guard locally. */
   [part="toggle"][hidden] { /* policy-allow(cross-root-part): row-projection="light" */
+    display: inline-flex !important;
     visibility: hidden;
     margin-block: calc(var(--lr-icon-button-size) / -2);
   }
@@ -286,6 +285,7 @@ export const styles = css`
     }
     [part="key"][data-active], /* policy-allow(cross-root-part): row-projection="light" */
     [part="value"][data-active] { /* policy-allow(cross-root-part): row-projection="light" */
+      forced-color-adjust: none;
       background-color: Highlight;
       color: HighlightText;
       outline: var(--lr-border-width-medium) solid Highlight;

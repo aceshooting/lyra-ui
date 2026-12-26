@@ -165,19 +165,31 @@ export const styles = css`
     }
   }
 
-  ${forcedColorsPart("[part='playlist-item'][aria-current='true']")}
+  ${forcedColorsPart("[part='playlist-item'][aria-current='true']:where(:not(:disabled):not([aria-disabled='true']))")}
 
   @media (forced-colors: active) {
-    [part='playlist-item']:where(:not([aria-current='true']):not(:disabled):not(:focus-visible)):hover {
+    [part='playlist-item']:where(:not([aria-current='true']):not(:disabled):not([aria-disabled='true']):not(:focus-visible)):hover {
       outline: var(--lr-border-width-thin) solid Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
-    [part='playlist-item']:where(:not([aria-current='true']):not(:disabled):not(:focus-visible)):active {
+    [part='playlist-item']:where(:not([aria-current='true']):not(:disabled):not([aria-disabled='true']):not(:focus-visible)):active {
       outline: var(--lr-border-width-medium) double Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
-    [part='playlist-item'][aria-current='true'] [part='playlist-duration'] {
+    [part='playlist-item'][aria-current='true']:where(:not(:disabled):not([aria-disabled='true'])) [part='playlist-duration'] {
       color: HighlightText;
+    }
+    [part='playlist-item']:is(:disabled, [aria-disabled='true']) {
+      background: Canvas;
+      color: GrayText;
+      opacity: 1;
+    }
+    [part='playlist-item'][aria-current='true']:is(:disabled, [aria-disabled='true']) {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part='playlist-item']:is(:disabled, [aria-disabled='true']) [part='playlist-duration'] {
+      color: inherit;
     }
   }
 `;

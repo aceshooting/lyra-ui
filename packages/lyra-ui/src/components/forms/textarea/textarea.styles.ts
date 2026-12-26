@@ -181,4 +181,19 @@ export const styles = css`
   }
   ${formControlInvalidBorder(css`[part="textarea"]`)}
   ${formControlTouchFontFloor(css`[part="textarea"]`, css`var(--lr-textarea-font-size, var(--_lr-textarea-font-size))`)}
+  @media (forced-colors: active) {
+    /* no-pressed-state: pressing inside a text surface positions the caret; focus carries the acting state. */
+    :host(:where(:not(:disabled))) [part="textarea"]:hover:where(:not(:focus)) {
+      border-color: Highlight;
+    }
+    [part="textarea"]:focus {
+      border-color: Highlight;
+      outline-color: Highlight;
+    }
+    [part="textarea"]:disabled {
+      border-color: GrayText;
+      color: GrayText;
+      opacity: 1;
+    }
+  }
 `;

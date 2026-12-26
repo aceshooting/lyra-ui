@@ -476,19 +476,19 @@ export const styles = css`
   /* Forced colors replace every author fill with the page background, so the current item keeps
      Highlight and HighlightText through hover and press. Each selector repeats the specificity of
      the hover, press or highlight="row" rule it must outrank. */
-  ${forcedColorsPart(':host(:not([highlight="row"])) [part="row"] > [part="base"][aria-current="page"]')}
+  ${forcedColorsPart(':host(:not([highlight="row"]):not([disabled])) [part="row"] > [part="base"][aria-current="page"]:not([aria-disabled="true"])')}
   ${forcedColorsPart(
-    ':host([highlight="row"][current]) [part="row"], ' +
+    ':host([highlight="row"][current]:not([disabled])) [part="row"], ' +
     ':host([highlight="row"][current]:not([disabled])) [part="row"]:hover, ' +
     ':host([highlight="row"][current]:not([disabled])) [part="row"]:has(> [part="base"]:active, > [part="toggle"]:active)',
   )}
-  ${forcedColorsInsetFocus(':host([stacked]:not([icon-only])) [part="base"][aria-current="page"]')}
+  ${forcedColorsInsetFocus(':host([stacked]:not([icon-only]):not([disabled])) [part="base"][aria-current="page"]:not([aria-disabled="true"])')}
   ${forcedColorsInteractiveOutline(
-    ':host(:not([highlight="row"])) [part="row"] > [part="base"]:not([aria-current="page"], [aria-disabled="true"]), ' +
-    ':host(:not([highlight="row"])) [part="row"] > [part="toggle"]:not(:disabled)',
+    ':host(:not([highlight="row"]):not([disabled])) [part="row"] > [part="base"]:not([aria-current="page"], [aria-disabled="true"]), ' +
+    ':host(:not([highlight="row"]):not([disabled])) [part="row"] > [part="toggle"]:not(:disabled)',
   )}
   @media (forced-colors: active) {
-    :host([highlight="row"][current]) [part="row"] > :is([part="base"], [part="meta"], [part="toggle"]),
+    :host([highlight="row"][current]:not([disabled])) [part="row"] > :is([part="base"], [part="meta"], [part="toggle"]),
     :host([highlight="row"][current]:not([disabled])) [part="row"]:hover > [part="base"]:not(:active) {
       color: HighlightText;
     }
@@ -500,10 +500,17 @@ export const styles = css`
       outline: var(--lr-border-width-medium) double Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
+    :host([disabled]) [part="row"],
     [part="base"][aria-disabled="true"],
     [part="toggle"]:disabled {
+      background: Canvas;
       color: GrayText;
       opacity: 1;
+    }
+    :host([disabled][current]) [part="row"],
+    :host(:not([highlight="row"])) [part="row"] > [part="base"][aria-current="page"][aria-disabled="true"] {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
 `;

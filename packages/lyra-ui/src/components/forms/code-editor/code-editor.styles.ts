@@ -343,6 +343,7 @@ export const styles = css`
   }
   @media (forced-colors: active) {
     [part~='diagnostic-marker-error'] {
+      forced-color-adjust: none;
       background: Highlight;
       border: var(--lr-border-width-thin) solid Highlight;
     }

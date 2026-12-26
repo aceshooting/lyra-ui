@@ -34,6 +34,6 @@ export const styles = css`
     rect { fill: Canvas; stroke: CanvasText; }
     rect[data-valued] { fill: Highlight; }
     text { fill: CanvasText; stroke: Canvas; }
-    .ramp { background: Highlight; }
+    .ramp { forced-color-adjust: none; background: Highlight; }
   }
 `;

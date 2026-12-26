@@ -388,11 +388,16 @@ export const styles = css`
       outline-style: double;
       outline-width: var(--lr-border-width-medium);
     }
+    [part="fit-control"] option {
+      background: Canvas;
+      color: CanvasText;
+    }
     [part="annotate-toggle"][aria-pressed="true"] {
       border-color: Highlight;
       border-style: double;
     }
     [part="annotate-toggle"][aria-pressed="true"]:where(:not(:disabled)):active {
+      forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
     }

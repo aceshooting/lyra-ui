@@ -160,7 +160,7 @@ export const anchoredPopupOpen = css`
  */
 export const anchoredPopupSettle = css`
   /* Settled closed: out of layout, so a stale placed box cannot inflate an ancestor's containing block. */
-  [part~='popup'][hidden] { display: none; }
+  [part~='popup'][hidden] { display: none !important; }
   [part~='popup'][data-hidden] {
     visibility: hidden;
     opacity: 0;

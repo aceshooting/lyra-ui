@@ -284,20 +284,28 @@ export const styles = css`
      selected range and knobs as Highlight, and a disabled control falls back to GrayText. */
   @media (forced-colors: active) {
     [part="track"] {
+      forced-color-adjust: none;
       background-color: CanvasText;
     }
-    [part="range"],
-    [part^="handle"],
+    :host(:not(:disabled)) [part="range"],
+    :host(:not(:disabled)) [part^="handle"],
     :host(:not(:disabled)) [part^="handle"]:hover,
     :host(:not(:disabled)) [part^="handle"]:active {
+      forced-color-adjust: none;
       background-color: Highlight;
+      color: HighlightText;
     }
     [part^="handle"] {
       border-color: Canvas;
     }
     :host(:disabled) [part="range"],
     :host(:disabled) [part^="handle"] {
+      forced-color-adjust: none;
       background-color: GrayText;
+      color: Canvas;
+    }
+    :host(:disabled) {
+      opacity: 1;
     }
   }
 `;

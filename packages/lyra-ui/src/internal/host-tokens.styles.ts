@@ -47,6 +47,9 @@ export const hostTokens = css`
   :host([hidden]) {
     display: none !important;
   }
+  :where([hidden]:not([hidden='until-found' i]):not([data-auto])) {
+    display: none !important;
+  }
   *,
   *::before,
   *::after {

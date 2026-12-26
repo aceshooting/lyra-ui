@@ -27,8 +27,13 @@ export const csstree = loadCssTree();
 
 const FORCED_COLORS_SELECTED_CSS =
   '@media (forced-colors: active) { ' +
-  "[aria-selected='true'], [aria-current]:not([aria-current='false']), [aria-pressed='true'], " +
-  "[aria-checked='true'], [data-selected], [data-current], [data-active] " +
+  "[aria-selected='true']:where(:not(:disabled):not([aria-disabled='true'])), " +
+  "[aria-current]:not([aria-current='false']):where(:not(:disabled):not([aria-disabled='true'])), " +
+  "[aria-pressed='true']:where(:not(:disabled):not([aria-disabled='true'])), " +
+  "[aria-checked='true']:where(:not(:disabled):not([aria-disabled='true'])), " +
+  "[data-selected]:where(:not(:disabled):not([aria-disabled='true'])), " +
+  "[data-current]:where(:not(:disabled):not([aria-disabled='true'])), " +
+  "[data-active]:where(:not(:disabled):not([aria-disabled='true'])) " +
   '{ forced-color-adjust: none; background-color: Highlight; color: HighlightText; } }';
 
 const FORCED_COLORS_DATA_FILL_CSS =
@@ -38,12 +43,12 @@ const FORCED_COLORS_DATA_FILL_CSS =
 const ICON_ACTION_HOVER_CSS =
   'background: var(--lr-icon-button-hover-bg, var(--_lr-icon-button-background-hover-default, var(--_lyra-expr))); ' +
   'color: var(--lr-icon-button-hover-color, inherit); ' +
-  '@media (forced-colors: active) { background: Highlight; color: HighlightText; }';
+  '@media (forced-colors: active) { forced-color-adjust: none; background: Highlight; color: HighlightText; }';
 
 const ICON_ACTION_ACTIVE_CSS =
   'background: var(--lr-icon-button-active-bg, var(--_lr-icon-button-background-active-default, var(--_lyra-expr))); ' +
   'color: var(--lr-icon-button-active-color, inherit); ' +
-  '@media (forced-colors: active) { background: Highlight; color: HighlightText; }';
+  '@media (forced-colors: active) { forced-color-adjust: none; background: Highlight; color: HighlightText; }';
 
 const AGENT_ACTION_BUTTON_CSS =
   'button[data-agent-action] { background: var(--_lr-agent-action-state-fill); color: var(--lr-button-on-fill, var(--lr-color-text)); cursor: pointer; } ' +
@@ -51,9 +56,9 @@ const AGENT_ACTION_BUTTON_CSS =
   'button[data-agent-action]:where(:not(:disabled)):active { background: var(--_lyra-expr); } ' +
   'button[data-agent-action]:disabled { opacity: var(--lr-disabled-opacity); } ' +
   '@media (forced-colors: active) { ' +
-  "button[data-agent-action][aria-pressed='true'] { forced-color-adjust: none; background-color: Highlight; color: HighlightText; } " +
-  "button[data-agent-action='brand'], button[data-agent-action='brand']:where(:not(:disabled)):hover, button[data-agent-action='brand']:where(:not(:disabled)):active { background-color: Highlight; border-color: Highlight; color: HighlightText; } " +
-  "button[data-agent-action='brand']:disabled { background-color: ButtonFace; border-color: GrayText; color: GrayText; } }";
+  "button[data-agent-action][aria-pressed='true']:where(:not(:disabled):not([aria-disabled='true'])) { forced-color-adjust: none; background-color: Highlight; color: HighlightText; } " +
+  "button[data-agent-action='brand']:where(:not(:disabled):not([aria-disabled='true'])), button[data-agent-action='brand']:where(:not(:disabled):not([aria-disabled='true'])):hover, button[data-agent-action='brand']:where(:not(:disabled):not([aria-disabled='true'])):active { forced-color-adjust: none; background-color: Highlight; border-color: Highlight; color: HighlightText; } " +
+  "button[data-agent-action]:disabled, button[data-agent-action][aria-disabled='true'] { background-color: ButtonFace; border-color: GrayText; color: GrayText; opacity: 1; } }";
 
 const CONTAINER_QUERIES = new Map([
   ['compactContainerQuery', '(inline-size < 20rem)'],
@@ -177,7 +182,7 @@ function expandForcedColorsInsetFocus(selector) {
 function expandForcedColorsDivider(rest, engaged) {
   const parts = [];
   if (rest && rest.trim()) parts.push(`${rest.trim()} { background-color: CanvasText; }`);
-  if (engaged && engaged.trim()) parts.push(`${engaged.trim()} { background-color: Highlight; }`);
+  if (engaged && engaged.trim()) parts.push(`${engaged.trim()} { forced-color-adjust: none; background-color: Highlight; }`);
   return parts.length > 0 ? `@media (forced-colors: active) { ${parts.join(' ')} }` : '';
 }
 
@@ -216,9 +221,9 @@ function expandOutlinedActionStyles(selector) {
     `${enabled}:hover { background: var(--_lyra-expr); } ` +
     `${enabled}:active { background: var(--_lyra-expr); } ` +
     `${trimmed}:disabled, ${trimmed}[aria-disabled='true'] { opacity: var(--lr-disabled-opacity); } ` +
-    `@media (forced-colors: active) { ${enabled}:hover { background: Highlight; color: HighlightText; border-color: Highlight; } ` +
-    `${enabled}:active { background: Highlight; color: HighlightText; border-color: HighlightText; } ` +
-    `${trimmed}:disabled, ${trimmed}[aria-disabled='true'] { color: GrayText; border-color: GrayText; } }`
+    `@media (forced-colors: active) { ${enabled}:hover { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; } ` +
+    `${enabled}:active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: HighlightText; } ` +
+    `${trimmed}:disabled, ${trimmed}[aria-disabled='true'] { background: Canvas; color: GrayText; border-color: GrayText; opacity: 1; } }`
   );
 }
 

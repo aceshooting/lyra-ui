@@ -273,12 +273,17 @@ export const styles = css`
   :host([layout='grid'][label-break='word']) [part="base"] {
     grid-template-columns: repeat(var(--lr-segmented-columns, 3), minmax(min-content, 1fr));
   }
-  ${forcedColorsPart('[part="segment"][aria-checked="true"]', { insetFocus: true })}
+  ${forcedColorsPart('[part="segment"][aria-checked="true"]:not([aria-disabled="true"])', { insetFocus: true })}
   ${forcedColorsInteractiveOutline('[part="segment"]:not([aria-checked="true"]):not([aria-disabled="true"])')}
   @media (forced-colors: active) {
     [part="segment"][aria-disabled="true"] {
+      background: Canvas;
       color: GrayText;
       opacity: 1;
+    }
+    [part="segment"][aria-checked="true"][aria-disabled="true"] {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
 `;

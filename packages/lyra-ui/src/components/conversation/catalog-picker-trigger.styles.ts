@@ -297,15 +297,17 @@ export function catalogPickerStyles(
     ${glassSurface("[part='listbox']", css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`, undefined, true)}
     /* Scoped to the option part so it outranks the resting option state rules above. */
     ${forcedColorsPart(
-      "[part='option']:is([aria-selected='true'], [data-active]), [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active)"
+      "[part='option']:is([aria-selected='true'], [data-active]):where(:not([aria-disabled='true'])), [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active)"
     )}
     @media (forced-colors: active) {
       :where([part='trigger']):hover:where(:not(:disabled)) {
+        forced-color-adjust: none;
         background: Highlight;
         border-color: Highlight;
         color: HighlightText;
       }
       :where([part='trigger']):active:where(:not(:disabled)) {
+        forced-color-adjust: none;
         background: Highlight;
         border-color: HighlightText;
         color: HighlightText;
@@ -315,12 +317,29 @@ export function catalogPickerStyles(
       }
       :host(:disabled) [part='trigger'],
       :host(:disabled) [part='combobox'] {
+        background: Canvas;
         border-color: GrayText;
         color: GrayText;
+        opacity: 1;
       }
-      [part='option']:is([aria-selected='true'], [data-active]) [part='option-badge'],
+      :host(:disabled) [part='trigger'] :is([part='provider-badge'], .trigger-label[data-placeholder], [part='expand-icon']) {
+        color: inherit;
+      }
+      [part='option'][aria-disabled='true'] {
+        background: Canvas;
+        color: GrayText;
+        opacity: 1;
+      }
+      [part='option'][aria-disabled='true'][aria-selected='true'] {
+        outline: var(--lr-border-width-thin) solid GrayText;
+        outline-offset: calc(-1 * var(--lr-border-width-thin));
+      }
+      [part='option'][aria-disabled='true'] [part='option-badge'] {
+        color: inherit;
+      }
+      [part='option']:is([aria-selected='true'], [data-active]):where(:not([aria-disabled='true'])) [part='option-badge'],
       [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active) [part='option-badge'],
-      :where([part='trigger']):is(:hover, :active):where(:not(:disabled)) :is([part='provider-badge'], .trigger-label[data-placeholder]) {
+      :where([part='trigger']):is(:hover, :active):where(:not(:disabled)) :is([part='provider-badge'], .trigger-label[data-placeholder], [part='expand-icon']) {
         color: inherit;
       }
     }

@@ -317,18 +317,22 @@ export const styles = css`
       border: var(--lr-border-width-thin) solid ButtonBorder;
     }
     :where([part='action-button']):hover:where(:not(:disabled)) {
+      forced-color-adjust: none;
       background: Highlight;
       border-color: Highlight;
       color: HighlightText;
     }
     :where([part='action-button']):active:where(:not(:disabled)) {
+      forced-color-adjust: none;
       background: Highlight;
       border-color: HighlightText;
       color: HighlightText;
     }
     [part='action-button']:disabled {
+      background: ButtonFace;
       border-color: GrayText;
       color: GrayText;
+      opacity: 1;
     }
   }
 

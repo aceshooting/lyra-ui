@@ -8,7 +8,7 @@ import { html } from 'lit';
 import { LyraPdfViewer } from './viewers/pdf-viewer/pdf-viewer.class.js';
 import { defineElement } from '../internal/prefix.js';
 import { defineLazyChildren } from '../internal/lazy-children.js';
-import { registerDocumentRenderer, type LyraDocumentFile } from './viewers/document-viewer/registry.js';
+import { registerDocumentRenderer, type LyraDocumentFile } from '../internal/document-renderer-registry.js';
 
 defineElement('pdf-viewer', LyraPdfViewer);
 defineLazyChildren('pdf-viewer', {

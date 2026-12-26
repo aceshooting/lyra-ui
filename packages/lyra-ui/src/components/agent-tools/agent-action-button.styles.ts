@@ -59,23 +59,31 @@ export const agentActionButtonStyles = css`
   @media (prefers-reduced-motion: reduce) {
     button[data-agent-action] { transition: none; }
   }
-  ${forcedColorsPart("button[data-agent-action][aria-pressed='true']")}
+  ${forcedColorsPart("button[data-agent-action][aria-pressed='true']:where(:not(:disabled):not([aria-disabled='true']))")}
   @media (forced-colors: active) {
-    button[data-agent-action='brand'],
-    button[data-agent-action='brand']:where(:not(:disabled)):hover,
-    button[data-agent-action='brand']:where(:not(:disabled)):active {
+    button[data-agent-action='brand']:where(:not(:disabled):not([aria-disabled='true'])),
+    button[data-agent-action='brand']:where(:not(:disabled):not([aria-disabled='true'])):hover,
+    button[data-agent-action='brand']:where(:not(:disabled):not([aria-disabled='true'])):active {
+      forced-color-adjust: none;
       background-color: Highlight;
       border-color: Highlight;
       color: HighlightText;
     }
-    button[data-agent-action='brand']:where(:not(:disabled)):hover:not(:focus-visible) {
+    button[data-agent-action='brand']:where(:not(:disabled):not([aria-disabled='true'])):hover:not(:focus-visible) {
       outline: var(--lr-border-width-thin) solid CanvasText;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
-    button[data-agent-action='brand']:disabled {
+    button[data-agent-action]:disabled,
+    button[data-agent-action][aria-disabled='true'] {
       background-color: ButtonFace;
       border-color: GrayText;
       color: GrayText;
+      opacity: 1;
+    }
+    button[data-agent-action][aria-pressed='true']:disabled,
+    button[data-agent-action][aria-pressed='true'][aria-disabled='true'] {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
 `;

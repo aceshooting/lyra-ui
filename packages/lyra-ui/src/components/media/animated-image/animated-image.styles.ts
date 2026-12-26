@@ -152,6 +152,7 @@ export const styles = css`
     }
     :where([part="play-button"]):hover:where(:not(:disabled)),
     :where([part="play-button"]):active:where(:not(:disabled)) {
+      forced-color-adjust: none;
       background: Highlight;
     }
     :where([part="play-button"]):hover:where(:not(:disabled)) ~ .icon,

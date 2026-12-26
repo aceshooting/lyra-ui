@@ -227,6 +227,7 @@ export const styles = css`
     }
 
     [part~='base-current']::after {
+      forced-color-adjust: none;
       background: Highlight;
     }
 

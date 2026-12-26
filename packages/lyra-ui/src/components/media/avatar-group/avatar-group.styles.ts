@@ -171,6 +171,7 @@ export const styles = css`
     }
     /* The pressed fill is a forced-away author colour, so pressing fills with the system highlight. */
     [part='overflow-badge']:active [part='overflow-badge-visual'] {
+      forced-color-adjust: none;
       border-color: Highlight;
       background: Highlight;
       color: HighlightText;

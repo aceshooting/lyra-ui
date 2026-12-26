@@ -322,4 +322,25 @@ export const styles = css`
       animation: none;
     }
   }
+  @media (forced-colors: active) {
+    [part~="swatch"]:not(:disabled):hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part~="swatch"]:not(:disabled):active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+    [part~="swatch"][aria-checked="true"]:not(:disabled):not(:focus-visible) {
+      outline: var(--lr-border-width-medium) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+    [part~="swatch"]:disabled [part="swatch-fill"] {
+      border-color: GrayText;
+    }
+    [part~="swatch"][aria-checked="true"]:disabled:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+  }
 `;

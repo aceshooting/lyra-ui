@@ -410,11 +410,12 @@ export const styles = css`
     button[part~='segment-selected'] {
       box-shadow: inset 0 0 0 var(--lr-border-width-thick) Highlight;
     }
-    button[part~='legend-item-selected'] {
+    button[part~='legend-item-selected']:where(:not(:disabled)) {
+      forced-color-adjust: none;
       background-color: Highlight;
       color: HighlightText;
     }
-    button[part~='legend-item-selected']:not(:focus-visible) {
+    button[part~='legend-item-selected']:where(:not(:disabled)):not(:focus-visible) {
       outline: var(--lr-border-width-thin) solid CanvasText;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
@@ -428,6 +429,7 @@ export const styles = css`
     }
     button[part~='legend-item-selected']:where(:not(:disabled)):hover,
     button[part~='legend-item-selected']:where(:not(:disabled)):active {
+      forced-color-adjust: none;
       background-color: Highlight;
       color: HighlightText;
     }
@@ -439,9 +441,18 @@ export const styles = css`
       outline: var(--lr-border-width-medium) double CanvasText;
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
-    button[part~='legend-item-selected'] [part='legend-swatch'] {
+    button[part~='legend-item-selected']:where(:not(:disabled)) [part='legend-swatch'] {
       background: HighlightText;
       border-color: Highlight;
+    }
+    button[part~='legend-item']:disabled {
+      background-color: Canvas;
+      color: GrayText;
+      opacity: 1;
+    }
+    button[part~='legend-item-selected']:disabled {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
     :host([shape='ring']) [part~='segment-selected'] {
       stroke: Highlight;

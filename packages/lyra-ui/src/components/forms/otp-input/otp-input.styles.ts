@@ -178,6 +178,28 @@ export const styles = css`
       transition: none;
     }
   }
+  @media (forced-colors: active) {
+    /* no-pressed-state: pressing focuses the overlaid native input; the active segment carries the focus ring. */
+    :host([appearance='contained']:not(:disabled, [data-invalid])) [part~='segments']:hover,
+    :host(:where(:not(:disabled, [appearance='contained']))) [part~='field']:hover [part~='segment']:where(:not([part~='active'], [part~='invalid'])) {
+      border-color: Highlight;
+    }
+    [part~='active'] {
+      border-color: Highlight;
+      outline-color: Highlight;
+    }
+    [part~='invalid'],
+    :host([appearance='contained'][data-invalid]) [part~='segments'] {
+      border-style: dashed;
+      border-color: LinkText;
+    }
+    :host(:disabled) [part~='segment'],
+    :host(:disabled[appearance='contained']) [part~='segments'] {
+      border-color: GrayText;
+      color: GrayText;
+      opacity: 1;
+    }
+  }
   ${formControlLabelDisplay}
   ${formControlTouchFontFloor(css`[part='control']`)}
   ${formControlLabelPlacement}

@@ -185,6 +185,7 @@ export const styles = css`
       outline: var(--lr-border-width-thin) solid CanvasText;
     }
     .progress-fill {
+      forced-color-adjust: none;
       background: Highlight;
     }
     :host([status='running']) .card {

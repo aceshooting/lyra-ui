@@ -403,6 +403,7 @@ export const styles = css`
     [part='toggle']:active,
     [part='pre'] button.line-gutter:hover,
     [part='pre'] button.line-gutter:active {
+      forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
     }

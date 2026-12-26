@@ -175,11 +175,13 @@ export const styles = css`
   ${forcedColorsDivider("[part='unread-divider']::before, [part='unread-divider']::after")}
   @media (forced-colors: active) {
     [part='jump-pill']:hover {
+      forced-color-adjust: none;
       background: Highlight;
       border-color: Highlight;
       color: HighlightText;
     }
     [part='jump-pill']:active {
+      forced-color-adjust: none;
       background: Highlight;
       border-color: HighlightText;
       color: HighlightText;

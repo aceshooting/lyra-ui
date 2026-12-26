@@ -136,18 +136,22 @@ export const styles = css`
      their own; the system disabled colour marks them the way it marks a native disabled button. */
   @media (forced-colors: active) {
     :where([part='cursor-previous'], [part='cursor-next'], [part='cursor-restart']):where([aria-disabled='false']):hover {
+      forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
       border-color: Highlight;
     }
     :where([part='cursor-previous'], [part='cursor-next'], [part='cursor-restart']):where([aria-disabled='false']):active {
+      forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
       border-color: HighlightText;
     }
     :where([part='cursor-previous'], [part='cursor-next'], [part='cursor-restart']):where([aria-disabled='true']) {
+      background: ButtonFace;
       color: GrayText;
       border-color: GrayText;
+      opacity: 1;
     }
   }
   [part='table'] {

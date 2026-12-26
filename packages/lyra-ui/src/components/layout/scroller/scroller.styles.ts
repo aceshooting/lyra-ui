@@ -284,12 +284,14 @@ export const styles = css`
   @media (forced-colors: active) {
     [part~="control"]:hover:not(:disabled),
     [part~="control"]:active:not(:disabled) {
+      forced-color-adjust: none;
       background-color: Highlight;
       border-color: Highlight;
       color: HighlightText;
     }
 
     [part~="control"]:disabled {
+      background-color: ButtonFace;
       border-color: GrayText;
       color: GrayText;
       opacity: 1;

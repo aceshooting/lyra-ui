@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { mapOverlayPanel } from '../../../internal/map-overlay-panel.styles.js';
 
@@ -50,5 +51,13 @@ export const mapScenePanelStyles = css`
   }
   :is([part='scene-toggle'], button[part='scene-item'], [part='scene-pagination'] button):where(:disabled) {
     ${disabledControl}
+  }
+  ${forcedColorsInteractiveOutline("[part='scene-toggle']:not(:disabled), button[part='scene-item']:not(:disabled), [part='scene-pagination'] button:not(:disabled)")}
+  @media (forced-colors: active) {
+    :is([part='scene-toggle'], button[part='scene-item'], [part='scene-pagination'] button):where(:disabled) {
+      border-color: GrayText;
+      color: GrayText;
+      opacity: 1;
+    }
   }
 `;

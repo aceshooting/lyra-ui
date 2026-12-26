@@ -117,24 +117,24 @@ function appendStateUnfocused(selector: string, state: ':hover' | ':active'): st
 /** Selected, current, pressed and checked states, matched by their standard attributes. */
 export const forcedColorsSelected = css`
   @media (forced-colors: active) {
-    [aria-selected='true'],
-    [aria-current]:not([aria-current='false']),
-    [aria-pressed='true'],
-    [aria-checked='true'],
-    [data-selected],
-    [data-current],
-    [data-active] {
+    [aria-selected='true']:where(:not(:disabled):not([aria-disabled='true'])),
+    [aria-current]:not([aria-current='false']):where(:not(:disabled):not([aria-disabled='true'])),
+    [aria-pressed='true']:where(:not(:disabled):not([aria-disabled='true'])),
+    [aria-checked='true']:where(:not(:disabled):not([aria-disabled='true'])),
+    [data-selected]:where(:not(:disabled):not([aria-disabled='true'])),
+    [data-current]:where(:not(:disabled):not([aria-disabled='true'])),
+    [data-active]:where(:not(:disabled):not([aria-disabled='true'])) {
       forced-color-adjust: none;
       background-color: Highlight;
       color: HighlightText;
     }
-    [aria-selected='true']:not(:focus-visible),
-    [aria-current]:not([aria-current='false']):not(:focus-visible),
-    [aria-pressed='true']:not(:focus-visible),
-    [aria-checked='true']:not(:focus-visible),
-    [data-selected]:not(:focus-visible),
-    [data-current]:not(:focus-visible),
-    [data-active]:not(:focus-visible) {
+    [aria-selected='true']:where(:not(:disabled):not([aria-disabled='true'])):not(:focus-visible),
+    [aria-current]:not([aria-current='false']):where(:not(:disabled):not([aria-disabled='true'])):not(:focus-visible),
+    [aria-pressed='true']:where(:not(:disabled):not([aria-disabled='true'])):not(:focus-visible),
+    [aria-checked='true']:where(:not(:disabled):not([aria-disabled='true'])):not(:focus-visible),
+    [data-selected]:where(:not(:disabled):not([aria-disabled='true'])):not(:focus-visible),
+    [data-current]:where(:not(:disabled):not([aria-disabled='true'])):not(:focus-visible),
+    [data-active]:where(:not(:disabled):not([aria-disabled='true'])):not(:focus-visible) {
       outline: var(--lr-border-width-thin) solid CanvasText;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
@@ -211,11 +211,12 @@ export function forcedColorsPart(
  * Hairlines, splitters and resize handles painted only by `background`, which forced colors
  * replace with the page background. `rest` names the element that draws the line at rest (empty
  * for a handle that is transparent until engaged); `engaged` names its hover, drag and focus
- * states. Both get a system colour, so no `forced-color-adjust` opt-out is needed.
+ * states. Engaged `Highlight` fills opt out of forced-color backplate adjustment so they render
+ * uniformly across light and dark high-contrast themes.
  */
 export function forcedColorsDivider(rest: string, engaged = ''): CSSResult {
   const restRule = rest === '' ? '' : `${rest} { background-color: CanvasText; }`;
-  const engagedRule = engaged === '' ? '' : `${engaged} { background-color: Highlight; }`;
+  const engagedRule = engaged === '' ? '' : `${engaged} { forced-color-adjust: none; background-color: Highlight; }`;
   return css`
     @media (forced-colors: active) {
       ${unsafeCSS(restRule)}

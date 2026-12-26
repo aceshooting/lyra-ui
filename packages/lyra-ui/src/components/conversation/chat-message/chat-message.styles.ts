@@ -298,11 +298,13 @@ export const styles = css`
       border-color: CanvasText;
     }
     [part='retry-button']:hover {
+      forced-color-adjust: none;
       background: Highlight;
       border-color: Highlight;
       color: HighlightText;
     }
     [part='retry-button']:active {
+      forced-color-adjust: none;
       background: Highlight;
       border-color: HighlightText;
       color: HighlightText;

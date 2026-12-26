@@ -165,6 +165,7 @@ export const styles = css`
     [part='restore-button']:hover:not([aria-disabled='true']),
     [part='confirm-button']:hover,
     [part='cancel-button']:hover {
+      forced-color-adjust: none;
       background: Highlight;
       border-color: Highlight;
       color: HighlightText;
@@ -172,13 +173,16 @@ export const styles = css`
     [part='restore-button']:active:not([aria-disabled='true']),
     [part='confirm-button']:active,
     [part='cancel-button']:active {
+      forced-color-adjust: none;
       background: Highlight;
       border-color: HighlightText;
       color: HighlightText;
     }
     [part='restore-button'][aria-disabled='true'] {
+      background: ButtonFace;
       border-color: GrayText;
       color: GrayText;
+      opacity: 1;
     }
   }
 `;

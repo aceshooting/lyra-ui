@@ -316,6 +316,7 @@ export const styles = css`
       border-color: Highlight;
     }
     [part='cluster']:active [part='cluster-count'] {
+      forced-color-adjust: none;
       border-color: Highlight;
       background: Highlight;
       color: HighlightText;

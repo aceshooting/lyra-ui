@@ -239,8 +239,8 @@ export const styles = css`
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
     [part="step"][aria-current="step"]:not([aria-disabled="true"]) [part="step-index"] {
-      background: HighlightText;
-      color: Highlight;
+      background: Canvas;
+      color: CanvasText;
       border: var(--lr-border-width-thin) solid HighlightText;
     }
     [part="step"][aria-current="step"]:not([aria-disabled="true"]) [part="step-check"] {

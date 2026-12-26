@@ -648,14 +648,20 @@ export const styles = css`
       min-block-size: var(--lr-tab-group-tab-min-block-size, var(--_lr-touch-target-min));
     }
   }
-  ${forcedColorsPart('[part="tab"]:is([aria-selected="true"], [aria-current="page"]), [part="overflow-trigger"]:is([aria-selected="true"], [data-current-overflow]), [part="overflow-item"]:is([aria-checked="true"], [aria-current="page"])', { insetFocus: true })}
-  ${forcedColorsInteractiveOutline('[part="tab"]:not([aria-selected="true"], [aria-current="page"], [aria-disabled="true"]), [part="overflow-trigger"]:not([aria-selected="true"], [data-current-overflow]), [part="overflow-item"]:not(:disabled, [aria-checked="true"], [aria-current="page"]), [part~="scroll-button"]:not([data-inactive])')}
+  ${forcedColorsPart('[part="tab"]:is([aria-selected="true"], [aria-current="page"]):not([aria-disabled="true"]), [part="overflow-trigger"]:is([aria-selected="true"], [data-current-overflow]):not(:disabled), [part="overflow-item"]:is([aria-checked="true"], [aria-current="page"]):not(:disabled)', { insetFocus: true })}
+  ${forcedColorsInteractiveOutline('[part="tab"]:not([aria-selected="true"], [aria-current="page"], [aria-disabled="true"]), [part="overflow-trigger"]:not([aria-selected="true"], [data-current-overflow], :disabled), [part="overflow-item"]:not(:disabled, [aria-checked="true"], [aria-current="page"]), [part~="scroll-button"]:not([data-inactive])')}
   @media (forced-colors: active) {
     [part="tab"][aria-disabled="true"],
     [part="overflow-item"]:disabled,
     [part~="scroll-button"][data-inactive] {
+      background: Canvas;
       color: GrayText;
       opacity: 1;
+    }
+    [part="tab"][aria-disabled="true"]:is([aria-selected="true"], [aria-current="page"]),
+    [part="overflow-item"]:disabled:is([aria-checked="true"], [aria-current="page"]) {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
   @media print {

@@ -65,7 +65,7 @@ export const formControlPresetButton = css`
   /* Forced colours flatten the brand selected fill into the resting button; the system selection
      pair keeps the active preset distinguishable across rest, hover, and press. */
   @media (forced-colors: active) {
-    [part~='preset-button'][data-active],
+    [part~='preset-button'][data-active]:not(:disabled),
     [part~='preset-button'][data-active]:hover:not(:disabled),
     [part~='preset-button'][data-active]:active:not(:disabled) {
       forced-color-adjust: none;
@@ -73,6 +73,16 @@ export const formControlPresetButton = css`
       background-image: none;
       border-color: Highlight;
       color: HighlightText;
+    }
+    [part~='preset-button']:disabled {
+      background-color: ButtonFace;
+      border-color: GrayText;
+      color: GrayText;
+      opacity: 1;
+    }
+    [part~='preset-button'][data-active]:disabled {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
 `;

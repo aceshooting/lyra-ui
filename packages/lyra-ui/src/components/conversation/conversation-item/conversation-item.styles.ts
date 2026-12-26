@@ -241,7 +241,7 @@ export const styles = css`
   }
   /* The open row's tint and bar are author fills that forced colours drop, so the row takes the
      shared system-colour state paint and the bar and descendants contrast with it. */
-  ${forcedColorsPart(":host([active]) [part~='base'], :host([active]:where(:not([disabled])):active) [part~='base']")}
+  ${forcedColorsPart(":host([active]:not([disabled])) [part~='base'], :host([active]:where(:not([disabled])):active) [part~='base']")}
   @media (forced-colors: active) {
     :host(:not([active]):where(:not([disabled])):hover) [part~='base']:not(:focus-visible),
     :host(:not([active])) [part~='base-menu-open'] {
@@ -252,18 +252,30 @@ export const styles = css`
       outline: var(--lr-border-width-medium) double Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
+    :host([disabled]) [part~='base'] {
+      background: Canvas;
+      color: GrayText;
+      opacity: 1;
+    }
+    :host([disabled][active]) [part~='base'] {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
     :host([disabled]) [part='select-button'],
     :host([disabled]) :is([part='label'], [part='excerpt'], [part='timestamp']) {
       color: GrayText;
     }
-    :host([active]) :is([part='label'], [part='excerpt'], [part='timestamp']) {
+    :host([active]:not([disabled])) :is([part='label'], [part='excerpt'], [part='timestamp']) {
       color: HighlightText;
     }
-    :host([active]) [part='select-button']:focus-visible {
+    :host([active]:not([disabled])) [part='select-button']:focus-visible {
       outline-color: HighlightText;
     }
-    [part='active-indicator'] {
+    :host([active]:not([disabled])) [part='active-indicator'] {
       background-color: HighlightText;
+    }
+    :host([active][disabled]) [part='active-indicator'] {
+      background-color: GrayText;
     }
   }
 `;

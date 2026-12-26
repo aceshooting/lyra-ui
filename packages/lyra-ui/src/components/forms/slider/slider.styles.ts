@@ -620,7 +620,7 @@ export const styles = css`
       forced-color-adjust: none;
       background-color: CanvasText;
     }
-    [part="indicator"] {
+    :host(:not(:disabled)) [part="indicator"] {
       forced-color-adjust: none;
       background-color: Highlight;
     }
@@ -633,6 +633,7 @@ export const styles = css`
       border-color: Highlight;
     }
     :host(:disabled) [part="indicator"] {
+      forced-color-adjust: none;
       background-color: GrayText;
     }
     :host(:disabled) [part~="thumb"] {

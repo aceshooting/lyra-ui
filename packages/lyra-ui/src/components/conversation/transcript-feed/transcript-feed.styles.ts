@@ -122,6 +122,7 @@ export const styles = css`
     @media (forced-colors: active) {
       [part='jump-button']:hover,
       [part='jump-button']:active {
+        forced-color-adjust: none;
         background: Highlight;
         color: HighlightText;
       }

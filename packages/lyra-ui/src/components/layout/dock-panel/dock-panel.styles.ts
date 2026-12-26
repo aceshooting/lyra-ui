@@ -325,6 +325,7 @@ export const styles = css`
      tokens already collapse under both the system preference and a reduced-motion scope. */
   @media (forced-colors: active) {
     [part="collapse-toggle"]:is(:hover, :active) {
+      forced-color-adjust: none;
       background-color: Highlight;
       color: HighlightText;
     }

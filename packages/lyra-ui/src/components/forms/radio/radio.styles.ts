@@ -151,7 +151,7 @@ export const styles = css`
       border-width: var(--lr-border-width-medium);
       border-color: LinkText;
     }
-    [part~="dot"] {
+    :host(:not(:disabled)) [part~="base"]:not([part~="disabled"]) [part~="dot"] {
       forced-color-adjust: none;
       background: Highlight;
     }
@@ -168,6 +168,7 @@ export const styles = css`
     }
     :host(:disabled) [part~="dot"],
     [part~="base"][part~="disabled"] [part~="dot"] {
+      forced-color-adjust: none;
       background: GrayText;
     }
     :host(:disabled) [part~="circle"],

@@ -5,7 +5,7 @@ export type { LyraSearchChangeDetail, LyraTextViewerTargetEventMap } from '../in
 export * from './viewers/pptx-viewer/pptx-viewer.class.js';
 import { defineElement } from '../internal/prefix.js';
 import { LyraPptxViewer } from './viewers/pptx-viewer/pptx-viewer.class.js';
-import { registerDocumentRenderer } from './viewers/document-viewer/registry.js';
+import { registerDocumentRenderer } from '../internal/document-renderer-registry.js';
 import { PPT_MIME_TYPE } from './viewers/pptx-viewer/ppt-format.js';
 import {
   matchesPptFile,

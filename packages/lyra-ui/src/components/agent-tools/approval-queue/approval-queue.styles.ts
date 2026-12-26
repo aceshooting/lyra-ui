@@ -146,10 +146,21 @@ export const styles = css`
       grid-template-columns: minmax(0, 1fr);
     }
   }
-  ${forcedColorsPart('[part="request"][aria-current="true"]')}
+  ${forcedColorsPart('[part="request"][aria-current="true"]:where(:not(:disabled):not([aria-disabled="true"]))')}
   @media (forced-colors: active) {
-    [part='request'][aria-current='true'] [part='request-id'] {
+    [part='request'][aria-current='true']:where(:not(:disabled):not([aria-disabled='true'])) [part='request-id'] {
       color: HighlightText;
+    }
+    [part='request']:disabled,
+    [part='request'][aria-disabled='true'] {
+      background: Canvas;
+      color: GrayText;
+      border-color: GrayText;
+      opacity: 1;
+    }
+    [part='request'][aria-current='true']:is(:disabled, [aria-disabled='true']) {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
 `;

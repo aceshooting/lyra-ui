@@ -569,8 +569,8 @@ export const styles = css`
     :host(:disabled) [part~="tag"] {
       border-color: GrayText;
     }
-    [part="option"][aria-selected="true"],
-    [part="option"][data-active],
+    [part="option"][aria-selected="true"]:where(:not([aria-disabled="true"])),
+    [part="option"][data-active]:where(:not([aria-disabled="true"])),
     [part="option"][aria-selected="true"]:hover:not([aria-disabled="true"]),
     [part="option"][aria-selected="true"]:active:not([aria-disabled="true"]),
     [part="option"][data-active]:hover:not([aria-disabled="true"]),
@@ -582,9 +582,31 @@ export const styles = css`
       border-color: Highlight;
       color: HighlightText;
     }
-    [part="option"]:is([aria-selected="true"], [data-active], :hover, :active) [part="option-sub"],
-    [part="option"]:is([aria-selected="true"], [data-active], :hover, :active) [part="option-icon"] {
+    [part="option"]:is([aria-selected="true"], [data-active], :hover, :active):where(:not([aria-disabled="true"])) :is([part="option-sub"], [part="option-icon"]) {
       color: inherit;
+    }
+    [part="option"]:is([aria-selected="true"], [data-active], :hover, :active):where(:not([aria-disabled="true"])) [part="option-badge"] {
+      background: Canvas;
+      color: CanvasText;
+      border-color: HighlightText;
+    }
+    [part="option"][aria-disabled="true"] {
+      background-color: Canvas;
+      border-color: transparent;
+      color: GrayText;
+      opacity: 1;
+    }
+    [part="option"][aria-disabled="true"][aria-selected="true"] {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part="option"][aria-disabled="true"] :is([part="option-sub"], [part="option-icon"]) {
+      color: inherit;
+    }
+    [part="option"][aria-disabled="true"] [part="option-badge"] {
+      background: Canvas;
+      color: GrayText;
+      border-color: GrayText;
     }
   }
 

@@ -263,5 +263,18 @@ export const styles = css`
       outline: var(--lr-border-width-medium) double HighlightText;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
+    [part='menu-item']:not(:disabled):is(:hover, :active) [part='format-description'] {
+      color: inherit;
+    }
+    [part~='trigger']:disabled,
+    [part='menu-item']:disabled {
+      background: ButtonFace;
+      border-color: GrayText;
+      color: GrayText;
+      opacity: 1;
+    }
+    [part='menu-item']:disabled [part='format-description'] {
+      color: inherit;
+    }
   }
 `;

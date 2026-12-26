@@ -63,11 +63,11 @@ export const styles = css`
   }
   ::slotted(button:hover:not(:disabled)) {
     background: var(--_lr-flow-controls-hover-bg);
-    @media (forced-colors: active) { background: Highlight; color: HighlightText; }
+    @media (forced-colors: active) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   }
   ::slotted(button:active:not(:disabled)) {
     background: var(--_lr-flow-controls-active-bg);
-    @media (forced-colors: active) { background: Highlight; color: HighlightText; }
+    @media (forced-colors: active) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   }
   ::slotted(button:disabled) {
     ${disabledControl}

@@ -335,7 +335,7 @@ export const styles = css`
     :is([part~='bar'], [part~='milestone']) { forced-color-adjust: none; background: Canvas; color: CanvasText; border: var(--lr-border-width-thin) solid CanvasText; }
     :is([part~='bar'], [part~='milestone']):hover { background-image: none; background-color: Canvas; color: CanvasText; border-color: Highlight; }
     :is([part~='bar'], [part~='milestone']):active { background-image: none; background-color: Canvas; color: CanvasText; border-color: CanvasText; }
-    [part='progress'] { inset-block-start: auto; block-size: var(--lr-border-width-thick); background: Highlight; opacity: 1; }
+    [part='progress'] { forced-color-adjust: none; inset-block-start: auto; block-size: var(--lr-border-width-thick); background: Highlight; opacity: 1; }
     [part='bar-label'] { background: Canvas; color: CanvasText; }
     [part~='bar-selected'] { outline-color: Highlight; }
     [part~='bar-critical'] { border: var(--lr-border-width-thick) double CanvasText; }

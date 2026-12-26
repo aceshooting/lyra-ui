@@ -68,6 +68,7 @@ export const styles = css`
      target visible under the pointer. */
   @media (forced-colors: active) {
     :host(:not([disabled])) [part~='close-button']:where(:hover, :active) {
+      forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
     }

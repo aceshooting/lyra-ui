@@ -118,11 +118,13 @@ export const styles = css`
   }
   @media (forced-colors: active) {
     [part~='chip']:where(:not(:disabled)):hover {
+      forced-color-adjust: none;
       background: Highlight;
       border-color: Highlight;
       color: HighlightText;
     }
     [part~='chip']:where(:not(:disabled)):active {
+      forced-color-adjust: none;
       background: Highlight;
       border-color: HighlightText;
       color: HighlightText;

@@ -303,11 +303,13 @@ export const styles = css`
   @media (forced-colors: active) {
     lr-virtual-list::part(group-toggle):hover,
     lr-virtual-list::part(row-action):hover {
+      forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
     }
     lr-virtual-list::part(group-toggle):active,
     lr-virtual-list::part(row-action):active {
+      forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
     }

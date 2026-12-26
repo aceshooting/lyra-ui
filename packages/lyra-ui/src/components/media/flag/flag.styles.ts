@@ -47,6 +47,7 @@ export const styles = css`
     border-radius: 50%;
   }
   [part='image'][hidden] {
+    display: block !important;
     position: absolute;
     inset: 0;
     visibility: hidden;

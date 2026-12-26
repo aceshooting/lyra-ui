@@ -176,6 +176,9 @@ export const styles = css`
     white-space: nowrap;
   }
 
+  [part="tooltip"][hidden] {
+    display: none !important;
+  }
   /* Positioned by internal/positioner.js's place() -- the same fixed/z-index/max-size shape as
      combobox's [part='listbox'], but with no open/close transition: a tooltip tracking the
      pointer/focus target should appear instantly, not chase a fade. */
@@ -229,6 +232,7 @@ export const styles = css`
       border-color: Highlight;
     }
     [part='base']:active {
+      forced-color-adjust: none;
       background: Highlight;
       border-color: Highlight;
       color: HighlightText;

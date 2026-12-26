@@ -619,6 +619,24 @@ export const styles = css`
     [part="option-badge"] {
       border: var(--lr-border-width-thin) solid CanvasText;
     }
+    [part="option"]:is([aria-selected="true"], [data-active]):where(:not([aria-disabled="true"])) [part="option-badge"],
+    [part="option"]:where(:not([aria-disabled="true"])):is(:hover, :active) [part="option-badge"] {
+      background: Canvas;
+      color: CanvasText;
+      border-color: HighlightText;
+    }
+    [part="option"]:is([aria-selected="true"], [data-active]):where(:not([aria-disabled="true"])) [part="unknown-value"],
+    [part="option"]:where(:not([aria-disabled="true"])):is(:hover, :active) [part="unknown-value"] {
+      color: inherit;
+    }
+    [part="option"][aria-disabled="true"] [part="option-badge"] {
+      background: Canvas;
+      color: GrayText;
+      border-color: GrayText;
+    }
+    [part="option"][aria-disabled="true"] [part="unknown-value"] {
+      color: inherit;
+    }
     :host(:disabled) [part="trigger"],
     :host(:disabled) [part~="tag"] {
       border-color: GrayText;

@@ -16,6 +16,7 @@ export const virtualListHighlightStyles = css`
       color: MarkText;
     }
     ::highlight(lr-highlight-active) {
+      forced-color-adjust: none;
       background-color: Highlight;
       color: HighlightText;
     }
