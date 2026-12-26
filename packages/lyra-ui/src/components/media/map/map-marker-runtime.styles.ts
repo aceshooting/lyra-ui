@@ -5,7 +5,7 @@ import {
   mapOverlayCloseButtonActive,
   mapOverlayCloseButtonHover,
   mapOverlayPanel,
-} from '../../../internal/map-overlay-panel.styles.js';
+} from './map-overlay-panel.styles.js';
 
 export const mapMarkerRuntimeStyles = css`
   .maplibregl-marker {

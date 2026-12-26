@@ -7,7 +7,7 @@ import * as model from 'prosemirror-model';
 import * as schemaList from 'prosemirror-schema-list';
 import * as state from 'prosemirror-state';
 import * as view from 'prosemirror-view';
-import { expectDevWarning } from '../../test/expected-dev-warnings.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { clearProseMirrorCache, isProseMirrorKit, loadProseMirror, normalizeProseMirrorModules } from './prosemirror-loader.js';
 
 const modules = { model, state, view, commands, history, keymap, inputrules, schemaList };

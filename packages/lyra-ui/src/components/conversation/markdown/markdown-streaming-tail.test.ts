@@ -2,7 +2,7 @@ import { expect } from '@open-wc/testing';
 import { html, render } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { progressiveMarkdownBlocks } from './markdown-live-blocks.js';
-import { streamingTailText } from './markdown-streaming-tail.js';
+import { streamingTailText } from '../../../internal/markdown-streaming-tail.js';
 
 describe('streamingTailText', () => {
   it('refuses to bind outside a child position', () => {

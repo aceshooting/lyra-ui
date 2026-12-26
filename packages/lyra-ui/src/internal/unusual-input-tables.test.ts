@@ -17,7 +17,7 @@ import { scopeFromElement } from './text-quote.js';
 import { fitTextareaToContent } from './textarea-auto-size.js';
 import { watchThemeChanges } from './theme-watcher.js';
 import { createXmlComplexityInspectorFactory } from './zip-resource-guard.js';
-import { paintSvgToCanvas } from './svg-raster.js';
+import { paintSvgToCanvas } from '../components/charts/chart/svg-raster.js';
 import { restoreLyraLocaleAfterEach } from '../../test/active-locale.js';
 
 describe('unusual input to the shared helpers', () => {

@@ -1,7 +1,7 @@
 import { css } from 'lit';
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
-import { mapOverlayPanel } from '../../../internal/map-overlay-panel.styles.js';
+import { mapOverlayPanel } from './map-overlay-panel.styles.js';
 
 export const mapScenePanelStyles = css`
   [part='scene-panel'] {

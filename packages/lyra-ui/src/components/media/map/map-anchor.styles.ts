@@ -1,6 +1,6 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
-import { mapAnchorClosePlacement, mapAnchorSurface, mapOverlayPanel, mapOverlayPanelLayer, mapOverlayCloseButton, mapOverlayCloseButtonHover, mapOverlayCloseButtonActive } from '../../../internal/map-overlay-panel.styles.js';
+import { mapAnchorClosePlacement, mapAnchorSurface, mapOverlayPanel, mapOverlayPanelLayer, mapOverlayCloseButton, mapOverlayCloseButtonHover, mapOverlayCloseButtonActive } from './map-overlay-panel.styles.js';
 import { focusRing, focusRingOffsetInset, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`

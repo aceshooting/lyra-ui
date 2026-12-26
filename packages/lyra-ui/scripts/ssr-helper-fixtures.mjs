@@ -77,10 +77,10 @@ export function assertServerHelperFixtures(assertIsolatedNodeImport) {
       import { isUsableActiveElement } from './dist/internal/active-element.js';
       import { getScratchCtx } from './dist/internal/canvas.js';
       import { nextHostUpdateOpportunity } from './dist/internal/focus-navigation.js';
-      import { progressiveMarkdownBlocks } from './dist/internal/markdown-live-blocks.js';
       import { prefersReducedMotion } from './dist/internal/motion.js';
       import { safeMediaSrc } from './dist/internal/safe-url.js';
       import { supportsCustomHighlights } from './dist/internal/text-highlights.js';
+      import { progressiveMarkdownBlocks } from './dist/components/conversation/markdown/markdown-live-blocks.js';
       import { loadPdfJsDeps } from './dist/components/viewers/pdf-viewer/pdf-loader.js';
 
       assert.equal(isUsableActiveElement({ nodeType: 1 }), false);

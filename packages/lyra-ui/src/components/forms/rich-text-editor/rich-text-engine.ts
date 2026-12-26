@@ -3,7 +3,7 @@ import type { Command, EditorState, Plugin, Transaction } from 'prosemirror-stat
 import type { EditorView } from 'prosemirror-view';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import type { HtmlSanitizer } from '../../../internal/optional-peer-capabilities.js';
-import type { ProseMirrorKit } from '../../../internal/prosemirror-loader.js';
+import type { ProseMirrorKit } from './prosemirror-loader.js';
 import {
   richTextFragmentHtml,
   richTextLinkSchemes,

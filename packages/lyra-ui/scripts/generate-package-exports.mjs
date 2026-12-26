@@ -141,6 +141,7 @@ export const ACKNOWLEDGED_INTERNAL_HELPER_MODULES = Object.freeze([
   // and no llms/ text promises a granular import path for them, so there is no public contract here.
   'src/components/conversation/markdown/katex-loader.ts',
   'src/components/forms/emoji-picker/emoji-data-loader.ts',
+  'src/components/forms/rich-text-editor/prosemirror-loader.ts',
   // Private internal reactive controller managing async `localeLoader` requests, retry state, and
   // polite announcements for `<lr-locale-picker>`; it has no consumer API or public route.
   'src/components/forms/locale-picker/locale-loader-controller.ts',

@@ -2,7 +2,7 @@ import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import type { FormatToolbarAction } from '../../../internal/format-toolbar.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
-import { loadProseMirror } from '../../../internal/prosemirror-loader.js';
+import { loadProseMirror } from './prosemirror-loader.js';
 import { createRichTextEngine, type RichTextEngine } from './rich-text-engine.js';
 import { createRichTextSchema, createRichTextValueSerializer, serializeRichTextDoc } from './rich-text-schema.js';
 import {

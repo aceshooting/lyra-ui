@@ -12,7 +12,7 @@ import {
   mapOverlayCloseButtonHover,
   mapOverlayPanel,
   mapOverlayPanelLayer,
-} from '../../../internal/map-overlay-panel.styles.js';
+} from './map-overlay-panel.styles.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { deferredPlaceSession as place, type DeferredPlacementSession } from '../../../internal/anchored-overlay-runtime.js';

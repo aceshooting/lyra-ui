@@ -8,7 +8,7 @@ import {
 } from './markdown-fence.js';
 import { escapeHtml } from '../../../internal/escape-html.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import type { MarkdownLiveView, progressiveMarkdownBlocks } from '../../../internal/markdown-live-blocks.js';
+import type { MarkdownLiveView, progressiveMarkdownBlocks } from './markdown-live-blocks.js';
 import { streamingTailText } from '../../../internal/markdown-streaming-tail.js';
 /**
  * Pure parsing, rendering, cache, anchor, and highlight helpers shared by `<lr-markdown>` and

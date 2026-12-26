@@ -95,7 +95,7 @@ test('default inventory strips all peer-loader cache resets and test-only seams'
   const expected = {
     'internal/autoloader-loaders': ['setAutoloaderLoaderForTesting', 'setAutoloaderDefinitionChildrenForTesting'],
     'internal/passive-markup': ['__svgRenderCostForTesting'],
-    'internal/prosemirror-loader': ['__setProseMirrorImporterForTesting', 'clearProseMirrorCache'],
+    'components/forms/rich-text-editor/prosemirror-loader': ['__setProseMirrorImporterForTesting', 'clearProseMirrorCache'],
     'internal/dompurify-loader': ['__setDompurifyImporterForTesting', 'clearDompurifyCache'],
     'components/viewers/pdf-viewer/pdf-loader': ['clearPdfJsCache'],
     'components/viewers/spreadsheet-viewer/xlsx-native-support': ['clearNativeXlsxReaderCache', 'overrideNativeXlsxPeers'],

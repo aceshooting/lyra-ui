@@ -4,7 +4,7 @@ import {
   type LyraChartSnapshotOptions,
   type SnapshotLegendCompositor,
 } from '../../../internal/png-snapshot.js';
-import { paintSvgToCanvas, svgRasterBox, svgRasterSupported } from '../../../internal/svg-raster.js';
+import { paintSvgToCanvas, svgRasterBox, svgRasterSupported } from './svg-raster.js';
 import type { LiteChartHost } from './lite-chart-host.js';
 import type { LiteChartModel } from './lite-chart-model.js';
 

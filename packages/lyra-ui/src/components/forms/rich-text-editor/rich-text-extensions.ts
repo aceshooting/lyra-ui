@@ -2,7 +2,7 @@ import type { Node as PMNode, NodeType, ResolvedPos, Schema } from 'prosemirror-
 import type { Command, EditorState, Plugin, Transaction } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import type { HtmlSanitizer } from '../../../internal/optional-peer-capabilities.js';
-import type { ProseMirrorKit } from '../../../internal/prosemirror-loader.js';
+import type { ProseMirrorKit } from './prosemirror-loader.js';
 import {
   RICH_TEXT_MAX_HTML_LENGTH,
   richTextLinkSchemes,

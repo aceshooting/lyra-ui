@@ -44,7 +44,7 @@ import type {
   MarkedModule,
 } from './markdown-loader.js';
 import type { MarkdownProgressiveSession, MarkdownProgressiveStats, MarkdownTail } from './markdown-progressive.js';
-import type { MarkdownLiveView } from '../../../internal/markdown-live-blocks.js';
+import type { MarkdownLiveView } from './markdown-live-blocks.js';
 import {
   addFailedHighlightKey,
   applyMarkdownAriaBusy,

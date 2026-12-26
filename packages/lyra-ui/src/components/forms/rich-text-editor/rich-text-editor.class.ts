@@ -32,7 +32,7 @@ import { AutocorrectState } from '../../../internal/native-text-control.js';
 import { dispatchNativeEvent, dispatchNativeInputEvent, relayNativeEvent } from '../../../internal/native-event-relay.js';
 import type { OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
 import { detectPlatform } from '../../../internal/platform.js';
-import { loadProseMirror } from '../../../internal/prosemirror-loader.js';
+import { loadProseMirror } from './prosemirror-loader.js';
 import { richTextLinkSchemes, safeRichTextImageSrc } from './rich-text-sanitize.js';
 import { safeLinkHrefWithin } from '../../../internal/safe-url.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';

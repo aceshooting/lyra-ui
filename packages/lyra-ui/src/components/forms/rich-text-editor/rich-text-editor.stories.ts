@@ -8,7 +8,7 @@ import '../../lr-selection-toolbar.js';
 import { attachMentionTrigger, type LyraMentionPopover } from '../../lr-mention-popover.js';
 import type { LyraRichTextEditor } from './rich-text-editor.class.js';
 import type { LyraSelectionToolbar } from '../../conversation/selection-toolbar/selection-toolbar.class.js';
-import { __setProseMirrorImporterForTesting, clearProseMirrorCache, loadProseMirror } from '../../../internal/prosemirror-loader.js';
+import { __setProseMirrorImporterForTesting, clearProseMirrorCache, loadProseMirror } from './prosemirror-loader.js';
 
 const meta: Meta = {
   title: 'Forms & Inputs/Rich Text Editor',

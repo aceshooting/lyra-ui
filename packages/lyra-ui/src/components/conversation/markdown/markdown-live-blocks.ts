@@ -2,7 +2,7 @@ import { noChange, render, type ChildPart } from 'lit';
 import { directive, Directive } from 'lit/directive.js';
 import { clearPart, getCommittedValue, insertPart, removePart, setCommittedValue } from 'lit/directive-helpers.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
-import { extendsText } from './text-prefix.js';
+import { extendsText } from '../../../internal/text-prefix.js';
 
 /** The code of a top-level fence that is still open. */
 interface MarkdownOpenFence {

@@ -1,8 +1,8 @@
 import { css, html, type TemplateResult } from 'lit';
 import {
   EMBEDDING_INITIATORS, firstStrongDirection, POP_DIRECTIONAL_FORMATTING, type TextDirection,
-} from '../../../internal/first-strong-direction.js';
-export { firstStrongDirection } from '../../../internal/first-strong-direction.js';
+} from './first-strong-direction.js';
+export { firstStrongDirection } from './first-strong-direction.js';
 
 /**
  * Bidirectional-text isolation for the chart family's formatted labels.

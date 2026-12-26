@@ -14,7 +14,7 @@ import {
   __setProseMirrorImporterForTesting,
   clearProseMirrorCache,
   loadProseMirror,
-} from '../../../internal/prosemirror-loader.js';
+} from './prosemirror-loader.js';
 import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
 import type { LyraRichTextEditor } from './rich-text-editor.class.js';
 import { createRichTextSchema, createRichTextValueSerializer } from './rich-text-schema.js';

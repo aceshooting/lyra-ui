@@ -1,6 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { css, LitElement, type CSSResult } from 'lit';
-import { hostTokens } from './host-tokens.styles.js';
+import { hostTokens } from '../../../internal/host-tokens.styles.js';
 import {
   mapOverlayCloseButton, mapOverlayCloseButtonActive, mapOverlayCloseButtonHover, mapOverlayPanel, mapOverlayPanelLayer,
 } from './map-overlay-panel.styles.js';

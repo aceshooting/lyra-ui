@@ -6,8 +6,8 @@ import type * as PMModel from 'prosemirror-model';
 import type * as PMSchemaList from 'prosemirror-schema-list';
 import type * as PMState from 'prosemirror-state';
 import type * as PMView from 'prosemirror-view';
-import { createOptionalPeerLoader, unwrapOptionalPeerDefault } from './optional-peer-capabilities.js';
-import { isObjectLike as isPeerObject } from './object-guards.js';
+import { createOptionalPeerLoader, unwrapOptionalPeerDefault } from '../../../internal/optional-peer-capabilities.js';
+import { isObjectLike as isPeerObject } from '../../../internal/object-guards.js';
 
 /** The ProseMirror packages `<lr-rich-text-editor>` edits with, each normalized to its API object. */
 export interface ProseMirrorKit {

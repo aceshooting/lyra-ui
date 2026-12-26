@@ -1,4 +1,4 @@
-import { paintSvgToCanvas, rasterizeSvgPng, svgRasterBox } from '../../../internal/svg-raster.js';
+import { paintSvgToCanvas, rasterizeSvgPng, svgRasterBox } from './svg-raster.js';
 import type { LiteChartHost } from './lite-chart-host.js';
 import type { LiteChartModel } from './lite-chart-model.js';
 

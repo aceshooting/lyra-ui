@@ -4,7 +4,7 @@ import { sinkTexts } from '../../../../test/announcements.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setReducedMotion, type ReducedMotionPreference } from '../../../../test/wtr-media.js';
 import { __setDompurifyImporterForTesting, clearDompurifyCache } from '../../../internal/dompurify-loader.js';
-import { __setProseMirrorImporterForTesting, clearProseMirrorCache } from '../../../internal/prosemirror-loader.js';
+import { __setProseMirrorImporterForTesting, clearProseMirrorCache } from './prosemirror-loader.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { LYRA_DEFAULT_STRINGS } from '../../../internal/localization.js';

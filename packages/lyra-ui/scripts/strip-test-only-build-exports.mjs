@@ -6,6 +6,7 @@ import { parseSync } from 'oxc-parser';
 // importer, so their declarations and runtime bodies need not be emitted into the public package.
 export const TEST_ONLY_EXPORTS = Object.freeze({
   'components/forms/emoji-picker/emoji-data-loader': ['clearEmojiDataCache'],
+  'components/forms/rich-text-editor/prosemirror-loader': ['__setProseMirrorImporterForTesting', 'clearProseMirrorCache'],
   'components/media/map/map-hash': ['removeMapHash', 'chooseMapInitialView'],
   'components/media/map/map-hit-test': ['selectMapHit'],
   'components/media/map/map-scene-line-encoding': ['decodeTileVertex'],
@@ -27,7 +28,6 @@ export const TEST_ONLY_EXPORTS = Object.freeze({
   'internal/form-control-label-core': ['__setExternalLabelAssociationLoaderForTesting', 'isExternalLabelAssociationIndexed'],
   'internal/lazy-hierarchy-source': ['__resetHierarchySourceRuntimeForTesting'],
   'internal/passive-markup': ['__svgRenderCostForTesting'],
-  'internal/prosemirror-loader': ['__setProseMirrorImporterForTesting', 'clearProseMirrorCache'],
   'internal/rendered-tree-traversal': ['resetNativeGetterCache'],
   'internal/shiki/core': ['__resetShikiCoreEngineForTesting', '__setShikiHighlighterCoreLoaderForTesting'],
   'internal/shiki/full': ['__setShikiModuleLoaderForTesting'],

@@ -2,13 +2,13 @@ import { iconActionStyles, outlinedActionStyles } from '../../../internal/icon-a
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 import { dialogChrome, dialogOpenHost, dialogBackdrop } from '../../../internal/modal-surface.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { glassSurfaceSheet } from '../../../internal/glass-surface.styles.js';
 import { activeFill, focusRing, focusRingInset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { modalHostStyles } from '../../../internal/native-modal-carrier.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     /* Backdrop scrim color, component-specific so a host can retheme it
        without a raw literal leaking into the public API -- no shared
@@ -19,7 +19,7 @@ export const styles = css`
     ${modalHostStyles}
     ${dialogChrome}
   }
-  ${dialogOpenHost}
+  `, dialogOpenHost, css`
   ${dialogBackdrop('tool-select-dialog')}
   [part="panel"] {
     position: relative;
@@ -30,6 +30,7 @@ export const styles = css`
     max-inline-size: 100%;
     block-size: min(var(--lr-size-38rem), 100%);
     --_lr-overlay-surface: var(--lr-color-surface-container-highest);
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)));
     ${overlaySurface}
     box-shadow: var(--lr-overlay-shadow-modal, var(--lr-shadow-xl));
     overflow: hidden;
@@ -306,6 +307,4 @@ export const styles = css`
     overflow-wrap: anywhere;
   }
 
-  ${glassIndependentRootStyles}
-  ${glassSurface('[part="panel"]', css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)))`)}
-`;
+`, glassIndependentRootStyles, ...glassSurfaceSheet];

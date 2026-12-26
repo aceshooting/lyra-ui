@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { activeFill } from './interactive-control.styles.js';
+import { activeFill } from '../../../internal/interactive-control.styles.js';
 
 /**
  * The surface chrome of an overlay panel anchored inside a map (`lr-map` anchor slot and
