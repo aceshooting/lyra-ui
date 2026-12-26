@@ -35,7 +35,8 @@ either holds the language, which never reaches the peer's full language table; a
 itself is a lazily imported chunk, so an editor without `syntax-highlighting` carries none of it.
 The editor falls back to the plain textarea, with no error state, when the peer is not installed
 or fails to load, the language has no grammar, or the source exceeds 8,192 UTF-16 code units
-(highlighting returns once it is back under the ceiling). Token colors follow the GitHub light
+(highlighting returns once it is back under the ceiling). Highlighting code that failed to load is
+tried again on the next focus or reconnect. Token colors follow the GitHub light
 theme and switch to its dark theme when the resolved `--lr-color-text`/`--lr-color-surface` palette
 is dark. Under `forced-colors` the layer is hidden and the textarea paints system colors. While
 highlighting, kerning and ligatures are disabled on the text layers so every glyph advance matches.

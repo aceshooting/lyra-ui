@@ -70,22 +70,29 @@ for (const [name, template] of [
 }
 
 for (const [name, template] of [tabular[1], ['email', html`<lr-email-viewer></lr-email-viewer>`], markup[1]] as const) {
-  it(`cancels the ${name} body of an unannounced format when detached while reading it`, async () => {
+  it(`aborts the ${name} request of an unannounced format when detached while reading its body`, async () => {
     const viewer = await fixture<RemoteViewer>(template);
     const originalFetch = window.fetch;
-    let cancelled = false;
-    let reads = 0;
+    let signal: AbortSignal | null | undefined;
+    let pending = false;
     let errors = 0;
-    window.fetch = async () => new Response(new ReadableStream({
-      pull(controller) { ++reads; controller.enqueue(new Uint8Array([32])); if (reads === 2) viewer.remove(); return reads < 2 ? undefined : new Promise<void>(() => undefined); },
-      cancel() { cancelled = true; },
-    }, { highWaterMark: 0 }));
+    window.fetch = async (_input, init) => {
+      signal = init?.signal;
+      return new Response(new ReadableStream({
+        // Like the body of a real response, the stream fails once its request is aborted.
+        start(controller) { signal?.addEventListener('abort', () => controller.error(signal?.reason), { once: true }); },
+        pull() { pending = true; return new Promise<void>(() => undefined); },
+      }, { highWaterMark: 0 }));
+    };
     viewer.addEventListener('lr-render-error', () => ++errors);
     try {
       viewer.src = '/unannounced';
-      await waitUntil(() => cancelled);
+      await waitUntil(() => pending);
+      expect(signal?.aborted).to.equal(false);
+      viewer.remove();
+      await waitUntil(() => signal?.aborted === true);
       await twoFrames();
-      expect([reads, errors]).to.deep.equal([2, 0]);
+      expect(errors).to.equal(0);
     } finally { window.fetch = originalFetch; }
   });
 }

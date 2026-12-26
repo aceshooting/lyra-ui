@@ -107,7 +107,7 @@ function drawText(canvas: MetafileCanvas, record: BinaryReader, wide: boolean): 
     : encoding === 'symbol' ? symbolText(wideContent) : wideContent;
   const advances = record.u32(boxed ? 72 : 56);
   const spacing = advances > 0 && !(options & TEXT_VERTICAL_ADVANCES) && record.has(advances, count * 4)
-    ? Array.from({ length: count }, (_value, index) => record.u32(advances + index * 4))
+    ? Array.from({ length: count }, (_value, index) => record.i32(advances + index * 4))
     : [];
   canvas.text(content, point(record, 36), spacing, background);
 }

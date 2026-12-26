@@ -164,6 +164,8 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
   @property({ reflect: true }) override role: string | null = 'alert';
 
   private _open = false;
+  /** Counts openings, so that a listener of a close cannot make it report on a later opening. */
+  private openings = 0;
 
   /**
    * Whether the alert is visible. The attribute reflects method and property changes.
@@ -229,15 +231,17 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
     const previous = this._open;
     if (repair) applyComposedFocusRepair(repair);
     this._open = normalized;
+    if (normalized) this.openings += 1;
     this.requestUpdate('open', previous);
     if (request) {
       if (this.openRequest === request) this.openRequest = undefined;
       this.transitionRequest = request;
       void this.runTransition(request);
       if (!normalized) {
+        const openings = this.openings;
         this.emit('lr-hide', { reason });
         // A listener that reopened the alert owns the state now: reporting a close would be wrong.
-        if (!this._open) this.emit('lr-close', { reason });
+        if (openings === this.openings) this.emit('lr-close', { reason });
       }
     }
     return true;

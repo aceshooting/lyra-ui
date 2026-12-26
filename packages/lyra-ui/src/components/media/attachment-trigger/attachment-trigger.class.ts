@@ -1,5 +1,6 @@
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { tag } from '../../../internal/prefix.js';
+import { isDefinedForRoot } from '../../../internal/definition-registry.js';
 import { awaitLazyChildren, ensureLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
@@ -676,7 +677,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     const probe = this.ownerDocument.createElement('div');
     // Only missing elements: a defined one that is never connected would never finish its first update.
     for (const name of ['dropdown', 'menu-item']) {
-      if (!customElements.get(tag(name))) probe.append(this.ownerDocument.createElement(tag(name)));
+      if (!isDefinedForRoot(this.renderRoot, tag(name))) probe.append(this.ownerDocument.createElement(tag(name)));
     }
     const load = this.lazyParts.children('attachment-trigger', probe, 'menu', true);
     if (!load) {

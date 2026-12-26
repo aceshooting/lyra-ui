@@ -71,8 +71,6 @@ export interface SheetScan {
   readonly rows: RowRecord[];
   /** Where rows after the last recorded one go: before any blank row outside the grid, or -1 for empty cell data. */
   tail: number;
-  /** The prefix of the part's own elements, with its colon, or empty. */
-  prefix: string;
   data: ElementSpan | null;
   dimension: Readonly<{ start: number; end: number; area: Area | null }> | null;
   readonly merges: Area[];
@@ -100,7 +98,7 @@ const cellTypes = new Set(['n', 's', 'str', 'b', 'e', 'inlineStr', 'd']);
  */
 export async function scanSheet(text: string, namespace: string, limits: SessionLimits, totals: WorkbookTotals, budget: XmlBudget,
   cancellation?: Cancellation): Promise<SheetScan> {
-  const sheet: SheetScan = { rows: [], tail: -1, prefix: '', data: null, dimension: null, merges: [], columns: [], hiddenRows: [], frozenRows: 0, frozenColumns: 0,
+  const sheet: SheetScan = { rows: [], tail: -1, data: null, dimension: null, merges: [], columns: [], hiddenRows: [], frozenRows: 0, frozenColumns: 0,
     protected: false, reason: null, alternates: false, tables: [] };
   const shared = new Map<number, SharedFormula>();
   let section = '', views = 0, dataStart = -1, dataOpen = -1;
@@ -171,7 +169,6 @@ export async function scanSheet(text: string, namespace: string, limits: Session
       const known = tag.uri === namespace, name = known ? tag.local : '';
       if (depth === 1) {
         if (name !== 'worksheet') refuse();
-        sheet.prefix = tag.prefix ? `${tag.prefix}:` : '';
         return;
       }
       if (depth === 2) section = name;

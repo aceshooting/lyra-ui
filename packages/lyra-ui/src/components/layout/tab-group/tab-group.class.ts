@@ -668,20 +668,24 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     this.focusTabButton(this.rovingTab);
   }
 
-  /** Whether `tab` still holds the selection a just-committed switch gave it. An unregistered
-   *  descriptor has no `panel`/`disabled` properties yet, so its attributes stand in for them. */
-  private isCurrentTab(tab: TabDef): boolean {
+  /** Whether `tab` still describes an available child of this group. An unregistered descriptor has
+   *  no `panel`/`disabled` properties yet, so its attributes stand in for them. */
+  private isLiveTab(tab: TabDef): boolean {
     const element: Element & Partial<Pick<LyraTab, 'panel' | 'disabled'>> = tab.element;
     const panel = typeof element.panel === 'string' ? element.panel : (element.getAttribute('panel') ?? '');
     return (
       this.isConnected &&
-      this.active === tab.slotName &&
       element.parentNode === this &&
       panel === tab.panel &&
       element.disabled !== true &&
       !element.hasAttribute('disabled') &&
       !isInertChild(element)
     );
+  }
+
+  /** Whether `tab` still holds the selection a just-committed switch gave it. */
+  private isCurrentTab(tab: TabDef): boolean {
+    return this.active === tab.slotName && this.isLiveTab(tab);
   }
 
   /** Activates `tab` (no-op for a disabled or inert tab or one that's already active), emitting
@@ -710,7 +714,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
           this.emit('lr-tab-group-select-request', detail, init),
         guard: this.selectGuard,
         commit: () => {
-          if (this.projection.isNavigable(tab)) this.selectTab(tab);
+          // A listener may have removed or renamed the tab: the current panel then stays.
+          if (this.projection.isNavigable(tab) && this.isLiveTab(tab)) this.selectTab(tab);
         },
       });
       if (request.defaultPrevented || this.active !== tab.slotName) return false;

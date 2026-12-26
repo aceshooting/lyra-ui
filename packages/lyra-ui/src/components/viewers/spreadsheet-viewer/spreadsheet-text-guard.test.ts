@@ -37,6 +37,9 @@ describe('spreadsheet text guard', () => {
     ['the preferred separator on a tie', 'a,b;c\n', 1, 2],
     ['no separator', 'only', 1, 1],
     ['a separator past the guessed part', `${'a;b\n'.repeat(300)}${'c,'.repeat(900)}`, 301, 601],
+    ['a first column called ID', 'ID,Name\n1,Alice\n', 2, 4],
+    ['a first column that starts with ID', 'ID_USER\tName\r\n1\tAlice\r\n', 2, 4],
+    ['a first column called ID before semicolons', 'ID;Name\n\n1;Alice\n;Bob\n', 4, 8],
     ['text behind an angle bracket', '<b,c\nd,e', 2, 4],
   ] as const) {
     it(`counts ${name} as SheetJS reads it, in one-byte text and UTF-16`, async () => {
@@ -60,7 +63,7 @@ describe('spreadsheet text guard', () => {
 
   it('refuses other formats as unsupported rather than too large', async () => {
     for (const text of [
-      'ID;P\nC;Y1;X1;K1\nE', 'TABLE\n0,1\n', '{\\rtf1 a}', 'socialcalc:version:1.5\ncell:XFD1048576:v:1', '1\n\n\n',
+      'ID;P\nC;Y1;X1;K1\nE', 'ID\r\n \r\n C;Y1000;X1000;K1\r\nE', 'ID;P\n\u001b#;1', `ID;P\n${' '.repeat(2_000)}C;Y1;X1;K1`, 'ID', 'TABLE\n0,1\n', '{\\rtf1 a}', 'socialcalc:version:1.5\ncell:XFD1048576:v:1', '1\n\n\n',
       '\u0083abc', 'a,b\u0000c', '\u00ef\u00bb\u00bfsocialcalc:version:1.5\n', '\u00ef\u00bb\u00bfa,\u00ff\u00fe\n', '\u00efab<td>', '',
     ]) {
       let caught: unknown;

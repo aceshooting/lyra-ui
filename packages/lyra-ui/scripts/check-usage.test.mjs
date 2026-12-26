@@ -129,10 +129,13 @@ test('--check-imports verifies direct, transitive, autoloader, and all.js regist
     join(cwd, 'src', 'app.ts'),
     [
       "import '@aceshooting/lyra-ui/components/lr-table.js';",
+      "import '@aceshooting/lyra-ui/components/lr-date-time-input.js';",
       'export const view = html`',
       '  <lr-table></lr-table>',
       '  <lr-pagination></lr-pagination>',
       '  <lr-button variant="brand">Missing import</lr-button>',
+      '  <lr-date-input></lr-date-input>',
+      '  <lr-spinner></lr-spinner>',
       '`;',
     ].join('\n'),
   );
@@ -140,15 +143,16 @@ test('--check-imports verifies direct, transitive, autoloader, and all.js regist
   const missing = runCli(cwd, '--check-imports', '--json', 'src');
   assert.equal(missing.status, 1, missing.stderr);
   const missingReport = JSON.parse(missing.stdout);
-  // lr-pagination is transitively registered by lr-table.js via registrations.json, so only lr-button is missing.
+  // lr-date-time-input.js defines lr-date-input at once. lr-table.js defines its pager and spinner
+  // only when a table needs them, so on their own they are missing like lr-button.
   assert.deepEqual(
     missingReport.findings.map((f) => ({ rule: f.rule, tag: f.tag })),
-    [{ rule: 'missing-import', tag: 'lr-button' }],
+    ['lr-pagination', 'lr-button', 'lr-spinner'].map((tag) => ({ rule: 'missing-import', tag })),
   );
 
   writeFileSync(
     join(cwd, 'src', 'register.ts'),
-    "import '@aceshooting/lyra-ui/components/lr-button.js';\n",
+    ['button', 'pagination', 'spinner'].map((name) => `import '@aceshooting/lyra-ui/components/lr-${name}.js';\n`).join(''),
   );
   const directOk = runCli(cwd, '--check-imports', 'src');
   assert.equal(directOk.status, 0, directOk.stderr);

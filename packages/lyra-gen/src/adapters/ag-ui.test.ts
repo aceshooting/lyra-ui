@@ -299,3 +299,22 @@ test('removing a bound node via STATE_DELTA or ACTIVITY_DELTA prunes stale unown
   assert.equal(actPruned.status, 'ready', JSON.stringify(actPruned.diagnostics));
   assert.deepEqual(actPruned.bindingState, { a: '1' });
 });
+
+test('a delta that removes the whole lyra-gen state clears it, as a snapshot without it does', () => {
+  const { initial, reduce } = reducer();
+  const ready = reduce(initial, snapshot({ view: view(3), liveData: { load: 1 }, bindingState: { name: 'Ada' } }));
+  const delta = (...operations: unknown[]) => ({ type: 'STATE_DELTA', delta: operations });
+  const removed = reduce(ready, delta({ op: 'remove', path: '/lyraGen' }));
+  assert.deepEqual(removed, reduce(ready, { type: 'STATE_SNAPSHOT', snapshot: {} }));
+  assert.deepEqual([removed.status, removed.view, removed.liveData, removed.diagnostics], ['idle', undefined, undefined, []]);
+  // The rest of the delta applies to the cleared state, or nothing of it does.
+  const replaced = reduce(ready, delta({ op: 'remove', path: '/lyraGen' }, { op: 'add', path: '/lyraGen', value: { view: view(0, 'Next') } }));
+  assert.deepEqual([replaced.status, replaced.view?.revision, replaced.bindingState], ['ready', 0, undefined]);
+  for (const operations of [
+    [{ op: 'remove', path: '/lyraGen' }, { op: 'replace', path: '/lyraGen/liveData/load', value: 2 }],
+    [{ op: 'test', path: '/lyraGen/liveData/load', value: 9 }, { op: 'remove', path: '/lyraGen' }],
+  ]) {
+    const refused = reduce(ready, delta(...operations));
+    assert.deepEqual([refused.status, refused.view, refused.liveData], ['rejected', ready.view, ready.liveData]);
+  }
+});

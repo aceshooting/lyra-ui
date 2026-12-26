@@ -982,6 +982,10 @@ export class LiteChartModel {
     return value;
   }
 
+  get skipsZeroBars(): boolean {
+    return this.host.skipZero;
+  }
+
   displaysGaps(series: LyraLiteChartSeries): boolean {
     return (series.nullStyle ?? this.host.nullStyle) === 'gap-mark';
   }

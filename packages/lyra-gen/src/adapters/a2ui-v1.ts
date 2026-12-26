@@ -752,7 +752,7 @@ export class A2uiV1Processor {
       if (!result.ok) throw new ResolveFailure(id, member, `Bound data for ${id} does not match its property schema.`);
       return resolved;
     };
-    type AncestorEntry = { readonly node: Pick<LyraGenNode, 'type' | 'props' | 'text' | 'a11y'>; readonly definition: LyraGenComponent };
+    type AncestorEntry = { readonly node: Pick<LyraGenNode, 'type' | 'props' | 'text' | 'a11y'>; readonly definition: LyraGenComponent; readonly pendingName: boolean };
     const visit = (id: string, scope: string, ancestry: readonly string[], ancestors: readonly AncestorEntry[]): LyraGenNode | undefined => {
       if (++count > this.maxInstances || ancestry.length > this.limits.maxDepth) throw new ResolveFailure(id, '', 'Expanded component limit exceeded.');
       const raw = own(surface.components, id) ? surface.components[id]! : undefined;
@@ -804,11 +804,11 @@ export class A2uiV1Processor {
       if (viewComp.accessibleName?.required && !hasPendingName) {
         const hasOwn = ownAccessibleName(viewComp, partialNode) !== undefined;
         const fromAncestor = viewComp.accessibleName.fromAncestor;
-        const hasInherited = Boolean(fromAncestor?.length && ancestors.some(ancestor => fromAncestor.includes(ancestor.node.type) && ownAccessibleName(ancestor.definition, ancestor.node) !== undefined));
+        const hasInherited = Boolean(fromAncestor?.length && ancestors.some(ancestor => fromAncestor.includes(ancestor.node.type) && (ancestor.pendingName || ownAccessibleName(ancestor.definition, ancestor.node) !== undefined)));
         if (!hasOwn && !hasInherited) throw new ResolveFailure(id, '', 'Component requires an accessible name.');
       }
       const lineage = [...ancestry, id];
-      const nextAncestors = [...ancestors, { node: partialNode, definition: viewComp }];
+      const nextAncestors = [...ancestors, { node: partialNode, definition: viewComp, pendingName: hasPendingName }];
       const children: LyraGenNode[] = [];
       const append = (childId: string, childScope: string): void => { const child = visit(childId, childScope, lineage, nextAncestors); if (child) children.push(child); };
       const list = raw['children'];

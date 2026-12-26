@@ -45,8 +45,8 @@ As on the default field, `valueMissing` uses `fieldRequired`. Range and step fai
 formatting. Unparseable input uses `valueInvalid`. Grouping
 is checked rather than ignored: text the locale would not write (`10.24` in `de`, `10,24` in `en`,
 `1,234,567` in `en-IN`) reports `badInput` and leaves `value` empty instead of misreading the
-entry. Any space counts as the group of a space-grouping locale (`fr`), and locale digits
-(`ar-EG`) are accepted. Typed text stays as entered until `change` or blur, which re-format it;
+entry. Any space counts as the group of a space-grouping locale (`fr`), and decimal digits
+of any script (`١٢٣`) are accepted. Typed text stays as entered until `change` or blur, which re-format it;
 stepping and programmatic writes re-format immediately, and a locale change re-formats the shown
 value, including typed text that parsed; text that did not parse stays as typed and keeps reporting
 `badInput`. The internal input becomes a text field with `role="spinbutton"`, `aria-valuenow`,

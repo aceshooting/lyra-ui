@@ -438,7 +438,9 @@ export function createLinesParser(catalog: LyraGenCatalog, options: LyraGenLines
       lineStart += raw.length + 1;
     }
     if (failure) return;
-    if (buffer.length > limits.maxLineLength) { lineNumber++; fail('lines.limit-line', 'The line exceeds the length limit.', lineNumber, limits.maxLineLength + 1, lineStart + limits.maxLineLength, buffer.length - limits.maxLineLength); return; }
+    // The CR may be the first half of a CRLF ending, which is not part of the line.
+    const open = buffer.endsWith('\r') ? buffer.length - 1 : buffer.length;
+    if (open > limits.maxLineLength) { lineNumber++; fail('lines.limit-line', 'The line exceeds the length limit.', lineNumber, limits.maxLineLength + 1, lineStart + limits.maxLineLength, open - limits.maxLineLength); return; }
     if (final && buffer.length) {
       const raw = buffer;
       buffer = '';

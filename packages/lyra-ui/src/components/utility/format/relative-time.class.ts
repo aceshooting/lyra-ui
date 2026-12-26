@@ -69,8 +69,11 @@ export class LyraRelativeTime extends LyraElement {
   private timerGeneration = 0;
   override connectedCallback(): void {
     super.connectedCallback();
-    // The first update schedules the initial refresh; a reconnect has no update of its own.
-    if (this.hasUpdated) this.schedule();
+    // The first update schedules the initial refresh; a reconnect has no update of its own, and the
+    // phrase can have changed while the element was away.
+    if (!this.hasUpdated) return;
+    if (this.sync) this.requestUpdate();
+    this.schedule();
   }
   override disconnectedCallback(): void {
     this.clearTimer();

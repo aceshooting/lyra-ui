@@ -128,3 +128,14 @@ for (const named of [false, true]) {
     });
   });
 }
+
+it('resolves an empty outline while its reader cannot be loaded, and the outline afterwards', async () => {
+  await withPdf(outlinedPdf(false), async viewer => {
+    const seam = viewer as unknown as { loadOutlineReader: () => Promise<unknown> };
+    const load = seam.loadOutlineReader;
+    seam.loadOutlineReader = () => Promise.reject(new Error('chunk unavailable'));
+    expect(await viewer.getOutline()).to.deep.equal([]);
+    seam.loadOutlineReader = load;
+    expect((await viewer.getOutline()).map(item => item.page)).to.deep.equal([1, 2]);
+  });
+});

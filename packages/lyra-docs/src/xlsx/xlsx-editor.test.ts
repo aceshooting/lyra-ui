@@ -4,7 +4,7 @@ import { formula, number, row, workbook } from '../../test/xlsx-fixtures.js';
 import { openSession } from '../../test/xlsx-session.js';
 import { EditorCells, type CellsElement, type CellsHost, type XlsxCellEditDetail } from './editor-cells.js';
 import { errorText, refusalText, requestedFileTools } from './editor-chrome.js';
-import { columnOf } from './editor-grid.js';
+import { columnOf, SheetView } from './editor-grid.js';
 import { XLSX_LIMITS } from './limits.js';
 import { LyraXlsxEditor } from './xlsx-editor.class.js';
 import type { XlsxReadOnlyReason, XlsxRefusalCode, XlsxSession, XlsxSnapshot } from './types.js';
@@ -295,15 +295,15 @@ test('EditorCells covers clipboard copy/cut/paste, internal formula paste, HTML 
   assert.equal(roPaste.defaultPrevented, true);
   h.element.readonly = false;
 
-  // Oversized selection on copy and pasteEntries returns resource-limit / null (> XLSX_LIMITS.edits = 10,000 cells).
+  // Oversized selection on copy and pasteEntries returns resource-limit (> XLSX_LIMITS.edits = 10,000 cells).
   priv.range = { sheet: 0, startRow: 0, startColumn: 0, endRow: 499, endColumn: 25 };
   const hugeCopy = clipboardEvent('copy', {}, [h.grid]);
   assert.equal(reasonOf(h.cells, () => priv.onClipboardEvent(hugeCopy)), 'refused:resource-limit');
   assert.deepEqual([hugeCopy.defaultPrevented, hugeCopy.store.size], [true, 0]);
-  assert.equal(priv.pasteEntries(h.cells.view!, [['x']]), null);
+  assert.equal(priv.pasteEntries(h.cells.view!, [['x']]), 'resource-limit');
   priv.range = null;
 
-  // pasteEntries with empty matrix, negative start pos, and out-of-range multi-row/column clipping.
+  // pasteEntries with empty matrix, and a start that is not shown.
   assert.deepEqual(priv.pasteEntries(h.cells.view!, []), []);
   h.cells.active = { row: -1, column: 0 };
   assert.deepEqual(priv.pasteEntries(h.cells.view!, [['a', 'b'], ['c', 'd']]), []);
@@ -713,14 +713,17 @@ test('EditorCells covers edge guards across applied, commitChanges, propose, sel
   assert.deepEqual(hiddenCopy.values, [[undefined]]);
   h.cells.showSheet(0, false);
 
-  // pasteEntries: multi-row past end of visible rows breaks cleanly; multi-row exceeding XLSX_LIMITS.edits returns null.
+  // pasteEntries: the view grows for rows past its end, a paste past the last possible row is refused as a whole, and so is one over XLSX_LIMITS.edits.
   const rowCount = h.cells.view!.rows.length;
   h.cells.active = { row: rowCount - 1, column: 0 };
-  const clipped = priv.pasteEntries(h.cells.view!, [['a'], ['b'], ['c']]) as unknown[];
-  assert.equal(clipped.length, 1);
+  assert.deepEqual(priv.pasteEntries(h.cells.view!, [['a'], ['b'], ['c']]), ['a', 'b', 'c'].map((text, index) => ({ row: rowCount - 1 + index, column: 0, text })));
+  assert.equal(h.cells.view!.rows.length, rowCount + 2);
+  assert.equal(h.cells.view!.reach(XLSX_LIMITS.rows, 1), true);
+  h.cells.active = { row: XLSX_LIMITS.rows - 1, column: 0 };
+  assert.equal(priv.pasteEntries(h.cells.view!, [['a'], ['b']]), 'invalid-option');
   h.cells.active = { row: 0, column: 0 };
   const hugeMatrix = Array.from({ length: 400 }, () => Array.from({ length: 26 }, () => '1'));
-  assert.equal(priv.pasteEntries(h.cells.view!, hugeMatrix), null);
+  assert.equal(priv.pasteEntries(h.cells.view!, hugeMatrix), 'resource-limit');
 
   // ownsClipboard: defaultPrevented / editingCell, active text selection on copy.
   const preventedCopy = clipboardEvent('copy', {}, [h.grid]);
@@ -862,4 +865,41 @@ test('EditorCells covers edge guards across applied, commitChanges, propose, sel
   assert.deepEqual([deadCopy.defaultPrevented, deadCopy.store.size, keysTaken], [false, 0, 0]);
 
   session.destroy();
+});
+
+test('the view grows past hidden rows and columns, and only within the limits', async () => {
+  const session = await openSession(workbook({ sheets: [{
+    before: '<cols><col min="27" max="28" width="9" hidden="1"/></cols>', rows: row(1, number('A1', 1)) + '<row r="101" hidden="1"/>',
+  }] }), { maxRows: 104, maxColumns: 30 });
+  const sheets = session.sheets();
+  assert.ok(sheets.ok);
+  const sheet = sheets.value[0]!, view = new SheetView(session, sheet, { ...XLSX_LIMITS, rows: 104, columns: 30 }, { rowLabel: () => 'Row', refusal: String, rem: () => 16 }, true);
+  assert.deepEqual([view.rows.length, view.columns.length], [100, 27], 'the smallest grid, with the column of row numbers');
+  const [first] = view.rows, [, column] = view.columns;
+  assert.equal(view.reach(101, 27), true);
+  assert.deepEqual([view.rowAt(100), view.columnAt(26)], [101, 28]);
+  assert.deepEqual([view.rows[0] === first, view.columns[1] === column], [true, true]);
+  assert.equal(view.reach(104, 1), false);
+  assert.equal(view.reach(1, 29), false);
+  assert.deepEqual([view.rows.length, view.columns.length], [101, 28], 'a refused size changes nothing');
+});
+
+test('a sheet offers the same cells for a selection as after a rebuild', async () => {
+  const session = await openSession(workbook({ sheets: [row(1, number('A1', 1))] })), h = makeCellsHarness(session);
+  const at = (rowIndex: number, column: number) => h.cells.selectRange({ sheet: 0, startRow: rowIndex, startColumn: column, endRow: rowIndex, endColumn: column }).ok;
+  assert.equal(at(0, 26), false);
+  assert.ok(session.setCells([{ sheet: 0, row: 0, column: 22, value: 1 }]).ok);
+  assert.deepEqual([at(0, 26), h.cells.active], [true, { row: 0, column: 26 }]);
+  // The cell stays selectable while the grid shows it.
+  assert.ok(session.undo().ok);
+  assert.deepEqual([at(0, 0), at(0, 26), at(0, 27)], [true, true, false]);
+});
+
+test('a value of readonly set while the application answers a request applies to that request', async () => {
+  const session = await openSession(workbook({ sheets: [row(1, number('A1', 1))] }));
+  const h = makeCellsHarness(session, { requestEdit: () => { h.element.readonly = true; return true; } });
+  const { propose } = h.cells as unknown as { propose(source: string, texts: readonly { row: number; column: number; text: string }[]): boolean };
+  assert.equal(propose.call(h.cells, 'editor', [{ row: 0, column: 0, text: '8' }]), false);
+  assert.equal(h.cells.editError, 'refused:read-only');
+  assert.deepEqual([session.snapshot().dirty, h.edited], [false, []]);
 });

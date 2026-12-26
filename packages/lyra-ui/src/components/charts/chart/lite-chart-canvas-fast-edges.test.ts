@@ -468,13 +468,13 @@ describe('lite-chart-canvas-fast scatter, hover, and keyboard edge cases', () =>
     // x = 9.5 on [0, 10] must lie at ~95% of the [xAt0, xAt3] span, far past the 50% midpoint.
     expect((xAt1 - xAt0) / (xAt3 - xAt0)).to.be.closeTo(0.95, 0.05);
 
-    // Moving onto the invalid scatter point (index 2) announces noData cleanly and Enter emits null value.
+    // Moving onto the invalid scatter point (index 2) announces noData cleanly and Enter activates nothing.
     const invalidActivated: (number | null)[] = [];
     el.addEventListener('lr-datum-activate', (e) => invalidActivated.push(e.detail.value));
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     expect(crosshair.hidden).to.equal(false);
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    expect(invalidActivated).to.deep.equal([null]);
+    expect(invalidActivated).to.deep.equal([]);
 
     // The plot keeps left-to-right order under RTL, so ArrowRight still moves right.
     el.dir = 'rtl';
@@ -553,7 +553,7 @@ describe('lite-chart-canvas-fast scatter, hover, and keyboard edge cases', () =>
       locale: 'en',
       emitPoint: (di: number, idx: number) => emitted.push([di, idx]),
       announce: (text: string) => announced.push(text),
-      localize: (key: 'chartSeriesLabel' | 'liteChartBarLabel' | 'noData', _fb?: string, vals?: Record<string, string | number>) =>
+      localize: (key: string, _fb?: string, vals?: Record<string, string | number>) =>
         vals ? `${vals['series']}:${vals['label']}=${vals['value']}` : key,
     };
     const prevented = new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true });
@@ -562,22 +562,109 @@ describe('lite-chart-canvas-fast scatter, hover, and keyboard edge cases', () =>
     expect(fast.handleKeyDown(new KeyboardEvent('keydown', { key: 'ArrowRight', isComposing: true }), geom, model, crosshair, state)).to.equal(undefined);
     expect(fast.handleKeyDown(new KeyboardEvent('keydown', { key: 'ArrowRight' }), emptyGeom, model, crosshair, state)).to.equal(undefined);
 
-    // Whitespace-only series label falls back to chartSeriesLabel; Enter before hover uses visibility index.
+    // Index 0 has no value in the first series, so the first series with a value there takes the cursor.
     const moved = fast.handleKeyDown(new KeyboardEvent('keydown', { key: 'Home' }), geom, model, crosshair, state);
-    expect(moved?.cursorIndex).to.equal(0);
+    expect([moved?.cursorIndex, moved?.lastHit?.datasetIndex]).to.deep.equal([0, 1]);
+    // Whitespace-only series label falls back to chartSeriesLabel; Enter before hover uses visibility index.
+    fast.handleKeyDown(new KeyboardEvent('keydown', { key: 'End' }), geom, model, crosshair, state);
     expect(announced.at(-1)).to.contain('chartSeriesLabel');
     fast.handleKeyDown(new KeyboardEvent('keydown', { key: 'Enter' }), geom, model, crosshair, state);
-    expect(emitted).to.deep.equal([[0, 0]]);
+    fast.handleKeyDown(new KeyboardEvent('keydown', { key: 'Enter' }), geom, model, crosshair, { ...state, cursorIndex: 1 });
+    expect(emitted).to.deep.equal([[1, 0], [0, 1]]);
 
-    // All datasets hidden falls back to datasetIndex 0 in hoverAt and handleKeyDown.
+    // With every dataset hidden there is nothing to hit, reach or activate.
     el.hiddenDatasets = [0, 1];
     await el.updateComplete;
-    expect(fast.hoverAt(40, 80, geom, internalModel(el), crosshair)?.datasetIndex).to.equal(0);
-    fast.handleKeyDown(new KeyboardEvent('keydown', { key: 'Enter' }), geom, internalModel(el), crosshair, state);
-    expect(emitted).to.deep.equal([[0, 0], [0, 0]]);
-    const hiddenMove = fast.handleKeyDown(new KeyboardEvent('keydown', { key: 'End' }), geom, internalModel(el), crosshair, state);
-    expect(hiddenMove?.cursorIndex).to.equal(1);
-    expect(hiddenMove?.lastHit?.datasetIndex).to.equal(0);
+    expect(fast.hoverAt(40, 80, geom, internalModel(el), crosshair)).to.equal(undefined);
+    expect(crosshair.hidden).to.equal(true);
+    fast.handleKeyDown(new KeyboardEvent('keydown', { key: 'Enter' }), geom, internalModel(el), crosshair, { ...state, lastHit: { datasetIndex: 0, index: 0, x: 40 } });
+    expect(emitted.length).to.equal(2);
+    expect(fast.handleKeyDown(new KeyboardEvent('keydown', { key: 'End' }), geom, internalModel(el), crosshair, state)).to.equal(undefined);
     fast.dispose();
+  });
+
+  it('activates only marks that the plot shows, by pointer and by keyboard', async () => {
+    const el = await mountChart((chart) => {
+      chart.type = 'line';
+      chart.renderer = 'canvas';
+      chart.labels = ['A', 'B', 'C'];
+      chart.datasets = [{ label: 'One', data: [1, null, 3] }];
+    });
+    await waitUntil(() => (el.shadowRoot!.querySelector('canvas')?.width ?? 0) > 0);
+    const svg = el.shadowRoot!.querySelector('svg')!;
+    const activated: [number, number, number | null][] = [];
+    el.addEventListener('lr-datum-activate', (e) => activated.push([e.detail.datasetIndex, e.detail.index, e.detail.value]));
+    const press = (...keys: string[]) => {
+      for (const key of keys) svg.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    };
+    const click = (fraction: number) => {
+      const plot = (el as unknown as { canvasCtrl: { geometry: LiteChartCanvasGeometry } }).canvasCtrl.geometry;
+      const box = svg.getBoundingClientRect();
+      svg.dispatchEvent(new MouseEvent('click', {
+        bubbles: true,
+        clientX: box.left + ((plot.plotX + plot.plotW * fraction) / plot.width) * box.width,
+        clientY: box.top + ((plot.plotY + plot.plotH / 2) / plot.height) * box.height,
+      }));
+    };
+    press('Home', 'ArrowRight', 'Enter');
+    click(0.5);
+    expect(activated).to.deep.equal([]);
+    press('ArrowRight', 'Enter');
+    click(0.02);
+    expect(activated).to.deep.equal([[0, 2, 3], [0, 0, 1]]);
+
+    activated.length = 0;
+    el.hiddenDatasets = [0];
+    await el.updateComplete;
+    press('Home', 'Enter');
+    click(0.02);
+    expect(activated).to.deep.equal([]);
+
+    // The series under the pointer is hidden before Enter: the visible one is activated.
+    el.hiddenDatasets = [];
+    el.datasets = [{ label: 'One', data: [1, 2, 3] }, { label: 'Two', data: [3, 2, 1] }];
+    await el.updateComplete;
+    press('Home');
+    el.hiddenDatasets = [0];
+    await el.updateComplete;
+    press('Enter');
+    expect(activated).to.deep.equal([[1, 0, 3]]);
+
+    activated.length = 0;
+    el.type = 'bar';
+    el.skipZero = true;
+    el.hiddenDatasets = [];
+    el.datasets = [{ label: 'One', data: [0, 2, 3] }];
+    await el.updateComplete;
+    press('Home', 'Enter');
+    click(0.02);
+    expect(activated).to.deep.equal([]);
+    press('ArrowRight', 'Enter');
+    expect(activated).to.deep.equal([[0, 1, 2]]);
+  });
+
+  it('announces canvas values through the formatter for spoken text', async () => {
+    const contexts: unknown[] = [];
+    const el = await mountChart((chart) => {
+      chart.type = 'line';
+      chart.renderer = 'canvas';
+      chart.labels = ['A', 'B'];
+      chart.datasets = [{ label: 'Cost', data: [1200, 2400] }];
+      chart.formatter = (context) => {
+        if (context.surface !== 'spoken') return '';
+        contexts.push([context.value, context.datasetIndex, context.index, context.label, context.seriesLabel]);
+        return context.value === 1200 ? '' : `EUR ${context.value}`;
+      };
+    });
+    await waitUntil(() => (el.shadowRoot!.querySelector('canvas')?.width ?? 0) > 0);
+    const announced: string[] = [];
+    (el as unknown as { canvasCtrl: { hooks: { announce: (text: string) => void } } }).canvasCtrl.hooks.announce = (text) => announced.push(text);
+    const svg = el.shadowRoot!.querySelector('svg')!;
+    contexts.length = 0;
+    svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    expect(contexts).to.deep.equal([[2400, 0, 1, 'B', 'Cost'], [1200, 0, 0, 'A', 'Cost']]);
+    expect(announced[0]).to.contain('EUR 2400').and.to.contain('2 of 2');
+    expect(announced[1]).to.contain('1,200').and.to.contain('Cost');
   });
 });

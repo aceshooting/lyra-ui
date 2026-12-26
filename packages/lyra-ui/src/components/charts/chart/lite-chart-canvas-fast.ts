@@ -1,5 +1,6 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import { finiteAdd, finiteRange } from '../../../internal/numbers.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
@@ -64,6 +65,23 @@ export interface DecimatedPathResult {
   readonly fill?: Path2D;
   readonly vertexCount: number;
   readonly segments: number;
+}
+
+/** The value of a mark on the plot; nothing for a gap, a band bound or an omitted zero bar. */
+function datumValue(geom: LiteChartCanvasGeometry, model: LiteChartModel, datasetIndex: number, index: number): number | undefined {
+  if (geom.kind === 'scatter') return model.scatterPointAt(datasetIndex, index)?.y;
+  if (model.boundOnly(datasetIndex)) return undefined;
+  const value = model.seriesValueAt(datasetIndex, index);
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
+  return geom.kind === 'bar' && value === 0 && model.skipsZeroBars ? undefined : value;
+}
+
+/** The first visible series with a mark at `index`, or -1. */
+function firstDatumDataset(geom: LiteChartCanvasGeometry, model: LiteChartModel, index: number): number {
+  for (const datasetIndex of model.seriesVisibility().indexes) {
+    if (datumValue(geom, model, datasetIndex, index) !== undefined) return datasetIndex;
+  }
+  return -1;
 }
 
 export interface CanvasPaintOptions {
@@ -1208,8 +1226,9 @@ export class LiteChartCanvasFast {
   }
 
   /**
-   * Resolves the nearest datum under `(svgX, svgY)` in O(1) for categorical series or O(log N)
-   * binary search for scatter series, moving only the crosshair overlay (zero canvas redraw).
+   * Resolves the nearest visible datum at `(svgX, svgY)`: one category for categorical series, or a
+   * binary search plus the points not farther in x than the best hit for scatter series (all points
+   * when they share one x). Moves only the crosshair overlay (zero canvas redraw).
    */
   hoverAt(
     svgX: number,
@@ -1287,12 +1306,11 @@ export class LiteChartCanvasFast {
     }
 
     const visibility = model.seriesVisibility();
-    let bestDataset = visibility.indexes[0] ?? 0;
+    let bestDataset = -1;
     let bestYDist = Number.POSITIVE_INFINITY;
     for (const di of visibility.indexes) {
-      if (model.boundOnly(di)) continue;
-      const v = model.seriesValueAt(di, index);
-      if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+      const v = datumValue(geom, model, di, index);
+      if (v === undefined) continue;
       const py = geom.kind === 'bar'
         ? model.barValueToY(v, geom.plotY, geom.plotH, geom.lo, geom.hi)
         : geom.plotY + geom.plotH - model.valueFraction(v, geom.lo, geom.hi) * geom.plotH;
@@ -1301,6 +1319,10 @@ export class LiteChartCanvasFast {
         bestYDist = dist;
         bestDataset = di;
       }
+    }
+    if (bestDataset < 0) {
+      this.hideCrosshair(crosshairEl);
+      return undefined;
     }
     const hitX = categoryCenterX(
       index,
@@ -1327,7 +1349,9 @@ export class LiteChartCanvasFast {
       locale: string;
       emitPoint(datasetIndex: number, index: number): void;
       announce(text: string): void;
-      localize(key: 'chartSeriesLabel' | 'liteChartBarLabel' | 'noData', fallback?: string, values?: Record<string, string | number>): string;
+      /** The caller's own text for a datum, or `undefined` without a formatter. */
+      spokenText?(datasetIndex: number, index: number, label: string, seriesLabel: string, value: number): string | undefined;
+      localize(key: 'chartSeriesLabel' | 'liteChartBarLabel' | 'liteChartCustomMarkSummary' | 'noData', fallback?: string, values?: Record<string, string | number>): string;
     },
   ): { readonly cursorIndex: number; readonly lastHit: CanvasHitResult | undefined } | undefined {
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return undefined;
@@ -1340,14 +1364,19 @@ export class LiteChartCanvasFast {
     if (count <= 0) return undefined;
     // The plot keeps left-to-right order under RTL, so the arrows follow the visible axis.
     const mirrored = model.categoriesReversed;
+    // policy-allow(rtl-arrow-keys): the plot never mirrors under RTL; only a reversed category axis swaps the arrows.
     const forwardKey = mirrored ? 'ArrowLeft' : 'ArrowRight';
     const backwardKey = mirrored ? 'ArrowRight' : 'ArrowLeft';
     const current = Math.max(geom.startIndex, Math.min(geom.endIndex, state.cursorIndex));
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       if (isRepeatedActivationKey(event)) return undefined;
-      const datasetIndex = state.lastHit?.datasetIndex ?? model.seriesVisibility().indexes[0] ?? 0;
-      state.emitPoint(datasetIndex, current);
+      // The last hit may have been hidden or emptied since; only a mark on the plot can be activated.
+      const last = state.lastHit?.datasetIndex;
+      const datasetIndex = last !== undefined && !model.seriesVisibility().hidden.has(last) && datumValue(geom, model, last, current) !== undefined
+        ? last
+        : firstDatumDataset(geom, model, current);
+      if (datasetIndex >= 0) state.emitPoint(datasetIndex, current);
       return undefined;
     }
     let next = current;
@@ -1357,25 +1386,32 @@ export class LiteChartCanvasFast {
     else if (event.key === 'End') next = geom.endIndex;
     else return undefined;
     event.preventDefault();
-    const datasetIndex = model.seriesVisibility().indexes[0] ?? 0;
+    const found = firstDatumDataset(geom, model, next);
+    // A gap is announced without a value and cannot be activated.
+    const datasetIndex = found < 0 ? model.seriesVisibility().indexes[0] : found;
+    if (datasetIndex === undefined) return undefined;
     const scatterPt = geom.kind === 'scatter' ? model.scatterPointAt(datasetIndex, next) : undefined;
     const x = geom.kind === 'scatter' && geom.xDomain && scatterPt
       ? geom.plotX + (geom.reversed ? 1 - scatterFraction(scatterPt.x, geom.xDomain) : scatterFraction(scatterPt.x, geom.xDomain)) * geom.plotW
       : categoryCenterX(next, geom.startIndex, geom.endIndex, geom.plotX, geom.plotW, geom.reversed, geom.bandCentered);
-    const lastHit: CanvasHitResult = { datasetIndex, index: next, x };
+    const lastHit: CanvasHitResult | undefined = found < 0 ? undefined : { datasetIndex, index: next, x };
     this.positionCrosshair(x, geom, crosshairEl);
     const label = model.datumLabel(datasetIndex, next);
-    const rawVal = geom.kind === 'scatter'
-      ? scatterPt?.y ?? null
-      : model.seriesValueAt(datasetIndex, next) ?? null;
+    const value = datumValue(geom, model, datasetIndex, next);
     const seriesLabel = normalizeLabel(model.seriesMeta(datasetIndex)?.label) ?? state.localize('chartSeriesLabel');
-    state.announce(state.localize('liteChartBarLabel', undefined, {
-      series: seriesLabel,
-      label,
-      value: typeof rawVal === 'number' && Number.isFinite(rawVal)
-        ? formatChartValue(rawVal, state.locale)
-        : state.localize('noData'),
-    }));
+    const custom = value === undefined ? undefined : state.spokenText?.(datasetIndex, next, label, seriesLabel, value);
+    const integer = getNumberFormat(state.locale);
+    state.announce(custom
+      ? state.localize('liteChartCustomMarkSummary', undefined, {
+          content: custom,
+          index: integer.format(next - geom.startIndex + 1),
+          total: integer.format(count),
+        })
+      : state.localize('liteChartBarLabel', undefined, {
+          series: seriesLabel,
+          label,
+          value: value === undefined ? state.localize('noData') : formatChartValue(value, state.locale),
+        }));
     return { cursorIndex: next, lastHit };
   }
 }

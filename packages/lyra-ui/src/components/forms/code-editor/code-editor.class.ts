@@ -572,6 +572,8 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   private highlightRuntime?: CodeEditorHighlightRuntime;
   private highlighter: CodeEditorHighlighter | null = null;
   private highlightToken = 0;
+  private highlightLoadFailed = false;
+  private loadHighlightRuntime = (): Promise<CodeEditorHighlightRuntime> => import('./code-editor-highlight.js');
   private highlightedMarkup: string | null = null;
   private highlightedFor?: { highlighter: CodeEditorHighlighter; value: string };
   private highlightThemeWatcher?: InstanceType<CodeEditorHighlightRuntime['ThemeWatcher']>;
@@ -787,11 +789,16 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     return undefined;
   }
   private fittedInputValue?: string;
+  /** The native textarea turns read-only on the next render; an edit before that is undone. */
+  private refusesEdit(event: Event): boolean {
+    if (!isLiveDisabled(this) && !this.readonly) return false;
+    event.stopPropagation();
+    const textarea = event.target as HTMLTextAreaElement;
+    if (textarea.value !== this.value) textarea.value = this.value;
+    return true;
+  }
   private onInput = (event: InputEvent): void => {
-    if (isLiveDisabled(this)) {
-      event.stopPropagation();
-      return;
-    }
+    if (this.refusesEdit(event)) return;
     this.value = (event.target as HTMLTextAreaElement).value;
     this.syncCaretOffset();
     this.fitToContent();
@@ -802,10 +809,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     this.emit('lr-input', { value });
   };
   private onChange = (event: Event): void => {
-    if (isLiveDisabled(this)) {
-      event.stopPropagation();
-      return;
-    }
+    if (this.refusesEdit(event)) return;
     this.value = (event.target as HTMLTextAreaElement).value;
     const value = this.value;
     relayNativeEvent(this, event);
@@ -816,6 +820,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
       event.stopPropagation();
       return;
     }
+    if (this.highlightLoadFailed) this.requestHighlighter();
     const textarea = event.target;
     // Native focus dispatch may restore the selection only after its listeners return.
     queueMicrotask(() => {
@@ -970,11 +975,12 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   private requestHighlighter(): void {
     const token = ++this.highlightToken;
     this.highlighter = null;
+    this.highlightLoadFailed = false;
     const language = this.language;
     if (!this.syntaxHighlighting || typeof language !== 'string' || !language.trim() || !this.isConnected) return;
     const { languages, languageLoaders } = this;
     const current = (): boolean => token === this.highlightToken && this.isConnected;
-    void import('./code-editor-highlight.js')
+    void this.loadHighlightRuntime()
       .then((runtime) => {
         this.highlightRuntime = runtime;
         return current() ? runtime.acquireCodeEditorHighlighter(languages, languageLoaders, language, current) : undefined;
@@ -985,7 +991,10 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
           this.highlighter = highlighter;
           this.requestUpdate();
         },
-        () => undefined,
+        () => {
+          // Tried again on the next focus or reconnect, not on every keystroke.
+          if (current()) this.highlightLoadFailed = true;
+        },
       );
   }
   /** Places the highlight layer on the textarea's client box and scroll offset. The textarea can own

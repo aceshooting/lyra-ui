@@ -18,7 +18,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { registerNativeModalContext } from '../../../internal/native-modal-context.js';
-import { clamp, finiteCount, finiteInteger } from '../../../internal/numbers.js';
+import { clamp, finiteCount } from '../../../internal/numbers.js';
 import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
 import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
@@ -38,8 +38,10 @@ import { styleMap } from '../../../internal/style-map.js';
 import {
   DEFAULT_SHEET_DETENTS,
   SHEET_PLACEMENTS,
+  DETENT_PERCENT_FORMAT,
   clampDetentIndex,
   computeDragRatio,
+  detentPercent,
   dragGrowthSign,
   effectiveReleaseVelocity,
   normalizeDetents,
@@ -202,6 +204,8 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   private readonly announcer = new AnnouncementSinkController(this);
   private readonly hostDescription = new HostDescriptionController(this, () => this.dialogEl);
   private readonly openRequest = new ModalOpenRequest();
+  /** Counts openings, so that a listener of a close cannot make it report on a later opening. */
+  private openings = 0;
   /** Detent of the last `show(index)` made by a listener of the running open or close request. */
   private preflightDetent?: number | undefined;
 
@@ -420,9 +424,10 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     if (animateExit) this.setAttribute('data-closing', '');
     this.applyOpenState(false);
     const settled = this.settleTransition('lr-after-hide');
+    const openings = this.openings;
     this.emit('lr-hide', { reason });
     // A listener of `lr-hide` can open the sheet again; it is then not closed.
-    if (!this._open) this.emit('lr-close', { reason });
+    if (openings === this.openings) this.emit('lr-close', { reason });
     return finish(settled);
   }
 
@@ -481,9 +486,10 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
         this.deactivateSheetOverlay({ restoreFocus: false });
         this.applyOpenState(false);
         this.toggleAttribute('open', false);
+        const openings = this.openings;
         this.emit('lr-hide', { reason: 'unmount' });
-        this.emit('lr-close', { reason: 'unmount' });
-        this.emit('lr-after-hide');
+        if (openings === this.openings) this.emit('lr-close', { reason: 'unmount' });
+        if (openings === this.openings) this.emit('lr-after-hide');
       });
     }
   }
@@ -585,6 +591,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   private applyOpenState(next: boolean): void {
     const old = this._open;
     this._open = next;
+    if (next) this.openings += 1;
     this.requestUpdate('open', old);
   }
 
@@ -700,7 +707,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   private notifySnapChange(index: number): void {
     const detent = this._detents[index]!;
     this.emit('lr-snap-change', { index, detent });
-    const size = this.formatLocaleNumber(detent, { style: 'percent' });
+    const size = this.formatLocaleNumber(detent, DETENT_PERCENT_FORMAT);
     this.announcer.announcePolite(this.localize('sheetSnapped', undefined, { size }));
   }
 
@@ -962,11 +969,11 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   }
 
   private renderHandle(): TemplateResult {
-    const minPercent = Math.round(this._detents[0]! * 100);
-    const maxPercent = Math.round(this._detents[this._detents.length - 1]! * 100);
-    const currentPercent = finiteInteger(Math.round(this.currentDetent * 100), minPercent, 0, 100);
+    const minPercent = detentPercent(this._detents[0]!);
+    const maxPercent = detentPercent(this._detents[this._detents.length - 1]!);
+    const currentPercent = detentPercent(this.currentDetent);
     const orientation = sheetAxis(this.placement) === 'block' ? 'vertical' : 'horizontal';
-    const valueText = this.formatLocaleNumber(this.currentDetent, { style: 'percent' });
+    const valueText = this.formatLocaleNumber(this.currentDetent, DETENT_PERCENT_FORMAT);
 
     return html`<div
       part="handle"
@@ -987,7 +994,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     const hasLabelSlot = this.slotPresence.has('label');
     const hasHeaderActions = this.slotPresence.has('header-actions');
     const hasFooter = this.slotPresence.has('footer');
-    const hasTitle = !this.withoutHeader && (hasLabelSlot || this._label.length > 0);
+    const hasTitle = !this.withoutHeader && (hasLabelSlot || this._label.trim().length > 0);
     const showClose = !this.withoutHeader && !this.withoutDismiss;
     const showHeader = !this.withoutHeader && (hasTitle || hasHeaderActions || showClose);
 

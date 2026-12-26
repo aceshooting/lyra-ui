@@ -1,4 +1,5 @@
 import { tag } from '../../../internal/prefix.js';
+import { isDefinedForRoot } from '../../../internal/definition-registry.js';
 import { collectionSupport, snapshotPublicCollection } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
@@ -993,7 +994,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     const downloadHref = this.withoutDownload ? null : safeDownloadHref(file.src, this.ownerDocument?.defaultView?.URL ?? URL);
     const failure = this.open || this.inline ? this.lazyParts.render() : nothing;
     // Without the dialog its content is not shown, so the notice stands beside it.
-    const failureBeside = !this.inline && !customElements.get(tag('dialog'));
+    const failureBeside = !this.inline && !isDefinedForRoot(this.renderRoot, tag('dialog'));
     const content = html`
       ${failureBeside ? nothing : failure}<div
         part="body"

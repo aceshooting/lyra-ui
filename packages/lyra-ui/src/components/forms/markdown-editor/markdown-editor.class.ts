@@ -764,11 +764,17 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
     this.emit('lr-selection-change', { start, end, text: ta.value.slice(start, end) });
   };
 
+  /** The native textarea turns read-only on the next render; an edit before that is undone. */
+  private refusesEdit(event: Event): boolean {
+    if (!isLiveDisabled(this) && !this.readonly) return false;
+    event.stopPropagation();
+    const textarea = this.textareaEl!;
+    if (textarea.value !== this.value) textarea.value = this.value;
+    return true;
+  }
+
   private onInput = (event: InputEvent): void => {
-    if (isLiveDisabled(this)) {
-      event.stopPropagation();
-      return;
-    }
+    if (this.refusesEdit(event)) return;
     // Fired by the rendered textarea.
     this.value = this.textareaEl!.value;
     const value = this.value;
@@ -779,10 +785,7 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
   };
 
   private onChange = (event: Event): void => {
-    if (isLiveDisabled(this)) {
-      event.stopPropagation();
-      return;
-    }
+    if (this.refusesEdit(event)) return;
     // Fired by the rendered textarea.
     this.value = this.textareaEl!.value;
     const value = this.value;

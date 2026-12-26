@@ -334,7 +334,10 @@ test('the ordering checker validates approval-request and approval-decision sequ
   assert.deepEqual(protocolStreamErrors([start, run, ask, deny, { ...run, state: 'error' }, done], 'server'), []);
   assert.deepEqual(protocolStreamErrors([start, run, ask, { ...run, state: 'error' }, { type: 'error', code: 'aborted' }], 'server'), []);
 
+  assert.deepEqual(protocolStreamErrors([start, run, ask, ok, { ...run, state: 'error' }, done], 'server'), [], 'an approved tool may fail');
+
   // Broken approval ordering is caught.
+  assert.deepEqual(protocolStreamErrors([start, run, ask, deny, { ...run, state: 'done' }, done], 'server'), ['tool c1 ends with an error after a denial']);
   assert.ok(protocolStreamErrors([start, ask, done], 'server').includes('approval-request names a running tool call'));
   assert.ok(protocolStreamErrors([start, run, { ...ask, name: 'other' }, ok, { ...run, state: 'done' }, done], 'server').includes('approval-request names a running tool call'));
   assert.ok(protocolStreamErrors([start, run, { ...ask, turnId: 'turn-9999-fixture' }, ok, { ...run, state: 'done' }, done], 'server').includes('approval-request turnId is the start turnId'));

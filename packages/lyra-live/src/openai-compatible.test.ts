@@ -20,9 +20,9 @@ test('OpenAI: text streams, fragmented arguments keyed by index become parsed ca
   assert.deepEqual(await events('openai-tool'), [
     { type: 'text-delta', text: 'Checking ' },
     { type: 'text-delta', text: 'two cities.' },
+    { type: 'usage', usage: { input: 20, output: 45, cacheRead: 100 } },
     { type: 'tool-call', id: 'call_abc', name: 'get_weather', input: { city: 'Beirut' } },
     { type: 'tool-call', id: 'call_def', name: 'get_weather', input: { city: 'Tripoli', days: 2 } },
-    { type: 'usage', usage: { input: 20, output: 45, cacheRead: 100 } },
     { type: 'stop', reason: 'tool-use' },
   ]);
 });
@@ -30,8 +30,8 @@ test('OpenAI: text streams, fragmented arguments keyed by index become parsed ca
 test('Mistral: a complete call in one chunk is one call, thinking content is never shown as text', async () => {
   assert.deepEqual(await events('mistral-tool', { provider: 'mistral' }), [
     { type: 'text-delta', text: 'Looking it up.' },
-    { type: 'tool-call', id: 'D681PevKs', name: 'get_weather', input: { city: 'Paris' } },
     { type: 'usage', usage: { input: 80, output: 21 } },
+    { type: 'tool-call', id: 'D681PevKs', name: 'get_weather', input: { city: 'Paris' } },
     { type: 'stop', reason: 'tool-use' },
   ]);
 });
@@ -39,10 +39,10 @@ test('Mistral: a complete call in one chunk is one call, thinking content is nev
 test('Gemini compatibility: parallel calls without index or id get synthesized ids, the signature is kept and stop maps to tool-use', async () => {
   assert.deepEqual(await events('gemini-openai-parallel', { provider: 'gemini-openai' }), [
     { type: 'text-delta', text: 'Comparing both.' },
+    { type: 'usage', usage: { input: 60, output: 30 } },
     { type: 'provider-block', block: { type: 'tool-call-extra', callId: 'call_0', extraContent: { google: { thought_signature: 'Y2FsbC1zaWc=' } } } },
     { type: 'tool-call', id: 'call_0', name: 'get_weather', input: { city: 'Beirut' } },
     { type: 'tool-call', id: 'call_1', name: 'get_weather', input: { city: 'Tripoli' } },
-    { type: 'usage', usage: { input: 60, output: 30 } },
     { type: 'stop', reason: 'tool-use' },
   ]);
 });
@@ -57,8 +57,8 @@ test('OVH: fragmented arguments without any usage report an estimated zero usage
 
 test('Ollama: a whole call in one chunk and a malformed usage count parse defensively', async () => {
   assert.deepEqual(await events('ollama-tool', { provider: 'ollama' }), [
-    { type: 'tool-call', id: 'call_k3x9', name: 'get_weather', input: { city: 'Byblos' } },
     { type: 'usage', usage: { input: 0, output: 18, estimated: true } },
+    { type: 'tool-call', id: 'call_k3x9', name: 'get_weather', input: { city: 'Byblos' } },
     { type: 'stop', reason: 'tool-use' },
   ]);
 });
@@ -66,8 +66,8 @@ test('Ollama: a whole call in one chunk and a malformed usage count parse defens
 test('vLLM: index-keyed fragments with a trailing usage chunk', async () => {
   assert.deepEqual(await events('vllm-tool', { provider: 'vllm', includeUsage: true }), [
     { type: 'text-delta', text: 'On it.' },
-    { type: 'tool-call', id: 'chatcmpl-tool-7f2', name: 'get_weather', input: { city: 'Sidon', days: 1 } },
     { type: 'usage', usage: { input: 95, output: 25 } },
+    { type: 'tool-call', id: 'chatcmpl-tool-7f2', name: 'get_weather', input: { city: 'Sidon', days: 1 } },
     { type: 'stop', reason: 'tool-use' },
   ]);
 });

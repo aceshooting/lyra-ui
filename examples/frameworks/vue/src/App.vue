@@ -54,7 +54,7 @@ function onChange(event: CustomEvent<{ value: string }>): void {
 
     <lr-table
       aria-label="People matching the filter"
-      :row-key.prop="rowKey"
+      :row-key.prop.camel="rowKey"
       :columns.prop="columns"
       :rows.prop="rows"
     />

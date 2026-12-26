@@ -25,7 +25,6 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import {
-  isModifiedOrComposingKey,
   shouldIgnoreNavigationKey,
 } from '../../../internal/key-guards.js';
 import { chevronIcon } from '../../../internal/icons.js';
@@ -638,21 +637,19 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     if (SOURCE_ROW_COPY_STOP_KEYS.has(event.key)) event.stopPropagation();
   };
 
-  private readonly onSourceShellKeyDown = (event: KeyboardEvent): void => {
-    // The row's own navigation has already claimed these arrows, so only modifiers and composition
-    // stop the hand-off to the copy button.
-    if (event.shiftKey || isModifiedOrComposingKey(event)) return;
+  /** Runs in the capture phase: a row claims its forward arrow even where it has nothing to open, so
+   *  only here does `defaultPrevented` still mean that somebody else took the key. */
+  private readonly onSourceShellKeyDown = { capture: true, handleEvent: (event: KeyboardEvent): void => {
+    if (event.shiftKey || shouldIgnoreNavigationKey(event)) return;
     const target = event.target as HTMLElement | null;
     if (!target || !target.matches('[part~="source-row"]')) return;
     const forwardKey = this.effectiveDirection === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
     if (event.key !== 'F2' && (event.key !== forwardKey || target.hasAttribute('aria-expanded'))) return;
-    // F2 is this hand-off's own key, so another handler that already took it wins.
-    if (event.key === 'F2' && event.defaultPrevented) return;
     const copyButton = target.querySelector<HTMLButtonElement>('[part="copy-button"]');
     if (!copyButton || copyButton.disabled) return;
     event.preventDefault();
     copyButton.focus();
-  };
+  } };
 
   private sourceCopyButton(node?: LyraInspectionNode): TemplateResult | typeof nothing {
     const runtime = this.sourceHost.runtime;

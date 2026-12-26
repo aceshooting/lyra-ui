@@ -156,6 +156,23 @@ test('Gemini: only a body that names a bad key turns a 400 into an authenticatio
   }
 });
 
+test('token counts are reported when they arrive, so a reply that breaks off still counts them', async () => {
+  const seen = async (make: Make, ...events: unknown[]): Promise<unknown[]> => {
+    const usage: unknown[] = [];
+    assert.equal((await failure(async () => {
+      for await (const event of make(fakeFetch(() => sseResponse(sse(...events)))).stream(request(), signal())) if (event.type === 'usage') usage.push(event.usage);
+    })).code, 'provider-stream');
+    return usage;
+  };
+  const text = { choices: [{ delta: { content: 'Hi' } }] };
+  const spent = { prompt_tokens: 12, completion_tokens: 5 };
+  assert.deepEqual(await seen(connectors.openai, text, { choices: [], usage: spent }, { choices: [], usage: spent }), [{ input: 12, output: 5 }]);
+  const start = { type: 'message_start', message: { usage: { input_tokens: 12, output_tokens: 1 } } };
+  assert.deepEqual(await seen(connectors.anthropic, start, { type: 'message_delta', delta: {}, usage: { output_tokens: 9 } }), [{ input: 12, output: 1 }, { input: 12, output: 9 }]);
+  const complete = await reply(connectors.anthropic, start, { type: 'message_delta', delta: {}, usage: { output_tokens: 9 } }, { type: 'message_stop' });
+  assert.deepEqual(complete.map(event => event.type), ['usage', 'usage', 'stop'], 'an unchanged final count is not repeated');
+});
+
 test('Chat Completions: malformed fragments, nameless calls and floods end the reply', async () => {
   const calls = (...tool_calls: unknown[]) => ({ choices: [{ delta: { tool_calls }, finish_reason: 'stop' }] });
   const named = (index: number, args = '') => ({ index, function: { name: 'n', arguments: args } });
@@ -182,9 +199,9 @@ test('Chat Completions: fragments join by id, a late id is kept and chunks witho
     calls({ index: 3, id: 'late' }),
     { choices: [{ finish_reason: 'tool_calls' }], usage: { completion_tokens: 3, prompt_tokens_details: { cached_tokens: 2 } } },
     '[DONE]'), [
+    { type: 'usage', usage: { input: 0, output: 3, cacheRead: 2, estimated: true } },
     { type: 'tool-call', id: 'a', name: 'one', input: { x: 1 } },
     { type: 'tool-call', id: 'late', name: 'two', input: {} },
-    { type: 'usage', usage: { input: 0, output: 3, cacheRead: 2, estimated: true } },
     { type: 'stop', reason: 'tool-use' },
   ]);
   assert.throws(() => createOpenAiCompatibleConnector({ provider: 'p', apiKey: undefined as unknown as string, baseUrl: 'https://llm.example' }), /apiKey string/u);

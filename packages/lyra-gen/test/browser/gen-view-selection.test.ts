@@ -36,6 +36,22 @@ describe('generated selection bindings', () => {
     expect(node(element, 'echo').hidden).to.equal(false);
   });
 
+  it('keeps every selected value when a mounted tree-select becomes multiple', async () => {
+    const nodes = [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }];
+    for (const selection of ['value', 'values']) {
+      const element = await mounted({ id: 'tree', type: 'tree-select', props: { label: 'Team', nodes, value: 'a' } });
+      const tree = node<Updating & { values: readonly string[] }>(element, 'tree');
+      const root = (props: LyraGenNode['props']): LyraGenNode => ({ id: 'root', type: 'stack', children: [{ id: 'tree', type: 'tree-select', props: { label: 'Team', nodes, ...props } }, echo] });
+      element.document = { ...view(root({ [selection]: ['a', 'b'], multiple: true })), revision: 1 };
+      await element.whenSettled(1);
+      expect(node(element, 'tree')).to.equal(tree);
+      expect([...tree.values], selection).to.deep.equal(['a', 'b']);
+      element.document = { ...view(root({ value: 'b' })), revision: 2 };
+      await element.whenSettled(2);
+      expect([...tree.values], 'single again').to.deep.equal(['b']);
+    }
+  });
+
   it('drives renamed element properties by their current names, without deprecation warnings', async () => {
     const renamed = [['lr-bar-list', 'selected'], ['lr-chat-composer', 'readOnly'], ['lr-chat-composer', 'maxLength']] as const;
     const warnings = await captureDeprecationWarnings(renamed.map(([tag, name]) => ({ tag, kind: 'property', name })), async () => {

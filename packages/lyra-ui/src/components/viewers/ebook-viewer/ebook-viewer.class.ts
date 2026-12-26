@@ -186,6 +186,11 @@ function readChapterLinkHref(element: Element): string | null {
     ?? element.getAttribute('xlink:href');
 }
 
+/** An SVG animation can give a link its destination after the chapter was checked, without a script. */
+function animatesLink(element: Element): boolean {
+  return /(?:^|:)href$/i.test((element.getAttribute('attributeName') ?? '').trim());
+}
+
 function isSafeRelativeChapterHref(raw: string): boolean {
   const trimmed = raw.replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, '');
   if (!trimmed) return false;
@@ -365,7 +370,7 @@ function silenceChapterNetwork(
   }
   for (const element of [...chapter.querySelectorAll('*')]) {
     const local = asciiLower(element.localName);
-    if (CHAPTER_REMOVED_ENTIRELY.has(local)) {
+    if (CHAPTER_REMOVED_ENTIRELY.has(local) || animatesLink(element)) {
       element.remove();
       continue;
     }
@@ -392,7 +397,7 @@ function silenceChapterNetwork(
         element.removeAttribute(attrName);
       }
     }
-    if (local === 'a' || local === 'area') {
+    if (element.namespaceURI === MATHML_NAMESPACE ? readChapterLinkHref(element) !== null : local === 'a' || local === 'area') {
       const rawHref = readChapterLinkHref(element);
       for (const attr of LINK_DANGEROUS_ATTRS) element.removeAttribute(attr);
       if (isInternalEpubHtmlLink(element, rawHref, bookTargets, section)) {
@@ -1713,7 +1718,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     const enabled = this.links === 'event' || this.links === 'native';
     for (const element of doc.querySelectorAll('a, area, [data-viewer-href]')) {
       const local = asciiLower(element.localName);
-      if (local === 'a' || local === 'area') {
+      if (local === 'a' || local === 'area' || element.namespaceURI === MATHML_NAMESPACE) {
         const captured = element.getAttribute('data-viewer-href');
         const rawHref = captured ?? readChapterLinkHref(element);
         if (!captured && isInternalEpubHtmlLink(element, rawHref, this.bookTargets!)) {

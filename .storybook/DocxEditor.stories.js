@@ -1,6 +1,8 @@
 import { storyMeta, stories } from '../packages/lyra-docs/test/editor.stories.js';
 
-export default { ...storyMeta, title: 'Companions/DOCX editor' };
+// The indexer reads only literal tags, not those of the spread meta. The examples load their file in
+// play(), which a docs page does not run.
+export default { ...storyMeta, title: 'Companions/DOCX editor', tags: ['!autodocs'] };
 export const CommandsOutlineAndChecks = { ...stories.CommandsOutlineAndChecks };
 export const CommentsAndTrackedText = { ...stories.CommentsAndTrackedText };
 export const TableFormatting = { ...stories.TableFormatting };

@@ -53,7 +53,7 @@ export function renderCatalogInput(o: CatalogInputOptions): TemplateResult {
     aria-label=${o.name}
     aria-expanded=${o.open ? 'true' : 'false'}
     aria-controls=${o.listId}
-    aria-activedescendant=${o.activeId}
+    aria-activedescendant=${o.activeId || nothing}
     aria-autocomplete="list"
     aria-describedby=${o.describedBy || nothing}
     aria-required=${e.required ? 'true' : 'false'}

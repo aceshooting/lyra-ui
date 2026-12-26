@@ -308,6 +308,23 @@ describe('<lr-waterfall-chart> interactions, keyboard, RTL, responsive, motion, 
     expect(resizedWidth > 400).to.equal(true);
   });
 
+  it('compacts the base and header gaps together with its own width, not an ancestor container', async () => {
+    const outer = await fixture<HTMLDivElement>(html`
+      <div style="container-type: inline-size; inline-size: 800px">
+        <lr-waterfall-chart style="inline-size: 280px; max-inline-size: none" label="Cash" .steps=${STEPS}></lr-waterfall-chart>
+      </div>
+    `);
+    const el = outer.querySelector<LyraWaterfallChart>('lr-waterfall-chart')!;
+    const gap = (part: string): string =>
+      getComputedStyle(el.shadowRoot!.querySelector(`[part="${part}"]`)!).rowGap;
+    const narrow = [gap('base'), gap('header')];
+    outer.style.inlineSize = '280px';
+    el.style.inlineSize = '800px';
+    const broad = [gap('base'), gap('header')];
+    expect(parseFloat(narrow[0]!)).to.be.lessThan(parseFloat(broad[0]!));
+    expect(narrow[0]).to.equal(narrow[1]);
+  });
+
   it('activates full-contrast pattern overlays and system-color fills under forced-colors: active', async () => {
     const el = await fixture<LyraWaterfallChart>(html`
       <lr-waterfall-chart with-data-table selected-key="growth" .steps=${STEPS}></lr-waterfall-chart>

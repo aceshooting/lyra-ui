@@ -194,6 +194,9 @@ function splitUnescaped(value: string, separator: string): string[] {
   return parts;
 }
 
+/** The encodings of readable text; vCard 2.1 also permits them without `ENCODING=`. */
+const BARE_ENCODINGS = new Set(['quoted-printable', '8bit', '7bit']);
+
 function parseProperty(line: string): ParsedProperty {
   const colon = propertyColon(line);
   if (colon <= 0) throw malformed('property is missing its value delimiter');
@@ -213,7 +216,8 @@ function parseProperty(line: string): ParsedProperty {
       // vCard 2.1 permits bare type tokens such as `TEL;HOME;VOICE:`.
       const type = unquoteParameter(rawParameter).toLowerCase();
       if (!type) throw malformed('empty type parameter');
-      types.push(type);
+      if (BARE_ENCODINGS.has(type)) parameters.set('ENCODING', [type]);
+      else types.push(type);
       continue;
     }
     const key = rawParameter.slice(0, equals).trim().toUpperCase();
@@ -229,7 +233,7 @@ function parseProperty(line: string): ParsedProperty {
   }
 
   const encoding = parameters.get('ENCODING')?.at(-1)?.toUpperCase();
-  if (encoding && encoding !== 'QUOTED-PRINTABLE' && encoding !== '8BIT') {
+  if (encoding && !BARE_ENCODINGS.has(encoding.toLowerCase())) {
     throw malformed(`unsupported encoding ${encoding}`);
   }
   const charset = parameters.get('CHARSET')?.at(-1) ?? 'utf-8';
@@ -248,7 +252,7 @@ function structured(value: string, count: number): string[] {
 
 function isQuotedPrintable(line: string): boolean {
   const colon = propertyColon(line);
-  return colon > 0 && /(?:^|;)ENCODING\s*=\s*"?QUOTED-PRINTABLE"?(?:;|:)/i.test(line.slice(0, colon + 1));
+  return colon > 0 && /;\s*(?:ENCODING\s*=\s*)?"?QUOTED-PRINTABLE"?\s*[;:]/i.test(line.slice(0, colon + 1));
 }
 
 /** Joins each logical line once, bounding its length while it grows. */

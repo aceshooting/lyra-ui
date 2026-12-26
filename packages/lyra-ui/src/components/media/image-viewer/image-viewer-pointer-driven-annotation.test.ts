@@ -851,16 +851,17 @@ describe("pressing a highlight while annotating", () => {
     )) as LyraImageViewer;
     await waitUntil(() => (el.shadowRoot!.querySelector('[part="highlight"]')?.getBoundingClientRect().height ?? 0) > 60, "the image is laid out");
     const highlight = el.shadowRoot!.querySelector<HTMLElement>('[part="highlight"]')!;
-    highlight.scrollIntoView({ block: "center" });
-    // The box only holds still once the image has its size and the scroll is painted.
     await waitUntil(() => el.shadowRoot!.querySelector("img")?.complete, "the image has loaded");
+    // The box only holds still once the image has its size and the scroll is painted.
+    await twoFrames();
+    highlight.scrollIntoView({ block: "center" });
     await twoFrames();
     let clicks = 0;
     highlight.addEventListener("click", () => { clicks += 1; });
     const box = highlight.getBoundingClientRect();
     try {
       await sendMouse({ type: "click", position: [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)] });
-      await waitUntil(() => clicks === 1, "the highlight receives its click");
+      await waitUntil(() => clicks === 1, `the highlight receives its click ${JSON.stringify(box)} ${innerWidth}x${innerHeight} ${el.shadowRoot!.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.getAttribute("part")} same ${highlight.isConnected}`);
       expect(el.shadowRoot!.querySelector('[part="annotation-box"]') === null).to.equal(true);
     } finally {
       await resetMouse();

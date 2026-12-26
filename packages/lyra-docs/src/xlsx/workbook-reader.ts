@@ -26,6 +26,8 @@ export interface SheetModel extends SheetScan {
 }
 export interface WorkbookModel {
   readonly source: XlsxPackage;
+  /** The limits the workbook was read with. */
+  readonly limits: SessionLimits;
   readonly sheets: readonly SheetModel[];
   readonly styles: readonly CellStyle[];
   /** Null when the package has no style part, so no style can be added. */
@@ -75,7 +77,7 @@ export async function readWorkbook(source: XlsxPackage, limits: SessionLimits, c
   dependencies.reset();
   // A formula inside alternate content was not read, so an edit anywhere could leave its result wrong.
   const unread = sheets.some(sheet => sheet.alternates);
-  return { source, sheets, styles, stylesPart, strings, date1904: index.date1904, dependencies, formulas, cells: totals.cells,
+  return { source, limits, sheets, styles, stylesPart, strings, date1904: index.date1904, dependencies, formulas, cells: totals.cells,
     readOnlyReason: source.readOnlyReason ?? (unread ? 'unsupported-markup' : null) };
 }
 

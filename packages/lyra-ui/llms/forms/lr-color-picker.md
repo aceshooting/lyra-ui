@@ -205,7 +205,7 @@ the palette move focus with the selection it actually holds: a vetoed request le
 starting swatch.
 Also emitted are `lr-show` / `lr-after-show` and `lr-hide` / `lr-after-hide` (the panel opened
 or closed — never emitted for a declaratively-open picker's first render, nor for a close caused by
-disconnection; this panel has no opening animation, so `lr-after-hide` follows `lr-hide` in the
+disconnection; a panel that cannot be placed closes again and reports both hide events; this panel has no opening animation, so `lr-after-hide` follows `lr-hide` in the
 completed update and `lr-after-show` follows once the popup panel is placed, or in the same update
 when `inline`), and `focus`/`blur`
 (exactly one bubbling/composed native `FocusEvent` relay when focus

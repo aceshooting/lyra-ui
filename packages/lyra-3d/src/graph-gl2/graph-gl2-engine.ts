@@ -967,7 +967,8 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       renderVisible();
     }
     if (failed || disposed) return;
-    if (needsLabelDraw) {
+    // Labels alone would hang over the dead canvas; the restored context draws both again.
+    if (needsLabelDraw && !contextLost) {
       needsLabelDraw = false;
       drawLabels();
     }
@@ -1124,16 +1125,18 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
 
   const onContextLost = (event: Event): void => {
     event.preventDefault();
+    if (disposed || contextLost) return;
     contextLost = true;
     releaseDragCapture();
     pendingHoverCoords = null;
     clearLabelSettle();
+    labelOverlay.clear();
     cameraInteracting = false;
     disposeGpu(null);
     nodeTex.resetContext();
     edgeTex.resetContext();
     picker.resetContext();
-    if (!disposed) host?.lost('context-lost');
+    host?.lost('context-lost');
   };
 
   const onContextRestored = (): void => {
@@ -1246,6 +1249,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       if (!context) {
         container = null;
         host = undefined;
+        mounted = false;
         throw new Lyra3dUnsupportedError();
       }
 

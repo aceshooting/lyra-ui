@@ -557,6 +557,7 @@ struct Reader {
     tool_calls: usize,
     chars: usize,
     usage: Map<String, Json>,
+    reported: Option<Usage>,
     stop: Option<StopReason>,
     category: Option<String>,
     finished: bool,
@@ -568,6 +569,16 @@ impl Reader {
             ids: NewCallIds::after(messages),
             ..Self::default()
         }
+    }
+
+    /// The usage so far, unless it repeats the last one reported.
+    fn changed_usage(&mut self) -> Option<StreamEvent> {
+        let usage = to_usage(&self.usage);
+        if self.reported.as_ref() == Some(&usage) {
+            return None;
+        }
+        self.reported = Some(usage.clone());
+        Some(StreamEvent::Usage(usage))
     }
 
     fn event(&mut self, sse: &SseEvent) -> Result<Vec<StreamEvent>, ProviderError> {
@@ -586,7 +597,7 @@ impl Reader {
                 {
                     merge_usage(&mut self.usage, usage);
                     // The prompt is billed from here on, also when the reply is stopped or breaks off.
-                    out.push(StreamEvent::Usage(to_usage(&self.usage)));
+                    out.extend(self.changed_usage());
                 }
             }
             Some("content_block_start") => {
@@ -657,6 +668,7 @@ impl Reader {
             Some("message_delta") => {
                 if let Some(usage) = data.get("usage").and_then(Json::as_object) {
                     merge_usage(&mut self.usage, usage);
+                    out.extend(self.changed_usage());
                 }
                 if let Some(delta) = data.get("delta").and_then(Json::as_object) {
                     if let Some(reason) = delta.get("stop_reason").and_then(Json::as_str) {
@@ -669,7 +681,7 @@ impl Reader {
             }
             Some("message_stop") => {
                 let reason = self.stop.unwrap_or(StopReason::Other);
-                out.push(StreamEvent::Usage(to_usage(&self.usage)));
+                out.extend(self.changed_usage());
                 out.push(StreamEvent::Stop {
                     reason,
                     category: if reason == StopReason::Refusal {
@@ -1035,6 +1047,33 @@ mod tests {
                 ..Usage::default()
             })
         );
+    }
+
+    #[test]
+    fn growing_usage_is_reported_before_the_end_and_never_twice() {
+        let mut reader = Reader::default();
+        let outputs = |events: Vec<StreamEvent>| {
+            events
+                .into_iter()
+                .filter_map(|event| match event {
+                    StreamEvent::Usage(usage) => Some(usage.output),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        for (data, reported) in [
+            (
+                json!({ "type": "message_start", "message": { "usage": { "input_tokens": 12, "output_tokens": 1 } } }),
+                vec![1],
+            ),
+            (
+                json!({ "type": "message_delta", "delta": {}, "usage": { "output_tokens": 9 } }),
+                vec![9],
+            ),
+            (json!({ "type": "message_stop" }), vec![]),
+        ] {
+            assert_eq!(outputs(reader.event(&sse(data)).unwrap()), reported);
+        }
     }
 
     #[test]

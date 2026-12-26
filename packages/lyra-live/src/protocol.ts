@@ -170,7 +170,7 @@ export function protocolSchemaErrors(schemas: ProtocolSchemaSet): string[] {
  * once; exactly one terminal `done` or `error`, last; every `tool` call opened once by `running` and
  * closed by the same id and name; `approval-request` names a running tool call (and the start's
  * `turnId`, when present) at most once, and `approval-decision` answers a pending `approval-request`
- * while the call is still running; `status` names a running tool; `dashboard` only under server
+ * while the call is still running, and a denied call does not end with `done`; `status` names a running tool; `dashboard` only under server
  * validation and `dashboard-candidate` only under client validation, naming the start's `turnId`
  * and a running call; no call still running or approval still pending at `done`. Returns the broken
  * rules, empty when none.
@@ -185,7 +185,7 @@ export function protocolStreamErrors(events: readonly unknown[], validation: Pro
   const last = list.at(-1)?.['type'];
   if (terminals !== 1 || (last !== 'done' && last !== 'error')) errors.push('exactly one terminal done or error, last');
   const tools = new Map<string, { name: unknown; state: string }>();
-  const approvals = new Map<string, 'pending' | 'decided'>();
+  const approvals = new Map<string, 'pending' | 'approved' | 'denied'>();
   for (const event of list) {
     const id = str(event['id']);
     if (event['type'] === 'tool') {
@@ -196,6 +196,7 @@ export function protocolStreamErrors(events: readonly unknown[], validation: Pro
       } else if (seen?.state !== 'running' || seen.name !== event['name']) errors.push(`tool ${id} ends after its running event`);
       else {
         if (event['state'] === 'done' && approvals.get(id) === 'pending') errors.push(`tool ${id} finishes after its approval-decision`);
+        if (event['state'] === 'done' && approvals.get(id) === 'denied') errors.push(`tool ${id} ends with an error after a denial`);
         seen.state = str(event['state']);
       }
     }
@@ -210,7 +211,7 @@ export function protocolStreamErrors(events: readonly unknown[], validation: Pro
     if (event['type'] === 'approval-decision') {
       const callId = str(event['callId']);
       if (approvals.get(callId) !== 'pending' || tools.get(callId)?.state !== 'running') errors.push('approval-decision answers a pending approval-request');
-      else approvals.set(callId, 'decided');
+      else approvals.set(callId, event['approved'] === true ? 'approved' : 'denied');
     }
     if (event['type'] === 'status' && ![...tools.values()].some(t => t.state === 'running' && t.name === event['tool'])) errors.push('status names a running tool');
     if (event['type'] === 'dashboard' && validation !== 'server') errors.push('dashboard only under server validation');

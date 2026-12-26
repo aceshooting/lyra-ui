@@ -277,14 +277,16 @@ export class FlowViewport {
     this.#zoomAtPoint(x, y, this.zoom * wheelZoomFactor(delta));
   };
 
-  /** Captures the pointer and listens until it ends. An uncaptured drag also ends when the window blurs. */
+  /** Captures the pointer and listens until it ends. An uncaptured drag also ends when the window blurs.
+   *  Without `capture` the press can still become a click of its real target. */
   listenForDrag(
     target: HTMLElement,
     pointerId: number,
     onMove: (event: Event) => void,
     onEnd: (event: PointerEvent) => void,
+    capture = true,
   ): (() => void) | undefined {
-    const captured = capturePointer(target, pointerId);
+    const captured = capture && capturePointer(target, pointerId);
     return this.view && listenUntilPointerEnd(this.view, onEnd, {
       lostCapture: true,
       extra: { pointermove: onMove, ...(captured ? {} : { blur: this.#onUncapturedBlur }) },

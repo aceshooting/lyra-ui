@@ -312,6 +312,8 @@ export class TreeWindow {
       this.byElement.set(element, row);
       this.configure(row, element);
       if (element.parentNode === this.host) { this.mounted.add(row); continue; }
+      // Its parent item rendered it; as a direct child it must not pass for an authored item.
+      this.deps.created(element);
       // Out of its parent's shadow root, only now that it counts as a row and keeps its request.
       element.remove();
       element[TREE_ITEM_RELEASE]();

@@ -64,7 +64,7 @@ const virtualCount = (list: LyraVirtualList): number => {
   return Array.isArray(source) ? source.length : finiteCount((source as LyraVirtualListIndexedSource | undefined)?.count ?? 0);
 };
 
-/** Consecutive busy settle samples tolerated before the message's text is announced anyway. */
+/** Consecutive `aria-busy` settle samples tolerated before the message's text is announced anyway. */
 const MAX_BUSY_SETTLE_SAMPLES = 60;
 /** Consecutive empty non-busy settle samples tolerated before polling stops. */
 const MAX_EMPTY_SETTLE_SAMPLES = 10;
@@ -1284,10 +1284,12 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       this.settlingNodes.delete(node);
       return;
     }
-    // Markup that claims to be busy forever must not hold the announcement open indefinitely: after
-    // a bounded run of busy samples the current text is announced like any other settled text.
-    entry.busy = this.reportsWorkInProgress(node) ? (entry.busy ?? 0) + 1 : 0;
-    if (entry.busy > 0 && entry.busy <= MAX_BUSY_SETTLE_SAMPLES) {
+    // `aria-busy` markup that nobody clears must not hold the announcement open indefinitely: after
+    // a bounded run of busy samples the current text is announced like any other settled text. A
+    // streaming message ends by its status, however long it streams or pauses.
+    const streaming = this.reportsStreaming(node);
+    entry.busy = !streaming && this.reportsBusy(node) ? (entry.busy ?? 0) + 1 : 0;
+    if (streaming || (entry.busy > 0 && entry.busy <= MAX_BUSY_SETTLE_SAMPLES)) {
       entry.empty = 0;
       entry.text = null;
       this.scheduleSettleSample(node, entry);
@@ -1312,13 +1314,16 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     this.scheduleSettleSample(node, entry);
   }
 
-  private reportsWorkInProgress(node: Node): boolean {
+  private reportsStreaming(node: Node): boolean {
     if (node.nodeType !== Node.ELEMENT_NODE) return false;
     const element = node as Element;
-    return (
-      element.matches('[aria-busy="true"], [status="streaming"]') ||
-      element.querySelector('[aria-busy="true"], [status="streaming"], [streaming]') !== null
-    );
+    return element.matches('[status="streaming"]') || element.querySelector('[status="streaming"], [streaming]') !== null;
+  }
+
+  private reportsBusy(node: Node): boolean {
+    if (node.nodeType !== Node.ELEMENT_NODE) return false;
+    const element = node as Element;
+    return element.matches('[aria-busy="true"]') || element.querySelector('[aria-busy="true"]') !== null;
   }
 
   private clearSettlingNodes(): void {

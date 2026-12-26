@@ -5046,7 +5046,7 @@
   {
     "entry": "globals lr-native-time-input slot hide-password-icon",
     "syntax": "html",
-    "input": "<lr-native-time-input><span slot=\"hide-password-icon\">Text</span></lr-native-time-input>",
+    "input": "<lr-native-time-input appearance=\"filled-outlined\"><span slot=\"hide-password-icon\">Text</span></lr-native-time-input>",
     "reports": [
       "GLOBAL_REVIEW:hide-password-icon"
     ]
@@ -5054,7 +5054,7 @@
   {
     "entry": "globals lr-native-time-input slot hide-password-icon",
     "syntax": "lit",
-    "input": "html`<lr-native-time-input><span slot=\"hide-password-icon\">Text</span></lr-native-time-input>`;",
+    "input": "html`<lr-native-time-input appearance=\"filled-outlined\"><span slot=\"hide-password-icon\">Text</span></lr-native-time-input>`;",
     "reports": [
       "GLOBAL_REVIEW:hide-password-icon"
     ]
@@ -5062,7 +5062,7 @@
   {
     "entry": "globals lr-native-time-input slot hide-password-icon",
     "syntax": "react",
-    "input": "const el = <lr-native-time-input><span slot=\"hide-password-icon\">Text</span></lr-native-time-input>;",
+    "input": "const el = <lr-native-time-input appearance=\"filled-outlined\"><span slot=\"hide-password-icon\">Text</span></lr-native-time-input>;",
     "reports": [
       "GLOBAL_REVIEW:hide-password-icon"
     ]
@@ -5070,7 +5070,7 @@
   {
     "entry": "globals lr-native-time-input slot hide-password-icon",
     "syntax": "vue",
-    "input": "<template><lr-native-time-input><template #hide-password-icon>Text</template></lr-native-time-input></template>",
+    "input": "<template><lr-native-time-input appearance=\"filled-outlined\"><template #hide-password-icon>Text</template></lr-native-time-input></template>",
     "reports": [
       "GLOBAL_REVIEW:hide-password-icon"
     ]
@@ -5078,7 +5078,7 @@
   {
     "entry": "globals lr-native-time-input slot show-password-icon",
     "syntax": "html",
-    "input": "<lr-native-time-input><span slot=\"show-password-icon\">Text</span></lr-native-time-input>",
+    "input": "<lr-native-time-input appearance=\"filled-outlined\"><span slot=\"show-password-icon\">Text</span></lr-native-time-input>",
     "reports": [
       "GLOBAL_REVIEW:show-password-icon"
     ]
@@ -5086,7 +5086,7 @@
   {
     "entry": "globals lr-native-time-input slot show-password-icon",
     "syntax": "lit",
-    "input": "html`<lr-native-time-input><span slot=\"show-password-icon\">Text</span></lr-native-time-input>`;",
+    "input": "html`<lr-native-time-input appearance=\"filled-outlined\"><span slot=\"show-password-icon\">Text</span></lr-native-time-input>`;",
     "reports": [
       "GLOBAL_REVIEW:show-password-icon"
     ]
@@ -5094,7 +5094,7 @@
   {
     "entry": "globals lr-native-time-input slot show-password-icon",
     "syntax": "react",
-    "input": "const el = <lr-native-time-input><span slot=\"show-password-icon\">Text</span></lr-native-time-input>;",
+    "input": "const el = <lr-native-time-input appearance=\"filled-outlined\"><span slot=\"show-password-icon\">Text</span></lr-native-time-input>;",
     "reports": [
       "GLOBAL_REVIEW:show-password-icon"
     ]
@@ -5102,7 +5102,7 @@
   {
     "entry": "globals lr-native-time-input slot show-password-icon",
     "syntax": "vue",
-    "input": "<template><lr-native-time-input><template #show-password-icon>Text</template></lr-native-time-input></template>",
+    "input": "<template><lr-native-time-input appearance=\"filled-outlined\"><template #show-password-icon>Text</template></lr-native-time-input></template>",
     "reports": [
       "GLOBAL_REVIEW:show-password-icon"
     ]

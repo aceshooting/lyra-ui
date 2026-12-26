@@ -296,8 +296,9 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
   }
 
   /**
-   * Open workbook bytes or a local file. `lr-before-open` can refuse it once the file is recognized. Until then, and
-   * when the file is not a workbook, the current workbook stays open.
+   * Open workbook bytes or a local file. `lr-before-open` can refuse it once the file is recognized. The current workbook
+   * stays open, with its unsaved changes and undo history, until the new one has been read completely. It also stays when
+   * the new one is refused, and when it was changed after `lr-before-open`; the code is then `stale-revision`.
    */
   async open(input: Uint8Array | File, options: { signal?: AbortSignal; name?: string } = {}): Promise<XlsxResult<XlsxRevision>> {
     const checked = readOpenOptions(options, true);
@@ -399,12 +400,26 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     signal: AbortSignal,
     current: () => boolean,
   ): Promise<XlsxResult<XlsxRevision>> {
-    const again = this.session !== null;
+    const again = this.session !== null, kept = this.currentSnapshot?.status === 'ready' ? this.session : null, approved = kept?.snapshot().revision;
     const created = createXlsxSession({ readOnly: this.readonly, locale: this.effectiveLocale, maxRows: limits.rows, maxColumns: limits.columns, maxCells: limits.cells, maxBytes: limits.bytes });
     if (!created.ok) return this.failed('invalid-option');
+    const session = created.value;
+    // A workbook that is still open is given up only for one that has opened: it may hold the only copy of its changes.
+    let result: XlsxResult<XlsxRevision> | null = null;
+    if (kept) {
+      this.say('xlsxEditorOpening');
+      result = await session.open(bytes, { signal });
+      const refusal = !current() ? 'aborted' : !result.ok ? result.code : kept.snapshot().revision !== approved ? 'stale-revision' : null;
+      if (refusal) {
+        session.destroy();
+        return refusal === 'aborted' ? refused(refusal) : this.failed(refusal);
+      }
+      session.setReadOnly(this.readonly);
+      session.setLocale(this.effectiveLocale);
+    }
     this.disposeSession();
-    if (!current()) { created.value.destroy(); return refused('aborted'); }
-    const session = this.session = created.value;
+    if (!current()) { session.destroy(); return refused('aborted'); }
+    this.session = session;
     const cells = this.cells ??= this.createCells(Cells);
     if (this.width) cells.fit(this.width);
     cells.limits = limits;
@@ -413,7 +428,7 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     this.filename = name;
     if (again) this.activeSheet = 0;
     this.unsubscribe = session.subscribe(() => { this.syncSession(); });
-    const result = await session.open(bytes, { signal });
+    result ??= await session.open(bytes, { signal });
     if (this.session !== session || !this.isConnected) return refused('aborted');
     this.syncSession();
     if (this.session !== session || !this.isConnected) return refused('aborted');
@@ -485,19 +500,24 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
   /** The cells of a range that exist in the workbook. */
   readCells(range: XlsxRange): XlsxResult<XlsxCells> { return this.session?.readCells(range) ?? refused('not-ready'); }
   /** Whether undo, redo, save or an edit of one cell is possible now, with the reason when it is not. */
-  can(action: XlsxCommand | XlsxCellAddress): XlsxAvailability { return this.session?.can(action) ?? notReady; }
+  can(action: XlsxCommand | XlsxCellAddress): XlsxAvailability { return this.lockedSession()?.can(action) ?? notReady; }
+  /** The session, once it knows a value of `readonly` that was set after the last render. */
+  private lockedSession(): XlsxSession | null {
+    this.session?.setReadOnly(this.readonly);
+    return this.session;
+  }
 
   /**
    * Change up to 10,000 cells as one step that can be undone: all of them, or none. A string is always text; write a formula
    * as `{ formula: 'SUM(A1:A3)' }`. Sends no `lr-cell-edit-request` and no `lr-cell-edit`.
    */
   setCells(edits: readonly XlsxCellEdit[], options: { expectedRevision?: XlsxRevision } = {}): XlsxEditResult {
-    return this.cells ? this.cells.applied(this.session?.setCells(edits, options)) : notReadyEdit;
+    return this.cells ? this.cells.applied(this.lockedSession()?.setCells(edits, options)) : notReadyEdit;
   }
   /** Take back the last step. */
-  undo(): XlsxEditResult { return this.cells ? this.cells.applied(this.session?.undo()) : notReadyEdit; }
+  undo(): XlsxEditResult { return this.cells ? this.cells.applied(this.lockedSession()?.undo()) : notReadyEdit; }
   /** Apply the last undone step again. */
-  redo(): XlsxEditResult { return this.cells ? this.cells.applied(this.session?.redo()) : notReadyEdit; }
+  redo(): XlsxEditResult { return this.cells ? this.cells.applied(this.lockedSession()?.redo()) : notReadyEdit; }
 
   /**
    * Select a cell or range, in another sheet too, and bring its first cell into view. Focus moves only when it is

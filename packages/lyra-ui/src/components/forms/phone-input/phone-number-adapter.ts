@@ -1,4 +1,5 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { toAsciiDigits } from '../../../internal/unicode-digits.js';
 import { hasPeerMethods, resolveOptionalPeerCapability } from '../../../internal/optional-peer-capabilities.js';
 
 /** Decorator-free adapter types, loader and helpers, so importing the loader skips the class. */
@@ -157,11 +158,7 @@ function isDialLike(value: string): boolean {
  *  survives a reformat, since punctuation position moves but digit order
  *  never does. */
 export function digitsBefore(value: string, index: number): number {
-  let count = 0;
-  for (let i = 0; i < index && i < value.length; i++) {
-    if (/\d/.test(value[i]!)) count++;
-  }
-  return count;
+  return toAsciiDigits(value.slice(0, index)).replace(/\D/g, '').length;
 }
 
 /** Inverse of `digitsBefore()`: the index in `value` immediately after its

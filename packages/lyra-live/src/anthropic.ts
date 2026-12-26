@@ -16,6 +16,7 @@ import {
   normalizeBaseUrl,
   readModelsJson,
   streamFailure,
+  usageChanges,
   type JsonObject,
 } from './provider-http.js';
 import { parseSse } from './sse.js';
@@ -270,6 +271,7 @@ async function* readEvents(
 ): AsyncGenerator<LiveStreamEvent, void, undefined> {
   const blocks = new Map<number, OpenBlock>();
   const usage: JsonObject = {};
+  const changed = usageChanges();
   const budget = { chars: 0 };
   let totalBlocks = 0;
   let toolCalls = 0;
@@ -289,7 +291,7 @@ async function* readEvents(
         if (isObject(data['message']) && isObject(data['message']['usage'])) {
           mergeUsage(usage, data['message']['usage']);
           // The prompt is billed from here on, also when the reply is stopped or breaks off.
-          yield { type: 'usage', usage: toUsage(usage) };
+          yield* changed(toUsage(usage));
         }
         break;
       case 'content_block_start': {
@@ -322,7 +324,10 @@ async function* readEvents(
         break;
       }
       case 'message_delta':
-        if (isObject(data['usage'])) mergeUsage(usage, data['usage']);
+        if (isObject(data['usage'])) {
+          mergeUsage(usage, data['usage']);
+          yield* changed(toUsage(usage));
+        }
         if (isObject(data['delta']) && typeof data['delta']['stop_reason'] === 'string') {
           const wire = data['delta']['stop_reason'];
           stop = Object.hasOwn(STOP_REASONS, wire) ? STOP_REASONS[wire]! : 'other';
@@ -330,7 +335,7 @@ async function* readEvents(
         if (isObject(data['delta'])) category = refusalCategory(data['delta']['stop_details']) ?? category;
         break;
       case 'message_stop':
-        yield { type: 'usage', usage: toUsage(usage) };
+        yield* changed(toUsage(usage));
         yield { type: 'stop', reason: stop, ...(stop === 'refusal' && category ? { category } : {}) };
         return;
       case 'error':

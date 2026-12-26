@@ -34,6 +34,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { tag } from '../../../internal/prefix.js';
+import { isDefinedForRoot } from '../../../internal/definition-registry.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import {
@@ -653,12 +654,9 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   private async ensureLoadedChildDefinitions(
     sheets: readonly { readonly rows: readonly unknown[] }[],
   ): Promise<void> {
-    const missingVirtualList = sheets.some((sheet) => sheet.rows.length > 0) && !customElements.get(tag('virtual-list'));
-    const missingTabs = sheets.length > 1 && !(
-      customElements.get(tag('tab-group'))
-      && customElements.get(tag('tab'))
-      && customElements.get(tag('tab-panel'))
-    );
+    const defined = (name: string): boolean => isDefinedForRoot(this.renderRoot, tag(name));
+    const missingVirtualList = sheets.some((sheet) => sheet.rows.length > 0) && !defined('virtual-list');
+    const missingTabs = sheets.length > 1 && !(defined('tab-group') && defined('tab') && defined('tab-panel'));
     if (!missingVirtualList && !missingTabs) return;
     const probe = this.ownerDocument.createElement('div');
     if (missingVirtualList) probe.append(this.ownerDocument.createElement(tag('virtual-list')));

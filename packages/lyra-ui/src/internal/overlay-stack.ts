@@ -77,6 +77,8 @@ export interface OverlayStackActivationOptions {
     deferResourceRelease: boolean,
   ) => OverlayResourceRelease | undefined;
   onDeactivate?: () => void;
+  /** The popup does not consume an outside press (a tooltip): the overlay below still reacts to it. */
+  passesPress?: boolean;
   /** Resolved right after the synchronous focus return of a deactivation that restores focus: the
    *  deferred pass for a target the host only re-shows afterward, or `undefined` to skip it. Any
    *  pass still pending for the host is abandoned by every activation and deactivation. */
@@ -123,6 +125,13 @@ interface OverlayDocumentState {
   observers: Set<OverlayStackObserver>;
   started: boolean;
   onKeyDown: (event: KeyboardEvent) => void;
+  onPress: (event: Event) => void;
+  onClick: (event: Event) => void;
+  /** The view {@link onPress} and {@link onClick} listen on. */
+  pressView?: Window | null | undefined;
+  /** The topmost overlay when the current press began. A popup closes on `pointerdown`, so by the
+   *  `click` of that press a backdrop below it is topmost, but the press was not meant for it. */
+  pressed?: OverlayEntry | undefined;
   flushDepth: number;
   flushing: boolean;
   needsFlush: boolean;
@@ -415,11 +424,19 @@ function startState(state: OverlayDocumentState): void {
   if (state.started) return;
   state.started = true;
   state.document.addEventListener('keydown', state.onKeyDown);
+  state.pressView = state.document.defaultView;
+  // On the window, ahead of every popup's own outside-press listener on the document.
+  state.pressView?.addEventListener('pointerdown', state.onPress, true);
+  state.pressView?.addEventListener('click', state.onClick, true);
 }
 
 function stopState(state: OverlayDocumentState): void {
   state.started = false;
   state.document.removeEventListener('keydown', state.onKeyDown);
+  state.pressView?.removeEventListener('pointerdown', state.onPress, true);
+  state.pressView?.removeEventListener('click', state.onClick, true);
+  state.pressView = undefined;
+  state.pressed = undefined;
 }
 
 /** Whether no native modal dialog covers the entry: either none is open, or the entry's panel is
@@ -474,6 +491,18 @@ function createState(doc: Document): OverlayDocumentState {
         handleTab(state, trapping, event);
       }
     }
+  };
+  state.onPress = (event: Event) => {
+    state.pressed = undefined;
+    // A scripted click has no press of its own, so only real presses count.
+    if (!event.isTrusted) return;
+    for (let index = state.stack.length - 1; index >= 0 && !state.pressed; index -= 1) {
+      if (!state.stack[index]!.options.passesPress) state.pressed = state.stack[index];
+    }
+  };
+  state.onClick = (event: Event) => {
+    if (!event.isTrusted) state.pressed = undefined;
+    else setTimeout(() => { state.pressed = undefined; });
   };
   states.set(doc, state);
   return state;
@@ -1034,6 +1063,7 @@ export function activateOverlayStack(options: OverlayStackActivationOptions): Ov
     isActive: () => entry.active,
     dismissBackdrop: () => {
       if (!entry.handle.isTopmost() || !entry.options.onBackdrop) return false;
+      if (entry.state.pressed && entry.state.pressed !== entry) return false;
       entry.options.onBackdrop();
       return true;
     },

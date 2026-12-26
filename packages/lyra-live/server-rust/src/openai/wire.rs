@@ -445,7 +445,8 @@ pub(super) enum Flow {
 pub(super) struct ChunkReader {
     ids: NewCallIds,
     calls: CallAccumulator,
-    usage: Option<Map<String, Json>>,
+    /// The last usage reported.
+    usage: Option<Usage>,
     finish: Option<String>,
 }
 
@@ -458,7 +459,7 @@ impl ChunkReader {
         }
     }
 
-    /// Reads one SSE `data` payload, pushing the text it carries onto `out`.
+    /// Reads one SSE `data` payload, pushing the text and new token counts it carries onto `out`.
     pub(super) fn feed(
         &mut self,
         data: &str,
@@ -474,7 +475,12 @@ impl ChunkReader {
             return Err(stream_error(error));
         }
         if let Some(Json::Object(usage)) = chunk.remove("usage") {
-            self.usage = Some(usage);
+            let usage = to_usage(Some(&usage));
+            // At once, so a reply that breaks off still counts it.
+            if self.usage.as_ref() != Some(&usage) {
+                self.usage = Some(usage.clone());
+                out.push(StreamEvent::Usage(usage));
+            }
         }
         let Some(Json::Object(choice)) = chunk.get("choices").and_then(|c| c.get(0)) else {
             return Ok(Flow::More);
@@ -502,7 +508,7 @@ impl ChunkReader {
         Ok(Flow::More)
     }
 
-    /// Ends the call: the tool calls, the usage and the stop. Without `[DONE]`, only an end after
+    /// Ends the call: the tool calls, an estimated usage when none was reported, and the stop. Without `[DONE]`, only an end after
     /// a finish reason is complete.
     pub(super) fn finish(self, flow: Flow) -> Result<Vec<StreamEvent>, ProviderError> {
         if flow == Flow::More && self.finish.is_none() {
@@ -519,7 +525,9 @@ impl ChunkReader {
         } else {
             reason
         };
-        events.push(StreamEvent::Usage(to_usage(self.usage.as_ref())));
+        if self.usage.is_none() {
+            events.push(StreamEvent::Usage(to_usage(None)));
+        }
         events.push(StreamEvent::Stop {
             reason,
             category: None,

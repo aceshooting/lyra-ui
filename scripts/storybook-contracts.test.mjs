@@ -162,6 +162,18 @@ test('guide pages link deployed files with a raw new-tab anchor, not a Markdown 
   assert.deepEqual(intercepted, []);
 });
 
+test('stories that spread shared metadata repeat its docs opt-out where the indexer can read it', () => {
+  const directory = new URL('../.storybook/', import.meta.url);
+  const spread = [];
+  for (const name of readdirSync(directory).filter((file) => file.endsWith('.stories.js'))) {
+    const source = readFileSync(new URL(name, directory), 'utf8');
+    if (!/export default \{ \.\.\./u.test(source)) continue;
+    spread.push(name);
+    assert.match(source, /export default \{[^}]*tags: \['!autodocs'\]/u, name);
+  }
+  assert.deepEqual(spread.sort(), ['DocxEditor.stories.js', 'XlsxEditor.stories.js']);
+});
+
 test('serves cacheable bundles with their byte length before Chromium starts caching them', async (t) => {
   const { createServer } = await import('node:http');
   const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');

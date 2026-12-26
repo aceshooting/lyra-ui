@@ -3,6 +3,7 @@ import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { captureReentrantUpdateWarning } from '../../../lyra-ui/test/expected-lit-update.js';
 import { createCatalog } from '../../src/catalog.js';
 import { LyraGenFunctionRegistry } from '../../src/functions.js';
+import { validateView } from '../../src/runtime.js';
 import { LyraGenViewElement } from '../../src/gen-view.js';
 import type { LyraGenStateChange } from '../../src/gen-view.class.js';
 import type { JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenSchema, LyraGenView } from '../../src/types.js';
@@ -312,6 +313,20 @@ describe('lr-gen-view previews, snapshots and state', () => {
     element.liveData = { on: true };
     await waitUntil(() => !node(element, 'root').hidden);
     expect(element.exportDisplayedView()?.root.children?.length).to.equal(1);
+  });
+
+  it('exports a displayed view that is valid and keeps slots and accessibility', async () => {
+    const children: LyraGenNode[] = [
+      { id: 'rows', type: 'stack', repeat: { items: '/rows', key: '/id' }, children: [{ id: 'row', type: 'text', text: 'Row', slot: 'nav', a11y: { description: 'One row' } }] },
+      { id: 'row:sa', type: 'text', text: 'Own' },
+    ];
+    const { element } = await mounted(children, { liveData: { rows: [{ id: 'a' }, { id: 'b' }] } });
+    const shown = element.exportDisplayedView()!;
+    expect(validateView(shown, catalog).diagnostics).to.deep.equal([]);
+    expect(shown.root.children![0]!.children).to.deep.equal([
+      { id: 'row:sa:2', type: 'text', text: 'Row', slot: 'nav', a11y: { description: 'One row' } },
+      { id: 'row:sb', type: 'text', text: 'Row', slot: 'nav', a11y: { description: 'One row' } },
+    ]);
   });
 
   it('retries nodes fed by a repeat item when the host replaces its query provider', async () => {

@@ -81,6 +81,12 @@ const SCHEMA_RECORD_MAP_KEYS = new Set(['properties', 'patternProperties', '$def
 const SCHEMA_ARRAY_KEYS = new Set(['allOf', 'anyOf', 'oneOf']);
 const SCHEMA_SINGLE_KEYS = new Set(['additionalProperties', 'not', 'if', 'then', 'else']);
 
+/** Plain assignment of a property called `__proto__` would replace the prototype instead. */
+function setOwn(target: Record<string, unknown>, key: string, value: unknown): void {
+  if (key === '__proto__') Object.defineProperty(target, key, { value, configurable: true, enumerable: true, writable: true });
+  else target[key] = value;
+}
+
 /**
  * Lazily resolves nested local JSON Pointer `$ref`s within an OpenAPI schema (called only when an
  * operation is expanded). Protects against reference cycles via ancestor tracking and bounds total
@@ -145,10 +151,10 @@ export function resolveNestedSchema(
         // Merge target with any OpenAPI 3.1 / JSON Schema sibling keywords on the referencing node.
         const merged: Record<string, unknown> = {};
         for (const key in resolvedTarget) {
-          if (Object.hasOwn(resolvedTarget, key)) merged[key] = resolvedTarget[key];
+          if (Object.hasOwn(resolvedTarget, key)) setOwn(merged, key, resolvedTarget[key]);
         }
         for (const key in raw) {
-          if (Object.hasOwn(raw, key) && key !== '$ref') merged[key] = raw[key];
+          if (Object.hasOwn(raw, key) && key !== '$ref') setOwn(merged, key, raw[key]);
         }
         base = merged;
       }
@@ -169,7 +175,7 @@ export function resolveNestedSchema(
           const child = map[propKey];
           const resolvedChild = visit(child, depth + 1, nextRefs);
           if (resolvedChild !== child) mapChanged = true;
-          resolvedMap[propKey] = resolvedChild;
+          setOwn(resolvedMap, propKey, resolvedChild);
         }
         if (mapChanged) nextValue = Object.freeze(resolvedMap);
       } else if (SCHEMA_ARRAY_KEYS.has(key) && Array.isArray(entry)) {
@@ -180,7 +186,7 @@ export function resolveNestedSchema(
         nextValue = visit(entry, depth + 1, nextRefs);
       }
       if (nextValue !== entry) changed = true;
-      out[key] = nextValue;
+      setOwn(out, key, nextValue);
     }
     if (!changed) return raw;
     budget.remaining -= 1;

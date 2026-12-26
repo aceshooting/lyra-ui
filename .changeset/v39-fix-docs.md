@@ -11,3 +11,8 @@
 - `<lr-xlsx-editor>`: text copied from a workbook that a spreadsheet program would read as a formula is escaped for every leading character that can start one, also in the hidden results of formulas.
 - An SVG image that names its gradients or patterns in a `style` can no longer hide how often they are nested.
 - `<lr-docx-editor>`: when the command palette, the find bar or a document panel cannot be loaded, it is announced, and the next request loads it again.
+- `<lr-xlsx-editor>` and `createXlsxSession()`: a workbook whose cells use a namespace prefix of their own is saved with matching tags. Before, the saved file could not be opened again. `save()` now reads the changed parts again and returns `save-failed` instead of a damaged file.
+- `<lr-xlsx-editor>`: when `open()` or `openUrl()` is refused, for example by `max-rows`, the current workbook stays open with its unsaved changes and undo history. It is also kept, with the code `stale-revision`, when it is changed after `lr-before-open`.
+- `<lr-xlsx-editor>`: a paste at the edge of the grid writes every cell. A paste past the last possible row or column is refused as a whole.
+- `<lr-xlsx-editor>`: `readonly` applies to the next call and to a request that `lr-cell-edit-request` is about to allow, not only after the next render.
+- `<lr-xlsx-editor>`: `selectRange()` scrolls to a cell just below or above the visible rows, and selects every cell of the spare columns.

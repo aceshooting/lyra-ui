@@ -2,7 +2,7 @@
 "@aceshooting/lyra-ui": major
 ---
 
-Breaking changes. Run `npx --package @aceshooting/lyra-ui@39 lyra-ui-migrate --origin=lyra-v38` after upgrading; it reports the names, events, parts, properties and exports below. It cannot find a missing registration import: `npx lyra-ui check-usage` lists those.
+Breaking changes. Run `npx --package @aceshooting/lyra-ui@39 lyra-ui-migrate --origin=lyra-v38` after upgrading; it reports the names, events, parts, properties and exports below. It cannot find a missing registration import: `npx lyra-ui check-usage --check-imports src` lists those (without the flag it does not look for them).
 
 - `lr-sheet`, `lr-tool-approval-dialog`, `lr-tool-result-dialog` and `lr-tool-select-dialog` dispatch `lr-close-request` with `{ reason }` instead of `lr-request-close` with `{ source }`; reasons are 'escape', 'backdrop', 'close-button' (sheet and result dialog) and 'drag' (sheet).
 - `lr-dialog` and `lr-drawer` no longer dispatch `lr-request-close`, and `preventDefault()` on their `lr-hide` no longer keeps them open. Move every such guard, for example one for unsaved changes, to the cancelable `lr-close-request`, or the dialog closes anyway. It carries `{ reason }`: 'escape', 'backdrop' and 'close-button' replace the sources 'keyboard', 'overlay' and 'close-button', and `close()`, `hide()` and `open = false` ask with 'api'. The types `LyraDialogRequestCloseDetail` and `LyraDialogRequestCloseSource` are gone; use `DialogCloseReason`.

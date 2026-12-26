@@ -339,6 +339,8 @@ export const dashboardExtendedRoles: Readonly<Record<string, LyraGenComponent>> 
       value: { event: 'lr-change', property: 'value' },
       values: { event: 'lr-change', property: 'values' },
     },
+    // The mounted control keeps one value until `multiple` is on, so that is set before the selection.
+    prepareProperties: literalAdapter(props => (props['multiple'] === undefined ? props : { multiple: props['multiple'], ...props })),
     fieldPurpose: 'general',
     useWhen: 'Pick one or more values from a hierarchy up to three levels deep, such as departments or categories.',
     examples: [example('dept-picker', 'tree-select', {

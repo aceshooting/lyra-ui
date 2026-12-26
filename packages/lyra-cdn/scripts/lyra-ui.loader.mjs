@@ -31,6 +31,7 @@ const fileName = (url) => url.pathname.slice(url.pathname.lastIndexOf('/') + 1);
  * carries a loader attribute is taken in that case. Where several tags match the URL, one that
  * configures the loader wins over a bare one.
  */
+/** The script tag of this loader. Read its attributes, not `dataset`: a script of an XML document has none. */
 function ownScript() {
   if (typeof document === 'undefined') return undefined;
   const marked = document.querySelector('script[data-lyra-loader]');
@@ -95,7 +96,7 @@ function registerIntegrations(script = ownScript(), doc = documentOf()) {
  * two keywords ignore case, and a value that names no peer keeps the default.
  */
 function optionalPeers(script) {
-  const value = script?.dataset.lyraOptionalPeers?.trim();
+  const value = script?.getAttribute('data-lyra-optional-peers')?.trim();
   const keyword = value?.toLowerCase();
   if (!keyword || keyword === 'all') return 'all';
   if (keyword === 'none') return [];
@@ -183,7 +184,7 @@ function watchDocumentLocale(doc = typeof document === 'undefined' ? undefined :
 }
 
 function cloakTimeout(script) {
-  const raw = script?.dataset.lyraCloakTimeout?.trim();
+  const raw = script?.getAttribute('data-lyra-cloak-timeout')?.trim();
   const value = raw ? Number(raw) : Number.NaN;
   return Number.isFinite(value) && value >= 0 ? value : DEFAULT_CLOAK_TIMEOUT_MS;
 }
@@ -209,7 +210,7 @@ function run() {
   const script = ownScript();
   // Opt out with `data-lyra-autoload="false"` (or `data-lyra-no-autoload`) and drive
   // `start()`/`discover()` yourself from the module's exports.
-  if (script?.dataset.lyraAutoload === 'false' || script?.hasAttribute('data-lyra-no-autoload')) return;
+  if (script?.getAttribute('data-lyra-autoload') === 'false' || script?.hasAttribute('data-lyra-no-autoload')) return;
   cancelPendingRun();
   const generation = runGeneration;
   registerIntegrations(script);

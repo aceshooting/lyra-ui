@@ -8,16 +8,15 @@ import {
   hoverFill,
   iconHitTarget,
 } from '../../../internal/interactive-control.styles.js';
-import { blockHost, inlineSizeContainer, limitNote } from '../../../internal/layout-fragments.styles.js';
+import { containerHost, limitNote } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
-    ${blockHost}
+    ${containerHost}
     block-size: var(--_lr-fill-block-size, auto);
   }
 
   [part='base'] {
-    ${inlineSizeContainer}
     display: grid;
     gap: var(--lr-space-s);
     min-inline-size: 0;

@@ -15,14 +15,14 @@ chip-only definition requires neither options nor an adapter — a stable filter
 the whole schema, since a malformed `formatValue`/`isEmpty` still has a correct fallback and so is
 guarded where it is used rather than rejected outright.
 
-**Registration.** `components/lr-filter-bar.js` (the default entry) registers `<lr-button>` and `<lr-chip>`/`<lr-chip-group>` up front
-and each filter type's control — `<lr-select>`, `<lr-combobox>`, `<lr-dropdown>` +
+**Registration.** `components/lr-filter-bar.js` (the default entry) registers `<lr-button>` up front. It
+registers `<lr-chip>`/`<lr-chip-group>` when the first active-filter chip appears, and each filter type's control — `<lr-select>`, `<lr-combobox>`, `<lr-dropdown>` +
 `<lr-dropdown-item>` (the `'checkbox-menu'` branch), `<lr-date-input>`, `<lr-input>` — plus
 `<lr-spinner>` (the `loading` status) the first time a bar renders it, so a bar that only declares
 `'select'`/`'text'` filters never loads `<lr-combobox>` or `<lr-date-input>`. The control upgrades
 in place once its module resolves, and `updateComplete` waits for every registration the render
 started. The `components/layout` family barrel registers all of them up front. A consumer that
-needs every control defined synchronously, or wants no deferred imports in its graph, can import
+needs every control or the chip elements defined synchronously, or wants no deferred imports in its graph, can import
 `components/layout/filter-bar/filter-bar-register.js` instead, which registers `<lr-filter-bar>`
 and nothing else, then import each composed control's own registration entry for
 the filter `type`s actually declared:

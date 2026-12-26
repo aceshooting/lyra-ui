@@ -48,6 +48,20 @@ export class LiteChartTable {
     return hasValue ? total : null;
   }
 
+  /** The caller's spoken text for one observation, from `formatter` or the older `pointText`. */
+  spokenText(datasetIndex: number, index: number, label: string, seriesLabel: string, value: number): string | undefined {
+    return callerFormatterText(this.host.formatter, {
+      value,
+      surface: 'spoken',
+      datasetIndex,
+      index,
+      label,
+      seriesLabel,
+      axis: 'y',
+      ...this.model.sliceShare(datasetIndex, value),
+    }) ?? this.model.resolvePointText(label, value, datasetIndex, index);
+  }
+
   // Share interpolation data between the spoken and visible summaries.
   #markSummary(
     index: number,
@@ -64,16 +78,7 @@ export class LiteChartTable {
       isolated: ['content'],
     };
     const series = normalizeLabel(model.seriesMeta(mark.datasetIndex)?.label) ?? model.view.localize('chartSeriesLabel');
-    const custom = callerFormatterText(this.host.formatter, {
-      value: mark.value,
-      surface: 'spoken',
-      datasetIndex: mark.datasetIndex,
-      index: mark.index,
-      label: mark.label,
-      seriesLabel: series,
-      axis: 'y',
-      ...model.sliceShare(mark.datasetIndex, mark.value),
-    }) ?? model.resolvePointText(mark.label, mark.value, mark.datasetIndex, mark.index);
+    const custom = this.spokenText(mark.datasetIndex, mark.index, mark.label, series, mark.value);
     if (custom) {
       return {
         format: (values) => model.view.localize('liteChartCustomMarkSummary', undefined, values),

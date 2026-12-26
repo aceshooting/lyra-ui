@@ -621,6 +621,8 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
         if (errorCount === startErrors) return expand(value, component.expand, path, depth, parent, inForm);
       }
     }
+    // A trusted marker stands for a child that was isolated here; its role was checked before that.
+    const isMarker = (child: JsonValue): boolean => object(child) && child['type'] === LYRA_GEN_ISOLATED_TYPE && typeof child['id'] === 'string' && allowedMarkers.has(child['id']);
     // A repeat's single child is a template, not a counted child.
     if ((component.minChildren !== undefined || component.maxChildren !== undefined || component.childLimits) && value['repeat'] === undefined) {
       const kids = Array.isArray(value['children']) ? value['children'] : value['children'] === undefined ? [] : undefined;
@@ -628,9 +630,10 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
         const childPath = `${path}/children`;
         if (component.minChildren !== undefined && kids.length < component.minChildren) issue('children.min', childPath, `This component needs at least ${component.minChildren} ${component.minChildren === 1 ? 'child' : 'children'}; it has ${kids.length}.`, `Add children up to the minimum of ${component.minChildren}.`);
         if (component.maxChildren !== undefined && kids.length > component.maxChildren) issue('children.max', childPath, `This component accepts at most ${component.maxChildren} ${component.maxChildren === 1 ? 'child' : 'children'}; it has ${kids.length}.`, `Remove children down to the maximum of ${component.maxChildren}, or split the content across another container.`);
+        const markers = kids.filter(isMarker).length;
         for (const [role, limit] of Object.entries(component.childLimits ?? {})) {
           const have = kids.filter(child => object(child) && child['type'] === role).length;
-          if (limit.min !== undefined && have < limit.min) issue('children.role-min', childPath, `This component needs at least ${limit.min} ${role} ${limit.min === 1 ? 'child' : 'children'}; it has ${have}.`, `Add ${role} children up to the minimum of ${limit.min}.`);
+          if (limit.min !== undefined && have + markers < limit.min) issue('children.role-min', childPath, `This component needs at least ${limit.min} ${role} ${limit.min === 1 ? 'child' : 'children'}; it has ${have}.`, `Add ${role} children up to the minimum of ${limit.min}.`);
           if (limit.max !== undefined && have > limit.max) issue('children.role-max', childPath, `This component accepts at most ${limit.max} ${role} ${limit.max === 1 ? 'child' : 'children'}; it has ${have}.`, `Remove ${role} children down to the maximum of ${limit.max}.`);
         }
       }
@@ -641,7 +644,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
         if (value['children'].length && !component.children) issue('children.forbidden', `${path}/children`, 'This component does not accept children.', `Remove children; place them in a sibling container${component.text ? ', or use text' : ''}.`);
         lineage.push({ type: value['type'] as string, name: ownAccessibleName(component, value as unknown as LyraGenNode) });
         const next = value['children'].map((child, index) => {
-          if (Array.isArray(component.children) && object(child) && !component.children.includes(child['type'] as string)) issue('children.type', `${path}/children/${index}`, 'Child component type is not allowed here.', deferHint(unknownNameHint, child['type'], component.children, 'Allowed child types', 'This component accepts no children.'));
+          if (Array.isArray(component.children) && object(child) && !component.children.includes(child['type'] as string) && !isMarker(child)) issue('children.type', `${path}/children/${index}`, 'Child component type is not allowed here.', deferHint(unknownNameHint, child['type'], component.children, 'Allowed child types', 'This component accepts no children.'));
           return visit(child, `${path}/children/${index}`, depth + 1, value as unknown as LyraGenNode, inForm || component.tag === 'form') ?? child;
         });
         lineage.pop();

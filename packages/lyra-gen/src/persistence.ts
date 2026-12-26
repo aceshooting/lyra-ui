@@ -267,13 +267,15 @@ export interface DashboardDifference {
   readonly before?: JsonValue;
   readonly after?: JsonValue;
 }
+/** A key such as `toString` that only one side has must not read the inherited method of the other. */
+const ownValue = (source: JsonObject, key: string): JsonValue | undefined => Object.hasOwn(source, key) ? source[key] : undefined;
 /** Stable JSON Pointer changes suitable for host rendering as text, never HTML. */
 export function diffDashboardDefinitions(before: DashboardDefinition, after: DashboardDefinition): readonly DashboardDifference[] {
   const changes: DashboardDifference[] = [];
   const visit = (left: JsonValue | undefined, right: JsonValue | undefined, path: string): void => {
     if (left !== undefined && right !== undefined && left !== null && right !== null && typeof left === 'object' && typeof right === 'object' && !Array.isArray(left) && !Array.isArray(right)) {
       for (const key of [...new Set([...Object.keys(left), ...Object.keys(right)])].sort()) {
-        visit((left as JsonObject)[key], (right as JsonObject)[key], `${path}/${pointerSegment(key)}`);
+        visit(ownValue(left as JsonObject, key), ownValue(right as JsonObject, key), `${path}/${pointerSegment(key)}`);
       }
       return;
     }
@@ -282,6 +284,19 @@ export function diffDashboardDefinitions(before: DashboardDefinition, after: Das
   };
   visit(copyDashboardJson(before), copyDashboardJson(after), '');
   return changes;
+}
+
+/**
+ * Copies what a caller submits at once, so later edits of the same object are not saved. A value that
+ * is refused is reported only when it is read, after the access check.
+ */
+function submit(input: unknown): () => JsonValue {
+  try {
+    const value = copyDashboardJson(input);
+    return () => value;
+  } catch (error) {
+    return () => { throw error; };
+  }
 }
 
 /** Portable orchestration. Server-side adapter authorization remains the security boundary. */
@@ -354,8 +369,9 @@ export class DashboardStore {
     if (!result.ok) throw new DashboardConflict(expectedRevision, record?.definition ?? null);
   }
   async create(context: DashboardContext, input: unknown): Promise<DashboardDocument> {
+    const submitted = submit(input);
     await this.#check(context, 'create');
-    const definition = this.#definition(input, context);
+    const definition = this.#definition(submitted(), context);
     const id = identifier(this.#options.createId());
     const record: DashboardRecord = { metadata: { id, ownerId: context.actorId, tenantId: context.tenantId, workspaceId: context.workspaceId, revision: 1 }, definition, history: [{ revision: 1, definition }], publications: [] };
     await this.#write(context, record, id, null, 'create', record.metadata);
@@ -393,8 +409,9 @@ export class DashboardStore {
     return { items, ...(checkedPage.cursor === undefined ? {} : { cursor: checkedPage.cursor }) };
   }
   async update(context: DashboardContext, id: string, expectedRevision: number, input: unknown): Promise<DashboardDocument> {
+    const submitted = submit(input);
     const current = await this.#read(context, id, 'update');
-    const definition = this.#definition(input, context);
+    const definition = this.#definition(submitted(), context);
     if (current.metadata.revision !== expectedRevision) throw new DashboardConflict(expectedRevision, definition);
     const revision = expectedRevision + 1;
     const next = { ...current, metadata: { ...current.metadata, revision }, definition, history: this.#appendHistory(current.history, current.publications, current.metadata.publishedRevision, { revision, definition }) };
@@ -476,15 +493,17 @@ export class DashboardStore {
     return { version: 1, values };
   }
   async instanceState(context: DashboardContext, id: string, input: unknown): Promise<DashboardInstanceState> {
+    const submitted = submit(input);
     const record = await this.#read(context, id, 'state');
-    return this.#admitInstanceState(context, id, record.metadata, input);
+    return this.#admitInstanceState(context, id, record.metadata, submitted());
   }
   /** Save admitted UI state separately from the shared definition and its publication history. */
   async saveState(context: DashboardContext, id: string, instanceId: string, expectedRevision: number | null, input: unknown): Promise<DashboardSavedInstance> {
     identifier(instanceId);
     if (expectedRevision !== null && (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1 || expectedRevision >= Number.MAX_SAFE_INTEGER)) invalid('Invalid instance revision.');
+    const submitted = submit(input);
     const record = await this.#read(context, id, 'state');
-    const state = await this.#admitInstanceState(context, id, record.metadata, input);
+    const state = await this.#admitInstanceState(context, id, record.metadata, submitted());
     const adapter = this.#options.adapter;
     if (!adapter.compareAndSwapInstance) invalid('The host has not configured instance-state persistence.');
     const next: DashboardSavedInstance = { revision: (expectedRevision ?? 0) + 1, state };

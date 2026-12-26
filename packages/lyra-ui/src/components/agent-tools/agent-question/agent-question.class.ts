@@ -167,6 +167,8 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
   protected override async getUpdateComplete(): Promise<boolean> {
     const complete = await super.getUpdateComplete();
     await this.childRegistration;
+    // A form that was registered before still loads the fields of a new schema.
+    await this.renderRoot.querySelector<LyraToolParamForm>(tag('tool-param-form'))?.updateComplete;
     return complete;
   }
 
@@ -181,6 +183,7 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
         this.setDraft(empty);
       }
       if (!this.statusAssignedInCommit) this.setStatus('pending');
+      this.renderRoot.querySelector<LyraToolParamForm>(tag('tool-param-form'))?.startOver?.();
     }
     this.valueAssignedInCommit = false;
     this.statusAssignedInCommit = false;

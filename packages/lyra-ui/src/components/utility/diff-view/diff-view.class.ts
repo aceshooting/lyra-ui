@@ -9,6 +9,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
+import { isDefinedForRoot } from '../../../internal/definition-registry.js';
 import type { LyraVirtualList, LyraVirtualListIndexedSource } from '../../layout/virtual-list/virtual-list.class.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
@@ -487,12 +488,16 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
 
   private loadVirtualList: () => Promise<unknown> = () => import('../../lr-virtual-list.js');
 
+  private get virtualListDefined(): boolean {
+    return isDefinedForRoot(this.renderRoot, tag('virtual-list'));
+  }
+
   private get virtualListUnavailable(): boolean {
-    return this.virtualListFailedFor === this.diffOps && !customElements.get(tag('virtual-list'));
+    return this.virtualListFailedFor === this.diffOps && !this.virtualListDefined;
   }
 
   private ensureVirtualList(): void {
-    if (customElements.get(tag('virtual-list')) || this.virtualListLoad) return;
+    if (this.virtualListDefined || this.virtualListLoad) return;
     let load!: Promise<void>;
     const ops = this.diffOps;
     load = (async () => {

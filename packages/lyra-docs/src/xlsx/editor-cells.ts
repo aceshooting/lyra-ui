@@ -14,7 +14,7 @@ import {
 import { columnOf, SheetView, type GridPosition, type GridRow, type SheetGrid } from './editor-grid.js';
 import { dataGridTag, tabGroupTag, tabTag, textareaTag } from './editor-tags.js';
 import { refused, XLSX_LIMITS, type SessionLimits } from './limits.js';
-import type { XlsxCellValue, XlsxEditResult, XlsxRange, XlsxRefusalCode, XlsxResult, XlsxRevision, XlsxSession, XlsxSnapshot } from './types.js';
+import type { XlsxCellValue, XlsxEditResult, XlsxRange, XlsxRefusalCode, XlsxResult, XlsxRevision, XlsxSession, XlsxSheet, XlsxSnapshot } from './types.js';
 
 /** Narrow element surface required by `EditorCells` without importing `LyraXlsxEditor`. */
 export type CellsElement = Pick<
@@ -128,7 +128,11 @@ export class EditorCells {
   private commitChanges(source: XlsxCellEditSource, session: XlsxSession, view: SheetView, revision: XlsxRevision, changes: readonly XlsxCellChange[]): boolean {
     const sheet = view.sheet.index;
     const detail: XlsxCellEditDetail = Object.freeze({ source, sheet, changes: Object.freeze(changes) });
-    if (!this.host.requestEdit(detail) || !this.element.isConnected || this.host.session !== session || this.view !== view) return false;
+    const current = () => this.element.isConnected && this.host.session === session && this.view === view;
+    if (!this.host.requestEdit(detail) || !current()) return false;
+    // The application may have changed `readonly` since the last render, also in its answer to the request.
+    session.setReadOnly(this.element.readonly);
+    if (!current()) return false;
     const editResult = session.setCells(changes.map(({ row, column, value }) => ({ sheet, row, column, value })), { expectedRevision: revision });
     if (!this.element.isConnected || this.host.session !== session) return false;
     const result = this.applied(editResult);
@@ -159,6 +163,8 @@ export class EditorCells {
     const { session } = this.host;
     this.settle();
     if (!session || !this.element.isConnected || this.host.session !== session) return;
+    session.setReadOnly(this.element.readonly);
+    if (!this.element.isConnected || this.host.session !== session) return;
     const editResult = session[command]();
     if (!this.element.isConnected || this.host.session !== session) return;
     const result = this.applied(editResult);
@@ -237,7 +243,7 @@ export class EditorCells {
     if (wanted !== this.element.activeSheet) this.element.activeSheet = wanted;
     const sheet = sheets.value[wanted]!, moved = this.view?.sheet.index !== wanted;
     const pinned = !this.width || !SheetView.tooWide(sheet, this.width, this.rem), key = [revision.documentId, wanted, this.host.locale, pinned].join(' ');
-    if (key === this.viewKey && !this.view?.needsColumns(sheet)) { this.view?.extendRows(sheet); return; }
+    if (key === this.viewKey && this.view) { this.view.extendRows(sheet); this.view.extendColumns(sheet); return; }
     this.view = new SheetView(session, sheet, this.limits, { rowLabel: () => this.host.text('xlsxEditorRow'), refusal: this.host.refusalText, rem: () => this.rem }, pinned);
     this.viewKey = key;
     if (moved) {
@@ -265,6 +271,9 @@ export class EditorCells {
     // The grid follows this event to its active cell without a change of focus.
     cell.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
     grid.requestUpdate();
+    // This render measures the rows again, which can move the cell out of view.
+    await new Promise(resolve => { grid.ownerDocument.defaultView?.requestAnimationFrame(resolve); });
+    if (current()) await view.reveal(grid, this.active, current, this.host.rtl);
   }
 
   showSheet(sheet: number, focus: boolean): void {
@@ -290,23 +299,25 @@ export class EditorCells {
     if (!own || !session.readCells({ ...own, endRow: own.startRow, endColumn: own.startColumn }).ok || !session.readCells({ ...own, startRow: own.endRow, startColumn: own.endColumn }).ok ||
       own.endRow < own.startRow || own.endColumn < own.startColumn) return refused('invalid-option');
     const targetSheet = sheets.value[own.sheet];
-    if (!targetSheet || !SheetView.isVisible(targetSheet, this.limits, own.startRow, own.startColumn) ||
-      !SheetView.isVisible(targetSheet, this.limits, own.endRow, own.endColumn)) return refused('invalid-option');
+    const position = { row: own.startRow, column: own.startColumn }, end = { row: own.endRow, column: own.endColumn };
+    if (!targetSheet || !this.offers(targetSheet, position) || !this.offers(targetSheet, end)) return refused('invalid-option');
     this.settle();
     if (!this.element.isConnected || this.host.session !== session) return refused('not-ready');
     const currentSheets = session.sheets(), currentSheet = currentSheets.ok ? currentSheets.value[own.sheet] : undefined;
-    if (!currentSheet || !SheetView.isVisible(currentSheet, this.limits, own.startRow, own.startColumn) ||
-      !SheetView.isVisible(currentSheet, this.limits, own.endRow, own.endColumn)) return refused('invalid-option');
+    if (!currentSheet || !this.offers(currentSheet, position) || !this.offers(currentSheet, end)) return refused('invalid-option');
     this.element.activeSheet = own.sheet;
     this.syncView();
-    const { view } = this, position = { row: own.startRow, column: own.startColumn };
-    if (!view || view.rowPosition(position.row) < 0 || view.columnPosition(position.column) < 0 ||
-      view.rowPosition(own.endRow) < 0 || view.columnPosition(own.endColumn) < 0) return refused('invalid-option');
+    if (!this.view?.include(currentSheet, position) || !this.view.include(currentSheet, end)) return refused('invalid-option');
+    this.element.requestUpdate();
     this.setActive(position);
     this.range = own.startRow === own.endRow && own.startColumn === own.endColumn ? null : Object.freeze({ ...own });
     this.lastSelection = JSON.stringify(this.selection);
     void this.show(this.gridHasFocus, true);
     return Object.freeze({ ok: true, value: undefined });
+  }
+  /** Whether a cell of `sheet` can be selected: the grid shows it, or grows to it. */
+  private offers(sheet: XlsxSheet, { row, column }: GridPosition): boolean {
+    return (this.view?.sheet.index === sheet.index && this.view.shows(row, column)) || SheetView.isVisible(sheet, this.limits, row, column);
   }
   get gridHasFocus(): boolean { return this.element.shadowRoot?.activeElement?.getAttribute('part') === 'grid'; }
 
@@ -485,7 +496,7 @@ export class EditorCells {
     view: SheetView,
     textRows: readonly (readonly string[])[],
     valueRows?: readonly (readonly (XlsxCellValue | undefined)[])[],
-  ): (GridPosition & { readonly text?: string; readonly value?: XlsxCellValue })[] | null {
+  ): (GridPosition & { readonly text?: string; readonly value?: XlsxCellValue })[] | XlsxRefusalCode {
     if (!textRows.length || !textRows.some(row => row.length > 0)) return [];
     const entries: (GridPosition & { readonly text?: string; readonly value?: XlsxCellValue })[] = [];
     const selection = this.selection;
@@ -495,24 +506,33 @@ export class EditorCells {
     };
     if (textRows.length === 1 && textRows[0]!.length === 1) {
       const { rows, columns } = view.selectedPositions(selection);
-      if (rows.length * columns.length > XLSX_LIMITS.edits) return null;
+      if (rows.length * columns.length > XLSX_LIMITS.edits) return 'resource-limit';
       for (const row of rows) for (const column of columns) entries.push(makeEntry(row, column, 0, 0));
       return entries;
     }
     const startRowPos = view.rowPosition(selection.startRow), startColPos = view.columnPosition(selection.startColumn);
     if (startRowPos < 0 || startColPos < 0) return [];
-    for (let r = 0; r < textRows.length; r++) {
-      const row = view.rowAt(startRowPos + r);
-      if (row === undefined) break;
-      const line = textRows[r]!;
-      for (let c = 0; c < line.length; c++) {
-        const column = view.columnAt(startColPos + c);
-        if (column === undefined) continue;
-        if (entries.length >= XLSX_LIMITS.edits) return null;
-        entries.push(makeEntry(row, column, r, c));
-      }
-    }
+    if (textRows.reduce((sum, line) => sum + line.length, 0) > XLSX_LIMITS.edits) return 'resource-limit';
+    // The grid ends a little after the cells in use. It grows to the pasted area; past the last row or column a sheet can have, nothing is pasted.
+    if (!view.reach(startRowPos + textRows.length, startColPos + textRows.reduce((most, line) => Math.max(most, line.length), 0))) return 'invalid-option';
+    this.element.requestUpdate();
+    textRows.forEach((line, r) => {
+      const row = view.rowAt(startRowPos + r)!;
+      line.forEach((_, c) => { entries.push(makeEntry(row, view.columnAt(startColPos + c)!, r, c)); });
+    });
     return entries;
+  }
+
+  private paste(
+    session: XlsxSession,
+    view: SheetView,
+    revision: XlsxRevision,
+    textRows: readonly (readonly string[])[],
+    valueRows?: readonly (readonly (XlsxCellValue | undefined)[])[],
+  ): void {
+    const entries = this.pasteEntries(view, textRows, valueRows);
+    if (typeof entries === 'string') this.refuse(this.host.refusalText(entries));
+    else this.applyBatch('paste', session, view, revision, entries);
   }
 
   private ownsClipboard(event: ClipboardEvent): boolean {
@@ -540,25 +560,19 @@ export class EditorCells {
       const text = event.clipboardData.getData('text/plain');
       if (text !== '') {
         if (this.clipboard && text === this.clipboard.tsv) {
-          const entries = this.pasteEntries(view, this.clipboard.texts, this.clipboard.values);
-          if (!entries) { this.refuse(this.host.refusalText('resource-limit')); return; }
-          this.applyBatch('paste', session, view, revision, entries);
+          this.paste(session, view, revision, this.clipboard.texts, this.clipboard.values);
           return;
         }
         const parsed = parseTsv(text, XLSX_LIMITS.edits + 1);
         if (parsed.tooMany) { this.refuse(this.host.refusalText('resource-limit')); return; }
-        const entries = this.pasteEntries(view, parsed.rows);
-        if (!entries) { this.refuse(this.host.refusalText('resource-limit')); return; }
-        this.applyBatch('paste', session, view, revision, entries);
+        this.paste(session, view, revision, parsed.rows);
         return;
       }
       const html = event.clipboardData.getData('text/html');
       if (html !== '') {
         const parsed = parseHtmlTable(html, this.element.ownerDocument, XLSX_LIMITS.edits + 1);
         if (parsed.tooMany) { this.refuse(this.host.refusalText('resource-limit')); return; }
-        const entries = this.pasteEntries(view, parsed.rows);
-        if (!entries) { this.refuse(this.host.refusalText('resource-limit')); return; }
-        this.applyBatch('paste', session, view, revision, entries);
+        this.paste(session, view, revision, parsed.rows);
       }
       return;
     }

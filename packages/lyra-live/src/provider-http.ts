@@ -4,8 +4,8 @@
  * lists, and the small JSON guards both stream readers use. Nothing here reads a key, a request or
  * a response body into an error.
  */
-import { LiveProviderError } from './connector.js';
-import type { JsonValue, LiveErrorCode } from './types.js';
+import { LiveProviderError, type LiveStreamEvent } from './connector.js';
+import type { JsonValue, LiveErrorCode, LiveUsage } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
 import { readBoundedResponseText } from './utf8.js';
 
@@ -39,6 +39,20 @@ function statusCode(status: number): LiveErrorCode {
   if (status === 429 || status === 529) return 'provider-rate-limit';
   if (status >= 500) return 'provider-unavailable';
   return 'provider-rejected';
+}
+
+/**
+ * The usage events of one reply: each new count at once, so a reply that breaks off still counts what
+ * was reported, and nothing for a count that repeats the last one.
+ */
+export function usageChanges(): (usage: Partial<LiveUsage>) => Extract<LiveStreamEvent, { type: 'usage' }>[] {
+  let last: string | undefined;
+  return usage => {
+    const text = JSON.stringify(usage);
+    if (text === last) return [];
+    last = text;
+    return [{ type: 'usage', usage }];
+  };
 }
 
 export function streamFailure(): LiveProviderError {

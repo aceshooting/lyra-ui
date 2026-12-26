@@ -2,6 +2,8 @@
  *  not reinterpret them as its own activation, selection or drag. One vocabulary for every owner. */
 export const NESTED_INTERACTIVE_SELECTOR = [
   'a[href]', 'area[href]', 'button', 'input', 'select', 'textarea', 'summary', 'label',
+  // The clickable row of a Lyra control whose role sits on a sibling of the label text.
+  '[data-lr-control-row]',
   'audio[controls]', 'video[controls]', '[contenteditable]:not([contenteditable="false" i])',
   '[tabindex]:not([tabindex="-1"])', '[role="button"]', '[role="link"]', '[role="checkbox"]',
   '[role="combobox"]', '[role="listbox"]', '[role="menu"]', '[role="menuitem"]',

@@ -41,6 +41,7 @@ import {
 } from './gen-view-interaction.js';
 import {
   conflictsWithRevision,
+  admissibleExportIds,
   convertExportTree,
   hasEntries,
   ISOLATED_DEFINITION,
@@ -1206,14 +1207,15 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
    * The view as currently displayed: repeat templates expanded per item, hidden nodes omitted, and
    * each node's props holding the resolved values (state bindings and reads, item reads, live
    * data, query results and computes). Data export and printing read it, so they match what the
-   * reader sees. `undefined` while nothing valid has been committed.
+   * reader sees. The copies of a repeat template get ids of their own (`row:sa`), so the result is
+   * a valid view. `undefined` while nothing valid has been committed.
    */
   exportDisplayedView(): LyraGenView | undefined {
     const accepted = this.accepted;
     const root = this.exportRoot;
     if (!accepted || !root || this.invalid || this.acceptedPreview) return undefined;
     const converted = convertExportTree(root, this.failedNodes);
-    return converted ? { ...accepted, root: converted } : undefined;
+    return converted ? { ...accepted, root: admissibleExportIds(converted) } : undefined;
   }
 
   /**

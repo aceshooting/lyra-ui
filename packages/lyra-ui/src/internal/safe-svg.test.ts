@@ -273,7 +273,7 @@ describe('cloneSafeSvg', () => {
     expect(copy.querySelector(':scope > use') === null).to.equal(true);
     // Escapes that are not UTF-8 reach different ids in different engines.
     expect(cloneSafeSvg(parse('<svg><g id="\u00e9"></g><use href="#%E9"></use></svg>'), document)!.querySelector('use') === null).to.equal(true);
-    expect(cloneSafeSvg(parse('<use href="#%E9"></use>'), document)).to.equal(null);
+    expect(cloneSafeSvg(parse('<use href="#%E9"></use>'), document) === null).to.equal(true);
     // An id spelled with escapes is found by its own text, and ordinary encoded ids keep working.
     expect(cloneSafeSvg(parse('<svg><g id="%62"><use href="#%2562"></use></g></svg>'), document)!.querySelector('use') === null).to.equal(true);
     const plain = cloneSafeSvg(parse('<svg><g id="\u00e9 1"><path></path></g><use href="#%C3%A9%201"></use></svg>'), document)!;

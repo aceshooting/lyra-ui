@@ -39,7 +39,10 @@ describe('pdf annotation model', () => {
   it('falls back to an upright page at scale 1 for a degenerate transform or scale', () => {
     const page = { width: 100, height: 200 };
     expect(pdfViewportTransform({ ...page, scale: 2, transform: [0, 0, 0, 0, 0, 0] })).to.deep.equal([2, 0, 0, -2, 0, 200]);
-    expect(pdfViewportTransform({ ...page, scale: 0 })).to.deep.equal([1, 0, 0, -1, 0, 200]);
+    for (const scale of [0, Infinity, NaN]) {
+      expect(pdfViewportTransform({ ...page, scale })).to.deep.equal([1, 0, 0, -1, 0, 200]);
+    }
+    expect(pdfViewportTransform({ ...page, height: NaN })).to.deep.equal([1, 0, 0, -1, 0, 0]);
   });
 
   it('creates distinct ids where randomUUID is unavailable', () => {

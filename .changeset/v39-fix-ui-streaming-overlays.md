@@ -20,3 +20,9 @@
 - `lr-lightbox`, `lr-tour`: when an `lr-hide` listener opens them again, they no longer report `lr-close` (and `lr-tour-end`) while they are open.
 - `lr-streaming-text`: in a scoped element registry, Markdown is no longer shown twice, once as source text.
 - `lr-tour`: `start()` called while an end is being proposed keeps the tour open and starts it at that step. Before, the tour reported `lr-tour-start` and then closed.
+- `lr-markdown`: when a new answer starts to stream before the streaming code has loaded, its text is shown at once instead of the former answer. Replacing the text while it streams no longer hides a closing code fence. A `scrollToAnchor()` call that a newer one replaced no longer scrolls.
+- `lr-message-parts`: text and reasoning show their source text until the Markdown element has loaded, also when it cannot be loaded. In a scoped element registry it uses the elements of that registry and registers nothing globally.
+- `lr-prompt-input`: a value that a native `change` listener sets stays.
+- `lr-chat-viewport`: with `live-settle`, a message with `status="streaming"` is announced only when it ends, also after a long stream with a pause.
+- `lr-widget-renderer`: a button of a widget document reports no action before the button element has loaded, so a disabled one cannot be used.
+- `lr-json-viewer`, `lr-xml-viewer` and `lr-diff-view`: in a scoped element registry that has `lr-virtual-list`, they no longer register it globally.

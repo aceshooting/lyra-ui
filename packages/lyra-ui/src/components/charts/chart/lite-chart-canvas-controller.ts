@@ -249,6 +249,7 @@ export class LiteChartCanvasController {
       locale: this.hooks.effectiveLocale(),
       emitPoint: this.hooks.emitPoint,
       announce: this.hooks.announce,
+      spokenText: (...datum) => this.table.spokenText(...datum),
       localize: this.hooks.localize,
     });
     if (next) {

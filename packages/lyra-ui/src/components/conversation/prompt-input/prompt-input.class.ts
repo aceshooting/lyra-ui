@@ -367,19 +367,15 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     }
     return '';
   }
-  private lastInputLimitKey = '';
   private syncInputLimitAnnouncement(): void {
     const queueAttachmentLoss = Array.isArray(this.queue) && this.queue.length > 0 ? this.projectedQueue().omittedAttachments : 0;
     if (queueAttachmentLoss === 0 && !this.hasAnyCollectionLoss()) {
-      if (this.lastInputLimitKey !== '') {
-        this.lastInputLimitKey = '';
-        syncInputLimit(this.inputLimitAnnouncements, '|||||||||0', '');
-      }
+      // Recorded even without a loss: the first observation is silent, a later loss is announced.
+      syncInputLimit(this.inputLimitAnnouncements, '', '');
       return;
     }
     const losses = this.inputLosses;
     const key = `${losses.map((loss) => inputLossKey(loss)).join('|')}|${queueAttachmentLoss}`;
-    this.lastInputLimitKey = key;
     syncInputLimit(
       this.inputLimitAnnouncements,
       key,
@@ -594,6 +590,8 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   private pendingSuggestionValue: string | undefined;
   /** Typed text already handed to native `input` listeners, until its `lr-input` arrives. */
   private relayedText: string | undefined;
+  /** The same for native `change` listeners, until its `lr-change` arrives. */
+  private relayedChange: string | undefined;
   private suggestionNavigationGeneration = 0;
   /** The composed control holding focus as `readonly` turns on, which may hide part of it. */
   private focusedBeforeReadOnly?: LyraElement;
@@ -810,7 +808,10 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   private onChange(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
     if (this.disabled || this.readonly) return;
-    this.value = event.detail.value;
+    const typed = event.detail.value;
+    const replaced = this.relayedChange === typed && this.value !== typed;
+    this.relayedChange = undefined;
+    if (!replaced) this.value = typed;
     this.emit('lr-change', { value: this.value });
   }
 
@@ -967,6 +968,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
       event.stopPropagation();
       return;
     }
+    if (event.target === this.composer) this.value = this.relayedChange = this.composer.value;
     relayNativeEvent(this, event);
   };
 

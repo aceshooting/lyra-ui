@@ -277,4 +277,20 @@ describe('<lr-scheduler> data and configuration edges', () => {
     expect(notice?.textContent).to.equal('Showing 500 of 520 events. Provide a smaller date range to include other events.');
     expect(root(el).querySelectorAll('[data-event-key]')).to.have.length(500);
   });
+
+  for (const early of [499, 500]) {
+    it(`shows an event in the visible hours after ${early} events before them`, async () => {
+      const events: SchedulerEvent[] = Array.from({ length: early }, (_, index) => ({
+        id: `early-${index}`, date: '2026-03-11T01:00', end: '2026-03-11T02:00', title: `Early ${index}`,
+      }));
+      events.push({ id: 'shown', date: '2026-03-11T10:00', end: '2026-03-11T11:00', title: 'Shown' });
+      const el = await mount(events);
+      el.view = 'day';
+      el.dayStartHour = 9;
+      el.dayEndHour = 17;
+      await el.updateComplete;
+      expect([...root(el).querySelectorAll<HTMLElement>('[data-event-key]')].map((node) => node.dataset['eventKey'])).to.deep.equal(['id:shown']);
+      expect(root(el).querySelector('[part="limit"]') === null).to.equal(true);
+    });
+  }
 });

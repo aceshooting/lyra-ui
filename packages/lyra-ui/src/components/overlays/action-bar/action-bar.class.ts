@@ -285,6 +285,8 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
   );
   private readonly rovingToolbar = new RovingToolbarController();
   private readonly openRequest = new ModalOpenRequest();
+  /** Counts openings, so that a listener of a close cannot make it report on a later opening. */
+  private openings = 0;
 
   private overlay?: OverlayHandle;
   private stopObserver?: MutationObserver;
@@ -366,9 +368,10 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
         this.lastAnnouncedCount = undefined;
         this.toggleAttribute('open', false);
         const detail = Object.freeze({ reason: 'unmount' as const });
+        const openings = this.openings;
         this.emit('lr-hide', detail);
-        this.emit('lr-close', detail);
-        this.emit('lr-after-hide', null);
+        if (openings === this.openings) this.emit('lr-close', detail);
+        if (openings === this.openings) this.emit('lr-after-hide', null);
       });
     }
   }
@@ -505,6 +508,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     const previous = this._open;
     if (previous === next) return;
     this._open = next;
+    if (next) this.openings += 1;
     this.requestUpdate('open', previous);
   }
 
@@ -530,9 +534,10 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     this.openRequest.finish();
     if (!next) {
       const detail = Object.freeze({ reason });
+      const openings = this.openings;
       this.emit('lr-hide', detail);
       // A listener that reopened the bar owns the state now: reporting a close would be wrong.
-      if (this._open) return false;
+      if (openings !== this.openings) return false;
       this.emit('lr-close', detail);
     }
     return true;

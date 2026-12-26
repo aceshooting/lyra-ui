@@ -31,8 +31,9 @@ export const styles = css`
   .source-span [part='bar-track'] { inline-size: var(--_lr-trace-tree-bar-column); }
   .source-span:where([data-active]) { color: var(--_lr-tt-active-color); }
 
-  :host {
-    ${containerHost}
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  :is([part='row'], [part~='source-row'], [part='name'], [part='detail'], [part='duration'], [part='tokens-in'], [part='tokens-out'], [part='cost'], [part='status-text'], [part='bar']) {
     --_lr-tt-active-color: var(--lr-trace-tree-row-active-color, var(--lr-color-text));
     --_lr-tt-active-bg: var(--lr-trace-tree-row-active-bg, var(--lr-color-brand-quiet));
     --_lr-tt-success: var(--lr-trace-tree-success-color, var(--lr-color-success));
@@ -41,6 +42,9 @@ export const styles = css`
     --_lr-tt-running: var(--lr-trace-tree-running-color, var(--lr-color-brand));
     --_lr-tt-pending: var(--lr-trace-tree-pending-color, var(--lr-color-text-quiet));
     --_lr-tt-max-indent: var(--lr-trace-tree-max-indent, var(--lr-size-12rem));
+  }
+  :host {
+    ${containerHost}
     --_lr-trace-tree-detail-column: minmax(0, 0.75fr);
     --_lr-trace-tree-bar-column: var(--lr-size-6rem);
     --_lr-trace-tree-tokens-in-column: ;

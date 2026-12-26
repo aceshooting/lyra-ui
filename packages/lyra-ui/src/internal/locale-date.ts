@@ -2,11 +2,11 @@ import type { LyraFormatDisplay } from './bytes.js';
 import { readDateEpochMs } from './dom-guards.js';
 import { getDateTimeFormat, getNumberFormat } from './intl-cache.js';
 import { finiteNumber } from './numbers.js';
+import { unicodeDigitValue } from './unicode-digits.js';
 
 export type LocaleDateField = 'day' | 'month' | 'year';
 
 const BIDI_FORMATTING_MARKS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
-const UNICODE_DECIMAL_DIGIT = /^\p{Nd}$/u;
 
 /** Removes the bidi formatting controls that Intl may include around localized digits. */
 export function stripBidiFormattingMarks(text: string): string {
@@ -37,17 +37,6 @@ export function localeDateOrder(
   }
 }
 
-function unicodeDecimalValue(character: string): number | undefined {
-  const codePoint = character.codePointAt(0);
-  if (codePoint === undefined || !UNICODE_DECIMAL_DIGIT.test(character)) return undefined;
-  if (codePoint >= 0x30 && codePoint <= 0x39) return codePoint - 0x30;
-  let rangeStart = codePoint;
-  while (rangeStart > 0 && UNICODE_DECIMAL_DIGIT.test(String.fromCodePoint(rangeStart - 1))) {
-    rangeStart--;
-  }
-  return (codePoint - rangeStart) % 10;
-}
-
 /** Builds the non-decimal locale digit substitutions that Intl formats for this locale. */
 export function localeDigitMap(locale: string): ReadonlyMap<string, string> {
   const map = new Map<string, string>();
@@ -72,7 +61,7 @@ export function normalizeLocaleDigits(
 ): string {
   let normalized = '';
   for (const character of stripBidiFormattingMarks(text)) {
-    const value = unicodeDecimalValue(character);
+    const value = unicodeDigitValue(character);
     normalized += value === undefined ? digits.get(character) ?? character : String(value);
   }
   return normalized;

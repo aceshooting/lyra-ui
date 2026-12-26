@@ -13,6 +13,7 @@
  */
 
 import { getNumberFormat } from './intl-cache.js';
+import { unicodeDigitValue } from './unicode-digits.js';
 
 /** Separators and digits a locale uses, derived from `Intl.NumberFormat`. */
 interface LocaleNumberSymbols {
@@ -90,6 +91,12 @@ export function localeNumberSymbols(locale: string): LocaleNumberSymbols {
   return symbols;
 }
 
+/** Digits of every script count, also where the locale itself formats with ASCII digits. */
+function readDigit(char: string, symbols: LocaleNumberSymbols): string | undefined {
+  if (ASCII_DIGIT.test(char)) return char;
+  return symbols.digits.get(char) ?? unicodeDigitValue(char)?.toString();
+}
+
 function validGrouping(chunks: readonly string[], symbols: LocaleNumberSymbols): boolean {
   if (chunks.length < 2) return true;
   const last = chunks.length - 1;
@@ -120,7 +127,7 @@ export function parseLocaleNumber(text: string, locale: string): string | null {
   const chunks: string[] = [''];
   let groupPending = false;
   for (const char of rest) {
-    const digit = ASCII_DIGIT.test(char) ? char : symbols.digits.get(char);
+    const digit = readDigit(char, symbols);
     if (digit !== undefined) {
       if (fraction === null) {
         integer += digit;
@@ -174,8 +181,8 @@ const UNGROUPED_DECIMALS = new Set(['.', ',']);
  * exactly one comma or one period (or the locale's own decimal symbol) as the fractional separator
  * whatever `locale` is, so `12,34` and `12.34` both read `12.34` in `en` and in `fr`. A second
  * separator, mixed or repeated, and any group separator make the text not a number (`null`),
- * rather than a guess at which mark was meant. Digits of the locale's own numbering system are
- * read like ASCII digits. Returns `''` for blank text.
+ * rather than a guess at which mark was meant. Digits of any script are read
+ * like ASCII digits. Returns `''` for blank text.
  */
 export function parseUngroupedDecimal(text: string, locale: string): string | null {
   const symbols = localeNumberSymbols(locale);
@@ -190,7 +197,7 @@ export function parseUngroupedDecimal(text: string, locale: string): string | nu
   let integer = '';
   let fraction: string | null = null;
   for (const char of rest) {
-    const digit = ASCII_DIGIT.test(char) ? char : symbols.digits.get(char);
+    const digit = readDigit(char, symbols);
     if (digit !== undefined) {
       if (fraction === null) integer += digit;
       else fraction += digit;

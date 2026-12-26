@@ -3,9 +3,9 @@ import { writePackage } from './package-writer.js';
 import { XLSX_LIMITS } from './limits.js';
 import { findCell, type StoredValue } from './sheet-cells.js';
 import { applySplices, patchSheet, rewriteTag, type CellWrite, type Splice } from './sheet-patch.js';
-import { SHEET_NS, type CellRecord } from './sheet-scanner.js';
+import { scanSheet, SHEET_NS, type CellRecord } from './sheet-scanner.js';
 import type { WorkbookModel } from './workbook-reader.js';
-import { attribute, checkpoint, encodeXml, refuse, scanXml, type Cancellation, type XmlHandlers } from './xml-scan.js';
+import { attribute, checkpoint, encodeXml, refuse, scanXml, XlsxRefusal, type Cancellation, type XmlHandlers } from './xml-scan.js';
 
 /** A cell that differs from the file. `dated` asks for a date format that its style does not have. */
 export interface PendingWrite { readonly row: number; readonly column: number; readonly value: StoredValue; readonly style: number; readonly dated: boolean }
@@ -28,7 +28,10 @@ export async function saveWorkbook(model: WorkbookModel, { writes, stale }: Pend
     const { text, mark } = await source.readXml(sheet.part, cancellation);
     const own: CellWrite[] = writes[index]!.map(write => ({ ...write, style: write.dated ? dated.get(write.style)! : write.style }))
       .sort((a, b) => a.row - b.row || a.column - b.column);
-    changed.set(sheet.part, encodeXml(patchSheet(text, sheet, { writes: own, stale: stale[index]! }), mark));
+    const { text: patched, excerpt } = patchSheet(text, sheet, { writes: own, stale: stale[index]! });
+    const { reason } = await readBack(scanSheet(excerpt, SHEET_NS, model.limits, { cells: 0, formulas: 0, regions: 0, regionEntries: 0 }, { nodes: XLSX_LIMITS.nodes }, cancellation));
+    if (reason !== sheet.reason) refuse('save-failed');
+    changed.set(sheet.part, encodeXml(patched, mark));
     await checkpoint(cancellation);
   }
   if (!changed.size) return source.bytes.slice();
@@ -40,10 +43,19 @@ export async function saveWorkbook(model: WorkbookModel, { writes, stale }: Pend
   return writePackage(source, changed, removed, cancellation);
 }
 
+/** Waits for a changed part to be read again. A part that the reader would refuse must not reach the file. */
+async function readBack<T>(reading: Promise<T>): Promise<T> {
+  try { return await reading; }
+  catch (error) { throw error instanceof XlsxRefusal && error.code === 'invalid-document' ? new XlsxRefusal('save-failed') : error; }
+}
+
 type Edit = (text: string, cancellation?: Cancellation) => Promise<readonly Splice[]>;
 async function patchPart(source: XlsxPackage, part: string, changed: Map<string, Uint8Array>, edit: Edit, cancellation?: Cancellation): Promise<void> {
   const { text, mark } = await source.readXml(part, cancellation), splices = await edit(text, cancellation);
-  if (splices.length) changed.set(part, encodeXml(applySplices(text, splices), mark));
+  if (!splices.length) return;
+  const patched = applySplices(text, splices);
+  await readBack(scan(patched, {}, cancellation));
+  changed.set(part, encodeXml(patched, mark));
 }
 const scan = (text: string, handlers: XmlHandlers, cancellation?: Cancellation): Promise<void> =>
   scanXml(text, { nodes: XLSX_LIMITS.nodes }, handlers, cancellation);

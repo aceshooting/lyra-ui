@@ -379,8 +379,28 @@ export function convertExportTree(prepared: PreparedNode, failedNodes: ReadonlyM
     type: record.node.type,
     ...(props ? { props } : {}),
     ...(record.node.text !== undefined ? { text: record.node.text } : {}),
+    ...(record.node.slot !== undefined ? { slot: record.node.slot } : {}),
+    ...(record.node.a11y !== undefined ? { a11y: record.node.a11y } : {}),
     ...(children.length ? { children } : {}),
   };
+}
+
+/** Give the copies of a repeat template (`row@sa`) ids that a view accepts, without reusing an id of the tree. */
+export function admissibleExportIds(root: LyraGenNode): LyraGenNode {
+  const used = new Set<string>();
+  const collect = (node: LyraGenNode): void => { used.add(node.id); node.children?.forEach(collect); };
+  collect(root);
+  const rename = (node: LyraGenNode): LyraGenNode => {
+    let id = node.id;
+    if (id.includes('@')) {
+      const base = id.replaceAll('@', ':').slice(0, 120);
+      id = base;
+      for (let copy = 2; used.has(id); copy++) id = `${base}:${copy}`;
+      used.add(id);
+    }
+    return { ...node, id, ...(node.children ? { children: node.children.map(rename) } : {}) };
+  };
+  return rename(root);
 }
 
 /** Extract announcement text for a node carrying `a11y.live`. */

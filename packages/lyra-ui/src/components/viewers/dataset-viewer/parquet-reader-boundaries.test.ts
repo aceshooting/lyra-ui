@@ -273,6 +273,42 @@ describe('parquet-reader decompression, decimal, and schema boundaries', () => {
     expect(bigResult.rows[0]!['big']!.startsWith('BBBB')).to.equal(true);
   });
 
+  it('reads unsigned integers and times before 1970', async () => {
+    const read = async (type: 1 | 2, annotation: ThriftField, values: bigint[]): Promise<string[]> => {
+      const schema = [
+        encodeStruct([{ id: 4, type: 'binary', value: 'root' }, { id: 5, type: 'i32', value: 1 }]),
+        encodeStruct([{ id: 1, type: 'i32', value: type }, { id: 3, type: 'i32', value: 0 }, { id: 4, type: 'binary', value: 'n' }, annotation]),
+      ];
+      const width = type === 1 ? 4 : 8;
+      const bytes = new Uint8Array(values.length * width);
+      const view = new DataView(bytes.buffer);
+      values.forEach((value, index) => {
+        if (type === 1) view.setUint32(index * width, Number(value), true);
+        else view.setBigUint64(index * width, BigInt.asUintN(64, value), true);
+      });
+      const page = makeDataPageV1(bytes.length, bytes, values.length);
+      const { rows } = await parseParquetBuffer(buildSingleColumnParquet({ schema, codec: 0, page, numRows: values.length, type }), LIMITS);
+      return rows.map((row) => row['n']!);
+    };
+    const converted = (value: number): ThriftField => ({ id: 6, type: 'i32', value });
+    const logical = (id: number, value: Uint8Array): ThriftField => ({ id: 10, type: 'struct', value: encodeStruct([{ id, type: 'struct', value }]) });
+    const integer = (isSigned: boolean): ThriftField => logical(10, encodeStruct([{ id: 2, type: 'bool', value: isSigned }]));
+    for (const annotation of [converted(13), integer(false)]) {
+      expect(await read(1, annotation, [0x80000001n, 0xffffffffn, 7n])).to.deep.equal(['2147483649', '4294967295', '7']);
+    }
+    for (const annotation of [converted(14), integer(false)]) {
+      expect(await read(2, annotation, [0x8000000000000001n, 0xffffffffffffffffn])).to.deep.equal(['9223372036854775809', '18446744073709551615']);
+    }
+    expect(await read(1, integer(true), [0xffffffffn]), 'signed').to.deep.equal(['-1']);
+    expect(await read(2, converted(18), [-7n]), 'signed').to.deep.equal(['-7']);
+    const unit = (id: number): ThriftField => logical(8, encodeStruct([
+      { id: 1, type: 'bool', value: true }, { id: 2, type: 'struct', value: encodeStruct([{ id, type: 'struct', value: encodeStruct([]) }]) },
+    ]));
+    for (const annotation of [converted(10), unit(2), unit(3)]) {
+      expect(await read(2, annotation, [-1n, 0n])).to.deep.equal(['1969-12-31T23:59:59.999Z', '1970-01-01T00:00:00.000Z']);
+    }
+  });
+
   it('rejects oversized binary decimals and negative schema child counts', async () => {
     // Binary decimal cell exceeding MAX_DECIMAL_BINARY_BYTES (32).
     const decSchema = [

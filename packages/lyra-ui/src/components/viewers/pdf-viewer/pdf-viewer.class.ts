@@ -1105,16 +1105,18 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     return this.renderer.renderPageThumbnail(page, canvas, options);
   }
 
-  /** Maps pdf.js's `getOutline()` tree to `PdfOutlineItem[]`. */
+  private loadOutlineReader = (): Promise<typeof import('./pdf-outline.js')> => import('./pdf-outline.js');
+
+  /** Maps pdf.js's `getOutline()` tree to `PdfOutlineItem[]`, empty when it cannot be read. */
   async getOutline(): Promise<PdfOutlineItem[]> {
     const doc = this.#currentDocument()?.doc;
     if (!doc?.getOutline) return [];
     // Initiate `doc.getOutline()` synchronously while `doc` is still current, in parallel with the lazy outline mapper.
     const pendingRaw = doc.getOutline();
     pendingRaw.catch(() => undefined);
-    const { readPdfOutline } = await import('./pdf-outline.js');
-    if (this.#currentDocument()?.doc !== doc) return [];
-    return readPdfOutline(doc, () => this.#currentDocument()?.doc === doc, pendingRaw);
+    const reader = await this.loadOutlineReader().catch(() => undefined);
+    if (!reader || this.#currentDocument()?.doc !== doc) return [];
+    return reader.readPdfOutline(doc, () => this.#currentDocument()?.doc === doc, pendingRaw);
   }
 
   /** @internal Focused-test seam for one-scope-per-content-generation verification. */

@@ -1,5 +1,6 @@
 import type { JsonValue, LyraGenCatalog, LyraGenNode, LyraGenResult, LyraGenView } from './types.js';
 import { validateView } from './runtime.js';
+import { ownAccessibleName } from './accessible-name.js';
 import { safeKey } from './json-admission.js';
 import { own, utf8Bytes } from './json-bytes.js';
 import { isLiteralAdapter } from './literal-adapter.js';
@@ -201,6 +202,8 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
   const imports = new Set<string>();
   const ids = new Set<string>();
   const ancestors = new Set<LyraGenNode>();
+  /** The exported accessible name of each open ancestor: a name the policy withheld is never passed down. */
+  const lineage: { readonly type: string; readonly name: string | undefined }[] = [];
   const maxNodes = policy.maxNodes ?? 1000;
   const maxBytes = policy.maxBytes ?? 262144;
   let count = 0;
@@ -226,6 +229,11 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
     const effectiveProps: Record<string, JsonValue> = { ...component.defaults, ...node.props, ...hostOwned };
     const nameProperty = node.a11y?.label !== undefined ? component.accessibleName?.properties?.[0] : undefined;
     if (nameProperty && (effectiveProps[nameProperty] === undefined || effectiveProps[nameProperty] === '')) effectiveProps[nameProperty] = node.a11y!.label!;
+    const inheritedProperty = component.accessibleName?.fromAncestor ? component.accessibleName.properties?.[0] : undefined;
+    if (inheritedProperty && ownAccessibleName(component, { ...node, props: effectiveProps }) === undefined) {
+      const inherited = [...lineage].reverse().find(entry => component.accessibleName!.fromAncestor!.includes(entry.type))?.name;
+      if (inherited !== undefined) effectiveProps[inheritedProperty] = inherited;
+    }
     const preparesTable = component.tag === 'lr-table' && component.prepareProperties === tableProperties;
     // Unformatted grids still map generated `sortKey`/`sortDir` into the controlled `sort` array.
     const preparesGrid = component.tag === 'lr-data-grid' && component.prepareProperties === dataGridProperties;
@@ -333,7 +341,12 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
       diagnostics.push({ code: 'export.effects-omitted', path, message: 'Host actions and runtime bindings require application wiring.', severity: 'warning' });
     }
 
+    lineage.push({ type: node.type, name: ownAccessibleName(component, {
+      props: Object.fromEntries(Object.entries(effectiveProps).filter(([name]) => exportedProperties.has(name))),
+      ...(allowedText !== undefined ? { text: allowedText } : {}),
+    }) });
     const renderedChildren = (node.children ?? []).map((child, index) => render(child, `${path}/children/${index}`, depth + 1)).join('');
+    lineage.pop();
     const bodyChildren = node.type === 'board' && approved.tag === 'div'
       ? `<div data-gen-board-grid>${renderedChildren}</div>`
       : renderedChildren;

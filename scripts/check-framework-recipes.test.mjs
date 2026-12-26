@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -79,6 +79,24 @@ test('validation rejects a recipe that relies on the unstable family directory',
       validateFrameworkRecipes(workspace),
       /stable tag-shaped import.*components\/lr-input\.js/u,
     );
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
+});
+
+test('validation rejects a Vue property binding that keeps the hyphens in the property name', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'lyra-framework-recipe-test-'));
+  try {
+    for (const framework of FRAMEWORKS) {
+      await cp(new URL(`examples/frameworks/${framework}`, root), join(workspace, framework), {
+        recursive: true,
+        filter: (path) => !path.includes('node_modules'),
+      });
+    }
+    await validateFrameworkRecipes(workspace);
+    const app = join(workspace, 'vue/src/App.vue');
+    await writeFile(app, (await readFile(app, 'utf8')).replace(':row-key.prop.camel=', ':row-key.prop='));
+    await assert.rejects(validateFrameworkRecipes(workspace), /:row-key\.prop=.*add \.camel/u);
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }

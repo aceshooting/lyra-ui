@@ -409,6 +409,24 @@ describe('flow canvas list presentation', () => {
     expect(edits).to.equal(0);
   });
 
+  it('requests no deletion in the list, and does so again on the canvas', async () => {
+    const el = await canvas({ presentation: 'list' });
+    el.nodesDraggable = true;
+    el.selectedNodeIds = ['extract'];
+    await el.updateComplete;
+    let deletions = 0;
+    el.addEventListener('lr-selection-delete', () => { deletions += 1; });
+    const press = (key: string) => control(el, 'extract').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    press('Delete');
+    press('Backspace');
+    expect(deletions).to.equal(0);
+    el.presentation = 'canvas';
+    await el.updateComplete;
+    await waitUntil(() => listed(el).length === 0);
+    press('Delete');
+    expect(deletions).to.equal(1);
+  });
+
   it('follows its own width in auto, keeping focus, selection and authored cards', async () => {
     const el = await canvas({ presentation: 'auto', width: 700 });
     const card = document.createElement('p');

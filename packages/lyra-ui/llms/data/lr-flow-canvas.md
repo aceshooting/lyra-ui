@@ -271,7 +271,7 @@ does. The width is the canvas's own allocation, not the browser window's. The li
   handles. Selection, `lr-node-activate`, `lr-selection-change`, arrow keys, Home/End and
   `focusNode()` work as on the canvas. Focus stays on its node when the presentation changes.
 - Edges are not drawn or focusable, so edge labels and `lr-edge-activate` are not available. Nodes
-  cannot be dragged or connected.
+  cannot be dragged, connected or deleted.
 - The canvas takes the height of its list; an explicit outer `block-size` makes it scroll inside.
   Overlay slots move above and below the list, and slotted `lr-flow-controls` and `lr-flow-minimap`
   are hidden.

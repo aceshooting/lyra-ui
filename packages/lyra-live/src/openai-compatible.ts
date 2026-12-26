@@ -19,6 +19,7 @@ import {
   parseArguments,
   readModelsJson,
   streamFailure,
+  usageChanges,
   type JsonObject,
 } from './provider-http.js';
 import { parseSse } from './sse.js';
@@ -222,7 +223,8 @@ function streamError(error: JsonValue): LiveProviderError {
 
 async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal, newId: (own?: string) => string): AsyncGenerator<LiveStreamEvent, void, undefined> {
   const calls = new CallAccumulator(newId);
-  let usage: JsonObject | undefined;
+  const changed = usageChanges();
+  let counted = false;
   let finish: string | undefined;
   let done = false;
   for await (const sse of parseSse(body, { signal })) {
@@ -238,7 +240,10 @@ async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal
     }
     if (!isObject(data)) throw streamFailure();
     if (data['error'] !== undefined && data['error'] !== null) throw streamError(data['error']);
-    if (isObject(data['usage'])) usage = data['usage'];
+    if (isObject(data['usage'])) {
+      counted = true;
+      yield* changed(toUsage(data['usage']));
+    }
     const choice = Array.isArray(data['choices']) ? data['choices'][0] : undefined;
     if (!isObject(choice)) continue;
     const delta = isObject(choice['delta']) ? choice['delta'] : {};
@@ -254,7 +259,7 @@ async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal
   if (!done && (finish === undefined || signal.aborted)) throw endedEarly(signal);
   const events = calls.events();
   yield* events;
-  yield { type: 'usage', usage: toUsage(usage) };
+  if (!counted) yield* changed(toUsage(undefined));
   const reason = finish !== undefined && Object.hasOwn(FINISH_REASONS, finish) ? FINISH_REASONS[finish]! : 'other';
   // Some endpoints report `stop` for a reply that carries calls.
   yield { type: 'stop', reason: events.length && reason === 'end' ? 'tool-use' : reason };

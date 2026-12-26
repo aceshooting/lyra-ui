@@ -435,3 +435,19 @@ test('unformatted time-range exports statically while formatted time-range refus
     assert.equal(result.ok, ok, JSON.stringify(dest));
   }
 });
+
+test('a name that a component takes from its panel is exported, unless the policy withheld it', () => {
+  const label = { type: 'string' } as const;
+  const inherits: LyraGenCatalog = { id: 'public', version: '1', components: {
+    panel: { tag: 'section', properties: { heading: label }, children: true, accessibleName: { required: true, properties: ['heading'] } },
+    row: { tag: 'div', properties: {}, children: true },
+    heatmap: { tag: 'lr-heatmap', properties: { label }, required: ['label'], accessibleName: { required: true, properties: ['label'], fromAncestor: ['panel'] } },
+  } };
+  const nested: LyraGenView = { ...view, root: { id: 'p', type: 'panel', props: { heading: 'Load' }, children: [{ id: 'r', type: 'row', children: [{ id: 'h', type: 'heatmap' }] }] } };
+  const result = exportLyraTemplate(nested, inherits, createCatalogExportPolicy(inherits));
+  assert.ok(result.ok, JSON.stringify(result.diagnostics));
+  assert.match(result.value.code, /<lr-heatmap[^>]*\.label=\$\{"Load"\}/u);
+  const withheld = exportLyraTemplate(nested, { ...inherits, components: { ...inherits.components, panel: { ...inherits.components['panel']!, accessibleName: { properties: ['heading'] } } } }, createCatalogExportPolicy(inherits, { allowProperty: (_node, name) => name !== 'heading' }));
+  assert.equal(withheld.ok, false);
+  assert.ok(!JSON.stringify(withheld).includes('Load'));
+});

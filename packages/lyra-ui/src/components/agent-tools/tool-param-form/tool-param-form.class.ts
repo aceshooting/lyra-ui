@@ -762,6 +762,12 @@ export class LyraToolParamForm extends FormAssociated(
     }
   }
 
+  /** @internal Forgets visited fields, shown errors and unparsed text, for a new question. */
+  startOver(): void {
+    this.clearInteraction();
+    this.syncFormState();
+  }
+
   private clearInteraction(): void {
     this.reportValidityGeneration += 1;
     this.arrayFocusGeneration += 1;

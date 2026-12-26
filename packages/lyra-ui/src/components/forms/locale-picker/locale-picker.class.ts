@@ -1028,6 +1028,8 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
   private commit(tag: string): void {
     if (this.commitDispatching || isLiveDisabled(this) || !this.entryFor(tag)) return;
     if (tag === this.value && tag === getLyraLocale()) {
+      // Choosing the current language also withdraws a language that is still loading.
+      this.cancelLocaleLoad();
       this.hide();
       return;
     }

@@ -35,6 +35,7 @@ import {
 } from '../../../internal/variants.js';
 import { styles } from './known-date.styles.js';
 import { localeDateOrder, localeDigitMap, normalizeLocaleDigits } from '../../../internal/locale-date.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import {
   isImplicitSubmission,
@@ -880,7 +881,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
   private visibleErrorText(): string {
     const barred = isBarredFromValidation(this, this.internals);
     const propText = (
-      this.errorText || (!barred && this.touched ? this.validationMessage : '')
+      this.errorText || (!barred && this.touched && !this.slotPresence.has('error') ? this.validationMessage : '')
     ).trim();
     const slotText = this.slotPresence.has('error')
       ? this.errorTextObserver.text().replace(/\s+/g, ' ').trim()
@@ -978,7 +979,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
       });
       return;
     }
-    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.shiftKey || shouldIgnoreNavigationKey(e)) return;
     if (e.key === 'Backspace' && this.textFor(field) === '') {
       e.preventDefault();
       this.focusAdjacentField(field, -1);
@@ -1104,7 +1105,8 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     const start = this.labelPlacement === 'start';
     const explicitLabel = this.accessibleLabel === '' ? '' : normalizeLabel(this.accessibleLabel) ?? null;
     const barred = isBarredFromValidation(this, this.internals);
-    const validationError = !barred && this.touched ? this.validationMessage : '';
+    // Slotted error text replaces the browser's own message, as it does for the other date fields.
+    const validationError = !barred && this.touched && !this.slotPresence.has('error') ? this.validationMessage : '';
     const renderedError = this.errorText || validationError;
     const { hasError, hasHint, describedBy } = formControlSupportingState({
       presence: { has: name => name !== 'help-text' && this.slotPresence.has(name) },

@@ -14,6 +14,7 @@ import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../..
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { finiteInteger } from '../../../internal/numbers.js';
+import { toAsciiDigits } from '../../../internal/unicode-digits.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { contextualSizes } from '../../../internal/contextual-vocabulary.styles.js';
@@ -535,14 +536,14 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     return this.formattedCells ?? defaultSegmentCells(this.renderedSegmentCount);
   }
 
-  /** Scans a bounded source prefix, drops characters the current `type` rejects, applies `case`,
+  /** Scans a bounded source prefix, reads the digits of any script as ASCII digits, drops characters the current `type` rejects, applies `case`,
    * and truncates to the rendered count — the single funnel every live path goes through. */
   private sanitize(raw: unknown): string {
     const accepted = Object.hasOwn(ACCEPTED, this.type) ? ACCEPTED[this.type] : ACCEPTED.numeric;
     const limit = this.renderedSegmentCount;
     const text = raw == null ? '' : String(raw);
     let out = '';
-    for (const char of text.slice(0, MAX_VALUE_SOURCE_LENGTH)) {
+    for (const char of toAsciiDigits(text.slice(0, MAX_VALUE_SOURCE_LENGTH))) {
       if (accepted.test(char)) out += char;
       if (out.length >= limit) break;
     }
@@ -920,8 +921,16 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     this[SET_ANCHORED_VALIDITY]({});
   }
 
+  /** Text of a running composition; `compositionend` commits it when no plain `input` follows. */
+  private compositionPending = false;
+
+  private onCompositionEnd = (event: CompositionEvent): void => {
+    if (this.compositionPending) this.onInput(event);
+  };
+
   private onInput = (event: Event): void => {
-    if ((event as Event & { isComposing?: unknown }).isComposing === true) {
+    this.compositionPending = (event as Event & { isComposing?: unknown }).isComposing === true;
+    if (this.compositionPending) {
       event.stopPropagation();
       return;
     }
@@ -949,7 +958,8 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     // edit is committed by Enter or blur like a fixed-cell edit.
     this.segmentEditPendingChange = true;
     this.revealActiveSegment();
-    relayNativeEvent(this, event);
+    if (event.type === 'input') relayNativeEvent(this, event);
+    else dispatchNativeInputEvent(this, { inputType: 'insertCompositionText', data: next });
     this.emit('lr-input', { value: next });
     this.completeIfTransition(previousFilled);
   };
@@ -1023,7 +1033,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
   };
 
   private onChange = (event: Event): void => {
-    if (isLiveDisabled(this) || !this.isConnected) {
+    if (isLiveDisabled(this) || this.readonly || !this.isConnected) {
       event.stopPropagation();
       return;
     }
@@ -1142,6 +1152,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
             aria-describedby=${describedBy || nothing}
             aria-invalid=${ariaInvalid ? 'true' : 'false'}
             @input=${this.onInput}
+            @compositionend=${this.onCompositionEnd}
             @change=${this.onChange}
             @keydown=${this.onKeyDown}
             @click=${this.syncActiveSegmentFromSelection}

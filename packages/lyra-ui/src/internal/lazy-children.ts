@@ -69,7 +69,9 @@ export function loadLazyChildren(
   }
   if (!children) return undefined;
   const state = children;
-  const loads: Promise<boolean>[] = [...state.pending.values()];
+  // Only the children of this root: a slow import that another root waits for must not hold it up.
+  const loads: Promise<boolean>[] = [];
+  for (const [name, load] of state.pending) if (root.querySelector(tag(name))) loads.push(load);
   state.selector ??= Array.from(state.remaining.keys(), (name) => `${tag(name)}:not(:defined)`).join(',');
   const outstanding = state.selector !== '' && root.querySelector(state.selector) !== null;
   if (outstanding) for (const [name, load] of state.remaining) {

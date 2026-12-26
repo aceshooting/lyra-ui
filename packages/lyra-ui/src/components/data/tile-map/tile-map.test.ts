@@ -332,3 +332,22 @@ it('reflects with-data-table and data-table-toggle and toggles the ranked table 
   expect(root.querySelector('[part="data-table-toggle"]') === null).to.equal(true);
   await expect(map).to.be.accessible();
 });
+
+it('hides the table disclosure while forced colors always show the table', async () => {
+  for (const expanded of [false, true]) {
+    const map = await fixture<LyraTileMap>(html`<lr-tile-map data-table-toggle .withDataTable=${expanded}
+      .regions=${[{ code: 'FR', value: 3 }]}></lr-tile-map>`);
+    const toggle = map.shadowRoot!.querySelector<HTMLElement>('[part="data-table-toggle"]')!;
+    const table = map.shadowRoot!.querySelector<HTMLElement>(`#${toggle.getAttribute('aria-controls')!}`)!;
+    expect(toggle.getBoundingClientRect().width).to.be.greaterThan(1);
+    await setForcedColors('active');
+    try {
+      expect(getComputedStyle(toggle).display).to.equal('none');
+      expect(table.getBoundingClientRect().width).to.be.greaterThan(1);
+    } finally {
+      await setForcedColors('none');
+    }
+    expect(getComputedStyle(toggle).display).not.to.equal('none');
+    expect(table.getBoundingClientRect().width > 1).to.equal(expanded);
+  }
+});

@@ -145,7 +145,7 @@ export class RelativeBreakpointUnitObserver implements ReactiveController {
     const emParent = this.needEm ? (this.options?.renderRoot?.() ?? this.host.shadowRoot ?? this.host) : null;
 
     let probesChanged = false;
-    if (this.remProbe?.parentNode !== remParent || (this.remProbe && this.remProbe.ownerDocument !== ownerDocument)) {
+    if ((this.remProbe?.parentNode ?? null) !== remParent || (this.remProbe && this.remProbe.ownerDocument !== ownerDocument)) {
       this.remProbe?.remove();
       this.remProbe = undefined;
       this.remSize = undefined;
@@ -159,7 +159,7 @@ export class RelativeBreakpointUnitObserver implements ReactiveController {
       }
       probesChanged = true;
     }
-    if (this.emProbe?.parentNode !== emParent || (this.emProbe && this.emProbe.ownerDocument !== ownerDocument)) {
+    if ((this.emProbe?.parentNode ?? null) !== emParent || (this.emProbe && this.emProbe.ownerDocument !== ownerDocument)) {
       this.emProbe?.remove();
       this.emProbe = undefined;
       this.emSize = undefined;

@@ -272,7 +272,7 @@ export class FlowKeyboardController {
   }
 
   deleteSelection(): void {
-    if (this.hooks.hasSource() || this.host.readonly) return;
+    if (this.hooks.hasSource() || this.hooks.listShown() || this.host.readonly) return;
     if (!this.host.nodesDraggable && !this.host.connectable && !this.host.droppable) return;
     if (this.host.selectedNodeIds.length === 0 && this.host.selectedEdgeIds.length === 0) return;
     this.hooks.emit(

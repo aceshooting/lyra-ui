@@ -116,13 +116,13 @@ function renderLiteChartSliceLegend(
   const series = model.datasets[0];
   if (!series) return nothing;
   const numberFormat = getNumberFormat(options.locale);
-  const shares = normalizedShares(options.marks.map((mark) => mark.value ?? 0));
   return options.marks.map(({ index, label, value }, ordinal) => {
     const displayLabel = normalizeLabel(label) ?? numberFormat.format(index + 1);
     const secondary = formatLegendSecondaryText({
       display: options.legendDisplay,
       value: value ?? 0,
-      percentage: shares[ordinal]!,
+      // A sampled chart lists only some slices, but each keeps its share of the whole series.
+      percentage: model.sliceShare(0, value ?? 0)?.percentage ?? 0,
       locale: options.locale,
       label: displayLabel,
       seriesLabel: series.label,

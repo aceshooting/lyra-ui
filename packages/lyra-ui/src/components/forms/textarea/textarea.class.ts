@@ -735,8 +735,10 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     if (this.resize === 'auto') {
       this.widthObserver.observe(this.textareaEl);
       // `size` and `wrap` change the content height without changing the observed width.
-      if (['value', 'rows', 'resize', 'size', 'wrap'].some((key) => changed.has(key)))
+      if (['rows', 'resize', 'size', 'wrap'].some((key) => changed.has(key)) ||
+          (changed.has('value') && this.fittedInputValue !== this.value))
         this.fitToContent();
+      this.fittedInputValue = undefined;
     }
   }
 
@@ -752,6 +754,9 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     this.countAnnounceTimer.cancel();
     this.announcedCountText = '';
   }
+
+  /** The text `onInput` has already fitted, so the update after it does not measure it again. */
+  private fittedInputValue?: string;
 
   private fitToContent(): void {
     const ta = this.textareaEl;
@@ -790,7 +795,10 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
       this.settlingValueFromInput = false;
     }
     const value = this.value;
-    if (this.resize === 'auto') this.fitToContent();
+    if (this.resize === 'auto') {
+      this.fitToContent();
+      this.fittedInputValue = value;
+    }
     this.scheduleCountAnnouncement();
     relayNativeEvent(this, event);
     this.emit('lr-input', { value });
@@ -813,8 +821,15 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     // Flush BEFORE reassigning `value`: the native textarea already carries the same string
     // `onInput` last pushed, so this settles that pending value first and the reassignment right
     // after finds nothing left pending to cancel.
+    const text = textarea.value;
+    const generation = this.inputGeneration;
     this.settledDebounce.flush();
-    this.value = textarea.value;
+    // An `lr-input-settled` listener that replaced the value or barred the field ended this edit.
+    if (generation !== this.inputGeneration || !this.editableTextarea(event)) {
+      event.stopPropagation();
+      return;
+    }
+    this.value = text;
     // Snapshot before relaying, so a native `change` listener's rewrite never reaches `lr-change`.
     const value = this.value;
     relayNativeEvent(this, event);

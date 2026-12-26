@@ -57,6 +57,15 @@ describe('OpenAPI admission and local references', () => {
     expect(resolveNestedSchema(nestedDoc, { type: 'number' })).to.deep.equal({ type: 'number' });
   });
 
+  it('keeps a schema property called __proto__ as a property', () => {
+    const doc = JSON.parse('{"components":{"schemas":{"Meta":{"type":"string","format":"uuid"},'
+      + '"Odd":{"type":"object","properties":{"__proto__":{"$ref":"#/components/schemas/Meta"},"ok":{"type":"integer"}}}}}}') as Record<string, never>;
+    const resolved = resolveNestedSchema(doc, { $ref: '#/components/schemas/Odd' }) as { properties: Record<string, unknown> };
+    expect(Object.keys(resolved.properties)).to.deep.equal(['__proto__', 'ok']);
+    expect(Object.getPrototypeOf(resolved.properties)).to.equal(Object.prototype);
+    expect(resolved.properties['format']).to.equal(undefined);
+  });
+
   it('rejects invalid and over-budget documents, and admits only actual operation paths', () => {
     expect(() => readReference({ openapi: '2.0', paths: {} })).to.throw(TypeError);
     expect(() => readReference({ openapi: '3.1.0', paths: [] })).to.throw(TypeError);

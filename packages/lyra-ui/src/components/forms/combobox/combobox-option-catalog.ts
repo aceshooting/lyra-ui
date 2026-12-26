@@ -7,7 +7,7 @@ import {
 } from '../../../internal/data-descriptors.js';
 import { MAX_SOURCE_ROWS } from './combobox-source-rows.js';
 import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
-import { foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
+import { foldCodeSearchText, foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import {
   isCatalogOptionAvailable,
   isCatalogOptionAvailableWithinOwner,
@@ -711,7 +711,7 @@ export class ComboboxOptionCatalog {
     const locale = this.effectiveLocale;
     return this.#memo.get('corpus', [this.bindings.options(), locale], () => this.bindings.options().map(option => ({
       label: foldSearchText(text(option.label), locale),
-      search: foldSearchText(text(option.searchText), locale),
+      search: foldCodeSearchText(text(option.searchText), locale),
       value: foldSearchText(text(option.value), locale),
     })));
   }

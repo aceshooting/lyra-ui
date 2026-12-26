@@ -496,6 +496,37 @@ describe('lr-heatmap hardening: matrix source', () => {
     expect(part(el, '[part="source-error"]') !== null).to.equal(true);
   });
 
+  it('reads a failed source again from its retry button and keeps the focus inside', async () => {
+    const { source } = matrixSource(4, 4);
+    const query = source.query;
+    source.query = () => Promise.reject(new Error('offline'));
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap style="display:block;width:320px" .matrixSource=${source}></lr-heatmap>`);
+    await waitUntil(() => part(el, '[part="source-retry"]') !== null, 'the failure offers a retry');
+    const retry = part(el, '[part="source-retry"]') as HTMLButtonElement;
+    expect(retry.textContent).to.equal('Retry');
+    source.query = query;
+    await focusByKeyboard(retry);
+    retry.click();
+    await sourceReady(el);
+    expect(part(el, '[part="source-error"]') === null).to.equal(true);
+    expect(part(el, '[part="source-retry"]') === null).to.equal(true);
+    await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'canvas', 'focus moves to the matrix');
+  });
+
+  it('loads missing source code again from its retry button', async () => {
+    const { source } = matrixSource(4, 4);
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap style="display:block;width:320px"></lr-heatmap>`);
+    const loads = internals(el) as unknown as { loadSourceView(): Promise<unknown> };
+    const load = loads.loadSourceView;
+    loads.loadSourceView = () => Promise.reject(new Error('offline'));
+    el.matrixSource = source;
+    await el.updateComplete;
+    loads.loadSourceView = load;
+    (part(el, '[part="source-retry"]') as HTMLButtonElement).click();
+    await sourceReady(el);
+    expect(part(el, '[part="source-error"]') === null).to.equal(true);
+  });
+
   it('reports a pending query after the host is revealed and after a reconnect', async () => {
     const { source } = matrixSource(4, 4);
     const query = source.query;

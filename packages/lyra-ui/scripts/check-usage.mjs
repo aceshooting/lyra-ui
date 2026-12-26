@@ -541,9 +541,12 @@ function loadUsageCatalog({ packageRoot = resolveLyraPackageRoot(), cwd = proces
   for (const row of [...(registrations?.entries ?? []), ...(registrations?.integrations ?? [])]) {
     if (typeof row.entry !== 'string' || !Array.isArray(row.registers)) continue;
     const normalized = row.entry.replace(/^\.\//, '');
-    specifierRegisters.set(normalized, row.registers);
-    specifierRegisters.set(normalized.replace(/\.js$/, ''), row.registers);
-    specifierRegisters.set(normalized.replace(/\.js$/, '.ts'), row.registers);
+    // A lazily registered tag exists only once the importing element itself needs it, so the import
+    // does not cover the same tag used on its own.
+    const registers = row.registers.filter((tag) => !row.lazyRegisters?.includes(tag));
+    specifierRegisters.set(normalized, registers);
+    specifierRegisters.set(normalized.replace(/\.js$/, ''), registers);
+    specifierRegisters.set(normalized.replace(/\.js$/, '.ts'), registers);
   }
 
   const pkg = readJsonIfExists(join(packageRoot, 'package.json'));

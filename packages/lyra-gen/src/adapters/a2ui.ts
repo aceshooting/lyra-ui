@@ -105,6 +105,8 @@ export interface A2uiProcessorOptions {
 class ProtocolError extends Error {
   constructor(readonly code: string, message: string, readonly path = '') { super(message); }
 }
+/** The identity pattern of a view; the protocol itself takes any nonempty surface ID. */
+const VIEW_IDENTITY = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/u;
 function fail(code: string, message: string, path = ''): never { throw new ProtocolError(code, message, path); }
 function object(value: unknown): value is JsonObject { return value !== null && typeof value === 'object' && !Array.isArray(value); }
 function own(value: object, key: string): boolean { return Object.hasOwn(value, key); }
@@ -154,7 +156,9 @@ function update(data: A2uiDataValue, parts: readonly string[], value: JsonValue 
       const slot = arrayIndex(key, limit);
       const next = current.slice();
       if (last) {
-        next[slot] = value;
+        // Deleting leaves a hole: the other items keep their index, and so their scope and identity.
+        if (value === undefined) delete next[slot];
+        else next[slot] = value;
         return next;
       }
       const existing = own(current, key) ? current[slot] : undefined;
@@ -521,7 +525,7 @@ export class A2uiProcessor {
       else if (object(list)) {
         const path = segments(list['path'] as string, this.limits.maxDepth, scope); const values = read(surface.data, path, this.limits.maxArrayLength);
         if (values !== undefined && !Array.isArray(values)) fail('a2ui-template', 'A template binding must resolve to an array.');
-        if (Array.isArray(values)) values.forEach((_, index) => append(list['componentId'] as string, pointer([...path, String(index)])));
+        if (Array.isArray(values)) values.forEach((item, index) => { if (item !== undefined) append(list['componentId'] as string, pointer([...path, String(index)])); });
       }
       let action: A2uiResolvedNode['action']; let localAction: A2uiResolvedNode['localAction'];
       if (definition.action && object(raw[definition.action])) {
@@ -551,6 +555,7 @@ export class A2uiProcessor {
     const result = outcome(() => {
       const surface = this.get(id); const catalog = this.catalogs.get(surface['catalogId'])!; const resolved = this.resolve(surface);
       if (!resolved.root) fail('a2ui-pending-root', 'The root component has not arrived yet.');
+      if (!VIEW_IDENTITY.test(surface.surfaceId)) fail('a2ui-surface-id', 'A view needs a surface ID of 1 to 128 letters, digits, "_", ".", ":" or "-" that starts with a letter or digit.', '/surfaceId');
       const convert = (node: A2uiResolvedNode): LyraGenNode => catalog['components'][node['component']]!.toNode(node, node.children.map(convert));
       const view: LyraGenView = { version: '1', catalog: catalog.viewCatalog, surfaceId: surface['surfaceId'], revision: surface.revision, root: convert(resolved.root) };
       return { view, diagnostics: resolved.diagnostics };

@@ -532,9 +532,9 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
    *  them into `[min, max]`. */
   private declaredHandleValue(handle: TimeRangeHandle, fallback: number): number {
     const declared = this.getAttribute(handle);
-    // A blank attribute converts to the property default (blankNumberConverter), never to 0.
-    if (declared === null || declared.trim() === '') return fallback;
-    return finiteNumber(Number(declared), fallback);
+    // A blank attribute declares the property default, as the attribute converter reads it.
+    if (declared !== null && !declared.trim()) return handle === 'start' ? 0 : 100;
+    return declared === null ? fallback : finiteNumber(Number(declared), fallback);
   }
 
   /**

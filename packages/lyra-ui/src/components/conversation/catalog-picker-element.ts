@@ -204,6 +204,7 @@ export abstract class LyraCatalogPickerElement<
     this.catalogPicker.defaultValue = next;
   }
 
+  /** @internal Each picker documents its own row type. */
   abstract catalog?: LyraCatalog<Entry>;
   protected abstract readonly idPrefix: string;
   protected abstract readonly catalogPicker: CatalogPickerController<Entry>;
@@ -790,7 +791,7 @@ export abstract class LyraCatalogPickerElement<
         aria-haspopup="listbox"
         aria-expanded=${this.open ? 'true' : 'false'}
         aria-controls=${this.listId}
-        aria-activedescendant=${activeId}
+        aria-activedescendant=${activeId || nothing}
         aria-label=${this.controlName(hasLabel)}
         aria-describedby=${describedBy || nothing}
         aria-required=${this.required ? 'true' : 'false'}

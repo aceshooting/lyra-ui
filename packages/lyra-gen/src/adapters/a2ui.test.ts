@@ -406,3 +406,19 @@ test('stable v0.9.1 catalog excludes hostOwned/hostState properties and forwards
   assert.equal(view.root.children?.[0]?.slot, 'nav');
   assert.equal(Object.hasOwn(view.root.children?.[0]?.props ?? {}, 'slot'), false);
 });
+
+test('a deleted list item is no longer rendered and the other items keep their identity', () => {
+  const p = processor(); create(p);
+  data(p, { items: [{ name: 'A' }, { name: 'B' }] });
+  components(p, [{ id: 'root', component: 'List', children: { componentId: 'row', path: '/items' } }, { id: 'row', component: 'Text', text: { path: 'name' } }]);
+  const kept = root(p).children[1]!.id;
+  accepted(p.process({ version: 'v0.9.1', updateDataModel: { surfaceId: 'main', path: '/items/0' } }, owner));
+  assert.deepEqual(root(p).children.map(child => [child.id, child.props['text'], child.scope]), [[kept, 'B', '/items/1']]);
+});
+
+test('a view is refused for a surface ID that no view may have', () => {
+  const p = processor(); const id = 'bad surface id! / <>';
+  create(p, id); components(p, [{ id: 'root', component: 'Text', text: 'x' }], id);
+  assert.equal(root(p, id).props['text'], 'x');
+  error(p.toView(id), 'a2ui-surface-id');
+});

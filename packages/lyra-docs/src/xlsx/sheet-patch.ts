@@ -36,9 +36,18 @@ export function rewriteTag(tag: string, drop: readonly string[], set: Readonly<R
   return kept.replace(/\s*(\/?>)$/, `${added}$1`);
 }
 
+/**
+ * The prefix a tag is written with, with its colon, or empty. A part may bind several prefixes to one namespace, so an end
+ * tag, and every new element inside, repeats the one of the element it belongs to.
+ */
+const prefixOf = (tag: string): string => /^<([^\s/>:]+:)/.exec(tag)?.[1] ?? '';
+
+/** A rewritten worksheet part. `excerpt` is the same part without the rows that no change touches, to check it at the cost of the change. */
+export interface PatchedSheet { readonly text: string; readonly excerpt: string }
+
 /** Rewrites only the changed cells of a worksheet part. */
-export function patchSheet(text: string, sheet: SheetScan, { writes, stale }: SheetChanges): string {
-  const splices: Splice[] = [], p = sheet.prefix;
+export function patchSheet(text: string, sheet: SheetScan, { writes, stale }: SheetChanges): PatchedSheet {
+  const splices: Splice[] = [];
   if (!sheet.data) refuse('save-failed');
   const rows = new Map(sheet.rows.map(row => [row.row, row]));
   const written = new Set<CellRecord>(), fresh = new Map<number, CellWrite[]>();
@@ -46,13 +55,13 @@ export function patchSheet(text: string, sheet: SheetScan, { writes, stale }: Sh
     const cell = findCell(rows.get(write.row), write.column);
     if (cell) {
       written.add(cell);
-      splices.push({ start: cell.start, end: cell.end, text: writeCell(p, rewriteTag(text.slice(cell.start, cell.open), ['t', 'cm', 'vm', 's']), write) });
+      splices.push({ start: cell.start, end: cell.end, text: writeCell(rewriteTag(text.slice(cell.start, cell.open), ['t', 'cm', 'vm', 's']), write) });
     } else if (fresh.has(write.row)) fresh.get(write.row)!.push(write);
     else fresh.set(write.row, [write]);
   }
   const plain = ungroupedFormulas(written), outdated = new Set(stale);
   for (const cell of new Set([...stale, ...plain.keys()])) {
-    if (!written.has(cell)) splices.push(...patchResult(text, p, cell, outdated.has(cell), plain.get(cell)));
+    if (!written.has(cell)) splices.push(...patchResult(text, cell, outdated.has(cell), plain.get(cell)));
   }
   addRows(text, sheet, fresh, rows, splices);
   if (fresh.size && sheet.dimension?.area) {
@@ -61,10 +70,28 @@ export function patchSheet(text: string, sheet: SheetScan, { writes, stale }: Sh
       endRow: Math.max(sum.endRow, row), endColumn: Math.max(sum.endColumn, column) }), area);
     if (areaName(wider) !== areaName(area)) splices.push({ start, end, text: rewriteTag(text.slice(start, end), [], { ref: areaName(wider) }) });
   }
-  return applySplices(text, splices);
+  return { text: applySplices(text, splices), excerpt: applySplices(text, [...splices, ...untouchedRows(sheet, splices)]) };
+}
+/** Removes every row without a change, up to the start of the next one. The last row stays, because what follows it is not recorded. */
+function untouchedRows({ rows, reason }: SheetScan, splices: readonly Splice[]): Splice[] {
+  // The rows of such a sheet are not in the order of the text.
+  if (reason) return [];
+  const removed: { start: number; end: number; text: string }[] = [], ordered = [...splices].sort((a, b) => a.start - b.start || a.end - b.end);
+  let next = 0;
+  for (let index = 0; index + 1 < rows.length; index++) {
+    const { start } = rows[index]!, end = rows[index + 1]!.start;
+    // An insertion at the start of a row is a new row before it.
+    while (next < ordered.length && (ordered[next]!.start < start || ordered[next]!.end === start)) next++;
+    if (next < ordered.length && ordered[next]!.start < end) continue;
+    const last = removed.at(-1);
+    if (last?.end === start && ordered[next - 1]?.start !== start) last.end = end;
+    else removed.push({ start, end, text: '' });
+  }
+  return removed;
 }
 
-function writeCell(p: string, tag: string, { value, style }: CellWrite): string {
+function writeCell(tag: string, { value, style }: CellWrite): string {
+  const p = prefixOf(tag);
   const open = rewriteTag(tag.replace(/\s*\/?>$/, '>'), [], style ? { s: String(style) } : {});
   const typed = (type: string) => rewriteTag(open, [], { t: type }), end = `</${p}c>`;
   switch (value.kind) {
@@ -77,10 +104,10 @@ function writeCell(p: string, tag: string, { value, style }: CellWrite): string 
   }
 }
 /** Drops a stored result, writes the cell's own formula text, or both, and keeps the rest of the element. */
-function patchResult(text: string, p: string, cell: CellRecord, dropValue: boolean, formula: string | undefined): Splice[] {
-  const splices: Splice[] = [];
+function patchResult(text: string, cell: CellRecord, dropValue: boolean, formula: string | undefined): Splice[] {
+  const splices: Splice[] = [], tag = text.slice(cell.start, cell.open), p = prefixOf(tag);
   if (dropValue && cell.valueStart >= 0) {
-    const tag = text.slice(cell.start, cell.open), bare = rewriteTag(tag, ['t', 'vm']);
+    const bare = rewriteTag(tag, ['t', 'vm']);
     if (bare !== tag) splices.push({ start: cell.start, end: cell.open, text: bare });
     splices.push({ start: cell.valueStart, end: cell.valueEnd, text: '' });
   }
@@ -100,29 +127,29 @@ function ungroupedFormulas(written: ReadonlySet<CellRecord>): Map<CellRecord, st
 
 /** Adds cells that the part does not have yet, to their row or in a new row. */
 function addRows(text: string, sheet: SheetScan, fresh: ReadonlyMap<number, readonly CellWrite[]>, rows: ReadonlyMap<number, RowRecord>, splices: Splice[]): void {
-  const p = sheet.prefix, created: string[] = [];
-  const cellXml = (write: CellWrite) => writeCell(p, `<${p}c r="${xlsxCellName(write)}">`, write);
+  const created: string[] = [], dataTag = text.slice(sheet.data!.start, sheet.data!.open), dataPrefix = prefixOf(dataTag);
+  const cellsXml = (p: string, writes: readonly CellWrite[]) => writes.map(write => writeCell(`<${p}c r="${xlsxCellName(write)}">`, write)).join('');
   let next = 0;
   for (const [index, writes] of [...fresh].sort((a, b) => a[0] - b[0])) {
     const row = rows.get(index);
     if (!row) {
-      const xml = `<${p}row r="${index + 1}">${writes.map(cellXml).join('')}</${p}row>`;
+      const xml = `<${dataPrefix}row r="${index + 1}">${cellsXml(dataPrefix, writes)}</${dataPrefix}row>`;
       while (next < sheet.rows.length && sheet.rows[next]!.row < index) next++;
       const place = sheet.rows[next]?.start ?? sheet.tail;
       if (place < 0) created.push(xml); else splices.push({ start: place, end: place, text: xml });
       continue;
     }
     // `spans` is an optional hint that would now be wrong.
-    const tag = text.slice(row.start, row.open), open = rewriteTag(tag, ['spans']);
+    const tag = text.slice(row.start, row.open), open = rewriteTag(tag, ['spans']), p = prefixOf(tag);
     if (row.close < 0) {
-      splices.push({ start: row.start, end: row.open, text: `${open.replace(/\s*\/>$/, '>')}${writes.map(cellXml).join('')}</${p}row>` });
+      splices.push({ start: row.start, end: row.open, text: `${open.replace(/\s*\/>$/, '>')}${cellsXml(p, writes)}</${p}row>` });
       continue;
     }
     if (open !== tag) splices.push({ start: row.start, end: row.open, text: open });
     for (const write of writes) {
       const place = row.cells[firstFrom(row.cells, write.column)]?.start ?? row.tail;
-      splices.push({ start: place, end: place, text: cellXml(write) });
+      splices.push({ start: place, end: place, text: cellsXml(p, [write]) });
     }
   }
-  if (created.length) splices.push({ start: sheet.data!.start, end: sheet.data!.end, text: `<${p}sheetData>${created.join('')}</${p}sheetData>` });
+  if (created.length) splices.push({ start: sheet.data!.start, end: sheet.data!.end, text: `${dataTag.replace(/\s*\/>$/, '>')}${created.join('')}</${dataPrefix}sheetData>` });
 }

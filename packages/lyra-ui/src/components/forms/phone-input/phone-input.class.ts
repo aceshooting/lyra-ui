@@ -1,3 +1,4 @@
+import { toAsciiDigits } from '../../../internal/unicode-digits.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { AutocorrectState, installNativeSelectionAccessors, nativeAutocorrectAttribute, setNativeRangeText } from '../../../internal/native-text-control.js';
@@ -539,7 +540,8 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
     return rows[0]?.code ?? '';
   }
 
-  private parse(input: string): LyraPhoneNumberParseResult {
+  private parse(text: string): LyraPhoneNumberParseResult {
+    const input = toAsciiDigits(text);
     if (!this.adapter) return fallbackParse(input);
     try {
       const parse = this.adapter.parse;
@@ -555,7 +557,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
   }
 
   private applyParsed(raw: string, parsed: LyraPhoneNumberParseResult): void {
-    this.editableValue = parsed.formatted ?? raw;
+    this.editableValue = parsed.formatted ?? toAsciiDigits(raw);
     this.status = parsed.status;
     if (parsed.country) {
       // A detected code the catalog lacks resolves through the documented country fallback.

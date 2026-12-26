@@ -668,6 +668,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       panel: () => this.renderRoot.querySelector('[part~="popup"]') as HTMLElement | null,
       onEscape: () => void this.hide({ restoreFocus: this.shouldRestoreFocusAfterEscape() }),
       restoreFocusTo: restoreFocusTarget,
+      passesPress: true,
     });
     this.overlayHandle.focusAutofocus();
   }

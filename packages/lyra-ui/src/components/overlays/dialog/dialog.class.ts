@@ -578,6 +578,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   private connectionGeneration = 0;
   private transitionCompletion?: { opening: boolean; promise: Promise<void> };
   private readonly openRequest = new ModalOpenRequest();
+  /** Counts openings, so that a listener of a close cannot make it report on a later opening. */
+  private openings = 0;
   private transitionAnimations: Animation[] = [];
   private initialFocusDecision?: boolean;
   private readonly headingId = nextId('dialog-heading');
@@ -890,9 +892,10 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
           // rendered-state tracking before settling the non-cancelable unmount lifecycle.
           this.deactivateOverlay({ restoreFocus: false });
           this.applyOpenState(false);
+          const openings = this.openings;
           this.emit('lr-hide', { reason: 'unmount' });
-          this.emit('lr-close', { reason: 'unmount' });
-          this.emit('lr-after-hide');
+          if (openings === this.openings) this.emit('lr-close', { reason: 'unmount' });
+          if (openings === this.openings) this.emit('lr-after-hide');
         }
       });
     }
@@ -1104,11 +1107,16 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       }
       return this.transitionCompletion?.opening ? this.transitionCompletion.promise : Promise.resolve();
     }
+    const wasConnected = this.isConnected;
+    const startDocument = this.ownerDocument;
     const finish = this.beginPreflight(true);
     const prevented = this.emit('lr-show', null, { cancelable: true }).defaultPrevented;
-    const superseded = this.openRequest.superseded(true);
+    // A listener that removed the dialog, or moved it to another document, ends this opening.
+    const interrupted =
+      this.openRequest.superseded(true) ||
+      (wasConnected && (!this.isConnected || this.ownerDocument !== startDocument));
     this.openRequest.finish();
-    if (prevented || superseded) {
+    if (prevented || interrupted) {
       this.syncOpenAttribute();
       return finish();
     }
@@ -1155,9 +1163,10 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.applyOpenState(false);
     const settled = this.settleTransition('lr-after-hide');
     this.hideSettled = settled;
+    const openings = this.openings;
     this.emit('lr-hide', { reason });
     // A listener that reopened the dialog owns the state now: reporting a close would be wrong.
-    if (!this._open) this.emit('lr-close', { reason });
+    if (openings === this.openings) this.emit('lr-close', { reason });
     return finish(settled);
   }
 
@@ -1177,7 +1186,10 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   private applyOpenState(next: boolean): void {
     const old = this._open;
     this._open = next;
-    if (next) this.initialFocusDecision = undefined;
+    if (next) {
+      this.initialFocusDecision = undefined;
+      this.openings += 1;
+    }
     this.requestUpdate('open', old);
   }
 

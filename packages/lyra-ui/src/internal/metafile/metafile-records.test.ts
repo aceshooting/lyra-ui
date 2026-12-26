@@ -137,6 +137,9 @@ describe('enhanced metafile records', () => {
     expect(read(moved, 'text', 'x')).to.deep.equal([{ x: '60' }, { x: '40' }]);
     const flat = emf(line(5, 5), emfRecord(35, floats(0, 0, 0, 0, 0, 0)), box(22, 1), text('gone', 0));
     expect(flat.querySelectorAll('text').length, 'a transform that leaves no height').to.equal(0);
+    // Kerning and combining marks step back.
+    const kerned = emf(emfRecord(84, concat(longs(0, 0, 0, 0, 1, 0, 0, 50, 20, 2, 76, 0, 0, 0, 0, 0, 80), encodeUtf16Le('AB'), longs(-2, 10))));
+    expect(read(kerned, 'text', 'textLength')).to.deep.equal([{ textLength: '8' }]);
     // Glyph numbers cannot be read, but the box behind them can be drawn.
     const glyphs = emf(text('zz', 0x12));
     expect([outlines(glyphs).length, glyphs.querySelectorAll('text').length]).to.deep.equal([1, 0]);

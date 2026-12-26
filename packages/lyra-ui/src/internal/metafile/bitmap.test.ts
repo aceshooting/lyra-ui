@@ -59,6 +59,19 @@ describe('device-independent bitmaps', () => {
     expect(restored(0)).to.deep.equal([0, 0, 0, 0]);
   });
 
+  it('keeps the alpha of 32-bit pixels with colour masks of their own', () => {
+    const read = (compression: number, masks: number[], pixel: number, alpha = true): number[] => {
+      const dib = buildDib({ width: 1, height: 1, depth: 32, compression, masks, bits: longs(pixel) });
+      const content = decodeDib(new BinaryReader(dib), { header: 0, bits: null }, new MetafileBudget(), { alpha })!.content;
+      return 'rgba' in content ? [...content.rgba] : [];
+    };
+    const swapped = [0xff, 0xff00, 0xff0000];
+    expect(read(6, [...swapped, 0xff000000], 0x80804020)).to.deep.equal([64, 128, 255, 128]);
+    expect(read(3, swapped, 0x80804020), 'no mask for the alpha').to.deep.equal([64, 128, 255, 128]);
+    expect(read(6, [0xff000000, 0xff0000, 0xff00, 0xff], 0x20408080), 'alpha in the low byte').to.deep.equal([64, 128, 255, 128]);
+    expect(read(6, [...swapped, 0xff000000], 0x80804020, false), 'not asked for').to.deep.equal([32, 64, 128, 255]);
+  });
+
   it('expands literal runs, line ends and jumps, and drops pixels past a side', async () => {
     const palette = Array.from({ length: 4 }, (_value, index) => [index, 0, 0, 0] as const);
     const read = (bits: number[]): Promise<string[] | null> => pixels(buildDib({ width: 3, height: 2, depth: 8, compression: 1, palette, bits }));

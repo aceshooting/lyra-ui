@@ -20,9 +20,12 @@ without a change. Formulas are kept and can be written with English function nam
 never calculated: a spreadsheet program calculates the results when it opens the saved file.
 Macros are kept and never run.
 
-Methods return `{ ok: true, value }` or `{ ok: false, code }`: `open()`, `openUrl()`, `close()`,
-`save()`, `exportBytes()`, `acknowledgeSaved()`, `snapshot()`, `sheets()`, `readCells()`,
-`setCells()`, `undo()`, `redo()`, `selectRange()`. `setCells()` changes all given cells or none; a
+These methods return `{ ok: true, value }` or `{ ok: false, code }`: `sheets()`, `readCells()`,
+`setCells()`, `undo()`, `redo()`, `selectRange()`, `focusEditor()`, `acknowledgeSaved()`, and, as a
+promise, `open()`, `openUrl()`, `save()` and `exportBytes()`. `snapshot()` returns the state itself, or
+`null` while no workbook is open. `can()` returns `{ enabled, reason }`, and `close()` returns nothing.
+`open()` and `openUrl()` keep the current workbook with its unsaved changes until the new one has been
+read completely; a file that is refused changes nothing. `setCells()` changes all given cells or none; a
 string is always text, so write a formula as `{ formula: 'SUM(A1:A3)' }` and a date as
 `{ date: '2026-01-31' }`. `lr-open-request`, `lr-before-open` and `lr-cell-edit-request` are
 cancelable. `createXlsxSession()` from `@aceshooting/lyra-docs/xlsx` has the same editing without a

@@ -88,7 +88,7 @@ for (const name of ['csv', 'dataset'] as const) {
           const reloaded = oneEvent(viewer, 'lr-load');
           viewer.maxRows = 10_001;
           await reloaded;
-          await aTimeout(100);
+          await aTimeout(50);
         });
         expect(seen).to.deep.equal({
           clear: [':0:-1'],

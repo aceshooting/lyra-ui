@@ -161,8 +161,11 @@ undefined, options?: FocusFormErrorOptions): boolean`.
   `prepareLyraCategoryData()`, `prepareLyraHistogram()`, `prepareLyraWordCloud()`, and
   `prepareLyraWaveform()`** — chunked, extrema-preserving overview preparation for large datasets.
   Pass `maxTotalEntries` to `prepareLyraSeriesData()` to cap combined sample and interior
-  `breakBefore` gap-separator entries to fit `<lr-lite-chart max-records>`; use
-  `countPreparedSeriesEntries()` to measure the rendered entry count. Import from
+  `breakBefore` gap-separator entries. `<lr-lite-chart max-records>` reserves two of its entries for
+  an exact point and admits at most 8,999 samples, so pass `maxTotalEntries: maxRecords - 2` and
+  verify that `countPreparedSeriesEntries()` returns no more: every series keeps at least its two
+  endpoints, which can exceed a very small cap. The count includes line-gap separators, which a bar
+  chart does not need. The lowest and highest sample of a series stay while the cap has room. Import from
   `@aceshooting/lyra-ui/utilities/data-preparation.js`.
 - **`form-associated` → `FormAssociated(Base)`**, plus `attachInternalsSafely()` and
   `createFallbackInternals()` — the mixin documented under "Form association" above, exposed so an

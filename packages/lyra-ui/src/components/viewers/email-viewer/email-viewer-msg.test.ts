@@ -109,6 +109,18 @@ describe('msg-parser unit tests', () => {
     expect(v4.attachments?.length).to.equal(1);
   });
 
+  it('keeps a quoted name with a separator in one display recipient', () => {
+    const display = (text: string) => parseMsgBuffer(buildCfbf([
+      { name: '__substg1.0_0E04001E', type: 2, data: new TextEncoder().encode(text) },
+    ])).to;
+    expect(display('"Smith, Bob" <bob@example.test>; "Doe; Jane" <jane@example.test>, Carol')).to.deep.equal([
+      { name: 'Smith, Bob', address: 'bob@example.test' }, { name: 'Doe; Jane', address: 'jane@example.test' }, { name: 'Carol' },
+    ]);
+    expect(display('"Open; Bob <bob@example.test>'), 'a quote that never closes').to.deep.equal([
+      { name: '"Open' }, { name: 'Bob', address: 'bob@example.test' },
+    ]);
+  });
+
   it('falls back to transport headers, display To/Cc, Windows-1252 codepage, and BOM-prefixed HTML', () => {
     const win1252Bytes = new Uint8Array([0x43, 0x61, 0x66, 0xe9]); // "Café" in cp1252
     const utf16Html = new Uint8Array(2 + 20);

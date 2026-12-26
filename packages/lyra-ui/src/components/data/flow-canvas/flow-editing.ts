@@ -3,7 +3,8 @@ import { isRtl } from '../../../internal/rtl.js';
 import { isPlainRecord } from '../../../internal/object-guards.js';
 import { moveFlowEdges, type DragEdgeRef } from './flow-drag-edges.js';
 import { nextId } from '../../../internal/a11y.js';
-import { armClickSuppression, consumeSuppressedClick, releasePointer } from '../../../internal/pointer-capture.js';
+import { armClickSuppression, consumeSuppressedClick, isCaptureHandover, isDragDistance, releasePointer } from '../../../internal/pointer-capture.js';
+import { containsNestedInteractive } from '../../../internal/nested-interactive.js';
 import { isHtmlElement, isElementNode } from '../../../internal/dom-guards.js';
 import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
 import { composedParentElement } from '../../../internal/active-element.js';
@@ -71,6 +72,8 @@ export class FlowEditing {
     currentX?: number;
     currentY?: number;
     wrapper: HTMLElement;
+    /** The pointer moved far enough for a drag, which then holds the capture. */
+    moving?: boolean;
     rtlFlip: number;
     scaleX: number;
     scaleY: number;
@@ -119,7 +122,7 @@ export class FlowEditing {
       if (entry === boundary) break;
       if ((entry as Node).nodeType === 1 && isActionableElement(entry as Element)) return true;
     }
-    return false;
+    return containsNestedInteractive(event, boundary);
   }
 
   #containsComposed(root: Element, node: Node): boolean {
@@ -213,7 +216,7 @@ export class FlowEditing {
       ...this.camera.dragScale(),
     };
     this.#dragEdgeRefs = this.options.dragEdges(node.id);
-    this.#drag.stopListening = this.camera.listenForDrag(wrapper, e.pointerId, this.#onNodePointerMove, this.#onNodePointerUp);
+    this.#drag.stopListening = this.camera.listenForDrag(wrapper, e.pointerId, this.#onNodePointerMove, this.#onNodePointerUp, false);
   }
 
   #onNodePointerMove = (event: Event): void => {
@@ -223,6 +226,13 @@ export class FlowEditing {
     if (!this.#nodesDraggable) {
       this.endNodeDrag(false);
       return;
+    }
+    if (!drag.moving) {
+      if (!isDragDistance(e.clientX - drag.startClientX, e.clientY - drag.startClientY)) return;
+      drag.moving = true;
+      // Captured only now: capture on pointerdown would take the click from the card's own content.
+      drag.stopListening?.();
+      drag.stopListening = this.camera.listenForDrag(drag.wrapper, drag.pointerId, this.#onNodePointerMove, this.#onNodePointerUp);
     }
     const dx = ((e.clientX - drag.startClientX) * drag.rtlFlip) / (this.camera.zoom * drag.scaleX);
     const dy = (e.clientY - drag.startClientY) / (this.camera.zoom * drag.scaleY);
@@ -236,7 +246,7 @@ export class FlowEditing {
 
   #onNodePointerUp = (e: PointerEvent): void => {
     const drag = this.#drag;
-    if (!drag || e.pointerId !== drag.pointerId) return;
+    if (!drag || e.pointerId !== drag.pointerId || isCaptureHandover(e, drag.wrapper)) return;
     this.endNodeDrag(!this.#hasSource && !this.host.readonly && e.type === 'pointerup');
   };
 

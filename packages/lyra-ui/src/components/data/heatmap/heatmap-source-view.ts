@@ -73,6 +73,7 @@ export interface HeatmapSourceHost extends HTMLElement, ReactiveControllerHost {
   sourceRestoringFocus: boolean;
   sourceHasSucceeded: boolean;
   sourceFailureAnnounced: boolean;
+  renderSourceError(): TemplateResult;
   sourceSelectedKeys: Set<string>;
   sourceSelectionKey: string;
   sourceSelectedCellsInput: unknown;
@@ -561,7 +562,7 @@ function renderSourceView(h: HeatmapSourceHost, messages: HeatmapSourceMessages,
     <p part="source-summary">${h.localize('sentencePair', undefined, { first: summary, second: completeSummary })}</p>
     <p id="source-help">${messages.keyboardHelp()}</p>
     ${description ? html`<p id="description" part="description" class="sr-only">${description}</p>` : nothing}
-    ${controller.error ? html`<p part="source-error">${h.localize('heatmapSourceError')}</p>` : nothing}
+    ${controller.error ? h.renderSourceError() : nothing}
     ${viewport ? html`<div class="source-axes" aria-hidden="true"><span>${number(viewport.columnStart + 1)}</span><span>${number(viewport.columnStart + Math.floor((viewport.columnEnd - viewport.columnStart - 1) / 2) + 1)}</span><span>${number(viewport.columnEnd)}</span></div>` : nothing}
     <canvas part="canvas" ?data-source-entry=${!h.accessibleCells} tabindex=${h.accessibleCells ? '-1' : '0'} role=${h.accessibleCells ? nothing : 'application'}
       aria-hidden=${h.accessibleCells ? 'true' : nothing} aria-label=${h.accessibleCells ? nothing : authoredName ?? summary}

@@ -1,14 +1,30 @@
 import { expect, fixture } from '@open-wc/testing';
+import '../lr-activity-feed.js';
 import '../lr-alert.js';
+import '../lr-badge.js';
 import '../lr-button.js';
+import '../lr-card.js';
 import '../lr-checkbox.js';
+import '../lr-chip.js';
+import '../lr-date-input.js';
+import '../lr-details.js';
 import '../lr-dialog.js';
+import '../lr-divider.js';
 import '../lr-drawer.js';
+import '../lr-editable.js';
 import '../lr-help.js';
+import '../lr-markdown-editor.js';
 import '../lr-progress-ring.js';
+import '../lr-radio.js';
+import '../lr-rating.js';
+import '../lr-sheet.js';
+import '../lr-slider.js';
 import '../lr-switch.js';
+import '../lr-task-list.js';
+import '../lr-thinking-panel.js';
 import '../lr-timeline.js';
 import '../lr-timeline-item.js';
+import '../lr-toast-item.js';
 
 type Updating = HTMLElement & { updateComplete: Promise<unknown> };
 async function mount(markup: string): Promise<HTMLElement> {
@@ -26,6 +42,25 @@ describe('public size tokens set on a part', () => {
     ['<lr-switch>On</lr-switch>', 'track', '--lr-switch-track-block-size: 30px', 'width', '54px'],
     ['<lr-progress-ring value="40"></lr-progress-ring>', 'track', '--track-width: 9px', 'stroke-width', '9px'],
     ['<lr-help>Text</lr-help>', 'trigger', '--lr-help-icon-size: 27px', '--lr-icon-size', '27px'],
+    ['<lr-button>Go</lr-button>', 'base', '--lr-button-padding-block: 9px', 'padding-top', '9px'],
+    ['<lr-radio>One</lr-radio>', 'circle', '--lr-radio-circle-size: 33px', 'min-width', '33px'],
+    ['<lr-slider value="40"></lr-slider>', 'track', '--track-size: 9px', 'height', '9px'],
+    ['<lr-slider value="40"></lr-slider>', 'base', '--lr-slider-row-size: 61px', 'height', '61px'],
+    ['<lr-card>Text</lr-card>', 'base', '--border-width: 7px', 'border-top-width', '7px'],
+    ['<lr-details summary="More">Text</lr-details>', 'base', '--lr-details-radius: 11px', 'border-top-left-radius', '11px'],
+    ['<lr-details summary="More">Text</lr-details>', 'summary', '--lr-details-spacing: 23px', 'padding-top', '23px'],
+    ['<lr-chip>Tag</lr-chip>', 'base', '--lr-chip-radius: 3px', 'border-top-left-radius', '3px'],
+    ['<lr-divider></lr-divider>', 'base', '--width: 5px', 'border-top-width', '5px'],
+    ['<lr-rating value="2"></lr-rating>', 'base', '--lr-rating-size: 41px', 'font-size', '41px'],
+    ['<lr-badge dot></lr-badge>', 'dot', '--lr-badge-dot-size: 21px', 'width', '21px'],
+    ['<lr-editable value="Text"></lr-editable>', 'preview', '--lr-editable-padding: 13px', 'padding-top', '13px'],
+    ['<lr-date-input></lr-date-input>', 'input-wrapper', '--lr-date-input-radius: 13px', 'border-top-left-radius', '13px'],
+    ['<lr-thinking-panel></lr-thinking-panel>', 'base', '--lr-thinking-panel-radius: 13px', 'border-top-left-radius', '13px'],
+    ['<lr-task-list></lr-task-list>', 'base', '--lr-task-list-radius: 13px', 'border-top-left-radius', '13px'],
+    ['<lr-activity-feed></lr-activity-feed>', 'base', '--lr-activity-feed-radius: 13px', 'border-top-left-radius', '13px'],
+    ['<lr-markdown-editor></lr-markdown-editor>', 'base', '--lr-markdown-editor-radius: 13px', 'border-top-left-radius', '13px'],
+    ['<lr-toast-item>Saved</lr-toast-item>', 'toast-item', '--lr-toast-padding: 17px', 'padding-top', '17px'],
+    ['<lr-sheet label="Sheet">Text</lr-sheet>', 'body', '--lr-sheet-spacing: 17px', 'padding-top', '17px'],
   ] as const;
   for (const [markup, part, token, property, value] of cases) {
     it(`${markup.match(/<([\w-]+)/)![1]}::part(${part}) takes ${token}`, async () => {

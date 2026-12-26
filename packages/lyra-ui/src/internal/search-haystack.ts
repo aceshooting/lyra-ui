@@ -33,6 +33,17 @@ export function foldSearchText(text: string, locale: string): string {
   return text.toLocaleLowerCase(intlLocale).normalize('NFKD').replace(COMBINING_MARKS, '');
 }
 
+/**
+ * Search text of a row that also holds codes or foreign names. Turkish and Azerbaijani casing turns
+ * the `I` of `INR` or `Europe/Istanbul` into a dotless `ı`, which a query typed with a plain `i`
+ * never matches, so such text is followed by a copy in root casing.
+ */
+export function foldCodeSearchText(text: string, locale: string): string {
+  const local = foldSearchText(text, locale);
+  if (local === '' || lastAsciiLowerSafe || !text.includes('I')) return local;
+  return `${local}\n${text.toLowerCase().normalize('NFKD').replace(COMBINING_MARKS, '')}`;
+}
+
 /** Prepare the query once before scanning a folded corpus. */
 export function prepareNeedle(text: string, locale: string): string {
   return foldSearchText(text.trim(), locale);

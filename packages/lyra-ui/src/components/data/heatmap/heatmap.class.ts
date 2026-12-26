@@ -79,7 +79,7 @@ import {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_heatmapCalendarCellLabel, LYRA_DEFAULT_heatmapCalendarLabel, LYRA_DEFAULT_heatmapDecorationLimit, LYRA_DEFAULT_heatmapDefaultColLabel, LYRA_DEFAULT_heatmapDefaultRowLabel, LYRA_DEFAULT_heatmapInputLimit, LYRA_DEFAULT_heatmapMatrixCellLabel, LYRA_DEFAULT_heatmapMatrixLabel, LYRA_DEFAULT_heatmapNoDataValue, LYRA_DEFAULT_heatmapProjectionLimit, LYRA_DEFAULT_heatmapSelectedCellLabel, LYRA_DEFAULT_heatmapSelectedCount, LYRA_DEFAULT_heatmapSourceError, LYRA_DEFAULT_heatmapSourceExactWindow, LYRA_DEFAULT_heatmapSourceKeyboardHelp, LYRA_DEFAULT_heatmapSourceMax, LYRA_DEFAULT_heatmapSourceMean, LYRA_DEFAULT_heatmapSourceMin, LYRA_DEFAULT_heatmapSourceRangeLabel, LYRA_DEFAULT_heatmapSourceSummary, LYRA_DEFAULT_heatmapValueLabel } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_navigation, LYRA_DEFAULT_noData, LYRA_DEFAULT_open, LYRA_DEFAULT_search, LYRA_DEFAULT_select, LYRA_DEFAULT_sentencePair } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_navigation, LYRA_DEFAULT_noData, LYRA_DEFAULT_open, LYRA_DEFAULT_retry, LYRA_DEFAULT_search, LYRA_DEFAULT_select, LYRA_DEFAULT_sentencePair } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 export type { CalendarCellPos, HeatmapAnnotation, HeatmapCalendarData, HeatmapData, HeatmapLegendStop, HeatmapMatrixData, HeatmapMode, HeatmapScale, HeatmapSelectedCell, HeatmapSelectionChangeDetail, HeatmapSelectionSource, LyraHeatmapCalendarGeometry, LyraHeatmapCellClickDetail, LyraHeatmapEventMap, LyraHeatmapExportFormat, LyraHeatmapMatrixGeometryChangeDetail, LyraHeatmapAxisSelection, LyraHeatmapLegendPlacement, LyraHeatmapStickyLabels, MatrixCellPos } from './heatmap-model.js';
 
@@ -136,6 +136,7 @@ const OVERLAY_STATE_KEYS: ReadonlySet<string> = new Set(['hoverCell', 'focusedCe
  * @csspart legend-annotation - An annotation label entry in the legend row.
  * @csspart source-status - Loading status for a source request.
  * @csspart source-error - Localized source failure.
+ * @csspart source-retry - Button that reads the failed source again.
  * @csspart source-summary - Complete source and displayed viewport summary.
  * @csspart source-exact-window - Bounded exact source grid below the overview.
  * @cssprop [--lr-heatmap-axis-hover-bg=color-mix(in srgb, var(--lr-color-brand) 12%, transparent)] - Hover fill of an `axisSelection` label button.
@@ -209,6 +210,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     navigation: LYRA_DEFAULT_navigation,
     noData: LYRA_DEFAULT_noData,
     open: LYRA_DEFAULT_open,
+    retry: LYRA_DEFAULT_retry,
     search: LYRA_DEFAULT_search,
     select: LYRA_DEFAULT_select,
     sentencePair: LYRA_DEFAULT_sentencePair,
@@ -283,6 +285,24 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   private loadSourceView(): Promise<typeof import('./heatmap-source-view.js')> {
     return import('./heatmap-source-view.js');
   }
+
+  /** The failure of a source or of its code, with the action that tries again. */
+  renderSourceError(): TemplateResult {
+    return html`<p part="source-error">${this.localize('heatmapSourceError')}</p>
+      <button part="source-retry" type="button" @click=${this.retrySource}>${this.localize('retry')}</button>`;
+  }
+
+  private readonly retrySource = (event: Event): void => {
+    const button = event.currentTarget as HTMLElement;
+    const source = this.matrixSource;
+    // An assignment, also of the same source, reads it again and loads missing code.
+    this.matrixSource = source;
+    void this.updateComplete.then(() => {
+      if (!button.isConnected && mayRestoreHostFocus(this, button)) {
+        this.shadowRoot?.querySelector<HTMLElement>('[data-source-entry]')?.focus();
+      }
+    });
+  };
 
   private createMatrixController(
     Controller: typeof HeatmapMatrixSourceController,
@@ -382,11 +402,11 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
 
   private get cellBudget(): number { return Math.max(1, Math.min(100_000, finiteCount(this.maxCells, MAX_HEATMAP_CELLS))); }
 
-  /** Width, in CSS px, of the matrix row-label gutter, or `'auto'` to fit the widest label (at least 60px, at most 40% of host width). Unset keeps 60px; ignored in calendar mode. */
+  /** Width, in CSS px, of the matrix row-label gutter, or `'auto'` to fit the widest label (at least 60px, at most 40% of host width; 0 when every label is blank). Unset keeps 60px; ignored in calendar mode. */
   @property({ converter: labelExtentConverter, attribute: 'row-label-width', reflect: true })
   rowLabelWidth?: number | 'auto';
 
-  /** Height, in CSS px, of the matrix column-label band, or `'auto'` to fit labels (projected through `colLabelRotation`). Unset keeps 20px. */
+  /** Height, in CSS px, of the matrix column-label band, or `'auto'` to fit labels (projected through `colLabelRotation`; 0 when every painted label is blank). Unset keeps 20px. */
   @property({ converter: labelExtentConverter, attribute: 'col-label-height' })
   colLabelHeight?: number | 'auto';
 
@@ -1508,7 +1528,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   override render(): TemplateResult {
     if (this.matrixSource) {
       if (this.sourceModuleFailed) {
-        return html`<div part="base"><p part="source-error">${this.localize('heatmapSourceError')}</p></div>`;
+        return html`<div part="base">${this.renderSourceError()}</div>`;
       }
       return this.matrixController && this.sourceView
         ? this.sourceView.renderSource(this as unknown as HeatmapSourceHost, this.sourceMessages)

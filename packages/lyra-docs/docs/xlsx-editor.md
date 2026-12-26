@@ -52,7 +52,10 @@ styles. Translations are in the `xlsx-editor` family of `@aceshooting/lyra-trans
 
 ## Methods
 
-Methods return `{ ok: true, value }` or `{ ok: false, code }`, and never throw for a refused request.
+Except for `snapshot()`, `can()` and `close()`, methods return `{ ok: true, value }` or `{ ok: false, code }`, and never
+throw for a refused request. `open()`, `openUrl()`, `save()` and `exportBytes()` return a promise of it. `snapshot()`
+returns the current state, or `null` while no workbook is open, `can()` returns `{ enabled, reason }`, and `close()`
+returns nothing.
 
 - `open(input, { signal, name })`, `openUrl(url, { signal, name })`, `close()`
 - `save()`, `exportBytes()`, `acknowledgeSaved(receipt)`
@@ -63,6 +66,10 @@ Methods return `{ ok: true, value }` or `{ ok: false, code }`, and never throw f
 `setCells()` changes all of the given cells or none, as one step to undo. A string is always text; write a
 formula as `{ formula: 'SUM(A1:A3)' }` and a date as `{ date: '2026-01-31' }`. Rows, columns and sheets
 count from zero.
+
+`open()` and `openUrl()` keep the current workbook, with its unsaved changes and undo history, until the new one has
+been read completely. A file that is refused changes nothing. If the current workbook is changed after
+`lr-before-open`, it stays open and the code is `stale-revision`.
 
 ## Events
 
@@ -106,7 +113,8 @@ These cells and files cannot be edited, and the editor says why:
 - files with a digital signature and files in the Strict Open XML format, which open read-only;
 - `.xls`, `.xlsb`, `.ods` and files with a password, which do not open.
 
-A paste, a cut or a clear changes the cells that can be edited and counts the others, with the reason.
+A paste, a cut or a clear changes the cells that can be edited and counts the others, with the reason. A paste that
+reaches past the last row or column a sheet can have changes nothing.
 
 Formulas use English function names and commas. References to other workbooks, servers and programs are
 refused, as are dynamic arrays, table references and references over several sheets.

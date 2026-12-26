@@ -22,6 +22,9 @@ import { LYRA_DEFAULT_iconLoadError, LYRA_DEFAULT_iconSanitizerMissing, LYRA_DEF
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 type IconRemoteRuntimeModule = typeof import('./icon-remote-runtime.js');
+/** Time between adding a live region and its first text. */
+const LIVE_REGION_SETTLE_MS = 100;
+
 type CloneSafeSvgFn = (node: Element, ownerDocument: Document) => SVGElement | null;
 
 const defaultRemoteRuntimeLoader = (): Promise<IconRemoteRuntimeModule> => import('./icon-remote-runtime.js');
@@ -532,11 +535,37 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
       this.fetchState = { kind: 'error', reason: 'load' };
       await this.updateComplete;
       if (!this.isConnected || generation !== this.generation) return;
+      void this.announceRuntimeFailure(generation);
       this.emit('lr-error', { src: library ? name : this.src, error });
       return;
     }
     if (!this.isConnected || generation !== this.generation) return;
     await runtime.runIconRemoteLoad(this.createRemoteHost(), generation, name, library);
+  }
+
+  /** The missing chunk also holds the announcement of a failed load, so a named icon says it here. */
+  private async announceRuntimeFailure(generation: number): Promise<void> {
+    if (!this.accessibleLabel()) return;
+    try {
+      const [{ AnnouncementSinkController }, { isAccessibilityVisible }] = await Promise.all([
+        import('../../../internal/announcer.js'),
+        import('../../../internal/accessibility-exposure.js'),
+      ]);
+      const failed = (): boolean => this.isConnected && generation === this.generation &&
+        this.fetchState.kind === 'error' && this.accessibleLabel() !== '' && isAccessibilityVisible(this);
+      if (!failed()) return;
+      const sink = this.createRemoteHost().ensureErrorSink(() => {
+        const controller = new AnnouncementSinkController(this);
+        controller.connect();
+        return controller;
+      });
+      sink.current('assertive');
+      // A reader can miss the first text of a live region that has only just been added.
+      await new Promise<void>((resolve) => { setTimeout(resolve, LIVE_REGION_SETTLE_MS); });
+      if (failed()) sink.announceAssertive(this.errorMessage('load'));
+    } catch {
+      // The announcer did not load either.
+    }
   }
 
   private async publishSpriteIcon(href: string, generation: number): Promise<void> {

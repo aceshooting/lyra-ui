@@ -144,6 +144,48 @@ describe('<lr-scheduler> change details and data changes', () => {
     expect(detail.start.toISOString()).to.equal('2026-03-12T14:30:00.000Z');
   });
 
+  it('applies a resize to the new time of a refreshed event', async () => {
+    const at = (date: string, end: string): SchedulerEvent[] => [{ id: 'review', date: `2026-03-10T${date}`, end: `2026-03-10T${end}`, title: 'Review' }];
+    const el = await mount(at('09:00', '10:00'), { editable: true });
+    await focusByKeyboard(eventButton(el, 'review'));
+    await sendKeys({ press: 'Space' });
+    await sendKeys({ press: 'Shift+ArrowDown' });
+    el.events = at('11:00', '12:00');
+    await el.updateComplete;
+    await waitUntil(() => activeKey(el) === 'id:review');
+    const resized = oneEvent(el, 'lr-event-resize-request');
+    await sendKeys({ press: 'Enter' });
+    const { detail } = (await resized) as CustomEvent<SchedulerChangeDetail>;
+    expect([detail.start, detail.end, detail.previousStart, detail.previousEnd].map(date => date.toISOString().slice(11, 16)))
+      .to.deep.equal(['11:00', '12:30', '11:00', '12:00']);
+  });
+
+  it('keeps an unmoved pick-up of a refreshed event without a change', async () => {
+    const el = await mount(EVENTS, { editable: true });
+    const requests = countEvents(el, ['lr-event-move-request', 'lr-event-resize-request']);
+    await focusByKeyboard(eventButton(el, 'thu'));
+    await sendKeys({ press: 'Space' });
+    el.events = [{ ...EVENTS[2]!, date: '2026-03-13T08:00', end: '2026-03-13T09:00' }];
+    await el.updateComplete;
+    await waitUntil(() => activeKey(el) === 'id:thu', 'focus follows the event to its new day');
+    await sendKeys({ press: 'Enter' });
+    expect(requests).to.have.length(0);
+  });
+
+  it('abandons a pick-up whose event becomes an all-day event or leaves the week', async () => {
+    for (const change of [{ date: '2026-03-12', end: '2026-03-13' }, { date: '2026-03-20T14:00', end: '2026-03-20T15:00' }]) {
+      const el = await mount(EVENTS, { editable: true });
+      const requests = countEvents(el, ['lr-event-move-request', 'lr-event-resize-request']);
+      await focusByKeyboard(eventButton(el, 'thu'));
+      await sendKeys({ press: 'Space' });
+      await sendKeys({ press: 'ArrowDown' });
+      el.events = [{ ...EVENTS[2]!, ...change }];
+      await el.updateComplete;
+      expect(root(el).querySelectorAll('[data-preview="true"]')).to.have.length(0);
+      expect(requests).to.have.length(0);
+    }
+  });
+
   it('announces an unanswered request as requested and drops its ghost on disconnect', async () => {
     const el = await mount(EVENTS, { editable: true });
     await focusByKeyboard(eventButton(el, 'thu'));

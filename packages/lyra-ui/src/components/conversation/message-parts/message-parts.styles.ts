@@ -28,6 +28,10 @@ export const styles = css`
     overflow-wrap: break-word;
   }
 
+  .source {
+    white-space: pre-wrap;
+  }
+
   /* De-emphasises this part's OWN text while an answer streams. A colour change, not an opacity on
      the subtree: a streaming part can nest a component (an <lr-thinking-panel>, a tool-call chip)
      sitting at the contrast floor, and a container opacity multiplies that down through it -- a

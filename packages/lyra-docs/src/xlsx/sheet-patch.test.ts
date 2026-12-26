@@ -68,6 +68,47 @@ test('empty cell data takes new rows in order', async () => {
   assert.equal(text, `<worksheet xmlns="${MAIN}"><sheetData><row r="1"><c r="A1" t="b"><v>1</v></c></row><row r="3"><c r="A3" t="inlineStr"><is><t xml:space="preserve">x</t></is></c><c r="B3"><v>1</v></c></row></sheetData></worksheet>`);
 });
 
+test('every written element keeps the prefix of the element it belongs to', async () => {
+  const part = `<worksheet xmlns="${MAIN}" xmlns:x="${MAIN}"><x:dimension ref="A1:F1"/><sheetData>` +
+    '<x:row r="1"><x:c r="A1"><v>3</v></x:c><c r="B1"><x:v>4</x:v></c><x:c r="C1"><x:f>A1</x:f><v>3</v></x:c><x:c r="D1"><f t="shared" ref="D1:F1" si="0">B1</f></x:c><x:c r="E1"><x:f t="shared" si="0"/></x:c><c r="F1"><x:f t="shared" si="0"/></c></x:row>' +
+    '<x:row r="2"/><row r="3"></row></sheetData></worksheet>';
+  const before = workbook({ sheets: [{ part }] });
+  const after = await editedBytes(before, edit('A1', 19), edit('B1', 'text'), edit('D1', true), edit('G1', { formula: 'A1' }), edit('B2', 5), edit('C3', 6), edit('A4', 7));
+  const text = partText(after, SHEET);
+  assert.match(text, /<x:c r=\x22A1\x22><x:v>19<\/x:v><\/x:c><c r=\x22B1\x22 t=\x22inlineStr\x22><is><t xml:space=\x22preserve\x22>text<\/t><\/is><\/c><x:c r=\x22C1\x22><x:f>A1<\/x:f><\/x:c><x:c r=\x22D1\x22 t=\x22b\x22><x:v>1<\/x:v><\/x:c>/);
+  assert.match(text, /<x:c r=\x22E1\x22><x:f>C1<\/x:f><\/x:c><c r=\x22F1\x22><f>D1<\/f><\/c><x:c r=\x22G1\x22><x:f>A1<\/x:f><\/x:c><\/x:row>/);
+  assert.match(text, /<x:row r=\x222\x22><x:c r=\x22B2\x22><x:v>5<\/x:v><\/x:c><\/x:row><row r=\x223\x22><c r=\x22C3\x22><v>6<\/v><\/c><\/row><row r=\x224\x22><c r=\x22A4\x22><v>7<\/v><\/c><\/row>/);
+  const again = await openSession(after);
+  assert.deepEqual(['A1', 'B1', 'D1', 'B2', 'C3', 'A4'].map(name => cellAt(again, name)!.value), [19, 'text', true, 5, 6, 7]);
+});
+
+test('empty cell data keeps its own prefix and attributes', async () => {
+  for (const [root, data] of [[`xmlns="${MAIN}" xmlns:x="${MAIN}"`, '<x:sheetData/>'], [`xmlns="${MAIN}"`, `<y:sheetData xmlns:y="${MAIN}" />`]] as const) {
+    const after = await openSession(await editedBytes(workbook({ sheets: [{ part: `<worksheet ${root}>${data}</worksheet>` }] }), edit('B2', 1)));
+    assert.equal(cellAt(after, 'B2')!.value, 1);
+  }
+});
+
+test('a changed part that could not be opened again is not saved', async () => {
+  const model = await readWorkbook(await readXlsxPackage(sheetOf(row(1, number('A1', 1))), XLSX_LIMITS.bytes), XLSX_LIMITS);
+  const { cells } = model.sheets[0]!.rows[0]!;
+  // A wrong position stands for any mistake in the rewriting.
+  cells[0] = { ...cells[0]!, end: cells[0]!.end + 1 };
+  await assert.rejects(saveWorkbook(model, { writes: [[{ row: 0, column: 0, value: { kind: 'number', number: 2 }, style: 0, dated: false }]], stale: [[]] }), { code: 'save-failed' });
+});
+
+test('only rows with a change are read again', async () => {
+  const pick = (text: string) => [...text.matchAll(/<row r=\x22(\d+)\x22/g)].map(([, name]) => Number(name));
+  const model = await readWorkbook(await readXlsxPackage(sheetOf([1, 2, 3, 5, 6, 7, 9].map(index => row(index, number(`A${index}`, index))).join('')), XLSX_LIMITS.bytes), XLSX_LIMITS);
+  const [sheet] = model.sheets, { text } = await model.source.readXml(sheet!.part);
+  const write = (at: number, column = 0) => ({ row: at - 1, column, value: { kind: 'number', number: 0 } as const, style: 0 });
+  for (const [rows, kept] of [[[2], [2, 9]], [[4], [4, 9]], [[1, 4, 6], [1, 4, 6, 9]], [[8, 10], [8, 9, 10]], [[9], [9]]] as const) {
+    const patched = patchSheet(text, sheet!, { writes: rows.map(index => write(index)), stale: [] });
+    assert.deepEqual(pick(patched.excerpt), kept);
+    assert.deepEqual(pick(patched.text), [...new Set([1, 2, 3, 5, 6, 7, 9, ...rows])].sort((a, b) => a - b));
+  }
+});
+
 test('text that XML cannot hold, or that looks like an escape, comes back unchanged', async () => {
   const texts = ['_x0041_', '_x0041_x0042_', 'a\u0001b', '\ud800', ']]>', 'tab\tnew\nline', '\ufffe', '_', '<&>"\''], before = sheetOf('');
   const after = await openSession(await editedBytes(before, ...texts.map((text, index) => edit(`A${index + 1}`, text))));

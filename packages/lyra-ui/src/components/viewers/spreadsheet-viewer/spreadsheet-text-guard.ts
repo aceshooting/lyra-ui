@@ -13,8 +13,12 @@ const SNIFF_LENGTH = 1_024;
 const SEPARATORS = [0x2c, TAB, 0x3b, 0x7c];
 /** First bytes SheetJS hands to its dBASE reader when bytes 3 and 4 look like a date. */
 const DBASE_VERSIONS = [0x02, 0x03, 0x30, 0x31, 0x83, 0x8b, 0x8c, 0xf5];
-/** SYLK, DIF and RTF, which SheetJS reads with other parsers. */
-const OTHER_TEXT_FORMATS = ['ID', 'TABL', '{\\rt'];
+/** DIF and RTF, which SheetJS reads with other parsers. */
+const OTHER_TEXT_FORMATS = ['TABL', '{\\rt'];
+/** The record names of a SYLK file. SheetJS reads a file with any other name as delimited text. */
+const SYLK_RECORDS = new Set(['ID', 'E', 'B', 'O', 'W', 'P', 'NN', 'C', 'F']);
+const SYLK_FIELD = 0x3b;
+const ESCAPE = 0x1b;
 const SOCIAL_CALC = 'socialcalc:version:';
 
 interface CharacterSource {
@@ -117,6 +121,32 @@ function textSource(text: string): CharacterSource {
 }
 
 /**
+ * Whether SheetJS may read the file as SYLK. Delimited text can start with `ID` too, so the second
+ * record decides; text that starts like SYLK there as well is taken for it.
+ */
+function maybeSylk(bytes: Uint8Array): boolean {
+  if (!startsWith(bytes, 'ID')) return false;
+  let header = true;
+  for (let start = 0; start < bytes.length;) {
+    let end = start;
+    while (end < bytes.length && bytes[end] !== LF && bytes[end] !== CR) end += 1;
+    const record = bytes.subarray(start, end);
+    start = end + 1;
+    // An escaped character can become a separator.
+    if (record.includes(ESCAPE)) return true;
+    const separator = record.indexOf(SYLK_FIELD);
+    const name = record.subarray(0, separator < 0 ? record.length : separator);
+    const text = String.fromCharCode(...name.subarray(0, SNIFF_LENGTH)).trim();
+    if (text === '' && name.length > SNIFF_LENGTH) return true;
+    if (text === '' && separator < 0) continue;
+    if (!SYLK_RECORDS.has(text)) return false;
+    if (!header) return true;
+    header = false;
+  }
+  return true;
+}
+
+/**
  * The characters of a delimited text file as SheetJS sees them: one per byte, or decoded after a
  * UTF-8 mark. `null` for a format SheetJS would read with another parser, and for binary data.
  */
@@ -138,6 +168,7 @@ function delimitedCharacters(bytes: Uint8Array): CharacterSource | null {
     || (first === 0xef && bytes[3] === TAG_OPEN)
     || (DBASE_VERSIONS.includes(first) && (first > 0x7f || (bytes[2]! <= 12 && bytes[3]! <= 31)))
     || startsWith(bytes, SOCIAL_CALC)
+    || maybeSylk(bytes)
     || OTHER_TEXT_FORMATS.some((format) => startsWith(bytes, format))
   ) return null;
   return { length: bytes.length, at: (index) => bytes[index] ?? Number.NaN };

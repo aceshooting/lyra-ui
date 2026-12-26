@@ -14,6 +14,7 @@ import {
   literalSetConverter,
   repairReflectedNumber,
 } from '../../../internal/converters.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
@@ -559,6 +560,8 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
   constructor() {
     super();
     this.internals = attachInternalsSafely(this);
+    // Previous and Next are disabled at the ends of the playlist.
+    repairControlFocusOnUpdate(this);
   }
 
   private get activeRawSrc(): string {

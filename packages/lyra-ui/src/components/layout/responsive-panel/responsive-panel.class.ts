@@ -655,10 +655,10 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
    * should call this directly with its own reason string. `lr-close-request` is a
    * cancelable, pre-mutation veto point: a listener calling
    * `preventDefault()` leaves the panel and any active overlay chrome open.
-   * It fires in both presentations (see the class doc's `lr-close-request` note) but
-   * only returns focus to the trigger that opened it when the overlay
-   * presentation is active, since the inline presentation never took focus
-   * away from anything to begin with.
+   * It fires in both presentations (see the class doc's `lr-close-request` note).
+   * The overlay presentation returns focus to the trigger that opened it; the
+   * inline presentation does so only when focus is still inside the panel as it
+   * closes, and leaves focus alone everywhere else.
    */
   close(reason: LyraResponsivePanelCloseReason = 'api'): void {
     if (this.requestingOpen || !this.open) return;

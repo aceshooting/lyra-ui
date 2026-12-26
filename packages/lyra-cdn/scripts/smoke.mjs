@@ -411,6 +411,20 @@ try {
   });
   assert.deepEqual(otherDocuments, { framed: true, xml: 'started' });
 
+  // The script tag of an XML page has no `dataset`; its options still apply.
+  const xmlPage = await open('/narrow-discover.html');
+  const xmlScript = await xmlPage.page.evaluate(async () => {
+    const page = new DOMParser().parseFromString('<root><script data-lyra-loader="" data-lyra-autoload="false" data-lyra-optional-peers="none" data-lyra-cloak-timeout="5"/></root>', 'application/xml');
+    const querySelector = document.querySelector;
+    document.querySelector = (selector) => (selector === 'script[data-lyra-loader]' ? page.querySelector(selector) : querySelector.call(document, selector));
+    try {
+      return await import('/lyra-ui.loader.js?xml-script').then(() => 'loaded', (error) => String(error));
+    } finally {
+      delete document.querySelector;
+    }
+  });
+  assert.equal(xmlScript, 'loaded');
+
   const early = await open('/early-discover.html');
   await early.page.waitForFunction(() => window.defined !== undefined, undefined, { timeout: 20000 });
   assert.deepEqual(await early.page.evaluate(() => [window.early, window.defined]), ['loading', true], 'a scan before DOMContentLoaded loads companions');

@@ -6,9 +6,8 @@ import { isMainModule } from './is-main-module.mjs';
 // plus every composed-child registration its registration entry pulls in transitively. Importing
 // `@aceshooting/lyra-ui/components/lr-table.js` also registers `<lr-empty>`, `<lr-pagination>`,
 // `<lr-skeleton>` and `<lr-spinner>`, because `lr-table.ts` imports those siblings' own registration
-// entries (not their side-effect-free `*.class.js`): `<lr-empty>` and `<lr-spinner>` statically,
-// before calling `defineElement('table', ...)`, and `<lr-pagination>`/`<lr-skeleton>` through lazy
-// `import()`s the first time the table pages or shows skeleton rows. `lazyRegisters` names that
+// entries (not their side-effect-free `*.class.js`) through lazy `import()`s the first time the
+// table shows one of them. A static import defines its tag at once. `lazyRegisters` names the
 // first-use subset, so a reader can tell which tags exist as soon as the import settles.
 //
 // The transitive-import walk is NOT reimplemented here: it reuses
@@ -308,7 +307,7 @@ export function renderRegistrationGraph(entries, integrations = []) {
       + 'importing `entry` defines, direct or transitive, at import time or on first use (e.g. '
       + 'lr-table.js also registers lr-empty/lr-number-input/lr-pagination/lr-skeleton/lr-spinner); '
       + '`lazyRegisters` is the subset defined only on first use, through a lazy import (lr-table.js '
-      + 'defines lr-number-input, lr-pagination and lr-skeleton when those children first render), so '
+      + 'defines all five when those children first render), so '
       + 'every other `registers` tag is defined once the import settles; `distModule` is that '
       + 'retained published deep specifier, or `entry` when no separate deep route is exported '
       + '(also equal to `entry` for an integration bridge); `localeKeys` lists every LyraMessageKey '

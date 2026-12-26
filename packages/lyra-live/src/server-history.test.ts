@@ -50,6 +50,17 @@ test('historyAppend authorized gates the append behind authorize; rateLimit refu
   assert.equal(limited.store.records.length + gated.store.records.length, 0);
 });
 
+test('a public append to a hosted conversation whose first turn is not stored yet is a conflict', async () => {
+  const saved = new Map([['conversation-1', { history: [], revision: 0 }]]);
+  const h = harness(undefined, {
+    authorize: async () => false, historyAppend: 'public',
+    transcripts: { load: async (id, scope) => (scope === undefined ? saved.get(id) : undefined), save: async () => undefined },
+  });
+  const refused = await h.handler(post('/history', record()));
+  assert.deepEqual([refused.status, await errorOf(refused), h.store.records.length], [409, 'conflict', 0]);
+  assert.equal((await h.handler(post('/history', record({ conversationId: 'conversation-2' })))).status, 204);
+});
+
 test('only the exact public setting opens appends', async () => {
   const refuse = { authorize: async () => false, rateLimit: () => true };
   for (const historyAppend of [undefined, 'authorized', 'Public', true]) {

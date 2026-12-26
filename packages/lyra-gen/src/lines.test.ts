@@ -200,6 +200,21 @@ test('limits bound input size, line length, depth, nodes and fields', () => {
   assert.ok(parseLines(big, catalog, { ...context, limits: { maxNodes: 1e9 } }).ok);
 });
 
+test('a line of exactly the maximum length parses alike wherever its CRLF ending is split', () => {
+  const lines = `${header}\r\nstack#root\r\n`;
+  const exact = { ...context, limits: { maxLineLength: header.length } };
+  assert.ok(parseLines(lines, catalog, exact).ok);
+  for (let at = 0; at <= lines.length; at++) {
+    const parser = createLinesParser(catalog, exact);
+    for (const part of [lines.slice(0, at), '', lines.slice(at)]) parser.push(part);
+    assert.ok(parser.finish().ok, `split at ${at}`);
+  }
+  assert.deepEqual(codes(parseLines(lines, catalog, { ...context, limits: { maxLineLength: header.length - 1 } })), ['lines.limit-line']);
+  const longer = createLinesParser(catalog, exact);
+  assert.equal(longer.push(`${header}\r`).status, 'incomplete');
+  assert.equal(longer.push('x').status, 'error', 'a CR inside the line counts');
+});
+
 test('stream lifecycle: empty, cancelled, closed and CRLF input', () => {
   assert.deepEqual(codes(parseLines(`${header}\n`, catalog, context)), ['lines.empty']);
   assert.deepEqual(codes(parseLines('', catalog, context)), ['lines.header']);

@@ -48,6 +48,8 @@ const CONVERTED_DECIMAL = 5;
 const CONVERTED_DATE = 6;
 const CONVERTED_TIMESTAMP_MILLIS = 9;
 const CONVERTED_TIMESTAMP_MICROS = 10;
+const CONVERTED_UINT_8 = 11;
+const CONVERTED_UINT_64 = 14;
 
 const utf8Decoder = new TextDecoder('utf-8');
 const utf8FatalDecoder = new TextDecoder('utf-8', { fatal: true });
@@ -398,6 +400,8 @@ interface LeafColumn {
   scale?: number;
   logicalKind?: 'string' | 'date' | 'timestamp' | 'decimal' | 'uuid';
   timestampUnit?: 'millis' | 'micros' | 'nanos';
+  /** Stored bits above the largest signed number mean a larger number, not a negative one. */
+  unsigned?: boolean;
 }
 
 interface TextByteBudget {
@@ -472,24 +476,29 @@ function formatInt32Cell(value: number, col: LeafColumn): string {
   if (col.logicalKind === 'decimal' || col.convertedType === CONVERTED_DECIMAL) {
     return formatScaledDecimal(BigInt(value), col.scale ?? 0);
   }
-  return String(value);
+  return String(col.unsigned ? value >>> 0 : value);
+}
+
+/** Rounds down, so that a time before 1970 stays before it. */
+function floorDivide(value: bigint, by: bigint): number {
+  return Number(value >= 0n ? value / by : (value - by + 1n) / by);
 }
 
 function formatInt64Cell(value: bigint, col: LeafColumn): string {
   if (col.logicalKind === 'timestamp') {
     const ms = col.timestampUnit === 'nanos'
-      ? Number(value / 1_000_000n)
+      ? floorDivide(value, 1_000_000n)
       : col.timestampUnit === 'micros'
-        ? Number(value / 1_000n)
+        ? floorDivide(value, 1_000n)
         : Number(value);
     return formatTimestampMs(ms);
   }
   if (col.convertedType === CONVERTED_TIMESTAMP_MILLIS) return formatTimestampMs(Number(value));
-  if (col.convertedType === CONVERTED_TIMESTAMP_MICROS) return formatTimestampMs(Number(value / 1_000n));
+  if (col.convertedType === CONVERTED_TIMESTAMP_MICROS) return formatTimestampMs(floorDivide(value, 1_000n));
   if (col.logicalKind === 'decimal' || col.convertedType === CONVERTED_DECIMAL) {
     return formatScaledDecimal(value, col.scale ?? 0);
   }
-  return value.toString();
+  return (col.unsigned ? BigInt.asUintN(64, value) : value).toString();
 }
 
 function decodePlainValues(
@@ -584,7 +593,7 @@ function decodePlainValues(
   }
 }
 
-function parseLogicalType(logical: ThriftObject | undefined): Pick<LeafColumn, 'logicalKind' | 'scale' | 'timestampUnit'> {
+function parseLogicalType(logical: ThriftObject | undefined): Pick<LeafColumn, 'logicalKind' | 'scale' | 'timestampUnit' | 'unsigned'> {
   if (!logical) return {};
   if (logical[1] !== undefined) return { logicalKind: 'string' };
   if (logical[5] !== undefined) {
@@ -598,6 +607,7 @@ function parseLogicalType(logical: ThriftObject | undefined): Pick<LeafColumn, '
     const timestampUnit = unit?.[3] !== undefined ? 'nanos' : unit?.[2] !== undefined ? 'micros' : 'millis';
     return { logicalKind: 'timestamp', timestampUnit };
   }
+  if (logical[10] !== undefined) return { unsigned: (logical[10] as ThriftObject)[2] === false };
   if (logical[14] !== undefined) return { logicalKind: 'uuid' };
   return {};
 }
@@ -672,6 +682,7 @@ function extractLeafColumns(schemaElements: unknown[], maxColumns: number): Leaf
         maxDefLevel: defLevel,
         convertedType,
         scale,
+        unsigned: logical.unsigned ?? (convertedType !== undefined && convertedType >= CONVERTED_UINT_8 && convertedType <= CONVERTED_UINT_64),
         logicalKind: logical.logicalKind,
         timestampUnit: logical.timestampUnit,
       });

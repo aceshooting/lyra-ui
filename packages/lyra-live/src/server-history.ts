@@ -32,7 +32,7 @@ function integer(raw: string | null, fallback: number, min: number, max: number)
  * `POST {base}/history`: a browser-mode turn. The record is validated and bounded like any
  * untrusted input, then stored with `mode: 'byok'` and `usageSource: 'browser'` whatever the body
  * claims. Rate-limited as `history-append`; `authorize` applies only with `historyAppend: 'authorized'` (checked by the router).
- * A record naming a conversation that holds hosted turns of any owner, or one the store refuses with
+ * A record naming a conversation that holds hosted turns or a transcript of any owner, or one the store refuses with
  * `LiveHistoryConflictError`, is 409 `conflict`: a public append can never add turns to a hosted
  * conversation.
  */
@@ -49,6 +49,10 @@ export async function appendRoute(settings: HandlerSettings, store: Conversation
       const existing = await store.read(record.conversationId);
       signal.throwIfAborted();
       if (existing.some(entry => entry.mode === 'hosted')) return failure(409, 'conflict');
+      // A hosted conversation has a transcript before its first turn is stored.
+      const transcript = await settings.options.transcripts?.load(record.conversationId);
+      signal.throwIfAborted();
+      if (transcript !== undefined) return failure(409, 'conflict');
       try {
         await store.append(record, owner === undefined ? {} : { owner });
       } catch (error) {

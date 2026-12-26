@@ -50,6 +50,8 @@ declare class DocumentAnchorTargetHooks {
   protected cancelPendingAnchor(): void;
   protected anchorRetryIntervalMs: number;
   protected anchorTimeoutMs: number;
+  /** @internal Counts requests; one that waited must not scroll once this has moved on. */
+  protected anchorGeneration: number;
   protected applyAnchor(anchor: LyraAnchor): Promise<boolean>;
   protected computeSelectionAnchor(range: Range, text: string): LyraAnchor | null;
   protected performScrollToAnchor(target: LyraAnchor | string, generation?: number): Promise<boolean>;
@@ -153,7 +155,7 @@ export function DocumentAnchorTargetBase(
 
     @state() private anchorAnnouncementText = '';
 
-    private anchorGeneration = 0;
+    protected anchorGeneration = 0;
     private anchorRetryHandle?: number;
     private anchorRetryOwner?: Window;
     private anchorRetryResolve?: () => void;

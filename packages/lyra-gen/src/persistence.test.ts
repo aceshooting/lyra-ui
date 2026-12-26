@@ -8,7 +8,7 @@ import { DashboardConflict, DashboardError, DashboardStore, diffDashboardDefinit
 import type { DashboardAuthorizationRequest, DashboardContext, DashboardDefinition, DashboardHostAdapter, DashboardOperation, DashboardRecord, DashboardSavedInstance, DashboardStoreOptions } from './persistence.js';
 import { migrateDashboard } from './migrations.js';
 import { DashboardApplication } from './application.js';
-import type { LyraGenCatalog } from './types.js';
+import type { JsonObject, LyraGenCatalog } from './types.js';
 
 const catalog: LyraGenCatalog = { id: 'test', version: '1', components: { text: { tag: 'p', properties: {}, text: true } } };
 function definition(title = 'Dashboard'): DashboardDefinition {
@@ -598,6 +598,36 @@ test('list and read reject malformed DashboardMetadata records missing required 
   }
 });
 
+test('a save holds the draft as it was at the call, not edits made while it runs', async () => {
+  const host = fixture();
+  try {
+    const store = host.session(owner);
+    const draft = (title: string) => ({ ...definition(title) }) as { title: string };
+    const first = draft('A');
+    const creating = store.create(owner, first);
+    first.title = 'B';
+    const created = await creating;
+    assert.equal(created.definition.title, 'A');
+    const id = created.metadata.id;
+    const second = draft('C');
+    const updating = store.update(owner, id, 1, second);
+    second.title = 'D';
+    assert.equal((await updating).definition.title, 'C');
+    assert.deepEqual((await store.history(owner, id)).map(entry => entry.definition.title), ['A', 'C']);
+    const stale = draft('E');
+    const refused = store.update(owner, id, 1, stale);
+    (stale as { title: unknown }).title = 5;
+    await assert.rejects(refused, (error: unknown) => error instanceof DashboardConflict && error.proposed?.title === 'E');
+    const state = { version: 1, values: { filters: 'eu' } };
+    const saving = store.saveState(owner, id, 'mine', null, state);
+    state.values.filters = 'us';
+    assert.deepEqual((await saving).state.values, { filters: 'eu' });
+    // What cannot be copied is reported after the access check, as before.
+    await assert.rejects(host.session(viewer).update(viewer, id, 2, { run: () => 1 }), { code: 'denied' });
+    await assert.rejects(store.update(owner, id, 2, { run: () => 1 }), { code: 'invalid' });
+  } finally { host.cleanup(); }
+});
+
 test('update authorizes before migrateCatalog and allowSourceParameters run', async () => {
   const host = fixture();
   try {
@@ -697,4 +727,13 @@ test('list ignores further page fields and reads a null cursor as the last page'
   };
   const store = new DashboardStore({ adapter, catalog, authorize: () => true, createId: () => 'x' });
   assert.deepEqual(await store.list(owner), { items: [metadata] });
+});
+
+test('a key named like an inherited method is reported as added or removed, without the method', () => {
+  const document = (value: JsonObject) => ({ ...definition(), view: { ...definition().view, root: { id: 'root', type: 'text', props: { value } } } }) as DashboardDefinition;
+  const own = JSON.parse('{"toString":"a","valueOf":"b","hasOwnProperty":"c"}') as JsonObject;
+  assert.deepEqual(diffDashboardDefinitions(document({}), document(own)).map(change => [change.kind, change.before, change.after]), [['added', undefined, 'c'], ['added', undefined, 'a'], ['added', undefined, 'b']]);
+  const removed = diffDashboardDefinitions(document(own), document({}));
+  assert.deepEqual(removed.map(change => [change.kind, change.after]), [['removed', undefined], ['removed', undefined], ['removed', undefined]]);
+  assert.deepEqual(structuredClone(removed), removed);
 });

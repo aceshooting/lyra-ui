@@ -19,6 +19,7 @@ import {
   readBoundedText,
   readModelsJson,
   streamFailure,
+  usageChanges,
   type JsonObject,
 } from './provider-http.js';
 import { parseSse } from './sse.js';
@@ -162,16 +163,13 @@ function streamError(error: JsonValue): LiveProviderError {
   return new LiveProviderError(limited ? 'provider-rate-limit' : 'provider-unavailable');
 }
 
-function sameUsage(a: Partial<LiveUsage> | undefined, b: Partial<LiveUsage>): boolean {
-  return !!a && a.input === b.input && a.output === b.output && a.cacheRead === b.cacheRead && a.estimated === b.estimated;
-}
-
 async function* readEvents(
   body: ReadableStream<Uint8Array>,
   signal: AbortSignal,
   newId: (own?: string) => string,
 ): AsyncGenerator<LiveStreamEvent, void, undefined> {
-  let emittedUsage: Partial<LiveUsage> | undefined;
+  const changed = usageChanges();
+  let counted = false;
   let finish: string | undefined;
   let textSignature: string | undefined;
   let calls = 0;
@@ -215,17 +213,14 @@ async function* readEvents(
       if (typeof candidate['finishReason'] === 'string' && candidate['finishReason']) finish = candidate['finishReason'];
     }
     if (isObject(data['usageMetadata'])) {
-      const nextUsage = toUsage(data['usageMetadata']);
-      if (!sameUsage(emittedUsage, nextUsage)) {
-        emittedUsage = nextUsage;
-        yield { type: 'usage', usage: nextUsage };
-      }
+      counted = true;
+      yield* changed(toUsage(data['usageMetadata']));
     }
   }
   // Gemini ends the stream after the chunk carrying the finish reason; anything else was cut.
   if (finish === undefined || signal.aborted) throw endedEarly(signal);
   if (textSignature) yield { type: 'provider-block', block: { type: 'text-signature', thoughtSignature: textSignature } };
-  if (!emittedUsage) yield { type: 'usage', usage: toUsage(undefined) };
+  if (!counted) yield* changed(toUsage(undefined));
   yield { type: 'stop', reason: finishReason(finish, calls) };
 }
 

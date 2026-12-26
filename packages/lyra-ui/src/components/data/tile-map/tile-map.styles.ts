@@ -29,6 +29,8 @@ export const styles = css`
   td { font-variant-numeric: tabular-nums; }
   @media not (forced-colors: active) { .accessible-table { ${visuallyHidden} } }
   @media (forced-colors: active) {
+    /* The ramp has one color here, so the table is always shown and has nothing to disclose. */
+    [part='data-table-toggle'] { display: none; }
     rect { fill: Canvas; stroke: CanvasText; }
     rect[data-valued] { fill: Highlight; }
     text { fill: CanvasText; stroke: Canvas; }

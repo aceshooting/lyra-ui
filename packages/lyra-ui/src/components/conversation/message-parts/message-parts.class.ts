@@ -8,7 +8,7 @@ import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { reuseSnapshot, sameSnapshot } from '../../../internal/snapshot-reuse.js';
 import type { MarkdownFenceRenderers, MarkdownHtmlMode, MarkdownStreamingRender } from '../../../internal/markdown-render-types.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
-import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { html, isServer, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import type {
@@ -50,6 +50,8 @@ import { DEFAULT_WIDGET_TYPE_REGISTRY, widgetRegistryWithoutImages } from '../..
 import type { LyraWidgetTypeRegistry } from '../../../internal/widget-type-registry.js';
 import type { LyraWidgetDocument, LyraWidgetNode } from '../../../internal/widget-document.js';
 import { tag } from '../../../internal/prefix.js';
+import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
+import { isDefinedForRoot } from '../../../internal/definition-registry.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import type { LyraWidgetRendererEventMap } from '../widget-renderer/widget-renderer.class.js';
 import { isNonBlankIdentity, isRecord } from '../../retrieval/retrieval-identity.js';
@@ -376,12 +378,12 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
   private readonly serverRenderers = new Set<PartRenderer>();
 
   private rendererReady(name: PartRenderer): boolean {
-    if (typeof customElements === 'undefined' || customElements.get(tag(name))) return true;
+    if (typeof customElements === 'undefined' || isDefinedForRoot(this.renderRoot, tag(name))) return true;
     if (this.hydratingServerShadow && !this.hasUpdated) this.serverRenderers.add(name);
     if (!this.rendererLoads.has(name) && !this.failedRendererLoads.has(name)) {
       const loading: Promise<void> = PART_RENDERER_LOADERS[name]()
         .then(() => {
-          if (typeof customElements !== 'undefined' && !customElements.get(tag(name))) {
+          if (!isDefinedForRoot(this.renderRoot, tag(name))) {
             this.failedRendererLoads.add(name);
             this.serverRenderers.delete(name);
           }
@@ -583,7 +585,13 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
 
   protected override updated(_changed: PropertyValues<this>): void {
     super.updated(_changed);
-    if (this.contentMode === 'markdown') ensureLazyChildren(this, 'message-parts');
+    if (this.contentMode === 'markdown') {
+      if (this.markdownUnavailable) {
+        const markdown = this.renderRoot.querySelector(tag('markdown'));
+        if (markdown) this.markdownUpgrade.observeElement(markdown);
+      }
+      ensureLazyChildren(this, 'message-parts');
+    }
     this.announcements.transition('render-window', this.windowNotice ? 'window' : 'none', this.windowNotice, 'polite', true);
     this.suppressNextErrorAnnouncement = false;
   }
@@ -680,6 +688,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
   }
 
   private renderPartMarkdown(part: Extract<MessagePart, { type: 'text' | 'reasoning' }>): TemplateResult {
+    if (this.hydratingRender) this.markdownFromServer = true;
     return html`<lr-markdown .content=${part.text} .streaming=${part.state === 'streaming'}
       .streamingRender=${this.streamingRender}
       .codeBlockHeader=${this.codeBlockHeader}
@@ -690,7 +699,16 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
       .fenceRenderers=${this.fenceRenderers}
       .maxHeight=${this.maxHeight}
       .strings=${this.strings}
-      @lr-error=${this.stopGenericError}></lr-markdown>`;
+      @lr-error=${this.stopGenericError}></lr-markdown>${this.markdownUnavailable
+        ? html`<span class="source">${isolateText(part.text)}</span>` : nothing}`;
+  }
+
+  /** Server markup already holds the rendered Markdown of its parts. */
+  private markdownFromServer = false;
+  private readonly markdownUpgrade = new CustomElementUpgradeObserver(() => this.requestUpdate());
+  /** Whether the Markdown element has no definition (yet), so it would show nothing. */
+  private get markdownUnavailable(): boolean {
+    return !isServer && !this.markdownFromServer && !isDefinedForRoot(this.renderRoot, tag('markdown'));
   }
 
   /** `fenceRenderers` content can hold a component whose generic `lr-error` is not this one's event. */

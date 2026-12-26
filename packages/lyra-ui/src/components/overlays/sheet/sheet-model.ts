@@ -82,6 +82,14 @@ function roundDetent(value: number): number {
   return Math.round(value * DETENT_PRECISION) / DETENT_PRECISION;
 }
 
+/** @internal Shows every digit a detent can have, so two detents never read alike. */
+export const DETENT_PERCENT_FORMAT: Intl.NumberFormatOptions = Object.freeze({ style: 'percent', maximumFractionDigits: 2 });
+
+/** @internal A detent as a percentage, without rounding noise. */
+export function detentPercent(detent: number): number {
+  return Math.round(detent * DETENT_PRECISION) / (DETENT_PRECISION / 100);
+}
+
 function finalizeDetents(rawValues: readonly number[]): readonly number[] {
   if (rawValues.length === 0) return DEFAULT_SHEET_DETENTS;
   const clamped = rawValues

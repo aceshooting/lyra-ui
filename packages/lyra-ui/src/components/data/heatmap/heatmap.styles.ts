@@ -1,10 +1,28 @@
-import { activeFill, focusRingOffset, focusRingOffsetInset, focusRingOutline, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, focusRingOffset, focusRingOffsetInset, focusRingOutline, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   /* Columns keep the canvas's left-to-right order in every direction. */
   .source-axes { direction: ltr; display: flex; justify-content: space-between; gap: var(--lr-space-xs); font-size: var(--lr-font-size-sm); }
+  [part="source-retry"] {
+    align-self: start;
+    min-inline-size: var(--lr-icon-button-size);
+    min-block-size: var(--lr-icon-button-size);
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+    font: inherit;
+    color: var(--lr-color-text);
+    background: var(--lr-color-surface);
+    border: var(--lr-border-width-thin) solid var(--lr-color-border);
+    border-radius: var(--lr-radius);
+    padding: var(--lr-space-xs) var(--lr-space-s);
+    cursor: pointer;
+    transition: var(--lr-transition-interactive);
+  }
+  [part="source-retry"]:hover { background: ${hoverFill('var(--lr-color-surface)')}; }
+  [part="source-retry"]:active { background: ${activeFill('var(--lr-color-surface)')}; }
+  [part="source-retry"]:focus-visible { ${focusRing} }
   [part="source-exact-window"] { direction: ltr; overflow: auto; max-inline-size: 100%; contain: inline-size; }
   [part="source-exact-window"] [role="row"] { display: flex; inline-size: max-content; }
   [part="source-exact-window"] [role="gridcell"] { flex: none; }
@@ -422,6 +440,8 @@ export const styles = css`
   }
 
   @media (forced-colors: active) {
+    [part="source-retry"]:hover { border-color: Highlight; }
+    [part="source-retry"]:active { border: var(--lr-border-width-thick) solid Highlight; }
     [part="legend"] .bar,
     [part="legend-swatch"],
     [part="legend-annotation"] .ring-swatch {

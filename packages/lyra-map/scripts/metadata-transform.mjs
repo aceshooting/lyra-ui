@@ -15,7 +15,8 @@ function _lyraValidTileUrl(url, allowInlineRasterData) {
     if (!trimmed || _lyraTileControlPattern.test(url) || trimmed.includes('\\\\')) return false;
     if (allowInlineRasterData && _lyraInlineRasterDataPattern.test(trimmed)) return trimmed.length <= 2 * 1024 * 1024;
     if (trimmed.length > 8192) return false;
-    const probe = trimmed.replace(/\\{[^}]*\\}/g, '0');
+    // Only a plain name is a placeholder: other braces stay in the address, where they could hide a user name or host.
+    const probe = trimmed.replace(/\\{[\\w-]+\\}/g, '0');
     const schemeMatch = _lyraTileSchemePattern.exec(trimmed);
     if (schemeMatch) {
         const scheme = schemeMatch[1].toLowerCase();

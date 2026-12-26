@@ -222,6 +222,18 @@ export function createAgUiViewReducer(options: LyraGenAgUiViewReducerOptions): L
     return result;
   };
 
+  const cleared = (state: LyraGenAgUiViewState): LyraGenAgUiViewState => Object.freeze({ ...INITIAL, ...(state.activityMessageId !== undefined ? { activityMessageId: state.activityMessageId } : {}) });
+
+  /** Removing the whole container clears the state, as a snapshot without it does; the operations around it still apply as one delta. */
+  const applyStateDelta = (state: LyraGenAgUiViewState, operations: readonly LyraGenJsonPatchOperation[]): LyraGenAgUiViewState => {
+    const removal = statePath === '' ? -1 : operations.map(operation => operation.op === 'remove' && operation.path === '').lastIndexOf(true);
+    if (removal < 0) return applyDelta(state, operations);
+    const before = applyStateDelta(state, operations.slice(0, removal));
+    if (before !== state && before.status === 'rejected') return reject(state, before.diagnostics);
+    const after = applyDelta(cleared(state), operations.slice(removal + 1));
+    return after.status === 'rejected' ? reject(state, after.diagnostics) : after;
+  };
+
   const reduce = (state: LyraGenAgUiViewState, event: unknown): LyraGenAgUiViewState => {
     if (event === null || typeof event !== 'object') return state;
     const type = stringMember(event, 'type');
@@ -229,7 +241,7 @@ export function createAgUiViewReducer(options: LyraGenAgUiViewReducerOptions): L
       const snapshot = member(event, 'snapshot');
       if (!snapshot) return state;
       const container = snapshot.value === null || typeof snapshot.value !== 'object' ? undefined : readPointer(snapshot.value as JsonValue, statePath);
-      if (!container?.ok) return state.status === 'idle' && !state.view && state.liveData === undefined ? state : Object.freeze({ ...INITIAL, ...(state.activityMessageId !== undefined ? { activityMessageId: state.activityMessageId } : {}) });
+      if (!container?.ok) return state.status === 'idle' && !state.view && state.liveData === undefined ? state : cleared(state);
       return admit(state, container.value);
     }
     if (type === 'STATE_DELTA') {
@@ -238,7 +250,7 @@ export function createAgUiViewReducer(options: LyraGenAgUiViewReducerOptions): L
       const parsed = parseJsonPatch(delta.value, options.limits);
       if (!parsed.ok) return reject(state, parsed.diagnostics);
       const operations = relative(state, parsed.value);
-      return Array.isArray(operations) ? applyDelta(state, operations) : operations as LyraGenAgUiViewState;
+      return Array.isArray(operations) ? applyStateDelta(state, operations) : operations as LyraGenAgUiViewState;
     }
     if (!options.activityType || stringMember(event, 'activityType') !== options.activityType) return state;
     const messageId = stringMember(event, 'messageId');

@@ -84,6 +84,27 @@ describe('lite-chart polar plots', () => {
     expect(slices(el)[1]!.getBBox().width).to.be.lessThan(radius / 10);
   });
 
+  it('gives sampled legend entries their share of the whole series', async () => {
+    for (const type of ['pie', 'doughnut'] as const) {
+      const shares: (number | undefined)[] = [];
+      const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type=${type} max-records="2" with-legend
+        legend-display="percentage" .labels=${['A', 'B', 'C']}
+        .datasets=${[{ label: 'Part', data: [1, 98, 1] }]}></lr-lite-chart>`);
+      await waitUntil(() => slices(el).length === 2);
+      const text = () => [...el.shadowRoot!.querySelectorAll('[part="legend-text"]')].map(node => node.textContent!.trim());
+      expect(text()).to.deep.equal(['1%', '1%']);
+      el.legendDisplay = 'value-percentage';
+      el.formatter = ({ surface, percentage }) => { if (surface === 'legend') shares.push(percentage); return ''; };
+      await el.updateComplete;
+      expect(shares.map(share => Math.round(share! * 1000))).to.deep.equal([10, 10]);
+      el.formatter = undefined;
+      el.legendDisplay = 'percentage';
+      el.maxRecords = 3;
+      await el.updateComplete;
+      expect(text()).to.deep.equal(['1%', '98%', '1%']);
+    }
+  });
+
   it('keeps explicit category colors on the retained rows of a rolling window', async () => {
     const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="pie" .labels=${['A', 'B']}
       .datasets=${[{ label: 'Share', data: [2, 3], color: 'green', colors: ['red', 'blue'] }]}></lr-lite-chart>`);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCatalog, subsetCatalog } from './catalog.js';
 import { buildCatalogPrompt, describeCatalogRole, exportCatalogJsonSchema } from './prompts.js';
-import { validateView } from './runtime.js';
+import { applyViewPatch, validateView } from './runtime.js';
 import type { JsonObject, LyraGenCatalog, LyraGenNode } from './types.js';
 
 const catalog: LyraGenCatalog = createCatalog({ id: 'bounds', version: '1', components: {
@@ -66,4 +66,18 @@ test('invalid bounds fail closed and a subset drops limits of removed optional c
   assert.ok(subset.ok);
   assert.deepEqual(subset.value.components['board']!.childLimits, { panel: { min: 1, max: 2 } });
   assert.equal(subset.value.components['board']!.maxChildren, 3);
+});
+
+test('a view with isolated children under a typed parent stays valid and patchable', () => {
+  const damaged = view(board({ id: 'bad', type: 'panel', props: { nope: 1 }, children: [stat('b')] } as LyraGenNode, { id: 'm', type: 'metrics', children: [stat('m1'), stat('m2')] }));
+  const isolated = validateView(damaged, catalog, { recovery: 'isolate' });
+  assert.ok(isolated.ok, JSON.stringify(isolated.diagnostics));
+  assert.deepEqual(isolated.isolated?.map(item => item.id), ['bad']);
+  // The only panel is isolated, and the board needs one: its place still counts.
+  const again = validateView(isolated.value, catalog);
+  assert.deepEqual([again.ok, again.diagnostics.filter(item => item.severity === 'error')], [true, []]);
+  const patched = applyViewPatch(isolated.value, { surfaceId: 's', expectedRevision: 0, operations: [{ op: 'replace', nodeId: 'm1', node: { id: 'm1', type: 'stat', text: 'y' } }] }, catalog);
+  assert.deepEqual(patched.diagnostics.filter(item => item.severity === 'error'), []);
+  // A marker that no validation produced is still refused.
+  assert.equal(validateView(structuredClone(isolated.value), catalog).ok, false);
 });

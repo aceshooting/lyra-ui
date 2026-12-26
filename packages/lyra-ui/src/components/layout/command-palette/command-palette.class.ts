@@ -551,6 +551,8 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   private resultModelGroupPitch?: number;
   private resultModelCache?: CommandResultModel;
   private readonly openRequest = new ModalOpenRequest();
+  /** Counts openings, so that a listener of a close cannot make it report on a later opening. */
+  private openings = 0;
   private connectionGeneration = 0;
   private panelPressed = false;
   /** One controller for result and input-limit announcements: both use the polite channel, which
@@ -802,9 +804,10 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
         this.commitOpen(false);
         this.hasShown = false;
         this.toggleAttribute('open', false);
+        const openings = this.openings;
         this.emit('lr-hide', { reason: 'unmount' });
-        this.emit('lr-close', { reason: 'unmount' });
-        this.emit('lr-after-hide');
+        if (openings === this.openings) this.emit('lr-close', { reason: 'unmount' });
+        if (openings === this.openings) this.emit('lr-after-hide');
       });
     }
   }
@@ -885,8 +888,9 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
     this.commitOpen(next);
     this.openRequest.finish();
     if (!next) {
+      const openings = this.openings;
       this.emit('lr-hide', { reason });
-      if (!this._open && (!wasConnected || (this.isConnected && this.ownerDocument === startDocument))) {
+      if (openings === this.openings && (!wasConnected || (this.isConnected && this.ownerDocument === startDocument))) {
         this.emit('lr-close', { reason });
       }
     }
@@ -905,6 +909,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
     if (next === this._open) return;
     const old = this._open;
     this._open = next;
+    if (next) this.openings += 1;
     this.requestUpdate('open', old);
   }
 

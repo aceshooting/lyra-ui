@@ -152,7 +152,9 @@ with header `rowStart,rowEnd,columnStart,columnEnd,count,validCount,min,max,sum,
 Coordinates are half-open and zero-based; numbers are unlocalized and missing extrema/reducer
 values are blank. It performs no provider reads and is not a raw-cell export. Loading, error or
 obsolete snapshots export `''`. PNG follows the current bounded overview and existing canvas
-readiness gates. Additional parts are `source-status`, `source-error`, `source-summary`, and
+readiness gates. A failed source, or missing
+code for it, shows `source-error` with a `source-retry` button that reads the same source again. Additional
+parts are `source-status`, `source-error`, `source-retry`, `source-summary`, and
 `source-exact-window`; existing `base`, `canvas`, `cell`, `tooltip` and legend parts apply where
 rendered. The following dense matrix/calendar limits and geometry descriptions apply with
 `matrixSource` unset.

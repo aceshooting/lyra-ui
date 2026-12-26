@@ -216,8 +216,9 @@ export function pdfViewportTransform(viewport: { width: number; height: number; 
     const [a, b, c, d] = raw as number[];
     if (Math.abs(a! * d! - b! * c!) > 1e-12) return Object.freeze([...(raw as number[])]) as unknown as PdfTransform;
   }
-  const scale = typeof viewport.scale === 'number' && viewport.scale > 0 ? viewport.scale : 1;
-  return Object.freeze([scale, 0, 0, -scale, 0, viewport.height]) as PdfTransform;
+  const scale = Number.isFinite(viewport.scale) && viewport.scale! > 0 ? viewport.scale! : 1;
+  const height = Number.isFinite(viewport.height) ? viewport.height : 0;
+  return Object.freeze([scale, 0, 0, -scale, 0, height]) as PdfTransform;
 }
 
 export function pdfToViewportPoint(transform: PdfTransform, point: LyraPdfPoint): LyraPdfPoint {

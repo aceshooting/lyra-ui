@@ -4,7 +4,7 @@
 
 - `lr-filter-bar`: relayed `focus` and `blur` events of its controls stay inside the bar; use `focusin` and `focusout`. Native `input` and `change` still leave it.
 - `lr-step` and `lr-stepper`: when a prefixed and an unprefixed custom property are both set, the prefixed one (`--lr-stepper-marker-size`, `--lr-stepper-connector-*`, `--lr-stepper-step-gap`, `--lr-step-pulse-color`) now wins. Remove it where you want the unprefixed value.
-- `lr-model-settings-panel`: a temperature corrected by a new range or step no longer emits `lr-change`. Read `temperature` after changing the range.
+- `lr-model-settings-panel`: a temperature that the panel corrects after a write from the application no longer emits `lr-change`. This applies to a new range or step, and to a `temperature` outside the range: with the default range, `temperature = 5` becomes `2` silently. Before you store the value, await `updateComplete` and read `temperature`. A change by the user still emits `lr-change`.
 - `lr-export-button`: after `preventDefault()` on `lr-export-request` the format menu closes, focus returns to the trigger unless the listener moved it, and an earlier export error is cleared. The menu stayed open before.
 - `lr-notification-list`: a list with more than 200 rows has a "Show more" button that adds 200 at a time; the rows after the first 200 could not be reached.
 - `lr-selection-toolbar`: when it closes while one of its actions has focus, focus returns to the element that had it before.
@@ -23,3 +23,9 @@
 - `lr-map`: a change of `anchor-close-appearance` keeps the focus on the close button.
 - `lr-agent-workspace`: when the conversation has more than 500 messages, a note (part `input-limit`) says that only the newest 500 are shown.
 - `lr-drilldown-panel`: an entity with more than 128 properties has a `limit` note.
+- `lr-transcript-feed` and `lr-activity-feed`: an entry whose id is only Unicode white space, such as a no-break space, is left out like one with a blank id.
+- `lr-agent-question`: a new `request-id` also clears a half-typed number and shown errors of the former question. `updateComplete` waits for the fields of a new schema.
+- `lr-eval-run`: opening and closing a review in the tool trace of an example no longer reaches `lr-approval-open` and `lr-approval-close` listeners of the page.
+- `lr-trace-tree`: colour and indent tokens set through a part work again.
+- `lr-voice-picker`: a value that an `lr-preview-change` listener sets while another value is being written stays.
+- `lr-model-select` and `lr-voice-picker`: without a highlighted option there is no empty `aria-activedescendant` attribute.

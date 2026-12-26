@@ -549,6 +549,18 @@ test('A2UI v1 dynamic bindings enforce content policy, property problems, access
     },
   }, owner).ok, false);
 
+  // The name the heatmap takes from its panel may arrive after the components, in either form.
+  for (const [surfaceId, name] of [['hm-label', { label: { '@path': '/title' } }], ['hm-a11y', { '@accessibility': { label: { '@path': '/title' } } }]] as const) {
+    const components = [{ id: 'root', component: 'panel', ...name, children: ['h1'] }, { id: 'h1', component: 'heatmap', data: heatmapData }];
+    accepted(p.process({ version: '1.0', createSurface: { surfaceId, catalogId: 'dyn-wire', components } }, owner));
+    assert.equal(p.toView(surfaceId).ok, false, 'no view without the name');
+    assert.equal(p.process({ version: '1.0', updateDataModel: { surfaceId, path: '/title', value: '  ' } }, owner).ok, false, 'a blank name is refused');
+    accepted(p.process({ version: '1.0', updateDataModel: { surfaceId, path: '/title', value: 'Traffic' } }, owner));
+    assert.equal(p.toView(surfaceId).ok, true);
+    accepted(p.process({ version: '1.0', createSurface: { surfaceId: `${surfaceId}-first`, catalogId: 'dyn-wire', dataModel: { title: 'Traffic' }, components } }, owner));
+    assert.equal(p.toView(`${surfaceId}-first`).ok, true);
+  }
+
   // 4. Dynamic propertyProblems check inside resolve() rolls back invalid format once value arrives.
   accepted(p.process({
     version: '1.0',

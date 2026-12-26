@@ -138,7 +138,8 @@ rails and other late subscribers. `renderPageThumbnail(page, canvas, options?)` 
 `options.width` CSS px (default 96), devicePixelRatio-aware, resolving `false` when not ready or out
 of range. `goToPage(page)` scrolls the virtualized list to `page`, resolving `true` once mounted (or
 `false` for an out-of-range value, without changing `page`). `getOutline()` resolves the document's
-table of contents as `PdfOutlineItem[]` (`{ title, page?, children? }`), `[]` when there is none;
+table of contents as `PdfOutlineItem[]` (`{ title, page?, children? }`), `[]` when there is none or it
+cannot be read;
 peer output is capped at 10,000 unique items and 100 levels, with cycles ignored.
 `search(query)` resolves the match count across all pages (empty/whitespace query behaves like
 `clearSearch()`), accepting at most 4,096 query code units and scanning at most 1,000 pages,

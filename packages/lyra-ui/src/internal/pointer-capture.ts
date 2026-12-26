@@ -16,6 +16,18 @@ export function capturePointer(el: Element, id: number): boolean {
   }
 }
 
+/** Whether a press has moved far enough (4 CSS pixels) to be a drag. Below that it can still end as
+ *  a click, so an owner of slotted content must not have captured the pointer yet. */
+export function isDragDistance(dx: number, dy: number): boolean {
+  return dx * dx + dy * dy >= 16;
+}
+
+/** Whether `event` only says that a touch moved its implicit capture from the pressed element to
+ *  `el`, which captured the pointer after the press. The drag continues. */
+export function isCaptureHandover(event: PointerEvent, el: Element): boolean {
+  return event.type === 'lostpointercapture' && el.hasPointerCapture?.(event.pointerId) === true;
+}
+
 /** Releases capture of `id` on `el` when held. Never throws. */
 export function releasePointer(el: Element, id: number): void {
   try {

@@ -184,7 +184,8 @@ export class LyraTileMap extends LyraElement {
   @property({ attribute: 'value-label' }) valueLabel?: string;
   /** Display the ranked table visually, or start it expanded when `dataTableToggle` is set. It remains accessible when unset. */
   @property({ type: Boolean, attribute: 'with-data-table', reflect: true }) withDataTable = false;
-  /** Renders a disclosure button to show or hide the ranked data table. */
+  /** Renders a disclosure button to show or hide the ranked data table. Forced colors always show the
+   *  table and hide the button. */
   @property({ type: Boolean, attribute: 'data-table-toggle', reflect: true }) dataTableToggle = false;
   /** Omits the built-in scale legend. Tile colors, titles and the ranked table stay intact. */
   @property({ type: Boolean, attribute: 'without-legend', reflect: true }) withoutLegend = false;

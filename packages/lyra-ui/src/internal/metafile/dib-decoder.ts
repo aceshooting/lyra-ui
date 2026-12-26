@@ -8,6 +8,8 @@ const CORE_HEADER_BYTES = 12;
 const INFO_HEADER_BYTES = 40;
 /** From this size on, the header itself holds the colour masks. */
 const MASKED_HEADER_BYTES = 52;
+/** From this size on, a mask for the alpha follows them. */
+const ALPHA_MASK_HEADER_BYTES = 56;
 const MAX_HEADER_BYTES = 4_096;
 const MAX_SIDE = 0xffff;
 const RLE8 = 1;
@@ -202,6 +204,12 @@ export function decodeDib(reader: BinaryReader, at: DibLocation, budget: Metafil
   const [red, green, blue] = masks.map(field) as [ReturnType<typeof field>, ReturnType<typeof field>, ReturnType<typeof field>];
   // The usual 32-bit masks describe the plain layout.
   const direct = depth === 24 || (depth === 32 && (!masked || (masks[0] === 0xff0000 && masks[1] === 0xff00 && masks[2] === 0xff)));
+  // Without a mask of its own, the alpha has the bits the colours leave.
+  const alphaMask = options.alpha && masked && depth === 32
+    ? ((compression === ALPHA_BIT_FIELDS || headerBytes >= ALPHA_MASK_HEADER_BYTES) && reader.has(header + INFO_HEADER_BYTES, 16)
+        ? reader.u32(header + INFO_HEADER_BYTES + 12) : 0) || ~(masks[0]! | masks[1]! | masks[2]!) >>> 0
+    : 0;
+  const alpha = alphaMask === 0 ? null : field(alphaMask);
   const pixelBytes = depth / 8;
 
   for (let row = 0; row < height; row += 1) {
@@ -234,6 +242,7 @@ export function decodeDib(reader: BinaryReader, at: DibLocation, budget: Metafil
       rgba[to] = red(value);
       rgba[to + 1] = green(value);
       rgba[to + 2] = blue(value);
+      if (alpha) restoreAlpha(rgba, to, alpha(value));
     }
   }
   return { width, height, topDown, content: { width, height, rgba } };

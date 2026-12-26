@@ -504,10 +504,41 @@ test('graph-gl2 engine renders in 2 instanced draw calls and handles full lifecy
   assert.equal(browser.container.children.length, 0);
 });
 
+test('a lost context draws no labels, is reported once and draws them again when restored', async (t) => {
+  const browser = installFakeBrowser();
+  t.after(() => browser.restore());
+  const lost = [];
+  const engine = createEngine();
+  await engine.mount(browser.container, { rendering() {}, camera() {}, hover() {}, pick() {}, restored() {}, lost: (reason) => lost.push(reason) });
+  engine.resize(300, 150);
+  const data = { nodeCount: 1, positions: new Float32Array(3), source: new Uint32Array(), target: new Uint32Array(), labels: ['Root'], nodeLabels: 'always' };
+  engine.setData(data, 1);
+  engine.fit(24);
+  browser.flushFrames();
+  const labels = browser.container.children.find((child) => child.drawing);
+  const drawn = () => labels.drawing.calls.filter((call) => call[0] === 'fillText').length;
+  const before = drawn();
+  assert.ok(before > 0);
+  engine.setData(data, 2);
+  browser.canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+  browser.canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+  browser.flushFrames();
+  engine.setData(data, 3);
+  browser.flushFrames();
+  assert.deepEqual([lost, drawn()], [['context-lost'], before]);
+  browser.canvas.dispatchEvent(new Event('webglcontextrestored'));
+  browser.flushFrames();
+  assert.ok(drawn() > before);
+  engine.dispose();
+});
+
 test('graph-gl2 mount fails cleanly when WebGL2 is unavailable or shader init throws', async (t) => {
   const noWebgl = installFakeBrowser({ noContext: true });
   t.after(() => noWebgl.restore());
-  await assert.rejects(() => createEngine().mount(noWebgl.container, {}), Lyra3dUnsupportedError);
+  const refused = createEngine();
+  await assert.rejects(() => refused.mount(noWebgl.container, {}), Lyra3dUnsupportedError);
+  // The engine is not mounted, so a second try reports the real reason again.
+  await assert.rejects(() => refused.mount(noWebgl.container, {}), Lyra3dUnsupportedError);
 
   const caveatBrowser = installFakeBrowser({ caveat: true });
   t.after(() => caveatBrowser.restore());

@@ -53,6 +53,7 @@ import {
   orderedSchedulerKeys,
   projectSchedulerItems,
   proposalOfSchedulerItem,
+  rebaseSchedulerPreview,
   resolveSchedulerEventTabStop,
   resolveSchedulerSlotCursor,
   schedulerCreateSpan,
@@ -584,8 +585,8 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     return rebindSubject(this.items, previous);
   }
 
-  /** New data during a drag or keyboard pick-up: follow the source or its unique caller ID, or
-   *  abandon the gesture when the event is gone. */
+  /** New data during a drag or keyboard pick-up: follow the source or its unique caller ID and
+   *  apply the change to its new placement, or abandon the gesture when the event is gone. */
   private rebindProposal(): void {
     const current = this.preview?.item ?? this.gesture?.item;
     if (!current) return;
@@ -594,7 +595,18 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
       this.cancelPreview(true);
       return;
     }
-    if (this.preview?.item) this.preview = { ...this.preview, item: fresh };
+    const { preview } = this;
+    if (preview?.item) {
+      const days = this.visibleDays();
+      const rebased = rebaseSchedulerPreview(preview, this.proposalOf(preview.item, preview.kind),
+        this.proposalOf(fresh, preview.kind), days, this.range, this.slotMinutes);
+      if (!rebased) {
+        this.cancelPreview(true);
+        return;
+      }
+      if (rebased.focusDay !== preview.focusDay) this.activeDay = days[rebased.focusDay!];
+      this.preview = rebased;
+    }
     if (this.gesture?.item) this.gesture = { ...this.gesture, item: fresh };
     if (this.preview?.grabbed) this.focusEvent(fresh.key, this.preview.focusDay!);
   }

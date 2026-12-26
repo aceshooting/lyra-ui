@@ -662,6 +662,8 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
   private connectionGeneration = 0;
   private transitionGeneration = 0;
   private readonly openRequest = new ModalOpenRequest();
+  /** Counts openings, so that a listener of a close cannot make it report on a later opening. */
+  private openings = 0;
   private readonly captionId = nextId('lightbox-caption');
 
   /** Clamped, always-valid index for rendering -- never throws on an out-of-range, negative,
@@ -714,11 +716,16 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
    *  finished (immediately under reduced motion or a zero duration). */
   async show(): Promise<void> {
     if (this.openRequest.coalesce(true) || this._open) return;
+    const wasConnected = this.isConnected;
+    const startDocument = this.ownerDocument;
     this.openRequest.begin(true);
     const prevented = this.emit('lr-show', null, { cancelable: true }).defaultPrevented;
-    const superseded = this.openRequest.superseded(true);
+    // A listener that removed the lightbox, or moved it to another document, ends this opening.
+    const interrupted =
+      this.openRequest.superseded(true) ||
+      (wasConnected && (!this.isConnected || this.ownerDocument !== startDocument));
     this.openRequest.finish();
-    if (prevented || superseded) {
+    if (prevented || interrupted) {
       this.syncOpenAttribute();
       return;
     }
@@ -765,9 +772,10 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
       this.pauseVideos();
       this.applyOpenState(false);
       const generation = ++this.transitionGeneration;
+      const openings = this.openings;
       this.emit('lr-hide', { reason });
       // An lr-hide listener may have reopened it.
-      if (!this._open) this.emit('lr-close', { reason });
+      if (openings === this.openings) this.emit('lr-close', { reason });
       await this.updateComplete;
       if (generation !== this.transitionGeneration || this._open) {
         if (this._open) {
@@ -809,6 +817,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
   private applyOpenState(next: boolean): void {
     const old = this._open;
     this._open = next;
+    if (next) this.openings += 1;
     this.requestUpdate('open', old);
   }
 
@@ -1111,9 +1120,10 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
           this.syncActiveItem();
           setCustomState(this.lightboxInternals, 'open', false);
           setCustomState(this.lightboxInternals, 'zoomed', false);
+          const openings = this.openings;
           this.emit('lr-hide', { reason: 'unmount' });
-          this.emit('lr-close', { reason: 'unmount' });
-          this.emit('lr-after-hide', null);
+          if (openings === this.openings) this.emit('lr-close', { reason: 'unmount' });
+          if (openings === this.openings) this.emit('lr-after-hide', null);
         }
       });
     }

@@ -1,3 +1,4 @@
+import { isDefinedForRoot, type LyraDefinitionRoot } from './definition-registry.js';
 import { tag } from './prefix.js';
 import {
   detectBoundedViewport,
@@ -16,6 +17,7 @@ export interface LegacyVirtualListElement extends HTMLElement {
 
 export interface LegacyVirtualListHostElement extends HTMLElement {
   readonly hasUpdated: boolean;
+  readonly renderRoot?: LyraDefinitionRoot;
   requestUpdate(name?: PropertyKey, oldValue?: unknown): void;
 }
 
@@ -68,15 +70,19 @@ export class LegacyVirtualListHost {
     return this.#list;
   }
 
+  get #defined(): boolean {
+    return isDefinedForRoot(this.host.renderRoot, tag('virtual-list'));
+  }
+
   /** Whether the list element failed to load for this content, so the host renders all of it
    *  without a list. Other content, or a list that another component loaded, is virtualized again. */
   unavailableFor(content: unknown): boolean {
-    return this.#failed !== undefined && Object.is(this.#failed.content, content) && !customElements.get(tag('virtual-list'));
+    return this.#failed !== undefined && Object.is(this.#failed.content, content) && !this.#defined;
   }
 
   /** Registers `<lr-virtual-list>` lazily once; a rejected load renders the host without it. */
   ensure(content?: unknown): void {
-    if (customElements.get(tag('virtual-list')) || this.#load) return;
+    if (this.#defined || this.#load) return;
     let registration: Promise<unknown>;
     try {
       registration = Promise.resolve(this.options.registerElement());

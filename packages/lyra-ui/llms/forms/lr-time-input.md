@@ -10,7 +10,7 @@ Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-lab
 A locale-aware segmented field and column picker mirroring `wa-time-input`. Its wire and submitted
 value is always timezone-free, 24-hour ASCII: `HH:mm`, or `HH:mm:ss` when seconds are visible.
 Locale changes segment order, separators, digits, and day-period labels — never the wire value.
-Typing accepts both ASCII digits and the active locale's digit glyphs, and validation-message
+Typing accepts decimal digits of any script and the active locale's digit glyphs, and validation-message
 bounds use the same localized time presentation rather than exposing the ASCII wire form.
 An incomplete draft remains visible for editing but submits `''` and raises `badInput`. When a
 locale, `hour-format` or `step` change hides the only blank segment, the displayed complete time

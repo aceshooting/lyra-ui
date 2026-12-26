@@ -456,10 +456,9 @@ assert.deepEqual((await page.locator(`#${id} lr-tab`).allTextContents()).map(nam
         element.maxRows = 1;
         const { code } = await element.open(window.__xlsxTest.fixture('editor'));
         await element.updateComplete;
-        const focus = element.focusEditor().code;
-        return { code, focus, part: element.shadowRoot.activeElement?.getAttribute('part'), cells: element.sheets().ok };
+        return { code, status: element.snapshot().status, cells: element.sheets().ok };
       });
-      assert.deepEqual({ ...after, part: after.part?.split(' ').includes('tool') }, { code: 'resource-limit', focus: 'not-ready', part: true, cells: false });
+      assert.deepEqual(after, { code: 'resource-limit', status: 'ready', cells: true });
       assert.match(await textOf(page, 'error'), /1 rows per sheet/u);
     });
     await check('ten mounts, edits, saves and removals leave no workbook behind', async () => {
@@ -476,6 +475,126 @@ assert.deepEqual((await page.locator(`#${id} lr-tab`).allTextContents()).map(nam
         }, turn);
         assert.deepEqual(state, [true, null, 'not-ready', 'The workbook was closed. Open it again to continue.']);
       }
+    });
+  },
+
+  async replacing(page, check) {
+    await check('unsaved changes and their history survive a workbook that is refused, canceled or overtaken', async () => {
+      await mount(page);
+      const seen = await editor(page).evaluate(async element => {
+        const bytes = window.__xlsxTest.fixture('editor'), cell = { sheet: 0, startRow: 2, startColumn: 1, endRow: 2, endColumn: 1 };
+        const state = () => [element.snapshot().status, element.snapshot().dirty, element.readCells(cell).value?.cells[0].value, element.can('undo').enabled];
+        const set = value => element.setCells([{ sheet: 0, row: 2, column: 1, value }]).ok;
+        const canceling = new AbortController(), result = {};
+        set(9);
+        element.maxRows = 1;
+        result.refused = [(await element.open(bytes)).code, ...state()];
+        element.maxRows = undefined;
+        element.addEventListener('lr-before-open', () => { queueMicrotask(() => { canceling.abort(); }); }, { once: true });
+        result.canceled = [(await element.open(bytes, { signal: canceling.signal })).code, ...state()];
+        element.addEventListener('lr-before-open', () => { queueMicrotask(() => { set(10); }); }, { once: true });
+        result.changed = [(await element.open(bytes)).code, ...state()];
+        result.undone = [element.undo().ok, ...state()];
+        element.addEventListener('lr-before-open', () => { queueMicrotask(() => { element.readonly = true; }); }, { once: true });
+        result.opened = [(await element.open(bytes)).ok, ...state(), element.snapshot().readOnly];
+        return result;
+      });
+      assert.deepEqual(seen, {
+        refused: ['resource-limit', 'ready', true, 9, true], canceled: ['aborted', 'ready', true, 9, true], changed: ['stale-revision', 'ready', true, 10, true],
+        undone: [true, 'ready', true, 9, true], opened: [true, 'ready', false, 1.005, false, true],
+      });
+      assert.equal(await editor(page).evaluate(async element => { await element.updateComplete; return element.shadowRoot.querySelector('[part="error"]'); }), null, 'the reason of an earlier refusal is gone');
+    });
+    await check('readonly applies to the next call and to a request that is being answered', async () => {
+      await mount(page);
+      const codes = await editor(page).evaluate(element => {
+        const set = value => element.setCells([{ sheet: 0, row: 2, column: 1, value }]).code ?? 'ok', seen = [set(8)];
+        element.readonly = true;
+        seen.push(set(9), element.undo().code, element.redo().code, element.can('undo').reason);
+        element.readonly = false;
+        seen.push(set(10));
+        element.addEventListener('lr-cell-edit-request', () => { element.readonly = true; }, { once: true });
+        return seen;
+      });
+      assert.deepEqual(codes, ['ok', 'read-only', 'read-only', 'read-only', 'read-only', 'ok']);
+      await select(page, 'B3');
+      await paste(page, '11');
+      await until(page, () => textOf(page, 'edit-error'), 'reason', 'This workbook is read-only.');
+      assert.equal(await value(page, 'B3'), 10);
+      assert.deepEqual(await log(page, 'lr-cell-edit'), []);
+    });
+  },
+
+  async edges(page, check) {
+    const pasteHtml = (page, html) => page.evaluate(html => {
+      let target = document.activeElement;
+      while (target?.shadowRoot?.activeElement) target = target.shadowRoot.activeElement;
+      const data = new DataTransfer();
+      data.setData('text/html', html);
+      const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true, composed: true, clipboardData: data });
+      if (!event.clipboardData?.getData('text/html')) Object.defineProperty(event, 'clipboardData', { value: data });
+      target.dispatchEvent(event);
+    }, html);
+    await check('a paste at the last shown row or column writes every cell and shows them', async () => {
+      for (const way of ['text', 'html', 'internal']) {
+        await mount(page);
+        if (way === 'internal') {
+          await editor(page).evaluate(element => { element.setCells([{ sheet: 0, row: 19, column: 0, value: 'left' }, { sheet: 0, row: 19, column: 1, value: 'right' }]); });
+          await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => {} } }); });
+          await select(page, 'A20');
+          await page.keyboard.press('Shift+ArrowRight');
+          await page.keyboard.press('ControlOrMeta+C');
+        }
+        await select(page, 'Z1');
+        if (way === 'html') await pasteHtml(page, '<table><tr><td>left</td><td>right</td></tr></table>');
+        else await paste(page, 'left\tright');
+        await until(page, () => Promise.all(['Z1', 'AA1'].map(name => value(page, name))), way, ['left', 'right']);
+        await select(page, 'AA1');
+        assert.equal(await text(page, 'AA1'), 'right');
+      }
+      await select(page, 'D20');
+      await paste(page, Array.from({ length: 100 }, (_, index) => String(index)).join('\n'));
+      await until(page, () => value(page, 'D119'), 'last pasted row', 99);
+      await select(page, 'D119');
+      assert.equal(await text(page, 'D119'), '99');
+    });
+    await check('a paste past the last column a sheet can have is refused as a whole', async () => {
+      await mount(page, { attributes: { 'max-columns': '26' } });
+      await select(page, 'Z1');
+      await paste(page, 'left\tright');
+      await until(page, () => textOf(page, 'edit-error'), 'reason', 'This change is not possible here.');
+      assert.equal(await value(page, 'Z1'), null);
+    });
+    await check('a selected cell is brought into view from just outside it, and a visible one does not scroll', async () => {
+      await mount(page, { width: '910px' });
+      const visible = name => cell(page, name).evaluate(node => {
+        const body = node.getRootNode().querySelector('[part~="body"]'), box = node.getBoundingClientRect(), area = body.getBoundingClientRect();
+        return box.top >= area.top - 1 && box.bottom <= area.top + body.clientHeight + 1;
+      }).catch(() => false);
+      const scrolled = () => part(page, 'grid').evaluate(grid => grid.shadowRoot.querySelector('[part~="body"]').scrollTop);
+      const go = row => editor(page).evaluate((element, row) => element.selectRange({ sheet: 0, startRow: row, startColumn: 0, endRow: row, endColumn: 0 }).ok, row);
+      await go(4);
+      await paints(page);
+      assert.equal(await scrolled(), 0);
+      // Every row from the last visible one to well past the rendered ones, each from the top.
+      for (let row = 10; row < 34; row++) {
+        await go(row);
+        await until(page, () => visible(`A${row + 1}`), `A${row + 1} is visible`);
+        await go(0);
+        await until(page, scrolled, 'back at the top', 0);
+      }
+    });
+    await check('a cell that the sheet offers can be selected before the grid has grown to it', async () => {
+      await mount(page);
+      const codes = await editor(page).evaluate(async element => {
+        const pick = column => element.selectRange({ sheet: 0, startRow: 0, startColumn: column, endRow: 0, endColumn: column }).code ?? 'ok', before = pick(26);
+        element.setCells([{ sheet: 0, row: 0, column: 22, value: 1 }]);
+        await element.updateComplete;
+        return [before, pick(26)];
+      });
+      assert.deepEqual(codes, ['invalid-option', 'ok']);
+      await cell(page, 'AA1').waitFor();
+      await until(page, () => textOf(page, 'cell-address'), 'address', 'AA1');
     });
   },
 

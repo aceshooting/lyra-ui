@@ -167,7 +167,8 @@ function parseDisplayAddress(raw: string): PostalAddressApi | undefined {
 function parseDisplayList(raw: string | undefined): PostalAddressApi[] {
   if (!raw) return [];
   const list: PostalAddressApi[] = [];
-  for (const part of raw.split(/[;,]/)) {
+  // A quoted name such as "Last, First" holds separators of its own.
+  for (const [part] of raw.matchAll(/\s*"(?:[^"\\]|\\[^])*"[^;,]*|[^;,]+/g)) {
     const parsed = parseDisplayAddress(part);
     if (parsed) list.push(parsed);
     if (list.length >= MAX_MSG_RECIPIENTS) break;

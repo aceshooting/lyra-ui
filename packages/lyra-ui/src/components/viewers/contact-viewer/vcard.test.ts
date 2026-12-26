@@ -304,6 +304,18 @@ describe('parseVCards parameter quoting and quoted-printable cost', () => {
     expect(() => parseVCards(card('FN;CHARSET=bogus;ENCODING=QUOTED-PRINTABLE:a'))).to.throw(/charset bogus/);
     expect(() => parseVCards(card('FN;ENCODING=QUOTED-PRINTABLE:=FF'))).to.throw(/charset utf-8/);
   });
+
+  it('reads an encoding given without its parameter name, as vCard 2.1 permits', () => {
+    for (const property of [
+      'FN;QUOTED-PRINTABLE:M=C3=BCller', 'FN;CHARSET=ISO-8859-1;QUOTED-PRINTABLE:M=FCller', 'FN;QUOTED-PRINTABLE:M=C3=\r\n=BCller',
+      'FN;8BIT:M\u00fcller', 'FN;ENCODING=7BIT:M\u00fcller',
+    ]) {
+      const contact = first(parseVCards(`BEGIN:VCARD\r\nVERSION:2.1\r\n${property}\r\nTEL;HOME;QUOTED-PRINTABLE:=2B352\r\nEND:VCARD`));
+      expect(contact.fn, property).to.equal('M\u00fcller');
+      expect(contact.tel).to.deep.equal([{ value: '+352', types: ['home'] }]);
+    }
+  });
+
   it('finds the value after a colon quoted in a folded parameter', () => {
     const contact = first(parseVCards('BEGIN:VCARD\nVERSION:4.0\nFN:A\nTEL;X-NOTE="a\n :b";\n TYPE=home\n :+352\nEND:VCARD'));
     expect(contact.tel).to.deep.equal([{ value: '+352', types: ['home'] }]);

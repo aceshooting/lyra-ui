@@ -271,6 +271,8 @@ export function computeSchedulerLayout(
   const firstWall = firstDay * DAY_MS;
   const afterLastWall = (lastDay + 1) * DAY_MS;
   const minTimedSpan = slotMinutes * MINUTE_MS;
+  const rangeStartMs = rangeStart * MINUTE_MS;
+  const rangeEndMs = rangeEnd * MINUTE_MS;
   const visible: {
     item: SchedulerItem;
     preview: boolean;
@@ -279,11 +281,12 @@ export function computeSchedulerLayout(
     wallStart: number;
     wallEnd: number;
   }[] = [];
+  // Only what a visible day and its hours can draw counts toward the cap.
   for (let i = 0; i < displayItems.length; i += 1) {
     const entry = displayItems[i]!;
     const { item } = entry;
     if (item.allDay) {
-      if (item.end > firstDay && item.start <= lastDay) {
+      if (item.end > firstDay && item.start <= lastDay && days.some(day => day >= item.start && day < item.end)) {
         visible.push({ item, preview: entry.preview, pending: entry.pending, first: item.start, wallStart: 0, wallEnd: 0 });
       }
       continue;
@@ -291,7 +294,8 @@ export function computeSchedulerLayout(
     const wallStart = wallOf(item.start, offset);
     const rawEnd = wallOf(item.end, offset);
     const wallEnd = rawEnd > wallStart + minTimedSpan ? rawEnd : wallStart + minTimedSpan;
-    if (wallEnd > firstWall && wallStart < afterLastWall) {
+    if (wallEnd > firstWall && wallStart < afterLastWall &&
+      days.some(day => wallEnd > day * DAY_MS + rangeStartMs && wallStart < day * DAY_MS + rangeEndMs)) {
       visible.push({ item, preview: entry.preview, pending: entry.pending, first: wallStart / DAY_MS, wallStart, wallEnd });
     }
   }
@@ -302,8 +306,6 @@ export function computeSchedulerLayout(
     : visible.filter((entry, index) => index < MAX_RENDERED_EVENTS || entry.preview || entry.pending);
   const segments: SchedulerSegment[] = [];
   const bars: SchedulerBar[] = [];
-  const rangeStartMs = rangeStart * MINUTE_MS;
-  const rangeEndMs = rangeEnd * MINUTE_MS;
   for (let i = 0; i < kept.length; i += 1) {
     const { item, preview, pending, wallStart, wallEnd } = kept[i]!;
     if (item.allDay) {
@@ -460,6 +462,30 @@ export function proposalOfSchedulerItem(
   if (item.allDay) return { kind, item, allDay: true, start: item.start, end: item.end };
   const start = wallOf(item.start, offset);
   return { kind, item, allDay: false, start, end: Math.max(wallOf(item.end, offset), start + slotMinutes * MINUTE_MS) };
+}
+
+/** Carries the user's change in `preview` over to `next`, the refreshed placement of the same event.
+ *  `undefined` when it no longer fits: another kind of event, or a picked-up one that is not drawn. */
+export function rebaseSchedulerPreview(
+  preview: SchedulerPreview,
+  previous: SchedulerProposal,
+  next: SchedulerProposal,
+  days: readonly number[],
+  range: readonly [number, number],
+  slotMinutes: number,
+): SchedulerPreview | undefined {
+  if (preview.allDay !== next.allDay) return undefined;
+  const { origin = previous } = preview;
+  const start = next.start + preview.start - origin.start;
+  const end = Math.max(next.end + preview.end - origin.end, start + (next.allDay ? 1 : slotMinutes * MINUTE_MS));
+  const rebased = { ...preview, item: next.item, start, end };
+  if (!preview.grabbed) return rebased;
+  const shown = next.allDay
+    ? days.flatMap((day, index) => day >= start && day < end ? [index] : [])
+    : schedulerTimedDayIndexes(start, end, days, range, slotMinutes);
+  if (!shown.length) return undefined;
+  const focusDay = shown.includes(preview.focusDay!) ? preview.focusDay! : shown[0]!;
+  return { ...rebased, origin: { start: next.start, end: next.end }, focusDay };
 }
 
 /** Navigable events in reading order. All-day bars in collapsed lanes are left out. */

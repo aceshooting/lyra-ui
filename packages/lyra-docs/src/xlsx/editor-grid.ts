@@ -19,6 +19,8 @@ const spareRows = 50, spareColumns = 5, leastRows = 100, leastColumns = 26;
 /** Cells kept between two renders. */
 const cachedCells = 20_000;
 
+const fixed = { sortable: false, searchable: false, filterable: false, movable: false, hideable: false, resizable: false, pinnable: false } as const;
+
 export interface GridTexts {
   readonly rowLabel: () => string;
   readonly refusal: (code: XlsxRefusalCode) => string;
@@ -43,23 +45,23 @@ export class SheetView {
   private readonly headingWidth: number;
   private readonly cells = new Map<number, GridCell>();
   private readonly hiddenRows = new Set<number>();
+  private readonly layout = new Map<number, { readonly width: number | null; readonly hidden: boolean }>();
   private rowEnd = 0;
   private columnEnd = 0;
 
   constructor(private readonly session: XlsxSession, readonly sheet: XlsxSheet, private readonly limits: SessionLimits, private readonly texts: GridTexts, private readonly pinned: boolean) {
     this.headingWidth = Math.round(3.5 * texts.rem());
-    this.buildColumns();
+    this.columns = [{ ...fixed, id: rowHeading, label: texts.rowLabel(), width: this.headingWidth, minWidth: this.headingWidth, pinned: 'start', editable: false, value: ({ row }) => String(row + 1) }];
+    for (const { start, end, width, hidden } of sheet.columns) for (let column = start; column <= Math.min(end, limits.columns - 1); column++) this.layout.set(column, { width, hidden });
+    for (const { start, end } of sheet.hiddenRows) for (let row = start; row <= Math.min(end, limits.rows - 1); row++) this.hiddenRows.add(row);
+    this.extendColumns(sheet);
     this.extendRows(sheet);
   }
 
-  private buildColumns(): void {
-    const { sheet, limits, texts } = this, count = Math.min(limits.columns, Math.max(leastColumns, sheet.columnCount + spareColumns)), rem = texts.rem();
-    const layout = new Map<number, { width: number | null; hidden: boolean }>();
-    for (const { start, end, width, hidden } of sheet.columns) for (let column = start; column <= Math.min(end, count - 1); column++) layout.set(column, { width, hidden });
-    const fixed = { sortable: false, searchable: false, filterable: false, movable: false, hideable: false, resizable: false, pinnable: false } as const;
-    const columns: DataGridColumn<GridRow>[] = [{ ...fixed, id: rowHeading, label: texts.rowLabel(), width: this.headingWidth, minWidth: this.headingWidth, pinned: 'start', editable: false, value: ({ row }) => String(row + 1) }];
-    for (let column = 0; column < count; column++) {
-      const { width = null, hidden = false } = layout.get(column) ?? {};
+  private addColumns(count: number): void {
+    const { sheet } = this, rem = this.texts.rem(), columns: DataGridColumn<GridRow>[] = [];
+    for (let column = this.columnEnd; column < count; column++) {
+      const { width = null, hidden = false } = this.layout.get(column) ?? {};
       if (hidden) continue;
       // Half an em for a digit and room for the cell's padding, within a readable range.
       const pixels = Math.round(Math.min(30, Math.max(3, (width ?? 9) * 0.5 + 1.5)) * rem);
@@ -76,7 +78,7 @@ export class SheetView {
         validate: (text, { row }) => this.complaint(row, column, String(text)),
       });
     }
-    this.columns = columns;
+    this.columns = [...this.columns, ...columns];
     this.columnEnd = count;
   }
 
@@ -111,15 +113,45 @@ export class SheetView {
   extendRows(sheet: XlsxSheet): boolean {
     const count = Math.min(this.limits.rows, Math.max(leastRows, sheet.rowCount + spareRows));
     if (this.rowEnd >= count) return false;
-    if (!this.rowEnd) for (const { start, end } of sheet.hiddenRows) for (let row = start; row <= Math.min(end, this.limits.rows - 1); row++) this.hiddenRows.add(row);
+    this.addRows(count);
+    return true;
+  }
+  private addRows(count: number): void {
     const added: GridRow[] = [];
     for (let row = this.rowEnd; row < count; row++) if (!this.hiddenRows.has(row)) added.push({ row });
     this.rowEnd = count;
     this.rows = [...this.rows, ...added];
+  }
+  /** Add columns when the sheet has used the spare ones. Existing columns keep their identity. */
+  extendColumns(sheet: XlsxSheet): void {
+    if (this.columnEnd < Math.min(this.limits.columns, Math.max(leastColumns, sheet.columnCount + 1))) {
+      this.addColumns(Math.min(this.limits.columns, Math.max(leastColumns, sheet.columnCount + spareColumns)));
+    }
+  }
+  /** Add rows and columns until the grid shows this many of each. False when the limits of the session do not allow it. */
+  reach(rowTotal: number, columnTotal: number): boolean {
+    let rowEnd = this.rowEnd, columnEnd = this.columnEnd;
+    for (let missing = rowTotal - this.rows.length; missing > 0; rowEnd++) {
+      if (rowEnd >= this.limits.rows) return false;
+      if (!this.hiddenRows.has(rowEnd)) missing--;
+    }
+    for (let missing = columnTotal - this.visibleColumns.length; missing > 0; columnEnd++) {
+      if (columnEnd >= this.limits.columns) return false;
+      if (!this.layout.get(columnEnd)?.hidden) missing--;
+    }
+    if (rowEnd > this.rowEnd) this.addRows(rowEnd);
+    if (columnEnd > this.columnEnd) this.addColumns(columnEnd);
     return true;
   }
-  /** True when edits have used the spare columns, so that the view must be built again. */
-  needsColumns(sheet: XlsxSheet): boolean { return this.columnEnd < Math.min(this.limits.columns, sheet.columnCount + 1); }
+  /** Show a cell within the bounds that `isVisible()` allows for the current `sheet`, growing to it. False for any other cell. */
+  include(sheet: XlsxSheet, { row, column }: GridPosition): boolean {
+    if (this.shows(row, column)) return true;
+    if (!SheetView.isVisible(sheet, this.limits, row, column)) return false;
+    if (row >= this.rowEnd) this.addRows(row + 1);
+    if (column >= this.columnEnd) this.addColumns(column + 1);
+    return this.shows(row, column);
+  }
+  shows(row: number, column: number): boolean { return this.rowPosition(row) >= 0 && this.columnPosition(column) >= 0; }
   private get lastColumn(): number { return this.visibleColumns.at(-1) ?? 0; }
 
   /** Forget texts, after a change of content, locale or permission. */
@@ -224,10 +256,12 @@ export class SheetView {
     if (rowPosition < 0 || columnPosition < 0) return null;
     const view = grid.ownerDocument.defaultView;
     await grid.updateComplete;
-    for (let attempt = 0; attempt < 12 && current() && view; attempt++) {
+    for (let attempt = 0, aligned = 0; attempt < 12 && current() && view; attempt++) {
       const cell = this.element(grid, position), body = grid.shadowRoot?.querySelector<HTMLElement>('[part~="body"]');
-      if (cell && body) { this.scrollAcross(body, columnPosition, rtl); return cell; }
-      if (attempt % 4 === 0) {
+      // Rows just outside the visible part are rendered too. One that is higher than the grid never fits, so the attempts end.
+      if (cell && body && (aligned === 3 || this.inHeight(cell, body))) { this.scrollAcross(body, columnPosition, rtl); return cell; }
+      if (cell && body) { aligned++; grid.scrollToIndex(rowPosition); }
+      else if (attempt % 4 === 0) {
         if (body) this.scrollAcross(body, columnPosition, rtl);
         grid.scrollToIndex(rowPosition, { align: 'center' });
       }
@@ -235,6 +269,10 @@ export class SheetView {
       await grid.updateComplete;
     }
     return null;
+  }
+  private inHeight(cell: HTMLElement, body: HTMLElement): boolean {
+    const { top, bottom } = cell.getBoundingClientRect(), start = body.getBoundingClientRect().top + body.clientTop;
+    return top >= start - 1 && bottom <= start + body.clientHeight + 1;
   }
   private scrollAcross(body: HTMLElement, columnPosition: number, rtl: boolean): void {
     const pinned = this.pinned ? this.visibleColumns.filter(column => column < this.sheet.frozenColumns).length : 0;

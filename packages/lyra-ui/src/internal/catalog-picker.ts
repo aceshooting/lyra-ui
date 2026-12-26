@@ -4,7 +4,7 @@ import { getOwnDataDescriptor, readOwnDataValue } from './data-descriptors.js';
 import { CATALOG_ROW_LIMIT } from './selection-catalog.js';
 import { AnchoredPopoverController } from './anchored-popover-controller.js';
 import { deferredPlace, syncTopLayerRelease, topLayerPlacement } from './anchored-overlay-runtime.js';
-import { foldSearchText, prepareNeedle } from './search-haystack.js';
+import { foldCodeSearchText, prepareNeedle } from './search-haystack.js';
 import { dispatchNativeEvent, relayNativeEvent } from './native-event-relay.js';
 import { activateNonmodalOverlay, type OverlayHandle } from './nonmodal-overlay-manager.js';
 import { resolveEffectivePositioningStrategy } from './positioning-strategy.js';
@@ -14,6 +14,7 @@ import { resolveListMove } from './list-navigation.js';
 import { emitValueEvents as emitSharedValueEvents } from './value-events.js';
 import { PopupController, type PopupLifecycleEvent } from './popup-controller.js';
 import { isLiveDisabled } from './form-associated.js';
+import { submitOnEnter } from './submit-on-enter.js';
 
 /** The common public row vocabulary for catalog-backed controls. */
 export interface LyraCatalogEntry {
@@ -138,7 +139,7 @@ export function filterCatalogEntries<T>(
 ): T[] {
   const needle = prepareNeedle(query, locale);
   if (!needle) return [...entries];
-  return entries.filter((entry) => fields(entry).some((value) => foldSearchText(value, locale).includes(needle)));
+  return entries.filter((entry) => fields(entry).some((value) => foldCodeSearchText(value, locale).includes(needle)));
 }
 
 interface CatalogPickerChangeDetail {
@@ -339,7 +340,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
           entries,
           locale,
           keys: entries.map((entry) =>
-            this.options.searchableFields(entry).map((value) => foldSearchText(value, locale)),
+            this.options.searchableFields(entry).map((value) => foldCodeSearchText(value, locale)),
           ),
         };
         this.searchKeysMemo = keys;
@@ -560,9 +561,13 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     return this._value;
   }
 
+  private valueWrites = 0;
   set value(next: string) {
     const normalized = next ?? '';
+    const write = ++this.valueWrites;
     this.options.beforeValueChange?.(normalized, this._value);
+    // A listener of what the hook reported wrote a newer value.
+    if (write !== this.valueWrites) return;
     if (normalized === this._value) {
       if (!this.settingDefaultValue) this.valueDirty = true;
       return;
@@ -598,13 +603,14 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   }
 
   private restoreLiveValueFromDefault(): void {
+    const write = this.valueWrites + 1;
     this.settingDefaultValue = true;
     try {
       this.value = this._defaultValue;
     } finally {
       this.settingDefaultValue = false;
     }
-    this.valueDirty = false;
+    this.valueDirty = write !== this.valueWrites;
   }
 
   private reflectDefaultValue(): void {
@@ -645,8 +651,10 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     // Read after any request: a listener may have replaced the catalog.
     if (this.searchableCatalog && !this.admitsCatalogValue(next)) return;
     const inCatalog = this.indexesFor(this.normalizedCatalog).has(next);
+    const write = this.valueWrites + 1;
     this.value = next;
     this.hide();
+    if (write !== this.valueWrites && this._value !== next) return;
     const detail = { value: next, inCatalog };
     emitSharedValueEvents(this.host, 'input', detail, this.options.emitInput);
     emitSharedValueEvents(this.host, 'change', detail, this.options.emitChange);
@@ -788,7 +796,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
         if (this._open) {
           event.preventDefault();
           this.commitFreeText();
-        }
+        } else submitOnEnter(this.host, event);
         break;
       case 'Home':
       case 'End':

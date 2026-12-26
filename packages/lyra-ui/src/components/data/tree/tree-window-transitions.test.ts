@@ -72,6 +72,7 @@ describe('windowed tree transitions', () => {
         const lazy = folder.childItems()[0]!;
         lazy.expand();
         await settled(tree);
+        expect(lazy.loading, 'before the switch').to.equal(true);
         const child = [{ id: 'late', label: 'Late' }];
         if (!together) {
           tree.data = data(600);

@@ -64,11 +64,7 @@ interface MeasuredTranscriptRow {
 }
 
 function isNonBlankTranscriptId(value: unknown): value is string {
-  if (typeof value !== 'string') return false;
-  const len = value.length;
-  if (len === 0) return false;
-  if (value.charCodeAt(0) > 32 && value.charCodeAt(len - 1) > 32) return true;
-  return value.trim().length > 0;
+  return typeof value === 'string' && value.trim() !== '';
 }
 
 export interface LyraTranscriptFeedEventMap {

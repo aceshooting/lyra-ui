@@ -12,6 +12,14 @@ function explicitRegistry(value: unknown): CustomElementRegistry | undefined {
   return candidate.customElementRegistry ?? candidate.customElements;
 }
 
+/** Whether `name` is defined for what `root` renders: Lit uses the global registry, unless the
+ *  root belongs to a scoped one. */
+export function isDefinedForRoot(root: LyraDefinitionRoot | null | undefined, name: string): boolean {
+  const registry = root ? registryForRoot(root) : undefined;
+  if (registry?.get(name)) return true;
+  return typeof customElements !== 'undefined' && registry !== customElements && customElements.get(name) !== undefined;
+}
+
 /** Resolves a scoped registry first, then the root's owning-window registry. */
 export function registryForRoot(root: LyraDefinitionRoot): CustomElementRegistry | undefined {
   try {

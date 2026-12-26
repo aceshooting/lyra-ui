@@ -149,6 +149,13 @@ async function validateRecipe(root, framework) {
     framework,
     'demonstrate a non-string rows property binding',
   );
+  const kebabProperty = framework === 'vue' &&
+    source.match(/:[a-z0-9]+(?:-[a-z0-9]+)+\.prop(?![a-z.]*\.camel)[a-z.]*=/u);
+  assertRecipe(
+    !kebabProperty,
+    framework,
+    `Vue writes ${kebabProperty?.[0]} to a property with the hyphens in its name; add .camel`,
+  );
   assertRecipe(
     !/import\s+(?:type\s+)?[^;]*?from\s+['"]@aceshooting\/lyra-ui['"]/u.test(source) &&
       !/import\s+['"]@aceshooting\/lyra-ui['"]/u.test(source),

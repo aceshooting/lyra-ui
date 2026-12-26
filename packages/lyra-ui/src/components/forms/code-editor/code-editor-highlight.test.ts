@@ -402,3 +402,20 @@ it('stops watching the theme once highlighting is turned off', async () => {
   await el.updateComplete;
   expect(seam.highlightThemeWatcher === undefined, 'the theme watcher outlived highlighting').to.equal(true);
 });
+
+it('tries highlighting code that could not be loaded again on focus, not on every edit', async () => {
+  const el = await fixture<LyraCodeEditor>(html`<lr-code-editor label="Data" language="json" .value=${'{"a": 1}'}></lr-code-editor>`);
+  const seam = el as unknown as { loadHighlightRuntime: () => Promise<unknown> };
+  const load = seam.loadHighlightRuntime;
+  let attempts = 0;
+  let online = false;
+  seam.loadHighlightRuntime = () => { attempts += 1; return online ? load() : Promise.reject(new Error('chunk unavailable')); };
+  el.syntaxHighlighting = true;
+  await waitUntil(() => attempts === 1);
+  for (const value of ['{"a": 2}', '{"a": 3}']) { el.value = value; await el.updateComplete; }
+  expect(attempts).to.equal(1);
+  online = true;
+  await focusByKeyboard(textareaOf(el));
+  await highlighted(el);
+  expect(attempts).to.equal(2);
+});

@@ -235,6 +235,8 @@ class MappedWidget extends AsyncDirective {
   }
 
   private readonly onEvent = (event: Event): void => {
+    // Before its definition the element cannot refuse a click for `disabled` or `loading`.
+    if (!this.element.matches(':defined')) return;
     const node = this.node;
     const current = this.current;
     this.handle(event, node, current);

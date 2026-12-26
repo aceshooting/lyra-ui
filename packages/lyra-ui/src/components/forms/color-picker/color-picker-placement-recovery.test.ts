@@ -39,7 +39,7 @@ for (const failure of ['import', 'setup'] as const) {
     picker.show();
     await waitUntil(() => failed && !picker.open, 'unpositioned panel closes');
     await picker.updateComplete;
-    expect(events).to.deep.equal(['lr-show']);
+    expect(events, 'a listener that follows the open state sees the close').to.deep.equal(['lr-show', 'lr-hide', 'lr-after-hide']);
     expect(trigger.getAttribute('aria-expanded')).to.equal('false');
     expect(picker.shadowRoot!.activeElement === trigger).to.equal(true);
     expect(picker.value).to.equal('#123456');
@@ -49,7 +49,7 @@ for (const failure of ['import', 'setup'] as const) {
     await shown;
     expect(picker.open).to.equal(true);
     expect(trigger.getAttribute('aria-expanded')).to.equal('true');
-    expect(events).to.deep.equal(['lr-show', 'lr-show', 'lr-after-show']);
+    expect(events).to.deep.equal(['lr-show', 'lr-hide', 'lr-after-hide', 'lr-show', 'lr-after-show']);
     const panel = picker.shadowRoot!.querySelector<HTMLElement>('[part~="panel"]')!;
     expect(panel.contains(picker.shadowRoot!.activeElement)).to.equal(true);
     expect(getComputedStyle(panel).visibility).to.equal('visible');
@@ -60,7 +60,7 @@ for (const failure of ['import', 'setup'] as const) {
     await hidden;
     expect(picker.open).to.equal(false);
     expect(picker.shadowRoot!.activeElement === trigger).to.equal(true);
-    expect(events).to.deep.equal(['lr-show', 'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide']);
+    expect(events).to.deep.equal(['lr-show', 'lr-hide', 'lr-after-hide', 'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide']);
     expect(picker.value).to.equal('#123456');
   });
 }

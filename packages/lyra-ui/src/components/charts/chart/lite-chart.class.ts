@@ -369,14 +369,16 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   private readonly labelsFit = new LiteChartLabelFit(this, this.model.view, () => this.svgEl);
   private readonly observer = new LiteChartObserver(this, this.labelsFit, {
     svg: () => this.svgEl,
-    onPlotSize: (width, height) => {
+    // The size can arrive while hydration still waits for a plot part. The hydrating render must
+    // match the server markup, so the size applies after it.
+    onPlotSize: (width, height) => this.updateBrowserDerivedState(() => {
       this.labelsFit.setObservedLayout(width > 0 && height > 0);
       if (!this.#keepHydratedFitGeometry || (width > 0 && height > 0)) {
         this.#keepHydratedFitGeometry = false;
         this.plotWidth = width;
         this.plotHeight = height;
       }
-    },
+    }),
   });
 
   // @renderController LiteChartTable
