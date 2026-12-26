@@ -169,7 +169,7 @@ const REVIEWED_REFLECTION_EQUIVALENCE_GROUPS = new Map([
     [
       [
         'attribute',
-        ['hoist', 'name', 'no-format-toggle', 'value'],
+        ['hoist', 'name', 'value'],
         false,
         true,
       ],
@@ -187,7 +187,7 @@ const REVIEWED_REFLECTION_EQUIVALENCE_GROUPS = new Map([
     [
       [
         'attribute',
-        ['clearable', 'name', 'password-toggle', 'value'],
+        ['name', 'password-toggle', 'value'],
         false,
         true,
       ],
@@ -263,21 +263,21 @@ const REVIEWED_REFLECTION_EQUIVALENCE_GROUPS = new Map([
   [
     'wa-color-picker',
     [
-      ['attribute', ['disabled'], false, true],
+      ['attribute', ['disabled', 'without-format-toggle'], false, true],
       ['property', ['form'], false, true],
     ],
   ],
   [
     'wa-combobox',
     [
-      ['attribute', ['disabled'], false, true],
+      ['attribute', ['disabled', 'with-clear'], false, true],
       ['property', ['form'], false, true],
     ],
   ],
   [
     'wa-date-input',
     [
-      ['attribute', ['disabled'], false, true],
+      ['attribute', ['disabled', 'with-clear'], false, true],
       ['property', ['form'], false, true],
     ],
   ],
@@ -295,7 +295,7 @@ const REVIEWED_REFLECTION_EQUIVALENCE_GROUPS = new Map([
   [
     'wa-input',
     [
-      ['attribute', ['disabled', 'password-toggle'], false, true],
+      ['attribute', ['disabled', 'password-toggle', 'with-clear'], false, true],
       ['property', ['form'], false, true],
     ],
   ],
@@ -354,7 +354,7 @@ const REVIEWED_REFLECTION_EQUIVALENCE_GROUPS = new Map([
   [
     'wa-rating',
     [
-      ['attribute', ['default-value', 'disabled'], false, true],
+      ['attribute', ['disabled'], false, true],
       ['property', ['form'], false, true],
     ],
   ],
@@ -415,7 +415,7 @@ const REVIEWED_REFLECTION_EQUIVALENCE_GROUPS = new Map([
   [
     'wa-time-input',
     [
-      ['attribute', ['disabled', 'step'], false, true],
+      ['attribute', ['disabled', 'step', 'with-clear'], false, true],
       ['property', ['form'], false, true],
     ],
   ],

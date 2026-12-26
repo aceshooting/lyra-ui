@@ -380,6 +380,7 @@ test('the CEM FormAssociated projection is truthful, scoped, and idempotent', ()
       'lr-rich-text-editor',
       'lr-rubric-form',
       'lr-search-query-input',
+      'lr-select',
       'lr-signature-pad',
       'lr-slider',
       'lr-textarea',

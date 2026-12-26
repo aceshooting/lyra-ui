@@ -442,13 +442,14 @@
     "syntax": "ts",
     "input": "document.querySelector('lr-native-time-input').type = 'text';",
     "reports": [
+      "ALIASED_MEMBER_REVIEW:lr-native-time-input",
       "PROPERTY_CHANGE_REVIEW:type"
     ]
   },
   {
     "entry": "propertyChanges lr-native-time-input type",
     "syntax": "lit",
-    "input": "html`<lr-native-time-input .type=${this.kind}></lr-native-time-input>`;",
+    "input": "html`<lr-native-time-input appearance=\"filled-outlined\" .type=${this.kind}></lr-native-time-input>`;",
     "reports": [
       "PROPERTY_CHANGE_REVIEW:type"
     ]
@@ -1502,7 +1503,7 @@
   {
     "entry": "propertyChanges lr-native-time-input type",
     "syntax": "html",
-    "input": "<lr-native-time-input password-toggle password-visible type></lr-native-time-input>",
+    "input": "<lr-native-time-input appearance=\"filled-outlined\" password-toggle password-visible type></lr-native-time-input>",
     "reports": [
       "PROPERTY_CHANGE_REVIEW:type",
       "PROPERTY_CHANGE_REVIEW:type",
@@ -1522,7 +1523,7 @@
   {
     "entry": "propertyChanges lr-native-time-input type",
     "syntax": "lit",
-    "input": "html`<lr-native-time-input .passwordToggle=${this.v} .passwordVisible=${this.v}></lr-native-time-input>`;",
+    "input": "html`<lr-native-time-input appearance=\"filled-outlined\" .passwordToggle=${this.v} .passwordVisible=${this.v}></lr-native-time-input>`;",
     "reports": [
       "PROPERTY_CHANGE_REVIEW:type",
       "PROPERTY_CHANGE_REVIEW:type"
@@ -1531,7 +1532,7 @@
   {
     "entry": "propertyChanges lr-native-time-input type",
     "syntax": "react",
-    "input": "<lr-native-time-input passwordToggle={v} passwordVisible={v} />",
+    "input": "<lr-native-time-input appearance=\"filled-outlined\" passwordToggle={v} passwordVisible={v} />",
     "reports": [
       "PROPERTY_CHANGE_REVIEW:type",
       "PROPERTY_CHANGE_REVIEW:type"
@@ -1542,7 +1543,9 @@
     "syntax": "ts",
     "input": "const field = document.querySelector('lr-native-time-input'); field.passwordToggle = v; document.querySelector('lr-native-time-input').setAttribute('password-toggle', '');",
     "reports": [
+      "ALIASED_MEMBER_REVIEW:lr-native-time-input",
       "PROPERTY_CHANGE_REVIEW:type",
+      "ALIASED_MEMBER_REVIEW:lr-native-time-input",
       "PROPERTY_CHANGE_REVIEW:type"
     ]
   },
@@ -2633,6 +2636,7 @@
     "syntax": "ts",
     "input": "import type { OpenapiOperationRequest } from '@aceshooting/lyra-ui';",
     "reports": [
+      "DEPRECATED_MODULE_REVIEW:OpenapiOperationRequest",
       "GLOBAL_REVIEW:OpenapiOperationRequest"
     ]
   },
@@ -2649,6 +2653,7 @@
     "syntax": "ts",
     "input": "import type { OpenapiOperationRequest } from '@aceshooting/lyra-ui/components/viewers/openapi-viewer/openapi-viewer.class.js';",
     "reports": [
+      "DEPRECATED_MODULE_REVIEW:OpenapiOperationRequest",
       "GLOBAL_REVIEW:OpenapiOperationRequest"
     ]
   },
@@ -2903,5 +2908,776 @@
     "input": "<lr-pptx-viewer showNotes={value} />",
     "expected": "<lr-pptx-viewer withNotes={value} />",
     "reports": []
+  },
+  {
+    "entry": "renames lr-tab-group attribute no-panels",
+    "syntax": "html",
+    "input": "<lr-tab-group no-panels></lr-tab-group>",
+    "expected": "<lr-tab-group without-panels></lr-tab-group>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-tab-group property noPanels",
+    "syntax": "react",
+    "input": "<lr-tab-group noPanels={value} />",
+    "expected": "<lr-tab-group withoutPanels={value} />",
+    "reports": []
+  },
+  {
+    "entry": "moduleReviews type GanttColumn ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttColumn } from '@aceshooting/lyra-ui/components/data/gantt/gantt.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttColumn"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttColumnField ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttColumnField } from '@aceshooting/lyra-ui/components/data/gantt/gantt.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttColumnField"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttDependency ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttDependency } from '@aceshooting/lyra-ui/components/data/gantt/gantt.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttDependency"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttDependencyType ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttDependencyType } from '@aceshooting/lyra-ui/components/data/gantt/gantt.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttDependencyType"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttMoveDetail ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttMoveDetail } from '@aceshooting/lyra-ui/components/data/gantt/gantt.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttMoveDetail"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttResizeDetail ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttResizeDetail } from '@aceshooting/lyra-ui/components/data/gantt/gantt.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttResizeDetail"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttResource ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttResource } from '@aceshooting/lyra-ui/components/data/gantt/gantt.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttResource"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttScale ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttScale } from '@aceshooting/lyra-ui/components/data/gantt/gantt.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttScale"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttTask ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttTask } from '@aceshooting/lyra-ui/components/data/gantt/gantt.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttTask"
+    ]
+  },
+  {
+    "entry": "moduleReviews type GanttView ./components/data/gantt/gantt.class.js",
+    "syntax": "ts",
+    "input": "import type { GanttView } from '@aceshooting/lyra-ui/components/data/gantt/gantt.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:GanttView"
+    ]
+  },
+  {
+    "entry": "moduleReviews type SchedulerChangeDetail ./components/data/scheduler/scheduler.class.js",
+    "syntax": "ts",
+    "input": "import type { SchedulerChangeDetail } from '@aceshooting/lyra-ui/components/data/scheduler/scheduler.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:SchedulerChangeDetail"
+    ]
+  },
+  {
+    "entry": "moduleReviews type SchedulerCreateDetail ./components/data/scheduler/scheduler.class.js",
+    "syntax": "ts",
+    "input": "import type { SchedulerCreateDetail } from '@aceshooting/lyra-ui/components/data/scheduler/scheduler.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:SchedulerCreateDetail"
+    ]
+  },
+  {
+    "entry": "moduleReviews type SchedulerEvent ./components/data/scheduler/scheduler.class.js",
+    "syntax": "ts",
+    "input": "import type { SchedulerEvent } from '@aceshooting/lyra-ui/components/data/scheduler/scheduler.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:SchedulerEvent"
+    ]
+  },
+  {
+    "entry": "moduleReviews type SchedulerView ./components/data/scheduler/scheduler.class.js",
+    "syntax": "ts",
+    "input": "import type { SchedulerView } from '@aceshooting/lyra-ui/components/data/scheduler/scheduler.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:SchedulerView"
+    ]
+  },
+  {
+    "entry": "moduleReviews type LyraSparklineAppearance ./components/data/sparkline/sparkline.class.js",
+    "syntax": "ts",
+    "input": "import type { LyraSparklineAppearance } from '@aceshooting/lyra-ui/components/data/sparkline/sparkline.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:LyraSparklineAppearance"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TileMapLayout ./components/data/tile-map/tile-map.class.js",
+    "syntax": "ts",
+    "input": "import type { TileMapLayout } from '@aceshooting/lyra-ui/components/data/tile-map/tile-map.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TileMapLayout"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TileMapPosition ./components/data/tile-map/tile-map.class.js",
+    "syntax": "ts",
+    "input": "import type { TileMapPosition } from '@aceshooting/lyra-ui/components/data/tile-map/tile-map.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TileMapPosition"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TileMapRegion ./components/data/tile-map/tile-map.class.js",
+    "syntax": "ts",
+    "input": "import type { TileMapRegion } from '@aceshooting/lyra-ui/components/data/tile-map/tile-map.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TileMapRegion"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripAnnotation ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripAnnotation } from '@aceshooting/lyra-ui/components/data/time-strip/time-strip.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripAnnotation"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripBandPlacement ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripBandPlacement } from '@aceshooting/lyra-ui/components/data/time-strip/time-strip.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripBandPlacement"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripEdge ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripEdge } from '@aceshooting/lyra-ui/components/data/time-strip/time-strip.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripEdge"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripHatch ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripHatch } from '@aceshooting/lyra-ui/components/data/time-strip/time-strip.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripHatch"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripKind ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripKind } from '@aceshooting/lyra-ui/components/data/time-strip/time-strip.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripKind"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripLaneMode ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripLaneMode } from '@aceshooting/lyra-ui/components/data/time-strip/time-strip.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripLaneMode"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripMark ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripMark } from '@aceshooting/lyra-ui/components/data/time-strip/time-strip.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripMark"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripMarkLabelPlacement ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripMarkLabelPlacement } from '@aceshooting/lyra-ui/components/data/time-strip/time-strip.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripMarkLabelPlacement"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripPositionFormatter ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripPositionFormatter } from '@aceshooting/lyra-ui/components/data/time-strip/time-strip.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripPositionFormatter"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripPositionRole ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripPositionRole } from '@aceshooting/lyra-ui/components/data/time-strip/time-strip.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripPositionRole"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripSegment ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripSegment } from '@aceshooting/lyra-ui/components/data/time-strip/time-strip.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripSegment"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripStyle ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripStyle } from '@aceshooting/lyra-ui/components/data/time-strip/time-strip.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripStyle"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripTable ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripTable } from '@aceshooting/lyra-ui/components/data/time-strip/time-strip.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripTable"
+    ]
+  },
+  {
+    "entry": "moduleReviews type TimeStripTick ./components/data/time-strip/time-strip.class.js",
+    "syntax": "ts",
+    "input": "import type { TimeStripTick } from '@aceshooting/lyra-ui/components/data/time-strip/time-strip.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:TimeStripTick"
+    ]
+  },
+  {
+    "entry": "moduleReviews type MasonryColumns ./components/layout/masonry/masonry.class.js",
+    "syntax": "ts",
+    "input": "import type { MasonryColumns } from '@aceshooting/lyra-ui/components/layout/masonry/masonry.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:MasonryColumns"
+    ]
+  },
+  {
+    "entry": "moduleReviews type MasonryItemPlacement ./components/layout/masonry/masonry.class.js",
+    "syntax": "ts",
+    "input": "import type { MasonryItemPlacement } from '@aceshooting/lyra-ui/components/layout/masonry/masonry.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:MasonryItemPlacement"
+    ]
+  },
+  {
+    "entry": "moduleReviews type MasonryLayoutInput ./components/layout/masonry/masonry.class.js",
+    "syntax": "ts",
+    "input": "import type { MasonryLayoutInput } from '@aceshooting/lyra-ui/components/layout/masonry/masonry.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:MasonryLayoutInput"
+    ]
+  },
+  {
+    "entry": "moduleReviews type MasonryLayoutResult ./components/layout/masonry/masonry.class.js",
+    "syntax": "ts",
+    "input": "import type { MasonryLayoutResult } from '@aceshooting/lyra-ui/components/layout/masonry/masonry.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:MasonryLayoutResult"
+    ]
+  },
+  {
+    "entry": "moduleReviews type MasonryPacking ./components/layout/masonry/masonry.class.js",
+    "syntax": "ts",
+    "input": "import type { MasonryPacking } from '@aceshooting/lyra-ui/components/layout/masonry/masonry.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:MasonryPacking"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeBarRun ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeBarRun } from '@aceshooting/lyra-ui/components/media/barcode/barcode.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeBarRun"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeEncodeError ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeEncodeError } from '@aceshooting/lyra-ui/components/media/barcode/barcode.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeEncodeError"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeEncodeOptions ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeEncodeOptions } from '@aceshooting/lyra-ui/components/media/barcode/barcode.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeEncodeOptions"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeEncodeResult ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeEncodeResult } from '@aceshooting/lyra-ui/components/media/barcode/barcode.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeEncodeResult"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeEncodeSuccess ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeEncodeSuccess } from '@aceshooting/lyra-ui/components/media/barcode/barcode.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeEncodeSuccess"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeErrorReason ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeErrorReason } from '@aceshooting/lyra-ui/components/media/barcode/barcode.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeErrorReason"
+    ]
+  },
+  {
+    "entry": "moduleReviews type BarcodeFormat ./components/media/barcode/barcode.class.js",
+    "syntax": "ts",
+    "input": "import type { BarcodeFormat } from '@aceshooting/lyra-ui/components/media/barcode/barcode.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:BarcodeFormat"
+    ]
+  },
+  {
+    "entry": "moduleReviews type LyraImageEditorDensity ./components/media/image-editor/image-editor.class.js",
+    "syntax": "ts",
+    "input": "import type { LyraImageEditorDensity } from '@aceshooting/lyra-ui/components/media/image-editor/image-editor.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:LyraImageEditorDensity"
+    ]
+  },
+  {
+    "entry": "moduleReviews type VideoState ./components/media/video/video.class.js",
+    "syntax": "ts",
+    "input": "import type { VideoState } from '@aceshooting/lyra-ui/components/media/video/video.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:VideoState"
+    ]
+  },
+  {
+    "entry": "moduleReviews type ActionBarClearReason ./components/overlays/action-bar/action-bar.class.js",
+    "syntax": "ts",
+    "input": "import type { ActionBarClearReason } from '@aceshooting/lyra-ui/components/overlays/action-bar/action-bar.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:ActionBarClearReason"
+    ]
+  },
+  {
+    "entry": "moduleReviews type ActionBarCloseReason ./components/overlays/action-bar/action-bar.class.js",
+    "syntax": "ts",
+    "input": "import type { ActionBarCloseReason } from '@aceshooting/lyra-ui/components/overlays/action-bar/action-bar.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:ActionBarCloseReason"
+    ]
+  },
+  {
+    "entry": "moduleReviews type ActionBarPlacement ./components/overlays/action-bar/action-bar.class.js",
+    "syntax": "ts",
+    "input": "import type { ActionBarPlacement } from '@aceshooting/lyra-ui/components/overlays/action-bar/action-bar.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:ActionBarPlacement"
+    ]
+  },
+  {
+    "entry": "moduleReviews type NotificationListItem ./components/overlays/notification-list/notification-list.class.js",
+    "syntax": "ts",
+    "input": "import type { NotificationListItem } from '@aceshooting/lyra-ui/components/overlays/notification-list/notification-list.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:NotificationListItem"
+    ]
+  },
+  {
+    "entry": "moduleReviews type NotificationOpenDetail ./components/overlays/notification-list/notification-list.class.js",
+    "syntax": "ts",
+    "input": "import type { NotificationOpenDetail } from '@aceshooting/lyra-ui/components/overlays/notification-list/notification-list.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:NotificationOpenDetail"
+    ]
+  },
+  {
+    "entry": "moduleReviews type NotificationReadRequestDetail ./components/overlays/notification-list/notification-list.class.js",
+    "syntax": "ts",
+    "input": "import type { NotificationReadRequestDetail } from '@aceshooting/lyra-ui/components/overlays/notification-list/notification-list.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:NotificationReadRequestDetail"
+    ]
+  },
+  {
+    "entry": "moduleReviews type OpenapiHashHistory ./components/viewers/openapi-viewer/openapi-viewer.class.js",
+    "syntax": "ts",
+    "input": "import type { OpenapiHashHistory } from '@aceshooting/lyra-ui/components/viewers/openapi-viewer/openapi-viewer.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:OpenapiHashHistory"
+    ]
+  },
+  {
+    "entry": "moduleReviews type OpenapiOperationFetcher ./components/viewers/openapi-viewer/openapi-viewer.class.js",
+    "syntax": "ts",
+    "input": "import type { OpenapiOperationFetcher } from '@aceshooting/lyra-ui/components/viewers/openapi-viewer/openapi-viewer.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:OpenapiOperationFetcher"
+    ]
+  },
+  {
+    "entry": "moduleReviews type OpenapiOperationParameter ./components/viewers/openapi-viewer/openapi-viewer.class.js",
+    "syntax": "ts",
+    "input": "import type { OpenapiOperationParameter } from '@aceshooting/lyra-ui/components/viewers/openapi-viewer/openapi-viewer.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:OpenapiOperationParameter"
+    ]
+  },
+  {
+    "entry": "moduleReviews type OpenapiOperationRequest ./components/viewers/openapi-viewer/openapi-viewer.class.js",
+    "syntax": "ts",
+    "input": "import type { OpenapiOperationRequest } from '@aceshooting/lyra-ui/components/viewers/openapi-viewer/openapi-viewer.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:OpenapiOperationRequest",
+      "GLOBAL_REVIEW:OpenapiOperationRequest"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-gantt lr-task-move",
+    "syntax": "lit",
+    "input": "html`<lr-gantt @lr-task-move=${this.onRequest}></lr-gantt>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-task-move"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraTaskMoveEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraTaskMoveEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraTaskMoveEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraTaskMoveEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraTaskMoveEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraTaskMoveEvent"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-gantt lr-task-progress",
+    "syntax": "lit",
+    "input": "html`<lr-gantt @lr-task-progress=${this.onRequest}></lr-gantt>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-task-progress"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraTaskProgressEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraTaskProgressEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraTaskProgressEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraTaskProgressEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraTaskProgressEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraTaskProgressEvent"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-gantt lr-task-resize",
+    "syntax": "lit",
+    "input": "html`<lr-gantt @lr-task-resize=${this.onRequest}></lr-gantt>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-task-resize"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraTaskResizeEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraTaskResizeEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraTaskResizeEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraTaskResizeEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraTaskResizeEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraTaskResizeEvent"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-scheduler lr-event-create",
+    "syntax": "lit",
+    "input": "html`<lr-scheduler @lr-event-create=${this.onRequest}></lr-scheduler>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-event-create"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraEventCreateEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraEventCreateEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraEventCreateEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraEventCreateEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraEventCreateEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraEventCreateEvent"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-scheduler lr-event-move",
+    "syntax": "lit",
+    "input": "html`<lr-scheduler @lr-event-move=${this.onRequest}></lr-scheduler>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-event-move"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraEventMoveEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraEventMoveEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraEventMoveEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraEventMoveEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraEventMoveEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraEventMoveEvent"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-scheduler lr-event-resize",
+    "syntax": "lit",
+    "input": "html`<lr-scheduler @lr-event-resize=${this.onRequest}></lr-scheduler>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-event-resize"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraEventResizeEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraEventResizeEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraEventResizeEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraEventResizeEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraEventResizeEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraEventResizeEvent"
+    ]
+  },
+  {
+    "entry": "defaults lr-docx-viewer links",
+    "syntax": "html",
+    "input": "<lr-docx-viewer></lr-docx-viewer>",
+    "expected": "<lr-docx-viewer links=\"off\"></lr-docx-viewer>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-docx-viewer links",
+    "syntax": "lit",
+    "input": "html`<lr-docx-viewer .links=${this.policy}></lr-docx-viewer>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:links"
+    ]
+  },
+  {
+    "entry": "defaults lr-email-viewer links",
+    "syntax": "html",
+    "input": "<lr-email-viewer></lr-email-viewer>",
+    "expected": "<lr-email-viewer links=\"off\"></lr-email-viewer>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-email-viewer links",
+    "syntax": "lit",
+    "input": "html`<lr-email-viewer .links=${this.policy}></lr-email-viewer>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:links"
+    ]
+  },
+  {
+    "entry": "defaults lr-html-viewer links",
+    "syntax": "html",
+    "input": "<lr-html-viewer></lr-html-viewer>",
+    "expected": "<lr-html-viewer links=\"off\"></lr-html-viewer>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-html-viewer links",
+    "syntax": "lit",
+    "input": "html`<lr-html-viewer .links=${this.policy}></lr-html-viewer>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:links"
+    ]
+  },
+  {
+    "entry": "defaults lr-native-time-input appearance",
+    "syntax": "html",
+    "input": "<lr-native-time-input></lr-native-time-input>",
+    "expected": "<lr-native-time-input appearance=\"filled-outlined\"></lr-native-time-input>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-native-time-input appearance",
+    "syntax": "lit",
+    "input": "html`<lr-native-time-input .appearance=${this.style}></lr-native-time-input>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:appearance"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-alert variant",
+    "syntax": "lit",
+    "input": "html`<lr-alert .variant=${this.tone}></lr-alert>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:variant"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-menu-item variant",
+    "syntax": "lit",
+    "input": "html`<lr-menu-item .variant=${this.tone}></lr-menu-item>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:variant"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-action-bar lr-clear",
+    "syntax": "lit",
+    "input": "html`<lr-action-bar @lr-clear=${this.onEvent}></lr-action-bar>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-clear"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-action-bar lr-hide",
+    "syntax": "lit",
+    "input": "html`<lr-action-bar @lr-hide=${this.onEvent}></lr-action-bar>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-hide"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-alert lr-hide",
+    "syntax": "lit",
+    "input": "html`<lr-alert @lr-hide=${this.onEvent}></lr-alert>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-hide"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-country-picker lr-load-error",
+    "syntax": "lit",
+    "input": "html`<lr-country-picker @lr-load-error=${this.onEvent}></lr-country-picker>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-load-error"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-currency-picker lr-load-error",
+    "syntax": "lit",
+    "input": "html`<lr-currency-picker @lr-load-error=${this.onEvent}></lr-currency-picker>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-load-error"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-emoji-picker lr-load-error",
+    "syntax": "lit",
+    "input": "html`<lr-emoji-picker @lr-load-error=${this.onEvent}></lr-emoji-picker>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-load-error"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-sheet lr-hide",
+    "syntax": "lit",
+    "input": "html`<lr-sheet @lr-hide=${this.onEvent}></lr-sheet>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-hide"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-signature-pad lr-change",
+    "syntax": "lit",
+    "input": "html`<lr-signature-pad @lr-change=${this.onEvent}></lr-signature-pad>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-change"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-time-zone-picker lr-load-error",
+    "syntax": "lit",
+    "input": "html`<lr-time-zone-picker @lr-load-error=${this.onEvent}></lr-time-zone-picker>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-load-error"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-toast-item lr-hide",
+    "syntax": "lit",
+    "input": "html`<lr-toast-item @lr-hide=${this.onEvent}></lr-toast-item>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-hide"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-unit-picker lr-load-error",
+    "syntax": "lit",
+    "input": "html`<lr-unit-picker @lr-load-error=${this.onEvent}></lr-unit-picker>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-load-error"
+    ]
   }
 ]

@@ -96,6 +96,20 @@
       },
       "removalNotBefore": "41.0.0",
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
+      "tag": "lr-tab-group",
+      "kind": "property",
+      "name": "noPanels",
+      "attribute": "no-panels",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutPanels",
+        "usage": "without-panels"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Hiding an optional chrome section uses the shared without- prefix."
     }
   ]
 }

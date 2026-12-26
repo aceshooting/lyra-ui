@@ -63,7 +63,7 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
   the pad with a form elsewhere in the document.
 - `validity`, `validationMessage`, `willValidate`, `labels` (read-only) — the native form-control
   readbacks.
-- `effectiveDisabled: boolean` (read-only) — own `disabled` or an ancestor `<fieldset disabled>`.
+- `effectiveDisabled` (read-only `boolean`) — own `disabled` or an ancestor `<fieldset disabled>`.
 - `customError: string | null` (attribute `custom-error`, reflected) — the consumer validation
   message; setting it is `setCustomValidity()`, and `null` or `''` clears it.
 

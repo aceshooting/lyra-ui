@@ -9472,6 +9472,18 @@
           "to": "withoutCopy"
         },
         {
+          "tag": "lr-tab-group",
+          "kind": "attribute",
+          "from": "no-panels",
+          "to": "without-panels"
+        },
+        {
+          "tag": "lr-tab-group",
+          "kind": "property",
+          "from": "noPanels",
+          "to": "withoutPanels"
+        },
+        {
           "tag": "lr-table",
           "kind": "attribute",
           "from": "filter-text",
@@ -9595,6 +9607,21 @@
           "value": "plain"
         },
         {
+          "tag": "lr-docx-viewer",
+          "attribute": "links",
+          "value": "off"
+        },
+        {
+          "tag": "lr-email-viewer",
+          "attribute": "links",
+          "value": "off"
+        },
+        {
+          "tag": "lr-html-viewer",
+          "attribute": "links",
+          "value": "off"
+        },
+        {
           "tag": "lr-markdown",
           "attribute": "streaming-render",
           "value": "plain"
@@ -9610,6 +9637,11 @@
           "value": "plain"
         },
         {
+          "tag": "lr-native-time-input",
+          "attribute": "appearance",
+          "value": "filled-outlined"
+        },
+        {
           "tag": "lr-streaming-text",
           "attribute": "streaming-render",
           "value": "plain"
@@ -9622,9 +9654,34 @@
       ],
       "detailChanges": [
         {
+          "tag": "lr-action-bar",
+          "event": "lr-clear",
+          "summary": "lr-clear is now a non-cancelable notification emitted after clearing is accepted; move preventDefault() to lr-clear-request."
+        },
+        {
+          "tag": "lr-action-bar",
+          "event": "lr-hide",
+          "summary": "lr-hide is now a non-cancelable notification carrying { reason } (LyraActionBarCloseDetail) instead of null; move preventDefault() to lr-close-request."
+        },
+        {
+          "tag": "lr-alert",
+          "event": "lr-hide",
+          "summary": "lr-hide is now a non-cancelable notification emitted after dismissal is accepted; move preventDefault() to lr-close-request."
+        },
+        {
           "tag": "lr-bar-list",
           "event": "lr-selection-change",
           "summary": "Read detail.selectedKey; detail.selected is deprecated."
+        },
+        {
+          "tag": "lr-country-picker",
+          "event": "lr-load-error",
+          "summary": "detail now carries { error } instead of null."
+        },
+        {
+          "tag": "lr-currency-picker",
+          "event": "lr-load-error",
+          "summary": "detail now carries { error } instead of null."
         },
         {
           "tag": "lr-data-grid",
@@ -9672,6 +9729,11 @@
           "summary": "lr-hide is now a non-cancelable notification carrying { reason } instead of cancelable { source }; move preventDefault() to lr-close-request."
         },
         {
+          "tag": "lr-emoji-picker",
+          "event": "lr-load-error",
+          "summary": "detail now carries { error } instead of null."
+        },
+        {
           "tag": "lr-entity-dossier",
           "event": "lr-tab-show",
           "summary": "Read detail.name; detail.tabId is deprecated and carries the same tab."
@@ -9692,6 +9754,16 @@
           "summary": "LyraSheetRequestCloseDetail carries { reason: LyraSheetCloseSource } ('escape' | 'backdrop' | 'close-button' | 'drag') instead of { source } with 'keyboard'/'overlay'."
         },
         {
+          "tag": "lr-sheet",
+          "event": "lr-hide",
+          "summary": "lr-hide is now a non-cancelable notification carrying { reason }; move preventDefault() to lr-close-request."
+        },
+        {
+          "tag": "lr-signature-pad",
+          "event": "lr-change",
+          "summary": "detail now carries { value } (the PNG data URL, or '' when cleared) instead of null."
+        },
+        {
           "tag": "lr-table",
           "event": "lr-filter-change",
           "summary": "Read detail.query; detail.filterText is deprecated."
@@ -9705,6 +9777,21 @@
           "tag": "lr-thread-list",
           "event": "lr-query-change",
           "summary": "Read detail.query; detail.text is deprecated."
+        },
+        {
+          "tag": "lr-time-zone-picker",
+          "event": "lr-load-error",
+          "summary": "detail now carries { error } instead of null."
+        },
+        {
+          "tag": "lr-toast-item",
+          "event": "lr-hide",
+          "summary": "lr-hide is now a non-cancelable notification emitted after dismissal is accepted; move preventDefault() to lr-close-request."
+        },
+        {
+          "tag": "lr-unit-picker",
+          "event": "lr-load-error",
+          "summary": "detail now carries { error } instead of null."
         }
       ],
       "reviews": [
@@ -9750,13 +9837,300 @@
         }
       ],
       "slotContent": [],
-      "moduleReviews": [],
+      "moduleReviews": [
+        {
+          "kind": "type",
+          "module": "./components/data/gantt/gantt.class.js",
+          "name": "GanttColumn"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/gantt/gantt.class.js",
+          "name": "GanttColumnField"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/gantt/gantt.class.js",
+          "name": "GanttDependency"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/gantt/gantt.class.js",
+          "name": "GanttDependencyType"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/gantt/gantt.class.js",
+          "name": "GanttMoveDetail"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/gantt/gantt.class.js",
+          "name": "GanttResizeDetail"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/gantt/gantt.class.js",
+          "name": "GanttResource"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/gantt/gantt.class.js",
+          "name": "GanttScale"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/gantt/gantt.class.js",
+          "name": "GanttTask"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/gantt/gantt.class.js",
+          "name": "GanttView"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/scheduler/scheduler.class.js",
+          "name": "SchedulerChangeDetail"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/scheduler/scheduler.class.js",
+          "name": "SchedulerCreateDetail"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/scheduler/scheduler.class.js",
+          "name": "SchedulerEvent"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/scheduler/scheduler.class.js",
+          "name": "SchedulerView"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/sparkline/sparkline.class.js",
+          "name": "LyraSparklineAppearance"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/tile-map/tile-map.class.js",
+          "name": "TileMapLayout"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/tile-map/tile-map.class.js",
+          "name": "TileMapPosition"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/tile-map/tile-map.class.js",
+          "name": "TileMapRegion"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/time-strip/time-strip.class.js",
+          "name": "TimeStripAnnotation"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/time-strip/time-strip.class.js",
+          "name": "TimeStripBandPlacement"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/time-strip/time-strip.class.js",
+          "name": "TimeStripEdge"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/time-strip/time-strip.class.js",
+          "name": "TimeStripHatch"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/time-strip/time-strip.class.js",
+          "name": "TimeStripKind"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/time-strip/time-strip.class.js",
+          "name": "TimeStripLaneMode"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/time-strip/time-strip.class.js",
+          "name": "TimeStripMark"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/time-strip/time-strip.class.js",
+          "name": "TimeStripMarkLabelPlacement"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/time-strip/time-strip.class.js",
+          "name": "TimeStripPositionFormatter"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/time-strip/time-strip.class.js",
+          "name": "TimeStripPositionRole"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/time-strip/time-strip.class.js",
+          "name": "TimeStripSegment"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/time-strip/time-strip.class.js",
+          "name": "TimeStripStyle"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/time-strip/time-strip.class.js",
+          "name": "TimeStripTable"
+        },
+        {
+          "kind": "type",
+          "module": "./components/data/time-strip/time-strip.class.js",
+          "name": "TimeStripTick"
+        },
+        {
+          "kind": "type",
+          "module": "./components/layout/masonry/masonry.class.js",
+          "name": "MasonryColumns"
+        },
+        {
+          "kind": "type",
+          "module": "./components/layout/masonry/masonry.class.js",
+          "name": "MasonryItemPlacement"
+        },
+        {
+          "kind": "type",
+          "module": "./components/layout/masonry/masonry.class.js",
+          "name": "MasonryLayoutInput"
+        },
+        {
+          "kind": "type",
+          "module": "./components/layout/masonry/masonry.class.js",
+          "name": "MasonryLayoutResult"
+        },
+        {
+          "kind": "type",
+          "module": "./components/layout/masonry/masonry.class.js",
+          "name": "MasonryPacking"
+        },
+        {
+          "kind": "type",
+          "module": "./components/media/barcode/barcode.class.js",
+          "name": "BarcodeBarRun"
+        },
+        {
+          "kind": "type",
+          "module": "./components/media/barcode/barcode.class.js",
+          "name": "BarcodeEncodeError"
+        },
+        {
+          "kind": "type",
+          "module": "./components/media/barcode/barcode.class.js",
+          "name": "BarcodeEncodeOptions"
+        },
+        {
+          "kind": "type",
+          "module": "./components/media/barcode/barcode.class.js",
+          "name": "BarcodeEncodeResult"
+        },
+        {
+          "kind": "type",
+          "module": "./components/media/barcode/barcode.class.js",
+          "name": "BarcodeEncodeSuccess"
+        },
+        {
+          "kind": "type",
+          "module": "./components/media/barcode/barcode.class.js",
+          "name": "BarcodeErrorReason"
+        },
+        {
+          "kind": "type",
+          "module": "./components/media/barcode/barcode.class.js",
+          "name": "BarcodeFormat"
+        },
+        {
+          "kind": "type",
+          "module": "./components/media/image-editor/image-editor.class.js",
+          "name": "LyraImageEditorDensity"
+        },
+        {
+          "kind": "type",
+          "module": "./components/media/video/video.class.js",
+          "name": "VideoState"
+        },
+        {
+          "kind": "type",
+          "module": "./components/overlays/action-bar/action-bar.class.js",
+          "name": "ActionBarClearReason"
+        },
+        {
+          "kind": "type",
+          "module": "./components/overlays/action-bar/action-bar.class.js",
+          "name": "ActionBarCloseReason"
+        },
+        {
+          "kind": "type",
+          "module": "./components/overlays/action-bar/action-bar.class.js",
+          "name": "ActionBarPlacement"
+        },
+        {
+          "kind": "type",
+          "module": "./components/overlays/notification-list/notification-list.class.js",
+          "name": "NotificationListItem"
+        },
+        {
+          "kind": "type",
+          "module": "./components/overlays/notification-list/notification-list.class.js",
+          "name": "NotificationOpenDetail"
+        },
+        {
+          "kind": "type",
+          "module": "./components/overlays/notification-list/notification-list.class.js",
+          "name": "NotificationReadRequestDetail"
+        },
+        {
+          "kind": "type",
+          "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
+          "name": "OpenapiHashHistory"
+        },
+        {
+          "kind": "type",
+          "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
+          "name": "OpenapiOperationFetcher"
+        },
+        {
+          "kind": "type",
+          "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
+          "name": "OpenapiOperationParameter"
+        },
+        {
+          "kind": "type",
+          "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
+          "name": "OpenapiOperationRequest"
+        }
+      ],
       "propertyChanges": [
         {
           "tag": "lr-agent-workspace",
           "property": "streamingRender",
           "attribute": "streaming-render",
           "summary": "Defaults to progressive: Markdown renders while it streams. Set streaming-render=\"plain\" to keep the source as text until the end."
+        },
+        {
+          "tag": "lr-alert",
+          "property": "variant",
+          "attribute": "variant",
+          "summary": "Canonical default is now 'brand' instead of 'primary'; 'primary' remains accepted and normalizes to 'brand'."
         },
         {
           "tag": "lr-calendar-viewer",
@@ -9856,6 +10230,12 @@
           "summary": "lr-dialog no longer registers lr-icon-button (import @aceshooting/lyra-ui/components/lr-icon-button.js where you use it) and locks scroll on document.body.style.overflow when <html> has overflow: visible and no scrollbar width compensation is needed."
         },
         {
+          "tag": "lr-docx-viewer",
+          "property": "links",
+          "attribute": "links",
+          "summary": "Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-click. Set links=\"off\" to keep links non-interactive."
+        },
+        {
           "tag": "lr-drawer",
           "property": "open",
           "attribute": "open",
@@ -9872,9 +10252,21 @@
           "summary": "An array changed in place and assigned again is ignored: assign a new array."
         },
         {
+          "tag": "lr-email-viewer",
+          "property": "links",
+          "attribute": "links",
+          "summary": "Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-click. Set links=\"off\" to keep links non-interactive."
+        },
+        {
           "tag": "lr-file-tree",
           "property": "nodes",
           "summary": "More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all."
+        },
+        {
+          "tag": "lr-html-viewer",
+          "property": "links",
+          "attribute": "links",
+          "summary": "Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-click. Set links=\"off\" to keep links non-interactive."
         },
         {
           "tag": "lr-json-schema-viewer",
@@ -9894,10 +10286,22 @@
           "summary": "Defaults to progressive: Markdown renders while it streams. Set streaming-render=\"plain\" to keep the source as text until the end."
         },
         {
+          "tag": "lr-menu-item",
+          "property": "variant",
+          "attribute": "variant",
+          "summary": "Canonical default is now 'neutral' instead of 'default'; 'default' remains accepted and normalizes to 'neutral'."
+        },
+        {
           "tag": "lr-message-parts",
           "property": "streamingRender",
           "attribute": "streaming-render",
           "summary": "Defaults to progressive: Markdown renders while it streams. Set streaming-render=\"plain\" to keep the source as text until the end."
+        },
+        {
+          "tag": "lr-native-time-input",
+          "property": "appearance",
+          "attribute": "appearance",
+          "summary": "Defaults to 'outlined' instead of 'filled-outlined', matching lr-input and lr-time-input. Set appearance=\"filled-outlined\" to keep the previous treatment."
         },
         {
           "tag": "lr-native-time-input",
@@ -10129,6 +10533,27 @@
           "summary": "Every approve or deny proposal is one cancelable lr-approval-decision-request. detail.exampleId still names the example."
         },
         {
+          "tag": "lr-gantt",
+          "event": "lr-task-move",
+          "replacement": "lr-task-move-request",
+          "direct": true,
+          "summary": "Cancelable task-move proposals now use the -request suffix with the same detail; move preventDefault() to lr-task-move-request."
+        },
+        {
+          "tag": "lr-gantt",
+          "event": "lr-task-progress",
+          "replacement": "lr-task-progress-request",
+          "direct": true,
+          "summary": "Cancelable task-progress proposals now use the -request suffix with the same detail; move preventDefault() to lr-task-progress-request."
+        },
+        {
+          "tag": "lr-gantt",
+          "event": "lr-task-resize",
+          "replacement": "lr-task-resize-request",
+          "direct": true,
+          "summary": "Cancelable task-resize proposals now use the -request suffix with the same detail; move preventDefault() to lr-task-resize-request."
+        },
+        {
           "tag": "lr-json-viewer",
           "event": "lr-error",
           "replacement": "lr-copy-error",
@@ -10178,6 +10603,27 @@
           "direct": true,
           "reportGained": true,
           "summary": "The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener."
+        },
+        {
+          "tag": "lr-scheduler",
+          "event": "lr-event-create",
+          "replacement": "lr-event-create-request",
+          "direct": true,
+          "summary": "Cancelable event-creation proposals now use the -request suffix with the same detail; move preventDefault() to lr-event-create-request."
+        },
+        {
+          "tag": "lr-scheduler",
+          "event": "lr-event-move",
+          "replacement": "lr-event-move-request",
+          "direct": true,
+          "summary": "Cancelable event-move proposals now use the -request suffix with the same detail; move preventDefault() to lr-event-move-request."
+        },
+        {
+          "tag": "lr-scheduler",
+          "event": "lr-event-resize",
+          "replacement": "lr-event-resize-request",
+          "direct": true,
+          "summary": "Cancelable event-resize proposals now use the -request suffix with the same detail; move preventDefault() to lr-event-resize-request."
         },
         {
           "tag": "lr-selection-toolbar",
@@ -10646,6 +11092,48 @@
         {
           "kind": "retired-export",
           "module": "./event-classes",
+          "from": "LyraEventCreateEvent",
+          "summary": "The event lr-event-create is gone; import LyraEventCreateRequestEvent for lr-event-create-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraEventCreateEvent",
+          "summary": "The event lr-event-create is gone; import LyraEventCreateRequestEvent for lr-event-create-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraEventMoveEvent",
+          "summary": "The event lr-event-move is gone; import LyraEventMoveRequestEvent for lr-event-move-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraEventMoveEvent",
+          "summary": "The event lr-event-move is gone; import LyraEventMoveRequestEvent for lr-event-move-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraEventResizeEvent",
+          "summary": "The event lr-event-resize is gone; import LyraEventResizeRequestEvent for lr-event-resize-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraEventResizeEvent",
+          "summary": "The event lr-event-resize is gone; import LyraEventResizeRequestEvent for lr-event-resize-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
           "from": "LyraExampleToolApprovalDecideRequestEvent",
           "summary": "The event lr-example-tool-approval-decide-request is gone; import LyraApprovalDecisionRequestEvent for lr-approval-decision-request, and check the changed detail.",
           "since": "39.0.0"
@@ -10711,6 +11199,48 @@
           "module": "./events",
           "from": "LyraSwitchToggleRequestEvent",
           "summary": "The event lr-switch-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraTaskMoveEvent",
+          "summary": "The event lr-task-move is gone; import LyraTaskMoveRequestEvent for lr-task-move-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraTaskMoveEvent",
+          "summary": "The event lr-task-move is gone; import LyraTaskMoveRequestEvent for lr-task-move-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraTaskProgressEvent",
+          "summary": "The event lr-task-progress is gone; import LyraTaskProgressRequestEvent for lr-task-progress-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraTaskProgressEvent",
+          "summary": "The event lr-task-progress is gone; import LyraTaskProgressRequestEvent for lr-task-progress-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraTaskResizeEvent",
+          "summary": "The event lr-task-resize is gone; import LyraTaskResizeRequestEvent for lr-task-resize-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraTaskResizeEvent",
+          "summary": "The event lr-task-resize is gone; import LyraTaskResizeRequestEvent for lr-task-resize-request.",
           "since": "39.0.0"
         },
         {
