@@ -6,6 +6,7 @@ import {
   isSingleAsciiWhitespaceToken,
 } from './ascii-whitespace.js';
 import { sharedRealmRegistry } from './a11y.js';
+import { attributeOf, getRootNodeOf, hasAttributeOf, ownerDocumentOf } from './safe-dom-read.js';
 import {
   hostDescriptionReferences,
   hostLabelReferences,
@@ -139,8 +140,8 @@ function relationshipSnapshot(
 ): RelationshipSnapshot {
   return {
     elements: reflectedRelationshipElements(target, definition),
-    had: target.hasAttribute(definition.attribute),
-    value: target.getAttribute(definition.attribute),
+    had: hasAttributeOf(target, definition.attribute),
+    value: attributeOf(target, definition.attribute),
   };
 }
 
@@ -149,15 +150,15 @@ function setLastApplied(
   definition: RelationshipDefinition,
 ): void {
   state.lastApplied = relationshipSnapshot(state.target, definition);
-  state.lastAppliedDocument = state.target.ownerDocument;
+  state.lastAppliedDocument = ownerDocumentOf(state.target)!;
   state.lastAppliedEndpointRoots = new Map(
-    projectedRelationshipElements(state).map((element) => [element, element.getRootNode()]),
+    projectedRelationshipElements(state).map((element) => [element, getRootNodeOf(element)]),
   );
   state.lastAppliedResolvability = new Map(
     projectedRelationshipElements(state)
       .map((element) => [element, isIdResolvableFromTarget(state.target, element)]),
   );
-  state.lastAppliedRoot = state.target.getRootNode();
+  state.lastAppliedRoot = getRootNodeOf(state.target);
   state.lastAppliedUnresolvedBaselineIds = state.baseline.kind === 'attribute'
     ? [...asciiWhitespaceTokens(state.baseline.value)]
       .filter((id) => !isIdResolvableIdFromTarget(state.target, id))
@@ -186,7 +187,7 @@ function baselineFromSnapshot(snapshot: RelationshipSnapshot): RelationshipBasel
 function baselineElements(state: RelationshipOwnershipState): Element[] {
   if (state.baseline.kind === 'elements') return [...state.baseline.elements];
   try {
-    return resolveIdReferencesIn(state.target.getRootNode(), state.baseline.value);
+    return resolveIdReferencesIn(getRootNodeOf(state.target), state.baseline.value);
   } catch {
     return [];
   }
@@ -242,7 +243,7 @@ function managedRelationshipElements(state: RelationshipOwnershipState): Element
 function isIdResolvableFromTarget(target: HTMLElement, element: Element): boolean {
   if (!isSingleAsciiWhitespaceToken(element.id)) return false;
   // Both are the platform's own node methods on a live element, which cannot throw.
-  const root = target.getRootNode();
+  const root = getRootNodeOf(target);
   return 'getElementById' in root &&
     (root as Document | ShadowRoot).getElementById(element.id) === element;
 }
@@ -250,7 +251,7 @@ function isIdResolvableFromTarget(target: HTMLElement, element: Element): boolea
 function isIdResolvableIdFromTarget(target: HTMLElement, id: string): boolean {
   if (!isSingleAsciiWhitespaceToken(id)) return false;
   try {
-    const root = target.getRootNode();
+    const root = getRootNodeOf(target);
     return 'getElementById' in root &&
       (root as Document | ShadowRoot).getElementById(id) !== null;
   } catch {
@@ -389,8 +390,8 @@ function adoptExternalRelationshipBaseline(
   if (!force && sameRelationshipSnapshot(current, state.lastApplied)) return false;
   if (!force && current.had === state.lastApplied.had && current.value === state.lastApplied.value) {
     try {
-      if (state.target.ownerDocument !== state.lastAppliedDocument ||
-        state.target.getRootNode() !== state.lastAppliedRoot) {
+      if (ownerDocumentOf(state.target) !== state.lastAppliedDocument ||
+        getRootNodeOf(state.target) !== state.lastAppliedRoot) {
         // A detach/adoption can alter native reflected lists without an author relationship write.
         // Keep the previously observed author baseline rather than promoting this structural view.
         return false;
@@ -403,7 +404,7 @@ function adoptExternalRelationshipBaseline(
       }
       for (const [element, root] of state.lastAppliedEndpointRoots) {
         // An ID-less reflected endpoint can disappear from the native list when detached too.
-        if (element.getRootNode() !== root) return false;
+        if (getRootNodeOf(element) !== root) return false;
       }
       for (const [element, wasResolvable] of state.lastAppliedResolvability) {
         if (wasResolvable && !isIdResolvableFromTarget(state.target, element)) {
@@ -486,8 +487,8 @@ function observeRelationshipOwnership(
   let ownerDocument: Document;
   let root: Node;
   try {
-    ownerDocument = state.target.ownerDocument;
-    root = state.target.getRootNode();
+    ownerDocument = ownerDocumentOf(state.target)!;
+    root = getRootNodeOf(state.target);
   } catch {
     return;
   }
@@ -564,13 +565,13 @@ function isRelationshipCurrent(
   definition: RelationshipDefinition,
 ): boolean {
   try {
-    if (state.target.ownerDocument !== state.lastAppliedDocument ||
-      state.target.getRootNode() !== state.lastAppliedRoot) return false;
+    if (ownerDocumentOf(state.target) !== state.lastAppliedDocument ||
+      getRootNodeOf(state.target) !== state.lastAppliedRoot) return false;
     if (!sameRelationshipSnapshot(relationshipSnapshot(state.target, definition), state.lastApplied)) {
       return false;
     }
     for (const [element, root] of state.lastAppliedEndpointRoots) {
-      if (element.getRootNode() !== root) return false;
+      if (getRootNodeOf(element) !== root) return false;
     }
     for (const [element, wasResolvable] of state.lastAppliedResolvability) {
       if (isIdResolvableFromTarget(state.target, element) !== wasResolvable) return false;
@@ -600,10 +601,10 @@ function acquireFixedRelationship(
     state = {
       baseline: baselineFromSnapshot(initial),
       lastApplied: initial,
-      lastAppliedDocument: target.ownerDocument,
+      lastAppliedDocument: ownerDocumentOf(target)!,
       lastAppliedEndpointRoots: new Map(),
       lastAppliedResolvability: new Map(),
-      lastAppliedRoot: target.getRootNode(),
+      lastAppliedRoot: getRootNodeOf(target),
       lastAppliedUnresolvedBaselineIds: [],
       leases: new Map(),
       observerElements: [],

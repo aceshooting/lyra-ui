@@ -183,6 +183,36 @@ describe('lr-gen-view hardening', () => {
     expect(escaped).to.deep.equal(['click']);
   });
 
+  it('stops only the clicks an action uses, also while and after a button is part of the view', async () => {
+    const paragraph: LyraGenNode = { id: 'p', type: 'text', text: 'Read me' };
+    const idle: LyraGenNode = { id: 'idle', type: 'button', text: 'Idle' };
+    const acting: LyraGenNode = { id: 'act', type: 'button', text: 'Go', action: { name: 'go' } };
+    const catalog = createCatalog({ ...initialCatalog, actions: { go: { payload: { type: 'null' } } } });
+    const page = (...children: LyraGenNode[]): LyraGenNode => ({ id: 'root', type: 'stack', children });
+    const element = await mounted(catalog, page(paragraph));
+    const reached: string[] = [];
+    let actions = 0;
+    element.parentElement!.addEventListener('click', event => { if (event.composedPath().includes(element)) reached.push('click'); });
+    element.parentElement!.addEventListener('lr-custom', () => reached.push('lr-custom'));
+    element.addEventListener('lr-gen-action', () => actions++);
+    const click = (id: string): string[] => { reached.length = 0; node(element, id).click(); return [...reached]; };
+    const show = async (root: LyraGenNode, revision: number): Promise<void> => {
+      element.document = view(catalog, root, revision);
+      expect((await element.whenSettled(revision)).outcome).to.equal('ready');
+    };
+    expect(click('p')).to.deep.equal(['click']);
+    await show(page(paragraph, idle, acting), 1);
+    expect(click('p'), 'beside buttons').to.deep.equal(['click']);
+    expect(click('idle'), 'a button without an action').to.deep.equal(['click']);
+    expect(click('act'), 'the view reports this one as an action').to.deep.equal([]);
+    expect(actions).to.equal(1);
+    await show(page(paragraph), 2);
+    expect(click('p'), 'after the buttons are gone').to.deep.equal(['click']);
+    reached.length = 0;
+    node(element, 'p').dispatchEvent(new CustomEvent('lr-custom', { bubbles: true, composed: true }));
+    expect(reached).to.deep.equal([]);
+  });
+
   it('keeps the focus on an aria-disabled item while live data changes', async () => {
     const catalog = dashboardCatalog();
     const element = await mounted(catalog, { id: 'root', type: 'stack', children: [

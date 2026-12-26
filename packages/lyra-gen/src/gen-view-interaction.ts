@@ -42,6 +42,15 @@ const stopContainedEvent = (event: Event): void => {
   event.stopPropagation();
 };
 
+/** Native input events, such as a click, that passed an element whose action or binding uses them. */
+const usedInputEvents = new WeakSet<Event>();
+const isInputEvent = (event: Event): boolean => 'view' in event;
+
+/** Input events share their name across the whole surface, so only those an element uses are stopped. */
+const stopDeclaredEvent = (event: Event): void => {
+  if (!isInputEvent(event) || usedInputEvents.has(event)) event.stopPropagation();
+};
+
 /** Keeps internal composed child events inside `<lr-gen-view>` so only public `lr-gen-*` events cross out. */
 export class SurfaceEventContainment {
   private surface?: HTMLElement;
@@ -53,7 +62,7 @@ export class SurfaceEventContainment {
     this.surface = surface;
     this.attached.clear();
     for (const type of CONTAINED_SURFACE_EVENTS) this.listen(type);
-    for (const type of this.extra) this.listen(type);
+    for (const type of this.extra) this.listen(type, stopDeclaredEvent);
   }
 
   /** Also contain any catalog-declared component event name (except `<lr-gen-view>`'s own `lr-gen-*` events). */
@@ -61,13 +70,13 @@ export class SurfaceEventContainment {
     if (!type || type.startsWith('lr-gen-')) return;
     if (this.extra.has(type)) return;
     this.extra.add(type);
-    if (this.surface) this.listen(type);
+    if (this.surface) this.listen(type, stopDeclaredEvent);
   }
 
-  private listen(type: string): void {
+  private listen(type: string, listener = stopContainedEvent): void {
     if (!this.surface || this.attached.has(type)) return;
     this.attached.add(type);
-    this.surface.addEventListener(type, stopContainedEvent);
+    this.surface.addEventListener(type, listener);
   }
 }
 
@@ -115,9 +124,15 @@ export interface GenViewInteractionHost {
 function containDispatchedEvents(host: GenViewInteractionHost, element: HTMLElement): void {
   const dispatch = element.dispatchEvent.bind(element);
   element.dispatchEvent = event => {
-    if (!('view' in event)) host.containEvent(event.type);
+    if (!isInputEvent(event)) host.containEvent(event.type);
     return dispatch(event);
   };
+}
+
+/** Whether the node's action or one of its role's bindings uses the event `name`. */
+function usesEvent(record: RenderedNode, name: string): boolean {
+  return (record.node.action !== undefined && record.definition.events?.includes(name) === true)
+    || Object.values(record.definition.bindings ?? {}).some(binding => binding.event === name);
 }
 
 /** Attach state-binding, form, and action listeners for one rendered node with reentrancy and composed-inert guards. */
@@ -131,6 +146,7 @@ export function installNodeEvents(host: GenViewInteractionHost, record: Rendered
   for (const name of events) {
     host.containEvent(name);
     record.element.addEventListener(name, event => {
+      if (isInputEvent(event) && usesEvent(record, name)) usedInputEvents.add(event);
       if (
         event.target !== record.element ||
         host.nodes.get(record.node.id) !== record ||

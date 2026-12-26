@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dashboardCatalog, dashboardRoleNames, initialCatalog, liveDashboardCatalog, liveDashboardRoles } from '../catalog.js';
 import { validateView } from '../runtime.js';
+import { resolveLimits, validateSchema } from '../schema.js';
 import type { JsonValue, LyraGenNode } from '../types.js';
 
 const EXTENDED_ROLES = [
@@ -116,4 +117,16 @@ test('a11y.hidden is stripped from ancestors containing any focusable extended r
     assert.equal(result.value.root.a11y?.hidden, undefined, `${role}: hidden stripped`);
     assert.ok(result.diagnostics.some(item => item.code === 'a11y.hidden-focus'), `${role}: warning emitted`);
   }
+});
+
+test('edited key-value entries fit their schema without the reported secret flag, and a secret entry never does', () => {
+  const role = overlay.components['key-value-input']!;
+  const edited = (entries: unknown): unknown => role.bindings!['entries']!.fromEvent!({ currentTarget: { entries } } as unknown as Event, undefined);
+  const fits = (value: unknown): boolean => validateSchema(value, role.properties['entries']!, resolveLimits()).ok;
+  const row = { id: 'p', key: 'region', value: 'eu', enabled: true };
+  assert.deepEqual(edited([{ ...row, secret: false }]), [row]);
+  assert.equal(fits(edited([{ ...row, secret: false }])), true);
+  assert.equal(fits(edited([row, { ...row, id: 'q', secret: true }])), false);
+  assert.equal(fits(edited([null])), false);
+  assert.equal(edited(undefined), undefined);
 });

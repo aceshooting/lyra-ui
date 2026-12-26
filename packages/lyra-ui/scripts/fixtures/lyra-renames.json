@@ -11417,6 +11417,13 @@
         },
         {
           "kind": "changed-export",
+          "module": "./components/agent-tools",
+          "from": "JsonSchemaNode",
+          "summary": "Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
           "module": "./components/agent-tools/schema-viewer/schema-viewer.class.js",
           "from": "JsonSchemaNode",
           "summary": "Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties.",
@@ -11445,6 +11452,13 @@
         },
         {
           "kind": "changed-export",
+          "module": "./components/overlays",
+          "from": "LyraDialogHideDetail",
+          "summary": "Shape changed from { source } to { reason: DialogCloseReason }; lr-hide can no longer be vetoed.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
           "module": "./components/overlays/dialog/dialog.class.js",
           "from": "LyraDialogHideDetail",
           "summary": "Shape changed from { source } to { reason: DialogCloseReason }; lr-hide can no longer be vetoed.",
@@ -11466,6 +11480,13 @@
         },
         {
           "kind": "changed-export",
+          "module": "./components/media",
+          "from": "LyraLightboxHideDetail",
+          "summary": "Shape changed from { source } to { reason: LyraLightboxCloseReason }; lr-hide can no longer be vetoed.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
           "module": "./components/media/lightbox/lightbox.class.js",
           "from": "LyraLightboxHideDetail",
           "summary": "Shape changed from { source } to { reason: LyraLightboxCloseReason }; lr-hide can no longer be vetoed.",
@@ -11474,6 +11495,13 @@
         {
           "kind": "changed-export",
           "module": ".",
+          "from": "LyraLogCopyDetail",
+          "summary": "Describes a successful copy only: ok is true and there is no reason. LyraLogCopyErrorDetail describes a failure.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/data",
           "from": "LyraLogCopyDetail",
           "summary": "Describes a successful copy only: ok is true and there is no reason. LyraLogCopyErrorDetail describes a failure.",
           "since": "39.0.0"
@@ -11490,6 +11518,13 @@
           "module": "./components/lr-log-viewer.js",
           "from": "LyraLogCopyDetail",
           "summary": "Describes a successful copy only: ok is true and there is no reason. LyraLogCopyErrorDetail describes a failure.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/forms",
+          "from": "LyraNumberInput",
+          "summary": "LyraNumberInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/mask/format/parse members.",
           "since": "39.0.0"
         },
         {
@@ -11522,6 +11557,13 @@
         },
         {
           "kind": "changed-export",
+          "module": "./components/forms",
+          "from": "LyraRecurrenceInput",
+          "summary": "LyraRecurrenceInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/keypad/mask/format/parse/spin-button members.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
           "module": "./components/forms/input/recurrence-input.class.js",
           "from": "LyraRecurrenceInput",
           "summary": "LyraRecurrenceInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/keypad/mask/format/parse/spin-button members.",
@@ -11550,6 +11592,13 @@
         },
         {
           "kind": "changed-export",
+          "module": "./components/overlays",
+          "from": "LyraSheetCloseSource",
+          "summary": "Values changed from 'keyboard' | 'overlay' | 'close-button' | 'drag' to 'escape' | 'backdrop' | 'close-button' | 'drag'.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
           "module": "./components/overlays/sheet/sheet.class.js",
           "from": "LyraSheetCloseSource",
           "summary": "Values changed from 'keyboard' | 'overlay' | 'close-button' | 'drag' to 'escape' | 'backdrop' | 'close-button' | 'drag'.",
@@ -11571,6 +11620,13 @@
         },
         {
           "kind": "changed-export",
+          "module": "./components/overlays",
+          "from": "LyraSheetRequestCloseDetail",
+          "summary": "Shape changed from { source } to { reason: LyraSheetCloseSource }.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
           "module": "./components/overlays/sheet/sheet.class.js",
           "from": "LyraSheetRequestCloseDetail",
           "summary": "Shape changed from { source } to { reason: LyraSheetCloseSource }.",
@@ -11586,6 +11642,13 @@
         {
           "kind": "changed-export",
           "module": "./components/lr-openapi-viewer.js",
+          "from": "OpenapiOperationRequest",
+          "summary": "parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/viewers",
           "from": "OpenapiOperationRequest",
           "summary": "parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields.",
           "since": "39.0.0"

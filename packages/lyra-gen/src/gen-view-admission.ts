@@ -191,7 +191,7 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
   if (fullAdmission || stateAdmission) {
     const document = host.previewing ? undefined : viewIdentity(host.document);
     if (changed.has('document') || changed.has('partial')) {
-      const pending = host.settlement.pending;
+      const pending = host.settlement.pending ?? host.settlement.readmitted;
       if (pending && !(document && document.surfaceId === pending.surfaceId && document.revision === pending.revision)) {
         host.settleSuperseded();
       }
@@ -205,6 +205,8 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
       const alreadySettled = sameSettled && (last?.outcome === 'ready' || last?.outcome === 'error');
       if (reAdmittingInput || (changed.has('document') && !alreadyReady) || (changed.has('partial') && !alreadySettled)) {
         host.settlement.pending = { surfaceId: document.surfaceId, revision: document.revision };
+      } else {
+        host.settlement.readmitted = { surfaceId: document.surfaceId, revision: document.revision };
       }
     }
   }

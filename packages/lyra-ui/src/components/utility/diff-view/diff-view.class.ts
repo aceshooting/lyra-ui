@@ -599,9 +599,11 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
 
   protected override async getUpdateComplete(): Promise<boolean> {
     const result = await super.getUpdateComplete();
-    await this.virtualListLoad;
-    // A list that failed at once has already asked for the render without it.
-    if (this.isUpdatePending) await super.getUpdateComplete();
+    // The list is wanted only once the height is measured, and one that fails asks for a render without it.
+    while (this.virtualListLoad || this.isUpdatePending) {
+      await this.virtualListLoad;
+      await super.getUpdateComplete();
+    }
     if (this.virtualList?.updateComplete) {
       await this.virtualList.updateComplete;
       this.syncActiveMatch();
@@ -1652,7 +1654,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
           : this.localize('copy')}</button>`
       : nothing}${this.highlightLimited && this.languageSnapshot
       ? html`<div part="limit" role="note">${this.localize('diffViewHighlightLimit')}</div>`
-      : nothing}${guard([this.layout, virtualize, this.diffOps, this.contextLines, this.forcedVisibleOps, this.searchMatches,
+      : nothing}${guard([this.layout, virtualize, this.virtualListUnavailable, this.diffOps, this.contextLines, this.forcedVisibleOps, this.searchMatches,
       this.highlights, this.activeHighlightId, this.highlightedOldLines, this.highlightedNewLines,
       this.effectiveLocale, this.renderMessageLocale, lyraLocaleCatalogVersion(this.renderMessageLocale), this.strings], () => this.layout === 'split' ? this.renderSplit(virtualize) : this.renderUnified(virtualize))}</div>${this.renderAnchorLiveRegion()}`;
   }

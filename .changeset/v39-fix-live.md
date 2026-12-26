@@ -27,5 +27,5 @@ Tools that need approval, provider addresses and the Rust server are stricter by
 - `<lr-live-chat>`: a replayed or `legacy` dashboard that the canvas repairs can be saved. Before, saving failed, or the file was refused when it was opened.
 - `<lr-live-chat>`: a refreshed history list keeps the focus on its conversation. After a delete, focus goes to the conversation that takes its place.
 - `<lr-live-chat>`: when a tool result has more than 200 rows or 32 columns, a note under the table says how much is shown, a cut cell ends in "…", and the CSV and JSON exports hold the complete result. A turn with more than 32 tool steps shows how many earlier ones are not listed.
-- `mcpTools()` checks every `pattern` of a tool schema in linear time, so none can freeze the server.
+- No `pattern` in the schema of an MCP tool can freeze `mcpTools()`: it is checked in linear time, or left to the MCP server when it has nested repetition.
 - `<lr-live-chat>`: a control that cannot be loaded is reported with `lr-live-error` (`failed`) and a message, until it loads.

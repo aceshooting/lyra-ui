@@ -477,3 +477,22 @@ describe('generated view streaming preview', () => {
     expect(element.elementForNode('b')?.textContent).to.equal('Second');
   });
 });
+
+describe('generated view queries of a replaced surface', () => {
+  it('shows the own value of a new surface while its query runs and after it fails, not the result of the previous one', async () => {
+    const replies: ReturnType<typeof deferred<unknown>>[] = [];
+    const provider = (): Promise<unknown> => { const reply = deferred<unknown>(); replies.push(reply); return reply.promise; };
+    const surface = (surfaceId: string, value: number): LyraGenView => ({ ...document, surfaceId, root: { id: 'sum', type: 'total', props: { value }, dataQuery: { name: 'revenue', params: { region: 'eu' } }, liveReads: { value: '/total' } } });
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .queryProvider=${provider} .document=${surface('a', 1)}></lr-gen-view>`);
+    const sum = (): Total => element.elementForNode('sum') as Total;
+    await waitUntil(() => replies.length === 1);
+    replies[0]!.resolve({ total: 120 });
+    await waitUntil(() => sum().value === 120, 'first surface shows its result');
+    element.document = surface('b', 7);
+    await waitUntil(() => replies.length === 2 && element.status === 'ready' && sum().part.contains('query-pending'), 'second surface asks');
+    expect(sum().value).to.equal(7);
+    replies[1]!.reject(new Error('down'));
+    await waitUntil(() => sum().part.contains('query-failed'), 'second query failed');
+    expect(sum().value).to.equal(7);
+  });
+});

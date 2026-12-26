@@ -106,6 +106,20 @@ const keyValueEntry = object({
   readonly: boolean,
 }, ['key', 'value']);
 
+/**
+ * The edited entries without the `secret: false` the control reports on every entry. `secret` is not
+ * part of the schema, so an entry that is marked secret keeps its flag and is refused.
+ */
+const nonSecretEntries = (event: Event): unknown => {
+  const entries: unknown = (event.currentTarget as { entries?: unknown } | null)?.entries;
+  if (!Array.isArray(entries)) return undefined;
+  return entries.map((entry: Readonly<Record<string, unknown>>) => {
+    if (entry?.['secret'] !== false) return entry;
+    const { secret: _secret, ...rest } = entry;
+    return rest;
+  });
+};
+
 const transferItem = object({
   value: identity,
   label,
@@ -399,7 +413,7 @@ export const dashboardExtendedRoles: Readonly<Record<string, LyraGenComponent>> 
     accessibleName: controlName,
     bindings: {
       value: { event: 'lr-change', property: 'value' },
-      entries: { event: 'lr-change', property: 'entries' },
+      entries: { event: 'lr-change', property: 'entries', fromEvent: nonSecretEntries },
     },
     fieldPurpose: 'general',
     useWhen: 'Edit non-secret key-value configuration pairs such as tags, headers or parameters.',

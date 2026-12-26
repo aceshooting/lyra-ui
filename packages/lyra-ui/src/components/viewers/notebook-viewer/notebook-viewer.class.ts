@@ -1077,7 +1077,8 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     return this.#activateCell(index, 'start');
   }
 
-  async #activateCell(index: number, align: 'start' | 'auto'): Promise<boolean> {
+  /** `wanted` reports whether the search that asked for the cell is still the newest action. */
+  async #activateCell(index: number, align: 'start' | 'auto', wanted: () => boolean = () => true): Promise<boolean> {
     const generation = this.generation;
     const ownerDocument = this.ownerDocument;
     this.activeCellIndex = index;
@@ -1087,7 +1088,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     const list = this.virtualListEl;
     if (!list) return false;
     await list.updateComplete;
-    if (!this.isConnected || this.ownerDocument !== ownerDocument || generation !== this.generation || this.activeCellIndex !== index) return false;
+    if (!this.isConnected || this.ownerDocument !== ownerDocument || generation !== this.generation || this.activeCellIndex !== index || !wanted()) return false;
     // An explicit jump also scrolls when the target is already active and has no reactive change.
     list.scrollToIndex(index, { align, behavior: 'auto' });
     await list.updateComplete;
@@ -1227,7 +1228,8 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
 
   async #activateSearchMatch(): Promise<boolean> {
     const index = this.searchMatches[this.activeSearchIndex];
-    return index !== undefined && this.#activateCell(index, 'auto');
+    const generation = this.#searchGeneration;
+    return index !== undefined && this.#activateCell(index, 'auto', () => generation === this.#searchGeneration);
   }
 
   #emitSearchChange(): void {

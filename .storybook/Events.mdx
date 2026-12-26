@@ -52,13 +52,14 @@ exportButton.addEventListener('lr-export-request', (event) => {
 });
 
 // Refuse to close a dialog while the form is dirty.
-dialog.addEventListener('lr-hide', (event) => {
-  if (isDirty) event.preventDefault();
+dialog.addEventListener('lr-close-request', (event) => {
+  if (event.target === dialog && isDirty) event.preventDefault();
 });
 ```
 
 Veto points exist where an operation is worth intercepting — `lr-export-request` on `<lr-export-button>`,
-`lr-show` / `lr-hide` on `<lr-dialog>`, `<lr-details>`, `<lr-tooltip>` and `<lr-popover>`,
+`lr-show` / `lr-close-request` on `<lr-dialog>`, `lr-show` / `lr-hide` on `<lr-details>`,
+`<lr-tooltip>` and `<lr-popover>`,
 `lr-remove` on `<lr-tag>`, `lr-token-remove-request` on `<lr-token-input>`, and
 `lr-approve-request` / `lr-deny-request` on
 `<lr-tool-approval-dialog>`. Each component's own page says which of its events are cancelable;

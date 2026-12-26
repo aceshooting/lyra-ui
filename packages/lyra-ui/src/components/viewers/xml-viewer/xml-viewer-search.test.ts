@@ -174,6 +174,26 @@ describe('search', () => {
     }
   });
 
+  it('does not scroll to a match once clearSearch() has followed the search', async () => {
+    const rows = Array.from({ length: 60 }, (_, index) => `<item>${index}</item>`).join('');
+    const el = (await fixture(
+      html`<lr-xml-viewer max-height="6rem" .xml=${`<root>${rows}<needle>found</needle></root>`}></lr-xml-viewer>`,
+    )) as LyraXmlViewer;
+    const original = HTMLElement.prototype.scrollTo;
+    let scrolls = 0;
+    HTMLElement.prototype.scrollTo = (() => { scrolls += 1; }) as typeof original;
+    try {
+      const cleared = el.search('needle');
+      el.clearSearch();
+      await cleared;
+      expect(scrolls).to.equal(0);
+      expect(await el.search('needle')).to.equal(1);
+      expect(scrolls).to.equal(1);
+    } finally {
+      HTMLElement.prototype.scrollTo = original;
+    }
+  });
+
   it('honors reduced motion when scrolling to the active match', async () => {
     const el = (await fixture(
       html`<lr-xml-viewer .xml=${'<root><needle>found</needle></root>'}></lr-xml-viewer>`,

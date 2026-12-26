@@ -2582,6 +2582,14 @@
     ]
   },
   {
+    "entry": "globals changed-export JsonSchemaNode ./components/agent-tools",
+    "syntax": "ts",
+    "input": "import type { JsonSchemaNode } from '@aceshooting/lyra-ui/components/agent-tools';",
+    "reports": [
+      "GLOBAL_REVIEW:JsonSchemaNode"
+    ]
+  },
+  {
     "entry": "globals changed-export LyraNumberInput ./components/forms/input/number-input.class.js",
     "syntax": "ts",
     "input": "import { LyraNumberInput } from '@aceshooting/lyra-ui/components/forms/input/number-input.class.js';",
@@ -2598,6 +2606,14 @@
     ]
   },
   {
+    "entry": "globals changed-export LyraNumberInput ./components/forms",
+    "syntax": "ts",
+    "input": "import { LyraNumberInput } from '@aceshooting/lyra-ui/components/forms';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraNumberInput"
+    ]
+  },
+  {
     "entry": "globals changed-export LyraRecurrenceInput ./components/forms/input/recurrence-input.class.js",
     "syntax": "ts",
     "input": "import { LyraRecurrenceInput } from '@aceshooting/lyra-ui/components/forms/input/recurrence-input.class.js';",
@@ -2609,6 +2625,14 @@
     "entry": "globals changed-export LyraRecurrenceInput ./components/lr-recurrence-input.js",
     "syntax": "ts",
     "input": "import { LyraRecurrenceInput } from '@aceshooting/lyra-ui/components/lr-recurrence-input.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraRecurrenceInput"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraRecurrenceInput ./components/forms",
+    "syntax": "ts",
+    "input": "import { LyraRecurrenceInput } from '@aceshooting/lyra-ui/components/forms';",
     "reports": [
       "GLOBAL_REVIEW:LyraRecurrenceInput"
     ]
@@ -2638,6 +2662,14 @@
     ]
   },
   {
+    "entry": "globals changed-export LyraSheetCloseSource ./components/overlays",
+    "syntax": "ts",
+    "input": "import type { LyraSheetCloseSource } from '@aceshooting/lyra-ui/components/overlays';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraSheetCloseSource"
+    ]
+  },
+  {
     "entry": "globals changed-export LyraSheetRequestCloseDetail .",
     "syntax": "ts",
     "input": "import type { LyraSheetRequestCloseDetail } from '@aceshooting/lyra-ui';",
@@ -2662,6 +2694,14 @@
     ]
   },
   {
+    "entry": "globals changed-export LyraSheetRequestCloseDetail ./components/overlays",
+    "syntax": "ts",
+    "input": "import type { LyraSheetRequestCloseDetail } from '@aceshooting/lyra-ui/components/overlays';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraSheetRequestCloseDetail"
+    ]
+  },
+  {
     "entry": "globals changed-export OpenapiOperationRequest .",
     "syntax": "ts",
     "input": "import type { OpenapiOperationRequest } from '@aceshooting/lyra-ui';",
@@ -2675,6 +2715,7 @@
     "syntax": "ts",
     "input": "import type { OpenapiOperationRequest } from '@aceshooting/lyra-ui/components/lr-openapi-viewer.js';",
     "reports": [
+      "DEPRECATED_MODULE_REVIEW:OpenapiOperationRequest",
       "GLOBAL_REVIEW:OpenapiOperationRequest"
     ]
   },
@@ -2682,6 +2723,15 @@
     "entry": "globals changed-export OpenapiOperationRequest ./components/viewers/openapi-viewer/openapi-viewer.class.js",
     "syntax": "ts",
     "input": "import type { OpenapiOperationRequest } from '@aceshooting/lyra-ui/components/viewers/openapi-viewer/openapi-viewer.class.js';",
+    "reports": [
+      "DEPRECATED_MODULE_REVIEW:OpenapiOperationRequest",
+      "GLOBAL_REVIEW:OpenapiOperationRequest"
+    ]
+  },
+  {
+    "entry": "globals changed-export OpenapiOperationRequest ./components/viewers",
+    "syntax": "ts",
+    "input": "import type { OpenapiOperationRequest } from '@aceshooting/lyra-ui/components/viewers';",
     "reports": [
       "DEPRECATED_MODULE_REVIEW:OpenapiOperationRequest",
       "GLOBAL_REVIEW:OpenapiOperationRequest"
@@ -4380,6 +4430,14 @@
     ]
   },
   {
+    "entry": "globals changed-export LyraLogCopyDetail ./components/data",
+    "syntax": "ts",
+    "input": "import type { LyraLogCopyDetail } from '@aceshooting/lyra-ui/components/data';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraLogCopyDetail"
+    ]
+  },
+  {
     "entry": "globals changed-export selectLyraLook ./theme.js",
     "syntax": "ts",
     "input": "import { selectLyraLook } from '@aceshooting/lyra-ui/theme.js';",
@@ -4762,6 +4820,14 @@
     ]
   },
   {
+    "entry": "globals changed-export LyraDialogHideDetail ./components/overlays",
+    "syntax": "ts",
+    "input": "import type { LyraDialogHideDetail } from '@aceshooting/lyra-ui/components/overlays';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraDialogHideDetail"
+    ]
+  },
+  {
     "entry": "globals changed-export LyraLightboxHideDetail .",
     "syntax": "ts",
     "input": "import type { LyraLightboxHideDetail } from '@aceshooting/lyra-ui';",
@@ -4781,6 +4847,14 @@
     "entry": "globals changed-export LyraLightboxHideDetail ./components/lr-lightbox.js",
     "syntax": "ts",
     "input": "import type { LyraLightboxHideDetail } from '@aceshooting/lyra-ui/components/lr-lightbox.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraLightboxHideDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraLightboxHideDetail ./components/media",
+    "syntax": "ts",
+    "input": "import type { LyraLightboxHideDetail } from '@aceshooting/lyra-ui/components/media';",
     "reports": [
       "GLOBAL_REVIEW:LyraLightboxHideDetail"
     ]
@@ -6129,7 +6203,8 @@
     "syntax": "ts",
     "input": "import type { OpenapiOperationRequest as Old } from '@aceshooting/lyra-ui/components/viewers';",
     "reports": [
-      "DEPRECATED_MODULE_REVIEW:OpenapiOperationRequest"
+      "DEPRECATED_MODULE_REVIEW:OpenapiOperationRequest",
+      "GLOBAL_REVIEW:OpenapiOperationRequest"
     ]
   },
   {
@@ -6137,7 +6212,8 @@
     "syntax": "ts",
     "input": "import type { OpenapiOperationRequest as Old } from '@aceshooting/lyra-ui/components/lr-openapi-viewer.js';",
     "reports": [
-      "DEPRECATED_MODULE_REVIEW:OpenapiOperationRequest"
+      "DEPRECATED_MODULE_REVIEW:OpenapiOperationRequest",
+      "GLOBAL_REVIEW:OpenapiOperationRequest"
     ]
   },
   {

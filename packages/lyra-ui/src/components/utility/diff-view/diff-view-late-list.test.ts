@@ -4,8 +4,10 @@ import '../../lr-diff-view.js';
 // The first diff of a page: its virtual list is still loading when the next update runs.
 it('updates its highlights before the virtual list has loaded', async () => {
   const el = document.createElement('lr-diff-view');
-  // A failed chunk keeps the list undefined for as long as the test needs.
-  (el as unknown as { loadVirtualList: () => Promise<unknown> }).loadVirtualList = () => Promise.reject(new Error('offline'));
+  // The chunk arrives, or fails, only when the test says so.
+  let fail!: (reason: Error) => void;
+  const chunk = new Promise<unknown>((_, reject) => { fail = reject; });
+  (el as unknown as { loadVirtualList: () => Promise<unknown> }).loadVirtualList = () => chunk;
   el.style.blockSize = '200px';
   el.oldText = Array.from({ length: 400 }, (_, index) => `line ${index}`).join('\n');
   el.newText = Array.from({ length: 400 }, (_, index) => `changed ${index}`).join('\n');
@@ -22,9 +24,15 @@ it('updates its highlights before the virtual list has loaded', async () => {
       }
     };
     el.highlights = [{ id: 'one', anchor: { kind: 'line-range', start: 2, end: 3 } }];
-    expect(await updated()).to.equal('done');
+    const first = updated();
+    await waitUntil(() => !el.isUpdatePending, 'the first highlight update runs');
     el.highlights = [];
-    expect(await updated()).to.equal('done');
+    const second = updated();
+    await waitUntil(() => !el.isUpdatePending, 'the second highlight update runs');
+    expect(el.shadowRoot!.querySelector('lr-virtual-list') !== null, 'the list was pending throughout').to.equal(true);
+    fail(new Error('offline'));
+    expect(await Promise.all([first, second])).to.deep.equal(['done', 'done']);
+    expect(el.shadowRoot!.querySelector('lr-virtual-list') === null, 'a failed list gives way to the lines').to.equal(true);
   } finally {
     el.remove();
   }

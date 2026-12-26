@@ -396,6 +396,22 @@ describe('search', () => {
     expect(rowRoot(el).querySelector('[part~="cell-active"]')?.getAttribute('data-cell-type')).to.equal('raw');
   });
 
+  it('does not scroll to a match once clearSearch() has followed the search', async () => {
+    const notebook = { nbformat: 4, nbformat_minor: 5, cells: [{ cell_type: 'raw', source: 'other' }, { cell_type: 'raw', source: 'needle' }] };
+    const el = (await fixture(html`<lr-notebook-viewer .notebook=${notebook}></lr-notebook-viewer>`)) as LyraNotebookViewer;
+    await waitUntil(() => el.shadowRoot!.querySelector('lr-virtual-list') !== null);
+    const calls: number[] = [];
+    const list = el.shadowRoot!.querySelector('lr-virtual-list') as HTMLElement & { scrollToIndex(index: number): void };
+    list.scrollToIndex = (index) => { calls.push(index); };
+    const cleared = el.search('needle');
+    el.clearSearch();
+    expect(await cleared).to.equal(0);
+    await twoFrames();
+    expect(calls).to.deep.equal([]);
+    expect(await el.search('needle')).to.equal(1);
+    expect(calls).to.deep.equal([1]);
+  });
+
   it('clearSearch() resets and emits lr-search-change', async () => {
     const el = (await fixture(html`<lr-notebook-viewer .notebook=${NOTEBOOK}></lr-notebook-viewer>`)) as LyraNotebookViewer;
     await el.search('hi');

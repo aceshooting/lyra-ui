@@ -25,3 +25,4 @@
 - `lr-archive-viewer`: when a changed `max-bytes` makes the archive fail to load, `searchNext()` and `searchPrevious()` no longer step through the matches of the earlier listing. The query is kept and runs again after a successful load.
 - `lr-csv-viewer` and `lr-dataset-viewer`: a search that an `lr-load` listener starts or clears during a reload stays; before, the earlier query came back over it.
 - `lr-docx-viewer`: `clearSearch()` right after `search()` keeps the search cleared; before, the matches came back. A search is also dropped when the document is replaced before it ran.
+- `lr-notebook-viewer` and `lr-xml-viewer`: `clearSearch()` right after `search()` also stops the scroll to the match.

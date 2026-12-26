@@ -287,7 +287,7 @@ test('mcpTools validates full JSON Schema constraints for both strict-subset and
   const extOk = await runTool(extTool, { id: 'abc-1', mode: 'fast', limit: 5, nested: { flag: true } }, ctx, 2000);
   assert.equal(extOk.isError, false);
 
-  // Nested repetition is admitted: it is checked in linear time.
+  // A pattern with nested repetition is never run and is left to the server.
   const unsafeTool = byName.get('unsafe_pattern')!;
   const code = `${'a'.repeat(60)}!`;
   assert.equal((await runTool(unsafeTool, { code }, ctx, 2000)).isError, false);
@@ -297,7 +297,7 @@ test('mcpTools validates full JSON Schema constraints for both strict-subset and
 });
 
 test('mcpTools checks a pattern of a remote schema that would backtrack for hours at once', async () => {
-  const hostile = ['^(a+)+$', `^${'(?:a|aa)?'.repeat(20)}$`, `${'a+'.repeat(6)}!`];
+  const hostile = [`^${'(?:a|aa)?'.repeat(20)}$`, `${'a+'.repeat(6)}!`];
   const { client, calls } = fakeMcpClient(
     hostile.map((pattern, index) => ({
       name: `tool_${index}`,

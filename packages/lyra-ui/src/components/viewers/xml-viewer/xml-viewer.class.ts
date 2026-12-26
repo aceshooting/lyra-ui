@@ -810,13 +810,15 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     if (pathKey === undefined) return;
     this.expandAncestors(JSON.parse(pathKey) as PathSegment[], true);
     const loadedState = this.xmlState;
+    // A newer search, a step or a clear owns the scroll position from then on.
+    const current = () => this.isConnected && this.xmlState === loadedState
+      && this.searchState.ordered[this.activeSearchIndex] === pathKey;
     await this.updateComplete;
-    if (!this.isConnected || this.xmlState !== loadedState) return;
+    if (!current()) return;
     let active = (this.nodeElements.get(pathKey) ?? this.renderRoot.querySelector('[data-active-match]')) as HTMLElement | null;
     if (!active && this.legacyVirtual.list && this.virtualRowIndexByPath) {
       const rowIndex = this.virtualRowIndexByPath.get(pathKey);
       if (rowIndex !== undefined) {
-        const current = () => this.isConnected && this.xmlState === loadedState;
         if (!(await this.revealVirtualRow(rowIndex, current))) return;
         this.syncCursors();
         active = (this.nodeElements.get(pathKey) ?? this.renderRoot.querySelector('[data-active-match]')) as HTMLElement | null;

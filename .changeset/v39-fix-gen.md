@@ -18,4 +18,4 @@
 - `createModelContext()` fails for a context over the snapshot limits instead of returning no value.
 - `<lr-gen-devtools>`: focus stays on its node when nodes are added or removed above it.
 - `moveChatSurface()` and `restoreGenSnapshotElement()` no longer freeze the page near a form that has a control named `parentNode`.
-- No `pattern` in a schema can freeze the page or the server: patterns with nested or repeated open quantifiers are checked in linear time.
+- No `pattern` in a schema can freeze the page or the server: chains of open or optional parts, such as `a+a+a+` or `(?:a|aa)?(?:a|aa)?`, are checked in linear time. Nested repetition is still refused.

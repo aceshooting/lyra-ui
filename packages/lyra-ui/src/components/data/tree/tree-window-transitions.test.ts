@@ -56,6 +56,67 @@ describe('windowed tree transitions', () => {
     });
   }
 
+  for (const depth of [1, 2]) {
+    it(`keeps the request of a lazy row at depth ${depth} when the tree grows into the windowed form`, async () => {
+      const data = (count: number, children?: LyraTreeNodeData[]): LyraTreeNodeData[] => {
+        const lazy: LyraTreeNodeData = { id: 'lazy', label: 'Lazy', lazy: true, ...(children ? { children } : {}) };
+        const folder = { id: 'folder', label: 'Folder', expanded: true, children: [lazy] };
+        return [depth === 1 ? folder : { id: 'top', label: 'Top', expanded: true, children: [folder] }, ...flat(count)];
+      };
+      for (const together of [false, true]) {
+        const tree = await mount(data(5));
+        const requests: LyraTreeItem[] = [];
+        tree.addEventListener('lr-lazy-load', (event) => requests.push(event.detail.item));
+        let folder = row(tree, depth === 1 ? 'folder' : 'top');
+        if (depth === 2) folder = folder.childItems()[0]!;
+        const lazy = folder.childItems()[0]!;
+        lazy.expand();
+        await settled(tree);
+        const child = [{ id: 'late', label: 'Late' }];
+        if (!together) {
+          tree.data = data(600);
+          await settled(tree);
+          expect([lazy.loading, row(tree, 'lazy') === lazy]).to.deep.equal([true, true]);
+          expect(lazy.getAttribute('aria-busy')).to.equal('true');
+        }
+        const log: string[] = [];
+        tree.addEventListener('lr-lazy-change', (event) => log.push(`loading ${event.detail.loading}`));
+        tree.addEventListener('lr-expand', (event) => log.push(`expand ${event.detail.item.nodeId}`));
+        tree.data = data(600, child);
+        await settled(tree);
+        expect(tree.shadowRoot!.querySelector('lr-virtual-list') !== null).to.equal(true);
+        expect([lazy.loading, lazy.expanded, row(tree, 'late').getAttribute('aria-level')]).to.deep.equal([false, true, String(depth + 2)]);
+        expect(log).to.deep.equal(['loading false', 'expand lazy']);
+        expect(requests).to.have.length(1);
+      }
+    });
+  }
+
+  it('asks again for a pending lazy row when the tree leaves the windowed form, and opens it', async () => {
+    const data = (count: number, children?: LyraTreeNodeData[]): LyraTreeNodeData[] => [
+      { id: 'folder', label: 'Folder', expanded: true, children: [{ id: 'lazy', label: 'Lazy', lazy: true, ...(children ? { children } : {}) }] },
+      ...flat(count),
+    ];
+    for (const together of [false, true]) {
+      const tree = await mount(data(600));
+      let requests = 0;
+      tree.addEventListener('lr-lazy-load', () => { requests += 1; });
+      row(tree, 'lazy').expand();
+      await settled(tree);
+      if (!together) {
+        tree.data = data(5);
+        await settled(tree);
+        expect(row(tree, 'folder').childItems()[0]!.loading).to.equal(true);
+      }
+      tree.data = data(5, [{ id: 'late', label: 'Late' }]);
+      await settled(tree);
+      expect(tree.shadowRoot!.querySelector('lr-virtual-list') === null).to.equal(true);
+      const lazy = row(tree, 'folder').childItems()[0]!;
+      expect([lazy.loading, lazy.expanded, lazy.childItems().length]).to.deep.equal([false, true, 1]);
+      expect(requests).to.equal(together ? 1 : 2);
+    }
+  });
+
   for (const id of ['n0', 'n599']) {
     it(`reports the final state of ${id} when a listener reverses a bulk change`, async () => {
       const run = async (withoutWindowing: boolean): Promise<unknown[]> => {

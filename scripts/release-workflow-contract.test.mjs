@@ -542,15 +542,37 @@ test('standalone release assets come from immutable source and reject incomplete
     copyFileSync(path.join(verified, 'llms.txt'), llms);
     writeFileSync(path.join(downloads, `${spec.sourceName}.sigstore.json`), 'previous provenance');
     verifyReleaseAssets({ ...args, directory: downloads, outputDirectory: path.join(fixture, 'with-sidecar') });
-    // Companion packages without a manifest generator still require source and changelog.
-    git('checkout', '--', expected.directory);
-    writeFileSync(path.join(packageDir, 'package.json'), JSON.stringify({ name: expected.packageName, version: expected.version }));
-    git('add', expected.directory);
-    git('commit', '--quiet', '-m', 'Fixture without manifest generator');
-    const minimal = collectReleaseAssets({ ...args, sourceSha: git('rev-parse', 'HEAD'), directory: path.join(fixture, 'minimal') });
-    assert.deepEqual(minimal.standalone, ['CHANGELOG.md']);
+    // A companion attaches only the reference files it publishes, also when it has a manifest script.
+    for (const [name, scripts, files] of [
+      ['lyra-live', { manifest: 'generate' }, ['CHANGELOG.md', 'custom-elements.json']],
+      ['lyra-gen', {}, ['CHANGELOG.md']],
+    ]) {
+      const companion = { directory: `packages/${name}`, packageName: `@aceshooting/${name}`, version: '1.2.3' };
+      mkdirSync(path.join(fixture, companion.directory), { recursive: true });
+      writeFileSync(path.join(fixture, companion.directory, 'package.json'), JSON.stringify({ name: companion.packageName, version: companion.version, scripts }));
+      for (const file of files) writeFileSync(path.join(fixture, companion.directory, file), `committed ${file}\n`);
+      git('add', companion.directory);
+      git('commit', '--quiet', '-m', `Fixture ${name}`);
+      const companionArgs = { ...args, expected: companion, sourceSha: git('rev-parse', 'HEAD') };
+      const directory = path.join(fixture, name);
+      const companionSpec = collectReleaseAssets({ ...companionArgs, directory });
+      assert.deepEqual(companionSpec.standalone, files);
+      writeFileSync(path.join(directory, companionSpec.tarballName), 'separately validated package bytes');
+      verifyReleaseAssets({ ...companionArgs, directory, outputDirectory: path.join(fixture, `${name}-verified`) });
+    }
   } finally {
     rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('every public package has the reference files that its release attaches', async () => {
+  const { releaseReferenceFiles } = await import('./release-artifacts.mjs');
+  const directories = readdirSync(path.join(root, 'packages')).filter(name => /^lyra-/u.test(name));
+  assert.ok(directories.includes('lyra-ui') && directories.includes('lyra-live'));
+  for (const directory of directories) {
+    for (const file of ['CHANGELOG.md', ...releaseReferenceFiles(directory)]) {
+      assert.doesNotThrow(() => readFileSync(path.join(root, 'packages', directory, file)), `${directory}/${file}`);
+    }
   }
 });
 

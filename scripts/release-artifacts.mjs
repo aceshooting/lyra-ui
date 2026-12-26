@@ -86,6 +86,17 @@ export function generateSbom({ expected, sourceSha, repositoryRoot, run = pnpmSb
   return Buffer.from(normalizeSbom(bom, { sourceSha, timestamp: new Date(seconds * 1000).toISOString() }));
 }
 
+/**
+ * Reference files that a release attaches next to the changelog, by package. They are listed
+ * instead of derived from a build script or a file check, so that a file missing from the tagged
+ * commit stops the release and no package is asked for a file it never had.
+ */
+const REFERENCE_ASSETS = {
+  'lyra-ui': ['custom-elements.json', 'llms.txt', 'llms-full.txt'],
+  'lyra-live': ['custom-elements.json'],
+};
+export const releaseReferenceFiles = (packageDirectory) => REFERENCE_ASSETS[packageDirectory] ?? [];
+
 /** Read asset policy and bytes from the immutable commit, never the mutable checkout. */
 function releaseArtifactSpec({ expected, sourceSha, repositoryRoot }) {
   if (!/^[a-f0-9]{40}$/.test(sourceSha)) throw new Error('Expected a full source commit SHA.');
@@ -97,8 +108,7 @@ function releaseArtifactSpec({ expected, sourceSha, repositoryRoot }) {
     throw new Error('Release assets do not match the tagged package identity.');
   }
   const packageDirectory = path.posix.basename(expected.directory);
-  const standalone = ['CHANGELOG.md'];
-  if (metadata.scripts?.manifest) standalone.push('custom-elements.json', 'llms.txt', 'llms-full.txt');
+  const standalone = ['CHANGELOG.md', ...releaseReferenceFiles(packageDirectory)];
   return {
     sourceName: `${packageDirectory}-${expected.version}-source.tar`,
     tarballName: `aceshooting-${packageDirectory}-${expected.version}.tgz`,

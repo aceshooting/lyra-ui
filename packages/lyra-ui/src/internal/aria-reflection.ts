@@ -1,4 +1,5 @@
 import { asciiWhitespaceTokens } from './ascii-whitespace.js';
+import { ownerDocumentOf } from './safe-dom-read.js';
 import { highestReachableWindow } from './a11y.js';
 
 export function resolveIdReferencesIn(root: Node, value: string | null): Element[] {
@@ -68,7 +69,7 @@ export function registerDescriptionBaselineUpdater(updater: DescriptionBaselineU
 export function updateDescriptionBaseline(target: HTMLElement, update: () => void): void {
   let updater: DescriptionBaselineUpdater | undefined;
   try {
-    updater = updaterHost(target.ownerDocument.defaultView)[DESCRIPTION_BASELINE_UPDATER];
+    updater = updaterHost(ownerDocumentOf(target)!.defaultView)[DESCRIPTION_BASELINE_UPDATER];
   } catch {
     updater = undefined;
   }

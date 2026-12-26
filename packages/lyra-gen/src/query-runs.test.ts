@@ -40,3 +40,28 @@ test('queries run once per parameters, are asked again after a failure and end w
   assert.equal(asked.at(-1)?.signal.aborted, true);
   assert.equal(settled.length, 2, 'an ended call is not reported');
 });
+
+test('a node keeps its previous result while its own surface asks again, and never that of another surface', async () => {
+  const replies: { readonly resolve: (value: JsonValue) => void; readonly reject: (reason: Error) => void }[] = [];
+  let settled = 0;
+  const provider = (): Promise<JsonValue> => new Promise((resolve, reject) => { replies.push({ resolve, reject }); });
+  const runs = new QueryRuns(() => limits, () => { settled++; });
+  const show = async (surfaceId: string, region: string): Promise<void> => {
+    runs.sync(view({ n: { name: 'sales', params: { region } } }, surfaceId), {}, catalog, limits, provider as never);
+    await new Promise(resolve => { setImmediate(resolve); });
+  };
+  const until = async (count: number): Promise<void> => { while (settled < count) await new Promise(resolve => { setImmediate(resolve); }); };
+  const shown = (): unknown => [runs.get('n')?.status, runs.get('n')?.value];
+  await show('a', 'eu');
+  replies[0]!.resolve({ total: 1 });
+  await until(1);
+  await show('a', 'us');
+  assert.deepEqual(shown(), ['pending', { total: 1 }]);
+  await show('b', 'us');
+  assert.deepEqual(shown(), ['pending', undefined]);
+  replies[2]!.reject(new Error('offline'));
+  await until(2);
+  assert.deepEqual(shown(), ['error', undefined]);
+  await show('a', 'us');
+  assert.deepEqual(shown(), ['pending', undefined]);
+});

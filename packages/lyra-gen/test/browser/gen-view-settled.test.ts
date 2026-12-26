@@ -192,4 +192,60 @@ describe('lr-gen-view revision settlement', () => {
     await element.updateComplete;
     expect(seen).to.deep.equal([{ surfaceId: 'settled', revision: 1, outcome: 'ready' }]);
   });
+
+  /** The outcome of `promise`, or `'pending'` when nothing settles it in time. */
+  const outcomeOf = (promise: Promise<LyraGenSettled>): Promise<string> =>
+    // wait-reason: a hanging promise must fail the assertion quickly instead of timing out the test.
+    Promise.race([promise.then(({ outcome }) => outcome), new Promise<string>(resolve => { setTimeout(() => resolve('pending'), 1000); })]);
+
+  it('answers whenSettled() for an equivalent document that replaces a ready one, without another event', async () => {
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${view(1)}></lr-gen-view>`);
+    await element.whenSettled();
+    const events: string[] = [];
+    for (const name of ['lr-gen-settled', 'lr-gen-ready']) element.addEventListener(name, () => events.push(name));
+    element.document = structuredClone(view(1));
+    expect(await Promise.all([outcomeOf(element.whenSettled()), outcomeOf(element.whenSettled(1))])).to.deep.equal(['ready', 'ready']);
+    expect(element.status).to.equal('ready');
+    element.document = structuredClone(view(1));
+    const early = element.whenSettled(2);
+    await element.whenSettled();
+    expect(events).to.deep.equal([]);
+    element.document = view(2);
+    expect(await outcomeOf(early), 'a waiter for a later revision keeps waiting for it').to.equal('ready');
+    expect(events).to.deep.equal(['lr-gen-ready', 'lr-gen-settled']);
+  });
+
+  it('answers whenSettled() when a settled revision is admitted again and rejected, replaced or disconnected', async () => {
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${view(1)}></lr-gen-view>`);
+    await element.whenSettled();
+    element.document = view(1, { ...leaf(), text: 'Other content under the same revision' });
+    expect(await outcomeOf(element.whenSettled())).to.equal('error');
+    element.document = view(1);
+    expect(await outcomeOf(element.whenSettled())).to.equal('ready');
+
+    let release!: () => void;
+    const held = createCatalog({ id: 'settled', version: '1', components: { leaf: { tag: 'gen-settled-held', properties: {}, text: true } } });
+    class Held extends HTMLElement { updateComplete: Promise<unknown> = Promise.resolve(); }
+    customElements.define('gen-settled-held', Held);
+    element.catalog = held;
+    expect(await outcomeOf(element.whenSettled())).to.equal('ready');
+    const hold = (): void => { (element.elementForNode('leaf') as Held).updateComplete = new Promise<void>(resolve => { release = resolve; }); };
+    hold();
+    element.document = structuredClone(view(1));
+    const replaced = outcomeOf(element.whenSettled());
+    await element.updateComplete;
+    expect(element.status).to.equal('loading');
+    element.document = view(0, leaf(), 'elsewhere');
+    expect(await replaced).to.equal('superseded');
+    release();
+    expect(await outcomeOf(element.whenSettled())).to.equal('ready');
+
+    hold();
+    element.document = structuredClone(view(0, leaf(), 'elsewhere'));
+    const interrupted = outcomeOf(element.whenSettled());
+    await element.updateComplete;
+    element.remove();
+    expect(await interrupted).to.equal('interrupted');
+    release();
+  });
 });

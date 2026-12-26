@@ -239,7 +239,7 @@ export function validateGlobalEntry(findings, label, entry) {
   if (entry.from === entry.to) findings.push(`${label}: from and to must differ`);
   if (entry.kind === 'export' && entry.module !== '.' &&
     !(isModulePath(entry.module) && (EXPORT_BARREL_PATTERN.test(entry.module) || COMPONENT_MODULE_PATTERN.test(entry.module)))) {
-    findings.push(`${label}: an export entry needs module "." (the package root), a ./components/<family> barrel or a module inside a component directory`);
+    findings.push(`${label}: an export entry needs module "." (the package root) or a ./components/<family> barrel, or a module inside a component directory`);
   }
   if (optional && Object.hasOwn(entry, 'module')) findings.push(`${label}: locale keys do not take a module`);
 }

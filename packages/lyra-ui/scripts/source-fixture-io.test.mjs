@@ -45,6 +45,35 @@ test('a source write plan preserves permissions and refuses duplicate or conflic
   assert.throws(() => commitSourceWritePlan({ root, entries: [entry] }), /changed while/);
 });
 
+test('replacement and rollback keep the permission bits under any process umask', t => {
+  const previous = process.umask();
+  t.after(() => process.umask(previous));
+  for (const mask of [0o000, 0o022, 0o077]) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'source-umask-'));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const [first, second, created] = ['first', 'second', 'created'].map(name => path.join(root, name));
+    for (const file of [first, second]) {
+      fs.writeFileSync(file, 'old');
+      fs.chmodSync(file, 0o664);
+    }
+    process.umask(mask);
+    const write = file => ({ file, original: 'old', expected: 'new' });
+    const rename = fs.renameSync;
+    let count = 0;
+    fs.renameSync = (...args) => {
+      if (++count === 2) throw new Error('simulated second replacement failure');
+      return rename(...args);
+    };
+    try { assert.throws(() => commitSourceWritePlan({ root, entries: [write(first), write(second)] }), /second replacement/); }
+    finally { fs.renameSync = rename; }
+    assert.equal(fs.readFileSync(first, 'utf8'), 'old');
+    assert.equal(fs.statSync(first).mode & 0o777, 0o664, `rollback, umask ${mask}`);
+    commitSourceWritePlan({ root, entries: [write(first), { file: created, original: null, expected: 'new' }] });
+    assert.equal(fs.statSync(first).mode & 0o777, 0o664, `replacement, umask ${mask}`);
+    assert.equal(fs.statSync(created).mode & 0o777, 0o644 & ~mask, `new file, umask ${mask}`);
+  }
+});
+
 test('binary authority guards compare bytes without allowing writable binary fixtures', t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'source-binary-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

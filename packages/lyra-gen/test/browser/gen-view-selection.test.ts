@@ -1,7 +1,7 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { dashboardCatalog } from '../../src/catalog.js';
 import { LyraGenViewElement } from '../../src/gen-view.js';
-import type { LyraGenStateChange } from '../../src/gen-view.class.js';
+import type { LyraGenErrorDetail, LyraGenStateChange } from '../../src/gen-view.class.js';
 import type { JsonValue, LyraGenNode, LyraGenView } from '../../src/types.js';
 import { captureDeprecationWarnings } from '../../../lyra-ui/test/expected-deprecations.js';
 
@@ -81,6 +81,24 @@ describe('generated selection bindings', () => {
       expect(read('columns', 'reorderable')).to.equal(true);
     });
     expect(warnings.map(({ message }) => message)).to.deep.equal([]);
+  });
+
+  it('accepts the edits of a bound key-value-input, and still refuses a secret entry', async () => {
+    const element = await mounted({ id: 'pairs', type: 'key-value-input', props: { label: 'Headers', entries: [{ id: 'p', key: 'region', value: 'eu' }] }, bindings: { entries: '/picked' } });
+    const pairs = node<Updating & { entries: readonly Readonly<Record<string, unknown>>[] }>(element, 'pairs');
+    const errors: string[] = [];
+    element.addEventListener('lr-gen-error', event => errors.push(...(event as CustomEvent<LyraGenErrorDetail>).detail.diagnostics.map(({ code }) => code)));
+    await pairs.updateComplete;
+    const entries = await picked(element, () => pairs.shadowRoot!.querySelector<HTMLElement>('[part~="add-button"]')!.click()) as readonly Readonly<Record<string, JsonValue>>[];
+    expect(errors).to.deep.equal([]);
+    expect(entries.length).to.equal(2);
+    expect(entries[0]).to.deep.equal({ id: 'p', key: 'region', value: 'eu', enabled: true });
+    expect(pairs.entries.length).to.equal(2);
+    let changes = 0;
+    element.addEventListener('lr-gen-state-change', () => changes++);
+    pairs.entries = [{ id: 'p', key: 'token', value: 'x', secret: true }];
+    fire(pairs, 'lr-change', {});
+    expect([errors, changes]).to.deep.equal([['state.schema'], 0]);
   });
 
   it('turns a controlled heatmap cell activation into its selected cell, toggling it off again', async () => {

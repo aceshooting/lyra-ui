@@ -71,6 +71,19 @@ export function readSourceSnapshot(packageDir, relative, { missing = false, bina
   } finally { fs.closeSync(descriptor); }
 }
 
+/**
+ * Create a new file next to its target. A replacement gets the exact permission bits of the file it
+ * replaces: the process umask masks the mode given at creation, so they are set on the open file.
+ * A new destination keeps the ordinary creation policy.
+ */
+function createStagedFile(temporary, replacedFile) {
+  if (replacedFile === null) return fs.openSync(temporary, 'wx', 0o644);
+  const mode = fs.statSync(replacedFile).mode & 0o777;
+  const descriptor = fs.openSync(temporary, 'wx', mode);
+  fs.fchmodSync(descriptor, mode);
+  return descriptor;
+}
+
 /** Guard the complete read/write set before staging any replacement. */
 export function commitSourceWritePlan(plan) {
   invariant(new Set(plan.entries.map(entry => entry.file)).size === plan.entries.length, 'Duplicate source write path');
@@ -98,7 +111,7 @@ export function commitSourceWritePlan(plan) {
   try {
     for (const entry of plan.entries.filter(entry => entry.original !== entry.expected)) {
       const temporary = `${entry.file}.source-${process.pid}-${staged.length}`;
-      const descriptor = fs.openSync(temporary, 'wx', entry.original === null ? 0o644 : fs.statSync(entry.file).mode);
+      const descriptor = createStagedFile(temporary, entry.original === null ? null : entry.file);
       staged.push({ ...entry, temporary });
       try { fs.writeFileSync(descriptor, entry.expected); }
       finally { fs.closeSync(descriptor); }
@@ -119,7 +132,7 @@ export function commitSourceWritePlan(plan) {
         if (actual !== entry.expected) continue;
         if (entry.original === null) fs.unlinkSync(entry.file);
         else {
-          const descriptor = fs.openSync(entry.temporary, 'wx', fs.statSync(entry.file).mode);
+          const descriptor = createStagedFile(entry.temporary, entry.file);
           try { fs.writeFileSync(descriptor, entry.original); }
           finally { fs.closeSync(descriptor); }
           assertRegularSourcePath(plan.root, entry.file);

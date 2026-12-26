@@ -19,9 +19,9 @@ type QueryStatus = 'pending' | 'ready' | 'error';
 /** One provider call, shared by every node that asks the same query with the same parameters. */
 export interface QueryCall { readonly controller: AbortController; status: QueryStatus; value?: JsonValue; users: number }
 
-/** What one node shows of its call: the result, or the node's own previous result until there is one. */
+/** What one node shows of its call: the result, or the node's own previous result on the same surface until there is one. */
 class QueryRun {
-  constructor(readonly key: string, readonly call: QueryCall, private readonly kept: JsonValue | undefined) { call.users++; }
+  constructor(readonly key: string, readonly surfaceId: string, readonly call: QueryCall, private readonly kept: JsonValue | undefined) { call.users++; }
   get status(): QueryStatus { return this.call.status; }
   get value(): JsonValue | undefined { return this.call.status === 'ready' ? this.call.value : this.kept; }
   get ended(): boolean { return this.call.controller.signal.aborted; }
@@ -79,7 +79,7 @@ export class QueryRuns {
 
   /** End the calls of every other surface and start none. */
   keepSurface(surfaceId: string | undefined): void {
-    for (const [nodeId, run] of this.runs) if (!run.key.startsWith(`${surfaceId}\u0000`)) { run.release(); this.runs.delete(nodeId); }
+    for (const [nodeId, run] of this.runs) if (run.surfaceId !== surfaceId) { run.release(); this.runs.delete(nodeId); }
   }
 
   /** Start, keep or end calls, so that every query node of `view` has the one its parameters ask for. */
@@ -106,7 +106,9 @@ export class QueryRuns {
       const previous = this.runs.get(nodeId);
       let call = calls.get(request.key);
       if (!call) calls.set(request.key, call = this.call(provider!, { surfaceId: view!.surfaceId, nodeId, name: request.name, params: request.params }, own(catalog.queries, request.name)!));
-      this.runs.set(nodeId, new QueryRun(request.key, call, previous?.value));
+      // Another surface may use the same node id; its result is never shown here.
+      const kept = previous?.surfaceId === view!.surfaceId ? previous.value : undefined;
+      this.runs.set(nodeId, new QueryRun(request.key, view!.surfaceId, call, kept));
     }
   }
 
