@@ -3,8 +3,8 @@
 ---
 
 Markdown renders while it streams. `streamingRender` (`streaming-render`) of `lr-markdown`,
-`lr-markdown-core`, `lr-streaming-text`, `lr-streaming-text-core`, `lr-message-parts` and the agent
-workspaces now defaults to `progressive`; set `streaming-render="plain"` to keep the source as plain
+`lr-markdown-core`, `lr-streaming-text`, `lr-streaming-text-core`, `lr-message-parts` and
+`lr-agent-workspace` now defaults to `progressive`; set `streaming-render="plain"` to keep the source as plain
 text until streaming ends.
 
 Progressive rendering itself is better:

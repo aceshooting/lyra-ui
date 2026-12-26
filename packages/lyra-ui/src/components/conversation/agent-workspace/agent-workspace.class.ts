@@ -119,7 +119,8 @@ const INPUT_LIMIT_PROPERTIES = Object.keys(INPUT_LIMIT_LABELS) as ReadonlyArray<
  * `messages` slot. The `details` slot similarly replaces the built-in details pane while keeping
  * the responsive shell. Empty and duplicate message ids normalize first-wins before the bounded
  * window is chosen; at most the latest 500 valid messages are materialized. Applications needing
- * a larger retained transcript can supply a virtualized `messages` slot. Messages and tools retain
+ * a larger retained transcript can supply a virtualized `messages` slot. Built-in messages load no
+ * images unless `without-images="false"` is set. Messages and tools retain
  * the newest admitted tail; unread indices remain relative to the original message input. Assigned
  * messages/details slots suppress fallback work. Original collection loss is disclosed in input-limit.
  * Composer value, follow state, and retrieval selection are request-only:
@@ -240,6 +241,13 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
 
   /** Forwarded to each message's `<lr-message-parts>`; see `lr-markdown`'s `streamingRender`. */
   @property({ attribute: 'streaming-render' }) streamingRender: MarkdownStreamingRender = 'progressive';
+
+  /** Shows every image of the built-in messages as its alternative text, so that text written by a
+   *  model cannot make the page request an address of its choice. Forwarded to `<lr-message-parts>`
+   *  and `<lr-markdown>`, whose own property of this name is off by default. Set
+   *  `without-images="false"` to load images, only for messages you trust.
+   *  @default true */
+  @property({ type: Boolean, attribute: 'without-images', converter: trueDefaultBooleanConverter }) withoutImages = true;
 
   /** `<lr-markdown>`'s `fenceRenderers`, forwarded to the Markdown of every message: renders fenced
    *  code blocks of the given languages, such as diagrams. Unset shows code blocks. */
@@ -592,8 +600,8 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
 
   protected renderMessageBody(message: ChatMessage): TemplateResult {
     return message.parts?.length
-      ? html`<lr-message-parts .strings=${this.strings} .parts=${message.parts} .streamingRender=${this.streamingRender} .fenceRenderers=${this.fenceRenderers}></lr-message-parts>`
-      : html`<lr-markdown .strings=${this.strings} .fenceRenderers=${this.fenceRenderers}
+      ? html`<lr-message-parts .strings=${this.strings} .parts=${message.parts} .streamingRender=${this.streamingRender} .withoutImages=${this.withoutImages} .fenceRenderers=${this.fenceRenderers}></lr-message-parts>`
+      : html`<lr-markdown .strings=${this.strings} .withoutImages=${this.withoutImages} .fenceRenderers=${this.fenceRenderers}
           .content=${message.text ?? ''}
           @lr-highlight-activate=${this.stopOwnedEvent}
           @lr-text-select=${this.stopOwnedEvent}

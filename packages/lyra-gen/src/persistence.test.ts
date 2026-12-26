@@ -3,7 +3,8 @@ import { mkdtempSync, readFileSync, writeFileSync, renameSync, rmSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { DashboardConflict, DashboardError, DashboardStore, copyDashboardJson, diffDashboardDefinitions, validateDashboardDefinition } from './persistence.js';
+import { copyDashboardJson } from './dashboard-json.js';
+import { DashboardConflict, DashboardError, DashboardStore, diffDashboardDefinitions, validateDashboardDefinition } from './persistence.js';
 import type { DashboardAuthorizationRequest, DashboardContext, DashboardDefinition, DashboardHostAdapter, DashboardOperation, DashboardRecord, DashboardSavedInstance, DashboardStoreOptions } from './persistence.js';
 import { migrateDashboard } from './migrations.js';
 import { DashboardApplication } from './application.js';
@@ -632,7 +633,6 @@ test('list fails closed as DashboardError invalid on hostile or malformed adapte
     { records: [], get cursor() { throw new Error('boom-secret-db'); } },
     { records: 'not-an-array' },
     { records: [], cursor: 123 },
-    { records: [], extra: true },
     new Proxy({}, { get: (_target, key) => key === 'then' ? undefined : trap(), getOwnPropertyDescriptor: trap, getPrototypeOf: trap, ownKeys: trap, has: trap }),
   ];
   for (const page of badPages) {
@@ -685,4 +685,16 @@ test('saveState passes record metadata on its final pre-write authorization chec
   assert.equal(seenMetadata.length, 4);
   assert.equal(seenMetadata[0], undefined);
   for (const meta of seenMetadata.slice(1)) assert.deepEqual(meta, record.metadata);
+});
+
+test('list ignores further page fields and reads a null cursor as the last page', async () => {
+  const metadata = { id: 'dash-1', ownerId: owner.actorId, tenantId: owner.tenantId, workspaceId: owner.workspaceId, revision: 1 };
+  const page = { records: [{ metadata, definition: definition(), history: [], publications: [] }], cursor: null, total: 1, get next(): never { throw new Error('unread'); } };
+  const adapter: DashboardHostAdapter = {
+    async read() { return undefined; },
+    async list() { return page as never; },
+    async compareAndSwap() { return { ok: true }; },
+  };
+  const store = new DashboardStore({ adapter, catalog, authorize: () => true, createId: () => 'x' });
+  assert.deepEqual(await store.list(owner), { items: [metadata] });
 });

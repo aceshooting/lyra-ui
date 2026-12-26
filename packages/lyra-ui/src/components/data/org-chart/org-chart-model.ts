@@ -151,13 +151,19 @@ interface OrgChartDottedEdge {
   readonly label: string;
 }
 
+/** Manager of a dotted-line edge as announced on the reporting card. */
+interface OrgChartDottedManager {
+  readonly name: string;
+  readonly label: string;
+}
+
 /** Complete immutable normalized org-chart hierarchy. */
 export interface OrgChartModel {
   readonly roots: readonly OrgChartEntry[];
   readonly byId: ReadonlyMap<string, OrgChartEntry>;
   readonly ordered: readonly OrgChartEntry[];
   readonly dottedEdges: readonly OrgChartDottedEdge[];
-  readonly dottedManagersByTarget: ReadonlyMap<string, readonly string[]>;
+  readonly dottedManagersByTarget: ReadonlyMap<string, readonly OrgChartDottedManager[]>;
   readonly sourceCount: number;
   readonly truncated: boolean;
   readonly limitReached: boolean;
@@ -186,7 +192,7 @@ const EMPTY_ORG_CHART_MODEL: OrgChartModel = Object.freeze({
   byId: new Map<string, OrgChartEntry>(),
   ordered: Object.freeze([]),
   dottedEdges: Object.freeze([]),
-  dottedManagersByTarget: new Map<string, readonly string[]>(),
+  dottedManagersByTarget: new Map<string, readonly OrgChartDottedManager[]>(),
   sourceCount: 0,
   truncated: false,
   limitReached: false,
@@ -468,7 +474,7 @@ export function normalizeOrgChartModel(
   // Collect dotted-line reporting edges from explicit `dottedLinks` and per-node `secondaryManagerIds`.
   const dottedEdges: OrgChartDottedEdge[] = [];
   const seenEdges = new Set<string>();
-  const dottedManagersByTarget = new Map<string, string[]>();
+  const dottedManagersByTarget = new Map<string, OrgChartDottedManager[]>();
 
   const addDottedEdge = (from: string, to: string, label: string): void => {
     if (!from || !to || from === to || !byId.has(from) || !byId.has(to)) return;
@@ -482,7 +488,7 @@ export function normalizeOrgChartModel(
       managers = [];
       dottedManagersByTarget.set(to, managers);
     }
-    managers.push(managerName);
+    managers.push({ name: managerName, label });
   };
 
   if (Array.isArray(rawDottedLinks)) {
@@ -540,11 +546,13 @@ export function ancestorsOfNode(model: OrgChartModel, id: string): readonly stri
   return ancestors;
 }
 
-/** Evaluates search matches and temporarily reveals ancestors of matched nodes. */
+/** Evaluates search matches and temporarily reveals ancestors of matched nodes, except the
+ *  collapsed branches in `closedDuringSearch`, which the user closed again. */
 export function computeSearchAndCollapsed(
   model: OrgChartModel,
   userCollapsed: ReadonlySet<string>,
   query: string,
+  closedDuringSearch: ReadonlySet<string> = new Set(),
 ): { readonly effectiveCollapsed: ReadonlySet<string>; readonly matches: ReadonlySet<string> } {
   const needle = query.trim().toLowerCase();
   if (!needle) {
@@ -565,7 +573,7 @@ export function computeSearchAndCollapsed(
   }
   const effectiveCollapsed = new Set<string>();
   for (const key of userCollapsed) {
-    if (!revealed.has(key)) effectiveCollapsed.add(key);
+    if (!revealed.has(key) || closedDuringSearch.has(key)) effectiveCollapsed.add(key);
   }
   return { effectiveCollapsed, matches };
 }

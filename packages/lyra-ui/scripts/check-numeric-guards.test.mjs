@@ -37,11 +37,11 @@ try {
     path.join(componentsDir, 'paged.ts'),
     [
       "import { property } from 'lit/decorators.js';",
-      "import { normalizeSourcePage, normalizeSourcePageSize } from '../internal/source-paging.js';",
+      "import { normalizeSourcePageNumber, normalizeSourcePageSize } from '../internal/source-paging.js';",
       'export class PagedFixture {',
-      '  @property({ type: Number }) sourcePage = 0;',
+      '  @property({ type: Number }) sourcePageNumber = 1;',
       '  @property({ type: Number }) sourcePageSize = 100;',
-      '  page(): number { return normalizeSourcePage(this.sourcePage, normalizeSourcePageSize(this.sourcePageSize)); }',
+      '  page(): number { return normalizeSourcePageNumber(this.sourcePageNumber, normalizeSourcePageSize(this.sourcePageSize)); }',
       '}',
       '',
     ].join('\n')

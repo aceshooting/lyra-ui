@@ -3,8 +3,8 @@ import '../../lr-app-rail-item.js';
 import '../../lr-bottom-nav.js';
 import type { LyraAppRailItem } from '../../lr-app-rail-item.js';
 
-describe('lr-app-rail-item SSR and hydration resilience', () => {
-  it('renders slot="children" cleanly without reading this.children during hydrating render, then reconciles post-hydration', async () => {
+describe('lr-app-rail-item slot presence', () => {
+  it('renders the disclosure for slotted children and removes it with the last child', async () => {
     const item = await fixture<LyraAppRailItem>(html`
       <lr-app-rail-item expanded>
         Workspace
@@ -28,7 +28,7 @@ describe('lr-app-rail-item SSR and hydration resilience', () => {
     expect(item.shadowRoot!.querySelector('[part="children"]') === null).to.equal(true);
   });
 
-  it('projects children inside lr-bottom-nav with stacked meta description reconciled cleanly', async () => {
+  it('projects children inside lr-bottom-nav with a stacked meta description', async () => {
     const nav = await fixture<HTMLElement>(html`
       <lr-bottom-nav aria-label="Primary">
         <lr-app-rail-item>

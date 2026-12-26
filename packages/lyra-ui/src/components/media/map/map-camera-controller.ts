@@ -144,7 +144,7 @@ export class MapCameraController {
         );
       }
       const connection = session.connection;
-      session.trackUiLoad(canvasTargetPromise.then(mod => {
+      session.trackUiLoad(session.view.lazyPart('canvas-target', canvasTargetPromise).then(mod => {
         if (mod && host.isConnected && session.connection === connection) this.syncCanvasAllocation();
       }));
       return;

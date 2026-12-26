@@ -52,8 +52,9 @@ whose main grows.
 - The native `tabIndex` property reflects the host's `tabindex` attribute. The Page sets it to `-1` by default
   and preserves an authored value. The default keeps the host programmatically focusable so a
   skip link or URL fragment can transfer focus into the main content.
-- `withoutNavigationToggle: boolean = false` (attribute `without-navigation-toggle`, reflected;
-  deprecated alias `disableNavigationToggle` / `disable-navigation-toggle`, not reflected) —
+- `withoutNavigationToggle: boolean = false` (attribute `without-navigation-toggle`, reflected) and
+  `disableNavigationToggle: boolean = false` (attribute `disable-navigation-toggle`, the Web Awesome
+  name, not reflected) are one switch; either one is enough —
   hides the built-in mobile toggle and suppresses the unused fixed `[part~="dialog-wrapper"]`
   layer while closed on mobile. One or more custom controls assigned to `navigation-toggle`, or
   a slotted control carrying `data-toggle-nav`, can still open the drawer (`nav-open`). While no

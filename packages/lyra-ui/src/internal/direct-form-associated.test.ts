@@ -60,3 +60,23 @@ it('isolates per-instance custom error readers across multiple instances sharing
   expect(shadowed.customError).to.equal('own:Custom');
   expect(shadowed.getAttribute('custom-error')).to.equal('own:Custom');
 });
+
+it('lets a subclass override call the inherited method, whichever class was installed first', () => {
+  class Parent extends DirectErrorProbe {}
+  class Translated extends Parent {
+    override setCustomValidity(message: string): void { super.setCustomValidity(message && `translated:${message}`); }
+    override resetValidity(): void { super.resetValidity(); }
+  }
+  customElements.define('lr-direct-error-parent-probe', Parent);
+  customElements.define('lr-direct-error-translated-probe', Translated);
+  const parent = document.createElement('lr-direct-error-parent-probe') as DirectErrorProbe;
+  install(parent, () => parent.message);
+  const host = document.createElement('lr-direct-error-translated-probe') as DirectErrorProbe & { customError: string | null };
+  install(host, () => host.message);
+  host.setCustomValidity('Bad');
+  expect([host.message, host.customError, host.getAttribute('custom-error')])
+    .to.deep.equal(['translated:Bad', 'translated:Bad', 'translated:Bad']);
+  host.resetValidity();
+  expect([host.message, host.customError, host.hasAttribute('custom-error')]).to.deep.equal(['', null, false]);
+  expect(host.updates, 'one update per call').to.deep.equal([null, 'translated:Bad']);
+});

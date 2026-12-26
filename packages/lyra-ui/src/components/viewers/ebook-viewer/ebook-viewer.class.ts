@@ -145,6 +145,8 @@ const CHAPTER_UNWRAPPED_ELEMENTS = new Set([
   'textarea',
 ]);
 
+const MATHML_NAMESPACE = 'http://www.w3.org/1998/Math/MathML';
+
 const CHAPTER_STRIPPED_ATTRS = new Set([
   'action',
   'attributionsrc',
@@ -225,10 +227,13 @@ function directoryOfPath(path: string): string {
   return slash >= 0 ? `${normalized.slice(0, slash)}/` : '';
 }
 
-function collectBookTargetInfo(
-  book: SafeEpubBook | undefined,
-  manifestInfo: EpubArchiveManifestInfo,
-): { readonly targets: ReadonlySet<string>; readonly baseDirs: readonly string[] } {
+interface BookTargetInfo {
+  readonly targets: ReadonlySet<string>;
+  readonly baseDirs: readonly string[];
+  readonly packageDirs: readonly string[];
+}
+
+function collectBookTargetInfo(book: SafeEpubBook, manifestInfo: EpubArchiveManifestInfo): BookTargetInfo {
   const targets = new Set<string>(manifestInfo.manifestTargets);
   const dirs = new Set<string>(['', ...manifestInfo.packageDirs]);
   for (const target of targets) {
@@ -267,13 +272,12 @@ function collectBookTargetInfo(
       }
     }
   }
-  return { targets, baseDirs: [...dirs] };
+  return { targets, baseDirs: [...dirs], packageDirs: manifestInfo.packageDirs };
 }
 
 function isAllowedInternalChapterHref(
   rawHref: string,
-  book: SafeEpubBook | undefined,
-  manifestInfo: EpubArchiveManifestInfo,
+  bookTargets: () => BookTargetInfo,
   section?: unknown,
 ): boolean {
   const trimmed = rawHref.replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, '');
@@ -282,43 +286,50 @@ function isAllowedInternalChapterHref(
   const hashIndex = trimmed.indexOf('#');
   const pathPart = hashIndex >= 0 ? trimmed.slice(0, hashIndex) : trimmed;
   if (!pathPart || pathPart.includes('?')) return false;
-  const { targets, baseDirs } = collectBookTargetInfo(book, manifestInfo);
+  const { targets, baseDirs, packageDirs } = bookTargets();
   if (targets.size === 0) return false;
-  const candidateDirs = new Set<string>(baseDirs);
+  // The chapter's own folders come first: nearly every link resolves there.
+  const candidateDirs = chapterDirs(section, packageDirs);
+  const reachesTarget = (dir: string): boolean => {
+    const resolved = resolveRelativeWithinRoot(dir, pathPart);
+    return resolved !== null && targets.has(resolved);
+  };
+  return [...candidateDirs].some(reachesTarget) || baseDirs.some(reachesTarget);
+}
+
+/** The folders a chapter's relative addresses can start from: its own, alone and inside each package folder. */
+function chapterDirs(section: unknown, packageDirs: readonly string[]): ReadonlySet<string> {
+  const candidateDirs = new Set<string>();
   if (isObjectValue(section)) {
     for (const key of ['href', 'canonical'] as const) {
       const val = inheritedDataValue(section, key);
       if (typeof val === 'string' && val) {
         const secDir = directoryOfPath(val);
         candidateDirs.add(secDir);
-        for (const pkgDir of manifestInfo.packageDirs) {
+        for (const pkgDir of packageDirs) {
           const combined = resolveRelativeWithinRoot(pkgDir, val.replace(/^\/+/, ''));
           if (combined) candidateDirs.add(directoryOfPath(combined));
         }
       }
     }
   }
-  for (const dir of candidateDirs) {
-    const resolved = resolveRelativeWithinRoot(dir, pathPart);
-    if (resolved && targets.has(resolved)) return true;
-  }
-  return false;
+  return candidateDirs;
 }
 
 function isInternalEpubHtmlLink(
   element: Element,
   rawHref: string | null,
-  book: SafeEpubBook | undefined,
-  manifestInfo: EpubArchiveManifestInfo,
+  bookTargets: () => BookTargetInfo,
   section?: unknown,
 ): boolean {
   return asciiLower(element.localName) === 'a'
     && element.namespaceURI === HTML_NAMESPACE
     && rawHref !== null
-    && isAllowedInternalChapterHref(rawHref, book, manifestInfo, section);
+    && isAllowedInternalChapterHref(rawHref, bookTargets, section);
 }
 
-function isLocalStylesheetLink(element: Element): boolean {
+/** A stylesheet of the book itself. It need not be in the manifest, but must stay inside the archive. */
+function isLocalStylesheetLink(element: Element, bookTargets: () => BookTargetInfo, section?: unknown): boolean {
   const relTokens = (element.getAttribute('rel') ?? '')
     .trim()
     .split(/[\t\n\f\r ]+/)
@@ -330,7 +341,10 @@ function isLocalStylesheetLink(element: Element): boolean {
   if (/^blob:/i.test(rawHref)) return !/[\x00-\x1f\x7f]/.test(rawHref);
   if (!isSafeRelativeChapterHref(rawHref)) return false;
   const pathPart = rawHref.split(/[#?]/, 1)[0]!;
-  return resolveRelativeWithinRoot('', pathPart) !== null;
+  // A folder is no stylesheet.
+  if (/(?:^|\/)\.{0,2}$/.test(pathPart)) return false;
+  return resolveRelativeWithinRoot('', pathPart) !== null
+    || [...chapterDirs(section, bookTargets().packageDirs)].some((dir) => resolveRelativeWithinRoot(dir, pathPart) !== null);
 }
 
 /** Chapter policy: the book's own archived resources (blob/data URLs) and inline styles only,
@@ -341,8 +355,7 @@ const EPUB_CHAPTER_CONTENT_SECURITY_POLICY =
 /** Prepends a CSP `<meta>` to a parsed chapter and strips navigation/form/dialog/hint escape hatches. */
 function silenceChapterNetwork(
   chapter: Document,
-  book: SafeEpubBook | undefined,
-  manifestInfo: EpubArchiveManifestInfo,
+  bookTargets: () => BookTargetInfo,
   section?: unknown,
 ): void {
   const root = chapter.documentElement;
@@ -361,7 +374,7 @@ function silenceChapterNetwork(
       continue;
     }
     if (local === 'link') {
-      if (!isLocalStylesheetLink(element)) {
+      if (!isLocalStylesheetLink(element, bookTargets, section)) {
         element.remove();
         continue;
       }
@@ -373,6 +386,8 @@ function silenceChapterNetwork(
     }
     for (const attrName of element.getAttributeNames()) {
       const lower = asciiLower(attrName);
+      // MathML has a `form` attribute of its own, the spacing of an operator.
+      if (lower === 'form' && element.namespaceURI === MATHML_NAMESPACE) continue;
       if (lower.startsWith('on') || CHAPTER_STRIPPED_ATTRS.has(lower)) {
         element.removeAttribute(attrName);
       }
@@ -380,7 +395,7 @@ function silenceChapterNetwork(
     if (local === 'a' || local === 'area') {
       const rawHref = readChapterLinkHref(element);
       for (const attr of LINK_DANGEROUS_ATTRS) element.removeAttribute(attr);
-      if (isInternalEpubHtmlLink(element, rawHref, book, manifestInfo, section)) {
+      if (isInternalEpubHtmlLink(element, rawHref, bookTargets, section)) {
         element.removeAttribute('xlink:href');
         element.removeAttributeNS(XLINK_NAMESPACE, 'href');
         continue;
@@ -404,11 +419,11 @@ function silenceChapterNetwork(
 }
 
 /** epub.js runs spine content hooks on every loaded chapter before rendering it. */
-function registerNetworkSilentChapters(book: SafeEpubBook, manifestInfo: EpubArchiveManifestInfo): void {
+function registerNetworkSilentChapters(book: SafeEpubBook, bookTargets: () => BookTargetInfo): void {
   const contentHooks = inheritedDataValue(inheritedDataValue(book.spine, 'hooks'), 'content');
   savedCallable(contentHooks, 'register')?.((chapter: unknown, section?: unknown) => {
     if (chapter && typeof chapter === 'object' && 'documentElement' in chapter) {
-      silenceChapterNetwork(chapter as Document, book, manifestInfo, section);
+      silenceChapterNetwork(chapter as Document, bookTargets, section);
     }
   });
 }
@@ -615,7 +630,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   /** Projected table of contents, cached per opened book for chapter announcements. */
   private tocCache?: { book: SafeEpubBook; toc: readonly EbookTocItem[] };
   /** Validated archive manifest targets for the currently opened book. */
-  private bookManifestInfo?: EpubArchiveManifestInfo;
+  private bookTargets?: () => BookTargetInfo;
   /** The `src` the current `book` was opened from; a newer assignment has not loaded yet. */
   private bookSrc?: string;
   private rendition?: SafeEpubRendition;
@@ -761,7 +776,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     this.pendingBook = undefined;
     this.destroyBook(this.book);
     this.book = undefined;
-    this.bookManifestInfo = undefined;
+    this.bookTargets = undefined;
     this.rendition = undefined;
     this.tocCache = undefined;
     this.navigationToken++;
@@ -860,7 +875,10 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       if (!book) throw new Error('EPUB peer returned an unusable book.');
       candidateBook = book;
       this.pendingBook = book;
-      registerNetworkSilentChapters(book, manifestInfo);
+      // Built with the first chapter link, when the book's spine is filled, and kept for the book.
+      let targetInfo: BookTargetInfo | undefined;
+      const bookTargets = (): BookTargetInfo => (targetInfo ??= collectBookTargetInfo(book, manifestInfo));
+      registerNetworkSilentChapters(book, bookTargets);
       const rawRendition = book.renderTo(mount, { width: '100%', height: '100%' });
       guardEpubUnloadListener({ settings: inheritedDataValue(rawRendition, 'settings'), requireManager: savedCallable(rawRendition, 'requireManager') });
       const rendition = normalizeRendition(rawRendition);
@@ -922,7 +940,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         }
       });
       this.book = book;
-      this.bookManifestInfo = manifestInfo;
+      this.bookTargets = bookTargets;
       this.pendingBook = undefined;
       this.bookSrc = this.sourceHost.loadedSource;
       this.rendition = rendition;
@@ -1698,7 +1716,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       if (local === 'a' || local === 'area') {
         const captured = element.getAttribute('data-viewer-href');
         const rawHref = captured ?? readChapterLinkHref(element);
-        if (!captured && isInternalEpubHtmlLink(element, rawHref, this.book, this.bookManifestInfo!)) {
+        if (!captured && isInternalEpubHtmlLink(element, rawHref, this.bookTargets!)) {
           for (const attr of LINK_DANGEROUS_ATTRS) element.removeAttribute(attr);
           continue;
         }

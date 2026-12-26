@@ -294,6 +294,7 @@ export const liveDashboardTierThree: Readonly<Record<string, LyraGenComponent>> 
     validateProperties: tableProblems,
     hostProperties: ['sort'],
     initialProperties: ['sort', 'pageSize'],
+    elementProperties: { searchTerm: 'query' },
     properties: { label, columns: { ...array(gridColumn, 16), minItems: 1 } as LyraGenSchema, data: array(gridRow, 500), sortKey: choice(...gridFields), sortDir: choice('asc', 'desc'), paginate: boolean, pageSize: count(100, 1), searchTerm: string(256), loading: boolean, error: boolean, errorHeading: label, errorDescription: string(512), ...gridSelection },
     required: ['label', 'columns', 'data'],
     hostState: ['loading', 'error', 'errorHeading', 'errorDescription'],

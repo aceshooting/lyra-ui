@@ -21,9 +21,10 @@ Form-associated hierarchical tree selector for org units, taxonomies, file paths
 ### Attributes & properties
 
 - `nodes: readonly LyraTreeSelectNode[]` — hierarchical options (`{ id, label, value?, disabled?, selectable?, hasChildren?, children?, description? }`). Default `[]`.
-- `value: string` — selected value in single mode (or first selected value in `multiple` mode). Reflected `value` attribute sets `defaultValue`. Default `''`.
-- `values: readonly string[]` — selected values array; in `multiple` mode, submits one `FormData` entry per value under `name`. Default `[]`.
-- `defaultValues: readonly string[] | undefined` — optional multi-select reset default for `formResetCallback()`.
+- `value: string | string[]` — the selection: a string in single mode, an array of every selected value in `multiple` mode. Either mode accepts a string or an array. Default `''`.
+- `defaultValue: string | string[]` (attribute `value`, reflected) — the selection a form reset restores, in the shape of `value`. The attribute names one value; assign an array for several. Default `''`.
+- `values: readonly string[]` — the selection, always as an array; in `multiple` mode, submits one `FormData` entry per value under `name`. Default `[]`.
+- `defaultValues: readonly string[] | undefined` — optional reset default, always as an array. While set, it takes precedence over `defaultValue`.
 - `multiple: boolean` — enable multi-selection with checkboxes and removable chips. Default `false`.
 - `cascade: 'none' | 'down' | 'both'` — multi-select cascade behavior (`'down'` cascades to descendants; `'both'` also computes tri-state `aria-checked="mixed"` on ancestors). Default `'none'`.
 - `leaf-only` / `leafOnly: boolean` — branch nodes toggle expand/collapse instead of selecting. Default `false`.
@@ -53,7 +54,7 @@ Form-associated hierarchical tree selector for org units, taxonomies, file paths
 
 ### Events
 
-- `lr-input`, `lr-change` — fired on user selection changes with `{ value, values }`.
+- `lr-input`, `lr-change` — fired on user selection changes with `{ value, values }`; `value` has the shape of the property, `values` is always an array.
 - `input`, `change` — native form events dispatched alongside `lr-input`/`lr-change`.
 - `lr-clear` — fired when the clear button empties the selection.
 - `lr-show`, `lr-hide` — cancelable events fired before opening or closing the popup.
@@ -86,7 +87,7 @@ Form-associated hierarchical tree selector for org units, taxonomies, file paths
 }`
 
 `LyraTreeSelectValueDetail {
-  readonly value: string;
+  readonly value: string | readonly string[];
   readonly values: readonly string[];
 }`
 

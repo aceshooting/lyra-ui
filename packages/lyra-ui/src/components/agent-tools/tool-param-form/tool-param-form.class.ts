@@ -98,8 +98,6 @@ const toolParamFormValueAdapter: FormValueAdapter<ToolParamFormValue> = {
   empty: EMPTY_TOOL_PARAM_VALUE,
   toFormValue: () => null,
   isEmpty: () => false,
-  fromAttribute: () => EMPTY_TOOL_PARAM_VALUE,
-  toAttribute: () => null,
 };
 
 /**
@@ -238,6 +236,7 @@ const toolParamFormValueAdapter: FormValueAdapter<ToolParamFormValue> = {
 export class LyraToolParamForm extends FormAssociated(
   LyraToolParamFormBase,
   toolParamFormValueAdapter,
+  ['defaultValue', 'required'],
 ) {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
@@ -289,7 +288,6 @@ export class LyraToolParamForm extends FormAssociated(
   ]);
 
   static override properties = {
-    defaultValue: { attribute: false, noAccessor: true },
     schema: { attribute: false, noAccessor: true },
     value: { attribute: false, noAccessor: true },
   };

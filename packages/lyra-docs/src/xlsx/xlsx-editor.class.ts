@@ -5,13 +5,14 @@ import { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
 import { acquireAnnouncementSink, type AnnouncementSink } from '@aceshooting/lyra-ui/utilities/announcer.js';
 import { downloadBlob } from '@aceshooting/lyra-ui/utilities/download.js';
 import { readOpenOptions } from '../shared/open-options.js';
-import { isArrayBuffer, isSignalAborted, isUint8Array, uint8ArrayByteLength } from '../shared/realm-brands.js';
+import { isFocusLost } from '../shared/focus.js';
+import { isArrayBuffer, isSignalAborted, isUint8Array, uint8ArrayByteLength, listenAbortSignal } from '../shared/realm-brands.js';
 import type { DocumentLocation } from '../shared/remote-source.js';
 import { errorText, loadSpreadsheetControls, refusalText, renderTool, requestedFileTools, stateText, type Localize, type XlsxFileTool } from './editor-chrome.js';
 import type { EditorCells, XlsxCellEditDetail } from './editor-cells.js';
 import { buttonTag } from './editor-tags.js';
 import { refused, sessionLimits, XLSX_LIMITS, type SessionLimits } from './limits.js';
-import { XLSX_EDITOR_STRINGS } from './strings.js';
+import { XLSX_EDITOR_STRINGS, XLSX_SHARED_STRINGS } from './strings.js';
 import { fetchXlsxBytesIn, XLSX_MEDIA_TYPES } from './workbook-source.js';
 import { styles } from './xlsx-editor.styles.js';
 import type {
@@ -108,10 +109,10 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
   static override styles = [LyraElement.styles, styles];
 
   /** The editor's English defaults, after `strings` overrides and registered locales, resolved in one lookup. */
-  protected static readonly defaultStrings = XLSX_EDITOR_STRINGS;
+  protected static readonly defaultStrings = { ...XLSX_EDITOR_STRINGS, ...XLSX_SHARED_STRINGS };
 
   /** Refuse edits. Applies at once; the undo history is kept. */
-  @property({ type: Boolean, attribute: 'read-only', reflect: true }) readOnly = false;
+  @property({ type: Boolean, reflect: true }) readonly = false;
   /** Accessible name. A host `aria-label` wins; without both the editor has a localized name. */
   @property() label = '';
   /** Space-separated toolbar buttons: `open`, `save` and `download`. An empty list hides them. */
@@ -201,7 +202,7 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     this.resizes?.disconnect();
     this.resizes = null;
     this.wasDisconnected = this.session !== null || this.wasDisconnected;
-    this.disposeSession();
+    const had = this.disposeSession(false);
     this.opening = this.confirming = false;
     this.localError = null;
     this.filename = '';
@@ -210,13 +211,15 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     this.politeSink = this.assertiveSink = null;
     this.armed = false;
     super.disconnectedCallback();
+    // Last, because a listener may put the element back into a document at once.
+    if (had) this.emit('lr-change', { snapshot: null });
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     const { session } = this;
     if (session) {
-      if (changed.has('readOnly')) session.setReadOnly(this.readOnly);
+      if (changed.has('readonly')) session.setReadOnly(this.readonly);
       session.setLocale(this.effectiveLocale);
     }
     this.cells?.syncView();
@@ -234,14 +237,16 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
   /** Current immutable session state, or null while no workbook is open. */
   snapshot(): Readonly<XlsxSnapshot> | null { return this.currentSnapshot; }
 
-  private disposeSession(): void {
+  /** Drop the session, and tell the application unless `notify` is off. Returns whether there was a snapshot. */
+  private disposeSession(notify = true): boolean {
     const had = this.currentSnapshot !== null;
     this.unsubscribe?.();
     this.unsubscribe = null;
     this.session?.destroy();
     this.session = this.currentSnapshot = null;
     this.cells?.reset();
-    if (had) this.emit('lr-change', { snapshot: null });
+    if (had && notify) this.emit('lr-change', { snapshot: null });
+    return had;
   }
 
   private syncSession(): void {
@@ -350,8 +355,8 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     if (this.currentSnapshot?.status === 'opening') return refused('busy');
     const limits = this.nextLimits;
     if (!limits) return this.failed('invalid-option');
-    const turn = this.supersedeSource(), controller = new AbortController(), abort = () => controller.abort();
-    signal?.addEventListener('abort', abort, { once: true });
+    const turn = this.supersedeSource(), controller = new AbortController();
+    const unlisten = signal && listenAbortSignal(signal, () => { controller.abort(); });
     this.remoteLoad = controller;
     this.opening = true;
     const current = () => turn === this.sourceReads && this.isConnected && !controller.signal.aborted;
@@ -381,7 +386,7 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     } catch {
       return current() ? this.failed('open-failed') : refused('aborted');
     } finally {
-      signal?.removeEventListener('abort', abort);
+      unlisten?.();
       if (turn === this.sourceReads) { this.opening = false; this.remoteLoad = null; }
     }
   }
@@ -395,7 +400,7 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     current: () => boolean,
   ): Promise<XlsxResult<XlsxRevision>> {
     const again = this.session !== null;
-    const created = createXlsxSession({ readOnly: this.readOnly, locale: this.effectiveLocale, maxRows: limits.rows, maxColumns: limits.columns, maxCells: limits.cells, maxBytes: limits.bytes });
+    const created = createXlsxSession({ readOnly: this.readonly, locale: this.effectiveLocale, maxRows: limits.rows, maxColumns: limits.columns, maxCells: limits.cells, maxBytes: limits.bytes });
     if (!created.ok) return this.failed('invalid-option');
     this.disposeSession();
     if (!current()) { created.value.destroy(); return refused('aborted'); }
@@ -561,7 +566,7 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     // A text field undoes its own typing.
     if ((letter !== 'z' && letter !== 'y') || field?.localName === 'input' || field?.localName === 'textarea') return;
     event.preventDefault();
-    this.cells.travel(letter === 'y' || shiftKey ? 'redo' : 'undo');
+    this.runHistory(letter === 'y' || shiftKey ? 'redo' : 'undo');
   };
 
   private requestOpen(): void {
@@ -599,12 +604,33 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
   private readonly onFilePicked = (event: Event): void => {
     const input = event.currentTarget as HTMLInputElement, file = input.files?.[0];
     input.value = '';
-    if (file) void this.open(file);
+    if (file) void this.open(file).then(async result => {
+      // The Open button is disabled while the file is read.
+      await this.settledTool('open');
+      if (!this.isConnected || this.opening || !isFocusLost(this.ownerDocument)) return;
+      if (result.ok && this.cells?.view) void this.cells.show(true);
+      else this.focusOpenReturn();
+    });
   };
   private readonly runTool = (tool: XlsxFileTool): void => {
     if (tool === 'open') this.requestOpen();
-    else void (tool === 'save' ? this.save() : this.download());
+    else void this.runSerialization(tool);
   };
+  /** Waits until a toolbar button shows its current state: it can be focused only after its own render. */
+  private async settledTool(tool: XlsxFileTool): Promise<void> {
+    await this.updateComplete;
+    await this.renderRoot.querySelector<LyraElement>(`[part~="${tool}-button"]`)?.updateComplete;
+  }
+  /** Both buttons are disabled while the workbook is written, so the one that was pressed gets focus back. */
+  private async runSerialization(tool: 'save' | 'download'): Promise<void> {
+    const button = this.renderRoot.querySelector<HTMLElement & { disabled: boolean }>(`[part~="${tool}-button"]`);
+    const hadFocus = button !== null && this.shadowRoot?.activeElement === button;
+    await (tool === 'save' ? this.save() : this.download());
+    await this.settledTool(tool);
+    if (!hadFocus || !this.isConnected || !isFocusLost(this.ownerDocument)) return;
+    if (button.isConnected && !button.disabled) button.focus();
+    else this.focusFallback();
+  }
 
   // ---- Rendering -------------------------------------------------------------------------------
 

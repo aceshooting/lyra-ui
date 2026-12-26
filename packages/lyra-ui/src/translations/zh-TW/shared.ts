@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first}{second}',
   connectorManagerStatusChanged: '{name}：{status}',
+  agentQuestionFormLoadFailed: '無法載入此元件。',
   noData: '無資料',
   legendTypeShown: '{label}已顯示',
   legendTypeHidden: '{label}已隱藏',
@@ -189,6 +190,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: '使用者',
   promptStudioRoleAssistant: '助手',
   schemaViewerRequired: '必填',
+  contextInspectorTruncated: '已截斷',
   retrievalFilterChipLabel: '{key}：{value}',
   statusUnknown: '未知',
   moveUp: '上移',
@@ -227,6 +229,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: '海藍寶石',
   styleAccentSapphire: '藍寶石',
   styleAccentHematite: '赤鐵礦',
+  logViewerFieldsTruncated: '已省略其餘巢狀欄位。',
 };
 
 registerLyraLocale('zh-TW', strings);

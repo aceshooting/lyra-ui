@@ -165,6 +165,15 @@ describe('lr-highlight-layer hardening', () => {
       wrapper.style.width = '440px';
       await twoFrames();
       expect(probesAdded).to.equal(2);
+
+      // So do container units, whose value follows an ancestor's size.
+      el.style.setProperty('--lr-icon-button-size', 'calc(5cqi + 16px)');
+      wrapper.style.width = '450px';
+      await twoFrames();
+      const before = probesAdded;
+      wrapper.style.width = '460px';
+      await twoFrames();
+      expect(probesAdded).to.be.greaterThan(before);
     } finally {
       el.render = origRender;
       el.shadowRoot!.append = origAppend;

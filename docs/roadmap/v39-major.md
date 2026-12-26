@@ -255,6 +255,5 @@ cycle as an exception to the standing policy, recorded with `direct: true`.
 - `with-week-numbers`, `with-data-table`, `without-restore` and `without-copy` everywhere.
 - Bar list `selectedKey`; lite chart `scaleType` only; sequence playback `intervalMs` only.
 
-Left as they are because the gain is small: `lr-after-maximize-change` (the shorter name once meant the request),
-`null` for "nothing selected", the `follow` default of the log
+Left as they are because the gain is small: `null` for "nothing selected", the `follow` default of the log
 viewer, and class subpaths that differ from the tag.

@@ -446,7 +446,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'లాగ్ నమోదును కాపీ చేయండి',
   logViewerFieldKey: 'ఫీల్డ్',
   logViewerFieldValue: 'విలువ',
-  logViewerFieldsTruncated: 'అదనపు అంతర్గత ఫీల్డ్‌లు వదిలివేయబడ్డాయి.',
   logViewerValueTruncated: 'కుదించబడింది: {total} అక్షరాలలో {shown} చూపబడుతున్నాయి.',
   logViewerCircular: 'చక్రీయ సూచన',
   logViewerLimit: 'మొత్తం {total} లాగ్ నమోదులలో తాజా {shown} చూపబడుతున్నాయి.',

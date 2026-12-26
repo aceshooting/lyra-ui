@@ -89,7 +89,7 @@ export class MapMarkerCollection {
       return;
     }
     const connection = this.session.connection;
-    const load = this.#loadRuntime().then(loaded => {
+    const load = this.session.view.lazyPart('markers', this.#loadRuntime()).then(loaded => {
       if (!loaded || !this.host.isConnected || this.session.map !== map || this.session.connection !== connection) return;
       (this.runtime ??= new loaded.MapMarkerRuntime(this, this.session, this.host)).apply();
     });

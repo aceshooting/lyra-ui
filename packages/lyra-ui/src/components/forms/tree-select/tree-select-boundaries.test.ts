@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import '../../lr-tree-select.js';
 import type { LyraTreeSelect, LyraTreeSelectNode } from './tree-select.class.js';
 
@@ -217,4 +217,57 @@ describe('<lr-tree-select> lifecycle and boundary edges', () => {
     await waitUntil(() => el.shadowRoot!.querySelector('[data-node-id="lazy-1"]') !== null, 'lazy child loaded');
     expect(attempts).to.equal(2);
   });
+});
+
+it('announces nothing when show() and hide() cancel out in one task', async () => {
+  const el = await fixture<LyraTreeSelect>(html`<lr-tree-select label="Team" .nodes=${TREE}></lr-tree-select>`);
+  const events: string[] = [];
+  for (const name of ['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide'] as const) {
+    el.addEventListener(name, () => events.push(name));
+  }
+  await Promise.all([el.show(), el.hide()]);
+  await el.updateComplete;
+  await nextFrame();
+  expect(events).to.deep.equal([]);
+  expect(el.open).to.equal(false);
+
+  await el.show();
+  expect(events.splice(0)).to.deep.equal(['lr-show', 'lr-after-show']);
+  await Promise.all([el.hide(), el.show()]);
+  await el.updateComplete;
+  await nextFrame();
+  expect(events).to.deep.equal([]);
+  expect(el.open).to.equal(true);
+  await el.hide();
+  expect(events.splice(0)).to.deep.equal(['lr-hide', 'lr-after-hide']);
+
+  // The pair interrupts an opening that is still settling: it finishes once.
+  const opening = el.show();
+  await el.updateComplete;
+  await Promise.all([el.hide(), el.show()]);
+  await opening;
+  expect(events).to.deep.equal(['lr-show', 'lr-after-show']);
+});
+
+it('blurs its search field after moving into another document', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const el = document.createElement('lr-tree-select') as LyraTreeSelect;
+    el.label = 'Team';
+    el.searchable = true;
+    el.nodes = TREE;
+    document.body.append(el);
+    await el.updateComplete;
+    frame.contentDocument!.body.append(el);
+    await el.updateComplete;
+    await el.show();
+    const search = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!;
+    search.focus();
+    expect(el.shadowRoot!.activeElement === search).to.equal(true);
+    el.blur();
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  } finally {
+    frame.remove();
+  }
 });

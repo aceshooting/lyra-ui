@@ -49,17 +49,21 @@ const customTagPattern = /^lr-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const consumerElementTagPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/;
 const domSinkProperty = /^(?:on|innerHTML$|outerHTML$|textContent$|srcdoc$)/i;
 const secretKeyPattern = /(?:password|credential|secret|authorization|cookie)/i;
-const secretTokenModifiers = new Set([
-  'access', 'refresh', 'auth', 'authentication', 'api', 'bearer', 'session', 'csrf', 'xsrf', 'id',
-  'oauth', 'jwt', 'private', 'client', 'user', 'app', 'pat', 'sso', 'verify', 'verification',
-  'reset', 'invite', 'recovery', 'magic', 'value', 'hash', 'key', 'secret', 'signing', 'security',
+/** Words that make a key with "token" in it a measure or a tokenizer instead of a credential. */
+const tokenMeasureWords = new Set([
+  'count', 'counts', 'counter', 'max', 'min', 'limit', 'budget', 'total', 'usage', 'used', 'remaining', 'estimated', 'approximate', 'average', 'avg',
+  'input', 'output', 'prompt', 'completion', 'reasoning', 'thinking', 'cached', 'cache', 'context', 'window',
+  'per', 'second', 'minute', 'request', 'turn', 'rate', 'cost', 'price', 'with', 'without', 'show', 'num', 'number', 'of',
 ]);
 
+/** Fails closed: a key that names a token is a secret unless its other words only measure tokens. */
 function isSecretKey(key: string): boolean {
   if (secretKeyPattern.test(key)) return true;
-  const words = key.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().split(/[_-]+/u).filter(Boolean);
-  if (words.length === 1 && words[0] === 'token') return true;
-  return (words.includes('token') || words.includes('tokens')) && words.some(word => secretTokenModifiers.has(word));
+  if (!/token/i.test(key)) return false;
+  const words = key.replace(/([a-z0-9])([A-Z])|([A-Z])(?=[A-Z][a-z])/g, '$1$3_$2').toLowerCase().split(/[^a-z]+/u).filter(Boolean);
+  if (words.length === 1) return !/^token(?:s|izers?|i[sz]ation|i[sz]ed?)$/.test(words[0]!);
+  if (words.at(-1) === 'token' && words.at(-2) !== 'per') return true;
+  return !words.every(word => word === 'token' || word === 'tokens' || tokenMeasureWords.has(word));
 }
 
 function isForbiddenKey(key: string): boolean {

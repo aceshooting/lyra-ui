@@ -61,6 +61,14 @@ test('observeGenView reports revisions, errors, state changes and actions withou
   assert.equal(spans[1]!.durationMs, 7);
   assert.equal(spans[1]!.status, 'error');
   assert.deepEqual(spans[1]!.attributes, { diagnosticCount: 2, codes: 'schema.range,props.unknown', errorCount: 1 });
+  observation.markRequest();
+  tick(5);
+  fire('lr-gen-warning', { diagnostics: [{ code: 'live.refused', severity: 'warning', message: 'secret user text', path: '/x' }], isolated: ['a', 'b'] });
+  assert.equal(spans.length, 2, 'a view that renders records no failed span');
+  assert.deepEqual(metrics.shift(), { name: 'lyra.gen.warning', value: 1, attributes: { diagnosticCount: 1, codes: 'live.refused', isolatedCount: 2 } });
+  tick(5);
+  fire('lr-gen-ready', { surfaceId: 'dash', revision: 3 });
+  assert.deepEqual([spans[2]!.name, spans[2]!.durationMs], ['lyra.gen.revision', 10], 'a warning does not restart the revision clock');
   fire('lr-gen-state-change', { surfaceId: 'dash', revision: 2, nodeId: 'field', values: { name: 'Jane Doe' }, dirty: ['/name'] });
   fire('lr-gen-action', { surfaceId: 'dash', nodeId: 'go', revision: 2, name: 'submit', payload: { email: 'jane@example.com' } });
   assert.deepEqual(metrics.map(metric => metric.name), ['lyra.gen.state_change', 'lyra.gen.action']);
@@ -70,8 +78,8 @@ test('observeGenView reports revisions, errors, state changes and actions withou
   const everything = JSON.stringify([spans, metrics]);
   assert.ok(!everything.includes('Jane') && !everything.includes('jane@') && !everything.includes('secret'));
   observation.dispose();
-  fire('lr-gen-ready', { surfaceId: 'dash', revision: 3 });
-  assert.equal(spans.length, 2);
+  fire('lr-gen-ready', { surfaceId: 'dash', revision: 4 });
+  assert.equal(spans.length, 3);
 });
 
 test('spans are timed by the wall clock where there is no performance clock', () => {

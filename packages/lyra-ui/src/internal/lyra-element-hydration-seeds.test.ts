@@ -2,10 +2,10 @@ import { expect, waitUntil } from '@open-wc/testing';
 import { html, type PropertyValues } from 'lit';
 import { captureDevWarnings } from '../../test/expected-dev-warnings.js';
 import { LyraElement } from './lyra-element.js';
+import { discardServerMarkup, reportSeedError } from './lyra-element-chunk-fallback.js';
 import {
   beginHydratingUpdate,
   cancelHydrationDrain,
-  discardServerMarkup,
   endHydratingUpdate,
   hasPrecedingLitNodeMarker,
   hasServerlessDataValue,
@@ -13,7 +13,6 @@ import {
   noteServerlessDataWrite,
   recoverHydratingUpdateError,
   refocusReplacedServerNode,
-  reportSeedError,
   runPostUpdateRefocus,
   scheduleHydrationDrain,
   type HydrationHost,

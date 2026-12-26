@@ -342,6 +342,8 @@ matches"` in the built-in English locale); any supplied string, including `''`, 
   template or is empty; `{n}` is still replaced with the locale-formatted hidden count
 - `filter: OptionFilter | null = null` (attribute: false — `(option, query) => boolean`; default
   matches `label`/`searchText` case-insensitively; ignored while `source` is set or `server` is on)
+- `lr-filter` (`detail: { query }`) reports filter text the user typed or cleared; the deprecated
+  `detail.value` repeats `query`
 - `source: ComboboxSource | null = null` (attribute: false — `(query: string, options: { signal:
 AbortSignal; limit: number }) => Promise<readonly ComboboxSourceRow[] | { rows, total? }>`; when set, replaces the light-DOM `<lr-option>`
   list with an async lookup, debounced by `sourceDelay` ms after each keystroke and re-run on

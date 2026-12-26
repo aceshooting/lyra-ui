@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -64,6 +64,44 @@ export function validateCompanionPeerBumps(status, workspacePackages) {
       `Breaking workspace:^ peer range jumps require a breaking companion release:\n- ${violations.join('\n- ')}`,
     );
   }
+}
+
+/** Package directories that hold shipped sources; dist/ and the generated root files follow them. */
+const SHIPPED_SOURCE_DIRS = ['src', 'types', 'bin', 'flags', 'protocol'];
+const UNSHIPPED_SOURCE = /\.(?:test|stories|test-helpers?)\.[cm]?[jt]s$|(?:^|\/)(?:test|fixtures)\//u;
+
+/**
+ * Fails closed when a publishable package's shipped source changed since its last release tag but no
+ * changeset plans a release for it: its fixes would stay unpublished without anyone noticing.
+ * `changedSources(tag, directories)` lists the changed repository paths, or null without the tag.
+ */
+export function validateUnreleasedSources(status, workspacePackages, changedSources) {
+  if (!status || !Array.isArray(status.releases)) return;
+  const planned = new Set(status.releases.filter((release) => release.type !== 'none').map((release) => release.name));
+  const violations = [];
+  for (const pkg of workspacePackages ?? []) {
+    if (!pkg?.name || pkg.private === true || planned.has(pkg.name)) continue;
+    const directory = pkg.name.replace(/^@[^/]+\//u, '');
+    const tag = `${directory}@${pkg.version}`;
+    const changed = changedSources(tag, SHIPPED_SOURCE_DIRS.map((name) => `packages/${directory}/${name}`))
+      ?.filter((file) => !UNSHIPPED_SOURCE.test(file));
+    if (!changed) violations.push(`${pkg.name}: release tag ${tag} is missing, so its changes cannot be checked; fetch the tags.`);
+    else if (changed.length > 0) violations.push(`${pkg.name}: ${changed.length} shipped source file(s) changed since ${tag}, for example ${changed[0]}.`);
+  }
+  if (violations.length > 0) {
+    throw new Error(`Packages with unreleased changes need a changeset:\n- ${violations.join('\n- ')}`);
+  }
+}
+
+/** Changed tracked files since `tag`; a file that only stopped being tracked is still generated. */
+function changedSourcesSince(root, tag, directories) {
+  const git = (args, options = {}) => spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26, ...options });
+  if (git(['rev-parse', '--verify', '--quiet', `refs/tags/${tag}`]).status !== 0) return null;
+  const diff = git(['diff', '--name-only', '--no-renames', '-z', `refs/tags/${tag}`, '--', ...directories]);
+  if (diff.status !== 0) throw new Error(`git diff against ${tag} failed: ${diff.stderr}`);
+  if (!diff.stdout) return [];
+  const ignored = new Set(git(['check-ignore', '--no-index', '-z', '--stdin'], { input: diff.stdout }).stdout.split('\0'));
+  return diff.stdout.split('\0').filter((file) => file && !ignored.has(file));
 }
 
 function readWorkspaceManifests(root) {
@@ -143,7 +181,9 @@ function loadChangesetPackagePlan(root = repoRoot) {
     }
     const status = JSON.parse(readFileSync(output, 'utf8'));
     const plan = changesetPackagePlan(status);
-    validateCompanionPeerBumps(status, readWorkspaceManifests(root));
+    const manifests = readWorkspaceManifests(root);
+    validateCompanionPeerBumps(status, manifests);
+    validateUnreleasedSources(status, manifests, (tag, directories) => changedSourcesSince(root, tag, directories));
     return plan;
   } finally {
     rmSync(workspace, { recursive: true, force: true });

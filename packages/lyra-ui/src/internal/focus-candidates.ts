@@ -1,5 +1,6 @@
 import { isAriaTrue } from './aria-values.js';
 import { isSvgElement } from './dom-guards.js';
+import { attributeOf, hasAttributeOf, parentElementOf } from './safe-dom-read.js';
 
 /** Ancestor steps searched for the `<map>` that makes an `<area href>` a navigation target. */
 const MAX_MAP_ANCESTOR_DEPTH = 256;
@@ -23,10 +24,10 @@ export function isNativeAction(element: HTMLElement | SVGElement): boolean {
       return element.hasAttribute('href');
     case 'area': {
       if (!element.hasAttribute('href')) return false;
-      let ancestor = element.parentElement;
+      let ancestor = parentElementOf(element);
       for (let depth = 0; ancestor && depth <= MAX_MAP_ANCESTOR_DEPTH; depth += 1) {
         if (ancestor.localName === 'map') return true;
-        ancestor = ancestor.parentElement;
+        ancestor = parentElementOf(ancestor);
       }
       return false;
     }
@@ -64,11 +65,11 @@ export function isNativeAction(element: HTMLElement | SVGElement): boolean {
  * `aria-hidden` or `aria-disabled` (ASCII case-insensitive, surrounding whitespace ignored).
  */
 export function hasFocusExcludingAttributes(element: Element, browserTabOrder = false): boolean {
-  return element.hasAttribute('hidden') ||
-    element.hasAttribute('inert') ||
+  return hasAttributeOf(element, 'hidden') ||
+    hasAttributeOf(element, 'inert') ||
     (!browserTabOrder && (
-      isAriaTrue(element.getAttribute('aria-hidden')) ||
-      isAriaTrue(element.getAttribute('aria-disabled'))
+      isAriaTrue(attributeOf(element, 'aria-hidden')) ||
+      isAriaTrue(attributeOf(element, 'aria-disabled'))
     ));
 }
 

@@ -19,7 +19,39 @@ export interface LiteChartLegendOptions {
   readonly legendIndexes: readonly number[];
   readonly focusMark: (ordinal: number) => void;
   readonly toggleDatasets: (indexes: readonly number[]) => void;
-  readonly localize: (key: 'chartLegend' | 'chartSeriesLabel') => string;
+  readonly localize: (
+    key: 'chartLegend' | 'chartSeriesLabel' | 'chartValuePercentageLabel',
+    values?: Record<string, string>,
+  ) => string;
+}
+
+/** The text after a legend label. `whole` text already contains the label. */
+interface LegendSecondaryText {
+  readonly text: string;
+  readonly whole?: boolean;
+}
+
+const LABEL_SLOT = '\ufffc';
+
+/** The shared "label: value (percentage)" message, without the label that the legend draws itself.
+ *  A translation that does not start with the label is kept whole. */
+function valuePercentageText(
+  localize: LiteChartLegendOptions['localize'],
+  label: string,
+  value: string,
+  percentage: string,
+): LegendSecondaryText {
+  const message = localize('chartValuePercentageLabel', { label: LABEL_SLOT, value, percentage });
+  return message.startsWith(LABEL_SLOT)
+    ? { text: message.slice(LABEL_SLOT.length).replace(/^\s*[:：]?\s*/u, '') }
+    : { text: message.replaceAll(LABEL_SLOT, () => label), whole: true };
+}
+
+/** A legend entry's label with its optional secondary text. */
+function renderLegendText(label: string, secondary: LegendSecondaryText | undefined, direction: ChartTextDirection) {
+  return html`${secondary?.whole ? nothing : label}${secondary
+    ? html`<span part="legend-text">${isolateHtml(secondary.text, direction)}</span>`
+    : nothing}`;
 }
 
 function normalizedShares(values: readonly number[]): readonly number[] {
@@ -50,11 +82,12 @@ function formatLegendSecondaryText(options: {
   readonly formatter: LiteChartHost['formatter'];
   readonly legendText?: (label: string, index: number) => string;
   readonly legendTextIndex: number;
-}): string | undefined {
-  const { display, value, percentage, locale, label, seriesLabel, datasetIndex, index, axis, formatter, legendText, legendTextIndex } = options;
+  readonly localize: LiteChartLegendOptions['localize'];
+}): LegendSecondaryText | undefined {
+  const { display, value, percentage, locale, label, seriesLabel, datasetIndex, index, axis, formatter, legendText, legendTextIndex, localize } = options;
   if (display === 'label') return undefined;
   const percentText = () => getNumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(percentage);
-  if (display === 'percentage') return percentText();
+  if (display === 'percentage') return { text: percentText() };
   const formatted = callerFormatterText(formatter, {
     value,
     surface: 'legend',
@@ -66,20 +99,19 @@ function formatLegendSecondaryText(options: {
     percentage,
   }) ?? callerFormatterText(legendText, label, legendTextIndex);
   if (display === 'value') {
-    return formatted ?? formatChartValue(value, locale);
+    return { text: formatted ?? formatChartValue(value, locale) };
   }
   if (display === 'value-percentage') {
-    const valueText = formatted ?? formatChartValue(value, locale);
-    return `${valueText} (${percentText()})`;
+    return valuePercentageText(localize, label, formatted ?? formatChartValue(value, locale), percentText());
   }
-  return formatted;
+  return formatted === undefined ? undefined : { text: formatted };
 }
 
 /** Renders the slice legend for pie and doughnut charts, honoring formatter, legendText, and legendDisplay. */
 function renderLiteChartSliceLegend(
   host: LiteChartHost,
   model: LiteChartModel,
-  options: Pick<LiteChartLegendOptions, 'direction' | 'locale' | 'legendDisplay' | 'legendText' | 'marks' | 'focusMark'>,
+  options: Pick<LiteChartLegendOptions, 'direction' | 'locale' | 'legendDisplay' | 'legendText' | 'marks' | 'focusMark' | 'localize'>,
 ) {
   const series = model.datasets[0];
   if (!series) return nothing;
@@ -99,13 +131,12 @@ function renderLiteChartSliceLegend(
       formatter: host.formatter,
       legendText: options.legendText,
       legendTextIndex: index,
+      localize: options.localize,
     });
     return html`<button type="button" part="legend-item" @click=${() => options.focusMark(ordinal)}>
       <span part="legend-swatch" aria-hidden="true" data-encoding=${model.legendEncoding(index)}
         style=${styleMap({ backgroundColor: model.sliceColor(index, series) })}></span>
-      ${displayLabel}${secondary !== undefined
-        ? html`<span part="legend-text">${isolateHtml(secondary, options.direction)}</span>`
-        : nothing}
+      ${renderLegendText(displayLabel, secondary, options.direction)}
     </button>`;
   });
 }
@@ -183,7 +214,7 @@ export function renderLiteChartLegend(
   if (model.polar) {
     if (!model.datasets[0] || marks.length === 0) return nothing;
     return html`<div part="legend" role="group" aria-label=${localize('chartLegend')}>
-      ${renderLiteChartSliceLegend(host, model, { direction, locale, legendDisplay, legendText, marks, focusMark })}
+      ${renderLiteChartSliceLegend(host, model, { direction, locale, legendDisplay, legendText, marks, focusMark, localize })}
     </div>`;
   }
   const hidden = model.seriesVisibility().hidden;
@@ -250,6 +281,7 @@ export function renderLiteChartLegend(
         formatter: host.formatter,
         legendText,
         legendTextIndex: i,
+        localize,
       });
       return html`
         <button type="button" part=${visible ? 'legend-item' : 'legend-item legend-item-hidden'}
@@ -260,9 +292,7 @@ export function renderLiteChartLegend(
             data-dash=${dash ?? nothing}
             style=${styleMap(dash !== undefined ? { '--_lr-chart-swatch-color': color } : { backgroundColor: color })}
           ></span>
-          ${group.label}${secondary !== undefined
-            ? html`<span part="legend-text">${isolateHtml(secondary, direction)}</span>`
-            : nothing}
+          ${renderLegendText(group.label, secondary, direction)}
         </button>
       `;
     })}

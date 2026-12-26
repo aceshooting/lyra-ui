@@ -81,18 +81,18 @@ describe('retrieval-results hardening', () => {
   for (const [name, lead, valid] of [['accepts', 0, true], ['rejects', 1, false]] as const) {
     it(`${name} group coverage by the retried page when the total grows between attempts`, async () => {
       let attempts = 0;
-      const growing: RetrievalResultsSource = { ...source(), query: async ({ page, pageSize }) => {
+      const growing: RetrievalResultsSource = { ...source(), query: async ({ pageNumber, pageSize }) => {
         if (++attempts === 1) return { total: 3, rows: [], groups: [] };
-        const start = page * pageSize;
+        const start = (pageNumber - 1) * pageSize;
         return { total: 8, rows: [entry(start), entry(start + 1)],
           groups: [{ key: 'group', label: 'Group', startIndex: start + lead, itemCount: valid ? pageSize : 5 }] };
       } };
-      const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results grouping="source" .sourcePageSize=${2} .sourcePage=${5} .dataSource=${growing}></lr-retrieval-results>`);
+      const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results grouping="source" .sourcePageSize=${2} .sourcePageNumber=${6} .dataSource=${growing}></lr-retrieval-results>`);
       await waitUntil(() => el.sourceTotal !== null || el.shadowRoot!.querySelector('[part="source-retry"]') !== null, 'the retried page settles');
       expect(attempts).to.equal(2);
       expect(el.shadowRoot!.querySelectorAll('[part="source-retry"]').length).to.equal(valid ? 0 : 1);
       expect(el.sourceTotal).to.equal(valid ? 8 : null);
-      if (valid) expect(el.sourcePage).to.equal(1);
+      if (valid) expect(el.sourcePageNumber).to.equal(2);
     });
   }
 });

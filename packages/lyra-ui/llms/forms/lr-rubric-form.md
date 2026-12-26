@@ -25,7 +25,8 @@ retains its own description/error ownership. Removing `label` or `hint` safely r
 while retaining native attribute-removal property readback, including `null`; explicit empty and
 later replacement strings remain supported.
 
-Replacing `value` after a multiple-category user edit reconciles the actual checkbox checked states,
+Assigning the same `value` object again after a user edit changes nothing; assign a new object to
+replace the answers. Replacing `value` after a multiple-category user edit reconciles the actual checkbox checked states,
 group value and submitted JSON, including when replacement happens in the same task. These parent
 writes use live child state, leave child reset-default/dirty semantics intact, and emit no user-edit
 events.

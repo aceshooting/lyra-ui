@@ -494,7 +494,7 @@ describe('gen-view interaction, admission, edit, render, helpers, devtools, and 
         retryFailedQueries: () => {},
         definitionOf: node => initialCatalog.components[node.type]!,
         settleSuperseded: () => {},
-        emitError: () => {},
+        emitWarning: () => {},
         rejectView: diagnostics => { host.invalid = true; rejected.push(diagnostics); },
         rejected,
         ...overrides,

@@ -105,7 +105,7 @@ export class MapLegendPanel {
         () => { legendRendererPromise = undefined; return undefined; },
       );
     }
-    const load = legendRendererPromise.then(mod => {
+    const load = this.session.view.lazyPart('legend', legendRendererPromise).then(mod => {
       if (mod && this.host.isConnected) this.host.requestUpdate('legendUiRevision', null);
     });
     this.session.trackUiLoad(load);

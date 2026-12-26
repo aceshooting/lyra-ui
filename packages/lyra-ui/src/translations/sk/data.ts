@@ -464,7 +464,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Kopírovať záznam denníka',
   logViewerFieldKey: 'Pole',
   logViewerFieldValue: 'Hodnota',
-  logViewerFieldsTruncated: 'Ďalšie vnorené polia boli vynechané.',
   logViewerValueTruncated: 'Skrátené: zobrazené znaky {shown} z {total}.',
   logViewerCircular: 'Cyklický odkaz',
   logViewerLimit: 'Zobrazených najnovších {shown} z {total} záznamov denníka.',

@@ -9,6 +9,7 @@ import { blankNumberConverter, literalSetConverter } from '../../../internal/con
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { iconFrame, pauseIcon, playIcon, regenerateIcon } from '../../../internal/icons.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import { sizes } from '../../../internal/sizes.styles.js';
@@ -92,6 +93,11 @@ const FACING_CONVERTER = literalSetConverter<LyraBarcodeScannerFacing>(
   'environment',
 );
 
+/** A `Blob` or `File` of any window, which `instanceof` misses. */
+function isBlob(value: unknown): value is Blob {
+  return /^\[object (?:Blob|File)\]$/.test(Object.prototype.toString.call(value));
+}
+
 function cameraGlyph(): SVGTemplateResult {
   return iconFrame(svg`<path d="M21 18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3l1.5-2.5h5L16 7h3a2 2 0 0 1 2 2Z"></path><circle cx="12" cy="13" r="3.5"></circle>`);
 }
@@ -126,7 +132,7 @@ function uploadImageGlyph(): SVGTemplateResult {
  * @slot overlay - Optional custom overlay layered inside the viewfinder above the video feed.
  * @slot controls - Optional extra action controls appended to the scanner toolbar.
  * @slot fallback - Optional custom fallback content shown inside the idle or error viewfinder overlay.
- * @event lr-detect - Fired when a barcode is decoded (subject to `cooldown` deduplication during live scanning). Detail carries `{ value, format, raw?, boundingBox?, cornerPoints? }`.
+ * @event lr-detect - Fired when a barcode is decoded (subject to `cooldownMs` deduplication during live scanning). Detail carries `{ value, format, raw?, boundingBox?, cornerPoints? }`.
  * @event lr-error - Fired when camera initialization, decoding, or image loading fails. Detail carries `{ code, error? }`.
  * @event lr-state-change - Fired whenever the scanner transitions between `'idle'`, `'starting'`, `'scanning'`, `'paused'`, and `'error'`. Detail carries `{ state }`.
  * @event lr-camera-change - Fired when a live camera stream opens or switches devices. Detail carries `{ deviceId, label, facing }`.
@@ -245,39 +251,39 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     this.requestUpdate('formats', oldValue);
   }
 
-  private _scanInterval = DEFAULT_SCAN_INTERVAL_MS;
+  private _scanIntervalMs = DEFAULT_SCAN_INTERVAL_MS;
 
   /** Minimum interval in milliseconds between live frame decode attempts, clamped to `[50, 5000]`.
    * @default 200 */
-  @property({ attribute: 'scan-interval', converter: blankNumberConverter(DEFAULT_SCAN_INTERVAL_MS) })
-  get scanInterval(): number {
-    return this._scanInterval;
+  @property({ attribute: 'scan-interval-ms', converter: blankNumberConverter(DEFAULT_SCAN_INTERVAL_MS) })
+  get scanIntervalMs(): number {
+    return this._scanIntervalMs;
   }
 
-  set scanInterval(value: number) {
-    const oldValue = this._scanInterval;
-    this._scanInterval = finiteDuration(
+  set scanIntervalMs(value: number) {
+    const oldValue = this._scanIntervalMs;
+    this._scanIntervalMs = finiteDuration(
       value,
       DEFAULT_SCAN_INTERVAL_MS,
       MIN_SCAN_INTERVAL_MS,
       MAX_SCAN_INTERVAL_MS,
     );
-    this.requestUpdate('scanInterval', oldValue);
+    this.requestUpdate('scanIntervalMs', oldValue);
   }
 
-  private _cooldown = DEFAULT_COOLDOWN_MS;
+  private _cooldownMs = DEFAULT_COOLDOWN_MS;
 
   /** Deduplication cooldown in milliseconds for repeated live detections of the same value, clamped to `[0, 60000]`.
    * @default 1500 */
-  @property({ converter: blankNumberConverter(DEFAULT_COOLDOWN_MS) })
-  get cooldown(): number {
-    return this._cooldown;
+  @property({ attribute: 'cooldown-ms', converter: blankNumberConverter(DEFAULT_COOLDOWN_MS) })
+  get cooldownMs(): number {
+    return this._cooldownMs;
   }
 
-  set cooldown(value: number) {
-    const oldValue = this._cooldown;
-    this._cooldown = finiteDuration(value, DEFAULT_COOLDOWN_MS, 0, MAX_COOLDOWN_MS);
-    this.requestUpdate('cooldown', oldValue);
+  set cooldownMs(value: number) {
+    const oldValue = this._cooldownMs;
+    this._cooldownMs = finiteDuration(value, DEFAULT_COOLDOWN_MS, 0, MAX_COOLDOWN_MS);
+    this.requestUpdate('cooldownMs', oldValue);
   }
 
   /** Hides the flashlight/torch toggle button even when the active camera track supports torch. */
@@ -321,6 +327,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
 
   private activeStream: MediaStream | null = null;
   private activeVideoTrack: MediaStreamTrack | null = null;
+  private stopTrackWatch: (() => void) | null = null;
   private streamBoundToVideo = false;
   private cameraGeneration = 0;
   private imageGeneration = 0;
@@ -377,6 +384,12 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     this.internals = attachInternalsSafely(this);
   }
 
+  /** The camera to reopen, forgotten once the host asks for another `facing`. */
+  private rememberedDeviceId(): string | undefined {
+    if (this.facing !== this.lastSyncedFacing) this.currentDeviceId = '';
+    return this.currentDeviceId || undefined;
+  }
+
   private ownerWindow(): Window | typeof globalThis {
     return this.ownerDocument.defaultView ?? globalThis;
   }
@@ -393,7 +406,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     this.announcements.current('polite');
     this.announcements.current('assertive');
     if (this.hasUpdated && this.active && !this.paused && this.scannerState === 'idle') {
-      void this.startCameraSession(this.currentDeviceId || undefined);
+      void this.startCameraSession(this.rememberedDeviceId());
     }
   }
 
@@ -418,6 +431,9 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     super.adoptedCallback();
     this.cancelScanLoop();
     this.timerHost = this.ownerWindow();
+    // A detector belongs to the window that created it.
+    this.cachedDetector = null;
+    this.cachedDetectorKey = '';
     this.announcements.adopted();
     this.hostDescription.adopted();
   }
@@ -434,7 +450,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
       if (this.active && !this.paused && this.scannerState !== 'scanning' && this.scannerState !== 'starting') {
         this.scheduleAfterUpdate(() => {
           if (this.isConnected && this.active && !this.paused && this.scannerState !== 'scanning' && this.scannerState !== 'starting') {
-            void this.startCameraSession(this.currentDeviceId || undefined);
+            void this.startCameraSession(this.rememberedDeviceId());
           }
         });
       } else if (!this.active && this.scannerState !== 'idle' && this.scannerState !== 'error') {
@@ -442,7 +458,8 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
           if (!this.active) this.stop();
         });
       }
-      return;
+      // A pause set together with a start still has to stop the camera.
+      if (!(this.active && this.paused && changed.has('paused'))) return;
     }
 
     if (changed.has('paused') && !isInitialUpdate) {
@@ -453,7 +470,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
       } else if (!this.paused && this.active && (this.scannerState === 'paused' || this.scannerState === 'idle')) {
         this.scheduleAfterUpdate(() => {
           if (this.isConnected && this.active && !this.paused) {
-            void this.startCameraSession(this.currentDeviceId || undefined);
+            void this.startCameraSession(this.rememberedDeviceId());
           }
         });
       }
@@ -461,13 +478,13 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     }
 
     if (changed.has('facing')) {
-      const userChangedFacing = this.facing !== this.lastSyncedFacing;
-      this.lastSyncedFacing = this.facing;
+      // While stopped or paused the difference is kept: the next start reads it.
       if (
-        userChangedFacing &&
+        this.facing !== this.lastSyncedFacing &&
         !isInitialUpdate &&
         (this.scannerState === 'scanning' || this.scannerState === 'starting')
       ) {
+        this.lastSyncedFacing = this.facing;
         this.scheduleAfterUpdate(() => {
           if (this.isConnected && (this.scannerState === 'scanning' || this.scannerState === 'starting')) {
             this.currentDeviceId = '';
@@ -485,7 +502,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     }
     this.paused = false;
     this.active = true;
-    return this.startCameraSession(deviceId ?? (this.currentDeviceId || undefined));
+    return this.startCameraSession(deviceId ?? this.rememberedDeviceId());
   }
 
   /** Stops the camera session and releases every media track, timer, animation frame, and object URL. */
@@ -519,7 +536,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
   async resume(): Promise<boolean> {
     this.paused = false;
     this.active = true;
-    return this.startCameraSession(this.currentDeviceId || undefined);
+    return this.startCameraSession(this.rememberedDeviceId());
   }
 
   /**
@@ -531,11 +548,13 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     if (typeof deviceId === 'string' && deviceId.trim() !== '') {
       targetDeviceId = deviceId.trim();
       this.currentDeviceId = targetDeviceId;
+      this.lastSyncedFacing = this.facing;
     } else if (this.availableDevices.length > 1) {
       const currentIndex = this.availableDevices.findIndex((d) => d.deviceId === this.currentDeviceId);
       const nextIndex = (currentIndex + 1) % this.availableDevices.length;
       targetDeviceId = this.availableDevices[nextIndex]!.deviceId;
       this.currentDeviceId = targetDeviceId;
+      this.lastSyncedFacing = this.facing;
     } else {
       const nextFacing: LyraBarcodeScannerFacing = this.facing === 'environment' ? 'user' : 'environment';
       this.lastSyncedFacing = nextFacing;
@@ -587,7 +606,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     this.activeImageController = controller;
     this.noBarcodeFoundNotice = false;
 
-    const ownerWin = this.ownerWindow();
+    const ownerWin = this.ownerDocument.defaultView;
     if (!this.decoder && !isNativeBarcodeDetectorSupported(ownerWin)) {
       this.reportError('decoder-unavailable', undefined, false);
       return Object.freeze([]);
@@ -597,7 +616,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     let revokeUrl: (() => void) | undefined;
 
     try {
-      if (source instanceof Blob) {
+      if (isBlob(source)) {
         const loaded = await loadImageFromBlob(source, this.ownerDocument, controller.signal);
         revokeUrl = loaded.revoke;
         this.pendingObjectUrlRevokers.add(revokeUrl);
@@ -611,13 +630,15 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
         return Object.freeze([]);
       }
 
+      // The image was read, so an earlier failure is over whatever the image holds.
+      this.currentErrorCode = null;
+      if (this.scannerState === 'error') this.setScannerState('idle');
       if (detections.length === 0) {
         this.noBarcodeFoundNotice = true;
         this.announce('polite', this.localize('barcodeScannerNoBarcodeFound'));
         return detections;
       }
 
-      this.currentErrorCode = null;
       this.noBarcodeFoundNotice = false;
       for (const detection of detections) {
         this.publishDetection(detection);
@@ -626,7 +647,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     } catch (error) {
       if (!isAbortError(error) && generation === this.imageGeneration && this.isConnected) {
         const code: LyraBarcodeScannerErrorCode =
-          source instanceof Blob && !revokeUrl ? 'image-load-failed' : 'decode-failed';
+          isBlob(source) && !revokeUrl ? 'image-load-failed' : 'decode-failed';
         this.reportError(code, error, false);
       }
     } finally {
@@ -643,15 +664,18 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
 
   private async startCameraSession(deviceId?: string): Promise<boolean> {
     if (!this.isConnected) return false;
+    const ownerWin = this.ownerDocument.defaultView;
+    // A windowless document cannot open a camera yet; adoption into a live one starts the session.
+    if (!ownerWin) return false;
     const generation = ++this.cameraGeneration;
     this.teardownCameraHandles();
+    this.lastSyncedFacing = this.facing;
     this.currentErrorCode = null;
     this.noBarcodeFoundNotice = false;
     this.isTorchEnabled = false;
     this.isTorchSupported = false;
 
-    const ownerWin = this.ownerDocument.defaultView;
-    const mediaDevices = ownerWin?.navigator?.mediaDevices;
+    const mediaDevices = ownerWin.navigator?.mediaDevices;
     if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') {
       this.active = false;
       this.reportError('unsupported', undefined, true);
@@ -687,10 +711,12 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     const videoTrack = (stream.getVideoTracks?.() ?? stream.getTracks?.() ?? [])[0] ?? null;
     this.activeVideoTrack = videoTrack;
     this.isTorchSupported = trackSupportsTorch(videoTrack);
+    this.watchTrackEnd(videoTrack);
 
     await this.updateComplete;
     if (generation !== this.cameraGeneration || !this.isConnected) {
-      this.teardownCameraHandles();
+      // Whatever replaced this session owns the shared handles by now.
+      stopMediaStream(stream);
       return false;
     }
 
@@ -712,7 +738,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
 
     await this.refreshVideoDevices(mediaDevices, generation);
     if (generation !== this.cameraGeneration || !this.isConnected) {
-      this.teardownCameraHandles();
+      stopMediaStream(stream);
       return false;
     }
 
@@ -735,6 +761,21 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
 
     this.scheduleScanTick();
     return true;
+  }
+
+  /** Ends the session when the camera itself stops: unplugged, or its permission withdrawn. */
+  private watchTrackEnd(track: MediaStreamTrack | null): void {
+    if (typeof track?.addEventListener !== 'function') return;
+    const onEnded = (): void => {
+      this.teardownResources(false);
+      this.active = false;
+      this.isTorchEnabled = false;
+      this.isTorchSupported = false;
+      this.currentDeviceId = '';
+      this.reportError('camera-error', undefined, true);
+    };
+    track.addEventListener('ended', onEnded, { once: true });
+    this.stopTrackWatch = () => track.removeEventListener('ended', onEnded);
   }
 
   private readTrackDeviceId(track: MediaStreamTrack | null): string {
@@ -796,8 +837,8 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
 
     const frameReady = isVideoFrameReady(video);
     // When a real MediaStream is bound to <video>, wait until the stream delivers its first frame
-    // before passing the video element to the native BarcodeDetector.
-    if (!this.decoder && this.streamBoundToVideo && !frameReady) {
+    // before passing the video element to the decoder: it has no size and no pixels until then.
+    if (this.streamBoundToVideo && !frameReady) {
       this.scheduleNextIntervalTick(startMs);
       return;
     }
@@ -811,8 +852,9 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
         return;
       }
       const nowMs = Date.now();
-      const cooldownMs = finiteDuration(this._cooldown, DEFAULT_COOLDOWN_MS, 0, MAX_COOLDOWN_MS);
+      const cooldownMs = finiteDuration(this._cooldownMs, DEFAULT_COOLDOWN_MS, 0, MAX_COOLDOWN_MS);
       for (const detection of detections) {
+        this.currentErrorCode = null;
         if (shouldEmitDetection(this.recentDetections, detection, nowMs, cooldownMs)) {
           this.publishDetection(detection);
         }
@@ -841,7 +883,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
   private scheduleNextIntervalTick(startedAtMs: number): void {
     const elapsed = Math.max(0, Date.now() - startedAtMs);
     const intervalMs = finiteDuration(
-      this._scanInterval,
+      this._scanIntervalMs,
       DEFAULT_SCAN_INTERVAL_MS,
       MIN_SCAN_INTERVAL_MS,
       MAX_SCAN_INTERVAL_MS,
@@ -877,7 +919,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     if (this.cachedDetector && this.cachedDetectorKey === key) {
       return this.cachedDetector;
     }
-    const ownerWin = this.ownerWindow();
+    const ownerWin = this.ownerDocument.defaultView;
     const detector = await createNativeBarcodeDetector(formats, ownerWin);
     this.cachedDetector = detector;
     this.cachedDetectorKey = key;
@@ -941,6 +983,8 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     this.cancelScanLoop();
     this.activeDecodeController?.abort();
     this.activeDecodeController = null;
+    this.stopTrackWatch?.();
+    this.stopTrackWatch = null;
     stopMediaStream(this.activeStream);
     this.activeStream = null;
     this.activeVideoTrack = null;
@@ -973,7 +1017,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
   private resolvedLabel(): string {
     const authored = hostAriaLabel(this);
     if (authored !== null && authored.trim() !== '') return authored.trim();
-    return this.label == null ? this.localize('barcodeScannerLabel') : this.label;
+    return this.label?.trim() ? this.label : this.localize('barcodeScannerLabel');
   }
 
   private localizedError(code: LyraBarcodeScannerErrorCode): string {
@@ -1086,7 +1130,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
   };
 
   private handleDragLeave = (event: DragEvent): void => {
-    if (this.withoutFileFallback || !this.isDraggingFile) return;
+    if (!this.isDraggingFile) return;
     event.preventDefault();
     this.dragDepth = Math.max(0, this.dragDepth - 1);
     if (this.dragDepth === 0) {
@@ -1096,8 +1140,8 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
   };
 
   private handleDrop = (event: DragEvent): void => {
-    if (this.withoutFileFallback) return;
-    const file = event.dataTransfer?.files?.[0];
+    if (this.withoutFileFallback && !this.isDraggingFile) return;
+    const file = this.withoutFileFallback ? undefined : event.dataTransfer?.files?.[0];
     if (!file) {
       this.dragDepth = 0;
       this.isDraggingFile = false;
@@ -1147,7 +1191,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
         ? html`<div class="viewport-message"><span>${this.localizedStatusText()}</span><slot name="fallback"></slot></div>`
         : nothing}<div class="overlay-slot"><slot name="overlay"></slot></div></div><div
         part="toolbar"
-        role="toolbar"
+        role="group"
         aria-label=${this.localize('barcodeScannerControls')}
       ><button
           part="start-button"
@@ -1180,7 +1224,9 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
             (device, index) => html`<option
               value=${device.deviceId}
               ?selected=${device.deviceId === this.currentDeviceId}
-            >${device.label || this.localize('barcodeScannerCameraFallbackName', undefined, { index: index + 1 })}</option>`,
+            >${device.label || this.localize('barcodeScannerCameraFallbackName', undefined, {
+              index: getNumberFormat(this.effectiveLocale, { maximumFractionDigits: 0 }).format(index + 1),
+            })}</option>`,
           )}</select>`
         : nothing}${!this.withoutTorch && this.isTorchSupported
         ? html`<button

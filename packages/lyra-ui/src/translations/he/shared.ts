@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'לא ניתן היה לטעון את הרכיב הזה.',
   noData: 'אין נתונים',
   legendTypeShown: '{label} מוצג',
   legendTypeHidden: '{label} מוסתר',
@@ -205,6 +206,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'משתמש',
   promptStudioRoleAssistant: 'עוזר',
   schemaViewerRequired: 'דרוש',
+  contextInspectorTruncated: 'קטוע',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'לא ידוע',
   moveUp: 'העבר למעלה',
@@ -247,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'אקוומרין',
   styleAccentSapphire: 'ספיר',
   styleAccentHematite: 'המטיט',
+  logViewerFieldsTruncated: 'שדות מקוננים נוספים הושמטו.',
 };
 
 registerLyraLocale('he', strings, { dir: 'rtl', name: 'עברית' });

@@ -118,7 +118,9 @@ export interface LyraSourceGroup {
   readonly itemCount: number;
 }
 export interface LyraPageRequest<Q> extends LyraSourceContext {
-  readonly page: number;
+  /** The requested page, from 1. The first record is at `(pageNumber - 1) * pageSize`. Reading the removed
+   * zero-based `page` throws. */
+  readonly pageNumber: number;
   readonly pageSize: number;
   readonly query: Q;
 }

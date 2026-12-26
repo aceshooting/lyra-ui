@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
 import { trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import type { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import type { OpenapiViewContext } from './openapi-context.js';
 import type { SchemaParts } from './openapi-detail.js';
 import type { ExecutionOutcome, OperationExecution } from './openapi-execution.js';
@@ -93,6 +94,7 @@ export class OpenapiNavigationBridge {
     private readonly host: HTMLElement,
     private readonly onActive: (entry: Element) => void,
     private readonly onLoaded: () => Promise<unknown> | void,
+    private readonly failures?: LazyPartFailures,
   ) {}
 
   #ensureSpy(): OperationScrollSpy | undefined {
@@ -108,6 +110,7 @@ export class OpenapiNavigationBridge {
     const work = loadNavigationModule().then(
       () => {
         if (this.#pending === work) this.#pending = undefined;
+        this.failures?.settle('navigation', true);
         if (!this.host.isConnected) return;
         const spy = this.#ensureSpy()!;
         if (this.#pinnedTarget?.isConnected) {
@@ -118,6 +121,7 @@ export class OpenapiNavigationBridge {
       },
       () => {
         if (this.#pending === work) this.#pending = undefined;
+        this.failures?.settle('navigation', false);
       },
     );
     this.#pending = work;
@@ -180,6 +184,7 @@ export class OpenapiDetailBridge {
   constructor(
     private readonly host: HTMLElement,
     private readonly onLoaded: () => Promise<unknown> | void,
+    private readonly failures?: LazyPartFailures,
   ) {}
 
   clearCaches(): void {
@@ -193,11 +198,13 @@ export class OpenapiDetailBridge {
     const work = loadDetailModules().then(
       () => {
         if (this.#pending === work) this.#pending = undefined;
+        this.failures?.settle('operation', true);
         if (!this.host.isConnected) return;
         return this.onLoaded();
       },
       () => {
         if (this.#pending === work) this.#pending = undefined;
+        this.failures?.settle('operation', false);
       },
     );
     this.#pending = work;
@@ -274,6 +281,7 @@ export class OpenapiTryItBridge {
     private readonly host: HTMLElement,
     private readonly onChanged: () => void,
     private readonly onLoaded: () => Promise<unknown> | void,
+    private readonly failures?: LazyPartFailures,
   ) {}
 
   #ensureExecution(mod: OpenapiTryItModule): OperationExecution {
@@ -290,12 +298,14 @@ export class OpenapiTryItBridge {
     const work = loadTryItModule().then(
       (mod) => {
         if (this.#pending === work) this.#pending = undefined;
+        this.failures?.settle('try-it', true);
         if (!this.host.isConnected) return;
         this.#ensureExecution(mod);
         return this.onLoaded();
       },
       () => {
         if (this.#pending === work) this.#pending = undefined;
+        this.failures?.settle('try-it', false);
       },
     );
     this.#pending = work;

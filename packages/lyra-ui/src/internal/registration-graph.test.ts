@@ -57,7 +57,7 @@ it("lists lr-table's known composed-child registrations", async () => {
     'lr-spinner',
     'lr-table',
   ]);
-  expect(table?.lazyRegisters).to.deep.equal(['lr-number-input', 'lr-pagination', 'lr-skeleton']);
+  expect(table?.lazyRegisters).to.deep.equal(['lr-empty', 'lr-number-input', 'lr-pagination', 'lr-skeleton', 'lr-spinner']);
 });
 
 it('is not aspirational: importing the real lr-table.js entry registers every eager tag and first use registers the lazy ones', async () => {
@@ -72,6 +72,13 @@ it('is not aspirational: importing the real lr-table.js entry registers every ea
   const host = await fixture<LyraTable<{ name: string }>>(html`<lr-table caption="Rows" loading
     loading-appearance="skeleton" .columns=${[{ key: 'name', label: 'Name', cell: (row: { name: string }) => row.name }]}></lr-table>`);
   await host.updateComplete;
+  // The empty state and the spinner load each register their own child on first use.
+  const states = await fixture<LyraTable<{ name: string }>>(html`<lr-table caption="States" .rows=${[]}
+    .columns=${[{ key: 'name', label: 'Name', cell: (row: { name: string }) => row.name }]}></lr-table>`);
+  await waitUntil(() => customElements.get('lr-empty') !== undefined, 'lr-empty registers for an empty table');
+  states.loading = true;
+  await states.updateComplete;
+  await waitUntil(() => customElements.get('lr-spinner') !== undefined, 'lr-spinner registers for a loading table');
   // Using the public table entry alone must upgrade and focus a localized editor on first activation.
   const numbering = new Intl.NumberFormat(navigator.language).resolvedOptions().numberingSystem === 'arab' ? 'latn' : 'arab';
   const tableLocale = `ar-u-nu-${numbering}`;

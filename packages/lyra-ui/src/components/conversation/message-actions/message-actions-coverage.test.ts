@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil, aTimeout } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-message-actions.js';
 import type { LyraMessageActions } from '../../lr-message-actions.js';
@@ -33,7 +34,7 @@ describe('lr-message-actions focus ownership', () => {
     for (const restore of restoreAuthorMethods.splice(0)) restore();
   });
 
-  it('keeps later direct actions available when an author focus predicate throws', async () => {
+  it('keeps every direct action reachable without asking an author focus predicate that throws', async () => {
     const { toolbar, first, second } = await mount();
     const nativeMatches = first.matches.bind(first);
     let failedChecks = 0;
@@ -48,13 +49,18 @@ describe('lr-message-actions focus ownership', () => {
         return nativeMatches(selector);
       },
     });
-    try {
-      toolbar.append(document.createTextNode(''));
-      await waitUntil(() => second.tabIndex === 0, 'later available action becomes the tab stop');
-      expect(failedChecks > 0).to.equal(true);
-    } finally {
-      Reflect.deleteProperty(first, 'matches');
-    }
+    const added = document.createElement('button');
+    added.textContent = 'Added';
+    toolbar.append(added);
+    await waitUntil(() => added.tabIndex === -1, 'the toolbar reconciles its actions with the override in place');
+    expect([first, second, added].map((button) => button.tabIndex)).to.deep.equal([0, -1, -1]);
+    await focusByKeyboard(first);
+    await sendKeys({ press: 'ArrowRight' });
+    expect(document.activeElement?.id).to.equal('second');
+    await sendKeys({ press: 'Home' });
+    expect(document.activeElement?.id).to.equal('first');
+    expect([first, second, added].map((button) => button.tabIndex)).to.deep.equal([0, -1, -1]);
+    expect(failedChecks).to.equal(0);
   });
 
   it('continues reconciling direct actions when an author tabIndex setter throws', async () => {

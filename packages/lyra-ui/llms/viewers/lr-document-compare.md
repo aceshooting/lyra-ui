@@ -82,7 +82,8 @@ named by the localized old/new version names so the regions stay distinguishable
 
 **Slots:** none.
 
-**CSS parts:** `base`, `diff`, `diff-base`, `panes`, `pane-old`, `pane-new`, `pane-header`, `pane-empty`.
+**CSS parts:** `base`, `diff`, `diff-base`, `panes`, `pane-old`, `pane-new`, `pane-header`, `pane-empty`, `error`
+(the notice that a part of the comparison could not be loaded).
 In diff mode, `diff` styles the child host. Use `diff-base` to style the element that owns
 the scrollbar, for example `lr-document-compare::part(diff-base) { max-block-size: 30rem; }`.
 

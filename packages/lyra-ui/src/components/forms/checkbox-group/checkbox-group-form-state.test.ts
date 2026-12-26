@@ -771,3 +771,17 @@ describe('value assignment', () => {
     expect([...snapshot], 'an earlier read must not track later assignments').to.deep.equal(['a']);
   });
 });
+
+it('resets to the defaults of its checkboxes', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form><lr-checkbox-group name="topics" label="Topics">
+    <lr-checkbox value="a">A</lr-checkbox><lr-checkbox value="b" checked>B</lr-checkbox>
+  </lr-checkbox-group></form>`);
+  const group = form.querySelector<LyraCheckboxGroup>('lr-checkbox-group')!;
+  await group.updateComplete;
+  form.querySelector<LyraCheckbox>('lr-checkbox[value="a"]')!.click();
+  await group.updateComplete;
+  expect(group.value).to.deep.equal(['a', 'b']);
+  form.reset();
+  await group.updateComplete;
+  expect(group.value).to.deep.equal(['b']);
+});

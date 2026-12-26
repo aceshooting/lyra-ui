@@ -88,8 +88,8 @@ describe('neighbor-list provider admission boundaries', () => {
   it('corrects an out-of-range neighborhood page once and keeps the corrected row actions live', async () => {
     const pages: number[] = [];
     const source = provider(request => {
-      pages.push(request.page);
-      return { ...page(), rows: request.page === 0 ? [row('current')] : [] };
+      pages.push(request.pageNumber);
+      return { ...page(), rows: request.pageNumber === 1 ? [row('current')] : [] };
     });
     const previousWarn = console.warn;
     let warnings = 0;
@@ -99,10 +99,10 @@ describe('neighbor-list provider admission boundaries', () => {
     };
     try {
       const el = await fixture<LyraNeighborList>(html`<lr-neighbor-list .graphSource=${source}
-        .centerKey=${'node:center'} .sourcePage=${99} expandable></lr-neighbor-list>`);
+        .centerKey=${'node:center'} .sourcePageNumber=${100} expandable></lr-neighbor-list>`);
       await ready(el);
-      expect(el.sourcePage).to.equal(0);
-      expect(pages).to.deep.equal([99, 0]);
+      expect(el.sourcePageNumber).to.equal(1);
+      expect(pages).to.deep.equal([100, 1]);
       expect(el.sourceTotal).to.equal(1);
       const pagination = el.shadowRoot!.querySelector('lr-pagination')!;
       await pagination.updateComplete;
@@ -117,7 +117,7 @@ describe('neighbor-list provider admission boundaries', () => {
       el.shadowRoot!.querySelector<HTMLButtonElement>('[part="expand-button"]')!.click();
       expect(selected).to.deep.equal(['current']);
       expect(expanded).to.deep.equal(['current']);
-      expect(pages).to.deep.equal([99, 0]);
+      expect(pages).to.deep.equal([100, 1]);
       expect(warnings).to.equal(0);
     } finally {
       console.warn = previousWarn;

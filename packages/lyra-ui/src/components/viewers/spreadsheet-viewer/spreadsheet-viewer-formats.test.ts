@@ -85,4 +85,33 @@ describe('lr-spreadsheet-viewer xlsm, xlsb, and ods formats', () => {
       window.fetch = original;
     }
   });
+
+  it('renders text and UTF-16 .xls exports, limits their rows, and does not call another format too large', async () => {
+    const utf16 = (text: string): ArrayBuffer => new Uint16Array([0xfeff, ...[...text].map((char) => char.charCodeAt(0))]).buffer;
+    const original = window.fetch;
+    try {
+      for (const [bytes, rows, message] of [
+        [new TextEncoder().encode('Item\tAmount\nWidget\t42\n').buffer, [['Item', 'Amount'], ['Widget', '42']], ''],
+        [utf16('Item\tAmount\n\u0639\u0645\u0644\t42\n'), [['Item', 'Amount'], ['\u0639\u0645\u0644', '42']], ''],
+        [utf16('<table><tr><td>Item</td></tr><tr><td>\u0639</td></tr></table>'), [['Item'], ['\u0639']], ''],
+        [new TextEncoder().encode('a\n'.repeat(6)).buffer, null, 'This document is too large to preview.'],
+        [new TextEncoder().encode('ID;P\nC;Y1;X1;K1\nE').buffer, null, 'Failed to load document.'],
+      ] as const) {
+        window.fetch = async () => new Response(bytes);
+        const el = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer max-rows="5"></lr-spreadsheet-viewer>`);
+        const settled = oneEvent(el, rows ? 'lr-load' : 'lr-render-error');
+        el.src = 'https://example.test/export.xls';
+        await settled;
+        if (rows) {
+          await waitUntil(() => dataRows(el).length === 1, 'text rows');
+          expect(grid(el)).to.deep.equal(rows);
+        } else {
+          await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') !== null, message);
+          expect(el.shadowRoot!.querySelector('[part="error"]')!.textContent).to.equal(message);
+        }
+      }
+    } finally {
+      window.fetch = original;
+    }
+  });
 });

@@ -130,8 +130,8 @@ const CHILD_EVENTS = Object.freeze([
   'lr-fullscreen-request', 'lr-fullscreen-change', 'lr-widget-view-change-request', 'lr-widget-view-change',
   'lr-sort-request', 'lr-sort', 'lr-row-activate', 'lr-selection-change', 'lr-before-page-change',
   'lr-page-change', 'lr-filter-change', 'lr-column-resize-request', 'lr-column-resize', 'lr-load-more',
-  'lr-datum-activate', 'lr-point-activate', 'lr-category-activate', 'lr-legend-visibility-change-request',
-  'lr-legend-visibility-change', 'lr-zoom', 'lr-export-request', 'lr-export-complete', 'lr-export-error',
+  'lr-datum-activate', 'lr-category-activate', 'lr-legend-visibility-change-request',
+  'lr-legend-visibility-change', 'lr-zoom-request', 'lr-zoom', 'lr-export-request', 'lr-export-complete', 'lr-export-error',
 ]);
 
 const PNG_DATA_URL = /^data:image\/png[;,]/u;

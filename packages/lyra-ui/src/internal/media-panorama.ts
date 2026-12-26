@@ -31,7 +31,7 @@ function warnPanoramaUnavailable(hostTag?: string): void {
     devWarnOnce(
       'lyra-3d-panorama-unavailable',
       `${panoramaHostLabel(hostTag)} could not load its optional \`${PANORAMA_SPECIFIER}\` engine — install it with ` +
-        '`pnpm add @aceshooting/lyra-3d`.',
+        '`pnpm add @aceshooting/lyra-3d three`.',
     );
   }
 }
@@ -53,7 +53,7 @@ function createPanoramaLoader(): Engine3dLoader & { create(hostTag?: string): Pr
     warningKey: 'lyra-3d-panorama-unavailable',
     warning:
       `${panoramaHostLabel()} could not load its optional \`${PANORAMA_SPECIFIER}\` engine — install it with ` +
-      '`pnpm add @aceshooting/lyra-3d`.',
+      '`pnpm add @aceshooting/lyra-3d three`.',
     sharedDiagnostics: false,
   });
   let generation = 0;

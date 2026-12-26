@@ -190,7 +190,7 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/media/flag/language-map.js`.
   `languageToCountry(language: string): string | undefined`
   Import: `@aceshooting/lyra-ui/components/media/flag/language-map.js`.
-  `localeNativeName(tag: string): string`
+  `languageNativeName(tag: string): string`
 
 - **`components-media-image-viewer-image-viewer-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/media/image-viewer/image-viewer.class.js`.

@@ -13,7 +13,7 @@ const node = (id = 'a', order = 0): Row => ({ key: `node:${id}`, order, value: {
 const summary = { nodes: 2, edges: 0 };
 function source(): Source {
   return { revision: 1, records: { revision: 1,
-    query: async request => ({ rows: [node(request.page === 0 ? 'a' : 'b', request.page)], total: 2, summary }),
+    query: async request => ({ rows: [node(request.pageNumber === 1 ? 'a' : 'b', request.pageNumber - 1)], total: 2, summary }),
     lookup: async keys => keys.flatMap(key => key === 'node:a' ? [node()] : key === 'node:b' ? [node('b', 1)] : []),
     locate: async key => key === 'node:a' ? 0 : key === 'node:b' ? 1 : null,
   }, scene: async request => ({ nodes: request.includeKeys.map(key => ({ key, value: { id: key.slice(5) }, position: { x: 0, y: 0, z: 0 } })), edges: [], total: summary, coverage: 'neighborhood', worldBounds: null }) };
@@ -40,7 +40,7 @@ for (const moveOutside of [false, true]) {
     const provider = source();
     const page = deferred<Awaited<ReturnType<Source['records']['query']>>>();
     const query = provider.records.query;
-    provider.records.query = request => request.page === 1 ? page.promise : query(request);
+    provider.records.query = request => request.pageNumber === 2 ? page.promise : query(request);
     const host = await fixture<HTMLDivElement>(html`
       <div>
         <button type="button">Outside</button>
@@ -52,7 +52,7 @@ for (const moveOutside of [false, true]) {
     await ready(graph);
     const row = graph.shadowRoot!.querySelector<HTMLElement>('[data-source-key="node:a"]')!;
     await focusByKeyboard(row);
-    graph.sourcePage = 1;
+    graph.sourcePageNumber = 2;
     if (moveOutside) outside.focus();
     page.resolve({ rows: [node('b', 1)], total: 2, summary });
     await waitUntil(() => !!graph.shadowRoot!.querySelector('[data-source-key="node:b"]'));
@@ -194,11 +194,11 @@ describe('graph source response boundaries', () => {
   it('revokes a reveal after locate while the destination page is pending', async () => {
     const provider = source(); const page = deferred<Awaited<ReturnType<Source['records']['query']>>>(); let destination = false;
     const query = provider.records.query;
-    provider.records.query = request => { if (request.page === 1) { destination = true; return page.promise; } return query(request); };
+    provider.records.query = request => { if (request.pageNumber === 2) { destination = true; return page.promise; } return query(request); };
     const graph = await mount(provider); await ready(graph);
     const reveal = graph.revealSourceKey('node:b');
     await waitUntil(() => destination, 'destination page request starts');
-    graph.graphSource = source(); graph.sourcePage = 0; page.resolve({ rows: [node('b', 1)], total: 2, summary });
+    graph.graphSource = source(); graph.sourcePageNumber = 1; page.resolve({ rows: [node('b', 1)], total: 2, summary });
     expect(await reveal).to.equal(false);
     await ready(graph);
     expect(graph.shadowRoot!.querySelector('[data-source-key]')!.getAttribute('data-source-key')).to.equal('node:a');
@@ -219,7 +219,7 @@ describe('graph source composition authority', () => {
     setGraphSourceComposition(graph, profile()); await ready(graph);
     const accepted = await focusGraphSourceComposition(graph, 'node:b');
     expect(typeof accepted).to.equal('function'); expect(accepted!()).to.equal(true);
-    expect(graph.sourcePage).to.equal(1);
+    expect(graph.sourcePageNumber).to.equal(2);
     expect(graph.shadowRoot!.querySelector('[data-source-key]')!.getAttribute('data-source-key')).to.equal('node:b');
     setGraphSourceComposition(graph, { ...profile(), search: 'different' });
     expect(accepted!()).to.equal(false);
@@ -229,14 +229,14 @@ describe('graph source composition authority', () => {
     const provider = source(); provider.scene = async () => ({ nodes: [], edges: [], total: summary, coverage: 'neighborhood', worldBounds: null });
     const graph = await mount(provider); await ready(graph); setGraphSourceComposition(graph, profile());
     expect(await focusGraphSourceComposition(graph, 'node:b')).to.equal(undefined);
-    expect(graph.sourcePage).to.equal(0);
+    expect(graph.sourcePageNumber).to.equal(1);
   });
 
   it('declines a composed focus when its scene node cannot be located in the navigator', async () => {
     const provider = source(); provider.records.locate = async () => null;
     const graph = await mount(provider); await ready(graph); setGraphSourceComposition(graph, profile());
     expect(await focusGraphSourceComposition(graph, 'node:b')).to.equal(undefined);
-    expect(graph.sourcePage).to.equal(0);
+    expect(graph.sourcePageNumber).to.equal(1);
   });
 
   it('revokes a pending composed lookup on profile replacement', async () => {

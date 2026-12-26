@@ -16,7 +16,7 @@ headers, footers, dates and slide numbers. Backgrounds, fills, lines, table bord
 shape rotation, animation and hyperlinks are not shown, and speaker notes report the `notes-unavailable` state. Paging, `fit`, `zoom`, search,
 thumbnails and presenter mode work as for `.pptx`. A search match outlines its text box. Encrypted files, files saved only for PowerPoint 95 or
 earlier, and malformed files show the error state. A file is capped at 2,000 slides, 2,000 shapes per slide (50,000 in total), 2,000,000
-characters and 40 MiB of pictures. When neither the type, the name nor the URL announces a binary file, the viewer requests
+characters and 40 MiB of stored picture data; an EMF or WMF drawing past it is left out. When neither the type, the name nor the URL announces a binary file, the viewer requests
 the `.pptx` peer first and recognizes the format from its bytes afterwards.
 
 EMF and WMF pictures in both formats are drawn by a built-in reader that loads only for a presentation

@@ -573,6 +573,7 @@ const rubricFormValueAdapter: FormValueAdapter<RubricValue> = {
 export class LyraRubricForm extends FormAssociated(
   LyraRubricFormBase,
   rubricFormValueAdapter,
+  ['required'],
 ) {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */

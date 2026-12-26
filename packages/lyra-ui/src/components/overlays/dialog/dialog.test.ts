@@ -1545,3 +1545,16 @@ it('closes without data-closing under reduced motion, releasing scroll lock and 
     else root.setAttribute('data-lr-motion', previousMotion);
   }
 });
+
+it('sends no lr-close when an lr-hide listener reopens the dialog', async () => {
+  const el = await fixture<LyraDialog>(html`<lr-dialog open label="Edit" style="--lr-duration-base: 0ms">Body</lr-dialog>`);
+  let closes = 0;
+  el.addEventListener('lr-close', () => { closes += 1; });
+  el.addEventListener('lr-hide', () => { el.open = true; }, { once: true });
+  el.open = false;
+  await el.updateComplete;
+  expect(el.open).to.equal(true);
+  expect(closes).to.equal(0);
+  await el.hide();
+  expect(closes).to.equal(1);
+});

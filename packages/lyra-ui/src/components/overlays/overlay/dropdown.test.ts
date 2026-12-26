@@ -1608,3 +1608,22 @@ describe('default arrow geometry', () => {
     }
   });
 });
+
+it('survives repeated removal before the first update and adopts the menu present at reconnection', async () => {
+  const parent = await fixture<HTMLDivElement>(html`<div></div>`);
+  const el = document.createElement('lr-dropdown') as LyraDropdown;
+  el.innerHTML = '<button slot="trigger">Actions</button><lr-menu><lr-menu-item>First</lr-menu-item></lr-menu>';
+  const original = el.querySelector('lr-menu') as LyraMenu;
+  parent.append(el);
+  el.remove();
+  await el.updateComplete;
+  parent.append(el);
+  expect(() => el.remove()).not.to.throw();
+  const replacement = document.createElement('lr-menu') as LyraMenu;
+  replacement.innerHTML = '<lr-menu-item>Second</lr-menu-item>';
+  original.replaceWith(replacement);
+  parent.append(el);
+  await waitUntil(() => el.getMenu() === replacement);
+  expect(original.dropdownOwner === null).to.equal(true);
+  expect(replacement.dropdownOwner === el).to.equal(true);
+});

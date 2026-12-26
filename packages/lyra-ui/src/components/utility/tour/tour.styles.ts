@@ -73,7 +73,7 @@ export const styles: CSSResultGroup = [css`
     pointer-events: auto;
     overflow: clip;
   }
-  .popover-content {
+  [part="popover-content"] {
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-m);

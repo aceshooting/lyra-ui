@@ -1,7 +1,7 @@
 import { BinaryFormatError, BinaryReader, BinaryWorkBudget } from '../../../internal/binary-reader.js';
 import { parseCfbf, readRootStream } from '../../../internal/cfbf.js';
 import {
-  isStoredPicture,
+  admitPicture, isStoredPicture,
   OFFICE_ART_FBSE,
   officeRecords,
   pictureOrNull,
@@ -261,8 +261,7 @@ export function parseDoc(buffer: ArrayBuffer): DocContent {
     if (!format.special || format.picture === null || format.hidden || instructions > 0) return;
     pictureBudget.spend();
     const picture = pictureAt(format.picture);
-    if (!picture) return;
-    pictureBytes.spend(isStoredPicture(picture) ? Math.max(picture.bytes.length, picture.size) : picture.bytes.length);
+    if (!picture || !admitPicture(picture, pictureBytes)) return;
     runBudget.spend();
     runs.push({ format, text: '', picture });
   };

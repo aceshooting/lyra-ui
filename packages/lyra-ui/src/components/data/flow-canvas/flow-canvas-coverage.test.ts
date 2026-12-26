@@ -22,7 +22,7 @@ function provider(failScene: boolean): Source {
     records: {
       revision: 1,
       query: async (request) => {
-        const start = request.page * request.pageSize;
+        const start = (request.pageNumber - 1) * request.pageSize;
         const rows = Array.from({ length: TOTAL }, (_, index) => row(index)).slice(start, start + request.pageSize);
         return { rows, total: TOTAL, summary: { nodes: TOTAL, edges: 0 } };
       },

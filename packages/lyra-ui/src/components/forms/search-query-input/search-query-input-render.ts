@@ -173,12 +173,12 @@ export function renderSearchQueryInput(model: SearchQueryInputRenderModel): Temp
         ><slot name="submit-icon">${searchIcon()}</slot></button></span></div><div
       id=${model.listboxId}
       part="listbox"
-      data-lr-glass-surface
+      data-lr-glass-surface="scroll"
       role="listbox"
       aria-label=${model.suggestionsLabel}
       ?hidden=${!showListbox}
       ?data-positioned=${live(showListbox && model.popupPositioned)}
-    >${showListbox
+    ><span class="glass-scroll-layer" aria-hidden="true"></span>${showListbox
       ? model.suggestions.map((suggestion, index) => renderSuggestionRow(suggestion, index, model))
       : nothing}</div>${renderFormControlHintError({
         idPrefix: model.supportingId,

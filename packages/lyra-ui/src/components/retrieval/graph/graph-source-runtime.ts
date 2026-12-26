@@ -14,7 +14,7 @@ import { findSourceRow } from '../../../internal/source-row.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { applyComposedFocusRepair, captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
-import { displayedSourcePage, sourcePageOfRecord } from '../../../internal/source-paging.js';
+import { normalizeSourcePageNumber, sourcePageNumberOfRecord } from '../../../internal/source-paging.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { normalizeGraphModel, type NormalizedGraphModel } from './graph-model.js';
@@ -142,7 +142,7 @@ export class GraphSourceRuntime {
     const profile = this.#profile;
     if (!profile || !this.sourceMode) return;
     const state = this.#sourcePages.state;
-    const signature = [profile, state, this.#sourceQuery, this.host.sourcePage, this.bridge.sourceEpoch, this.#sourceBindingError];
+    const signature = [profile, state, this.#sourceQuery, this.host.sourcePageNumber, this.bridge.sourceEpoch, this.#sourceBindingError];
     if (this.#compositionPublished && signature.every((value, index) => value === this.#compositionPublished![index])) return;
     this.#compositionPublished = signature;
     const currentSource = this.bridge.sourceAuthority();
@@ -280,8 +280,8 @@ export class GraphSourceRuntime {
       const size = this.options.pageSize();
       let page = this.options.page(size);
       if (this.#sourcePageInputs && this.#sourcePageInputs[1] !== size) {
-        page = 0;
-        this.host.sourcePage = 0;
+        page = 1;
+        this.host.sourcePageNumber = 1;
       }
       const pageInputs = [page, size, this.#sourceQuery];
       if (!this.#sourcePageInputs || pageInputs.some((value, index) => value !== this.#sourcePageInputs![index])) {
@@ -319,7 +319,7 @@ export class GraphSourceRuntime {
     this.bridge.sourceNavigation++;
     this.#sourceQuery = Object.freeze({ ...query, nodeTypes: Object.freeze([...query.nodeTypes]) });
     this.#sourceSyncing = true;
-    this.host.sourcePage = 0;
+    this.host.sourcePageNumber = 1;
     this.#sourceSyncing = false;
     this.#sourcePageInputs = undefined;
     this.syncGraphSource();
@@ -340,7 +340,7 @@ export class GraphSourceRuntime {
       return false;
     }
     this.#sourceSyncing = true;
-    this.host.sourcePage = sourcePageOfRecord(index, this.host.sourcePageSize);
+    this.host.sourcePageNumber = sourcePageNumberOfRecord(index, this.host.sourcePageSize);
     this.#sourceSyncing = false;
     this.syncGraphSource();
     await this.#sourcePagePromise;
@@ -522,9 +522,9 @@ export class GraphSourceRuntime {
                 this.#setSourceQuery({ ...EMPTY_SOURCE_QUERY, kind: 'edges', centerKey: record.key });
               }
             }}>${this.messages.localize('graphSourceIncidentEdges', undefined, { label })}</button>` : nothing}</li>`;
-      }) : html`<li>${this.messages.localize('noData')}</li>`}</ul>` : nothing}<lr-pagination format="compact" with-edges .page=${displayedSourcePage(this.host.sourcePage)}
+      }) : html`<li>${this.messages.localize('noData')}</li>`}</ul>` : nothing}<lr-pagination format="compact" with-edges .page=${normalizeSourcePageNumber(this.host.sourcePageNumber, this.host.sourcePageSize)}
         .pageSize=${this.options.pageSize()} .total=${this.host.sourceTotal ?? -1} .disabled=${failed || state.pending || this.host.sourceTotal === null}
-        .strings=${this.host.strings} @lr-page-change=${(event: CustomEvent<{ page: number }>) => { event.stopPropagation(); this.host.sourcePage = event.detail.page - 1; }}
+        .strings=${this.host.strings} @lr-page-change=${(event: CustomEvent<{ page: number }>) => { event.stopPropagation(); this.host.sourcePageNumber = event.detail.page; }}
         @lr-before-page-change=${stop} @lr-activate=${stop} @focus=${stop} @blur=${stop}></lr-pagination></section>`;
   }
 
@@ -561,7 +561,7 @@ export class GraphSourceRuntime {
   }
 
   requestUpdate(name?: PropertyKey): void {
-    if (!this.#sourceSyncing && ['sourcePage', 'sourcePageSize'].includes(String(name))) {
+    if (!this.#sourceSyncing && ['sourcePageNumber', 'sourcePageSize'].includes(String(name))) {
       this.bridge.sourceNavigation = (this.bridge.sourceNavigation ?? 0) + 1;
       const active = activeElementIn(this.host.shadowRoot);
       const navigator = this.host.shadowRoot?.querySelector<HTMLElement>('[part="source-navigator"]');
@@ -569,7 +569,7 @@ export class GraphSourceRuntime {
       this.#sourceRestorePager = active === this.host.shadowRoot?.querySelector(tag('pagination'));
       this.#sourceRestoreOnlyIfLost = false;
     }
-    if (name === undefined || ['graphSource', 'sourcePage', 'sourcePageSize'].includes(String(name))) {
+    if (name === undefined || ['graphSource', 'sourcePageNumber', 'sourcePageSize'].includes(String(name))) {
       this.syncGraphSource();
     }
   }
@@ -595,11 +595,11 @@ export class GraphSourceRuntime {
         this.#sourceBindingError = error;
         this.#sourceModel = undefined;
       }
-      if (this.host.sourcePage !== this.#sourcePages.state.page) {
+      if (this.host.sourcePageNumber !== this.#sourcePages.state.pageNumber) {
         this.#sourceSyncing = true;
-        this.host.sourcePage = this.#sourcePages.state.page;
+        this.host.sourcePageNumber = this.#sourcePages.state.pageNumber;
         this.#sourceSyncing = false;
-        if (this.#sourcePageInputs) this.#sourcePageInputs = [this.host.sourcePage, ...this.#sourcePageInputs.slice(1)];
+        if (this.#sourcePageInputs) this.#sourcePageInputs = [this.host.sourcePageNumber, ...this.#sourcePageInputs.slice(1)];
       }
     }
     if (this.sourceMode) {

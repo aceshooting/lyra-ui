@@ -118,7 +118,7 @@ The package root is a pure, side-effect-free export surface. Import a component 
 only that tag, or use the explicit `all.js` entry when whole-library registration is needed:
 
 ```js
-import "@aceshooting/lyra-ui/all.js"; // explicitly registers the root-included tags
+import "@aceshooting/lyra-ui/all.js"; // explicitly registers every tag
 ```
 
 The root exports shared utilities/types, not component constructors. Use a component's owning
@@ -141,17 +141,12 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 351
-  root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
-  `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
-  `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
-  `lr-scatter-chart`), `lr-box-plot`, `lr-histogram`, `lr-map`, `lr-graph`,
-  `lr-knowledge-graph-explorer` and `lr-geojson-viewer`. Those always need their own subpath import,
-  from `all.js` exactly as from the root — the entry deliberately preserves the optional-peer
-  isolation contract rather than putting `chart.js`, `@aceshooting/lyra-map`, `maplibre-gl`, or the `d3-*` set on the
-  critical path of every install. It is the one import that defeats tree-shaking.
-  (Server-side, `@aceshooting/lyra-ui/ssr/all.js` is the counterpart that _does_ register the
-  complete inventory, optional-peer families included; see "SSR and declarative shadow DOM".)
+- **`all.js` registers everything.** `import '@aceshooting/lyra-ui/all.js';` registers all
+  366 tags, the same set as the server entry `@aceshooting/lyra-ui/ssr/all.js`. No optional peer has to
+  be installed: a chart, map, graph or viewer loads its peers with a dynamic import when one is on the
+  page, and shows its localized fallback when they are missing. A bundler that treats an unresolved
+  dynamic import as an error needs the missing peers marked as external. It is the one import that defeats tree-shaking, so
+  prefer tag imports for smaller bundles.
 - **Document anchor/highlight types.** The granular document-viewer entry owns and exports
   `LyraAnchor`, `LyraAnchorKind`, `LyraHighlight`, `LyraHighlightTone`,
   `AnchorTargetCapabilities`, `HighlightActivateDetail`, `TextSelectDetail`, and

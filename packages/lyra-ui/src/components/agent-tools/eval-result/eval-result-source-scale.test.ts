@@ -13,7 +13,7 @@ it('reaches and activates middle/final pages of an allocated million while retai
   const calls: number[] = []; const lookupCalls: string[][] = [];
   const record = (index: number) => ({ key: `r${index}`, order: index, value: new Proxy(input[index]!, { getOwnPropertyDescriptor(target, key) { reads++; return Reflect.getOwnPropertyDescriptor(target, key); } }) });
   const source: EvalResultSource = { revision: 1,
-    query: async ({ page, pageSize }) => { calls.push(page); peak = Math.max(peak, ++active); try { return { total: input.length, rows: Array.from({ length: Math.min(pageSize, input.length - page * pageSize) }, (_, offset) => record(page * pageSize + offset)) }; } finally { active--; } },
+    query: async ({ pageNumber, pageSize }) => { calls.push(pageNumber); peak = Math.max(peak, ++active); try { return { total: input.length, rows: Array.from({ length: Math.min(pageSize, input.length - (pageNumber - 1) * pageSize) }, (_, offset) => record((pageNumber - 1) * pageSize + offset)) }; } finally { active--; } },
     lookup: async keys => { lookupCalls.push([...keys]); return keys.map(key => record(Number(key.slice(1)))); }, locate: async () => null,
   };
   const el = await fixture<LyraEvalResult>(html`<lr-eval-result .dataSource=${source} selected-run-id="r999999" baseline-run-id="r1" .columns=${[{ key: 'label', label: 'Run', cell: (row: EvalRunResult) => row.label }]}></lr-eval-result>`);
@@ -35,7 +35,7 @@ it('reaches and activates middle/final pages of an allocated million while retai
   const rows = [...grid.shadowRoot!.querySelectorAll<HTMLElement>('[role="row"][data-row-key]')]; row = rows[rows.length - 1]!;
   await focusByKeyboard(row); await sendKeys({ press: 'Enter' });
   const retained = el as unknown as { sourceRows: unknown[]; sourcePair: unknown[]; sourcePages: { cache: Map<string, unknown> } };
-  expect(calls).to.deep.equal([0, 5000, 9999]); expect(lookupCalls).to.deep.equal([['r999999', 'r1']]);
+  expect(calls).to.deep.equal([1, 5001, 10000]); expect(lookupCalls).to.deep.equal([['r999999', 'r1']]);
   expect(selected).to.deep.equal(['r500000', 'r999999']); expect(el.sourceTotal).to.equal(1_000_000);
   expect(retained.sourceRows.length).to.equal(100); expect(retained.sourcePair.length).to.equal(2); expect(retained.sourcePages.cache.size).to.equal(2);
   expect(rows.length).to.equal(100); expect(peak).to.equal(1); expect(reads).to.equal(302 * 7);
@@ -45,9 +45,9 @@ it('reaches and activates middle/final pages of an allocated million while retai
 it('normalizes page bounds and corrects an oversized requested page with one bounded query', async () => {
   const calls: [number, number][] = [];
   const source: EvalResultSource = { revision: 1,
-    query: async ({ page, pageSize }) => { calls.push([page, pageSize]); return { total: 501, rows: Array.from({ length: Math.max(0, Math.min(pageSize, 501 - page * pageSize)) }, (_, offset) => { const order = page * pageSize + offset; return { key: `r${order}`, order, value: { id: `r${order}`, label: 'Run', output: '' } }; }) }; }, lookup: async () => [], locate: async () => null,
+    query: async ({ pageNumber, pageSize }) => { calls.push([pageNumber, pageSize]); return { total: 501, rows: Array.from({ length: Math.max(0, Math.min(pageSize, 501 - (pageNumber - 1) * pageSize)) }, (_, offset) => { const order = (pageNumber - 1) * pageSize + offset; return { key: `r${order}`, order, value: { id: `r${order}`, label: 'Run', output: '' } }; }) }; }, lookup: async () => [], locate: async () => null,
   };
-  const el = await fixture<LyraEvalResult>(html`<lr-eval-result .dataSource=${source} selected-run-id="none" baseline-run-id="none" .sourcePage=${100} .sourcePageSize=${10_000}></lr-eval-result>`);
-  await waitUntil(() => el.sourceTotal === 501); expect(calls).to.deep.equal([[100, 500], [1, 500]]); expect(el.sourcePage).to.equal(1);
+  const el = await fixture<LyraEvalResult>(html`<lr-eval-result .dataSource=${source} selected-run-id="none" baseline-run-id="none" .sourcePageNumber=${101} .sourcePageSize=${10_000}></lr-eval-result>`);
+  await waitUntil(() => el.sourceTotal === 501); expect(calls).to.deep.equal([[101, 500], [2, 500]]); expect(el.sourcePageNumber).to.equal(2);
   const grid = el.shadowRoot!.querySelector<LyraTable>('lr-table')!; await grid.updateComplete; expect(grid.rows.length).to.equal(1);
 });

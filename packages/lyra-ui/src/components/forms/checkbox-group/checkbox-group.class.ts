@@ -100,8 +100,6 @@ const checkboxGroupFormValueAdapter: FormValueAdapter<readonly string[]> = {
   empty: EMPTY_CHECKBOX_VALUES,
   toFormValue: () => null,
   isEmpty: (value) => value.length === 0,
-  fromAttribute: () => EMPTY_CHECKBOX_VALUES,
-  toAttribute: () => null,
   fromFormState: (state) => readStringArrayFormDataState(state),
 };
 
@@ -207,6 +205,7 @@ const checkboxGroupFormValueAdapter: FormValueAdapter<readonly string[]> = {
 export class LyraCheckboxGroup extends FormAssociated(
   LyraCheckboxGroupBase,
   checkboxGroupFormValueAdapter,
+  ['defaultValue'],
 ) {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
@@ -236,7 +235,6 @@ export class LyraCheckboxGroup extends FormAssociated(
   static override styles = [LyraElement.styles, sizes, srOnly, styles];
 
   static override properties = {
-    defaultValue: { attribute: false, noAccessor: true },
     size: { reflect: true },
     orientation: { reflect: true },
     value: { attribute: false, noAccessor: true },

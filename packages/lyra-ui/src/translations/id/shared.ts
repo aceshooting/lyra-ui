@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Komponen ini tidak dapat dimuat.',
   noData: 'Tidak ada data',
   legendTypeShown: '{label} ditampilkan',
   legendTypeHidden: '{label} disembunyikan',
@@ -189,6 +190,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Pengguna',
   promptStudioRoleAssistant: 'Asisten',
   schemaViewerRequired: 'Wajib',
+  contextInspectorTruncated: 'Terpotong',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Tidak diketahui',
   moveUp: 'Pindahkan ke atas',
@@ -227,6 +229,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Akuamarin',
   styleAccentSapphire: 'Safir',
   styleAccentHematite: 'Hematit',
+  logViewerFieldsTruncated: 'Bidang bersarang tambahan dihilangkan.',
 };
 
 registerLyraLocale('id', strings);

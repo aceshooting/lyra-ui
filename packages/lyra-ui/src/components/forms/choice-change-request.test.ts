@@ -28,7 +28,7 @@ const RETIRED = [
   'lr-toggle-group-toggle-request',
   'lr-chip-toggle-request',
 ];
-const SETTLED = ['input', 'change', 'lr-input', 'lr-change', 'lr-chip-change', 'lr-activate'];
+const SETTLED = ['input', 'change', 'lr-input', 'lr-change', 'lr-activate'];
 
 interface Case {
   readonly name: string;

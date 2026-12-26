@@ -114,35 +114,42 @@ describe('GeoJSON geometry diffs by stable feature id', () => {
     });
   });
 
-  it('memoizes unchanged immutable Feature objects and isolates per-instance cache refresh', () => {
+  it('reuses unchanged geometries, reads edited feature fields again and isolates per-instance cache refresh', () => {
     let reads = 0;
-    const stableFeature = new Proxy(feature('stable', point(1), { score: 10 }), {
+    const stableGeometry = new Proxy(point(1), {
       getOwnPropertyDescriptor(target, key) {
         reads++;
         return Reflect.getOwnPropertyDescriptor(target, key);
       },
     });
+    const stableFeature = feature('stable', stableGeometry, { score: 10 });
     const cacheA = createGeoJsonProjectionCache();
     const cacheB = createGeoJsonProjectionCache();
-    const colA1 = collection(stableFeature, feature('a', point(2), { score: 1 }));
-    const colB1 = collection(stableFeature, feature('b', point(3), { score: 2 }));
-
-    projectAdmittedGeoJson(colA1, false, cacheA);
-    projectAdmittedGeoJson(colB1, false, cacheB);
+    const projA1 = projectAdmittedGeoJson(collection(stableFeature, feature('a', point(2), { score: 1 })), false, cacheA);
+    projectAdmittedGeoJson(collection(stableFeature, feature('b', point(3), { score: 2 })), false, cacheB);
     reads = 0;
 
-    // Replacing a sibling feature in cacheA reuses the cached projection for stableFeature without reading it again.
+    // The same feature objects in a new collection: their geometry is not walked again, while an
+    // in-place property edit and a replaced properties object both reach the diff.
+    stableFeature.properties['score'] = 11;
     const colA2 = collection(stableFeature, feature('a', point(2), { score: 9 }));
     const projA2 = projectAdmittedGeoJson(colA2, false, cacheA);
-    expect(projA2.collection?.ordered.length).to.equal(2);
-    expect(reads, 'unchanged feature object is not re-reflected').to.equal(0);
+    expect(buildProjectedGeoJsonPropertyDiff(projA1, projA2)?.update).to.deep.equal([
+      { id: 'stable', addOrUpdateProperties: [{ key: 'score', value: 11 }], removeProperties: [] },
+      { id: 'a', addOrUpdateProperties: [{ key: 'score', value: 9 }], removeProperties: [] },
+    ]);
+    stableFeature.properties = { speed: 5 };
+    const projA3 = projectAdmittedGeoJson(collection(...colA2.features), false, cacheA);
+    expect(buildProjectedGeoJsonPropertyDiff(projA2, projA3)?.update).to.deep.equal([
+      { id: 'stable', addOrUpdateProperties: [{ key: 'speed', value: 5 }], removeProperties: ['score'] },
+    ]);
+    expect(reads, 'unchanged geometry is not re-reflected').to.equal(0);
 
-    // Refreshing cacheA must not evict cacheB's cached feature or geometry snapshots.
+    // Refreshing cacheA must not evict cacheB's geometry snapshots.
     resetGeoJsonProjectionCache(cacheA);
     projectAdmittedGeoJson(colA2, true, cacheA);
     reads = 0;
-    const colB2 = collection(stableFeature, feature('b', point(4), { score: 3 }));
-    const projB2 = projectAdmittedGeoJson(colB2, false, cacheB);
+    const projB2 = projectAdmittedGeoJson(collection(stableFeature, feature('b', point(4), { score: 3 })), false, cacheB);
     expect(projB2.collection?.ordered.length).to.equal(2);
     expect(reads, 'refreshing Map A does not evict Map B cache').to.equal(0);
   });

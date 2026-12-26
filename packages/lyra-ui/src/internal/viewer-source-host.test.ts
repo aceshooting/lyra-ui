@@ -1,5 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { LitElement } from 'lit';
+import { sinkTexts } from '../../test/announcements.js';
 import { LyraResourceLimitError, LyraUserFacingError } from './resource-loader.js';
 import { ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from './viewer-source-controller.js';
 import {
@@ -173,10 +174,14 @@ describe('ViewerSourceHostController', () => {
 
   it('announces load state transitions and handles move vs genuine detach and adoption', async () => {
     const el = await mountHost();
+    // The state a host starts in is not news.
+    el.hostController.announceLoad({ kind: 'idle' });
     el.hostController.announceLoad({ kind: 'loading' });
     el.hostController.announceLoad({ kind: 'error', message: () => 'failed-now' });
     el.hostController.announceLoad({ kind: 'error' }, 'loading');
     el.hostController.announceLoad({ kind: 'loaded' });
+    expect(sinkTexts('polite')).to.deep.equal(['loc:loadingDocument']);
+    expect(sinkTexts('assertive')).to.deep.equal(['failed-now', 'loc:loading']);
 
     const parent = el.parentElement!;
     parent.append(el);
@@ -215,6 +220,7 @@ describe('ViewerSourceHostController', () => {
 
     el.remove();
     await Promise.resolve();
-    expect(el.hostController.generation).to.be.greaterThan(genBefore + 1);
+    // cancel() above, the transport's own disconnect, then the default callback.
+    expect(el.hostController.generation).to.equal(genBefore + 3);
   });
 });

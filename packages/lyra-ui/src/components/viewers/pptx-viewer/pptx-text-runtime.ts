@@ -103,7 +103,8 @@ export class PptxTextRuntime {
       ? range.commonAncestorContainer as Element
       : range.commonAncestorContainer.parentElement;
     target?.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
-    this.highlightHandle?.flash(range);
+    // A quote is marked even while no highlight is set.
+    this.acquireHandle().flash(range);
     this.discardFallbackNodeCache(root);
     return true;
   }
@@ -181,6 +182,14 @@ export class PptxTextRuntime {
     }
   }
 
+  private acquireHandle(): HighlightHandle {
+    return this.highlightHandle ??= acquireHighlightHandle(this.host, this.host.ownerDocument, {
+      onFallbackUnwrap: () => {
+        if (this.host.isConnected) this.discardFallbackNodeCache(this.observedRoot!);
+      },
+    });
+  }
+
   private paintHighlights(root: Element | null): void {
     if (!this.host.isConnected || !root) {
       this.highlightHandle?.release();
@@ -189,28 +198,24 @@ export class PptxTextRuntime {
     }
     const hasTextHighlight = this.host.highlights.some((highlight) => highlight.anchor.kind === 'text-quote');
     if (!hasTextHighlight && !this.highlightHandle) return;
-    this.highlightHandle ??= acquireHighlightHandle(this.host, this.host.ownerDocument, {
-      onFallbackUnwrap: () => {
-        if (this.host.isConnected) this.discardFallbackNodeCache(this.observedRoot!);
-      },
-    });
+    const handle = this.acquireHandle();
     if (
       this.lastPaintRoot === root
       && this.lastPaintMappingGeneration === this.observedNodeMappingGeneration
       && this.lastPaintHighlights === this.host.highlights
       && this.lastPaintActiveHighlightId === this.host.activeHighlightId
-      && this.lastPaintHandle === this.highlightHandle
+      && this.lastPaintHandle === handle
     ) return;
-    if (this.highlightHandle.prepareRepaint()) this.discardFallbackNodeCache(root);
+    if (handle.prepareRepaint()) this.discardFallbackNodeCache(root);
     const resolved = hasTextHighlight
       ? resolveHighlightRanges(this.cachedTextIndex(root), this.host.highlights, this.host.activeHighlightId)
       : { ranges: [], active: null };
-    paintHighlightTones(this.highlightHandle, resolved.ranges, resolved.active);
+    paintHighlightTones(handle, resolved.ranges, resolved.active);
     if (resolved.ranges.length > 0 || resolved.active !== null) this.discardFallbackNodeCache(root);
     this.lastPaintRoot = root;
     this.lastPaintMappingGeneration = this.observedNodeMappingGeneration;
     this.lastPaintHighlights = this.host.highlights;
     this.lastPaintActiveHighlightId = this.host.activeHighlightId;
-    this.lastPaintHandle = this.highlightHandle;
+    this.lastPaintHandle = handle;
   }
 }

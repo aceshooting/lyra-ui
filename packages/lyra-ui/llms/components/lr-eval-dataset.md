@@ -31,7 +31,7 @@ After a search or tag-filter change, the matching count (`viewerSearchMatchCount
 - `dataSource: EvalDatasetSource | undefined` (property only) — a host-owned full
   logical source; takes display precedence over `examples`. Invalid defined sources fail visibly;
   unsetting restores the current legacy examples without overwriting their getter.
-- `sourcePage: number = 0` (`source-page`) — zero-based source page.
+- `sourcePageNumber: number = 1` (`source-page-number`) — one-based source page.
 - `sourcePageSize: number = 100` (`source-page-size`) — source page size, normalized to 1–500.
 - readonly `sourceTotal: number | null` — exact accepted query total, or `null` until a current
   authoritative result is available.
@@ -80,8 +80,7 @@ readonly sortDir: 'asc' | 'desc' }`.
 both types are exported from the component entry and package root. `EvalDatasetSourceQuery`
 contains `search`, readonly `tags`, `sortKey: string | null`, and `sortDir: 'asc' | 'desc'`.
 The provider owns complete-source text filtering, OR-tag filtering combined with that text query,
-and ordering. The nested table uses server sorting and one-based paging while `sourcePage` remains
-zero-based. Query and page-size changes reset source page zero; an invalid page receives at most
+and ordering. The nested table uses server sorting and one-based paging, like `sourcePageNumber`. Query and page-size changes return to the first source page; an invalid page receives at most
 one corrective last-page request. Loading, unknown totals and failures use the composed table's
 localized states; stale rows cannot be activated.
 

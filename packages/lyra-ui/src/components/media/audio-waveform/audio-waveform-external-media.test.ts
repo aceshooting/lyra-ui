@@ -627,7 +627,7 @@ describe('<lr-audio-waveform> external host-owned media', () => {
   });
 });
 
-describe('<lr-audio-waveform> controlled mode and cancelable lr-seek', () => {
+describe('<lr-audio-waveform> controlled mode and cancelable lr-seek-request', () => {
   it('supports writable duration and current-time with blank-attribute safety, clamping, and empty-notice rules', async () => {
     // Truly empty shows [part="empty"].
     const empty = await fixture<LyraAudioWaveform>(html`<lr-audio-waveform></lr-audio-waveform>`);
@@ -670,7 +670,7 @@ describe('<lr-audio-waveform> controlled mode and cancelable lr-seek', () => {
 
     // Programmatic writes are silent and clamped; play/pause/toggle/Space are safe no-ops.
     const events: string[] = [];
-    el.addEventListener('lr-seek', () => events.push('lr-seek'));
+    el.addEventListener('lr-seek-request', () => events.push('lr-seek-request'));
     el.addEventListener('lr-time-change', () => events.push('lr-time-change'));
     el.currentTime = 45;
     await el.updateComplete;
@@ -702,14 +702,14 @@ describe('<lr-audio-waveform> controlled mode and cancelable lr-seek', () => {
     await expect(el).to.be.accessible();
   });
 
-  it('emits cancelable lr-seek across API, pointerdown, pointer drag, and keyboard seeking', async () => {
+  it('emits cancelable lr-seek-request across API, pointerdown, pointer drag, and keyboard seeking', async () => {
     const el = await fixture<LyraAudioWaveform>(
       html`<lr-audio-waveform style="inline-size: 400px" duration="100" current-time="10" .peaks=${PEAKS}></lr-audio-waveform>`,
     );
     const seeks: number[] = [];
     const changes: number[] = [];
     let prevent = true;
-    el.addEventListener('lr-seek', (event) => {
+    el.addEventListener('lr-seek-request', (event) => {
       expect(event.cancelable).to.equal(true);
       seeks.push(event.detail.currentTime);
       if (prevent) event.preventDefault();
@@ -761,10 +761,10 @@ describe('<lr-audio-waveform> controlled mode and cancelable lr-seek', () => {
     expect(changes.at(-1)).to.be.closeTo(60, 2);
   });
 
-  it('prevents external media.currentTime mutation when lr-seek is canceled', async () => {
+  it('prevents external media.currentTime mutation when lr-seek-request is canceled', async () => {
     const fake = createFakeMedia({ duration: 50, currentTime: 10 });
     const el = await fixture<LyraAudioWaveform>(html`<lr-audio-waveform .media=${fake.media} .peaks=${PEAKS}></lr-audio-waveform>`);
-    el.addEventListener('lr-seek', (event) => event.preventDefault());
+    el.addEventListener('lr-seek-request', (event) => event.preventDefault());
     const changes: number[] = [];
     el.addEventListener('lr-time-change', (event) => changes.push(event.detail.currentTime));
 
@@ -915,6 +915,30 @@ describe('<lr-audio-waveform> without-controls', () => {
       expect(loads).to.deep.equal([]);
     } finally {
       window.fetch = originalFetch;
+    }
+  });
+
+  it('starts at current-time in either attribute order', async () => {
+    const src = URL.createObjectURL(wav(3));
+    try {
+      for (const markup of [`src="${src}" current-time="2"`, `current-time="2" src="${src}"`]) {
+        const host = await fixture(html`<div></div>`);
+        host.innerHTML = `<lr-audio-waveform ${markup}></lr-audio-waveform>`;
+        const el = host.firstElementChild as LyraAudioWaveform;
+        await el.updateComplete;
+        const audio = el.shadowRoot!.querySelector('audio')!;
+        await waitUntil(() => Math.abs(audio.currentTime - 2) < 0.05, markup, { timeout: 5000 });
+        expect(el.currentTime).to.be.closeTo(2, 0.05);
+      }
+      // A later write wins over the position kept for the source.
+      const el = await fixture<LyraAudioWaveform>(html`<lr-audio-waveform current-time="2"></lr-audio-waveform>`);
+      el.src = src;
+      el.currentTime = 1;
+      await el.updateComplete;
+      const audio = el.shadowRoot!.querySelector('audio')!;
+      await waitUntil(() => Math.abs(audio.currentTime - 1) < 0.05, 'later write', { timeout: 5000 });
+    } finally {
+      URL.revokeObjectURL(src);
     }
   });
 });

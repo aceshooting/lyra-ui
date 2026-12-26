@@ -1,6 +1,7 @@
 import { tag } from '../../../internal/prefix.js';
 import { snapshotOptionalProperty } from '../../../internal/collection-source-tracker.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -35,6 +36,7 @@ import {
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_documentCompareLabel, LYRA_DEFAULT_documentCompareNewVersion, LYRA_DEFAULT_documentCompareNoVersion, LYRA_DEFAULT_documentCompareOldVersion } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -254,6 +256,7 @@ function versionSourceIdentity(version: DocumentCompareVersion | undefined): str
  * @csspart pane-old - The first (old/before) version's labeled, independently-scrollable pane.
  * @csspart pane-new - The second (new/after) version's labeled, independently-scrollable pane.
  * @csspart pane-header - A pane's visible label.
+ * @csspart error - The notice that a part of the comparison could not be loaded.
  * @csspart pane-empty - The placeholder shown in a pane whose version is unset.
  * @cssprop [--lr-document-compare-pane-max-height=var(--lr-size-24rem)] - Maximum block size of a side-by-side pane before it scrolls internally.
  * @status stable
@@ -264,6 +267,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     documentCompareLabel: LYRA_DEFAULT_documentCompareLabel,
     documentCompareNewVersion: LYRA_DEFAULT_documentCompareNewVersion,
     documentCompareNoVersion: LYRA_DEFAULT_documentCompareNoVersion,
@@ -471,6 +475,8 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
   }
 
   private childRegistration?: Promise<unknown>;
+  private readonly announcements = new AnnouncementSinkController(this);
+  private readonly lazyParts = new LazyPartFailures(this, () => this.announcements, () => this.localize('agentQuestionFormLoadFailed'));
 
   protected override async getUpdateComplete(): Promise<boolean> {
     const complete = await super.getUpdateComplete();
@@ -480,7 +486,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.childRegistration = loadLazyChildren('document-compare', this.renderRoot) ?? this.childRegistration;
+    this.childRegistration = this.lazyParts.children('document-compare') ?? this.childRegistration;
     const anchor = this.anchor;
     // Leaving side-by-side, or clearing the shared anchor, retires a pane jump still in flight.
     if ((changed.has('view') && this.view !== 'side-by-side')
@@ -691,7 +697,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
         aria-label=${viewerSemanticLabel(this, this.localize('documentCompareLabel')) ?? nothing}
         style=${styleMap(maxHeight ? { '--_lr-document-compare-pane-max-height-attr': maxHeight } : {})}
       >
-        ${this.view === 'side-by-side' ? this.renderSideBySide() : this.renderDiff()}
+        ${this.lazyParts.render()}${this.view === 'side-by-side' ? this.renderSideBySide() : this.renderDiff()}
       </div>
     `;
   }

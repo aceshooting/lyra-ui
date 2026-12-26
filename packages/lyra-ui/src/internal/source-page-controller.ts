@@ -2,6 +2,8 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import type { LyraPageResult, LyraPageSource, LyraSourceContext, LyraSourceFacet, LyraSourceGroup, LyraSourceRecord, LyraSourceRevision } from '../data-sources.js';
 import { SourceRequestController, sourceCount, sourceRevision } from './source-request-controller.js';
 import { sourcePageScope } from './source-page-scope.js';
+import { rejectZeroBasedPage, sourcePageStart } from './source-paging.js';
+import { DEV_DIAGNOSTICS, devWarnOnce } from './dev-warning.js';
 import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from './data-descriptors.js';
 
 export interface SourcePageBinding<T, Q, S = undefined> {
@@ -15,14 +17,15 @@ export interface SourcePageOptions<T, Q, S = undefined> {
    * Retain original provider identity only where the host contract requires it. */
   readonly normalizeRecord: (record: LyraSourceRecord<unknown>, isCurrent: () => boolean) => LyraSourceRecord<T>;
   /** Enforce required summary/facets, at most 500 active facets, unavailable-key membership and active-facet reservation. */
-  readonly validateMetadata: (result: LyraPageResult<T, S>, query: Q, page: number) => void;
+  readonly validateMetadata: (result: LyraPageResult<T, S>, query: Q, pageNumber: number) => void;
   /** Required for defined summaries; project only bounded domain fields, including validation of missing required summaries. */
   readonly normalizeSummary?: (value: unknown, query: Q) => S;
   /** Update named reactive state; never turn a repaint into a keyless source refresh. */
   readonly onChange: () => void;
 }
 export interface SourcePageState<T, S = undefined> {
-  readonly page: number;
+  /** From 1. */
+  readonly pageNumber: number;
   readonly pageSize: number;
   readonly pending: boolean;
   readonly result: LyraPageResult<T, S> | undefined;
@@ -45,7 +48,7 @@ interface Lane<R> {
   running?: Job<R>;
   scheduled: boolean;
 }
-interface PageIntent<Q> { readonly query: Q; readonly page: number; readonly pageSize: number; }
+interface PageIntent<Q> { readonly query: Q; readonly pageNumber: number; readonly pageSize: number; }
 
 /** Code units of text one source record may carry across its fields. */
 export const SOURCE_TEXT_UNIT_LIMIT = 65_536;
@@ -91,7 +94,7 @@ function textValue(value: unknown, budget: { used: number }, nonempty = false): 
   return value;
 }
 function initialState<T, S>(): SourcePageState<T, S> {
-  return Object.freeze({ page: 0, pageSize: 100, pending: false, result: undefined, error: undefined,
+  return Object.freeze({ pageNumber: 1, pageSize: 100, pending: false, result: undefined, error: undefined,
     selectionPending: false, selectionError: undefined });
 }
 
@@ -162,12 +165,12 @@ export class SourcePageController<T, Q, S = undefined> implements ReactiveContro
     if (transaction === this.bindVersion) this.binding = candidate;
   }
 
-  request(query: Q, page: number, pageSize: number): Promise<boolean> {
+  request(query: Q, pageNumber: number, pageSize: number): Promise<boolean> {
     const transaction = ++this.pageVersion;
     this.locateVersion++;
     try {
-      sourceCount(page); sourceCount(pageSize);
-      if (pageSize < 1 || pageSize > 500 || !Number.isSafeInteger(page * pageSize)) throw new RangeError('Invalid source page');
+      sourceCount(pageNumber); sourceCount(pageSize);
+      if (pageNumber < 1 || pageSize < 1 || pageSize > 500 || !Number.isSafeInteger(pageNumber * pageSize)) throw new RangeError('Invalid source page');
     } catch (error) {
       this.lastPage = undefined;
       this.patch({ pending: false, result: undefined, error });
@@ -176,8 +179,8 @@ export class SourcePageController<T, Q, S = undefined> implements ReactiveContro
       this.stop(this.pageLane);
       return Promise.resolve(false);
     }
-    this.lastPage = { query, page, pageSize };
-    this.patch({ page, pageSize, pending: true, result: undefined, error: undefined });
+    this.lastPage = { query, pageNumber, pageSize };
+    this.patch({ pageNumber, pageSize, pending: true, result: undefined, error: undefined });
     this.stop(this.locateLane);
     if (transaction !== this.pageVersion) return Promise.resolve(false);
     this.stop(this.pageLane);
@@ -185,17 +188,17 @@ export class SourcePageController<T, Q, S = undefined> implements ReactiveContro
     if (!this.usable() || !this.binding) { this.patch({ pending: false }); return Promise.resolve(false); }
     const source = this.binding.source;
     return this.enqueue(this.pageLane, async (context, current) => {
-      let acceptedPage = page;
+      let acceptedPage = pageNumber;
       for (let attempt = 0; attempt < 2; attempt++) {
         if (!current()) return false;
         const queryPage = source.query;
         if (!current()) return false;
-        const raw = await Reflect.apply(queryPage, source, [{ ...context, page: acceptedPage, pageSize, query }]);
+        const raw = await Reflect.apply(queryPage, source, [rejectZeroBasedPage({ ...context, pageNumber: acceptedPage, pageSize, query })]);
         if (!current()) return false;
         // Range-check before projecting: a provider may answer an out-of-range page with its last
         // page's rows and metadata, which is discarded and re-requested rather than validated.
         const total = sourceCount(field(raw, 'total'));
-        const last = total === 0 ? 0 : Math.floor((total - 1) / pageSize);
+        const last = Math.max(1, Math.ceil(total / pageSize));
         if (acceptedPage > last) {
           if (attempt === 1) throw new RangeError('Inconsistent source page total');
           acceptedPage = last;
@@ -203,12 +206,27 @@ export class SourcePageController<T, Q, S = undefined> implements ReactiveContro
         }
         const result = this.projectPage(raw, total, query, acceptedPage, pageSize, current);
         if (!current()) return false;
-        this.lastPage = { query, page: acceptedPage, pageSize };
-        this.patch({ page: acceptedPage, pageSize, pending: false, result, error: undefined });
+        if (DEV_DIAGNOSTICS) this.warnRepeatedPage(query, acceptedPage, pageSize, result);
+        this.lastPage = { query, pageNumber: acceptedPage, pageSize };
+        this.patch({ pageNumber: acceptedPage, pageSize, pending: false, result, error: undefined });
         return true;
       }
       return false;
     }, error => this.patch({ pending: false, result: undefined, error }));
+  }
+
+  /** @internal The last answered page: a provider that ignores `pageNumber` answers every page alike. */
+  private answered?: { readonly query: string; readonly pageNumber: number; readonly pageSize: number; readonly keys: string };
+
+  private warnRepeatedPage(query: Q, pageNumber: number, pageSize: number, result: LyraPageResult<T, S>): void {
+    if (!result.rows.length) return;
+    const answered = { query: JSON.stringify(query), pageNumber, pageSize, keys: JSON.stringify(result.rows.map((row) => row.key)) };
+    const last = this.answered;
+    this.answered = answered;
+    if (!last || last.pageNumber === pageNumber || last.pageSize !== pageSize || last.query !== answered.query || last.keys !== answered.keys) return;
+    devWarnOnce(`lyra-repeated-source-page:${this.host.localName}`,
+      `<${this.host.localName}>: the provider returned the same rows for pages ${last.pageNumber} and ${pageNumber}; ` +
+        'read `pageNumber`, which starts at 1, from the query request.');
   }
 
   locate(key: string): Promise<number | null> {
@@ -238,9 +256,9 @@ export class SourcePageController<T, Q, S = undefined> implements ReactiveContro
     return Object.freeze({ key, order, value: field(result, 'value') as T });
   }
 
-  private projectPage(raw: unknown, total: number, query: Q, page: number, pageSize: number, current: Current): LyraPageResult<T, S> {
+  private projectPage(raw: unknown, total: number, query: Q, pageNumber: number, pageSize: number, current: Current): LyraPageResult<T, S> {
     const values = list(field(raw, 'rows'), pageSize);
-    const start = page * pageSize;
+    const start = sourcePageStart(pageNumber, pageSize);
     const expected = Math.min(pageSize, Math.max(0, total - start));
     if (values.length !== expected) throw new RangeError('Invalid source page length');
     const budget = { used: 0 };
@@ -303,7 +321,7 @@ export class SourcePageController<T, Q, S = undefined> implements ReactiveContro
     if (!current()) throw revoked;
     const result = Object.freeze({ total, rows: Object.freeze(rows), ...(groups === undefined ? {} : { groups }),
       ...(tags === undefined ? {} : { tags }), ...(this.options.normalizeSummary ? { summary } : {}) }) as LyraPageResult<T, S>;
-    this.options.validateMetadata(result, query, page);
+    this.options.validateMetadata(result, query, pageNumber);
     if (!current()) throw revoked;
     return result;
   }
@@ -399,7 +417,7 @@ export class SourcePageController<T, Q, S = undefined> implements ReactiveContro
     if (reconnecting && this.binding) {
       const page = this.lastPage;
       const selection = this.lastSelection;
-      if (page) void this.request(page.query, page.page, page.pageSize);
+      if (page) void this.request(page.query, page.pageNumber, page.pageSize);
       if (selection) void this.replaySelection?.(this, selection);
       this.notify();
     }

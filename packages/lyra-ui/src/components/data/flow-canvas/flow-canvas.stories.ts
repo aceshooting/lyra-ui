@@ -370,8 +370,8 @@ export const SourceViewport: Story = {
       revision: 1,
       records: {
         revision: 1,
-        query: async ({ query, page, pageSize }) => {
-          const all = matches(query), start = page * pageSize;
+        query: async ({ query, pageNumber, pageSize }) => {
+          const all = matches(query), start = (pageNumber - 1) * pageSize;
           return { rows: all.slice(start, start + pageSize).map((row, index) => ({ ...row, order: start + index })),
             total: all.length, summary: { nodes: nodes.length, edges: edges.length } };
         },

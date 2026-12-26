@@ -198,9 +198,18 @@ pub trait Host: Send + Sync + 'static {
     ///
     /// Return only what this method verified itself: it also runs on history appends that
     /// `authorize` does not gate.
+    ///
+    /// A host that implements it also returns `true` from [`Host::identifies_callers`].
     fn identify(&self, request: &RequestInfo) -> Option<String> {
         let _ = request;
         None
+    }
+
+    /// Whether [`Host::identify`] tells callers apart; default `false`. A server with a store or
+    /// transcripts builds only when this is `true` or
+    /// [`LiveServerBuilder::shared_history`](crate::LiveServerBuilder::shared_history) is set.
+    fn identifies_callers(&self) -> bool {
+        false
     }
 
     /// The rate limiter. `Tool` and `HistoryAppend` run before the body is read; `Chat` after it

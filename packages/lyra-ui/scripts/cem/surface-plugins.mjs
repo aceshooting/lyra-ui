@@ -99,6 +99,7 @@ export function internalBaseClassCleanupPlugin() {
 export function formAssociatedMixinMembersPlugin() {
   const composedFormAssociatedBases = new Map();
   const declaredPropertyOptions = new Map();
+  const omittedMembers = new Map();
   const classKey = (modulePath, className) =>
     `${normalizeSourcePath(modulePath)}#${className}`;
   const unwrap = (ts, expression) => {
@@ -123,6 +124,21 @@ export function formAssociatedMixinMembersPlugin() {
       return name.text;
     }
     return undefined;
+  };
+  // `extends FormAssociated(Base, adapter, ['required'])`: members the mixin leaves out at runtime.
+  const recordOmittedMembers = (ts, node, modulePath) => {
+    const call = unwrap(ts, node.heritageClauses?.[0]?.types[0]?.expression);
+    if (!call || !ts.isCallExpression(call) || !node.name) return;
+    if (!ts.isIdentifier(call.expression) || call.expression.text !== 'FormAssociated') return;
+    const omitted = call.arguments[2] && unwrap(ts, call.arguments[2]);
+    if (!omitted) return;
+    if (!ts.isArrayLiteralExpression(omitted) || !omitted.elements.every(ts.isStringLiteral)) {
+      throw new Error(`${node.name.text}: name the members FormAssociated() omits as string literals`);
+    }
+    omittedMembers.set(
+      classKey(modulePath, node.name.text),
+      new Set(omitted.elements.map((element) => element.text))
+    );
   };
   const extractPropertyOption = (ts, initializer) => {
     const objectLiteral = unwrap(ts, initializer);
@@ -253,7 +269,10 @@ export function formAssociatedMixinMembersPlugin() {
     // This is CEM metadata only: subclasses do not need fake fields that would shadow the real accessors.
     analyzePhase({ ts, node, moduleDoc, context }) {
       if (ts.isClassDeclaration(node)) {
-        if (moduleDoc?.path) recordDeclaredOptions(ts, node, moduleDoc.path);
+        if (moduleDoc?.path) {
+          recordDeclaredOptions(ts, node, moduleDoc.path);
+          recordOmittedMembers(ts, node, moduleDoc.path);
+        }
         return;
       }
       if (!ts.isVariableStatement(node) || !moduleDoc?.path) return;
@@ -568,7 +587,9 @@ export function formAssociatedMixinMembersPlugin() {
         const methods = checkedFamily.has(declaration)
           ? { ...MIXIN_METHODS, ...CHECKED_MIXIN_METHODS }
           : MIXIN_METHODS;
+        const omitted = omittedMembers.get(classKey(module.path, declaration.name));
         for (const [name, metadata] of Object.entries(fields)) {
+          if (omitted?.has(name)) continue;
           const declaredOption = resolveDeclaredPropertyOption(
             declaration,
             module,

@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import {
-  buildEmf, buildPpt, concat, container, damage, failureOf, latin, longs, pictureEntry, pptChild, pptGroup, pptShape, record, TINY_PNG, words, writeLong, type PptSpec,
+  buildEmf, buildPpt, concat, container, damage, emfText, failureOf, latin, longs, pictureEntry, pptChild, pptGroup, pptShape, record, TINY_PNG, words, writeLong, type PptSpec,
 } from '../../../../test/legacy-office-fixtures.js';
 import { metafileBlip } from '../../../../test/metafile-fixtures.js';
 import { buildCfbf, type CfbfNodeSpec } from '../../../../test/cfbf-fixture.js';
@@ -227,7 +227,7 @@ describe('PowerPoint binary presentations', () => {
     expect(failureOf(() => parsePpt(overRuns))).to.equal('LyraResourceLimitError');
   });
 
-  it('enforces shape limits on outline texts and multi-text boxes, charges inflated BLIP size, and keeps extreme group transforms finite', () => {
+  it('enforces shape limits on outline texts and multi-text boxes and keeps extreme group transforms finite', () => {
     const manyOutline = Array.from({ length: 2_001 }, () => ({ type: 4, text: 'x' }));
     expect(failureOf(() => parsePpt(buildPpt({ slides: [{ outline: manyOutline }] }))), 'outline texts')
       .to.equal('LyraResourceLimitError');
@@ -239,14 +239,6 @@ describe('PowerPoint binary presentations', () => {
     expect(failureOf(() => parsePpt(buildPpt({ slides: [{ shapes: [multiText] }] }))), 'multi-text box')
       .to.equal('LyraResourceLimitError');
 
-    // Compressed EMF BLIP declaring a 12 MiB inflated size repeated 4 times exceeds 40 MiB at parse time.
-    const compressedBlip = metafileBlip(0xf01a, buildEmf([]), 12 * 1024 * 1024);
-    const shape = pptShape(FULL, { picture: 1 });
-    expect(failureOf(() => parsePpt(buildPpt({
-      pictures: [compressedBlip],
-      slides: [{ shapes: [shape, shape, shape, shape] }],
-    }))), 'compressed BLIP inflated size').to.equal('LyraResourceLimitError');
-
     // Deeply nested group transforms that overflow double must never yield NaN or Infinity boxes.
     let extreme = pptChild([0, 0, 1_000_000_000, 1_000_000_000], 'Deep');
     for (let depth = 0; depth < 30; depth += 1) {
@@ -256,6 +248,29 @@ describe('PowerPoint binary presentations', () => {
     for (const s of deck.slides[0]!) {
       expect(Object.values(s.box).every(Number.isFinite)).to.equal(true);
     }
+  });
+
+  it('leaves out a metafile past the picture budget instead of refusing the deck', () => {
+    const shape = (picture: number): Uint8Array => pptShape(FULL, { picture });
+    // Seven slides with a different metafile each, 6 MiB once inflated.
+    const metafile = (index: number): Uint8Array => metafileBlip(0xf01a, buildEmf([emfText(`Slide ${index}`, 0, 0)]), 6 * 1024 * 1024);
+    const deck = parsePpt(buildPpt({
+      pictures: Array.from({ length: 7 }, (_, index) => metafile(index)),
+      slides: Array.from({ length: 7 }, (_, index) => ({ shapes: [shape(index + 1)] })),
+    }));
+    expect(deck.slides.map((shapes) => shapes.length)).to.deep.equal([1, 1, 1, 1, 1, 1, 1]);
+    expect(deck.storedPictures.length).to.equal(7);
+
+    // A repeated metafile of 1 MiB stored bytes fills one slide's budget; the slide keeps its text.
+    const noise = new Uint8Array(1024 * 1024);
+    let seed = 1;
+    for (let index = 0; index < noise.length; index += 1) noise[index] = (seed = (Math.imul(seed, 1_103_515_245) + 12_345) | 0) >>> 16;
+    const crowded = parsePpt(buildPpt({
+      pictures: [metafileBlip(0xf01a, noise)],
+      slides: [{ shapes: [...Array.from({ length: 45 }, () => shape(1)), pptShape(FULL, { text: { type: 4, text: 'Kept' } })] }],
+    }));
+    expect(crowded.slides[0]!.filter(({ picture }) => picture).length).to.equal(39);
+    expect(crowded.slides[0]!.flatMap(textOf)).to.deep.equal(['Kept']);
   });
 
   it('ends damaged presentations in a bounded error or a deck', () => {

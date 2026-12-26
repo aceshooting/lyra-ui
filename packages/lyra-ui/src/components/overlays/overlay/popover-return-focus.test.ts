@@ -94,6 +94,31 @@ describe('lr-popover returnFocusTo', () => {
     expect(activeId()).to.equal('target');
   });
 
+  it('returns focus to an explicit target on light dismiss while focus is on the page', async () => {
+    const s = await scene();
+    const press = (target: Element) =>
+      target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    await s.popover.show({ returnFocusTo: s.target });
+    await s.popover.updateComplete;
+    expect(activeId()).to.equal('body');
+    press(document.body);
+    await waitUntil(() => !s.popover.open, 'light dismiss closes');
+    expect(activeId()).to.equal('target');
+
+    s.target.blur();
+    await s.popover.show({ returnFocusTo: s.target });
+    await s.popover.updateComplete;
+    press(s.anchor);
+    await waitUntil(() => !s.popover.open, 'a press on another control closes');
+    expect(activeId()).to.not.equal('target');
+
+    await s.popover.show();
+    await s.popover.updateComplete;
+    press(document.body);
+    await waitUntil(() => !s.popover.open, 'light dismiss closes without a target');
+    expect(activeId()).to.equal('body');
+  });
+
   it('returns focus to the target on hide()', async () => {
     const s = await scene();
     await openAndFocusInside(s, { returnFocusTo: s.target });

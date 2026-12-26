@@ -257,7 +257,7 @@ for (const tag of ['lr-scatter-chart', 'lr-line-chart'] as const) {
       expect(text).not.to.include('Fit');
     }
     const selected: unknown[] = [];
-    el.addEventListener('lr-point-activate', e => selected.push((e as CustomEvent).detail));
+    el.addEventListener('lr-datum-activate', e => selected.push((e as CustomEvent).detail));
     const bounds = chart.canvas.getBoundingClientRect();
     const position: [number, number] = [Math.round(bounds.left + x.getPixelForValue(8)), Math.round(bounds.top + y.getPixelForValue(2))];
     try {

@@ -98,7 +98,7 @@ describe('tool dialog surfaces', () => {
   it('reports the committed maximized state', async () => {
     const el = await fixture<HTMLElementTagNameMap['lr-tool-result-dialog']>(html`<lr-tool-result-dialog open></lr-tool-result-dialog>`);
     const changes: boolean[] = [];
-    el.addEventListener('lr-after-maximize-change', () => changes.push(el.hasAttribute('maximized')));
+    el.addEventListener('lr-maximize-change', () => changes.push(el.hasAttribute('maximized')));
     part(el, 'maximize-button').click();
     await el.updateComplete;
     expect(changes).to.deep.equal([true]);

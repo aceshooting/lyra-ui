@@ -9,14 +9,14 @@ describe('test-results complete provider scale', () => {
     let calls = 0; let reads = 0; let lookup = 0; let locate = 0;
     const source: TestResultsSource = {
       revision: 1,
-      query: async ({ page, pageSize, query }) => {
+      query: async ({ pageNumber, pageSize, query }) => {
         calls++;
         const filtered = query.statuses.length > 0;
         const offsets = filtered ? statuses.map((status, index) => query.statuses.includes(status) ? index : -1).filter(index => index >= 0) : [0, 1, 2, 3];
         const total = 250_000 * offsets.length;
         return { total, summary: { total: 1_000_000, passed: 250_000, skipped: 250_000, running: 250_000, failed: 250_000 },
-          rows: Array.from({ length: Math.min(pageSize, Math.max(0, total - page * pageSize)) }, (_, offset) => {
-            const position = page * pageSize + offset;
+          rows: Array.from({ length: Math.min(pageSize, Math.max(0, total - (pageNumber - 1) * pageSize)) }, (_, offset) => {
+            const position = (pageNumber - 1) * pageSize + offset;
             const index = Math.floor(position / offsets.length) * 4 + offsets[position % offsets.length]!;
             reads++;
             return { key: JSON.stringify(['million', `test-${index}`]), order: index,
@@ -45,7 +45,7 @@ describe('test-results complete provider scale', () => {
       expect((await received).detail).to.deep.equal({ suiteId: 'million', testId: `test-${index}` });
     };
     await settle('Test 0'); await select(0);
-    el.sourcePage = 5000; await settle('Test 500000'); await select(500000);
+    el.sourcePageNumber = 5001; await settle('Test 500000'); await select(500000);
     const pager = el.shadowRoot!.querySelector('lr-pagination')!;
     await (pager as unknown as { updateComplete: Promise<boolean> }).updateComplete;
     pager.shadowRoot!.querySelector<HTMLButtonElement>('[part~="last-button"]')!.click();
@@ -58,7 +58,7 @@ describe('test-results complete provider scale', () => {
     tail.querySelector<HTMLButtonElement>('[part="test-expand-toggle"]')!.click(); await el.updateComplete;
     expect(tail.querySelector('[part="failure"]')!.hasAttribute('hidden')).to.equal(true);
     el.shadowRoot!.querySelector<HTMLButtonElement>('[part="filter-toggle"][data-status="failed"]')!.click();
-    await settle('Test 3'); expect(el.sourcePage).to.equal(0); expect(el.sourceTotal).to.equal(250_000);
+    await settle('Test 3'); expect(el.sourcePageNumber).to.equal(1); expect(el.sourceTotal).to.equal(250_000);
     expect(el.shadowRoot!.querySelector('[part="count"][data-status="passed"]')!.textContent).to.include('250,000');
     await (pager as unknown as { updateComplete: Promise<boolean> }).updateComplete;
     pager.shadowRoot!.querySelector<HTMLButtonElement>('[part~="last-button"]')!.click(); await settle('Test 999999');

@@ -162,7 +162,7 @@ let nativeNameConstructor: unknown;
  * `RangeError` on those rather than falling back, and a language picker should degrade to showing
  * the raw tag rather than tearing down the render.
  */
-export function localeNativeName(tag: string): string {
+export function languageNativeName(tag: string): string {
   try {
     const cache = (nativeNames ??= new Map());
     if (nativeNameMethod !== Intl.DisplayNames.prototype.of || nativeNameConstructor !== Intl.DisplayNames) {

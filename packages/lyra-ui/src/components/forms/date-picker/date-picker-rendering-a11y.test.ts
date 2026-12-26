@@ -2,6 +2,7 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, oneEvent, html, waitUntil } from "@open-wc/testing";
 import "../../lr-date-picker.js";
+import { ScrollOverflowController } from "../../../internal/scroll-overflow.js";
 import type { LyraDatePicker } from "../../lr-date-picker.js";
 import { weekdayLabels, monthTitle, resolveFirstDayOfWeek } from "./calendar-core.js";
 import { hoverUntilMatched, resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
@@ -1497,35 +1498,103 @@ describe("on-demand day slots and lazy overflow observers", () => {
     expect(root.querySelector('[data-date="2026-07-21"] [part="day-label"]')!.textContent).to.include("21");
   });
 
-  it("attaches ResizeObserver only for rendered day-grid scroll containers", async () => {
-    const OriginalResizeObserver = window.ResizeObserver;
+  it("shows day content added while the picker is detached or in the task that moves it", async () => {
+    const el = (await fixture(
+      html`<lr-date-picker value="2026-07-15" locale="en-US"></lr-date-picker>`
+    )) as LyraDatePicker;
+    const parent = el.parentElement!;
+    const badgeFor = (iso: string): HTMLElement => {
+      const badge = document.createElement("b");
+      badge.slot = `day-${iso}`;
+      badge.textContent = "Holiday";
+      return badge;
+    };
+    const assigned = (iso: string): number =>
+      el.shadowRoot!.querySelector<HTMLSlotElement>(`slot[name="day-${iso}"]`)?.assignedElements().length ?? 0;
+
+    el.remove();
+    await el.updateComplete;
+    el.append(badgeFor("2026-07-20"));
+    await settle();
+    parent.append(el);
+    await el.updateComplete;
+    expect(assigned("2026-07-20"), "added while detached").to.equal(1);
+
+    const panel = document.createElement("div");
+    parent.append(panel);
+    el.append(badgeFor("2026-07-21"));
+    panel.append(el);
+    await settle();
+    expect(assigned("2026-07-21"), "added in the task of the move").to.equal(1);
+  });
+
+  it("keeps the focused day button when slotted content arrives and leaves", async () => {
+    const el = (await fixture(
+      html`<lr-date-picker value="2026-07-15" locale="en-US"></lr-date-picker>`
+    )) as LyraDatePicker;
+    const root = el.shadowRoot!;
+    const day = root.querySelector<HTMLButtonElement>('[data-date="2026-07-15"]')!;
+    day.focus();
+    const badge = document.createElement("span");
+    badge.slot = "day-2026-07-15";
+    badge.textContent = "Payday";
+    el.append(badge);
+    await waitUntil(() => root.querySelector('slot[name="day-2026-07-15"]') !== null);
+    await waitUntil(() => root.querySelector('[data-date="2026-07-15"]')!.getAttribute("aria-label") === null);
+    expect(root.activeElement === day, "after the content arrived").to.equal(true);
+    badge.remove();
+    await waitUntil(() => root.querySelector('slot[name="day-2026-07-15"]') === null);
+    expect(root.activeElement === day, "after the content left").to.equal(true);
+    expect(day.getAttribute("aria-label")).to.include("July 15");
+  });
+
+  it("keeps focus when dayContent marks only the selected day", async () => {
+    const el = (await fixture(
+      html`<lr-date-picker value="2026-07-15" locale="en-US"></lr-date-picker>`
+    )) as LyraDatePicker;
+    el.dayContent = (date) => (date.getDate() === Number(el.value.slice(-2)) ? html`<i>picked</i>` : undefined);
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    const day = root.querySelector<HTMLButtonElement>('[data-date="2026-07-16"]')!;
+    day.focus();
+    day.click();
+    await el.updateComplete;
+    expect(day.querySelector("i")?.textContent).to.equal("picked");
+    expect(root.activeElement === day).to.equal(true);
+    el.dayContent = undefined;
+    await el.updateComplete;
+    expect(root.activeElement === day).to.equal(true);
+  });
+
+  it("creates an overflow controller only for a rendered day grid", async () => {
+    // Counting ResizeObservers would prove nothing: a controller without an element makes none.
+    const prototype = customElements.get("lr-date-picker")!.prototype as LyraDatePicker;
+    const own = Object.getOwnPropertyDescriptor(prototype, "addController");
+    const original = prototype.addController;
     let created = 0;
-    class CountingResizeObserver extends OriginalResizeObserver {
-      constructor(callback: ResizeObserverCallback) {
-        super(callback);
-        created++;
-      }
-    }
-    window.ResizeObserver = CountingResizeObserver;
+    prototype.addController = function (this: LyraDatePicker, controller) {
+      if (controller instanceof ScrollOverflowController) created++;
+      original.call(this, controller);
+    };
     try {
       const monthOnly = (await fixture(
         html`<lr-date-picker granularity="month" value="2026-07"></lr-date-picker>`
       )) as LyraDatePicker;
       await monthOnly.updateComplete;
-      expect(created, "month granularity creates no day-grid overflow observers").to.equal(0);
+      expect(created, "month granularity").to.equal(0);
 
-      created = 0;
       const single = (await fixture(
         html`<lr-date-picker value="2026-07-15"></lr-date-picker>`
       )) as LyraDatePicker;
       await single.updateComplete;
-      expect(created, "single-month days view creates one overflow observer").to.equal(1);
+      expect(created, "one month").to.equal(1);
 
       single.months = 2;
       await single.updateComplete;
-      expect(created, "two-month days view creates the second overflow observer on demand").to.equal(2);
+      expect(created, "two months").to.equal(2);
     } finally {
-      window.ResizeObserver = OriginalResizeObserver;
+      if (own) Object.defineProperty(prototype, "addController", own);
+      else delete (prototype as { addController?: unknown }).addController;
     }
   });
 });

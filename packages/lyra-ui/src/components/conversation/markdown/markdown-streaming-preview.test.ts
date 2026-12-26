@@ -218,3 +218,12 @@ tricky.forEach((source, index) => {
     expect(root(el).querySelectorAll('*').length).to.equal(root(whole).querySelectorAll('*').length);
   });
 });
+
+it('drops the replaced end of a fence when the stream corrects itself', async () => {
+  const el = mount();
+  for (const content of ['```js\na\n', '```js\na\nb', '```js\na\n```\n\nend']) {
+    el.content = content;
+    await el.updateComplete;
+  }
+  expect(root(el).querySelector('code')!.textContent!.trim()).to.equal('a');
+});

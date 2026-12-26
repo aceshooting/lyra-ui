@@ -56,7 +56,7 @@ import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { firstByRetrievalIdentity, isNonBlankIdentity } from '../retrieval-identity.js';
 import { expandIcon } from '../../../internal/icons.js';
 import { finiteCount } from '../../../internal/numbers.js';
-import { displayedSourcePage, normalizeSourcePage, normalizeSourcePageSize, sourcePageOfRecord } from '../../../internal/source-paging.js';
+import { normalizeSourcePageNumber, normalizeSourcePageSize, sourcePageNumberOfRecord } from '../../../internal/source-paging.js';
 import {
   getCollator,
   getListFormat,
@@ -245,8 +245,8 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     } catch { if (transaction !== this.sourceTypesVersion) return; this._sourceNodeTypes = Object.freeze([]); this.sourceTypesError = true; }
     this.requestUpdate('sourceNodeTypes', previous);
   }
-  /** Zero-based full-neighborhood page. */
-  @property({ converter: blankNumberConverter(0), attribute: 'source-page' }) sourcePage = 0;
+  /** Full-neighborhood page, from 1. */
+  @property({ converter: blankNumberConverter(1), attribute: 'source-page-number' }) sourcePageNumber = 1;
   /** Requested page size, normalized to 1–500, default 100. */
   @property({ converter: blankNumberConverter(100), attribute: 'source-page-size' }) sourcePageSize = 100;
   /** Exact matching neighborhood count, or null before a current successful query. */
@@ -312,7 +312,7 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
         if (epoch !== this.sourceEpoch || source !== this.graphSource) return;
       }
       const size = normalizeSourcePageSize(this.sourcePageSize);
-      const page = normalizeSourcePage(this.sourcePage, size);
+      const page = normalizeSourcePageNumber(this.sourcePageNumber, size);
       const signature = [page, size, this.centerKey, this.sourceDirection, this.sourceNodeTypes];
       if (!this.sourcePageBinding || signature.some((value, index) => value !== this.sourcePageBinding![index])) {
         this.sourcePageBinding = signature;
@@ -334,7 +334,7 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     await this.sourcePromise; if (!current() || this.sourceError) return false;
     const index = await this.sourcePages.locate(key); if (!current() || index === null) return false;
     this.sourceSyncing = true;
-    this.sourcePage = sourcePageOfRecord(index, this.sourcePageSize);
+    this.sourcePageNumber = sourcePageNumberOfRecord(index, this.sourcePageSize);
     this.sourceSyncing = false; this.syncSource(); await this.sourcePromise; await this.updateComplete;
     if (!current()) return false;
     const target = findSourceRow<HTMLButtonElement>(this.renderRoot, key);
@@ -374,11 +374,11 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
   private groupDeps?: readonly unknown[];
   private presentationDeps?: readonly unknown[];
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
-    if (this.sourcePages && (!this.sourceSyncing || args[0] !== 'sourcePage')) {
+    if (this.sourcePages && (!this.sourceSyncing || args[0] !== 'sourcePageNumber')) {
       if (args[0] === undefined || ['graphSource', 'centerKey', 'sourceDirection', 'sourceNodeTypes', 'sourcePageSize'].includes(String(args[0]))) {
         this.sourceEpoch++; this.sourceNavigation++;
-        if (['centerKey', 'sourceDirection', 'sourceNodeTypes', 'sourcePageSize'].includes(String(args[0]))) { const syncing = this.sourceSyncing; this.sourceSyncing = true; this.sourcePage = 0; this.sourceSyncing = syncing; }
-      } else if (args[0] === 'sourcePage') this.sourceNavigation++;
+        if (['centerKey', 'sourceDirection', 'sourceNodeTypes', 'sourcePageSize'].includes(String(args[0]))) { const syncing = this.sourceSyncing; this.sourceSyncing = true; this.sourcePageNumber = 1; this.sourceSyncing = syncing; }
+      } else if (args[0] === 'sourcePageNumber') this.sourceNavigation++;
     }
     if (args[0] === undefined) this.explicitRefresh = (this.explicitRefresh ?? 0) + 1;
     super.requestUpdate(...args);
@@ -394,15 +394,15 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     this.syncSource();
     // A different neighborhood, page or row set starts its single tab stop at the first row,
     // unless a row control holds focus and keeps the stop it already has.
-    if ((['rows', 'graphSource', 'centerKey', 'sourcePage', 'sourceDirection', 'sourceNodeTypes'] as const).some(name => changed.has(name)) &&
+    if ((['rows', 'graphSource', 'centerKey', 'sourcePageNumber', 'sourceDirection', 'sourceNodeTypes'] as const).some(name => changed.has(name)) &&
         !this.rowHasFocus()) this.activeRow = 0;
     if (this.graphSource !== undefined) {
       const state = this.sourcePages.state;
-      if (state.result && this.sourcePage !== state.page) {
+      if (state.result && this.sourcePageNumber !== state.pageNumber) {
         this.sourceSyncing = true;
-        this.sourcePage = state.page;
+        this.sourcePageNumber = state.pageNumber;
         this.sourceSyncing = false;
-        if (this.sourcePageBinding) this.sourcePageBinding = [state.page, ...this.sourcePageBinding.slice(1)];
+        if (this.sourcePageBinding) this.sourcePageBinding = [state.pageNumber, ...this.sourcePageBinding.slice(1)];
       }
       if (changed.has('rows') || changed.has('groupByRelation') || changed.has('separateRelations')) {
         this.hasComputedRows = false;
@@ -662,8 +662,8 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
 
   private renderSource(): TemplateResult {
     const state = this.sourcePages.state, failed = this.sourceError || Boolean(state.error);
-    const sourceCurrent = this.sourceCurrent(), page = this.sourcePage;
-    const current = () => sourceCurrent() && Object.is(this.sourcePage, page);
+    const sourceCurrent = this.sourceCurrent(), page = this.sourcePageNumber;
+    const current = () => sourceCurrent() && Object.is(this.sourcePageNumber, page);
     const valid = () => current() && this.sourcePages.state === state && !this.sourceError;
     const rows = !failed && this.centerKey !== null ? state.result?.rows ?? [] : [];
     const onRowKey = (event: KeyboardEvent) => { void this.onRowKey(event, rows.length, valid); };
@@ -685,11 +685,11 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
           >${this.expandable ? html`<button part="expand-button" data-row=${index} tabindex=${this.rowTabIndex(index, true, rows.length)}
             @focus=${this.onRowFocus} @keydown=${onRowKey} type="button" aria-label=${this.localize('neighborExpand', undefined, { label: name })}
             @click=${() => { if (valid() && this.expandable && rows.includes(row)) this.emit('lr-node-expand', { nodeId: row.value.id }); }}>${expandIcon()}</button>` : nothing}</div>`;
-      })}</div>` : nothing}${this.centerKey !== null ? html`<lr-pagination format="compact" with-edges .page=${displayedSourcePage(this.sourcePage)}
+      })}</div>` : nothing}${this.centerKey !== null ? html`<lr-pagination format="compact" with-edges .page=${normalizeSourcePageNumber(this.sourcePageNumber, this.sourcePageSize)}
         .pageSize=${normalizeSourcePageSize(this.sourcePageSize)} .total=${total ?? -1} .disabled=${failed || state.pending || total === null}
         .strings=${this.strings} @lr-before-page-change=${(event: Event) => { event.stopPropagation(); }}
         @lr-activate=${this.stopOwnedEvent} @focus=${this.stopOwnedEvent} @blur=${this.stopOwnedEvent}
-        @lr-page-change=${(event: CustomEvent<{ page: number }>) => { event.stopPropagation(); if (valid()) this.sourcePage = event.detail.page - 1; }}></lr-pagination>` : nothing}</div
+        @lr-page-change=${(event: CustomEvent<{ page: number }>) => { event.stopPropagation(); if (valid()) this.sourcePageNumber = event.detail.page; }}></lr-pagination>` : nothing}</div
     >`;
   }
 

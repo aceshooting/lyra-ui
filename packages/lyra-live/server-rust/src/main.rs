@@ -156,7 +156,7 @@ impl Host for EnvHost {
     }
 
     // No `identify`: one shared password names nobody, so everyone who signs in shares one history,
-    // which also outlives their sessions.
+    // which also outlives their sessions. The operator accepts that with LYRA_LIVE_SHARED_HISTORY=1.
 
     fn rate_limit(&self, request: &RequestInfo, kind: RateLimitKind) -> RateVerdict {
         let key = self.caller(request);
@@ -220,12 +220,24 @@ fn normalize_base_path(raw: Option<String>) -> String {
     }
 }
 
-fn resolve_history_append(has_sessions: bool, public_opt_in: Option<&str>) -> Access {
-    if !has_sessions || public_opt_in == Some("1") {
+fn resolve_history_append(public_opt_in: Option<&str>) -> Access {
+    if public_opt_in == Some("1") {
         Access::Public
     } else {
         Access::Authorized
     }
+}
+
+/// The operator's statement that all callers share the stored conversations. A shared password names
+/// nobody, so a server that stores conversations refuses to start without it.
+fn resolve_shared_history(stores: bool, opt_in: Option<&str>) -> Result<bool, ConfigError> {
+    let shared = opt_in == Some("1");
+    if stores && !shared {
+        return Err(config_error(
+            "LYRA_LIVE_HISTORY and LYRA_LIVE_STATEFUL store conversations that every admitted caller can read, continue and delete: set LYRA_LIVE_SHARED_HISTORY=1 to accept that, or unset them".to_owned(),
+        ));
+    }
+    Ok(shared)
 }
 
 async fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -277,14 +289,17 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         appends: SlidingWindowLimiter::new(env_number("LYRA_LIVE_APPENDS_PER_HOUR", 60)?, HOUR),
         busy: Arc::default(),
     };
-    // Behind a password, POST /history requires a signed-in session unless the operator explicitly
-    // opts in with LYRA_LIVE_PUBLIC_HISTORY_APPEND=1.
-    let history_append = resolve_history_append(
-        sessions.is_some(),
-        env("LYRA_LIVE_PUBLIC_HISTORY_APPEND").as_deref(),
-    );
+    // POST /history passes the same check as every other route unless the operator opens it.
+    let history_append = resolve_history_append(env("LYRA_LIVE_PUBLIC_HISTORY_APPEND").as_deref());
+    let stateful = env("LYRA_LIVE_STATEFUL").as_deref() == Some("1");
+    let history = env("LYRA_LIVE_HISTORY");
+    let shared_history = resolve_shared_history(
+        stateful || history.is_some(),
+        env("LYRA_LIVE_SHARED_HISTORY").as_deref(),
+    )?;
     let mut builder = LiveServer::builder(host)
         .base_path(&base_path)
+        .shared_history(shared_history)
         .history_append(history_append);
     for provider in providers()? {
         builder = builder.provider(provider);
@@ -306,8 +321,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     let max_conversations = env_number("LYRA_LIVE_MAX_CONVERSATIONS", 1000)?;
-    let stateful = env("LYRA_LIVE_STATEFUL").as_deref() == Some("1");
-    match env("LYRA_LIVE_HISTORY").as_deref() {
+    match history.as_deref() {
         None => {
             if stateful {
                 builder = builder.transcripts(Arc::new(MemoryStore::new(max_conversations)));
@@ -425,9 +439,18 @@ mod tests {
             "/api/live"
         );
 
-        assert_eq!(resolve_history_append(true, None), Access::Authorized);
-        assert_eq!(resolve_history_append(true, Some("0")), Access::Authorized);
-        assert_eq!(resolve_history_append(true, Some("1")), Access::Public);
-        assert_eq!(resolve_history_append(false, None), Access::Public);
+        assert_eq!(resolve_history_append(None), Access::Authorized);
+        assert_eq!(resolve_history_append(Some("0")), Access::Authorized);
+        assert_eq!(resolve_history_append(Some("1")), Access::Public);
+    }
+
+    #[test]
+    fn a_server_that_stores_conversations_needs_the_shared_history_statement() {
+        for opt_in in [None, Some("0"), Some("true")] {
+            let refused = resolve_shared_history(true, opt_in).expect_err("no statement");
+            assert!(refused.to_string().contains("LYRA_LIVE_SHARED_HISTORY=1"));
+            assert!(!resolve_shared_history(false, opt_in).expect("nothing stored"));
+        }
+        assert!(resolve_shared_history(true, Some("1")).expect("stated"));
     }
 }

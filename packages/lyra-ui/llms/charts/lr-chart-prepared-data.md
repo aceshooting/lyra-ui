@@ -136,7 +136,7 @@ RTL-aware horizontal movement; Enter/Space activates the current bounded item. P
 density underneath. Exact/representative point activation emits noncancelable immutable
 `lr-spatial-point-select` with `LyraChartSpatialPointSelectDetail`, shaped as `{ revision, point }`, preserving
 original ID/sourceIndex/series/x/y/radius/label. Only admitted
-representatives additionally emit `lr-point-activate`/`lr-datum-activate` with declared-series index
+representatives additionally emit `lr-datum-activate` with declared-series index
 and current plotted point offset. Exact-only overlays do not invent plotted-record events.
 Bin activation emits noncancelable immutable `lr-spatial-bin-select` with
 `LyraSpatialBinSelectDetail { revision, bounds, count }`; bins never synthesize point events. `selectedPointId` stays controlled and programmatic writes are silent.

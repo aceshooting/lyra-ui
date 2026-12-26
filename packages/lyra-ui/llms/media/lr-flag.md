@@ -97,9 +97,9 @@ pass `country` when a different flag is wanted. A script that implies the langua
 region keeps the table's convention (`en-Latn` → `gb`), a language with no table entry stays
 unresolved, and an engine without `Intl.Locale` likely-subtags data uses the table default. Also
 exported:
-`localeNativeName(tag: string): string`.
+`languageNativeName(tag: string): string`.
 
-`localeNativeName()` returns a BCP-47 tag's **endonym** — the locale's name written in that locale
+`languageNativeName()` returns a BCP-47 tag's **endonym** — the locale's name written in that locale
 itself (`'fr'` → `français`, `'pt-BR'` → `português (Brasil)`). That is what a language switcher
 should list, so a reader who understands none of the current UI language can still find their own.
 It derives from `Intl.DisplayNames`, so no name table ships with the library and results follow the
@@ -112,11 +112,11 @@ than tearing down the render. Pair it with `languageToCountry()` for the flag ha
 **Locale picker recipe.** `<lr-locale-picker>`
 (`@aceshooting/lyra-ui/components/lr-locale-picker.js`) is the built-in
 locale switcher — a closed-list dropdown over the locale registry or an explicit catalog, with
-`lr-flag`/`localeNativeName()` rows and full form association out of the box. The manual
+`lr-flag`/`languageNativeName()` rows and full form association out of the box. The manual
 composition below remains available for an app that wants different chrome (its own dismiss
 surface, a different active-state marker, or a layout `<lr-locale-picker>` doesn't offer):
 `<lr-popover>` supplies the light-dismiss surface, `<lr-flag>` the country mark,
-`localeNativeName()` the endonym, and `aria-current="true"` marks the active choice. Which locales
+`languageNativeName()` the endonym, and `aria-current="true"` marks the active choice. Which locales
 exist is the app's decision, so the app owns the list. Set `lang` on each row so assistive tech
 pronounces the endonym in its own language, and use `fidelity="compact"` at icon scale.
 
@@ -134,13 +134,13 @@ pronounces the endonym in its own language, and use `fidelity="compact"` at icon
 
 ```js
 import {
-  localeNativeName,
+  languageNativeName,
   languageToCountry,
 } from "@aceshooting/lyra-ui/components/media/flag/language-map.js";
 
 const rows = ["en", "fr", "de", "pt-BR", "ja", "ar"].map((tag) => ({
   tag,
-  name: localeNativeName(tag), // endonym, e.g. "português (Brasil)"
+  name: languageNativeName(tag), // endonym, e.g. "português (Brasil)"
   country: languageToCountry(tag), // flag code for the same row
 }));
 ```

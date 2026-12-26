@@ -116,11 +116,12 @@ const ACTIVE_FILTERS_DISPLAY = literalSetConverter<LyraFilterBarActiveFiltersDis
   ['all', 'changed', 'hidden'],
   'all',
 );
+// Native input/change keep bubbling out of the bar: that is its documented contract.
 const CONTAINED_CONTROL_EVENTS = [
-  ...BUILDER_CHILD_EVENTS,
+  ...BUILDER_CHILD_EVENTS.filter(type => type.startsWith('lr-')),
   ...BUILDER_CHILD_FOCUS_EVENTS,
   'lr-change-request', 'lr-create', 'lr-retry-request', 'lr-source-error',
-  'lr-menu-item-change-request', 'lr-chip-change', 'lr-overflow-toggle',
+  'lr-menu-item-change-request', 'lr-overflow-toggle',
 ];
 
 /**
@@ -196,7 +197,7 @@ const CONTAINED_CONTROL_EVENTS = [
  * the same `setFilterValue()` path and emits a single `lr-input` carrying the *full* resulting
  * `value`, not just the changed filter's own value, mirroring `<lr-tool-param-form>`'s identical
  * "always the whole object" event contract. A composed control's own `lr-input`/`lr-change`
- * aliases, picker requests, and popup lifecycle events stay inside this wrapper. Native-style
+ * aliases, `focus`/`blur`, picker requests, and popup lifecycle events stay inside this wrapper. Native-style
  * `input`/`change` events retain their normal bubbling path. Date/date-range chip labels localize only
  * round-trip-valid ISO `YYYY-MM-DD` segments, including literal four-digit years `0000`-`0099`.
  * Impossible dates, malformed values, and a range with either invalid endpoint remain verbatim so

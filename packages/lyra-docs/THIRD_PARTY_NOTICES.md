@@ -66,7 +66,6 @@ included with this distribution; fflate is listed above.
 - `@nodable/entities@3.1.0` — MIT; [license](THIRD_PARTY_LICENSES/nodable-entities-3.1.0-MIT.txt).
 - `anynum@1.0.1` — MIT; [license](THIRD_PARTY_LICENSES/anynum-1.0.1-MIT.txt).
 - `bidi-js@1.1.0` — MIT; [license](THIRD_PARTY_LICENSES/bidi-js-1.1.0-MIT.txt).
-- `emf-converter@5.0.4` (upstream browser modules) — Apache-2.0. [License](THIRD_PARTY_LICENSES/emf-converter-5.0.4-Apache-2.0.txt) and [upstream notices for bundled code](THIRD_PARTY_LICENSES/emf-converter-5.0.4-THIRD_PARTY_NOTICES.txt).
 - `fast-xml-parser@5.12.1` — MIT; [license](THIRD_PARTY_LICENSES/fast-xml-parser-5.12.1-MIT.txt).
 - `harfbuzzjs@1.6.4` — MIT; [license](THIRD_PARTY_LICENSES/harfbuzzjs-1.6.4-MIT.txt).
 - `is-unsafe@2.0.3` — MIT; [license](THIRD_PARTY_LICENSES/is-unsafe-2.0.3-MIT.txt).
@@ -75,7 +74,6 @@ included with this distribution; fflate is listed above.
 - `path-expression-matcher@1.6.2` — MIT; [license](THIRD_PARTY_LICENSES/path-expression-matcher-1.6.2-MIT.txt).
 - `prosemirror-model@1.25.13` — MIT; [license](THIRD_PARTY_LICENSES/prosemirror-model-1.25.13-MIT.txt).
 - `strnum@2.5.1` — MIT; [license](THIRD_PARTY_LICENSES/strnum-2.5.1-MIT.txt).
-- `utif2@4.1.0` — MIT; [license](THIRD_PARTY_LICENSES/utif2-4.1.0-MIT.txt).
 - `xml-naming@0.3.1` — MIT; [license](THIRD_PARTY_LICENSES/xml-naming-0.3.1-MIT.txt).
 
 The entities package omits its license file from npm; its MIT text is retained from

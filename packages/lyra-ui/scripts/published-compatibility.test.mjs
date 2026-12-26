@@ -99,6 +99,24 @@ test('historical evidence never permits early removal or drifting a surviving no
   assert.throws(() => assembleCompatibilityContext(current), /notice.*missing/u);
 });
 
+test('a retired name returns only through an explicit entry, as a supported member of a later major', () => {
+  const oldNotice = { ...record, attribute: undefined };
+  const make = (version, returned = [{ tag: 'lr-alpha', kind: 'property', name: 'oldValue' }]) => {
+    const input = options(version);
+    input.captures[0].records[0].policy = oldNotice;
+    input.currentInventory.components[0].surface.properties.push({ name: 'oldValue', type: 'string', default: '' });
+    input.reintroduced = returned;
+    return input;
+  };
+  const context = assembleCompatibilityContext(make('24.0.0'));
+  assert.equal(resolveCompatibilityRecord(context, key).state, 'retired');
+  assert.throws(() => assembleCompatibilityContext(make('24.0.0', [])), /notice is missing/u);
+  assert.throws(() => assembleCompatibilityContext(make('23.0.0')), /not retired in an earlier major/u);
+  const deprecated = make('24.0.0');
+  deprecated.currentInventory.components[0].surface.properties.at(-1).deprecated = true;
+  assert.throws(() => assembleCompatibilityContext(deprecated), /not a supported current member/u);
+});
+
 test('rejects later floors, unpublished policy, missing retirement, duplicates and missing replacement', () => {
   for (const mutate of [
     x => { x.captures[0].records[0].policy = { ...record, removalNotBefore: '24.0.0' }; },

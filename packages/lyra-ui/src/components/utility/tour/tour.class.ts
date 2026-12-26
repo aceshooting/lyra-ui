@@ -176,6 +176,7 @@ type StepNavigation = 'next' | 'back' | 'goto';
 export interface LyraTourEventMap {
   'lr-show': CustomEvent<null>;
   'lr-after-show': CustomEvent<null>;
+  /** Cancelable proposal to end the tour. */
   'lr-close-request': CustomEvent<{ reason: LyraTourEndReason }>;
   'lr-hide': CustomEvent<{ reason: LyraTourEndReason }>;
   'lr-close': CustomEvent<{ reason: LyraTourEndReason }>;
@@ -194,7 +195,6 @@ export interface LyraTourEventMap {
     readonly index: number;
     readonly step: Readonly<LyraTourStep>;
   }>;
-  'lr-tour-end-request': CustomEvent<{ reason: LyraTourEndReason }>;
   'lr-tour-end': CustomEvent<{ reason: LyraTourEndReason }>;
   'lr-tour-target-missing': CustomEvent<{
     readonly index: number;
@@ -345,7 +345,9 @@ function snapshotTourSteps(value: unknown): readonly Readonly<LyraTourStep>[] {
  *   content" pattern `lr-dialog`'s default slot already uses.
  * @event lr-show - Cancelable proposal before opening via `start()` or `open = true`. `preventDefault()` keeps the tour closed.
  * @event lr-after-show - Fired after the tour opens and renders.
- * @event lr-close-request - Cancelable proposal before an ordinary tour end (`{ reason }`). Preventing it keeps the tour open.
+ * @event lr-close-request - Cancelable proposal before an ordinary tour end, and the only veto of it.
+ *   `detail: { reason }`. Preventing it keeps the tour open. Removal from the document does not
+ *   request permission.
  * @event lr-hide - Non-cancelable notification immediately after the tour closes (or unmounts); `detail: { reason }`.
  * @event lr-close - Non-cancelable notification after the tour closes (or unmounts); `detail: { reason }`.
  * @event lr-after-hide - Fired after the tour closes and renders closed (or unmounts).
@@ -357,8 +359,6 @@ function snapshotTourSteps(value: unknown): readonly Readonly<LyraTourStep>[] {
  *   real action (e.g. an onboarding step demonstrating "click this button" shouldn't let Next
  *   silently skip past it). This is a deliberate departure from `lr-carousel`'s non-cancelable
  *   `lr-slide-change`.
- * @event lr-tour-end-request - Cancelable proposal before an ordinary tour end. `detail: { reason }`.
- *   Preventing it keeps the tour open. Removal from the document does not request permission.
  * @event lr-tour-end - Non-cancelable notification after the tour closes. `detail: { reason }`.
  *   Forced removal emits reason `unmount`; unavailable deferred placement or emptied `steps` emits
  *   `unavailable`.
@@ -371,7 +371,9 @@ function snapshotTourSteps(value: unknown): readonly Readonly<LyraTourStep>[] {
  *   `aria-hidden="true"`.
  * @csspart spotlight - The decorative highlight ring drawn around the current target's (padded)
  *   rect. `pointer-events: none`, `aria-hidden="true"`.
- * @csspart popover - The step panel itself. `role="dialog"`.
+ * @csspart popover - The step panel itself. `role="dialog"`. It owns the surface, border and size.
+ * @csspart popover-content - The scrolling box inside `popover` that owns the padding, the gap between
+ *   the heading, body, progress and footer, and the overflow.
  * @csspart heading - The step's visible heading text element -- the `aria-labelledby` target.
  * @csspart body - Wrapper around the step's content (slotted or `step.content`).
  * @csspart progress - Wrapper around the built-in step-progress indicator (dots + text).
@@ -756,7 +758,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   /** Advances to the next step. On the last step, ends the tour instead (`end('completed')`) --
    *  the built-in Next/Done button calls this same method, so a custom control wired to `next()`
    *  behaves identically to the built-in one. Cancelable via `lr-tour-step-change-request` (or
-   *  `lr-tour-end-request` when it triggers completion). */
+   *  `lr-close-request` when it triggers completion). */
   next(): void {
     const total = this.steps.length;
     if (total === 0) return;
@@ -789,7 +791,9 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   }
 
   private ending = false;
-  private transitioningStep = false;
+  /** Steps whose change request is being dispatched. A listener may redirect to another step, but a
+   *  repeated call for one of these is ignored, so requests cannot recurse without end. */
+  private readonly requestedSteps = new Set<number>();
 
   private emitCloseNotifications(reason: LyraTourEndReason): void {
     this.emit('lr-hide', { reason });
@@ -808,8 +812,6 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     try {
       if (
         this.emit('lr-close-request', { reason }, { cancelable: true }).defaultPrevented ||
-        aborted() ||
-        this.emit('lr-tour-end-request', { reason }, { cancelable: true }).defaultPrevented ||
         aborted()
       ) {
         return;
@@ -826,7 +828,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   }
 
   private transitionTo(index: number, via: StepNavigation): void {
-    if (this.transitioningStep) return;
+    if (this.requestedSteps.has(index)) return;
     // A same-turn raw assignment is reported as the step willUpdate() will clamp it to.
     const rawIndex = this.activeIndex;
     const previousIndex = this.clampIndex(rawIndex);
@@ -835,7 +837,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     const startDocument = this.ownerDocument;
     // next(), back() and goToStep() only pass an index already clamped into the non-empty list.
     const step = this.steps[index]!;
-    this.transitioningStep = true;
+    this.requestedSteps.add(index);
     let prevented: boolean;
     try {
       prevented = this.emit(
@@ -844,7 +846,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
         { cancelable: true },
       ).defaultPrevented;
     } finally {
-      this.transitioningStep = false;
+      this.requestedSteps.delete(index);
     }
     if (
       prevented ||
@@ -1259,7 +1261,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
         aria-describedby=${this.nativeModal.requested ? nothing : describedBy || nothing}
         ?data-unanchored=${this.unanchored}
         @keydown=${this.onPopoverKeyDown}
-      ><span class="glass-scroll-layer" aria-hidden="true"></span><div class="popover-content"><span id=${this.headingId} part="heading" ?hidden=${!headingName}>${step.heading}</span><div id=${this.bodyId} part="body" ?hidden=${!hasBodyContent}><slot @slotchange=${this.onDefaultSlotChange}></slot>${this.hasSlotContent ? nothing : step.content ?? ''}</div>${!this.withoutProgress
+      ><span class="glass-scroll-layer" aria-hidden="true"></span><div part="popover-content"><span id=${this.headingId} part="heading" ?hidden=${!headingName}>${step.heading}</span><div id=${this.bodyId} part="body" ?hidden=${!hasBodyContent}><slot @slotchange=${this.onDefaultSlotChange}></slot>${this.hasSlotContent ? nothing : step.content ?? ''}</div>${!this.withoutProgress
         ? html`<div part="progress"><span part="progress-text" id=${this.progressTextId}>${fallbackName}</span><span class="dots">${this.steps.map(
             (_s, index) =>
               html`<span

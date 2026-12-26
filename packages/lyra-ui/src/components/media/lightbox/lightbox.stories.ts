@@ -85,7 +85,8 @@ export const SlottedMediaWithOverlay: Story = {
 };
 
 /** The promise-based `show()`/`hide()`/`close()` lifecycle matches the shared Lyra overlay
- * phases. Cancel `lr-show`, `lr-hide`, or `lr-close-request` to veto the corresponding request. */
+ * phases. Cancel `lr-show` to keep it closed and `lr-close-request` to keep it open; `lr-hide`
+ * reports a close that was already accepted. */
 export const LifecycleMethods: Story = {
   render: () => html`
     <button @click=${(event: Event) => {

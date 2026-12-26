@@ -367,7 +367,12 @@ test('export admits telemetry token properties while still blocking auth tokens 
   assert.equal(benignJson.ok, true, JSON.stringify(benignJson.diagnostics));
   if (benignJson.ok) assert.ok(benignJson.value.code.includes('"tokenizer":"cl100k"'));
 
-  for (const key of ['token', 'accessToken', 'refresh_token', 'csrfToken', 'api_token', 'bearerToken', 'idToken', 'tokenValue', 'password', 'secret', 'authorization', 'cookie']) {
+  for (const key of ['tokens', 'inputTokens', 'cachedInputTokens', 'max_tokens', 'token_usage', 'costPerToken', 'tokenized']) {
+    assert.equal(runView({ id: 'j1', type: 'json-viewer', props: { data: { [key]: 7 } } }).ok, true, `expected ${key} to be exported`);
+  }
+
+  for (const key of ['githubToken', 'gitlab_token', 'botToken', 'deployToken', 'webhookToken', 'npm-token', 'readToken', 'inputToken', 'GITHUB_TOKEN', 'APIToken', 'accesstoken', 'authtoken',
+    'githubTokens', 'refreshTokens', 'botTokenValue', 'tokenSecretCount', 'tokenString', 'userTokenCount', 'token2', 'token', 'accessToken', 'refresh_token', 'csrfToken', 'api_token', 'bearerToken', 'idToken', 'tokenValue', 'password', 'secret', 'authorization', 'cookie']) {
     const redacted = runView({ id: 'j2', type: 'json-viewer', props: { data: { [key]: 'sensitive' } } });
     // `json-viewer.data` is required, so redacting it causes export to reject rather than emit the secret.
     assert.equal(redacted.ok, false, `expected secret key ${key} to be blocked`);

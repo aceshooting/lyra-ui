@@ -15,6 +15,7 @@ const RENDER_AND_HYDRATE_NATIVE_CONTROL_COMPONENTS: readonly ServerControlCompon
   { tag: 'lr-message-feedback', modules: ['../components/conversation/message-feedback/message-feedback.class.ts'] },
   { tag: 'lr-tool-select-dialog', modules: ['../components/agent-tools/tool-select-dialog/tool-select-dialog.class.ts'] },
   { tag: 'lr-tool-approval-dialog', modules: ['../components/agent-tools/tool-approval-dialog/tool-approval-dialog.class.ts'] },
+  { tag: 'lr-audio-player', modules: ['../components/media/audio-player/audio-player.class.ts'] },
   { tag: 'lr-av-player', modules: ['../components/media/av-player/av-player.class.ts'] },
   { tag: 'lr-image-editor', modules: ['../components/media/image-editor/image-editor.class.ts'] },
 ];

@@ -674,14 +674,14 @@ export const InputLimit: StoryObj = {
 
 const millionThreadSource: import('./thread-list.class.js').ThreadListSource = {
   revision: 1,
-  async query({ page, pageSize, query, signal }) {
+  async query({ pageNumber, pageSize, query, signal }) {
     await new Promise(resolve => setTimeout(resolve, 40));
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
     const term = query.search.trim();
     const index = /^\d+$/.test(term) ? Number(term) : -1;
     const total = term ? (Number.isSafeInteger(index) && index >= 0 && index < 1_000_000 ? 1 : 0) : 1_000_000;
-    const rows = Array.from({ length: Math.min(pageSize, Math.max(0, total - page * pageSize)) }, (_, offset) => {
-      const order = term ? index : page * pageSize + offset;
+    const rows = Array.from({ length: Math.min(pageSize, Math.max(0, total - (pageNumber - 1) * pageSize)) }, (_, offset) => {
+      const order = term ? index : (pageNumber - 1) * pageSize + offset;
       return { key: `thread-${order}`, order, value: { id: `thread-${order}`, title: `Thread ${order}`, timestamp: now } };
     });
     return { total, rows, groups: query.grouping === 'none' || !rows.length ? [] : [{ key: 'today', label: 'Generated threads', startIndex: 0, itemCount: total }] };
@@ -704,7 +704,7 @@ const millionThreadSource: import('./thread-list.class.js').ThreadListSource = {
  *  `lr-source-page-change` reports every page the list moves to, so a host can persist it. */
 export const MillionSource: Story = {
   render: () => html`<p>Browse one million generated threads. Search by an exact thread number from 0 to 999999.</p><lr-thread-list searchable sticky-groups .dataSource=${millionThreadSource}
-    @lr-source-page-change=${(event: CustomEvent<{ page: number }>) => console.log('source page', event.detail.page)}></lr-thread-list>`,
+    @lr-source-page-change=${(event: CustomEvent<{ pageNumber: number }>) => console.log('source page', event.detail.pageNumber)}></lr-thread-list>`,
 };
 
 /** A compact history rail: smaller group headers through tokens, with the pin glyph and group

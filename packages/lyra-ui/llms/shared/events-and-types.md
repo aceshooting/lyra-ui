@@ -23,7 +23,7 @@ native form events. Submit/reset buttons have no value-edit quartet. Focus/blur 
 The veto rule applies to Lyra-only request actions. Shared overlay `show`, `hide`, `after-show` and
 `after-hide` lifecycle events, and native or upstream-pinned events, retain their own contracts.
 Table resize notifications are always non-cancelable. `lr-tour-end` is a permanent,
-non-cancelable after-close notification carrying `{ reason }`; `lr-tour-end-request` is the veto point.
+non-cancelable after-close notification carrying `{ reason }`; `lr-close-request` is the veto point.
 Neither notification has a deprecation notice while the contract survives.
 
 Every one of those names is also typed — per component through its own event map, and globally
@@ -223,7 +223,7 @@ Choose the access shape that matches the host's data:
   optional for a generic range; `LyraHierarchyView<T>` requires direct key lookup so navigation
   does not scan the collection.
 - `LyraPageSource<T, Q, Summary>` supplies globally queried pages, stable-key lookup and absolute
-  query positions. `page` is zero-based; `locate` returns a zero-based index or `null`.
+  query positions. `pageNumber` is one-based (reading `page`, its zero-based predecessor, throws); `locate` returns a zero-based index or `null`.
   `total` describes every query match, not loaded rows; group ranges describe the globally
   ordered query and facets describe the full source catalogue. A declared `Summary` is required
   in each result, while the default `undefined` summary can be omitted.
@@ -250,7 +250,7 @@ Choose the access shape that matches the host's data:
 
 Cursor binding is supported by **`lr-document-library.cursorSource` only**; the type declaration
 does not enable it on other provider components. Choose exactly one of that input and its
-counted `dataSource`. The table shows the current batch, `sourcePage` is inactive, and
+counted `dataSource`. The table shows the current batch, `sourcePageNumber` is inactive, and
 `sourceTotal` remains `null`, including at the end. No facet catalogue, match total, absolute
 membership or global selection is inferred from batches. Selected IDs are explicit unverified
 intent; page selection preserves off-page IDs and the host validates them before mutations. A

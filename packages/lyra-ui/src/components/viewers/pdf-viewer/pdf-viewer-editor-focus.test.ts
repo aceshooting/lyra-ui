@@ -121,7 +121,7 @@ describe('PDF viewer comment and signature editors', () => {
     pad.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true }));
     Object.defineProperty(pad, 'value', { configurable: true, value: 'data:image/png;base64,AAAA' });
     await el.updateComplete;
-    const created = oneEvent(el, 'lr-annotation-create');
+    const created = oneEvent(el, 'lr-annotation-create-request');
     root.querySelector<HTMLButtonElement>('[data-action="place-signature"]')!.click();
     expect((await created).detail.image).to.equal('data:image/png;base64,AAAA');
     await waitUntil(() => api.signatureRequest === undefined && root.activeElement === opener, 'focus returned', { timeout: 5000 });

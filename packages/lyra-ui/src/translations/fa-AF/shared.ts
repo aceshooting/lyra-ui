@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'بارگذاری این مؤلفه ممکن نشد.',
   noData: 'معلوماتی وجود ندارد',
   legendTypeShown: '{label} نمایش داده شد',
   legendTypeHidden: '{label} پنهان شد',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'کاربر',
   promptStudioRoleAssistant: 'دستیار',
   schemaViewerRequired: 'الزامی',
+  contextInspectorTruncated: 'کوتاه‌شده',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'نامعلوم',
   moveUp: 'انتقال به بالا',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'آکوامارین',
   styleAccentSapphire: 'یاقوت کبود',
   styleAccentHematite: 'هماتیت',
+  logViewerFieldsTruncated: 'ساحه‌های تودرتوی اضافی حذف شدند.',
 };
 
 registerLyraLocale('fa-AF', strings, { dir: 'rtl', name: 'دری' });

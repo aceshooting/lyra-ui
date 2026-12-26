@@ -193,8 +193,10 @@ or model are refused before a provider is called.
 label the choices. With no provider at all (`providers: {}` plus `tools`) the server is tools-only: the
 element can still run tools through `runTool()`.
 
-Everyone `authorize` admits shares one history. When several people sign in, add `identify`: each
-then sees, exports, deletes and continues only their own conversations. That hook, the other per-user
+A server that stores conversations (`store` or `transcripts`) must say whose they are, or
+`createLiveChatHandler()` throws at start. With `identify` each caller sees, exports, deletes and
+continues only their own conversations; `sharedHistory: true` states that everyone `authorize` admits
+shares them all. That hook, the other per-user
 hooks (`turnOptions`, `rateLimit` with `release()`), `onToolError`, `renderWith`,
 `limits.maxContextBytes` and the `turnsLeft` and `saved` fields of `done` are in the
 [API reference](docs/api.md#serverjs).
@@ -254,14 +256,14 @@ transcript takes the free space and the composer stays at the bottom.
 | `catalog` | dashboard catalog or a lazy `LiveCatalogSource` loader function (`() => LyraGenCatalog \| Promise<LyraGenCatalog>`) called on first need; default `liveDashboardCatalog` |
 | `tools` | browser mode: host tools the model may call, usually `remoteTool`s |
 | `history` | a `ConversationStore`; enables the history panel (server mode uses the server's history routes when `/config` says `history: true`) |
-| `hide-history`, `system` | hide the history panel for a store the reader may append to but not list; browser mode: the system prompt (default `buildLiveSystemPrompt(catalog)`) |
+| `without-history`, `system` | hide the history panel for a store the reader may append to but not list; browser mode: the system prompt (default `buildLiveSystemPrompt(catalog)`) |
 | `examples` | example prompts shown as chips (labelled "Example questions") before the first turn |
 | `viewOptions` | passed to the canvas `lr-gen-view`: `recovery` (default `isolate`), `enabledActions`, `legacy`, `locale`, `viewStyles` |
 | `ask-action` | the view action whose `question` fills the composer (default `ask`); never sent automatically |
 | `requestContext` | host data sent with every turn and `runTool()` as `context`; over the server's `maxContextBytes` (default 4 KiB as JSON; 2 KiB in browser mode) the turn fails with `context-too-large` and keeps the prompt |
 | `errorText` | `(code) => string \| undefined` to localize your own error codes |
-| `show-metrics` | show "Rendered in {ms} ms" for the latest dashboard |
-| `hide-usage` | hide the token usage line (and turns left) under replies |
+| `with-metrics` | show "Rendered in {ms} ms" for the latest dashboard |
+| `without-usage` | hide the token usage line (and turns left) under replies |
 | `toolLabel` | `(name) => string \| undefined`: tool names in steps, the status line and table captions (a server `summary` is never shown) |
 | `toolResultView` | `(step) => view \| TemplateResult \| undefined`: render a finished tool step `{ name, input, result }` as a canvas view or a data-area template; undefined keeps the default table. `result` is there for `runTool()`, quick tools and, up to 64 KiB of JSON, tools the model called in browser mode; a server keeps the results of its turns to itself |
 | `quickTools` | `{ name, input, label? }[]` shown as "Quick tools" chips that call `runTool()`; with a tools-only server (no providers) they replace the composer and the pickers, and no chat turn is ever sent |
@@ -276,8 +278,9 @@ Events (all bubbling and composed): `lr-live-turn` (usage, usage source, provide
 `provisional`), `lr-live-tool` (`{ name, input, result }` of each finished tool step; no `result`
 for a tool a server ran in a turn), `lr-live-export` (`format`; cancel it to export yourself),
 `lr-live-save` (`title`, `view`; cancel it to store the dashboard yourself, otherwise it downloads
-as lyra-gen's saved-dashboard JSON, a
-`lyra-dashboard` version 1 `DashboardDefinition` validated against the catalog), `lr-live-error` (`code` only),
+as lyra-gen's saved-dashboard JSON, a `lyra-dashboard` version 1 `DashboardDefinition`; the view is
+complete, with its bindings and actions. A component the canvas isolated is kept as it is: open such a
+file with `recovery="isolate"`, because `validateDashboardDefinition()` refuses it), `lr-live-error` (`code` only),
 `lr-live-unauthorized`, `lr-live-mode-change` and `lr-live-prompt` (`source`: `composer`, `example`
 or `ask`). Slots: `auth`, `empty`, `header-start`, `header-end`, `notice`. Parts: `header` (the top row), `modes`
 (the mode switch), `settings-dialog`, `settings` (its key controls), `notices`,
@@ -358,7 +361,7 @@ transcript that needs server-side validation.
 
 ```sh
 cd packages/lyra-live/server-rust && cargo build --release
-LYRA_LIVE_ANTHROPIC_API_KEY=... LYRA_LIVE_HISTORY=memory LYRA_LIVE_BASE_PATH=/api/live \
+LYRA_LIVE_ANTHROPIC_API_KEY=... LYRA_LIVE_HISTORY=memory LYRA_LIVE_SHARED_HISTORY=1 LYRA_LIVE_BASE_PATH=/api/live \
   target/release/lyra-live-server            # http://127.0.0.1:8787/api/live
 ```
 
@@ -366,19 +369,24 @@ LYRA_LIVE_ANTHROPIC_API_KEY=... LYRA_LIVE_HISTORY=memory LYRA_LIVE_BASE_PATH=/ap
 | --- | --- |
 | `LYRA_LIVE_<PROVIDER>_API_KEY` | Hosted providers: `ANTHROPIC`, `OPENAI`, `MISTRAL`, `OVH`, `GEMINI_OPENAI`; `_MODELS` (comma list) pins the models, otherwise the provider lists them |
 | `LYRA_LIVE_<PROVIDER>_BASE_URL` | Self-hosted `OLLAMA`, `VLLM`, `CUSTOM`, or another endpoint for a hosted one |
-| `LYRA_LIVE_PASSWORD`, `LYRA_LIVE_SESSION_SECRET` | Shared-password sign-in (`POST {base}/login`, `/logout`) with a signed `HttpOnly` cookie; everyone who signs in shares one history. Otherwise every caller is admitted, so keep the default loopback bind |
-| `LYRA_LIVE_HISTORY` | `memory`, or a directory for one JSON file per conversation; a conversation keeps its last 50 turns. Unset turns history off |
+| `LYRA_LIVE_PASSWORD`, `LYRA_LIVE_SESSION_SECRET` | Shared-password sign-in (`POST {base}/login`, `/logout`) with a signed `HttpOnly` cookie; `/logout` needs a JSON content type or the header `x-lyra-live: 1`; a password names nobody, so stored history is shared (`LYRA_LIVE_SHARED_HISTORY`). Otherwise every caller is admitted, so keep the default loopback bind |
+| `LYRA_LIVE_HISTORY` | `memory`, or a directory for one JSON file per conversation; a conversation keeps its last 50 turns, and its file at most 32 MiB (a larger file from an earlier version can only be deleted). Unset turns history off |
+| `LYRA_LIVE_SHARED_HISTORY=1` | Required with `LYRA_LIVE_HISTORY` or `LYRA_LIVE_STATEFUL=1`: the binary cannot tell its callers apart, so everyone it admits can read, continue and delete every stored conversation. Without it the server refuses to start |
+| `LYRA_LIVE_PUBLIC_HISTORY_APPEND=1` | With a password set, `POST {base}/history` needs a signed-in session; `1` lets anyone store turns. Without a password every caller is admitted anyway |
 | `LYRA_LIVE_STATEFUL=1` | The server keeps conversations (`stateful: true`) |
 | `LYRA_LIVE_TURNS_PER_HOUR`, `LYRA_LIVE_TOOLS_PER_HOUR`, `LYRA_LIVE_APPENDS_PER_HOUR` | Per-caller windows (30, 120, 60), plus one turn in flight per caller. A caller is a signed-in session, or an address |
 | `LYRA_LIVE_ADDRESS_TURNS_PER_HOUR` | Turns per address over all its sessions (default 4 × `LYRA_LIVE_TURNS_PER_HOUR`), so signing in again does not reset the limit |
 | `LYRA_LIVE_TRUST_PROXY=1` | Behind a reverse proxy: takes the caller's address from its `X-Real-IP` header. Without it, everyone behind the proxy counts as one address; set it only when the proxy always overwrites that header |
 | `LYRA_LIVE_OPEN_DATA=1` | Offers the keyless open-data tools |
-| `LYRA_LIVE_HOST`, `LYRA_LIVE_PORT`, `LYRA_LIVE_BASE_PATH`, `LYRA_LIVE_ALLOWED_ORIGINS` | Bind address (`127.0.0.1:8787`), route prefix and accepted `Origin` values |
+| `LYRA_LIVE_HOST`, `LYRA_LIVE_PORT`, `LYRA_LIVE_BASE_PATH`, `LYRA_LIVE_ALLOWED_ORIGINS` | Bind address (`127.0.0.1:8787`), route prefix and accepted `Origin` values (comma list), for sign-in and sign-out too |
+| `LYRA_LIVE_LOGIN_ORIGIN` | One accepted `Origin` for sign-in and sign-out only; ignored when `LYRA_LIVE_ALLOWED_ORIGINS` is set |
 
 A Rust host with its own access rules, store or tools uses the crate directly: implement `Host`
 (authorization, caller names, rate limits, pricing, tool errors, turn reports) and
 `ConversationStore`, add `Tool`s, and pass its own prompt and catalog reference to
-`LiveServer::builder`. With `Host::identify` each caller reaches only their own conversations.
+`LiveServer::builder`. A server with a store or
+transcripts needs either `Host::identify` with `Host::identifies_callers` returning `true`, so each
+caller reaches only their own conversations, or `.shared_history(true)`; otherwise `build()` fails.
 
 Migrating a hand-written assistant UI usually reduces to mapping the existing routes onto
 `lyra-live/1` and replacing the UI with

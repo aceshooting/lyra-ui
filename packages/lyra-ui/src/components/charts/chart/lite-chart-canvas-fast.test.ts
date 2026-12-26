@@ -223,9 +223,9 @@ describe('lr-lite-chart Canvas 2D fast path integration', () => {
       ctx.stroke = origStroke;
     }
 
-    // Click emits lr-datum-activate and lr-point-activate.
+    // Click emits lr-datum-activate.
     let activatedIndex = -1;
-    el.addEventListener('lr-point-activate', (e) => { activatedIndex = e.detail.index; });
+    el.addEventListener('lr-datum-activate', (e) => { activatedIndex = e.detail.index; });
     svg.dispatchEvent(new MouseEvent('click', {
       bubbles: true,
       clientX: rect.left + rect.width * 0.5,
@@ -371,7 +371,7 @@ describe('lr-lite-chart Canvas 2D fast path integration', () => {
     const rect = svg.getBoundingClientRect();
 
     let hitIdx = -1;
-    el.addEventListener('lr-point-activate', (e) => { hitIdx = e.detail.index; });
+    el.addEventListener('lr-datum-activate', (e) => { hitIdx = e.detail.index; });
     svg.dispatchEvent(new PointerEvent('pointermove', {
       bubbles: true,
       clientX: rect.left + rect.width * 0.55,

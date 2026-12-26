@@ -46,10 +46,15 @@ describe('lr-page-rail focus and foreign data', () => {
     await frame();
     expect(list(el).shadowRoot!.activeElement === null).to.equal(true);
 
+    // Fewer pages while the jump is under way: its target is gone, so focus stays where it was.
     const other = await mount(500);
     pages(other)[0]!.focus();
     press(other, 'End');
-    await waitUntil(() => focused(other) === '499', 'last page focused');
+    other.pageCount = 300;
+    for (let index = 0; index < 8; index += 1) {
+      await frame();
+      expect(focused(other), `frame ${index}`).to.equal('0');
+    }
   });
 
   it('ignores page and state events that are not about the bound viewer', async () => {

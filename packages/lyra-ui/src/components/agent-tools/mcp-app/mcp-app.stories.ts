@@ -68,13 +68,14 @@ export const CorrelatedToolReply: Story = {
   parameters: {
     docs: {
       description: {
-        story: 'Replies include the requesting frame generation, so replacing or reconnecting the app cannot deliver stale tool output into a different document.',
+        story: 'An app that speaks the Lyra envelope needs protocol="legacy". Replies include the requesting frame generation, so replacing or reconnecting the app cannot deliver stale tool output into a different document.',
       },
     },
   },
   render: () => html`
     <lr-mcp-app
       style="display: block; max-width: 48rem;"
+      protocol="legacy"
       @lr-mcp-tool-call=${(event: CustomEvent<McpAppToolCallDetail>) => {
         const host = event.currentTarget as LyraMcpApp;
         if (!event.detail.requestId) return;
@@ -118,13 +119,12 @@ export const McpAppsProtocol: Story = {
   parameters: {
     docs: {
       description: {
-        story: 'Opt-in MCP Apps 2026-01-26 lifecycle. The app uses standard JSON-RPC; the host grants tool access and returns a correlated response. This wire-level example uses inline assets. Official mode also permits external scripts and styles from host-approved resource.csp.resourceDomains; legacy mode keeps them inline-only. The supported host subset is qualified separately with the pinned SDK fixture.',
+        story: 'The default protocol: the MCP Apps 2026-01-26 lifecycle. The app uses standard JSON-RPC; the host grants tool access and returns a correlated response. This wire-level example uses inline assets. Official mode also permits external scripts and styles from host-approved resource.csp.resourceDomains; legacy mode keeps them inline-only. The supported host subset is qualified separately with the pinned SDK fixture.',
       },
     },
   },
   render: () => html`
     <lr-mcp-app
-      protocol="mcp-apps"
       .hostCapabilities=${{ serverTools: {} }}
       @lr-mcp-request=${(event: CustomEvent<McpAppRequestDetail>) => {
         const host = event.currentTarget as LyraMcpApp;

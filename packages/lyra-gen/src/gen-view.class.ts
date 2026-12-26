@@ -129,19 +129,21 @@ export interface LyraGenViewEventMap {
   'lr-gen-state-change': CustomEvent<LyraGenStateChange>;
   'lr-gen-patch-request': CustomEvent<LyraGenPatchRequest>;
   'lr-gen-error': CustomEvent<LyraGenErrorDetail>;
+  'lr-gen-warning': CustomEvent<LyraGenWarningDetail>;
 }
-/**
- * `lr-gen-error` detail. `rejected` is `false` only for a view that renders, with warnings: `isolated`
- * lists the node ids `recovery="isolate"` replaced, a `live.refused` diagnostic names a live or
- * query value its property could not take, so the node shows its own `props` instead, or a repeat
- * that shows no items because its value is not a readable list, and a `limit.components` warning
- * names a repeat whose last items are left out. Check `rejected` (or `status`) before treating the
- * event as a failure.
- */
+/** `lr-gen-error` detail: why a view or state was rejected, a load failed or an action was refused. */
 export interface LyraGenErrorDetail {
   readonly diagnostics: readonly LyraGenDiagnostic[];
-  /** `true` for a rejected view or state, a failed load or a refused action. */
-  readonly rejected: boolean;
+}
+/**
+ * `lr-gen-warning` detail, for a view that renders. `isolated` lists the node ids
+ * `recovery="isolate"` replaced. A `live.refused` diagnostic names a live or query value its property
+ * could not take, so the node shows its own `props` instead, or a repeat that shows no items because
+ * its value is not a readable list. A `limit.components` diagnostic names a repeat whose last items
+ * are left out.
+ */
+export interface LyraGenWarningDetail {
+  readonly diagnostics: readonly LyraGenDiagnostic[];
   /** Ids of the nodes replaced by isolation markers; empty when there are none. */
   readonly isolated: readonly string[];
 }
@@ -171,7 +173,8 @@ const DEFAULT_VIEW_STRINGS = Object.freeze({ ...LYRA_GEN_STRINGS, ...LYRA_GEN_ED
  * @event {CustomEvent<LyraGenAction>} lr-gen-action - A validated host action request; no work is executed.
  * @event {CustomEvent<LyraGenStateChange>} lr-gen-state-change - User edit or reset proposal, including complete bound values.
  * @event {CustomEvent<LyraGenPatchRequest>} lr-gen-patch-request - Revision-checked direct-manipulation patch request emitted when `editable` is enabled.
- * @event {CustomEvent<LyraGenErrorDetail>} lr-gen-error - Validation, loading, or action failure (`rejected: true`), or warnings for a view that renders (`rejected: false`): its `isolated` node ids were contained by `recovery="isolate"`, or a property or repeat could not take its live value (`live.refused`). Check `rejected` before treating it as a failure.
+ * @event {CustomEvent<LyraGenErrorDetail>} lr-gen-error - A view or state was rejected, a load failed or an action was refused.
+ * @event {CustomEvent<LyraGenWarningDetail>} lr-gen-warning - The view renders, with something left out: the `isolated` node ids were contained by `recovery="isolate"`, a property or repeat could not take its live value (`live.refused`), or a repeat was shortened (`limit.components`).
  * @cssprop [--lr-gen-heading-font-size=var(--lr-font-size-lg)] - Generated heading size.
  * @cssprop [--lr-gen-heading-font-weight=var(--lr-font-weight-semibold)] - Generated heading weight.
  * @cssprop [--lr-gen-heading-margin=0] - Generated heading margin.
@@ -263,7 +266,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
    * Each value a node reads is copied and frozen once per assignment and bounded by the hard limits,
    * not by `limits`. A missing or `null` value leaves the node's own `props` value. So does one the
    * property cannot take (against its schema, above the hard limits, an accessor or a cycle), which
-   * `lr-gen-error` reports once as a `live.refused` warning. A `repeat` shows no items for a value it
+   * `lr-gen-warning` reports once as `live.refused`. A `repeat` shows no items for a value it
    * cannot list and reports it the same way. Assign new data instead of changing it in place.
    */
   @property({ attribute: false }) liveData: JsonValue = {};
@@ -609,7 +612,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       retryFailedQueries: () => self.queries.retryFailed(),
       definitionOf: node => self.definitionOf(node),
       settleSuperseded: () => self.settle('superseded'),
-      emitError: (diagnostics, isolated) => self.emitError(diagnostics, isolated),
+      emitWarning: (diagnostics, isolated) => self.emitWarning(diagnostics, isolated),
       rejectView: diagnostics => self.rejectView(diagnostics),
     };
   }
@@ -963,26 +966,31 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     return this.localize(key);
   }
 
-  private emitError(diagnostics: readonly LyraGenDiagnostic[], isolated?: readonly string[]): void {
+  private emitError(diagnostics: readonly LyraGenDiagnostic[]): void {
     notifyFailureCategories(diagnostics, this.failureCategories);
-    this.emit('lr-gen-error', { diagnostics, rejected: isolated === undefined, isolated: isolated ?? Object.freeze([]) });
+    this.emit('lr-gen-error', { diagnostics });
+  }
+
+  private emitWarning(diagnostics: readonly LyraGenDiagnostic[], isolated: readonly string[] = []): void {
+    notifyFailureCategories(diagnostics, this.failureCategories);
+    this.emit('lr-gen-warning', { diagnostics, isolated: Object.freeze([...isolated]) });
   }
 
   private reportRefusedValues(root: LyraGenNode): void {
     const refused = this.live.report(root, () => this.message('genViewInvalidState'), this.resolvedLimits.maxDiagnostics);
-    if (refused.length) this.emitError(refused, Object.freeze([]));
+    if (refused.length) this.emitWarning(refused);
   }
 
   private reportCutRepeat(view: LyraGenView, node: LyraGenNode): void {
     if (this.reportedCut?.surfaceId === view.surfaceId && this.reportedCut.revision === view.revision) return;
     this.reportedCut = { surfaceId: view.surfaceId, revision: view.revision };
-    this.emitError([{
+    this.emitWarning([{
       code: 'limit.components',
       path: `${nodePathIn(this.accepted?.root, node.id)}/repeat`,
       message: 'The view exceeds the component count limit.',
       severity: 'warning',
       hint: 'The remaining items are not shown. Repeat a smaller template, or raise limits.maxComponents.',
-    }], Object.freeze([]));
+    }]);
   }
 
   private rejectView(diagnostics: readonly LyraGenDiagnostic[]): void {
@@ -1062,10 +1070,13 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       return this.detachedFailurePlaceholder(node, generation);
     }
     this.failedNodes.set(node.id, node);
-    const isolate = this.recovery === 'isolate';
-    if (!isolate) this.setReadiness('error');
-    this.emitError(isolate ? diagnostics.map(diagnostic => ({ ...diagnostic, severity: 'warning' as const })) : diagnostics, isolate ? Object.freeze([node.id]) : undefined);
-    // Re-check host liveness after synchronous lr-gen-error dispatch so disconnected hosts never re-trigger loads.
+    if (this.containsFailure(node)) {
+      this.emitWarning(diagnostics.map(diagnostic => ({ ...diagnostic, severity: 'warning' as const })), [node.id]);
+    } else {
+      this.setReadiness('error');
+      this.emitError(diagnostics);
+    }
+    // Re-check host liveness after synchronous event dispatch so disconnected hosts never re-trigger loads.
     if (!this.isConnected || this.invalid || this.generation !== generation) {
       return this.detachedFailurePlaceholder(node, generation);
     }
@@ -1073,8 +1084,13 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     return prepareNode(this.prepareContext(), node);
   }
 
+  /** Whether the rest of the view still shows when `node` fails; a failed root leaves nothing to show. */
+  private containsFailure(node: LyraGenNode): boolean {
+    return this.recovery === 'isolate' && node.id !== this.accepted?.root.id;
+  }
+
   private fallbackPart(node: LyraGenNode, loading: LoadState): string {
-    if (this.failedNodes.has(node.id)) return this.recovery === 'isolate' ? 'isolated' : 'error';
+    if (this.failedNodes.has(node.id)) return this.containsFailure(node) ? 'isolated' : 'error';
     return loading.status === 'error' ? 'error' : 'loading';
   }
 
@@ -1192,7 +1208,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
    * data, query results and computes). Data export and printing read it, so they match what the
    * reader sees. `undefined` while nothing valid has been committed.
    */
-  exportSnapshot(): LyraGenView | undefined {
+  exportDisplayedView(): LyraGenView | undefined {
     const accepted = this.accepted;
     const root = this.exportRoot;
     if (!accepted || !root || this.invalid || this.acceptedPreview) return undefined;

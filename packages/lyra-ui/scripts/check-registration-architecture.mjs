@@ -15,10 +15,9 @@ const packageRoot = resolve(sourceRoot, '..');
 const inventoryPath = join(packageRoot, 'scripts', 'fixtures', 'component-inventory.json');
 
 /**
- * Reads the authoritative root-registration partition from component-inventory.json.
- * Root-excluded components currently have one supported reason: their registration module would
- * pull optional peers into the all-components barrel. Any new exclusion reason must first gain a
- * corresponding public entry point and explicit architecture policy here.
+ * Reads the optional-peer partition from component-inventory.json. all.js registers both parts;
+ * `rootExclusion: 'optional-peer-family'` marks the components whose main content needs a peer.
+ * Any new reason needs explicit architecture policy here first.
  */
 export function inventoryRootRegistrationSets(inventory) {
   assert.equal(inventory?.schemaVersion, 1, 'component inventory must use supported schemaVersion 1');
@@ -71,10 +70,10 @@ export function parseRootRegistrationAllowlist(source) {
   };
 }
 
-export function inventoryRootRegistrationSpecifiers(inventory) {
+export function inventoryBrowserRegistrationSpecifiers(inventory) {
   inventoryRootRegistrationSets(inventory);
   const entries = inventory.components
-    .filter((component) => component.rootIncluded)
+    .slice()
     .sort((left, right) => left.tag.localeCompare(right.tag));
   const seen = new Set();
   return entries.map((component) => {
@@ -1063,7 +1062,7 @@ async function checkRegistrationArchitecture() {
       rootRegistrationSpecifiers(rootBarrel),
       [],
       'move the side-effect import to src/all.ts — `@aceshooting/lyra-ui/all.js` is the explicit ' +
-        'compatibility entry that registers the whole root-included set.',
+        'entry that registers every component.',
     ),
   );
   // The root audit deliberately does not treat a `defineElement` re-export as a registration:
@@ -1098,9 +1097,9 @@ async function checkRegistrationArchitecture() {
   }
   fail(
     describeListMismatch(
-      'all.js must import the exact, tag-sorted root-included registration modules',
+      'all.js must import the exact, tag-sorted registration module of every inventory tag',
       allComponentSpecifiers,
-      inventoryRootRegistrationSpecifiers(inventory),
+      inventoryBrowserRegistrationSpecifiers(inventory),
       REGENERATE_HINT,
     ),
   );
@@ -1144,7 +1143,7 @@ async function checkRegistrationArchitecture() {
     describeCountMismatch(
       'all.js registration count',
       allComponentSpecifiers.length,
-      inventorySets.rootTags.length,
+      inventorySets.allTags.length,
       REGENERATE_HINT,
     ),
   );
@@ -1157,7 +1156,7 @@ async function checkRegistrationArchitecture() {
 
   console.log(`registration architecture verified: ${classFiles.length} pure class modules`);
   console.log(
-    `registration entries verified: registration-free root + ${inventorySets.rootTags.length} all.js + ` +
+    `registration entries verified: registration-free root + ${inventorySets.allTags.length} all.js + ` +
       `${inventorySets.allTags.length} ssr/all.js tags`,
   );
   return true;

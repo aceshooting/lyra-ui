@@ -2,6 +2,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-activity-feed.js';
+import '../../lr-thinking-panel.js';
 import type { LyraActivityFeed } from '../../lr-activity-feed.js';
 import { makeEntries, semanticListOwner } from '../../../../test/activity-feed-fixtures.js';
 
@@ -458,4 +459,15 @@ it('normalizes invalid or removed reflected size and frame attributes on lr-acti
   await el.updateComplete;
   expect(el.size).to.equal('m');
   expect(el.frame).to.equal('card');
+});
+
+it('keeps its own compact header font size inside a thinking panel', async () => {
+  const panel = await fixture<HTMLElement>(html`<lr-thinking-panel
+    expanded
+    style="font-size: 17px; --lr-thinking-panel-compact-header-font-size: 30px"
+    ><lr-activity-feed size="s" .entries=${makeEntries(2)}></lr-activity-feed></lr-thinking-panel>`);
+  const feed = panel.querySelector<LyraActivityFeed>('lr-activity-feed')!;
+  await feed.updateComplete;
+  const header = feed.shadowRoot!.querySelector<HTMLElement>('[part="header"]')!;
+  expect(getComputedStyle(header).fontSize).to.equal(getComputedStyle(feed).fontSize);
 });

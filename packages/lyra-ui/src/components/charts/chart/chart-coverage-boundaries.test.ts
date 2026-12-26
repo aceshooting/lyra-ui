@@ -461,7 +461,7 @@ describe('chart spatial activation authority', () => {
   it('does not report a point activation from a table control after the chart left the document', async () => {
     const element = await mountSpatial();
     const events: string[] = [];
-    for (const name of ['lr-spatial-point-select', 'lr-point-activate', 'lr-datum-activate']) {
+    for (const name of ['lr-spatial-point-select', 'lr-datum-activate']) {
       element.addEventListener(name, () => events.push(name));
     }
     const control = tablePoint(element, 'first');

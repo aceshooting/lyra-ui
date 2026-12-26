@@ -282,7 +282,7 @@ describe('chart synchronization', () => {
     const core = host.querySelector<LyraChart>('lr-chart')!;
     const lite = host.querySelector<LyraLiteChart>('lr-lite-chart')!;
     await ready(core); await ready(lite);
-    let activated = 0; lite.addEventListener('lr-point-activate', () => activated++);
+    let activated = 0; lite.addEventListener('lr-datum-activate', () => activated++);
     const canvas = core.shadowRoot!.querySelector('canvas')!;
     await focusByKeyboard(canvas);
     await sendKeys({ press: 'ArrowRight' });

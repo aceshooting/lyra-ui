@@ -86,7 +86,7 @@ describe('bounded box-plot fallback paths', () => {
     expect(spoken).to.contain('Series');
 
     const events: unknown[] = [];
-    el.addEventListener('lr-point-activate', (event) => events.push((event as CustomEvent).detail));
+    el.addEventListener('lr-datum-activate', (event) => events.push((event as CustomEvent).detail));
     const hit = (indexes: unknown[]) => ({
       getElementsAtEventForMode: () => indexes,
     });
@@ -115,7 +115,7 @@ describe('bounded box-plot fallback paths', () => {
       { label: 'Broken', data: [{ min: 5, q1: 4, median: 3, q3: 2, max: 1 }] },
     ];
     const invalidEvents: unknown[] = [];
-    invalid.addEventListener('lr-point-activate', (event) => {
+    invalid.addEventListener('lr-datum-activate', (event) => {
       invalidEvents.push((event as CustomEvent).detail);
     });
     (invalid as unknown as {

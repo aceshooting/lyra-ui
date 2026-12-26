@@ -1,0 +1,219 @@
+import { expect, waitUntil } from '@open-wc/testing';
+import { inNewPage } from '../../test/new-page.js';
+import { hasNonDefaultLocaleAncestor } from './lyra-element-deferred-locale.js';
+import { hasHydratedLitAncestor, loadWhileNeeded } from './lyra-element-chunk-fallback.js';
+import { LyraElement } from './lyra-element.js';
+import { defineElement, tag } from './prefix.js';
+
+class ShadowedFormProbe extends LyraElement {
+  override render() { return 'text'; }
+}
+defineElement('shadowed-form-probe', ShadowedFormProbe);
+
+/** A form whose control shadows `name`. A walk that follows the control fails here, not by hanging. */
+function shadowingForm(name: 'parentElement' | 'parentNode'): { form: HTMLFormElement; probe: ShadowedFormProbe } {
+  const form = document.createElement('form');
+  const field = document.createElement('input');
+  field.name = name;
+  Object.defineProperty(field, name, { get() { throw new Error(`walked into the ${name} control`); } });
+  const probe = document.createElement(tag('shadowed-form-probe')) as ShadowedFormProbe;
+  form.append(field, probe);
+  return { form, probe };
+}
+
+const PROBE = `
+  const { LyraElement } = await load('internal/lyra-element.ts');
+  const { registerLyraLocale } = await load('internal/localization.ts');
+  const { setLyraLocale } = await load('internal/localization-runtime.ts');
+  const upgraded = [];
+  class Probe extends LyraElement {
+    static properties = { heading: {} };
+    static defaultStrings = { close: 'Close' };
+    render() { return this.localize('close'); }
+    upgradeDeferredLocaleSubscription(active) {
+      upgraded.push(this.id);
+      super.upgradeDeferredLocaleSubscription(active);
+    }
+  }
+  customElements.define('locale-probe', Probe);
+  const create = (id) => Object.assign(document.createElement('locale-probe'), { id });
+  const text = (element) => element.shadowRoot.textContent.trim();
+`;
+
+describe('default-English locale fast path', () => {
+  it('walks past a form whose control is named parentElement', () => {
+    const { form, probe } = shadowingForm('parentElement');
+    document.body.append(form);
+    try {
+      expect(hasNonDefaultLocaleAncestor(probe)).to.equal(false);
+      form.setAttribute('lang', 'de');
+      expect(hasNonDefaultLocaleAncestor(probe)).to.equal(true);
+    } finally {
+      form.remove();
+    }
+  });
+
+  it('checks for a hydrated ancestor past a form whose control is named parentNode', () => {
+    const { form, probe } = shadowingForm('parentNode');
+    expect(hasHydratedLitAncestor(probe)).to.equal(false);
+    // The element's own copy of the walk runs for a write before the first update of a server render.
+    probe.attachShadow({ mode: 'open' });
+    probe.locale = 'de';
+    Object.assign(form, { _$litPart$: {} });
+    expect(hasHydratedLitAncestor(probe)).to.equal(true);
+  });
+
+  it('does not hold an element that was changed and removed in one task', async () => {
+    const enrolled = await inNewPage<string[]>(`
+      ${PROBE}
+      const kept = create('kept');
+      const removed = create('removed');
+      document.body.append(kept, removed);
+      await settle(removed);
+      removed.heading = 'changed';
+      removed.remove();
+      await settle(removed);
+      registerLyraLocale('fr', { close: 'Fermer' });
+      return upgraded;
+    `);
+    expect(enrolled).to.deep.equal(['kept']);
+  });
+
+  it('follows later locale changes after it was detached while a locale was registered', async () => {
+    const texts = await inNewPage<string[]>(`
+      ${PROBE}
+      const idle = create('idle');
+      const changed = create('changed');
+      document.body.append(idle, changed);
+      await settle(changed);
+      idle.remove();
+      changed.heading = 'changed';
+      changed.remove();
+      await settle(changed);
+      registerLyraLocale('de', { close: 'Schliessen' });
+      document.body.append(idle, changed);
+      await settle(changed);
+      const before = [text(idle), text(changed)];
+      setLyraLocale('de');
+      await settle(changed);
+      return [...before, text(idle), text(changed)];
+    `);
+    expect(texts).to.deep.equal(['Close', 'Close', 'Schliessen', 'Schliessen']);
+  });
+
+  it('follows the locale of a shadow tree it moved into before any locale was registered', async () => {
+    const texts = await inNewPage<string[]>(`
+      ${PROBE}
+      const probe = create('moved');
+      document.body.append(probe);
+      await settle(probe);
+      const outer = document.createElement('div');
+      outer.attachShadow({ mode: 'open' }).append(probe);
+      document.body.append(outer);
+      await settle(probe);
+      registerLyraLocale('de', { close: 'Schliessen' });
+      outer.lang = 'de';
+      await settle(probe);
+      return [text(probe)];
+    `);
+    expect(texts).to.deep.equal(['Schliessen']);
+  });
+});
+
+describe('LyraElement when an on-demand chunk cannot be loaded', () => {
+  it('asks for a failed chunk again while an element waits for it, and only then', async () => {
+    let attempts = 0;
+    let waiting = true;
+    const received: string[] = [];
+    const load = loadWhileNeeded(async () => {
+      attempts += 1;
+      if (attempts < 3) throw new Error('chunk unavailable');
+      return 'chunk';
+    }, () => waiting, (chunk) => received.push(chunk), 5);
+    load();
+    load();
+    expect(attempts, 'one request at a time').to.equal(1);
+    await waitUntil(() => received.length > 0, 'the timer repeats the request');
+    load();
+    expect([attempts, received]).to.deep.equal([3, ['chunk']]);
+
+    attempts = 0;
+    waiting = false;
+    const idle = loadWhileNeeded(async () => { attempts += 1; throw new Error('chunk unavailable'); }, () => waiting, () => {}, 5);
+    idle();
+    // wait-reason: proves that no timer fires, so it must outlast the retry delay.
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(attempts, 'nothing waits, so nothing repeats').to.equal(1);
+    idle();
+    expect(attempts, 'the next use asks again').to.equal(2);
+
+    waiting = true;
+    idle();
+    await waitUntil(() => attempts > 3, 'the timer runs while an element waits');
+    waiting = false;
+    const stopped = attempts;
+    // wait-reason: proves that no timer fires, so it must outlast the retry delay.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(attempts - stopped, 'it stops with the last waiting element').to.be.lessThan(2);
+    const settled = attempts;
+    // wait-reason: proves that no timer fires, so it must outlast the retry delay.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(attempts).to.equal(settled);
+  });
+
+  it('replaces the server render and runs the queued seeds without the hydration chunk', async () => {
+    const result = await inNewPage<Record<string, unknown>>(`
+      await load('hydration.ts');
+      ${PROBE}
+      const seeds = [];
+      class Served extends LyraElement {
+        willUpdate() { this.seedFirstRenderState(() => seeds.push('update')); }
+        connectedCallback() { super.connectedCallback(); this.seedFirstRenderState(() => seeds.push('connect')); }
+        render() { return 'client'; }
+      }
+      customElements.define('served-probe', Served);
+      const served = document.createElement('served-probe');
+      served.attachShadow({ mode: 'open' }).innerHTML =
+        '<style>:host { padding-top: 7px; }</style><!--lit-part--><b>server</b><!--/lit-part-->';
+      document.body.append(served);
+      await settle(served);
+      return {
+        seeds, text: served.shadowRoot.textContent.replace(/:host[^}]*}/, '').trim(),
+        hydrating: served.hydratingServerShadow, padding: getComputedStyle(served).paddingTop,
+      };
+    `, { blocked: ['internal/lyra-element-hydration'] });
+    expect(result).to.deep.equal({ seeds: ['connect', 'update'], text: 'client', hydrating: false, padding: '7px' });
+  });
+
+  for (const blocked of [[], ['internal/lyra-cross-document-styles']]) {
+    it(`styles an element at once in another document${blocked.length ? ', also without the chunk' : ''}`, async () => {
+      const result = await inNewPage<unknown[]>(`
+      ${PROBE}
+        class Styled extends Probe { static styles = [LyraElement.styles, sheet()]; }
+        function sheet() {
+          const css = new CSSStyleSheet();
+          css.replaceSync(':host { display: block; padding-top: 9px; }');
+          return css;
+        }
+        customElements.define('styled-probe', Styled);
+        const element = document.createElement('styled-probe');
+        document.body.append(element);
+        await settle(element);
+        const frame = document.createElement('iframe');
+        document.body.append(frame);
+        const target = frame.contentDocument;
+        target.body.append(element);
+        const padding = () => target.defaultView.getComputedStyle(element).paddingTop;
+        const first = padding();
+        await settle(element);
+        const copies = element.shadowRoot.adoptedStyleSheets
+          .filter((entry) => [...entry.cssRules].some((rule) => rule.cssText.includes('9px'))).length;
+        const fresh = target.adoptNode(document.createElement('styled-probe'));
+        target.body.append(fresh);
+        await settle(fresh);
+        return [first, padding(), copies, target.defaultView.getComputedStyle(fresh).paddingTop];
+      `, { blocked });
+      expect(result).to.deep.equal(['9px', '9px', 1, '9px']);
+    });
+  }
+});

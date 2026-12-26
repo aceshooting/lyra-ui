@@ -16,9 +16,8 @@ async function loader(path, names, dependencies) {
   return new Function(...Object.keys(dependencies), javascript + '\nreturn {' + names.join(',') + '};')(...Object.values(dependencies));
 }
 
-async function tileLoader(data, registeredProtocols = { custom: () => {} }) {
+async function tileLoader(data) {
   return (await loader('source/load_tilejson.ts', ['loadTileJson'], {
-    config: { REGISTERED_PROTOCOLS: Object.assign(Object.create(null), registeredProtocols) },
     pick: (value, keys) => Object.fromEntries(keys.filter(key => key in value).map(key => [key, value[key]])),
     extend: Object.assign,
     getJSON: async () => ({ data: structuredClone(data) }),
@@ -59,7 +58,6 @@ const tileCases = [
   ['vbscript tile URL', () => ({ ...tile(), tiles: ['vbscript:msgbox(1)'] })],
   ['file tile URL', () => ({ ...tile(), tiles: ['file:///etc/passwd'] })],
   ['data tile URL', () => ({ ...tile(), tiles: ['data:text/plain,evil'] })],
-  ['unregistered custom protocol tile URL', () => ({ ...tile(), tiles: ['unregistered://tiles/{z}/{x}/{y}'] })],
   ['control char in tile URL', () => ({ ...tile(), tiles: ['java\tscript:alert(1)'] })],
   ['excessive tiles array', () => ({ ...tile(), tiles: Array.from({ length: 65 }, (_, i) => `https://tiles.example.com/${i}/{z}/{x}/{y}.pbf`) })],
   ['excessive vector_layers array', () => ({ ...tile(), vector_layers: Array.from({ length: 2049 }, (_, i) => ({ id: `l${i}` })) })],
@@ -87,6 +85,19 @@ test('keeps custom tile protocols, antimeridian bounds, finite fractional zooms 
   assert.equal(result.maxzoom, 24);
   assert.equal(result.encoding, 'mlt');
   assert.deepEqual(result.vectorLayerIds, ['points']);
+});
+
+test('keeps a private tile scheme for transformRequest or a protocol added later', async () => {
+  const tiles = ['mapbox://tiles/{z}/{x}/{y}', 'MyScheme://tiles/{z}/{x}/{y}'];
+  const load = await tileLoader({ ...tile(), tiles });
+  assert.deepEqual((await load({ type: 'vector', url: 'custom://metadata' }, requests, new AbortController())).tiles, tiles);
+});
+
+test('accepts bounds that pass the world edge by rounding or across the antimeridian', async () => {
+  for (const bounds of [[-180.0001, -85, 180.0001, 85], [-180, -90.0001, 180, 90.0001], [170, -20, 190, 20]]) {
+    const load = await tileLoader({ ...tile(), bounds });
+    assert.deepEqual((await load({ type: 'vector', url: 'custom://metadata' }, requests, new AbortController())).bounds, bounds);
+  }
 });
 
 test('keeps raster and DEM encoding contracts distinct from vector metadata', async () => {

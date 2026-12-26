@@ -449,7 +449,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Kopeeri logikirje',
   logViewerFieldKey: 'Väli',
   logViewerFieldValue: 'Väärtus',
-  logViewerFieldsTruncated: 'Täiendavad pesastatud väljad jäeti välja.',
   logViewerValueTruncated: 'Lühendatud: kuvatakse {shown} märki {total}-st.',
   logViewerCircular: 'Ringviide',
   logViewerLimit: 'Kuvatakse {shown} uusimat logikirjet {total}-st.',

@@ -136,6 +136,25 @@ for (const tag of TAGS) {
       });
     }
 
+    it('drops background attributes and external SVG references, keeping local ones', async () => {
+      const urls = [beaconUrl(), beaconUrl(), beaconUrl()];
+      const el = mount(tag, (host) => {
+        host.withoutImages = true;
+        host.content = [
+          `<table/background="${urls[0]}"><tr><td>cell</td></tr></table>`,
+          '',
+          `<p><svg width="9" height="9"><rect id="a" width="9" height="9" mask="&#117;rl(${urls[1]})"></rect>`
+          + `<rect id="b" width="9" height="9" filter='url("${urls[2]}")' fill="url(#paint)"></rect></svg> end</p>`,
+        ].join('\n');
+      });
+      const root = await rendered(el, 'end');
+      expect(root.querySelectorAll('[background], [mask], [filter]').length).to.equal(0);
+      expect(root.querySelectorAll('rect').length).to.equal(2);
+      expect(root.querySelector('[fill]')?.getAttribute('fill')).to.equal('url(#paint)');
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      for (const url of urls) expect(requested(url), url).to.equal(false);
+    });
+
     it('keeps escape mode showing raw HTML as text while dropping Markdown images', async () => {
       const el = mount(tag, (host) => {
         host.withoutImages = true;

@@ -23,6 +23,18 @@ async function withGlobal(name: 'ResizeObserver' | 'matchMedia', value: unknown,
 }
 
 describe('<lr-gantt> environment edges', () => {
+  it('fills a taller body after a move to a place of the same width', async () => {
+    const tasks = Array.from({ length: 100 }, (_, index) => ({ id: `t${index}`, label: `Task ${index}`, start: '2026-03-02', end: '2026-03-04' }));
+    const pair = await fixture<HTMLElement>(html`<div>
+      <div style="inline-size:60rem;--lr-gantt-body-max-block-size:180px"><lr-gantt time-zone="UTC" .tasks=${tasks}></lr-gantt></div>
+      <div style="inline-size:60rem;--lr-gantt-body-max-block-size:576px"></div>
+    </div>`);
+    const el = pair.querySelector<LyraGantt>('lr-gantt')!;
+    await waitUntil(() => body(el).clientHeight > 0 && root(el).querySelectorAll('[data-row]').length < 16);
+    pair.lastElementChild!.append(el);
+    await waitUntil(() => root(el).querySelectorAll('[data-row]').length >= 16, 'the taller body stayed partly blank');
+  });
+
   it('measures its own box without ResizeObserver, also when mounted hidden', async () => {
     await withGlobal('ResizeObserver', undefined, async () => {
       const el = await mountGantt(chart, '15rem');

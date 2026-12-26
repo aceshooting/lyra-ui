@@ -69,6 +69,15 @@ function localUrl(value: string | undefined): string | undefined {
   return match ? (match[1] ?? match[2] ?? match[3]) : undefined;
 }
 
+const utf8 = new TextDecoder('utf-8', { ignoreBOM: true });
+
+/** The ids a fragment can name: browsers drop tabs and line breaks from a URL and also look up its percent-decoded form. */
+function fragmentTargets(id: string): readonly string[] {
+  const plain = id.replace(/[\t\n\r]+/g, '');
+  const decoded = plain.replace(/(?:%[0-9a-f]{2})+/gi, run => utf8.decode(Uint8Array.from(run.slice(1).split('%'), byte => parseInt(byte, 16))));
+  return id === decoded ? [id] : [...new Set([id, plain, decoded])];
+}
+
 function countTokens(pattern: RegExp, value: string): number {
   let count = 0;
   pattern.lastIndex = 0;
@@ -217,7 +226,7 @@ function nextInheritedContext(node: SvgNodeRecord, parent: InheritedContext | un
     const worst = property === 'fill' || property === 'stroke' ? ANY_PAINT_SERVER : ANY_MARKER;
     const ids = meaning === 'end' ? []
       : meaning === 'unknown' ? (inherited.includes(worst) ? inherited : [...inherited, worst])
-      : [meaning.id];
+      : fragmentTargets(meaning.id);
     const next = new Map(context ?? []);
     next.set(property, ids);
     context = next;
@@ -229,11 +238,11 @@ function collectReferences(node: SvgNodeRecord, context: InheritedContext | unde
   const references: SvgReference[] = [];
   const use = node.localName === 'use';
   for (const href of node.hrefs) {
-    if (href.length > 1 && (use ? href.startsWith('#') : LOCAL_FRAGMENT.test(href))) {
-      references.push({ id: href.slice(1), clone: use, times: 1 });
+    if (href.length > 1 && (use ? href.startsWith('#') : LOCAL_FRAGMENT.test(href.replace(/[\t\n\r]+/g, '')))) {
+      for (const id of fragmentTargets(href.slice(1))) references.push({ id, clone: use, times: 1 });
     }
   }
-  for (const id of node.nonInheritedUrls) references.push({ id, clone: false, times: 1 });
+  for (const id of node.nonInheritedUrls.flatMap(fragmentTargets)) references.push({ id, clone: false, times: 1 });
   const painted = PAINTED_ELEMENTS.has(node.localName);
   const vertices = node.vertices;
   for (const [property, ids] of context ?? []) {
@@ -290,7 +299,7 @@ export function evaluateSvgReferenceCost(
     }
   }
 
-  const uniqueStyleIds = styleFragmentIds.length > 0 ? [...new Set(styleFragmentIds)] : [];
+  const uniqueStyleIds = styleFragmentIds.length > 0 ? [...new Set(styleFragmentIds.flatMap(fragmentTargets))] : [];
   if (renderedNodes.length === 0 && uniqueStyleIds.length === 0) return 0;
 
   interface Metrics {

@@ -52,10 +52,10 @@ export class LyraNativeTimeInput extends LyraInputShared {
     return `${super.inputWrapperParts} time-input`;
   }
 
-  /** Earliest selectable native time. */
-  @property({ converter: timeBoundConverter }) override min?: string | number;
-  /** Latest selectable native time. */
-  @property({ converter: timeBoundConverter }) override max?: string | number;
+  /** Earliest selectable native time, such as `'09:00'`. */
+  @property({ converter: timeBoundConverter }) override min?: string;
+  /** Latest selectable native time, such as `'17:00'`. */
+  @property({ converter: timeBoundConverter }) override max?: string;
 
   /** The native type, always `time`. Assigning another value is ignored. */
   override get type(): 'time' {

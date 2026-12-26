@@ -62,8 +62,9 @@ describe('layout components given a value of the wrong type', () => {
   it('lr-details names its scrolling content generically without a summary', async () => {
     const el = await fixture<LyraDetails>(html`<lr-details summary="Notes" open style="block-size:80px"><div style="block-size:400px">Body</div></lr-details>`);
     const content = el.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
+    await waitUntil(() => content.getAttribute('aria-label') === 'Notes', 'the scroll region is named');
     await write(el, 'summary', null);
-    expect(content.getAttribute('aria-label') ?? 'Details').to.equal('Details');
+    await waitUntil(() => content.getAttribute('aria-label') === 'Details', 'the generic name replaces it');
   });
 
   it('lr-dock-panel ignores a minimum it cannot read and finds its container through a slot', async () => {

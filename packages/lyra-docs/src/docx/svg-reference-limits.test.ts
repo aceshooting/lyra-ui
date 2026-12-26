@@ -61,6 +61,12 @@ test('rejects direct, indirect and paint-server SVG reference cycles', () => {
     ['mutual <use> cycle', '<defs><g id="a"><use href="#b"/></g><g id="b"><use xlink:href="#a"/></g></defs><use href="#a"/>'],
     ['pattern fill cycle', '<defs><pattern id="p"><rect fill="url(#p)"/></pattern></defs><rect fill="url(#p)"/>'],
     ['inline style cycle', '<defs><pattern id="p"><rect style="fill: url(#p)"/></pattern></defs><rect style="fill: url(#p)"/>'],
+    ['percent-encoded <use> cycle', '<defs><g id="a"><use href="#%61"/></g></defs><use href="#%61"/>'],
+    ['percent-encoded <use> cycle beside a malformed escape', '<defs><g id="a%zz"><use href="#%61%zz"/></g></defs><use href="#a%zz"/>'],
+    ['<use> cycle with a line break in the reference', '<defs><g id="ab"><use href="#a&#10;b"/></g></defs><use href="#ab"/>'],
+    ['percent-encoded pattern cycle', '<defs><pattern id="p"><rect fill="url(#%70)"/></pattern></defs><rect fill="url(#%70)"/>'],
+    ['percent-encoded inline style cycle', '<defs><pattern id="p"><rect style="fill: url(\'#%70\')"/></pattern></defs><rect style="fill: url(\'#%70\')"/>'],
+    ['percent-encoded non-ASCII id', '<defs><g id="é"><use href="#%C3%A9"/></g></defs><use href="#é"/>'],
     ['filter cycle', '<defs><filter id="f"><feImage href="#f"/></filter></defs><rect filter="url(#f)"/>'],
   ] as const) {
     const parsed = parseSvg(body);
@@ -173,4 +179,15 @@ test('accounts for multi-token presentation attributes and non-NCName SVG2 IDs',
 
   const unicodeFill = parseSvg('<defs><pattern id="α"><rect fill="url(#α)"/></pattern></defs><rect fill="url(#α)"/>');
   assert.equal(evaluateSvgReferenceCost(unicodeFill.root), Infinity, 'Unicode ID in fill="url(#α)"');
+});
+
+test('counts percent-encoded references like the plain ones, and never refuses a harmless one', () => {
+  const bomb = (encode: (id: string) => string): string => {
+    const defs = ['<g id="n0"><rect/></g>'];
+    for (let i = 1; i <= 6; i++) defs.push(`<g id="n${i}">${`<use href="#${encode(`n${i - 1}`)}"/>`.repeat(10)}</g>`);
+    return `<defs>${defs.join('')}</defs><use href="#${encode('n6')}"/>`;
+  };
+  for (const encode of [(id: string) => id, (id: string) => `%6E${id.slice(1)}`]) assert.equal(withinSvgReferenceLimits(parseSvg(bomb(encode)).root), false);
+  const harmless = parseSvg('<defs><g id="a b%"><rect/></g></defs><use href="#a%20b%"/><use href="#%"/><use href="#%zz"/>');
+  assert.equal(withinSvgReferenceLimits(harmless.root), true);
 });

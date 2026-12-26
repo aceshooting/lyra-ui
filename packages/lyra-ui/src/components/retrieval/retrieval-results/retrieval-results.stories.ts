@@ -196,13 +196,13 @@ export const InputLimit: Story = {
 
 const millionResultSource: import('./retrieval-results.class.js').RetrievalResultsSource = {
   revision: 1,
-  async query({ page, pageSize, query, signal }) {
+  async query({ pageNumber, pageSize, query, signal }) {
     await new Promise(resolve => setTimeout(resolve, 40));
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
     return {
       total: 1_000_000,
-      rows: Array.from({ length: Math.min(pageSize, 1_000_000 - page * pageSize) }, (_, index) => {
-        const order = page * pageSize + index;
+      rows: Array.from({ length: Math.min(pageSize, 1_000_000 - (pageNumber - 1) * pageSize) }, (_, index) => {
+        const order = (pageNumber - 1) * pageSize + index;
         return { key: `chunk-${order}`, order, value: { id: `chunk-${order}`, text: `Generated retrieval passage ${order}.`, score: 1 - order / 1_000_000, source: { id: 'generated', name: `Document ${order}` } } };
       }),
       groups: query.grouping === 'none' ? [] : [{ key: 'generated', label: 'Generated documents', startIndex: 0, itemCount: 1_000_000 }],

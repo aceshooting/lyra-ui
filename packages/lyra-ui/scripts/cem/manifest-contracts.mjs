@@ -11,12 +11,6 @@ export const ACCESSOR_RUNTIME_CONTRACTS = new Map([
     },
   ],
   [
-    'lr-alert',
-    {
-      variant: { default: "'primary'", attribute: 'variant' },
-    },
-  ],
-  [
     'lr-button',
     {
       disabled: { default: 'false', attribute: 'disabled' },

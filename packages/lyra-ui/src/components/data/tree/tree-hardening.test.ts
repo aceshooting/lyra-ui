@@ -511,7 +511,7 @@ describe('lr-tree refresh cost', () => {
       return childItems.call(this);
     };
     try {
-      (tree as unknown as { normalizeMultipleSelection(): void }).normalizeMultipleSelection();
+      (tree as unknown as { normalizeSelection(): void }).normalizeSelection();
     } finally {
       prototype.childItems = childItems;
     }

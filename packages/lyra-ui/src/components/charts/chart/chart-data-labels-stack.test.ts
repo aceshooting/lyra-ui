@@ -20,11 +20,11 @@ describe('chart robustness regressions', () => {
     const canvas = el.shadowRoot!.querySelector('canvas')!;
     expect(canvas.getAttribute('tabindex')).to.equal('0');
     const details: unknown[] = [];
-    el.addEventListener('lr-point-activate', (event) => details.push((event as CustomEvent).detail));
+    el.addEventListener('lr-datum-activate', (event) => details.push((event as CustomEvent).detail));
     canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
-    expect(details).to.deep.equal([{ datasetIndex: 0, index: 1, label: 'B', value: 20 }]);
+    expect(details).to.deep.equal([{ kind: 'bar', datasetIndex: 0, index: 1, label: 'B', value: 20 }]);
   });
 
   it('renders activation controls in the generated data table with the documented datum detail', async () => {
@@ -37,11 +37,11 @@ describe('chart robustness regressions', () => {
     const activation = el.shadowRoot!.querySelector('[part="data-table"] tbody button') as HTMLButtonElement;
     expect(activation?.textContent?.trim()).to.equal('10');
     let detail: unknown;
-    el.addEventListener('lr-point-activate', (event) => (detail = (event as CustomEvent).detail), {
+    el.addEventListener('lr-datum-activate', (event) => (detail = (event as CustomEvent).detail), {
       once: true,
     });
     activation.click();
-    expect(detail).to.deep.equal({ datasetIndex: 0, index: 0, label: 'A', value: 10 });
+    expect(detail).to.deep.equal({ kind: 'bar', datasetIndex: 0, index: 0, label: 'A', value: 10 });
   });
 
   it('suppresses the generated fallback table when custom data-table content is supplied', async () => {

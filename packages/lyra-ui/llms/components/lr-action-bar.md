@@ -47,7 +47,7 @@ on initial mount.
 **Methods:**
 
 - `show(): void` — Opens the action bar through the cancelable `lr-show` lifecycle; no-op when already open.
-- `close(reason?: LyraActionBarCloseReason): boolean` — Requests closing with `reason` (default `'api'`) through the cancelable `lr-close-request` lifecycle, returning `true` when accepted.
+- `close(reason?: LyraActionBarCloseReason): void` — Requests closing with `reason` (default `'api'`) through the cancelable `lr-close-request` lifecycle. Read `open` afterwards to see whether the bar closed.
 - `hide(): void` — Alias for `close('api')`.
 - `clear(): boolean` — Programmatically requests clearing selection, emitting a cancelable `lr-clear-request` event with `{ reason: 'programmatic' }`, followed by `close('programmatic')` and non-cancelable `lr-clear` once committed. Returns `true` when the clear proceeds and `false` when already closed or prevented.
 - `focus(options?: FocusOptions): void` — Moves focus to the active roving toolbar stop (or defers until first render if called before mount).

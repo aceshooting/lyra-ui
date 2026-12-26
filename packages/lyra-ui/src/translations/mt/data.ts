@@ -479,7 +479,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Ikkopja l-entrata tar-reġistru',
   logViewerFieldKey: 'Qasam',
   logViewerFieldValue: 'Valur',
-  logViewerFieldsTruncated: 'Oqsma mdaħħla addizzjonali tħallew barra.',
   logViewerValueTruncated: 'Imqassar: jintwerew {shown} minn {total} karattri.',
   logViewerCircular: 'Referenza ċirkolari',
   logViewerLimit: 'Qed jintwerew l-aħħar {shown} minn {total} entrata tar-reġistru.',

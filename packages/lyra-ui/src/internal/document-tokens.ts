@@ -313,6 +313,17 @@ function shareAdopter(): void {
   }
 }
 
+/** Whether a scope in the application root holding `element`, or in one around it, needs the layer.
+ *  A scope in the document is served by the document's own layer. */
+function isBelowAppScope(element: Element): boolean {
+  for (let node = element; ;) {
+    const root = node.getRootNode();
+    if (!isShadowRootNode(root) || isRegisteredLyraElement(root.host)) return false;
+    if (node.closest(DOCUMENT_TOKEN_SCOPE_SELECTOR)) return true;
+    node = root.host;
+  }
+}
+
 /**
  * Adopts the layer where `element` needs it: its document always, and each enclosing application
  * shadow root in which `element`, or the host it belongs to, is a theme scope or sits below one.
@@ -334,8 +345,7 @@ export function ensureLyraTokens(element: Element): void {
   const inAppSlot = !!slotRoot && !isRegisteredLyraElement(slotRoot.host);
   if (!inAppShadow && !inAppSlot) return;
   const assignedSlot = inAppSlot ? element.assignedSlot : null;
-  const needsCss = (inAppShadow && !!element.closest(DOCUMENT_TOKEN_SCOPE_SELECTOR))
-    || (!!assignedSlot && !!assignedSlot.closest(DOCUMENT_TOKEN_SCOPE_SELECTOR));
+  const needsCss = isBelowAppScope(element) || (!!assignedSlot && isBelowAppScope(assignedSlot));
   schedulePending(needsCss, (rt) => rt.ensureAlongTrees(element, doc, state));
 }
 

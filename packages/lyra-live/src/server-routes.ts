@@ -10,7 +10,7 @@ import { parseChatRequest, type ChatRequest } from './server-chat-request.js';
 import { checkRateLimit, failure, isRecord, json, ndjsonResponse, ownerScope, readJsonBody, Refusal } from './server-http.js';
 import type { HandlerSettings, LiveChatRequestBody, LiveTurnOptions } from './server-options.js';
 import { turnStream } from './server-turn.js';
-import { askHook } from './time-limit.js';
+import { askHook, orAborted } from './time-limit.js';
 import { admitToolInput, fitToolOutput, runToolOutcome, toolRequiresApproval, type LiveTool } from './tools.js';
 import { utf8Bytes } from './utf8.js';
 
@@ -128,8 +128,9 @@ async function runDirect(settings: HandlerSettings, request: Request, owner: Liv
       if (!approveHook || request.signal.aborted) return failure(403, 'forbidden');
       let approved = false;
       try {
-        const decision = await askHook(
-          signal => approveHook.call(settings.options, { callId: crypto.randomUUID(), name: tool.name, args }, signal),
+        // A person may decide here, so only the caller leaving ends the wait, as in the chat loop.
+        const decision = await orAborted(
+          Promise.resolve(approveHook.call(settings.options, { callId: crypto.randomUUID(), name: tool.name, args }, request.signal)),
           request.signal,
         );
         approved = !request.signal.aborted && decision === true;

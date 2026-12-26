@@ -6,7 +6,7 @@ export type { EvalRunResult } from './eval-run-result.js';
 import type { LyraPageSource, LyraPageResult, LyraSourceRecord, LyraSourceRevision } from '../../../data-sources.js';
 import { SourcePageController, resolveSourceSelection } from '../../../internal/source-page-controller.js';
 
-import { displayedSourcePage, normalizeSourcePage, normalizeSourcePageSize } from '../../../internal/source-paging.js';
+import { normalizeSourcePageNumber, normalizeSourcePageSize } from '../../../internal/source-paging.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { projectEvalSourceRun, projectEvalSourceReview } from './eval-result-source.js';
 import { collectionSupport, snapshotEventDetail } from '../../../internal/collection-snapshot.js';
@@ -203,9 +203,9 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
     this.sourceEpoch += 1;
     this.requestUpdate('dataSource', old);
   }
-  /** Zero-based provider page. Null selection uses the first global row, primed with a size-one
-   * page-zero request when necessary, independently of this displayed page. */
-  @property({ converter: blankNumberConverter(0), attribute: 'source-page' }) sourcePage = 0;
+  /** Provider page, from 1. Null selection uses the first global row, primed with a size-one
+   * request for page 1 when necessary, independently of this displayed page. */
+  @property({ converter: blankNumberConverter(1), attribute: 'source-page-number' }) sourcePageNumber = 1;
   /** Provider rows per page, normalized to 1..500. */
   @property({ converter: blankNumberConverter(100), attribute: 'source-page-size' }) sourcePageSize = 100;
   /** Exact displayed-query total; null while pending/failed or outside provider mode. */
@@ -214,7 +214,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     if (args[0] === undefined) this.sourceEpoch = (this.sourceEpoch ?? 0) + 1;
-    if (args[0] === undefined || ['dataSource', 'sourcePage', 'sourcePageSize'].includes(String(args[0]))) this.syncSource();
+    if (args[0] === undefined || ['dataSource', 'sourcePageNumber', 'sourcePageSize'].includes(String(args[0]))) this.syncSource();
     if (['selectedRunId', 'baselineRunId'].includes(String(args[0])) && this.sourcePages && this.sourceMode) {
       this.syncSource(); this.syncPair();
     }
@@ -285,10 +285,10 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
       if (!current()) return;
       const locale = this.effectiveLocale;
       const size = normalizeSourcePageSize(this.sourcePageSize);
-      let page = normalizeSourcePage(this.sourcePage, size);
+      let page = normalizeSourcePageNumber(this.sourcePageNumber, size);
       const orderInputs = [source, revision, epoch, locale, this.sourceSortKey, this.sourceSortDir];
       const resetFallback = !this.sourceOrderInputs || orderInputs.some((value, index) => value !== this.sourceOrderInputs![index]);
-      if (this.sourceInputs && (size !== this.sourceInputs[6] || this.sourceSortKey !== this.sourceInputs[4] || this.sourceSortDir !== this.sourceInputs[5])) page = 0;
+      if (this.sourceInputs && (size !== this.sourceInputs[6] || this.sourceSortKey !== this.sourceInputs[4] || this.sourceSortDir !== this.sourceInputs[5])) page = 1;
       const inputs = [...orderInputs, size, page];
       const needPrime = (this.selectedRunId === null || this.baselineRunId === null) && (resetFallback || this.fallbackId === undefined);
       if (this.sourceInputs && inputs.every((value, index) => value === this.sourceInputs![index]) && !(needPrime && !this.sourcePriming && this.sourceResult)) return;
@@ -296,14 +296,14 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
       if (resetFallback) this.fallbackId = undefined;
       this.sourceOrderInputs = orderInputs; this.sourceInputs = inputs;
       this.sourceRows = []; this.sourceResult = undefined; this.sourceColumnsMemo = undefined; this.sourceFailure = undefined;
-      this.sourcePage = page;
+      this.sourcePageNumber = page;
       if (this.acceptedSourceRevision !== revision) {
         this.pairVersion++; this.pairInputs = undefined; this.sourcePair = []; this.sourceReviewMemo = undefined;
       }
       this.sourcePages.bind({ source, revision, epoch, locale });
       if (!current() || version !== this.sourceVersion) return;
       this.acceptedSourceRevision = revision;
-      this.sourcePriming = needPrime && page !== 0;
+      this.sourcePriming = needPrime && page !== 1;
       const query: EvalResultSourceQuery = Object.freeze({ sortKey: this.sourceSortKey, sortDir: this.sourceSortDir });
       void this.loadSourcePage(version, query, page, size, this.sourcePriming);
       this.syncPair();
@@ -322,7 +322,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
     const owner = this.ownerDocument;
     const current = () => this.isConnected && this.ownerDocument === owner && this.sourceVersion === version && this.sourceMode;
     if (prime) {
-      const accepted = await this.sourcePages.request(query, 0, 1);
+      const accepted = await this.sourcePages.request(query, 1, 1);
       if (!current()) return;
       if (!accepted) { this.sourcePriming = false; this.requestUpdate('sourceStateVersion', null); return; }
       this.fallbackId = this.sourcePages.state.result!.rows[0]?.key ?? null;
@@ -335,9 +335,9 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
     if (accepted) {
       this.sourceResult = this.sourcePages.state.result;
       this.sourceRows = this.sourceResult!.rows.map(record => record.value);
-      if (this.fallbackId === undefined && this.sourcePages.state.page === 0) this.fallbackId = this.sourceRows[0]?.id ?? null;
-      if (this.sourceInputs) this.sourceInputs = [...this.sourceInputs.slice(0, -1), this.sourcePages.state.page];
-      this.sourcePage = this.sourcePages.state.page;
+      if (this.fallbackId === undefined && this.sourcePages.state.pageNumber === 1) this.fallbackId = this.sourceRows[0]?.id ?? null;
+      if (this.sourceInputs) this.sourceInputs = [...this.sourceInputs.slice(0, -1), this.sourcePages.state.pageNumber];
+      this.sourcePageNumber = this.sourcePages.state.pageNumber;
       this.syncPair();
     }
     this.requestUpdate('sourceStateVersion', null);
@@ -573,7 +573,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
           .columns=${source ? this.sourceColumns() : this.normalizedColumns}
           .paginationMode=${source ? 'server' : 'client'}
           .sortMode=${source ? 'server' : 'client'}
-          .page=${source ? displayedSourcePage(this.sourcePage) : 1}
+          .page=${source ? normalizeSourcePageNumber(this.sourcePageNumber, this.sourcePageSize) : 1}
           .pageSize=${source ? normalizeSourcePageSize(this.sourcePageSize) : 100}
           .sortKey=${source ? this.sourceSortKey ?? '' : ''}
           .sortDir=${source ? this.sourceSortDir : 'asc'}
@@ -609,7 +609,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
           @lr-load-more=${this.stopOwnedEvent}
           @lr-selection-change=${this.stopOwnedEvent}
           @lr-filter-change=${this.stopOwnedEvent}
-          @lr-page-change=${(e: CustomEvent<{ page: number }>) => { e.stopPropagation(); if (source && current()) this.sourcePage = e.detail.page - 1; }}
+          @lr-page-change=${(e: CustomEvent<{ page: number }>) => { e.stopPropagation(); if (source && current()) this.sourcePageNumber = e.detail.page; }}
           @lr-retry-request=${(e: Event) => {
             e.stopPropagation();
             if (!source || !current()) { e.preventDefault(); return; }

@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Le ngxenye ayikwazanga ukulayishwa.',
   noData: 'Ayikho idatha',
   legendTypeShown: '{label} kuyaboniswa',
   legendTypeHidden: '{label} kufihliwe',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Umsebenzisi',
   promptStudioRoleAssistant: 'Umsizi',
   schemaViewerRequired: 'Kudingeka',
+  contextInspectorTruncated: 'Kunqanyuliwe',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Akwaziwa',
   moveUp: 'Yisa phezulu',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'I-aquamarine',
   styleAccentSapphire: 'I-sapphire',
   styleAccentHematite: 'I-hematite',
+  logViewerFieldsTruncated: 'Izinkambu ezengeziwe ezingaphakathi zishiyiwe.',
 };
 
 registerLyraLocale('zu', strings);

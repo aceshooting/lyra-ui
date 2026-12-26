@@ -225,6 +225,8 @@ export class ChartLifecycleController {
   #canvasRuntimeLoad?: Promise<void>;
   #preparedController?: ChartPreparedController;
   #preparedRuntimeLoad?: Promise<void>;
+  /** Whether the last attempt to fetch the prepared-data code failed. The next host update retries. */
+  preparedLoadFailed = false;
 
   #streamBuffer?: ChartStreamBuffer;
   readonly #streamFrame: OwnedFrame;
@@ -448,10 +450,16 @@ export class ChartLifecycleController {
     if (this.getPreparedController() || this.#preparedRuntimeLoad) return;
     const pending = loadChartPreparedRuntime()
       .then(() => {
+        this.preparedLoadFailed = false;
         if (!this.#host.isConnected) return;
         this.#model.dirty = true;
         this.#host.requestUpdate('preparedRuntime', null);
-      }, () => undefined)
+      }, () => {
+        if (!this.#host.isConnected || this.preparedLoadFailed) return;
+        this.preparedLoadFailed = true;
+        this.#host.requestUpdate('preparedRuntime', null);
+        this.#announcements.announceAssertive(this.#state.localize('chartPreparedUnavailable'));
+      })
       .finally(() => {
         if (this.#preparedRuntimeLoad === pending) this.#preparedRuntimeLoad = undefined;
       });
@@ -611,6 +619,7 @@ export class ChartLifecycleController {
     }
     this.#lastDataTruncationAnnouncement = '';
     this.#isMounting = true;
+    this.preparedLoadFailed = false;
     this.#announcedFeatureWarnings.clear();
     this.#resizeObserver.clear();
     this.#resizeObserverArmed = false;
@@ -746,7 +755,7 @@ export class ChartLifecycleController {
       this.#announcements.announcePolite(state.keyboardDatumAnnouncement);
     }
     if (changed.has('loadFailed') && changed.get('loadFailed') !== undefined && state.loadFailed) {
-      this.#announcements.announceAssertive(state.localize('chartMissingLibrary'));
+      this.#announcements.announceAssertive(state.localize(runtime ? 'chartMissingLibrary' : 'chartRenderUnavailable'));
     }
     const inputLimit = state.inputLimitMessage();
     const sampling = runtime?.surface.dataTruncationMessage() ?? '';

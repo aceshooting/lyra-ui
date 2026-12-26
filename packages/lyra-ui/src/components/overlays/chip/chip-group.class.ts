@@ -652,8 +652,9 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
     this.updateBrowserDerivedState(() => {
       if (!this.isConnected) return;
       const children = slot.assignedElements({ flatten: true });
-      if (sameNodes(children, this.renderedChildren)) return;
+      // An update that already placed these children read them itself, but not into the count.
       this.childCount = children.length;
+      if (sameNodes(children, this.renderedChildren)) return;
       this.requestUpdate();
     });
   };
@@ -761,6 +762,8 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
   private onChipChange = (event: Event): void => {
     const chip = event.target as Element & { value?: string; selected: boolean };
     if (!this.managedChips().includes(chip as never)) return;
+    // The group reports the whole selection under the same name; one press must stay one event.
+    event.stopPropagation();
     const value = chip.value as string;
     if (this.isAllChip(chip)) this.selectedValues = [];
     else if (chip.selected) {
@@ -802,7 +805,7 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
       @focusin=${this.onFocusIn}
       @focusout=${this.onFocusOut}
       @lr-change-request=${this.onChipToggleRequest}
-      @lr-chip-change=${this.onChipChange}
+      @lr-change=${this.onChipChange}
       ><slot @slotchange=${this.onSlotChange}></slot>${overflowing
         ? html`<button
             part="overflow-indicator"

@@ -1,4 +1,4 @@
-import { deepActiveElementIn } from './active-element.js';
+import { deepActiveElementIn, hasOwnAutofocusAccessor } from './active-element.js';
 import {
   LitElement,
   type CSSResultGroup,
@@ -18,7 +18,7 @@ import { DOCUMENT_TOKEN_SCOPE_ATTRIBUTES, DOCUMENT_TOKEN_SCOPE_SELECTOR } from '
 import { getPlainNumberFormat, resolveIntlLocale } from './intl-cache.js';
 import { finiteNumber } from './numbers.js';
 import { claimDocumentRuntime } from './runtime-diagnostics.js';
-import { DEV_DIAGNOSTICS, devWarnOnce, warnThemeScopeUsage, warnUnknownAttributes } from './dev-mode-attribute-warning.js';
+import { DEV_DIAGNOSTICS, devWarnOnce, warnRetiredListener, warnThemeScopeUsage, warnUnknownAttributes, watchRetiredProperties } from './dev-mode-attribute-warning.js';
 import type { LyraDeprecatedAliases } from './deprecated-alias-types.js';
 import { createLyraEvent } from './lyra-event.js';
 import { LYRA_CONTEXT_UPDATE, requestContextUpdate } from './context-update.js';
@@ -38,10 +38,20 @@ import {
 } from './localization-runtime.js';
 import {
   enrollDeferredLocaleHost,
+  hasLocaleOverride,
   hasNonDefaultLocaleAncestor,
   isDefaultLocaleRegistryIdle,
   removeDeferredLocaleHost,
 } from './lyra-element-deferred-locale.js';
+import {
+  adoptProvisionalStyles,
+  discardServerMarkup,
+  drainHydrationSeeds,
+  dropProvisionalStyles,
+  hasHydratedLitAncestor,
+  loadWhileNeeded,
+  replaceServerRender,
+} from './lyra-element-chunk-fallback.js';
 import type { CrossDocumentStyleHost } from './lyra-cross-document-styles.js';
 import type { HydratingUpdateContext, HydrationHost, PendingServerDataWrite } from './lyra-element-hydration.js';
 import { ownerView } from './composed-tree.js';
@@ -174,6 +184,7 @@ const FLAG_CROSS_DOC_RESTORE = 256;
 const FLAG_IN_UPDATE = 512;
 const FLAG_CONSTRUCTED = 1024;
 const FLAG_UPGRADING_ATTRS = 2048;
+const FLAG_SERVER_RENDER_DROPPED = 4096;
 
 interface ReflectedConverter {
   readonly normalize?: (v: unknown) => unknown;
@@ -237,7 +248,6 @@ interface PendingInheritedBaseline {
   hostDirChanged?: boolean;
 }
 let inheritedObserverMod: InheritedContextModule | undefined;
-let inheritedObserverLoad: Promise<InheritedContextModule | undefined> | undefined;
 let pendingInheritedHosts: Set<LyraElement<any>> | undefined;
 let pendingInheritedBaselines: WeakMap<LyraElement<any>, PendingInheritedBaseline> | undefined;
 
@@ -279,21 +289,14 @@ function drainPendingInheritedHosts(mod: InheritedContextModule): void {
   }
 }
 
-function loadInheritedObserver(): void {
-  if (inheritedObserverMod || inheritedObserverLoad) return;
-  inheritedObserverLoad = import('./inherited-context-observer.js').then(
-    (mod) => {
-      inheritedObserverMod = mod;
-      inheritedObserverLoad = undefined;
-      drainPendingInheritedHosts(mod);
-      return mod;
-    },
-    () => {
-      inheritedObserverLoad = undefined;
-      return undefined;
-    },
-  );
-}
+const loadInheritedObserver = /* @__PURE__ */ loadWhileNeeded(
+  () => import('./inherited-context-observer.js'),
+  () => (pendingInheritedHosts?.size ?? 0) > 0,
+  (mod) => {
+    inheritedObserverMod = mod;
+    drainPendingInheritedHosts(mod);
+  },
+);
 
 // --- Lazy SSR hydration recovery launcher (loaded only when a server shadow root is detected) ---
 type HydrationModule = typeof import('./lyra-element-hydration.js');
@@ -329,6 +332,18 @@ function flushBufferedHydrationState(host: LyraElement<any>, mod: HydrationModul
   if (stale !== undefined || writes || seeds) {
     mod.applyBufferedHydrationState(host as unknown as HydrationHost, stale, writes, seeds);
   }
+}
+
+/** Replaces the server markup when the hydration module could not be loaded. */
+function dropServerRender(host: LyraElement<any>): void {
+  const seeds = pendingHydrationSeeds?.get(host);
+  const stale = pendingStaleNodes?.get(host);
+  pendingHydrationSeeds?.delete(host);
+  pendingServerWrites?.delete(host);
+  pendingStaleNodes?.delete(host);
+  host.hydratingServerShadow = false;
+  if (replaceServerRender(host, stale)) host._lf |= FLAG_SERVER_RENDER_DROPPED;
+  if (seeds) drainHydrationSeeds(seeds);
 }
 
 // --- Lazy cross-document stylesheet adoption launcher (loaded only on iframe/foreign-doc moves) ---
@@ -639,44 +654,11 @@ function namesScopeClass(value: string | null): boolean {
   return false;
 }
 
-/** A `locale` override is set when it carries more than whitespace. */
-function hasLocaleOverride(locale: unknown): boolean {
-  return typeof locale === 'string' && locale.trim() !== '';
-}
-
 /** A removed `locale` attribute restores the empty default; an empty value stays unreflected. */
 const localeAttributeConverter = {
   fromAttribute: (value: string | null): string => value ?? '',
   toAttribute: (value: string): string | null => value || null,
 };
-
-/**
- * True when some prototype between `host`'s own class and `HTMLElement.prototype` already declares
- * its own `autofocus` accessor -- i.e. the component already manages the attribute itself (a
- * `@property() override autofocus` forwarded onto an internal native control, or a bespoke
- * scheduling mechanism such as `<lr-slider>`'s) rather than relying on {@link LyraElement}'s
- * central handling. Walking the chain, instead of a fixed list of component classes, means a
- * future component that adds its own handling is recognized automatically with no change here.
- */
-function hasOwnAutofocusAccessor(host: HTMLElement): boolean {
-  let prototype: object | null = Object.getPrototypeOf(host);
-  while (prototype && prototype !== HTMLElement.prototype) {
-    if (Object.getOwnPropertyDescriptor(prototype, 'autofocus')) return true;
-    prototype = Object.getPrototypeOf(prototype);
-  }
-  return false;
-}
-
-function hasHydratedAncestorNode(host: Element): boolean {
-  let current: Node | null = host.parentNode;
-  while (current) {
-    if ('_$litPart$' in current && (current as { _$litPart$?: unknown })._$litPart$ !== undefined) {
-      return true;
-    }
-    current = current.parentNode;
-  }
-  return false;
-}
 
 // --- Module-scope helpers for LyraElement internals (mangleable by minifiers) ---
 function ensureLocaleCache(host: LyraElement<any>): void {
@@ -707,7 +689,8 @@ function ensureLocaleSubscription(host: LyraElement<any>): void {
 }
 
 function enrollDeferredLocale(host: LyraElement<any>): void {
-  if ((host._lf & FLAG_DEFERRED_LOCALE) !== 0 || host._stopLoc) return;
+  // Only a disconnect takes a host out again, and a server-rendered element never disconnects.
+  if (!host.isConnected || (host._lf & FLAG_DEFERRED_LOCALE) !== 0 || host._stopLoc) return;
   host._lf |= FLAG_DEFERRED_LOCALE;
   enrollDeferredLocaleHost(host);
 }
@@ -1016,6 +999,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         crossDocMod.adoptOwnerComponentStylesOnCreate(this as unknown as CrossDocumentStyleHost, renderRoot);
       } else {
         this._lf |= FLAG_CROSS_DOC_CREATE;
+        adoptProvisionalStyles(this, renderRoot);
         void loadCrossDocStyles();
       }
       ensureHostPreferenceTokens(renderRoot, this.ownerDocument);
@@ -1051,6 +1035,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     ensureHostPreferenceTokens(this.shadowRoot, this.ownerDocument);
     if (DEV_DIAGNOSTICS) {
       warnUnknownAttributes(this);
+      watchRetiredProperties(this);
       warnThemeScopeUsage(this);
     }
     inputModalityHook?.(this.ownerDocument);
@@ -1068,7 +1053,14 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         enrollDeferredLocale(this);
       } else {
         ensureLocaleCache(this);
-        const currentCatalogVersion = lyraLocaleCatalogVersion(resolveLyraLocale(this));
+        const locale = resolveLyraLocale(this);
+        // The default-English fast path rendered without a subscription; follow the locale from here.
+        if ((this._lf & FLAG_LOCALE_SUB) === 0) {
+          ensureLocaleSubscription(this);
+          ensureInheritedContextObservation(this);
+          recordLocaleRead(this, locale);
+        }
+        const currentCatalogVersion = lyraLocaleCatalogVersion(locale);
         if (currentCatalogVersion !== this.lastLocalizedCatalogVersion) requestContextUpdate(this);
       }
     }
@@ -1103,6 +1095,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       return Promise.all([tokenPending, prefPending, hydrationPending, controlsPending, crossDocPending]).then(() => {
         if (crossDocMod) this.flushPendingCrossDocStyles(crossDocMod);
         if (hydrationMod) flushBufferedHydrationState(this, hydrationMod);
+        else if (needsHydration) dropServerRender(this);
         return super.scheduleUpdate();
       });
     }
@@ -1131,6 +1124,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     const flags = this._lf & (FLAG_CROSS_DOC_CREATE | FLAG_CROSS_DOC_RESTORE);
     if (flags === 0) return;
     this._lf &= ~(FLAG_CROSS_DOC_CREATE | FLAG_CROSS_DOC_RESTORE);
+    if (this.shadowRoot) dropProvisionalStyles(this, this.shadowRoot);
     if ((flags & FLAG_CROSS_DOC_CREATE) !== 0 && this.shadowRoot) {
       mod.adoptOwnerComponentStylesOnCreate(this as unknown as CrossDocumentStyleHost, this.shadowRoot);
       ensureHostPreferenceTokens(this.shadowRoot, this.ownerDocument, this.isConnected);
@@ -1176,6 +1170,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       ensureHostPreferenceTokens(this.shadowRoot, this.ownerDocument, this.isConnected);
     } else if (this.renderRoot && this.ownerDocument?.defaultView) {
       this._lf |= FLAG_CROSS_DOC_RESTORE;
+      if (this.shadowRoot) adoptProvisionalStyles(this, this.shadowRoot);
       void loadCrossDocStyles().then((mod) => {
         if (mod) this.flushPendingCrossDocStyles(mod);
       });
@@ -1336,7 +1331,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
           name: args[0],
           wasConnected: this.isConnected,
           hadDeferHydration: this.hasAttribute('defer-hydration'),
-          hadHydratedAncestor: hasHydratedAncestorNode(this),
+          hadHydratedAncestor: hasHydratedLitAncestor(this),
         });
         void loadHydrationRecovery();
       }
@@ -1400,9 +1395,12 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     try {
       super.update(changedProperties);
     } catch (error) {
-      if (!hydratingCtx || !hydrationMod?.recoverHydratingUpdateError(this as unknown as HydrationHost, hydratingCtx, error)) {
+      if ((this._lf & FLAG_SERVER_RENDER_DROPPED) !== 0 && !this.isUpdatePending) {
+        discardServerMarkup(this.shadowRoot!);
+      } else if (!hydratingCtx || !hydrationMod?.recoverHydratingUpdateError(this as unknown as HydrationHost, hydratingCtx, error)) {
         throw error;
       }
+      this._lf &= ~FLAG_SERVER_RENDER_DROPPED;
       hydratingCtx = undefined;
       super.update(changedProperties);
     } finally {
@@ -1714,6 +1712,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     listener: unknown,
     options?: boolean | AddEventListenerOptions,
   ): void {
+    if (DEV_DIAGNOSTICS) warnRetiredListener(this, type);
     super.addEventListener(
       type,
       listener as EventListenerOrEventListenerObject,

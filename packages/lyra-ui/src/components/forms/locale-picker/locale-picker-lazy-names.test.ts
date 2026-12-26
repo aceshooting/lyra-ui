@@ -3,7 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-locale-picker.js';
 import type { LyraLocalePicker, LyraLocaleChangeDetail } from '../../lr-locale-picker.js';
-import { localeNativeName } from '../../media/flag/language-map.js';
+import { languageNativeName } from '../../media/flag/language-map.js';
 
 // The shared Intl cache would answer a repeated tag from an earlier construction and hide a
 // regression from the spy, so every test (and every retried attempt of one) uses tags carrying a
@@ -74,8 +74,8 @@ describe('lr-locale-picker lazy native names', () => {
       await openAndSettle(el);
       expect(spy.languages, 'reopening reuses resolved names').to.have.length(3);
     });
-    expect(trigger).to.equal(localeNativeName(pt));
-    expect(names).to.deep.equal([sv, pt, fi].map(localeNativeName));
+    expect(trigger).to.equal(languageNativeName(pt));
+    expect(names).to.deep.equal([sv, pt, fi].map(languageNativeName));
   });
 
   it('constructs no language names when every row supplies its label', async () => {
@@ -122,7 +122,7 @@ describe('lr-locale-picker lazy native names', () => {
       labels = optionLabels(el);
       expect(spy.languages).to.have.length(3);
     });
-    expect(labels).to.deep.equal(catalog.map(localeNativeName));
+    expect(labels).to.deep.equal(catalog.map(languageNativeName));
   });
 
   it('resolves only the newly shown locale when the value changes while closed', async () => {
@@ -136,7 +136,7 @@ describe('lr-locale-picker lazy native names', () => {
       trigger = triggerLabel(el);
       expect(spy.languages).to.deep.equal([bg, lt]);
     });
-    expect(trigger).to.equal(localeNativeName(lt));
+    expect(trigger).to.equal(languageNativeName(lt));
   });
 
   it('keeps resolved names across reconnect and resolves the rest on the next open', async () => {
@@ -154,7 +154,7 @@ describe('lr-locale-picker lazy native names', () => {
       labels = optionLabels(el);
       expect([...spy.languages].sort()).to.deep.equal([...catalog].sort());
     });
-    expect(labels).to.deep.equal(catalog.map(localeNativeName));
+    expect(labels).to.deep.equal(catalog.map(languageNativeName));
   });
 
   it('falls back to the literal tag for unknown or malformed tags only when they are shown', async () => {
@@ -167,7 +167,7 @@ describe('lr-locale-picker lazy native names', () => {
       await openAndSettle(el);
       labels = optionLabels(el);
     });
-    expect(labels).to.deep.equal(catalog.map(localeNativeName));
+    expect(labels).to.deep.equal(catalog.map(languageNativeName));
     expect(labels[2]).to.equal('not a tag');
   });
 
@@ -180,7 +180,7 @@ describe('lr-locale-picker lazy native names', () => {
       event.preventDefault();
     });
     await focusByKeyboard(el.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
-    const initial = localeNativeName('nb-NO').charAt(0);
+    const initial = languageNativeName('nb-NO').charAt(0);
     await sendKeys({ press: initial });
     expect(requests).to.deep.equal(['nb-NO']);
     expect(el.value).to.equal('da-DK');

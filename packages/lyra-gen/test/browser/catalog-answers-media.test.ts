@@ -44,7 +44,7 @@ describe('media answer roles rendered qualification', () => {
   it('shows the entity dossier without a focus button', async () => {
     const { subject } = await mount(scenarios['entity-card']!, 'ltr');
     await subject.updateComplete;
-    expect(Reflect.get(subject, 'withoutFocusButton')).to.equal(true);
+    expect(Reflect.get(subject, 'withoutFocus')).to.equal(true);
     expect(subject.shadowRoot!.textContent).to.include('Acme Corp');
     expect(subject.shadowRoot!.querySelector('button')).to.equal(null);
   });

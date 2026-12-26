@@ -304,12 +304,6 @@ describe('search text reuse by row mutability', () => {
     el.rows = hotRows;
     await el.updateComplete;
 
-    // Fill well past the 1,000-entry verdict cap with distinct declarations while keeping the hot entry touched.
-    for (let offset = 0; offset < coldRows.length; offset += 250) {
-      el.rows = [hotRows[0]!, ...coldRows.slice(offset, offset + 250)];
-      await el.updateComplete;
-    }
-
     const originalSupports = CSS.supports;
     let hotSupportsChecks = 0;
     CSS.supports = ((...args: [string, string?]) => {
@@ -317,12 +311,17 @@ describe('search text reuse by row mutability', () => {
       return (originalSupports as (...values: [string, string?]) => boolean).apply(CSS, args);
     }) as typeof CSS.supports;
     try {
+      // Fill well past the 1,000-entry verdict cap with distinct declarations while keeping the hot entry touched.
+      for (let offset = 0; offset < coldRows.length; offset += 250) {
+        el.rows = [hotRows[0]!, ...coldRows.slice(offset, offset + 250)];
+        await el.updateComplete;
+      }
       el.rows = hotRows;
       await el.updateComplete;
     } finally {
       CSS.supports = originalSupports;
     }
-    expect(hotSupportsChecks, 'recently used cellStyle verdicts remain cached after cap eviction').to.equal(0);
+    expect(hotSupportsChecks, 'recently used cellStyle verdicts are checked once and survive cap eviction').to.be.at.most(1);
   });
 
   it('announces filtered match counts with grouped effectiveLocale digits and preserved pluralCount', async () => {

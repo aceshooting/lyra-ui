@@ -483,7 +483,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
     this.renderRoot?.querySelector<HTMLSlotElement>('[part="base"] > slot:not([name])')
   );
   private slottedOverlayWasOpen = false;
-  private watchedFeedback?: LyraMessageFeedback;
+  private watchedFeedback: ReadonlySet<LyraMessageFeedback> = new Set();
   private feedbackWasOpen = false;
   private readonly feedbackWatcher: ReactiveController = { hostUpdated: () => this.onFeedbackUpdated() };
   private stopSyncGeneration = 0;
@@ -517,7 +517,10 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
     this.addEventListener('focusin', this.onFocusIn);
     this.addEventListener('focusout', this.onFocusOut);
     if (this.revealOnInteraction) this.bindHoverTarget();
-    if (this.hasUpdated) void this.reconcileStopsAfterChildren();
+    if (this.hasUpdated) {
+      this.syncWatchedFeedback();
+      void this.reconcileStopsAfterChildren();
+    }
   }
 
   override disconnectedCallback(): void {
@@ -527,6 +530,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
     this.releaseManagedStops();
     this.focusedStop = undefined;
     this.unbindHoverTarget();
+    this.syncWatchedFeedback([]);
     this.removeEventListener('focusin', this.onFocusIn);
     this.removeEventListener('focusout', this.onFocusOut);
     super.disconnectedCallback();
@@ -561,8 +565,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
 
   /** Whether a surface opened from the bar is open, which must not vanish with it. */
   private get surfaceOpen(): boolean {
-    if (this.slottedOverlay.open || this.currentBuiltInFeedback()?.detailOpen) return true;
-    return Array.from(this.querySelectorAll<LyraMessageFeedback>(tag('message-feedback'))).some(feedback => feedback.detailOpen);
+    return this.slottedOverlay.open || this.feedbackControls().some((feedback) => feedback.detailOpen);
   }
 
   /** Hides the bar unless the pointer, focus or an open surface still keeps it. */
@@ -572,7 +575,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   }
 
   private onFeedbackUpdated(): void {
-    const open = this.currentBuiltInFeedback()?.detailOpen === true;
+    const open = [...this.watchedFeedback].some((feedback) => feedback.detailOpen);
     if (open === this.feedbackWasOpen) return;
     this.feedbackWasOpen = open;
     if (open) this.setRevealed(true);
@@ -589,15 +592,19 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
-  private syncWatchedFeedback(): void {
-    const candidate = this.currentBuiltInFeedback();
-    const feedback = candidate && typeof candidate.addController === 'function' ? candidate : undefined;
-    if (feedback !== this.watchedFeedback) {
-      this.watchedFeedback?.removeController(this.feedbackWatcher);
-      this.watchedFeedback = feedback;
-      feedback?.addController(this.feedbackWatcher);
-      this.onFeedbackUpdated();
-    }
+  /** The built-in feedback form and every slotted one; one that has not upgraded yet joins later. */
+  private feedbackControls(): LyraMessageFeedback[] {
+    const builtIn = this.currentBuiltInFeedback();
+    return [...(builtIn ? [builtIn] : []), ...this.querySelectorAll<LyraMessageFeedback>(tag('message-feedback'))];
+  }
+
+  private syncWatchedFeedback(next = this.feedbackControls().filter((feedback) => typeof feedback.addController === 'function')): void {
+    const previous = this.watchedFeedback;
+    if (next.length === previous.size && next.every((feedback) => previous.has(feedback))) return;
+    this.watchedFeedback = new Set(next);
+    for (const feedback of previous) if (!this.watchedFeedback.has(feedback)) feedback.removeController(this.feedbackWatcher);
+    for (const feedback of next) if (!previous.has(feedback)) feedback.addController(this.feedbackWatcher);
+    this.onFeedbackUpdated();
   }
 
   private ensureLazyActionChildren(): void {
@@ -1009,6 +1016,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
 
   private onSlotChange = (): void => {
     this.ensureLazyActionChildren();
+    this.syncWatchedFeedback();
     const stops = this.logicalActions();
     this.setActiveStop(
       stops,
@@ -1019,6 +1027,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
 
   private onToolbarActionsChange = (event: Event): void => {
     event.stopPropagation();
+    this.syncWatchedFeedback();
     void this.reconcileStopsAfterChildren();
   };
 

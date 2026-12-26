@@ -80,13 +80,19 @@ export interface LyraComboboxEventMap<Multiple extends boolean = boolean> {
   'lr-clear': CustomEvent<null>;
   'lr-create': CustomEvent<{ inputValue: string }>;
   'lr-filter': CustomEvent<ComboboxFilterDetail>;
+  /** `detail.data` is index-aligned with `detail.value`: `data[i]` is the opaque `data` payload
+   *  behind `value[i]` (light-DOM `<lr-option data>` or an async source row's own `data`), by
+   *  reference and never deep-cloned, or `undefined` for a value resolving to no live row/option. */
   'lr-input': CustomEvent<LyraEventDetailSnapshot<{ readonly value: LyraPickerDetailValue<Multiple>; readonly previousValue: LyraPickerDetailValue<Multiple>; readonly data: readonly unknown[]; }>>;
+  /** Same detail as `lr-input`. */
   'lr-change': CustomEvent<LyraEventDetailSnapshot<{ readonly value: LyraPickerDetailValue<Multiple>; readonly previousValue: LyraPickerDetailValue<Multiple>; readonly data: readonly unknown[]; }>>;
   'lr-change-request': LyraComboboxEventMap<Multiple>['lr-change'];
   'lr-select': CustomEvent<Readonly<{ value: string; row: ComboboxSourceRow; data: unknown }>>;
   'lr-activate': CustomEvent<{ value: string }>;
   'lr-source-error': CustomEvent<{ error: unknown; query: string }>;
+  /** A `source` call is about to be made; `signal` aborts when the request is superseded. */
   'lr-options-request': CustomEvent<{ query: string; signal: AbortSignal }>;
+  /** A `source` call rejected; same moment as `lr-source-error`, in the upstream detail shape. */
   'lr-options-error': CustomEvent<{ error: unknown; request: { query: string } }>;
   'lr-retry-request': CustomEvent<null>;
   input: Event;
@@ -94,6 +100,12 @@ export interface LyraComboboxEventMap<Multiple extends boolean = boolean> {
   blur: FocusEvent;
   focus: FocusEvent;
 }
+/**
+ * Stable per-event aliases, so a host can name one event's type without restating the detail
+ * schema. Each narrows with the same `Multiple` parameter the component does:
+ * `LyraComboboxChangeEvent<false>`'s `detail.value` is a `string`. `LyraComboboxInputEvent` names
+ * the native `input` event; the typed selection details are `LyraComboboxEventMap['lr-input']`.
+ */
 export type LyraComboboxChangeEvent<Multiple extends boolean = boolean> = LyraComboboxEventMap<Multiple>['lr-change'];
 export type LyraComboboxInputEvent<Multiple extends boolean = boolean> = LyraComboboxEventMap<Multiple>['input'];
 export type LyraComboboxSourceErrorEvent = LyraComboboxEventMap['lr-source-error'];
@@ -250,8 +262,8 @@ const LyraComboboxBase = FormAssociated(
  *   nonmatching input value. Prevent the event to supply a normalized option/value yourself.
  * @event {CustomEvent<ComboboxFilterDetail>} lr-filter - The in-progress filter text changed
  * through user input. `detail.query` is the live filter string, which is not the same thing as the
- * host's `value` (the committed selection). User-input only: typing and the clear button announce
- * it. Programmatic edits, including `setRangeText()`, are silent. `setRangeText()` preserves
+ * host's `value` (the committed selection); the deprecated `detail.value` repeats it. User-input
+ * only: typing and the clear button announce it. Programmatic edits, including `setRangeText()`, are silent. `setRangeText()` preserves
  * the replaced filter text and synchronizes its query/options without changing selected value.
  * Picking a row, resetting the form, and ordinary dismissal also update the filter silently.
  * A minimum-query close instead preserves the typed filter.

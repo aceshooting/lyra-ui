@@ -767,10 +767,10 @@ export class LyraTransferList extends FormAssociated(
       this.emit('lr-transfer', detail);
     }
     const valueDetail: LyraTransferValueDetail = Object.freeze({ value: frozenValue });
-    this.emit('lr-input', valueDetail);
     dispatchNativeInputEvent(this, { inputType: 'insertReplacementText' });
-    this.emit('lr-change', valueDetail);
+    this.emit('lr-input', valueDetail);
     dispatchNativeEvent(this, 'change');
+    this.emit('lr-change', valueDetail);
   }
 
   private announceTransfer(count: number, direction: LyraTransferDirection): void {

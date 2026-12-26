@@ -744,3 +744,17 @@ it('formats feedbackCommentTooLong maximum with effectiveLocale grouping in both
     expect(sinkTexts().at(-1)).to.equal(expected);
   }
 });
+
+it('animates the panel when it opens', async () => {
+  const el = await fixture<LyraMessageFeedback>(html`<lr-message-feedback
+    style="--lr-transition-base: 400ms linear" .detail=${{ reasons, commentable: true }}></lr-message-feedback>`);
+  const panel = el.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!;
+  expect(panel.hidden).to.equal(true);
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="down-button"]')!.click();
+  await el.updateComplete;
+  expect(panel.hasAttribute('data-open')).to.equal(true);
+  const animated = panel.getAnimations().map((animation) => (animation as CSSTransition).transitionProperty);
+  expect(animated).to.include('grid-template-rows');
+  await Promise.all(panel.getAnimations().map((animation) => animation.finished));
+  expect(panel.getBoundingClientRect().height).to.be.greaterThan(40);
+});

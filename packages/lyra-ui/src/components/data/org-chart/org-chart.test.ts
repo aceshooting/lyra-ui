@@ -1,7 +1,8 @@
-import { expect, fixture, html, nextFrame } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
 import { enterForcedColors, setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
+import { resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import type {
   LyraOrgChart,
   LyraOrgChartDottedLink,
@@ -1290,6 +1291,11 @@ describe('<lr-org-chart>', () => {
     el.collapsedKeys = null as unknown as string[];
     await el.updateComplete;
     expect(el.collapsedKeys.length).to.equal(0);
+    const revoked = Proxy.revocable(['p1'], {});
+    revoked.revoke();
+    el.collapsedKeys = revoked.proxy;
+    await el.updateComplete;
+    expect(el.collapsedKeys.length).to.equal(0);
 
     // focusNode on disabled returns false; focusNode on newly expanded node then immediately superseded tests generation guard.
     expect(el.focusNode('c2')).to.equal(false);
@@ -1454,5 +1460,179 @@ describe('<lr-org-chart>', () => {
     rtlMinimap.dispatchEvent(new MouseEvent('click', { clientX: 20, clientY: 20, bubbles: true }));
     await rtlEl.updateComplete;
     expect(rtlEl.zoom).to.be.greaterThan(1);
+  });
+});
+
+describe('<lr-org-chart> pointer, search and placement', () => {
+  const people = (count: number): LyraOrgChartNode[] => [
+    { id: 'root', name: 'Root', children: Array.from({ length: count }, (_, i) => ({ id: `r${i}`, name: `Report ${i}` })) },
+  ];
+  const centre = (el: Element): [number, number] => {
+    const rect = el.getBoundingClientRect();
+    return [rect.left + rect.width / 2, rect.top + rect.height / 2];
+  };
+  const viewportOf = (el: LyraOrgChart): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!;
+  const canvasTransform = (el: LyraOrgChart): string =>
+    el.shadowRoot!.querySelector<HTMLElement>('[part="canvas"]')!.style.transform;
+
+  afterEach(async () => {
+    await resetMouse();
+  });
+
+  it('selects a card and activates its link and button content with a real mouse', async () => {
+    const seen: string[] = [];
+    const el = await fixture<LyraOrgChart>(html`
+      <lr-org-chart
+        .nodes=${people(1)}
+        .renderNode=${(node: LyraOrgChartNode) => html`
+          <span class="name">${node.name}</span>
+          <a href="#org-chart-target" @click=${(event: Event) => { event.preventDefault(); seen.push(`link:${node.id}`); }}>Profile</a>
+          <button type="button" @click=${() => seen.push(`button:${node.id}`)}>Call</button>
+        `}
+      ></lr-org-chart>
+    `);
+    await nextFrame();
+    const selected: string[] = [];
+    el.addEventListener('lr-select', (event) => selected.push((event as CustomEvent<LyraOrgChartSelectDetail>).detail.key));
+
+    await sendMouse({ type: 'click', position: centre(getCard(el, 'root')!.querySelector('.name')!) });
+    await waitUntil(() => selected.length > 0, 'the card click never selected');
+    expect(selected).to.deep.equal(['root']);
+    expect(el.selectedKey).to.equal('root');
+
+    await sendMouse({ type: 'click', position: centre(getCard(el, 'r0')!.querySelector('a')!) });
+    await waitUntil(() => seen.includes('link:r0'), 'the link never received its click');
+    await sendMouse({ type: 'click', position: centre(getCard(el, 'r0')!.querySelector('button')!) });
+    await waitUntil(() => seen.includes('button:r0'), 'the button never received its click');
+  });
+
+  it('pans with a real drag over a link without activating it, then accepts the next click', async () => {
+    let links = 0;
+    const el = await fixture<LyraOrgChart>(html`
+      <lr-org-chart
+        .nodes=${people(1)}
+        .renderNode=${(node: LyraOrgChartNode) => html`
+          <a href="#org-chart-target" draggable="false" @click=${(event: Event) => { event.preventDefault(); links += 1; }}>${node.name}</a>
+        `}
+      ></lr-org-chart>
+    `);
+    await nextFrame();
+    const before = canvasTransform(el);
+    const [x, y] = centre(getCard(el, 'root')!.querySelector('a')!);
+    await sendMouse({ type: 'move', position: [x, y] });
+    await sendMouse({ type: 'down' });
+    await sendMouse({ type: 'move', position: [x + 20, y + 20] });
+    await waitUntil(() => viewportOf(el).hasAttribute('data-panning'), 'the drag never panned');
+    await sendMouse({ type: 'up' });
+    await waitUntil(() => !viewportOf(el).hasAttribute('data-panning'), 'the drag never ended');
+    await settlePointer();
+    expect(canvasTransform(el)).to.not.equal(before);
+    expect(links).to.equal(0);
+    expect(el.selectedKey).to.equal('');
+
+    getCard(el, 'root')!.click();
+    expect(el.selectedKey).to.equal('root');
+  });
+
+  it('does not pan on hover after a press released outside the viewport', async () => {
+    const el = await fixture<LyraOrgChart>(html`<lr-org-chart .nodes=${people(1)}></lr-org-chart>`);
+    await nextFrame();
+    const rect = viewportOf(el).getBoundingClientRect();
+    await sendMouse({ type: 'move', position: [rect.left + 40, rect.top + 2] });
+    await sendMouse({ type: 'down' });
+    await sendMouse({ type: 'move', position: [rect.left + 40, rect.top - 1] });
+    await sendMouse({ type: 'up' });
+    await settlePointer();
+    const before = canvasTransform(el);
+    await sendMouse({ type: 'move', position: [rect.left + 60, rect.top + 60] });
+    await settlePointer();
+    expect(canvasTransform(el)).to.equal(before);
+    expect(viewportOf(el).hasAttribute('data-panning')).to.equal(false);
+  });
+
+  it('closes a branch that search opened and reveals it again for the next query', async () => {
+    const el = await fixture<LyraOrgChart>(html`<lr-org-chart .nodes=${SAMPLE_NODES}></lr-org-chart>`);
+    el.collapsedKeys = ['vp-eng'];
+    el.query = 'Liam';
+    await el.updateComplete;
+    const toggle = (): HTMLButtonElement => getCard(el, 'vp-eng')!.querySelector<HTMLButtonElement>('[part="toggle"]')!;
+    expect(getCard(el, 'em-core') !== null).to.equal(true);
+    const details: LyraOrgChartToggleDetail[] = [];
+    el.addEventListener('lr-toggle', (event) => details.push((event as CustomEvent<LyraOrgChartToggleDetail>).detail));
+
+    toggle().click();
+    await el.updateComplete;
+    expect(details.map((detail) => detail.expanded)).to.deep.equal([false]);
+    expect(getCard(el, 'vp-eng')!.getAttribute('aria-expanded')).to.equal('false');
+    expect(getCard(el, 'em-core') === null).to.equal(true);
+    expect(el.collapsedKeys.includes('vp-eng')).to.equal(true);
+
+    toggle().click();
+    await el.updateComplete;
+    expect(details.map((detail) => detail.expanded)).to.deep.equal([false, true]);
+    expect(getCard(el, 'em-core') !== null).to.equal(true);
+
+    toggle().click();
+    el.query = 'Liam P';
+    await el.updateComplete;
+    expect(getCard(el, 'em-core') !== null).to.equal(true);
+  });
+
+  for (const direction of ['ltr', 'rtl'] as const) {
+    it(`pans to the card clicked in a minimap with empty bands (${direction})`, async () => {
+      const el = await fixture<LyraOrgChart>(html`
+        <lr-org-chart dir=${direction} with-minimap .nodes=${people(10)}></lr-org-chart>
+      `);
+      await nextFrame();
+      const svgEl = el.shadowRoot!.querySelector<SVGSVGElement>('[part="minimap-svg"]')!;
+      const node = svgEl.querySelectorAll('[part="minimap-node"]')[5]!;
+      const [clientX, clientY] = centre(node);
+      svgEl.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX, clientY }));
+      await el.updateComplete;
+      const [cardX, cardY] = centre(getCards(el)[5]!);
+      const [viewX, viewY] = centre(viewportOf(el));
+      expect(cardX).to.be.closeTo(viewX, 12);
+      expect(cardY).to.be.closeTo(viewY, 12);
+    });
+  }
+
+  for (const orientation of ['vertical', 'horizontal'] as const) {
+    it(`opens a large ${orientation} chart with its root in view and keeps a later pan`, async () => {
+      const el = await fixture<LyraOrgChart>(html`
+        <lr-org-chart orientation=${orientation} .nodes=${people(12)}></lr-org-chart>
+      `);
+      await nextFrame();
+      await el.updateComplete;
+      const view = viewportOf(el).getBoundingClientRect();
+      const card = getCard(el, 'root')!.getBoundingClientRect();
+      expect(card.left >= view.left && card.right <= view.right).to.equal(true);
+      expect(card.top >= view.top && card.bottom <= view.bottom).to.equal(true);
+
+      el.resetZoom();
+      await el.updateComplete;
+      const origin = canvasTransform(el);
+      el.nodes = people(14);
+      await el.updateComplete;
+      await nextFrame();
+      expect(canvasTransform(el)).to.equal(origin);
+    });
+  }
+
+  it('keeps a small chart at the start edge', async () => {
+    const el = await fixture<LyraOrgChart>(html`<lr-org-chart .nodes=${people(1)}></lr-org-chart>`);
+    await nextFrame();
+    await el.updateComplete;
+    expect(canvasTransform(el)).to.match(/translate\(0px(?:, 0px)?\)/);
+  });
+
+  it('draws and announces the label of a dotted link', async () => {
+    const el = await fixture<LyraOrgChart>(html`
+      <lr-org-chart .nodes=${SAMPLE_NODES} .dottedLinks=${SAMPLE_DOTTED_LINKS}></lr-org-chart>
+    `);
+    const labels = Array.from(el.shadowRoot!.querySelectorAll('[part="connector-label"]'), (label) => label.textContent?.trim());
+    expect(labels).to.deep.equal(['Architecture review', 'Cross-team sync']);
+    expect(getCard(el, 'em-ui')!.textContent).to.include('Cross-team sync');
+    const box = el.shadowRoot!.querySelector('[part="connector-label"]')!.getBoundingClientRect();
+    expect(box.width > 0 && box.height > 0).to.equal(true);
   });
 });

@@ -2,6 +2,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { html as staticHtml } from 'lit/static-html.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '@aceshooting/lyra-ui/utilities/deprecated-aliases.js';
 import { acquireAnnouncementSink, type AnnouncementSink } from '@aceshooting/lyra-ui/utilities/announcer.js';
 import { nextId } from '@aceshooting/lyra-ui/utilities/a11y.js';
 import { loadDocumentControls } from './editor-controls.js';
@@ -328,8 +329,14 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   /** The editor's English defaults, after `strings` overrides and registered locales, resolved in one lookup. */
   protected static readonly defaultStrings = DOCX_EDITOR_STRINGS;
 
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = { readOnly: 'readonly' };
+
   /** Applied when the next document is opened. The session fixes this value at creation. */
-  @property({ type: Boolean, attribute: 'read-only', reflect: true }) readOnly = false;
+  @property({ type: Boolean, reflect: true }) readonly = false;
+
+  /** Whether the next opened document can only be read. @deprecated Use `readonly`. */
+  @property({ type: Boolean, attribute: 'read-only' }) readOnly = false;
 
   /** Expose the toolbar area and workspace as items in the parent layout, or keep them together inline. */
   @property({ attribute: 'toolbar-placement', reflect: true, useDefault: true, converter: literalConverter(toolbarPlacements, 'inline') }) toolbarPlacement: DocxToolbarPlacement = 'inline';
@@ -702,12 +709,13 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     const sequence = this.sourceReadSequence, mount = this.mount;
     let createDocxSession: typeof import('./create-session.js').createDocxSession;
     try {
-      const [sessionMod, paintMod] = await Promise.all([
+      const [sessionMod, paintMod, , controlsLoaded] = await Promise.all([
         import('./create-session.js'),
         import('./paragraph-paint.js'),
         this.controllers.ensureToolbar(),
         loadDocumentControls(...documentControls),
       ]);
+      if (!controlsLoaded.every(Boolean)) throw new Error('An editor control did not load');
       createDocxSession = sessionMod.createDocxSession;
       this.observeParagraphPaintFn = paintMod.observeParagraphPaint;
       this.zoomControlsReady = true;
@@ -729,7 +737,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     }
     const created = createDocxSession({
       mount: this.mount,
-      readOnly: this.readOnly,
+      readOnly: this.readonly,
       locale: this.effectiveLocale,
     });
     if (!created.ok) {
@@ -1137,10 +1145,21 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     const sourceRead = this.sourceReadSequence + 1;
     void this.newDocument().then(async result => {
       await this.updateComplete;
-      if (!this.isConnected || sourceRead !== this.sourceReadSequence) return;
+      // A New that the application cancels ends before it starts a source read.
+      const started = sourceRead === this.sourceReadSequence;
+      if (!this.isConnected || !(started || (!result.ok && sourceRead - 1 === this.sourceReadSequence))) return;
       if (result.ok) this.focusEditor();
       else this.focusFileActionFallback('[part="new-button"]');
     });
+  }
+
+  /** Save is disabled while the document is written, so it gets focus back afterwards. */
+  private async saveFromToolbar(): Promise<void> {
+    const hadFocus = this.shadowRoot?.activeElement?.getAttribute('part') === 'save-button';
+    this.releaseToolbarSelection();
+    await this.save();
+    if (hadFocus && this.isConnected) this.tools.recoverLostFocus(['[part="save-button"]', '[part="file-actions"] > :not([disabled])',
+      '[part="commands-button"]:not([disabled])'], () => this.pendingAction === null);
   }
 
   private confirmToolbarAction(): void {
@@ -1306,7 +1325,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
             active: this.currentSnapshot?.activity !== null,
             localize,
             onRequest: action => this.requestToolbarAction(action),
-            onSave: () => { this.releaseToolbarSelection(); void this.save(); },
+            onSave: () => { void this.saveFromToolbar(); },
           })}
           ${formatting ? html`<div part="format-actions" class="history-tools">${formatting.renderCommand('undo')}${formatting.renderCommand('redo')}</div>
           ${formatting.renderDocumentTools()}

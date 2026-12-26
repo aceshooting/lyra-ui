@@ -697,6 +697,8 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   override connectedCallback(): void {
     super.connectedCallback();
     this.daySlots.connect();
+    // Children changed while detached were not observed. The first render reads them by itself.
+    if (this.hasUpdated && this.daySlots.sync()) this.requestUpdate();
   }
 
   override adoptedCallback(): void {
@@ -884,7 +886,9 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     if (!this.hasUpdated) {
       this.adoptServerToday();
       this.seedFirstRenderState(() => {
-        if (this.daySlots.sync() && this.hasUpdated) this.requestUpdate();
+        this.daySlots.sync();
+        // After hydration, drop the slots the server offered for days without content.
+        if (this.hasUpdated) this.requestUpdate();
       });
     }
     if ((this.readonly || this.disabled) && this.rangePreview) this.rangePreview = null;
@@ -1311,6 +1315,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
         rangePreview: this.rangePreview,
         focusedDateValue: this.focusedDateValue,
         daySlotNames: this.daySlots.mountedDays,
+        daySlotsUnresolved: this.renderSlotPresence(false),
         slottedDays: this.daySlots.slottedDays,
         dayContent: this.dayContent,
         isDisabled: (d, lo, hi, td) => this.availability.isDisabled(d, lo, hi, td),

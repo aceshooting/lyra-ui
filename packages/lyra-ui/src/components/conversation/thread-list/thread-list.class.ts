@@ -3,9 +3,10 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { LyraPageSource } from '../../../data-sources.js';
 import type { SourcePageState } from '../../../internal/source-page-controller.js';
 import {
-  normalizeSourcePage,
+  normalizeSourcePageNumber,
+  rejectZeroBasedPage,
   normalizeSourcePageSize,
-  sourcePageOfRecord,
+  sourcePageNumberOfRecord,
   SourceQueryInputs,
 } from '../../../internal/source-paging.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -106,8 +107,8 @@ export interface ThreadGroupToggleDetail {
 
 /** Payload shared by the `lr-source-page-change-request`/`lr-source-page-change` pair. */
 export interface ThreadListSourcePageChangeDetail {
-  /** Zero-based source record page: proposed on the request, applied on the change. */
-  page: number;
+  /** Source record page, from 1: proposed on the request, applied on the change. */
+  readonly pageNumber: number;
 }
 
 export interface LyraThreadListEventMap {
@@ -236,12 +237,12 @@ export interface LyraThreadListEventMap {
  *   shadow boundary can observe it.
  * @event {FocusEvent} focus - `searchable`: re-dispatched from the internal search `<input>`'s own `focus`,
  *   for the same reason as `blur`.
- * @event lr-source-page-change-request - `detail: { page }` (zero-based) is a cancelable proposal
- *   from the built-in `[part='source-pagination']` before `sourcePage` changes. Calling
- *   `preventDefault()` skips the built-in `sourcePage` write and the following
+ * @event lr-source-page-change-request - `detail: { pageNumber }` (from 1) is a cancelable proposal
+ *   from the built-in `[part='source-pagination']` before `sourcePageNumber` changes. Calling
+ *   `preventDefault()` skips the built-in `sourcePageNumber` write and the following
  *   `lr-source-page-change`, leaving the page fully controlled.
- * @event lr-source-page-change - `detail: { page }` (zero-based) -- `sourcePage` was changed by
- *   the component rather than by the host: an accepted pagination request, the reset to page 0
+ * @event lr-source-page-change - `detail: { pageNumber }` (from 1) -- `sourcePageNumber` was changed by
+ *   the component rather than by the host: an accepted pagination request, the reset to page 1
  *   after a query input changes, the provider's correction of an out-of-range page, or the jump
  *   to the page holding `activeConversationId`. A host assignment never fires it.
  * @event lr-thread-drag-start - Cancelable native drag proposal from a managed row with `rows-draggable`.
@@ -464,12 +465,12 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   });
 
   private _dataSource?: ThreadListSource;
-  private _sourcePage = 0;
+  private _sourcePageNumber = 1;
   private _size: LyraSize = 'm';
   private lifecycleGeneration = 0;
   private sourceEpoch = 0;
   private sourceSyncing = false;
-  /** Set by a component-owned `sourcePage` write; the first connected `updated()` reports it once.
+  /** Set by a component-owned `sourcePageNumber` write; the first connected `updated()` reports it once.
    * It survives a move or adoption, and is dropped when the host assigns the page itself or source
    * mode ends. */
   private sourcePageChangePending = false;
@@ -509,20 +510,20 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     this.requestUpdate('dataSource', previous);
   }
 
-  /** Zero-based source record page. Collapsing groups preserves this page and its record positions.
-   * @default 0 */
-  @property({ converter: blankNumberConverter(0), attribute: 'source-page' })
-  get sourcePage(): number {
-    return this._sourcePage;
+  /** Source record page, from 1. Collapsing groups preserves this page and its record positions.
+   * @default 1 */
+  @property({ converter: blankNumberConverter(1), attribute: 'source-page-number' })
+  get sourcePageNumber(): number {
+    return this._sourcePageNumber;
   }
-  set sourcePage(value: number) {
-    const previous = this._sourcePage;
-    this._sourcePage = value;
+  set sourcePageNumber(value: number) {
+    const previous = this._sourcePageNumber;
+    this._sourcePageNumber = value;
     markVetoGuardWrite(this.sourcePageWrites);
-    this.requestUpdate('sourcePage', previous);
+    this.requestUpdate('sourcePageNumber', previous);
   }
 
-  /** Source records per page, normalized to 1..500. Size changes reset page 0. */
+  /** Source records per page, normalized to 1..500. Size changes return to page 1. */
   @property({ converter: blankNumberConverter(100), attribute: 'source-page-size' })
   sourcePageSize = 100;
 
@@ -780,12 +781,12 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       this.sourceEpoch = (this.sourceEpoch ?? 0) + 1;
     }
     // Component writes run under `sourceSyncing` or set the flag again right after the write.
-    if (args[0] === 'sourcePage' && !this.sourceSyncing) this.sourcePageChangePending = false;
+    if (args[0] === 'sourcePageNumber' && !this.sourceSyncing) this.sourcePageChangePending = false;
     if (
       args[0] === undefined ||
       [
         'dataSource',
-        'sourcePage',
+        'sourcePageNumber',
         'sourcePageSize',
         'searchText',
         'withArchived',
@@ -845,7 +846,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     super.updated(changed);
     if (this.sourcePageChangePending && this.isConnected && this.sourceMode) {
       this.sourcePageChangePending = false;
-      this.emit('lr-source-page-change', { page: this.sourcePage });
+      this.emit('lr-source-page-change', rejectZeroBasedPage({ pageNumber: this.sourcePageNumber }));
     }
     ensureLazyChildren(this, THREAD_LIST_CHILDREN);
     this.syncInputLimitAnnouncement();
@@ -890,7 +891,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       }
       const source = this.dataSource!;
       const size = normalizeSourcePageSize(this.sourcePageSize);
-      let page = normalizeSourcePage(this.sourcePage, size);
+      let page = normalizeSourcePageNumber(this.sourcePageNumber, size);
       const queryInputs = [
         this.searchText,
         this.withArchived,
@@ -902,9 +903,9 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
         size,
       ];
       if (this.sourceQueryInputs.changed(queryInputs) && this.hasUpdated) {
-        if (this.sourcePage !== 0) this.sourcePageChangePending = true;
-        page = 0;
-        this.sourcePage = 0;
+        if (this.sourcePageNumber !== 1) this.sourcePageChangePending = true;
+        page = 1;
+        this.sourcePageNumber = 1;
       }
       const revision = source.revision;
       const inputs = [
@@ -953,13 +954,13 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   private acceptSourcePage(): void {
     const result = this.sourcePages.state.result;
     if (!result || !this.sourcePages.acceptPage(result)) return;
-    if (this.sourcePage !== this.sourcePages.state.page) {
+    if (this.sourcePageNumber !== this.sourcePages.state.pageNumber) {
       this.sourceSyncing = true;
-      this.sourcePage = this.sourcePages.state.page;
+      this.sourcePageNumber = this.sourcePages.state.pageNumber;
       this.sourceSyncing = false;
       this.sourcePageChangePending = true;
       this.sourceInputs = this.sourceInputs
-        ? [...this.sourceInputs.slice(0, -1), this.sourcePages.state.page]
+        ? [...this.sourceInputs.slice(0, -1), this.sourcePages.state.pageNumber]
         : undefined;
     }
     const intent = this.sourceFilterIntent;
@@ -1027,13 +1028,13 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       ) {
         return;
       }
-      const page = sourcePageOfRecord(index, this.sourcePageSize);
+      const page = sourcePageNumberOfRecord(index, this.sourcePageSize);
       // Compare the page actually loaded: an unnormalized host value (-1, NaN) already resolves to it.
-      if (page === this.sourcePages.state.page) {
+      if (page === this.sourcePages.state.pageNumber) {
         this.revealSourceActive(id, version);
         return;
       }
-      this.sourcePage = page;
+      this.sourcePageNumber = page;
       this.sourcePageChangePending = true;
       this.sourceActiveReveal = { id, version: this.sourceRequestVersion };
     });
@@ -1084,7 +1085,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     if (!this.sourceMode || this.sourceBlocked) return;
     const owner = this.ownerDocument;
     const generation = this.lifecycleGeneration;
-    const detail: ThreadListSourcePageChangeDetail = { page: event.detail.page - 1 };
+    const detail: ThreadListSourcePageChangeDetail = rejectZeroBasedPage({ pageNumber: event.detail.page });
     requestThenCommit({
       guard: this.sourcePageWrites,
       requestDetail: detail,
@@ -1100,7 +1101,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
         ) {
           return;
         }
-        this.sourcePage = detail.page;
+        this.sourcePageNumber = detail.pageNumber;
         this.emit('lr-source-page-change', detail);
       },
     });
@@ -1457,7 +1458,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       stickyGroups: this.stickyGroups,
       withoutGroupIcon: this.withoutGroupIcon,
       activeConversationId: this.activeConversationId,
-      sourcePage: this.sourcePage,
+      sourcePageNumber: this.sourcePageNumber,
       sourcePageSize: this.sourcePageSize,
       sourceTotal: this.sourceTotal,
       sourceBlocked: this.sourceBlocked,

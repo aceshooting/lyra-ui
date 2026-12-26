@@ -131,9 +131,16 @@ test('requests are https, redirect-free and credential-free', async () => {
   assert.ok(calls.length >= 1);
   for (const call of calls) {
     assert.ok(call.url.startsWith('https://'));
-    assert.equal(call.init.redirect, 'error');
+    assert.equal(call.init.redirect, 'manual');
     assert.equal(call.init.credentials, 'omit');
   }
+});
+
+test('a redirect is refused with its status and never followed', async () => {
+  let calls = 0;
+  const fetchImpl = (async () => { calls++; return new Response(null, { status: 302, headers: { location: 'https://api.worldbank.org/elsewhere' } }); }) as typeof fetch;
+  await assert.rejects(safeJsonFetch('https://api.worldbank.org/x', fetchOptions(fetchImpl)), /answered HTTP 302/u);
+  assert.equal(calls, 1);
 });
 
 test('http URLs and hosts off the allowlist are rejected before fetch', async () => {

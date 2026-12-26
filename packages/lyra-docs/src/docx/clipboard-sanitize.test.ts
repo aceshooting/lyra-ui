@@ -46,7 +46,8 @@ function miniHtmlParser(html: string): Document {
     };
     elements.push(element);
   }
-  const visibleText = html.replace(/<[^>]*>/g, '');
+  // Like a browser: text is decoded, and quotes stay bare when it is serialized again.
+  const visibleText = html.replace(/<[^>]*>/g, '').replace(/&#101;/g, 'e').replace(/&quot;/g, '"');
   const serialize = () => elements
     .filter(el => !el.removed)
     .map(el => {
@@ -183,4 +184,25 @@ test('sanitizeClipboardHtml admits valid data-docx-fragment ZIPs and strips host
   const cleanedCorrupted = await sanitizeClipboardHtml(corrupted, undefined, parser);
   assert.ok(cleanedCorrupted !== null);
   assert.equal(hasDocxFragmentAttribute(cleanedCorrupted), false);
+});
+
+test('a fragment that only serialization turns into a readable attribute never replaces the admitted one', async () => {
+  const hostile = toBase64(hostileSvgDocx()), valid = toBase64(minimalValidDocx());
+  const remote = '<img src="https://files.test/x.png">';
+  /** The engine's own reader: the first double-quoted attribute text anywhere in the string. */
+  const engineReads = (html: string): string | null => /data-docx-fragment=\x22([^\x22]*)\x22/u.exec(html)?.[1] ?? null;
+  const escaped = `<p>data-docx-fragm&#101;nt=&quot;${hostile}&quot;</p>`;
+  for (const [name, html] of [
+    ['escaped text alone', `${escaped}${remote}`],
+    ['escaped text before a valid fragment', `<p>data-docx-fragment=&quot;${hostile}&quot;</p><div data-docx-fragment="${valid}">Safe</div>${remote}`],
+    ['a bare value before a valid fragment', `<p data-docx-fragment=${hostile}>x</p><div data-docx-fragment="${valid}">Safe</div>${remote}`],
+  ] as const) {
+    const cleaned = await sanitizeClipboardHtml(html, undefined, parser);
+    assert.ok(cleaned !== null, name);
+    assert.equal(engineReads(cleaned), null, name);
+    assert.equal(cleaned.includes('files.test'), false, name);
+  }
+  // A single admitted fragment survives the same rewrite.
+  const kept = await sanitizeClipboardHtml(`<div data-docx-fragment="${valid}">Safe</div>${remote}`, undefined, parser);
+  assert.equal(engineReads(kept!), valid);
 });

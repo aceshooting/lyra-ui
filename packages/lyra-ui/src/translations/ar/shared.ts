@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'تعذّر تحميل هذا المكوّن.',
   noData: 'لا توجد بيانات',
   legendTypeShown: '{label} معروض',
   legendTypeHidden: '{label} مخفي',
@@ -229,6 +230,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'المستخدم',
   promptStudioRoleAssistant: 'المساعد',
   schemaViewerRequired: 'مطلوب',
+  contextInspectorTruncated: 'مقتطع',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'غير معروف',
   moveUp: 'تحريك لأعلى',
@@ -277,6 +279,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'أكوامارين',
   styleAccentSapphire: 'ياقوت أزرق',
   styleAccentHematite: 'هيماتيت',
+  logViewerFieldsTruncated: 'تم حذف حقول متداخلة إضافية.',
 };
 
 registerLyraLocale('ar', strings, { dir: 'rtl', name: 'العربية' });

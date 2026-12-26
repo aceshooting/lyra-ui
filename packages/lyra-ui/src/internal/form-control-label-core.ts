@@ -1,5 +1,6 @@
 import { registerFormControlLabelSupport } from './lyra-element.js';
 import { visibleText } from './visible-text.js';
+import { attributeOf, closestOf, localNameOf, nodeTypeOf, parentElementOf, querySelectorAllOf, querySelectorOf, safeNodeType } from './safe-dom-read.js';
 
 /**
  * The `ElementInternals` each form-associated control attached, keyed by the control.
@@ -40,15 +41,14 @@ export function isLabelElement(node: EventTarget | null): node is HTMLLabelEleme
   return (
     node !== null &&
     'nodeType' in node &&
-    (node as Node).nodeType === 1 &&
-    'localName' in node &&
-    node.localName === 'label'
+    safeNodeType(node) === 1 &&
+    localNameOf(node as Node) === 'label'
   );
 }
 
 /** DOM-brand check for HTML elements across realms. @internal */
 export function isHtmlElement(node: Node): node is HTMLElement {
-  return node.nodeType === 1 && 'focus' in node && 'style' in node;
+  return nodeTypeOf(node) === 1 && 'focus' in node && 'style' in node;
 }
 
 /** Whether `label` names `host` in the DOM tree *right now*.
@@ -75,8 +75,8 @@ export function isCurrentlyAssociatedLabel(label: HTMLLabelElement, host: HTMLEl
 /** The `<label>` that is or contains `node`. */
 function containingLabel(node: Node): HTMLLabelElement | null {
   if (isLabelElement(node)) return node;
-  const element = node.nodeType === 1 ? node as Element : node.parentElement;
-  const label = element?.closest('label');
+  const element = nodeTypeOf(node) === 1 ? node : parentElementOf(node);
+  const label = element && closestOf(element, 'label');
   return label && isLabelElement(label) ? label : null;
 }
 
@@ -143,9 +143,9 @@ function recordsContainLabel(records: readonly MutationRecord[]): boolean {
     }
     if (record.type !== 'childList') continue;
     for (const node of record.addedNodes) {
-      if (node.nodeType !== 1) continue;
+      if (nodeTypeOf(node) !== 1) continue;
       const element = node as Element;
-      if (isLabelElement(element) || (element.firstElementChild !== null && element.querySelector('label') !== null)) {
+      if (isLabelElement(element) || (element.firstElementChild !== null && querySelectorOf(element, 'label') !== null)) {
         return true;
       }
     }
@@ -175,20 +175,20 @@ function mayAssociateLabel(entry: LeanAssociationRoot, records: readonly Mutatio
     if (record.type === 'attributes') {
       // `for`, and `type` on an input, matter only on or inside a label, handled above.
       if (record.attributeName === 'id' &&
-        (isControlId(record.oldValue) || isControlId((record.target as Element).getAttribute('id')))) return true;
+        (isControlId(record.oldValue) || isControlId(attributeOf(record.target, 'id')))) return true;
       continue;
     }
     for (const nodes of [record.addedNodes, record.removedNodes]) {
       for (const node of nodes) {
-        if (node.nodeType !== 1) continue;
+        if (nodeTypeOf(node) !== 1) continue;
         const element = node as Element;
-        if (isLabelElement(element) || (element.firstElementChild !== null && element.querySelector('label')) || isControlId(element.getAttribute('id'))) {
+        if (isLabelElement(element) || (element.firstElementChild !== null && querySelectorOf(element, 'label')) || isControlId(attributeOf(element, 'id'))) {
           return true;
         }
         // Without an identified control, no descendant `id` can be (or duplicate) one.
         if (controlIds().size === 0 || element.firstElementChild === null) continue;
-        for (const identified of element.querySelectorAll('[id]')) {
-          if (++scanned > MAX_LEAN_ID_CANDIDATES_PER_BATCH || isControlId(identified.getAttribute('id'))) return true;
+        for (const identified of querySelectorAllOf(element, '[id]')) {
+          if (++scanned > MAX_LEAN_ID_CANDIDATES_PER_BATCH || isControlId(attributeOf(identified, 'id'))) return true;
         }
       }
     }

@@ -5,6 +5,7 @@ import { OwnedTimeout } from './owned-timer.js';
 import { authoredOverlayInert } from './overlay-manager.js';
 import { composedContains } from './composed-tree.js';
 import { getActiveNativeModal, registerNativeModalContext } from './native-modal-context.js';
+import { parentNodeOf } from './safe-dom-read.js';
 
 export interface NativeModalCarrierOptions {
   onCancel: (event: Event) => void;
@@ -205,10 +206,10 @@ export class NativeModalCarrier {
     this.coveringObserver = observer;
     observer.observe(modal, { attributes: true, attributeFilter: ['open'] });
     // Removing any DOM or shadow ancestor can dismiss a native modal without a close event.
-    let ancestor: Node | null = modal.parentNode;
+    let ancestor: Node | null = parentNodeOf(modal);
     while (ancestor) {
       observer.observe(ancestor, { childList: true });
-      ancestor = ancestor.parentNode ?? (ancestor.nodeType === 11 && 'host' in ancestor
+      ancestor = parentNodeOf(ancestor) ?? (ancestor.nodeType === 11 && 'host' in ancestor
         ? (ancestor as ShadowRoot).host : null);
     }
   }

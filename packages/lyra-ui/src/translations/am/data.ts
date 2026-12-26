@@ -449,7 +449,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'የመዝገብ ግቤት ቅዳ',
   logViewerFieldKey: 'መስክ',
   logViewerFieldValue: 'ዋጋ',
-  logViewerFieldsTruncated: 'ተጨማሪ የተካተቱ መስኮች ተትተዋል።',
   logViewerValueTruncated: 'አጥሯል፦ ከ{total} ቁምፊዎች {shown} ይታያሉ።',
   logViewerCircular: 'ዑደታዊ ማጣቀሻ',
   logViewerLimit: 'ከ{total} የመዝገብ ግቤቶች የቅርብ ጊዜዎቹ {shown} እየታዩ ነው።',

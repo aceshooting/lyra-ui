@@ -89,19 +89,21 @@ export function coverageShardDirectory(coverageDirectory, shardIndex) {
   return resolve(coverageShardsDirectory(coverageDirectory), `coverage-shard-${index}`);
 }
 
-function manifestPayload(shardIndex, testFiles) {
+function manifestPayload(shardIndex, testFiles, failedFiles) {
   return {
     schemaVersion: 1,
     shardIndex,
     shardTotal: COVERAGE_SHARD_TOTAL,
     testFiles: shardTestFiles(testFiles, shardIndex, COVERAGE_SHARD_TOTAL),
+    // Present only on a failed shard; the merge then reports its totals without accepting them.
+    ...(failedFiles && { failedFiles }),
   };
 }
 
-function writeShardManifest(directory, shardIndex, testFiles) {
+function writeShardManifest(directory, shardIndex, testFiles, failedFiles) {
   writeFileSync(
     resolve(directory, SHARD_MANIFEST),
-    `${JSON.stringify(manifestPayload(shardIndex, testFiles), null, 2)}\n`,
+    `${JSON.stringify(manifestPayload(shardIndex, testFiles, failedFiles), null, 2)}\n`,
   );
 }
 
@@ -156,7 +158,10 @@ export function runCoverageShard(
   } else {
     balanced.push(files);
   }
+  // Every session runs even after one fails: the files after a stop would be neither tested nor
+  // counted, which hides their failures and reads as missing coverage. The shard still fails.
   const partDirectories = [];
+  const failedFiles = [];
   let status = 0;
   for (const [partIndex, partFiles] of balanced.entries()) {
     const reportDirectory = balanced.length === 1 ? directory : resolve(directory, `part-${partIndex + 1}`);
@@ -191,9 +196,16 @@ export function runCoverageShard(
         `Coverage shard ${shardIndex}/${COVERAGE_SHARD_TOTAL}: wtr exited with status ${partStatus} ` +
           `after ${partFiles.length} test files; last file: ${partFiles.at(-1)}.`,
       );
-      status = partStatus;
-      break;
+      status ||= partStatus;
+      failedFiles.push(...failedSessionFiles(reportDirectory, partFiles));
     }
+  }
+  if (status !== 0) {
+    writeShardManifest(directory, shardIndex, testFiles, failedFiles);
+    console.error(
+      `Coverage shard ${shardIndex}/${COVERAGE_SHARD_TOTAL} failed in ${failedFiles.length} test files:\n` +
+        failedFiles.map((file) => `  ${file}`).join('\n'),
+    );
   }
   if (partDirectories.length > 0) mergeSessionReports(directory, partDirectories, status === 0);
   if (status !== 0) return status;
@@ -203,6 +215,27 @@ export function runCoverageShard(
     packageDirectory,
     spawn,
   });
+}
+
+/**
+ * The files of a failed session with a failing test, and those that reported no test at all because
+ * they never loaded or the browser died first. All of its files when the session left no report.
+ */
+function failedSessionFiles(reportDirectory, files) {
+  const junitFile = resolve(reportDirectory, 'junit.xml');
+  if (!existsSync(junitFile)) return files;
+  const reported = new Set();
+  const failed = new Set();
+  for (const [, attributes, selfClosed, body] of readFileSync(junitFile, 'utf8')
+    .matchAll(/<testcase\b((?:\s+[\w:-]+="[^"]*")*)\s*(?:(\/)>|>([\s\S]*?)<\/testcase>)/gu)) {
+    const file = attributes.match(/\sfile="([^"]*)"/u)?.[1];
+    if (file === undefined) continue;
+    reported.add(file);
+    if (!selfClosed && /<(?:failure|error)\b/u.test(body)) failed.add(file);
+  }
+  const has = (set, file) => [...set].some((entry) => entry === file || entry.endsWith(`/${file}`));
+  const named = files.filter((file) => has(failed, file) || !has(reported, file));
+  return named.length > 0 ? named : files;
 }
 
 /** Folds the raw reports of a shard's sessions into the shard directory, in the single-session shape. */
@@ -445,6 +478,14 @@ export function mergeCoverageReports(
   const map = mergeCoverageMap(coverageDirectory, indices, { repositoryRoot, sourceRepositoryRoot }, ssrCoverage);
   writeMergedCoverageReport(coverageDirectory, map, repositoryRoot);
   mergeJunitReports(coverageDirectory, indices);
+  const failed = indices.filter((shardIndex) => readShardManifest(coverageDirectory, shardIndex).failedFiles);
+  if (failed.length > 0) {
+    console.error(
+      `Coverage shards ${failed.join(', ')} had failing tests, so the merged report is for diagnosis only: ` +
+        'code their failed files test may count as uncovered. Fix the tests before reading the totals.',
+    );
+  }
+  return failed;
 }
 
 function cleanupCoverageShards(coverageDirectory = coverageDir) {
@@ -467,8 +508,8 @@ export async function executeCoverageCommand(
   const testFiles = await discover();
   if (command.mode === 'shard') return runShard(command.shardIndex, testFiles);
   if (command.mode === 'merge') {
-    merge(testFiles);
-    return 0;
+    // A failed shard's totals are not a measurement: fail before the floors or an upload read them.
+    return merge(testFiles)?.length > 0 ? 1 : 0;
   }
 
   let failed = false;

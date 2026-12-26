@@ -87,7 +87,11 @@ test('extended roles enforce bounded schemas and refuse unsafe or host-owned mem
   assert.equal(prepared['withoutReply'], true);
   assert.equal(prepared['readonly'], true);
 
-  // tree-select refuses loadChildren callback and empty nodes.
+  // tree-select takes one value, or an array in multiple mode; it refuses loadChildren and empty nodes.
+  const treeNodes = [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }];
+  accepts(node('tree-select', { label: 'Good', nodes: treeNodes, value: 'a' }));
+  accepts(node('tree-select', { label: 'Good', nodes: treeNodes, multiple: true, value: ['a', 'b'] }));
+  rejects(node('tree-select', { label: 'Bad', nodes: treeNodes, value: 1 }));
   rejects(node('tree-select', { label: 'Bad', nodes: [] }));
   rejects(node('tree-select', { label: 'Bad', nodes: [{ id: 'a', label: 'A' }], loadChildren: 'fn' }));
 

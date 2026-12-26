@@ -138,7 +138,6 @@ test('worker result transport failure reports invalid and retains single-job own
 });
 
 test('model.worker has zero transitive three imports and prepareModel sends pre-admitted payloads without image/raw glTF bytes', bounded, async () => {
-  const packageRoot = fileURLToPath(new URL('../', import.meta.url));
   const visited = new Set();
   const walk = (absPath) => {
     if (visited.has(absPath)) return;
@@ -151,7 +150,8 @@ test('model.worker has zero transitive three imports and prepareModel sends pre-
       if (spec.startsWith('.')) walk(path.resolve(path.dirname(absPath), spec));
     }
   };
-  walk(path.join(packageRoot, 'dist/model/model.worker.js'));
+  // Resolved like the imports above, so a coverage run walks its instrumented build instead of a dist it never made.
+  walk(fileURLToPath(import.meta.resolve('../dist/model/model.worker.js')));
   assert.ok(visited.size >= 10);
 
   // glTF worker payload omits raw JSON bytes, document.buffers, and embedded image bytes.

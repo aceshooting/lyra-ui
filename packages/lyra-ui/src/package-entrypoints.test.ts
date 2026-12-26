@@ -237,13 +237,12 @@ it('registers nothing from the root, exactly one tag from a granular entry, and 
     expect(registry.get('lr-empty') === classEntry['LyraEmpty']).to.be.true;
     expect(definedAmong(registry, packageTags).join(',')).to.equal('lr-empty');
 
-    // 3. `all.js` is the documented compatibility path for the pre-8 root side effect: the whole
-    //    root-included set, and still nothing from an optional-peer family.
+    // 3. `all.js` is the documented compatibility path for the pre-8 root side effect: every
+    //    component, including the families that need an optional peer.
     await entrypoints.importAll();
     // Compare counts and names, never element constructors: a failed assertion carrying a DOM-ish
     // value as chai's `actual` hangs the whole file.
-    expect(definedAmong(registry, ROOT_BARREL_TAGS).length).to.equal(ROOT_BARREL_TAGS.length);
-    expect(definedAmong(registry, ROOT_BARREL_OPTIONAL_PEER_TAGS).join(',')).to.equal('');
+    expect(definedAmong(registry, packageTags).length).to.equal(packageTags.length);
   } finally {
     frame.remove();
   }

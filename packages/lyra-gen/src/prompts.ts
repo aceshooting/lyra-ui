@@ -1,5 +1,5 @@
 import { emitMarkup } from './authoring.js';
-import { isContentUrlProperty } from './content-policy.js';
+import { isContentUrlProperty } from './content-admission.js';
 import { conditionallyRequiredName } from './accessible-name.js';
 import { hasFieldBindings } from './binding-kinds.js';
 import { findViewNode, own } from './json-bytes.js';

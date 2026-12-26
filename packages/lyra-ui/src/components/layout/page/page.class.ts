@@ -33,7 +33,6 @@ import { cancelDeferredFocusReturn, type DeferredFocusReturnPass } from '../../.
 import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import { menuIcon } from '../../../internal/icons.js';
 import { literalSetConverter } from '../../../internal/converters.js';
-import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
@@ -243,11 +242,6 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
 
   static override styles = [LyraElement.styles, nativeModalCarrierStyles, styles];
 
-  static { installDeprecatedAliases(); }
-  protected static override deprecatedAliases: LyraDeprecatedAliases = {
-    disableNavigationToggle: 'withoutNavigationToggle',
-  };
-
   /** Presentation derived from the Page's allocated inline size. It begins at `desktop` so server
    * output is deterministic, then reflects the first live allocation measurement. Unsupported
    * values normalize to `desktop`, and an unsupported attribute is rewritten to the normalized
@@ -306,14 +300,18 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   withoutNavigationToggle = false;
 
   /**
-   * Hides the default mobile toggle. Slotted `data-toggle-nav` controls remain available.
-   * @deprecated Use `without-navigation-toggle` (`withoutNavigationToggle`) instead.
+   * Hides the default mobile toggle. Slotted `data-toggle-nav` controls remain available. The same
+   * switch as `without-navigation-toggle` under its Web Awesome name; either one is enough.
    */
   @property({
     type: Boolean,
     attribute: 'disable-navigation-toggle',
   })
   disableNavigationToggle = false;
+
+  private get navigationToggleHidden(): boolean {
+    return this.withoutNavigationToggle || this.disableNavigationToggle;
+  }
 
   /** Turns `[part~="main"]` and `[part~="main-content"]` into full-height flex columns with
    *  `min-block-size: 0` so full-height workspace content fills the remaining page height without
@@ -501,7 +499,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
         }
       }
       this.navWrapperHidden = false;
-    } else if (this.view !== 'mobile' || !this.hasUpdated || changed.has('view') || this.withoutNavigationToggle) {
+    } else if (this.view !== 'mobile' || !this.hasUpdated || changed.has('view') || this.navigationToggleHidden) {
       this.navHideToken++;
       this.cancelNavHideSettle();
       this.navWrapperHidden = true;
@@ -695,7 +693,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
       candidates: () => [
         owner?.isConnected ? resolveAccessibleTrigger(owner) : null,
         opener,
-        this.withoutNavigationToggle
+        this.navigationToggleHidden
           ? null
           : this.renderRoot.querySelector<HTMLElement>(
               '[part~="navigation-toggle"]'
@@ -717,7 +715,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
       const accessible = resolveAccessibleTrigger(owner);
       if (isComposedFocusAvailable(accessible)) return accessible;
     }
-    const builtIn = this.withoutNavigationToggle
+    const builtIn = this.navigationToggleHidden
       ? null
       : this.renderRoot.querySelector<HTMLElement>(
           '[part~="navigation-toggle"]'
@@ -990,7 +988,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   override render(): TemplateResult {
     const mobile = this.view === 'mobile';
     const overlayOpen = mobile && this.navOpen;
-    const showToggle = mobile && (!this.withoutNavigationToggle || this.slotPresence.has('navigation-toggle'));
+    const showToggle = mobile && (!this.navigationToggleHidden || this.slotPresence.has('navigation-toggle'));
     const hasHeader = this.slotPresence.has('header') || showToggle;
     // A landmark and a modal dialog need a name: a blank, whitespace-only or empty host label
     // falls back to the localized one.
@@ -1028,7 +1026,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
               <button
                 part="navigation-toggle"
                 type="button"
-                style=${styleMap(this.withoutNavigationToggle ? { display: 'none' } : {})}
+                style=${styleMap(this.navigationToggleHidden ? { display: 'none' } : {})}
                 aria-haspopup="dialog"
                 aria-expanded=${this.navOpen ? 'true' : 'false'}
                 aria-controls=${this.drawerId}

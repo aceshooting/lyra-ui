@@ -152,15 +152,15 @@ it('commits only the newest loaded look and preserves intervening style changes'
     setLyraStyle({ mode: 'dark' });
     expect(getLyraStyle().look).to.equal('shadcn');
     latest.resolve(true);
-    expect((await data)?.style.look).to.equal('data');
+    expect((await data).look).to.equal('data');
     expect(getLyraStyle().mode).to.equal('dark');
     older.resolve(true);
-    expect(await terminal).to.equal(null);
+    expect((await terminal).look, 'a replaced choice resolves with the look that won').to.equal('data');
     expect(getLyraStyle().look).to.equal('data');
 
     const pending = selectLyraLook('terminal');
     importLyraStyle(preset);
-    expect(await pending).to.equal(null);
+    expect((await pending).look).to.equal('shadcn');
     expect(getLyraStyle().look).to.equal('shadcn');
     expect(exportLyraStyle()).to.equal(preset);
   } finally {
@@ -173,6 +173,58 @@ it('commits only the newest loaded look and preserves intervening style changes'
   }
 });
 
+
+it('resolves a replaced look even when its stylesheet fails, and rejects only the current choice', async () => {
+  const doc = document as unknown as Record<symbol, FixtureLoader | undefined>;
+  const oldLoader = doc[loaderKey];
+  const stored = localStorage.getItem('lyra-theme');
+  const previous = exportLyraStyle();
+  let load = deferredLoad();
+  doc[loaderKey] = { failed: '', pending: '', ensure: look => look === 'lyra' ? undefined : load.promise };
+  try {
+    setLyraStyle({ look: 'lyra', mode: 'light' });
+    const replaced = selectLyraLook('terminal');
+    const newer = selectLyraLook('lyra');
+    load.resolve(false);
+    expect((await replaced).look).to.equal('lyra');
+    expect((await newer).look).to.equal('lyra');
+
+    load = deferredLoad();
+    const current = selectLyraLook('data');
+    load.resolve(false);
+    let error: unknown;
+    try { await current; } catch (reason) { error = reason; }
+    expect(error instanceof Error).to.equal(true);
+    expect(getLyraStyle().look).to.equal('lyra');
+  } finally {
+    if (oldLoader) doc[loaderKey] = oldLoader;
+    else delete doc[loaderKey];
+    importLyraStyle(previous);
+    if (stored === null) localStorage.removeItem('lyra-theme');
+    else localStorage.setItem('lyra-theme', stored);
+  }
+});
+
+it('returns a promise and applies the look in the same task when the page has no sheet loader', async () => {
+  const doc = document as unknown as Record<symbol, FixtureLoader | undefined>;
+  const oldLoader = doc[loaderKey];
+  const stored = localStorage.getItem('lyra-theme');
+  const previous = exportLyraStyle();
+  delete doc[loaderKey];
+  try {
+    setLyraStyle({ look: 'shadcn' });
+    const selection = selectLyraLook('lyra');
+    expect(getLyraStyle().look, 'applied before the promise settles').to.equal('lyra');
+    expect(selection instanceof Promise).to.equal(true);
+    expect((await selection).look).to.equal('lyra');
+    expect((await selectLyraLook('lyra')).look, 'choosing the current look again').to.equal('lyra');
+  } finally {
+    if (oldLoader) doc[loaderKey] = oldLoader;
+    importLyraStyle(previous);
+    if (stored === null) localStorage.removeItem('lyra-theme');
+    else localStorage.setItem('lyra-theme', stored);
+  }
+});
 
 it('keeps the bundled look after startup failure until a selection retry succeeds', async () => {
   const doc = document as unknown as Record<symbol, FixtureLoader | undefined>;
@@ -200,13 +252,15 @@ it('keeps the bundled look after startup failure until a selection retry succeed
     localStorage.setItem('lyra-theme', JSON.stringify({ version: 2, look: 'material', mode: 'light' }));
     startLyraStyle();
     expect(root.getAttribute('data-lr-look')).to.equal('shadcn');
-    expect(await selectLyraLook('material')).to.equal(null);
+    let error: unknown;
+    try { await selectLyraLook('material'); } catch (reason) { error = reason; }
+    expect(String(error)).to.contain('look');
+    expect((error as { axis?: string }).axis).to.equal('look');
     expect(root.getAttribute('data-lr-look')).to.equal('shadcn');
 
     loaded = true;
     document.adoptedStyleSheets = [...previousSheets, material];
-    const retry = await selectLyraLook('material');
-    expect(retry?.changed).to.deep.equal(['look']);
+    expect((await selectLyraLook('material')).look).to.equal('material');
     expect(root.getAttribute('data-lr-look')).to.equal('material');
     expect(getComputedStyle(root).getPropertyValue('--_lr-look-installed').trim()).to.equal('material-1');
   } finally {

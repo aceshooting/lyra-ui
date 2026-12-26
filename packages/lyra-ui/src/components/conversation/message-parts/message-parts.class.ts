@@ -46,7 +46,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import type { LyraMarkdownEventMap } from '../markdown/markdown.class.js';
-import { DEFAULT_WIDGET_TYPE_REGISTRY } from '../../../internal/widget-default-registry.js';
+import { DEFAULT_WIDGET_TYPE_REGISTRY, widgetRegistryWithoutImages } from '../../../internal/widget-default-registry.js';
 import type { LyraWidgetTypeRegistry } from '../../../internal/widget-type-registry.js';
 import type { LyraWidgetDocument, LyraWidgetNode } from '../../../internal/widget-document.js';
 import { tag } from '../../../internal/prefix.js';
@@ -341,7 +341,9 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
    *  default, `escape` or `trusted`), matching `<lr-markdown>`'s own `htmlMode`. */
   @property({ attribute: 'html-mode' }) htmlMode: MarkdownHtmlMode = 'sanitize';
   /** Renders every image in built-in text and reasoning Markdown parts as its alt text, so model
-   *  output never makes the page load an image. Set it for untrusted message content. */
+   *  output never makes the page load an image, and shows an image widget (`<lr-media-card>` in the
+   *  widget registry) as its file name. Set it for untrusted message content. Other elements in your
+   *  own `widgetRegistry` stay your responsibility. */
   @property({ type: Boolean, attribute: 'without-images' }) withoutImages = false;
   /** `target` forwarded to every link in built-in Markdown parts; `'_blank'` (the default) matches
    *  `<lr-markdown>`. `null` or the empty string opens links in the same tab. */
@@ -676,7 +678,13 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
       .linkSchemes=${this.linkSchemes}
       .fenceRenderers=${this.fenceRenderers}
       .maxHeight=${this.maxHeight}
-      .strings=${this.strings}></lr-markdown>`;
+      .strings=${this.strings}
+      @lr-error=${this.stopGenericError}></lr-markdown>`;
+  }
+
+  /** `fenceRenderers` content can hold a component whose generic `lr-error` is not this one's event. */
+  private stopGenericError(event: Event): void {
+    event.stopPropagation();
   }
 
   private renderBuiltin(part: MessagePart, index: number, citationRank: number, pairing?: ToolPairing): unknown {
@@ -768,7 +776,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
         if (part.widget && typeof part.widget === 'object') {
           if (!this.rendererReady('widget-renderer')) return this.rendererFallback('widget-renderer');
           return html`<lr-widget-renderer .document=${this.widgetDocument(part as MessagePart & { widget: unknown })}
-            .registry=${this.widgetRegistry} .bindingState=${this.widgetBindingState} .strings=${this.strings}></lr-widget-renderer>`;
+            .registry=${this.withoutImages ? widgetRegistryWithoutImages(this.widgetRegistry) : this.widgetRegistry} .bindingState=${this.widgetBindingState} .strings=${this.strings}></lr-widget-renderer>`;
         }
         if (!this.rendererReady('json-viewer')) return this.rendererFallback('json-viewer');
         return html`<lr-json-viewer .data=${part.data} .strings=${this.strings}></lr-json-viewer>`;

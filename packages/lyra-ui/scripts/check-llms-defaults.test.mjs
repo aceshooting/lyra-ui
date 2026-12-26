@@ -113,6 +113,23 @@ test('a correct pairing in either direction is silent', () => {
 });
 
 // lr-filter-bar's filters/value: the setter accepts null|undefined, the getter returns [] / {}.
+test('a documented literal default that differs from the declaration is reported', () => {
+  const members = {
+    links: { type: "'off' | 'event'", default: "'event'" },
+    limit: { type: 'number', default: '5_000' },
+    ready: { type: 'boolean', default: 'false' },
+    rows: { type: 'number', default: 'DEFAULT_ROWS' },
+  };
+  withScratch(
+    members,
+    "- `links: 'off' | 'event' = 'off'` — x\n- `limit: number = 5000` — x\n- `ready: boolean = true` — x\n- `rows: number = 20` — x",
+    (findings) => assert.deepEqual(
+      findings.map(({ member, rule }) => [member, rule]),
+      [['links', 'documented-default-differs'], ['ready', 'documented-default-differs']],
+    ),
+  );
+});
+
 test('a setter-widened accessor pair may document its canonical non-null default', () => {
   withScratch(
     { filters: { type: 'readonly LyraFilterBarFilterDefinition[] | null | undefined' } },

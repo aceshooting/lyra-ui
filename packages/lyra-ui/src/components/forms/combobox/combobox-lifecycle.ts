@@ -250,7 +250,7 @@ export class ComboboxLifecycleController {
       emitSelect: (row) => { state.emitEvent('lr-select', { value: row.value, row: Object.freeze({ ...row }), data: row.data }); },
       emitActivate: (value) => { state.emitEvent('lr-activate', { value }); },
       emitClear: () => { state.emitEvent('lr-clear'); },
-      emitFilter: (query) => { state.emitEvent('lr-filter', { query }); },
+      emitFilter: (query) => { state.emitEvent('lr-filter', { query, value: query }); },
     });
 
     this.listbox = new ComboboxListbox(
@@ -671,7 +671,8 @@ export class ComboboxLifecycleController {
     this.state.activeIndex = -1;
     void this.show();
     this.runSource();
-    this.state.emitEvent('lr-filter', { query: this.state.query });
+    const query = this.state.query;
+    this.state.emitEvent('lr-filter', { query, value: query });
   };
 
   readonly onInputBlur = (event: FocusEvent): void => {
@@ -740,6 +741,13 @@ export class ComboboxLifecycleController {
     this.listbox.placementFailed = false;
     if (!changed.has('open') || this.isFirstUpdate) return;
     const opening = this.host.open;
+    if (changed.get('open') === opening) {
+      // show() and hide() in one task: nothing is announced, so nothing settles. A transition still
+      // running in this direction releases the callers itself.
+      this.openVetoed = true;
+      if (!this.listbox.settling) this.listbox.popup.cancel();
+      return;
+    }
     if (!opening && this.interactionBarred) return;
     if (!this.host.isConnected) {
       if (!opening) emitPopupEvent(this.host, 'lr-hide', false);
@@ -781,7 +789,7 @@ export class ComboboxLifecycleController {
           this.host.toggleAttribute('open', false);
         }
         this.openVetoed = true;
-        this.listbox.popup.release('lr-after-show');
+        this.listbox.popup.cancel();
       }
     } else if (this.openGeneration !== generation) {
       if (this.rawOpen && (!this.host.isConnected || this.interactionBarred || !this.meetsMinimumQuery(this.state.query))) {
@@ -789,7 +797,7 @@ export class ComboboxLifecycleController {
         this.host.toggleAttribute('open', false);
       } else if (this.rawOpen) {
         this.openVetoed = true;
-        this.listbox.popup.release('lr-after-hide');
+        this.listbox.popup.cancel();
       }
     }
   }
@@ -826,6 +834,7 @@ export class ComboboxLifecycleController {
   }
 
   private settleTransition(event: 'lr-after-show' | 'lr-after-hide'): Promise<void> {
+    this.listbox.settling = true;
     return this.listbox.popup.settle(event, {
       waitForPosition: async (stale) => {
         while (this.host.open && !this.state.listboxPositioned) {

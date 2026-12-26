@@ -289,3 +289,11 @@ test('setCells refuses arrays with hostile length descriptors and mid-snapshot g
   });
   assert.deepEqual(session.setCells(flipReadOnly), { ok: false, code: 'read-only', index: null });
 });
+
+test('an empty stored result of a formula is no result, except where the formula returns text', async () => {
+  const cell = (ref: string, type: string, value: string) => `<c r="${ref}"${type}><f>A1*2</f>${value}</c>`;
+  const session = await openSession(workbook({ sheets: [row(1, number('A1', 1) + cell('B1', '', '<v></v>') + cell('C1', '', '<v/>') + cell('D1', '', '') + cell('E1', ' t="str"', '<v></v>') + cell('F1', '', '<v>2</v>'))] }));
+  for (const ref of ['B1', 'C1', 'D1']) assert.deepEqual([cellAt(session, ref)!.display, cellAt(session, ref)!.stale], ['=A1*2', true], ref);
+  assert.deepEqual([cellAt(session, 'E1')!.display, cellAt(session, 'E1')!.stale], ['', false]);
+  assert.deepEqual([cellAt(session, 'F1')!.display, cellAt(session, 'F1')!.stale], ['2', false]);
+});

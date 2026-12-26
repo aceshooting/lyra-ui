@@ -1,8 +1,8 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { ltrIsolate } from '../../../internal/bidi.js';
 import type { Fields } from './openapi-reference.js';
-import { renderLimitNotice, renderProse, type OpenapiViewContext } from './openapi-context.js';
-import { resolveOperationDetail, type ResolvedContent, type ResolvedHeader, type ResolvedOperationDetail, type ResolvedSchema } from './openapi-operation.js';
+import { renderLimitNotice, renderProse, type OpenapiLimitUnit, type OpenapiViewContext } from './openapi-context.js';
+import { resolveOperationDetail, type OpenapiTruncationKind, type ResolvedContent, type ResolvedHeader, type ResolvedOperationDetail, type ResolvedSchema } from './openapi-operation.js';
 import { MAX_SCHEMA_PARTS, SCHEMA_PART_NODES, schemaPart } from './openapi-schema-pages.js';
 
 export { MAX_SCHEMA_PARTS, resolveOperationDetail, schemaPart };
@@ -69,6 +69,8 @@ function renderContent(context: OpenapiViewContext, parts: SchemaParts, slot: st
       html`<p><code>${example.name}</code></p><lr-code-block-core language="json" .code=${example.code} .strings=${context.strings}></lr-code-block-core>`)}</div>`)}`;
 }
 
+const LIMIT_UNITS: Partial<Record<OpenapiTruncationKind, OpenapiLimitUnit>> = { strings: 'text', 'example-size': 'text', schema: 'levels' };
+
 /** The passive description of an operation: security, parameters, body and responses. */
 export function renderOperationDetail(context: OpenapiViewContext, parts: SchemaParts, detail: ResolvedOperationDetail) {
   return html`${renderProse(context, detail.description)}
@@ -79,5 +81,5 @@ export function renderOperationDetail(context: OpenapiViewContext, parts: Schema
     ${detail.requestBody ? html`<h3><code>requestBody</code></h3>${renderContent(context, parts, 'requestBody', detail.requestBody)}` : nothing}
     ${detail.responses.map(({ code, content }) => html`
       <h3><code>responses / ${code}</code></h3>${renderContent(context, parts, `responses / ${code}`, content)}`)}
-    ${detail.truncations.map(({ limit }) => renderLimitNotice(context, limit))}`;
+    ${detail.truncations.map(({ kind, limit }) => renderLimitNotice(context, limit, LIMIT_UNITS[kind]))}`;
 }

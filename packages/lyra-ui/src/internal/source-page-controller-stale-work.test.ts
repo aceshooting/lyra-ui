@@ -16,9 +16,9 @@ function deferred<T>() {
 function provider(total = 100): LyraPageSource<Row, Query> {
   return {
     revision: 1,
-    query: async ({ page, pageSize }) => ({
+    query: async ({ pageNumber, pageSize }) => ({
       total,
-      rows: Array.from({ length: Math.min(pageSize, Math.max(0, total - page * pageSize)) }, (_, i) => record(page * pageSize + i)),
+      rows: Array.from({ length: Math.min(pageSize, Math.max(0, total - (pageNumber - 1) * pageSize)) }, (_, i) => record((pageNumber - 1) * pageSize + i)),
     }),
     lookup: async (keys) => keys.map((key) => record(Number(key.slice(4)))),
     locate: async (key) => Number(key.slice(4)),
@@ -56,7 +56,7 @@ describe('SourcePageController source validation and stale work', () => {
     }
     expect(() => test.control.bind({ source: valid, revision: 1, epoch: 0, locale: 5 as never })).to.throw(TypeError, 'Invalid page source');
     test.bind(valid);
-    expect(await test.control.request({ search: '' }, 0, 2)).to.equal(true);
+    expect(await test.control.request({ search: '' }, 1, 2)).to.equal(true);
     expect(test.control.state.error).to.equal(undefined);
     test.disconnect();
   });
@@ -73,7 +73,7 @@ describe('SourcePageController source validation and stale work', () => {
     obsolete.query = (request) => { obsoleteQueries++; return obsoleteQuery(request); };
     const hostile = { source: obsolete, epoch: 0, locale: 'en', get revision() { test.bind(replacement); return 1; } };
     test.control.bind(hostile);
-    expect(await test.control.request({ search: '' }, 0, 3)).to.equal(true);
+    expect(await test.control.request({ search: '' }, 1, 3)).to.equal(true);
     expect(test.control.state.result?.total).to.equal(3);
     expect([replacementQueries, obsoleteQueries]).to.deep.equal([1, 0]);
     test.disconnect();
@@ -94,7 +94,7 @@ describe('SourcePageController source validation and stale work', () => {
       return pending.promise;
     };
     test.bind(first);
-    const inFlight = test.control.request({ search: '' }, 0, 3);
+    const inFlight = test.control.request({ search: '' }, 1, 3);
     await tick();
     test.bind(third);
     expect(aborts).to.equal(1);
@@ -102,7 +102,7 @@ describe('SourcePageController source validation and stale work', () => {
     // A revoked provider keeps its physical permit until it settles; release it so the lane is free.
     pending.resolve({ total: 100, rows: [] });
     await tick();
-    expect(await test.control.request({ search: '' }, 0, 3)).to.equal(true);
+    expect(await test.control.request({ search: '' }, 1, 3)).to.equal(true);
     expect(test.control.state.result?.total, 'the callback\'s binding, not the one that triggered it').to.equal(3);
     expect(thirdQueries).to.equal(0);
     test.disconnect();
@@ -114,14 +114,14 @@ describe('SourcePageController source validation and stale work', () => {
     const pendingLocate = deferred<number | null>();
     let nested: Promise<boolean> | undefined;
     source.locate = (_key, _query, context) => {
-      context.signal.addEventListener('abort', () => { nested = test.control.request({ search: 'nested' }, 0, 2); }, { once: true });
+      context.signal.addEventListener('abort', () => { nested = test.control.request({ search: 'nested' }, 1, 2); }, { once: true });
       return pendingLocate.promise;
     };
     test.bind(source);
-    expect(await test.control.request({ search: 'first' }, 0, 2)).to.equal(true);
+    expect(await test.control.request({ search: 'first' }, 1, 2)).to.equal(true);
     const located = test.control.locate('key-1');
     await tick();
-    const outer = test.control.request({ search: 'outer' }, 0, 2);
+    const outer = test.control.request({ search: 'outer' }, 1, 2);
     expect(await outer, 'the request that triggered the callback yields to the one the callback started').to.equal(false);
     expect(await nested).to.equal(true);
     expect(test.control.state.result?.rows.map((row) => row.key)).to.deep.equal(['key-0', 'key-1']);
@@ -132,7 +132,7 @@ describe('SourcePageController source validation and stale work', () => {
 
   it('reports no page and clears pending when the controller has no binding', async () => {
     const test = setup();
-    expect(await test.control.request({ search: '' }, 0, 10)).to.equal(false);
+    expect(await test.control.request({ search: '' }, 1, 10)).to.equal(false);
     expect(test.control.state.pending).to.equal(false);
     expect(test.control.state.error).to.equal(undefined);
     test.disconnect();
@@ -145,7 +145,7 @@ describe('SourcePageController source validation and stale work', () => {
     const query = source.query;
     source.query = (request) => { queries++; return query(request); };
     test.bind(source);
-    const pending = test.control.request({ search: '' }, 0, 2);
+    const pending = test.control.request({ search: '' }, 1, 2);
     test.host.remove();
     expect(await pending).to.equal(false);
     expect(queries).to.equal(0);
@@ -214,7 +214,7 @@ describe('SourcePageController source validation and stale work', () => {
   it('fails a page whose normalizer changes a record identity', async () => {
     const test = setup({ normalizeRecord: (value) => ({ key: `${value.key}-renamed`, order: value.order, value: value.value as Row }) });
     test.bind(provider());
-    expect(await test.control.request({ search: '' }, 0, 1)).to.equal(false);
+    expect(await test.control.request({ search: '' }, 1, 1)).to.equal(false);
     const error = test.control.state.error;
     expect(error instanceof TypeError && error.message).to.equal('Source record identity changed');
     test.disconnect();
@@ -230,12 +230,12 @@ describe('SourcePageController source validation and stale work', () => {
     };
     const first = setup({}, owner);
     first.bind(source);
-    const old = first.control.request({ search: 'old' }, 0, 1);
+    const old = first.control.request({ search: 'old' }, 1, 1);
     await tick();
     first.disconnect();
     const waiting = setup({}, owner);
     waiting.bind(source);
-    const queued = waiting.control.request({ search: 'queued' }, 0, 1);
+    const queued = waiting.control.request({ search: 'queued' }, 1, 1);
     await tick();
     // The host leaves without telling its controller: the permit is still granted, then refused.
     waiting.host.remove();

@@ -36,9 +36,9 @@ describe('lite-chart accessible table updates', () => {
     await waitUntil(() => chart.shadowRoot!.querySelector('[part="live-region"]')?.shadowRoot
       ?.querySelector('[part="region"]')?.textContent?.includes('2 of 4') === true);
     const details: unknown[] = [];
-    chart.addEventListener('lr-point-activate', (event) => details.push(event.detail));
+    chart.addEventListener('lr-datum-activate', (event) => details.push(event.detail));
     await sendKeys({ press: 'Enter' });
-    expect(details).to.deep.equal([{ datasetIndex: 1, index: 0, label: 'First', value: 30 }]);
+    expect(details).to.deep.equal([{ kind: 'bar', datasetIndex: 1, index: 0, label: 'First', value: 30 }]);
     chart.addEventListener('keydown', () => { unit = 'updated'; chart.requestUpdate(); }, { once: true });
     await sendKeys({ press: 'ArrowLeft' });
     await chart.updateComplete;
@@ -50,7 +50,7 @@ describe('lite-chart accessible table updates', () => {
     await chart.updateComplete;
     expect(chart.shadowRoot!.querySelector('tbody tr td:last-child')?.textContent).to.equal('90 updated');
     await sendKeys({ press: 'Enter' });
-    expect(details[1]).to.deep.equal({ datasetIndex: 1, index: 0, label: 'First', value: 90 });
+    expect(details[1]).to.deep.equal({ kind: 'bar', datasetIndex: 1, index: 0, label: 'First', value: 90 });
   });
 
   it('refreshes explicit formatter state and changes to data, totals and type', async () => {

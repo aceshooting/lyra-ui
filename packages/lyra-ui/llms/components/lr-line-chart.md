@@ -72,7 +72,7 @@ of every entry in these lists.**
 `refreshTheme()`, `revealSourcePoint(ref: LyraSeriesPointRef): Promise<boolean>` and
 `revealSourcePoint(id: string): Promise<boolean>` (spatial only).
 
-**Events:** `lr-zoom` (`detail: { zoomed: boolean, range? }`), `lr-datum-activate`, `lr-point-activate` (`detail: { datasetIndex,
+**Events:** `lr-zoom` (`detail: { zoomed: boolean, range? }`), `lr-datum-activate` (`detail: { kind, datasetIndex,
 index, label, value }`), `lr-legend-visibility-change-request` (cancelable), and
 `lr-legend-visibility-change` (commit; both legend events carry `datasetIndex`, `visible`, the
 complete `hiddenDatasets` snapshot, and optional `datasetKey`/`hiddenDatasetKeys`).

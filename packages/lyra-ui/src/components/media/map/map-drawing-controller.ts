@@ -1,3 +1,4 @@
+import { activeElementIn } from '../../../internal/active-element.js';
 import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
 import { acquireMapDrawingGesture } from './map-drawing-gesture.js';
 import { acquireMapDrawingPan } from './map-drawing-pan.js';
@@ -292,7 +293,14 @@ export class MapDrawingController {
     if (this.#resourceStyle !== host.generations()[0]) this.#renderResources();
     if (!this.#overlay) this.#overlay = activateOverlay({
       host: element, panel: () => element.shadowRoot?.querySelector<HTMLElement>('[part="drawing-controls"]') ?? null,
-      onEscape: () => { this.cancel('escape', false, element.drawMode); }, beforeInitialFocus: () => false,
+      onEscape: () => {
+        const origin = activeElementIn(element.shadowRoot);
+        this.cancel('escape', false, element.drawMode);
+        // Escape removes every handle, so a focused one hands its focus to the map surface.
+        if (origin?.matches('[part="drawing-vertex"]') && !this.#session && activeElementIn(element.shadowRoot) === origin) {
+          host.map()?.getCanvas().focus({ preventScroll: true });
+        }
+      }, beforeInitialFocus: () => false,
       modal: false, trapFocus: false, lockScroll: false, restoreFocusTo: null,
     });
     host.syncCursor();

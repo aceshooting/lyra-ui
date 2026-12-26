@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'ई घटक लोड ना हो सकल।',
   noData: 'कवनो डेटा नइखे',
   legendTypeShown: '{label} देखावल गइल',
   legendTypeHidden: '{label} लुकावल गइल',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'यूजर',
   promptStudioRoleAssistant: 'सहायक',
   schemaViewerRequired: 'जरूरी',
+  contextInspectorTruncated: 'काटल गइल',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'अज्ञात',
   moveUp: 'ऊपर सरकाईं',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'एक्वामरीन',
   styleAccentSapphire: 'नीलम',
   styleAccentHematite: 'हेमेटाइट',
+  logViewerFieldsTruncated: 'अउरी भीतरी फील्ड छोड़ दिहल गइल।',
 };
 
 registerLyraLocale('bho', strings);

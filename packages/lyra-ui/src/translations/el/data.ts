@@ -449,7 +449,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Αντιγραφή καταχώρισης',
   logViewerFieldKey: 'Πεδίο',
   logViewerFieldValue: 'Τιμή',
-  logViewerFieldsTruncated: 'Παραλείφθηκαν επιπλέον ένθετα πεδία.',
   logViewerValueTruncated: 'Συντομευμένο: εμφανίζονται {shown} από {total} χαρακτήρες.',
   logViewerCircular: 'Κυκλική αναφορά',
   logViewerLimit: 'Εμφανίζονται οι {shown} νεότερες από {total} καταχωρίσεις καταγραφής.',

@@ -21,7 +21,6 @@ import { OrientationBreakpointController, type BreakpointBasis } from '../../../
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
-import { requestLayoutPass } from '../../../internal/layout-pass.js';
 import { OwnedMutationObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -341,10 +340,10 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
   private preservedPrimaryPixels?: number;
   /** True while the measurement path writes the reflected `position` attribute itself. */
   private reflectingPosition = false;
-  private readonly resizePassKey = {};
   private readonly sizeObserver = new OwnedResizeObserver(this, () => {
     this.scheduleStackSync();
-    this.scheduleResizeMeasurement();
+    // Written inside the delivery: a deferred write would paint one frame at the old proportion.
+    this.measureAndSynchronize(false);
   });
   private resizeView?: Window;
   private drag?: DragState;
@@ -901,20 +900,6 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     this.emit('lr-resize', Object.freeze({ position: this.position, positionInPixels: this.positionInPixels }));
     this.emit('lr-reposition', null);
     return true;
-  }
-
-  /** Batches ResizeObserver geometry reads across nested/sibling split panels before any CSSOM or
-   *  attribute writes run. */
-  private scheduleResizeMeasurement(): void {
-    if (!this.isConnected) return;
-    requestLayoutPass(this.ownerDocument, this.resizePassKey, () => {
-      if (!this.isConnected) return undefined;
-      const plan = this.readMeasurement();
-      if (!plan) return undefined;
-      return () => {
-        if (this.isConnected) this.commitMeasurement(plan, false);
-      };
-    });
   }
 
   private readMeasurement(): { readonly nextSize: number; readonly nextBounds: { min: number; max: number } } | null {

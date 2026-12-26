@@ -729,3 +729,29 @@ describe('<lr-search-query-input>', () => {
     }
   });
 });
+
+it('repairs focus and blurs after moving into another document', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const el = document.createElement('lr-search-query-input') as LyraSearchQueryInput;
+    el.label = 'Search';
+    el.facets = SAMPLE_FACETS;
+    el.value = 'status:open level:debug';
+    document.body.append(el);
+    await el.updateComplete;
+    frame.contentDocument!.body.append(el);
+    await el.updateComplete;
+    const removers = () => el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="token-remove"]');
+    expect(removers().length).to.equal(2);
+    removers()[0]!.focus();
+    removers()[0]!.click();
+    await el.updateComplete;
+    expect(removers().length).to.equal(1);
+    expect(el.shadowRoot!.activeElement === removers()[0]).to.equal(true);
+    el.blur();
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  } finally {
+    frame.remove();
+  }
+});

@@ -112,7 +112,7 @@ it('synchronizes from a boundary-only strip over a category without data and kee
     const bar = b.querySelector<SVGGraphicsElement>('[part="bar"][data-index="1"]')!;
     await hoverUntilMatched(bar, 'the bar receives the pointer through the boundary overlay');
     let selected = -1;
-    peer!.addEventListener('lr-point-activate', event => { selected = event.detail.index; });
+    peer!.addEventListener('lr-datum-activate', event => { selected = event.detail.index; });
     const box = bar.getBoundingClientRect();
     await sendMouse({ type: 'click', position: [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)] });
     expect(selected).to.equal(1);

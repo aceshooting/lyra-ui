@@ -227,14 +227,14 @@ export const BoundedTagFacets: Story = {
 /** Generated logical rows demonstrate paging without allocating the inventory. */
 const millionDocumentSource: import('./document-library.class.js').DocumentLibrarySource = {
   revision: 1,
-  async query({ page, pageSize, query, signal }) {
+  async query({ pageNumber, pageSize, query, signal }) {
     await new Promise(resolve => setTimeout(resolve, 40));
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
     const term = query.searchTerm.trim();
     const index = /^\d+$/.test(term) ? Number(term) : -1;
     const total = term ? (index >= 0 && index < 1_000_000 ? 1 : 0) : 1_000_000;
-    const rows = Array.from({ length: Math.min(pageSize, Math.max(0, total - page * pageSize)) }, (_, offset) => {
-      const order = term ? index : query.sortDir === 'desc' ? 999_999 - page * pageSize - offset : page * pageSize + offset;
+    const rows = Array.from({ length: Math.min(pageSize, Math.max(0, total - (pageNumber - 1) * pageSize)) }, (_, offset) => {
+      const order = term ? index : query.sortDir === 'desc' ? 999_999 - (pageNumber - 1) * pageSize - offset : (pageNumber - 1) * pageSize + offset;
       return { key: `document-${order}`, order, value: { id: `document-${order}`, name: `Document ${order}`, tags: ['published'] } };
     });
     return { total, rows, tags: { total: 1, values: [{ key: 'published', label: 'Published', count: 1_000_000 }], unavailableSelected: [] } };

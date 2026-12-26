@@ -39,7 +39,7 @@ describe('<lr-log-viewer> controls that can be left out', () => {
   it('ignores a press on export or copy in the same task that takes them away', async () => {
     const el = await fixture<LyraLogViewer>(html`<lr-log-viewer .entries=${ENTRIES}></lr-log-viewer>`);
     const events: string[] = [];
-    for (const type of ['lr-log-export', 'lr-log-copy']) el.addEventListener(type, () => events.push(type));
+    for (const type of ['lr-export-request', 'lr-copy', 'lr-copy-error']) el.addEventListener(type, () => events.push(type));
     await withClipboard({ writeText: async () => { events.push('written'); } }, async () => {
       el.withoutExport = el.withoutCopy = true;
       part(el, 'export-button')!.click();
@@ -80,7 +80,7 @@ describe('<lr-log-viewer> entries without a level', () => {
     rows[0]!.click();
     expect('level' in (await selected).detail.entry).to.equal(false);
     await withClipboard({ writeText: async () => {} }, async () => {
-      const copied = oneEvent(el, 'lr-log-copy') as Promise<CustomEvent<LyraLogCopyDetail>>;
+      const copied = oneEvent(el, 'lr-copy') as Promise<CustomEvent<LyraLogCopyDetail>>;
       part(el, 'copy-button')!.click();
       expect((await copied).detail.text.split('\n')[0]).to.equal('[queue] Accepted');
     });

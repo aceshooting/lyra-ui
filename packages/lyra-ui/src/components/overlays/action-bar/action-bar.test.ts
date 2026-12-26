@@ -1048,14 +1048,29 @@ it('supports cancelable lr-show/lr-close-request and non-cancelable lr-hide/lr-c
   el.show();
   await oneEvent(el, 'lr-after-show');
   el.addEventListener('lr-close-request', (event) => event.preventDefault(), { once: true });
-  expect(el.close('custom')).to.equal(false);
+  el.close('custom');
   expect(el.open).to.equal(true);
   expect(events).to.deep.equal(['close-request:custom']);
 
   events.length = 0;
   const afterHide = oneEvent(el, 'lr-after-hide');
-  expect(el.close('custom')).to.equal(true);
+  el.close('custom');
   await afterHide;
   expect(el.open).to.equal(false);
   expect(events).to.deep.equal(['close-request:custom', 'hide:custom', 'close:custom']);
 });
+
+for (const action of ['close', 'clear'] as const) {
+  it(`reports no close or clear when an lr-hide listener reopens the bar after ${action}()`, async () => {
+    const el = await fixture<LyraActionBar>(html`<lr-action-bar open count="2"><button>Delete</button></lr-action-bar>`);
+    const events: string[] = [];
+    for (const name of ['lr-hide', 'lr-close', 'lr-clear'] as const) el.addEventListener(name, () => events.push(name));
+    el.addEventListener('lr-hide', () => el.show(), { once: true });
+    el[action]();
+    await el.updateComplete;
+    expect(el.open).to.equal(true);
+    expect(events).to.deep.equal(['lr-hide']);
+    el[action]();
+    expect(events.slice(1)).to.deep.equal(action === 'clear' ? ['lr-hide', 'lr-close', 'lr-clear'] : ['lr-hide', 'lr-close']);
+  });
+}

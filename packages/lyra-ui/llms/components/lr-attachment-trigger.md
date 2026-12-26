@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 7 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 8 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -93,7 +93,8 @@ contained inside the trigger. Only the attachment events listed above cross the 
 
 **Slots:** none — capabilities are configured entirely via the `capabilities` prop.
 
-**CSS parts:** `trigger` (the single-capability button, only rendered when
+**CSS parts:** `error` (the notice that the capability menu could not be loaded; the next click tries
+again), `trigger` (the single-capability button, only rendered when
 `capabilities.length === 1`), `menu` (the `lr-dropdown` shell, only rendered when
 `capabilities.length > 1`), `menu-trigger` (the multi-capability button slotted into `lr-dropdown`'s
 `trigger` slot, only rendered when `capabilities.length > 1`), `expand-icon` (the disclosure chevron

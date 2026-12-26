@@ -1162,8 +1162,9 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
       ?data-truncated=${regionHighlights.length > visible.length}
       data-total=${String(regionHighlights.length)}
     >${visible.map(
-        ({ highlight: h, rect }, index) => html`<!-- hit-area-exempt: the box is the data-driven percentage rectangle and must paint
-             exactly; the shared target floor is a transparent centred ::after (see styles). --><button
+        // hit-area-exempt: the box is the data-driven percentage rectangle and must paint exactly;
+        // the shared target floor is a transparent centred ::after (see styles).
+        ({ highlight: h, rect }, index) => html`<button
           part="highlight"
           type="button"
           data-highlight-id=${h.id}

@@ -85,7 +85,7 @@ export class ChartSurface {
       return formatSummary({
         model: this.model.prepared,
         baseModel: this.model.baseModel,
-        localize: (key, fallback, values) => this.model.view.localize(key, fallback, values),
+        localize: this.model.view.localize,
         formatCount: (value) => text.formatSummaryValue(value),
         formatExtreme: (value, context) => text.formatSpokenValue(value, context),
       });

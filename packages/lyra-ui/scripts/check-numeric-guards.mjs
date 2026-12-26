@@ -15,7 +15,7 @@ const internalRoot = path.join(packageDir, 'src', 'internal');
 // unbounded value reach other consumers does not qualify.
 const GUARD_HELPERS = new Map([
   ['numbers', ['finiteNumber', 'finiteRange', 'finiteInteger', 'finiteCount', 'finiteDuration']],
-  ['source-paging', ['normalizeSourcePage', 'normalizeSourcePageSize', 'displayedSourcePage', 'sourcePageOfRecord']],
+  ['source-paging', ['normalizeSourcePageNumber', 'normalizeSourcePageSize', 'sourcePageNumberOfRecord']],
   ['length-constraints', ['normalizeLengthLimit']],
   ['calendar-core', ['normalizeCalendarMonths']],
   ['histogram-bin', ['normalizeHistogramBinCount']],

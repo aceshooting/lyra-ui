@@ -108,10 +108,10 @@ height. For example, `x: 25` starts one quarter of the way across the page from 
 - `lr-page-viewer-state-change` — `detail.snapshot` is the same immutable atomic state exposed by
   `pageViewerSnapshot` (`identity`, `status`, `page`, `pageCount`). `identity` changes for every load,
   including same-count replacements.
-- `lr-annotation-create` — cancelable request to add `detail.annotation`; `detail: { annotation,
+- `lr-annotation-create-request` — cancelable request to add `detail.annotation`; `detail: { annotation,
   source, image? }`. See Annotations and AcroForm fields below.
-- `lr-annotation-update` — cancelable request to replace `detail.previous` with `detail.annotation`.
-- `lr-annotation-delete` — cancelable request to remove `detail.annotation`.
+- `lr-annotation-update-request` — cancelable request to replace `detail.previous` with `detail.annotation`.
+- `lr-annotation-delete-request` — cancelable request to remove `detail.annotation`.
 - `lr-annotation-change` — `detail: { annotations, action, annotation, source }` — a request was
   committed.
 - `lr-annotation-activate` — `detail: { annotationId }` — an annotation was activated, or the active
@@ -298,8 +298,8 @@ Assignment stores a validated, deeply frozen copy and fires nothing; among the f
 ones with unique ids and announces a localized notice for dropped ones. Reassigning the same
 array, or the getter's value, is a no-op.
 
-Every user change dispatches a cancelable request: `lr-annotation-create`, `lr-annotation-update`
-(a comment edit) or `lr-annotation-delete`, with `detail: { annotation, previous?, source, image? }`.
+Every user change dispatches a cancelable request: `lr-annotation-create-request`, `lr-annotation-update-request`
+(a comment edit) or `lr-annotation-delete-request`, with `detail: { annotation, previous?, source, image? }`.
 `source` is `user`, `undo` or `redo`; `image` is a new signature's PNG data URL. Unless a listener
 calls `preventDefault()` or assigns `annotations` while handling it, the viewer commits a new frozen
 array (the host's array is never mutated) and fires
@@ -308,7 +308,7 @@ the request and save against the application's selected document record. When th
 update that record and refresh the viewer if it still displays it:
 
 ```ts
-viewer.addEventListener('lr-annotation-create', async (event) => {
+viewer.addEventListener('lr-annotation-create-request', async (event) => {
   event.preventDefault();
   const record = selectedDocument;
   const saved = await api.save(record.id, event.detail.annotation);
@@ -349,7 +349,7 @@ Assignment stores a frozen null-prototype copy and fires nothing. Edits fire `lr
 (while typing) and `lr-form-field-change` (on commit), both with `{ name, value, values }`.
 
 A signature field (or the `signature` tool) opens an `lr-dialog` containing `lr-signature-pad`;
-placing it creates a `signature` annotation through `lr-annotation-create`. The result is an image of
+placing it creates a `signature` annotation through `lr-annotation-create-request`. The result is an image of
 a drawn mark, not a cryptographic signature. Focus returns to the control that opened the dialog.
 Once the dialog is dismissed, its buttons place nothing while the exit plays.
 

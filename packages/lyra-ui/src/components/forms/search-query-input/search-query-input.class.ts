@@ -18,7 +18,7 @@ import {
 } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
-import { isElementNode } from '../../../internal/dom-guards.js';
+import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import {
   FormAssociated,
@@ -29,6 +29,7 @@ import {
 import { formControlSupportingState } from '../../../internal/form-control-template.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
+import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import {
@@ -405,6 +406,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
 
   constructor() {
     super();
+    new GlassScrollLayer(this, '[part="listbox"]', () => this.popupOpen);
     this.outsidePointer = new DocumentPointerListener(
       this,
       outsidePressHandler(this, {
@@ -556,7 +558,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     const activeBefore = shadowFocusTarget(this);
     const hadFocus = activeBefore !== null && composedContains(this, activeBefore);
     const hadButtonFocus =
-      hadFocus && activeBefore instanceof HTMLElement && activeBefore.localName === 'button';
+      hadFocus && isHtmlElement(activeBefore) && activeBefore.localName === 'button';
     const removedTokenIndex =
       hadButtonFocus && activeBefore.getAttribute('part') === 'token-remove'
         ? Number(activeBefore.parentElement?.getAttribute('data-token-index') ?? '0')
@@ -602,7 +604,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
   /** Blurs the active shadow control and closes any open suggestions popup. */
   override blur(): void {
     const active = shadowFocusTarget(this);
-    if (active instanceof HTMLElement) active.blur();
+    if (isHtmlElement(active)) active.blur();
     else this.inputEl?.blur();
     super.blur();
   }

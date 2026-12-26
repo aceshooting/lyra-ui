@@ -65,6 +65,12 @@ export class SlotPresenceController implements ReactiveController {
       (this.host[SLOT_PRESENCE_UNRESOLVED]?.() ?? false);
   }
 
+  /** Makes the next host update read light DOM again. A host with its own child observer calls this
+   *  for changes the cheap boundary check cannot see, such as a new `slot` on an existing child. */
+  invalidate(): void {
+    this.#dirty = true;
+  }
+
   /** Presence without the server-render override of {@link has}: false until the browser has
    *  resolved the slot. Use it where absence renders fallback content, which must stay in the
    *  server markup rather than be hidden behind content that may not exist. */

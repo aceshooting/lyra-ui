@@ -50,6 +50,7 @@ import {
   type CompiledLogMatcher,
   type LogViewerStringKey,
   type LyraLogCopyDetail,
+  type LyraLogCopyErrorDetail,
   type LyraLogEntry,
   type LyraLogExportDetail,
   type LyraLogFilterChangeDetail,
@@ -68,8 +69,8 @@ import { LogScrollController } from './log-viewer-scroll.js';
 import { styles } from './log-viewer.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_logViewerCircular, LYRA_DEFAULT_logViewerCopyEntry, LYRA_DEFAULT_logViewerDetailCollapsed, LYRA_DEFAULT_logViewerDetailExpanded, LYRA_DEFAULT_logViewerEmpty, LYRA_DEFAULT_logViewerEntries, LYRA_DEFAULT_logViewerEntryDetails, LYRA_DEFAULT_logViewerExport, LYRA_DEFAULT_logViewerFieldKey, LYRA_DEFAULT_logViewerFieldValue, LYRA_DEFAULT_logViewerFieldsTruncated, LYRA_DEFAULT_logViewerFollow, LYRA_DEFAULT_logViewerFollowPaused, LYRA_DEFAULT_logViewerFollowResumed, LYRA_DEFAULT_logViewerLabel, LYRA_DEFAULT_logViewerLevelDebug, LYRA_DEFAULT_logViewerLevelError, LYRA_DEFAULT_logViewerLevelFatal, LYRA_DEFAULT_logViewerLevelFilters, LYRA_DEFAULT_logViewerLevelInfo, LYRA_DEFAULT_logViewerLevelTrace, LYRA_DEFAULT_logViewerLevelWarn, LYRA_DEFAULT_logViewerLimit, LYRA_DEFAULT_logViewerNextMatch, LYRA_DEFAULT_logViewerNoMatches, LYRA_DEFAULT_logViewerPreviousMatch, LYRA_DEFAULT_logViewerRegex, LYRA_DEFAULT_logViewerRegexInvalid, LYRA_DEFAULT_logViewerSearchPlaceholder, LYRA_DEFAULT_logViewerToolbar, LYRA_DEFAULT_logViewerValueTruncated, LYRA_DEFAULT_logViewerWrap } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_clear, LYRA_DEFAULT_copied, LYRA_DEFAULT_copiedToClipboard, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_jumpToLatest, LYRA_DEFAULT_search, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_logViewerCircular, LYRA_DEFAULT_logViewerCopyEntry, LYRA_DEFAULT_logViewerDetailCollapsed, LYRA_DEFAULT_logViewerDetailExpanded, LYRA_DEFAULT_logViewerEmpty, LYRA_DEFAULT_logViewerEntries, LYRA_DEFAULT_logViewerEntryDetails, LYRA_DEFAULT_logViewerExport, LYRA_DEFAULT_logViewerFieldKey, LYRA_DEFAULT_logViewerFieldValue, LYRA_DEFAULT_logViewerFollow, LYRA_DEFAULT_logViewerFollowPaused, LYRA_DEFAULT_logViewerFollowResumed, LYRA_DEFAULT_logViewerLabel, LYRA_DEFAULT_logViewerLevelDebug, LYRA_DEFAULT_logViewerLevelError, LYRA_DEFAULT_logViewerLevelFatal, LYRA_DEFAULT_logViewerLevelFilters, LYRA_DEFAULT_logViewerLevelInfo, LYRA_DEFAULT_logViewerLevelTrace, LYRA_DEFAULT_logViewerLevelWarn, LYRA_DEFAULT_logViewerLimit, LYRA_DEFAULT_logViewerNextMatch, LYRA_DEFAULT_logViewerNoMatches, LYRA_DEFAULT_logViewerPreviousMatch, LYRA_DEFAULT_logViewerRegex, LYRA_DEFAULT_logViewerRegexInvalid, LYRA_DEFAULT_logViewerSearchPlaceholder, LYRA_DEFAULT_logViewerToolbar, LYRA_DEFAULT_logViewerValueTruncated, LYRA_DEFAULT_logViewerWrap } from '../../../internal/default-strings/data.generated.js';
+import { LYRA_DEFAULT_clear, LYRA_DEFAULT_copied, LYRA_DEFAULT_copiedToClipboard, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_jumpToLatest, LYRA_DEFAULT_logViewerFieldsTruncated, LYRA_DEFAULT_search, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 const TIMESTAMP_FORMAT = literalSetConverter<LyraLogTimestampFormat>(['time', 'datetime'], 'time');
@@ -78,6 +79,7 @@ const TEXT_SELECTION_TRAVEL_PX = 4;
 
 export type {
   LyraLogCopyDetail,
+  LyraLogCopyErrorDetail,
   LyraLogEntry,
   LyraLogExportDetail,
   LyraLogFilterChangeDetail,
@@ -103,9 +105,9 @@ export type {
  *   toggle, or the jump-to-latest control changes live-tail auto-scroll.
  * @event lr-filter-change - `detail: { levels, search, regex, regexError, matchCount, filteredCount }` —
  *   fired when user search, regex mode, or level filters change.
- * @event lr-log-copy - `detail: { ok, entry, text, reason }` — fired after copying a single log
- *   entry to the clipboard completes or fails.
- * @event lr-log-export - `detail: { format: 'jsonl', count, content }` — cancelable; fired when
+ * @event lr-copy - `detail: { ok: true, text, entry }` — a log entry reached the clipboard.
+ * @event lr-copy-error - `detail: { ok: false, text, reason, error, entry }` — copying an entry failed.
+ * @event lr-export-request - `detail: { format: 'jsonl', count, content }` — cancelable; fired when
  *   the Export JSONL control is activated. Call `preventDefault()` to handle download externally.
  * @csspart base - Outer region container.
  * @csspart toolbar - Top controls bar holding search, level filters, and actions.
@@ -261,8 +263,11 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-log-select',
     'lr-filter-change',
-    'lr-log-copy',
+    'lr-copy',
+    'lr-copy-error',
   ]);
+  /** The clipboard error is a platform object, which the detail snapshot cannot copy. */
+  protected static override readonly identityEventDetailProperties = Object.freeze({ 'lr-copy-error': Object.freeze(['error']) });
 
   static override styles = [LyraElement.styles, srOnly, styles];
 
@@ -278,7 +283,8 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   /** Filter query applied as substring match or safe regular expression when `regex` is set. */
   @property() search = '';
 
-  /** Enables regular-expression matching for `search`; unsafe or invalid patterns fail closed to literal matching. */
+  /** Enables regular-expression matching for `search`; unsafe or invalid patterns fail closed to literal matching.
+   *  A pattern may hold one open-ended quantifier (`+`, `*`, `{n,}`); bound the others, as in `\w{1,40}`. */
   @property({ type: Boolean, reflect: true }) regex = false;
 
   /** Enables live-tail auto-scroll; pauses automatically when the user scrolls away from the latest entry. */
@@ -364,6 +370,8 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   private readonly expandedKeys = new Set<string>();
   private copyGeneration = 0;
   private pressedAt?: { readonly x: number; readonly y: number };
+  /** Row state before the last pointer click, for the second click of a double-click. */
+  private beforeClick?: { readonly index: number; readonly key: string; readonly selectedIndex: number; readonly expanded: boolean };
 
   @state() private followPaused = false;
   @state() private focusedIndex = 0;
@@ -978,7 +986,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       count: this.filteredCount,
       content,
     };
-    const event = this.emit('lr-log-export', detail, { cancelable: true });
+    const event = this.emit('lr-export-request', detail, { cancelable: true });
     if (!event.defaultPrevented && this.ownerDocument?.defaultView) {
       downloadBlob(content, 'logs.jsonl', 'application/x-ndjson', this.ownerDocument);
     }
@@ -1105,10 +1113,30 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       return;
     }
     const row = target.closest<HTMLElement>('[part~="row"]');
-    if (!row || (!target.closest('[part="expand-button"]') && this.isTextSelection(event))) return;
+    if (!row) return;
     const index = Number(row.dataset['rowIndex']);
-    if (Number.isInteger(index)) this.onRowActivate(index);
+    const onButton = !!target.closest('[part="expand-button"]');
+    const before = this.beforeClick;
+    this.beforeClick = undefined;
+    if (!onButton && this.isTextSelection(event)) {
+      if (event.detail === 2 && before?.index === index) this.undoRowClick(before);
+      return;
+    }
+    const record = this.filteredAt(index);
+    if (!record) return;
+    if (!onButton && event.detail === 1) {
+      const { selectedIndex } = this;
+      this.beforeClick = { index, key: record.key, selectedIndex, expanded: this.expandedKeys.has(record.key) };
+    }
+    this.onRowActivate(index);
   };
+
+  /** A double-click selects a word, so its second click takes back what the first one did. */
+  private undoRowClick(before: NonNullable<LyraLogViewer['beforeClick']>): void {
+    if (this.filteredAt(before.index)?.key !== before.key) return;
+    this.setRowExpanded(before.index, before.expanded);
+    this.selectedIndex = before.selectedIndex;
+  }
 
   private readonly onListPointerDown = (event: PointerEvent): void => {
     this.pressedAt = { x: event.clientX, y: event.clientY };
@@ -1173,10 +1201,9 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.announcements.announcePolite(
       outcome.ok ? this.localize('copiedToClipboard') : this.localize('copyFailed'),
     );
-    const detail: LyraLogCopyDetail = outcome.ok
-      ? { ok: true, entry: record.entry, text }
-      : { ok: false, entry: record.entry, text, reason: outcome.reason };
-    this.emit('lr-log-copy', detail);
+    const { entry } = record;
+    if (outcome.ok) this.emit('lr-copy', { ...outcome, entry } satisfies LyraLogCopyDetail);
+    else this.emit('lr-copy-error', { ...outcome, entry } satisfies LyraLogCopyErrorDetail);
   }
 
   private readonly localizeLogKey = (

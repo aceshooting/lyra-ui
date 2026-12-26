@@ -6,10 +6,10 @@ import type { LyraDropdown } from '../../overlays/overlay/dropdown.class.js';
 
 const row = (id: number): KnowledgeSource => ({ id: `s${id}`, name: `Source ${id}`, syncStatus: 'synced', indexingHealth: 'degraded' });
 function provider(total = 10) {
-  const calls: { page: number; pageSize: number; sortKey: string | null; sortDir: string }[] = [];
-  const source: KnowledgeBaseSource = { revision: 1, lookup: async () => [], locate: async () => null, query: async ({ page, pageSize, query }) => {
-    calls.push({ page, pageSize, ...query });
-    return { total, summary: { total, synced: total, syncing: 0, attention: total }, rows: Array.from({ length: Math.min(pageSize, Math.max(0, total - page * pageSize)) }, (_, i) => { const order = page * pageSize + i; return { key: `s${order}`, order, value: row(order) }; }) };
+  const calls: { pageNumber: number; pageSize: number; sortKey: string | null; sortDir: string }[] = [];
+  const source: KnowledgeBaseSource = { revision: 1, lookup: async () => [], locate: async () => null, query: async ({ pageNumber, pageSize, query }) => {
+    calls.push({ pageNumber, pageSize, ...query });
+    return { total, summary: { total, synced: total, syncing: 0, attention: total }, rows: Array.from({ length: Math.min(pageSize, Math.max(0, total - (pageNumber - 1) * pageSize)) }, (_, i) => { const order = (pageNumber - 1) * pageSize + i; return { key: `s${order}`, order, value: row(order) }; }) };
   } };
   return { source, calls };
 }
@@ -26,9 +26,9 @@ async function failed(el: LyraKnowledgeBase) {
 describe('knowledge base source', () => {
   it('uses full-source overlapping summary counts and renders the short final server page', async () => {
     const data = provider();
-    const el = await fixture<LyraKnowledgeBase>(html`<lr-knowledge-base .strings=${{ loading: 'Loading', tableLoadFailed: 'Load failed' }} .dataSource=${data.source} .sourcePageSize=${3} .sourcePage=${3}></lr-knowledge-base>`);
+    const el = await fixture<LyraKnowledgeBase>(html`<lr-knowledge-base .strings=${{ loading: 'Loading', tableLoadFailed: 'Load failed' }} .dataSource=${data.source} .sourcePageSize=${3} .sourcePageNumber=${4}></lr-knowledge-base>`);
     const grid = await table(el, 's9');
-    expect(data.calls).to.deep.equal([{ page: 3, pageSize: 3, sortKey: null, sortDir: 'asc' }]);
+    expect(data.calls).to.deep.equal([{ pageNumber: 4, pageSize: 3, sortKey: null, sortDir: 'asc' }]);
     expect(grid.rows.length).to.equal(1); expect(grid.paginationMode).to.equal('server'); expect(el.sourceTotal).to.equal(10);
     const stats = [...el.shadowRoot!.querySelectorAll('lr-stat')].map(stat => stat.getAttribute('value'));
     expect(stats).to.deep.equal(['10', '10', '0', '10']);
@@ -51,7 +51,7 @@ describe('knowledge base source', () => {
     await table(el, 's0'); expect(actions).to.equal(1);
   });
   it('keeps the original sort proposal veto and commits one source query', async () => {
-    const data = provider(); const el = await fixture<LyraKnowledgeBase>(html`<lr-knowledge-base .strings=${{ loading: 'Loading', tableLoadFailed: 'Load failed' }} .dataSource=${data.source} .sourcePageSize=${3} .sourcePage=${1}></lr-knowledge-base>`);
+    const data = provider(); const el = await fixture<LyraKnowledgeBase>(html`<lr-knowledge-base .strings=${{ loading: 'Loading', tableLoadFailed: 'Load failed' }} .dataSource=${data.source} .sourcePageSize=${3} .sourcePageNumber=${2}></lr-knowledge-base>`);
     const grid = await table(el, 's3'); const phases: string[] = [];
     const veto = (event: Event) => { phases.push('request'); event.preventDefault(); };
     el.addEventListener('lr-sort-request', veto);
@@ -59,7 +59,7 @@ describe('knowledge base source', () => {
     expect(data.calls.length).to.equal(1); expect(phases).to.deep.equal(['request']);
     el.removeEventListener('lr-sort-request', veto); el.addEventListener('lr-sort', () => phases.push('commit'));
     grid.shadowRoot!.querySelector<HTMLElement>('[role="columnheader"][tabindex]')!.click(); await table(el, 's0');
-    expect(data.calls[1]).to.deep.equal({ page: 0, pageSize: 3, sortKey: 'name', sortDir: 'asc' }); expect(phases).to.deep.equal(['request', 'commit']);
+    expect(data.calls[1]).to.deep.equal({ pageNumber: 1, pageSize: 3, sortKey: 'name', sortDir: 'asc' }); expect(phases).to.deep.equal(['request', 'commit']);
   });
   it('vetoes retry and refuses to refresh a provider replaced in its retry listener', async () => {
     let calls = 0; const source: KnowledgeBaseSource = { revision: 1, lookup: async () => [], locate: async () => null, query: async () => { calls++; throw new Error('private provider failure'); } };
@@ -92,9 +92,9 @@ it('stops obsolete domain descriptor reads after page navigation and summary des
   const original = data.source.query;
   data.source.query = async request => {
     const result = await original(request);
-    if (request.page === 0 && !triggered) {
+    if (request.pageNumber === 1 && !triggered) {
       const value = new Proxy(row(0), { getOwnPropertyDescriptor(target, key) {
-        if (key === 'id') { triggered = true; el.sourcePage = 1; }
+        if (key === 'id') { triggered = true; el.sourcePageNumber = 2; }
         if (key === 'name') laterReads++;
         return Reflect.getOwnPropertyDescriptor(target, key);
       } });
@@ -107,8 +107,8 @@ it('stops obsolete domain descriptor reads after page navigation and summary des
   let summaryLaterReads = 0;
   data.source.query = async request => {
     const result = await original(request);
-    if (request.page === 1) return { ...result, summary: new Proxy(result.summary, { getOwnPropertyDescriptor(target, key) {
-      if (key === 'total') el.sourcePage = 2;
+    if (request.pageNumber === 2) return { ...result, summary: new Proxy(result.summary, { getOwnPropertyDescriptor(target, key) {
+      if (key === 'total') el.sourcePageNumber = 3;
       if (key === 'synced') summaryLaterReads++;
       return Reflect.getOwnPropertyDescriptor(target, key);
     } }) };
@@ -146,22 +146,22 @@ it('accepts safe timestamps without calling overridden Date methods and retains 
   const grid = await table(el, 's0'); expect(calls).to.equal(0); expect(grid.shadowRoot!.querySelectorAll('[part="sync-timestamp"]')[1]!.textContent!.trim()).to.equal('Never synced');
 });
 it('corrects an out-of-range page once, normalizes page size, and accepts empty counts', async () => {
-  const data = provider(7); const el = await fixture<LyraKnowledgeBase>(html`<lr-knowledge-base .strings=${{ loading: 'Loading', tableLoadFailed: 'Load failed' }} .sourcePageSize=${3} .sourcePage=${99} .dataSource=${data.source}></lr-knowledge-base>`);
-  await table(el, 's6'); expect(data.calls.map(call => call.page)).to.deep.equal([99, 2]); expect(el.sourcePage).to.equal(2);
-  el.sourcePageSize = 9_999; await table(el, 's0'); expect(data.calls.at(-1)!.pageSize).to.equal(500); expect(el.sourcePage).to.equal(0);
+  const data = provider(7); const el = await fixture<LyraKnowledgeBase>(html`<lr-knowledge-base .strings=${{ loading: 'Loading', tableLoadFailed: 'Load failed' }} .sourcePageSize=${3} .sourcePageNumber=${100} .dataSource=${data.source}></lr-knowledge-base>`);
+  await table(el, 's6'); expect(data.calls.map(call => call.pageNumber)).to.deep.equal([100, 3]); expect(el.sourcePageNumber).to.equal(3);
+  el.sourcePageSize = 9_999; await table(el, 's0'); expect(data.calls.at(-1)!.pageSize).to.equal(500); expect(el.sourcePageNumber).to.equal(1);
   const empty = provider(0); el.dataSource = empty.source; await waitUntil(() => el.sourceTotal === 0); await el.updateComplete;
   const grid = el.shadowRoot!.querySelector<LyraTable<KnowledgeSource>>('lr-table')!; await grid.updateComplete;
   expect(grid.error).to.equal(false); expect(grid.rows.length).to.equal(0); expect(el.shadowRoot!.querySelector('[part="create-button"]')).not.to.equal(null);
 });
 it('keeps only the latest queued page and revokes old menus synchronously on refresh', async () => {
   const data = provider(4); const original = data.source.query; let finish: (() => void) | undefined; let entered = false;
-  data.source.query = async request => { if (request.page === 1) { entered = true; await new Promise<void>(resolve => { finish = resolve; }); } return original(request); };
+  data.source.query = async request => { if (request.pageNumber === 2) { entered = true; await new Promise<void>(resolve => { finish = resolve; }); } return original(request); };
   const el = await fixture<LyraKnowledgeBase>(html`<lr-knowledge-base .strings=${{ loading: 'Loading', tableLoadFailed: 'Load failed' }} .sourcePageSize=${1} .dataSource=${data.source}></lr-knowledge-base>`);
   const grid = await table(el, 's0'); const dropdown = grid.shadowRoot!.querySelector<LyraDropdown>('lr-dropdown')!; await dropdown.show(); const menu = dropdown.querySelector('lr-menu')!;
   let actions = 0; el.addEventListener('lr-source-sync', () => actions++);
-  el.sourcePage = 1; await waitUntil(() => entered); el.sourcePage = 2; el.sourcePage = 3;
+  el.sourcePageNumber = 2; await waitUntil(() => entered); el.sourcePageNumber = 3; el.sourcePageNumber = 4;
   expect(el.sourceTotal).to.equal(null); menu.dispatchEvent(new CustomEvent('lr-select', { detail: { item: { value: 'sync' } } })); expect(actions).to.equal(0);
-  finish!(); await table(el, 's3'); expect(data.calls.map(call => call.page)).to.deep.equal([0, 1, 3]);
+  finish!(); await table(el, 's3'); expect(data.calls.map(call => call.pageNumber)).to.deep.equal([1, 2, 4]);
 });
 it('rejects replaced-source sort commits and honors current action enablement', async () => {
   const data = provider(1); const next = provider(1); const el = await fixture<LyraKnowledgeBase>(html`<lr-knowledge-base .strings=${{ loading: 'Loading', tableLoadFailed: 'Load failed' }} .dataSource=${data.source}></lr-knowledge-base>`);
@@ -210,11 +210,11 @@ it('adopts while a request is pending without publishing the old document result
   expect(el.ownerDocument === doc).to.equal(true); expect(data.calls.length).to.equal(2);
 });
 it('uses native RTL header navigation and keyboard sorting for source columns', async () => {
-  const data = provider(4); const el = await fixture<LyraKnowledgeBase>(html`<lr-knowledge-base dir="rtl" .strings=${{ loading: 'Loading', tableLoadFailed: 'Load failed' }} .sourcePage=${1} .sourcePageSize=${2} .dataSource=${data.source}></lr-knowledge-base>`);
+  const data = provider(4); const el = await fixture<LyraKnowledgeBase>(html`<lr-knowledge-base dir="rtl" .strings=${{ loading: 'Loading', tableLoadFailed: 'Load failed' }} .sourcePageNumber=${2} .sourcePageSize=${2} .dataSource=${data.source}></lr-knowledge-base>`);
   const grid = await table(el, 's2'); const headers = [...grid.shadowRoot!.querySelectorAll<HTMLElement>('[role="columnheader"][tabindex]')];
   const { focusByKeyboard } = await import('../../../../test/wtr-focus.js'); const { sendKeys } = await import('@web/test-runner-commands');
   await focusByKeyboard(headers[0]!); await sendKeys({ press: 'ArrowLeft' }); expect(grid.shadowRoot!.activeElement === headers[1]).to.equal(true);
-  await sendKeys({ press: 'Enter' }); await table(el, 's0'); expect(data.calls[1]!.sortKey).to.equal('sync'); expect(el.sourcePage).to.equal(0);
+  await sendKeys({ press: 'Enter' }); await table(el, 's0'); expect(data.calls[1]!.sortKey).to.equal('sync'); expect(el.sourcePageNumber).to.equal(1);
 });
 it('keeps initial failure quiet and announces later page failure exactly once', async () => {
   const { AnnouncementSinkController } = await import('../../../internal/announcer.js');

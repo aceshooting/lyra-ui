@@ -1,4 +1,4 @@
-import { html, type TemplateResult, type PropertyValues } from 'lit';
+import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import type { ComposedFocusRepairSnapshot } from '../../../internal/focus-navigation.js';
 import type { AnnouncementSinkController } from '../../../internal/announcer.js';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
@@ -8,6 +8,7 @@ import {
   type GraphSourceCompositionProfile,
   type GraphSourceOptions,
 } from '../../../internal/graph-source-composition.js';
+import { graphChunks } from './graph-chunks.js';
 import type { GraphHost, GraphMessages, GraphSource } from './graph-host.js';
 import { normalizeGraphModel, type LyraGraphCommunity, type LyraGraphEdge, type LyraGraphNode, type NormalizedGraphModel } from './graph-model.js';
 import type { GraphSourceController } from './graph-source-controller.js';
@@ -42,7 +43,9 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
   sourceRestoreFocus: ComposedFocusRepairSnapshot | null = null;
 
   #runtime?: GraphSourceRuntime;
-  #runtimeLoad?: Promise<GraphSourceRuntime>;
+  #runtimeLoad?: Promise<GraphSourceRuntime | undefined>;
+  #runtimeFailed = false;
+  #failureAnnounced = false;
   #preBound?: readonly [GraphSource, number];
   #compositionDirty = false;
   #normalizedGraphModel?: NormalizedGraphModel;
@@ -76,12 +79,12 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
     async keys => {
       if (!this.sourceMode || this.#sourceComposition.profile?.empty) return undefined;
       const runtime = await this.#ensureRuntime();
-      return runtime.resolveComposition(keys);
+      return runtime?.resolveComposition(keys);
     },
     async key => {
       if (!this.sourceMode || this.#sourceComposition.profile?.empty) return undefined;
       const runtime = await this.#ensureRuntime();
-      return runtime.focusComposition(key);
+      return runtime?.focusComposition(key);
     },
   );
 
@@ -114,12 +117,14 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
     return this.sourceMode && this.#runtimeLoad ? this.#runtimeLoad.then(() => undefined) : undefined;
   }
 
-  #ensureRuntime(): Promise<GraphSourceRuntime> {
+  /** Resolves without a runtime when its code cannot be fetched; the next host update asks again. */
+  #ensureRuntime(): Promise<GraphSourceRuntime | undefined> {
     if (this.#runtime) return Promise.resolve(this.#runtime);
     if (this.#runtimeLoad) return this.#runtimeLoad;
-    const pending = import('./graph-source-runtime.js').then(({ GraphSourceRuntime }) => {
+    const pending = graphChunks.source().then(({ GraphSourceRuntime }) => {
       const runtime = new GraphSourceRuntime(this.host, this.messages, this.options, this);
       this.#runtime = runtime;
+      this.#runtimeFailed = false;
       if (this.#compositionDirty) {
         this.#compositionDirty = false;
         runtime.onCompositionChanged();
@@ -127,6 +132,10 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
       if (this.sourceMode) runtime.syncGraphSource();
       this.host.requestUpdate('sourceState', null);
       return runtime;
+    }, () => {
+      this.#runtimeFailed = true;
+      this.host.requestUpdate('sourceState', null);
+      return undefined;
     }).finally(() => {
       if (this.#runtimeLoad === pending) this.#runtimeLoad = undefined;
     });
@@ -186,26 +195,26 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
     if (this.#runtime) return this.#runtime.revealSourceRecord(key, focus);
     const current = this.sourceAuthority();
     return this.#ensureRuntime().then((runtime) =>
-      current() ? runtime.revealSourceRecord(key, focus) : false,
+      runtime && current() ? runtime.revealSourceRecord(key, focus) : false,
     );
   }
 
   ensureSourceScene(key: string, current: () => boolean): Promise<GraphSourceRecord | undefined> {
     if (this.#runtime) return this.#runtime.ensureSourceScene(key, current);
     return this.#ensureRuntime().then((runtime) =>
-      current() ? runtime.ensureSourceScene(key, current) : undefined,
+      runtime && current() ? runtime.ensureSourceScene(key, current) : undefined,
     );
   }
 
   renderWithDiagram(result: TemplateResult): TemplateResult {
     if (!this.sourceMode) return result;
     if (this.#runtime) return this.#runtime.renderWithDiagram(result);
-    return html`<div class="source-layout"><div class="source-diagram"><div part="source-status" aria-busy="true">${this.messages.localize('loading')}</div></div>${this.renderSourceNavigator()}</div>`;
+    return html`<div class="source-layout"><div class="source-diagram"><div part="source-status" aria-busy=${String(!this.#runtimeFailed)}>${this.messages.localize(this.#runtimeFailed ? 'graphSourceSceneError' : 'loading')}</div></div>${this.renderSourceNavigator()}</div>`;
   }
 
   renderSourceNavigator(): TemplateResult {
     if (this.#runtime) return this.#runtime.renderSourceNavigator();
-    return html`<section part="source-navigator" aria-label=${this.messages.localize('graphSourceRecords')} aria-busy="true" tabindex="-1"><p part="source-status">${this.messages.localize('loading')}</p></section>`;
+    return html`<section part="source-navigator" aria-label=${this.messages.localize('graphSourceRecords')} aria-busy=${String(!this.#runtimeFailed)} tabindex="-1"><p part="source-status">${this.messages.localize(this.#runtimeFailed ? 'graphSourceRecordsError' : 'loading')}</p>${this.#runtimeFailed ? html`<button type="button" part="source-action" @click=${() => this.host.requestUpdate()}>${this.messages.localize('retry')}</button>` : nothing}</section>`;
   }
 
   /** A single cached projection keeps every graph consumer on the same deterministic identity
@@ -264,7 +273,7 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
       this.#runtime.requestUpdate(name);
       return;
     }
-    if (this.sourceMode && (name === undefined || ['graphSource', 'sourcePage', 'sourcePageSize'].includes(String(name)))) {
+    if (this.sourceMode && (name === undefined || ['graphSource', 'sourcePageNumber', 'sourcePageSize'].includes(String(name)))) {
       this.#preBindCurrentSource();
       void this.#ensureRuntime();
     } else if (!this.sourceMode) {
@@ -274,7 +283,11 @@ export class GraphSourceNavigator implements GraphSourceBridgeState {
 
   prepare(changed: PropertyValues, announcements: AnnouncementSinkController): boolean {
     if (this.#runtime) return this.#runtime.prepare(changed, announcements);
-    if (this.sourceMode) void this.#ensureRuntime();
+    if (!this.sourceMode) return false;
+    // The update that shows a failure does not fetch again, or an offline page would never settle.
+    if (!this.#runtimeFailed || !changed.has('sourceState')) void this.#ensureRuntime();
+    if (this.#runtimeFailed && !this.#failureAnnounced) announcements.announceAssertive(this.messages.localize('graphSourceRecordsError'));
+    this.#failureAnnounced = this.#runtimeFailed;
     return false;
   }
 

@@ -35,8 +35,8 @@ saved query whose Load or delete action holds focus (for example after an accept
 save-name input when the list becomes empty. Updates that did not remove the focused control never
 move external focus. A saved query with a blank `name` is labelled by its `id`.
 
-**Properties and getters:** clone-owned frozen `value: GraphQuery`; `defaultValue` (attribute: false;
-form-reset baseline snapshot); `customError` (`custom-error`),
+**Properties and getters:** clone-owned frozen `value: GraphQuery` (a form reset
+restores the first value; the start entity is always required, so there is no `required` property); `customError` (`custom-error`),
 `label`, `labelDisplay: 'visible' | 'hidden' = 'visible'` (`label-display`, reflected),
 `labelPlacement: 'top' | 'start' = 'top'` (`label-placement`, reflected), `labels`, `name`, `disabled`, `effectiveDisabled`; clone-owned frozen
 `nodeTypeOptions: readonly GraphQueryTypeOption[]`, `relationshipTypeOptions: readonly

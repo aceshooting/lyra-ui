@@ -54,10 +54,15 @@ export class ComboboxListbox {
   restoreFocus = true;
   #restoring = false;
   #hadFocusInPanel = false;
+  /** Whether an open or close transition still owes its after-event. */
+  settling = false;
   readonly popup = new PopupController({
     host: this.host,
     popup: () => this.#panel,
-    emit: (name, cancelable) => emitPopupEvent(this.host, name, cancelable),
+    emit: (name, cancelable) => {
+      if (name === 'lr-after-show' || name === 'lr-after-hide') this.settling = false;
+      return emitPopupEvent(this.host, name, cancelable);
+    },
     onPointer: outsidePressHandler(this.host, {
       overlay: () => this.overlay,
       dismiss: () => {

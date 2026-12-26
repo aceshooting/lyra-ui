@@ -446,7 +446,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Galmee loogii garagalchi',
   logViewerFieldKey: 'Dirree',
   logViewerFieldValue: 'Gatii',
-  logViewerFieldsTruncated: 'Dirreewwan keessaa dabalataa hambifamaniiru.',
   logViewerValueTruncated: 'Gabaabfameera: qubeewwan {total} keessaa {shown} agarsiifameera.',
   logViewerCircular: 'Wabii marsaa',
   logViewerLimit: 'Galmeewwan loogii {total} keessaa haaraan {shown} agarsiifamaa jiru.',

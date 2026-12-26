@@ -8,6 +8,8 @@ import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import type { DataGridColumn, DataGridFilter } from './data-grid-types.js';
+import { DataGridLazySheet, GRID_CONTROL_SHEETS } from './data-grid-lazy-sheet.js';
+import { renderDataGridToolbar } from './data-grid-toolbar.js';
 import { valueControl, checkableControl, normalizePinSide } from './data-grid-support.js';
 import type { GridHost, DataGridProjection, GridServices, GridFocus, GridColumnState } from './data-grid-projection.js';
 import type { DataGridViewport } from './data-grid-viewport.js';
@@ -17,7 +19,6 @@ import type { DataGridCells } from './data-grid-cells.js';
 import type { HeaderOverlayController, HeaderPanelUtils } from './data-grid-header-panels.js';
 
 type HeaderPanelsModule = typeof import('./data-grid-header-panels.js');
-type ToolbarModule = typeof import('./data-grid-toolbar.js');
 
 const HEADER_PANEL_UTILS: HeaderPanelUtils = Object.freeze({
   html,
@@ -40,13 +41,18 @@ export class DataGridHeader<Row> {
     readonly tracks: DataGridColumns<Row>,
     private readonly selection: DataGridSelectionAccess<Row>,
     readonly cells: DataGridCells<Row>,
-  ) {}
+  ) {
+    this.#toolbarSheet = new DataGridLazySheet(host, GRID_CONTROL_SHEETS.toolbar, () => this.#needsToolbar, () => services.requestRender());
+  }
 
   #panels?: HeaderPanelsModule;
   #overlayController?: HeaderOverlayController<Row>;
   pendingPanelsLoad?: Promise<void>;
-  #toolbar?: ToolbarModule;
-  pendingToolbarLoad?: Promise<void>;
+  readonly #toolbarSheet: DataGridLazySheet;
+
+  get pendingToolbarLoad(): Promise<void> | undefined {
+    return this.#toolbarSheet.pending;
+  }
 
   get pendingOverlayLoad(): Promise<void> | undefined {
     return this.#overlayController?.pendingOverlayLoad;
@@ -72,17 +78,15 @@ export class DataGridHeader<Row> {
 
   /** Re-adopts loaded toolbar and header-panel sheets (including after cross-document adoption). */
   adoptStyles(): void {
-    if (this.#needsToolbar && this.#toolbar) {
-      this.#toolbar.adoptDataGridToolbarStyles(this.host);
-    }
+    this.#toolbarSheet.adopt();
     if (this.#needsPanels && this.#panels) {
       this.#panels.adoptHeaderPanelStyles(this.host);
     }
   }
 
-  /** Lazily loads toolbar, column/columns menu, filter-panel templates and overlay routing. */
+  /** Lazily loads toolbar styles, column/columns menu, filter-panel templates and overlay routing. */
   ensurePanels(): void {
-    this.ensureToolbar();
+    this.#toolbarSheet.ensure();
     if (!this.#needsPanels || !this.host.isConnected) return;
     if (this.#panels) {
       this.#panels.adoptHeaderPanelStyles(this.host);
@@ -105,30 +109,6 @@ export class DataGridHeader<Row> {
         if (this.pendingPanelsLoad === load) this.pendingPanelsLoad = undefined;
       });
     this.pendingPanelsLoad = load;
-  }
-
-  private ensureToolbar(): void {
-    if (!this.#needsToolbar || !this.host.isConnected) return;
-    if (this.#toolbar) {
-      this.#toolbar.adoptDataGridToolbarStyles(this.host);
-      return;
-    }
-    if (this.pendingToolbarLoad) return;
-    const load: Promise<void> = import('./data-grid-toolbar.js')
-      .then(
-        (mod) => {
-          this.#toolbar = mod;
-          if (this.host.isConnected && this.#needsToolbar) {
-            mod.adoptDataGridToolbarStyles(this.host);
-            this.services.requestRender();
-          }
-        },
-        () => undefined,
-      )
-      .finally(() => {
-        if (this.pendingToolbarLoad === load) this.pendingToolbarLoad = undefined;
-      });
-    this.pendingToolbarLoad = load;
   }
 
   syncManagedOverlay(): void {
@@ -213,14 +193,9 @@ export class DataGridHeader<Row> {
   };
 
   renderToolbar(): TemplateResult | typeof nothing {
-    if (!this.#needsToolbar) return nothing;
-    if (!this.#toolbar) {
-      this.ensureToolbar();
-      return nothing;
-    }
+    if (!this.#needsToolbar || !this.#toolbarSheet.ready) return nothing;
     if (this.host.withColumnsMenu && !this.#panels) this.ensurePanels();
-    this.#toolbar.adoptDataGridToolbarStyles(this.host);
-    return this.#toolbar.renderDataGridToolbar({
+    return renderDataGridToolbar({
       withSearch: this.host.withSearch,
       searchQuery: this.host.query ?? '',
       searchLabel: this.services.localize('search'),

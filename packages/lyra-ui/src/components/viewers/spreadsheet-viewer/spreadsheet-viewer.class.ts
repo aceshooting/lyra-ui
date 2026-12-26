@@ -31,7 +31,8 @@ import { property, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { awaitLazyChildren, ensureLazyChildren, loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren } from '../../../internal/lazy-children.js';
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { tag } from '../../../internal/prefix.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
@@ -64,7 +65,7 @@ import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-targe
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_highlightWithLabel, LYRA_DEFAULT_noData, LYRA_DEFAULT_sourceSearchUnavailable, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_highlightWithLabel, LYRA_DEFAULT_noData, LYRA_DEFAULT_sourceSearchUnavailable, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_cellHighlightWithLabel, LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentPreviewTypeDocument, LYRA_DEFAULT_documentPreviewUrlNotAllowed, LYRA_DEFAULT_loadingDocument, LYRA_DEFAULT_spreadsheetViewerLabel, LYRA_DEFAULT_spreadsheetViewerUnavailable } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -264,6 +265,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     anchorJumped: LYRA_DEFAULT_anchorJumped,
     anchorJumpedToPage: LYRA_DEFAULT_anchorJumpedToPage,
     anchorNotFound: LYRA_DEFAULT_anchorNotFound,
@@ -420,6 +422,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     }),
   );
 
+  private readonly lazyParts = new LazyPartFailures(this, () => this.table.announcements, () => this.localize('agentQuestionFormLoadFailed'));
   // @renderController TableViewerSourceController
   private readonly provider = new TableViewerSourceController(this, this.table, {
     source: () => this.dataSource,
@@ -484,7 +487,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.dataSource !== undefined || this.fetchState.kind === 'loaded') {
-      ensureLazyChildren(this, 'spreadsheet-viewer');
+      void this.lazyParts.children('spreadsheet-viewer');
     }
     this.table.updated(changed, this.fetchState);
     if (this.isConnected && changed.has('fetchState') && this.dataSource === undefined && this.fetchState.kind === 'loaded') this.emit('lr-load', null);
@@ -536,10 +539,10 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       this.showUnavailable();
       return;
     }
-    const source = await this.transport.readArrayBuffer(response, this.limits.bytes);
+    const received = await this.transport.readArrayBuffer(response, this.limits.bytes);
     if (this.transport.isStale(token)) return;
     // The built-in reader parses Office Open XML only; a legacy binary workbook still needs SheetJS.
-    if (!library && !isZipWorkbook(new Uint8Array(source, 0, Math.min(4, source.byteLength)))) {
+    if (!library && !isZipWorkbook(new Uint8Array(received, 0, Math.min(4, received.byteLength)))) {
       this.showUnavailable();
       return;
     }
@@ -547,8 +550,11 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     const maxXmlNodes = this.limits.rows > 10_000
       ? Math.min(4_000_000, this.limits.rows * 40)
       : undefined;
-    const { assertXlsxArchiveWithinLimits, requiresSheetJsZipReader } = await import('./xlsx-resource-guard.js');
+    const [{ assertXlsxArchiveWithinLimits, requiresSheetJsZipReader }, { readableSpreadsheetSource }] = await Promise.all([
+      import('./xlsx-resource-guard.js'), import('./spreadsheet-text-guard.js'),
+    ]);
     if (this.transport.isStale(token)) return;
+    const source = readableSpreadsheetSource(received);
     await assertXlsxArchiveWithinLimits(source, undefined, maxUncompressedBytes, {
       signal: token.signal,
       maxRows: this.limits.rows,
@@ -662,7 +668,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
         this.ownerDocument.createElement(tag('tab-panel')),
       );
     }
-    const pending = loadLazyChildren('spreadsheet-viewer', probe);
+    const pending = this.lazyParts.children('spreadsheet-viewer', probe);
     if (pending) await pending;
   }
 
@@ -948,7 +954,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       ) ?? nothing}
       aria-busy=${(this.dataSource !== undefined ? this.provider.busy : this.fetchState.kind === 'loading') ? 'true' : 'false'}
     >
-      <div part="body">${body}</div>
+      ${this.lazyParts.render()}<div part="body">${body}</div>
       ${this.renderAnchorLiveRegion()}
     </div>`;
   }

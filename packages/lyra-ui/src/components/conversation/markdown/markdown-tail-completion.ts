@@ -3,11 +3,15 @@ const HOLD_MAX = 2000;
 
 const FENCE_LINE = /^(?:[ \t>]|[-*+][ \t]|\d{1,9}[.)][ \t])*(`{3,}|~{3,})([^\n]*)$/gm;
 const BLOCK_PREFIX = /^[ \t>]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*(?:#{1,6}[ \t]+)?/;
-/** A last line that so far holds only block markup: a bullet, a number, a rule, a table edge. */
-const MARKER_ONLY = /^[ \t>]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*(?:\d{1,9}[.)]?|#{1,6}|[-+*_=:|~` \t]+|\[[ xX]?\]?)?[ \t]*$/;
+/**
+ * A last line that so far holds only block markup: a bullet, a number, a rule, a table edge. The
+ * lookahead takes the leading markers once, so a long run of spaces is never split in two ways.
+ * @internal
+ */
+export const MARKER_ONLY = /^(?=([ \t>]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*))\1(?:[-+*_=:|~`][-+*_=:|~` \t]*|(?:\d{1,9}[.)]?|#{1,6}|\[[ xX]?\]?)[ \t]*)?$/;
 const TABLE_LINE = /^[ \t>]*\|/;
 const TABLE_DELIMITER_START = /^[ \t>]*\|[|:\- \t]*$/;
-const BARE_URL = /(?:https?:\/\/|www\.)[^\s<]*$/i;
+const BARE_URL = /(?:https?:\/\/|www\.)/i;
 const OPEN_TAG = /^<(?:[a-z/!?][^>]*)?$/i;
 const MATH_SPAN = /\$(?![\s$])(?:\\\$|[^$])*?(?:\\\$|[^$\s\\])\$(?![$\d])/y;
 const MATH_NOT_OPENED_AFTER_RE = /[\p{Lu}\p{Ll}\p{Lt}\p{N}]$/u;
@@ -70,7 +74,9 @@ function completeInline(text: string, gfm: boolean, math: boolean): string {
           close = after;
         }
         if (close >= 0) { atom(close + run.length); continue; }
-        const code = text.slice(index + run.length, end).replace(/`+$/, '');
+        let codeEnd = end;
+        while (codeEnd > index + run.length && text[codeEnd - 1] === '`') codeEnd--;
+        const code = text.slice(index + run.length, codeEnd);
         if (code.trim()) { out += run + code; literalFrom = out.length; closer = run; }
         break scan;
       }
@@ -156,8 +162,12 @@ function completeInline(text: string, gfm: boolean, math: boolean): string {
   }
   if (gfm && !closer) {
     // A bare address keeps growing: as a link it would point somewhere else after every chunk.
-    const url = BARE_URL.exec(out);
-    if (url && url.index >= literalFrom) out = out.slice(0, url.index) + url[0].replace(/:\/\/|\./, (mark) => mark === '.' ? '\\.' : ':\\//');
+    let wordStart = out.length;
+    while (wordStart > 0 && !/[\s<]/.test(out[wordStart - 1]!)) wordStart--;
+    const word = out.slice(wordStart), url = word.search(BARE_URL);
+    if (url >= 0 && wordStart + url >= literalFrom) {
+      out = out.slice(0, wordStart + url) + word.slice(url).replace(/:\/\/|\./, (mark) => mark === '.' ? '\\.' : ':\\//');
+    }
   }
   out += closer;
   for (;;) {

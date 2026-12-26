@@ -117,7 +117,7 @@ The package root is a pure, side-effect-free export surface. Import a component 
 only that tag, or use the explicit `all.js` entry when whole-library registration is needed:
 
 ```js
-import "@aceshooting/lyra-ui/all.js"; // explicitly registers the root-included tags
+import "@aceshooting/lyra-ui/all.js"; // explicitly registers every tag
 ```
 
 The root exports shared utilities/types, not component constructors. Use a component's owning
@@ -140,17 +140,12 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 351
-  root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
-  `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
-  `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
-  `lr-scatter-chart`), `lr-box-plot`, `lr-histogram`, `lr-map`, `lr-graph`,
-  `lr-knowledge-graph-explorer` and `lr-geojson-viewer`. Those always need their own subpath import,
-  from `all.js` exactly as from the root — the entry deliberately preserves the optional-peer
-  isolation contract rather than putting `chart.js`, `@aceshooting/lyra-map`, `maplibre-gl`, or the `d3-*` set on the
-  critical path of every install. It is the one import that defeats tree-shaking.
-  (Server-side, `@aceshooting/lyra-ui/ssr/all.js` is the counterpart that _does_ register the
-  complete inventory, optional-peer families included; see "SSR and declarative shadow DOM".)
+- **`all.js` registers everything.** `import '@aceshooting/lyra-ui/all.js';` registers all
+  366 tags, the same set as the server entry `@aceshooting/lyra-ui/ssr/all.js`. No optional peer has to
+  be installed: a chart, map, graph or viewer loads its peers with a dynamic import when one is on the
+  page, and shows its localized fallback when they are missing. A bundler that treats an unresolved
+  dynamic import as an error needs the missing peers marked as external. It is the one import that defeats tree-shaking, so
+  prefer tag imports for smaller bundles.
 - **Document anchor/highlight types.** The granular document-viewer entry owns and exports
   `LyraAnchor`, `LyraAnchorKind`, `LyraHighlight`, `LyraHighlightTone`,
   `AnchorTargetCapabilities`, `HighlightActivateDetail`, `TextSelectDetail`, and
@@ -537,7 +532,7 @@ native form events. Submit/reset buttons have no value-edit quartet. Focus/blur 
 The veto rule applies to Lyra-only request actions. Shared overlay `show`, `hide`, `after-show` and
 `after-hide` lifecycle events, and native or upstream-pinned events, retain their own contracts.
 Table resize notifications are always non-cancelable. `lr-tour-end` is a permanent,
-non-cancelable after-close notification carrying `{ reason }`; `lr-tour-end-request` is the veto point.
+non-cancelable after-close notification carrying `{ reason }`; `lr-close-request` is the veto point.
 Neither notification has a deprecation notice while the contract survives.
 
 Every one of those names is also typed — per component through its own event map, and globally
@@ -737,7 +732,7 @@ Choose the access shape that matches the host's data:
   optional for a generic range; `LyraHierarchyView<T>` requires direct key lookup so navigation
   does not scan the collection.
 - `LyraPageSource<T, Q, Summary>` supplies globally queried pages, stable-key lookup and absolute
-  query positions. `page` is zero-based; `locate` returns a zero-based index or `null`.
+  query positions. `pageNumber` is one-based (reading `page`, its zero-based predecessor, throws); `locate` returns a zero-based index or `null`.
   `total` describes every query match, not loaded rows; group ranges describe the globally
   ordered query and facets describe the full source catalogue. A declared `Summary` is required
   in each result, while the default `undefined` summary can be omitted.
@@ -764,7 +759,7 @@ Choose the access shape that matches the host's data:
 
 Cursor binding is supported by **`lr-document-library.cursorSource` only**; the type declaration
 does not enable it on other provider components. Choose exactly one of that input and its
-counted `dataSource`. The table shows the current batch, `sourcePage` is inactive, and
+counted `dataSource`. The table shows the current batch, `sourcePageNumber` is inactive, and
 `sourceTotal` remains `null`, including at the end. No facet catalogue, match total, absolute
 membership or global selection is inferred from batches. Selected IDs are explicit unverified
 intent; page selection preserves off-page IDs and the host validates them before mutations. A
@@ -2776,7 +2771,21 @@ bundled Shadcn look appears and the saved choice stays available for retry.
 
 `lr-style-panel` uses this loader when enabled. An application picker can call
 `await selectLyraLook(look)` from `@aceshooting/lyra-ui/theme.js`. It leaves the previous look in
-place until the new stylesheet loads and ignores older pending choices when a newer choice arrives.
+place until the new stylesheet loads, then resolves with the style in effect. It rejects when the
+stylesheet fails to load, with `axis: 'look'` on the error. When a newer choice arrives during the
+load, the older promise resolves with the newer style, so compare its `look` with the one you asked for:
+
+```js
+import { selectLyraLook } from "@aceshooting/lyra-ui/theme.js";
+
+try {
+  const style = await selectLyraLook("material");
+  if (style.look === "material") showSaved(style.look); // otherwise a newer choice won
+} catch {
+  showLoadError(); // the previous look is still in place
+}
+```
+
 `setLyraStyle()` stays synchronous for applications that already manage their stylesheet assets.
 Runtime look definitions created with `defineLyraLook()` continue to use their own tokens.
 
@@ -4564,10 +4573,9 @@ registration and server rendering as shown below. The [archived v23-to-v24 migra
 has the ordered upgrade steps and environment-specific import mapping.
 
 Root, `all.js`, and granular component imports are server-safe under the supported Node 22+ runtime.
-`@aceshooting/lyra-ui/ssr/all.js` is the **server-only** convenience entry: unlike the browser
-`all.js`, it registers the complete inventory including the optional-peer families — defining those
-tags never imports their peers (each component loads its own lazily, client-side), and the
-browser-bundle argument for excluding them does not apply to a server render. Use the public
+`@aceshooting/lyra-ui/ssr/all.js` is the **server-only** convenience entry and, like the browser
+`all.js`, registers the complete inventory. Defining a tag never imports its optional peers: each
+component loads its own lazily, client-side. Use the public
 `@aceshooting/lyra-ui/ssr.js` entry for the tested Lit SSR contract. Its exported
 `LYRA_SSR_SUPPORT_MATRIX`, `LYRA_SSR_RENDER_AND_HYDRATE_TAGS`, and
 `LYRA_SSR_CLIENT_RENDER_TAGS` classify every inventory tag exactly once:
@@ -4654,8 +4662,7 @@ client-rendered rather than hydrated, so fix the order with one of these recipes
   `import '@aceshooting/lyra-ui/hydration.js';`, referenced by a `<script type="module">` placed
   before the application's (module scripts without `async` run in document order).
 
-The loader preserves optional-peer isolation: import a root-excluded component's granular
-registration after the loader. A fallback cannot serialize JS property bindings, so put initial
+Import each component's granular registration, or `all.js`, after the loader. A fallback cannot serialize JS property bindings, so put initial
 server state in attributes/light DOM or assign it client-side. A `render-and-hydrate` component
 whose rendering depends on something only a browser can answer — its own light-DOM children, or a
 browser global such as `EyeDropper` — reproduces the server's answer on the hydrating render and
@@ -5164,9 +5171,8 @@ are already fully resolved.
 
 **Which tags an entry registers, and which message keys it can reach (`registrations.json`).** A
 stable per-tag entry (`@aceshooting/lyra-ui/components/lr-<name>.js`) can define more than one
-custom element. The table entry registers `<lr-empty>` and `<lr-spinner>` immediately. It loads
-`<lr-pagination>`, `<lr-skeleton>` and `<lr-number-input>` when a pager, skeleton row or localized
-numeric cell editor first renders.
+custom element. The table entry loads `<lr-empty>`, `<lr-spinner>`, `<lr-pagination>`,
+`<lr-skeleton>` and `<lr-number-input>` when the table first renders them.
 `custom-elements.json` declares one custom element per family source module, with no field for a
 stable per-tag entry specifier and none for the extra tags importing it registers as a side effect.
 For that, read the generated `@aceshooting/lyra-ui/registrations.json` instead (`schemaVersion: 1`):
@@ -5222,7 +5228,7 @@ Each of the eleven component families has an entry point that registers every el
 `charts`, `conversation`, `data`, `layout`, `media`, `retrieval`, `utility` and `viewers`.
 
 A family barrel is **side-effectful by design**: importing it registers every tag in that family, the
-same way `all.js` registers its root-included tags (the package root itself registers nothing — see
+same way `all.js` registers every tag (the package root itself registers nothing — see
 "Importing and registering components"). Reach for one when you genuinely use most of a family
 and want a single import; reach for the granular
 `@aceshooting/lyra-ui/components/<tag>.js` path when you do not, because a barrel cannot be
@@ -6330,7 +6336,7 @@ These public interfaces and helpers are grouped by capability.
   readonly revision: LyraSourceRevision;
   readonly locale: string;
   readonly signal: AbortSignal;
-  readonly page: number;
+  readonly pageNumber: number;
   readonly pageSize: number;
   readonly query: Q;
 }`
@@ -7427,7 +7433,7 @@ These public interfaces and helpers are grouped by capability.
   `setLyraStyle(choices: LyraStyleChoices, options?: Pick<LyraStyleStartOptions, 'themeColorMeta' | 'storage' | 'storageKey'>): Readonly<LyraStyle>`
   `selectLyraStyle(choices: LyraStyleChoices): Promise<Readonly<LyraStyle>>`
   `selectLyraStyleDefaults(fields?: readonly LyraStyleField[]): Promise<Readonly<LyraStyle>>`
-  `selectLyraLook(look: LyraLookId): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null>`
+  `selectLyraLook(look: LyraLookId): Promise<Readonly<LyraStyle>>`
   `startLyraStyle(options?: LyraStyleStartOptions): Readonly<LyraStyle>`
 
 - **`vue-contracts`** — Vue's global component declarations by tag.

@@ -53,10 +53,11 @@ assert.deepEqual(artifacts.rootTags, ['lr-alpha', 'lr-beta']);
 assert.deepEqual(artifacts.allTags, ['lr-alpha', 'lr-beta', 'lr-optional']);
 assert.deepEqual(artifacts.optionalTags, ['lr-optional']);
 assert.deepEqual(
-  artifacts.rootComponents.map((component) => component.specifier),
+  artifacts.allComponents.map((component) => component.specifier),
   [
     './components/forms/zeta/alpha-entry.js',
     './components/forms/alpha/beta-entry.js',
+    './components/charts/optional/optional.js',
   ],
   'all.js registration imports sort by inventory tag and use the exact inventory module',
 );
@@ -67,7 +68,7 @@ assert.deepEqual(
     '../components/forms/alpha/beta-entry.js',
     '../components/charts/optional/optional.js',
   ],
-  'ssr/all.js registration imports cover the optional-peer families the browser entry omits',
+  'ssr/all.js registration imports cover the complete inventory',
 );
 
 for (const [description, mutate, expected] of [
@@ -120,8 +121,8 @@ assert.ok(generatedAllBarrel.startsWith(ALL_REGISTRATION_START));
 assert.ok(generatedAllBarrel.includes("import './components/forms/zeta/alpha-entry.js';"));
 assert.ok(generatedAllBarrel.includes("import './components/forms/alpha/beta-entry.js';"));
 assert.ok(
-  !generatedAllBarrel.includes("import './components/charts/optional/optional.js';"),
-  'optional-peer families stay out of the browser compatibility entry',
+  generatedAllBarrel.includes("import './components/charts/optional/optional.js';"),
+  'all.js registers the optional-peer families too',
 );
 assert.ok(!generatedAllBarrel.includes("import './components/stale/stale.js';"));
 assert.equal(
@@ -238,7 +239,7 @@ try {
   const generatedAll = readFileSync(join(fixtureRoot, 'src/all.ts'), 'utf8');
   assert.ok(generatedAll.includes("import './components/forms/zeta/alpha-entry.js';"));
   assert.ok(generatedAll.includes("import './components/forms/alpha/beta-entry.js';"));
-  assert.ok(!generatedAll.includes("import './components/charts/optional/optional.js';"));
+  assert.ok(generatedAll.includes("import './components/charts/optional/optional.js';"));
   assert.ok(generatedAll.includes("import './components/viewers/archive/archive-register.js';"));
 
   const generatedSsrAll = readFileSync(join(fixtureRoot, 'src/ssr/all.ts'), 'utf8');

@@ -10,9 +10,11 @@
 // of the same pairing then found eleven further instances nobody had reported -- the signature of
 // a defect class with no gate rather than a handful of typos.
 //
-// Two directions, because both mislead:
+// Three rules, because each misleads:
 //   documented-default-but-optional  -- `name: T = D` documented, declaration is optional
 //   documented-optional-but-defaulted -- `name?: T` documented, declaration carries a real default
+//
+//   documented-default-differs       -- both state a literal, and the literals are not the same
 //
 // Claims are attributed to the `lr-*` tags named in the nearest preceding heading, and a claim is
 // only reported when EVERY tag in that section that owns the member contradicts it -- a family
@@ -94,6 +96,15 @@ export function classifyMember(entry) {
   return 'other';
 }
 
+/** A string, number or boolean literal in one spelling, or null for an expression that cannot be compared. */
+export function literalDefault(text) {
+  const value = text.trim().replace(/\s+as const$/, '');
+  const quoted = /^(['"])((?:(?!\1)[^\\])*)\1$/.exec(value);
+  if (quoted) return JSON.stringify(quoted[2]);
+  if (/^-?[\d_]*\.?\d+(?:e[+-]?\d+)?$/i.test(value)) return String(Number(value.replaceAll('_', '')));
+  return value === 'true' || value === 'false' ? value : null;
+}
+
 function authoredFamilyDocs(llmsDir) {
   return readdirSync(llmsDir)
     .filter((name) => name.endsWith('.md') && !GENERATED_LLMS_FILES.includes(name))
@@ -142,6 +153,12 @@ export function findLlmsDefaultMismatches(dir = packageDir) {
         if (owning.length === 0) continue;
         if (owning.every((tag) => classifyMember(tags.get(tag).get(member)) === 'optional')) {
           report(member, 'documented-default-but-optional', `${member}: … = ${documented.trim()}`);
+          continue;
+        }
+        const stated = literalDefault(documented);
+        const declared = owning.map((tag) => literalDefault(tags.get(tag).get(member).default ?? ''));
+        if (stated !== null && declared.every((value) => value !== null && value !== stated)) {
+          report(member, 'documented-default-differs', `${member}: … = ${documented.trim()}`);
         }
       }
 
@@ -165,6 +182,7 @@ const EXPLANATION = Object.freeze({
   'unknown-property': 'the property list names a field absent from the component and its base classes',
   'documented-default-but-optional':
     'the reference states a default, but the property is declared optional and reads back `undefined`',
+  'documented-default-differs': 'the reference states another default value than the declaration',
   'documented-optional-but-defaulted':
     'the reference states the property is optional, but the declaration carries a real default',
 });

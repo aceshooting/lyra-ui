@@ -105,7 +105,8 @@ const invert: LyraAliasMapping = (value) => !value;
  * @event lr-comment-edit - Fired when the user saves an inline edit. `detail: { commentId, body }`.
  * @event lr-comment-delete - Fired when the user activates Delete on a deletable comment. `detail: { commentId }`.
  * @event lr-comment-react - Fired when the user toggles a reaction pill. `detail: { commentId, emoji, reacted }`.
- * @event lr-thread-resolve - Cancelable request to resolve or reopen the thread. `detail: { resolved }`. Calling `preventDefault()` keeps `resolved` controlled by the host.
+ * @event lr-thread-resolve-request - Cancelable. Fired before the user resolves or reopens the thread. `detail: { resolved }`. `preventDefault()` keeps `resolved` as it is, so the host can set it later.
+ * @event lr-thread-resolve - Fired after the user resolved or reopened the thread. `detail: { resolved }`. Not cancelable, and not fired when the host sets `resolved`.
  * @csspart base - The outer thread container and region.
  * @csspart header - The top header bar holding the `anchor` slot, `header-actions` slot, and Resolve button.
  * @csspart resolved-banner - The resolved-thread summary banner with collapse/expand toggle and Reopen control.
@@ -512,16 +513,18 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     const generation = this.lifecycleGeneration;
     const repair = captureComposedFocusRepair(this, () => this.baseEl!);
     const previousResolved = this.resolved;
+    let committed = false;
     requestThenCommit({
       requestDetail: { resolved: nextResolved },
       emitRequest: (detail, init: { cancelable: true }) =>
-        this.emit('lr-thread-resolve', detail, init),
+        this.emit('lr-thread-resolve-request', detail, init),
       guard: this.resolvedGuard,
       commit: () => {
         if (!this.isConnected || this.ownerDocument !== owner || this.lifecycleGeneration !== generation) {
           return;
         }
         this.resolved = nextResolved;
+        committed = true;
       },
     });
     if (this.resolved !== previousResolved) {
@@ -537,6 +540,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
         'resolve-focus-repair',
       );
     }
+    if (committed) this.emit('lr-thread-resolve', { resolved: nextResolved });
   }
 
   private onResolveClick = (): void => {
@@ -764,7 +768,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
         >${comment.authorBadge
           ? html`<span class="author-badge">${bdi(comment.authorBadge)}</span>`
           : nothing}${comment.timestamp
-          ? html`<time part="timestamp" datetime=${comment.timestamp.toISOString()}>${formattedTs}</time>`
+          ? html`<time part="timestamp" dir="auto" datetime=${comment.timestamp.toISOString()}>${formattedTs}</time>`
           : nothing}${comment.edited
           ? html`<span class="edited-tag">${this.localize('commentThreadEdited')}</span>`
           : nothing}</div

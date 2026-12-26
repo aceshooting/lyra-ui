@@ -3,6 +3,7 @@ import { DOCUMENT_TOKEN_SCOPE_SELECTOR, LAYER_CONSUMED_INPUTS } from './document
 import { foreignLyraTokenLayer, hasLyraTokens, lyraTokenLayerArrivedLate } from './document-tokens.js';
 import { flattenedParentElement } from './composed-tree.js';
 export { DEV_DIAGNOSTICS, devWarn, devWarnOnce, deprecationWarningKey, warnDeprecatedUsage, type LyraDeprecatedUsageKind } from './dev-warning.js';
+export { warnRetiredListener, watchRetiredProperties } from './dev-retired-members.js';
 
 /**
  * Structural view of the `protected static knownUnobservedAttributes` a component may declare for

@@ -3139,7 +3139,7 @@
                     "default": "api"
                   }
                 ],
-                "returnType": "boolean"
+                "returnType": "void"
               }
             ]
           },
@@ -5532,6 +5532,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "without-images",
+            "property": "withoutImages",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
           }
         ],
         "properties": [
@@ -6033,6 +6043,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "withoutImages",
+            "attribute": "without-images",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
           }
         ],
         "slots": [
@@ -6379,7 +6399,7 @@
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": "primary"
+            "default": "brand"
           }
         ],
         "properties": [
@@ -6469,7 +6489,7 @@
             "reflects": true,
             "deprecated": null,
             "hasDefault": true,
-            "default": "primary"
+            "default": "brand"
           }
         ],
         "slots": [
@@ -9685,7 +9705,7 @@
             "name": "--lr-app-rail-item-active-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-brand)"
+            "default": "var(--lr-color-brand-on-quiet)"
           },
           {
             "name": "--lr-app-rail-item-children-gap",
@@ -12092,6 +12112,10 @@
         ],
         "parts": [
           {
+            "name": "error",
+            "deprecated": null
+          },
+          {
             "name": "expand-icon",
             "deprecated": null
           },
@@ -12739,12 +12763,6 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-error",
-            "type": "CustomEvent<LyraAudioPlayerErrorDetail>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
             "name": "lr-pause",
             "type": "CustomEvent<null>",
             "cancelable": "never",
@@ -12769,14 +12787,20 @@
             "constructor": "CustomEvent"
           },
           {
+            "name": "lr-render-error",
+            "type": "CustomEvent<LyraAudioPlayerErrorDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
             "name": "lr-seek",
             "type": "CustomEvent<LyraAudioPlayerSeekDetail>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-time-update",
-            "type": "CustomEvent<LyraAudioPlayerTimeUpdateDetail>",
+            "name": "lr-time-change",
+            "type": "CustomEvent<LyraAudioPlayerTimeChangeDetail>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -13220,6 +13244,15 @@
                   }
                 ],
                 "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "toggle",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "Promise<void>"
               }
             ]
           },
@@ -13970,7 +14003,7 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-seek",
+            "name": "lr-seek-request",
             "type": "CustomEvent<{ currentTime: number }>",
             "cancelable": "always",
             "constructor": "CustomEvent"
@@ -17307,12 +17340,6 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-point-activate",
-            "type": "CustomEvent<{ datasetIndex: number; index: number; label: string | undefined; value: unknown; }>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
             "name": "lr-source-category-select",
             "type": "CustomEvent<LyraChartSourceCategorySelectDetail>",
             "cancelable": "never",
@@ -18739,8 +18766,8 @@
             "default": false
           },
           {
-            "name": "cooldown",
-            "property": "cooldown",
+            "name": "cooldown-ms",
+            "property": "cooldownMs",
             "type": "number",
             "reflects": false,
             "inferred": false,
@@ -18798,8 +18825,8 @@
             "default": false
           },
           {
-            "name": "scan-interval",
-            "property": "scanInterval",
+            "name": "scan-interval-ms",
+            "property": "scanIntervalMs",
             "type": "number",
             "reflects": false,
             "inferred": false,
@@ -18879,8 +18906,8 @@
             "hasDefault": false
           },
           {
-            "name": "cooldown",
-            "attribute": "cooldown",
+            "name": "cooldownMs",
+            "attribute": "cooldown-ms",
             "type": "number",
             "readonly": false,
             "reflects": false,
@@ -18974,8 +19001,8 @@
             "default": false
           },
           {
-            "name": "scanInterval",
-            "attribute": "scan-interval",
+            "name": "scanIntervalMs",
+            "attribute": "scan-interval-ms",
             "type": "number",
             "readonly": false,
             "reflects": false,
@@ -19876,12 +19903,6 @@
             "name": "lr-legend-visibility-change-request",
             "type": "CustomEvent<LyraEventDetailSnapshot<LyraChartLegendVisibilityChangeDetail>>",
             "cancelable": "always",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-point-activate",
-            "type": "CustomEvent<LyraBoxPlotPointDetail>",
-            "cancelable": "never",
             "constructor": "CustomEvent"
           }
         ],
@@ -22214,12 +22235,6 @@
             "name": "lr-legend-visibility-change-request",
             "type": "CustomEvent<LyraChartLegendVisibilityChangeDetail>",
             "cancelable": "always",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-point-activate",
-            "type": "CustomEvent<{ datasetIndex: number; index: number; label: string | undefined; value: unknown; }>",
-            "cancelable": "never",
             "constructor": "CustomEvent"
           },
           {
@@ -29055,12 +29070,6 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-point-activate",
-            "type": "CustomEvent<{ datasetIndex: number; index: number; label: string | undefined; value: unknown; }>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
             "name": "lr-source-category-select",
             "type": "CustomEvent<LyraChartSourceCategorySelectDetail>",
             "cancelable": "never",
@@ -33637,16 +33646,6 @@
             "default": null
           },
           {
-            "name": "defaultValue",
-            "attribute": null,
-            "type": "string",
-            "readonly": false,
-            "reflects": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": ""
-          },
-          {
             "name": "disabled",
             "attribute": "disabled",
             "type": "boolean",
@@ -34229,7 +34228,6 @@
         "form": {
           "associated": true,
           "properties": [
-            "defaultValue",
             "disabled",
             "form",
             "labels",
@@ -34950,15 +34948,15 @@
         ],
         "events": [
           {
-            "name": "lr-change-request",
+            "name": "lr-change",
             "type": "CustomEvent<ChipSelectDetail>",
-            "cancelable": "always",
+            "cancelable": "never",
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-chip-change",
+            "name": "lr-change-request",
             "type": "CustomEvent<ChipSelectDetail>",
-            "cancelable": "never",
+            "cancelable": "always",
             "constructor": "CustomEvent"
           },
           {
@@ -45121,6 +45119,12 @@
           {
             "name": "lr-thread-resolve",
             "type": "CustomEvent<LyraThreadResolveDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-thread-resolve-request",
+            "type": "CustomEvent<LyraThreadResolveDetail>",
             "cancelable": "always",
             "constructor": "CustomEvent"
           }
@@ -54034,7 +54038,7 @@
             "name": "appearance",
             "property": "appearance",
             "type": "DataGridAppearance",
-            "reflects": false,
+            "reflects": true,
             "inferred": false,
             "deprecated": {
               "tag": "lr-data-grid",
@@ -54479,7 +54483,7 @@
             "attribute": "appearance",
             "type": "DataGridAppearance",
             "readonly": false,
-            "reflects": false,
+            "reflects": true,
             "deprecated": {
               "tag": "lr-data-grid",
               "kind": "property",
@@ -66061,6 +66065,10 @@
             "deprecated": null
           },
           {
+            "name": "error",
+            "deprecated": null
+          },
+          {
             "name": "pane-empty",
             "deprecated": null
           },
@@ -66322,14 +66330,14 @@
             "default": "name"
           },
           {
-            "name": "source-page",
-            "property": "sourcePage",
+            "name": "source-page-number",
+            "property": "sourcePageNumber",
             "type": "number",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "source-page-size",
@@ -66514,14 +66522,14 @@
             "default": "name"
           },
           {
-            "name": "sourcePage",
-            "attribute": "source-page",
+            "name": "sourcePageNumber",
+            "attribute": "source-page-number",
             "type": "number",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "sourcePageSize",
@@ -69204,12 +69212,6 @@
             "name": "lr-legend-visibility-change-request",
             "type": "CustomEvent<LyraChartLegendVisibilityChangeDetail>",
             "cancelable": "always",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-point-activate",
-            "type": "CustomEvent<{ datasetIndex: number; index: number; label: string | undefined; value: unknown; }>",
-            "cancelable": "never",
             "constructor": "CustomEvent"
           },
           {
@@ -75558,7 +75560,7 @@
           },
           {
             "name": "lr-cancel",
-            "type": "CustomEvent<LyraEditableCommitDetail>",
+            "type": "CustomEvent<LyraEditableCancelDetail>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -80078,14 +80080,14 @@
             "default": false
           },
           {
-            "name": "source-page",
-            "property": "sourcePage",
+            "name": "source-page-number",
+            "property": "sourcePageNumber",
             "type": "number",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "source-page-size",
@@ -80259,14 +80261,14 @@
             "default": false
           },
           {
-            "name": "sourcePage",
-            "attribute": "source-page",
+            "name": "sourcePageNumber",
+            "attribute": "source-page-number",
             "type": "number",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "sourcePageSize",
@@ -80548,14 +80550,14 @@
             "default": null
           },
           {
-            "name": "source-page",
-            "property": "sourcePage",
+            "name": "source-page-number",
+            "property": "sourcePageNumber",
             "type": "number",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "source-page-size",
@@ -80668,14 +80670,14 @@
             "default": null
           },
           {
-            "name": "sourcePage",
-            "attribute": "source-page",
+            "name": "sourcePageNumber",
+            "attribute": "source-page-number",
             "type": "number",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "sourcePageSize",
@@ -82209,7 +82211,7 @@
           {
             "name": "hint",
             "property": "hint",
-            "type": "string | null",
+            "type": "string",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -82219,11 +82221,12 @@
           {
             "name": "label",
             "property": "label",
-            "type": "string | null | undefined",
+            "type": "string",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": ""
           },
           {
             "name": "label-display",
@@ -82455,16 +82458,6 @@
             "default": null
           },
           {
-            "name": "defaultValue",
-            "attribute": null,
-            "type": "string",
-            "readonly": false,
-            "reflects": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": ""
-          },
-          {
             "name": "directory",
             "attribute": "directory",
             "type": "boolean",
@@ -82566,7 +82559,7 @@
           {
             "name": "hint",
             "attribute": "hint",
-            "type": "string | null",
+            "type": "string",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -82576,11 +82569,12 @@
           {
             "name": "label",
             "attribute": "label",
-            "type": "string | null | undefined",
+            "type": "string",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": ""
           },
           {
             "name": "labelDisplay",
@@ -82743,15 +82737,6 @@
             "attribute": null,
             "type": "ValidityState",
             "readonly": true,
-            "reflects": false,
-            "deprecated": null,
-            "hasDefault": false
-          },
-          {
-            "name": "value",
-            "attribute": null,
-            "type": "string",
-            "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
@@ -83446,7 +83431,6 @@
         "form": {
           "associated": true,
           "properties": [
-            "defaultValue",
             "disabled",
             "form",
             "labels",
@@ -83454,7 +83438,6 @@
             "required",
             "validationMessage",
             "validity",
-            "value",
             "willValidate"
           ],
           "methods": [
@@ -85264,14 +85247,14 @@
             "default": false
           },
           {
-            "name": "source-page",
-            "property": "sourcePage",
+            "name": "source-page-number",
+            "property": "sourcePageNumber",
             "type": "number",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "source-page-size",
@@ -85520,14 +85503,14 @@
             "hasDefault": false
           },
           {
-            "name": "sourcePage",
-            "attribute": "source-page",
+            "name": "sourcePageNumber",
+            "attribute": "source-page-number",
             "type": "number",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "sourcePageSize",
@@ -91008,14 +90991,14 @@
             "default": "none"
           },
           {
-            "name": "source-page",
-            "property": "sourcePage",
+            "name": "source-page-number",
+            "property": "sourcePageNumber",
             "type": "number",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "source-page-size",
@@ -91365,14 +91348,14 @@
             "default": "none"
           },
           {
-            "name": "sourcePage",
-            "attribute": "source-page",
+            "name": "sourcePageNumber",
+            "attribute": "source-page-number",
             "type": "number",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "sourcePageSize",
@@ -92278,16 +92261,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
-          },
-          {
-            "name": "required",
-            "property": "required",
-            "type": "boolean",
-            "reflects": true,
-            "inferred": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
           }
         ],
         "properties": [
@@ -92300,16 +92273,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": null
-          },
-          {
-            "name": "defaultValue",
-            "attribute": null,
-            "type": "string",
-            "readonly": false,
-            "reflects": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": ""
           },
           {
             "name": "disabled",
@@ -92456,16 +92419,6 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
-          },
-          {
-            "name": "required",
-            "attribute": "required",
-            "type": "boolean",
-            "readonly": false,
-            "reflects": true,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
           },
           {
             "name": "savedQueries",
@@ -93113,12 +93066,10 @@
         "form": {
           "associated": true,
           "properties": [
-            "defaultValue",
             "disabled",
             "form",
             "labels",
             "name",
-            "required",
             "validationMessage",
             "validity",
             "value",
@@ -96698,12 +96649,6 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-point-activate",
-            "type": "CustomEvent<{ datasetIndex: number; index: number; label: string | undefined; value: unknown; }>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
             "name": "lr-source-category-select",
             "type": "CustomEvent<LyraChartSourceCategorySelectDetail>",
             "cancelable": "never",
@@ -97875,12 +97820,6 @@
             "name": "lr-legend-visibility-change-request",
             "type": "CustomEvent<LyraChartLegendVisibilityChangeDetail>",
             "cancelable": "always",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-point-activate",
-            "type": "CustomEvent<{ datasetIndex: number; index: number; label: string | undefined; value: number | null }>",
-            "cancelable": "never",
             "constructor": "CustomEvent"
           }
         ],
@@ -100496,6 +100435,10 @@
             "deprecated": null
           },
           {
+            "name": "error",
+            "deprecated": null
+          },
+          {
             "name": "preview",
             "deprecated": null
           }
@@ -101839,14 +101782,14 @@
             "default": ""
           },
           {
-            "name": "source-page",
-            "property": "sourcePage",
+            "name": "source-page-number",
+            "property": "sourcePageNumber",
             "type": "number",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "source-page-size",
@@ -101929,14 +101872,14 @@
             "default": ""
           },
           {
-            "name": "sourcePage",
-            "attribute": "source-page",
+            "name": "sourcePageNumber",
+            "attribute": "source-page-number",
             "type": "number",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "sourcePageSize",
@@ -107087,14 +107030,14 @@
             "default": ""
           },
           {
-            "name": "source-page",
-            "property": "sourcePage",
+            "name": "source-page-number",
+            "property": "sourcePageNumber",
             "type": "number",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "source-page-size",
@@ -107196,14 +107139,14 @@
             "default": ""
           },
           {
-            "name": "sourcePage",
-            "attribute": "source-page",
+            "name": "sourcePageNumber",
+            "attribute": "source-page-number",
             "type": "number",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "sourcePageSize",
@@ -107993,14 +107936,14 @@
             "default": null
           },
           {
-            "name": "source-page",
-            "property": "sourcePage",
+            "name": "source-page-number",
+            "property": "sourcePageNumber",
             "type": "number",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "source-page-size",
@@ -108271,14 +108214,14 @@
             "default": null
           },
           {
-            "name": "sourcePage",
-            "attribute": "source-page",
+            "name": "sourcePageNumber",
+            "attribute": "source-page-number",
             "type": "number",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "sourcePageSize",
@@ -109362,7 +109305,7 @@
           },
           {
             "name": "change",
-            "type": "Event",
+            "type": "Event & { readonly detail: LyraKnownDateEventDetail }",
             "cancelable": "never",
             "constructor": "Event",
             "bubbles": true,
@@ -109378,7 +109321,7 @@
           },
           {
             "name": "input",
-            "type": "InputEvent",
+            "type": "InputEvent & { readonly detail: LyraKnownDateEventDetail }",
             "cancelable": "never",
             "constructor": "InputEvent",
             "bubbles": true,
@@ -111824,12 +111767,6 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-point-activate",
-            "type": "CustomEvent<{ datasetIndex: number; index: number; label: string | undefined; value: unknown; }>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
             "name": "lr-source-category-select",
             "type": "CustomEvent<LyraChartSourceCategorySelectDetail>",
             "cancelable": "never",
@@ -113532,12 +113469,6 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-point-activate",
-            "type": "CustomEvent<{ datasetIndex: number; index: number; label: string | undefined; value: number | null; }>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
             "name": "lr-source-category-select",
             "type": "CustomEvent<LyraChartSourceCategorySelectDetail>",
             "cancelable": "never",
@@ -113551,6 +113482,12 @@
           },
           {
             "name": "lr-zoom",
+            "type": "CustomEvent<LyraLiteChartZoomDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-zoom-request",
             "type": "CustomEvent<LyraLiteChartZoomDetail>",
             "cancelable": "always",
             "constructor": "CustomEvent"
@@ -116197,6 +116134,24 @@
         ],
         "events": [
           {
+            "name": "lr-copy",
+            "type": "CustomEvent<LyraLogCopyDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-copy-error",
+            "type": "CustomEvent<LyraLogCopyErrorDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-export-request",
+            "type": "CustomEvent<LyraLogExportDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
             "name": "lr-filter-change",
             "type": "CustomEvent<LyraLogFilterChangeDetail>",
             "cancelable": "never",
@@ -116206,18 +116161,6 @@
             "name": "lr-follow-change",
             "type": "CustomEvent<LyraLogFollowChangeDetail>",
             "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-log-copy",
-            "type": "CustomEvent<LyraLogCopyDetail>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-log-export",
-            "type": "CustomEvent<LyraLogExportDetail>",
-            "cancelable": "always",
             "constructor": "CustomEvent"
           },
           {
@@ -124945,7 +124888,7 @@
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": "legacy"
+            "default": "mcp-apps"
           }
         ],
         "properties": [
@@ -125017,7 +124960,7 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": "legacy"
+            "default": "mcp-apps"
           },
           {
             "name": "resource",
@@ -136191,14 +136134,14 @@
             "default": "both"
           },
           {
-            "name": "source-page",
-            "property": "sourcePage",
+            "name": "source-page-number",
+            "property": "sourcePageNumber",
             "type": "number",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "source-page-size",
@@ -136320,14 +136263,14 @@
             "hasDefault": false
           },
           {
-            "name": "sourcePage",
-            "attribute": "source-page",
+            "name": "sourcePageNumber",
+            "attribute": "source-page-number",
             "type": "number",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "sourcePageSize",
@@ -141351,6 +141294,10 @@
             "deprecated": null
           },
           {
+            "name": "connector-label",
+            "deprecated": null
+          },
+          {
             "name": "connectors",
             "deprecated": null
           },
@@ -143077,22 +143024,7 @@
         "profile": "introduced-stable",
         "rationale": "This tag entered Lyra as a stable public API with documented behavior, accessibility, and cross-browser support.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": [
-          {
-            "tag": "lr-page",
-            "kind": "property",
-            "name": "disableNavigationToggle",
-            "attribute": "disable-navigation-toggle",
-            "since": "unreleased",
-            "replacement": {
-              "kind": "property",
-              "name": "withoutNavigationToggle",
-              "usage": "without-navigation-toggle"
-            },
-            "removalNotBefore": "41.0.0",
-            "rationale": "Hiding an optional chrome control uses the shared without- prefix."
-          }
-        ]
+        "deprecations": []
       },
       "qualification": {
         "status": "incomplete",
@@ -143144,20 +143076,7 @@
             "type": "boolean",
             "reflects": false,
             "inferred": false,
-            "deprecated": {
-              "tag": "lr-page",
-              "kind": "property",
-              "name": "disableNavigationToggle",
-              "attribute": "disable-navigation-toggle",
-              "since": "unreleased",
-              "replacement": {
-                "kind": "property",
-                "name": "withoutNavigationToggle",
-                "usage": "without-navigation-toggle"
-              },
-              "removalNotBefore": "41.0.0",
-              "rationale": "Hiding an optional chrome control uses the shared without- prefix."
-            },
+            "deprecated": null,
             "hasDefault": true,
             "default": false
           },
@@ -143295,20 +143214,7 @@
             "type": "boolean",
             "readonly": false,
             "reflects": false,
-            "deprecated": {
-              "tag": "lr-page",
-              "kind": "property",
-              "name": "disableNavigationToggle",
-              "attribute": "disable-navigation-toggle",
-              "since": "unreleased",
-              "replacement": {
-                "kind": "property",
-                "name": "withoutNavigationToggle",
-                "usage": "without-navigation-toggle"
-              },
-              "removalNotBefore": "41.0.0",
-              "rationale": "Hiding an optional chrome control uses the shared without- prefix."
-            },
+            "deprecated": null,
             "hasDefault": true,
             "default": false
           },
@@ -144143,22 +144049,7 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": [
-          {
-            "tag": "lr-pagination",
-            "kind": "property",
-            "name": "hideSinglePage",
-            "attribute": "hide-single-page",
-            "since": "unreleased",
-            "replacement": {
-              "kind": "property",
-              "name": "withoutSinglePage",
-              "usage": "without-single-page"
-            },
-            "removalNotBefore": "41.0.0",
-            "rationale": "Hiding an optional chrome section uses the shared without- prefix."
-          }
-        ]
+        "deprecations": []
       },
       "qualification": {
         "status": "incomplete",
@@ -144261,20 +144152,7 @@
             "type": "boolean",
             "reflects": false,
             "inferred": false,
-            "deprecated": {
-              "tag": "lr-pagination",
-              "kind": "property",
-              "name": "hideSinglePage",
-              "attribute": "hide-single-page",
-              "since": "unreleased",
-              "replacement": {
-                "kind": "property",
-                "name": "withoutSinglePage",
-                "usage": "without-single-page"
-              },
-              "removalNotBefore": "41.0.0",
-              "rationale": "Hiding an optional chrome section uses the shared without- prefix."
-            },
+            "deprecated": null,
             "hasDefault": true,
             "default": false
           },
@@ -144547,20 +144425,7 @@
             "type": "boolean",
             "readonly": false,
             "reflects": false,
-            "deprecated": {
-              "tag": "lr-pagination",
-              "kind": "property",
-              "name": "hideSinglePage",
-              "attribute": "hide-single-page",
-              "since": "unreleased",
-              "replacement": {
-                "kind": "property",
-                "name": "withoutSinglePage",
-                "usage": "without-single-page"
-              },
-              "removalNotBefore": "41.0.0",
-              "rationale": "Hiding an optional chrome section uses the shared without- prefix."
-            },
+            "deprecated": null,
             "hasDefault": true,
             "default": false
           },
@@ -146342,19 +146207,19 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-annotation-create",
+            "name": "lr-annotation-create-request",
             "type": "CustomEvent<LyraPdfAnnotationRequestDetail>",
             "cancelable": "always",
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-annotation-delete",
+            "name": "lr-annotation-delete-request",
             "type": "CustomEvent<LyraPdfAnnotationRequestDetail>",
             "cancelable": "always",
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-annotation-update",
+            "name": "lr-annotation-update-request",
             "type": "CustomEvent<LyraPdfAnnotationRequestDetail>",
             "cancelable": "always",
             "constructor": "CustomEvent"
@@ -150503,12 +150368,6 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-point-activate",
-            "type": "CustomEvent<{ datasetIndex: number; index: number; label: string | undefined; value: unknown; }>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
             "name": "lr-source-category-select",
             "type": "CustomEvent<LyraChartSourceCategorySelectDetail>",
             "cancelable": "never",
@@ -152325,12 +152184,6 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-point-activate",
-            "type": "CustomEvent<{ datasetIndex: number; index: number; label: string | undefined; value: unknown; }>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
             "name": "lr-source-category-select",
             "type": "CustomEvent<LyraChartSourceCategorySelectDetail>",
             "cancelable": "never",
@@ -153126,7 +152979,7 @@
           },
           {
             "name": "lr-poll-due",
-            "type": "CustomEvent<{ readonly manual: true } | null>",
+            "type": "CustomEvent<{ readonly manual: boolean }>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           }
@@ -160247,12 +160100,6 @@
             "name": "lr-legend-visibility-change-request",
             "type": "CustomEvent<LyraChartLegendVisibilityChangeDetail>",
             "cancelable": "always",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-point-activate",
-            "type": "CustomEvent<{ datasetIndex: number; index: number; label: string | undefined; value: unknown; }>",
-            "cancelable": "never",
             "constructor": "CustomEvent"
           },
           {
@@ -170173,14 +170020,14 @@
             "default": "score"
           },
           {
-            "name": "source-page",
-            "property": "sourcePage",
+            "name": "source-page-number",
+            "property": "sourcePageNumber",
             "type": "number",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "source-page-size",
@@ -170380,14 +170227,14 @@
             "default": "score"
           },
           {
-            "name": "sourcePage",
-            "attribute": "source-page",
+            "name": "sourcePageNumber",
+            "attribute": "source-page-number",
             "type": "number",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "sourcePageSize",
@@ -173169,16 +173016,6 @@
             "default": ""
           },
           {
-            "name": "required",
-            "property": "required",
-            "type": "boolean",
-            "reflects": true,
-            "inferred": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
-          },
-          {
             "name": "skippable",
             "property": "skippable",
             "type": "boolean",
@@ -173363,16 +173200,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
-          },
-          {
-            "name": "required",
-            "attribute": "required",
-            "type": "boolean",
-            "readonly": false,
-            "reflects": true,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
           },
           {
             "name": "skippable",
@@ -173924,7 +173751,6 @@
             "form",
             "labels",
             "name",
-            "required",
             "validationMessage",
             "validity",
             "value",
@@ -175214,12 +175040,6 @@
             "name": "lr-legend-visibility-change-request",
             "type": "CustomEvent<LyraChartLegendVisibilityChangeDetail>",
             "cancelable": "always",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-point-activate",
-            "type": "CustomEvent<{ datasetIndex: number; index: number; label: string | undefined; value: unknown; }>",
-            "cancelable": "never",
             "constructor": "CustomEvent"
           },
           {
@@ -183286,16 +183106,6 @@
             "default": null
           },
           {
-            "name": "defaultValue",
-            "attribute": null,
-            "type": "string",
-            "readonly": false,
-            "reflects": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": ""
-          },
-          {
             "name": "disabled",
             "attribute": "disabled",
             "type": "boolean",
@@ -183881,7 +183691,6 @@
         "form": {
           "associated": true,
           "properties": [
-            "defaultValue",
             "disabled",
             "form",
             "labels",
@@ -201472,14 +201281,14 @@
             "default": "idle"
           },
           {
-            "name": "source-page",
-            "property": "sourcePage",
+            "name": "source-page-number",
+            "property": "sourcePageNumber",
             "type": "number",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "source-page-size",
@@ -201543,14 +201352,14 @@
             "default": "idle"
           },
           {
-            "name": "sourcePage",
-            "attribute": "source-page",
+            "name": "sourcePageNumber",
+            "attribute": "source-page-number",
             "type": "number",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "sourcePageSize",
@@ -203875,14 +203684,14 @@
             "default": "m"
           },
           {
-            "name": "source-page",
-            "property": "sourcePage",
+            "name": "source-page-number",
+            "property": "sourcePageNumber",
             "type": "number",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "source-page-size",
@@ -204173,14 +203982,14 @@
             "default": "m"
           },
           {
-            "name": "sourcePage",
-            "attribute": "source-page",
+            "name": "sourcePageNumber",
+            "attribute": "source-page-number",
             "type": "number",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": 0
+            "default": 1
           },
           {
             "name": "sourcePageSize",
@@ -214562,12 +214371,6 @@
         ],
         "events": [
           {
-            "name": "lr-tool-activate",
-            "type": "CustomEvent<{ invocationId: string }>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
             "name": "lr-tool-call-chip-select",
             "type": "CustomEvent<ToolChipSelectDetail>",
             "cancelable": "never",
@@ -214827,16 +214630,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
-          },
-          {
-            "name": "required",
-            "property": "required",
-            "type": "boolean",
-            "reflects": true,
-            "inferred": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
           }
         ],
         "properties": [
@@ -214849,16 +214642,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": null
-          },
-          {
-            "name": "defaultValue",
-            "attribute": null,
-            "type": "string",
-            "readonly": false,
-            "reflects": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": ""
           },
           {
             "name": "disabled",
@@ -214935,16 +214718,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
-          },
-          {
-            "name": "required",
-            "attribute": "required",
-            "type": "boolean",
-            "readonly": false,
-            "reflects": true,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
           },
           {
             "name": "schema",
@@ -215286,12 +215059,10 @@
         "form": {
           "associated": true,
           "properties": [
-            "defaultValue",
             "disabled",
             "form",
             "labels",
             "name",
-            "required",
             "validationMessage",
             "validity",
             "value",
@@ -215526,12 +215297,6 @@
         ],
         "events": [
           {
-            "name": "lr-after-maximize-change",
-            "type": "CustomEvent<{ readonly maximized: boolean }>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
             "name": "lr-close",
             "type": "CustomEvent<LyraToolResultDialogCloseDetail>",
             "cancelable": "never",
@@ -215541,6 +215306,12 @@
             "name": "lr-close-request",
             "type": "CustomEvent<{ reason: 'escape' | 'backdrop' | 'close-button' }>",
             "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-maximize-change",
+            "type": "CustomEvent<{ readonly maximized: boolean }>",
+            "cancelable": "never",
             "constructor": "CustomEvent"
           },
           {
@@ -216963,25 +216734,25 @@
         ],
         "events": [
           {
+            "name": "lr-approval-close",
+            "type": "CustomEvent<ToolTimelineActivateDetail & { reason: ToolTimelineApprovalCloseReason }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
             "name": "lr-approval-decision-request",
             "type": "CustomEvent<ToolTimelineApprovalDetail>",
             "cancelable": "always",
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-tool-activate",
+            "name": "lr-approval-open",
             "type": "CustomEvent<ToolTimelineActivateDetail>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-tool-approval-close",
-            "type": "CustomEvent<ToolTimelineActivateDetail & {reason: string}>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-tool-approval-open",
+            "name": "lr-tool-activate",
             "type": "CustomEvent<ToolTimelineActivateDetail>",
             "cancelable": "never",
             "constructor": "CustomEvent"
@@ -218228,12 +217999,6 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-tour-end-request",
-            "type": "CustomEvent<{ reason: LyraTourEndReason }>",
-            "cancelable": "always",
-            "constructor": "CustomEvent"
-          },
-          {
             "name": "lr-tour-start",
             "type": "CustomEvent<{ readonly index: number }>",
             "cancelable": "never",
@@ -218281,6 +218046,10 @@
           },
           {
             "name": "popover",
+            "deprecated": null
+          },
+          {
+            "name": "popover-content",
             "deprecated": null
           },
           {
@@ -222538,7 +222307,7 @@
           {
             "name": "value",
             "property": "defaultValue",
-            "type": "string",
+            "type": "string | string[]",
             "reflects": true,
             "inferred": false,
             "deprecated": null,
@@ -222610,7 +222379,7 @@
           {
             "name": "defaultValue",
             "attribute": "value",
-            "type": "string",
+            "type": "string | string[]",
             "readonly": false,
             "reflects": true,
             "deprecated": null,
@@ -222864,7 +222633,7 @@
           {
             "name": "value",
             "attribute": null,
-            "type": "string",
+            "type": "string | string[]",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -222924,87 +222693,73 @@
         "events": [
           {
             "name": "blur",
-            "type": "FocusEvent",
-            "cancelable": "never",
-            "constructor": "FocusEvent"
+            "type": "unknown",
+            "cancelable": "never"
           },
           {
             "name": "change",
-            "type": "Event",
-            "cancelable": "never",
-            "constructor": "Event"
+            "type": "unknown",
+            "cancelable": "never"
           },
           {
             "name": "focus",
-            "type": "FocusEvent",
-            "cancelable": "never",
-            "constructor": "FocusEvent"
+            "type": "unknown",
+            "cancelable": "never"
           },
           {
             "name": "input",
-            "type": "InputEvent",
-            "cancelable": "never",
-            "constructor": "InputEvent"
+            "type": "unknown",
+            "cancelable": "never"
           },
           {
             "name": "lr-after-hide",
-            "type": "CustomEvent<null>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
+            "type": "unknown",
+            "cancelable": "never"
           },
           {
             "name": "lr-after-show",
-            "type": "CustomEvent<null>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
+            "type": "unknown",
+            "cancelable": "never"
           },
           {
             "name": "lr-change",
-            "type": "CustomEvent<LyraTreeSelectValueDetail>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
+            "type": "unknown",
+            "cancelable": "never"
           },
           {
             "name": "lr-clear",
-            "type": "CustomEvent<null>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
+            "type": "unknown",
+            "cancelable": "never"
           },
           {
             "name": "lr-collapse",
-            "type": "CustomEvent<LyraTreeSelectBranchDetail>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
+            "type": "unknown",
+            "cancelable": "never"
           },
           {
             "name": "lr-expand",
-            "type": "CustomEvent<LyraTreeSelectBranchDetail>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
+            "type": "unknown",
+            "cancelable": "never"
           },
           {
             "name": "lr-hide",
-            "type": "CustomEvent<null>",
-            "cancelable": "always",
-            "constructor": "CustomEvent"
+            "type": "unknown",
+            "cancelable": "always"
           },
           {
             "name": "lr-input",
-            "type": "CustomEvent<LyraTreeSelectValueDetail>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
+            "type": "unknown",
+            "cancelable": "never"
           },
           {
             "name": "lr-invalid",
-            "type": "CustomEvent<null>",
-            "cancelable": "always",
-            "constructor": "CustomEvent"
+            "type": "unknown",
+            "cancelable": "always"
           },
           {
             "name": "lr-show",
-            "type": "CustomEvent<null>",
-            "cancelable": "always",
-            "constructor": "CustomEvent"
+            "type": "unknown",
+            "cancelable": "always"
           }
         ],
         "parts": [
@@ -229129,11 +228884,12 @@
           {
             "name": "selected-key",
             "property": "selectedKey",
-            "type": "string | undefined",
+            "type": "string",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": ""
           },
           {
             "name": "show-connectors",
@@ -229318,11 +229074,12 @@
           {
             "name": "selectedKey",
             "attribute": "selected-key",
-            "type": "string | undefined",
+            "type": "string",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": ""
           },
           {
             "name": "showConnectors",
@@ -286225,7 +285982,7 @@
       "upstreamTier": "free",
       "targetTag": "lr-alert",
       "classification": "warning-required",
-      "rationale": "Pinned runtime evidence shows Shoelace emits non-cancelable state-change lifecycle notifications while Lyra provides synchronous pre-state veto events; automatic migration therefore requires review of listener timing and preventDefault() behavior.",
+      "rationale": "Pinned runtime evidence shows Shoelace emits non-cancelable state-change lifecycle notifications while Lyra provides synchronous pre-state veto events; automatic migration therefore requires review of listener timing and preventDefault() behavior. The default variant looks the same but reads as brand; primary is an accepted name for it.",
       "decisionSource": "derived",
       "parity": {
         "staticApi": "reviewed",
@@ -286309,6 +286066,13 @@
         "deprecationEquivalences": []
       },
       "drift": [
+        {
+          "code": "default-mismatch",
+          "section": "attributes",
+          "member": "variant",
+          "expected": "primary",
+          "actual": "brand"
+        },
         {
           "code": "cancelability-mismatch",
           "section": "events",
@@ -294847,7 +294611,7 @@
       "upstreamTier": "pro",
       "targetTag": "lr-data-grid",
       "classification": "warning-required",
-      "rationale": "Lyra snapshots collection inputs and event details synchronously into frozen readonly values, removes the redundant wa-data-request alias, uses 1-based page numbering, deprecates appearance (in favor of frame), searchTerm (in favor of query), and the unprefixed request event (in favor of lr-request). Migrated code that mutates arrays or event details in place, assigns derived collections, relies on 0-based page numbering, listens for the removed alias, or uses deprecated names must be reviewed.",
+      "rationale": "Lyra snapshots collection inputs and event details synchronously into frozen readonly values, removes the redundant wa-data-request alias, starts page, and the page in its events, at 1 instead of 0 (add 1 to a page value written for wa-data-grid; offset is unchanged), deprecates appearance (in favor of frame), searchTerm (in favor of query), and the unprefixed request event (in favor of lr-request). Migrated code that mutates arrays or event details in place, assigns derived collections, relies on 0-based page numbering, listens for the removed alias, or uses deprecated names must be reviewed.",
       "decisionSource": "derived",
       "parity": {
         "staticApi": "reviewed",
@@ -295174,13 +294938,6 @@
           "member": "appearance",
           "expected": false,
           "actual": "frame"
-        },
-        {
-          "code": "reflection-mismatch",
-          "section": "attributes",
-          "member": "appearance",
-          "expected": true,
-          "actual": false
         },
         {
           "code": "type-mismatch",
@@ -296728,20 +296485,7 @@
           }
         ],
         "defaultEquivalences": [],
-        "derivedDefaultEquivalences": [
-          {
-            "memberKind": "attribute",
-            "member": "label",
-            "upstream": "",
-            "target": "unset: no form-control label, rendered identically to the empty upstream default"
-          },
-          {
-            "memberKind": "property",
-            "member": "label",
-            "upstream": "",
-            "target": "unset: no form-control label, rendered identically to the empty upstream default"
-          }
-        ],
+        "derivedDefaultEquivalences": [],
         "inferredAttributeSuppressions": [],
         "unknownMethodReturnTypes": [],
         "cancelabilityEquivalences": [
@@ -297794,6 +297538,18 @@
             "member": "appearance",
             "upstream": "'filled' | 'outlined' | 'filled-outlined'",
             "target": "LyraKnownDateAppearance"
+          },
+          {
+            "memberKind": "event",
+            "member": "change",
+            "upstream": "Event",
+            "target": "Event & { readonly detail: LyraKnownDateEventDetail }"
+          },
+          {
+            "memberKind": "event",
+            "member": "input",
+            "upstream": "InputEvent",
+            "target": "InputEvent & { readonly detail: LyraKnownDateEventDetail }"
           },
           {
             "memberKind": "attribute",
@@ -299044,22 +298800,6 @@
             "upstreamReplacement": null,
             "targetDeprecated": false,
             "targetReplacement": null
-          },
-          {
-            "section": "attributes",
-            "member": "disable-navigation-toggle",
-            "upstreamDeprecated": false,
-            "upstreamReplacement": null,
-            "targetDeprecated": true,
-            "targetReplacement": "withoutNavigationToggle"
-          },
-          {
-            "section": "properties",
-            "member": "disableNavigationToggle",
-            "upstreamDeprecated": false,
-            "upstreamReplacement": null,
-            "targetDeprecated": true,
-            "targetReplacement": "withoutNavigationToggle"
           }
         ]
       },
@@ -299171,22 +298911,6 @@
             "upstreamReplacement": null,
             "targetDeprecated": false,
             "targetReplacement": null
-          },
-          {
-            "section": "attributes",
-            "member": "hide-single-page",
-            "upstreamDeprecated": false,
-            "upstreamReplacement": null,
-            "targetDeprecated": true,
-            "targetReplacement": "withoutSinglePage"
-          },
-          {
-            "section": "properties",
-            "member": "hideSinglePage",
-            "upstreamDeprecated": false,
-            "upstreamReplacement": null,
-            "targetDeprecated": true,
-            "targetReplacement": "withoutSinglePage"
           }
         ]
       },

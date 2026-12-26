@@ -13,28 +13,10 @@ import '../packages/lyra-ui/src/theme.css';
 import shadcnLookCss from '../packages/lyra-ui/src/looks/shadcn.css?inline';
 // Docs/story authoring only — lr-* components' shadow DOM never sees this.
 import './tailwind.css';
-// Registers the root-included lr-* custom elements once, for every story — no per-story imports
+// Registers every lr-* custom element once, for every story — no per-story imports
 // needed. The package root (`lyra.js`) is intentionally registration-free; `all.js` is the
 // explicit compatibility entry that performs registrations.
 import '../packages/lyra-ui/src/all.js';
-// The families above intentionally exclude components with an optional peer
-// dependency (chart.js, @aceshooting/lyra-map, d3-*) so consumers who import the root
-// barrel never pull in those peers unconditionally. Storybook, unlike a real
-// consumer, always has every peer installed and needs every component's
-// story to render — so register these directly here instead.
-import '../packages/lyra-ui/src/components/lr-chart.js';
-import '../packages/lyra-ui/src/components/lr-bar-chart.js';
-import '../packages/lyra-ui/src/components/lr-line-chart.js';
-import '../packages/lyra-ui/src/components/lr-pie-chart.js';
-import '../packages/lyra-ui/src/components/lr-doughnut-chart.js';
-import '../packages/lyra-ui/src/components/lr-scatter-chart.js';
-import '../packages/lyra-ui/src/components/lr-bubble-chart.js';
-import '../packages/lyra-ui/src/components/lr-radar-chart.js';
-import '../packages/lyra-ui/src/components/lr-polar-area-chart.js';
-import '../packages/lyra-ui/src/components/lr-box-plot.js';
-import '../packages/lyra-ui/src/components/lr-histogram.js';
-import '../packages/lyra-ui/src/components/lr-map.js';
-import '../packages/lyra-ui/src/components/lr-graph.js';
 // Companion styles cover map-generated light DOM in documentation examples.
 import '@aceshooting/lyra-map/map.css';
 // The autodocs prop/event/slot tables come from Storybook's server docgen, which reads the

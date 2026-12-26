@@ -922,7 +922,7 @@ it('requests ordinary tour completion with a reason before closing', async () =>
     expect(event.detail).to.deep.equal({ reason: 'api' });
     event.preventDefault();
   };
-  tour.addEventListener('lr-tour-end-request', veto);
+  tour.addEventListener('lr-close-request', veto);
   tour.addEventListener('lr-tour-end', (event) => {
     order.push('commit');
     expect(event.detail).to.deep.equal({ reason: 'api' });
@@ -933,7 +933,7 @@ it('requests ordinary tour completion with a reason before closing', async () =>
   await tour.updateComplete;
   expect(order).to.deep.equal(['request']);
   expect(tour.open).to.be.true;
-  tour.removeEventListener('lr-tour-end-request', veto);
+  tour.removeEventListener('lr-close-request', veto);
   tour.end('api');
   expect(order).to.deep.equal(['request', 'commit']);
   expect(tour.open).to.be.false;
@@ -948,7 +948,7 @@ it('runs the start/end lifecycle for post-mount open writes, including the end v
   const started = oneEvent(tour, 'lr-tour-start');
   tour.open = true;
   await started;
-  tour.addEventListener('lr-tour-end-request', (event) => event.preventDefault(), { once: true });
+  tour.addEventListener('lr-close-request', (event) => event.preventDefault(), { once: true });
   tour.open = false;
   expect(tour.open, 'a vetoed end keeps the tour open').to.equal(true);
   const ended = oneEvent(tour, 'lr-tour-end');
@@ -1055,7 +1055,7 @@ it('coalesces end and open writes from an end-request listener', async () => {
   const tour = root.querySelector<LyraTour>('lr-tour')!;
   let requests = 0;
   let ends = 0;
-  tour.addEventListener('lr-tour-end-request', () => {
+  tour.addEventListener('lr-close-request', () => {
     if (++requests === 1) { tour.end(); tour.open = false; }
   });
   tour.addEventListener('lr-tour-end', () => { ends++; });

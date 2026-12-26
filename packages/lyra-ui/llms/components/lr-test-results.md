@@ -30,10 +30,10 @@ Direction: a failure message (`::part(failure-message)`) uses `unicode-bidi: pla
 
 **Full-source paging:** `dataSource: TestResultsSource | undefined` (attribute:
 false) takes display precedence over `suites`; invalid defined providers fail visibly.
-Setting `undefined` restores the current legacy suites. `sourcePage: number = 0` (`source-page`)
-is zero-based; `sourcePageSize: number = 100` (`source-page-size`) normalizes to 1–500.
+Setting `undefined` restores the current legacy suites. `sourcePageNumber: number = 1` (`source-page-number`)
+is one-based; `sourcePageSize: number = 100` (`source-page-size`) normalizes to 1–500.
 Readonly `sourceTotal: number | null` is the exact filtered record count after success, and `null`
-while unavailable or without a source. Filter/page-size changes reset page zero; an out-of-range
+while unavailable or without a source. Filter/page-size changes return to page 1; an out-of-range
 page receives at most one corrective last-page request.
 
 ```ts
@@ -46,7 +46,7 @@ import type { LyraPageSource, LyraPageResult, LyraSourceRecord } from
 
 `TestResultsSource` is `LyraPageSource<TestResultsSourceRow, TestResultsSourceQuery,
 TestResultsSourceSummary>`. The provider has immutable `revision` (nonempty string or finite
-number), `query({ revision, locale, signal, page, pageSize, query })`, `lookup(keys, context)` and
+number), `query({ revision, locale, signal, pageNumber, pageSize, query })`, `lookup(keys, context)` and
 `locate(key, query, context)`. Ordinary paging uses only `query`; it does not lookup or locate
 records. Query contains `{ statuses: readonly TestStatus[] }`, empty for all statuses, and returns
 `{ rows, total, summary }`. Each row is `{ key, order, value: { suiteId, suiteName, test } }`, with

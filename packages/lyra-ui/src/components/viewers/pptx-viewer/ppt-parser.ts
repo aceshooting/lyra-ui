@@ -3,7 +3,7 @@ import { parseCfbf, readRootStream } from '../../../internal/cfbf.js';
 import {
   officeRecordAt,
   officeRecords,
-  isStoredPicture,
+  admitPicture, isStoredPicture,
   OFFICE_ART_FBSE,
   pictureOrNull,
   readFileBlock,
@@ -87,10 +87,6 @@ const MAX_PICTURES = 2_000;
 const MAX_PICTURE_BYTES = 40 * 1024 * 1024;
 /** A slide shows all its pictures at once, so repeats count. */
 export const MAX_SLIDE_PICTURE_BYTES = 40 * 1024 * 1024;
-
-function pictureByteCost(picture: OfficePicture): number {
-  return isStoredPicture(picture) ? Math.max(picture.bytes.length, picture.size) : picture.bytes.length;
-}
 
 const TITLE_BOX: PptBox = { x: 0.05, y: 0.04, width: 0.9, height: 0.17 };
 const BODY_BOX: PptBox = { x: 0.05, y: 0.23, width: 0.9, height: 0.7 };
@@ -276,7 +272,7 @@ class PptReader {
     if (picture === undefined) {
       if (this.pictures.size >= MAX_PICTURES) return null;
       picture = pictureOrNull(() => readFileBlock(this.source, block, this.pictureStream));
-      if (picture) this.pictureBytes.spend(pictureByteCost(picture));
+      if (picture && !admitPicture(picture, this.pictureBytes)) picture = null;
       this.pictures.set(index, picture);
     }
     return picture;
@@ -394,8 +390,7 @@ class PptReader {
     const rect = this.anchor(parts, transform);
     const box = rect && this.box(rect);
     const picture = this.shapePicture(parts);
-    if (picture && box) {
-      pictureBytes.spend(pictureByteCost(picture));
+    if (picture && box && admitPicture(picture, pictureBytes)) {
       spendShape();
       shapes.push({ box, picture });
     }

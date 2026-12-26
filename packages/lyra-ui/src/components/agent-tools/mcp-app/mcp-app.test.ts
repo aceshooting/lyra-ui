@@ -62,7 +62,7 @@ function dispatchPortMessage(el: LyraMcpApp, data: unknown): void {
 }
 
 it('renders executable app HTML only inside a uniquely-origin sandbox with CSP metadata', async () => {
-  const el = (await fixture(html`<lr-mcp-app
+  const el = (await fixture(html`<lr-mcp-app protocol="legacy"
     .resource=${{
       uri: 'ui://weather/current',
       title: 'Weather',
@@ -82,7 +82,7 @@ it('renders executable app HTML only inside a uniquely-origin sandbox with CSP m
 
 it('filters malformed and non-web CSP origins while enabling each requested frame permission', async () => {
   const el = await fixture<LyraMcpApp>(html`
-    <lr-mcp-app
+    <lr-mcp-app protocol="legacy"
       .resource=${{
         uri: 'ui://permissions/all',
         html: '<p>Permission probe</p>',
@@ -133,7 +133,7 @@ it('enforces CSP before attacker-controlled comment or script-text head decoys',
       window.addEventListener('message', handler);
     });
     try {
-      const el = await fixture<LyraMcpApp>(html`<lr-mcp-app></lr-mcp-app>`);
+      const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"></lr-mcp-app>`);
       el.resource = {
         uri: `ui://csp/${name}`,
         html: `${prefix}<script>
@@ -152,7 +152,7 @@ it('enforces CSP before attacker-controlled comment or script-text head decoys',
 });
 
 it('rejects executable frame URL schemes instead of navigating active documents', async () => {
-  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app></lr-mcp-app>`);
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"></lr-mcp-app>`);
   for (const src of [
     'javascript:alert(1)',
     'data:text/html,<script>parent.postMessage("executed", "*")</script>',
@@ -167,7 +167,7 @@ it('rejects executable frame URL schemes instead of navigating active documents'
 });
 
 it('requires a non-empty resource identity and exactly one executable source at runtime', async () => {
-  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app></lr-mcp-app>`);
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"></lr-mcp-app>`);
   const invalid = [
     { html: '<p>Missing identity</p>' },
     { uri: '   ', html: '<p>Blank identity</p>' },
@@ -184,7 +184,7 @@ it('requires a non-empty resource identity and exactly one executable source at 
 });
 
 it('routes fresh loading and unavailable states through pre-mounted light-DOM sinks', async () => {
-  const el = (await fixture(html`<lr-mcp-app></lr-mcp-app>`)) as LyraMcpApp;
+  const el = (await fixture(html`<lr-mcp-app protocol="legacy"></lr-mcp-app>`)) as LyraMcpApp;
   expect(sinkTexts('polite'), 'the initial unavailable state stays silent').to.deep.equal([]);
   expect(sinkTexts('assertive'), 'the initial unavailable state stays silent').to.deep.equal([]);
 
@@ -203,7 +203,7 @@ it('routes fresh loading and unavailable states through pre-mounted light-DOM si
 });
 
 it('treats a resource write queued while detached as a silent reconnect baseline', async () => {
-  const el = (await fixture(html`<lr-mcp-app></lr-mcp-app>`)) as LyraMcpApp;
+  const el = (await fixture(html`<lr-mcp-app protocol="legacy"></lr-mcp-app>`)) as LyraMcpApp;
   const parent = el.parentNode!;
 
   el.remove();
@@ -221,7 +221,7 @@ it('treats a resource write queued while detached as a silent reconnect baseline
 });
 
 it('accepts messages only from its own frame and clamps resize requests', async () => {
-  const el = (await fixture(html`<lr-mcp-app
+  const el = (await fixture(html`<lr-mcp-app protocol="legacy"
     .resource=${{ uri: 'ui://weather/current', html: '<p>Weather</p>' }}
     max-height="500"
   ></lr-mcp-app>`)) as LyraMcpApp;
@@ -264,7 +264,7 @@ it('accepts messages only from its own frame and clamps resize requests', async 
 });
 
 it('forwards typed message, link, and log requests while rejecting malformed link requests', async () => {
-  const el = (await fixture(html`<lr-mcp-app
+  const el = (await fixture(html`<lr-mcp-app protocol="legacy"
     .resource=${{ uri: 'ui://assistant/actions', html: '<p>Actions</p>' }}
   ></lr-mcp-app>`)) as LyraMcpApp;
   const iframe = el.shadowRoot!.querySelector('iframe')!;
@@ -312,6 +312,7 @@ it('forwards typed message, link, and log requests while rejecting malformed lin
 
 it('builds host-context and correlated tool-result message envelopes through the public API', () => {
   const el = document.createElement('lr-mcp-app') as LyraMcpApp;
+  el.protocol = 'legacy';
   const messages: unknown[] = [];
   (el as any).post = (message: unknown) => messages.push(message);
 
@@ -369,7 +370,7 @@ it('delivers host-context to the real always-opaque sandboxed frame instead of t
     window.addEventListener('message', handler);
   });
   try {
-    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app
+    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"
       .resource=${{
         uri: 'ui://weather/current',
         html: `<script>
@@ -391,6 +392,7 @@ it('delivers host-context to the real always-opaque sandboxed frame instead of t
 
 it('fails closed on uncorrelated or ambiguous tool-result options at runtime', () => {
   const el = document.createElement('lr-mcp-app') as LyraMcpApp;
+  el.protocol = 'legacy';
   const messages: unknown[] = [];
   (el as any).post = (message: unknown) => messages.push(message);
   const postToolResult = el.postToolResult as unknown as (
@@ -406,7 +408,7 @@ it('fails closed on uncorrelated or ambiguous tool-result options at runtime', (
 });
 
 it('accepts a remote app only through its bootstrapped port, never through window messages', async () => {
-  const el = (await fixture(html`<lr-mcp-app
+  const el = (await fixture(html`<lr-mcp-app protocol="legacy"
     .resource=${{ uri: 'ui://remote/app', src: 'https://apps.example.test/weather' }}
   ></lr-mcp-app>`)) as LyraMcpApp;
   const iframe = el.shadowRoot!.querySelector('iframe')!;
@@ -432,7 +434,7 @@ it('accepts a remote app only through its bootstrapped port, never through windo
 });
 
 it('never sends the embedding document referrer to a remote app', async () => {
-  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"
     .resource=${{ uri: 'ui://remote/private', src: 'https://apps.example.test/private' }}
   ></lr-mcp-app>`);
   expect(el.shadowRoot!.querySelector('iframe')!.getAttribute('referrerpolicy')).to.equal(
@@ -478,6 +480,7 @@ it('retargets authenticated frame messages to the adopted owner window and clean
   });
 
   const el = document.createElement('lr-mcp-app') as LyraMcpApp;
+  el.protocol = 'legacy';
   el.resource = { uri: 'ui://adopted/app', html: '<p>Adopted app</p>' };
   let calls = 0;
   el.addEventListener('lr-mcp-tool-call', () => calls++);
@@ -535,7 +538,7 @@ it('retargets authenticated frame messages to the adopted owner window and clean
 it('replaces the iframe window across resource navigation so the previous opaque document cannot message the host', async () => {
   const first = { uri: 'ui://first', html: '<p>First</p>' };
   const second = { uri: 'ui://second', html: '<p>Second</p>' };
-  const el = (await fixture(html`<lr-mcp-app .resource=${first}></lr-mcp-app>`)) as LyraMcpApp;
+  const el = (await fixture(html`<lr-mcp-app protocol="legacy" .resource=${first}></lr-mcp-app>`)) as LyraMcpApp;
   const oldFrame = el.shadowRoot!.querySelector('iframe')!;
   const oldWindow = oldFrame.contentWindow;
   el.resource = second;
@@ -553,7 +556,7 @@ it('replaces the iframe window across resource navigation so the previous opaque
 });
 
 it('drops the document nonce and message port when the mounted frame navigates itself', async () => {
-  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"
     .resource=${{ uri: 'ui://self-navigation', html: '<p>App</p>' }}
   ></lr-mcp-app>`);
   let frame = el.shadowRoot!.querySelector('iframe')!;
@@ -585,7 +588,7 @@ it('drops the document nonce and message port when the mounted frame navigates i
 });
 
 it('ignores a detached previous frame load after replacing the resource', async () => {
-  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"
     .resource=${{ uri: 'ui://first', html: '<p>First</p>' }}
   ></lr-mcp-app>`);
   const oldFrame = el.shadowRoot!.querySelector('iframe')!;
@@ -611,7 +614,7 @@ it('ignores a detached previous frame load after replacing the resource', async 
 
 it('keeps the loaded state when only height constraints change', async () => {
   const el = (await fixture(html`
-    <lr-mcp-app .resource=${{ uri: 'ui://sizing', html: '<p>Sizing</p>' }}></lr-mcp-app>
+    <lr-mcp-app protocol="legacy" .resource=${{ uri: 'ui://sizing', html: '<p>Sizing</p>' }}></lr-mcp-app>
   `)) as LyraMcpApp;
   const frame = el.shadowRoot!.querySelector('iframe')!;
   frame.dispatchEvent(new Event('load'));
@@ -629,7 +632,7 @@ it('keeps the loaded state when only height constraints change', async () => {
 it('posts host context with the nearest inherited effective locale', async () => {
   const wrapper = await fixture(html`
     <div lang="de-DE">
-      <lr-mcp-app .resource=${{ uri: 'ui://locale', html: '<p>Locale</p>' }}></lr-mcp-app>
+      <lr-mcp-app protocol="legacy" .resource=${{ uri: 'ui://locale', html: '<p>Locale</p>' }}></lr-mcp-app>
     </div>
   `);
   const el = wrapper.querySelector('lr-mcp-app') as LyraMcpApp;
@@ -644,7 +647,7 @@ it('posts host context with the nearest inherited effective locale', async () =>
 
 it('applies per-instance strings to the unavailable state', async () => {
   const el = (await fixture(
-    html`<lr-mcp-app
+    html`<lr-mcp-app protocol="legacy"
       .strings=${{ mcpAppUnavailable: 'Application interactive indisponible.' }}
     ></lr-mcp-app>`,
   )) as LyraMcpApp;
@@ -654,7 +657,7 @@ it('applies per-instance strings to the unavailable state', async () => {
 });
 
 it('is accessible with an app loaded', async () => {
-  const el = await fixture(html`<lr-mcp-app
+  const el = await fixture(html`<lr-mcp-app protocol="legacy"
     .resource=${{ uri: 'ui://example/app', title: 'Example app', html: '<p>Example</p>' }}
   ></lr-mcp-app>`);
   expect(el.shadowRoot!.querySelectorAll('iframe')).to.have.lengthOf(1);
@@ -662,7 +665,7 @@ it('is accessible with an app loaded', async () => {
 });
 
 it('keeps a non-empty host name on the host without letting an explicit-empty host name unname the frame', async () => {
-  const el = (await fixture(html`<lr-mcp-app
+  const el = (await fixture(html`<lr-mcp-app protocol="legacy"
     aria-label="Weather experience"
     .resource=${{ uri: 'ui://weather/app', title: 'Weather controls', html: '<p>Weather</p>' }}
   ></lr-mcp-app>`)) as LyraMcpApp;
@@ -678,7 +681,7 @@ it('keeps a non-empty host name on the host without letting an explicit-empty ho
 
 it('uses a programmatic accessibleLabel for the frame when no host attribute is authored', async () => {
   const el = await fixture<LyraMcpApp>(html`
-    <lr-mcp-app
+    <lr-mcp-app protocol="legacy"
       .accessibleLabel=${'Weather controls'}
       .resource=${{ uri: 'ui://weather/app', title: 'Resource title', html: '<p>Weather</p>' }}
     ></lr-mcp-app>
@@ -688,7 +691,7 @@ it('uses a programmatic accessibleLabel for the frame when no host attribute is 
 });
 
 it('applies per-instance localized strings', async () => {
-  const el = (await fixture(html`<lr-mcp-app
+  const el = (await fixture(html`<lr-mcp-app protocol="legacy"
     .strings=${{ mcpAppLabel: 'Localized MCP application' }}
     .resource=${{ uri: 'ui://example/app', html: '<p>Example</p>' }}
   ></lr-mcp-app>`)) as LyraMcpApp;
@@ -698,7 +701,7 @@ it('applies per-instance localized strings', async () => {
 // -- Remote src mode must not be shadowed by an empty srcdoc --------------------
 
 it('renders no srcdoc attribute at all for a src-only resource, so the frame really navigates', async () => {
-  const el = (await fixture(html`<lr-mcp-app></lr-mcp-app>`)) as LyraMcpApp;
+  const el = (await fixture(html`<lr-mcp-app protocol="legacy"></lr-mcp-app>`)) as LyraMcpApp;
   el.resource = { uri: 'ui://remote/src-only', src: 'https://example.test/app.html' };
   await el.updateComplete;
   const frame = el.shadowRoot!.querySelector('iframe') as HTMLIFrameElement;
@@ -709,7 +712,7 @@ it('renders no srcdoc attribute at all for a src-only resource, so the frame rea
 });
 
 it('still renders srcdoc for an inline html resource', async () => {
-  const el = (await fixture(html`<lr-mcp-app></lr-mcp-app>`)) as LyraMcpApp;
+  const el = (await fixture(html`<lr-mcp-app protocol="legacy"></lr-mcp-app>`)) as LyraMcpApp;
   el.resource = { uri: 'ui://inline/html-only', html: '<p>inline</p>' };
   await el.updateComplete;
   const frame = el.shadowRoot!.querySelector('iframe') as HTMLIFrameElement;
@@ -721,7 +724,7 @@ it('still renders srcdoc for an inline html resource', async () => {
 // -- Tool results are correlated to the frame generation that asked for them ----
 
 it('drops a tool result whose frame generation no longer matches the mounted frame', async () => {
-  const el = (await fixture(html`<lr-mcp-app
+  const el = (await fixture(html`<lr-mcp-app protocol="legacy"
     .resource=${{ uri: 'ui://first', html: '<p>First</p>' }}
   ></lr-mcp-app>`)) as LyraMcpApp;
   const firstWindow = el.shadowRoot!.querySelector('iframe')!.contentWindow;
@@ -789,7 +792,7 @@ it('drops a tool result whose frame generation no longer matches the mounted fra
 });
 
 it('invalidates tool-result correlation when a connected frame is adopted or reconnected', async () => {
-  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"
     .resource=${{ uri: 'ui://lifecycle', html: '<p>Lifecycle</p>' }}
   ></lr-mcp-app>`);
   const frameGeneration = async (): Promise<number> => {
@@ -836,7 +839,7 @@ describe('CSS-length height and max-height', () => {
   const rootPx = (): number => Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
 
   it('keeps a numeric height attribute a number, as before', async () => {
-    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app
+    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"
       .resource=${{ uri: 'ui://numeric', html: '<p>Numeric</p>' }}
       height="400"
       max-height="600"
@@ -848,7 +851,7 @@ describe('CSS-length height and max-height', () => {
 
   it('resolves rem and px lengths for height and clamps them by a CSS-length max-height', async () => {
     const root = rootPx();
-    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app
+    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"
       .resource=${{ uri: 'ui://lengths', html: '<p>Lengths</p>' }}
       height="20rem"
       max-height="30rem"
@@ -863,7 +866,7 @@ describe('CSS-length height and max-height', () => {
 
   it('clamps frame resize requests to a CSS-length max-height', async () => {
     const root = rootPx();
-    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app
+    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"
       .resource=${{ uri: 'ui://resize-length', html: '<p>Resize</p>' }}
       max-height="25rem"
     ></lr-mcp-app>`);
@@ -880,7 +883,7 @@ describe('CSS-length height and max-height', () => {
   });
 
   it('falls back to the defaults for an unresolvable length', async () => {
-    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app
+    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"
       .resource=${{ uri: 'ui://fallback', html: '<p>Fallback</p>' }}
       height="calc(1px + 2px)"
     ></lr-mcp-app>`);
@@ -889,7 +892,7 @@ describe('CSS-length height and max-height', () => {
 });
 
 it('never lets a declared domain reshape the trusted policy it is spliced into', async () => {
-  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"
     .resource=${{
       uri: 'ui://csp/hostile',
       html: '<p>App</p>',
@@ -907,7 +910,7 @@ it('never lets a declared domain reshape the trusted policy it is spliced into',
 
 it('keeps the mounted frame when an equal resource record is assigned again', async () => {
   const resource = { uri: 'ui://stable', html: '<p>Stable</p>', metadata: { theme: 'dark' } };
-  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app .resource=${resource}></lr-mcp-app>`);
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy" .resource=${resource}></lr-mcp-app>`);
   const frame = el.shadowRoot!.querySelector('iframe')!;
   const call = oneEvent(el, 'lr-mcp-tool-call');
   dispatchFrameMessage(frame.contentWindow, {
@@ -932,7 +935,7 @@ it('keeps the mounted frame when an equal resource record is assigned again', as
 });
 
 it('renders a remote resource from its URL, never wrapping it in an inline policy', async () => {
-  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"
     .resource=${{ uri: 'ui://remote/csp', src: 'https://apps.example.test/app', csp: { connectDomains: [] } } as unknown as McpAppResource}
   ></lr-mcp-app>`);
   const frame = el.shadowRoot!.querySelector('iframe')!;
@@ -941,7 +944,7 @@ it('renders a remote resource from its URL, never wrapping it in an inline polic
 });
 
 it('keeps defaults for blank height attributes, non-finite resize fallbacks, and malformed CSP lists', async () => {
-  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"
     height=""
     max-height="   "
     .resource=${{
@@ -973,7 +976,7 @@ it('keeps defaults for blank height attributes, non-finite resize fallbacks, and
 });
 
 it('normalizes snapshotted metadata values into a structured-clone-safe legacy host context', async () => {
-  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app></lr-mcp-app>`);
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"></lr-mcp-app>`);
   const reports: unknown[] = [];
   let readyCount = 0;
   el.addEventListener('lr-mcp-ready', () => { readyCount += 1; });
@@ -1074,7 +1077,7 @@ it('boots protocol="mcp-apps" cleanly when resource.metadata holds non-cloneable
 });
 
 it('closes the transferred port and rolls back loaded state when bootstrap posting fails', async () => {
-  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app></lr-mcp-app>`);
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"></lr-mcp-app>`);
   let readyCount = 0;
   el.addEventListener('lr-mcp-ready', () => { readyCount += 1; });
   const originalPostHostContext = el.postHostContext.bind(el);
@@ -1116,19 +1119,20 @@ it('closes the transferred port and rolls back loaded state when bootstrap posti
   }
 });
 
-it('normalizes invalid or removed protocol values to legacy', async () => {
+it('speaks the MCP Apps protocol by default and for invalid or removed values', async () => {
   const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="bogus"></lr-mcp-app>`);
-  expect(el.protocol).to.equal('legacy');
-
-  el.protocol = 'mcp-apps';
-  await el.updateComplete;
   expect(el.protocol).to.equal('mcp-apps');
+  expect((document.createElement('lr-mcp-app') as LyraMcpApp).protocol).to.equal('mcp-apps');
+
+  el.protocol = 'legacy';
+  await el.updateComplete;
+  expect(el.protocol).to.equal('legacy');
 
   el.removeAttribute('protocol');
   await el.updateComplete;
-  expect(el.protocol).to.equal('legacy');
+  expect(el.protocol).to.equal('mcp-apps');
 
   el.protocol = 'unknown' as unknown as LyraMcpApp['protocol'];
   await el.updateComplete;
-  expect(el.protocol).to.equal('legacy');
+  expect(el.protocol).to.equal('mcp-apps');
 });

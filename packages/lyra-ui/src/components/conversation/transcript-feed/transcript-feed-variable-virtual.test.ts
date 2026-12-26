@@ -114,14 +114,23 @@ describe('lr-transcript-feed variable-height measured virtualization', () => {
     baseEl(el).dispatchEvent(new Event('scroll'));
     await el.updateComplete;
     await nextFrame();
-    const beforeTop = baseEl(el).scrollTop;
-    expect(beforeTop).to.be.greaterThan(0);
+    await nextFrame();
+    const firstVisible = (): string | undefined => {
+      const top = baseEl(el).getBoundingClientRect().top;
+      return [...logEl(el).querySelectorAll<HTMLElement>('[part~="entry"]')]
+        .find((row) => row.getBoundingClientRect().bottom > top + 1)
+        ?.textContent?.match(/Turn \d+:/)?.[0];
+    };
+    const reading = firstVisible();
+    expect(reading === undefined).to.equal(false);
+    const beforeHeight = baseEl(el).scrollHeight;
 
     // Narrow while scrolled up (follow=false): anchor preservation adjusts scrollTop instead of jumping to tail.
     el.style.inlineSize = '190px';
-    await nextFrame();
-    await nextFrame();
-    await waitUntil(() => baseEl(el).scrollTop !== beforeTop || logEl(el).textContent !== '', undefined, { timeout: 3000 });
+    await waitUntil(() => baseEl(el).scrollHeight !== beforeHeight, 'the narrower rows were not measured', { timeout: 3000 });
+    await waitUntil(() => firstVisible() === reading, `the first visible row is no longer ${reading}`, { timeout: 3000 });
+    for (let frame = 0; frame < 4; frame += 1) await nextFrame();
+    expect(firstVisible()).to.equal(reading);
     expect(el.follow).to.equal(false);
 
     // Re-append a previously measured entry to exercise cached-height hit on incremental append.
@@ -142,5 +151,26 @@ describe('lr-transcript-feed variable-height measured virtualization', () => {
     await el.updateComplete;
     expect(measured.has('stale-0')).to.equal(false);
     expect(measured.size).to.be.lessThan(2100);
+  });
+
+  it('lets the reader leave the tail of a short session that follows a long one after a resize', async () => {
+    const el = await fixture<LyraTranscriptFeed>(html`
+      <lr-transcript-feed
+        style="display: block; inline-size: 320px; block-size: 240px"
+        max-rendered-entries="0"
+        .entries=${variableTurns(250)}
+      ></lr-transcript-feed>
+    `);
+    await waitUntil(() => logEl(el).textContent?.includes('Turn 249:') === true);
+    for (let frame = 0; frame < 3; frame += 1) await nextFrame();
+    el.entries = variableTurns(60);
+    await el.updateComplete;
+    el.style.blockSize = '200px';
+    for (let frame = 0; frame < 3; frame += 1) await nextFrame();
+    const changes: boolean[] = [];
+    el.addEventListener('lr-follow-change', (event) => changes.push(event.detail.following));
+    baseEl(el).scrollTop = 0;
+    await waitUntil(() => !el.follow, 'scrolling up did not release the tail');
+    expect(changes).to.deep.equal([false]);
   });
 });

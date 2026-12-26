@@ -921,12 +921,12 @@ describe('sort-key and sort-dir normalization', () => {
     const pageSource: DocumentLibrarySource = {
       revision: 'r-loc',
       async query(request) {
-        const count = Math.min(request.pageSize, Math.max(0, 1_234 - request.page * request.pageSize));
+        const count = Math.min(request.pageSize, Math.max(0, 1_234 - (request.pageNumber - 1) * request.pageSize));
         return {
           rows: Array.from({ length: count }, (_, index) => ({
-            key: `d-${request.page}-${index}`,
-            order: request.page * request.pageSize + index,
-            value: { id: `d-${request.page}-${index}`, name: `Alpha ${index}` },
+            key: `d-${request.pageNumber}-${index}`,
+            order: (request.pageNumber - 1) * request.pageSize + index,
+            value: { id: `d-${request.pageNumber}-${index}`, name: `Alpha ${index}` },
           })),
           total: 1_234,
           tags: { total: 0, values: [], unavailableSelected: [] },

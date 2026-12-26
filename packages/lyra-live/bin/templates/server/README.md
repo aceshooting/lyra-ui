@@ -40,8 +40,9 @@ the comment above it shows a shared password. Only the exact value `true` admits
 refusal answers 401 before the request body is read. The page then fires `lr-live-unauthorized`;
 call `chat.retry()` after your login flow to resend the pending prompt.
 
-Everyone `authorize()` admits shares one history. When several people sign in, add an
-`identify(request)` hook that returns the user's id: each of them then lists, reads, exports and
+Everyone `authorize()` admits shares one history: `server.mjs` says so with `sharedHistory: true`, and
+the handler does not start without that line or a hook that names callers. When several people sign
+in, replace the line with an `identify(request)` hook that returns the user's id: each of them then lists, reads, exports and
 deletes only their own conversations. Conversations stored before that have no owner and stay
 visible only to callers the hook does not name.
 

@@ -276,6 +276,7 @@ export function renderTreeSelectPopup(props: TreeSelectPopupProps): TemplateResu
             part="search-input"
             type="search"
             role="combobox"
+            aria-haspopup="tree"
             aria-autocomplete="list"
             aria-expanded=${props.open ? 'true' : 'false'}
             aria-controls=${props.treeId}

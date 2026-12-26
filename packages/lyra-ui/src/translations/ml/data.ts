@@ -449,7 +449,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'ലോഗ് എൻട്രി പകർത്തുക',
   logViewerFieldKey: 'ഫീൽഡ്',
   logViewerFieldValue: 'മൂല്യം',
-  logViewerFieldsTruncated: 'അധിക നെസ്റ്റഡ് ഫീൽഡുകൾ ഒഴിവാക്കി.',
   logViewerValueTruncated: 'ചുരുക്കി: {total} അക്ഷരങ്ങളിൽ {shown} എണ്ണം കാണിക്കുന്നു.',
   logViewerCircular: 'ചാക്രിക റഫറൻസ്',
   logViewerLimit: 'ആകെ {total} ലോഗ് എൻട്രികളിൽ ഏറ്റവും പുതിയ {shown} കാണിക്കുന്നു.',

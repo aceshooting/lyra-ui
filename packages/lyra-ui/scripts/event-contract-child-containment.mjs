@@ -6,6 +6,14 @@ import { expandManifestInheritance } from './manifest-compact.mjs';
 
 const OPT_OUT_RE = /\/\/\s*child-event-containment-ok(?:\(([^)]+)\))?:\s*(\S.+?)\s*$/;
 const STOP_HELPER_NAMES = new Set(['stopChildEvent', 'containShadowChildEvent']);
+/** Child events that only fire when the child is rendered with the named option. */
+const OPTION_GATED_EVENTS = new Map([
+  ['lr-virtual-list lr-load-more', 'hasmore'],
+  ['lr-pagination lr-before-page-size-change', 'pagesizeoptions'],
+  ['lr-pagination lr-page-size-change', 'pagesizeoptions'],
+  ['lr-chip lr-remove', 'removable'],
+  ['lr-tab lr-close', 'closable'],
+]);
 const INTERACTIVE_NATIVE_EVENTS = new Set(['input', 'change', 'focus', 'blur']);
 
 function stringLiteralValue(node) {
@@ -29,6 +37,19 @@ function unwrap(node) {
     current = current.expression;
   }
   return current;
+}
+
+/** The literal of an arrow predicate shaped `(name) => name.startsWith('literal')`, else null. */
+function startsWithPrefix(predicate) {
+  const call = predicate?.type === 'ArrowFunctionExpression' ? unwrap(predicate.body) : null;
+  if (
+    call?.type !== 'CallExpression' ||
+    call.callee?.type !== 'MemberExpression' ||
+    call.callee.property?.name !== 'startsWith' ||
+    call.callee.object?.type !== 'Identifier' ||
+    call.callee.object.name !== predicate.params?.[0]?.name
+  ) return null;
+  return stringLiteralValue(call.arguments?.[0]);
 }
 
 /** Resolve string-array or object-key event-name constants from one parsed AST. */
@@ -69,6 +90,12 @@ function collectStringListConstants(program, importedConstants = new Map()) {
     }
     if (node.type === 'CallExpression') {
       const callee = node.callee;
+      // LIST.filter((name) => name.startsWith('lr-')) is the one filter whose result is knowable here.
+      if (callee?.type === 'MemberExpression' && callee.property?.name === 'filter') {
+        const prefix = startsWithPrefix(node.arguments?.[0]);
+        const values = prefix === null ? null : resolveStrings(callee.object, seen);
+        return values && values.filter((value) => value.startsWith(prefix));
+      }
       // Object.freeze([...]) or Object.keys(MAP)
       if (
         callee?.type === 'MemberExpression' &&
@@ -156,8 +183,22 @@ function functionCallsStopPropagation(fnNode) {
   return stops;
 }
 
+/** Host methods and module-level functions whose body stops the event, by name. */
 function collectStoppingMethods(program) {
   const methods = new Set();
+  for (const statement of program.body) {
+    const declaration = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+    if (declaration?.type === 'FunctionDeclaration' && functionCallsStopPropagation(declaration)) {
+      methods.add(`function ${declaration.id.name}`);
+    }
+    for (const variable of declaration?.type === 'VariableDeclaration' ? declaration.declarations : []) {
+      const init = unwrap(variable.init);
+      if (
+        (init?.type === 'ArrowFunctionExpression' || init?.type === 'FunctionExpression') &&
+        variable.id?.type === 'Identifier' && functionCallsStopPropagation(init)
+      ) methods.add(`function ${variable.id.name}`);
+    }
+  }
   visitAst(program, (node) => {
     if (node.type === 'MethodDefinition' && node.value?.body) {
       const name = node.key?.type === 'Identifier' ? node.key.name : null;
@@ -176,7 +217,9 @@ function collectStoppingMethods(program) {
 function eventHandlerStopsPropagation(expr, stoppingMethods) {
   const node = unwrap(expr);
   if (!node) return false;
-  if (node.type === 'Identifier' && STOP_HELPER_NAMES.has(node.name)) return true;
+  if (node.type === 'Identifier') {
+    return STOP_HELPER_NAMES.has(node.name) || stoppingMethods.has(`function ${node.name}`);
+  }
   if (node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression') {
     if (functionCallsStopPropagation(node)) return true;
     // Inline wrapper delegating to `this.onX(e)` where `onX` calls stopPropagation.
@@ -205,6 +248,22 @@ function eventHandlerStopsPropagation(expr, stoppingMethods) {
     return stoppingMethods.has(node.property.name);
   }
   return false;
+}
+
+/** The iterated list of a loop that installs a stopping listener per event name, else null. */
+function loopContainmentList(loop, stoppingMethods) {
+  const name = loop.left?.type === 'VariableDeclaration' ? loop.left.declarations?.[0]?.id?.name : null;
+  if (!name) return null;
+  let contains = false;
+  visitAst(loop.body, (node) => {
+    if (contains || node.type !== 'CallExpression' || node.callee?.type !== 'MemberExpression') return;
+    // A listener on the host itself would stop the host's own events, which is not containment.
+    contains = node.callee.property?.name === 'addEventListener' &&
+      unwrap(node.callee.object)?.type !== 'ThisExpression' &&
+      node.arguments?.[0]?.type === 'Identifier' && node.arguments[0].name === name &&
+      eventHandlerStopsPropagation(node.arguments[1], stoppingMethods);
+  });
+  return contains ? loop.right : null;
 }
 
 function readTagOptOut(lines, lineNumber) {
@@ -248,6 +307,11 @@ export function cemEventsByTagFromManifest(manifest) {
   return byTag;
 }
 
+/** The event-name list constants one module declares, by name. */
+export function eventListConstants(file, source, importedConstants) {
+  return collectStringListConstants(parseProgram(file, source), importedConstants).lists;
+}
+
 /** Load shared event-list constants from `src/internal/child-event-containment.ts` if present. */
 export function loadSharedContainmentConstants(packageDir) {
   const file = path.join(path.resolve(packageDir), 'src', 'internal', 'child-event-containment.ts');
@@ -276,19 +340,21 @@ export function findUncontainedChildEvents({
   const earlyContainmentCalls = [];
   const lateContainmentCalls = [];
 
-  // Track `containShadowChildEvents(root, events)` calls and whether they run only in `firstUpdated`.
+  // Track root-level containment and whether it is installed only in `firstUpdated`. Two forms count:
+  // `containShadowChildEvents(root, events)` and
+  // `for (const type of events) root.addEventListener(type, <stopping handler>)`.
   visitAst(program, (node) => {
     if (node.type !== 'MethodDefinition' || !node.value?.body) return;
     const methodName = node.key?.type === 'Identifier' ? node.key.name : '';
     visitAst(node.value.body, (inner) => {
-      if (
-        inner.type !== 'CallExpression' ||
-        inner.callee?.type !== 'Identifier' ||
-        inner.callee.name !== 'containShadowChildEvents'
-      ) {
-        return;
-      }
-      const events = resolveStrings(inner.arguments?.[1]) ?? [];
+      const list = inner.type === 'ForOfStatement'
+        ? loopContainmentList(inner, stoppingMethods)
+        : inner.type === 'CallExpression' && inner.callee?.type === 'Identifier' &&
+          inner.callee.name === 'containShadowChildEvents'
+          ? inner.arguments?.[1]
+          : null;
+      if (!list) return;
+      const events = resolveStrings(list) ?? [];
       for (const event of events) rootContained.add(event);
       const record = { methodName, line: lineAtOffset(source, inner.start ?? 0), events };
       if (methodName === 'firstUpdated' || methodName === 'updated') {
@@ -353,6 +419,8 @@ export function findUncontainedChildEvents({
       }
 
       for (const eventName of [...childEvents].sort()) {
+        const option = OPTION_GATED_EVENTS.get(`${entry.tag} ${eventName}`);
+        if (option && !entry.bindings.some((binding) => binding.name.replaceAll('-', '').toLowerCase() === option)) continue;
         if (parentEventMapEvents.has(eventName)) continue;
         if (rootContained.has(eventName)) continue;
         if (stoppedOnTag.has(eventName)) continue;

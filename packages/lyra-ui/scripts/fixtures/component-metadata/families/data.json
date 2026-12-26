@@ -211,20 +211,6 @@
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     },
     {
-      "tag": "lr-pagination",
-      "kind": "property",
-      "name": "hideSinglePage",
-      "attribute": "hide-single-page",
-      "since": "unreleased",
-      "replacement": {
-        "kind": "property",
-        "name": "withoutSinglePage",
-        "usage": "without-single-page"
-      },
-      "removalNotBefore": "41.0.0",
-      "rationale": "Hiding an optional chrome section uses the shared without- prefix."
-    },
-    {
       "tag": "lr-sparkline",
       "kind": "property",
       "name": "appearance",

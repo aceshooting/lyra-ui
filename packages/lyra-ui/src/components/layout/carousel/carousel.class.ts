@@ -712,9 +712,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
         index: format.format(index + 1),
         total: format.format(slides.length),
       });
-      const content = Array.from(slide.childNodes)
-        .map((node) => composedAccessibilityText(node, slideTextVisible))
-        .join(' ')
+      const content = composedAccessibilityText(slide.childNodes, slideTextVisible)
         .replace(/\s+/g, ' ')
         .trim();
       if (!slideTextVisible && !content) return [];

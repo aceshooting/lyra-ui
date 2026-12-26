@@ -1,6 +1,7 @@
 import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import '../../lr-input.js';
 import '../../lr-button.js';
+import '../../lr-number-input.js';
 import type { LyraInput } from './input.class.js';
 
 describe('lr-input debounce', () => {
@@ -393,3 +394,29 @@ describe('lr-input motion preference and type normalization', () => {
     expect([el.type, el.getAttribute('type')]).to.deep.equal(['text', 'text']);
   });
 });
+
+for (const [name, template, button] of [
+  ['stepper click', html`<lr-number-input debounce="40" value="4" label="Amount"></lr-number-input>`, '[part~="stepper-increment"]'],
+  ['keypad key', html`<lr-input keypad debounce="40" value="4" label="Code"></lr-input>`, '[part="keypad-key"]'],
+] as const) {
+  it(`settles nothing for a ${name} whose change request was vetoed`, async () => {
+    const el = await fixture<LyraInput>(template);
+    const settled: string[] = [];
+    let requests = 0;
+    el.addEventListener('lr-input-settled', (event) => settled.push(event.detail.value));
+    el.addEventListener('lr-change-request', (event) => {
+      requests += 1;
+      if (requests === 1) event.preventDefault();
+    });
+    const press = (): void => el.shadowRoot!.querySelector<HTMLButtonElement>(button)!.click();
+    press();
+    expect(requests).to.equal(1);
+    expect(el.value).to.equal('4');
+    // wait-reason: the rejected value must stay silent past the debounce window
+    await new Promise<void>((resolve) => setTimeout(resolve, 120));
+    expect(settled).to.deep.equal([]);
+    press();
+    await waitUntil(() => settled.length === 1);
+    expect(settled).to.deep.equal([el.value]);
+  });
+}

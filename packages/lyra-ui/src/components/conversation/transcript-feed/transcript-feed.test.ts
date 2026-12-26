@@ -313,7 +313,7 @@ it('normalizes a NaN max-rendered-entries to the bounded default', async () => {
   expect(entryEls(el).length).to.equal(3);
 });
 
-it('retains zero as an explicit full-history rendering opt-in', async () => {
+it('offers the full history at zero while mounting only the rows near the viewport', async () => {
   const el = (await fixture(html`<lr-transcript-feed max-rendered-entries="0" style="height: 240px;"></lr-transcript-feed>`)) as LyraTranscriptFeed;
   el.entries = Array.from({ length: 501 }, (_, index) => ({ id: String(index), text: `turn-${index}` }));
   await el.updateComplete;

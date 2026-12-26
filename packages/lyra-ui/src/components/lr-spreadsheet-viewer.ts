@@ -3,7 +3,7 @@ export type { TableViewerScrollMode } from './viewers/table-viewer-shared.js';
 export type { LyraAnchorTargetEventMap } from '../internal/anchor-target-base.js';
 export type { LyraSearchChangeDetail } from '../internal/text-viewer-target.js';
 export * from './viewers/spreadsheet-viewer/spreadsheet-viewer.class.js';
-export * from './viewers/spreadsheet-viewer/spreadsheet-loader.js';
+export type { SheetJsApi } from './viewers/spreadsheet-viewer/spreadsheet-loader.js';
 export type {} from './lr-tab-group.js';
 export type {} from './lr-tab-panel.js';
 export type {} from './lr-tab.js';

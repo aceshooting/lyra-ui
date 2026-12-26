@@ -1,6 +1,7 @@
 import { html, type TemplateResult } from 'lit';
 import { createLazySurfaceProxy } from './graph-lazy-proxy.js';
 import type { GraphActions } from './graph-actions.js';
+import { graphChunks } from './graph-chunks.js';
 import type { GraphHost, GraphMessages } from './graph-host.js';
 import type { GraphScene } from './graph-scene.js';
 import type { GraphSvgRuntime } from './graph-svg-runtime.js';
@@ -54,7 +55,7 @@ export class GraphSvgSurface {
   ensureLoaded(): Promise<void> {
     if (this.#runtime) return Promise.resolve();
     if (this.#load) return this.#load;
-    const pending = import('./graph-svg-runtime.js').then(({ GraphSvgRuntime }) => {
+    const pending = graphChunks.svg().then(({ GraphSvgRuntime }) => {
       const runtime = new GraphSvgRuntime(
         this.host,
         this.viewport,
@@ -76,7 +77,8 @@ export class GraphSvgSurface {
 
   render(limitNotices: TemplateResult, hostOwnsGraphSemantics: boolean): TemplateResult {
     if (this.#runtime) return this.#runtime.render(limitNotices, hostOwnsGraphSemantics);
-    void this.ensureLoaded();
+    // The lifecycle controller awaits the same load and shows its failure.
+    this.ensureLoaded().catch(() => undefined);
     return html`<div part="base">${limitNotices}</div>`;
   }
 }

@@ -269,4 +269,37 @@ describe('lr-notification-list rows', () => {
       globalThis.URL = OrigURL;
     }
   });
+
+  it('adds rows with "Show more", keeps focus in the list, and marks every unread item read', async () => {
+    const many: NotificationListItem[] = Array.from({ length: 450 }, (_, index) => ({
+      id: `n-${index}`, title: `Alert ${index}`, createdAt, read: index < 300,
+    }));
+    const host = await fixture<LyraNotificationList>(html`<lr-notification-list .items=${many}></lr-notification-list>`);
+    await host.updateComplete;
+    const more = (): HTMLElement | undefined => all(host, '[data-show-more]')[0];
+    expect(more()!.textContent!.trim()).to.equal('Show more');
+    await focusByKeyboard(more()!);
+    more()!.click();
+    await host.updateComplete;
+    expect(all(host, '[part~="item"]').length).to.equal(400);
+    expect(all(host, '.limit')[0]!.textContent!.trim()).to.equal('Only the first 400 items are shown.');
+    expect(host.shadowRoot!.activeElement === more(), 'focus stays on a button that stays').to.equal(true);
+
+    more()!.click();
+    await host.updateComplete;
+    expect(all(host, '[part~="item"]').length).to.equal(450);
+    expect(all(host, '[data-show-more], .limit').length).to.equal(0);
+    await waitUntil(() => host.shadowRoot!.activeElement?.closest<HTMLElement>('[data-notification-id]')?.dataset['notificationId'] === 'n-400',
+      'focus moves to the first added row');
+
+    host.items = many.slice(0, 449);
+    await host.updateComplete;
+    expect(all(host, '[part~="item"]').length, 'new data keeps the opened length').to.equal(449);
+    host.items = many;
+    await host.updateComplete;
+    let ids: readonly string[] = [];
+    host.addEventListener('lr-notification-read-request', (event) => { ids = event.detail.ids; });
+    all(host, '[data-read-all]')[0]!.click();
+    expect([ids.length, host.unreadCount]).to.deep.equal([150, 150]);
+  });
 });

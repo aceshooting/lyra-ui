@@ -69,19 +69,19 @@ it('finishes a spatial CSV snapshot when the first export formatter replaces the
   await element.updateComplete;
 });
 
-it('activates stable point/bin identities with representative-only legacy events', async () => {
-  const element = await mounted(); const events: unknown[] = []; const bins: unknown[] = []; let legacy = 0;
+it('activates stable point/bin identities with representative-only datum events', async () => {
+  const element = await mounted(); const events: unknown[] = []; const bins: unknown[] = []; let plotted = 0;
   element.addEventListener('lr-spatial-point-select', event => events.push((event as CustomEvent).detail));
   element.addEventListener('lr-spatial-bin-select', event => bins.push((event as CustomEvent).detail));
-  element.addEventListener('lr-point-activate', () => legacy++);
+  element.addEventListener('lr-datum-activate', () => plotted++);
   const button = element.shadowRoot!.querySelector<HTMLButtonElement>('tbody [data-spatial-id="middle"]');
   expect(button !== null).to.equal(true); button!.click();
-  expect(events[0]).to.deep.equal({ revision: 'r', point }); expect(legacy).to.equal(1);
+  expect(events[0]).to.deep.equal({ revision: 'r', point }); expect(plotted).to.equal(1);
   element.shadowRoot!.querySelector<HTMLButtonElement>('tbody [data-spatial-bin="1"]')!.click();
   expect((bins[0] as { count: number }).count).to.equal(1);
   expect(await element.revealSourcePoint('last')).to.equal(true); await element.updateComplete;
   element.shadowRoot!.querySelector<HTMLButtonElement>('tbody [data-spatial-id="last"]')!.click();
-  expect(legacy).to.equal(1); expect(events).to.have.length(2);
+  expect(plotted).to.equal(1); expect(events).to.have.length(2);
 });
 
 it('uses declared series and original formatter metadata while source geometry wins raw configuration', async () => {
@@ -278,23 +278,16 @@ it('restores global viewport on reset and retains source geometry during x zoom'
   expect(element.viewport).to.equal(null);
 });
 
-it('stops legacy aliases after a spatial selection listener clears the source', async () => {
-  const element = await mounted(); let legacy = 0; const errors: string[] = [];
+it('stops the datum event after a spatial selection listener clears the source', async () => {
+  const element = await mounted(); let plotted = 0; const errors: string[] = [];
   const onError = (event: ErrorEvent) => { errors.push(event.message); event.preventDefault(); };
   window.addEventListener('error', onError);
   try {
     element.addEventListener('lr-spatial-point-select', () => { element.preparedData = null; });
-    element.addEventListener('lr-point-activate', () => legacy++);
+    element.addEventListener('lr-datum-activate', () => plotted++);
     element.shadowRoot!.querySelector<HTMLButtonElement>('tbody [data-spatial-id="middle"]')!.click();
-    expect(errors).to.deep.equal([]); expect(legacy).to.equal(0);
+    expect(errors).to.deep.equal([]); expect(plotted).to.equal(0);
   } finally { window.removeEventListener('error', onError); }
-});
-it('stops the datum alias after a legacy point listener clears the source', async () => {
-  const element = await mounted(); let aliases = 0;
-  element.addEventListener('lr-point-activate', () => { element.preparedData = null; });
-  element.addEventListener('lr-datum-activate', () => aliases++);
-  element.shadowRoot!.querySelector<HTMLButtonElement>('tbody [data-spatial-id="middle"]')!.click();
-  expect(aliases).to.equal(0);
 });
 it('reports reveal cancellation when canvas focus clears the source', async () => {
   const element = await mounted();

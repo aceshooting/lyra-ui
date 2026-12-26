@@ -222,3 +222,15 @@ export const ReadOnlyRunDetails: Story = {
       { id: 'cached', label: 'Cache hits', value: 0.625, format: { style: 'percent' } }]}
   ></lr-agent-workspace>`,
 };
+
+const imageMessages: ChatMessage[] = [
+  { id: 'chart', role: 'assistant', text: 'Revenue by month: ![bar chart, highest in June](data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2290%22%20height=%2230%22%3E%3Crect%20width=%2290%22%20height=%2230%22%20fill=%22teal%22/%3E%3C/svg%3E)' },
+];
+
+/** Images in messages show as their alternative text by default; `without-images="false"` loads them. */
+export const TrustedImages: Story = {
+  render: () => html`<div style="display: grid; gap: var(--lr-space-m);">
+    <lr-agent-workspace label="Default" without-composer .messages=${imageMessages}></lr-agent-workspace>
+    <lr-agent-workspace label="Trusted messages" without-composer without-images="false" .messages=${imageMessages}></lr-agent-workspace>
+  </div>`,
+};

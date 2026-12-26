@@ -16,7 +16,7 @@ const shadow = (element: LyraLiveChatElement, selector: string) => element.shado
 async function mount(turns: LiveWireEvent[][], config: LiveTransportConfig = serverConfig([{ id: 'model-a', label: 'Model A' }]), extra: Partial<LyraLiveChatElement> = {}) {
   const transport = fakeTransport({ config, turns });
   const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .catalog=${initialCatalog} .transport=${transport}
-    ?hide-usage=${extra.hideUsage === true} .toolLabel=${extra.toolLabel} .toolResultView=${extra.toolResultView} .exportFormats=${extra.exportFormats ?? ['csv']}></lr-live-chat>`);
+    ?without-usage=${extra.withoutUsage === true} .toolLabel=${extra.toolLabel} .toolResultView=${extra.toolResultView} .exportFormats=${extra.exportFormats ?? ['csv']}></lr-live-chat>`);
   await elementUpdated(element);
   return { element, transport };
 }
@@ -121,14 +121,14 @@ describe('lr-live-chat hooks', () => {
     }
   });
 
-  it('shows turns left and the not-saved notice, and hide-usage hides the usage line', async () => {
+  it('shows turns left and the not-saved notice, and without-usage hides the usage line', async () => {
     const done = { ...(doneEvent('Q', 'A') as Extract<LiveWireEvent, { type: 'done' }>), turnsLeft: 3, saved: false };
     const reply: LiveWireEvent = { type: 'text', text: 'A' };
     const { element } = await mount([[reply, done]]);
     await sendAndWait(element, 'Q');
     expect(shadow(element, '[part~="usage"]')?.textContent).to.include('output tokens · Turns left: 3');
     expect(shadow(element, '[data-notice="not-saved"]')?.textContent).to.equal('This answer was not saved.');
-    const hidden = await mount([[reply, doneEvent('Q', 'A')]], undefined, { hideUsage: true });
+    const hidden = await mount([[reply, doneEvent('Q', 'A')]], undefined, { withoutUsage: true });
     await sendAndWait(hidden.element, 'Q');
     const shown = (selector: string) => shadow(hidden.element, selector) !== null;
     expect([shown('[message-role="assistant"]'), shown('[part~="usage"]')]).to.deep.equal([true, false]);

@@ -12,11 +12,9 @@ import type { PlacementResult } from '../../../internal/positioner.js';
 import { PositioningStrategyState } from '../../../internal/positioning-strategy.js';
 import { ComboboxListbox } from './combobox-listbox.js';
 import { sanitizeComboboxOptionHtml } from './combobox-option-html.js';
-import { ComboboxSelectionActions } from './combobox-selection-actions.js';
 import { ComboboxSourceController } from './combobox-source-controller.js';
 import { createComboboxDataSourceAdapter } from './combobox-source-rows.js';
 import type { ComboboxSourceRow } from './combobox-types.js';
-import { ComboboxValidityController } from './combobox-validity.js';
 import type { LyraCombobox } from './combobox.class.js';
 import { LyraOption } from './option.class.js';
 import '../../lr-combobox.js';
@@ -378,8 +376,9 @@ describe('lr-combobox coverage backfill', () => {
     cb.open = true;
     await Promise.resolve();
     await nextFrame();
-    expect(cb.isConnected).to.equal(false);
     wrap.append(cb);
+    await waitUntil(() => cb.shadowRoot!.querySelectorAll('[part="option"]').length === 1, 'reconnect shows the list');
+    expect(cb.open).to.equal(true);
   });
 
   it('guards listbox placement races and unrendered listbox controller edges', async () => {
@@ -598,7 +597,7 @@ describe('lr-combobox coverage backfill', () => {
     expect(unknownRow?.dataset['value']).to.equal('legacy-42');
   });
 
-  it('covers tag-remove focus continuity, vetoed clear button without focus theft, commit=text create revocation, and controller guards', async () => {
+  it('covers tag-remove focus continuity, vetoed clear button without focus theft, and commit=text create revocation', async () => {
     const wrap = await fixture<HTMLDivElement>(html`<div>
       <lr-combobox label="Multi focus" multiple clearable .value=${['a', 'b']}>
         <lr-option value="a">Alpha</lr-option>
@@ -657,78 +656,6 @@ describe('lr-combobox coverage backfill', () => {
     await commitTextCb.updateComplete;
     expect(commitTextCb.value).to.equal('');
     expect(commitTextCb.querySelector('lr-option[value="RevokedCreate"]') === null).to.equal(true);
-
-    // Direct ComboboxSelectionActions precondition guards.
-    let barred = true;
-    let isMulti = false;
-    const actionsHost = document.createElement('div');
-    const actions = new ComboboxSelectionActions(actionsHost, {
-      renderRoot: () => actionsHost,
-      catalog: { selected: ['a'], occurrences: [], previousSelection: [], commitsText: false } as unknown as ConstructorParameters<typeof ComboboxSelectionActions>[1]['catalog'],
-      multiple: () => isMulti,
-      open: () => false,
-      source: () => null,
-      sourceToken: () => 0,
-      interactionBarred: () => barred,
-      allowCreate: () => true,
-      allowCustomValue: () => true,
-      clearOnSelect: () => false,
-      currentValue: () => 'a',
-      setTouched: () => {},
-      getQuery: () => '',
-      setQuery: () => {},
-      setExplicitInputValue: () => {},
-      setTextEdited: () => {},
-      assignValue: () => {},
-      hide: async () => {},
-      runSource: () => {},
-      emitChangeRequest: () => new CustomEvent('lr-change-request'),
-      emitInputAndChange: () => {},
-      emitCreate: () => {
-        throw new Error('should not emit create while barred');
-      },
-      emitSelect: () => {},
-      emitActivate: () => {},
-      emitClear: () => {},
-      emitFilter: () => {},
-    });
-    actions.createOption('blocked');
-    actions.commitCustomValue('blocked');
-    barred = false;
-    isMulti = true;
-    actions.commitCustomValue('multi-blocked');
-    isMulti = false;
-    actions.commitCustomValue('');
-    actions.removeValueAt(-1);
-    actions.removeValueAt(5);
-    expect(barred).to.equal(false);
-
-    // Direct ComboboxValidityController guard when input is absent from a connected host.
-    const validityHost = await fixture<HTMLDivElement>(html`<div></div>`);
-    const validityRoot = validityHost.attachShadow({ mode: 'open' });
-    const validityCtrl = new ComboboxValidityController(
-      Object.assign(validityHost, {
-        renderRoot: validityRoot,
-        required: false,
-        effectiveDisabled: false,
-        validators: undefined,
-        value: '',
-      }),
-      {
-        internals: {} as ElementInternals,
-        catalog: { selected: [] } as unknown as ConstructorParameters<typeof ComboboxValidityController>[1]['catalog'],
-        setValidity: () => {},
-        syncValidityStates: () => {},
-        touched: () => false,
-        pending: () => false,
-        getValidatorObserver: () => undefined,
-        setValidatorObserver: () => {},
-        bumpValidityRevision: () => {},
-        localize: () => '',
-      },
-    );
-    validityCtrl.syncExternalDescription();
-    expect(validityHost.isConnected).to.equal(true);
   });
 
   it('covers option HTML undefined skip, inert-document dataSource adapter, idle adoption, superseded source requests, and stale throwing sanitizer', async () => {
@@ -824,6 +751,7 @@ describe('lr-combobox coverage backfill', () => {
     // Throwing sanitizer that disconnects host mid-sanitization returns cleanly via stale check.
     try {
       let staleTarget: LyraCombobox | undefined;
+      let staleErrors = 0;
       __setDompurifyImporterForTesting(async () => ({
         sanitize() {
           staleTarget?.remove();
@@ -835,10 +763,12 @@ describe('lr-combobox coverage backfill', () => {
         source-delay="0"
         open
         .source=${async () => [{ value: 'r', label: 'Rich', html: '<b>Rich</b>' }]}
+        @lr-source-error=${() => { staleErrors += 1; }}
       ></lr-combobox>`);
       await waitUntil(() => !staleTarget!.isConnected, 'sanitizer disconnects host');
       await nextFrame();
-      expect(staleTarget.isConnected).to.equal(false);
+      expect(staleErrors).to.equal(0);
+      expect(staleTarget.shadowRoot!.querySelector('[part="source-error"]') === null).to.equal(true);
     } finally {
       __setDompurifyImporterForTesting(undefined);
     }

@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Enweghị ike ibunye akụkụ a.',
   noData: 'Enweghị data',
   legendTypeShown: 'Egosila {label}',
   legendTypeHidden: 'Ezola {label}',
@@ -193,6 +194,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Onye ọrụ',
   promptStudioRoleAssistant: 'Onye inyeaka',
   schemaViewerRequired: 'Achọrọ',
+  contextInspectorTruncated: 'Ebelatala',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Amaghị',
   moveUp: 'Bugharịa elu',
@@ -231,6 +233,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Aquamarine',
   styleAccentSapphire: 'Sapphire',
   styleAccentHematite: 'Hematite',
+  logViewerFieldsTruncated: 'Ewepụrụ oghere ndị ọzọ dị n’ime.',
 };
 
 registerLyraLocale('ig', strings);

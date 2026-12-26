@@ -4,6 +4,9 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
+import { observeOverlayStack, type OverlayStackEntrySnapshot } from '../../../internal/overlay-stack.js';
+import { getActiveNativeModal } from '../../../internal/native-modal-context.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -235,13 +238,27 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     this.emit('lr-element-hover', { element, rect: this.rect, label });
   }
 
+  /** A dialog above the picker takes the page's input; a tooltip, menu or other popup does not. */
+  private ownsInput(): boolean {
+    if (!this.overlay?.isActive()) return false;
+    if (this.overlay.isTopmost()) return true;
+    let entries: readonly OverlayStackEntrySnapshot[] = [];
+    observeOverlayStack(this.ownerDocument, (snapshot) => { entries = snapshot.entries; })();
+    const index = entries.findIndex((entry) => entry.host === this);
+    const above = entries.slice(index + 1);
+    // With nothing above it, the picker lost the top place to a modal outside the stack.
+    if (index < 0 || above.length === 0 || above.some((entry) => entry.modal)) return false;
+    const nativeModal = getActiveNativeModal(this.ownerDocument);
+    return !nativeModal || composedContains(nativeModal, this.layer);
+  }
+
   private readonly onPointerMove = (event: PointerEvent): void => {
-    if (!this.overlay?.isTopmost()) return;
+    if (!this.ownsInput()) return;
     this.setHighlight(this.hitAt(event.clientX, event.clientY), 'pointer');
   };
 
   private readonly onPointerDown = (event: PointerEvent): void => {
-    if (!this.overlay?.isTopmost()) return;
+    if (!this.ownsInput()) return;
     if (!event.isPrimary || event.button !== 0) return;
     // The press belongs to the picker: no focus move, text selection, or page press handler.
     event.preventDefault();
@@ -251,7 +268,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
   };
 
   private readonly onPointerCancel = (): void => {
-    if (!this.overlay?.isTopmost()) {
+    if (!this.ownsInput()) {
       this.pressed = false;
       return;
     }
@@ -260,7 +277,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
   };
 
   private readonly onClick = (event: MouseEvent): void => {
-    if (!this.overlay?.isTopmost()) {
+    if (!this.ownsInput()) {
       this.pressed = false;
       return;
     }
@@ -287,7 +304,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
   };
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (!this.overlay?.isTopmost()) return;
+    if (!this.ownsInput()) return;
     if (shouldIgnoreNavigationKey(event) || event.shiftKey) return;
     const key = event.key;
     // A keyboard activation is not the release of an earlier pointer press: its click is the page's.

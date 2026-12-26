@@ -44,6 +44,10 @@ button around a popover.
 - `topLayer: boolean = false` (`top-layer`, reflected) — shows the open explanation in the browser
   top layer, forwarded to `<lr-popover>`'s `top-layer`. Use it for a help inside a fixed or sticky
   header or toolbar whose stacking context would otherwise cover the bubble.
+- `open: boolean = false` (reflected) — whether the explanation is open. Setting it runs the same
+  `lr-show`/`lr-hide` lifecycle as `show()` and `hide()`.
+- `disabled: boolean = false` (reflected) — disables the trigger. Setting it closes an open
+  explanation and keeps it closed until it is cleared.
 
 **Behavior:** a click or Enter/Space opens the explanation and pins it until a second activation,
 Escape, or a click outside. Keyboard focus alone reveals it without moving focus (tooltip rules);

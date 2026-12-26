@@ -446,7 +446,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'பதிவை நகலெடு',
   logViewerFieldKey: 'புலம்',
   logViewerFieldValue: 'மதிப்பு',
-  logViewerFieldsTruncated: 'கூடுதல் உள்ளமைக்கப்பட்ட புலங்கள் தவிர்க்கப்பட்டன.',
   logViewerValueTruncated: 'சுருக்கப்பட்டது: {total} எழுத்துகளில் {shown} காட்டப்படுகின்றன.',
   logViewerCircular: 'சுழற்சிக் குறிப்பு',
   logViewerLimit: 'மொத்தம் {total} பதிவுகளில் சமீபத்திய {shown} காட்டப்படுகின்றன.',

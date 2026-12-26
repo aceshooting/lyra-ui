@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCatalog, dashboardCatalog } from '../catalog.js';
-import { validateContentProperties } from '../content-policy.js';
+import { validateContentProperties } from '../content-admission.js';
 import { validateView } from '../runtime.js';
 import { answerMediaRoles, mediaComponents } from './answers-media.js';
 import { withRoleIndexOf } from './role-index.js';
@@ -60,8 +60,8 @@ test('entity-card carries bounded plain data and forces the focus button off', (
   rejects({ id: 'e', type: 'entity-card', props: { entity: { ...entity, properties: { url: 'https://evil.example.net' } } } });
   rejects({ id: 'e', type: 'entity-card', props: { entity: { ...entity, properties: Object.fromEntries(Array.from({ length: 41 }, (_, i) => [`k${i}`, 'v'])) } } });
   rejects({ id: 'e', type: 'entity-card', props: { entity, types: [{ id: 'x', color: 'red' }] } });
-  rejects({ id: 'e', type: 'entity-card', props: { entity, withoutFocusButton: false } });
-  assert.equal(roles['entity-card']!.prepareProperties!({ entity })['withoutFocusButton'], true);
+  rejects({ id: 'e', type: 'entity-card', props: { entity, withoutFocus: false } });
+  assert.equal(roles['entity-card']!.prepareProperties!({ entity })['withoutFocus'], true);
 });
 
 test('calendar bounds events and exposes no source', () => {

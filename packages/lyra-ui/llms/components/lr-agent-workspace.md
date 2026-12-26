@@ -76,6 +76,14 @@ metadata?: Record<string, unknown> }`. Each entry renders as an `lr-chat-message
   original assigned message array, translated into the retained rendered message window while
   preserving positions occupied by invalid or duplicate records
 
+- `withoutImages: boolean = true` (attribute `without-images`) — built-in messages show every image as
+  its alternative text, so text written by a model cannot make the page request an address of its
+  choice, for example one that carries conversation data. It is the property of `lr-message-parts`
+  and `lr-markdown` with the same name, which is off by default there, and covers `text`, Markdown
+  and reasoning parts, raw HTML and image widgets. Load images only for messages you trust:
+  `<lr-agent-workspace without-images="false"></lr-agent-workspace>` or
+  `workspace.withoutImages = false`. The `messages` slot is not affected.
+
 **Properties (details pane):**
 
 - `run: AgentRun | null = null` (attribute: false) — **`AgentRun` from `@aceshooting/lyra-ui/ai`**:

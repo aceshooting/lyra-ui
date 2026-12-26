@@ -1,6 +1,7 @@
 import { nothing, type TemplateResult } from 'lit';
 import type { LyraAnchor, LyraHighlight } from '../../../internal/document-anchors.js';
 import { trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import type { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import type { ViewerSearchState } from '../../../internal/viewer-search.js';
 import type { HighlightLayerItem, LyraHighlightLayer } from '../highlight-layer/highlight-layer.class.js';
 import {
@@ -118,7 +119,9 @@ export class PdfSearchBridge {
   #text?: PdfPageText;
   #search?: PdfSearch;
   #pending?: Promise<void>;
+  #requested = false;
   #anchorGeneration = 0;
+  #searchGeneration = 0;
   readonly #layers = new Map<number, LyraHighlightLayer>();
   readonly #layerRefs = new Map<number, (element: Element | undefined) => void>();
 
@@ -128,6 +131,7 @@ export class PdfSearchBridge {
     private readonly state: ViewerSearchState<PdfSearchMatch[]>,
     private readonly navigate: (page: number) => void,
     private readonly onHighlightLayerMounted: () => void,
+    private readonly failures?: LazyPartFailures,
   ) {}
 
   #attachSync(): { readonly text: PdfPageText; readonly search: PdfSearch } | undefined {
@@ -143,12 +147,15 @@ export class PdfSearchBridge {
     return { text, search };
   }
 
-  #ensureLoaded(): Promise<void> {
+  /** `requested` marks a load the user or the application waits for, whose repeated failure is said again. */
+  #ensureLoaded(requested = false): Promise<void> {
     if (this.#attachSync()) return Promise.resolve();
+    if (requested) this.#requested = true;
     if (this.#pending) return this.#pending;
     const work = loadPdfSearchModules().then(
       () => {
         if (this.#pending === work) this.#pending = undefined;
+        this.#settle(true);
         const attached = this.#attachSync()!;
         if (this.host.isConnected && this.host.highlights.length > 0) {
           attached.search.resolveMountedPageHighlights();
@@ -156,10 +163,16 @@ export class PdfSearchBridge {
       },
       () => {
         if (this.#pending === work) this.#pending = undefined;
+        this.#settle(false);
       },
     );
     this.#pending = work;
     return work;
+  }
+
+  #settle(loaded: boolean): void {
+    this.failures?.settle('text', loaded, this.#requested);
+    this.#requested = false;
   }
 
   prepareTextRuntime(): Promise<void> {
@@ -215,14 +228,15 @@ export class PdfSearchBridge {
 
   async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
     const generation = this.#anchorGeneration;
-    await this.#ensureLoaded();
+    await this.#ensureLoaded(true);
     if (generation !== this.#anchorGeneration || !this.#search) return false;
     return this.#search.applyAnchor(anchor);
   }
 
   async search(query: string): Promise<number> {
-    await this.#ensureLoaded();
-    return this.#search ? this.#search.search(query) : 0;
+    const generation = this.#searchGeneration;
+    await this.#ensureLoaded(true);
+    return this.#search && generation === this.#searchGeneration ? this.#search.search(query) : 0;
   }
 
   async stepSearch(direction: 1 | -1): Promise<boolean> {
@@ -231,6 +245,7 @@ export class PdfSearchBridge {
   }
 
   resetSearchState(): void {
+    this.#searchGeneration++;
     if (this.#search) this.#search.resetSearchState();
     else this.state.reset();
   }
@@ -359,6 +374,7 @@ export class PdfFormsBridge {
   constructor(
     private readonly host: PdfFormsHost,
     private readonly hooks: PdfFormsHooks,
+    private readonly failures?: LazyPartFailures,
   ) {}
 
   #attachSync(): PdfFormsController | undefined {
@@ -382,13 +398,18 @@ export class PdfFormsBridge {
     const work = loadPdfFormsModule().then(
       () => {
         if (this.#pending === work) this.#pending = undefined;
+        this.failures?.settle('forms', true);
+        const pages = [...this.#mountedPages.keys()];
         this.#attachSync();
         if (this.host.isConnected && this.host.forms) {
+          // Those pages were painted with their form fields, which now have native controls.
+          for (const pageNumber of pages) this.hooks.rerenderPage(pageNumber);
           this.hooks.refreshPageRows();
         }
       },
       () => {
         if (this.#pending === work) this.#pending = undefined;
+        this.failures?.settle('forms', false);
       },
     );
     this.#pending = work;
@@ -501,6 +522,7 @@ export class PdfAnnotationsBridge {
   constructor(
     private readonly host: PdfAnnotationsHost,
     private readonly hooks: PdfAnnotationsHooks,
+    private readonly failures?: LazyPartFailures,
   ) {}
 
   static loadDefaultRuntime(): Promise<PdfAnnotationRuntime> {
@@ -554,6 +576,7 @@ export class PdfAnnotationsBridge {
     const work = loadPdfAnnotationsModule().then(
       () => {
         if (this.#pending === work) this.#pending = undefined;
+        this.failures?.settle('annotations', true);
         const hadAnnotationsChanged = this.#pendingAnnotationsChanged;
         this.#pendingAnnotationsChanged = false;
         const controller = this.#attachSync()!;
@@ -566,6 +589,7 @@ export class PdfAnnotationsBridge {
       },
       () => {
         if (this.#pending === work) this.#pending = undefined;
+        this.failures?.settle('annotations', false);
       },
     );
     this.#pending = work;

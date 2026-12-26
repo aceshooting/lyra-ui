@@ -303,6 +303,13 @@ describe('lr-gen-devtools', () => {
     expect(inspector.selectedNodeId).to.equal(undefined);
   });
 
+  it('records the warnings of a view that renders', async () => {
+    const { target, inspector } = await setup();
+    target.dispatchEvent(new CustomEvent('lr-gen-warning', { detail: { diagnostics: [], isolated: ['intro'] } }));
+    await showTab(inspector, 'events');
+    expect(panelText(inspector)).to.contain('lr-gen-warning');
+  });
+
   it('masks numeric secrets copied into event details', async () => {
     const { target, inspector } = await setup();
     target.controlled = true;

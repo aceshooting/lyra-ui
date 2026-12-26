@@ -70,21 +70,48 @@ function declaredClasses(program) {
     .map((node) => node.id.name));
 }
 
+/** The statements a compound statement holds. At the top level of a module they all run at import
+ * time: a guard (`if (typeof window !== 'undefined') install();`), a loop over what to register, a
+ * `switch`, a label. Undefined for a statement that holds no other. */
+function nestedStatements(statement) {
+  switch (statement.type) {
+    case 'BlockStatement': return statement.body;
+    case 'IfStatement': return [statement.consequent, statement.alternate];
+    case 'TryStatement': return [statement.block, statement.handler?.body, statement.finalizer];
+    case 'ForStatement':
+    case 'ForOfStatement':
+    case 'ForInStatement':
+    case 'WhileStatement':
+    case 'DoWhileStatement':
+    case 'LabeledStatement': return [statement.body];
+    case 'SwitchStatement': return statement.cases.flatMap((branch) => branch.consequent);
+    default: return undefined;
+  }
+}
+
+/** Whether evaluating `expression` for its effect alone makes a call: `foo()`, `foo?.()`, `ready && foo()`,
+ * `ready ? foo() : bar()`, `(foo(), bar())`. */
+function isEffectCall(expression, localClasses) {
+  const node = unwrapVoidAndAwait(expression);
+  switch (node?.type) {
+    case 'CallExpression':
+    case 'NewExpression': return !isLocalPrototypeSetup(node, localClasses);
+    case 'ChainExpression':
+    case 'ParenthesizedExpression': return isEffectCall(node.expression, localClasses);
+    case 'LogicalExpression': return isEffectCall(node.right, localClasses);
+    case 'ConditionalExpression': return [node.consequent, node.alternate].some((branch) => isEffectCall(branch, localClasses));
+    case 'SequenceExpression': return node.expressions.some((part) => isEffectCall(part, localClasses));
+    default: return false;
+  }
+}
+
 /** A bare top-level `foo();` (or `void foo();` / `await foo();`) -- a statement whose entire
- * reason to exist is the call's own effect, not a value anything reads. */
+ * reason to exist is the call's own effect, not a value anything reads -- at any depth of the
+ * compound statements around it. */
 function isBareTopLevelCallStatement(statement, localClasses) {
-  // A guard (`if (typeof window !== 'undefined') install();`) runs its call at import time too.
-  if (statement.type === 'IfStatement') {
-    return [statement.consequent, statement.alternate].some((branch) => branch && isBareTopLevelCallStatement(branch, localClasses));
-  }
-  if (statement.type === 'TryStatement') {
-    return [statement.block, statement.handler?.body, statement.finalizer].some((block) => block && isBareTopLevelCallStatement(block, localClasses));
-  }
-  if (statement.type === 'BlockStatement') return statement.body.some((child) => isBareTopLevelCallStatement(child, localClasses));
-  if (statement.type !== 'ExpressionStatement') return false;
-  const expression = unwrapVoidAndAwait(statement.expression);
-  if (expression?.type !== 'CallExpression' && expression?.type !== 'NewExpression') return false;
-  return !isLocalPrototypeSetup(expression, localClasses);
+  const nested = nestedStatements(statement);
+  if (nested) return nested.some((child) => child && isBareTopLevelCallStatement(child, localClasses));
+  return statement.type === 'ExpressionStatement' && isEffectCall(statement.expression, localClasses);
 }
 
 /** Whether a statement exports anything that exists at runtime; `export { type X }` does not. */

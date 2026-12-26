@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'ଏହି ଘଟକକୁ ଲୋଡ୍ କରାଯାଇପାରିଲା ନାହିଁ।',
   noData: 'କୌଣସି ତଥ୍ୟ ନାହିଁ',
   legendTypeShown: '{label} ଦେଖାଯାଇଛି',
   legendTypeHidden: '{label} ଲୁଚାଯାଇଛି',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'ବ୍ୟବହାରକାରୀ',
   promptStudioRoleAssistant: 'ସହାୟକ',
   schemaViewerRequired: 'ଆବଶ୍ୟକ',
+  contextInspectorTruncated: 'ଛୋଟ କରାଯାଇଛି',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'ଅଜ୍ଞାତ',
   moveUp: 'ଉପରକୁ ଘୁଞ୍ଚାନ୍ତୁ',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'ଆକ୍ୱାମେରିନ୍',
   styleAccentSapphire: 'ନୀଳମଣି',
   styleAccentHematite: 'ହେମାଟାଇଟ୍',
+  logViewerFieldsTruncated: 'ଅତିରିକ୍ତ ନେଷ୍ଟେଡ୍ କ୍ଷେତ୍ର ଛାଡ଼ି ଦିଆଯାଇଛି।',
 };
 
 registerLyraLocale('or', strings);

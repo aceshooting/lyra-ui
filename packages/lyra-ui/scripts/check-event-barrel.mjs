@@ -140,8 +140,7 @@ for (const message of unresolvableSpecs) errors.push(message);
 
 // --- Sanity cross-check against the optional-peer allowlist. ---
 // Components in ROOT_BARREL_OPTIONAL_PEER_TAGS (chart/map/graph/geojson-viewer
-// and friends) are deliberately NOT side-effect-imported/registered by the
-// root barrel so importing it stays free of optional peer dependencies -- but
+// and friends) are listed apart because their main content needs an optional peer -- but
 // per the current convention (see `LyraGeoJsonViewerEventMap`,
 // `LyraChartEventMap`, `LyraMapEventMap`, `LyraGraphEventMap`,
 // `LyraLiteChartEventMap` in src/lyra.ts) their EventMap *types* are still

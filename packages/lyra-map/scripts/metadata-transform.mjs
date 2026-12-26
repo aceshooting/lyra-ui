@@ -29,7 +29,8 @@ function _lyraValidTileUrl(url, allowInlineRasterData) {
                 return false;
             }
         }
-        return trimmed.slice(scheme.length).startsWith('://') && Object.hasOwn(config.REGISTERED_PROTOCOLS, scheme);
+        // Whether the scheme can load is known per tile: transformRequest may rewrite it, or a protocol may be added later.
+        return trimmed.slice(scheme.length).startsWith('://');
     }
     try {
         const parsed = new URL(probe, 'https://lyra.invalid/');
@@ -38,6 +39,7 @@ function _lyraValidTileUrl(url, allowInlineRasterData) {
         return false;
     }
 }
+// Bounds may pass the world edge by rounding or an antimeridian notation such as 190; the engine clamps them.
 function _lyraValidateTileMetadata(value, type, layers, inlineTiles) {
     const fail = field => { throw new Error('Invalid TileJSON ' + field); };
     const allowInlineRasterData = inlineTiles && (type === 'raster' || type === 'raster-dem');
@@ -57,8 +59,7 @@ function _lyraValidateTileMetadata(value, type, layers, inlineTiles) {
     if (value.attribution !== undefined && typeof value.attribution !== 'string') fail('attribution');
     if (value.bounds !== undefined && (!Array.isArray(value.bounds) || value.bounds.length !== 4 ||
         Array.from(value.bounds).some(number => typeof number !== 'number' || !Number.isFinite(number)) ||
-        value.bounds[0] < -180 || value.bounds[0] > 180 || value.bounds[2] < -180 || value.bounds[2] > 180 ||
-        value.bounds[1] < -90 || value.bounds[1] > 90 || value.bounds[3] < -90 || value.bounds[3] > 90 ||
+        value.bounds.some((number, index) => Math.abs(number) > (index % 2 ? 90.5 : 360)) ||
         value.bounds[1] > value.bounds[3])) fail('bounds');
     if (layers !== undefined && (!Array.isArray(layers) || layers.length > 2048 ||
         Array.from(layers).some(layer => !_lyraMetadataObject(layer) || typeof layer.id !== 'string'))) fail('vector_layers');
@@ -108,10 +109,6 @@ export function transformMetadata(code, relativePath) {
     code = replaceExact(code, before, after, 1, `Metadata transform anchor in ${relativePath}`);
   };
   if (relativePath === 'source/load_tilejson.ts') {
-    replace(
-      "import {browser} from '../util/browser.ts';",
-      "import {browser} from '../util/browser.ts';\nimport {config} from '../util/config.ts';"
-    );
     replace(
       '        tileJSON = response.data;',
       "        tileJSON = response.data;\n        if (!_lyraMetadataObject(tileJSON)) throw new Error('Invalid TileJSON object');"

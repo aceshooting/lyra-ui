@@ -9,7 +9,7 @@ import type { LyraSourceRecord } from '../../../data-sources.js';
 const entry = (order: number): LyraSourceRecord<LibraryDocument> => ({ key: `d${order}`, order, value: { id: `d${order}`, name: `Document ${order}`, tags: ['row-tag'] } });
 const tags = { total: 1, values: [{ key: 'global', label: 'Global tag' }], unavailableSelected: [] };
 function source(): DocumentLibrarySource { return { revision: 1,
-  query: async ({ page, pageSize }) => ({ total: 1_000_000, rows: Array.from({ length: Math.min(pageSize, 1_000_000 - page * pageSize) }, (_, i) => entry(page * pageSize + i)), tags }),
+  query: async ({ pageNumber, pageSize }) => ({ total: 1_000_000, rows: Array.from({ length: Math.min(pageSize, 1_000_000 - (pageNumber - 1) * pageSize) }, (_, i) => entry((pageNumber - 1) * pageSize + i)), tags }),
   lookup: async keys => keys.map(key => entry(Number(key.slice(1)))), locate: async key => Number(key.slice(1)) }; }
 async function table(el: LyraDocumentLibrary, first: string) {
   await waitUntil(() => el.shadowRoot?.querySelector<LyraTable<LibraryDocument>>('lr-table')?.rows[0]?.id === first);
@@ -18,7 +18,7 @@ async function table(el: LyraDocumentLibrary, first: string) {
 }
 it('reaches first, middle and final million-source pages through the mounted document table', async () => {
   const provider = source(); const calls: number[] = []; const query = provider.query;
-  provider.query = request => { calls.push(request.page); return query(request); };
+  provider.query = request => { calls.push(request.pageNumber); return query(request); };
   const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library .dataSource=${provider}></lr-document-library>`);
   const grid = await table(el, 'd0'); expect(el.sourceTotal).to.equal(1_000_000); expect(grid.rows.length).to.equal(100);
   const pager = grid.shadowRoot!.querySelector('lr-pagination')!;
@@ -26,8 +26,8 @@ it('reaches first, middle and final million-source pages through the mounted doc
   jump.value = '5001'; jump.dispatchEvent(new Event('change')); await table(el, 'd500000');
   const finalJump = grid.shadowRoot!.querySelector('lr-pagination')!.shadowRoot!.querySelector<HTMLInputElement>('[part="page-input"]')!;
   finalJump.value = '10000'; finalJump.dispatchEvent(new Event('change')); await table(el, 'd999900');
-  expect(grid.rows[99]?.id).to.equal('d999999'); expect(el.sourcePage).to.equal(9999); expect(grid.page).to.equal(10000);
-  expect(calls).to.deep.equal([0, 5000, 9999]); expect(el.documents.length).to.equal(0);
+  expect(grid.rows[99]?.id).to.equal('d999999'); expect(el.sourcePageNumber).to.equal(10000); expect(grid.page).to.equal(10000);
+  expect(calls).to.deep.equal([1, 5001, 10000]); expect(el.documents.length).to.equal(0);
   expect(el.shadowRoot!.querySelector('lr-option')?.textContent).to.include('Global tag');
   recordScaleMeasurement('lr-document-library', 'n=1000000 source first middle final pages', {
     sourceTotal: el.sourceTotal!, retainedDocuments: el.documents.length, pageRows: grid.rows.length, providerQueries: calls.length,
@@ -42,7 +42,7 @@ it('preserves off-page selections using twenty lookup batches and does not refet
   await table(el, 'd0'); await waitUntil(() => batches.length === 20); await el.updateComplete;
   expect(el.selectedDocumentIds.length).to.equal(10_000); expect(batches).to.deep.equal(Array(20).fill(500));
   el.loading = true; await el.updateComplete; el.loading = false; await el.updateComplete;
-  expect(queries).to.equal(1); el.sourcePage = 5000; await table(el, 'd500000');
+  expect(queries).to.equal(1); el.sourcePageNumber = 5001; await table(el, 'd500000');
   expect(el.selectedDocumentIds.length).to.equal(10_000); expect(batches.length).to.equal(20);
 });
 it('uses global provider query/order/count without applying legacy filtering or sorting', async () => {
@@ -70,11 +70,11 @@ it('keeps legacy input unchanged when source is unset, restores it on removal an
 
 it('corrects an obsolete page once without querying again after internal repaint', async () => {
   const provider = source(); const pages: number[] = [];
-  provider.query = async ({ page, pageSize }) => { pages.push(page); return { total: 123,
-    rows: Array.from({ length: Math.min(pageSize, Math.max(0, 123 - page * pageSize)) }, (_, i) => entry(page * pageSize + i)), tags }; };
-  const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library .dataSource=${provider} .sourcePage=${9000}></lr-document-library>`);
+  provider.query = async ({ pageNumber, pageSize }) => { pages.push(pageNumber); return { total: 123,
+    rows: Array.from({ length: Math.min(pageSize, Math.max(0, 123 - (pageNumber - 1) * pageSize)) }, (_, i) => entry((pageNumber - 1) * pageSize + i)), tags }; };
+  const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library .dataSource=${provider} .sourcePageNumber=${9001}></lr-document-library>`);
   await table(el, 'd100'); await el.updateComplete; await new Promise(resolve => setTimeout(resolve, 30));
-  expect(el.sourcePage).to.equal(1); expect(pages).to.deep.equal([9000, 1]);
+  expect(el.sourcePageNumber).to.equal(2); expect(pages).to.deep.equal([9001, 2]);
 });
 it('refreshes same-source and keyless updates once, then reconnects without stale rows', async () => {
   const provider = source(); let queries = 0; const query = provider.query;
@@ -157,7 +157,7 @@ it('retries a failed page without invalidating the independent selected-key cach
   provider.lookup = async keys => { lookups++; return keys.map(key => entry(Number(key.slice(1)))); };
   const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library .dataSource=${provider} .selectedDocumentIds=${['d999999']}></lr-document-library>`);
   const grid = await table(el, 'd0'); await waitUntil(() => !el.shadowRoot!.querySelector('[part="selection-status"]'));
-  fail = true; el.sourcePage = 1; await waitUntil(() => grid.error);
+  fail = true; el.sourcePageNumber = 2; await waitUntil(() => grid.error);
   fail = false; grid.dispatchEvent(new CustomEvent('lr-retry-request', { detail: null, bubbles: true, composed: true, cancelable: true }));
   await table(el, 'd100'); expect(lookups).to.equal(1);
   expect(el.selectedDocumentIds).to.deep.equal(['d999999']);
@@ -205,25 +205,25 @@ it('stops old row descriptor reads when an early descriptor changes the source p
   let invalidated = false; let laterReads = 0;
   const value = new Proxy(entry(0).value, {
     getOwnPropertyDescriptor(target, key) {
-      if (key === 'id' && !invalidated) { invalidated = true; el.sourcePage = 1; }
+      if (key === 'id' && !invalidated) { invalidated = true; el.sourcePageNumber = 2; }
       if (key === 'name') laterReads++;
       return Reflect.getOwnPropertyDescriptor(target, key);
     }
   });
-  provider.query = request => request.page === 0
+  provider.query = request => request.pageNumber === 1
     ? Promise.resolve({ total: 1_000_000, rows: [{ ...entry(0), value }, ...Array.from({ length: 99 }, (_, i) => entry(i + 1))], tags })
     : query(request);
   el.dataSource = provider;
   await table(el, 'd100');
   expect(invalidated).to.equal(true); expect(laterReads).to.equal(0);
-  expect(el.sourcePage).to.equal(1); expect(el.sourceTotal).to.equal(1_000_000);
+  expect(el.sourcePageNumber).to.equal(2); expect(el.sourceTotal).to.equal(1_000_000);
 });
 it('keeps same-revision selection projection current when its descriptor changes only the page', async () => {
   const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library></lr-document-library>`);
   const provider = source(); let changedPage = false; let nameReads = 0;
   const value = new Proxy(entry(900).value, {
     getOwnPropertyDescriptor(target, key) {
-      if (key === 'id' && !changedPage) { changedPage = true; el.sourcePage = 1; }
+      if (key === 'id' && !changedPage) { changedPage = true; el.sourcePageNumber = 2; }
       if (key === 'name') nameReads++;
       return Reflect.getOwnPropertyDescriptor(target, key);
     }

@@ -2,6 +2,7 @@ import { isMainModule } from './is-main-module.mjs';
 import { visitAst } from './lib/ast.mjs';
 import { isComponentRuntimeModule } from './lib/component-runtime-modules.mjs';
 import { isSuppressed, stripJsComments } from './lib/source-text.mjs';
+import { findUnsafeDynamicJsonImports } from './lib/json-imports.mjs';
 
 // Source policy checker: fast, dependency-free static rules over src/components (plus
 // src/internal where noted) that guard the library's i18n/RTL invariants and two frozen
@@ -1303,8 +1304,7 @@ export function findAllInlineTypeBlocks(source) {
 
 export function findJsonImportsWithoutAttribute(source) {
   const stripped = stripJsComments(source);
-  const found = [];
-  for (const match of stripped.matchAll(/\bimport\s*\(\s*(['"`])[^'"`]+\.json\1\s*\)/gu)) found.push(lineOf(source, match.index));
+  const found = findUnsafeDynamicJsonImports(stripped).map((index) => lineOf(source, index));
   for (const match of stripped.matchAll(/\b(?:import|export)\b[^;'"`]*?\bfrom\s*(['"])[^'"]+\.json\1(?!\s*with\b)/gu))
     found.push(lineOf(source, match.index));
   for (const match of stripped.matchAll(/\bimport\s*(['"])[^'"]+\.json\1(?!\s*with\b)/gu)) found.push(lineOf(source, match.index));
@@ -1343,7 +1343,7 @@ export function collectSourcePolicyFindings({
 
   const stripped = stripJsComments(source);
   for (const line of findJsonImportsWithoutAttribute(source)) {
-    findings.push(`${rel(file)}:${line} [json-import-attribute] add \`with { type: 'json' }\` to the JSON import`);
+    findings.push(`${rel(file)}:${line} [json-import-attribute] add the literal \`with { type: 'json' }\` to the JSON import (a plain dynamic import needs one with it beside it)`);
   }
   for (const { line, kind } of findAllInlineTypeBlocks(source)) {
     findings.push(`${rel(file)}:${line} [type-only-import-form] use ${kind} type for an all-type block`);

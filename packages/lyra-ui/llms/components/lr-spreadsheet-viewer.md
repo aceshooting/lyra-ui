@@ -236,8 +236,12 @@ archive expansion and XML-node ceilings proportionally while keeping hard bounds
 ceiling surfaces the localized `documentPreviewResourceTooLarge` message instead of the workbook.
 ZIP input must be an Office Open XML (`.xlsx`, `.xlsm`, `.xlsb`) or OpenDocument Spreadsheet
 (`.ods`) workbook: other OpenDocument and Numbers packages are refused, `.ods` `table-row` and
-`table-cell` counts are bounded alongside XML nodes, and binary (`.bin`) parts count against the
-cell ceiling by size. Without SheetJS, `.xls`, `.xlsb`, and `.ods` fail closed with
+`table-cell` counts are bounded alongside XML nodes (a repeated row or cell counts once while it is
+empty, and once per repeat when it has content), and binary (`.bin`) parts count against the
+cell ceiling by size. A `.xls` file may also hold UTF-8 markup or delimited text, as many exports
+do, in UTF-8, a one-byte encoding, or UTF-16: its rows and cells are counted before SheetJS reads
+it. Other text formats that share the extension (SYLK, DIF, RTF, dBASE) are not supported and show
+the normal load failure, `documentPreviewFailedToLoad`. Without SheetJS, `.xls`, `.xlsb`, and `.ods` fail closed with
 `spreadsheetViewerUnavailable`. The fetched-workbook path yields after archive admission before
 SheetJS parsing, and between sheet projections; each parse/projection pass remains synchronous.
 

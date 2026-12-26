@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Níorbh fhéidir an chomhpháirt seo a lódáil.',
   noData: 'Gan sonraí',
   legendTypeShown: '{label} taispeánta',
   legendTypeHidden: '{label} i bhfolach',
@@ -221,6 +222,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Úsáideoir',
   promptStudioRoleAssistant: 'Cúntóir',
   schemaViewerRequired: 'Riachtanach',
+  contextInspectorTruncated: 'Teasctha',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Anaithnid',
   moveUp: 'Bog suas',
@@ -267,6 +269,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Acuamairín',
   styleAccentSapphire: 'Saifír',
   styleAccentHematite: 'Haemaitít',
+  logViewerFieldsTruncated: 'Fágadh réimsí neadaithe breise ar lár.',
 };
 
 registerLyraLocale('ga', strings);

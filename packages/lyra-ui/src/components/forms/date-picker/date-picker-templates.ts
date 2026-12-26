@@ -277,6 +277,8 @@ interface DatePickerDayTemplateHost {
   readonly rangePreview: Date | null;
   readonly focusedDateValue: Date | null;
   readonly daySlotNames: ReadonlySet<string>;
+  /** Server and hydrating renders cannot see the light-DOM children, so they offer every day slot. */
+  readonly daySlotsUnresolved: boolean;
   readonly slottedDays: ReadonlySet<string>;
   readonly dayContent?: (date: Date) => unknown;
   readonly isDisabled: (date: Date, min: Date | null, max: Date | null, today: Date) => boolean;
@@ -423,23 +425,12 @@ function renderDatePickerDay(
     // Keep the localized built-in digit projection when caller content fails.
   }
   const iso = formatISO(date);
-  const hasDaySlot = host.daySlotNames.has(iso);
+  const hasDaySlot = host.daySlotsUnresolved || host.daySlotNames.has(iso);
   customContent ||= hasDaySlot && host.slottedDays.has(iso);
   const fullDate = dayLabelFmt.format(date);
 
-  if (!hasDaySlot && !customContent) {
-    return html`<button
-      part=${parts.join(' ')}
-      role="gridcell"
-      data-date=${iso}
-      aria-current=${isToday && !outsideDuplicate ? 'date' : nothing}
-      aria-selected=${selected || inSpan ? 'true' : 'false'}
-      aria-label=${fullDate}
-      tabindex=${focused ? '0' : '-1'}
-      ?disabled=${disabled}
-    ><span part="day-label">${content}</span></button>`;
-  }
-
+  // One template for every day: a second one would replace the button, and its focus, when content
+  // arrives or leaves. Only the children of the label depend on the content.
   return html`<button
     part=${parts.join(' ')}
     role="gridcell"

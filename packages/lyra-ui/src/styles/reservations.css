@@ -74,6 +74,26 @@
     display: block;
     inline-size: var(--lr-app-rail-width, var(--lr-size-15rem, 15rem));
   }
+  /* The rail's default breakpoints: an icon strip, then only its menu button. */
+  @media (max-width: 960px) {
+    lr-app-rail:not(:defined) {
+      overflow: hidden;
+      inline-size: var(--lr-app-rail-icon-width, var(--lr-size-4rem, 4rem));
+    }
+  }
+  @media (max-width: 600px) {
+    lr-app-rail:not(:defined) {
+      inline-size: max(
+        var(--lr-app-rail-toggle-size, 0px),
+        var(--lr-icon-button-size, var(--lr-theme-icon-button-size, 2.25rem))
+      );
+      block-size: var(--lr-icon-button-size, var(--lr-theme-icon-button-size, 2.25rem));
+    }
+    lr-app-rail[without-toggle]:not(:defined) {
+      inline-size: 0;
+      block-size: 0;
+    }
+  }
   lr-dock-panel:not(:defined) {
     display: block;
     box-sizing: border-box;

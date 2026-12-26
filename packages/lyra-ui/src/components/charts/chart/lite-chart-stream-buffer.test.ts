@@ -464,7 +464,7 @@ describe('lr-lite-chart 50k streaming & DOM bounds integration', () => {
       ></lr-lite-chart>
     `);
     const activated: number[] = [];
-    bar.addEventListener('lr-point-activate', (e) => activated.push(e.detail.index));
+    bar.addEventListener('lr-datum-activate', (e) => activated.push(e.detail.index));
     const bars = bar.shadowRoot!.querySelectorAll<SVGElement>('[part="bar"]');
     bars[1]!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(activated).to.deep.equal([1]);
@@ -485,7 +485,7 @@ describe('lr-lite-chart 50k streaming & DOM bounds integration', () => {
       ></lr-lite-chart>
     `);
     const pieActivated: number[] = [];
-    pie.addEventListener('lr-point-activate', (e) => pieActivated.push(e.detail.index));
+    pie.addEventListener('lr-datum-activate', (e) => pieActivated.push(e.detail.index));
     const slices = pie.shadowRoot!.querySelectorAll<SVGElement>('[part="slice"]');
     slices[1]!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(pieActivated).to.deep.equal([1]);
@@ -500,7 +500,7 @@ describe('lr-lite-chart 50k streaming & DOM bounds integration', () => {
       ></lr-lite-chart>
     `);
     const scatterActivated: number[] = [];
-    scatter.addEventListener('lr-point-activate', (e) => scatterActivated.push(e.detail.index));
+    scatter.addEventListener('lr-datum-activate', (e) => scatterActivated.push(e.detail.index));
     const points = scatter.shadowRoot!.querySelectorAll<SVGElement>('[part="point"]');
     points[1]!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(scatterActivated).to.deep.equal([1]);

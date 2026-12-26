@@ -76,19 +76,19 @@ it('settles an out-of-range request at the last available page without querying 
   const pages: number[] = [];
   const provider: EvalDatasetSource = {
     revision: 1,
-    query: async ({ page }) => {
-      pages.push(page);
-      return { total: 1, rows: page === 0 ? rows : [], tags: available };
+    query: async ({ pageNumber }) => {
+      pages.push(pageNumber);
+      return { total: 1, rows: pageNumber === 1 ? rows : [], tags: available };
     },
     lookup: async () => [],
     locate: async () => null,
   };
-  const host = await fixture<LyraEvalDataset>(html`<lr-eval-dataset .sourcePage=${9} .dataSource=${provider}></lr-eval-dataset>`);
+  const host = await fixture<LyraEvalDataset>(html`<lr-eval-dataset .sourcePageNumber=${10} .dataSource=${provider}></lr-eval-dataset>`);
   const table = host.shadowRoot!.querySelector<LyraTable<EvalExample>>('lr-table')!;
   await waitUntil(() => table.rows[0]?.id === 'example');
   await host.updateComplete;
-  expect(host.sourcePage).to.equal(0);
+  expect(host.sourcePageNumber).to.equal(1);
   expect(table.page).to.equal(1);
   expect(host.sourceTotal).to.equal(1);
-  expect(pages).to.deep.equal([9, 0]);
+  expect(pages).to.deep.equal([10, 1]);
 });

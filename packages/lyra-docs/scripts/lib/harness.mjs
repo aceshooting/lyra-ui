@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import { unzipSync } from 'fflate';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -86,4 +86,15 @@ export async function screenshot(page, name) {
 export async function selectDocumentText(page, id) {
   await page.locator(`#${id} .docx-pages`).click();
   await page.keyboard.press('ControlOrMeta+A');
+}
+
+/** Adds a page to the measurements of the DOCX suite. `folder` is the one its bundle is written to. */
+export async function addCoverage(root, folder, entries) {
+  const file = resolve(root, 'coverage/browser-v8.json');
+  const moved = entries.filter(({ url }) => url.startsWith('http:')).map(entry => {
+    const url = new URL(entry.url);
+    url.pathname = `/${folder}${url.pathname}`;
+    return { ...entry, url: url.href };
+  });
+  await writeFile(file, `${JSON.stringify([...JSON.parse(await readFile(file, 'utf8')), ...moved])}\n`);
 }

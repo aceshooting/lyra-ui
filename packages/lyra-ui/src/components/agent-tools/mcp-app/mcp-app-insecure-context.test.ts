@@ -15,7 +15,7 @@ describe('lr-mcp-app on an insecure origin (no crypto.randomUUID)', () => {
   });
 
   it('renders the frame for a valid resource and tears down without throwing', async () => {
-    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app
+    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"
       .resource=${{ uri: 'ui://weather/current', html: '<p>Weather</p>' } as McpAppResource}
     ></lr-mcp-app>`);
     expect(el.shadowRoot!.querySelector('iframe') !== null).to.equal(true);
@@ -41,7 +41,7 @@ describe('lr-mcp-app bootstrap port delivery', () => {
   for (const missing of ['window', 'nonce'] as const) {
     it(`closes a transferred port that cannot be delivered without a ${missing}`, async () => {
       const resource = missing === 'window' ? { uri: 'ui://weather/current', html: '<p>Weather</p>' } : null;
-      const el = await fixture<LyraMcpApp>(html`<lr-mcp-app .resource=${resource}></lr-mcp-app>`);
+      const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy" .resource=${resource}></lr-mcp-app>`);
       const frame = document.createElement('iframe');
       const channel = new MessageChannel();
       const close = channel.port2.close.bind(channel.port2);
@@ -62,7 +62,7 @@ describe('lr-mcp-app bootstrap port delivery', () => {
 });
 
 it('keeps the loading indicator out of the frame layout and permits a scoped frame height', async () => {
-  const host = await fixture<LyraMcpApp>(html`<lr-mcp-app style="--lr-mcp-app-frame-height:234px"
+  const host = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy" style="--lr-mcp-app-frame-height:234px"
     .resource=${{uri:'ui://weather/current',html:'<p>Weather</p>'}}></lr-mcp-app>`);
   const frame = host.shadowRoot!.querySelector('iframe')!;
   expect(getComputedStyle(frame).height).to.equal('234px');
@@ -76,7 +76,7 @@ it('shows the unavailable state if the browser cannot supply secure randomness',
   try {
     Object.defineProperty(crypto, 'getRandomValues', {configurable:true, value:() => { throw new Error('unavailable'); }});
     Object.defineProperty(crypto, 'randomUUID', {configurable:true, value:undefined});
-    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app .strings=${{ mcpAppUnavailable: 'Unavailable here' }}
+    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy" .strings=${{ mcpAppUnavailable: 'Unavailable here' }}
       .resource=${{ uri: 'ui://weather/current', html: '<p>Weather</p>' }}></lr-mcp-app>`);
     expect(el.shadowRoot!.querySelector('iframe') === null).to.equal(true);
     expect(el.shadowRoot!.querySelector('[part="error"]')!.textContent).to.equal('Unavailable here');

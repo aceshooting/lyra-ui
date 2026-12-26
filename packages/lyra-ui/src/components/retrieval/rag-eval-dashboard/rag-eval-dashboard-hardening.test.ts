@@ -42,7 +42,7 @@ describe('lr-rag-eval-dashboard hardening', () => {
     await chart.updateComplete;
     const seen: string[] = [];
     let reachedChart = 0;
-    for (const name of ['lr-datum-activate', 'lr-point-activate', 'lr-category-activate']) {
+    for (const name of ['lr-datum-activate', 'lr-category-activate']) {
       el.addEventListener(name, () => seen.push(name));
       chart.addEventListener(name, () => (reachedChart += 1));
     }
@@ -147,6 +147,7 @@ describe('lr-rag-eval-dashboard hardening', () => {
     const el = await mount();
     const chart = el.shadowRoot!.querySelector('lr-lite-chart')!;
     const names = [
+      'lr-zoom-request',
       'lr-zoom',
       'lr-legend-visibility-change-request',
       'lr-legend-visibility-change',

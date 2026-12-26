@@ -2,7 +2,7 @@
 
 If a review or result view fails to load, `part="load-error"` displays `toolTimelineLoadError`. Activating the review or reopening the details retries the download.
 
-`disabled` prevents review actions. `lr-tool-approval-open` and `lr-tool-approval-close` identify the invocation. Decision request listeners can call `detail.waitUntil(promise)` during dispatch to defer settlement. A close event from content inside the review dialog leaves the review open.
+`disabled` prevents review actions. `lr-approval-open` and `lr-approval-close` identify the invocation. Decision request listeners can call `detail.waitUntil(promise)` during dispatch to defer settlement. A close event from content inside the review dialog leaves the review open.
 
 Chronological list of agent tool/function calls composed from tool-call, result, and approval
 primitives, with retry counts and sensitive-field redaction.
@@ -79,8 +79,8 @@ data or exhausting the page.
 **Events:** `lr-tool-activate` (`detail: { invocationId: string; sourceKey?: string }`) for a
 non-approval entry activation and `lr-tool-render-error` (`detail: { invocationId: string;
 sourceKey?: string; toolName: string; error: unknown }`) for a contained nested renderer failure.
-`lr-tool-approval-open` (`detail: { invocationId: string; sourceKey?: string }`) reports an
-opened approval review. `lr-tool-approval-close` adds `reason: string` to that detail when the
+`lr-approval-open` (`detail: { invocationId: string; sourceKey?: string }`) reports an
+opened approval review. `lr-approval-close` adds `reason: ToolTimelineApprovalCloseReason` to that detail when the
 review closes: the review dialog's own close reason (`'approve'`, `'deny'`, `'escape'`,
 `'backdrop'`, `'api'`), or `'superseded'` when another pending entry is selected for review,
 `'request-invalidated'` when an `entries` update removes the reviewed entry or settles its

@@ -134,6 +134,20 @@ export function isStoredPicture(picture: OfficePicture | null): picture is Store
   return picture !== null && 'format' in picture;
 }
 
+/**
+ * Charges the bytes a picture keeps in memory. A metafile or bitmap past the ceiling returns `false`
+ * and is left out like one that cannot be drawn; its inflated and drawn sizes have their own budgets.
+ */
+export function admitPicture(picture: OfficePicture, budget: BinaryWorkBudget): boolean {
+  try {
+    budget.spend(picture.bytes.length);
+    return true;
+  } catch (error) {
+    if (isStoredPicture(picture)) return false;
+    throw error;
+  }
+}
+
 /** The picture to show: itself, or what the metafile reader made of it. */
 export function shownPicture(picture: OfficePicture): RasterPicture | null {
   return isStoredPicture(picture) ? picture.drawn : picture;

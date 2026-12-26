@@ -25,7 +25,7 @@ stop() {
 trap stop EXIT
 
 start() {
-  env LYRA_LIVE_FAKE_REPLY=ok LYRA_LIVE_HISTORY=memory LYRA_LIVE_PORT="$port" LYRA_LIVE_BASE_PATH=/api/live "$@" "$binary" &
+  env LYRA_LIVE_FAKE_REPLY=ok LYRA_LIVE_HISTORY=memory LYRA_LIVE_SHARED_HISTORY=1 LYRA_LIVE_PORT="$port" LYRA_LIVE_BASE_PATH=/api/live "$@" "$binary" &
   pid=$!
   for _ in $(seq 1 50); do
     if curl -s -o /dev/null "$base/config"; then return 0; fi
@@ -34,6 +34,15 @@ start() {
   echo "the server did not start" >&2
   return 1
 }
+
+if refusal=$(env LYRA_LIVE_FAKE_REPLY=ok LYRA_LIVE_HISTORY=memory LYRA_LIVE_PORT="$port" timeout 10 "$binary" 2>&1); then
+  echo "the server stored conversations without LYRA_LIVE_SHARED_HISTORY=1" >&2
+  exit 1
+fi
+if [[ "$refusal" != *LYRA_LIVE_SHARED_HISTORY=1* ]]; then
+  echo "the refused start does not name LYRA_LIVE_SHARED_HISTORY=1: $refusal" >&2
+  exit 1
+fi
 
 start
 node "$cli" check-server "$base"

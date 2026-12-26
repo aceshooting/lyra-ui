@@ -1090,8 +1090,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       formatLocaleNumber: (value) => this.formatLocaleNumber(value),
       loadingText: () => this.loadingText(),
       loadingMoreText: () => this.loadingMoreText(),
-      renderFilterBar: this.#lifecycle.filterModule?.renderTableFilterBar,
-      controlsReady: this.#lifecycle.hasControlsStyles,
+      filterReady: this.#lifecycle.featureReady('filter'),
+      controlsReady: this.#lifecycle.featureReady('controls'),
     });
   }
 }

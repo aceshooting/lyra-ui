@@ -19,7 +19,7 @@ export type LyraLiteChartRenderer = 'auto' | 'svg' | 'canvas';
 /** Accepted series numeric storage: boxed array or zero-copy typed array (`NaN` represents missing). */
 export type LyraLiteChartNumericData = readonly (number | null)[] | LyraNumericTypedArray;
 
-/** Detail of `lr-zoom`: whether a category window is applied and, when it is, its inclusive original
+/** Detail of `lr-zoom-request` and `lr-zoom`: whether a category window is applied and, when it is, its inclusive original
  *  category indexes. Same shape as `lr-chart`'s category zoom detail. */
 export interface LyraLiteChartZoomDetail {
   readonly zoomed: boolean;
@@ -136,17 +136,13 @@ export interface LyraLiteChartEventMap {
   'lr-legend-visibility-change': CustomEvent<LyraChartLegendVisibilityChangeDetail>;
   'lr-source-point-select': CustomEvent<LyraChartSourcePointSelectDetail>;
   'lr-source-category-select': CustomEvent<LyraChartSourceCategorySelectDetail>;
+  /** A bar, point or slice was activated by pointer or keyboard. */
   'lr-datum-activate': CustomEvent<
     LyraChartDatumActivateDetail<'bar' | 'point' | 'slice', number | null>
   >;
-  /** A bar/point was activated by pointer or keyboard. */
-  'lr-point-activate': CustomEvent<{
-    datasetIndex: number;
-    index: number;
-    label: string | undefined;
-    value: number | null;
-  }>;
-  /** Cancelable: a user zoom or reset proposes a new category window. */
+  /** Cancelable: a user zoom or reset proposes a new category window, before `xRange` changes. */
+  'lr-zoom-request': CustomEvent<LyraLiteChartZoomDetail>;
+  /** The accepted category window is now in `xRange`. Not cancelable. */
   'lr-zoom': CustomEvent<LyraLiteChartZoomDetail>;
 }
 

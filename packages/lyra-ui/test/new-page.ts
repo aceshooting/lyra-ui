@@ -1,0 +1,62 @@
+/** Options of {@link inNewPage}. */
+export interface NewPageOptions {
+  /** Paths from `src/` without extension whose import fails, as a chunk missing after a deploy does. */
+  readonly blocked?: readonly string[];
+  /** Markup placed in the page before any module runs. */
+  readonly head?: string;
+}
+
+const sourceUrl = (path: string): string => new URL(`../src/${path}`, import.meta.url).href;
+
+/**
+ * Runs `body`, the text of an async function, as a module in a new same-origin page and returns its
+ * structured-cloneable result. For library state that belongs to the page and never goes back: a
+ * registered locale, an on-demand chunk that has loaded.
+ *
+ * In `body`, `load(path)` imports a module from `src/`, and `settle(element)` waits until an
+ * element has no update left, including one that a late chunk requests.
+ */
+export async function inNewPage<T>(body: string, { blocked = [], head = '' }: NewPageOptions = {}): Promise<T> {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const doc = frame.contentDocument!;
+    const view = frame.contentWindow!;
+    if (blocked.length) {
+      const importMap = doc.createElement('script');
+      importMap.type = 'importmap';
+      importMap.textContent = JSON.stringify({
+        imports: Object.fromEntries(blocked.flatMap((path) => ['ts', 'js'].map((extension) =>
+          [sourceUrl(`${path}.${extension}`), 'data:text/javascript,throw new Error("chunk unavailable")']))),
+      });
+      doc.head.append(importMap);
+    }
+    doc.head.insertAdjacentHTML('beforeend', head);
+    const result = new Promise<T>((resolve, reject) => {
+      view.addEventListener('message', (event) => {
+        if (event.data.error) reject(new Error(event.data.error));
+        else resolve(event.data.value as T);
+      }, { once: true });
+      setTimeout(() => reject(new Error('the page did not answer')), 10_000);
+    });
+    const script = doc.createElement('script');
+    script.type = 'module';
+    script.textContent = `
+      const load = (path) => import(${JSON.stringify(sourceUrl(''))} + path);
+      const settle = async (element) => {
+        while (!(await element.updateComplete));
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        while (!(await element.updateComplete));
+      };
+      try {
+        window.postMessage({ value: await (async () => { ${body} })() });
+      } catch (error) {
+        window.postMessage({ error: String(error?.stack ?? error) });
+      }
+    `;
+    doc.body.append(script);
+    return await result;
+  } finally {
+    frame.remove();
+  }
+}

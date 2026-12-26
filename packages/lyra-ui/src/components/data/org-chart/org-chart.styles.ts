@@ -263,6 +263,25 @@ export const styles = css`
     stroke-dasharray: 5 4;
   }
 
+  [part='connector-label'] {
+    position: absolute;
+    max-inline-size: var(--lr-size-10rem);
+    padding-inline: var(--lr-space-2xs);
+    border-radius: var(--lr-radius);
+    background: var(--lr-org-chart-bg, var(--lr-color-surface-container-low));
+    color: var(--lr-color-text);
+    font-size: var(--lr-font-size-xs);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+  }
+
+  :host(:dir(rtl)) [part='connector-label'] {
+    transform: translate(50%, -50%);
+  }
+
   [part~='card'] {
     position: absolute;
     display: flex;
@@ -629,6 +648,15 @@ export const styles = css`
       background: transparent;
     }
 
+    [part~='card-selected']:where(:not([aria-disabled='true'])):hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid HighlightText;
+      outline-offset: calc(-2 * var(--lr-border-width-thin));
+    }
+    [part~='card-selected']:where(:not([aria-disabled='true'])):active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double HighlightText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+
     [part~='card-match']:where(:not([aria-disabled='true'])) {
       outline: var(--lr-border-width-medium) solid Highlight;
       outline-offset: var(--lr-border-width-thin);
@@ -698,6 +726,6 @@ export const styles = css`
   }
 
   ${forcedColorsInteractiveOutline(
-    "[part='zoom-out']:not(:disabled), [part='zoom-in']:not(:disabled), [part='fit-button']:not(:disabled), [part='zoom-reset']:not(:disabled), [part='expand-all']:not(:disabled), [part='collapse-all']:not(:disabled), [part='search-clear']:not(:disabled), [part~='card']:not([aria-disabled='true']), [part='toggle']:not(:disabled), [part='minimap-svg']",
+    "[part='zoom-out']:not(:disabled), [part='zoom-in']:not(:disabled), [part='fit-button']:not(:disabled), [part='zoom-reset']:not(:disabled), [part='expand-all']:not(:disabled), [part='collapse-all']:not(:disabled), [part='search-clear']:not(:disabled), [part~='card']:not([part~='card-selected'], [aria-disabled='true']), [part='toggle']:not(:disabled), [part='minimap-svg']",
   )}
 `;

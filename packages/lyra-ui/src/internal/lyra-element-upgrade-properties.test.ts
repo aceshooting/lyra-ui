@@ -8,9 +8,8 @@ import {
   hasNonDefaultLocaleAncestor,
   removeDeferredLocaleHost,
 } from './lyra-element-deferred-locale.js';
+import { discardServerMarkup, hasHydratedLitAncestor } from './lyra-element-chunk-fallback.js';
 import {
-  discardServerMarkup,
-  hasHydratedLitAncestor,
   hasPrecedingLitNodeMarker,
   hasServerlessDataValue,
   isEmptySetOrMap,

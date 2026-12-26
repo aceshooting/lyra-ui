@@ -1,5 +1,5 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
-import { createCatalog, initialCatalog } from '../../src/catalog.js';
+import { createCatalog, dashboardCatalog, initialCatalog } from '../../src/catalog.js';
 import { LyraGenViewElement } from '../../src/gen-view.js';
 import { LyraGenDevtoolsElement } from '../../src/devtools.js';
 import type { LyraGenSettled, LyraGenStateChange } from '../../src/gen-view.class.js';
@@ -158,6 +158,47 @@ describe('lr-gen-view hardening', () => {
 
     expect(escaped).to.deep.equal([]);
     expect(publicState.length).to.equal(1);
+  });
+
+  it('contains events that no role declares, and leaves native clicks alone', async () => {
+    const catalog = dashboardCatalog();
+    const wrapper = await fixture<HTMLElement>(html`<div></div>`);
+    const escaped: string[] = [];
+    for (const type of ['lr-node-activate', 'lr-log-select', 'click']) wrapper.addEventListener(type, event => escaped.push(event.type));
+    const viewEl = document.createElement('lr-gen-view') as LyraGenViewElement;
+    viewEl.catalog = catalog;
+    viewEl.document = view(catalog, { id: 'root', type: 'stack', children: [
+      { id: 'net', type: 'graph', props: { label: 'Net', nodes: [{ id: 'a', label: 'A' }], edges: [] } },
+      { id: 'logs', type: 'log-viewer', props: { label: 'Logs', entries: [{ id: 'e1', timestamp: '2026-11-24T09:00:00Z', level: 'info', message: 'Started' }] } },
+    ] });
+    wrapper.append(viewEl);
+    await waitUntil(() => viewEl.status === 'ready', 'Undeclared events view ready', { timeout: 10000 });
+    const heard: string[] = [];
+    node(viewEl, 'net').addEventListener('lr-node-activate', event => heard.push(event.type));
+    for (const [id, type] of [['net', 'lr-node-activate'], ['logs', 'lr-log-select']] as const) {
+      node(viewEl, id).dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true }));
+    }
+    node(viewEl, 'net').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    expect(heard).to.deep.equal(['lr-node-activate']);
+    expect(escaped).to.deep.equal(['click']);
+  });
+
+  it('keeps the focus on an aria-disabled item while live data changes', async () => {
+    const catalog = dashboardCatalog();
+    const element = await mounted(catalog, { id: 'root', type: 'stack', children: [
+      { id: 'tasks', type: 'kanban', props: { label: 'Board', columns: [{ id: 'todo', label: 'To do' }], cards: [{ id: 'c1', column: 'todo', label: 'Blocked', disabled: true }] }, liveReads: { label: '/title' } },
+      { id: 'other', type: 'button', text: 'Other' },
+    ] }, { title: 'One' });
+    const board = node(element, 'tasks');
+    await waitUntil(() => board.shadowRoot?.querySelector('[aria-disabled="true"][tabindex="0"]'), 'disabled card rendered');
+    const card = board.shadowRoot!.querySelector<HTMLElement>('[aria-disabled="true"][tabindex="0"]')!;
+    card.focus();
+    expect(board.shadowRoot!.activeElement === card).to.equal(true);
+    element.liveData = { title: 'Two' };
+    await element.updateComplete;
+    await element.whenSettled();
+    expect((board as HTMLElement & { label: string }).label).to.equal('Two');
+    expect(board.shadowRoot!.activeElement === card).to.equal(true);
   });
 
   it('preserves child-owned aria-busy="true" across liveData updates', async () => {

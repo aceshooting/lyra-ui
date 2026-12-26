@@ -589,12 +589,11 @@ assert.match(
   'the authored shared peer summary must agree with package metadata',
 );
 
-const rootIncludedCount = inventory.components.filter((component) => component.rootIncluded).length;
-const rootExcludedCount = inventory.components.length - rootIncludedCount;
+const componentCount = inventory.components.length;
 assert.match(
   sharedReference,
   new RegExp(
-    `registers the ${rootIncludedCount}\\s+root-included tags — everything \\*\\*except\\*\\* the ${rootExcludedCount}`,
+    `registers all\\s+${componentCount} tags`,
     'u',
   ),
   'the authored shared all.js arithmetic must agree with the current inventory',
@@ -602,7 +601,7 @@ assert.match(
 assert.match(
   readmeReference,
   new RegExp(
-    `registers ${rootIncludedCount} tags — every component \\*\\*except\\*\\* the ${rootExcludedCount}`,
+    `registers all ${componentCount} tags`,
     'u',
   ),
   'the package README all.js arithmetic must agree with the current inventory',

@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame } from '@open-wc/testing';
 import '../../lr-select.js';
 import '../../lr-option.js';
 import type { LyraSelect } from '../../lr-select.js';
@@ -217,4 +217,34 @@ it('preserves unrelated focus and unfocused body on programmatic, disable, and l
   rows(el)[1]!.click();
   await el.updateComplete;
   expect(document.activeElement === outside).to.equal(true);
+});
+
+it('announces nothing when show() and hide() cancel out in one task', async () => {
+  const el = await fixture<LyraSelect>(html`<lr-select label="Fruit">${options}</lr-select>`);
+  const events: string[] = [];
+  for (const name of ['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide'] as const) {
+    el.addEventListener(name, () => events.push(name));
+  }
+  await Promise.all([el.show(), el.hide()]);
+  await el.updateComplete;
+  await nextFrame();
+  expect(events).to.deep.equal([]);
+  expect(el.open).to.equal(false);
+
+  await el.show();
+  expect(events.splice(0)).to.deep.equal(['lr-show', 'lr-after-show']);
+  await Promise.all([el.hide(), el.show()]);
+  await el.updateComplete;
+  await nextFrame();
+  expect(events).to.deep.equal([]);
+  expect(el.open).to.equal(true);
+  await el.hide();
+  expect(events.splice(0)).to.deep.equal(['lr-hide', 'lr-after-hide']);
+
+  // The pair interrupts an opening that is still settling: it finishes once.
+  const opening = el.show();
+  await el.updateComplete;
+  await Promise.all([el.hide(), el.show()]);
+  await opening;
+  expect(events).to.deep.equal(['lr-show', 'lr-after-show']);
 });

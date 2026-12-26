@@ -27,6 +27,12 @@ typescript-go, which reads the TS 7 `tsconfig.json` natively), Stryker without a
 modules are plain JavaScript). dependency-cruiser does need the legacy API, so `pnpm-workspace.yaml`
 (`packageExtensions`) gives it a private `typescript@6`; every other package keeps `typescript@7`.
 
+**Child event containment.** `pnpm run report:child-event-containment` (in `packages/lyra-ui`) lists the
+`<lr-*>` children whose events can leave their host undeclared. It is a report, not a gate: it reads
+templates, so it cannot see whether a child ever fires an event there. Contain a real leak on the render
+root (`containShadowChildEvents()`) or on the child, or declare the event in the EventMap.
+`gate-wiring.test.mjs` fails for a check or test script that nothing names.
+
 **Static-analysis gates.** Two `contract-policy` members run third-party analyzers over the sources;
 both are also root scripts, and a finding fails `lint`:
 

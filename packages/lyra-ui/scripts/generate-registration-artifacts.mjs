@@ -32,7 +32,7 @@ export function deriveRegistrationArtifacts(inventory) {
 
   const seenTags = new Set();
   const seenModules = new Set();
-  const rootComponents = [];
+  const rootTags = [];
   const allComponents = [];
   const optionalTags = [];
 
@@ -69,7 +69,7 @@ export function deriveRegistrationArtifacts(inventory) {
 
     if (component.rootIncluded) {
       invariant(component.rootExclusion === null, `${component.tag}: included component cannot have rootExclusion`);
-      rootComponents.push(entry);
+      rootTags.push(component.tag);
     } else {
       invariant(
         component.rootExclusion === 'optional-peer-family',
@@ -84,13 +84,12 @@ export function deriveRegistrationArtifacts(inventory) {
   }
 
   const byTag = (left, right) => compareCodeUnits(left.tag, right.tag);
-  rootComponents.sort(byTag);
   allComponents.sort(byTag);
+  rootTags.sort(compareCodeUnits);
   optionalTags.sort();
   return {
-    rootComponents,
     allComponents,
-    rootTags: rootComponents.map((component) => component.tag),
+    rootTags,
     allTags: allComponents.map((component) => component.tag),
     optionalTags,
   };
@@ -100,9 +99,9 @@ export function renderAllRegistrationBlock(artifacts) {
   return [
     ALL_REGISTRATION_START,
     '// Generated from scripts/fixtures/component-inventory.json. Run `pnpm registrations` to refresh.',
-    '// The compatibility entry registers every root-included component; optional-peer families remain',
-    '// granular so importing all.js preserves the package\'s optional-peer isolation contract.',
-    ...artifacts.rootComponents.map((component) => `import '${component.specifier}';`),
+    '// Registers the complete inventory, as ssr/all.js does. A component loads its optional peers with',
+    '// a dynamic import when it needs them, so no peer has to be installed to import all.js.',
+    ...artifacts.allComponents.map((component) => `import '${component.specifier}';`),
     ALL_REGISTRATION_END,
     '',
   ].join('\n');
@@ -112,8 +111,7 @@ export function renderSsrAllRegistrationBlock(artifacts) {
   return [
     SSR_ALL_REGISTRATION_START,
     '// Generated from scripts/fixtures/component-inventory.json. Run `pnpm registrations` to refresh.',
-    '// The server-only convenience entry registers the complete inventory, including components whose',
-    '// optional-peer families are intentionally excluded from the browser all.js compatibility entry.',
+    '// The server-only convenience entry registers the complete inventory, as the browser all.js does.',
     ...artifacts.allComponents.map((component) => `import '${component.ssrSpecifier}';`),
     SSR_ALL_REGISTRATION_END,
     '',
@@ -212,8 +210,8 @@ function renderTagArray(name, tags) {
 export function renderRootRegistrationAllowlist(artifacts) {
   return [
     '/**',
-    ' * Generated from the authoritative component inventory. Root-excluded optional-peer families',
-    ' * stay separate so importing the all-components barrel cannot load their eager dependencies.',
+    ' * Generated from the authoritative component inventory. all.js registers both lists; the',
+    ' * optional-peer families stay listed apart for the checks that treat them separately.',
     ' * Run `pnpm registrations` after changing registration metadata; do not edit these arrays.',
     ' */',
     renderTagArray('ROOT_BARREL_TAGS', artifacts.rootTags),
@@ -288,7 +286,7 @@ function run(argv) {
       return 1;
     }
     console.log(
-      `registration artifacts are current: ${result.artifacts.rootTags.length} all.js + ` +
+      `registration artifacts are current: ${result.artifacts.allTags.length} all.js + ` +
         `${result.artifacts.allTags.length} ssr/all.js tags ` +
         `(${result.artifacts.optionalTags.length} optional-peer)`,
     );
@@ -297,7 +295,7 @@ function run(argv) {
 
   const artifacts = generateRegistrationArtifacts();
   console.log(
-    `registration artifacts regenerated: ${artifacts.rootTags.length} all.js + ` +
+    `registration artifacts regenerated: ${artifacts.allTags.length} all.js + ` +
       `${artifacts.allTags.length} ssr/all.js tags (${artifacts.optionalTags.length} optional-peer)`,
   );
   return 0;

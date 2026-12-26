@@ -17,7 +17,7 @@ import {
   releasedPackages,
   releasePreparationSteps,
 } from './release-prepare.mjs';
-import { validateCompanionPeerBumps } from './changeset-release-plan.mjs';
+import { validateCompanionPeerBumps, validateUnreleasedSources } from './changeset-release-plan.mjs';
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const source = readFileSync(join(repoRoot, 'scripts/release-prepare.mjs'), 'utf8');
@@ -370,6 +370,29 @@ test('companion workspace:^ peer jumps fail closed on non-breaking companion bum
       { name: '@aceshooting/lyra-docs', type: 'minor', oldVersion: '0.11.0', newVersion: '0.12.0' },
     ],
   }, workspace));
+});
+
+test('a package whose shipped source changed since its last tag needs a planned release', () => {
+  const workspace = [
+    { name: '@aceshooting/lyra-ui', version: '38.4.0' },
+    { name: '@aceshooting/lyra-map', version: '2.3.2' },
+    { name: 'root-tooling', version: '1.0.0', private: true },
+  ];
+  const plan = (...names) => ({ releases: names.map((name) => ({ name, type: 'patch' })) });
+  const changed = (files) => (tag, directories) => {
+    assert.equal(tag, 'lyra-map@2.3.2');
+    assert.ok(directories.includes('packages/lyra-map/src'));
+    return files;
+  };
+  const check = (status, files) => () => validateUnreleasedSources(status, workspace, changed(files));
+  assert.throws(check(plan('@aceshooting/lyra-ui'), ['packages/lyra-map/src/pmtiles.mjs']), /lyra-map: 1 shipped source file/u);
+  assert.throws(
+    check({ releases: [...plan('@aceshooting/lyra-ui').releases, { name: '@aceshooting/lyra-map', type: 'none' }] }, ['packages/lyra-map/src/pmtiles.mjs']),
+    /need a changeset/u,
+  );
+  assert.throws(check(plan('@aceshooting/lyra-ui'), null), /release tag lyra-map@2\.3\.2 is missing/u);
+  assert.doesNotThrow(check(plan('@aceshooting/lyra-ui'), ['packages/lyra-map/src/scene/bridge.test.mjs']));
+  assert.doesNotThrow(check(plan('@aceshooting/lyra-ui', '@aceshooting/lyra-map'), ['packages/lyra-map/src/pmtiles.mjs']));
 });
 
 test('release preparation runs every per-package generator in dependency order', () => {

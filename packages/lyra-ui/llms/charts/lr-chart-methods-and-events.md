@@ -148,14 +148,13 @@ const series = [
 ```
 
 **Events:** `lr-zoom` (`detail: { zoomed: boolean, range? }`, fired on zoom-complete and on
-`resetZoom()`), `lr-point-activate` (fired when pointer input lands on an intersecting data
+`resetZoom()`), `lr-datum-activate` (fired when pointer input lands on an intersecting data
 point/segment, when a generated-table value is activated, or when Enter/Space activates the
-keyboard-current canvas datum; `detail: { datasetIndex: number, index: number, label: string |
+keyboard-current canvas datum; `detail: { kind, datasetIndex: number, index: number, label: string |
 undefined, value: unknown }`). For scatter/bubble points, `label` prefers the per-point label and
 `value` is the complete `LyraChartPoint`, including optional `r`, `id`, and `label`. A primitive
 `id` survives the same pointer, data-table, and keyboard activation paths; invalid ids are omitted.
-`lr-datum-activate` emits the same activation with `kind: 'bar'|'point'|'segment'|'slice'` for
-family-wide handling. A canvas line chart reports `segment`, while an SVG lite line chart activates a point mark and reports `point`. For scatter/bubble, both events carry the same `LyraChartPoint` value,
+`kind` is `'bar'|'point'|'segment'|'slice'`. A canvas line chart reports `segment`, while an SVG lite line chart activates a point mark and reports `point`. For scatter/bubble, the event carries the `LyraChartPoint` value,
 including a string or finite-number `id` when supplied; invalid ids are omitted. The public
 `LyraChartPoint.id` type is `string | number`, while the activation event's heterogeneous `value`
 is typed `unknown`. Validate or explicitly narrow the value itself before reading point fields;
@@ -175,8 +174,7 @@ revision and series/category identity, rather than a plotted offset:
 - `LyraChartSourceCategorySelectDetail { readonly revision: LyraSourceRevision; readonly seriesId:
   string; readonly categoryId: string; readonly value: number; readonly observationCount: number }`.
 
-Existing `lr-point-activate` and `lr-datum-activate` still accompany activation and retain their
-plotted-index meanings. While replacement/refinement is pending, actions on the committed visible
+`lr-datum-activate` still accompanies activation and keeps its plotted-index meaning. While replacement/refinement is pending, actions on the committed visible
 view retain its revision; obsolete callbacks cannot activate replacement data. The alias
 `LyraChartPreparedData` and both source-event interfaces are exported from the chart component
 entry and package root; the component entry also re-exports `LyraPreparedSeriesData`,

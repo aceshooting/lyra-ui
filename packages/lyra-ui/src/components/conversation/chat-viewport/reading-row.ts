@@ -1,4 +1,4 @@
-import { composedContains } from '../../../internal/composed-tree.js';
+import { flattenedParentElement } from '../../../internal/composed-tree.js';
 import { tag } from '../../../internal/prefix.js';
 
 /** The part of the transcript that stands for the reader's position. */
@@ -120,5 +120,8 @@ export function findReadingRow(rows: readonly HTMLElement[], view: DOMRect, dept
 
 /** Whether `element` still has a place in the transcript made of `rows`. */
 export function isInTranscript(rows: readonly HTMLElement[], element: HTMLElement): boolean {
-  return rows.includes(element) || rows.some(row => composedContains(row, element));
+  if (rows.includes(element)) return true;
+  const known: ReadonlySet<Element> = new Set(rows);
+  for (let node: Element | null = element; node; node = flattenedParentElement(node)) if (known.has(node)) return true;
+  return false;
 }

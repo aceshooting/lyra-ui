@@ -16,6 +16,7 @@ import { observeReducedMotion } from '../../../internal/motion-observer.js';
 import { FlowAuthoredCards } from './flow-authored-cards.js';
 import type { FlowPoint, ResolvedFlowNode } from './flow-geometry.js';
 import { finiteInteger, finiteNumber, finiteRange } from '../../../internal/numbers.js';
+import { normalizeSourcePageNumber } from '../../../internal/source-paging.js';
 import {
   horizontalOrientationConverter,
   type LyraOrientation,
@@ -41,7 +42,7 @@ import { FlowModelIndex, FlowSelection, type RovingItem } from './flow-model-ind
 import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
 import { FlowViewport, type OwnedAnimationFrame } from './flow-viewport.js';
 import { FlowLayoutCoordinator } from './flow-layout-coordinator.js';
-import { FlowEditingBridge, FlowListBridge, FlowSourceBridge } from './flow-lazy-bridges.js';
+import { FlowEditingBridge, FlowListBridge, FlowSourceBridge, renderFlowLoadFailure } from './flow-lazy-bridges.js';
 import { FlowKeyboardController } from './flow-keyboard-controller.js';
 import {
   flowDecorationOf,
@@ -197,7 +198,8 @@ export interface LyraFlowCanvasEventMap {
  * @csspart source-controls - Source query and page controls.
  * @csspart source-records - The bounded current records page.
  * @csspart source-record - A record and its scope or endpoint actions.
- * @csspart source-status - Source loading, failure, and total status.
+ * @csspart source-status - Source loading, failure, and total status; also the notice shown when the code for a source or for
+ *   the automatic layout could not be loaded.
  * @csspart source-coverage - Exact scene coverage relative to complete source totals.
  * @csspart viewport - The focusable pan/zoom surface.
  * @csspart background - The dotted background grid. A viewport-sized layer behind the world that follows
@@ -353,7 +355,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     locale: () => this.effectiveLocale,
     localize: this.localize.bind(this),
     formatNumber: (value) => this.formatLocaleNumber(value),
-    acceptPage: (page) => { this._sourcePage = page; },
+    acceptPage: (page) => { this._sourcePageNumber = page; },
     bounds: () => this.camera.sourceViewportBounds(),
     invalidate: () => { this.sourceState += 1; },
     sceneChanged: () => {
@@ -384,15 +386,15 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.#resetFlowSource();
     this.requestUpdate('graphSource', old);
   }
-  private _sourcePage = 0;
-  /** Zero-based global record page, normalized against sourcePageSize. */
-  @property({ converter: blankNumberConverter(0), attribute: 'source-page' })
-  get sourcePage(): number { return this._sourcePage; }
-  set sourcePage(value: number) {
-    const old = this._sourcePage;
-    this._sourcePage = finiteInteger(value, 0, 0, Math.floor(Number.MAX_SAFE_INTEGER / this._sourcePageSize));
+  private _sourcePageNumber = 1;
+  /** Global record page, from 1, normalized against sourcePageSize. */
+  @property({ converter: blankNumberConverter(1), attribute: 'source-page-number' })
+  get sourcePageNumber(): number { return this._sourcePageNumber; }
+  set sourcePageNumber(value: number) {
+    const old = this._sourcePageNumber;
+    this._sourcePageNumber = normalizeSourcePageNumber(value, this._sourcePageSize);
     this.source.pageChanged();
-    this.requestUpdate('sourcePage', old);
+    this.requestUpdate('sourcePageNumber', old);
   }
   private _sourcePageSize = 100;
   /** Source records per page, normalized to 1–500. */
@@ -401,7 +403,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   set sourcePageSize(value: number) {
     const old = this._sourcePageSize;
     this._sourcePageSize = finiteInteger(value, 100, 1, 500);
-    this._sourcePage = 0;
+    this._sourcePageNumber = 1;
     this.source.pageChanged(true);
     this.requestUpdate('sourcePageSize', old);
   }
@@ -413,7 +415,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
 
   #resetFlowSource(): void {
     this.#lastRecordStatus = undefined;
-    this._sourcePage = 0;
+    this._sourcePageNumber = 1;
     this.source.reset();
     if (this.#hasSource) this.source.preload();
     this.#cancelModelBoundGestures();
@@ -591,6 +593,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   @state() private activeItemIndex = 0;
   @state() private viewportRevision = 0;
   @state() private listShown = false;
+  #loadFailureShown = false;
   @state() private narrowAllocation = false;
   readonly #listId = nextId('flow-canvas-list-relation');
   // @renderController FlowListBridge
@@ -923,6 +926,17 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     }
   }
 
+  /** Whether the canvas misses its source or its layout because that code could not be loaded. */
+  get #loadFailed(): boolean {
+    return this.#hasSource ? this.source.loadFailed : !this.listShown && this.layout.autoLayoutFailed;
+  }
+
+  readonly #retryLoad = (): void => {
+    this.camera.surface?.focus({ preventScroll: true });
+    this.requestUpdate();
+    if (!this.#hasSource) this.layout.scheduleLayoutPass();
+  };
+
   get #listEntries(): readonly FlowListEntry[] {
     return this.#list.entries(this.#modelNodes, this.#modelEdges);
   }
@@ -952,6 +966,13 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.activeItemIndex = active ? Math.max(0, this.spatialItemIndex(active.kind, active.id)) : 0;
   }
 
+  protected override scheduleUpdate(): void | Promise<unknown> {
+    const pending = !this.hasUpdated && this.presentation === 'list' && this.shadowRoot?.querySelector('[part="list"]')
+      ? this.#list.pendingLoad()
+      : undefined;
+    return pending ? pending.then(() => super.scheduleUpdate()) : super.scheduleUpdate();
+  }
+
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
@@ -960,6 +981,9 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     super.updated(changed);
     if (this.#modelNodes.length === 0 && !this.#hasSource) ensureLazyChildren(this, 'flow-canvas');
     this.toggleAttribute('data-list-presentation', this.listShown);
+    const loadFailed = this.#loadFailed;
+    if (loadFailed && !this.#loadFailureShown) this.#announcements.announcePolite(this.localize('graphSourceSceneError'));
+    this.#loadFailureShown = loadFailed;
     if (this.listShown && this.layout.hasPendingFraming) queueMicrotask(() => this.layout.flushFraming());
     if (this.#hasSource) {
       const status = this.source.recordStatus();
@@ -1277,7 +1301,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
           ?data-empty=${isEmpty}
           ?data-editing=${!this.readonly && (this.nodesDraggable || this.connectable)}
           role="group"
-          tabindex=${this.readonly && activeIndex >= 0 ? '-1' : '0'}
+          tabindex=${this.readonly && !this.panWhileReadonly && activeIndex >= 0 ? '-1' : '0'}
           aria-label=${label}
           @pointerdown=${isEmpty ? this.camera.startPan : undefined}
           @focusout=${this.#onViewportFocusOut}
@@ -1335,7 +1359,9 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
         </div>
         ${list ? this.#renderList(nodeOptions, label) : nothing}
         ${this.#hasSource ? this.source.renderNavigator() : nothing}
-        ${this.#hasSource ? this.source.renderSceneStatus() : nothing}
+        ${this.#loadFailed
+          ? renderFlowLoadFailure((key) => this.localize(key), this.#retryLoad)
+          : this.#hasSource ? this.source.renderSceneStatus() : nothing}
         ${!this.#hasSource && (inputLimit || this.layoutTruncated)
           ? html`<div class="limits">
               ${inputLimit

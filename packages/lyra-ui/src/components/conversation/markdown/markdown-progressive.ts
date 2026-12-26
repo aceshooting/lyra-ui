@@ -182,11 +182,14 @@ function decisive(line: string): boolean {
   return Boolean(match && (match[1]!.length >= 4 || !/[#>*+\-=_`~<|["'(\d]/.test(match[2]!)));
 }
 
+/** `source` without its unfinished last line. */
+const completeLines = (source: string): string => source.slice(0, source.lastIndexOf('\n') + 1);
+
 function hasFenceClose(source: string, completeEnd = source.length): boolean {
   const opening = parseMarkdownFenceOpener(source);
   if (!opening) return false;
   const pattern = markdownFenceClosePattern(opening);
-  return pattern.test(source.slice(opening.end, completeEnd).replace(/[^\n]*$/, ''));
+  return pattern.test(completeLines(source.slice(opening.end, completeEnd)));
 }
 
 const HTML_VOID_TAGS = /^(?:area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr|basefont|bgsound|frame|keygen|param)$/;
@@ -562,7 +565,7 @@ export class MarkdownProgressiveSession {
       const scan = this.fenceScan;
       const pattern = markdownFenceClosePattern(opening);
       if (!scan.closed && completeEnd > scan.end) {
-        scan.closed = pattern.test(source.slice(scan.end, completeEnd).replace(/[^\n]*$/, ''));
+        scan.closed = pattern.test(completeLines(source.slice(scan.end, completeEnd)));
         justClosed = scan.closed;
         scan.end = completeEnd;
       }
@@ -814,7 +817,7 @@ export class MarkdownProgressiveSession {
         closed = this.fenceScan.closed || (
           this.normalized.completeEnd > this.fenceScan.end &&
           markdownFenceClosePattern(opening).test(
-            this.normalized.text.slice(this.fenceScan.end, this.normalized.completeEnd).replace(/[^\n]*$/, ''),
+            completeLines(this.normalized.text.slice(this.fenceScan.end, this.normalized.completeEnd)),
           )
         );
       } else {

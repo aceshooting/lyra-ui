@@ -128,7 +128,7 @@ complete value object, plus the `filterId` that changed and (new in 12.0.0) `app
 "Date-range quick ranges" below. A built-in or
 custom control's own `lr-input`/`lr-change` aliases stay inside the wrapper so their incompatible
 detail shapes cannot escape as duplicate bar events; native-style `input`/`change` events from the
-composed controls continue bubbling normally. Picker requests, popup lifecycle events and
+composed controls continue bubbling normally. Their relayed `focus`/`blur` (use `focusin`/`focusout`), picker requests, popup lifecycle events and
 selection diagnostics from internal controls stay inside the bar. Controls supplied through the
 `end` slot keep their own event contracts.
 

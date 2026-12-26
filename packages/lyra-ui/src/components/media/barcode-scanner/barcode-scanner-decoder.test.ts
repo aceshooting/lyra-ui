@@ -39,6 +39,11 @@ describe('barcode-scanner-decoder helpers', () => {
       'upc_a',
     ]);
 
+    const revoked = Proxy.revocable(['qr_code'], {});
+    revoked.revoke();
+    expect(normalizeFormatsInput(revoked.proxy)).to.equal(EMPTY_FORMATS);
+    expect(normalizeFormatsInput(['qr_code', ...new Array<string>(3)])).to.deep.equal(['qr_code']);
+
     expect(formatsAttributeConverter.fromAttribute!('qr_code, ean_13')).to.deep.equal(['qr_code', 'ean_13']);
     expect(formatsAttributeConverter.fromAttribute!(null)).to.equal(EMPTY_FORMATS);
     expect(formatsAttributeConverter.toAttribute!([])).to.equal(null);

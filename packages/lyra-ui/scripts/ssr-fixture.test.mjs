@@ -32,6 +32,51 @@ test('select SSR retains raw values until its option catalog has been observed',
   }
 });
 
+test('an English-only server releases every rendered element', () => {
+  const result = spawnSync(process.execPath, ['--expose-gc', '--input-type=module', '--eval', `
+    import assert from 'node:assert/strict';
+    import { setTimeout as delay } from 'node:timers/promises';
+    import { LitElementRenderer, render } from '@lit-labs/ssr';
+    import { collectResult } from '@lit-labs/ssr/lib/render-result.js';
+    import { html } from 'lit';
+    await import('@aceshooting/lyra-ui/components/lr-callout.js');
+    const rendered = [];
+    class TrackingRenderer extends LitElementRenderer {
+      constructor(tagName) { super(tagName); rendered.push(new WeakRef(this.element)); }
+    }
+    for (let index = 0; index < 50; index += 1) {
+      const markup = await collectResult(render(html\`<lr-callout closable>Text</lr-callout>\`, {
+        elementRenderers: [TrackingRenderer],
+      }));
+      assert.match(markup, /aria-label="Close"/);
+    }
+    await delay(20);
+    globalThis.gc();
+    await delay(20);
+    globalThis.gc();
+    const alive = rendered.filter((reference) => reference.deref()).length;
+    assert.equal(rendered.length >= 50, true);
+    assert.equal(alive <= 2, true, alive + ' of ' + rendered.length + ' rendered elements are still referenced');
+  `], { cwd: packageDir, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
+
+test('a lite chart renders its plot in a server template right after the import', () => {
+  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', `
+    import assert from 'node:assert/strict';
+    import '@aceshooting/lyra-ui/components/lr-lite-chart.js';
+    import { LitElementRenderer, render } from '@lit-labs/ssr';
+    import { collectResultSync } from '@lit-labs/ssr/lib/render-result.js';
+    import { html } from 'lit';
+    const markup = (type) => collectResultSync(render(
+      html\`<lr-lite-chart type=\${type} .labels=\${['A', 'B']} .datasets=\${[{ label: 'S', data: [1, 2] }]}></lr-lite-chart>\`,
+      { elementRenderers: [LitElementRenderer] },
+    ));
+    for (const type of ['pie', 'doughnut']) assert.match(markup(type), /<path[^>]* d="M/, type);
+  `], { cwd: packageDir, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
+
 test('currency picker granular registration imports in isolated Node without browser globals', () => {
   const result = spawnSync(process.execPath, ['--input-type=module', '--eval', `
     import assert from 'node:assert/strict';

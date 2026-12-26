@@ -20,7 +20,7 @@ A compact player for one audio clip: its waveform, a play/pause button, seeking 
 and an optional trim selection (start and end handles) whose range the host reads. Playback runs on
 a native `<audio>` element without browser chrome, attaches to an external host-owned
 `HTMLMediaElement` via `media`, or runs in controlled/presentational mode via `duration`,
-`currentTime` (`current-time`) and cancelable `lr-seek` (with `without-controls` to omit the
+`currentTime` (`current-time`) and cancelable `lr-seek-request` (with `without-controls` to omit the
 built-in controls row). Nothing is edited or exported: the component reports the selected range and
 the host does the cutting. Use `lr-av-player` for a transcript-synced recording player with native
 controls, and `lr-audio-visualizer` for live microphone input.
@@ -81,7 +81,7 @@ stops at the selection end, and with `loop` (default `false`) repeats the select
 handle never moves it; only dragging does.
 
 **Playback API.** `play()` (returns the native promise), `pause()`, `toggle()`, `seek(seconds)`
-(emits cancelable `lr-seek`; unless prevented, seeks and reports `lr-time-change`), `reload()`
+(emits cancelable `lr-seek-request`; unless prevented, seeks and reports `lr-time-change`), `reload()`
 (retries a failed clip or decode, stopped at the start; with external `media`, re-syncs state
 without calling `media.load()` and retries `decode` if owned `src` or `data` is present; called
 while detached it waits for the next connection), `currentTime` (`current-time`, default `0`;
@@ -113,12 +113,12 @@ unavailable shows `waveform-status`; playback keeps working. A clip whose durati
 reports as unknown (some streams and recorder output) keeps seeking and trimming disabled until a
 finite duration arrives or a decode supplies one.
 
-**Events:** `lr-load` (`{ duration }`), `lr-play`, `lr-pause`, `lr-seek` (`{ currentTime }`,
+**Events:** `lr-load` (`{ duration }`), `lr-play`, `lr-pause`, `lr-seek-request` (`{ currentTime }`,
 cancelable; preventing it leaves the current position unchanged and suppresses its time-change
 notification), `lr-time-change` (`{ currentTime }`, at most four per second while playing plus one
 per seek), `lr-trim-input` and `lr-trim-change` (`{ start, end }`), `lr-peaks-load`
 (`{ peaks, duration }`), `lr-render-error` (`{ error, source }` with `source` `'media'` or
-`'waveform'`). Only `lr-seek` is cancelable. The native `ended`, `error`, `loadedmetadata`,
+`'waveform'`). Only `lr-seek-request` is cancelable. The native `ended`, `error`, `loadedmetadata`,
 `pause`, `play`, `timeupdate` and `volumechange` events are relayed from the host without bubbling.
 
 **CSS parts:** `base`, `track`, `waveform`, `waveform-played`, `rail`, `rail-played`, `selection`,

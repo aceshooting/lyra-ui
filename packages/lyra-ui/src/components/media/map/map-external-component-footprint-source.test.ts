@@ -1,5 +1,6 @@
 import { expect, fixtureCleanup, waitUntil } from '@open-wc/testing';
 import { captureReentrantUpdateWarning } from '../../../../test/expected-lit-update.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import '../../lr-map.js';
 import { LYRA_MAP_EMPTY_STYLE } from '../../lr-map.js';
 import { loadMapFeatureStateRuntime } from './map-feature-loader.js';
@@ -290,6 +291,7 @@ describe('lr-map external data layers and labels: footprint, source', () => {
     ['unknown face member', { 'Test Font': [{ url: '/fonts/test.ttf', source: '/other.ttf' }] }],
   ] as const) {
     it(`rejects requested labels with ${name} font faces before any label mutation`, async () => {
+      expectDevWarning('lyra-map-style-font-faces');
       const { element, peer } = await mount(el => {
         const style = { ...LYRA_MAP_EMPTY_STYLE };
         Object.defineProperty(style, 'font-faces', { value: faces, enumerable: true });

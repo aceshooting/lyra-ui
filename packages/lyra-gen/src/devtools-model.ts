@@ -100,7 +100,7 @@ export function nodeById(root: LyraGenNode, id: string): LyraGenNode | undefined
 }
 
 /** Event types the inspector records. */
-export type DevtoolsEventType = 'lr-gen-ready' | 'lr-gen-state-change' | 'lr-gen-action' | 'lr-gen-error';
+export type DevtoolsEventType = 'lr-gen-ready' | 'lr-gen-state-change' | 'lr-gen-action' | 'lr-gen-error' | 'lr-gen-warning';
 export interface DevtoolsEventInput {
   readonly type: DevtoolsEventType;
   /** Milliseconds since the Unix epoch. */

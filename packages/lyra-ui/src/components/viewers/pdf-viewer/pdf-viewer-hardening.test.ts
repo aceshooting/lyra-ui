@@ -497,7 +497,7 @@ describe('lr-pdf-viewer hardening', () => {
     const { el, sign, dialog } = await openSignature();
     await drawSignature(el);
     let created = 0;
-    el.addEventListener('lr-annotation-create', () => created++);
+    el.addEventListener('lr-annotation-create-request', () => created++);
     const firstPad = el.shadowRoot!.querySelector('lr-signature-pad');
     const place = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="place-signature"]')!;
     void dialog.close('escape');

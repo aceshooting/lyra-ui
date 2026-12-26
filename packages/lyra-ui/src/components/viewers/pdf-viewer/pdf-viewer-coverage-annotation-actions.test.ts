@@ -55,7 +55,7 @@ describe('lr-pdf-viewer annotation actions', () => {
     await viewer.updateComplete;
     const place = viewer.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="place-signature"]')!;
     await waitUntil(() => place.getAttribute('aria-disabled') === 'false', 'enable placing the drawn signature');
-    const created = oneEvent(viewer, 'lr-annotation-create');
+    const created = oneEvent(viewer, 'lr-annotation-create-request');
     place.click();
     const { annotation } = (await created).detail;
     const [left, bottom, right, top] = annotation.rect!;

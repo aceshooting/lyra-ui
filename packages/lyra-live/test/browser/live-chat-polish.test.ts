@@ -55,7 +55,7 @@ function deepActive(): Element | null {
 
 async function mountServer(models: Parameters<typeof serverConfig>[0], turns: LiveWireEvent[][], extra = html``): Promise<{ element: LyraLiveChatElement; transport: ReturnType<typeof fakeTransport> }> {
   const transport = fakeTransport({ config: serverConfig(models), turns });
-  const wrapper = await fixture<HTMLElement>(html`<div><lr-live-chat mode="server" show-metrics .catalog=${initialCatalog} .transport=${transport} .examples=${['Weather in Paris']}></lr-live-chat>${extra}</div>`);
+  const wrapper = await fixture<HTMLElement>(html`<div><lr-live-chat mode="server" with-metrics .catalog=${initialCatalog} .transport=${transport} .examples=${['Weather in Paris']}></lr-live-chat>${extra}</div>`);
   const element = wrapper.firstElementChild as LyraLiveChatElement;
   await elementUpdated(element);
   return { element, transport };

@@ -473,7 +473,11 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     // to another) can land in another theme, and colors rendered while detached have no foreground.
     this.foregrounds.clear();
     this.resizeTracker.cachedRootFontSize = 0;
-    if (this.hasUpdated) this.requestUpdate();
+    if (this.hasUpdated) {
+      this.requestUpdate();
+      // The body, row and unit sizes come from tokens that can differ here while the width stays the same.
+      this.measureFrame.schedule(() => this.measure());
+    }
     this.observeSize();
   }
 

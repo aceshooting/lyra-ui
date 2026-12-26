@@ -3,7 +3,7 @@ import { failure, NODE_MEMBERS } from './json-bytes.js';
 import { escapePointerSegment } from './schema.js';
 import { admitJson, limitsKey, resolveLimitValues, validateAdmittedValue, type NodeAdmissions } from './json-admission.js';
 import { isCreatedCatalog } from './catalog-trust.js';
-import { isContentUrlProperty, validateContentProperties, validateFieldPurpose } from './content-policy.js';
+import { isContentUrlProperty, validateContentProperties, validateFieldPurpose } from './content-admission.js';
 import { parsePointer } from './references.js';
 import { numberFormat, numberFormatProblem } from './catalogs/number-format.js';
 import { hasFieldBindings } from './binding-kinds.js';

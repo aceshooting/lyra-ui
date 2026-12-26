@@ -3,28 +3,30 @@ import { html } from 'lit';
 import '../../lr-audio-player.js';
 import type { LyraAudioPlayerItem } from '../../lr-audio-player.js';
 
+const AUDIO_SRC = 'fixtures/sample-video.mp4';
+
 const SAMPLE_PLAYLIST: readonly LyraAudioPlayerItem[] = [
   {
     id: 'ch-1',
-    src: '/audio/chapter-1.mp3',
+    src: AUDIO_SRC,
     title: 'Chapter 1: Opening Signal',
     artist: 'Lyra Audio Press',
     album: 'Foundations of Design',
     duration: 245,
-    downloadUrl: '/audio/chapter-1.mp3',
+    downloadUrl: AUDIO_SRC,
   },
   {
     id: 'ch-2',
-    src: '/audio/chapter-2.mp3',
+    src: AUDIO_SRC,
     title: 'Chapter 2: Building Accessible Controls That Scale Across Every Device',
     artist: 'Lyra Audio Press',
     album: 'Foundations of Design',
     duration: 512,
-    downloadUrl: '/audio/chapter-2.mp3',
+    downloadUrl: AUDIO_SRC,
   },
   {
     id: 'ch-3',
-    src: '/audio/chapter-3.mp3',
+    src: AUDIO_SRC,
     title: 'Chapter 3: Continuous Playback & Offline Resilience',
     artist: 'Lyra Audio Press',
     album: 'Foundations of Design',
@@ -52,7 +54,7 @@ export const Default: Story = {
   render: () => html`
     <div style="max-inline-size: 36rem;">
       <lr-audio-player
-        src="/audio/episode-42.mp3"
+        src=${AUDIO_SRC}
         heading="Episode 42: Designing Quiet Interfaces"
         subtitle="The Systems Podcast"
         with-download

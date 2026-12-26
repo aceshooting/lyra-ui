@@ -288,7 +288,7 @@ canvas capability becomes available.
   so without it one formatter cannot render a secondary axis correctly. `datasetIndex`, `index`,
   `label` and `seriesLabel` reach the `tooltip`, `legend`, `visual`, `table`, `export` and `spoken`
   surfaces, with indexes in source space — the same space the data table, the CSV export and
-  `lr-point-activate` use. A `tick` call carries `axis` but none of those four. A
+  `lr-datum-activate` use. A `tick` call carries `axis` but none of those four. A
   `stackTotals`/`tableTotals` stack total is also an exception: it is a sum
   *across* the stack's datasets, so it carries `statistic: 'total'`, the category `index`/`label`
   and the stack's own `axis`, but no `datasetIndex` and no `seriesLabel` — naming the topmost
@@ -575,7 +575,7 @@ RTL-aware horizontal movement; Enter/Space activates the current bounded item. P
 density underneath. Exact/representative point activation emits noncancelable immutable
 `lr-spatial-point-select` with `LyraChartSpatialPointSelectDetail`, shaped as `{ revision, point }`, preserving
 original ID/sourceIndex/series/x/y/radius/label. Only admitted
-representatives additionally emit `lr-point-activate`/`lr-datum-activate` with declared-series index
+representatives additionally emit `lr-datum-activate` with declared-series index
 and current plotted point offset. Exact-only overlays do not invent plotted-record events.
 Bin activation emits noncancelable immutable `lr-spatial-bin-select` with
 `LyraSpatialBinSelectDetail { revision, bounds, count }`; bins never synthesize point events. `selectedPointId` stays controlled and programmatic writes are silent.
@@ -818,14 +818,13 @@ const series = [
 ```
 
 **Events:** `lr-zoom` (`detail: { zoomed: boolean, range? }`, fired on zoom-complete and on
-`resetZoom()`), `lr-point-activate` (fired when pointer input lands on an intersecting data
+`resetZoom()`), `lr-datum-activate` (fired when pointer input lands on an intersecting data
 point/segment, when a generated-table value is activated, or when Enter/Space activates the
-keyboard-current canvas datum; `detail: { datasetIndex: number, index: number, label: string |
+keyboard-current canvas datum; `detail: { kind, datasetIndex: number, index: number, label: string |
 undefined, value: unknown }`). For scatter/bubble points, `label` prefers the per-point label and
 `value` is the complete `LyraChartPoint`, including optional `r`, `id`, and `label`. A primitive
 `id` survives the same pointer, data-table, and keyboard activation paths; invalid ids are omitted.
-`lr-datum-activate` emits the same activation with `kind: 'bar'|'point'|'segment'|'slice'` for
-family-wide handling. A canvas line chart reports `segment`, while an SVG lite line chart activates a point mark and reports `point`. For scatter/bubble, both events carry the same `LyraChartPoint` value,
+`kind` is `'bar'|'point'|'segment'|'slice'`. A canvas line chart reports `segment`, while an SVG lite line chart activates a point mark and reports `point`. For scatter/bubble, the event carries the `LyraChartPoint` value,
 including a string or finite-number `id` when supplied; invalid ids are omitted. The public
 `LyraChartPoint.id` type is `string | number`, while the activation event's heterogeneous `value`
 is typed `unknown`. Validate or explicitly narrow the value itself before reading point fields;
@@ -845,8 +844,7 @@ revision and series/category identity, rather than a plotted offset:
 - `LyraChartSourceCategorySelectDetail { readonly revision: LyraSourceRevision; readonly seriesId:
   string; readonly categoryId: string; readonly value: number; readonly observationCount: number }`.
 
-Existing `lr-point-activate` and `lr-datum-activate` still accompany activation and retain their
-plotted-index meanings. While replacement/refinement is pending, actions on the committed visible
+`lr-datum-activate` still accompanies activation and keeps its plotted-index meaning. While replacement/refinement is pending, actions on the committed visible
 view retain its revision; obsolete callbacks cannot activate replacement data. The alias
 `LyraChartPreparedData` and both source-event interfaces are exported from the chart component
 entry and package root; the component entry also re-exports `LyraPreparedSeriesData`,

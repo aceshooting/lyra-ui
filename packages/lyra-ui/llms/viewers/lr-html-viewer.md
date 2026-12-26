@@ -5,15 +5,14 @@ requires `connect-src blob:`.
 
 Fetches an HTML document, sanitizes it with the optional `dompurify` peer, and renders the safe markup
 inside a bounded, scrollable body.
-Its passive-document profile is network-silent and non-interactive: links, form controls, and custom
-elements are unwrapped to their ordinary text/children where safe; remote navigation and resource
+Its passive-document profile is network-silent: form controls, custom elements and, with `links="off"`, links
+are unwrapped to their ordinary text/children where safe; remote navigation and resource
 attributes are removed. Images load only inline base64 GIF, JPEG, PNG, or WebP data, while
-same-document SVG fragment references may remain; an `<a>` itself never remains in the rendered
-preview. Fetched `<slot>` and `<marquee>` elements are unwrapped to their text, image-map `<area>`
+same-document SVG fragment references may remain; a kept link has no `href` and follows `links`. Fetched `<slot>` and `<marquee>` elements are unwrapped to their text, image-map `<area>`
 elements are removed, and `slot` and `inert` attributes are dropped, so a document can neither
 project the viewer's own children nor hide its text from assistive technology.
 
-**Properties:** `src: string = ''`, `links: LyraViewerLinks = 'off'` (`'off'` unwraps links passively,
+**Properties:** `src: string = ''`, `links: LyraViewerLinks = 'event'` (`'off'` unwraps links passively,
 `'event'` retains neutralized HTTP(S) links that emit cancelable `lr-link-activate`, and `'native'`
 opens uncanceled links in a new tab with `noopener,noreferrer`), `name: string = ''`, and `maxHeight: string = ''` (attribute
 `max-height`); invalid CSS

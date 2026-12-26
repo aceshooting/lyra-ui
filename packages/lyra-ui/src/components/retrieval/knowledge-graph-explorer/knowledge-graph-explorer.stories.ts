@@ -277,10 +277,10 @@ export const SourceNavigation: Story = {
       revision: 1,
       records: {
         revision: 1,
-        query: async ({ query, page, pageSize }) => {
+        query: async ({ query, pageNumber, pageSize }) => {
           const exact = /^\d+$/.test(query.search) && Number(query.search) < total ? query.search : undefined;
           const count = query.kind === 'edges' ? 0 : query.search ? exact === undefined ? 0 : 1 : total;
-          const start = page * pageSize;
+          const start = (pageNumber - 1) * pageSize;
           return { rows: Array.from({ length: Math.max(0, Math.min(pageSize, count - start)) }, (_, offset) => row(exact ?? String(start + offset))), total: count, summary: { nodes: total, edges: 0 } };
         },
         lookup: async keys => keys.filter(key => /^node:\d+$/.test(key) && Number(key.slice(5)) < total).map(key => row(key.slice(5))),

@@ -287,11 +287,53 @@ test('mcpTools validates full JSON Schema constraints for both strict-subset and
   const extOk = await runTool(extTool, { id: 'abc-1', mode: 'fast', limit: 5, nested: { flag: true } }, ctx, 2000);
   assert.equal(extOk.isError, false);
 
-  // Unsafe backtracking regex pattern fails closed.
-  const unsafe = await runTool(byName.get('unsafe_pattern')!, { code: 'aaa' }, ctx, 2000);
-  assert.equal(unsafe.isError, true);
+  // An unsafe pattern is never run (this value would backtrack for hours) and is left to the server.
+  const unsafeTool = byName.get('unsafe_pattern')!;
+  const code = `${'a'.repeat(60)}!`;
+  assert.equal((await runTool(unsafeTool, { code }, ctx, 2000)).isError, false);
+  assert.equal((await runTool(unsafeTool, { code: 1 }, ctx, 2000)).isError, true, 'the other keywords still apply');
 
-  assert.equal(calls.length, 2, 'only the two valid calls reached the MCP client');
+  assert.equal(calls.length, 3, 'only the three valid calls reached the MCP client');
+});
+
+test('mcpTools admits what JSON Schema admits: open objects, unsupported patterns and patternProperties', async () => {
+  const email = "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]+@(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,}$";
+  const { client, calls } = fakeMcpClient(
+    [
+      { name: 'no_schema' },
+      { name: 'open', inputSchema: { type: 'object' } },
+      { name: 'partly_open', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
+      { name: 'nested_open', inputSchema: { type: 'object', properties: { filter: { type: 'object', properties: {} } }, additionalProperties: false } },
+      { name: 'email', inputSchema: { type: 'object', properties: { to: { type: 'string', pattern: email } }, required: ['to'], additionalProperties: false } },
+      { name: 'headers', inputSchema: { type: 'object', patternProperties: { '^x-': { type: 'string' } }, additionalProperties: false } },
+      { name: 'unsafe_keys', inputSchema: { type: 'object', patternProperties: { '^(a+)+$': { type: 'string' } }, additionalProperties: false } },
+    ],
+    () => ({ content: [{ type: 'text', text: 'ok' }] }),
+  );
+  const byName = new Map((await mcpTools(client)).map(tool => [tool.name, tool]));
+  const ctx = { signal: new AbortController().signal, conversation: [] };
+  const cases: [name: string, input: Record<string, unknown>, admitted: boolean][] = [
+    ['no_schema', { q: 'x' }, true],
+    ['open', { q: 'x' }, true],
+    ['partly_open', { id: 'a', extra: 1 }, true],
+    ['partly_open', { extra: 1 }, false],
+    ['partly_open', { id: 1 }, false],
+    ['nested_open', { filter: { any: 1 } }, true],
+    ['nested_open', { other: 1 }, false],
+    ['email', { to: 'a@b.co' }, true],
+    ['email', { to: 7 }, false],
+    ['email', { to: 'a@b.co', cc: 'x' }, false],
+    ['headers', { 'x-id': 'a' }, true],
+    ['headers', { 'x-id': 1 }, false],
+    ['headers', { other: 'a' }, false],
+    ['unsafe_keys', { [`${'a'.repeat(60)}!`]: 'v' }, true],
+  ];
+  for (const [name, input, admitted] of cases) {
+    calls.length = 0;
+    const result = await runTool(byName.get(name)!, input, ctx, 2000);
+    assert.equal(result.isError, !admitted, `${name} ${JSON.stringify(input)}: ${String(result.output)}`);
+    assert.deepEqual(calls, admitted ? [{ name, args: input }] : []);
+  }
 });
 
 test('truncateUtf8 handles mixed 1-, 2-, 3-, and 4-byte UTF-8 boundaries cleanly', async () => {

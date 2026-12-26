@@ -1,6 +1,7 @@
 import { html, isServer, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { eventOptions, property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
+import { nextId } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -9,15 +10,18 @@ import { bdi } from '../../../internal/bidi.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { projectStringList } from '../../../internal/data-descriptors.js';
 import { chevronIcon, closeIcon, fitIcon, minusIcon, plusIcon, searchIcon } from '../../../internal/icons.js';
 import { createInputMemo } from '../../../internal/input-memo.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { isRovingTargetAvailable } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { nestedInteractiveTarget } from '../../../internal/nested-interactive.js';
 import { finiteCount, finiteInteger, finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
-import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
+import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePointer } from '../../../internal/pointer-capture.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
+import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { verticalOrientationConverter } from '../../../internal/shared-unions.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
@@ -57,6 +61,9 @@ import { LYRA_DEFAULT_orgChartAssistantRole, LYRA_DEFAULT_orgChartBranchCollapse
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_pdfViewerCurrentZoom, LYRA_DEFAULT_resetZoom, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches, LYRA_DEFAULT_zoomControls, LYRA_DEFAULT_zoomIn, LYRA_DEFAULT_zoomOut } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
+/** Upper bound of `maxNodes`, and so of the keys that can name a node. */
+const MAX_NODES = 10_000;
+
 export type {
   LyraFrame,
   LyraOrgChartDottedLink,
@@ -73,6 +80,8 @@ export type {
   LyraOrgChartZoomDetail,
 };
 
+const TEXT_FIELD_SELECTOR =
+  'input, textarea, select, [contenteditable]:not([contenteditable="false" i]), [role="textbox"], [role="searchbox"], [role="combobox"], [role="slider"], [role="spinbutton"]';
 const DRAG_THRESHOLD_PX = 4;
 const PAN_MARGIN_PX = 48;
 const DEFAULT_VIEWPORT_WIDTH = 640;
@@ -118,6 +127,7 @@ const DEFAULT_VIEWPORT_HEIGHT = 480;
  * @csspart tree - Semantic `role="tree"` container holding visible cards.
  * @csspart connectors - SVG layer drawing orthogonal hierarchy, assistant, and dotted-line paths.
  * @csspart connector - One orthogonal connector path (`connector-assistant` and `connector-dotted` are added by kind).
+ * @csspart connector-label - Label of a dotted-line link that has one, centered on its path.
  * @csspart card - Interactive `role="treeitem"` person/role card (`card-selected`, `card-assistant`, `card-match`, `card-dimmed`, and `card-disabled` are added by state).
  * @csspart card-header - Header row inside the default card holding the avatar and identity text.
  * @csspart avatar - Circular avatar image or initials badge.
@@ -205,6 +215,10 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     zoomToFit: LYRA_DEFAULT_zoomToFit,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static {
+    installServerControlSupport();
+  }
 
   protected static override collectionSupport = collectionSupport;
   protected static override readonly ownedCollectionProperties = Object.freeze(['nodes', 'dottedLinks']);
@@ -296,10 +310,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   }
   set collapsedKeys(value: readonly string[]) {
     const next = new Set<string>();
-    if (Array.isArray(value)) {
-      for (const key of value) {
-        if (typeof key === 'string' && key.trim()) next.add(key.trim());
-      }
+    for (const key of projectStringList(value, MAX_NODES) ?? []) {
+      if (key.trim()) next.add(key.trim());
     }
     this.collapsedControlled = true;
     const previous = this.collapsedKeys;
@@ -341,7 +353,20 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     readonly dirSign: 1 | -1;
     moved: boolean;
   };
-  private suppressNextCardClick = false;
+  private readonly panClickKey = nextId('org-chart-pan');
+  private disarmPanClick?: () => void;
+  /** Swallows the click a finished pan synthesises before any card, link or button content sees it. */
+  private readonly panClickGuard = {
+    capture: true,
+    handleEvent: (event: Event): void => { consumeSuppressedClick(event, this.panClickKey); },
+  };
+  /** Branches closed while a search holds them open; a new query reveals its matches again. */
+  private searchClosed: ReadonlySet<string> = new Set();
+  /** The zoom and the layout that the current pan belongs to. */
+  private panZoom?: number;
+  private panLayout?: OrgChartLayout;
+  /** Whether the first view was placed, by the initial root placement or by any pan. */
+  private viewPlaced = false;
 
   private readonly modelMemo = createInputMemo(
     (
@@ -353,8 +378,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   );
 
   private readonly searchMemo = createInputMemo(
-    (model: OrgChartModel, collapsed: ReadonlySet<string>, query: string) =>
-      computeSearchAndCollapsed(model, collapsed, query),
+    (model: OrgChartModel, collapsed: ReadonlySet<string>, query: string, closed: ReadonlySet<string>) =>
+      computeSearchAndCollapsed(model, collapsed, query, closed),
   );
 
   private readonly layoutMemo = createInputMemo(
@@ -382,7 +407,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   }
 
   private get safeMaxNodes(): number {
-    return Math.max(1, finiteCount(this.maxNodes, 1000, 10000));
+    return Math.max(1, finiteCount(this.maxNodes, 1000, MAX_NODES));
   }
 
   private get safeMaxDepth(): number {
@@ -421,7 +446,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   }
 
   private get searchState(): { readonly effectiveCollapsed: ReadonlySet<string>; readonly matches: ReadonlySet<string> } {
-    return this.searchMemo(this.model, this.collapsedSet, this.query);
+    return this.searchMemo(this.model, this.collapsedSet, this.query, this.searchClosed);
   }
 
   private get layout(): OrgChartLayout {
@@ -447,7 +472,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     this.viewportObserver.disconnect();
     this.pendingZoomEmit = undefined;
     this.pendingFocusKey = null;
-    this.suppressNextCardClick = false;
+    this.disarmPanClick?.();
+    this.disarmPanClick = undefined;
   }
 
   override adoptedCallback(): void {
@@ -461,6 +487,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
 
     const clampedZoom = this.safeZoom;
     if (clampedZoom !== this.zoom) this.zoom = clampedZoom;
+
+    if (changed.has('query') && this.searchClosed.size > 0) this.searchClosed = new Set();
 
     const model = this.model;
     if (changed.has('nodes') || changed.has('defaultExpandedDepth') || changed.has('maxNodes') || changed.has('maxDepth')) {
@@ -492,6 +520,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     }
 
     this.ensureValidActiveKey();
+    this.keepView();
 
     if (!this.isMounting && changed.has('query')) {
       this.announceSearchCount();
@@ -516,6 +545,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
       this.measureViewport(false);
     }
 
+    if (!this.viewPlaced) this.scheduleAfterUpdate(() => this.placeInitialView(), 'initial-view');
+
     const pendingFocus = this.pendingFocusKey;
     if (pendingFocus) {
       this.pendingFocusKey = null;
@@ -524,6 +555,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
         if (gen !== this.focusGeneration) return;
         this.centerOnNode(pendingFocus);
         this.focusCardElement(pendingFocus);
+        this.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       }, 'focus-node');
     }
 
@@ -556,7 +588,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
 
     const card = this.cardElement(entry.id);
     if (card && !wasCollapsed && isRovingTargetAvailable(card, this)) {
-      card.focus();
+      card.focus({ preventScroll: true });
+      this.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     } else {
       this.pendingFocusKey = entry.id;
       this.requestUpdate();
@@ -609,17 +642,21 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     this.applyZoom(this.safeZoom - this.safeZoomStep, true);
   }
 
-  /** Resets `zoom` to `1` (within `[minZoom, maxZoom]`) and resets pan offset to the origin. */
+  /** Resets `zoom` to `1` (within `[minZoom, maxZoom]`) and returns to the opening view: the start edge, or the
+   *  first root centered when a wide (`horizontal`: tall) chart would leave it cut off. */
   resetZoom(): void {
+    this.applyZoom(1, false, null);
+    this.viewPlaced = false;
     this.panX = 0;
     this.panY = 0;
-    this.applyZoom(1, false);
+    this.placeInitialView();
   }
 
   /** Fits the entire visible layout inside the viewport and centers it. */
   fitToView(): void {
     const layout = this.layout;
     if (layout.width <= 0 || layout.height <= 0) return;
+    this.viewPlaced = true;
     const vw = this.effectiveViewportWidth;
     const vh = this.effectiveViewportHeight;
     const pad = DEFAULT_LAYOUT_METRICS.padding;
@@ -629,7 +666,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     const nextZoom = Math.round(finiteRange(rawScale, 1, this.safeMinZoom, this.safeMaxZoom) * 100) / 100;
     this.panX = Math.round((vw - layout.width * nextZoom) / 2);
     this.panY = Math.round((vh - layout.height * nextZoom) / 2);
-    this.applyZoom(nextZoom, false);
+    this.applyZoom(nextZoom, false, null);
   }
 
   /** Focuses the active roving treeitem card. */
@@ -662,6 +699,23 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     if (w > 0) this.viewportWidth = w;
     if (h > 0) this.viewportHeight = h;
     if (notify && changed && this.withMinimap) this.requestUpdate();
+    if (notify) this.placeInitialView();
+  }
+
+  /** Centers the first root across the chart when the first measured view would leave it cut off. */
+  private placeInitialView(): void {
+    const firstRoot = this.model.roots[0];
+    const root = firstRoot && this.layout.byId.get(firstRoot.id);
+    if (this.viewPlaced || !root || this.viewportWidth <= 0 || this.viewportHeight <= 0) return;
+    this.viewPlaced = true;
+    const zoom = this.safeZoom;
+    if (this.orientation === 'vertical') {
+      if ((root.x + root.width) * zoom <= this.viewportWidth) return;
+      this.setPan(this.viewportWidth / 2 - (root.x + root.width / 2) * zoom, 0, zoom);
+    } else {
+      if ((root.y + root.height) * zoom <= this.viewportHeight) return;
+      this.setPan(0, this.viewportHeight / 2 - (root.y + root.height / 2) * zoom, zoom);
+    }
   }
 
   private cardElement(id: string): HTMLElement | null {
@@ -675,7 +729,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
 
   private focusCardElement(id: string): void {
     const card = this.cardElement(id);
-    if (card && isRovingTargetAvailable(card, this)) card.focus();
+    // The chart moves its own view. A browser scroll would add an offset that no pan knows about.
+    if (card && isRovingTargetAvailable(card, this)) card.focus({ preventScroll: true });
   }
 
   private isEntryNavigable(id: string): boolean {
@@ -714,6 +769,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   }
 
   private setPan(x: number, y: number, zoom = this.safeZoom): void {
+    this.viewPlaced = true;
     const clamped = this.clampPan(x, y, zoom);
     this.panX = Math.round(clamped.x);
     this.panY = Math.round(clamped.y);
@@ -728,7 +784,40 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     this.setPan(this.effectiveViewportWidth / 2 - cx * zoom, this.effectiveViewportHeight / 2 - cy * zoom, zoom);
   }
 
-  private applyZoom(target: number, quantize: boolean, anchor?: { readonly x: number; readonly y: number }): void {
+  /** Whether the card is inside the viewport: wholly, or with any part of it. */
+  private isInView({ x, y, width, height }: OrgChartPositionedNode, wholly: boolean): boolean {
+    const zoom = this.safeZoom;
+    const left = x * zoom + this.panX;
+    const top = y * zoom + this.panY;
+    const right = left + width * zoom;
+    const bottom = top + height * zoom;
+    const vw = this.effectiveViewportWidth;
+    const vh = this.effectiveViewportHeight;
+    return wholly
+      ? left >= 0 && top >= 0 && right <= vw && bottom <= vh
+      : right > 0 && bottom > 0 && left < vw && top < vh;
+  }
+
+  /** Follows a `zoom` written by the application, and never leaves an empty view after the chart changed. */
+  private keepView(): void {
+    const { zoom, layout, panZoom, panLayout } = this;
+    this.panZoom = zoom;
+    this.panLayout = layout;
+    if (!this.viewPlaced) return;
+    if (panZoom !== undefined && panZoom !== zoom) this.anchorPan(panZoom, zoom);
+    if (layout === panLayout || layout.nodes.some((placed) => this.isInView(placed, false))) return;
+    const target = this.activeKey ?? layout.nodes[0]?.entry.id;
+    if (target) this.centerOnNode(target);
+  }
+
+  /** Keeps the content at `anchor` (the viewport centre by default) in place while the zoom changes. */
+  private anchorPan(from: number, to: number, anchor?: { readonly x: number; readonly y: number }): void {
+    const { x, y } = anchor ?? { x: this.effectiveViewportWidth / 2, y: this.effectiveViewportHeight / 2 };
+    this.setPan(x - ((x - this.panX) / from) * to, y - ((y - this.panY) / from) * to, to);
+  }
+
+  /** `anchor` null leaves the pan to the caller. */
+  private applyZoom(target: number, quantize: boolean, anchor?: { readonly x: number; readonly y: number } | null): void {
     const min = this.safeMinZoom;
     const max = this.safeMaxZoom;
     const step = this.safeZoomStep;
@@ -737,11 +826,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     const next = Math.min(max, Math.max(min, finiteNumber(stepped, current)));
     if (next === current) return;
 
-    if (anchor) {
-      const contentX = (anchor.x - this.panX) / current;
-      const contentY = (anchor.y - this.panY) / current;
-      this.setPan(anchor.x - contentX * next, anchor.y - contentY * next, next);
-    }
+    if (anchor !== null) this.anchorPan(current, next, anchor);
+    this.panZoom = next;
     if (this.isConnected) this.pendingZoomEmit = next;
     this.zoom = next;
   }
@@ -750,10 +836,18 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     const entry = this.model.byId.get(id);
     if (!entry || entry.children.length === 0 || entry.disabled) return;
     const next = new Set(this.collapsedSet);
-    const willExpand = next.has(id);
-    if (willExpand) next.delete(id);
-    else next.add(id);
+    const closed = new Set(this.searchClosed);
+    // The displayed state decides: a search shows a collapsed branch open when it holds a match.
+    const willExpand = this.searchState.effectiveCollapsed.has(id);
+    if (willExpand) {
+      next.delete(id);
+      closed.delete(id);
+    } else {
+      next.add(id);
+      closed.add(id);
+    }
     this.collapsedSet = next;
+    this.searchClosed = closed;
     this.ensureValidActiveKey();
     this.requestUpdate('collapsedKeys');
     this.emit('lr-toggle', { key: entry.id, expanded: willExpand, node: entry.node });
@@ -818,18 +912,39 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     this.renderRoot.querySelector<HTMLInputElement>('[part="search-input"]')?.focus();
   };
 
+  /** The control of a custom card body, or the card's own toggle, that the event came from. */
+  private controlInCard(event: Event): Element | null {
+    return nestedInteractiveTarget(event, (target) =>
+      target === this.viewportEl ||
+      ((target as Partial<HTMLElement>).dataset?.['nodeId'] !== undefined &&
+        (target as Element).getAttribute('role') === 'treeitem'));
+  }
+
   private onCardClick = (entry: OrgChartEntry, event: MouseEvent): void => {
-    if (this.suppressNextCardClick) {
-      this.suppressNextCardClick = false;
-      return;
-    }
-    if (entry.disabled || event.defaultPrevented) return;
+    if (entry.disabled || event.defaultPrevented || this.controlInCard(event)) return;
     this.selectNode(entry.id);
     this.focusCardElement(entry.id);
   };
 
   private onCardFocus = (entry: OrgChartEntry): void => {
-    if (!entry.disabled) this.activeKey = entry.id;
+    if (entry.disabled) return;
+    this.activeKey = entry.id;
+    // Only the keyboard can reach a card that is out of view.
+    const placed = this.layout.byId.get(entry.id);
+    if (placed && !this.isInView(placed, false)) this.centerOnNode(entry.id);
+  };
+
+  /** Turns a scroll the browser made for focus, or for a text search, into a pan. */
+  private onViewportScroll = (event: Event): void => {
+    const viewport = event.currentTarget as HTMLElement;
+    const { scrollLeft, scrollTop } = viewport;
+    if (scrollLeft === 0 && scrollTop === 0) return;
+    viewport.scrollLeft = 0;
+    viewport.scrollTop = 0;
+    const focused = (this.renderRoot as ShadowRoot).activeElement?.closest<HTMLElement>('[role="treeitem"][data-node-id]');
+    const placed = focused && this.layout.byId.get(focused.dataset['nodeId']!);
+    if (!placed) this.setPan(this.panX - scrollLeft * (this.effectiveDirection === 'rtl' ? -1 : 1), this.panY - scrollTop);
+    else if (!this.isInView(placed, true)) this.centerOnNode(placed.entry.id);
   };
 
   private onToggleClick = (entry: OrgChartEntry, event: MouseEvent): void => {
@@ -839,6 +954,12 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
 
   private onTreeKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || shouldIgnoreNavigationKey(event)) return;
+    const control = this.controlInCard(event);
+    if (control) {
+      // The toggle keeps focus after a mouse click, so the arrow keys still work from it.
+      const ownToggle = control.closest('.card-footer') !== null && control.matches('[part="toggle"]');
+      if (!ownToggle || event.key === 'Enter' || event.key === ' ') return;
+    }
 
     // Zoom shortcuts on the tree surface.
     if (event.key === '+' || event.key === '=') {
@@ -904,8 +1025,10 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     if (event.defaultPrevented || event.button !== 0 || this.dragPan) return;
     const target = event.target as Element | null;
     if (target?.closest('[part="minimap"], [part="toggle"]')) return;
-    const viewport = event.currentTarget as HTMLElement;
-    capturePointer(viewport, event.pointerId);
+    // A drag inside a text field selects its text.
+    if (this.controlInCard(event)?.matches(TEXT_FIELD_SELECTOR)) return;
+    // Capture waits for the drag threshold: a captured press sends its click to the viewport, never
+    // to the card, link or button under the pointer.
     this.dragPan = {
       pointerId: event.pointerId,
       startClientX: event.clientX,
@@ -924,17 +1047,27 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     const dy = event.clientY - pan.startClientY;
     if (!pan.moved && Math.hypot(dx, dy) >= DRAG_THRESHOLD_PX) {
       pan.moved = true;
-      (event.currentTarget as HTMLElement).setAttribute('data-panning', '');
+      const viewport = event.currentTarget as HTMLElement;
+      capturePointer(viewport, event.pointerId);
+      viewport.setAttribute('data-panning', '');
     }
     if (!pan.moved) return;
     this.setPan(pan.startPanX + dx * pan.dirSign, pan.startPanY + dy);
+  };
+
+  /** A press that leaves before the threshold keeps its drag, so its release is never missed. */
+  private onViewportPointerLeave = (event: PointerEvent): void => {
+    if (this.dragPan?.pointerId === event.pointerId) {
+      capturePointer(event.currentTarget as HTMLElement, event.pointerId);
+    }
   };
 
   private onViewportPointerEnd = (event: PointerEvent): void => {
     const pan = this.dragPan;
     if (!pan || pan.pointerId !== event.pointerId) return;
     if (pan.moved && event.type === 'pointerup') {
-      this.suppressNextCardClick = true;
+      const view = this.ownerDocument.defaultView;
+      if (view) this.disarmPanClick = armClickSuppression(view, this.panClickKey);
     }
     this.endPointerPan();
   };
@@ -978,10 +1111,12 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     if (layout.width <= 0 || layout.height <= 0 || rect.width <= 0 || rect.height <= 0) return;
 
     const isRtl = this.effectiveDirection === 'rtl';
-    const relX = isRtl ? (rect.right - event.clientX) / rect.width : (event.clientX - rect.left) / rect.width;
-    const relY = (event.clientY - rect.top) / rect.height;
-    const contentX = finiteRange(relX, 0.5, 0, 1) * layout.width;
-    const contentY = finiteRange(relY, 0.5, 0, 1) * layout.height;
+    // `xMidYMid meet` scales both axes alike and centers the drawing between two empty bands.
+    const scale = Math.min(rect.width / layout.width, rect.height / layout.height);
+    const offsetX = (isRtl ? rect.right - event.clientX : event.clientX - rect.left) - (rect.width - layout.width * scale) / 2;
+    const offsetY = event.clientY - rect.top - (rect.height - layout.height * scale) / 2;
+    const contentX = finiteRange(offsetX / scale, layout.width / 2, 0, layout.width);
+    const contentY = finiteRange(offsetY / scale, layout.height / 2, 0, layout.height);
     const zoom = this.safeZoom;
     this.setPan(this.effectiveViewportWidth / 2 - contentX * zoom, this.effectiveViewportHeight / 2 - contentY * zoom, zoom);
   };
@@ -1010,8 +1145,9 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     if (entry.descendantCount > 0) segments.push(this.formatDescendantCount(entry.descendantCount));
     const dottedManagers = this.model.dottedManagersByTarget.get(entry.id);
     if (dottedManagers?.length) {
-      for (const managerName of dottedManagers) {
-        segments.push(this.localize('orgChartDottedReportTo', undefined, { name: managerName }));
+      for (const { name, label } of dottedManagers) {
+        segments.push(this.localize('orgChartDottedReportTo', undefined, { name }));
+        if (label) segments.push(label);
       }
     }
     return segments.join(', ');
@@ -1307,10 +1443,13 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
               part="viewport"
               @pointerdown=${this.onViewportPointerDown}
               @pointermove=${this.onViewportPointerMove}
+              @pointerleave=${this.onViewportPointerLeave}
               @pointerup=${this.onViewportPointerEnd}
               @pointercancel=${this.onViewportPointerEnd}
               @lostpointercapture=${this.onViewportPointerEnd}
+              @click=${this.panClickGuard}
               @wheel=${this.onViewportWheel}
+              @scroll=${this.onViewportScroll}
             >
               <div
                 part="canvas"
@@ -1347,6 +1486,18 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
                       ></path>`;
                     })}
                   </svg>
+                  ${layout.connectors.map((connector) =>
+                    connector.label && connector.labelAt
+                      ? html`<span
+                          part="connector-label"
+                          aria-hidden="true"
+                          style=${styleMap({
+                            'inset-inline-start': `${connector.labelAt.x}px`,
+                            'inset-block-start': `${connector.labelAt.y}px`,
+                          })}
+                        >${bdi(connector.label)}</span>`
+                      : nothing,
+                  )}
                   ${layout.nodes.map((placed) => this.renderCard(placed))}
                 </div>
               </div>

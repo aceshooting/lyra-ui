@@ -2,6 +2,7 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { flattenedThemeParent, THEME_ATTRIBUTES } from './theme-observation.js';
 import { assignedSlotOf, sameNodes, visitAncestorChain } from './composed-tree.js';
 import { isShadowRootNode, nodeContainsSlot, someListedNode } from './dom-guards.js';
+import { getRootNodeOf, localNameOf, nodeTypeOf, parentElementOf, querySelectorOf, shadowRootOf } from './safe-dom-read.js';
 import { addAncestorSubscriber, removeAncestorSubscriber, subscribeInheritedAttributes } from './inherited-attribute-hub.js';
 
 export type LyraThemeRoot = Document | ShadowRoot | Element;
@@ -258,15 +259,16 @@ export function invalidateLyraTheme(root?: LyraThemeRoot): void {
 }
 
 function isStyleCarrier(node: Node): node is HTMLStyleElement | HTMLLinkElement {
-  return node.nodeType === ELEMENT_NODE &&
-    ((node as Element).localName === 'style' || (node as Element).localName === 'link');
+  if (nodeTypeOf(node) !== ELEMENT_NODE) return false;
+  const name = localNameOf(node);
+  return name === 'style' || name === 'link';
 }
 
 function containsStyleCarrier(node: Node): boolean {
   if (isStyleCarrier(node)) return true;
   // A childless element (most added and removed nodes) cannot contain one: skip the query.
-  return node.nodeType === ELEMENT_NODE && (node as Element).firstElementChild !== null &&
-    Boolean((node as Element).querySelector('style, link'));
+  return nodeTypeOf(node) === ELEMENT_NODE && (node as Element).firstElementChild !== null &&
+    Boolean(querySelectorOf(node, 'style, link'));
 }
 
 /**
@@ -279,12 +281,13 @@ function flattenedPath(host: Element): [Set<Element>, Set<ObservedRoot>] {
   const roots = new Set<ObservedRoot>([host.ownerDocument]);
   if (host.shadowRoot) roots.add(host.shadowRoot);
   visitAncestorChain(host, flattenedThemeParent, chain, current => {
-    const root = current.getRootNode();
+    const root = getRootNodeOf(current);
     if (isShadowRootNode(root)) roots.add(root);
     // An unassigned light child gains a slot when its parent next renders one; observing that
     // parent's open root lets the slotchange re-resolve the path.
     if (!assignedSlotOf(current)) {
-      const prospective = current.parentElement?.shadowRoot;
+      const parent = parentElementOf(current);
+      const prospective = parent && shadowRootOf(parent);
       if (prospective) roots.add(prospective);
     }
   });
@@ -534,7 +537,7 @@ function hasAncestryInRoot(observation: RootObservation): boolean {
   if (root.nodeType === DOCUMENT_NODE) return true;
   for (const { chain } of observation.bindings) {
     for (const element of chain) {
-      if (element.getRootNode() === root) return true;
+      if (getRootNodeOf(element) === root) return true;
     }
   }
   return false;
@@ -567,7 +570,9 @@ function releaseRoot(registry: ThemeRegistry, root: ObservedRoot, binding: Theme
 
 /** False for a light child its shadow host slots nowhere. */
 function isDistributed(element: Element): boolean {
-  return Boolean(element.assignedSlot) || !element.parentElement?.shadowRoot;
+  if (assignedSlotOf(element)) return true;
+  const parent = parentElementOf(element);
+  return !parent || !shadowRootOf(parent);
 }
 
 /** Records that the host just read its styles, which are all empty while it renders nothing. */

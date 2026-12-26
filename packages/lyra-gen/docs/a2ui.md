@@ -144,7 +144,7 @@ const view = processor.toView(surfaceId);   // admitted by validateView(view, vi
 | Accessibility | `@accessibility.label` sets the role's first declared accessible-name property and satisfies that property when it is required. A role without one, or a label alongside an explicit value for that property, is rejected. `description`, `live` other than `off`, and `hidden` other than `false` are rejected. |
 | Values | Literals and `{"@path": ...}` bindings, relative inside templates. Bound values must satisfy the property schema before an update commits. URL sinks accept only literals. |
 | Children | Static ID lists and `{componentId, path}` templates. Template instance identities follow the data index. |
-| Actions | `event` actions with literal or bound context become view actions, and `lr-gen-view` dispatches them through the view catalog's action policy. No outbound v1.0 action envelope is produced. |
+| Actions | `event` actions with literal or bound context become view actions, and `lr-gen-view` dispatches them through the view catalog's action policy. While a context binding has no value, `toView()` fails with a diagnostic at that binding. No outbound v1.0 action envelope is produced. |
 | Identity | View node IDs are opaque and stay stable while a component keeps the same ancestry and data scope across component and data updates. |
 | Out of profile | `@call` function calls, `@checks`, `functionCall` actions, `userMessage`, renderer function calls (answered with `INVALID_FUNCTION_CALL` and the `functionCallId`), agent function responses, two-way binding writes, `sendDataModel` metadata and inline catalogs. |
 

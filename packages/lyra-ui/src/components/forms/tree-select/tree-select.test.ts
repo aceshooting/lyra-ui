@@ -141,7 +141,7 @@ describe('<lr-tree-select>', () => {
 
     el.multiple = true;
     el.values = ['ds', 'ops-it'];
-    expect(el.value).to.equal('ds');
+    expect(el.value).to.deep.equal(['ds', 'ops-it']);
     expect(new FormData(form).getAll('team')).to.deep.equal(['ds', 'ops-it']);
 
     el.name = '';
@@ -680,5 +680,94 @@ describe('<lr-tree-select>', () => {
       }
     }
     await el.hide();
+  });
+});
+
+describe('<lr-tree-select> value in multiple mode', () => {
+  const mount = async (template: unknown): Promise<{ form: HTMLFormElement; el: LyraTreeSelect }> => {
+    const form = await fixture<HTMLFormElement>(html`<form>${template}</form>`);
+    return { form, el: form.querySelector<LyraTreeSelect>('lr-tree-select')! };
+  };
+  const submitted = (form: HTMLFormElement): FormDataEntryValue[] => new FormData(form).getAll('scopes');
+
+  it('reads and writes the whole selection', async () => {
+    const { form, el } = await mount(html`<lr-tree-select name="scopes" label="Scopes" multiple required .nodes=${SAMPLE_NODES}></lr-tree-select>`);
+    expect(el.value).to.deep.equal([]);
+    expect([submitted(form).length, el.checkValidity()]).to.deep.equal([0, false]);
+
+    el.value = ['ds', 'ops-it'];
+    await el.updateComplete;
+    expect(el.value).to.deep.equal(['ds', 'ops-it']);
+    expect(el.values).to.deep.equal(['ds', 'ops-it']);
+    expect(submitted(form)).to.deep.equal(['ds', 'ops-it']);
+    expect(el.checkValidity()).to.equal(true);
+    expect(el.shadowRoot!.querySelectorAll('[part~="tag"]').length).to.equal(2);
+
+    (el.value as string[]).push('eng-be');
+    expect(el.value).to.deep.equal(['ds', 'ops-it']);
+    el.value = 'eng-be';
+    expect(el.value).to.deep.equal(['eng-be']);
+    el.value = [];
+    expect([el.value, el.checkValidity()]).to.deep.equal([[], false]);
+    el.value = ['ds'];
+    el.value = null;
+    expect(el.value).to.deep.equal([]);
+  });
+
+  it('reports the whole selection in lr-input and lr-change', async () => {
+    const { el } = await mount(html`<lr-tree-select name="scopes" label="Scopes" multiple .value=${['ds']} .nodes=${SAMPLE_NODES}></lr-tree-select>`);
+    const details: unknown[] = [];
+    el.addEventListener('lr-input', (event) => details.push(event.detail));
+    el.addEventListener('lr-change', (event) => details.push(event.detail));
+    await el.show();
+    el.shadowRoot!.querySelector<HTMLElement>('[data-node-id="eng"]')!.click();
+    const detail = { value: ['ds', 'eng'], values: ['ds', 'eng'] };
+    expect(details).to.deep.equal([detail, detail]);
+  });
+
+  it('resets to an array default and restores saved state', async () => {
+    const { form, el } = await mount(html`<lr-tree-select name="scopes" label="Scopes" multiple value="eng-be" .nodes=${SAMPLE_NODES}></lr-tree-select>`);
+    expect([el.value, el.defaultValue]).to.deep.equal([['eng-be'], ['eng-be']]);
+    el.defaultValue = ['ds', 'ops-it'];
+    expect(el.value).to.deep.equal(['ds', 'ops-it']);
+    expect(el.hasAttribute('value')).to.equal(false);
+
+    el.value = ['eng-be'];
+    el.defaultValue = ['ds', 'ops-fin'];
+    expect(el.value).to.deep.equal(['eng-be']);
+    form.reset();
+    await el.updateComplete;
+    expect([el.value, el.defaultValue]).to.deep.equal([['ds', 'ops-fin'], ['ds', 'ops-fin']]);
+    expect(submitted(form)).to.deep.equal(['ds', 'ops-fin']);
+
+    el.defaultValues = ['ops-it', 'ds'];
+    expect(el.defaultValue).to.deep.equal(['ops-it', 'ds']);
+    el.defaultValue = ['ops-it', 'eng-be'];
+    expect(el.defaultValues).to.deep.equal(['ops-it', 'eng-be']);
+    form.reset();
+    expect(el.value).to.deep.equal(['ops-it', 'eng-be']);
+
+    const state = new FormData();
+    state.append('scopes', 'ds');
+    state.append('scopes', 'ops-it');
+    el.formStateRestoreCallback(state, 'restore');
+    expect(el.value).to.deep.equal(['ds', 'ops-it']);
+    expect(submitted(form)).to.deep.equal(['ds', 'ops-it']);
+  });
+
+  it('keeps a string in single mode, also after an array was assigned', async () => {
+    const { form, el } = await mount(html`<lr-tree-select name="scopes" label="Scope" value="eng-be" .nodes=${SAMPLE_NODES}></lr-tree-select>`);
+    expect([el.value, el.defaultValue]).to.deep.equal(['eng-be', 'eng-be']);
+    el.value = ['ds', 'ops-it'];
+    expect([el.value, el.values]).to.deep.equal(['ds', ['ds']]);
+    expect(submitted(form)).to.deep.equal(['ds']);
+    form.reset();
+    expect(el.value).to.equal('eng-be');
+    el.multiple = true;
+    expect([el.value, el.defaultValue]).to.deep.equal([['eng-be'], ['eng-be']]);
+    el.defaultValues = ['ds', 'ops-it'];
+    el.multiple = false;
+    form.reset();
+    expect([el.value, el.values]).to.deep.equal(['ds', ['ds']]);
   });
 });

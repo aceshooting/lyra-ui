@@ -221,7 +221,6 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-xs);
     white-space: nowrap;
-    direction: ltr;
     unicode-bidi: isolate;
   }
 

@@ -116,6 +116,20 @@ test('an object owner is compared by value and a caller without a name sees only
   assert.equal((await h.handler(get('/history/conversation-ada'))).status, 404);
 });
 
+test('a handler that stores conversations without identify starts only when shared history is stated', async () => {
+  const { store } = ownedStore();
+  const { transcripts } = ownedTranscripts();
+  for (const storage of [{ store }, { transcripts }, { store, transcripts }]) {
+    for (const sharedHistory of [undefined, false, 'true', 1]) {
+      assert.throws(() => harness([], { store: undefined, ...storage, sharedHistory } as never), (error: unknown) =>
+        error instanceof TypeError && /identify/u.test(error.message) && /sharedHistory: true/u.test(error.message), String(sharedHistory));
+    }
+    assert.doesNotThrow(() => harness([], { store: undefined, ...storage, sharedHistory: true }));
+    assert.doesNotThrow(() => harness([], { store: undefined, ...storage, sharedHistory: undefined, identify: byHeader }));
+  }
+  assert.doesNotThrow(() => harness([], { store: undefined, sharedHistory: undefined }), 'nothing stored, nothing to state');
+});
+
 test('without identify no scope reaches the store and deleting an unknown conversation stays 204', async () => {
   const { store, scopes } = ownedStore();
   const h = harness([textRound('a')], { store });

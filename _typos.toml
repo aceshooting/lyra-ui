@@ -56,6 +56,7 @@ extend-ignore-re = [
 CT_FtnEdnRef = "CT_FtnEdnRef"  # ECMA-376 footnote and endnote reference element type.
 
 [default.extend-words]
+TABL = "TABL"                    # first bytes of a DIF spreadsheet file
 # Web-platform and file-format vocabulary.
 cancelability = "cancelability"  # US spelling of the Event.cancelable concept used across the API docs
 Cancelability = "Cancelability"

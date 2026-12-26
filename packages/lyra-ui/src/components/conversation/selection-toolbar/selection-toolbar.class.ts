@@ -220,6 +220,8 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
   private lifecycleGeneration = 0;
   private rovingGeneration = 0;
   private pendingActionFocus?: ActionFocusRepair;
+  /** Focus was on an action when the closing update began; the render that follows removes it. */
+  private closingWithFocus = false;
   private focusedAction?: ActionFocusRepair;
   private actionObserver?: MutationObserver;
   private managedActionStops = new Set<HTMLElement>();
@@ -277,6 +279,11 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    const openToolbar = this.toolbar;
+    this.closingWithFocus =
+      (!this.open || !this.text) &&
+      openToolbar != null &&
+      composedContains(openToolbar, deepActiveElementIn(this.ownerDocument));
     if (
       this.copyFailed &&
       (changed.has('text') || (changed.has('open') && this.open))
@@ -342,7 +349,9 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
     }
     if (!this.open || !this.text) {
       this.retirePositioning();
-      this.overlay?.deactivate({ restoreFocus: false });
+      // Only focus that was on an action returns to the opener; focus elsewhere is never moved.
+      this.overlay?.deactivate({ restoreFocus: this.closingWithFocus });
+      this.closingWithFocus = false;
       this.overlay = undefined;
       this.teardownRovingStops();
       return;
@@ -354,7 +363,6 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
         host: this,
         panel: () => this.toolbar ?? null,
         onEscape: () => this.dismiss(),
-        restoreFocusTo: null,
       });
     }
     this.escapeTrappingAncestor();

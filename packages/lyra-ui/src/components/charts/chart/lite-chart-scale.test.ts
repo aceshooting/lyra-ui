@@ -129,18 +129,22 @@ it('moves the roving mark without reevaluating the 100000-point chart', async ()
   const el = await mount(html`<lr-lite-chart .labels=${labelsOf(100_000)} .datasets=${datasets}></lr-lite-chart>`);
   expect(el.labels.length).to.equal(10_000);
   expect(el.datasets[0]!.data.length).to.equal(10_000);
-  const seam = el as unknown as { renderChart(): unknown; onMarkFocus(index: number): void };
-  const original = seam.renderChart;
+  const seam = el as unknown as { render(): unknown; onMarkFocus(index: number): void };
+  const original = seam.render;
   let renders = 0;
-  seam.renderChart = function () { renders++; return original.call(this); };
+  seam.render = function () { renders++; return original.call(this); };
   try {
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(renders, 'the counter sees a render').to.equal(1);
+    renders = 0;
     seam.onMarkFocus(1);
     await el.updateComplete;
     expect(renders).to.equal(0);
     recordScaleMeasurement('lr-lite-chart', '100000 points focus move', { renders });
     expect(el.shadowRoot!.querySelector('[data-mark-index="0"]')!.getAttribute('tabindex')).to.equal('-1');
     expect(el.shadowRoot!.querySelector('[data-mark-index="1"]')!.getAttribute('tabindex')).to.equal('0');
-  } finally { seam.renderChart = original; }
+  } finally { seam.render = original; }
 });
 
 it('does not retain the caller dataset array after snapshotting it', async () => {

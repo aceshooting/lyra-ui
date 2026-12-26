@@ -118,3 +118,33 @@ it('retains hot dependency-list separator entries via single-entry LRU eviction 
     Object.defineProperty(Intl, 'ListFormat', descriptor);
   }
 });
+
+it('drops only the oldest formatted dates and ranges when its memory is full', () => {
+  const locale = 'en-US-x-evict';
+  const start = Date.UTC(2020, 0, 1);
+  const { prototype } = Intl.DateTimeFormat;
+  const format = Object.getOwnPropertyDescriptor(prototype, 'format')!;
+  const range = Object.getOwnPropertyDescriptor(prototype, 'formatRange')!;
+  let calls = 0;
+  Object.defineProperty(prototype, 'format', { ...format, get() { calls++; return format.get!.call(this) as unknown; } });
+  Object.defineProperty(prototype, 'formatRange', { ...range, value(this: Intl.DateTimeFormat, from: Date, to: Date) {
+    calls++;
+    return (range.value as Intl.DateTimeFormat['formatRange']).call(this, from, to);
+  } });
+  try {
+    for (const read of [
+      (day: number) => wallText(locale, start + day * DAY, true),
+      (day: number) => rangeText(locale, start + day * DAY, start + (day + 3) * DAY, true),
+    ]) {
+      for (let day = 0; day <= 4_096; day++) read(day);
+      calls = 0;
+      read(4_095);
+      expect(calls, 'a recent value is remembered').to.equal(0);
+      read(0);
+      expect(calls, 'the oldest value is not').to.equal(1);
+    }
+  } finally {
+    Object.defineProperty(prototype, 'format', format);
+    Object.defineProperty(prototype, 'formatRange', range);
+  }
+});

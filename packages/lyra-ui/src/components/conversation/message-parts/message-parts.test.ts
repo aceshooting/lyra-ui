@@ -1127,6 +1127,12 @@ it("names each part-level retry by its own failure text", async () => {
   )) as LyraMessageParts;
   const labels = [...el.shadowRoot!.querySelectorAll('lr-button[part="retry"]')].map(b => b.getAttribute("aria-label"));
   expect(labels).to.deep.equal(["Retry this part: First failed", "Retry this part: Second failed"]);
+
+  // Content rendered by `fenceRenderers` can hold any component; its generic error stays inside.
+  let escaped = 0;
+  el.addEventListener("lr-error", () => escaped++);
+  el.shadowRoot!.querySelector("lr-markdown")!.dispatchEvent(new CustomEvent("lr-error", { bubbles: true, composed: true, detail: null }));
+  expect(escaped).to.equal(0);
 });
 
 it("reloads the audio resource when the src of the same part id changes", async () => {
@@ -1396,4 +1402,18 @@ it('survives a throwing Proxy assigned to parts', async () => {
   el.parts = hostile as unknown as LyraMessageParts['parts'];
   await el.updateComplete;
   expect(el.shadowRoot!.querySelectorAll('[part~="part"]').length).to.equal(0);
+});
+
+it('keeps an image widget from loading its image with without-images', async () => {
+  const src = URL.createObjectURL(new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'], { type: 'image/svg+xml' }));
+  const el = await fixture<LyraMessageParts>(html`<lr-message-parts .parts=${[
+    { id: 'w', type: 'data', widget: { type: 'image', props: { src, filename: 'chart.gif' } } },
+  ]}></lr-message-parts>`);
+  const card = () => el.shadowRoot!.querySelector('lr-widget-renderer')?.shadowRoot?.querySelector('lr-media-card')?.shadowRoot;
+  await waitUntil(() => Boolean(card()?.querySelector('img')), 'image widget');
+  el.withoutImages = true;
+  await waitUntil(() => card()?.querySelector('img') === null, 'image removed');
+  expect(card()!.textContent).to.include('chart.gif');
+  el.withoutImages = false;
+  await waitUntil(() => Boolean(card()?.querySelector('img')), 'image back');
 });

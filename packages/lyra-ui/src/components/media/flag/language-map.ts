@@ -1,4 +1,4 @@
-export { localeNativeName } from '../../../internal/intl-cache.js';
+export { languageNativeName } from '../../../internal/intl-cache.js';
 
 /**
  * ISO 3166-1 alpha-2 shape: exactly two ASCII letters, case-insensitive.

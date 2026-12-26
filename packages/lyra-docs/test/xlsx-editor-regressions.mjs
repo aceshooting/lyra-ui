@@ -6,10 +6,10 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { chromium, firefox, webkit } from 'playwright';
 import { buildFixture, serveFixture } from '../scripts/lib/browser-fixture.mjs';
 import { prepareBrowserOutputPaths } from '../scripts/lib/browser-output.mjs';
-import { paints } from '../scripts/lib/harness.mjs';
+import { addCoverage, paints } from '../scripts/lib/harness.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const names = (process.env.DOCX_BROWSERS ?? 'chromium').split(',').map(name => name.trim()).filter(Boolean);
+const names = (process.env.DOCX_BROWSERS ?? 'chromium,firefox,webkit').split(',').map(name => name.trim()).filter(Boolean);
 const id = 'sheet';
 
 const position = name => {
@@ -402,7 +402,7 @@ async function runSuite(page, check) {
     await until(page, () => value(page, 'A9'), 'editable cell in row cleared', null);
 
     // Read-only Delete reports refusal instead of failing silently
-    await editor(page).evaluate(async el => { el.readOnly = true; await el.updateComplete; });
+    await editor(page).evaluate(async el => { el.readonly = true; await el.updateComplete; });
     await select(page, 'B3');
     await page.keyboard.press('Delete');
     await until(page, () => textOf(page, 'edit-error'), 'read-only Delete shows refusal', 'This workbook is read-only.');
@@ -467,6 +467,84 @@ async function runSuite(page, check) {
     await until(page, () => textOf(page, 'edit-error'), 'async cut still reports refused cells after unrelated keydown', 'Cells not changed: 2. This cell is part of a merged area. Edit the first cell of the area.');
     await until(page, () => value(page, 'A9'), 'A9 cleared after async cut resolves', null);
   });
+
+  await check('an abort signal with hostile own methods cannot break open()', async () => {
+    await mount(page);
+    const outcome = await editor(page).evaluate(async el => {
+      const { signal } = new AbortController();
+      for (const name of ['addEventListener', 'removeEventListener']) Object.defineProperty(signal, name, { value() { throw new Error('hostile'); } });
+      const result = await el.open(await window.__xlsxTest.fixture('editor'), { signal });
+      await el.updateComplete;
+      return { ok: result.ok, disabled: el.shadowRoot.querySelector('[part~="open-button"]')?.disabled ?? false };
+    });
+    assert.deepEqual(outcome, { ok: true, disabled: false });
+  });
+
+  await check('a listener that reattaches the element during removal keeps a working editor', async () => {
+    await mount(page);
+    const said = await editor(page).evaluate(async el => {
+      const parent = el.parentNode;
+      el.addEventListener('lr-change', event => { if (event.detail.snapshot === null) parent.append(el); }, { once: true });
+      el.remove();
+      if (!el.isConnected) return 'not reattached';
+      await el.updateComplete;
+      const result = await el.open(await window.__xlsxTest.fixture('editor'));
+      return result.ok ? 'open' : result.code;
+    });
+    assert.equal(said, 'open');
+    await select(page, 'B3');
+    await page.keyboard.press('Delete');
+    await page.keyboard.press('ControlOrMeta+Z');
+    await until(page, () => page.evaluate(() => window.__spoken.includes('polite: Undo')), 'announcements still work');
+  });
+
+  await check('focus returns to a toolbar button that was disabled while it worked', async () => {
+    await mount(page, { attributes: { 'file-actions': 'open save' } });
+    const activePart = () => editor(page).evaluate(el => document.activeElement === el ? el.shadowRoot.activeElement?.getAttribute('part') ?? null : null);
+    // The element's own focus(): the host itself is not focusable.
+    const focusPart = name => part(page, name).evaluate(button => { button.focus(); });
+    await focusPart('save-button');
+    await page.keyboard.press('Enter');
+    await until(page, () => editor(page).evaluate(el => el.snapshot()?.activity ?? null), 'saving ends', null);
+    await paints(page);
+    await until(page, activePart, 'focus stays on Save', 'tool save-button');
+
+    await focusPart('open-button');
+    await part(page, 'file-input').setInputFiles({ name: 'broken.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('no workbook') });
+    await until(page, () => textOf(page, 'error').then(text => text !== ''), 'the broken file is reported');
+    await until(page, activePart, 'focus stays on Open', 'tool open-button');
+
+    await mount(page, { attributes: { 'file-actions': 'open save' } });
+    await editor(page).evaluate(el => { el.setCells([{ sheet: 0, row: 2, column: 1, value: 42 }]); });
+    await focusPart('undo-button');
+    await page.keyboard.press('ControlOrMeta+Z');
+    await until(page, activePart, 'the shortcut moves focus from Undo to Redo', 'tool redo-button');
+  });
+
+  await check('copy says what happened and falls back when the clipboard is refused', async () => {
+    await mount(page);
+    const heard = text => page.evaluate(expected => [...document.querySelectorAll('[aria-live]')].some(region => region.textContent.includes(expected)), text);
+    const refuse = works => page.evaluate(result => {
+      window.__field = null;
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('denied')) } });
+      document.execCommand = () => { window.__field = document.activeElement?.value ?? null; return result; };
+    }, works);
+    try {
+      await refuse(true);
+      await select(page, 'B3');
+      await page.keyboard.press('ControlOrMeta+C');
+      await until(page, () => heard('Copied!'), 'the copy is announced');
+      assert.equal(typeof await page.evaluate(() => window.__field), 'string', 'the text field was used');
+      await focusedCell(page, cell(page, 'B3'), 'B3 after the fallback');
+      const before = await value(page, 'B3');
+      await refuse(false);
+      await page.keyboard.press('ControlOrMeta+X');
+      await until(page, () => heard('Copy failed'), 'the failure is announced');
+      assert.deepEqual(await value(page, 'B3'), before, 'a cut that was not copied keeps the cell');
+    } finally {
+      await page.evaluate(() => { delete navigator.clipboard; delete document.execCommand; });
+    }
+  });
 }
 
 async function runBrowser(name, url) {
@@ -479,6 +557,8 @@ async function runBrowser(name, url) {
     page.setDefaultTimeout(15_000);
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (['error', 'warning'].includes(message.type())) errors.push(message.text()); });
+    const measured = process.env.DOCX_COVERAGE === '1' && name === 'chromium';
+    if (measured) await page.coverage.startJSCoverage({ resetOnNavigation: false });
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.__xlsxTest !== undefined);
     const check = async (label, work) => {
@@ -486,6 +566,7 @@ async function runBrowser(name, url) {
       catch (error) { failures.push(label); console.error(`FAIL ${name}: ${label}\n${error.stack ?? error}`); }
     };
     await runSuite(page, check);
+    if (measured) await addCoverage(root, 'xlsx-regressions', await page.coverage.stopJSCoverage());
   } finally { await browser.close(); }
   if (errors.length) { failures.push('page errors'); console.error(`FAIL ${name}: page errors\n${[...new Set(errors)].join('\n')}`); }
   console.log(`${name}: ${passed} passed, ${failures.length} failed`);
@@ -496,7 +577,7 @@ const { outputDirectory } = await prepareBrowserOutputPaths({ packageRoot: root,
 const output = join(outputDirectory, 'xlsx-regressions');
 await rm(output, { recursive: true, force: true });
 const page = '/test/xlsx-browser.html';
-await buildFixture(output, { page, sourcemap: false });
+await buildFixture(output, { page, sourcemap: process.env.DOCX_COVERAGE === '1' });
 let failed = 0;
 await serveFixture(output, async url => { for (const name of names) failed += await runBrowser(name, url); }, page);
 if (failed) process.exitCode = 1;

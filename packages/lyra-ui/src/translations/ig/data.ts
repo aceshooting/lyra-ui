@@ -439,7 +439,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Detuo ndekọ',
   logViewerFieldKey: 'Oghere',
   logViewerFieldValue: 'Uru',
-  logViewerFieldsTruncated: 'Ewepụrụ oghere ndị ọzọ dị n’ime.',
   logViewerValueTruncated: 'E mere ka ọ dị mkpụmkpụ: a na-egosi mkpụrụedemede {shown} n’ime {total}.',
   logViewerCircular: 'Ntụaka na-agba okirikiri',
   logViewerLimit: 'Na-egosi ndekọ {shown} kachasị ọhụrụ n’ime {total}.',

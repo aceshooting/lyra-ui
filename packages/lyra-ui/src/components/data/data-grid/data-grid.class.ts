@@ -457,7 +457,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   /** Legacy container treatment alias.
    * @deprecated Use `frame` (`'card' | 'plain'`).
    * @default 'outlined' */
-  @property({ converter: DATA_GRID_APPEARANCE })
+  @property({ reflect: true, useDefault: true, converter: DATA_GRID_APPEARANCE })
   get appearance(): DataGridAppearance {
     return this.#appearance;
   }

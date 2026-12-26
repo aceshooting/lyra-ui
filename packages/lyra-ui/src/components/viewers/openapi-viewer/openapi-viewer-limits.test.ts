@@ -81,6 +81,22 @@ describe('OpenAPI source limits', () => {
     expect(reasons).to.deep.equal(['size-limit', 'size-limit', 'load-error']);
   });
 
+  it('names what was cut: a text or nested fields are not items', async () => {
+    let deep: Record<string, unknown> = { type: 'string' };
+    for (let level = 0; level < 40; level++) deep = { type: 'object', properties: { next: deep } };
+    const spec = { openapi: '3.1.0', paths: { '/books': { get: {
+      description: 'a'.repeat(9_000),
+      responses: { '200': { description: 'OK', content: { 'application/json': { schema: deep, example: 'b'.repeat(9_000) } } } },
+    } } } };
+    const host = await fixture<LyraOpenapiViewer>(html`<lr-openapi-viewer .spec=${spec}></lr-openapi-viewer>`);
+    host.shadowRoot!.querySelector('button')!.click();
+    const limits = () => [...host.shadowRoot!.querySelectorAll('[part="limit"]')].map(node => node.textContent);
+    await waitUntil(() => limits().length > 0);
+    expect(limits()).to.include('Truncated');
+    expect(limits()).to.include('Additional nested fields were omitted.');
+    expect(limits().filter(text => text!.includes('items'))).to.deep.equal([]);
+  });
+
   it('ignores a late response from a superseded byte budget', async () => {
     let finish!: (value: Response) => void;
     let first: AbortSignal | undefined;

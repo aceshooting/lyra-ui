@@ -1,6 +1,7 @@
-import { expect, fixture, html, nextFrame } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { layoutPassDone } from '../../test/layout-pass.js';
 import { html as litHtml, type ReactiveController, type ReactiveControllerHost } from 'lit';
+import { requestLayoutPass } from './layout-pass.js';
 import { LyraElement } from './lyra-element.js';
 import { defineElement } from './prefix.js';
 import { scrollOverflowFadeStyles } from './scroll-overflow.styles.js';
@@ -551,6 +552,17 @@ describe('ScrollOverflowController', () => {
       track.hasAttribute(SCROLL_START_ATTRIBUTE),
       'a detached controller must not react to a scroll event on a track it no longer owns',
     ).to.be.false;
+  });
+
+  it('re-measures a track that a later write of its first layout pass resized', async () => {
+    const track = await makeTrack('50px');
+    const host = makeHost();
+    new ScrollOverflowController(host, () => track);
+    host.update();
+    requestLayoutPass(document, {}, () => () => { track.style.inlineSize = '30px'; });
+    await layoutPassDone();
+    expect(track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE), 'measured before the resize').to.be.false;
+    await waitUntil(() => track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE), 'the observer reports the new size');
   });
 
   it('re-measures descendants added via observeExtra when their own box grows without the tracked element resizing', async () => {

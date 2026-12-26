@@ -176,7 +176,7 @@ export const styles = css`
     transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }
-  :host([disable-navigation-toggle]) [part~="navigation-toggle"] {
+  :host(:is([without-navigation-toggle], [disable-navigation-toggle])) [part~="navigation-toggle"] {
     display: none;
   }
   [part~="navigation-toggle"]:where(:hover),
@@ -327,7 +327,7 @@ export const styles = css`
     transition: var(--_lr-motion-animation, background-color var(--lr-transition-base),
       visibility var(--lr-transition-base));
   }
-  :host([view="mobile"][disable-navigation-toggle]:not([nav-open])) [part~="dialog-wrapper"] {
+  :host([view="mobile"]:is([without-navigation-toggle], [disable-navigation-toggle]):not([nav-open])) [part~="dialog-wrapper"] {
     display: none !important;
   }
   :host([view="mobile"][nav-open]) [part~="dialog-wrapper"] {

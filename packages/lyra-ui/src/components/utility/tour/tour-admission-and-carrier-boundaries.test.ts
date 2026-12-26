@@ -73,7 +73,7 @@ it('vetoes native cancellation before accepting it through the tour end contract
   tour.steps = [{ stepId: 'current', target: '#missing-native-cancel-target', heading: 'Current step' }];
   const requests: string[] = [];
   const ends: string[] = [];
-  tour.addEventListener('lr-tour-end-request', event => {
+  tour.addEventListener('lr-close-request', event => {
     requests.push(event.detail.reason);
     if (requests.length === 1) event.preventDefault();
   });
@@ -112,7 +112,7 @@ for (const veto of [false, true]) {
     el.steps = [{ stepId: 'carrier', target: '#missing-carrier-target', heading: 'Carrier step' }];
     const requests: string[] = [];
     const ends: string[] = [];
-    el.addEventListener('lr-tour-end-request', event => { requests.push(event.detail.reason); if (veto) event.preventDefault(); });
+    el.addEventListener('lr-close-request', event => { requests.push(event.detail.reason); if (veto) event.preventDefault(); });
     el.addEventListener('lr-tour-end', event => { ends.push(event.detail.reason); });
     try {
       outer.showModal();

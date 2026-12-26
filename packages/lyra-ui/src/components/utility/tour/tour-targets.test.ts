@@ -521,7 +521,7 @@ describe('lr-tour: target, tab', () => {
     tour.addEventListener('lr-tour-end', (event) => {
       ends.push({ reason: event.detail.reason, cancelable: event.cancelable });
     });
-    tour.addEventListener('lr-tour-end-request', () => endRequests++);
+    tour.addEventListener('lr-close-request', () => endRequests++);
     await focusByKeyboard(opener);
     const originalOverflow = pageOverflow();
     __setAnchoredOverlayRuntimeLoaderForTesting(() => Promise.reject(new Error('positioning unavailable')));

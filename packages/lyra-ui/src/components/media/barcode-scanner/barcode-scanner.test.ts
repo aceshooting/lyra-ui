@@ -126,7 +126,7 @@ async function createValidPngFile(name = 'barcode.png'): Promise<File> {
 describe('lr-barcode-scanner', () => {
   it('defaults properties cleanly, reflects converters, and clamps numeric attributes', async () => {
     const el = await fixture<LyraBarcodeScanner>(
-      html`<lr-barcode-scanner facing="invalid" size="huge" scan-interval="" cooldown="   "></lr-barcode-scanner>`,
+      html`<lr-barcode-scanner facing="invalid" size="huge" scan-interval-ms="" cooldown-ms="   "></lr-barcode-scanner>`,
     );
 
     expect(el.active).to.equal(false);
@@ -136,8 +136,8 @@ describe('lr-barcode-scanner', () => {
     expect(el.size).to.equal('m');
     expect(el.getAttribute('size')).to.equal('m');
     expect(el.formats).to.deep.equal([]);
-    expect(el.scanInterval).to.equal(200);
-    expect(el.cooldown).to.equal(1500);
+    expect(el.scanIntervalMs).to.equal(200);
+    expect(el.cooldownMs).to.equal(1500);
     expect(el.withoutTorch).to.equal(false);
     expect(el.withoutCameraSwitch).to.equal(false);
     expect(el.withoutFileFallback).to.equal(false);
@@ -164,19 +164,19 @@ describe('lr-barcode-scanner', () => {
     expect(el.size).to.equal('m');
 
     // Numeric clamping and non-finite guards.
-    el.scanInterval = 10;
-    expect(el.scanInterval).to.equal(50);
-    el.scanInterval = 99_999;
-    expect(el.scanInterval).to.equal(5000);
-    el.scanInterval = Number.NaN;
-    expect(el.scanInterval).to.equal(200);
+    el.scanIntervalMs = 10;
+    expect(el.scanIntervalMs).to.equal(50);
+    el.scanIntervalMs = 99_999;
+    expect(el.scanIntervalMs).to.equal(5000);
+    el.scanIntervalMs = Number.NaN;
+    expect(el.scanIntervalMs).to.equal(200);
 
-    el.cooldown = -100;
-    expect(el.cooldown).to.equal(0);
-    el.cooldown = 999_999;
-    expect(el.cooldown).to.equal(60_000);
-    el.cooldown = Number.POSITIVE_INFINITY;
-    expect(el.cooldown).to.equal(1500);
+    el.cooldownMs = -100;
+    expect(el.cooldownMs).to.equal(0);
+    el.cooldownMs = 999_999;
+    expect(el.cooldownMs).to.equal(60_000);
+    el.cooldownMs = Number.POSITIVE_INFINITY;
+    expect(el.cooldownMs).to.equal(1500);
 
     // Formats attribute and property normalization.
     el.setAttribute('formats', 'QR_CODE, ean_13, qr_code');
@@ -210,7 +210,7 @@ describe('lr-barcode-scanner', () => {
       const cameraChanges: LyraBarcodeScannerCameraChangeDetail[] = [];
       let abortedSignals = 0;
 
-      const el = await fixture<LyraBarcodeScanner>(html`<lr-barcode-scanner scan-interval="50"></lr-barcode-scanner>`);
+      const el = await fixture<LyraBarcodeScanner>(html`<lr-barcode-scanner scan-interval-ms="50"></lr-barcode-scanner>`);
       el.decoder = (_source, { signal }) => {
         signal.addEventListener('abort', () => {
           abortedSignals += 1;
@@ -317,7 +317,7 @@ describe('lr-barcode-scanner', () => {
 
     try {
       const el = await fixture<LyraBarcodeScanner>(
-        html`<lr-barcode-scanner formats="qr_code,ean_13" scan-interval="50" cooldown="5000"></lr-barcode-scanner>`,
+        html`<lr-barcode-scanner formats="qr_code,ean_13" scan-interval-ms="50" cooldown-ms="5000"></lr-barcode-scanner>`,
       );
       const initialPoliteCount = announcements('polite').length;
       const receivedFormats: Array<readonly string[] | undefined> = [];
@@ -408,7 +408,7 @@ describe('lr-barcode-scanner', () => {
 
     try {
       const el = await fixture<LyraBarcodeScanner>(
-        html`<lr-barcode-scanner formats="qr_code" scan-interval="50"></lr-barcode-scanner>`,
+        html`<lr-barcode-scanner formats="qr_code" scan-interval-ms="50"></lr-barcode-scanner>`,
       );
       const detectPromise = oneEvent(el, 'lr-detect') as Promise<CustomEvent<LyraBarcodeScannerDetectDetail>>;
       await el.start();
@@ -1027,7 +1027,7 @@ describe('lr-barcode-scanner', () => {
       detached.decoder = () => [];
       expect(await detached.start('cam-1')).to.equal(false);
 
-      const el = await fixture<LyraBarcodeScanner>(html`<lr-barcode-scanner scan-interval="50"></lr-barcode-scanner>`);
+      const el = await fixture<LyraBarcodeScanner>(html`<lr-barcode-scanner scan-interval-ms="50"></lr-barcode-scanner>`);
       el.decoder = () => [];
 
       // Explicit deviceId in start(deviceId).
@@ -1288,7 +1288,7 @@ describe('lr-barcode-scanner', () => {
       },
     });
     try {
-      const el = await fixture<LyraBarcodeScanner>(html`<lr-barcode-scanner scan-interval="50"></lr-barcode-scanner>`);
+      const el = await fixture<LyraBarcodeScanner>(html`<lr-barcode-scanner scan-interval-ms="50"></lr-barcode-scanner>`);
       let attempt = 0;
       let resolveStaleFrame!: (v: readonly []) => void;
       el.decoder = async () => {
@@ -1376,7 +1376,7 @@ describe('lr-barcode-scanner', () => {
     try {
       (window as unknown as { requestAnimationFrame?: unknown }).requestAnimationFrame = undefined;
       const el = await fixture<LyraBarcodeScanner>(
-        html`<lr-barcode-scanner scan-interval="50" cooldown="0"></lr-barcode-scanner>`,
+        html`<lr-barcode-scanner scan-interval-ms="50" cooldown-ms="0"></lr-barcode-scanner>`,
       );
       const seen: string[] = [];
       el.addEventListener('lr-detect', (e) => seen.push(e.detail.value));
@@ -1409,7 +1409,7 @@ describe('lr-barcode-scanner', () => {
         enumerateDevices: async () => [],
       });
       try {
-        const el = await fixture<LyraBarcodeScanner>(html`<lr-barcode-scanner scan-interval="50"></lr-barcode-scanner>`);
+        const el = await fixture<LyraBarcodeScanner>(html`<lr-barcode-scanner scan-interval-ms="50"></lr-barcode-scanner>`);
         await el.start();
         await new Promise((r) => setTimeout(r, 90));
         el.stop();

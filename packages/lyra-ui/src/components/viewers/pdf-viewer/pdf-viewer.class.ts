@@ -77,14 +77,15 @@ import type { PdfOutlineItem } from './pdf-outline.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { holdsActiveItem, requestActiveItemHold } from '../../../internal/active-item-hold.js';
-import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { PdfPageRenderer, MIN_ZOOM, MAX_ZOOM, virtualListScrollContainer, type PdfLoadState, type PdfPages } from './pdf-page-renderer.js';
 import type { PdfSearchMatch } from './pdf-search.js';
 import { PdfAnnotationsBridge, PdfFormsBridge, PdfSearchBridge } from './pdf-lazy-bridges.js';
 import { keepPdfToolbarFocus, renderPdfToolbar } from './pdf-toolbar.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_cancel, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_loading, LYRA_DEFAULT_pdfViewerCurrentZoom, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_cancel, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_loading, LYRA_DEFAULT_pdfViewerCurrentZoom, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentPreviewTypeDocument, LYRA_DEFAULT_documentPreviewUrlNotAllowed, LYRA_DEFAULT_loadingDocument, LYRA_DEFAULT_pdfViewerAnnotationAdded, LYRA_DEFAULT_pdfViewerAnnotationHighlight, LYRA_DEFAULT_pdfViewerAnnotationInk, LYRA_DEFAULT_pdfViewerAnnotationLimit, LYRA_DEFAULT_pdfViewerAnnotationName, LYRA_DEFAULT_pdfViewerAnnotationNote, LYRA_DEFAULT_pdfViewerAnnotationRect, LYRA_DEFAULT_pdfViewerAnnotationRedone, LYRA_DEFAULT_pdfViewerAnnotationRemoved, LYRA_DEFAULT_pdfViewerAnnotationSignature, LYRA_DEFAULT_pdfViewerAnnotationTools, LYRA_DEFAULT_pdfViewerAnnotationUndone, LYRA_DEFAULT_pdfViewerAnnotationUpdated, LYRA_DEFAULT_pdfViewerAnnotationsOnPage, LYRA_DEFAULT_pdfViewerAnnotationsUnavailable, LYRA_DEFAULT_pdfViewerComment, LYRA_DEFAULT_pdfViewerDeleteAnnotation, LYRA_DEFAULT_pdfViewerDrawingInstructions, LYRA_DEFAULT_pdfViewerDrawingSurface, LYRA_DEFAULT_pdfViewerEditComment, LYRA_DEFAULT_pdfViewerFormFieldLimit, LYRA_DEFAULT_pdfViewerFormFieldUnnamed, LYRA_DEFAULT_pdfViewerFormFieldsOnPage, LYRA_DEFAULT_pdfViewerHighlightSelection, LYRA_DEFAULT_pdfViewerLabel, LYRA_DEFAULT_pdfViewerMissingLibrary, LYRA_DEFAULT_pdfViewerNextPage, LYRA_DEFAULT_pdfViewerNoTextSelected, LYRA_DEFAULT_pdfViewerPageFailed, LYRA_DEFAULT_pdfViewerPageHighlights, LYRA_DEFAULT_pdfViewerPageOf, LYRA_DEFAULT_pdfViewerPlaceSignature, LYRA_DEFAULT_pdfViewerPreviousPage, LYRA_DEFAULT_pdfViewerRedo, LYRA_DEFAULT_pdfViewerSaveComment, LYRA_DEFAULT_pdfViewerSignField, LYRA_DEFAULT_pdfViewerSignatureDialog, LYRA_DEFAULT_pdfViewerToolSelect, LYRA_DEFAULT_pdfViewerUndo, LYRA_DEFAULT_pdfViewerZoomIn, LYRA_DEFAULT_pdfViewerZoomOut } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -132,9 +133,9 @@ export interface LyraPdfViewerEventMap extends LyraAnchorTargetEventMap {
   'lr-load': CustomEvent<{ pageCount: number }>;
   'lr-search-change': CustomEvent<LyraSearchChangeDetail>;
   'lr-page-viewer-state-change': CustomEvent<LyraPageViewerStateChangeDetail>;
-  'lr-annotation-create': CustomEvent<LyraPdfAnnotationRequestDetail>;
-  'lr-annotation-update': CustomEvent<LyraPdfAnnotationRequestDetail>;
-  'lr-annotation-delete': CustomEvent<LyraPdfAnnotationRequestDetail>;
+  'lr-annotation-create-request': CustomEvent<LyraPdfAnnotationRequestDetail>;
+  'lr-annotation-update-request': CustomEvent<LyraPdfAnnotationRequestDetail>;
+  'lr-annotation-delete-request': CustomEvent<LyraPdfAnnotationRequestDetail>;
   'lr-annotation-change': CustomEvent<LyraPdfAnnotationChangeDetail>;
   'lr-annotation-activate': CustomEvent<{ annotationId: string | null }>;
   'lr-form-field-input': CustomEvent<LyraPdfFormFieldChangeDetail>;
@@ -176,7 +177,7 @@ class LyraPdfViewerBase extends LyraElement<LyraPdfViewerEventMap> {}
  * **Annotations (`annotate`).** An annotation toolbar offers select, highlight (from a text
  * selection, or the current one through its highlight-selection button), freehand drawing,
  * rectangle, note and signature tools, plus comment, delete, undo and redo. Every user change is a
- * cancelable `lr-annotation-create`/`-update`/`-delete` request: unless a listener calls
+ * cancelable `lr-annotation-create-request`/`-update-request`/`-delete-request` request: unless a listener calls
  * `preventDefault()` (or assigns `annotations` while handling it), the viewer commits a new frozen
  * array -- it never mutates the array the host assigned -- and fires `lr-annotation-change`.
  *
@@ -205,11 +206,11 @@ class LyraPdfViewerBase extends LyraElement<LyraPdfViewerEventMap> {}
  *   changes, including source-reset and effective-locale re-evaluation.
  * @event lr-page-viewer-state-change - Correlated page lifecycle state. `detail.snapshot` is the
  *   same readonly value exposed by `pageViewerSnapshot`; its `identity` changes for every load.
- * @event lr-annotation-create - Cancelable request to add `detail.annotation` (`detail.source` is
+ * @event lr-annotation-create-request - Cancelable request to add `detail.annotation` (`detail.source` is
  *   `user`, `undo` or `redo`; `detail.image` carries a new signature's PNG data URL).
- * @event lr-annotation-update - Cancelable request to replace `detail.previous` with
+ * @event lr-annotation-update-request - Cancelable request to replace `detail.previous` with
  *   `detail.annotation` (a comment edit, or undo/redo of one).
- * @event lr-annotation-delete - Cancelable request to remove `detail.annotation`.
+ * @event lr-annotation-delete-request - Cancelable request to remove `detail.annotation`.
  * @event lr-annotation-change - A request was committed. `detail: { annotations, action,
  *   annotation, source }`; `annotations` is the new frozen array, also returned by `annotations`.
  * @event lr-annotation-activate - An annotation was activated by pointer or keyboard, or the active
@@ -283,6 +284,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     anchorJumped: LYRA_DEFAULT_anchorJumped,
     anchorJumpedToPage: LYRA_DEFAULT_anchorJumpedToPage,
     anchorNotFound: LYRA_DEFAULT_anchorNotFound,
@@ -347,9 +349,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   protected static override collectionSupport = collectionSupport;
 
   protected static override readonly immutableEventDetails = Object.freeze([
-    'lr-annotation-create',
-    'lr-annotation-update',
-    'lr-annotation-delete',
+    'lr-annotation-create-request',
+    'lr-annotation-update-request',
+    'lr-annotation-delete-request',
     'lr-annotation-change',
     'lr-form-field-input',
     'lr-form-field-change',
@@ -358,9 +360,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   protected static override readonly identityEventDetailProperties = Object.freeze({
     // Already the bounded, deeply frozen snapshots the getters return; keep that identity.
     'lr-annotation-change': Object.freeze(['annotations', 'annotation']),
-    'lr-annotation-create': Object.freeze(['annotation']),
-    'lr-annotation-update': Object.freeze(['annotation', 'previous']),
-    'lr-annotation-delete': Object.freeze(['annotation']),
+    'lr-annotation-create-request': Object.freeze(['annotation']),
+    'lr-annotation-update-request': Object.freeze(['annotation', 'previous']),
+    'lr-annotation-delete-request': Object.freeze(['annotation']),
     'lr-form-field-input': Object.freeze(['values', 'value']),
     'lr-form-field-change': Object.freeze(['values', 'value']),
   });
@@ -506,6 +508,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   readonly #pages = this.#bindPages();
+  private readonly lazyParts = new LazyPartFailures(this, () => this.#sourceHost.announcements, () => this.localize('agentQuestionFormLoadFailed'));
+  private readonly lazyTools = new LazyPartFailures(this, () => this.#sourceHost.announcements, () => this.localize('pdfViewerAnnotationsUnavailable'));
   // @renderController PdfSearchBridge
   private readonly finder = new PdfSearchBridge(
     this,
@@ -516,6 +520,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       this.page = page;
     },
     () => this.#ensureHighlightLayerChild(),
+    this.lazyParts,
   );
   // @renderController PdfFormsBridge
   private readonly formsController = new PdfFormsBridge(this, {
@@ -535,7 +540,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       else this.emit('lr-form-field-input', detail);
     },
     emitLinkActivate: (href) => !this.emit('lr-link-activate', { href }, { cancelable: true }).defaultPrevented,
-  });
+  }, this.lazyTools);
   // @renderController PdfAnnotationsBridge
   private readonly annotationsController = new PdfAnnotationsBridge(this, {
     locale: () => this.effectiveLocale,
@@ -558,7 +563,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     emitRequest: (event, detail, init) => this.emit(event, detail, init),
     emitChange: (detail) => this.emit('lr-annotation-change', detail),
     emitActivate: (annotationId) => this.emit('lr-annotation-activate', { annotationId }),
-  });
+  }, this.lazyTools);
   // @renderController PdfPageRenderer
   private readonly renderer = new PdfPageRenderer(this, this.#pages, this.finder, {
     loadLibrary: () => this.loadLibrary(this.workerSrc || null, this.#workerUrlContext()),
@@ -732,7 +737,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   #ensureVirtualListChild(): void {
-    const pending = loadLazyChildren('pdf-viewer', this.renderRoot);
+    const pending = this.lazyParts.children('pdf-viewer', this.renderRoot, 'pages');
     if (!pending) return;
     trackLazyChildLoad(
       this,
@@ -748,8 +753,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   #ensureHighlightLayerChild(): void {
     const listRoot = this.#virtualList()?.shadowRoot;
     if (!listRoot) return;
-    const pending = loadLazyChildren('pdf-viewer', listRoot);
-    if (pending) trackLazyChildLoad(this, pending);
+    void this.lazyParts.children('pdf-viewer', listRoot, 'highlights');
   }
 
   override firstUpdated(changed: PropertyValues): void {
@@ -1402,7 +1406,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       style=${styleMap(maxHeight ? { '--lr-pdf-viewer-height': maxHeight } : {})}
       aria-label=${viewerSemanticLabel(this, normalizeLabel(this.name) ?? this.localize('pdfViewerLabel')) ?? nothing}
       @keydown=${this.annotationsController.onBaseKeydown}
-    >${this.#renderBody()}${this.renderAnchorLiveRegion()}${this.annotationsController.renderSignatureDialog()}</div>`;
+    >${this.lazyParts.render()}${this.lazyTools.render('annotation-error')}${this.#renderBody()}${this.renderAnchorLiveRegion()}${this.annotationsController.renderSignatureDialog()}</div>`;
   }
 }
 

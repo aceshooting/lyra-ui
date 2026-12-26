@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'ఈ కాంపోనెంట్‌ను లోడ్ చేయలేకపోయాం.',
   noData: 'డేటా లేదు',
   legendTypeShown: '{label} చూపబడింది',
   legendTypeHidden: '{label} దాచబడింది',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'వినియోగదారు',
   promptStudioRoleAssistant: 'సహాయకుడు',
   schemaViewerRequired: 'తప్పనిసరి',
+  contextInspectorTruncated: 'కుదించారు',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'తెలియదు',
   moveUp: 'పైకి తరలించండి',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'ఆక్వామెరైన్',
   styleAccentSapphire: 'నీలమణి',
   styleAccentHematite: 'హెమటైట్',
+  logViewerFieldsTruncated: 'అదనపు అంతర్గత ఫీల్డ్‌లు వదిలివేయబడ్డాయి.',
 };
 
 registerLyraLocale('te', strings);

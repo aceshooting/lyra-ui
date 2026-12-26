@@ -459,7 +459,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Copier l’entrée du journal',
   logViewerFieldKey: 'Champ',
   logViewerFieldValue: 'Valeur',
-  logViewerFieldsTruncated: 'Des champs imbriqués supplémentaires ont été omis.',
   logViewerValueTruncated: 'Raccourci : {shown} caractères affichés sur {total}.',
   logViewerCircular: 'Référence circulaire',
   logViewerLimit: 'Affichage des {shown} entrées de journal les plus récentes sur {total}.',

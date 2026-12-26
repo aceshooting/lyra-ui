@@ -90,14 +90,14 @@ describe('neighbor-list source scope boundaries', () => {
     Reflect.set(list, 'sourceNodeTypes', null);
     await list.updateComplete;
     expect(list.shadowRoot!.textContent).to.include('Invalid neighborhood');
-    list.sourcePage = 3;
+    list.sourcePageNumber = 4;
     await list.updateComplete;
     expect(data.queries.length).to.equal(1);
     expect(list.sourceTotal).to.equal(null);
     expect(list.shadowRoot!.textContent).to.include('Invalid neighborhood');
     list.sourceNodeTypes = ['person'];
     await ready(list);
-    expect(list.sourcePage).to.equal(0);
+    expect(list.sourcePageNumber).to.equal(1);
     expect(data.queries.length).to.equal(2);
   });
 
@@ -137,7 +137,7 @@ describe('neighbor-list source scope boundaries', () => {
       expect(await list.revealSourceKey(key as string)).to.equal(false);
       expect(data.located).to.deep.equal([]);
       expect(data.queries.length).to.equal(1);
-      expect(list.sourcePage).to.equal(0);
+      expect(list.sourcePageNumber).to.equal(1);
       expect(list.sourceTotal).to.equal(1);
       expect(selected).to.deep.equal([]);
       expect(list.shadowRoot!.querySelector<HTMLButtonElement>('[data-source-key]')!.textContent).to.include('Current');

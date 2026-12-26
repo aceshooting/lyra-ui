@@ -10,7 +10,7 @@ qualification, planned features and conditional work.
 
 The package provides catalog subsets, deterministic JSON generation prompts, a restricted Markup
 parser, view validation, revision-checked patches, local binding state, a browser renderer and host
-persistence contracts. The [compatibility profile](docs/compatibility.md) defines the 2.x contract,
+persistence contracts. The [compatibility profile](docs/compatibility.md) defines the 3.x contract,
 separately experimental A2UI candidate entry and qualification status. Each protocol and
 host integration retains its documented limits; API availability does not establish full protocol
 conformance or qualify an application's deployment.
@@ -310,8 +310,8 @@ pointer into the host-published `.liveData`; reassigning `.liveData` updates tho
 no new revision or state change, so streamed metrics and freshness indicators stay current. Each live
 value a node reads is copied and frozen once per assignment (accessors are never invoked) and bounded
 by the runtime hard limits, not by `.limits`. While a value is missing or `null` the node keeps its
-`props`; it also does when the property cannot take the value, and `lr-gen-error` then reports that
-once as a `live.refused` warning. A `repeat` shows no items for a value that is not a readable list and
+`props`; it also does when the property cannot take the value, and `lr-gen-warning` then reports that
+once as `live.refused`. A `repeat` shows no items for a value that is not a readable list and
 reports it the same way. Assign new data instead of changing it in place. `.controlled`
 selects host-controlled state; listen for `lr-gen-state-change` and supply the accepted state. The
 read-only `.surfaceState` is the frozen
@@ -325,10 +325,10 @@ real `lr-confirm-bar`. Set `.limits` to lower admission ceilings; overrides cann
 runtime hard limits.
 
 The view emits `lr-gen-action` with `{ surfaceId, nodeId, revision, name, payload }`,
-`lr-gen-state-change` with `{ surfaceId, revision, nodeId, values, dirty }`, and `lr-gen-error`
-with `{ diagnostics, rejected, isolated }`: `rejected` is `false` only for warnings about a view that
-renders (its `isolated` node ids were contained by `recovery="isolate"`, or a live value was refused),
-so check it before treating the event as a failure. Rendering never performs the application's
+`lr-gen-state-change` with `{ surfaceId, revision, nodeId, values, dirty }`, `lr-gen-error` with
+`{ diagnostics }` for a failure (a rejected view or state, a failed load or a refused action), and
+`lr-gen-warning` with `{ diagnostics, isolated }` for a view that renders with something left out (its
+`isolated` node ids were contained by `recovery="isolate"`, or a live value was refused). Rendering never performs the application's
 action. `reset()` resets the rendered native forms and every bound control outside them (filters, sliders, ranges, selections)
 to their accepted defaults: the host `bindingState` value, else the node's `props` value, else the
 element's initial value; its proposals (one per form, then one for the controls outside forms) chain,

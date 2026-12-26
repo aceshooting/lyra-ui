@@ -1,8 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
-import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { closeIcon } from '../../../internal/icons.js';
-import { tableFilterStyles } from './table-filter.styles.js';
 
 /** Options for rendering `<lr-table>`'s optional filter bar. */
 export interface TableFilterBarOptions {
@@ -17,11 +15,6 @@ export interface TableFilterBarOptions {
   readonly onClearFilter: () => void;
   readonly stopOwnedEvent: (e: Event) => void;
   readonly relayEditorFocusEvent: (e: FocusEvent) => void;
-}
-
-/** Adopts `<lr-table>`'s filter-bar stylesheet into its shadow root. */
-export function adoptTableFilterStyles(host: HTMLElement): void {
-  if (host.shadowRoot) adoptStyles(host.shadowRoot, tableFilterStyles.cssText);
 }
 
 /** Renders `<lr-table>`'s optional row-filter label, search field, and clear action. */

@@ -757,6 +757,23 @@ it('keeps deprecated selected-id synced with selected-key without reflecting and
   expect(warnings[0]).to.include('selectedId').and.include('selected-key');
 });
 
+it('reads an empty selected-key while no step is selected', async () => {
+  const warnings = await captureDevWarnings(async () => {
+    const el = await fixture<LyraWaterfallChart>(html`
+      <lr-waterfall-chart label="Unset" .steps=${PNL_STEPS}></lr-waterfall-chart>
+    `);
+    const selected = () => el.shadowRoot!.querySelectorAll('[part~="bar-selected"]').length;
+    expect([el.selectedKey, el.selectedId, selected()]).to.deep.equal(['', undefined, 0]);
+    el.setAttribute('selected-key', 'new');
+    await el.updateComplete;
+    expect([el.selectedKey, el.selectedId, selected()]).to.deep.equal(['new', 'new', 1]);
+    el.removeAttribute('selected-key');
+    await el.updateComplete;
+    expect([el.selectedKey, el.selectedId, selected()]).to.deep.equal(['', undefined, 0]);
+  }, ['lyra-deprecated:lr-waterfall-chart:']);
+  expect(warnings).to.deep.equal([]);
+});
+
 it('does not stamp deprecated alias attributes onto the host when canonical properties change', async () => {
   const el = await fixture<LyraWaterfallChart>(html`
     <lr-waterfall-chart label="Canonical writes" .steps=${PNL_STEPS}></lr-waterfall-chart>

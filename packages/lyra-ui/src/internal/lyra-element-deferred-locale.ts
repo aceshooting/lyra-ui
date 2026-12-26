@@ -5,6 +5,7 @@ import {
   subscribeLyraLocale,
   subscribeLyraLocaleRegistry,
 } from './localization-runtime.js';
+import { attributeOf, parentElementOf } from './safe-dom-read.js';
 
 /** Minimal contract for connected hosts enrolled in the deferred default-English locale fast path. */
 export interface DeferredLocaleHost {
@@ -67,10 +68,10 @@ export function hasNonDefaultLocaleAncestor(host: Element): boolean {
   if (typeof Node === 'undefined') return false;
   try {
     if (host.getRootNode() !== host.ownerDocument) return true;
-    for (let current: Element | null = host; current; current = current.parentElement) {
-      const explicitLocale = current.getAttribute('locale');
+    for (let current: Element | null = host; current; current = parentElementOf(current)) {
+      const explicitLocale = attributeOf(current, 'locale');
       if (explicitLocale && explicitLocale.trim() !== '') return true;
-      const lang = current.getAttribute('lang');
+      const lang = attributeOf(current, 'lang');
       if (lang !== null) {
         const trimmed = lang.trim();
         if (trimmed === '') return false;
@@ -81,4 +82,9 @@ export function hasNonDefaultLocaleAncestor(host: Element): boolean {
   } catch {
     return true;
   }
+}
+
+/** A `locale` override is set when it carries more than whitespace. */
+export function hasLocaleOverride(locale: unknown): boolean {
+  return typeof locale === 'string' && locale.trim() !== '';
 }

@@ -411,12 +411,11 @@ export class LyraAccordionItem extends LyraElement {
     const servedRoot = this.hydratingRender ? this.renderRoot.querySelector('[part="accordion-item"]') : null;
     const servedButton = servedRoot ? servedRoot.querySelector('[part~="button"]') : null;
     const state = <T>(value: T): T | typeof noChange => (servedButton ? noChange : value);
-    const authoredLabel = normalizeLabel(this.label);
-    const fallbackLabel = authoredLabel ?? this.localize('details');
+    const fallbackLabel = normalizeLabel(this.label) ?? this.localize('details');
     const hostLabel = hostAriaLabel(this);
     const hasResolvedLabel = this.slots.hasResolved('label');
-    const showLabelSlot = this.slots.has('label');
-    const showFallbackLabel = !hasResolvedLabel && (authoredLabel !== undefined || !showLabelSlot);
+    // The fallback is the slot's own, so the browser shows it exactly when nothing is slotted. That
+    // also holds for server markup, which is rendered before the slotted content is known.
     const liveLevel = resolveHeadingLevel(this.effectiveHeadingLevel);
     const renderedLevel = servedRoot ? servedHeadingLevel(servedRoot.querySelector('[part="heading"]')) : liveLevel;
     const liveAppearance = this.effectiveAppearance;
@@ -451,10 +450,8 @@ export class LyraAccordionItem extends LyraElement {
           id="label"
           aria-hidden=${hasResolvedLabel ? 'true' : nothing}
           ?inert=${hasResolvedLabel}
-          ?hidden=${!showLabelSlot}
-          ><slot name="label"></slot
-        ></span
-        >${showFallbackLabel ? fallbackLabel : ''}</span
+          ><slot name="label">${fallbackLabel}</slot
+        ></span></span
       >${renderInertPresentation(
         html`<slot name="icon"><span class="default-icon"></span></slot>`,
         { part: 'icon' }

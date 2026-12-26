@@ -204,7 +204,6 @@ describe('reveal-on-interaction with an open feedback form', () => {
 
       feedback.detail = {};
       await feedback.updateComplete;
-      if (slotted) wrapper.dispatchEvent(new PointerEvent('pointerleave'));
       expect(el.hasAttribute('data-revealed')).to.equal(false);
     });
   }

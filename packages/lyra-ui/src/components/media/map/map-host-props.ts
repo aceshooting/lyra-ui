@@ -84,19 +84,23 @@ export class MapHostPropertyStore {
     if (previous === formatter) return;
     this.hoverFormatter = formatter;
     this.hoverReadout?.clear();
-    if (formatter) {
-      attachMapHoverReadout(
-        this.host,
-        this.getSession(),
-        () => Boolean(this.hoverFormatter),
-        () => this.hoverReadout,
-        (readout) => {
-          this.hoverReadout = readout;
-        },
-        this.bumpHoverReadoutRevision,
-      );
-    }
+    this.ensureHoverReadout();
     this.host.requestUpdate('hoverReadoutFormatter', previous);
+  }
+
+  /** Loads the readout for a formatter that has none yet, also after a load that failed. */
+  ensureHoverReadout(): void {
+    if (!this.hoverFormatter || this.hoverReadout) return;
+    attachMapHoverReadout(
+      this.host,
+      this.getSession(),
+      () => Boolean(this.hoverFormatter),
+      () => this.hoverReadout,
+      (readout) => {
+        this.hoverReadout = readout;
+      },
+      this.bumpHoverReadoutRevision,
+    );
   }
 
   setProjection(value: LyraMapProjection | undefined): void {

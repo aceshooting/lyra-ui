@@ -286,13 +286,17 @@ describe('rows of a windowed tree', () => {
     expect(tree.selectedItems.map((row) => row.nodeId)).to.deep.equal(['f1']);
   });
 
-  it('aborts revealNode on same-id data replacement and aborts file-tree revealPath when focus moves away early', async () => {
+  it('finishes revealNode on same-id data replacement, ends it when the row is gone, and aborts file-tree revealPath when focus moves away early', async () => {
     const data1 = folders(20, 30);
     const data2 = folders(20, 30);
     const tree = await mount(data1);
     const reveal = tree.revealNode('f19-10');
     tree.data = data2;
-    expect(await reveal).to.equal(false);
+    expect(await reveal).to.equal(true);
+    expect(tree.shadowRoot!.activeElement ?? document.activeElement).to.not.equal(null);
+    const gone = tree.revealNode('f18-10');
+    tree.data = folders(5, 3);
+    expect(await gone).to.equal(false);
 
     const files: FileTreeNode[] = Array.from({ length: 20 }, (_, i) => ({
       path: `dir-${i}`,

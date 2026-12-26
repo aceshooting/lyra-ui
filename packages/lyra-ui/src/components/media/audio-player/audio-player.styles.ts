@@ -287,6 +287,11 @@ export const styles: CSSResultGroup = [
       line-height: var(--lr-line-height-none);
     }
 
+    /* The row mirrors, so its directional glyphs do too. */
+    :host(:dir(rtl)) :is([part='previous-button'], [part='next-button'], .skip-icon) svg {
+      transform: scaleX(-1);
+    }
+
     [part='previous-button'],
     [part='next-button'],
     [part='mute-button'],

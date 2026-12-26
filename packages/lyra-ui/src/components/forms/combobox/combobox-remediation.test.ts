@@ -810,3 +810,53 @@ describe('combobox listbox cap, validity projection, focus and supporting text',
     expect(el.shadowRoot!.activeElement === inputOf(el)).to.equal(true);
   });
 });
+
+it('settles a show() or hide() promise awaited inside the opposite request event', async () => {
+  const el = await fixture<LyraCombobox>(html`<lr-combobox label="Pick"><lr-option value="a">Alpha</lr-option></lr-combobox>`);
+  const settled: string[] = [];
+  el.addEventListener('lr-show', () => { void el.hide().then(() => settled.push('hide')); }, { once: true });
+  await el.show();
+  await waitUntil(() => settled.includes('hide'), 'hide() from lr-show settles');
+  expect(el.open).to.equal(false);
+
+  await el.show();
+  expect(el.open).to.equal(true);
+  el.addEventListener('lr-hide', () => { void el.show().then(() => settled.push('show')); }, { once: true });
+  await el.hide();
+  await waitUntil(() => settled.includes('show'), 'show() from lr-hide settles');
+  expect(el.open).to.equal(true);
+});
+
+it('repeats the lr-filter query in the deprecated value field', async () => {
+  const el = await fixture<LyraCombobox>(html`<lr-combobox label="Pick" with-clear><lr-option value="a">Alpha</lr-option></lr-combobox>`);
+  const details: unknown[] = [];
+  el.addEventListener('lr-filter', (event) => details.push(event.detail));
+  const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="combobox-input"]')!;
+  input.value = 'al';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await settle(el);
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!.click();
+  expect(details).to.deep.equal([{ query: 'al', value: 'al' }, { query: '', value: '' }]);
+});
+
+it('announces nothing when show() and hide() cancel out in one task', async () => {
+  const el = await fixture<LyraCombobox>(html`<lr-combobox label="Pick"><lr-option value="a">Alpha</lr-option></lr-combobox>`);
+  const events: string[] = [];
+  for (const name of ['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide'] as const) el.addEventListener(name, () => events.push(name));
+  await Promise.all([el.show(), el.hide()]);
+  await settle(el);
+  expect(events).to.deep.equal([]);
+  await el.show();
+  expect(events.splice(0)).to.deep.equal(['lr-show', 'lr-after-show']);
+  await Promise.all([el.hide(), el.show()]);
+  await settle(el);
+  expect(events).to.deep.equal([]);
+  expect(el.open).to.equal(true);
+  await el.hide();
+  expect(events.splice(0)).to.deep.equal(['lr-hide', 'lr-after-hide']);
+  const opening = el.show();
+  await el.updateComplete;
+  await Promise.all([el.hide(), el.show()]);
+  await opening;
+  expect(events).to.deep.equal(['lr-show', 'lr-after-show']);
+});

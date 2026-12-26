@@ -449,7 +449,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Kopiá likomi ya journal',
   logViewerFieldKey: 'Champ',
   logViewerFieldValue: 'Valeur',
-  logViewerFieldsTruncated: 'Ba champ mosusu ya kati elongolami.',
   logViewerValueTruncated: 'Ekatami mokuse: bilembo {shown} kati na {total} emonisami.',
   logViewerCircular: 'Référence ya cercle',
   logViewerLimit: 'Ezali kolakisa makomi {shown} ya sika koleka kati na {total}.',

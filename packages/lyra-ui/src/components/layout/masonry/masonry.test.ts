@@ -812,4 +812,76 @@ describe('<lr-masonry>', () => {
     expect(getComputedStyle(el).containerType).to.equal('normal');
     expect(el.getBoundingClientRect().width).to.be.greaterThan(400);
   });
+
+  it('shrinks with the page inside a flex item and a grid track', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div style="inline-size: 1200px">
+        <div style="display: flex"><div style="flex: 1"><lr-masonry gap="10px">${[1, 2, 3, 4].map(() => html`<div style="block-size: 40px">Card</div>`)}</lr-masonry></div></div>
+        <div style="display: grid; grid-template-columns: 1fr"><div><lr-masonry gap="10px">${[1, 2, 3, 4].map(() => html`<div style="block-size: 40px">Card</div>`)}</lr-masonry></div></div>
+      </div>
+    `);
+    const all = [...wrap.querySelectorAll<LyraMasonry>('lr-masonry')];
+    const ready = (el: LyraMasonry): boolean => el.shadowRoot!.querySelector('[part="base"]')!.hasAttribute('data-ready');
+    await waitUntil(() => all.every(ready));
+    const columns = (el: LyraMasonry): number => new Set([...el.children].map((card) => Math.round(card.getBoundingClientRect().left))).size;
+    expect(all.map(columns)).to.deep.equal([4, 4]);
+    for (const width of [600, 200]) {
+      wrap.style.inlineSize = `${width}px`;
+      await waitUntil(() => all.every((el) => el.getBoundingClientRect().width <= width), `${width}px wide`);
+      await waitUntil(() => all.every((el) => columns(el) === (width === 600 ? 2 : 1)), `columns at ${width}px`);
+    }
+  });
+
+  it('follows a minimum column width in container units', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div style="container-type: inline-size; inline-size: 900px">
+        <lr-masonry gap="0px" style="--lr-masonry-min-column-width: calc(40cqi - 100px)">${[1, 2, 3, 4].map(() => html`<div style="block-size: 40px">Card</div>`)}</lr-masonry>
+      </div>
+    `);
+    const el = wrap.querySelector<LyraMasonry>('lr-masonry')!;
+    const columns = (): number => (el as unknown as { lastLayoutDetail?: LyraMasonryLayoutDetail }).lastLayoutDetail?.columns ?? 0;
+    // 900 / 260 and 500 / 100; the first measurement kept would give 500 / 260.
+    await waitUntil(() => columns() === 3, 'three columns');
+    wrap.style.inlineSize = '500px';
+    await waitUntil(() => columns() === 5, 'five columns');
+  });
+
+  it('drops only the oldest token length when its cache is full', async () => {
+    const el = await fixture<LyraMasonry>(html`<lr-masonry gap="10px"><div style="block-size: 40px">Card</div></lr-masonry>`);
+    const measure = async (value: number): Promise<number> => {
+      let probes = 0;
+      const root = el.shadowRoot!;
+      const append = root.append.bind(root);
+      root.append = (...nodes: (Node | string)[]) => { probes += 1; append(...nodes); };
+      try {
+        el.style.setProperty('--lr-masonry-min-column-width', `calc(10rem + ${value}px)`);
+        el.relayout();
+      } finally {
+        root.append = append;
+      }
+      return probes;
+    };
+    for (let value = 0; value < 14; value += 1) await measure(value);
+    expect(await measure(0), 'used again').to.equal(0);
+    for (let value = 14; value < 22; value += 1) await measure(value);
+    expect(await measure(0), 'a recently used length survives a full cache').to.equal(0);
+    expect(await measure(1), 'the oldest one was dropped').to.equal(1);
+  });
+
+  it('places items beyond the ceiling of the public layout helper', async () => {
+    const el = document.createElement('lr-masonry') as LyraMasonry;
+    el.columns = 12;
+    el.append(...Array.from({ length: 10_001 }, () => {
+      const item = document.createElement('i');
+      item.style.blockSize = '1px';
+      return item;
+    }));
+    document.body.append(el);
+    try {
+      await waitUntil(() => el.shadowRoot?.querySelector('[part="base"]')?.hasAttribute('data-ready'), 'laid out', { timeout: 10_000 });
+      expect((el.lastElementChild as HTMLElement).style.transform).to.contain('translate3d');
+    } finally {
+      el.remove();
+    }
+  }).timeout(20_000);
 });

@@ -135,7 +135,7 @@ export type {
 } from './components/agent-tools/tool-select-dialog/tool-select-dialog.class.js';
 export type {
   ToolTimelineApprovalDetail, ToolTimelineActivateDetail, ToolTimelineRenderErrorDetail,
-  ToolTimelineApprovalPending, LyraToolTimelineEventMap,
+  ToolTimelineApprovalPending, ToolTimelineApprovalCloseReason, LyraToolTimelineEventMap,
 } from './components/agent-tools/tool-timeline/tool-timeline.class.js';
 export type {
   LyraTraceTreeEventMap, TraceTreeSource,
@@ -364,7 +364,7 @@ export type {
 } from './components/charts/chart/lite-chart-host.js';
 export type { LyraNumericTypedArray } from './components/charts/chart/chart-series-bounds.js';
 export type {
-  LyraLogCopyDetail, LyraLogEntry, LyraLogExportDetail, LyraLogFilterChangeDetail, LyraLogTimestampFormat,
+  LyraLogCopyDetail, LyraLogCopyErrorDetail, LyraLogEntry, LyraLogExportDetail, LyraLogFilterChangeDetail, LyraLogTimestampFormat,
   LyraLogFollowChangeDetail, LyraLogLevel, LyraLogSelectDetail, LyraLogViewerEventMap,
 } from './components/data/log-viewer/log-viewer-model.js';
 export type {
@@ -388,7 +388,7 @@ export type {
   LyraDiagramTheme, LyraDiagramViewerEventMap, LyraMermaidLike,
 } from './components/viewers/diagram-viewer/diagram-viewer.class.js';
 export type {
-  LyraEditableActivationMode, LyraEditableCommitDetail, LyraEditableEventMap,
+  LyraEditableActivationMode, LyraEditableCancelDetail, LyraEditableCommitDetail, LyraEditableEventMap,
   LyraEditableSubmitMode, LyraEditableValueDetail,
 } from './components/forms/editable/editable.class.js';
 export type {

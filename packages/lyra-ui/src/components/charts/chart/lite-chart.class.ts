@@ -16,6 +16,7 @@ import { chartDataTableVisible, hasSlottedChartDataTable } from './chart-data-ta
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, type ComplexAttributeConverter, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
+import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-warning.js';
 import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
@@ -72,7 +73,7 @@ import type {
 } from './lite-chart-host.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_chartDataSampled, LYRA_DEFAULT_chartPlotSampled, LYRA_DEFAULT_chartPointCoordinates, LYRA_DEFAULT_chartRenderUnavailable, LYRA_DEFAULT_chartSeriesLabel, LYRA_DEFAULT_liteChartBarLabel, LYRA_DEFAULT_liteChartCustomMarkSummary, LYRA_DEFAULT_liteChartInputLimitFirst, LYRA_DEFAULT_liteChartInputLimitLast, LYRA_DEFAULT_liteChartMarkSummary, LYRA_DEFAULT_liteChartOverviewEnd, LYRA_DEFAULT_liteChartOverviewStart, LYRA_DEFAULT_liteChartOverviewWindow, LYRA_DEFAULT_liteChartZoomRange, LYRA_DEFAULT_liteChartZoomReset, LYRA_DEFAULT_liteChartZoomSampled, LYRA_DEFAULT_liteChartZoomSelection } from '../../../internal/default-strings/charts.generated.js';
+import { LYRA_DEFAULT_chartAnnotationsUnavailable, LYRA_DEFAULT_chartDataSampled, LYRA_DEFAULT_chartPlotSampled, LYRA_DEFAULT_chartPointCoordinates, LYRA_DEFAULT_chartRenderUnavailable, LYRA_DEFAULT_chartSeriesLabel, LYRA_DEFAULT_chartValuePercentageLabel, LYRA_DEFAULT_liteChartBarLabel, LYRA_DEFAULT_liteChartCustomMarkSummary, LYRA_DEFAULT_liteChartInputLimitFirst, LYRA_DEFAULT_liteChartInputLimitLast, LYRA_DEFAULT_liteChartMarkSummary, LYRA_DEFAULT_liteChartOverviewEnd, LYRA_DEFAULT_liteChartOverviewStart, LYRA_DEFAULT_liteChartOverviewWindow, LYRA_DEFAULT_liteChartZoomRange, LYRA_DEFAULT_liteChartZoomReset, LYRA_DEFAULT_liteChartZoomSampled, LYRA_DEFAULT_liteChartZoomSelection } from '../../../internal/default-strings/charts.generated.js';
 import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartLegend, LYRA_DEFAULT_chartPreparedSummary, LYRA_DEFAULT_chartPreparedUnavailable, LYRA_DEFAULT_chartSummary, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_chartTotal, LYRA_DEFAULT_chartTrendDecreasing, LYRA_DEFAULT_chartTrendFlat, LYRA_DEFAULT_chartTrendIncreasing, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_collapse, LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_navigation, LYRA_DEFAULT_noData, LYRA_DEFAULT_open, LYRA_DEFAULT_resetZoom, LYRA_DEFAULT_search, LYRA_DEFAULT_select } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -152,9 +153,9 @@ const BAR_GROUP_GAP = 0.2;
  * @event lr-source-category-select - A prepared category aggregate was activated.
  * @event lr-legend-visibility-change-request - Cancelable legend toggle proposal.
  * @event lr-legend-visibility-change - Committed legend toggle change.
- * @event lr-datum-activate - Family-normalized datum activation event.
- * @event lr-point-activate - A bar, point, or slice was activated.
- * @event lr-zoom - Cancelable category x-window zoom, pan, or reset proposal.
+ * @event lr-datum-activate - A bar, point, or slice was activated.
+ * @event lr-zoom-request - Cancelable proposal of a category x-window zoom, pan, or reset, before `xRange` changes.
+ * @event lr-zoom - The accepted x window was applied to `xRange`. Not cancelable.
  * @csspart reset-zoom-button - Restores the resting x range while zoomed.
  * @csspart zoom-selection - Decorative band over the category range being selected.
  * @csspart zoom-range - Sentence stating the zoomed window in the data alternative.
@@ -170,7 +171,7 @@ const BAR_GROUP_GAP = 0.2;
  * @csspart canvas-crosshair - Transform-positioned crosshair overlay for the canvas mark layer.
  * @csspart loading - Decorative skeleton shown while `loading` is set.
  * @csspart description - Accessible chart summary or prepared-input message.
- * @csspart error - Visible prepared-input failure message.
+ * @csspart error - Visible message for a failed prepared input, or for a plot, its bands or its annotations that could not load.
  * @csspart category-band - One accessible category band annotation.
  * @csspart category-band-fill - Category band rectangle.
  * @csspart category-band-edge - Boundaries of an outlined category band.
@@ -277,6 +278,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     chart: LYRA_DEFAULT_chart,
+    chartAnnotationsUnavailable: LYRA_DEFAULT_chartAnnotationsUnavailable,
     chartCategory: LYRA_DEFAULT_chartCategory,
     chartData: LYRA_DEFAULT_chartData,
     chartDataSampled: LYRA_DEFAULT_chartDataSampled,
@@ -295,6 +297,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     chartTrendFlat: LYRA_DEFAULT_chartTrendFlat,
     chartTrendIncreasing: LYRA_DEFAULT_chartTrendIncreasing,
     chartValueLabel: LYRA_DEFAULT_chartValueLabel,
+    chartValuePercentageLabel: LYRA_DEFAULT_chartValuePercentageLabel,
     collapse: LYRA_DEFAULT_collapse,
     copy: LYRA_DEFAULT_copy,
     date: LYRA_DEFAULT_date,
@@ -400,7 +403,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       select: selection => { this.pendingZoom = selection; },
       refocus: () => { this.interaction.refocusMarkAfterUpdate = true; },
       announce: text => this.announcements.announcePolite(text),
-      propose: detail => this.emit('lr-zoom', detail, { cancelable: true }),
+      propose: detail => this.emit('lr-zoom-request', detail, { cancelable: true }),
+      notify: detail => { this.emit('lr-zoom', detail); },
     });
     instance.recordCount = this.#zoomRecordCount;
     instance.bounds = this.plot.plotBounds;
@@ -712,7 +716,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   @property({ type: Boolean, attribute: 'with-overview' }) withOverview = false;
   @state() private pendingZoom: { anchor: number; focus: number } | null = null;
 
-  /** Returns to the resting x window and emits cancelable `lr-zoom` when the window changes. */
+  /** Returns to the resting x window and emits `lr-zoom-request`, then `lr-zoom`, when the window changes. */
   resetZoom(): void {
     if (this.zoom) {
       this.zoom.reset();
@@ -749,6 +753,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   });
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   #lastDataTruncationAnnouncement = '';
+  #announcedPlotFailure = '';
   #isMounting = true;
 
   /** Appends one streamed category and retains a rolling window of the newest `maxPoints` categories. */
@@ -816,12 +821,20 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.#pendingExportLoad = pending;
   }
 
+  #warnExportNotLoaded(method: string): void {
+    if (DEV_DIAGNOSTICS) devWarnOnce(
+      `lyra-lite-chart-export:${method}`,
+      `<${this.localName}>: ${method} returned an empty string because its code is not loaded. Await \`updateComplete\` after the chart renders, then export again.`,
+    );
+  }
+
   #svgExportReady(): boolean {
     return !this.isUpdatePending && !this.awaitingFitMeasurement() && Boolean(this.svgEl) &&
       !this.loading && !this.model.pending && !this.model.failed;
   }
 
-  /** Returns a CSV snapshot, standalone SVG markup (or raw SVG when `options.standalone === false`), or synchronous PNG data URL. */
+  /** Returns a CSV snapshot, standalone SVG markup (or raw SVG when `options.standalone === false`), or a PNG data URL.
+   * SVG and PNG are `''` until the chart has rendered and loaded its export code: await `updateComplete` first. */
   exportData(format: LyraLiteChartExportFormat, options: LyraLiteChartExportOptions = {}): string {
     if (format === 'csv') {
       return exportLiteChartCsv(this, this.model, options, {
@@ -840,6 +853,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (this.canvasCtrl.streamPending) this.canvasCtrl.flushStream();
     const pngMod = loadLiteChartExportPng.loaded;
     if (!pngMod) {
+      this.#warnExportNotLoaded("exportData('png')");
       this.#ensureExportRuntimes();
       return '';
     }
@@ -850,12 +864,14 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     });
   }
 
-  /** Returns the rendered plot as a standalone SVG document, compositing Canvas overlay marks and materializing `slot="center"` text. */
+  /** Returns the rendered plot as a standalone SVG document, compositing Canvas overlay marks and materializing `slot="center"` text.
+   * Returns `''` until the chart has rendered and loaded its export code: await `updateComplete` first. */
   exportStandaloneSvg(): string {
     if (!this.#svgExportReady()) return '';
     if (this.canvasCtrl.streamPending) this.canvasCtrl.flushStream();
     const svgMod = loadLiteChartExportSvg.loaded;
     if (!svgMod) {
+      this.#warnExportNotLoaded('The standalone SVG export');
       this.#ensureExportRuntimes();
       return '';
     }
@@ -953,18 +969,39 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.observer.arm();
   }
 
+  #ensurePlotParts(): void {
+    if (this.model.type === 'scatter') this.plot.ensurePart('scatter');
+    if (this.model.polar) this.plot.ensurePart('polar');
+    if (this.categoryBands.length > 0 || this.missingCategories.length > 0) this.plot.ensurePart('categoryBands');
+    if (this.annotations.length > 0) this.plot.ensurePart('annotations');
+  }
+
+  /** Names what is missing from the plot because its code could not be fetched. */
+  #plotFailureMessage(): string {
+    const { model, plot } = this;
+    if (model.polar) return plot.partFailed('polar') ? this.localize('chartRenderUnavailable') : '';
+    const scatter = model.type === 'scatter';
+    if (scatter && plot.partFailed('scatter')) return this.localize('chartRenderUnavailable');
+    const bands = !scatter && (this.categoryBands.length > 0 || this.missingCategories.length > 0);
+    return (bands && plot.partFailed('categoryBands')) || (this.annotations.length > 0 && plot.partFailed('annotations'))
+      ? this.localize('chartAnnotationsUnavailable')
+      : '';
+  }
+
+  /** Server markup already contains the marks, so the render that adopts it waits for their code. */
+  protected override scheduleUpdate(): void | Promise<unknown> {
+    if (this.hydratingRender) this.#ensurePlotParts();
+    const pending = this.hydratingRender ? this.plot.pendingParts : undefined;
+    return pending ? pending.then(() => super.scheduleUpdate()) : super.scheduleUpdate();
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
     const { model } = this;
     super.willUpdate(changed);
     if (changed.has('zoomable') || changed.has('withOverview') || changed.has('followLatest') || changed.has('timeAxis')) this.inputs.readmit();
     this.prepared.refreshModel();
     if (this.#needsZoom()) this.#ensureZoom();
-    if (model.type === 'scatter') this.plot.ensureScatter(() => { if (this.isConnected) this.requestUpdate(); });
-    if (model.polar) this.plot.ensurePolar(() => { if (this.isConnected) this.requestUpdate(); });
-    if (this.categoryBands.length > 0 || this.missingCategories.length > 0) {
-      this.plot.ensureCategoryBands(() => { if (this.isConnected) this.requestUpdate(); });
-    }
-    if (this.annotations.length > 0) this.plot.ensureAnnotations(() => { if (this.isConnected) this.requestUpdate(); });
+    this.#ensurePlotParts();
     if (this.preparedData !== null || this.timeAxis !== undefined || this.timeComparison !== undefined) void this.prepared.ensureModule(true);
     const shouldSync = !this.loading && !this.prepared.invalid && model.prepared?.kind !== 'series' && this.isConnected && typeof this.syncGroup === 'string' && this.syncGroup.trim() !== '';
     if (this.chartSync.enabled !== shouldSync) this.chartSync.update(this.syncGroup, shouldSync);
@@ -994,6 +1031,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.setAttribute('aria-busy', String(this.model.pending || this.loading));
     if (!wasMounting && this.prepared.invalid && !this.prepared.announcedInvalid) this.announcements.announceAssertive(this.localize('chartPreparedUnavailable'));
     this.prepared.announcedInvalid = this.prepared.invalid;
+    const plotFailure = this.#plotFailureMessage();
+    if (!wasMounting && plotFailure && plotFailure !== this.#announcedPlotFailure) this.announcements.announceAssertive(plotFailure);
+    this.#announcedPlotFailure = plotFailure;
     this.#isMounting = false;
     if (changed.has('height')) syncChartHeight(this, this.height);
     const hasCustomDataTable = this.#hasCustomDataTable();
@@ -1035,20 +1075,14 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     while (
       this.#zoomPendingLoad ||
       this.prepared.pendingLoad ||
-      this.plot.pendingScatterLoad ||
-      this.plot.pendingPolarLoad ||
-      this.plot.pendingCategoryBandsLoad ||
-      this.plot.pendingAnnotationsLoad ||
+      this.plot.pendingParts ||
       this.canvasCtrl.pendingPaint ||
       this.#pendingExportLoad
     ) {
       await Promise.all([
         this.#zoomPendingLoad,
         this.prepared.pendingLoad,
-        this.plot.pendingScatterLoad,
-        this.plot.pendingPolarLoad,
-        this.plot.pendingCategoryBandsLoad,
-        this.plot.pendingAnnotationsLoad,
+        this.plot.pendingParts,
         this.canvasCtrl.pendingPaint,
         this.#pendingExportLoad,
       ]);
@@ -1187,7 +1221,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (this.prepared.invalid) return html`<div part="base"><p part="description error">${this.localize('chartPreparedUnavailable')}</p></div>`;
     const direction: ChartTextDirection = this.resolvedDirection() === 'rtl' ? 'rtl' : 'ltr';
     const hasCustomDataTable = this.#hasCustomDataTable();
-    const localize = (key: string): string => this.localize(key);
+    const localize = (key: string, values?: Record<string, string>): string => this.localize(key, undefined, values);
     return renderLiteChartTemplate({
       host: this,
       model: this.model,
@@ -1209,6 +1243,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       zoomSamplingHint: liteChartZoomSamplingHint(this, this.model, hasCustomDataTable),
       inputLimit: liteChartInputLimitMessage(this, this.model, this.inputs, this.renderMessageLocale, localize),
       description: this.prepared.description(),
+      plotFailure: this.#plotFailureMessage(),
       localize,
       onSvgFocusIn: this.#onSvgFocusIn,
       onSvgPointerMove: this.#onSvgPointerMove,

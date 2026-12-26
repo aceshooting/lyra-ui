@@ -172,6 +172,7 @@ text for the authorized record. Disposal removes listeners and pending navigatio
 
 ## Export
 
+A `data-grid` with `sortKey` also needs `sort` in the properties of its mapping, or the export is refused.
 `exportLyraTemplate()` requires an explicit mapping of public tags, imports and properties plus
 host approval for each text/property literal. Actions and runtime bindings are omitted; missing
 required values or names reject the export. Arbitrary host `prepareProperties` callbacks reject.

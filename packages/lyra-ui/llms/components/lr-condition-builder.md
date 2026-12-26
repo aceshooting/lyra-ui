@@ -34,7 +34,7 @@ Each edit updates the builder once and emits one `lr-input` carrying the complet
 `{ value: ConditionBuilderValue }` snapshot. Child native `input`/`change`, prefixed value aliases
 and listbox show/hide lifecycle events from every row control and the combinator stay inside the
 builder; events from slotted consumer content pass through. The owned pickers' `lr-change-request`,
-`lr-create`, `lr-retry-request`, `lr-source-error`, `lr-chip-change` and `lr-overflow-toggle` stay
+`lr-create`, `lr-retry-request`, `lr-source-error` and `lr-overflow-toggle` stay
 inside as well. Programmatic `value` assignments remain silent. Each row control's accessible name
 carries its row number (`Field, condition 2`), adding or removing a condition is announced politely,
 and a row's validation issue is shown as the error text of the control that owns it. Row controls

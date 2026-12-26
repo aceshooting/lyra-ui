@@ -102,10 +102,16 @@ export interface LyraKnownDateEventMap {
   'lr-invalid': CustomEvent<null>;
   'lr-input': CustomEvent<LyraKnownDateEventDetail>;
   'lr-change': CustomEvent<LyraKnownDateEventDetail>;
-  input: InputEvent;
-  change: Event;
+  input: InputEvent & { readonly detail: LyraKnownDateEventDetail };
+  change: Event & { readonly detail: LyraKnownDateEventDetail };
   focus: FocusEvent;
   blur: FocusEvent;
+}
+
+/** Native `input`/`change` keep their platform constructors and carry the documented payload as an
+ *  own, non-enumerable `detail`. */
+function addEventDetail<T extends Event>(event: T, detail: LyraKnownDateEventDetail): T {
+  return Object.defineProperty(event, 'detail', { configurable: true, value: detail });
 }
 
 class LyraKnownDateBase extends LyraElement<LyraKnownDateEventMap> {}
@@ -154,13 +160,13 @@ class LyraKnownDateBase extends LyraElement<LyraKnownDateEventMap> {}
  * @customElement lr-known-date
  * @event lr-input - Typed value edit notification; `detail` carries `{ value, day, month, year, field }`.
  * @event lr-change - Typed value commit notification; `detail` carries `{ value, day, month, year, field }`.
- * @event {InputEvent} input - A bubbling, composed native `InputEvent` fired on every keystroke in
- *   any field, retaining the originating edit's `inputType`. Listen to `lr-input` for the typed
- *   `{ value, day, month, year, field }` detail payload.
- * @event {Event} change - A bubbling, composed native `Event` fired when a field loses focus
+ * @event {InputEvent & { readonly detail: LyraKnownDateEventDetail }} input - A bubbling, composed
+ *   native `InputEvent` fired on every keystroke in any field, retaining the originating edit's
+ *   `inputType` and carrying the same `detail` as `lr-input`.
+ * @event {Event & { readonly detail: LyraKnownDateEventDetail }} change - A bubbling, composed native `Event` fired when a field loses focus
  *   (including a Tab/auto-advance move away from it) and the composite value has newly transitioned
  *   to a different complete date, or from complete back to incomplete/blank. Programmatic
- *   `value`/`valueAsDate` assignment stays silent. Listen to `lr-change` for the typed detail.
+ *   `value`/`valueAsDate` assignment stays silent. Carries the same `detail` as `lr-change`.
  * @event {FocusEvent} focus - Re-dispatched, bubbling and composed, when any of the three internal fields
  *   receives focus. Internal field-to-field moves use a null `relatedTarget`; external targets
  *   are preserved.
@@ -717,7 +723,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     this.lastCommittedValue = this.value;
     const EventConstructor = this.ownerDocument.defaultView?.Event ?? Event;
     const detail = this.detailFor(this.lastEditedField);
-    this.dispatchEvent(new EventConstructor('change', { bubbles: true, composed: true }));
+    this.dispatchEvent(addEventDetail(new EventConstructor('change', { bubbles: true, composed: true }), detail));
     this.emit('lr-change', detail);
   }
 
@@ -940,11 +946,11 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     const InputEventConstructor =
       this.ownerDocument.defaultView?.InputEvent ?? InputEvent;
     const detail = this.detailFor(field);
-    const event = new InputEventConstructor('input', {
+    const event = addEventDetail(new InputEventConstructor('input', {
       bubbles: true,
       composed: true,
       inputType: (e as Partial<InputEvent>).inputType || 'insertText',
-    });
+    }), detail);
     const hadFocus = shadowFocusTarget(this) === input;
     this.dispatchEvent(event);
     this.emit('lr-input', detail);

@@ -55,6 +55,7 @@ import { advanceViewerSearchIndex, sameViewerSearchDetail, viewerSearchDetail } 
 import { presenceTrueDefaultBooleanConverter as trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
 import type { LyraClipboardWriteFailure, LyraClipboardWriteSuccess } from '../../../internal/clipboard.js';
 import { RecordCopyFeedback, reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
+import { attributeOf, nodeTypeOf, parentNodeOf, shadowRootHostOf } from '../../../internal/safe-dom-read.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_terminalDownload, LYRA_DEFAULT_terminalHighlightLine, LYRA_DEFAULT_terminalLabel, LYRA_DEFAULT_terminalOutputTruncated } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -1017,11 +1018,11 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
       const lineNumberOf = (node: Node | null): number | null => {
         let el: Node | null = node;
         while (el) {
-          if (el.nodeType === 1) {
-            const attr = (el as Element).getAttribute('data-line-number');
+          if (nodeTypeOf(el) === 1) {
+            const attr = attributeOf(el, 'data-line-number');
             if (attr !== null) return Number(attr);
           }
-          el = (el as ParentNode).parentNode ?? (el as unknown as { host?: Node }).host ?? null;
+          el = parentNodeOf(el) ?? shadowRootHostOf(el);
         }
         return null;
       };

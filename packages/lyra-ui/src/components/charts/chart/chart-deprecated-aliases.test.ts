@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { captureKeyedWarnings } from '../../../../test/expected-dev-warnings.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-chart.js';
 import '../../lr-bar-chart.js';
@@ -136,31 +137,32 @@ for (const tag of chartTags) {
 async function assertActivation(el: LyraChart | LyraBoxPlot | LyraLiteChart): Promise<void> {
   const events: string[] = [];
   const details: unknown[] = [];
-  for (const name of ['lr-datum-activate', 'lr-point-activate', 'lr-point-click']) {
-    el.addEventListener(name, (event) => {
-      events.push(name);
-      details.push((event as CustomEvent).detail);
-    });
-  }
+  const warnings = await captureKeyedWarnings({ captures: key => key.startsWith('lyra-retired:') }, () => {
+    for (const name of ['lr-datum-activate', 'lr-point-activate', 'lr-point-click']) {
+      el.addEventListener(name, (event) => {
+        events.push(name);
+        details.push((event as CustomEvent).detail);
+      });
+    }
+  });
+  expect(warnings.map(({ key }) => key)).to.deep.equal([`lyra-retired:${el.localName}:event:lr-point-activate`]);
   const target = el.shadowRoot!.querySelector<HTMLElement>('canvas, [part="bar"]')!;
   await focusByKeyboard(target);
   await el.updateComplete;
   await sendKeys({ press: 'Enter' });
-  expect(events).to.deep.equal(['lr-datum-activate', 'lr-point-activate']);
-  const point = details[1] as { datasetIndex: number; index: number; value: unknown };
-  expect(point.datasetIndex).to.equal(0);
-  expect(point.index).to.equal(0);
+  expect(events).to.deep.equal(['lr-datum-activate']);
+  const datum = details[0] as { kind: string; datasetIndex: number; index: number; value: unknown };
+  expect(datum.datasetIndex).to.equal(0);
+  expect(datum.index).to.equal(0);
   if (el.localName === 'lr-histogram') {
-    const expectedPoint = { datasetIndex: 0, index: 0, label: el.labels[0], value: 1 };
-    expect(point).to.deep.equal(expectedPoint);
-    expect(details[0]).to.deep.equal({ ...expectedPoint, kind: 'bar', binRange: [90, 95], upperInclusive: false });
+    expect(datum).to.deep.equal({
+      datasetIndex: 0, index: 0, label: el.labels[0], value: 1, kind: 'bar', binRange: [90, 95], upperInclusive: false,
+    });
     return;
   }
-  if (el.localName === 'lr-box-plot') expect(point.value).to.deep.equal(BOXES[0]!.data[0]);
-  else expect(point.value).to.equal(90);
-  const { kind, ...datum } = details[0] as { kind: string; [key: string]: unknown };
-  expect(['bar', 'point', 'segment', 'slice', 'box']).to.include(kind);
-  expect(datum).to.deep.equal(details[1]);
+  if (el.localName === 'lr-box-plot') expect(datum.value).to.deep.equal(BOXES[0]!.data[0]);
+  else expect(datum.value).to.equal(90);
+  expect(['bar', 'point', 'segment', 'slice', 'box']).to.include(datum.kind);
 }
 
 for (const tag of ['lr-box-plot', 'lr-lite-chart'] as const) {

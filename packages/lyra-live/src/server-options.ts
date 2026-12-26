@@ -125,7 +125,7 @@ export interface LiveHandlerLimits extends LiveLimits {
   maxContextBytes?: number;
 }
 
-/** Options for `createLiveChatHandler`. Only `providers`, `catalog` and `authorize` are required. */
+/** Options for `createLiveChatHandler`. `providers`, `catalog` and `authorize` are required; with a `store` or `transcripts` also `identify` or `sharedHistory`. */
 export interface LiveHandlerOptions {
   /** Server-held providers by id. Requests name one of these ids. Empty (with `tools`) makes a tools-only server: `/config` lists no provider and `/chat` answers 400. */
   providers: Record<string, LiveServerProvider>;
@@ -146,7 +146,7 @@ export interface LiveHandlerOptions {
    * characters serialized); anything else counts as unnamed. Runs after `authorize` on every route it
    * gates and on public history appends; a throw answers 401 `unauthorized`. The owner scopes every
    * `store` and `transcripts` call (`LiveOwnerScope`) and reaches tools as `ctx.owner` and the turn
-   * report. Without this hook every admitted caller shares one history. A public append never passed
+   * report. A handler with a `store` or `transcripts` needs this hook or `sharedHistory: true`. A public append never passed
    * `authorize`, so verify the session here instead of trusting a header it would have checked.
    */
   identify?(request: Request): Promise<LiveOwner | undefined> | LiveOwner | undefined;
@@ -187,7 +187,13 @@ export interface LiveHandlerOptions {
   transcripts?: LiveTranscriptStore;
   /** Stores hosted turns and serves the history routes; without it those routes answer 404. */
   store?: ConversationStore;
-  /** Whether `POST {base}/history` (browser-mode appends) needs `authorize`; default `'public'` when `rateLimit` is set, else `'authorized'`. */
+  /**
+   * States that every caller `authorize` admits may list, read, export, delete and continue every
+   * stored conversation. Required (exactly `true`) with a `store` or `transcripts` when there is no
+   * `identify` hook; without either the handler is refused at start. No effect with `identify`.
+   */
+  sharedHistory?: boolean;
+  /** Whether `POST {base}/history` (browser-mode appends) needs `authorize`; default `'authorized'`. `'public'` lets anyone store turns, so set a `rateLimit` with it. */
   historyAppend?: 'public' | 'authorized';
   /** Whether `POST {base}/tools` needs `authorize`; default `'authorized'`. `'public'` leaves it rate-limited (`tool`) only, for browser-mode `remoteTool`s. */
   toolsAccess?: 'public' | 'authorized';
@@ -319,6 +325,9 @@ export function resolveSettings(options: LiveHandlerOptions): HandlerSettings {
   const defaultProvider = options.defaultProvider ?? (first.done ? undefined : first.value);
   if (defaultProvider !== undefined && !providers.has(defaultProvider)) throw new TypeError('defaultProvider is not a configured provider.');
   if (typeof options.authorize !== 'function') throw new TypeError('createLiveChatHandler needs an authorize function.');
+  if ((options.store || options.transcripts) && typeof options.identify !== 'function' && options.sharedHistory !== true) {
+    throw new TypeError('createLiveChatHandler stores conversations but does not know whose they are: pass identify to keep them per caller, or sharedHistory: true to let every admitted caller read, continue and delete all of them.');
+  }
   const tools = new Map<string, LiveTool>();
   for (const tool of options.tools ?? []) {
     if (RESERVED_TOOLS.has(tool.name) || tools.has(tool.name)) throw new TypeError(`Tool name ${tool.name} is reserved or repeated.`);
@@ -336,8 +345,8 @@ export function resolveSettings(options: LiveHandlerOptions): HandlerSettings {
     system: options.system ?? buildLiveSystemPrompt(options.catalog),
     surfaceId: options.surfaceId ?? 'live',
     dashboardValidation: options.dashboardValidation === 'client' ? 'client' : 'server',
-    // An append nothing limits would let any visitor fill the store.
-    historyAppend: options.historyAppend ?? (options.rateLimit ? 'public' : 'authorized'),
+    // Only the exact opt-in opens the route; no other option does.
+    historyAppend: options.historyAppend === 'public' ? 'public' : 'authorized',
     verdicts: new Map(),
     approvals: new Map(),
     basePath: withoutTrailingSlashes((options.basePath ?? '')),

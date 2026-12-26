@@ -295,6 +295,8 @@ returns the same role for a host-assembled catalog.
 | Rich answers and controls | `markdown` (raw HTML shown as text, links and images as plain text), `context-meter`, `stream-status`, `generation-metrics`, bounded `graph` (200 nodes, 400 edges) and `mind-map`, and state-bound controls `segmented`, `toggle-group`, `checkbox-group`, `radio-group`, `number-input`, `date-input` |
 | Technical answers | `code-block`, `json-viewer` (bounded JSON), `diff-view`, `test-results`, `trace-tree`, `span-waterfall` (500 spans) |
 | Structure and statistics | `accordion` with `accordion-item`, read-only `tree` (three levels), `box-plot`, `histogram` (2000 values), `scatter-chart` (1000 points per series) |
+| Specialized displays | `waterfall-chart` (200 `steps`), `flame-graph` (four levels), `log-viewer` (500 `entries`), `diagram-viewer` (Mermaid-style `code`), `barcode`, `masonry` (up to 12 columns), read-only `comment-thread` (200 `comments`) |
+| Specialized inputs | `tree-select` (three levels, up to 50 `values`), `search-query-input` (24 `facets`), `key-value-input` (100 `entries`), `transfer-list` (500 `items`) |
 | Layout and extras | `board` (responsive panel grid) with `metric-row`, `period-picker` (binds `value`/`period`), `description-list` (up to 50 facts), `format-duration` (seconds), `histogram-core` (2000 values, no chart engine), `calendar`, `geojson`, `entity-card` |
 
 One number-format vocabulary reaches every numeric role. `stat` (and the `kpi-row` items that

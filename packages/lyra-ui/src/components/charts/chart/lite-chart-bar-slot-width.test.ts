@@ -81,12 +81,11 @@ describe('lite chart family-contract regressions', () => {
     el.exportData('csv');
     const events: string[] = [];
     el.addEventListener('lr-datum-activate', () => events.push('datum'));
-    el.addEventListener('lr-point-activate', () => events.push('point'));
     el.shadowRoot!.querySelector('[part="bar"]')!.dispatchEvent(
       new MouseEvent('click', { bubbles: true, composed: true }),
     );
     expect([...surfaces]).to.include.members(['visual', 'spoken', 'legend', 'export']);
-    expect(events).to.deep.equal(['datum', 'point']);
+    expect(events).to.deep.equal(['datum']);
   });
 });
 

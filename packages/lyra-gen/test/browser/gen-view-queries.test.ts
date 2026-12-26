@@ -1,7 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { createCatalog } from '../../src/catalog.js';
 import { LyraGenViewElement } from '../../src/gen-view.js';
-import type { LyraGenErrorDetail, LyraGenQueryRequest } from '../../src/gen-view.class.js';
+import type { LyraGenErrorDetail, LyraGenQueryRequest, LyraGenWarningDetail } from '../../src/gen-view.class.js';
 import type { JsonValue, LyraGenNode, LyraGenView } from '../../src/types.js';
 
 class Total extends HTMLElement { value = 0; }
@@ -161,30 +161,32 @@ describe('generated view repeat', () => {
     const hosts = (load: number) => ({ hosts: Array.from({ length: 30 }, (_, index) => ({ name: `h${index}`, load })) });
     const warnings: unknown[] = [];
     const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .limits=${{ maxComponents: 10 }} .liveData=${hosts(1)} .document=${listDocument}
-      @lr-gen-error=${(event: CustomEvent<{ rejected: boolean; diagnostics: { code: string; path: string; severity: string }[] }>) => { const { rejected, diagnostics } = event.detail; warnings.push([rejected, ...diagnostics.map(item => [item.code, item.path, item.severity])]); }}></lr-gen-view>`);
+      @lr-gen-error=${() => warnings.push('error')} @lr-gen-warning=${(event: CustomEvent<LyraGenWarningDetail>) => { const { isolated, diagnostics } = event.detail; warnings.push([isolated.length, ...diagnostics.map(item => [item.code, item.path, item.severity])]); }}></lr-gen-view>`);
     await waitUntil(() => element.status === 'ready');
     // Ten components: the page, the list and eight of its thirty rows.
     expect(ids(element).length).to.equal(8);
     element.liveData = hosts(2);
     await waitUntil(() => (element.elementForNode('host@sh7') as Total).value === 2);
-    expect(warnings).to.deep.equal([[false, ['limit.components', '/root/children/0/repeat', 'warning']]]);
+    expect(warnings).to.deep.equal([[0, ['limit.components', '/root/children/0/repeat', 'warning']]]);
     // Showing and cancelling a partial preview must not re-emit limit.components for the same committed view.
     element.partial = { view: { ...listDocument, revision: 1 }, partialNodes: [], sequence: 1, receivedCodeUnits: 0 };
     await element.updateComplete;
     element.partial = undefined;
     await waitUntil(() => element.status === 'ready');
-    expect(warnings).to.deep.equal([[false, ['limit.components', '/root/children/0/repeat', 'warning']]]);
+    expect(warnings).to.deep.equal([[0, ['limit.components', '/root/children/0/repeat', 'warning']]]);
     element.limits = undefined;
     await waitUntil(() => ids(element).length === 30);
   });
 
   const list = listDocument.root.children![0]!;
-  const seen = ({ rejected, isolated, diagnostics }: LyraGenErrorDetail): unknown => ({ rejected, isolated, diagnostics: diagnostics.map(({ code, path, severity }) => ({ code, path, severity })) });
-  const refused = (path: string): unknown => ({ rejected: false, isolated: [], diagnostics: [{ code: 'live.refused', path, severity: 'warning' }] });
+  type Reported = { readonly type: string; readonly detail: LyraGenErrorDetail | LyraGenWarningDetail };
+  const seen = ({ type, detail: { diagnostics } }: Reported): unknown => ({ type, diagnostics: diagnostics.map(({ code, path, severity }) => ({ code, path, severity })) });
+  const refused = (path: string): unknown => ({ type: 'lr-gen-warning', diagnostics: [{ code: 'live.refused', path, severity: 'warning' }] });
 
   it('reports a live list it cannot show once, until the list shows again or another document arrives', async () => {
-    const details: LyraGenErrorDetail[] = [];
-    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${listDocument} @lr-gen-error=${(event: CustomEvent<LyraGenErrorDetail>) => details.push(event.detail)}></lr-gen-view>`);
+    const details: Reported[] = [];
+    const note = (event: CustomEvent<LyraGenErrorDetail | LyraGenWarningDetail>): void => { details.push({ type: event.type, detail: event.detail }); };
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${listDocument} @lr-gen-error=${note} @lr-gen-warning=${note}></lr-gen-view>`);
     await waitUntil(() => element.status === 'ready');
     const publish = async (hosts: unknown): Promise<string[]> => { element.liveData = { hosts } as JsonValue; await element.updateComplete; return ids(element); };
     const row = { name: 'web-1', load: 40 };
@@ -224,8 +226,9 @@ describe('generated view repeat', () => {
       ['a property whose value is not published yet', reading('/pending'), reading('/refused'), 0, 1],
       ['a property reported before', reading('/refused'), reading('/load'), 1, 1],
     ] as const) {
-      const details: LyraGenErrorDetail[] = [];
-      const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .liveData=${live} .document=${page(0, node)} @lr-gen-error=${(event: CustomEvent<LyraGenErrorDetail>) => details.push(event.detail)}></lr-gen-view>`);
+      const details: Reported[] = [];
+      const note = (event: CustomEvent<LyraGenErrorDetail | LyraGenWarningDetail>): void => { details.push({ type: event.type, detail: event.detail }); };
+      const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .liveData=${live} .document=${page(0, node)} @lr-gen-error=${note} @lr-gen-warning=${note}></lr-gen-view>`);
       await waitUntil(() => element.status === 'ready');
       expect(details.length, shown).to.equal(reported);
       const partial = { view: page(1, previewed), partialNodes: [], sequence: 1, receivedCodeUnits: 0 };
@@ -243,9 +246,10 @@ describe('generated view repeat', () => {
 
   it('reports a query result that holds no list, and nothing while the query runs', async () => {
     const source = createCatalog({ ...catalog, queries: { hosts: { params: { type: 'object', properties: {}, additionalProperties: false } } } });
-    const details: LyraGenErrorDetail[] = [];
+    const details: Reported[] = [];
+    const note = (event: CustomEvent<LyraGenErrorDetail | LyraGenWarningDetail>): void => { details.push({ type: event.type, detail: event.detail }); };
     const reply = deferred<unknown>();
-    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${source} .queryProvider=${() => reply.promise} @lr-gen-error=${(event: CustomEvent<LyraGenErrorDetail>) => details.push(event.detail)}
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${source} .queryProvider=${() => reply.promise} @lr-gen-error=${note} @lr-gen-warning=${note}
       .document=${{ ...listDocument, root: { ...listDocument.root, children: [{ ...list, dataQuery: { name: 'hosts' } }] } }}></lr-gen-view>`);
     await waitUntil(() => element.status === 'ready' && element.elementForNode('list')!.part.contains('query-pending'), 'The query runs');
     expect(details.length).to.equal(0);
@@ -263,8 +267,9 @@ describe('generated view repeat', () => {
     const results: Readonly<Record<string, unknown>> = { eu: [{ name: 'web-1', load: 40 }], long: Array.from({ length: 10_001 }, (_, index) => ({ name: `h${index}` })), cycle: [cyclic] };
     const source = createCatalog({ ...catalog, queries: { hosts: { params: { type: 'object', properties: { region: { type: 'string', maxLength: 8 } }, additionalProperties: false } } } });
     const root: LyraGenNode = { ...listDocument.root, children: [document.root.children![0]!, { ...list, dataQuery: { name: 'hosts', paramReads: { region: '/region' } } }] };
-    const details: LyraGenErrorDetail[] = [];
-    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${source} .document=${{ ...listDocument, root }} @lr-gen-error=${(event: CustomEvent<LyraGenErrorDetail>) => details.push(event.detail)}
+    const details: Reported[] = [];
+    const note = (event: CustomEvent<LyraGenErrorDetail | LyraGenWarningDetail>): void => { details.push({ type: event.type, detail: event.detail }); };
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${source} .document=${{ ...listDocument, root }} @lr-gen-error=${note} @lr-gen-warning=${note}
       .queryProvider=${({ params }: LyraGenQueryRequest) => ({ hosts: results[(params as { region: string }).region] })}></lr-gen-view>`);
     await waitUntil(() => ids(element).length === 1, 'The first result shows');
     const picker = element.elementForNode('region') as Picker;
@@ -275,7 +280,7 @@ describe('generated view repeat', () => {
       await element.updateComplete;
       expect(ids(element), region).to.deep.equal(['host@sweb-1']);
     }
-    expect(details.map(seen)).to.deep.equal(Array.from({ length: 2 }, () => ({ rejected: true, isolated: [], diagnostics: [{ code: 'query.failed', path: '', severity: 'error' }] })));
+    expect(details.map(seen)).to.deep.equal(Array.from({ length: 2 }, () => ({ type: 'lr-gen-error', diagnostics: [{ code: 'query.failed', path: '', severity: 'error' }] })));
   });
 
   it('reports a state value that is no list, and rejects one above its limits', async () => {
@@ -285,8 +290,9 @@ describe('generated view repeat', () => {
       { id: 'tags', type: 'tags', props: { label: 'Tags', value: ['a'] }, bindings: { value: '/tags' } },
       { id: 'list', type: 'stack', repeat: { from: 'state', items: '/tags', key: '' }, children: [{ id: 'host', type: 'picker', props: { label: 'Tag' }, itemReads: { value: '' } }] },
     ] };
-    const details: LyraGenErrorDetail[] = [];
-    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${source} .document=${{ ...listDocument, root }} @lr-gen-error=${(event: CustomEvent<LyraGenErrorDetail>) => details.push(event.detail)}></lr-gen-view>`);
+    const details: Reported[] = [];
+    const note = (event: CustomEvent<LyraGenErrorDetail | LyraGenWarningDetail>): void => { details.push({ type: event.type, detail: event.detail }); };
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${source} .document=${{ ...listDocument, root }} @lr-gen-error=${note} @lr-gen-warning=${note}></lr-gen-view>`);
     await waitUntil(() => element.status === 'ready');
     const choose = async (value: unknown): Promise<string[]> => { const tags = element.elementForNode('tags')!; Reflect.set(tags, 'value', value); tags.dispatchEvent(new Event('change')); await element.updateComplete; return ids(element); };
     expect(ids(element)).to.deep.equal(['host@sa']);
@@ -299,7 +305,7 @@ describe('generated view repeat', () => {
     expect(await choose(['a', 'b', 'c', 'd', 'e']), 'an edit its schema refuses').to.deep.equal(['host@sb']);
     element.bindingState = { tags: Array.from({ length: 2_001 }, () => 'a') };
     await element.updateComplete;
-    expect(details.slice(1).map(({ rejected, diagnostics }) => [rejected, diagnostics[0]!.code])).to.deep.equal([[true, 'state.schema'], [true, 'limit.array']]);
+    expect(details.slice(1).map(({ type, detail }) => [type, detail.diagnostics[0]!.code])).to.deep.equal([['lr-gen-error', 'state.schema'], ['lr-gen-error', 'limit.array']]);
   });
 });
 

@@ -81,7 +81,8 @@ export type RefineStatus = (response: Response, code: LiveErrorCode) => Promise<
 
 /**
  * `fetch` with the connector's headers and signal. A rejected fetch is `network` (or `aborted`); a
- * non-OK status cancels the body and maps to a code carrying only the status.
+ * non-OK status cancels the body and maps to a code carrying only the status. A redirect is such a
+ * status and is never followed: `manual`, since many edge runtimes throw on `redirect: 'error'`.
  */
 export async function guardedFetch(
   send: FetchLike,
@@ -92,7 +93,7 @@ export async function guardedFetch(
 ): Promise<Response> {
   let response: Response;
   try {
-    response = await send(url, { ...init, redirect: 'error', credentials: 'omit', signal });
+    response = await send(url, { ...init, redirect: 'manual', credentials: 'omit', signal });
   } catch {
     throw new LiveProviderError(signal.aborted ? 'aborted' : 'network');
   }

@@ -103,6 +103,7 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-xs);
   }
+  [part='error'] { color: var(--lr-color-danger); font-size: var(--lr-font-size-sm); }
   @container ${mediumContainerQuery} {
     .ranges { grid-template-columns: minmax(0, 1fr); }
   }

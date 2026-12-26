@@ -446,7 +446,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'ਲੌਗ ਐਂਟਰੀ ਕਾਪੀ ਕਰੋ',
   logViewerFieldKey: 'ਖੇਤਰ',
   logViewerFieldValue: 'ਮੁੱਲ',
-  logViewerFieldsTruncated: 'ਵਾਧੂ ਅੰਦਰੂਨੀ ਖੇਤਰ ਛੱਡ ਦਿੱਤੇ ਗਏ।',
   logViewerValueTruncated: 'ਛੋਟਾ ਕੀਤਾ ਗਿਆ: {total} ਵਿੱਚੋਂ {shown} ਅੱਖਰ ਦਿਖਾਏ ਗਏ ਹਨ।',
   logViewerCircular: 'ਚੱਕਰੀ ਹਵਾਲਾ',
   logViewerLimit: 'ਕੁੱਲ {total} ਲੌਗ ਐਂਟਰੀਆਂ ਵਿੱਚੋਂ ਨਵੀਨਤਮ {shown} ਦਿਖਾਈਆਂ ਜਾ ਰਹੀਆਂ ਹਨ।',

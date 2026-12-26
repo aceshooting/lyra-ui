@@ -3,6 +3,7 @@ import { hasRealContent } from './a11y.js';
 import { defaultLabelForwardingSlots, isDefaultLabelNode } from './default-label-forwarding.js';
 import { SEED_FIRST_RENDER_STATE } from './lyra-element.js';
 import { OwnedMutationObserver } from './owned-observer.js';
+import { parentNodeOf } from './safe-dom-read.js';
 
 const CONTENT_CHANGES: MutationObserverInit = { childList: true, characterData: true, subtree: true };
 
@@ -88,8 +89,9 @@ export class CheckedControlLabelController implements ReactiveController {
     if (this.options.everySlot || type === 'attributes') return true;
     if (target === host) return [...addedNodes, ...removedNodes].some(isDefaultLabelNode);
     let top: Node = target;
-    while (top.parentNode && top.parentNode !== host) top = top.parentNode;
-    return !top.parentNode || isDefaultLabelNode(top);
+    let parent = parentNodeOf(top);
+    while (parent && parent !== host) parent = parentNodeOf((top = parent));
+    return !parent || isDefaultLabelNode(top);
   }
 
   /** Bind on the rendered default slot (`@slotchange=${label.onSlotChange}`); also heard on the host. */

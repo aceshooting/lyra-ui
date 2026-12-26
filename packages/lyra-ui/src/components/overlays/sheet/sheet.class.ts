@@ -202,6 +202,8 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   private readonly announcer = new AnnouncementSinkController(this);
   private readonly hostDescription = new HostDescriptionController(this, () => this.dialogEl);
   private readonly openRequest = new ModalOpenRequest();
+  /** Detent of the last `show(index)` made by a listener of the running open or close request. */
+  private preflightDetent?: number | undefined;
 
   private overlay?: OverlayHandle;
   private focusReturnOpener: HTMLElement | null = null;
@@ -225,7 +227,10 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   }
   set open(next: boolean) {
     const normalized = Boolean(next);
-    if (this.openRequest.coalesce(normalized)) return;
+    if (this.openRequest.coalesce(normalized)) {
+      if (!normalized) this.preflightDetent = undefined;
+      return;
+    }
     if (normalized === this._open) return;
     if (!this.hasUpdated) {
       this.applyOpenState(normalized);
@@ -351,19 +356,11 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   /** Opens the sheet, optionally snapping to `detentIndex` first. */
   show(detentIndex?: number): Promise<void> {
     if (this.openRequest.coalesce(true)) {
+      if (detentIndex !== undefined) this.preflightDetent = detentIndex;
       return this.transitionCompletion!.promise;
     }
     if (this._open) {
-      if (detentIndex !== undefined) {
-        const target = clampDetentIndex(detentIndex, this._detents);
-        const prev = this.activeDetent;
-        this._activeDetent = target;
-        repairReflectedNumber(this, 'active-detent', target);
-        if (prev !== target) {
-          this.requestUpdate('activeDetent', prev);
-          this.notifySnapChange(target);
-        }
-      }
+      this.applyDetent(detentIndex, true);
       return this.transitionCompletion?.opening
         ? this.transitionCompletion.promise
         : Promise.resolve();
@@ -380,13 +377,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       this.toggleAttribute('open', this._open);
       return finish();
     }
-    if (detentIndex !== undefined) {
-      const target = clampDetentIndex(detentIndex, this._detents);
-      const prev = this.activeDetent;
-      this._activeDetent = target;
-      repairReflectedNumber(this, 'active-detent', target);
-      if (prev !== target) this.requestUpdate('activeDetent', prev);
-    }
+    this.applyDetent(this.preflightDetent ?? detentIndex, false);
     this.cancelDrag(false);
     this.cancelTransitionAnimations();
     this.removeAttribute('data-closing');
@@ -401,6 +392,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
    */
   close(reason: LyraSheetCloseReason = 'api'): Promise<void> {
     if (this.openRequest.coalesce(false)) {
+      this.preflightDetent = undefined;
       return this.transitionCompletion?.promise ?? Promise.resolve();
     }
     if (!this._open) {
@@ -418,6 +410,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     this.openRequest.finish();
     if (prevented || interrupted) {
       this.toggleAttribute('open', this._open);
+      this.applyDetent(this.preflightDetent, true);
       return finish();
     }
     this.cancelDrag(false);
@@ -427,7 +420,8 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     this.applyOpenState(false);
     const settled = this.settleTransition('lr-after-hide');
     this.emit('lr-hide', { reason });
-    this.emit('lr-close', { reason });
+    // A listener of `lr-hide` can open the sheet again; it is then not closed.
+    if (!this._open) this.emit('lr-close', { reason });
     return finish(settled);
   }
 
@@ -436,18 +430,23 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     return this.close('api');
   }
 
-  /** Snaps the sheet to `detentIndex` (clamped to valid bounds), emitting `lr-snap-change` if changed. */
-  snapTo(detentIndex: number): void {
-    this.cancelDrag(false);
+  /** Moves to a requested detent, if any; `notify` reports the move as a snap. */
+  private applyDetent(detentIndex: number | undefined, notify: boolean): void {
+    if (detentIndex === undefined) return;
     const prev = this.activeDetent;
     const next = clampDetentIndex(detentIndex, this._detents);
     this._activeDetent = next;
     repairReflectedNumber(this, 'active-detent', next);
+    if (prev === next) return;
+    this.requestUpdate('activeDetent', prev);
+    if (notify) this.notifySnapChange(next);
+  }
+
+  /** Snaps the sheet to `detentIndex` (clamped to valid bounds), emitting `lr-snap-change` if changed. */
+  snapTo(detentIndex: number): void {
+    this.cancelDrag(false);
     this.clearDragInlineStyles();
-    if (prev !== next) {
-      this.requestUpdate('activeDetent', prev);
-      this.notifySnapChange(next);
-    }
+    this.applyDetent(detentIndex, true);
   }
 
   override connectedCallback(): void {
@@ -572,6 +571,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     });
     const previous = this.transitionCompletion;
     this.transitionCompletion = { opening: open, promise: completion };
+    this.preflightDetent = undefined;
     this.openRequest.begin(open);
     return (transition) => {
       if (!transition && this.transitionCompletion?.promise === completion) {

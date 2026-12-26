@@ -213,7 +213,6 @@ export class DataGridRowPatchStore<Row> {
       keys: readonly DataGridKey[],
       _patchVersion: number,
       model: DataGridProjection<Row>,
-      materialize: () => void,
     ): readonly Row[] => {
       if (keys.length === 0) return EMPTY_ROWS;
       if (keys.length === 1) {
@@ -221,7 +220,6 @@ export class DataGridRowPatchStore<Row> {
         const row = this.#pending?.get(key) ?? model.sourceProjection().byKey.get(key);
         return row === undefined ? EMPTY_ROWS : Object.freeze([row]);
       }
-      if (this.hasPending) materialize();
       const { byKey } = model.sourceProjection();
       const matched: Row[] = [];
       for (let index = 0; index < keys.length; index += 1) {
@@ -242,7 +240,9 @@ export class DataGridRowPatchStore<Row> {
     materialize: () => void,
   ): readonly Row[] {
     if (keys.length === 0) return EMPTY_ROWS;
-    return this.#selectedRowsMemo(model.allSourceRows, keys, this.#version, model, materialize);
+    // Applied before the memo reads its inputs: it replaces the rows they are compared by.
+    if (keys.length > 1 && this.hasPending) materialize();
+    return this.#selectedRowsMemo(model.allSourceRows, keys, this.#version, model);
   }
 
   /** Applies targeted cell patches via `applyCellPatches()` while keeping full-data fallback intact. */

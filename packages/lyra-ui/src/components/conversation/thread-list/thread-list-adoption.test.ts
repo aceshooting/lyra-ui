@@ -8,8 +8,8 @@ const entry = (order: number): LyraSourceRecord<LyraChatThread> => ({ key: `t${o
 function source(queries: number[]): ThreadListSource {
   return {
     revision: 1,
-    query: async ({ page }) => {
-      queries.push(page);
+    query: async ({ pageNumber }) => {
+      queries.push(pageNumber);
       return { total: 3, rows: [entry(0), entry(1), entry(2)], groups: [] };
     },
     lookup: async keys => keys.map(key => entry(Number(key.slice(1)))),

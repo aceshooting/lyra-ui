@@ -4,7 +4,7 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { boundedAccessibleContext, contextualActionName, normalizeLabel } from '../../../internal/accessible-name.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { property } from 'lit/decorators.js';
+import { property, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { collectionSupport, getCollectionDateTime } from '../../../internal/collection-snapshot.js';
@@ -21,7 +21,7 @@ import { styles } from './notification-list.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_notificationListEmpty, LYRA_DEFAULT_notificationListMarkAllRead, LYRA_DEFAULT_notificationListMarkRead, LYRA_DEFAULT_notificationListMarkReadFor, LYRA_DEFAULT_notificationListUnread, LYRA_DEFAULT_toastRegion } from '../../../internal/default-strings/overlays.generated.js';
-import { LYRA_DEFAULT_mediaCardOpenName, LYRA_DEFAULT_open, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_mediaCardOpenName, LYRA_DEFAULT_open, LYRA_DEFAULT_showMore, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -72,8 +72,8 @@ export interface LyraNotificationListEventMap {
 const notificationId = (item: LyraNotificationListItem): unknown => item.id;
 const projectedNotificationId = (entry: ProjectedNotification): unknown => entry.item.id;
 
-/** Caps the rendered row count so an oversized feed stays bounded in DOM nodes and child upgrades. */
-const MAX_RENDERED_NOTIFICATIONS = 200;
+/** Rows rendered at first, and added by each "Show more": an oversized feed mounts in steps. */
+const RENDERED_NOTIFICATIONS_STEP = 200;
 
 interface ProjectedNotification {
   readonly item: LyraNotificationListItem;
@@ -88,6 +88,7 @@ interface ProjectedNotification {
 interface NotificationProjectionCache {
   readonly rows: readonly LyraNotificationListItem[];
   readonly baseUri: string;
+  readonly limit: number;
   readonly visible: readonly ProjectedNotification[];
   readonly anyAvatar: boolean;
   readonly truncated: boolean;
@@ -108,6 +109,9 @@ interface NotificationRowCopy {
  * its title and described by its unread state, actor and time. A visible read action stays a
  * separate control beside it. An item's `avatarSrc`, `iconName` or `avatarInitials` adds a decorative
  * avatar at the start of the row; once any row has one, every row reserves its width so titles align.
+ *
+ * A long list shows its first 200 rows and a localized "Show more" button that adds 200 at a time.
+ * `unreadCount` and the bulk read action always cover every item.
  *
  * @customElement lr-notification-list
  * @event lr-notification-open - Cancelable activation with `detail: { id, href? }`.
@@ -148,6 +152,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
     notificationListMarkReadFor: LYRA_DEFAULT_notificationListMarkReadFor,
     notificationListUnread: LYRA_DEFAULT_notificationListUnread,
     open: LYRA_DEFAULT_open,
+    showMore: LYRA_DEFAULT_showMore,
     toastRegion: LYRA_DEFAULT_toastRegion,
     treeLimit: LYRA_DEFAULT_treeLimit,
   };
@@ -174,6 +179,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
   private focusRepair: ComposedFocusRepairSnapshot | null = null;
   private focusedRowId?: string | undefined;
   private projectionCache?: NotificationProjectionCache;
+  @state() private renderLimit = RENDERED_NOTIFICATIONS_STEP;
 
   private get rows(): readonly LyraNotificationListItem[] {
     return firstByIdentityMemo(this.items, notificationId);
@@ -183,12 +189,11 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
     const rows = this.rows;
     const baseUri = this.ownerDocument?.baseURI ?? '';
     const cached = this.projectionCache;
-    if (cached && cached.rows === rows && cached.baseUri === baseUri) return cached;
-    const truncated = rows.length > MAX_RENDERED_NOTIFICATIONS;
-    const limit = truncated ? MAX_RENDERED_NOTIFICATIONS : rows.length;
-    const visible = new Array<ProjectedNotification>(limit);
+    if (cached && cached.rows === rows && cached.baseUri === baseUri && cached.limit === this.renderLimit) return cached;
+    const count = Math.min(rows.length, this.renderLimit);
+    const visible = new Array<ProjectedNotification>(count);
     let anyAvatar = false;
-    for (let index = 0; index < limit; index += 1) {
+    for (let index = 0; index < count; index += 1) {
       const item = rows[index]!;
       const avatarSrc = safeMediaSrcFor(this, item.avatarSrc);
       const iconName = normalizeLabel(item.iconName);
@@ -208,12 +213,14 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
         dateMs,
       };
     }
-    const next: NotificationProjectionCache = { rows, baseUri, visible, anyAvatar, truncated };
+    const next: NotificationProjectionCache = {
+      rows, baseUri, limit: this.renderLimit, visible, anyAvatar, truncated: count < rows.length,
+    };
     this.projectionCache = next;
     return next;
   }
 
-  /** Number of unread notifications in the displayed snapshot. */
+  /** Number of unread notifications in `items`, including rows not shown yet. */
   get unreadCount(): number {
     return this.rows.reduce((count, item) => count + (item.read ? 0 : 1), 0);
   }
@@ -226,9 +233,11 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
     if (changed.has('items')) this.repairItemFocus(heading);
     // Switching a mode, or a row between link and button, replaces the focused control.
     this.focusRepair = captureComposedFocusRepair(this, heading);
-    this.focusedRowId = this.focusRepair
-      ? shadowFocusTarget(this)?.closest<HTMLElement>('[data-notification-id]')?.dataset['notificationId']
-      : undefined;
+    const active = this.focusRepair ? shadowFocusTarget(this) : null;
+    // The last "Show more" goes away with its own click: reading continues at the first added row.
+    this.focusedRowId = active?.hasAttribute('data-show-more')
+      ? this.rows[this.projectionCache?.visible.length ?? 0]?.id
+      : active?.closest<HTMLElement>('[data-notification-id]')?.dataset['notificationId'];
   }
 
   private repairItemFocus(heading: HTMLElement | null): void {
@@ -259,7 +268,11 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
     if (repair && !repair.activeElement.isConnected) {
       const row = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('[data-notification-id]'))
         .find(element => element.dataset['notificationId'] === this.focusedRowId);
-      applyComposedFocusRepair(repair, [row?.querySelector<HTMLElement>('[data-open]'), repair.candidate]);
+      const action = row?.querySelector<HTMLElement & { readonly hasUpdated?: boolean; readonly updateComplete?: Promise<unknown> }>('[data-open]');
+      const restore = (): void => void applyComposedFocusRepair(repair, [action, repair.candidate]);
+      // The button of a row this update added takes no focus before its own first render.
+      if (action?.hasUpdated === false) void action.updateComplete!.then(restore);
+      else restore();
     }
     if (this.rows.length > 0) ensureLazyChildren(this, 'notification-list');
   }
@@ -267,6 +280,10 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
+
+  private readonly showMore = (): void => {
+    this.renderLimit += RENDERED_NOTIFICATIONS_STEP;
+  };
 
   private requestRead(id?: string): void {
     const ids = this.rows.filter(item => !item.read && (id === undefined || item.id === id)).map(item => item.id);
@@ -390,7 +407,9 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
           <ul part="list" role="list" ?data-avatars=${projection.anyAvatar}>
             ${repeat(projection.visible, projectedNotificationId, (entry, index) => this.renderItem(entry, index, projection.anyAvatar, copy, locale))}
           </ul>${projection.truncated ? html`
-            <p class="limit" role="note">${this.localize('treeLimit', undefined, { count: this.formatLocaleNumber(MAX_RENDERED_NOTIFICATIONS) })}</p>` : nothing}` : html`
+            <p class="limit" role="note">${this.localize('treeLimit', undefined, { count: this.formatLocaleNumber(projection.visible.length) })}</p>
+            <div class="more"><lr-button data-show-more size="s" appearance="plain" .locale=${locale} .strings=${this.strings}
+              @click=${this.showMore} wrap>${this.localize('showMore')}</lr-button></div>` : nothing}` : html`
           <div part="empty"><slot name="empty">${this.localize('notificationListEmpty')}</slot></div>`}
       </section>`;
   }

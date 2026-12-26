@@ -753,4 +753,49 @@ describe('MediaSessionController', () => {
     ctrlA.hostDisconnected();
     expect(fake2.session.metadata).to.be.null;
   });
+
+  const playing = (
+    view: Record<string, unknown>,
+    title: string,
+    state = { playing: true, currentTime: 10, duration: 100, playbackRate: 1 },
+  ) => {
+    const { host } = createMockHost(view);
+    const controller = new MediaSessionController(host, {
+      getConfig: () => ({ title }), getState: () => state, play: () => {}, pause: () => {}, seek: () => {},
+    });
+    return { controller, state };
+  };
+
+  it('clears the shown position when the next media has no known duration', () => {
+    const fake = createFakeMediaSession();
+    const view = { navigator: { mediaSession: fake.session }, MediaMetadata: FakeMediaMetadata };
+    const a = playing(view, 'A');
+    a.controller.handlePlay();
+    a.state.duration = Number.POSITIVE_INFINITY;
+    a.controller.syncTrack();
+    a.controller.syncPositionState();
+    expect(fake.positionStates).to.deep.equal([{ duration: 100, playbackRate: 1, position: 10 }, undefined]);
+
+    // The same holds when a live player takes over from one that showed a position.
+    a.state.duration = 100;
+    a.controller.syncPositionState();
+    playing(view, 'Live', { ...a.state, duration: Number.NaN }).controller.handlePlay();
+    expect(fake.positionStates.at(-1)).to.equal(undefined);
+  });
+
+  it('hands the session back to the latest displaced player that still plays', () => {
+    const fake = createFakeMediaSession();
+    const view = { navigator: { mediaSession: fake.session }, MediaMetadata: FakeMediaMetadata };
+    const [a, b, c, d] = ['A', 'B', 'C', 'D'].map((title) => playing(view, title));
+    for (const player of [a, b, c, d]) player!.controller.handlePlay();
+    c!.state.playing = false;
+    d!.controller.hostDisconnected();
+    expect(fake.session.metadata?.title, 'the paused player is passed over').to.equal('B');
+    expect(fake.session.playbackState).to.equal('playing');
+    expect(fake.handlers.get('pause')).to.be.a('function');
+    a!.controller.hostDisconnected();
+    b!.controller.hostDisconnected();
+    expect(fake.session.metadata, 'a removed player never gets it back').to.equal(null);
+    expect(fake.session.playbackState).to.equal('none');
+  });
 });

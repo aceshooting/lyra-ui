@@ -1,5 +1,11 @@
 import { expect } from '@open-wc/testing';
+import { captureDevWarnings, expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { snapshotMapStyle } from './map-style-input.js';
+
+before(() => {
+  expectDevWarning('lyra-map-style-glyphs');
+  expectDevWarning('lyra-map-style-font-faces');
+});
 
 const style = (providers: Record<string, unknown>) => ({ version: 8, sources: {}, layers: [], ...providers });
 const snapshot = (providers: Record<string, unknown>) => snapshotMapStyle(style(providers)) as Record<string, unknown>;
@@ -100,6 +106,16 @@ describe('map style font admission', () => {
 });
 
 describe('map style font declaration shape', () => {
+  it('says in development which font provider it left out, and nothing for a style without one', async () => {
+    const warnings = await captureDevWarnings(() => snapshot({
+      glyphs: 'fonts://local/{fontstack}/{range}.pbf', 'font-faces': { Demo: 'fonts://local/demo.woff2' },
+    }));
+    expect(warnings.length).to.equal(2);
+    expect(warnings[0]).to.include('`glyphs` was left out');
+    expect(warnings[1]).to.include('`font-faces` was left out');
+    expect(await captureDevWarnings(() => snapshot({}))).to.deep.equal([]);
+  });
+
   it('drops declarations that are not records of face lists', () => {
     for (const faces of ['font.woff2', 7, null, ['Demo'], { Demo: [null] }, { Demo: ['font.woff2'] }]) {
       expect(snapshot({ 'font-faces': faces })['font-faces'], String(faces)).to.equal(undefined);

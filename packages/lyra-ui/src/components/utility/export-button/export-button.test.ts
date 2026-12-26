@@ -769,7 +769,7 @@ it('reflects bom as a boolean attribute, defaulting to false, matching disabled/
   expect(el.hasAttribute('bom')).to.be.false;
 });
 
-it('preserves open menu, focus, and prior exportFailed state when lr-export-request is prevented', async () => {
+it('closes the menu, returns focus and clears an earlier failure when lr-export-request is prevented', async () => {
   const el = (await fixture(html`<lr-export-button .formats=${['csv', 'json']}></lr-export-button>`)) as LyraExportButton;
   el.getRows = () => {
     throw new Error('boom');
@@ -797,7 +797,29 @@ it('preserves open menu, focus, and prior exportFailed state when lr-export-requ
   item.click();
   await el.updateComplete;
   expect(observedOpenDuringEvent).to.equal(true);
-  expect(el.open).to.equal(true);
-  expect(el.shadowRoot!.activeElement === item).to.equal(true);
-  expect(el.shadowRoot!.querySelector('[part~="trigger-error"]') !== null).to.equal(true);
+  expect(el.open).to.equal(false);
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('trigger');
+  expect(el.shadowRoot!.querySelector('[part~="trigger-error"]') === null).to.equal(true);
 });
+
+for (const prevent of [true, false]) {
+  it(`leaves focus where a request listener moved it (${prevent ? 'prevented' : 'custom format'})`, async () => {
+    const root = await fixture<HTMLElement>(html`<div>
+      <lr-export-button .formats=${['csv', { formatId: 'pdf', label: 'PDF' }]}></lr-export-button><input id="target" />
+    </div>`);
+    const el = root.querySelector<LyraExportButton>('lr-export-button')!;
+    el.open = true;
+    await el.updateComplete;
+    await waitForOpenMenu(el);
+    const item = el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="menu-item"]')[1]!;
+    item.focus();
+    el.addEventListener('lr-export-request', (event) => {
+      root.querySelector<HTMLInputElement>('#target')!.focus();
+      if (prevent) event.preventDefault();
+    });
+    item.click();
+    await el.updateComplete;
+    expect(el.open).to.equal(false);
+    expect(document.activeElement?.id).to.equal('target');
+  });
+}

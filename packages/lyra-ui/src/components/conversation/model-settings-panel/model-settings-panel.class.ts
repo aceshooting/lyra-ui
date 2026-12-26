@@ -145,7 +145,8 @@ export class LyraModelSettingsPanel extends LyraElement<LyraModelSettingsPanelEv
   @property() model = '';
   /** Let the model control accept a value outside `catalog`; passed straight through. */
   @property({ type: Boolean, attribute: 'allow-custom' }) allowCustom = false;
-  /** The current sampling temperature. */
+  /** The current sampling temperature. A new range or step can correct it without an `lr-change`, so
+   *  read it after changing those. */
   @property({ converter: blankNumberConverter(DEFAULT_TEMPERATURE), useDefault: true }) temperature = DEFAULT_TEMPERATURE;
   /** Lowest selectable temperature on the slider (default `0`). */
   @property({ attribute: 'temperature-min', converter: blankNumberConverter(DEFAULT_TEMPERATURE_MIN), useDefault: true }) temperatureMin = DEFAULT_TEMPERATURE_MIN;

@@ -338,3 +338,16 @@ describe('lr-calendar year-view month content and header removal', () => {
     expect(selectedWeeks[0]!.start).to.match(/^\d{4}-\d{2}-\d{2}$/);
   });
 });
+
+it('keeps the focused day when its custom content appears and goes away', async () => {
+  const calendar = await fixture<LyraCalendar>(html`<lr-calendar view="year" year="2024" year-day-mode="custom" value="2024-03-05"></lr-calendar>`);
+  const cell = day(calendar, '2024-03-05');
+  await focusByKeyboard(cell);
+  for (const content of [() => 'X', undefined]) {
+    calendar.dayContent = content;
+    await calendar.updateComplete;
+    expect(day(calendar, '2024-03-05') === cell).to.equal(true);
+    expect(calendar.shadowRoot!.activeElement === cell).to.equal(true);
+    expect(cell.textContent!.includes('X')).to.equal(content !== undefined);
+  }
+});

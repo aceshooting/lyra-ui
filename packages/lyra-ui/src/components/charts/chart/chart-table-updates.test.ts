@@ -44,9 +44,9 @@ describe('chart accessible table updates', () => {
       `[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`,
     )?.textContent?.includes('20 units') === true);
     const details: unknown[] = [];
-    chart.addEventListener('lr-point-activate', (event) => details.push(event.detail));
+    chart.addEventListener('lr-datum-activate', (event) => details.push(event.detail));
     await sendKeys({ press: 'Enter' });
-    expect(details).to.deep.equal([{ datasetIndex: 0, index: 1, label: 'Second', value: 20 }]);
+    expect(details).to.deep.equal([{ kind: 'bar', datasetIndex: 0, index: 1, label: 'Second', value: 20 }]);
 
     // An explicit refresh in the same event still updates captured formatter state.
     chart.addEventListener('keydown', () => {
@@ -86,9 +86,9 @@ describe('chart accessible table updates', () => {
       .to.equal('Updated description');
     expect(chart.shadowRoot!.activeElement === button).to.equal(true);
     const details: unknown[] = [];
-    chart.addEventListener('lr-point-activate', (event) => details.push(event.detail));
+    chart.addEventListener('lr-datum-activate', (event) => details.push(event.detail));
     await sendKeys({ press: 'Enter' });
-    expect(details).to.deep.equal([{ datasetIndex: 0, index: 0, label: 'First', value: 10 }]);
+    expect(details).to.deep.equal([{ kind: 'bar', datasetIndex: 0, index: 0, label: 'First', value: 10 }]);
   });
 
   it('refreshes formatter closure state on an explicit update and formatter replacement', async () => {

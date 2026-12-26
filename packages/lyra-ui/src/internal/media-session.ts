@@ -69,6 +69,11 @@ const ALL_ACTIONS: readonly MediaSessionAction[] = /* @__PURE__ */ Object.freeze
 ]);
 
 const activeOwners = /* @__PURE__ */ new WeakMap<MediaSession, MediaSessionController>();
+/** Owners another player displaced, oldest first; a release hands the session back to the latest
+ *  one that still plays. */
+const displacedOwners = /* @__PURE__ */ new WeakMap<MediaSession, Set<MediaSessionController>>();
+/** Sessions that currently show a position. */
+const positionedSessions = /* @__PURE__ */ new WeakSet<MediaSession>();
 
 type MediaSessionHost = ReactiveControllerHost & HTMLElement;
 
@@ -291,12 +296,15 @@ export class MediaSessionController implements ReactiveController {
     this.writePositionState(ms);
   }
 
-  /** Clears session metadata, state, action handlers, and position only if still the active owner. */
+  /** Clears session metadata, state, action handlers, and position only if still the active owner,
+   *  then hands the session back to a displaced player that is still playing. */
   release(): void {
     const ms = this.ownedSession;
     this.ownedSession = null;
     this.lastMetadataKey = null;
-    if (!ms || activeOwners.get(ms) !== this) return;
+    if (!ms) return;
+    displacedOwners.get(ms)?.delete(this);
+    if (activeOwners.get(ms) !== this) return;
     activeOwners.delete(ms);
     try {
       ms.metadata = null;
@@ -315,12 +323,24 @@ export class MediaSessionController implements ReactiveController {
         // Ignore unsupported action types on teardown.
       }
     }
-    if (typeof ms.setPositionState === 'function') {
-      try {
-        ms.setPositionState();
-      } catch {
-        // Ignore engines that reject clearing position state with no arguments.
-      }
+    this.clearPositionState(ms);
+    for (const candidate of [...(displacedOwners.get(ms) ?? [])].reverse()) {
+      if (
+        candidate.externalOwner || !candidate.host.isConnected || !candidate.enabled || !candidate.adapter.getState().playing
+        || resolveMediaSessionEnv(candidate.host)?.mediaSession !== ms
+      ) continue;
+      candidate.claim('playing');
+      return;
+    }
+  }
+
+  private clearPositionState(ms: MediaSession): void {
+    positionedSessions.delete(ms);
+    if (typeof ms.setPositionState !== 'function') return;
+    try {
+      ms.setPositionState();
+    } catch {
+      // Ignore engines that reject clearing position state with no arguments.
     }
   }
 
@@ -356,7 +376,14 @@ export class MediaSessionController implements ReactiveController {
     if (this.ownedSession && this.ownedSession !== env.mediaSession) {
       this.release();
     }
-    const newlyClaimed = activeOwners.get(env.mediaSession) !== this;
+    const displaced = activeOwners.get(env.mediaSession);
+    const newlyClaimed = displaced !== this;
+    if (newlyClaimed) {
+      let waiting = displacedOwners.get(env.mediaSession);
+      if (!waiting) displacedOwners.set(env.mediaSession, (waiting = new Set()));
+      waiting.delete(this);
+      if (displaced) waiting.add(displaced);
+    }
     activeOwners.set(env.mediaSession, this);
     this.ownedSession = env.mediaSession;
     this.writeMetadata(env, config, newlyClaimed);
@@ -487,11 +514,15 @@ export class MediaSessionController implements ReactiveController {
   private writePositionState(ms: MediaSession): void {
     if (typeof ms.setPositionState !== 'function') return;
     const { duration, playbackRate, currentTime } = this.adapter.getState();
-    if (!Number.isFinite(duration) || duration <= 0) return;
-    if (!Number.isFinite(playbackRate) || playbackRate <= 0) return;
+    if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(playbackRate) || playbackRate <= 0) {
+      // A live or still loading source must not keep the position of the previous one.
+      if (positionedSessions.has(ms)) this.clearPositionState(ms);
+      return;
+    }
     const position = finiteRange(currentTime, 0, 0, duration);
     try {
       ms.setPositionState({ duration, playbackRate, position });
+      positionedSessions.add(ms);
     } catch {
       // Ignore unsupported or rejected position state payloads.
     }

@@ -23,7 +23,7 @@ it('renders exact million-observation bins while preserving explicit full distri
   expect(visible).to.include('200,000'); expect(visible).to.include('199,999'); expect(visible).to.include('1 invalid');
   expect(element.exportData('csv')).to.include('300000');
   const bins: { index: number; value: number }[] = []; let sourceEvents = 0;
-  element.addEventListener('lr-point-activate', event => bins.push((event as CustomEvent).detail));
+  element.addEventListener('lr-datum-activate', event => bins.push((event as CustomEvent).detail));
   element.addEventListener('lr-source-category-select', () => sourceEvents++);
   element.addEventListener('lr-source-point-select', () => sourceEvents++);
   element.shadowRoot!.querySelectorAll<HTMLButtonElement>('tbody button')[1]!.click();

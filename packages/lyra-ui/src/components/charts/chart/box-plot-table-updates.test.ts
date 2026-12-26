@@ -43,9 +43,9 @@ describe('box-plot accessible table updates', () => {
       `[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`,
     )?.textContent?.includes('6 units') === true);
     const details: unknown[] = [];
-    chart.addEventListener('lr-point-activate', (event) => details.push(event.detail));
+    chart.addEventListener('lr-datum-activate', (event) => details.push(event.detail));
     await sendKeys({ press: 'Enter' });
-    expect(details).to.deep.equal([{ datasetIndex: 0, index: 1, label: 'Second', value: { ...summary, max: 6 } }]);
+    expect(details).to.deep.equal([{ kind: 'box', datasetIndex: 0, index: 1, label: 'Second', value: { ...summary, max: 6 } }]);
     chart.addEventListener('keydown', () => {
       unit = 'updated';
       chart.requestUpdate();
@@ -60,7 +60,7 @@ describe('box-plot accessible table updates', () => {
     await chart.updateComplete;
     expect(chart.shadowRoot!.querySelector('tbody tr:last-child td:last-child')?.textContent).to.equal('9 updated');
     await sendKeys({ press: 'Enter' });
-    expect(details[1]).to.deep.equal({ datasetIndex: 0, index: 1, label: 'Second', value: { ...summary, max: 9 } });
+    expect(details[1]).to.deep.equal({ kind: 'box', datasetIndex: 0, index: 1, label: 'Second', value: { ...summary, max: 9 } });
   });
 
   it('refreshes formatter closures, data snapshots and formatter replacements explicitly', async () => {

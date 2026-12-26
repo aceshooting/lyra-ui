@@ -57,7 +57,7 @@ export interface LyraChipEventMap {
   /** Cancelable proposal of the next `selected` state from the toggle control. */
   'lr-change-request': CustomEvent<ChipSelectDetail>;
   /** Non-cancelable notification after the toggle commits a new `selected` state. */
-  'lr-chip-change': CustomEvent<ChipSelectDetail>;
+  'lr-change': CustomEvent<ChipSelectDetail>;
 }
 
 /**
@@ -111,7 +111,7 @@ export interface LyraChipEventMap {
  * opted into toggle mode via `toggleable` and `removable` is not set.
  * `detail: { value, selected }` contains the proposed next state. Cancelable; preventing it keeps
  * the current `selected` state unchanged.
- * @event lr-chip-change - Non-cancelable notification after a toggle request is accepted and
+ * @event lr-change - Non-cancelable notification after a toggle request is accepted and
  * `selected` has changed. `detail: { value, selected }`. Not fired when `selected` is set directly.
  * @method focus - Forwards focus to the chip's active remove or toggle button.
  * @method blur - Forwards blur to the chip's active remove or toggle button.
@@ -230,7 +230,7 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
 
   /** Opaque consumer bookkeeping value — never validated or rendered by this component itself,
    *  only echoed back verbatim (including `undefined` if never set) in the `lr-remove`,
-   *  `lr-change-request` and `lr-chip-change` details. A `<lr-chip-group>` with a `selection`
+   *  `lr-change-request` and `lr-change` details. A `<lr-chip-group>` with a `selection`
    *  mode reads it to decide which chips it presses. */
   @property() value?: string;
 
@@ -393,7 +393,7 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
     if (request.defaultPrevented || this.disabled || !this.toggleable || this.removable ||
         this.isConnected !== connected || this.value !== value || this.selected !== selected) return;
     this.selected = !selected;
-    this.emit('lr-chip-change', { value, selected: !selected });
+    this.emit('lr-change', { value, selected: !selected });
   };
 
   /** The control the current mode owns. A same-task mode change can leave the outgoing control

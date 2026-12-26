@@ -61,8 +61,6 @@ export interface LyraHistogramCoreEventMap {
   /** Cancelable legend proposal. */
   'lr-legend-visibility-change-request': CustomEvent<LyraChartLegendVisibilityChangeDetail>;
   'lr-legend-visibility-change': CustomEvent<LyraChartLegendVisibilityChangeDetail>;
-  /** A bar was activated by pointer or keyboard. */
-  'lr-point-activate': CustomEvent<{ datasetIndex: number; index: number; label: string | undefined; value: number | null }>;
 }
 
 const legendPositions = new Set<unknown>(['left', 'top', 'right', 'bottom', 'center', 'chartArea', 'start', 'end', 'auto']);
@@ -97,7 +95,6 @@ function normalizeLegendPosition(value: unknown): LyraChartLegendPosition {
  * @customElement lr-histogram-core
  *
  * @event lr-datum-activate - A bin was activated; `detail` adds `binRange` and `upperInclusive`.
- * @event lr-point-activate - A bar was activated by pointer or keyboard.
  * @event lr-legend-visibility-change-request - Cancelable proposal before a legend toggle applies.
  * @event lr-legend-visibility-change - A legend toggle was applied.
  *

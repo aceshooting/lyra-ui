@@ -43,9 +43,11 @@ viewports.
 - `lr-comment-react` — `detail: { commentId: string; emoji: string; reacted: boolean }`
   (`LyraCommentReactDetail`), fired when the user toggles a reaction pill, carrying the requested
   next reacted state.
-- `lr-thread-resolve` — cancelable `detail: { resolved: boolean }` (`LyraThreadResolveDetail`),
-  fired before Resolve or Reopen updates `resolved`. Call `preventDefault()` to keep `resolved`
-  controlled by the host.
+- `lr-thread-resolve-request` — cancelable `detail: { resolved: boolean }`
+  (`LyraThreadResolveDetail`), fired before Resolve or Reopen updates `resolved`. Call
+  `preventDefault()` to keep `resolved` as it is and set it later, for example after a save.
+- `lr-thread-resolve` — the same detail, fired after Resolve or Reopen updated `resolved`. It is not
+  cancelable, and does not fire when the host sets `resolved`.
 
 **Slots:**
 

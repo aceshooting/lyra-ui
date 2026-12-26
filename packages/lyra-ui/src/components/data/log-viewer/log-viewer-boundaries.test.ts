@@ -102,7 +102,7 @@ describe('<lr-log-viewer> boundary paths and deprecated aliases', () => {
     let selectCount = 0;
     let copyCount = 0;
     el.addEventListener('lr-log-select', () => { selectCount += 1; });
-    el.addEventListener('lr-log-copy', () => { copyCount += 1; });
+    for (const type of ['lr-copy', 'lr-copy-error']) el.addEventListener(type, () => { copyCount += 1; });
     row.dataset['rowIndex'] = '999';
     row.click();
     copyButton.dataset['rowIndex'] = '-1';

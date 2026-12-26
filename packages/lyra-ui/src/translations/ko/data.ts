@@ -439,7 +439,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: '로그 항목 복사',
   logViewerFieldKey: '필드',
   logViewerFieldValue: '값',
-  logViewerFieldsTruncated: '추가 중첩 필드는 생략되었습니다.',
   logViewerValueTruncated: '축약됨: {total}자 중 {shown}자가 표시됩니다.',
   logViewerCircular: '순환 참조',
   logViewerLimit: '총 {total}개의 로그 항목 중 최신 {shown}개를 표시합니다.',

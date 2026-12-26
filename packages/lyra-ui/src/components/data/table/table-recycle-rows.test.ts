@@ -167,22 +167,28 @@ it('never hands over a row whose cell was scrolled or currently holds focus', as
 
 it('skips row-slot reuse checks while rendering skeleton or error branches', async () => {
   const el = await table();
-  let queries = 0;
-  const root = el.shadowRoot!;
-  const orig = root.querySelectorAll.bind(root);
-  root.querySelectorAll = ((selector: string) => {
-    if (selector.includes('tbody *')) queries += 1;
-    return orig(selector);
-  }) as typeof root.querySelectorAll;
+  let walks = 0;
+  // The reuse check walks the live element collection of the body.
+  const original = Element.prototype.getElementsByTagName;
+  Element.prototype.getElementsByTagName = function (this: Element, name: string) {
+    if (this.localName === 'tbody' && this.getRootNode() === el.shadowRoot) walks += 1;
+    return original.call(this, name);
+  } as typeof original;
+  try {
 
-  el.loadingAppearance = 'skeleton';
-  el.loading = true;
-  await el.updateComplete;
-  el.loading = false;
-  el.error = true;
-  await el.updateComplete;
-  el.error = false;
-  el.page = 2;
-  await el.updateComplete;
-  expect(queries, 'never allocates querySelectorAll over tbody *').to.equal(0);
+    el.loadingAppearance = 'skeleton';
+    el.loading = true;
+    await el.updateComplete;
+    el.loading = false;
+    el.error = true;
+    await el.updateComplete;
+    expect(walks, 'a body without rows is never walked').to.equal(0);
+    el.error = false;
+    await el.updateComplete;
+    el.page = 2;
+    await el.updateComplete;
+    expect(walks, 'the counter sees the walk of an ordinary page change').to.be.greaterThan(0);
+  } finally {
+    Element.prototype.getElementsByTagName = original;
+  }
 });

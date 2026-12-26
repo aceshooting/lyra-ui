@@ -24,19 +24,48 @@ import { LYRA_DEFAULT_iconLoadError, LYRA_DEFAULT_iconSanitizerMissing, LYRA_DEF
 type IconRemoteRuntimeModule = typeof import('./icon-remote-runtime.js');
 type CloneSafeSvgFn = (node: Element, ownerDocument: Document) => SVGElement | null;
 
+const defaultRemoteRuntimeLoader = (): Promise<IconRemoteRuntimeModule> => import('./icon-remote-runtime.js');
+let loadRemoteRuntimeChunk = defaultRemoteRuntimeLoader;
 let remoteRuntimeModule: IconRemoteRuntimeModule | undefined;
 let remoteRuntimePromise: Promise<IconRemoteRuntimeModule> | undefined;
+const defaultSafeSvgLoader = (): Promise<{ cloneSafeSvg: CloneSafeSvgFn }> => import('../../../internal/safe-svg.js');
+let safeSvgLoader = defaultSafeSvgLoader;
 let cloneSafeSvgFn: CloneSafeSvgFn | undefined;
 let cloneSafeSvgPromise: Promise<CloneSafeSvgFn> | undefined;
 
 function loadIconRemoteRuntime(): Promise<IconRemoteRuntimeModule> {
-  return (remoteRuntimePromise ??= import('./icon-remote-runtime.js').then((mod) => (remoteRuntimeModule = mod)));
+  return (remoteRuntimePromise ??= loadRemoteRuntimeChunk().then(
+    (mod) => (remoteRuntimeModule = mod),
+    (error: unknown) => {
+      // A failed download is not final: the next icon that needs the chunk asks again.
+      remoteRuntimePromise = undefined;
+      throw error;
+    },
+  ));
 }
 
 function loadCloneSafeSvg(): Promise<CloneSafeSvgFn> {
-  return (cloneSafeSvgPromise ??= import('../../../internal/safe-svg.js').then((mod) => (cloneSafeSvgFn = mod.cloneSafeSvg)));
+  return (cloneSafeSvgPromise ??= safeSvgLoader().then(
+    (mod) => (cloneSafeSvgFn = mod.cloneSafeSvg),
+    (error: unknown) => {
+      cloneSafeSvgPromise = undefined;
+      throw error;
+    },
+  ));
 }
 
+/** @internal Replaces the chunk loaders and forgets their results, for load-failure tests. */
+export function __setIconChunkLoadersForTesting(loaders: {
+  safeSvg?: typeof defaultSafeSvgLoader;
+  remoteRuntime?: typeof defaultRemoteRuntimeLoader;
+} = {}): void {
+  loadRemoteRuntimeChunk = loaders.remoteRuntime ?? defaultRemoteRuntimeLoader;
+  remoteRuntimeModule = undefined;
+  remoteRuntimePromise = undefined;
+  safeSvgLoader = loaders.safeSvg ?? defaultSafeSvgLoader;
+  cloneSafeSvgFn = undefined;
+  cloneSafeSvgPromise = undefined;
+}
 
 /** Which side of a remote load failed, so the alert stays localized (and re-localizes when the
  *  locale changes) instead of freezing a resolved string into component state. */
@@ -376,6 +405,12 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
         if (this.pendingCustomSync === pending) this.pendingCustomSync = undefined;
         if (!this.isConnected || generation !== this.customSyncGeneration || this.fetchState.kind !== 'idle') return;
         this.syncCustomNodes();
+      }, () => {
+        if (this.pendingCustomSync === pending) this.pendingCustomSync = undefined;
+        // Nothing is drawn without the sanitizer; the next content change or icon retries the load.
+        if (this.isConnected && generation === this.customSyncGeneration && this.fetchState.kind === 'idle') {
+          this.observeCustomContent(elements);
+        }
       });
       this.pendingCustomSync = pending;
       return;

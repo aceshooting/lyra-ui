@@ -968,4 +968,13 @@ describe('lr-chip-group wrap and hostile value contracts', () => {
     expect(el.value).to.deep.equal(['a', 'b']);
     expect([...el.querySelectorAll('lr-chip')].map((chip) => chip.selected)).to.deep.equal([true, true]);
   });
+
+  it('collapses chips that arrive after an empty first render, together with max-visible', async () => {
+    const el = await fixture<LyraChipGroup>(html`<lr-chip-group></lr-chip-group>`);
+    el.maxVisible = 2;
+    el.append(...['a', 'b', 'c', 'd', 'e'].map((text) => Object.assign(document.createElement('lr-chip'), { textContent: text })));
+    await waitUntil(() => el.shadowRoot!.querySelector('[part~="overflow-indicator"]'), 'the overflow control appears');
+    await el.updateComplete;
+    expect([...el.children].filter((chip) => getComputedStyle(chip).display !== 'none').length).to.equal(2);
+  });
 });

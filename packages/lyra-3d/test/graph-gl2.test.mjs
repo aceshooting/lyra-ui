@@ -7,32 +7,21 @@ import { staticModuleSpecifiers } from '../../lyra-ui/scripts/module-specifiers.
 import { Lyra3dUnsupportedError } from '../dist/core/contract.js';
 import { DEFAULT_LYRA_3D_STYLE, resolveLyra3dStyle } from '../dist/core/style.js';
 import { backingStoreAxisLimit } from '../dist/core/viewport-sizing.js';
-import {
-  EDGE_LINE_FRAGMENT_SHADER,
-  EDGE_LINE_VERTEX_SHADER,
-  EdgeDataTexture,
-  GL2_ITEMS_PER_ROW,
-  GL2_STATE_SELECTED,
-  GL2_TEX_WIDTH,
-  Gl2LabelOverlay,
-  Gl2Picker,
-  Gl2TextWidthCache,
-  NODE_FRAGMENT_SHADER,
-  NODE_VERTEX_SHADER,
-  NodeDataTexture,
-  buildOrbitViewProj,
-  compileGl2Program,
-  createEngine,
-  createGraphGl2Engine,
-  decodeGl2PickPixel,
-  packEdgeFlags,
-  packRgb24,
-  specializeGl2Shader,
-} from '../dist/graph-gl2/index.js';
+import * as graphGl2 from '../dist/graph-gl2/index.js';
+import { EdgeDataTexture, GL2_ITEMS_PER_ROW, GL2_STATE_SELECTED, GL2_TEX_WIDTH, NodeDataTexture, packEdgeFlags, packRgb24 } from '../dist/graph-gl2/gl2-data-texture.js';
+import { Gl2LabelOverlay, Gl2TextWidthCache } from '../dist/graph-gl2/gl2-labels.js';
+import { Gl2Picker, decodeGl2PickPixel } from '../dist/graph-gl2/gl2-picking.js';
+import { EDGE_LINE_FRAGMENT_SHADER, EDGE_LINE_VERTEX_SHADER, NODE_FRAGMENT_SHADER, NODE_VERTEX_SHADER, compileGl2Program, specializeGl2Shader } from '../dist/graph-gl2/gl2-shaders.js';
+import { buildOrbitViewProj } from '../dist/graph-gl2/graph-gl2-engine.js';
 import { projectOrbitPoint } from '../dist/core/orbit.js';
 import { createFakeGl, installFakeBrowser, pointerEvent, wheelEvent } from './fake-browser.mjs';
 
+const { createEngine, createGraphGl2Engine } = graphGl2;
 const packageRoot = fileURLToPath(new URL('../', import.meta.url));
+
+test('the graph-gl2 entry exports the engine and none of its internals', () => {
+  assert.deepEqual(Object.keys(graphGl2).sort(), ['createEngine', 'createGraphGl2Engine']);
+});
 
 test('graph-gl2 has zero transitive imports of three across source and dist module graphs', () => {
   const walkGraph = (entryPath, sourceMode) => {
@@ -932,11 +921,18 @@ test('graph-gl2 enforces admission on spatialAppearance, labels, atomic setPins,
   assert.ok(browser.canvas.width <= 8192 && browser.canvas.height <= 8192);
   assert.ok(browser.canvas.width * browser.canvas.height <= 33_554_432);
   const labelCanvas = browser.container.children.find((c) => c.drawing);
-  assert.ok(labelCanvas.width <= 2048 && labelCanvas.height <= 2048, 'label overlay capped at 2048 px');
+  assert.ok(labelCanvas.width <= 8192 && labelCanvas.width * labelCanvas.height <= 33_554_432, 'the label overlay obeys the graph canvas caps');
   // Elongated extreme viewport triggers iterative cell-grid clamping while keeping <= 4096 cells.
   engine.resize(1_000_000, 100);
   browser.flushFrames();
-  assert.ok(labelCanvas.width <= 2048 && labelCanvas.height <= 2048);
+  assert.ok(labelCanvas.width <= 8192 && labelCanvas.height <= 8192);
+  // A wide graph draws its labels with one canvas pixel per device pixel, like the graph itself.
+  engine.setStyle({ ...DEFAULT_LYRA_3D_STYLE, devicePixelRatio: 2 });
+  engine.resize(2560, 1000);
+  engine.fit(24);
+  browser.flushFrames();
+  assert.deepEqual([labelCanvas.width, labelCanvas.height], [5120, 2000]);
+  assert.deepEqual([browser.canvas.width, browser.canvas.height], [5120, 2000]);
   engine.dispose();
 });
 

@@ -446,7 +446,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'لاگ اندراج کاپی کریں',
   logViewerFieldKey: 'فیلڈ',
   logViewerFieldValue: 'قدر',
-  logViewerFieldsTruncated: 'اضافی ذیلی فیلڈز چھوڑ دی گئیں۔',
   logViewerValueTruncated: 'مختصر کیا گیا: {total} میں سے {shown} حروف دکھائے گئے ہیں۔',
   logViewerCircular: 'چکری حوالہ',
   logViewerLimit: 'کل {total} لاگ اندراجات میں سے تازہ ترین {shown} دکھائے جا رہے ہیں۔',

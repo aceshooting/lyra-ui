@@ -11,7 +11,7 @@ import type { LyraLocalePicker } from '../../lr-locale-picker.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { registerLyraLocale } from '../../../internal/localization.js';
 import { getRegisteredLyraLocales, setLyraLocale, getLyraLocale } from '../../../internal/localization-runtime.js';
-import { localeNativeName } from '../../media/flag/language-map.js';
+import { languageNativeName } from '../../media/flag/language-map.js';
 import { setFlagUrlResolver } from '../../media/flag/flag.class.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { restoreLyraLocaleAfterEach } from '../../../../test/active-locale.js';
@@ -73,7 +73,7 @@ it('keeps the default flag-label trigger and exposes independent trigger label s
   const el = await fixture<LyraLocalePicker>(html`<lr-locale-picker open value="fr" .locales=${['en', 'fr']}></lr-locale-picker>`);
   expect(el.triggerDisplay).to.equal('flag-label');
   const label = () => el.shadowRoot!.querySelector<HTMLElement>('[part="trigger-label"]')!;
-  expect(label()?.textContent).to.equal(localeNativeName('fr'));
+  expect(label()?.textContent).to.equal(languageNativeName('fr'));
   expect(el.shadowRoot!.querySelectorAll('[part="trigger-flag"]').length).to.equal(1);
   const style = document.createElement('style');
   style.textContent = 'lr-locale-picker::part(trigger-label) { font-weight: 800; }';
@@ -104,7 +104,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
     expect(rect.width).to.equal(36);
     expect(rect.height).to.equal(36);
     const label = el.shadowRoot!.querySelector<HTMLElement>('[part="trigger-label"]')!;
-    expect(label?.textContent).to.equal(localeNativeName('fr'));
+    expect(label?.textContent).to.equal(languageNativeName('fr'));
     expect(label.getBoundingClientRect().width).to.be.at.most(1);
     expect(button.getAttribute('aria-label')).to.equal('Interface language');
     expect(button.getAttribute('aria-describedby')?.split(' ')).to.include(label.id);
@@ -118,7 +118,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
     await el.updateComplete;
     expect(rows(el).length).to.equal(3);
     const selected = el.shadowRoot!.querySelector<HTMLElement>('[part="option"][aria-selected="true"]')!;
-    expect(selected.textContent).to.include(localeNativeName('fr'));
+    expect(selected.textContent).to.include(languageNativeName('fr'));
     expect(selected.querySelector<HTMLElement>('[part="option-label"]')!.getBoundingClientRect().width).to.be.greaterThan(1);
     await expect(el).to.be.accessible();
     el.style.setProperty('--lr-locale-picker-trigger-height', '48px');
@@ -141,7 +141,7 @@ it('keeps compact keyboard commits, form values, locale preview and flag opt-out
   await el.updateComplete;
   expect(new FormData(form).get('language')).to.equal('fr');
   const label = () => el.shadowRoot!.querySelector<HTMLElement>('[part="trigger-label"]')!;
-  expect(label().textContent).to.equal(localeNativeName('fr'));
+  expect(label().textContent).to.equal(languageNativeName('fr'));
   expect(el.open).to.equal(false);
   el.withoutFlags = true;
   await el.updateComplete;
@@ -153,7 +153,7 @@ it('keeps compact keyboard commits, form values, locale preview and flag opt-out
   el.required = true;
   el.withoutFlags = false;
   await el.updateComplete;
-  expect(label().textContent).to.equal(localeNativeName('he'));
+  expect(label().textContent).to.equal(languageNativeName('he'));
   expect(el.value).to.equal('');
   expect(el.validity.valueMissing).to.equal(true);
   expect(trigger(el).getAttribute('aria-describedby')?.split(' ')).to.include(label().id);
@@ -453,7 +453,7 @@ it('locales set as {tag,label}[] overrides the auto-discovered list and honors a
   expect(requiredItem(rows(el), 0, 'French locale').textContent).to.contain('Français (bientôt)');
   const german = requiredItem(rows(el), 1, 'German locale');
   expect(german.dataset['value']).to.equal('de');
-  expect(german.textContent).to.contain(localeNativeName('de'));
+  expect(german.textContent).to.contain(languageNativeName('de'));
 });
 
 // Each row includes its flag, native name, and tag; withoutFlags omits the flag entirely.
@@ -465,7 +465,7 @@ it('shows a flag, native name, and tag per row when withoutFlags is off (the def
   await el.updateComplete;
   const row = requiredItem(rows(el), 0, 'French locale');
   expect(row.querySelector('lr-flag')).to.exist;
-  expect(row.textContent).to.contain(localeNativeName('fr'));
+  expect(row.textContent).to.contain(languageNativeName('fr'));
   expect(row.textContent).to.contain('fr');
 });
 
@@ -480,8 +480,8 @@ it('renders Persian and Hebrew regional entries with native names and derived re
   expect(offered.map((row) => row.dataset['value'])).to.deep.equal(['fa-IR', 'he-IL']);
   const persian = requiredItem(offered, 0, 'Persian locale');
   const hebrew = requiredItem(offered, 1, 'Hebrew locale');
-  expect(persian.textContent).to.contain(localeNativeName('fa-IR'));
-  expect(hebrew.textContent).to.contain(localeNativeName('he-IL'));
+  expect(persian.textContent).to.contain(languageNativeName('fa-IR'));
+  expect(hebrew.textContent).to.contain(languageNativeName('he-IL'));
   expect((persian.querySelector('lr-flag') as HTMLElement).getAttribute('language')).to.equal('fa-IR');
   expect((hebrew.querySelector('lr-flag') as HTMLElement).getAttribute('language')).to.equal('he-IL');
 });
@@ -654,7 +654,7 @@ it('with value unset, the trigger previews effectiveLocale but required stays in
   )) as LyraLocalePicker;
   await el.updateComplete;
   expect(el.value).to.equal('');
-  expect(trigger(el).textContent).to.contain(localeNativeName('en'));
+  expect(trigger(el).textContent).to.contain(languageNativeName('en'));
   expect(el.checkValidity()).to.be.false;
 
   el.open = true;
@@ -697,7 +697,7 @@ it('recomputes localized intrinsic validity after strings and effective-locale c
     'Langue du catalogue',
   );
   expect(trigger(el).textContent, 'the effective locale preview is rendered').to.contain(
-    localeNativeName('qaa-QA'),
+    languageNativeName('qaa-QA'),
   );
   expect(el.validationMessage, 'caller custom validity survives library revalidation').to.equal(
     'The server has not enabled this language.',
@@ -829,7 +829,7 @@ it('type-ahead by native-name first letter jumps the active row to the match whi
   el.open = true;
   await el.updateComplete;
   const btn = trigger(el);
-  const firstLetter = localeNativeName('de').charAt(0);
+  const firstLetter = languageNativeName('de').charAt(0);
   btn.dispatchEvent(new KeyboardEvent('keydown', { key: firstLetter, bubbles: true, cancelable: true }));
   await el.updateComplete;
   const active = el.shadowRoot!.querySelector('[part="option"][data-active]') as HTMLElement;
@@ -882,7 +882,7 @@ it('falls back to the derived native name when a locale entry has an explicit bl
   await el.updateComplete;
   el.shadowRoot!.querySelector('[part="listbox"]')?.getAnimations().forEach((animation) => animation.finish());
   const option = el.shadowRoot!.querySelector('[part="option"]');
-  expect(option!.textContent!.trim()).to.equal(localeNativeName('fr'));
+  expect(option!.textContent!.trim()).to.equal(languageNativeName('fr'));
   await expect(el).to.be.accessible();
 });
 
@@ -1081,8 +1081,8 @@ it('resets the type-ahead buffer once the debounce window elapses', async () => 
   el.open = true;
   await el.updateComplete;
   const btn = trigger(el);
-  const deFirstLetter = localeNativeName('de').charAt(0);
-  const itFirstLetter = localeNativeName('it').charAt(0);
+  const deFirstLetter = languageNativeName('de').charAt(0);
+  const itFirstLetter = languageNativeName('it').charAt(0);
 
   btn.dispatchEvent(new KeyboardEvent('keydown', { key: itFirstLetter, bubbles: true, cancelable: true }));
   await el.updateComplete;
@@ -1105,7 +1105,7 @@ it('type-ahead while closed commits the matching row immediately', async () => {
     html`<lr-locale-picker .locales=${['fr', 'de', 'it']}></lr-locale-picker>`,
   )) as LyraLocalePicker;
   const btn = trigger(el);
-  const firstLetter = localeNativeName('de').charAt(0);
+  const firstLetter = languageNativeName('de').charAt(0);
   setTimeout(() =>
     btn.dispatchEvent(new KeyboardEvent('keydown', { key: firstLetter, bubbles: true, cancelable: true })),
   );
@@ -1521,4 +1521,22 @@ it('retains the active locale when an earlier option disappears', async () => {
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector('[aria-activedescendant]')!.getAttribute('aria-activedescendant'))
     .to.equal(rows(el)[0]?.id);
+});
+
+it('announces nothing when open is set and cleared in one task', async () => {
+  const el = await fixture<LyraLocalePicker>(html`<lr-locale-picker aria-label="Language" .locales=${['en', 'fr']}></lr-locale-picker>`);
+  const events: string[] = [];
+  for (const name of ['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide']) el.addEventListener(name, () => events.push(name));
+  el.open = true;
+  el.open = false;
+  await el.updateComplete;
+  expect(events).to.deep.equal([]);
+  el.open = true;
+  await waitUntil(() => events.includes('lr-after-show'));
+  el.open = false;
+  el.open = true;
+  await el.updateComplete;
+  el.open = false;
+  await waitUntil(() => events.includes('lr-after-hide'));
+  expect(events).to.deep.equal(['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide']);
 });

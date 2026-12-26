@@ -1,6 +1,6 @@
 import { ownDataRecord } from '../shared/own-data-record.js';
 import { INDEX_COLUMNS } from './area-index.js';
-import { editableNumber, editableText, errorValues, interpretText, type InputContext } from './cell-input.js';
+import { editableNumber, editableText, interpretText, storedErrors, type InputContext } from './cell-input.js';
 import { checkFormula, readableFormula } from './formula-policy.js';
 import { XLSX_LIMITS, type SessionLimits } from './limits.js';
 import { dateToSerial, isoDateToSerial, NumberDisplay, serialHasTime, serialToDate, type NumberFormat } from './number-display.js';
@@ -110,7 +110,8 @@ export class WorkbookState {
     const stale = write ? stored.kind === 'formula' : !!record && this.model.dependencies.isStale(record);
     if (stored.kind === 'formula') {
       const formulaHidden = style.hidden && sheet.protected, text = formulaHidden || !stored.text ? '' : `=${readableFormula(stored.text)}`;
-      const result = stale || record!.value === null ? null : this.result(record!);
+      // Some writers store an empty value for a formula they did not calculate, which is no result either.
+      const found = stale ? blank : this.result(record!), result = found.kind === 'blank' ? null : found;
       const format = this.cellFormat(record, write, style, result ?? blank);
       return Object.freeze({ ...address, kind: 'formula', value: formulaHidden ? null : Object.freeze({ formula: text.slice(1) }),
         display: result ? this.display(result, format) : text,
@@ -274,7 +275,7 @@ export class WorkbookState {
       const checked = checkFormula(own, this.input.hasSheet);
       return checked.ok ? stored({ kind: 'formula', text: checked.formula }) : checked;
     }
-    if (keys[0] === 'error') return errorValues.has(own) ? stored({ kind: 'error', text: own }) : refused('invalid-option');
+    if (keys[0] === 'error') return storedErrors.has(own) ? stored({ kind: 'error', text: own }) : refused('invalid-option');
     const serial = keys[0] === 'date' ? dateToSerial(own, this.model.date1904) : null;
     return serial === null ? refused('invalid-option') : stored({ kind: 'number', number: serial }, true);
   }

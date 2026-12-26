@@ -10,19 +10,32 @@ export function normalizeSourcePageSize(value: number): number {
   return finiteInteger(value, DEFAULT_SOURCE_PAGE_SIZE, 1, MAX_SOURCE_PAGE_SIZE);
 }
 
-/** A host's zero-based `sourcePage`, bounded so its first record offset stays a safe integer. */
-export function normalizeSourcePage(value: number, pageSize: number): number {
-  return finiteInteger(value, 0, 0, Math.floor(Number.MAX_SAFE_INTEGER / normalizeSourcePageSize(pageSize)));
+/** A host's `sourcePageNumber`: at least 1, bounded so its last record offset stays a safe integer. */
+export function normalizeSourcePageNumber(value: number, pageSize: number): number {
+  return finiteInteger(value, 1, 1, Math.floor(Number.MAX_SAFE_INTEGER / normalizeSourcePageSize(pageSize)));
 }
 
-/** The one-based page a pagination control shows for a zero-based `sourcePage`. */
-export function displayedSourcePage(value: number): number {
-  return finiteInteger(value, 0, 0, Number.MAX_SAFE_INTEGER - 1) + 1;
+/** The number, from 1, of the page holding the record at zero-based `index`. */
+export function sourcePageNumberOfRecord(index: number, pageSize: number): number {
+  return Math.floor(index / normalizeSourcePageSize(pageSize)) + 1;
 }
 
-/** The zero-based page holding the record at zero-based `index`. */
-export function sourcePageOfRecord(index: number, pageSize: number): number {
-  return Math.floor(index / normalizeSourcePageSize(pageSize));
+/** The zero-based index of the first record of page `pageNumber`. */
+export function sourcePageStart(pageNumber: number, pageSize: number): number {
+  return (pageNumber - 1) * pageSize;
+}
+
+/**
+ * Makes `page`, the name this position had while it counted from 0, throw on `payload`. Read as
+ * `undefined` it would reach a backend as a missing page and return the first page again and again.
+ * The accessor is not enumerable, so copying or serializing the payload still works.
+ */
+export function rejectZeroBasedPage<T extends { readonly pageNumber: number }>(payload: T): T {
+  return Object.defineProperty(payload, 'page', {
+    get(): never {
+      throw new TypeError("'page' was removed because it counted from 0; use 'pageNumber', which starts at 1.");
+    },
+  });
 }
 
 /**

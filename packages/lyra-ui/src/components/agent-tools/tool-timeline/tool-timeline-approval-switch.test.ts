@@ -7,8 +7,8 @@ it('opens no second approval when closing the first one disables the timeline', 
     id, name: `tool_${id}`, status: 'pending' as const, needsApproval: true, args: {},
   }))}></lr-tool-timeline>`);
   const events: string[] = [];
-  el.addEventListener('lr-tool-approval-open', (event) => { events.push(`open ${event.detail.invocationId}`); });
-  el.addEventListener('lr-tool-approval-close', (event) => {
+  el.addEventListener('lr-approval-open', (event) => { events.push(`open ${event.detail.invocationId}`); });
+  el.addEventListener('lr-approval-close', (event) => {
     events.push(`close ${event.detail.invocationId}`);
     el.disabled = true;
   });

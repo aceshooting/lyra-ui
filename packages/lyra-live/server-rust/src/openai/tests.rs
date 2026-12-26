@@ -769,3 +769,15 @@ fn data_leaves_the_host_unless_a_self_hosted_server_is_on_loopback() {
     assert!(!is_loopback_url("http://localhost.example/"));
     assert!(is_loopback_url("https://LOCALHOST:1/"));
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_first_token_may_take_almost_the_longest_turn() {
+    let events = crate::test_upstream::events_after(
+        MAX_TURN_TIMEOUT - Duration::from_secs(1),
+        |url| OpenAiCompatibleConnector::new("local", None, &url).unwrap(),
+        fixture("openai-tool"),
+    )
+    .await
+    .expect("silence within the turn timeout is not a failure");
+    assert_eq!(events, ok_events(fixture("openai-tool")).await);
+}

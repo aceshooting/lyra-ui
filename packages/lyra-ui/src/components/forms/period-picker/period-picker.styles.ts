@@ -9,6 +9,7 @@ import {
   interactiveTransition,
 } from '../../../internal/interactive-control.styles.js';
 import { overlaySurface, overlaySurfaceControlEdge } from '../../../internal/overlay-surface.styles.js';
+import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import { glassSurfaceSheet } from '../../../internal/glass-surface.styles.js';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
@@ -221,7 +222,7 @@ export const styles: CSSResultGroup = [css`
     }
   }
 
-`, glassIndependentRootStyles, ...glassSurfaceSheet, css`
+`, glassScrollLayerStyles, glassIndependentRootStyles, ...glassSurfaceSheet, css`
   @media (forced-colors: active) {
     :where([part='previous'], [part='next'], [part='trigger'], [part~='granularity'], [part='apply']):hover:not(:disabled, :focus-visible) {
       outline: var(--lr-border-width-thin) solid Highlight;

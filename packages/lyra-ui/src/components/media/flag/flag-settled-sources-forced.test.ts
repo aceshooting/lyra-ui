@@ -355,7 +355,8 @@ describe('same-task moves and hostile codes', () => {
     await el.updateComplete;
     rejectLoad(new Error('network error'));
     await waitUntil(() => document.querySelector(selector) !== null, 'the sink mounts on failure after move');
-    expect(document.querySelector(selector)!.textContent).to.include('Flag unavailable');
+    expect(document.querySelector(selector)!.textContent, 'the region is there before its text').to.equal('');
+    await waitUntil(() => document.querySelector(selector)!.textContent!.includes('Flag unavailable'), 'announced');
     el.remove();
   });
 

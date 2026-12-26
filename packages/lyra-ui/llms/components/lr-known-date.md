@@ -105,10 +105,10 @@ plus re-dispatched bubbling/composed `focus` and `blur` (`blur` fires once when 
 leaves all three fields, not per field-to-field Tab; each field receiving focus produces exactly
 one public `focus`, with the private trusted focus suppressed). A field-to-field focus event uses
 `relatedTarget: null` so shadow retargeting cannot suppress the host notification; external related
-targets are preserved. Native `input`/`change` are plain DOM events with no `.detail` payload;
-`lr-input` and `lr-change` carry the typed `{ value, day, month, year, field }` detail — `value` is
+targets are preserved. `input`/`change` detail is `{ value, day, month, year, field }` — `value` is
 the canonical ISO date or `''`, `day`/`month`/`year` are the live raw typed text, and `field` is
-`'day' | 'month' | 'year'`, whichever was last edited — right after their respective native events.
+`'day' | 'month' | 'year'`, whichever was last edited. `lr-input` and `lr-change` carry the same
+detail right after their respective native events.
 `lr-invalid` (no detail) is emitted once as a bubbling/composed alias when native validity fails.
 
 **Slots:** `label` (replaces `label` text when slotted), `hint`, `error` (rendered alongside `hint`/`errorText` via shared form-control chrome).

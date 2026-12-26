@@ -223,7 +223,10 @@ export class LiteChartCanvasController {
     if (!geom || !this.#canvasFast) return;
     const zoom = this.hooks.zoom();
     if (this.host.zoomable && this.model.zoomSupported) zoom?.onPointerMove(event);
-    if (zoom?.drag) return;
+    if (zoom?.drag) {
+      this.hideCrosshair();
+      return;
+    }
     const pos = pointerSvgPosition(this.hooks.svgEl(), event);
     if (!pos) return;
     this.#lastHit = this.#canvasFast.hoverAt(pos.x, pos.y, geom, this.model, this.hooks.crosshairEl());

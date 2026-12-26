@@ -1,4 +1,5 @@
 import { isShadowRootNode } from './dom-guards.js';
+import { assignedSlotOf, getRootNodeOf, parentElementOf } from './safe-dom-read.js';
 
 export type RenderedStateTarget = HTMLElement | (() => HTMLElement | null);
 
@@ -230,16 +231,17 @@ function collectComposedAncestors(
   while (current && !seen.has(current)) {
     seen.add(current);
     elements.add(current);
-    const assignedSlot: HTMLSlotElement | null = (current as HTMLElement).assignedSlot;
+    const assignedSlot: HTMLSlotElement | null = assignedSlotOf(current);
     if (assignedSlot) {
       current = assignedSlot;
       continue;
     }
-    if (current.parentElement) {
-      current = current.parentElement;
+    const parent: HTMLElement | null = parentElementOf(current);
+    if (parent) {
+      current = parent;
       continue;
     }
-    const root: Node = current.getRootNode();
+    const root: Node = getRootNodeOf(current);
     if (!isShadowRootNode(root)) break;
     roots.add(root);
     current = root.host;

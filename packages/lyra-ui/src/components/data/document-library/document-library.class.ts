@@ -4,7 +4,7 @@ import { setSourcePageScope, sourcePageScope, shareSourcePageQueries } from '../
 import type { LibraryDocument, LibraryDocumentSortKey } from './document-library-types.js';
 export type { LibraryDocument, LibraryDocumentFreshness, LibraryDocumentSortKey } from './document-library-types.js';
 import { finiteInteger } from '../../../internal/numbers.js';
-import { displayedSourcePage, normalizeSourcePageSize } from '../../../internal/source-paging.js';
+import { normalizeSourcePageNumber, normalizeSourcePageSize } from '../../../internal/source-paging.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -104,7 +104,7 @@ export type { DocumentLibrarySourceQuery, DocumentLibrarySource, DocumentLibrary
  * replacement, explicit refresh and teardown revoke old work; ordinary named paints reuse it.
  *
  * With cursorSource, batches have unknown totals and opaque continuation tokens. This input is
- * mutually exclusive with dataSource. sourceTotal stays null; sourcePage is inactive. The provider
+ * mutually exclusive with dataSource. sourceTotal stays null; sourcePageNumber is inactive. The provider
  * owns the entire query and sort; no facet catalogue is inferred. Select page preserves off-page
  * selected-ID intent. A different scope clears selection; assign restored IDs after the source.
  * Cursor tag/selection inputs scan at most 10,000 raw entries and deduplicate stably, admitting
@@ -346,8 +346,8 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     this.pageSource.epoch += 1;
     this.requestUpdate('dataSource', previous);
   }
-  /** Zero-based provider page. */
-  @property({ converter: blankNumberConverter(0), attribute: 'source-page' }) sourcePage = 0;
+  /** Provider page, from 1. */
+  @property({ converter: blankNumberConverter(1), attribute: 'source-page-number' }) sourcePageNumber = 1;
   /** Provider rows per page, normalized to 1..500. */
   @property({ converter: blankNumberConverter(100), attribute: 'source-page-size' }) sourcePageSize = 100;
   /** Exact current-query total, or null while pending, invalid or outside provider mode. */
@@ -368,7 +368,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     event.stopPropagation();
     if (!this.isCurrentTableEvent(event)) return;
     if (this.sourceMode) {
-      this.sourcePage = event.detail.page - 1;
+      this.sourcePageNumber = event.detail.page;
       return;
     }
     if (this.rendersTableContent) this.ensureTableLazyChildren();
@@ -657,7 +657,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     if (
       this.pageSource &&
       (args[0] === undefined ||
-        ['dataSource', 'sourcePage', 'sourcePageSize', 'searchTerm', 'tagFilter', 'sortKey', 'sortDir', 'filter'].includes(String(args[0])))
+        ['dataSource', 'sourcePageNumber', 'sourcePageSize', 'searchTerm', 'tagFilter', 'sortKey', 'sortDir', 'filter'].includes(String(args[0])))
     ) {
       this.pageSource.sync();
     }
@@ -975,7 +975,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
           aria-label=${label}
           .strings=${this.strings}
           .paginationMode=${this.sourceMode ? 'server' : 'client'}
-          .page=${this.sourceMode ? displayedSourcePage(this.sourcePage) : 1}
+          .page=${this.sourceMode ? normalizeSourcePageNumber(this.sourcePageNumber, this.sourcePageSize) : 1}
           .pageSize=${this.providerMode ? normalizeSourcePageSize(this.sourcePageSize) : 100}
           .totalItems=${this.sourceMode ? this.sourceTotal ?? 0 : -1}
           .unknownTotal=${this.sourceMode && this.sourceTotal === null}

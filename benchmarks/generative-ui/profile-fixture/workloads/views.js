@@ -251,8 +251,8 @@ export async function createFixture({ workload, host, measurement, signal, servi
       require(event.detail.datasetIndex === 0 && event.detail.index === 1, 'Wrong chart point activated.');
       selection = [1]; node(view, 'chart').selectedIndices = selection; updateEcho();
     };
-    for (const [type, listener] of [['lr-gen-state-change', changed], ['lr-gen-action', action], ['lr-point-activate', selected]]) element.addEventListener(type, listener);
-    unwatch = () => { for (const [type, listener] of [['lr-gen-state-change', changed], ['lr-gen-action', action], ['lr-point-activate', selected]]) element.removeEventListener(type, listener); };
+    for (const [type, listener] of [['lr-gen-state-change', changed], ['lr-gen-action', action], ['lr-datum-activate', selected]]) element.addEventListener(type, listener);
+    unwatch = () => { for (const [type, listener] of [['lr-gen-state-change', changed], ['lr-gen-action', action], ['lr-datum-activate', selected]]) element.removeEventListener(type, listener); };
   };
   const readOracle = ({ operation = current, generation: requested = generation } = {}) => {
     const base = { generation, status: 'pending', fingerprint: '', connected: host.isConnected && Boolean((view ?? nativeSection)?.isConnected), visible: visible(view ?? nativeSection) && visible(echo) };

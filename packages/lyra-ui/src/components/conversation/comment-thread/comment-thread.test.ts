@@ -657,6 +657,31 @@ describe('<lr-comment-thread> core & contracts', () => {
     expect(tsStyle.unicodeBidi).to.equal('isolate');
   });
 
+  it('keeps the day before the month in a right-to-left date', async () => {
+    expectLocaleFallback('he', Object.keys(LYRA_DEFAULT_STRINGS));
+    const el = await fixture<LyraCommentThread>(html`
+      <lr-comment-thread
+        dir="rtl"
+        locale="he"
+        .comments=${[{ id: 'he', author: 'A', body: 'B', timestamp: new Date(2026, 3, 12, 10, 15) }]}
+      ></lr-comment-thread>
+    `);
+    const timestamp = el.shadowRoot!.querySelector<HTMLElement>('[part="timestamp"]')!;
+    const text = document.createTreeWalker(timestamp, NodeFilter.SHOW_TEXT).nextNode() as Text;
+    const rect = (start: number, length: number): DOMRect => {
+      const range = document.createRange();
+      range.setStart(text, start);
+      range.setEnd(text, start + length);
+      return range.getBoundingClientRect();
+    };
+    const day = text.data.indexOf('12');
+    const month = text.data.search(/[\u05d0-\u05ea]/);
+    expect(day).to.be.greaterThan(-1);
+    expect(month).to.be.greaterThan(day);
+    expect(getComputedStyle(timestamp).direction).to.equal('rtl');
+    expect(rect(day, 2).left).to.be.greaterThan(rect(month, 1).left);
+  });
+
   it('renders the localized edited tag without hardcoded ASCII parentheses', async () => {
     const el = await fixture<LyraCommentThread>(html`
       <lr-comment-thread

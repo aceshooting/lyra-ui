@@ -77,6 +77,7 @@ describe('panorama boundaries', () => {
     });
     expect(warnings).to.have.length(1);
     expect(warnings[0]).to.contain('@aceshooting/lyra-3d/panorama');
+    expect(warnings[0]).to.contain('`pnpm add @aceshooting/lyra-3d three`');
   });
 
   it('rejects a companion whose factory throws, and accepts a working replacement', async () => {

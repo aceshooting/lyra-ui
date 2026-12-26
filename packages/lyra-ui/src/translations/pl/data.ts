@@ -464,7 +464,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Kopiuj wpis dziennika',
   logViewerFieldKey: 'Pole',
   logViewerFieldValue: 'Wartość',
-  logViewerFieldsTruncated: 'Pominięto dodatkowe zagnieżdżone pola.',
   logViewerValueTruncated: 'Skrócono: wyświetlane znaki: {shown} z {total}.',
   logViewerCircular: 'Odwołanie cykliczne',
   logViewerLimit: 'Wyświetlono {shown} najnowszych z {total} wpisów dziennika.',

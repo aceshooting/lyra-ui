@@ -20,7 +20,7 @@ ignored while it is set), `src: string = ''`, `maxBytes: number = 26214400` (att
 and indentation; its values and a saved file stay as sent, and cut or invalid JSON is shown as it arrived),
 `links: LyraViewerLinks = 'event'` (`'event' | 'off' | 'native'` — external HTTP(S) hyperlink policy
 inside Markdown descriptions: `'event'` emits cancelable `lr-link-activate`, `'off'` keeps links
-passive, and `'native'` opens uncanceled links in a new browsing context with `noopener,noreferrer`),
+passive, and `'native'` opens uncanceled links in a new tab with `noopener,noreferrer`),
 `withNavigation: boolean = false` (attribute `with-navigation`, reflected — shows a tag navigation
 sidebar marking the entry in view), `maxResponseBytes: number = 65536` (attribute `max-response-bytes`; 1 byte
 through 16 MiB), `maxBodyLength: number = 16384` (attribute `max-body-length`; 1 through 1,048,576 characters),
@@ -63,8 +63,8 @@ An operation's own `security` replaces the document's; an empty array shows that
 required. Several entries are listed as alternatives, and schemes of one entry are joined with `+`.
 Schemes resolve from `components.securitySchemes`. The viewer never collects or sends credentials.
 Descriptions of tags, operations, parameters, headers, bodies and responses that contain Markdown use the
-same sanitized `<lr-markdown-core>` as `info.description` with `withoutImages` enabled (blocking
-remote images) and the `links` external-link policy; plain sentences stay plain paragraphs. The
+same sanitized `<lr-markdown-core>` as `info.description` with `withoutImages` enabled (images
+are never shown) and the `links` external-link policy; plain sentences stay plain paragraphs. The
 first 200 tags take Markdown.
 
 A host `aria-label` names the viewer, which is then exposed as a region; without one, `[part="base"]` exposes a region named by the document title or the localized viewer fallback. Composed events from the

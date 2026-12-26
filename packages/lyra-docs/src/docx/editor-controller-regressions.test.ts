@@ -4,6 +4,7 @@ import { editor, flush, refusal, session } from '../../test/docx-editor-harness.
 import { pngFile } from '../../test/png-fixtures.js';
 import { opened } from '../../test/session-fixture.js';
 import { DOCX_EDITOR_STRINGS } from './strings.js';
+import { loadDocumentControls, provideDocumentControls } from './editor-controls.js';
 import { fileActionsConverter, zoomConverter } from './editor-chrome.js';
 import { isSignalAborted, listenAbortSignal } from '../shared/realm-brands.js';
 import type { DocxChartModel } from './chart-model.js';
@@ -697,6 +698,30 @@ test('LyraDocxEditor load handles detached bytes, chunk load failure, aborted se
   assert.equal(i.openInProgress, false);
   assert.deepEqual(reported, ['open-failed']);
   controllers.ensureToolbar = originalEnsure;
+
+  // So does a control whose chunk fails, instead of a document with a control that never works.
+  let online = false;
+  provideDocumentControls({ select: async () => { if (!online) throw new Error('chunk failure'); } });
+  assert.deepEqual(await load({ kind: 'blank' }, 'blank.docx', undefined, true), refusal('open-failed'));
+  assert.equal(i.openInProgress, false);
+  assert.deepEqual(reported.splice(1), ['open-failed']);
+  online = true;
+  assert.deepEqual(await loadDocumentControls('select'), [true]);
+
+  // An overlay chunk that fails is asked for again by the next change; its rejection is handled.
+  const lazy = i['controllers'] as unknown as { overlays: unknown; hasActiveOverlayContent(): boolean; ensureOverlays(): Promise<unknown>; scheduleOverlays(): void; onScroll(): void };
+  const { ensureOverlays, overlays } = lazy;
+  let asked = 0;
+  lazy.overlays = null;
+  lazy.hasActiveOverlayContent = () => true;
+  lazy.ensureOverlays = () => { asked++; return Promise.reject(new Error('chunk failure')); };
+  lazy.scheduleOverlays();
+  lazy.onScroll();
+  await flush();
+  assert.equal(asked, 2);
+  lazy.overlays = overlays;
+  lazy.ensureOverlays = ensureOverlays;
+  delete (lazy as { hasActiveOverlayContent?: unknown }).hasActiveOverlayContent;
 
   // Aborted session open disposes session and emits lr-change with null snapshot.
   let changes = 0;

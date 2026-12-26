@@ -1,35 +1,55 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { collectRepositoryEventContracts } from './check-event-contracts.mjs';
 import {
   cemEventsByTagFromManifest,
+  eventListConstants,
   findUncontainedChildEvents,
   loadSharedContainmentConstants,
 } from './event-contract-child-containment.mjs';
+import { resolveImportFile } from './event-contract-graph.mjs';
 import { isMainModule } from './is-main-module.mjs';
+import { parseProgram } from './lib/ast.mjs';
 import { parseCheckerCliOptions } from './lib/checker-cli.mjs';
+import { runtimeModuleEdges } from './lib/runtime-module-edges.mjs';
 
 const defaultPackageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-function siblingRenderHelpers(componentSourceFile, packageDir) {
+/**
+ * The render helpers a component module reaches through value imports inside its own directory, and
+ * the event-list constants its direct imports declare. Another component's `*.class.ts` is not a
+ * helper, and a file nothing here imports belongs to a sibling component.
+ */
+function componentImports(componentSourceFile, packageDir, sharedConstants) {
   const dir = path.dirname(componentSourceFile);
-  if (!existsSync(dir)) return [];
   const helpers = [];
-  for (const entry of readdirSync(dir)) {
-    if (!entry.endsWith('.ts') || /\.(?:class|test|stories|styles|d)\.ts$/.test(entry)) continue;
-    const full = path.join(dir, entry);
-    if (full === componentSourceFile) continue;
-    const source = readFileSync(full, 'utf8');
-    if (!source.includes('html`') && !source.includes('staticHtml`')) continue;
-    helpers.push({
-      file: path.relative(packageDir, full).split(path.sep).join('/'),
-      source,
-    });
+  const constants = new Map(sharedConstants);
+  const seen = new Set([componentSourceFile]);
+  const queue = [componentSourceFile];
+  while (queue.length > 0) {
+    const importer = queue.shift();
+    const program = parseProgram(importer, readFileSync(importer, 'utf8'));
+    for (const edge of runtimeModuleEdges(program)) {
+      const file = edge.specifier.startsWith('.') ? resolveImportFile(importer, edge.specifier) : null;
+      if (!file || !existsSync(file)) continue;
+      const source = readFileSync(file, 'utf8');
+      if (importer === componentSourceFile && edge.bindings.length > 0) {
+        const declared = eventListConstants(file, source, sharedConstants);
+        for (const name of edge.bindings) {
+          if (declared.has(name)) constants.set(name, declared.get(name));
+        }
+      }
+      if (seen.has(file) || path.dirname(file) !== dir || /\.(?:class|styles)\.ts$/.test(file)) continue;
+      seen.add(file);
+      queue.push(file);
+      if (!source.includes('html`') && !source.includes('staticHtml`')) continue;
+      helpers.push({ file: path.relative(packageDir, file).split(path.sep).join('/'), source });
+    }
   }
-  return helpers;
+  return { helpers, constants };
 }
 
 /**
@@ -43,7 +63,7 @@ export function analyzeChildEventContainment({
   const absolutePackageDir = path.resolve(packageDir);
   const manifest = JSON.parse(readFileSync(path.resolve(manifestPath), 'utf8'));
   const cemEventsByTag = cemEventsByTagFromManifest(manifest);
-  const importedConstants = loadSharedContainmentConstants(absolutePackageDir);
+  const sharedConstants = loadSharedContainmentConstants(absolutePackageDir);
   const { components } = collectRepositoryEventContracts(absolutePackageDir, manifest);
 
   const allFindings = [];
@@ -51,15 +71,15 @@ export function analyzeChildEventContainment({
     const absFile = path.join(absolutePackageDir, component.sourceFile);
     if (!existsSync(absFile)) continue;
     const source = readFileSync(absFile, 'utf8');
-    const helperSources = siblingRenderHelpers(absFile, absolutePackageDir);
+    const { helpers, constants } = componentImports(absFile, absolutePackageDir, sharedConstants);
     const findings = findUncontainedChildEvents({
       source,
       file: component.sourceFile,
       parentTag: component.tag,
       parentEventMapEvents: component.effectiveEventMapEvents,
       cemEventsByTag,
-      importedConstants,
-      helperSources,
+      importedConstants: constants,
+      helperSources: helpers,
     });
     allFindings.push(...findings);
   }

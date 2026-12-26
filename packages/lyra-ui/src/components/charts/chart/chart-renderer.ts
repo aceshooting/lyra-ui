@@ -467,6 +467,7 @@ export class ChartCanvasRenderer {
       await host.updateComplete;
       await this.getPrepared()?.awaitSpatialReady();
       await this.features.awaitFeaturePlugins();
+      this.flushPreparedUpdate();
       await host.updateComplete;
       if (this.getPrepared()?.preparedInvalid || (model.spatialActive && (model.spatial.loading || model.spatial.error))) {
         throw new DOMException('Chart data is unavailable for the snapshot.', 'InvalidStateError');

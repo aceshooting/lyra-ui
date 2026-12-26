@@ -4,6 +4,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { documentRendererRegistrySource } from '../../../internal/document-renderer-registry-ownership.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { captureFocusReturnOpener } from '../../../internal/deferred-focus-return.js';
@@ -56,7 +57,7 @@ import { EMPTY_HIGHLIGHTS, snapshotLyraHighlights } from '../../../internal/high
 import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_download, LYRA_DEFAULT_scrollerLabel } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_download, LYRA_DEFAULT_scrollerLabel } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_documentPreviewGenericError, LYRA_DEFAULT_documentViewerLabel, LYRA_DEFAULT_loadingDocument } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -148,7 +149,7 @@ export interface LyraDocumentViewerEventMap {
  *   `aria-busy`; visible loading/error text is ordinary content and transitions announce through
  *   the shared document-level polite/assertive sinks.
  * @csspart spinner - The shared loading treatment inside `body`.
- * @csspart error - The generic error text inside `body`.
+ * @csspart error - The generic error text inside `body`, and the notice that a part of the viewer could not be loaded.
  * @csspart download-link - The native download action shown when `src` is safe, unless `without-download` is set.
  * @cssprop [--lr-document-viewer-max-height=70vh] - Maximum block size of the dialog body before it scrolls internally.
  * @cssprop [--lr-document-viewer-min-height=var(--lr-size-12rem)] - Minimum block size of the
@@ -168,6 +169,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     documentPreviewGenericError: LYRA_DEFAULT_documentPreviewGenericError,
     documentViewerLabel: LYRA_DEFAULT_documentViewerLabel,
     download: LYRA_DEFAULT_download,
@@ -373,6 +375,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
   };
   @query(tag('document-preview')) private fallbackPreviewEl?: LyraDocumentPreview;
   private readonly announcements = new ViewerAnnouncementController(this);
+  private readonly lazyParts = new LazyPartFailures(this, () => this.announcements, () => this.localize('agentQuestionFormLoadFailed'));
 
   /** The latest `resolve()`, so an imperative jump can wait out a lazy renderer load. */
   private resolution: Promise<void> = Promise.resolve();
@@ -470,7 +473,9 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'document-viewer');
+    // A closed viewer loads its shell ahead; only one that is in use reports a failure.
+    if (this.open || this.inline) void this.lazyParts.children('document-viewer');
+    else ensureLazyChildren(this, 'document-viewer');
     this.syncRenderedElementProps();
     this.announcements.transition(
       'renderer',
@@ -891,6 +896,24 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     return externalDocumentHref(trimmed, this.ownerDocument.baseURI, this.ownerDocument.defaultView?.URL);
   }
 
+  /** Mail links and downloads of the page's own blobs, which open no document. Without `download`, or
+   *  with a click that asks for a new tab, a blob is a navigation to possibly active content. */
+  private isBrowserHandledLink(anchor: Element, href: string, event: Event): boolean {
+    if (/^mailto:/i.test(href)) return true;
+    const view = this.ownerDocument.defaultView;
+    if (!view || !/^blob:/i.test(href) || anchor.namespaceURI !== 'http://www.w3.org/1999/xhtml' || !anchor.hasAttribute('download')) return false;
+    if (event.type !== 'keydown') {
+      const { ctrlKey, metaKey, shiftKey } = event as MouseEvent;
+      if (event.type !== 'click' || ctrlKey || metaKey || shiftKey) return false;
+    }
+    try {
+      const { origin } = new view.URL(href);
+      return origin !== 'null' && origin === view.location.origin;
+    } catch {
+      return false;
+    }
+  }
+
   private onBodyLinkEvent = (event: Event): void => {
     if (event.defaultPrevented || !this.isConnected || !this.showingDocument) return;
     const isKey = event.type === 'keydown';
@@ -912,6 +935,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
       ?? '';
     const trimmed = raw.trim();
     if (trimmed.startsWith('#') && !anchor.hasAttribute('download')) return;
+    if (this.links !== 'off' && this.isBrowserHandledLink(anchor, trimmed, event)) return;
     event.preventDefault();
     const href = this.resolveExternalBodyHref(trimmed);
     if (!href) return;
@@ -967,8 +991,11 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
   override render(): TemplateResult {
     const file = this.currentFile();
     const downloadHref = this.withoutDownload ? null : safeDownloadHref(file.src, this.ownerDocument?.defaultView?.URL ?? URL);
+    const failure = this.open || this.inline ? this.lazyParts.render() : nothing;
+    // Without the dialog its content is not shown, so the notice stands beside it.
+    const failureBeside = !this.inline && !customElements.get(tag('dialog'));
     const content = html`
-      <div
+      ${failureBeside ? nothing : failure}<div
         part="body"
         aria-busy=${this.renderState.kind === 'loading' ? 'true' : 'false'}
         @click=${this.bodyLinkCaptureListener}
@@ -1010,7 +1037,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
         @lr-close=${this.onDialogClose}
       >
         ${content}
-      </lr-dialog>
+      </lr-dialog>${failureBeside ? failure : nothing}
     `;
   }
 }

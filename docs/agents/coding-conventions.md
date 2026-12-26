@@ -303,8 +303,7 @@
   export; its tag-shaped entry `src/components/lr-<tag>.ts` is the one side-effectful module that
   registers the tag (it re-exports the class module and calls `defineElement()`). `src/lyra.ts` is the pure package
   root, containing only curated named re-exports of types, helpers and base classes, not component classes. `src/all.ts` is the
-  explicit compatibility registration entry; its inventory-generated import block registers every
-  root-included tag. Never put a hand-authored export inside that generated block or generate the
+  explicit registration entry; its inventory-generated import block registers every tag. Never put a hand-authored export inside that generated block or generate the
   `lyra.ts` export surface: the latter is reviewed and semver-covered by hand. The authored
   `src/components/lr-*.ts` entries provide family-independent per-tag registration paths; there is
   no second, per-directory registration module, and a composed child is registered by importing

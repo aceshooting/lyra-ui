@@ -50,9 +50,9 @@ value still fails the source query visibly. Property-only
 `sourceNodeTypes: readonly string[] = []` accepts at most 500 input entries, then deduplicates/sorts
 nonblank type IDs, each at
 most 65,536 UTF-16 units and together at most 2,000,000 units. Invalid scopes fail visibly.
-Scope/page-size changes reset page zero.
+Scope/page-size changes return to page 1.
 
-`sourcePage: number = 0` (`source-page`) is zero-based;
+`sourcePageNumber: number = 1` (`source-page-number`) is one-based;
 `sourcePageSize: number = 100` (`source-page-size`) normalizes to 1–500. Readonly
 `sourceTotal: number | null` reports the authoritative matching neighborhood count after success,
 or `null` without a source/center or while unavailable. A total shrink receives at most one
@@ -60,7 +60,7 @@ corrective last-page request. Pager navigation reaches the complete matching dom
 500 current native-button rows, independent of the legacy `virtualizeAt` threshold.
 
 Source and `records` revisions must agree and remain immutable (nonempty string or finite number).
-`records.query({ revision, locale, signal, page, pageSize, query })` receives
+`records.query({ revision, locale, signal, pageNumber, pageSize, query })` receives
 `{ kind: 'nodes', search: '', centerKey, direction: sourceDirection, nodeTypes: sourceNodeTypes }`.
 It returns `{ rows, total, summary: { nodes, edges } }`; all counts are safe nonnegative integers,
 with `total <= summary.nodes`. Each row is `{ key, order, value: { kind: 'node', value: node } }`,

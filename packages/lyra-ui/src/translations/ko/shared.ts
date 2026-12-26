@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: '이 컴포넌트를 로드하지 못했습니다.',
   noData: '데이터 없음',
   legendTypeShown: '{label} 표시됨',
   legendTypeHidden: '{label} 숨김',
@@ -189,6 +190,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: '사용자',
   promptStudioRoleAssistant: '어시스턴트',
   schemaViewerRequired: '필수',
+  contextInspectorTruncated: '잘림',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: '알 수 없음',
   moveUp: '위로 이동',
@@ -227,6 +229,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: '아쿠아마린',
   styleAccentSapphire: '사파이어',
   styleAccentHematite: '헤마타이트',
+  logViewerFieldsTruncated: '추가 중첩 필드는 생략되었습니다.',
 };
 
 registerLyraLocale('ko', strings);

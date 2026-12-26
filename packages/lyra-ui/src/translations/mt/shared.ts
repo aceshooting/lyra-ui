@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Dan il-komponent ma setax jitgħabba.',
   noData: 'M’hemmx data',
   legendTypeShown: '{label} muri',
   legendTypeHidden: '{label} moħbi',
@@ -221,6 +222,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Utent',
   promptStudioRoleAssistant: 'Assistent',
   schemaViewerRequired: 'Meħtieġ',
+  contextInspectorTruncated: 'Maqtugħ',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Mhux magħruf',
   moveUp: 'Ċaqlaq ’il fuq',
@@ -267,6 +269,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Akwamarina',
   styleAccentSapphire: 'Żaffir',
   styleAccentHematite: 'Ematite',
+  logViewerFieldsTruncated: 'Oqsma mdaħħla addizzjonali tħallew barra.',
 };
 
 registerLyraLocale('mt', strings);

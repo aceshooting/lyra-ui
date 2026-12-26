@@ -3,6 +3,7 @@ import { assignedSlotOf, sameNodes } from './composed-tree.js';
 import { OwnedMutationObserver } from './owned-observer.js';
 import { tag } from './prefix.js';
 import { isSlotElement } from './slot-content.js';
+import { parentElementOf } from './safe-dom-read.js';
 
 type SlottedOverlayHost = ReactiveControllerHost & HTMLElement;
 
@@ -50,7 +51,7 @@ function isAssignedToSlot(slot: HTMLSlotElement, overlay: Element): boolean {
       current = assigned;
       continue;
     }
-    const parent: Element | null = current.parentElement;
+    const parent: Element | null = parentElementOf(current);
     if (parent) {
       // Unslotted light-DOM child of a shadow host, or inactive fallback child of an assigned slot.
       if (parent.shadowRoot) return false;

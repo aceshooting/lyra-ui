@@ -7,14 +7,14 @@ import type { LyraNeighborList } from '../../lr-neighbor-list.js';
 import type { GraphSource } from '../graph/graph.class.js';
 import type { LyraGraphSourceQuery } from '../../../data-sources.js';
 
-type List = LyraNeighborList & { graphSource: GraphSource | undefined; centerKey: string | null; sourcePage: number; sourcePageSize: number; sourceDirection: 'in' | 'out' | 'both'; sourceNodeTypes: readonly string[]; readonly sourceTotal: number | null; revealSourceKey(key: string): Promise<boolean> };
+type List = LyraNeighborList & { graphSource: GraphSource | undefined; centerKey: string | null; sourcePageNumber: number; sourcePageSize: number; sourceDirection: 'in' | 'out' | 'both'; sourceNodeTypes: readonly string[]; readonly sourceTotal: number | null; revealSourceKey(key: string): Promise<boolean> };
 function provider() {
   const indices = new Uint32Array(1_000_000); for (let i = 0; i < indices.length; i++) indices[i] = i;
-  const queries: { query: LyraGraphSourceQuery; page: number; pageSize: number }[] = [];
+  const queries: { query: LyraGraphSourceQuery; pageNumber: number; pageSize: number }[] = [];
   let read = 0, scenes = 0;
   const row = (i: number) => ({ key: `node:${i}`, order: i, value: { kind: 'node' as const, value: { id: String(i), label: `Node ${i}`, type: 'person' } } });
   const source: GraphSource = { revision: 1, records: { revision: 1,
-    query: async request => { queries.push(request); const start = request.page * request.pageSize; const values = indices.subarray(start, Math.min(indices.length, start + request.pageSize)); read += values.length;
+    query: async request => { queries.push(request); const start = (request.pageNumber - 1) * request.pageSize; const values = indices.subarray(start, Math.min(indices.length, start + request.pageSize)); read += values.length;
       return { rows: Array.from(values, row), total: indices.length, summary: { nodes: indices.length, edges: indices.length } }; },
     locate: async key => /^node:\d+$/.test(key) && Number(key.slice(5)) < indices.length ? Number(key.slice(5)) : null,
     lookup: async keys => keys.map(key => row(Number(key.slice(5)))),
@@ -26,7 +26,7 @@ async function ready(list: List, key = 'node:0') { await waitUntil(() => Boolean
 
 it('pages an allocated million-node neighborhood and reveals the final key without selecting', async () => {
   const data = provider(); const list = await fixture<List>(html`<lr-neighbor-list .graphSource=${data.source} .centerKey=${'node:center'}></lr-neighbor-list>`);
-  await ready(list); list.sourcePage = 5000; await ready(list, 'node:500000');
+  await ready(list); list.sourcePageNumber = 5001; await ready(list, 'node:500000');
   const selected: string[] = []; list.addEventListener('lr-entity-select', event => selected.push(event.detail.entityId));
   expect(await list.revealSourceKey('node:999999')).to.equal(true);
   expect(list.shadowRoot!.activeElement === button(list, 'node:999999')).to.equal(true);
@@ -106,7 +106,7 @@ it('revokes a pending locate when a newer reveal targets an already visible node
   const list = await fixture<List>(html`<lr-neighbor-list .graphSource=${source} .centerKey=${'node:center'}></lr-neighbor-list>`);
   await ready(list); const first = list.revealSourceKey('node:900000'); await waitUntil(() => Boolean(resolve));
   const second = list.revealSourceKey('node:0'); resolve(900000);
-  expect(await first).to.equal(false); expect(await second).to.equal(true); expect(list.sourcePage).to.equal(0);
+  expect(await first).to.equal(false); expect(await second).to.equal(true); expect(list.sourcePageNumber).to.equal(1);
   expect(list.shadowRoot!.activeElement === button(list, 'node:0')).to.equal(true);
 });
 it('does not call an obsolete provider capability after reentrant capability access', async () => {
@@ -200,7 +200,7 @@ it('keeps current row actions live after a successful same-page reveal', async (
  current.click(); el.shadowRoot!.querySelector<HTMLButtonElement>('[part="expand-button"]')!.click();
  expect(queries).to.equal(1); expect(selected).to.deep.equal(['a']); expect(expanded).to.deep.equal(['a']);
  const previousExpand = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="expand-button"]')!;
- el.sourcePage = 1; current.click(); previousExpand.click();
+ el.sourcePageNumber = 2; current.click(); previousExpand.click();
  expect(selected).to.deep.equal(['a']); expect(expanded).to.deep.equal(['a']);
 });
 it('declines a reveal when the provider locates the key on a page that does not contain it', async () => {
@@ -209,7 +209,7 @@ it('declines a reveal when the provider locates the key on a page that does not 
   const list = await fixture<List>(html`<lr-neighbor-list .graphSource=${source} .centerKey=${'node:center'}></lr-neighbor-list>`);
   await ready(list);
   expect(await list.revealSourceKey('node:5')).to.equal(false);
-  expect(list.sourcePage).to.equal(1); await ready(list, 'node:150');
+  expect(list.sourcePageNumber).to.equal(2); await ready(list, 'node:150');
   expect(list.shadowRoot!.activeElement === null).to.equal(true);
 });
 for (const stage of ['page render', 'scroll'] as const) {
@@ -217,7 +217,7 @@ for (const stage of ['page render', 'scroll'] as const) {
     const data = provider(); let list!: List;
     const query = data.source.records.query;
     const source: GraphSource = { ...data.source, records: { ...data.source.records, query: async (...args: Parameters<typeof query>) => {
-      const result = await query(...args); if (stage === 'page render' && args[0].page === 2) detach(); return result;
+      const result = await query(...args); if (stage === 'page render' && args[0].pageNumber === 3) detach(); return result;
     } } };
     list = await fixture<List>(html`<lr-neighbor-list .graphSource=${source} .centerKey=${'node:center'}></lr-neighbor-list>`);
     await ready(list); const parent = list.parentNode!;

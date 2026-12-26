@@ -105,10 +105,10 @@ function makeCellsHarness(session: XlsxSession, options: {
   } as unknown as Document;
   grid.ownerDocument = ownerDocument;
 
-  const element: CellsElement & { readOnly: boolean; withoutFormulaBar: boolean; isConnected: boolean } = {
+  const element: CellsElement & { readonly: boolean; withoutFormulaBar: boolean; isConnected: boolean } = {
     isConnected: true,
     activeSheet: 0,
-    readOnly: options.readOnly ?? false,
+    readonly: options.readOnly ?? false,
     withoutFormulaBar: false,
     ownerDocument,
     renderRoot: {
@@ -207,9 +207,9 @@ test('EditorCells covers clipboard copy/cut/paste, internal formula paste, HTML 
   h.setStatus('opening');
   assert.equal(priv.sheetRefusalReason(), 'not-ready');
   h.setStatus(undefined);
-  h.element.readOnly = true;
+  h.element.readonly = true;
   assert.equal(priv.sheetRefusalReason(), 'read-only');
-  h.element.readOnly = false;
+  h.element.readonly = false;
   assert.equal(priv.sheetRefusalReason(), 'read-only');
 
   // ownsClipboard: gridFocused path outside grid (true), another grid in path (false), input in path (false), defaultPrevented (false).
@@ -242,6 +242,17 @@ test('EditorCells covers clipboard copy/cut/paste, internal formula paste, HTML 
   ]);
   assert.ok(h.cells.editError !== null);
 
+  // Newer error values are pasted as they were read; an unknown one refuses only its own cell.
+  priv.applyBatch('paste', session, h.cells.view!, session.snapshot().revision!, [
+    { row: 3, column: 0, value: { error: '#SPILL!' } },
+    { row: 3, column: 1, value: { error: '#FUTURE!' } },
+    { row: 3, column: 2, value: 6 },
+  ]);
+  const errorRow = session.readCells({ sheet: 0, startRow: 3, startColumn: 0, endRow: 3, endColumn: 2 });
+  assert.ok(errorRow.ok);
+  assert.deepEqual(errorRow.value.cells.map(cell => [cell.column, cell.value]), [[0, { error: '#SPILL!' }], [2, 6]]);
+  assert.equal(h.refusals.at(-1), 'invalid-option');
+
   // HTML table paste (empty text/plain, non-empty text/html).
   h.cells.selectRange({ sheet: 0, startRow: 2, startColumn: 0, endRow: 2, endColumn: 0 });
   const htmlPaste = clipboardEvent('paste', { 'text/plain': '', 'text/html': '<table><tr><td>10</td><td>20</td></tr></table>' }, [h.grid]);
@@ -270,7 +281,7 @@ test('EditorCells covers clipboard copy/cut/paste, internal formula paste, HTML 
   assert.equal(afterCut.value.cells[0]?.value ?? null, null);
 
   // Cut and paste on read-only editor refuse with read-only.
-  h.element.readOnly = true;
+  h.element.readonly = true;
   const roCut = clipboardEvent('cut', {}, [h.grid]);
   priv.onClipboardEvent(roCut);
   assert.equal(roCut.defaultPrevented, true);
@@ -278,7 +289,7 @@ test('EditorCells covers clipboard copy/cut/paste, internal formula paste, HTML 
   const roPaste = clipboardEvent('paste', { 'text/plain': '9' }, [h.grid]);
   priv.onClipboardEvent(roPaste);
   assert.equal(roPaste.defaultPrevented, true);
-  h.element.readOnly = false;
+  h.element.readonly = false;
 
   // Oversized selection on copy and pasteEntries returns resource-limit / null (> XLSX_LIMITS.edits = 10,000 cells).
   priv.range = { sheet: 0, startRow: 0, startColumn: 0, endRow: 499, endColumn: 25 };
@@ -632,9 +643,9 @@ test('EditorCells covers edge guards across applied, commitChanges, propose, sel
 
   // applyBatch guards: !canEditSheet (line 413), > XLSX_LIMITS.edits (line 414), invalid entry.text (line 424).
   const rev = session.snapshot().revision!;
-  h.element.readOnly = true;
+  h.element.readonly = true;
   priv.applyBatch('paste', session, h.cells.view!, rev, [{ row: 0, column: 0, text: '1' }]);
-  h.element.readOnly = false;
+  h.element.readonly = false;
   priv.applyBatch('paste', session, h.cells.view!, rev, tooManyTexts);
   priv.applyBatch('paste', session, h.cells.view!, rev, [{ row: 0, column: 0, text: '=SUM(' }]);
 
@@ -710,7 +721,7 @@ test('EditorCells covers edge guards across applied, commitChanges, propose, sel
   priv.onGridActivate(mkKey('c', { ctrlKey: true }, targetAt(0, 1)));
   priv.onGridActivate(mkKey('Delete', {}, targetAt(0, 1)));
   priv.onGridActivate(mkKey('a', {}, targetAt(0, 1)));
-  h.element.readOnly = true;
+  h.element.readonly = true;
   priv.onGridActivate(mkKey('x', { ctrlKey: true }));
   priv.onGridActivate(mkKey('Delete'));
   // Override editable() false with refusal null to exercise `shown.refusal ?? 'read-only'` (line 632).
@@ -718,7 +729,7 @@ test('EditorCells covers edge guards across applied, commitChanges, propose, sel
   h.cells.view!.editable = () => false;
   priv.onGridActivate(mkKey('a'));
   h.cells.view!.editable = origEditable;
-  h.element.readOnly = false;
+  h.element.readonly = false;
 
   // Empty selectedPositions on copy (line 568) and Ctrl+C (line 599).
   const origSelected = h.cells.view!.selectedPositions.bind(h.cells.view!);

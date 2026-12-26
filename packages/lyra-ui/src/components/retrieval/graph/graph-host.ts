@@ -140,7 +140,7 @@ export interface GraphHost extends HTMLElement, Pick<LyraElement,
   'addController' | 'removeController' | 'renderRoot' | 'requestUpdate' | 'updateComplete' | 'hasUpdated' | 'strings'> {
   readonly graphSource?: GraphSource;
   readonly graphColumns?: LyraGraphColumns;
-  sourcePage: number;
+  sourcePageNumber: number;
   readonly sourcePageSize: number;
   readonly sourceTotal: number | null;
   readonly nodes: readonly LyraGraphNode[];

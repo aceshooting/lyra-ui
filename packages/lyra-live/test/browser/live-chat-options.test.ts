@@ -33,7 +33,7 @@ describe('lr-live-chat options', () => {
   before(loadDeferredParts);
   afterEach(() => sessionStorage.removeItem(`${NAMESPACE}:key:openai`));
 
-  it('hide-history hides the history button and never lists the store', async () => {
+  it('without-history hides the history button and never lists the store', async () => {
     const store = memoryStore();
     let listed = 0;
     const list = store.list.bind(store);
@@ -41,11 +41,11 @@ describe('lr-live-chat options', () => {
     const transport = fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns: [] });
     const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .catalog=${initialCatalog} .transport=${transport} .history=${store}></lr-live-chat>`);
     await waitFor(element, '[data-action="history"]');
-    element.setAttribute('hide-history', '');
+    element.setAttribute('without-history', '');
     await elementUpdated(element);
-    expect(element.hideHistory).to.equal(true);
+    expect(element.withoutHistory).to.equal(true);
     expect(shadow(element, '[data-action="history"]') === null).to.equal(true);
-    element.hideHistory = false;
+    element.withoutHistory = false;
     await elementUpdated(element);
     expect(shadow(element, '[data-action="history"]') !== null).to.equal(true);
     expect(listed).to.equal(0);

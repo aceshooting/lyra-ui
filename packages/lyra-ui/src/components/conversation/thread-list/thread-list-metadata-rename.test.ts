@@ -316,12 +316,12 @@ it('toggles aria-busy on [part="list"] during provider requests and lets error s
 it('delivers pending source-page-change notifications after a move or adoption, and drops them when source mode ends', async () => {
   const provider: ThreadListSource = {
     revision: 1,
-    query: async ({ page, pageSize }) => ({
+    query: async ({ pageNumber, pageSize }) => ({
       total: 10,
       rows: Array.from({ length: pageSize }, (_, offset) => ({
-        key: `t${page * pageSize + offset}`,
-        order: page * pageSize + offset,
-        value: { id: `t${page * pageSize + offset}`, title: `Thread ${page * pageSize + offset}` },
+        key: `t${(pageNumber - 1) * pageSize + offset}`,
+        order: (pageNumber - 1) * pageSize + offset,
+        value: { id: `t${(pageNumber - 1) * pageSize + offset}`, title: `Thread ${(pageNumber - 1) * pageSize + offset}` },
       })),
       groups: [],
     }),
@@ -330,12 +330,12 @@ it('delivers pending source-page-change notifications after a move or adoption, 
   };
 
   const wrapper = await fixture<HTMLDivElement>(html`<div>
-    <lr-thread-list grouping="none" .sourcePageSize=${2} .sourcePage=${2} .dataSource=${provider}></lr-thread-list>
+    <lr-thread-list grouping="none" .sourcePageSize=${2} .sourcePageNumber=${3} .dataSource=${provider}></lr-thread-list>
   </div>`);
   const el = wrapper.querySelector<LyraThreadList>('lr-thread-list')!;
   await waitUntil(() => el.itemElement('t4') !== null);
   const pageChanges: number[] = [];
-  el.addEventListener('lr-source-page-change', (event) => pageChanges.push(event.detail.page));
+  el.addEventListener('lr-source-page-change', (event) => pageChanges.push(event.detail.pageNumber));
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
   // (a) A same-task move keeps the query-reset notification.
@@ -344,11 +344,11 @@ it('delivers pending source-page-change notifications after a move or adoption, 
   wrapper.append(el);
   await waitUntil(() => el.itemElement('t0') !== null);
   await el.updateComplete;
-  expect(pageChanges).to.deep.equal([0]);
+  expect(pageChanges).to.deep.equal([1]);
 
   // (b) An update while detached never emits; reconnecting delivers it once.
   pageChanges.length = 0;
-  el.sourcePage = 2;
+  el.sourcePageNumber = 3;
   await waitUntil(() => el.itemElement('t4') !== null);
   el.withArchived = false;
   el.remove();
@@ -358,11 +358,11 @@ it('delivers pending source-page-change notifications after a move or adoption, 
   wrapper.append(el);
   await waitUntil(() => el.itemElement('t0') !== null);
   await el.updateComplete;
-  expect(pageChanges).to.deep.equal([0]);
+  expect(pageChanges).to.deep.equal([1]);
 
   // (c) Adoption into another document delivers it once after reconnecting there.
   pageChanges.length = 0;
-  el.sourcePage = 2;
+  el.sourcePageNumber = 3;
   await waitUntil(() => el.itemElement('t4') !== null);
   const frame = document.createElement('iframe');
   document.body.append(frame);
@@ -376,7 +376,7 @@ it('delivers pending source-page-change notifications after a move or adoption, 
     frameDoc.body.append(adopted);
     await waitUntil(() => el.itemElement('t0') !== null);
     await el.updateComplete;
-    expect(pageChanges).to.deep.equal([0]);
+    expect(pageChanges).to.deep.equal([1]);
     adopted.remove();
     wrapper.append(el);
     await el.updateComplete;
@@ -386,7 +386,7 @@ it('delivers pending source-page-change notifications after a move or adoption, 
 
   // Leaving source mode drops a pending notification.
   pageChanges.length = 0;
-  el.sourcePage = 2;
+  el.sourcePageNumber = 3;
   await waitUntil(() => el.itemElement('t4') !== null);
   el.withArchived = false;
   el.dataSource = undefined;

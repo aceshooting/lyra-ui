@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'هي جزو لوڊ نه ٿي سگهيو.',
   noData: 'ڪا به ڊيٽا ناهي',
   legendTypeShown: '{label} ڏيکاريل',
   legendTypeHidden: '{label} لڪايل',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'استعمال ڪندڙ',
   promptStudioRoleAssistant: 'مددگار',
   schemaViewerRequired: 'گهربل',
+  contextInspectorTruncated: 'مختصر ڪيل',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'اڻڄاتل',
   moveUp: 'مٿي کڻو',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'ايڪوامرين',
   styleAccentSapphire: 'نيلم',
   styleAccentHematite: 'هيماٽائيٽ',
+  logViewerFieldsTruncated: 'اضافي اندروني فيلڊ ڇڏيا ويا.',
 };
 
 registerLyraLocale('sd', strings, { dir: 'rtl', name: 'سنڌي' });

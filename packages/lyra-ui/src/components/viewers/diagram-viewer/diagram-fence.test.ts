@@ -49,19 +49,23 @@ describe('createDiagramFenceRenderer', () => {
     expect(viewer!.shadowRoot!.querySelector('[part="source"]')!.textContent).to.contain('A[Start]');
   });
 
-  it('returns a configured diagram viewer when host belongs to an iframe document', async () => {
+  it('keeps the code block in an iframe document until that window registers the viewer', async () => {
     const iframe = document.createElement('iframe');
     document.body.append(iframe);
     try {
       const frameDoc = iframe.contentDocument!;
       const host = frameDoc.createElement('div');
       frameDoc.body.append(host);
-      const rendered = await mermaid({
+      const show = () => mermaid({
         language: 'mermaid',
         source: 'flowchart TD\n  A[Start] --> B(End)',
         closed: true,
         host,
       });
+      expect((await show()) === null, 'an element that never upgrades would be empty').to.equal(true);
+      const frameWindow = iframe.contentWindow as Window & typeof globalThis;
+      frameWindow.customElements.define('lr-diagram-viewer', class extends frameWindow.HTMLElement {});
+      const rendered = await show();
       expect(rendered !== null).to.equal(true);
       const viewer = rendered as LyraDiagramViewer;
       expect(viewer.ownerDocument === frameDoc).to.equal(true);

@@ -1163,12 +1163,12 @@ describe('<lr-data-view> events from inside its own controls', () => {
       await el.updateComplete;
       expect(el.shadowRoot!.querySelector('span[slot=actions]')?.textContent).to.equal('Export failed');
 
-      // A prevented request must leave the failure notice intact and keep the menu open.
+      // A prevented request leaves the view's own failure notice intact and closes the menu.
       el.addEventListener('lr-export-request', (event) => event.preventDefault(), { once: true });
       await chooseFormat(el, 'csv');
       await el.updateComplete;
       expect(el.shadowRoot!.querySelector('span[slot=actions]')?.textContent).to.equal('Export failed');
-      expect(exporter(el)!.open).to.equal(true);
+      expect(exporter(el)!.open).to.equal(false);
 
       // Start an in-flight async XLSX export, then veto a second request while it is pending.
       let release!: () => void;

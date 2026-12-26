@@ -319,6 +319,26 @@ describe('SourceWindowController', () => {
     test.disconnect();
   });
 
+  it('answers the key of a retained row without asking the provider again', () => {
+    const test = setup(1, 2, 2);
+    const asked: number[] = [];
+    const view = (prefix: string) => ({ count: 9, itemAt: (index: number) => ({ key: `${prefix}-${index}`, text: 'Row' }),
+      keyAt: (index: number) => { asked.push(index); return `${prefix}-${index}`; } });
+    test.bind(view('a'));
+    test.control.source.itemAt(0);
+    expect(asked).to.deep.equal([0]);
+    expect(test.control.source.keyAt!(0)).to.equal('a-0');
+    expect(asked).to.deep.equal([0]);
+    // An evicted row and a replaced source are asked again.
+    test.control.source.itemAt(1); test.control.source.itemAt(2);
+    expect(test.control.source.keyAt!(0)).to.equal('a-0');
+    expect(asked).to.deep.equal([0, 1, 2, 0]);
+    test.bind(view('b'), 1);
+    expect(test.control.source.keyAt!(2)).to.equal('b-2');
+    expect(asked).to.deep.equal([0, 1, 2, 0, 2]);
+    test.disconnect();
+  });
+
   it('does not commit a synchronous row callback after it replaces its own source', () => {
     const test = setup(1, 3, 3);
     const replacement = { count: 1, itemAt: () => ({ key: 'replacement', text: 'New source' }) };

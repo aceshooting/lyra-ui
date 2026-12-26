@@ -1,26 +1,8 @@
 /** Server-side Declarative Shadow DOM smoke test for `<lr-live-chat>` under `@lit-labs/ssr`. */
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import test from 'node:test';
-import { pathToFileURL } from 'node:url';
 import { html } from 'lit';
-import { lyraSsrElementRenderers } from '@aceshooting/lyra-ui/ssr.js';
-
-const uiRequire = createRequire(new URL('../../lyra-ui/package.json', import.meta.url));
-
-async function loadSsr() {
-  const [{ render }, { collectResult }, { LitElementRenderer }] = await Promise.all([
-    import(pathToFileURL(uiRequire.resolve('@lit-labs/ssr')).href),
-    import(pathToFileURL(uiRequire.resolve('@lit-labs/ssr/lib/render-result.js')).href),
-    import(pathToFileURL(uiRequire.resolve('@lit-labs/ssr/lib/lit-element-renderer.js')).href),
-  ]);
-  await import('../dist/live-chat.js');
-  return {
-    renderMarkup: async template => collectResult(render(template, {
-      elementRenderers: lyraSsrElementRenderers(LitElementRenderer),
-    })),
-  };
-}
+import { loadSsr } from './ssr-markup.mjs';
 
 test('SSR renders <lr-live-chat> Declarative Shadow DOM with parts, attributes, and slots', async () => {
   const { renderMarkup } = await loadSsr();

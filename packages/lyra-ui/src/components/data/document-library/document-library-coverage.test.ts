@@ -138,7 +138,7 @@ describe('lr-document-library coverage backfill', () => {
       revision: 1,
       query: async (request) => ({
         total: 1,
-        rows: request.page === 0
+        rows: request.pageNumber === 1
           ? [{
               key: 'p1',
               order: 0,
@@ -155,14 +155,14 @@ describe('lr-document-library coverage backfill', () => {
       locate: async () => null,
     };
 
-    // Start with out-of-range sourcePage=5 so clamping back to 0 hits L602.
+    // Start with out-of-range sourcePageNumber=5 so clamping back to 0 hits L602.
     const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library
-      source-page="5"
+      source-page-number="6"
       .dataSource=${source}
     ></lr-document-library>`);
     const table = el.shadowRoot!.querySelector<LyraTable<LibraryDocument>>('lr-table')!;
     await waitUntil(() => table.rows[0]?.id === 'p1', 'counted source loaded');
-    expect(el.sourcePage).to.equal(0);
+    expect(el.sourcePageNumber).to.equal(1);
 
     // Change tag filter combobox -> triggers onTagFilterChange (L1106) and lr-filter-change (L607) with facet labels (L1404).
     const combobox = el.shadowRoot!.querySelector<LyraCombobox>('lr-combobox')!;

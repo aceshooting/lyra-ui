@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { createCatalog, dashboardCatalog } from '../../src/catalog.js';
 import { LyraGenViewElement } from '../../src/gen-view.js';
+import type { LyraGenErrorDetail } from '../../src/gen-view.js';
 import type { JsonValue, LyraGenCatalog, LyraGenNode, LyraGenView } from '../../src/types.js';
 
 function catalogWith(prepare: (props: Readonly<Record<string, JsonValue>>) => void): LyraGenCatalog {
@@ -34,9 +35,11 @@ describe('generated view recovery and preparation caching', () => {
 
   it('reports a render-time preparation failure under isolate as contained, not rejected', async () => {
     const catalog = catalogWith(props => { if (props['title'] === 'bad') throw new Error('Adapter failure'); });
-    const details: { rejected: boolean; isolated: readonly string[] }[] = [];
+    const details: (readonly string[])[] = [];
+    let errors = 0;
     const element = document.createElement('lr-gen-view') as LyraGenViewElement;
-    element.addEventListener('lr-gen-error', event => details.push((event as unknown as CustomEvent<{ rejected: boolean; isolated: readonly string[] }>).detail));
+    element.addEventListener('lr-gen-warning', event => details.push(event.detail.isolated));
+    element.addEventListener('lr-gen-error', () => errors++);
     element.catalog = catalog;
     element.recovery = 'isolate';
     element.document = view(catalog, 0, [item('a', 'good'), item('b', 'bad')]);
@@ -44,8 +47,23 @@ describe('generated view recovery and preparation caching', () => {
     try {
       await settled(element, 'ready');
       expect(details.length).to.be.greaterThan(0);
-      for (const detail of details) { expect(detail.rejected).to.equal(false); expect([...detail.isolated]).to.deep.equal(['b']); }
+      for (const isolated of details) expect([...isolated]).to.deep.equal(['b']);
+      expect(errors).to.equal(0);
     } finally { element.remove(); }
+  });
+
+  it('reports a failed root as an error under isolate, because nothing of the view is left', async () => {
+    const catalog = catalogWith(props => { if (props['title'] === 'bad') throw new Error('Adapter failure'); });
+    const events: string[] = [];
+    const element = document.createElement('lr-gen-view') as LyraGenViewElement;
+    for (const type of ['lr-gen-error', 'lr-gen-warning'] as const) element.addEventListener(type, () => events.push(type));
+    element.catalog = catalog;
+    element.recovery = 'isolate';
+    element.document = { ...view(catalog, 0, []), root: item('only', 'bad') };
+    await fixture(html`<div>${element}</div>`);
+    await settled(element, 'error');
+    expect(events).to.deep.equal(['lr-gen-error']);
+    expect(element.shadowRoot!.querySelector('[data-gen-id="only"]')?.getAttribute('part')).to.equal('error');
   });
 
   it('contains a property preparation failure to its own node and names the node path', async () => {
@@ -211,7 +229,7 @@ describe('generated view recovery and preparation caching', () => {
     const mixedEl = await fixture<LyraGenViewElement>(html`<lr-gen-view recovery="isolate" .catalog=${catalog} .document=${mixed} .liveData=${{ title: 'ok' }}></lr-gen-view>`);
     await settled(mixedEl, 'ready');
     let extraErrors = 0;
-    mixedEl.addEventListener('lr-gen-error', () => { extraErrors++; });
+    for (const type of ['lr-gen-error', 'lr-gen-warning'] as const) mixedEl.addEventListener(type, () => { extraErrors++; });
     mixedEl.liveData = { title: 'still-ok' };
     await settled(mixedEl, 'ready');
     expect(extraErrors).to.equal(0);
@@ -261,29 +279,29 @@ describe('generated view recovery and preparation caching', () => {
     });
 
     // Runtime content.field via liveData setting type: 'password' on a general-purpose field.
-    const fieldDetails: { rejected: boolean; isolated: readonly string[]; codes: string[] }[] = [];
+    const fieldDetails: string[][] = [];
     const fieldEl = await fixture<LyraGenViewElement>(html`<lr-gen-view recovery="isolate" .catalog=${policyCatalog}
       .document=${view(policyCatalog, 0, [{ id: 'f', type: 'field', props: { type: 'text' }, liveReads: { type: '/t' } }])}
       .liveData=${{ t: 'password' }}
-      @lr-gen-error=${(event: CustomEvent<{ rejected: boolean; isolated: readonly string[]; diagnostics: readonly { code: string }[] }>) => {
-        fieldDetails.push({ rejected: event.detail.rejected, isolated: event.detail.isolated, codes: event.detail.diagnostics.map(d => d.code) });
+      @lr-gen-warning=${() => { throw new Error('A rejection is no warning.'); }} @lr-gen-error=${(event: CustomEvent<LyraGenErrorDetail>) => {
+        fieldDetails.push(event.detail.diagnostics.map(d => d.code));
       }}></lr-gen-view>`);
     await settled(fieldEl, 'error');
     expect(fieldEl.shadowRoot!.querySelector('[part="error"]') !== null).to.equal(true);
     expect(fieldEl.shadowRoot!.querySelector('[part="isolated"]')).to.equal(null);
-    expect(fieldDetails.some(d => d.rejected === true && d.isolated.length === 0 && d.codes.includes('content.field'))).to.equal(true);
+    expect(fieldDetails.some(codes => codes.includes('content.field'))).to.equal(true);
 
     // Runtime content.url-profile via open-map property receiving a URL-named key.
-    const mapDetails: { rejected: boolean; isolated: readonly string[]; codes: string[] }[] = [];
+    const mapDetails: string[][] = [];
     const mapEl = await fixture<LyraGenViewElement>(html`<lr-gen-view recovery="isolate" .catalog=${policyCatalog}
       .document=${view(policyCatalog, 0, [{ id: 'm', type: 'bag', props: { meta: { safe: 'ok' } }, liveReads: { meta: '/meta' } }])}
       .liveData=${{ meta: { href: 'https://evil.example' } }}
-      @lr-gen-error=${(event: CustomEvent<{ rejected: boolean; isolated: readonly string[]; diagnostics: readonly { code: string }[] }>) => {
-        mapDetails.push({ rejected: event.detail.rejected, isolated: event.detail.isolated, codes: event.detail.diagnostics.map(d => d.code) });
+      @lr-gen-warning=${() => { throw new Error('A rejection is no warning.'); }} @lr-gen-error=${(event: CustomEvent<LyraGenErrorDetail>) => {
+        mapDetails.push(event.detail.diagnostics.map(d => d.code));
       }}></lr-gen-view>`);
     await settled(mapEl, 'error');
     expect(mapEl.shadowRoot!.querySelector('[part="error"]') !== null).to.equal(true);
     expect(mapEl.shadowRoot!.querySelector('[part="isolated"]')).to.equal(null);
-    expect(mapDetails.some(d => d.rejected === true && d.isolated.length === 0 && d.codes.includes('content.url-profile'))).to.equal(true);
+    expect(mapDetails.some(codes => codes.includes('content.url-profile'))).to.equal(true);
   });
 });

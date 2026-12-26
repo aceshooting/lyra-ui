@@ -457,6 +457,15 @@ test('JSON module imports must carry the json import attribute', () => {
     "// import('pkg/e.json');",
   ].join('\n');
   assert.deepEqual(findJsonImportsWithoutAttribute(source), [1, 3]);
+  // A plain dynamic import needs a literal one of the same file beside it.
+  assert.deepEqual(findJsonImportsWithoutAttribute([
+    "import('pkg/a.json');",
+    "import('pkg/a.json', { with: { type: 'json' } });",
+    "import('pkg/b.json');",
+    "import('pkg/a.json', options);",
+    "import('pkg/a.json', {});",
+    'import(\n  "pkg/a.json",\n  { with: { type: "json" } },\n);',
+  ].join('\n')), [3, 4, 5]);
 });
 
 test('inline-style policy rejects CSP-blocked style writes and accepts CSSOM-only bindings', () => {

@@ -229,8 +229,8 @@ focusable control _inside_ the body, and the body itself is used only when there
 focus. So a dialog full of form controls focuses its first control, and a dialog full of text is scrollable with the arrow keys, Page Up/Down and Home/End once Tab reaches it.
 
 **Border reaches the close button the same way background/color/radius do.** The native `<button>`
-close control paints no resting border by default (`transparent`), and reads `--lr-icon-button-border`
-(plus its `-hover` and `-active` variants) first in its fallback chain before `--lr-dialog-close-border*`.
+close control has no border by default. Only `--lr-icon-button-border`, `--lr-icon-button-hover-border`
+and `--lr-icon-button-active-border` give it one; there is no `--lr-dialog-close-*` border property.
 Setting those custom properties on this element or an ancestor therefore styles the close control's
 border directly through ordinary inheritance, the same way background, color and radius tokens do.
 Size remains the one exception that does not cross this way: set `--lr-icon-button-size-scope` (or
@@ -240,7 +240,8 @@ the application-wide `--lr-theme-icon-button-size`) on this element or an ancest
 The close button reads `--lr-icon-button-radius`, `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`,
 `--lr-icon-button-active-bg`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`,
 `--lr-icon-button-active-color`, `--lr-icon-button-border`, `--lr-icon-button-hover-border` and
-`--lr-icon-button-active-border`. Unset, they fall back to the `--lr-dialog-close-*` tokens.
+`--lr-icon-button-active-border`. Unset, the colors fall back to `--lr-dialog-close-color`,
+`--lr-dialog-close-hover-color` and `--lr-dialog-close-hover-bg`.
 
 **Themeable custom properties:** mapped aliases are `--backdrop-filter`, `--backdrop-color` (alias of `--lr-dialog-overlay-color`, which wins when both are set), `--width`, `--spacing`,
 `--header-spacing`, `--body-spacing`, `--footer-spacing`, `--show-duration`, and

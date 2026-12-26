@@ -165,6 +165,8 @@ describe('search filtering', () => {
     expect(el.shadowRoot!.querySelector('[part="empty"]')).to.exist;
     expectDisabledStatusOption(el, 'empty');
     await expect(el).to.be.accessible();
+    el.style.fontSize = '20px';
+    expect(getComputedStyle(el.shadowRoot!.querySelector('[part="empty"]')!).fontSize).to.equal('20px');
     expect(
       el.shadowRoot!.querySelectorAll('[role="listbox"] > *:not([role])').length,
     ).to.equal(0);

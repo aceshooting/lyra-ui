@@ -28,7 +28,7 @@ import { LYRA_DEFAULT_mcpAppLabel, LYRA_DEFAULT_mcpAppLoading, LYRA_DEFAULT_mcpA
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
-const MCP_APP_PROTOCOL = literalSetConverter<McpAppProtocol>(['legacy', 'mcp-apps'], 'legacy');
+const MCP_APP_PROTOCOL = literalSetConverter<McpAppProtocol>(['legacy', 'mcp-apps'], 'mcp-apps');
 
 export interface McpAppPermissions {
   readonly camera?: boolean;
@@ -373,22 +373,25 @@ function normalizeMetadata(metadata: unknown, ownerBlob: typeof Blob | undefined
  * Resource records and nested CSP/metadata collections are bounded clone-owned readonly
  * snapshots. Create and reassign a new resource record after changes.
  *
- * Set protocol to mcp-apps for the MCP Apps 2026-01-26 host subset: negotiation, tool data,
+ * The default protocol, `mcp-apps`, is the MCP Apps 2026-01-26 host subset: negotiation, tool data,
  * host context, capability-gated tool/resource requests, inline display fallback, cancellation
  * and graceful teardown. This mode uses a
  * trusted outer proxy; the executable app uses standard JSON-RPC window messages inside its own
- * opaque sandbox. The default legacy bridge remains separate.
+ * opaque sandbox. Set `protocol="legacy"` for an app that speaks Lyra's own envelope: only that
+ * bridge dispatches `lr-mcp-tool-call` and `lr-mcp-send-message`, and it needs no `hostCapabilities`.
  *
  * @customElement lr-mcp-app
  * @event lr-mcp-initialized - The official app completed negotiation. `detail: { uri, frameGeneration }`.
  * @event lr-mcp-request - A capability-gated official request. `detail: { requestId, requestToken, method, params, frameGeneration, signal }`.
  * @event lr-mcp-ready - The frame loaded. `detail: { uri }`.
- * @event lr-mcp-tool-call - The frame requested a tool.
+ * @event lr-mcp-tool-call - The frame requested a tool. Only with `protocol="legacy"`; an MCP Apps
+ *   tool request is an `lr-mcp-request`.
  *   `detail: { requestId?, name, args, frameGeneration }`. `frameGeneration` is an opaque id for
  *   the frame that raised the request; hand it back in `postToolResult()`'s options so an
  *   asynchronous reply arriving after the frame changes is dropped rather than delivered into the
  *   unrelated app now mounted.
- * @event lr-mcp-send-message - The frame requested a conversation message.
+ * @event lr-mcp-send-message - The frame requested a conversation message. Only with
+ *   `protocol="legacy"`.
  * @event lr-mcp-open-link - The frame requested navigation to an absolute http(s) or mailto URL;
  *   the host decides whether to honor it.
  * @event lr-mcp-log - The frame sent a diagnostic value.
@@ -419,9 +422,11 @@ export class LyraMcpApp extends LyraElement<LyraMcpAppEventMap> {
 
   /** Clone-owned resource snapshot. Reassign a new record after changing its CSP collections. */
   @property({ attribute: false }) resource: McpAppResource | null = null;
-  private _protocol: McpAppProtocol = 'legacy';
-  /** Transport dialect. Changing it remounts the app; legacy remains the default.
-   *  @default 'legacy' */
+  private _protocol: McpAppProtocol = 'mcp-apps';
+  /** Message protocol of the app. `'mcp-apps'` is the public MCP Apps protocol; `'legacy'` is Lyra's
+   *  own envelope, for an app written against it. An unknown value reads as the default. Changing it
+   *  remounts the app.
+   *  @default 'mcp-apps' */
   @property({ converter: MCP_APP_PROTOCOL })
   get protocol(): McpAppProtocol {
     return this._protocol;

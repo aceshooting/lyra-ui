@@ -1,4 +1,5 @@
 import type { ComplexAttributeConverter } from 'lit';
+import { projectStringList } from '../../../internal/data-descriptors.js';
 
 export const BARCODE_SCANNER_FACINGS = ['environment', 'user'] as const;
 export type LyraBarcodeScannerFacing = (typeof BARCODE_SCANNER_FACINGS)[number];
@@ -103,6 +104,9 @@ export const MAX_COOLDOWN_MS = 60_000;
 
 const MAX_COOLDOWN_ENTRIES = 128;
 
+/** Far above the number of barcode formats any detector knows. */
+const MAX_FORMATS = 256;
+
 export const EMPTY_FORMATS: readonly string[] = Object.freeze([]);
 export const EMPTY_DEVICES: readonly LyraBarcodeScannerDevice[] = Object.freeze([]);
 
@@ -115,13 +119,10 @@ export function normalizeFormatsInput(input: unknown): readonly string[] {
   const rawTokens =
     typeof input === 'string'
       ? input.split(/[\s,]+/)
-      : Array.isArray(input)
-        ? input
-        : [];
+      : projectStringList(input, MAX_FORMATS) ?? [];
   const seen = new Set<string>();
   const normalized: string[] = [];
   for (const item of rawTokens) {
-    if (typeof item !== 'string') continue;
     const token = item.trim().toLowerCase();
     if (!token || seen.has(token)) continue;
     seen.add(token);

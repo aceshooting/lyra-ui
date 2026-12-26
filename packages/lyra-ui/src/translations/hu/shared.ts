@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Ezt a komponenst nem sikerült betölteni.',
   noData: 'Nincs adat',
   legendTypeShown: 'Megjelenítve: {label}',
   legendTypeHidden: 'Elrejtve: {label}',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Felhasználó',
   promptStudioRoleAssistant: 'Asszisztens',
   schemaViewerRequired: 'Kötelező',
+  contextInspectorTruncated: 'Csonkítva',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Ismeretlen',
   moveUp: 'Mozgatás felfelé',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Akvamarin',
   styleAccentSapphire: 'Zafír',
   styleAccentHematite: 'Hematit',
+  logViewerFieldsTruncated: 'További beágyazott mezők ki lettek hagyva.',
 };
 
 registerLyraLocale('hu', strings);

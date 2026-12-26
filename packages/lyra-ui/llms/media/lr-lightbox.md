@@ -103,7 +103,9 @@ a requested close emits cancelable `lr-close-request` with `{ reason: LyraLightb
 An accepted dismissal sets `open = false` and emits non-cancelable `lr-hide`
 (`detail: LyraLightboxHideDetail = { reason: LyraLightboxCloseReason }`) and non-cancelable
 `lr-close` with the same reason object. Use
-`lr-close-request` for vetoes and `lr-hide`/`lr-close` for accepted dismissals (or unmount).
+`lr-close-request` for vetoes and `lr-hide`/`lr-close` for accepted dismissals (or unmount);
+`preventDefault()` on `lr-hide` or `lr-close` does nothing. The veto covers Escape, the backdrop,
+the close button, `hide()`, `close(reason)` and `open = false`.
 `lr-after-hide` follows once the exit animation has finished. Both after-events fire straight after
 the render under `prefers-reduced-motion` or a zero duration, `show()`/`hide()` resolve with them,
 and a transition interrupted by the opposite one emits no after-event. The closing surface keeps its

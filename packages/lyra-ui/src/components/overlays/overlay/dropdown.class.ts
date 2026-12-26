@@ -398,7 +398,8 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     this.seedFirstRenderState(() => {
       const menu = futureSlotElements(this).find((element) => element.localName === tag('menu')) as LyraMenu | undefined;
-      if (!menu || this.consumerMenu) return;
+      // configureMenu() records a menu's own state only while connected; reconnecting adopts it.
+      if (!this.isConnected || !menu || this.consumerMenu) return;
       this.consumerMenu = menu;
       this.configureMenu(menu);
     });

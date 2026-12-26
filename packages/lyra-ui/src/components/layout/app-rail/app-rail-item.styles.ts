@@ -26,14 +26,16 @@ export const styles = css`
     --_lr-ari-active-color: var(--lr-app-rail-item-active-color, var(--lr-color-brand-on-quiet));
     --_lr-ari-current-bg: var(--lr-app-rail-item-current-bg, var(--lr-color-brand-quiet));
     --_lr-ari-current-hover-bg: var(--lr-app-rail-item-current-hover-bg, ${hoverFill('var(--_lr-ari-current-bg)')});
+    /* Text follows the fill it is painted on: a hovered current row mixes from the current fill, so
+       the current colour leads; a pressed one takes the pressed fill first, so the pressed colour does. */
     --_lr-ari-current-hover-color: var(
       --lr-app-rail-item-current-color,
       var(--lr-app-rail-item-hover-color, var(--lr-color-brand-on-quiet))
     );
     --_lr-ari-current-active-bg: var(--lr-app-rail-item-active-bg, ${activeFill('var(--_lr-ari-current-bg)')});
     --_lr-ari-current-active-color: var(
-      --lr-app-rail-item-current-color,
-      var(--lr-app-rail-item-active-color, var(--lr-color-brand-on-quiet))
+      --lr-app-rail-item-active-color,
+      var(--lr-app-rail-item-current-color, var(--lr-color-brand-on-quiet))
     );
     gap: var(--lr-app-rail-item-children-gap, var(--_lr-ari-gap));
     inline-size: 100%;

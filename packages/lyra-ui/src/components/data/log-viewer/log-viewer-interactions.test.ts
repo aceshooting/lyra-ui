@@ -5,6 +5,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { enterForcedColors, setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import type {
   LyraLogCopyDetail,
+  LyraLogCopyErrorDetail,
   LyraLogEntry,
   LyraLogExportDetail,
   LyraLogFollowChangeDetail,
@@ -307,6 +308,8 @@ describe('<lr-log-viewer> interactions, keyboard, follow, RTL, and visual contra
     `);
 
     let copiedText = '';
+    let copied = 0;
+    el.addEventListener('lr-copy', () => { copied += 1; });
     await withClipboard(
       {
         writeText: async (text: string) => {
@@ -315,11 +318,13 @@ describe('<lr-log-viewer> interactions, keyboard, follow, RTL, and visual contra
       },
       async () => {
         const copyBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="copy-button"]')!;
-        const copyPending = oneEvent(el, 'lr-log-copy');
+        const copyPending = oneEvent(el, 'lr-copy');
         copyBtn.click();
         const copyEvent = (await copyPending) as CustomEvent<LyraLogCopyDetail>;
         await elementUpdated(el);
         expect(copyEvent.detail.ok).to.equal(true);
+        expect(copyEvent.detail.entry.message).to.equal('Log message 0 needle');
+        expect(copyEvent.detail.text).to.equal(copiedText);
         expect(copiedText).to.include('Log message 0');
         expect(copyBtn.getAttribute('data-copy-state')).to.equal('success');
         expect(sinkTexts('polite').some((msg) => msg.includes('Copied'))).to.equal(true);
@@ -334,21 +339,25 @@ describe('<lr-log-viewer> interactions, keyboard, follow, RTL, and visual contra
       },
       async () => {
         const copyBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="copy-button"]')!;
-        const failPending = oneEvent(el, 'lr-log-copy');
+        const failPending = oneEvent(el, 'lr-copy-error');
         copyBtn.click();
-        const failEvent = (await failPending) as CustomEvent<LyraLogCopyDetail>;
+        const failEvent = (await failPending) as CustomEvent<LyraLogCopyErrorDetail>;
         await elementUpdated(el);
         expect(failEvent.detail.ok).to.equal(false);
         expect(failEvent.detail.reason).to.equal('denied');
+        expect((failEvent.detail.error as DOMException).name).to.equal('NotAllowedError');
+        expect(failEvent.detail.entry.message).to.equal('Log message 0 needle');
+        expect(failEvent.detail.text).to.include('Log message 0');
+        expect(copied, 'a failed copy is not reported as a copy').to.equal(1);
         expect(copyBtn.getAttribute('data-copy-state')).to.equal('error');
       },
     );
 
-    // Export button emits cancelable lr-log-export; non-prevented path triggers blob download.
+    // Export button emits cancelable lr-export-request; non-prevented path triggers blob download.
     const exportBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="export-button"]')!;
     let exportedDetail: LyraLogExportDetail | undefined;
     el.addEventListener(
-      'lr-log-export',
+      'lr-export-request',
       (event) => {
         exportedDetail = (event as CustomEvent<LyraLogExportDetail>).detail;
         event.preventDefault();
@@ -370,7 +379,7 @@ describe('<lr-log-viewer> interactions, keyboard, follow, RTL, and visual contra
     };
     URL.revokeObjectURL = () => {};
     try {
-      const exportEventPending = oneEvent(el, 'lr-log-export');
+      const exportEventPending = oneEvent(el, 'lr-export-request');
       exportBtn.click();
       await exportEventPending;
       expect(blobUrlCreated).to.equal(true);
@@ -382,7 +391,7 @@ describe('<lr-log-viewer> interactions, keyboard, follow, RTL, and visual contra
     // Disconnecting while a clipboard write is pending suppresses stale feedback/events.
     let resolvePendingCopy!: () => void;
     let staleCopyFired = false;
-    el.addEventListener('lr-log-copy', () => {
+    for (const type of ['lr-copy', 'lr-copy-error']) el.addEventListener(type, () => {
       staleCopyFired = true;
     });
     await withClipboard(

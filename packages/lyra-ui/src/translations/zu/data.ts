@@ -446,7 +446,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Kopisha okufakiwe kwelogi',
   logViewerFieldKey: 'Inkambu',
   logViewerFieldValue: 'Inani',
-  logViewerFieldsTruncated: 'Izinkambu ezengeziwe ezingaphakathi zishiyiwe.',
   logViewerValueTruncated: 'Kufinyeziwe: kuboniswa izinhlamvu ezingu-{shown} kwezingu-{total}.',
   logViewerCircular: 'Ireferensi eyindilinga',
   logViewerLimit: 'Kuboniswa okufakiwe kwelogi okusha kakhulu okungu-{shown} kokungu-{total}.',

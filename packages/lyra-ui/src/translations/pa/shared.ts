@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'ਇਹ ਕੰਪੋਨੈਂਟ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕਿਆ।',
   noData: 'ਕੋਈ ਡਾਟਾ ਨਹੀਂ',
   legendTypeShown: '{label} ਦਿਖਾਇਆ ਗਿਆ',
   legendTypeHidden: '{label} ਲੁਕਾਇਆ ਗਿਆ',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'ਵਰਤੋਂਕਾਰ',
   promptStudioRoleAssistant: 'ਸਹਾਇਕ',
   schemaViewerRequired: 'ਲਾਜ਼ਮੀ',
+  contextInspectorTruncated: 'ਕੱਟਿਆ ਗਿਆ',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'ਅਣਜਾਣ',
   moveUp: 'ਉੱਪਰ ਲਿਜਾਓ',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'ਐਕੁਆਮਰੀਨ',
   styleAccentSapphire: 'ਨੀਲਮ',
   styleAccentHematite: 'ਹੈਮੇਟਾਈਟ',
+  logViewerFieldsTruncated: 'ਵਾਧੂ ਅੰਦਰੂਨੀ ਖੇਤਰ ਛੱਡ ਦਿੱਤੇ ਗਏ।',
 };
 
 registerLyraLocale('pa', strings);

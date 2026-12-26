@@ -76,6 +76,26 @@ describe('an option appended by allow-create', () => {
     expect(el.value).to.deep.equal(['basque']);
   });
 
+  it('survives an option change while the combobox is off the page, and still gives way later', async () => {
+    const el = await fixture<LyraCombobox>(html`<lr-combobox allow-create multiple></lr-combobox>`);
+    await create(el, 'basque');
+    const parent = el.parentNode!;
+    el.remove();
+    el.append(ownOption('fr', 'French'));
+    await settle(el);
+    parent.append(el);
+    await settle(el);
+    expect(entries(el).length).to.equal(1);
+    expect(el.value).to.deep.equal(['basque']);
+
+    const own = ownOption('basque', 'Basque');
+    el.append(own);
+    await settle(el);
+    await settle(el);
+    expect(entries(el).length).to.equal(1);
+    expect(entries(el)[0] === own).to.equal(true);
+  });
+
   it("leaves the application's own duplicate values alone", async () => {
     const el = await fixture<LyraCombobox>(html`
       <lr-combobox allow-create multiple>

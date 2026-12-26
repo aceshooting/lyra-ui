@@ -446,7 +446,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'د لاګ ثبت کاپي کول',
   logViewerFieldKey: 'ډګر',
   logViewerFieldValue: 'ارزښت',
-  logViewerFieldsTruncated: 'اضافي دننني ډګرونه پرېښودل شول.',
   logViewerValueTruncated: 'لنډ شوی: له {total} څخه {shown} توري ښودل کېږي.',
   logViewerCircular: 'دوراني حواله',
   logViewerLimit: 'له ټولو {total} لاګ ثبتونو څخه تر ټولو تازه {shown} ښودل کېږي.',

@@ -87,7 +87,10 @@ Escape leaves inline content in place. The body becomes a separately named tab s
   kept synchronized onto link-capable registered renderers (`lr-pdf-viewer`, `lr-pptx-viewer`,
   `lr-notebook-viewer`, `lr-ebook-viewer`, `lr-docx-viewer`, `lr-html-viewer`, `lr-email-viewer`)
   and applied to raw anchors rendered inside `[part="body"]`. When unset, each built-in viewer keeps
-  its own default and raw anchors default to `'event'`. Instance-level `.strings` overrides are
+  its own default and raw anchors default to `'event'`. In a custom renderer's output, `mailto:`
+  links, and same-origin `blob:` links that carry `download`, stay with the browser unless `links` is
+  `'off'`. An HTTP(S) link with `download` is reported by `lr-link-activate` like any other, because
+  browsers ignore `download` across origins. Every other address is blocked. Instance-level `.strings` overrides are
   likewise forwarded and kept synchronized onto the active registered renderer as well as the shell
   dialog and fallback preview.
 - `activeHighlightId: string | null = null` (attribute `active-highlight-id`) — the highlight id

@@ -2,6 +2,7 @@
 import type { LyraMessage } from '../localization.js';
 
 export const LYRA_DEFAULT_accessibleLabelSeparator: LyraMessage = ' — ';
+export const LYRA_DEFAULT_agentQuestionFormLoadFailed: LyraMessage = 'This component could not be loaded.';
 export const LYRA_DEFAULT_anchorJumped: LyraMessage = 'Jumped to highlighted passage.';
 export const LYRA_DEFAULT_anchorJumpedToPage: LyraMessage = 'Jumped to page {page}.';
 export const LYRA_DEFAULT_anchorNotFound: LyraMessage = 'Passage not found in this document.';
@@ -30,6 +31,7 @@ export const LYRA_DEFAULT_comboboxCreate: LyraMessage = 'Create {value}';
 export const LYRA_DEFAULT_comparePanel: LyraMessage = 'Comparison';
 export const LYRA_DEFAULT_confirm: LyraMessage = 'Confirm';
 export const LYRA_DEFAULT_connectorManagerStatusChanged: LyraMessage = '{name}: {status}';
+export const LYRA_DEFAULT_contextInspectorTruncated: LyraMessage = 'Truncated';
 export const LYRA_DEFAULT_copied: LyraMessage = 'Copied!';
 export const LYRA_DEFAULT_copiedToClipboard: LyraMessage = 'Copied to clipboard';
 export const LYRA_DEFAULT_copy: LyraMessage = 'Copy';
@@ -113,6 +115,7 @@ export const LYRA_DEFAULT_legendTypeHidden: LyraMessage = '{label} hidden';
 export const LYRA_DEFAULT_legendTypeShown: LyraMessage = '{label} shown';
 export const LYRA_DEFAULT_loadMore: LyraMessage = 'Load more';
 export const LYRA_DEFAULT_loading: LyraMessage = 'Loading…';
+export const LYRA_DEFAULT_logViewerFieldsTruncated: LyraMessage = 'Additional nested fields were omitted.';
 export const LYRA_DEFAULT_map: LyraMessage = 'Map';
 export const LYRA_DEFAULT_markdownTableRegion: LyraMessage = 'Table';
 export const LYRA_DEFAULT_mediaCardOpenName: LyraMessage = 'Open {name}';

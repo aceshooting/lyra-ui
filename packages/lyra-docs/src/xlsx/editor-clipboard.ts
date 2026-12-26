@@ -158,14 +158,21 @@ export function hasActiveTextSelection(owner: Document, root: ShadowRoot | null)
   return (shadow?.getSelection?.()?.toString().length ?? 0) > 0;
 }
 
-/** Writes plain text to the clipboard, calling `navigator.clipboard.writeText` synchronously in the gesture. */
+/**
+ * Writes plain text to the clipboard, calling `navigator.clipboard.writeText` synchronously in the gesture.
+ * Where that is missing or refused, such as in a frame without the permission, a selected text field is copied.
+ */
 export function writeClipboardText(owner: Document, text: string): Promise<boolean> {
   const clipboard = owner.defaultView?.navigator?.clipboard;
   if (clipboard && typeof clipboard.writeText === 'function') {
-    try { return Promise.resolve(clipboard.writeText(text)).then(() => true, () => false); }
-    catch { return Promise.resolve(false); }
+    try { return Promise.resolve(clipboard.writeText(text)).then(() => true, () => copyThroughField(owner, text)); }
+    catch { /* Try the text field. */ }
   }
-  if (!owner.body || typeof owner.execCommand !== 'function') return Promise.resolve(false);
+  return Promise.resolve(copyThroughField(owner, text));
+}
+
+function copyThroughField(owner: Document, text: string): boolean {
+  if (!owner.body || typeof owner.execCommand !== 'function') return false;
   let previous: Element | null = owner.activeElement;
   while (previous?.shadowRoot?.activeElement) previous = previous.shadowRoot.activeElement;
   const textarea = owner.createElement('textarea');
@@ -184,5 +191,5 @@ export function writeClipboardText(owner: Document, text: string): Promise<boole
       (previous as HTMLElement).focus({ preventScroll: true });
     }
   }
-  return Promise.resolve(ok);
+  return ok;
 }

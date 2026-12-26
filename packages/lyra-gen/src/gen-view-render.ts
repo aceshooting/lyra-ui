@@ -1,5 +1,5 @@
 import { inheritedAccessibleName, ownAccessibleName } from './accessible-name.js';
-import { validateContentProperties } from './content-policy.js';
+import { validateContentProperties } from './content-admission.js';
 import type { LyraGenFunctionRegistry } from './functions.js';
 import {
   compare,
@@ -540,7 +540,7 @@ export function evaluateReadiness(host: GenViewReadinessHost): void {
     host.settle('error');
     return;
   }
-  if (host.readinessErrorGeneration === host.generation || (host.failedNodes.size > 0 && host.recovery !== 'isolate')) {
+  if (host.readinessErrorGeneration === host.generation || (host.failedNodes.size > 0 && (host.recovery !== 'isolate' || host.failedNodes.has(host.accepted.root.id)))) {
     host.stopReadiness();
     host.setReadiness('error');
     host.settle('error');

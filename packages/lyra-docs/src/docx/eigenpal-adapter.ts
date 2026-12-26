@@ -344,26 +344,6 @@ export async function openEigenpalDocument(
     event.stopImmediatePropagation();
     dispatchSanitizedHtml(plain, html);
   }, true);
-  listen('drop', event => {
-    if (destroyed || fault || operation.readOnly || saving || executingGuarded || listeners.size === 0) return;
-    const transfer = (event as DragEvent).dataTransfer;
-    if (!transfer) return;
-    const plain = transfer.getData('text/plain') ?? '';
-    const html = transfer.getData('text/html') ?? '';
-    if (!html) return;
-    if (!hasDocxFragmentAttribute(html)) {
-      const sanitized = sanitizeClipboardHtmlSync(html);
-      if (sanitized === html) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      const surface = editor?.surface;
-      if (surface && (plain || sanitized)) invokeSurfacePaste(surface, plain, sanitized);
-      return;
-    }
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    dispatchSanitizedHtml(plain, html);
-  }, true);
   listen('beforeinput', event => {
     if (destroyed) return;
     nativeSettling = true;
@@ -426,6 +406,20 @@ export async function openEigenpalDocument(
       selectionEpoch++;
       const inside = mount.contains(mountFocus(mount));
       emit(suppressSelection ? 'state' : inside ? 'user-selection' : 'focus-selection');
+    }));
+    // The engine reports a drop with its position after clearing the drop caret and before inserting anything.
+    releases.push(editor.on('drop', ({ event, position }) => {
+      if (destroyed || fault || operation.readOnly || saving || executingGuarded || listeners.size === 0) return;
+      const native = event as DragEvent, transfer = native.dataTransfer, surface = editor?.surface;
+      const html = transfer?.getData('text/html') ?? '';
+      if (!transfer || !html) return;
+      if (!hasDocxFragmentAttribute(html) && sanitizeClipboardHtmlSync(html) === html) return;
+      native.preventDefault();
+      if (!surface) return;
+      const point = { paragraphId: position.paragraphId, offset: position.offset };
+      surface.setSelection({ anchor: point, head: { ...point } });
+      editor?.focus();
+      dispatchSanitizedHtml(transfer.getData('text/plain') ?? '', html);
     }));
     releases.push(editor.on('error', () => { fault = true; clearResourceRefresh(); emit('state'); }));
     editor.load(source.kind === 'blank' ? 'blank' : source.bytes);
@@ -642,7 +636,7 @@ export async function openEigenpalDocument(
         image = copyImage(snapshot.image);
         trackResourceRefresh(current(), snapshot.image?.resourceStatus === 'pending', image?.id);
         const table = tableContext(current());
-        if (table && !operation.readOnly && !tableQualifyMod) void loadTableQualify();
+        if (table && !operation.readOnly && !tableQualifyMod) loadTableQualify().catch(() => { /* The command loads it again. */ });
         inspected = { selection, composing, formatting: editing.formatting(), table, image: image?.context ?? null, imageReady: image?.supported ?? false };
         return inspected;
       },

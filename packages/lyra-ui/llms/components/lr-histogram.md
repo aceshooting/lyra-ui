@@ -178,9 +178,9 @@ and cancellation remain host-owned. Invalid or overbudget distributions use the 
 localized error; valid empty/all-invalid distributions remain valid. No new events or parts are
 added; `limit` and the accessible description carry the full distribution summary.
 
-**Events:** `lr-zoom`, `lr-datum-activate`, `lr-point-activate`, `lr-datum-visibility-change-request`
+**Events:** `lr-zoom`, `lr-datum-activate`, `lr-datum-visibility-change-request`
 (cancelable), `lr-datum-visibility-change`, `lr-legend-visibility-change-request` (cancelable), and
-`lr-legend-visibility-change` — inherited; `lr-point-activate`'s `index` is the bucket index and
+`lr-legend-visibility-change` — inherited; `lr-datum-activate`'s `index` is the bucket index and
 `label` the generated bucket range string (`"lo–hi"`; both bounds show two significant digits of
 the bin width, with no fraction digits once the width reaches 10 and no forced trailing zero, so
 `0–5`, `0.011–0.0148` and `1,000,000–1,100,000`).

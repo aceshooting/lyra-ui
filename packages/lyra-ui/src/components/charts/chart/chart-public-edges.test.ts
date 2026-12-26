@@ -214,7 +214,7 @@ describe('lr-chart canvas activation on a sampled rendering', () => {
     expect(chart.data.labels.length).to.equal(2);
     const original = chart.getElementsAtEventForMode;
     const points: { datasetIndex: number; index: number; label?: string; value: unknown }[] = [];
-    element.addEventListener('lr-point-activate', (event) => points.push((event as CustomEvent).detail));
+    element.addEventListener('lr-datum-activate', (event) => points.push((event as CustomEvent).detail));
     const clickAt = (datasetIndex: number, index: number) => {
       chart.getElementsAtEventForMode = () => [{ datasetIndex, index }];
       chart.options.onClick?.call(chart, { type: 'click', x: 10, y: 10, native: new MouseEvent('click') }, [], chart);
@@ -270,7 +270,7 @@ describe('lr-chart keyboard datums and visibility on bounded renderings', () => 
     await waitUntil(() => element.chart !== undefined, 'chart did not initialize', { timeout: 5000 });
     await element.updateComplete;
     const activated: number[] = [];
-    element.addEventListener('lr-point-activate', (event) => activated.push((event as CustomEvent<{ index: number }>).detail.index));
+    element.addEventListener('lr-datum-activate', (event) => activated.push((event as CustomEvent<{ index: number }>).detail.index));
     await focusByKeyboard(element.shadowRoot!.querySelector('canvas')!);
     await sendKeys({ press: 'ArrowRight' });
     await sendKeys({ press: 'Enter' });

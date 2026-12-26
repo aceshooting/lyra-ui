@@ -11,19 +11,17 @@ These named interfaces and helper signatures are available to typed integrations
   }`
 
 - **`components-viewers-calendar-viewer-calendar-loader-contracts`** — Supporting data types and helpers for this component family.
-  Import: `@aceshooting/lyra-ui/components/lr-calendar-viewer.js`.
-  `clearIcalCache(): void`
-  Not importable by name; it describes what `loadIcal()` resolves to.
+  Not importable by name; it describes the part of `ical.js` that the viewer uses.
   `IcalApi {
     parse(source: string): unknown;
     Component: new (data: unknown) => IcalComponentApi;
     Event: new (component: unknown) => IcalEventApi;
   }`
-  Not importable by name; it describes what `loadIcal()` resolves to.
+  Not importable by name; it describes the part of `ical.js` that the viewer uses.
   `IcalComponentApi {
     getAllSubcomponents(name: string): unknown[];
   }`
-  Not importable by name; it describes what `loadIcal()` resolves to.
+  Not importable by name; it describes the part of `ical.js` that the viewer uses.
   `IcalEventApi {
     uid?: string;
     summary?: string;
@@ -40,10 +38,6 @@ These named interfaces and helper signatures are available to typed integrations
     month?: number;
     day?: number;
   }`
-  Import: `@aceshooting/lyra-ui/components/lr-calendar-viewer.js`.
-  `loadIcalDeps(importIcal?: () => Promise<unknown>): Promise<IcalApi | null>`
-  Import: `@aceshooting/lyra-ui/components/lr-calendar-viewer.js`.
-  `loadIcal(): Promise<IcalApi | null>`
 
 - **`components-viewers-calendar-viewer-calendar-viewer-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/viewers/calendar-viewer/calendar-viewer.class.js`.
@@ -303,18 +297,10 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`components-viewers-docx-viewer-docx-loader-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/lr-docx-viewer.js`.
-  `clearDocxDepsCache(): void`
-  Import: `@aceshooting/lyra-ui/components/lr-docx-viewer.js`.
   `DocxDeps {
     mammoth: MammothApi | undefined;
     DOMPurify: HtmlSanitizer | undefined;
   }`
-  Import: `@aceshooting/lyra-ui/components/lr-docx-viewer.js`.
-  `getDocxDepsIfLoaded(): DocxDeps | undefined`
-  Import: `@aceshooting/lyra-ui/components/lr-docx-viewer.js`.
-  `loadDocxDeps(): Promise<DocxDeps>`
-  Import: `@aceshooting/lyra-ui/components/lr-docx-viewer.js`.
-  `loadMammothAndSanitizer(importMammoth?: () => Promise<unknown>, importDompurify?: () => Promise<unknown>): Promise<DocxDeps>`
   Import: `@aceshooting/lyra-ui/components/lr-docx-viewer.js`.
   `MammothApi {
     convertToHtml(input: {
@@ -344,18 +330,10 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`components-viewers-email-viewer-email-loader-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/lr-email-viewer.js`.
-  `clearEmailDepsCache(): void`
-  Import: `@aceshooting/lyra-ui/components/lr-email-viewer.js`.
   `EmailDeps {
     PostalMime: PostalMimeApi | undefined;
     DOMPurify: HtmlSanitizer | undefined;
   }`
-  Import: `@aceshooting/lyra-ui/components/lr-email-viewer.js`.
-  `getEmailDepsIfLoaded(): EmailDeps | undefined`
-  Import: `@aceshooting/lyra-ui/components/lr-email-viewer.js`.
-  `loadEmailAndSanitizer(importPostalMime?: () => Promise<unknown>, importDompurify?: () => Promise<unknown>): Promise<EmailDeps>`
-  Import: `@aceshooting/lyra-ui/components/lr-email-viewer.js`.
-  `loadEmailDeps(): Promise<EmailDeps>`
   Import: `@aceshooting/lyra-ui/components/lr-email-viewer.js`.
   `PostalAddressApi {
     name?: string;
@@ -524,12 +502,6 @@ These named interfaces and helper signatures are available to typed integrations
   }`
 
 - **`components-viewers-spreadsheet-viewer-spreadsheet-loader-contracts`** — Supporting data types and helpers for this component family.
-  Import: `@aceshooting/lyra-ui/components/lr-spreadsheet-viewer.js`.
-  `clearSheetJsCache(): void`
-  Import: `@aceshooting/lyra-ui/components/lr-spreadsheet-viewer.js`.
-  `loadSheetJsCached(): Promise<SheetJsApi | null>`
-  Import: `@aceshooting/lyra-ui/components/lr-spreadsheet-viewer.js`.
-  `loadSheetJs(importXlsx?: () => Promise<unknown>): Promise<SheetJsApi | null>`
   Import: `@aceshooting/lyra-ui/components/lr-spreadsheet-viewer.js`.
   `SheetJsApi {
     read(input: ArrayBuffer, options?: Record<string, unknown>): SheetJsWorkbook;

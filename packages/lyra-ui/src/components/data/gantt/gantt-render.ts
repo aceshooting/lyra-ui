@@ -496,8 +496,9 @@ export function renderGanttFrame(params: GanttFrameRenderParams): TemplateResult
         </div>
       </div>
     </div>
-    ${params.withoutTable ? nothing : html`<!-- hit-area-exempt: a thin painted rule; its ::before supplies the full-size pointer target. -->
-      <div part="splitter" role="separator" tabindex="0" aria-orientation="vertical"
+    ${params.withoutTable ? nothing
+      // hit-area-exempt: a thin painted rule; its ::before supplies the full-size pointer target.
+      : html`<div part="splitter" role="separator" tabindex="0" aria-orientation="vertical"
       aria-label=${params.localize('ganttResizeTable')} aria-valuenow=${Math.round(params.tablePx)}
       aria-valuemin=${Math.round(params.tableMin)} aria-valuemax=${Math.round(params.tableMax)}
       @pointerdown=${params.onSplitterDown} @keydown=${params.onSplitterKeyDown}></div>`}

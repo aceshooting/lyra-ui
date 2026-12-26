@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
@@ -93,4 +94,84 @@ test('pure helpers from the root and the a11y utilities pull in no Lit runtime',
     assert.deepEqual(inputs.filter((input) => /node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?(?:lit|@lit|lit-html|lit-element)\//u.test(input)), [], contents);
     assert.ok(bytes < 1024, `${contents}: ${bytes} bytes minified`);
   }
+});
+
+/** Bundles bare imports only, as an application that wants their import-time effect writes them.
+ *  What a dynamic import would load stays outside, so the text is the eager code alone. */
+async function bareImport(...routes) {
+  const result = await esbuild.build({
+    stdin: {
+      resolveDir: packageDir,
+      sourcefile: 'bare-import-consumer.js',
+      contents: routes.map((route) => `import '@aceshooting/lyra-ui/${route}';`).join('\n'),
+    },
+    platform: 'browser',
+    bundle: true,
+    format: 'esm',
+    minify: true,
+    write: false,
+    metafile: true,
+    logLevel: 'silent',
+    plugins: [{
+      name: 'lazy-chunks-stay-external',
+      setup(build) {
+        build.onResolve({ filter: /.*/ }, ({ kind, path: target }) => (kind === 'dynamic-import' ? { path: target, external: true } : undefined));
+      },
+    }],
+  });
+  const [output] = Object.values(result.metafile.outputs);
+  return {
+    text: result.outputFiles[0].text,
+    kept: Object.entries(output.inputs).filter(([, input]) => input.bytesInOutput > 0).map(([name]) => name.split(path.sep).join('/')),
+  };
+}
+
+const officeMimeTypes = {
+  docx: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/msword'],
+  pptx: ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/vnd.ms-powerpoint'],
+};
+const viewers = 'components/viewers';
+
+test('the documented bare imports keep the Word and PowerPoint renderers of the document viewer', async () => {
+  for (const [route, mimeTypes] of [
+    [`${viewers}/docx-viewer/docx-viewer-register.js`, officeMimeTypes.docx],
+    [`${viewers}/pptx-viewer/pptx-viewer-register.js`, officeMimeTypes.pptx],
+    [`${viewers}/document-viewer/document-viewer-kinds.js`, Object.values(officeMimeTypes).flat()],
+  ]) {
+    const { text } = await bareImport(route);
+    assert.deepEqual(mimeTypes.filter((mimeType) => !text.includes(mimeType)), [], route);
+  }
+});
+
+test('a bare import of any exported register entry survives bundling', async () => {
+  const { exports } = JSON.parse(readFileSync(path.join(packageDir, 'package.json'), 'utf8'));
+  const routes = Object.keys(exports).filter((route) => route.endsWith('-register.js')).map((route) => route.slice('./'.length));
+  assert.ok(routes.length >= 25, `${routes.length} register entries`);
+  const { kept } = await bareImport(...routes);
+  assert.deepEqual(routes.filter((route) => !kept.some((input) => input.endsWith(`dist/${route}`))), []);
+});
+
+test('the emoji data of every locale is bundled into chunks of its own', async () => {
+  const result = await esbuild.build({
+    stdin: {
+      resolveDir: packageDir,
+      sourcefile: 'emoji-consumer.js',
+      contents: "import '@aceshooting/lyra-ui/components/lr-emoji-picker.js';",
+    },
+    platform: 'browser',
+    bundle: true,
+    format: 'esm',
+    splitting: true,
+    outdir: path.join(packageDir, 'emoji-bundle'),
+    write: false,
+    metafile: true,
+    logLevel: 'silent',
+  });
+  const outputs = Object.values(result.metafile.outputs);
+  const data = /emoji-picker-element-data\/[^/]+\/emojibase\/data\.json/u;
+  // An import the bundler left alone keeps the bare package name, which no browser can resolve.
+  assert.deepEqual(outputs.flatMap(output => output.imports).filter(item => item.external && data.test(item.path)).map(item => item.path), []);
+  assert.deepEqual(result.outputFiles.filter(file => /import\(\s*["']emoji-picker-element-data/u.test(file.text)).map(file => path.basename(file.path)), []);
+  const bundledLocales = new Set(outputs.flatMap(output => Object.keys(output.inputs)).filter(input => data.test(input)).map(input => input.match(data)[0]));
+  assert.equal(bundledLocales.size, 7);
 });

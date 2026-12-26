@@ -23,8 +23,9 @@ describe('tool approval interactions', () => {
       const host = await fixture<HTMLElement>(template);
       const opens: string[] = [];
       const closes: string[] = [];
-      host.addEventListener(name === 'queue' ? 'lr-approval-open' : 'lr-tool-approval-open', e => opens.push((e as CustomEvent).detail.invocationId));
-      host.addEventListener(name === 'queue' ? 'lr-approval-close' : 'lr-tool-approval-close', e => closes.push((e as CustomEvent).detail.reason));
+      host.addEventListener('lr-approval-open', e => opens.push((e as CustomEvent).detail.invocationId));
+      host.addEventListener('lr-approval-close', e => closes.push((e as CustomEvent).detail.reason));
+      for (const old of ['lr-tool-approval-open', 'lr-tool-approval-close']) host.addEventListener(old, () => opens.push(old));
       const trigger = name === 'queue' ? part(host, 'request') : host.shadowRoot!.querySelector('lr-tool-call-chip')!;
       trigger.click();
       await waitUntil(() => !!host.shadowRoot!.querySelector('lr-tool-approval-dialog')?.open);
@@ -50,7 +51,7 @@ describe('tool approval interactions', () => {
     timeline.shadowRoot!.querySelector('lr-tool-call-chip')!.click();
     await timeline.updateComplete;
     const closed: unknown[] = [];
-    timeline.addEventListener('lr-tool-approval-close', e => closed.push((e as CustomEvent).detail));
+    timeline.addEventListener('lr-approval-close', e => closed.push((e as CustomEvent).detail));
     timeline.entries = [];
     await timeline.updateComplete;
     expect(closed).to.deep.equal([{invocationId:'a', sourceKey:'s', reason:'request-invalidated'}]);
@@ -209,7 +210,7 @@ it('ignores a pending row activation when the queue has just been disabled', asy
 it('opens a single review for repeated timeline activation and skips it when disabled', async () => {
   const el = await fixture<HTMLElementTagNameMap['lr-tool-timeline']>(html`<lr-tool-timeline disabled .entries=${[call]}></lr-tool-timeline>`);
   let opens = 0;
-  el.addEventListener('lr-tool-approval-open', () => { opens++; });
+  el.addEventListener('lr-approval-open', () => { opens++; });
   const chip = el.shadowRoot!.querySelector('lr-tool-call-chip')!;
   chip.click();
   expect(opens).to.equal(0);

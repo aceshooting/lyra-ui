@@ -760,3 +760,20 @@ test('a deliberately unmirrored upstream tag reports its documented reason', () 
   assert.equal(result.content, input);
   assert.equal(result.warnings[0]?.message, reason);
 });
+
+test('a CSS rule after a comment is rewritten, and only inside its own braces', () => {
+  const run = (text, file) => migrateText(text, buildMigrationContract(checkedInventory, {
+    compatibilityContext: checkedCompatibilityContext,
+  }), { file });
+  assert.equal(
+    run('/* Header */\nwa-card { color: red; }\np{}/* wa-card { } */ wa-card { gap: 0; }\n', 'app.css').content,
+    '/* Header */\nlr-card { color: red; }\np{}/* wa-card { } */ lr-card { gap: 0; }\n',
+  );
+  const quoted = run('wa-timeline[data-x="--gap: 1rem;"] {--gap: 1rem;}\n', 'app.css').content;
+  assert.match(quoted, /^lr-timeline\[data-x="--gap: 1rem;"\] \{/);
+  const titled = 'html`<style title="wa-card { color: red }">wa-card { color: red }</style>`;\n';
+  assert.equal(
+    run(titled, 'app.ts').content,
+    'html`<style title="wa-card { color: red }">lr-card { color: red }</style>`;\n',
+  );
+});

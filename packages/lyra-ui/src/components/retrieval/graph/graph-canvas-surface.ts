@@ -2,6 +2,7 @@ import { html, type TemplateResult } from 'lit';
 import { createLazySurfaceProxy } from './graph-lazy-proxy.js';
 import type { GraphActions } from './graph-actions.js';
 import type { GraphCanvasRuntime } from './graph-canvas-runtime.js';
+import { graphChunks } from './graph-chunks.js';
 import type { GraphHost, GraphMessages } from './graph-host.js';
 import type { GraphScene } from './graph-scene.js';
 import type { GraphViewport } from './graph-viewport.js';
@@ -78,7 +79,7 @@ export class GraphCanvasSurface {
   ensureLoaded(): Promise<void> {
     if (this.#runtime) return Promise.resolve();
     if (this.#load) return this.#load;
-    const pending = import('./graph-canvas-runtime.js').then(({ GraphCanvasRuntime }) => {
+    const pending = graphChunks.canvas().then(({ GraphCanvasRuntime }) => {
       const runtime = new GraphCanvasRuntime(
         this.host,
         this.viewport,
@@ -106,7 +107,8 @@ export class GraphCanvasSurface {
     graphLiveText: string,
   ): TemplateResult {
     if (this.#runtime) return this.#runtime.render(limitNotices, hostOwnsGraphSemantics, graphLiveText);
-    void this.ensureLoaded();
+    // The lifecycle controller awaits the same load and shows its failure.
+    this.ensureLoaded().catch(() => undefined);
     return html`<div part="base">${limitNotices}</div>`;
   }
 }

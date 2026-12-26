@@ -446,7 +446,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Nakili ingizo la kumbukumbu',
   logViewerFieldKey: 'Sehemu',
   logViewerFieldValue: 'Thamani',
-  logViewerFieldsTruncated: 'Sehemu za ziada zilizomo ndani zimeachwa.',
   logViewerValueTruncated: 'Limefupishwa: herufi {shown} kati ya {total} zinaonyeshwa.',
   logViewerCircular: 'Rejeleo la duara',
   logViewerLimit: 'Inaonyesha maingizo mapya zaidi {shown} kati ya {total} ya kumbukumbu.',

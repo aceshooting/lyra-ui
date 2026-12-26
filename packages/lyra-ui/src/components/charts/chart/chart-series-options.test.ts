@@ -517,7 +517,7 @@ it('does not emit when a resolved click carries an index with no backing data', 
   try {
     const onClick = (el as any).buildConfig().options.onClick;
     let pointClick = false;
-    el.addEventListener('lr-point-activate', () => {
+    el.addEventListener('lr-datum-activate', () => {
       pointClick = true;
     }, { once: true });
     onClick({} as never, [], chart);

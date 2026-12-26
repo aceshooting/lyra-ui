@@ -449,7 +449,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Kwafi shigarwar rajista',
   logViewerFieldKey: 'Fili',
   logViewerFieldValue: 'Ƙima',
-  logViewerFieldsTruncated: 'An tsallake ƙarin filayen ciki.',
   logViewerValueTruncated: 'An gajarta: ana nuna haruffa {shown} daga cikin {total}.',
   logViewerCircular: 'Nuni mai dawowa kansa',
   logViewerLimit: 'Ana nuna sabbin shigarwar rajista {shown} cikin {total}.',

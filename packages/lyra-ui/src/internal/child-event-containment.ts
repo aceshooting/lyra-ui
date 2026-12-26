@@ -11,7 +11,7 @@ export const BUILDER_CHILD_FOCUS_EVENTS = Object.freeze(['focus', 'blur']);
 
 /** Request, creation and diagnostic events of the picker controls a builder renders internally. */
 export const OWNED_CONTROL_EVENTS = Object.freeze([
-  'lr-change-request', 'lr-create', 'lr-retry-request', 'lr-source-error', 'lr-chip-change', 'lr-overflow-toggle',
+  'lr-change-request', 'lr-create', 'lr-retry-request', 'lr-source-error', 'lr-overflow-toggle',
 ]);
 
 /** Value-request and popup lifecycle events of an internally rendered catalog picker. */

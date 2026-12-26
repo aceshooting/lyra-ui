@@ -22,37 +22,24 @@ import {
 import type { TableView } from './table-view.js';
 
 type TableFeatureStyleKey = 'editing' | 'filter' | 'controls';
-type TableFilterModule = typeof import('./table-filter.js');
 
-let cachedEditingCss: string | undefined;
-let cachedControlsCss: string | undefined;
-let cachedFilterMod: TableFilterModule | undefined;
+/** Sheets of the optional table parts; tables share each and load it once per page, on first need. */
+export const TABLE_FEATURE_SHEETS: Readonly<
+  Record<TableFeatureStyleKey, { css?: string; readonly load: () => Promise<string> }>
+> = {
+  editing: { load: () => import('./table-editing.styles.js').then((mod) => mod.tableEditingStyles.cssText) },
+  filter: { load: () => import('./table-filter.styles.js').then((mod) => mod.tableFilterStyles.cssText) },
+  controls: { load: () => import('./table-controls.styles.js').then((mod) => mod.tableControlsStyles.cssText) },
+};
 const TABLE_FEATURE_LOADS = new Map<TableFeatureStyleKey, Promise<void>>();
 
+/** Loads one sheet; never rejects, and forgets a failed import so that a later update retries it. */
 function loadTableFeature(key: TableFeatureStyleKey): Promise<void> {
-  if (
-    (key === 'editing' && cachedEditingCss !== undefined) ||
-    (key === 'controls' && cachedControlsCss !== undefined) ||
-    (key === 'filter' && cachedFilterMod !== undefined)
-  ) {
-    return Promise.resolve();
-  }
   const existing = TABLE_FEATURE_LOADS.get(key);
   if (existing) return existing;
-  const load = (
-    key === 'editing'
-      ? import('./table-editing.styles.js').then((mod) => {
-          cachedEditingCss = mod.tableEditingStyles.cssText;
-        })
-      : key === 'controls'
-        ? import('./table-controls.styles.js').then((mod) => {
-            cachedControlsCss = mod.tableControlsStyles.cssText;
-          })
-        : import('./table-filter.js').then((mod) => {
-            cachedFilterMod = mod;
-          })
-  )
-    .catch(() => undefined)
+  const sheet = TABLE_FEATURE_SHEETS[key];
+  const load = sheet.load()
+    .then((css) => { sheet.css = css; }, () => undefined)
     .finally(() => {
       if (TABLE_FEATURE_LOADS.get(key) === load) TABLE_FEATURE_LOADS.delete(key);
     });
@@ -111,6 +98,8 @@ export class TableLifecycle<T, K extends string | number> {
   private persistReady = false;
   private layoutFrame: OwnedAnimationFrame | null = null;
   private readonly activeFeatureStyles = new Set<TableFeatureStyleKey>();
+  private readonly shownFeatures = new Set<TableFeatureStyleKey>();
+  private readonly settledFeatures = new Set<TableFeatureStyleKey>();
   private readonly pendingFeatureStyleLoads = new Set<Promise<void>>();
 
   constructor(
@@ -150,7 +139,10 @@ export class TableLifecycle<T, K extends string | number> {
     const wasStacked = this.hooks.isStacked();
     this.syncAutoStack();
     const stacked = this.hooks.isStacked();
-    const controlsReady = !this.activeFeatureStyles.has('controls') || cachedControlsCss !== undefined;
+    const controlsReady = 
+      !this.activeFeatureStyles.has('controls') ||
+      this.settledFeatures.has('controls') ||
+      TABLE_FEATURE_SHEETS.controls.css !== undefined;
     const priorityWrites: (() => void)[] = [];
     if (controlsReady && (!wasStacked || stacked)) this.geometry.measurePriorities(priorityWrites, stacked);
     for (const apply of priorityWrites) apply();
@@ -190,12 +182,20 @@ export class TableLifecycle<T, K extends string | number> {
     this.layoutFrame = null;
   }
 
-  get filterModule(): TableFilterModule | undefined {
-    return cachedFilterMod;
-  }
-
-  get hasControlsStyles(): boolean {
-    return isServer || cachedControlsCss !== undefined;
+  /**
+   * Whether the parts styled by `key` may render. They wait for their sheet before they first
+   * appear, except where the server already rendered them (the hydrating update must match that
+   * markup), and appear unstyled when the import failed. Rendered parts never vanish again.
+   */
+  featureReady(key: 'filter' | 'controls'): boolean {
+    if (
+      isServer ||
+      TABLE_FEATURE_SHEETS[key].css !== undefined ||
+      (this.host.hydratingServerShadow === true && !this.host.hasUpdated)
+    ) {
+      this.shownFeatures.add(key);
+    }
+    return this.shownFeatures.has(key);
   }
 
   get hasPendingFeatureLoads(): boolean {
@@ -216,19 +216,9 @@ export class TableLifecycle<T, K extends string | number> {
   }
 
   private adoptLoadedFeature(key: TableFeatureStyleKey): boolean {
-    const root = this.host.shadowRoot;
-    if (key === 'editing') {
-      if (cachedEditingCss === undefined) return false;
-      if (root) adoptStyles(root, cachedEditingCss);
-      return true;
-    }
-    if (key === 'controls') {
-      if (cachedControlsCss === undefined) return false;
-      if (root) adoptStyles(root, cachedControlsCss);
-      return true;
-    }
-    if (!cachedFilterMod) return false;
-    cachedFilterMod.adoptTableFilterStyles(this.host);
+    const { css } = TABLE_FEATURE_SHEETS[key];
+    if (css === undefined) return false;
+    if (this.host.shadowRoot) adoptStyles(this.host.shadowRoot, css);
     return true;
   }
 
@@ -237,11 +227,16 @@ export class TableLifecycle<T, K extends string | number> {
     if (this.adoptLoadedFeature(key)) return;
     const pending: Promise<void> = loadTableFeature(key)
       .then(() => {
+        this.settledFeatures.add(key);
         this.adoptLoadedFeature(key);
         if (key === 'controls' && this.host.isConnected && this.host.hasUpdated) {
           this.syncLayoutGeometry();
         }
-        if (key !== 'editing') this.host.requestUpdate();
+        // Only the first result renders: after a failure every later update tries the import again.
+        if (key !== 'editing' && !this.shownFeatures.has(key)) {
+          this.shownFeatures.add(key);
+          this.host.requestUpdate();
+        }
       })
       .finally(() => {
         this.pendingFeatureStyleLoads.delete(pending);

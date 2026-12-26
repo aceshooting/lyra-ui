@@ -147,7 +147,7 @@ export const Controlled: Story = {
     docs: {
       description: {
         story:
-          'Presentational/controlled mode without an `<audio>` element: supply `duration`, `current-time`, and `peaks`, and intercept cancelable `lr-seek` to drive your own audio engine.',
+          'Presentational/controlled mode without an `<audio>` element: supply `duration`, `current-time`, and `peaks`, and intercept cancelable `lr-seek-request` to drive your own audio engine.',
       },
     },
   },
@@ -158,7 +158,7 @@ export const Controlled: Story = {
       duration="120"
       current-time="36"
       .peaks=${PEAKS}
-      @lr-seek=${(event: CustomEvent<{ currentTime: number }>) => {
+      @lr-seek-request=${(event: CustomEvent<{ currentTime: number }>) => {
         event.preventDefault();
         const waveform = event.currentTarget as LyraAudioWaveform;
         waveform.currentTime = event.detail.currentTime;

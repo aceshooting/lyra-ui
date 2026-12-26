@@ -118,7 +118,7 @@ function safeFormatDate(format: Intl.DateTimeFormat, wall: number): string {
   let value: string;
   try { value = format.format(new Date(wall)); } catch { value = ''; }
   if (!cache) formattedDateCache.set(format, cache = new Map());
-  else if (cache.size >= FORMAT_CACHE_LIMIT) cache.clear();
+  else if (cache.size >= FORMAT_CACHE_LIMIT) cache.delete(cache.keys().next().value!);
   cache.set(wall, value);
   return value;
 }
@@ -138,7 +138,7 @@ function safeFormatRange(format: Intl.DateTimeFormat, start: number, end: number
     value = safeFormatDate(format, from);
   }
   if (!cache) formattedRangeCache.set(format, cache = new Map());
-  else if (cache.size >= FORMAT_CACHE_LIMIT) cache.clear();
+  else if (cache.size >= FORMAT_CACHE_LIMIT) cache.delete(cache.keys().next().value!);
   cache.set(key, value);
   return value;
 }

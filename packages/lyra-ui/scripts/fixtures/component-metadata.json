@@ -1000,34 +1000,6 @@
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     },
     {
-      "tag": "lr-page",
-      "kind": "property",
-      "name": "disableNavigationToggle",
-      "attribute": "disable-navigation-toggle",
-      "since": "unreleased",
-      "replacement": {
-        "kind": "property",
-        "name": "withoutNavigationToggle",
-        "usage": "without-navigation-toggle"
-      },
-      "removalNotBefore": "41.0.0",
-      "rationale": "Hiding an optional chrome control uses the shared without- prefix."
-    },
-    {
-      "tag": "lr-pagination",
-      "kind": "property",
-      "name": "hideSinglePage",
-      "attribute": "hide-single-page",
-      "since": "unreleased",
-      "replacement": {
-        "kind": "property",
-        "name": "withoutSinglePage",
-        "usage": "without-single-page"
-      },
-      "removalNotBefore": "41.0.0",
-      "rationale": "Hiding an optional chrome section uses the shared without- prefix."
-    },
-    {
       "tag": "lr-pptx-viewer",
       "kind": "property",
       "name": "showNotes",
@@ -50372,7 +50344,7 @@
     "current": {
       "version": "38.4.0",
       "sourceCommit": null,
-      "manifestSha256": "fbacf93a8d93f36de21e4da10715960ac14465904ef4e38c35eb8adbaedbcff4",
+      "manifestSha256": "0590cb2e7cfe562969d883fce68d82af8b27cc8239bb833720eae64edfea6631",
       "tags": [
         "lr-accordion",
         "lr-accordion-item",

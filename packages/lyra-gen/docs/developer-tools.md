@@ -28,12 +28,12 @@ const telemetry = createGenTelemetry({
   onUsage: usage => billing.add(usage),
 });
 const parsed = telemetry.time('parse', () => parseGeneratedSource(text, 'json', catalog));
-const observation = observeGenView(element, telemetry); // lr-gen-ready, -error, -state-change, -action
+const observation = observeGenView(element, telemetry); // lr-gen-ready, -error, -warning, -state-change, -action
 observation.markRequest(); // start of the next revision's latency
 telemetry.recordUsage({ inputTokens, outputTokens, model }); // provider-reported values pass through
 ```
 
-Spans are OpenTelemetry-shaped (`name`, `startTime`, `endTime` in epoch milliseconds, `durationMs`, `status`, `attributes`) so a host forwards them to any tracer; lyra-gen depends on none. Phases are `parse`, `validate`, `preview`, `repair` and `render`. `observeGenView()` reports a `lyra.gen.revision` span (with added, changed and removed counts) on ready, a `lyra.gen.error` span with diagnostic codes and counts, and `lyra.gen.state_change` and `lyra.gen.action` counters.
+Spans are OpenTelemetry-shaped (`name`, `startTime`, `endTime` in epoch milliseconds, `durationMs`, `status`, `attributes`) so a host forwards them to any tracer; lyra-gen depends on none. Phases are `parse`, `validate`, `preview`, `repair` and `render`. `observeGenView()` reports a `lyra.gen.revision` span (with added, changed and removed counts) on ready, a `lyra.gen.error` span with diagnostic codes and counts, and `lyra.gen.warning` (codes and isolated count of a view that renders), `lyra.gen.state_change` and `lyra.gen.action` counters.
 
 Attributes never carry state values, prompts or user text: only numbers, booleans and short identifier-like strings (ids, codes, sizes) are kept and everything else is dropped. A throwing callback never breaks rendering.
 

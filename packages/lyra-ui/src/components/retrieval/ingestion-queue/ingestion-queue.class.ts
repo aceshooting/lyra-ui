@@ -30,7 +30,7 @@ import {
 import type { LyraPageSource, LyraPageResult, LyraSourceRecord } from '../../../data-sources.js';
 import { readOwnSourceField, SourcePageController, type SourcePageState } from '../../../internal/source-page-controller.js';
 import { finiteCount } from '../../../internal/numbers.js';
-import { displayedSourcePage, normalizeSourcePage, normalizeSourcePageSize } from '../../../internal/source-paging.js';
+import { normalizeSourcePageNumber, normalizeSourcePageSize } from '../../../internal/source-paging.js';
 import {
   getListFormat,
   getNumberFormat,
@@ -215,7 +215,7 @@ const DEFAULT_VIRTUALIZE_AT = 100;
  * Closed display fields are copied after identity admission, so nested records do not consume the
  * shared 50,000-value deep-copy budget. Replace the collection to publish source-record changes.
  *
- * With dataSource, sourcePage (zero-based) and sourcePageSize (1..500, default 100) address the
+ * With dataSource, sourcePageNumber (from 1) and sourcePageSize (1..500, default 100) address the
  * complete provider queue. sourceTotal is null while pending or failed, then the exact global
  * record total. The source takes precedence over items; removing it restores legacy data.
  * Source rows copy closed display fields, with at most 65,536 aggregate text UTF-16 units per row;
@@ -352,8 +352,8 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
     const previous = this._dataSource; this._dataSource = value; this.sourceEpoch++;
     this.requestUpdate('dataSource', previous);
   }
-  /** Zero-based provider page; only used with dataSource. */
-  @property({ converter: blankNumberConverter(0), attribute: 'source-page' }) sourcePage = 0;
+  /** Provider page, from 1; only used with dataSource. */
+  @property({ converter: blankNumberConverter(1), attribute: 'source-page-number' }) sourcePageNumber = 1;
   /** Provider page size, normalized to 1..500. A size change resets the source page to 0. */
   @property({ converter: blankNumberConverter(100), attribute: 'source-page-size' }) sourcePageSize = 100;
   /** Exact total of the current provider queue, or null before a valid response or without a source. */
@@ -424,8 +424,8 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
       }
       const source = this.dataSource!;
       const size = normalizeSourcePageSize(this.sourcePageSize);
-      let page = normalizeSourcePage(this.sourcePage, size);
-      if (this.sourceSize !== undefined && this.sourceSize !== size) { page = 0; this.sourcePage = 0; }
+      let page = normalizeSourcePageNumber(this.sourcePageNumber, size);
+      if (this.sourceSize !== undefined && this.sourceSize !== size) { page = 1; this.sourcePageNumber = 1; }
       this.sourceSize = size;
       const revision = source.revision;
       if (!current()) return;
@@ -453,21 +453,21 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
     const result = this.sourcePages.state.result;
     if (!result || result === this.sourceResult) return;
     this.sourceResult = result; this.sourceRows = result.rows.map(record => record.value);
-    if (this.sourcePage !== this.sourcePages.state.page) {
+    if (this.sourcePageNumber !== this.sourcePages.state.pageNumber) {
       // The inputs record the accepted page first, so the write below finds nothing to re-request.
-      this.sourceInputs = this.sourceInputs ? [...this.sourceInputs.slice(0, -1), this.sourcePages.state.page] : undefined;
-      this.sourcePage = this.sourcePages.state.page;
+      this.sourceInputs = this.sourceInputs ? [...this.sourceInputs.slice(0, -1), this.sourcePages.state.pageNumber] : undefined;
+      this.sourcePageNumber = this.sourcePages.state.pageNumber;
     }
   }
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     if (args[0] === undefined) this.sourceEpoch = (this.sourceEpoch ?? 0) + 1;
-    if (args[0] === undefined || ['dataSource', 'sourcePage', 'sourcePageSize'].includes(String(args[0]))) this.syncSource();
+    if (args[0] === undefined || ['dataSource', 'sourcePageNumber', 'sourcePageSize'].includes(String(args[0]))) this.syncSource();
     super.requestUpdate(...args);
   }
 
   private onSourcePage = (event: CustomEvent<{ page: number }>): void => {
-    event.stopPropagation(); if (!this.sourceBlocked) this.sourcePage = event.detail.page - 1;
+    event.stopPropagation(); if (!this.sourceBlocked) this.sourcePageNumber = event.detail.page;
   };
   private onSourceRetry(source: IngestionQueueSource | undefined, state: SourcePageState<IngestionQueueItem>): void {
     if (!this.isConnected || !this.sourceMode || !this.sourceFailed || this.dataSource !== source || this.sourcePages.state !== state) return;
@@ -1006,7 +1006,7 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
       ${failed || pending ? html`<p part="source-status">${this.localize(failed ? 'tableLoadFailed' : 'loading')}</p>` : nothing}
       ${failed ? html`<button type="button" part="source-retry" @click=${() => this.onSourceRetry(retrySource, retryState)}>${this.localize('retry')}</button>` : nothing}
       ${failed || pending ? nothing : this.sourceRows.length ? this.renderRows(this.sourceRows) : html`<div part="list" tabindex="-1"><lr-empty part="empty" heading=${this.localize('ingestionQueueEmpty')}></lr-empty></div>`}
-      <lr-pagination part="source-pagination" format="compact" .page=${displayedSourcePage(this.sourcePage)}
+      <lr-pagination part="source-pagination" format="compact" .page=${normalizeSourcePageNumber(this.sourcePageNumber, this.sourcePageSize)}
         .pageSize=${normalizeSourcePageSize(this.sourcePageSize)} .total=${this.sourceTotal ?? -1} .disabled=${this.sourceBlocked || this.sourceTotal === null}
         .strings=${this.strings} @lr-page-change=${this.onSourcePage} @lr-before-page-change=${this.stopOwnedEvent} @lr-activate=${this.stopOwnedEvent}
         @focus=${this.stopOwnedEvent} @blur=${this.stopOwnedEvent}></lr-pagination>

@@ -291,6 +291,16 @@ describe('data-grid reflected closed-set attribute normalization', () => {
     expect([element.selectable, element.getAttribute('selectable')]).to.deep.equal(['none', null]);
   });
 
+  it('returns the same selectedRows array until the selection or the rows change', async () => {
+    const element = await dataGrid(html`<lr-data-grid label="Memo" row-key="id" selectable="multiple" .columns=${columns} .data=${rows}></lr-data-grid>`);
+    for (const count of [1, 2]) {
+      element.selectedRowKeys = rows.slice(0, count).map((row) => row.id);
+      const first = element.selectedRows;
+      expect(first.length).to.equal(count);
+      expect(element.selectedRows === first).to.equal(true);
+    }
+  });
+
   it('maps the deprecated appearance alias onto frame and warns once', async () => {
     const warnings = await captureDeprecationWarnings(
       [{ tag: 'lr-data-grid', kind: 'property', name: 'appearance' }],
@@ -301,6 +311,12 @@ describe('data-grid reflected closed-set attribute normalization', () => {
         expect(element.frame).to.equal('plain');
         expect(element.appearance).to.equal('plain');
         element.appearance = 'outlined';
+        await element.updateComplete;
+        expect(element.getAttribute('appearance')).to.equal('outlined');
+        element.appearance = 'plain';
+        await element.updateComplete;
+        expect(element.getAttribute('appearance')).to.equal('plain');
+        element.removeAttribute('appearance');
         await element.updateComplete;
         expect(element.frame).to.equal('card');
         expect(element.appearance).to.equal('outlined');

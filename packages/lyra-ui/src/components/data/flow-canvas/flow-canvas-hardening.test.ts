@@ -526,9 +526,9 @@ function source(): { source: Source } {
       revision: 1,
       records: {
         revision: 1,
-        query: async (request: { page: number; pageSize: number; query: { kind: string } }) => {
+        query: async (request: { pageNumber: number; pageSize: number; query: { kind: string } }) => {
           if (request.query.kind === 'edges') return { rows: [], total: 0, summary: { nodes: 3, edges: 0 } };
-          const rows = Array.from({ length: 3 }, (_, index) => row(index)).slice(request.page * request.pageSize, (request.page + 1) * request.pageSize);
+          const rows = Array.from({ length: 3 }, (_, index) => row(index)).slice((request.pageNumber - 1) * request.pageSize, request.pageNumber * request.pageSize);
           return { rows, total: 3, summary: { nodes: 3, edges: 0 } };
         },
         lookup: async (keys: readonly string[]) => keys.map((key) => row(Number(key.slice(5)))),

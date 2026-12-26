@@ -60,6 +60,25 @@ describe('generated selection bindings', () => {
     expect(warnings.map(({ message }) => message)).to.deep.equal([]);
   });
 
+  it('drives the renamed properties of the extended dashboard roles without deprecation warnings', async () => {
+    const renamed = [['lr-waterfall-chart', 'selectedId'], ['lr-diagram-viewer', 'showSource'], ['lr-key-value-input', 'allowReorder'], ['lr-transfer-list', 'allowReorder']] as const;
+    const warnings = await captureDeprecationWarnings(renamed.map(([tag, name]) => ({ tag, kind: 'property', name })), async () => {
+      const element = await mounted({ id: 'inner', type: 'stack', children: [
+        { id: 'bars', type: 'bar-list', props: { label: 'Regions', selectable: true, items: [{ key: 'eu', label: 'Europe', value: 3 }] }, bindings: { selected: '/picked' } },
+        { id: 'bridge', type: 'waterfall-chart', props: { label: 'Bridge', steps: [{ id: 'open', label: 'Opening', value: 3, kind: 'total' }], selectedId: 'open' } },
+        { id: 'flow', type: 'diagram-viewer', props: { label: 'Flow', format: 'flowchart', code: 'flowchart TD\n  A --> B', showSource: true } },
+        { id: 'pairs', type: 'key-value-input', props: { label: 'Pairs', entries: [{ id: 'p', key: 'a', value: 'b' }], allowReorder: true } },
+        { id: 'columns', type: 'transfer-list', props: { label: 'Columns', items: [{ value: 'a', label: 'A' }], allowReorder: true } },
+      ] });
+      const read = (id: string, name: string): unknown => (node(element, id) as unknown as Record<string, unknown>)[name];
+      expect(read('bridge', 'selectedKey')).to.equal('open');
+      expect(read('flow', 'withSource')).to.equal(true);
+      expect(read('pairs', 'reorderable')).to.equal(true);
+      expect(read('columns', 'reorderable')).to.equal(true);
+    });
+    expect(warnings.map(({ message }) => message)).to.deep.equal([]);
+  });
+
   it('turns a controlled heatmap cell activation into its selected cell, toggling it off again', async () => {
     const element = await mounted({ id: 'heat', type: 'heatmap', props: { label: 'Load', data: { kind: 'matrix', rowLabels: ['Mon', 'Tue'], colLabels: ['Day', 'Night'], values: [[1, 2], [3, 4]] } }, bindings: { selectedCell: '/picked' } });
     const heat = node<Updating & { selectedCell: unknown }>(element, 'heat');
@@ -73,7 +92,7 @@ describe('generated selection bindings', () => {
   it('selects a scatter point by its own id', async () => {
     const scatter = await mounted({ id: 'points', type: 'scatter-chart', props: { label: 'Cost', datasets: [{ label: 'All', points: [{ x: 1, y: 2, id: 'a' }, { x: 3, y: 4, id: 'b' }] }] }, bindings: { selectedPoints: '/picked' } });
     const points = node<Updating & { selectedPoints: readonly unknown[] }>(scatter, 'points');
-    expect(await picked(scatter, () => fire(points, 'lr-point-activate', { datasetIndex: 0, index: 1, label: undefined, value: { x: 3, y: 4 } }))).to.deep.equal(['b']);
+    expect(await picked(scatter, () => fire(points, 'lr-datum-activate', { kind: 'point', datasetIndex: 0, index: 1, label: undefined, value: { x: 3, y: 4 } }))).to.deep.equal(['b']);
     expect([...points.selectedPoints]).to.deep.equal(['b']);
   });
 

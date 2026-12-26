@@ -91,6 +91,16 @@ export const styles = css`
   [part="panel"]:where([data-open]) .panel-inner {
     padding-block: var(--lr-space-m);
   }
+  /* The panel leaves display: none in the same render that opens it, so it needs a start value. */
+  @starting-style {
+    [part="panel"]:where([data-open]) {
+      grid-template-rows: 0fr;
+      border-width: 0;
+    }
+    [part="panel"]:where([data-open]) .panel-inner {
+      padding-block: 0;
+    }
+  }
   [part="reasons"] {
     display: flex;
     flex-wrap: wrap;

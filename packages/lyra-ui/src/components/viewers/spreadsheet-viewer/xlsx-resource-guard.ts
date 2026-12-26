@@ -5,6 +5,7 @@ import {
   createXmlComplexityInspectorFactory,
   type ZipEntryInspector,
 } from '../../../internal/zip-resource-guard.js';
+import { admitDelimitedSpreadsheet, isMarkupSpreadsheet, isTextBehindMarkup } from './spreadsheet-text-guard.js';
 
 const DEFAULT_MAX_XLSX_ENTRIES = 10_000;
 const DEFAULT_MAX_XLSX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;
@@ -29,6 +30,9 @@ const XML_EQUALS = 0x3d;
 const XML_QUOTE_DOUBLE = 0x22;
 const XML_QUOTE_SINGLE = 0x27;
 const XML_AMPERSAND = 0x26;
+const XML_BANG = 0x21;
+const XML_DASH = 0x2d;
+const XML_QUESTION = 0x3f;
 const ZIP_LOCAL_FILE_SIGNATURE = 0x04034b50;
 const ZIP_END_SIGNATURE = 0x06054b50;
 const COMPOUND_FILE_SIGNATURE = 0xe011cfd0;
@@ -40,6 +44,12 @@ const ODS_TABLE_CELL = 'table-cell';
 const ODS_COVERED_TABLE_CELL = 'covered-table-cell';
 const ODS_NUMBER_ROWS_REPEATED = 'number-rows-repeated';
 const ODS_NUMBER_COLUMNS_REPEATED = 'number-columns-repeated';
+const ODS_VALUE_TYPE = 'value-type';
+/**
+ * Names SheetJS also reads as a row or cell: one with a suffix it drops, or its UOF spelling (the
+ * UTF-8 bytes of the two Chinese names, one character per byte).
+ */
+const ODS_ALIAS_NAME = /^(?:(?:table-row|table-cell|covered-table-cell)[^a-z0-9.-]|\u00e8\u00a1\u008c|\u00e6\u0095\u00b0\u00e6\u008d\u00ae)/;
 
 function isXmlWhitespace(byte: number): boolean {
   return byte === 0x20 || byte === 0x09 || byte === 0x0a || byte === 0x0d;
@@ -55,6 +65,12 @@ function isNameStartByte(byte: number): boolean {
 
 function isNameByte(byte: number): boolean {
   return isNameStartByte(byte) || (byte >= 0x30 && byte <= 0x39) || byte === 0x2d || byte === 0x2e;
+}
+
+/** Bytes SheetJS accepts in an element name; wider than XML, so no element it reads is missed. */
+function isTagNameByte(byte: number): boolean {
+  return byte > 0x20 && byte !== XML_TAG_OPEN && byte !== XML_TAG_CLOSE && byte !== XML_SLASH
+    && byte !== XML_BANG && byte !== XML_QUESTION && byte !== XML_QUOTE_DOUBLE;
 }
 
 function parsePositiveRepeat(raw: string, overflow: boolean): number {
@@ -88,31 +104,41 @@ function isBoundedLegacyBinaryXls(bytes: Uint8Array): boolean {
   return bytes[0] === 0x09 && bytes[1]! <= 0x08;
 }
 
-function isUtf8MarkupSpreadsheet(bytes: Uint8Array): boolean {
-  let index = 0;
-  if (bytes.byteLength >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
-    index = 3;
-  }
-  while (index < bytes.byteLength && isXmlWhitespace(bytes[index]!)) index += 1;
-  return index < bytes.byteLength && bytes[index] === XML_TAG_OPEN;
-}
-
 /**
- * Streaming byte-level counter for OpenDocument `table-row` / `table-cell` elements (multiplying
- * by `number-rows-repeated` and `number-columns-repeated`) and, for non-ZIP markup workbooks,
- * SpreadsheetML `cell` and HTML `tr`/`td`/`th` table elements.
+ * Streaming byte-level counter for OpenDocument `table-row` / `table-cell` elements and, for non-ZIP
+ * markup workbooks, SpreadsheetML `cell` and HTML `tr`/`td`/`th` table elements.
+ *
+ * Every OpenDocument row and cell counts once. A `number-rows-repeated` / `number-columns-repeated`
+ * expansion counts only where a cell has a value or child markup, because only those are copied
+ * when SheetJS expands a sheet: an empty cell or row just advances its position, and spreadsheet
+ * programs describe a sheet's unused remainder with such repeats. Row and cell markup SheetJS could
+ * read differently from this scanner is refused, so a repeat cannot be hidden from the count.
  */
 function createOdsComplexityInspector(
   maxRows: number,
   maxCells: number,
   countMarkupTables = false,
 ): ZipEntryInspector {
-  type State = 'text' | 'open' | 'name' | 'close-name' | 'attr-ws' | 'attr-name' | 'attr-eq' | 'attr-val-start' | 'attr-val';
+  type State = 'text' | 'open' | 'name' | 'close-name' | 'attr-ws' | 'attr-name' | 'attr-eq' | 'attr-val-start' | 'attr-val'
+    | 'other-tag' | 'bang' | 'comment';
   type ActiveTag = 'none' | 'ods-row' | 'ods-cell' | 'html-row' | 'html-cell' | 'xml-cell';
   let state: State = 'text';
   let localName = '';
   let activeTag: ActiveTag = 'none';
   let selfClosing = false;
+  /** Name facts of the tag being read: a byte or second colon XML names lack, or an upper-case letter. */
+  let nameMalformed = false;
+  let namePrefixed = false;
+  let nameUpperCase = false;
+  let tagIsCovered = false;
+  let tagHasValue = false;
+  let afterAttribute = false;
+  let otherTagQuoted = false;
+  let closesOdsElement = false;
+  let dashes = 0;
+  /** Whether OpenDocument markup was seen, and whether `<` occurred where XML forbids it. */
+  let sawOds = !countMarkupTables;
+  let strayTagOpen = false;
   let attrLocalName = '';
   let captureKind: 'none' | 'row-repeat' | 'col-repeat' | 'html-colspan' | 'html-rowspan' = 'none';
   let quoteByte = 0;
@@ -123,6 +149,12 @@ function createOdsComplexityInspector(
   let currentRowRepeat = 1;
   let rows = 0;
   let cells = 0;
+  /** Repeats of the current row that no cell with content has claimed yet. */
+  let unclaimedRows = 0;
+  /** The repeat of the latest cell tag, which SheetJS applies at the next cell close tag. */
+  let lastColRepeat = 1;
+  let cellOpen = false;
+  let cellHasContent = false;
 
   const checkBudgets = (addRows: number, addCells: number): void => {
     if (rows + addRows > maxRows) {
@@ -133,15 +165,79 @@ function createOdsComplexityInspector(
     }
   };
 
+  const count = (addRows: number, addCells: number): void => {
+    checkBudgets(addRows, addCells);
+    rows += addRows;
+    cells += addCells;
+  };
+
+  const refuseMarkup = (): never => {
+    throw new LyraResourceLimitError('The spreadsheet archive contains unsupported table markup.');
+  };
+
+  const noteStrayTagOpen = (): void => {
+    strayTagOpen = true;
+    if (sawOds) refuseMarkup();
+  };
+
+  /** Only an OpenDocument tag must match SheetJS exactly; HTML attributes are lenient. */
+  const requireStrictTag = (): void => {
+    if (activeTag === 'ods-row' || activeTag === 'ods-cell') refuseMarkup();
+  };
+
+  const startName = (): void => {
+    localName = '';
+    nameMalformed = false;
+    namePrefixed = false;
+    nameUpperCase = false;
+  };
+
+  const continueName = (byte: number): void => {
+    if (byte === 0x3a) {
+      if (namePrefixed) nameMalformed = true;
+      namePrefixed = true;
+      nameUpperCase = false;
+      localName = '';
+      return;
+    }
+    const upper = byte >= 0x41 && byte <= 0x5a;
+    if (upper) nameUpperCase = true;
+    else if (byte >= 0x80 || !isNameByte(byte)) nameMalformed = true;
+    if (localName.length <= ODS_COVERED_TABLE_CELL.length) localName += String.fromCharCode(upper ? byte | 0x20 : byte);
+  };
+
+  /** Whether the name just read is an OpenDocument row or cell; refuses spellings it cannot track. */
+  const isOdsName = (): boolean => {
+    const alias = ODS_ALIAS_NAME.test(localName);
+    if (!alias && localName !== ODS_TABLE_ROW && localName !== ODS_TABLE_CELL && localName !== ODS_COVERED_TABLE_CELL) {
+      return false;
+    }
+    sawOds = true;
+    if (alias || nameMalformed || strayTagOpen) refuseMarkup();
+    return true;
+  };
+
   const commitActiveTag = (): void => {
     if (activeTag === 'ods-row') {
-      checkBudgets(tagRowRepeat, 0);
-      rows += tagRowRepeat;
-      currentRowRepeat = selfClosing ? 1 : tagRowRepeat;
+      // SheetJS is case-sensitive: it skips an upper-case tag, whose repeat then affects nothing.
+      count(1, 0);
+      if (!nameUpperCase) {
+        unclaimedRows = tagRowRepeat - 1;
+        // The repeat of a self-closing row stays in force for the cells that follow it.
+        currentRowRepeat = tagRowRepeat;
+        cellHasContent = true;
+      }
     } else if (activeTag === 'ods-cell') {
-      const expanded = currentRowRepeat * tagColRepeat;
-      checkBudgets(0, expanded);
-      cells += expanded;
+      count(0, 1);
+      if (!nameUpperCase) {
+        lastColRepeat = tagColRepeat;
+        if (cellOpen) {
+          cellHasContent = true;
+        } else if (!selfClosing && !tagIsCovered) {
+          cellOpen = true;
+          cellHasContent = tagHasValue;
+        }
+      }
     } else if (activeTag === 'html-row') {
       checkBudgets(1, 0);
       rows += 1;
@@ -161,16 +257,18 @@ function createOdsComplexityInspector(
   };
 
   const finishName = (): void => {
-    const matched = localName;
+    // HTML and SpreadsheetML names end at the first byte XML names lack.
+    const matched = countMarkupTables ? localName.replace(/[^a-z0-9._-].*$/s, '') : localName;
+    const ods = isOdsName();
     localName = '';
     tagRowRepeat = 1;
     tagColRepeat = 1;
     selfClosing = false;
-    if (matched === ODS_TABLE_ROW) {
-      activeTag = 'ods-row';
-      state = 'attr-ws';
-    } else if (matched === ODS_TABLE_CELL || matched === ODS_COVERED_TABLE_CELL) {
-      activeTag = 'ods-cell';
+    afterAttribute = false;
+    tagHasValue = false;
+    if (ods) {
+      activeTag = matched === ODS_TABLE_ROW ? 'ods-row' : 'ods-cell';
+      tagIsCovered = matched === ODS_COVERED_TABLE_CELL;
       state = 'attr-ws';
     } else if (countMarkupTables && matched === 'tr') {
       activeTag = 'html-row';
@@ -183,14 +281,31 @@ function createOdsComplexityInspector(
       state = 'attr-ws';
     } else {
       activeTag = 'none';
-      state = 'text';
+      cellHasContent = true;
+      closesOdsElement = false;
+      otherTagQuoted = false;
+      state = 'other-tag';
     }
   };
 
   const finishCloseName = (): void => {
-    if (localName === ODS_TABLE_ROW) currentRowRepeat = 1;
+    closesOdsElement = isOdsName();
+    if (closesOdsElement && !nameUpperCase) {
+      if (localName === ODS_TABLE_ROW) {
+        currentRowRepeat = 1;
+        unclaimedRows = 0;
+      } else if (localName === ODS_TABLE_CELL) {
+        // Without its own open tag, SheetJS stores the latest cell again.
+        if (!cellOpen || cellHasContent) {
+          count(unclaimedRows, currentRowRepeat * lastColRepeat - (cellOpen ? 1 : 0));
+          unclaimedRows = 0;
+        }
+        cellOpen = false;
+      }
+    }
     localName = '';
-    state = 'text';
+    otherTagQuoted = false;
+    state = 'other-tag';
   };
 
   const applyCapturedAttr = (): void => {
@@ -198,10 +313,11 @@ function createOdsComplexityInspector(
     const repeat = parsePositiveRepeat(attrValue, attrOverflow);
     if (captureKind === 'row-repeat') {
       tagRowRepeat = Math.max(tagRowRepeat, repeat);
-      checkBudgets(tagRowRepeat, 0);
+      // An unreadable or unbounded repeat is refused even on an empty row or cell.
+      if (repeat === Number.POSITIVE_INFINITY) checkBudgets(repeat, 0);
     } else if (captureKind === 'col-repeat') {
       tagColRepeat = Math.max(tagColRepeat, repeat);
-      checkBudgets(0, currentRowRepeat * tagColRepeat);
+      if (repeat === Number.POSITIVE_INFINITY) checkBudgets(0, repeat);
     } else if (captureKind === 'html-colspan') {
       tagColRepeat = Math.max(tagColRepeat, repeat);
       checkBudgets(0, tagRowRepeat * tagColRepeat);
@@ -229,41 +345,66 @@ function createOdsComplexityInspector(
         if (state === 'open') {
           if (byte === XML_SLASH) {
             state = 'close-name';
-            localName = '';
+            startName();
             index += 1;
-          } else if (isNameStartByte(byte)) {
+          } else if (isTagNameByte(byte)) {
             state = 'name';
-            localName = byte === 0x3a ? '' : String.fromCharCode(byte >= 0x41 && byte <= 0x5a ? byte | 0x20 : byte);
+            startName();
+          } else if (byte === XML_BANG) {
+            state = 'bang';
+            dashes = 0;
             index += 1;
           } else {
+            if (byte === XML_TAG_OPEN) noteStrayTagOpen();
             state = 'text';
           }
           continue;
         }
-        if (state === 'close-name') {
-          if (!isNameByte(byte)) {
-            finishCloseName();
+        if (state === 'bang') {
+          if (byte !== XML_DASH) {
+            state = 'text';
             continue;
           }
-          if (byte === 0x3a) {
-            localName = '';
-          } else if (localName.length <= ODS_COVERED_TABLE_CELL.length) {
-            localName += String.fromCharCode(byte >= 0x41 && byte <= 0x5a ? byte | 0x20 : byte);
+          dashes += 1;
+          index += 1;
+          if (dashes === 2) {
+            state = 'comment';
+            dashes = 0;
+          }
+          continue;
+        }
+        if (state === 'comment') {
+          if (byte === XML_DASH) dashes += 1;
+          else {
+            if (byte === XML_TAG_CLOSE && dashes >= 2) state = 'text';
+            dashes = 0;
           }
           index += 1;
           continue;
         }
-        if (state === 'name') {
-          if (!isNameByte(byte)) {
-            finishName();
-            continue;
-          }
-          if (byte === 0x3a) {
-            localName = '';
-          } else if (localName.length <= ODS_COVERED_TABLE_CELL.length) {
-            localName += String.fromCharCode(byte >= 0x41 && byte <= 0x5a ? byte | 0x20 : byte);
+        if (state === 'other-tag') {
+          if (byte === XML_TAG_OPEN) {
+            noteStrayTagOpen();
+            state = 'open';
+          } else if (byte === XML_TAG_CLOSE && !otherTagQuoted) {
+            state = 'text';
+          } else if (closesOdsElement && !isXmlWhitespace(byte)) {
+            refuseMarkup();
+          } else if (byte === XML_QUOTE_DOUBLE) {
+            otherTagQuoted = !otherTagQuoted;
           }
           index += 1;
+          continue;
+        }
+        if (state === 'close-name' || state === 'name') {
+          if (isTagNameByte(byte)) {
+            continueName(byte);
+            index += 1;
+          } else if (state === 'name') {
+            finishName();
+          } else {
+            finishCloseName();
+          }
           continue;
         }
         if (state === 'attr-ws') {
@@ -272,25 +413,36 @@ function createOdsComplexityInspector(
             state = 'text';
             index += 1;
           } else if (byte === XML_SLASH) {
+            if (selfClosing) requireStrictTag();
             selfClosing = true;
             index += 1;
           } else if (byte === XML_TAG_OPEN) {
+            requireStrictTag();
+            noteStrayTagOpen();
             commitActiveTag();
             state = 'open';
             index += 1;
           } else if (isNameStartByte(byte)) {
+            if (selfClosing || afterAttribute || byte >= 0x80) requireStrictTag();
             selfClosing = false;
             state = 'attr-name';
             attrLocalName = byte === 0x3a ? '' : String.fromCharCode(byte >= 0x41 && byte <= 0x5a ? byte | 0x20 : byte);
             index += 1;
           } else {
+            if (selfClosing || !isXmlWhitespace(byte)) requireStrictTag();
             if (!isXmlWhitespace(byte)) selfClosing = false;
+            afterAttribute = false;
             index += 1;
           }
           continue;
         }
         if (state === 'attr-name') {
           if (!isNameByte(byte)) {
+            if (byte !== XML_EQUALS) requireStrictTag();
+            // SheetJS drops an underscore suffix from an attribute name.
+            const suffix = attrLocalName.indexOf('_');
+            if (suffix > 0) attrLocalName = attrLocalName.slice(0, suffix);
+            if (attrLocalName === ODS_VALUE_TYPE) tagHasValue = true;
             if (activeTag === 'ods-row' && attrLocalName === ODS_NUMBER_ROWS_REPEATED) {
               captureKind = 'row-repeat';
             } else if (activeTag === 'ods-cell' && attrLocalName === ODS_NUMBER_COLUMNS_REPEATED) {
@@ -306,6 +458,7 @@ function createOdsComplexityInspector(
             state = 'attr-eq';
             continue;
           }
+          if (byte >= 0x80) requireStrictTag();
           if (byte === 0x3a) {
             attrLocalName = '';
           } else if (attrLocalName.length <= ODS_NUMBER_COLUMNS_REPEATED.length) {
@@ -327,6 +480,7 @@ function createOdsComplexityInspector(
           continue;
         }
         if (state === 'attr-val-start') {
+          if (byte !== XML_QUOTE_DOUBLE) requireStrictTag();
           if (byte === XML_QUOTE_DOUBLE || byte === XML_QUOTE_SINGLE) {
             quoteByte = byte;
             attrValue = '';
@@ -344,9 +498,11 @@ function createOdsComplexityInspector(
           continue;
         }
         // state === 'attr-val'
+        if (byte === XML_TAG_OPEN) requireStrictTag();
         if (quoteByte !== 0) {
           if (byte === quoteByte) {
             applyCapturedAttr();
+            afterAttribute = true;
             state = 'attr-ws';
             index += 1;
             continue;
@@ -417,10 +573,11 @@ export function requiresSheetJsZipReader(source: ArrayBuffer): boolean {
  * Checks ZIP expansion plus worksheet row/cell and XML-node complexity before SheetJS expands an
  * XLSX, XLSM, XLSB, or ODS archive. Every part is measured, because SheetJS parses parts by
  * reference whatever their name; `.bin` parts are bounded by size, valid OpenDocument Spreadsheet
- * packages (`mimetype` + `content.xml`) are bounded on `table-row`/`table-cell` repeat-expanded
- * counts, while other OpenDocument/Numbers packages and UTF-16 parts are refused. Non-ZIP input
- * is admitted only for bounded CFBF/BIFF `.xls` binaries or UTF-8 XML/FODS/SpreadsheetML/HTML
- * workbooks that pass the same XML/row/cell admission ceilings.
+ * packages (`mimetype` + `content.xml`) are bounded on `table-row`/`table-cell` counts, with the
+ * repeats of cells that hold content expanded, while other OpenDocument/Numbers packages and UTF-16 parts are refused. Non-ZIP input
+ * is admitted only for bounded CFBF/BIFF `.xls` binaries, UTF-8 XML/FODS/SpreadsheetML/HTML
+ * workbooks that pass the same XML/row/cell admission ceilings, and delimited text whose rows and
+ * cells pass them. Another format is an ordinary error, not a resource limit.
  */
 export async function assertXlsxArchiveWithinLimits(
   source: ArrayBuffer,
@@ -452,7 +609,7 @@ export async function assertXlsxArchiveWithinLimits(
     createInspector: (entry) => {
       const name = entry.name.toLowerCase().replace(/[\\/]+/g, '/').replace(/^\//, '');
       if (FOREIGN_PACKAGE_PART.test(name)) {
-        throw new LyraResourceLimitError('The spreadsheet archive is not a supported workbook.');
+        throw new Error('The spreadsheet archive is not a supported workbook.');
       }
       if (name === 'meta-inf/manifest.xml') hasManifest = true;
       else if (name === 'content.xml') hasOdsContent = true;
@@ -509,7 +666,7 @@ export async function assertXlsxArchiveWithinLimits(
     },
   });
   if (hasManifest && !(hasOdsMimetype && hasOdsContent && !hasOoxmlWorkbook)) {
-    throw new LyraResourceLimitError('The spreadsheet archive is not a supported workbook.');
+    throw new Error('The spreadsheet archive is not a supported workbook.');
   }
   if (isZip) return;
 
@@ -521,7 +678,7 @@ export async function assertXlsxArchiveWithinLimits(
   }
   const bytes = new Uint8Array(source);
   if (isBoundedLegacyBinaryXls(bytes)) return;
-  if (isUtf8MarkupSpreadsheet(bytes)) {
+  if (isMarkupSpreadsheet(bytes)) {
     const xmlInspector = inspectXml({
       name: 'workbook.xml',
       compressedBytes: bytes.byteLength,
@@ -538,7 +695,7 @@ export async function assertXlsxArchiveWithinLimits(
     }
     xmlInspector.close();
     markupInspector.close();
-    return;
+    if (!isTextBehindMarkup(bytes)) return;
   }
-  throw new LyraResourceLimitError('The spreadsheet format is not supported.');
+  if (!admitDelimitedSpreadsheet(bytes, maxRows, maxCells)) throw new Error('The spreadsheet format is not supported.');
 }

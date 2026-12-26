@@ -38,11 +38,11 @@ export interface AgentEvaluationMetric { readonly id: string; readonly label: st
 /** Metric cards rendered at once; the `metrics-limit` note discloses the rest. */
 const MAX_RENDERED_METRICS = 100;
 const CHART_CHILD_EVENTS = Object.freeze([
-  'lr-point-activate',
   'lr-datum-activate',
   'lr-category-activate',
   'lr-legend-visibility-change-request',
   'lr-legend-visibility-change',
+  'lr-zoom-request',
   'lr-zoom',
   'lr-source-point-select',
   'lr-source-category-select',

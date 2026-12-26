@@ -341,8 +341,8 @@ function renderFieldInspector(
 
 function renderTimestamp(record: NormalizedLogRecord, id: string, text: string): TemplateResult {
   return record.timestampMs === undefined
-    ? html`<span id=${id} part="timestamp">${text}</span>`
-    : html`<time id=${id} part="timestamp" datetime=${new Date(record.timestampMs).toISOString()}>${text}</time>`;
+    ? html`<span id=${id} part="timestamp" dir="auto">${text}</span>`
+    : html`<time id=${id} part="timestamp" dir="auto" datetime=${new Date(record.timestampMs).toISOString()}>${text}</time>`;
 }
 
 /** Renders one virtualized log entry row and its optional expanded structured fields inspector. */

@@ -93,12 +93,14 @@ function isAdmittedClipboardImageSrc(src: string): boolean {
  * removes `<svg>` elements, rejects any `<img>` whose `src` is not a valid static PNG, JPEG or GIF
  * passing `inspectDocxImage()`, strips unsafe `<a href>` / `<area href>` values failing
  * `isSafeDocxHyperlink()`, and optionally strips all `data-docx-fragment*` / `data-docx-cut`
- * attributes. Returns `null` when nothing safe remains or HTML parsing is unavailable.
+ * attributes. Rewritten HTML keeps a fragment only when it is `admittedFragment`, the one payload that
+ * passed admission. Returns `null` when nothing safe remains or HTML parsing is unavailable.
  */
 export function sanitizeClipboardHtmlSync(
   html: string,
   stripFragments = false,
   parseHtml?: ClipboardHtmlParser,
+  admittedFragment: string | null = null,
 ): string | null {
   if (!html || html.length > MAX_CLIPBOARD_HTML_CHARS) return null;
   const doc = parseHtml ? parseHtml(html) : defaultParseHtml(html);
@@ -147,9 +149,10 @@ export function sanitizeClipboardHtmlSync(
   let serialized = doc.head && doc.head.children.length > 0
     ? doc.documentElement.outerHTML
     : doc.body.innerHTML;
-  if (stripFragments) {
-    // Also neutralize any raw attribute text inside comments or text nodes, because the engine's
-    // fragment extractor scans the HTML string directly rather than walking DOM attributes.
+  // The engine scans the HTML string for the first quoted fragment instead of walking attributes, and
+  // serialization can create one: it decodes escaped text, leaves its quotes bare, and quotes bare values.
+  // So unless the admitted payload is the only one left, neutralize the text everywhere.
+  if (stripFragments || extractSingleFragmentPayload(serialized) !== admittedFragment) {
     serialized = serialized
       .replace(/data-docx-fragment(?:-end|-rows)?/gi, 'data-docx-blocked')
       .replace(/data-docx-cut/gi, 'data-docx-blocked-cut');
@@ -169,13 +172,13 @@ export async function sanitizeClipboardHtml(
   if (!html || html.length > MAX_CLIPBOARD_HTML_CHARS) return null;
   if (!hasDocxFragmentAttribute(html)) return sanitizeClipboardHtmlSync(html, false, parseHtml);
   const encoded = extractSingleFragmentPayload(html);
-  let stripFragments = true;
+  let admittedFragment: string | null = null;
   if (encoded !== null) {
     const bytes = decodeBoundedBase64(encoded, DOCX_LIMITS.inputBytes);
     if (bytes !== null) {
       const admitted = await admitDocx(bytes, signal);
-      if (admitted.ok) stripFragments = false;
+      if (admitted.ok) admittedFragment = encoded;
     }
   }
-  return sanitizeClipboardHtmlSync(html, stripFragments, parseHtml);
+  return sanitizeClipboardHtmlSync(html, admittedFragment === null, parseHtml, admittedFragment);
 }

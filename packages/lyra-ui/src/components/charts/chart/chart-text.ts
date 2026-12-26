@@ -143,7 +143,7 @@ export class ChartText {
 
   /**
    * Formatter metadata for one datum, in SOURCE index space -- the same space the data table,
-   * CSV export and `lr-point-activate` already report, so a formatter's `datasetIndex`/`index` mean
+   * CSV export and `lr-datum-activate` already report, so a formatter's `datasetIndex`/`index` mean
    * one thing across every surface even while sampling has renumbered what Chart.js sees.
    */
   datumFormatterMetadata(

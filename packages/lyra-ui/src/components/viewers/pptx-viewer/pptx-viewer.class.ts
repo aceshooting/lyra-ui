@@ -1,3 +1,4 @@
+import { announceAfterMount, LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import type { LyraViewerLinks, ViewerLinks } from '../../../internal/viewer-links.js';
 export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -62,7 +63,7 @@ import { OwnedFrame } from '../../../internal/owned-timer.js';
 import type { PptxTextRuntime } from './pptx-text-runtime.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_loading, LYRA_DEFAULT_scrollerLabel } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_loading, LYRA_DEFAULT_scrollerLabel } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentPreviewUrlNotAllowed, LYRA_DEFAULT_loadingDocument, LYRA_DEFAULT_pptxViewerFidelityNotice, LYRA_DEFAULT_pptxViewerLabel, LYRA_DEFAULT_pptxViewerMissingLibrary, LYRA_DEFAULT_pptxViewerNextSlide, LYRA_DEFAULT_pptxViewerNoNotes, LYRA_DEFAULT_pptxViewerNotesLabel, LYRA_DEFAULT_pptxViewerNotesUnavailable, LYRA_DEFAULT_pptxViewerPreviousSlide, LYRA_DEFAULT_pptxViewerRenderError, LYRA_DEFAULT_pptxViewerShapeLink, LYRA_DEFAULT_pptxViewerSlideOf } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -196,6 +197,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     anchorJumped: LYRA_DEFAULT_anchorJumped,
     anchorJumpedToPage: LYRA_DEFAULT_anchorJumpedToPage,
     anchorNotFound: LYRA_DEFAULT_anchorNotFound,
@@ -261,20 +263,26 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     return { documentLinks: this.documentLinks, disableThumbnailLinks: this.disableThumbnailLinksFn };
   }
 
+  /** @internal Test seam for replacing the speaker-note reader's module loader. */
+  loadNotesReader: () => Promise<typeof import('./pptx-notes.js')> = () => import('./pptx-notes.js');
   /** @internal Test seam for replacing the text runtime module loader. */
   loadTextRuntime: () => Promise<typeof import('./pptx-text-runtime.js')> = () => import('./pptx-text-runtime.js');
 
-  private ensureTextRuntime(): Promise<PptxTextRuntime | undefined> {
+  private readonly lazyParts = new LazyPartFailures(this, () => this.sourceHost.announcements, () => this.localize('agentQuestionFormLoadFailed'));
+
+  private ensureTextRuntime(requested = false): Promise<PptxTextRuntime | undefined> {
     if (this.textRuntime) return Promise.resolve(this.textRuntime);
     if (this.textRuntimePromise) return this.textRuntimePromise;
     const work = this.loadTextRuntime().then(
       ({ PptxTextRuntime }) => {
         if (this.textRuntimePromise === work) this.textRuntimePromise = undefined;
+        this.lazyParts.settle('text', true);
         this.textRuntime ??= new PptxTextRuntime(this, () => this.effectiveLocale);
         return this.textRuntime;
       },
       () => {
         if (this.textRuntimePromise === work) this.textRuntimePromise = undefined;
+        this.lazyParts.settle('text', false, requested);
         return undefined;
       },
     );
@@ -537,7 +545,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
   private async applyMountedAnchor(anchor: LyraAnchor): Promise<boolean> {
     const root = this.textContentRoot();
     if (!root) return false;
-    const runtime = await this.ensureTextRuntime();
+    const runtime = await this.ensureTextRuntime(true);
     const liveRoot = this.textContentRoot();
     if (!runtime || !liveRoot || !this.isConnected) return false;
     runtime.syncRoot(liveRoot);
@@ -612,7 +620,8 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
         if (this.page === page) void this.goToSlide(page - 1);
       }, 'page-navigation');
     }
-    if (changed.has('withNotes') && this.withNotes && this.phase === 'mounted' && !this.opening) {
+    const retryNotes = changed.has('currentSlideIndex') && this.notesStatus === 'unavailable' && !this.notesTask && this.notesSource;
+    if ((changed.has('withNotes') || retryNotes) && this.withNotes && this.phase === 'mounted' && !this.opening) {
       this.scheduleAfterUpdate(() => { void this.loadNotes(); }, 'notes');
     }
     if ((changed.has('zoom') || changed.has('fit')) && this.viewer) {
@@ -864,8 +873,18 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     this.notesStatus = 'loading';
     const task = (async () => {
       let notes: (string | null)[] | null = null;
+      const reader = await this.loadNotesReader().catch(() => null);
+      if (!reader) {
+        if (abort.signal.aborted || viewer !== this.currentViewer()) return;
+        // The notes were never read: the next request tries again.
+        this.notesTask = undefined;
+        this.notesStatus = 'unavailable';
+        announceAfterMount(this, this.sourceHost.announcements, () => this.localize('pptxViewerNotesUnavailable'),
+          () => this.notesStatus === 'unavailable');
+        return;
+      }
       try {
-        const { alignPptxSpeakerNotes, readPptxSpeakerNotes } = await import('./pptx-notes.js');
+        const { alignPptxSpeakerNotes, readPptxSpeakerNotes } = reader;
         if (abort.signal.aborted || viewer !== this.currentViewer()) return;
         notes = alignPptxSpeakerNotes(
           await readPptxSpeakerNotes(source, { signal: abort.signal, ownerDocument: this.ownerDocument }),
@@ -1516,7 +1535,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       >
         <div part="header" ?hidden=${!this.name}><span part="name">${this.name}</span></div>
         <p part="notice" role="note">${this.localize('pptxViewerFidelityNotice')}</p>
-        ${this.renderBody()}${this.renderAnchorLiveRegion()}
+        ${this.lazyParts.render()}${this.renderBody()}${this.renderAnchorLiveRegion()}
       </div>
     `;
   }

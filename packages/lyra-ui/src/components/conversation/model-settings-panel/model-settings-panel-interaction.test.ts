@@ -1,5 +1,9 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import '../../lr-model-settings-panel.js';
+
+expectDevWarning(collectionTruncationWarningKey('lr-model-settings-panel', 'catalog'));
 
 it('lets the enclosing layout theme its base surface', async () => {
   const el = await fixture(html`<lr-model-settings-panel
@@ -85,7 +89,12 @@ it('rebinds its announcement sink when adopted into another document', async () 
     const adopted = frame.contentDocument!.adoptNode(el);
     frame.contentDocument!.body.append(adopted);
     await el.updateComplete;
-    expect(adopted.ownerDocument === frame.contentDocument).to.equal(true);
+    adopted.strings = { catalogPickerInputLimit: 'Input omitted' };
+    adopted.catalog = Array.from({ length: 1000 }, (_, index) => ({ id: `m${index}`, label: `Model ${index}`, extra: Array.from({ length: 100 }, () => 'x') }));
+    await adopted.updateComplete;
+    const said = (view: Document): boolean => [...view.querySelectorAll('[aria-live]')].some((region) => region.textContent!.includes('Input omitted'));
+    await waitUntil(() => said(frame.contentDocument!), 'the message never reached the frame');
+    expect(said(document)).to.equal(false);
   } finally {
     frame.remove();
   }

@@ -859,7 +859,7 @@ it('updates the comment textarea autocorrect attribute when toggling an explicit
   expect(textarea.hasAttribute('autocorrect')).to.equal(false);
 });
 
-it('keeps reason chip state authoritative without leaking lr-chip-change events', async () => {
+it('keeps reason chip state authoritative without leaking lr-change events', async () => {
   const el = await fixture<LyraMessageFeedback>(html`
     <lr-message-feedback .detail=${{ reasons }}></lr-message-feedback>
   `);
@@ -870,7 +870,7 @@ it('keeps reason chip state authoritative without leaking lr-chip-change events'
 
   const leaked: string[] = [];
   el.addEventListener('lr-change-request', () => leaked.push('lr-change-request'));
-  el.addEventListener('lr-chip-change', () => leaked.push('lr-chip-change'));
+  el.addEventListener('lr-change', () => leaked.push('lr-change'));
 
   chip.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle-button"]')!.click();
   await el.updateComplete;
@@ -885,7 +885,7 @@ it('keeps reason chip state authoritative without leaking lr-chip-change events'
   await chip.updateComplete;
   expect(chip.selected).to.equal(true);
 
-  chip.dispatchEvent(new CustomEvent('lr-chip-change', { bubbles: true, composed: true, detail: { selected: false } }));
+  chip.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true, detail: { selected: false } }));
   expect(leaked).to.deep.equal([]);
 });
 

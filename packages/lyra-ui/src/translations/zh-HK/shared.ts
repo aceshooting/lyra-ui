@@ -7,6 +7,7 @@ import { registerLyraLocaleDelta } from '../../internal/localization-runtime.js'
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
+  agentQuestionFormLoadFailed: '無法載入此組件。',
   handoffLabel: '智能體交接',
   promptStudioRoleUser: '用戶',
 };

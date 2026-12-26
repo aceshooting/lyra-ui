@@ -21,7 +21,7 @@ import {
   canonicalIdentityList,
 } from '../retrieval-identity.js';
 import { finiteCount, finiteRange } from '../../../internal/numbers.js';
-import { displayedSourcePage, normalizeSourcePage, normalizeSourcePageSize, sourcePageOfRecord, SourceQueryInputs } from '../../../internal/source-paging.js';
+import { normalizeSourcePageNumber, normalizeSourcePageSize, sourcePageNumberOfRecord, sourcePageStart, SourceQueryInputs } from '../../../internal/source-paging.js';
 import type { DocumentLocator, RetrievalChunk } from '../../../ai/types.js';
 import type { LyraChunk } from '../chunk-inspector/chunk-inspector.class.js';
 import type { LyraVirtualListGroup } from '../../layout/virtual-list/virtual-list.class.js';
@@ -323,7 +323,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
   private readonly sourceRowKeys = new WeakMap<RetrievalChunk, string>();
   private readonly sourcePages = new SourcePageController<RetrievalChunk, RetrievalResultsSourceQuery>(this, {
     normalizeRecord: (record, isCurrent) => this.projectSourceChunk(record, isCurrent),
-    validateMetadata: (result, query, page) => this.validateSourcePage(result, query, page),
+    validateMetadata: (result, query, pageNumber) => this.validateSourcePage(result, query, pageNumber),
     onChange: () => { this.requestUpdate('sourceStateVersion', null); },
   });
 
@@ -335,9 +335,9 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     const old = this._dataSource; this._dataSource = value; this.sourceEpoch++;
     this.requestUpdate('dataSource', old);
   }
-  /** Zero-based provider page. */
-  @property({ converter: blankNumberConverter(0), attribute: 'source-page' }) sourcePage = 0;
-  /** Provider records per page, normalized to 1..500; changing size resets page 0. */
+  /** Provider page, from 1. */
+  @property({ converter: blankNumberConverter(1), attribute: 'source-page-number' }) sourcePageNumber = 1;
+  /** Provider records per page, normalized to 1..500; changing size returns to page 1. */
   @property({ converter: blankNumberConverter(100), attribute: 'source-page-size' }) sourcePageSize = 100;
   /** Current query total, or null before success/without a source. */
   get sourceTotal(): number | null { return this.sourceMode ? this.sourcePages.state.result?.total ?? null : null; }
@@ -404,13 +404,13 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     return { key: record.key, order: record.order, value };
   }
 
-  private validateSourcePage(result: LyraPageResult<RetrievalChunk>, query: RetrievalResultsSourceQuery, page: number): void {
+  private validateSourcePage(result: LyraPageResult<RetrievalChunk>, query: RetrievalResultsSourceQuery, pageNumber: number): void {
     if (!query.withoutDedupe && result.rows.some(record => record.key !== record.value.id)) throw new TypeError('Invalid canonical source identity');
     if (query.grouping === 'none') { if (result.groups?.length) throw new TypeError('Unexpected source groups'); return; }
     if (!result.groups) throw new TypeError('Missing source groups');
     if (!result.rows.length) return;
     // The page the provider answered, which an out-of-range retry moves before it is published.
-    const start = page * this.sourcePages.state.pageSize;
+    const start = sourcePageStart(pageNumber, this.sourcePages.state.pageSize);
     const end = start + result.rows.length;
     let covered = start; let previousEnd = -1;
     for (const group of result.groups) {
@@ -456,9 +456,9 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       }
       const source = this.dataSource!;
       const size = normalizeSourcePageSize(this.sourcePageSize);
-      let page = normalizeSourcePage(this.sourcePage, size);
+      let page = normalizeSourcePageNumber(this.sourcePageNumber, size);
       const queryInputs = [this.sort, this.withoutDedupe, this.grouping, this.groupBy, this.groupLabel, this.groupOrder, size];
-      if (this.sourceQueryInputs.changed(queryInputs) && this.hasUpdated) { page = 0; this.sourcePage = 0; }
+      if (this.sourceQueryInputs.changed(queryInputs) && this.hasUpdated) { page = 1; this.sourcePageNumber = 1; }
       const inputs = [source, source.revision, this.sourceEpoch, this.effectiveLocale, ...queryInputs, page];
       if (!force && this.sourceInputs && inputs.every((value, index) => value === this.sourceInputs![index])) return;
       if (!this.sourceInputs || inputs.slice(0, 3).some((value, index) => value !== this.sourceInputs![index])) {
@@ -516,11 +516,11 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     const result = this.sourcePages.state.result;
     if (!result || result === this.sourceResult) return;
     this.sourceResult = result; this.sourceRows = result.rows.map(record => record.value);
-    const start = this.sourcePages.state.page * this.sourcePages.state.pageSize;
+    const start = sourcePageStart(this.sourcePages.state.pageNumber, this.sourcePages.state.pageSize);
     this.sourceGroups = (result.groups ?? []).map(group => ({ key: group.key, label: group.label, startIndex: Math.max(0, group.startIndex - start) }));
-    if (this.sourcePage !== this.sourcePages.state.page) {
-      this.sourceSyncing = true; this.sourcePage = this.sourcePages.state.page; this.sourceSyncing = false;
-      this.sourceInputs = this.sourceInputs ? [...this.sourceInputs.slice(0, -1), this.sourcePages.state.page] : undefined;
+    if (this.sourcePageNumber !== this.sourcePages.state.pageNumber) {
+      this.sourceSyncing = true; this.sourcePageNumber = this.sourcePages.state.pageNumber; this.sourceSyncing = false;
+      this.sourceInputs = this.sourceInputs ? [...this.sourceInputs.slice(0, -1), this.sourcePages.state.pageNumber] : undefined;
     }
     const reveal = this.sourceReveal; this.sourceReveal = undefined;
     if (reveal?.version === this.sourceVersion) this.revealSourceActive(reveal.id, reveal.version);
@@ -538,9 +538,9 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     const version = this.sourceVersion; const owner = this.ownerDocument;
     void this.sourcePages.locate(id).then(index => {
       if (index === null || !this.isConnected || this.ownerDocument !== owner || !this.sourceMode || this.dataSource !== source || this.sourceVersion !== version || this.activeChunkId !== id) return;
-      const page = sourcePageOfRecord(index, this.sourcePageSize);
-      if (page === this.sourcePage) { this.revealSourceActive(id, version); return; }
-      this.sourcePage = page; this.sourceReveal = { id, version: this.sourceVersion };
+      const page = sourcePageNumberOfRecord(index, this.sourcePageSize);
+      if (page === this.sourcePageNumber) { this.revealSourceActive(id, version); return; }
+      this.sourcePageNumber = page; this.sourceReveal = { id, version: this.sourceVersion };
     });
   }
 
@@ -726,7 +726,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     if (args[0] === undefined) { this.explicitRefresh = true; this.sourceEpoch = (this.sourceEpoch ?? 0) + 1; }
     if (args[0] === 'selectedChunkIds') this.sourceSelectionEvent = undefined;
-    if (args[0] === undefined || ['dataSource', 'sourcePage', 'sourcePageSize', 'sort', 'withoutDedupe', 'grouping', 'groupBy', 'groupLabel', 'groupOrder'].includes(String(args[0]))) this.syncSource();
+    if (args[0] === undefined || ['dataSource', 'sourcePageNumber', 'sourcePageSize', 'sort', 'withoutDedupe', 'grouping', 'groupBy', 'groupLabel', 'groupOrder'].includes(String(args[0]))) this.syncSource();
     super.requestUpdate(...args);
   }
 
@@ -1175,6 +1175,13 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     event.stopPropagation();
   };
 
+  /** A list that was hidden renders its first rows on its own, without an update of this element. */
+  private onVirtualRange = (event: Event): void => {
+    event.stopPropagation();
+    const nested = this.ensureVirtualListLazyChildren();
+    if (nested) trackLazyChildLoad(this, nested);
+  };
+
   private reportSelection(chunkIds: string[]): void {
     if (this.canonicalSource !== this.chunks) this.canonicalChunks();
     const chunks = [...new Set(chunkIds)].flatMap(id => this.canonicalById.get(id) ?? [])
@@ -1379,17 +1386,17 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
           exportparts="row:row, group:group-header, select:select, row-body:row-body, row-body-selected:row-body-selected, metadata:metadata, metadata-entry:metadata-entry, metadata-term:metadata-term, metadata-value:metadata-value, chunk:chunk, chunk-current:chunk-current, chunk-score:chunk-score, chunk-score-current:chunk-score-current, chunk-score-bar:chunk-score-bar, chunk-score-fill:chunk-score-fill, chunk-score-fill-success:chunk-score-fill-success, chunk-score-fill-warning:chunk-score-fill-warning, chunk-score-fill-danger:chunk-score-fill-danger, chunk-open-button:chunk-open-button, chunk-title:chunk-title, chunk-text:chunk-text, chunk-text-clamped:chunk-text-clamped, chunk-toggle:chunk-toggle"
           .items=${rows} .groups=${this.sourceGroups}
           .keyFunction=${this.retrievalChunkKey}
-          .renderItem=${(item: unknown, index: number) => this.renderRow(item, state.page * state.pageSize + index, state.result!.total, context)}
-          @lr-load-more=${this.stopOwnedEvent} @lr-virtual-scroll=${this.stopOwnedEvent} @lr-visible-range-change=${this.stopOwnedEvent}
+          .renderItem=${(item: unknown, index: number) => this.renderRow(item, sourcePageStart(state.pageNumber, state.pageSize) + index, state.result!.total, context)}
+          @lr-load-more=${this.stopOwnedEvent} @lr-virtual-scroll=${this.stopOwnedEvent} @lr-visible-range-change=${this.onVirtualRange}
         ></lr-virtual-list>`}
       ${state.selectionPending || this.sourceSelectionFailed ? html`<p part="source-selection-status">${this.localize(state.selectionPending ? 'sourceSelectionLoading' : 'sourceSelectionFailed')}
         ${this.sourceSelectionFailed ? html`<button type="button" part="source-selection-retry" @click=${() => {
           if (current()) { this.sourceSelectionInputs = undefined; this.syncSourceSelection(); }
         }}>${this.localize('retry')}</button>` : nothing}</p>` : nothing}
       <lr-pagination part="source-pagination" format="compact" .strings=${this.strings}
-        .page=${displayedSourcePage(this.sourcePage)} .pageSize=${normalizeSourcePageSize(this.sourcePageSize)}
+        .page=${normalizeSourcePageNumber(this.sourcePageNumber, this.sourcePageSize)} .pageSize=${normalizeSourcePageSize(this.sourcePageSize)}
         .total=${this.sourceTotal ?? -1} .disabled=${this.sourceBlocked || this.sourceTotal === null}
-        @lr-page-change=${(event: CustomEvent<{ page: number }>) => { event.stopPropagation(); if (!this.sourceBlocked) this.sourcePage = event.detail.page - 1; }}
+        @lr-page-change=${(event: CustomEvent<{ page: number }>) => { event.stopPropagation(); if (!this.sourceBlocked) this.sourcePageNumber = event.detail.page; }}
         @lr-before-page-change=${this.stopOwnedEvent} @lr-activate=${this.stopOwnedEvent} @focus=${this.stopOwnedEvent} @blur=${this.stopOwnedEvent}
       ></lr-pagination>
     </div>`;
@@ -1470,7 +1477,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
               ?has-more=${this.hasMore}
               @lr-load-more=${this.legacyLoadMoreHandler()}
               @lr-virtual-scroll=${this.stopOwnedEvent}
-              @lr-visible-range-change=${this.stopOwnedEvent}
+              @lr-visible-range-change=${this.onVirtualRange}
             ></lr-virtual-list>`
           : html`<div role="list">
                 ${repeat(

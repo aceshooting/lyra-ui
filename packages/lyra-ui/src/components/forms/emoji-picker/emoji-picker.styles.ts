@@ -310,6 +310,7 @@ export const styles = composeStyleGroup(
       padding: var(--lr-space-m);
       text-align: center;
       color: var(--lr-color-text-quiet);
+      font-size: inherit;
     }
     [part='load-error'] {
       color: var(--lr-color-danger);

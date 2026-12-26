@@ -24,7 +24,7 @@ const node = (element: LyraGenViewElement, id: string): Meter => element.shadowR
 async function mounted(children: readonly LyraGenNode[], liveData: JsonValue): Promise<{ element: LyraGenViewElement; diagnostics: { code: string; path: string; hint?: string }[] }> {
   const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${view(children)} .liveData=${liveData}></lr-gen-view>`);
   const diagnostics: { code: string; path: string; hint?: string }[] = [];
-  element.addEventListener('lr-gen-error', event => diagnostics.push(...event.detail.diagnostics.map(({ code, path, hint }) => ({ code, path, ...(hint === undefined ? {} : { hint }) }))));
+  for (const type of ['lr-gen-error', 'lr-gen-warning'] as const) element.addEventListener(type, event => diagnostics.push(...event.detail.diagnostics.map(({ code, path, hint }) => ({ code, path, ...(hint === undefined ? {} : { hint }) }))));
   await waitUntil(() => element.status === 'ready', 'Generated view ready', { timeout: 5000 });
   return { element, diagnostics };
 }

@@ -1,4 +1,4 @@
-import { nothing, type TemplateResult } from 'lit';
+import { html, nothing, type TemplateResult } from 'lit';
 import type { LyraGraphOverview, LyraGraphScene, LyraSourceBounds } from '../../../data-sources.js';
 import { trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import type { FlowEditing, FlowEditingHost, FlowEditingOptions } from './flow-editing.js';
@@ -38,6 +38,16 @@ export function setFlowLazyBridgeLoadersForTest(overrides?: Partial<typeof defau
   listModule = undefined;
   listModulePromise = undefined;
   loaders = overrides ? { ...defaultLoaders, ...overrides } : defaultLoaders;
+}
+
+/** @internal Makes the list renderer available to a synchronous server render. */
+export function installFlowListModule(mod: FlowListModule): void {
+  listModule = mod;
+}
+
+/** Notice for a part of the canvas whose code could not be loaded. */
+export function renderFlowLoadFailure(localize: (key: 'graphSourceSceneError' | 'retry') => string, retry: () => void): TemplateResult {
+  return html`<div part="source-status" class="source-scene-status">${localize('graphSourceSceneError')}<button type="button" @click=${retry}>${localize('retry')}</button></div>`;
 }
 
 function loadFlowSourceModule(): Promise<FlowSourceModule> {
@@ -83,6 +93,7 @@ function loadFlowListModule(): Promise<FlowListModule> {
 export class FlowSourceBridge {
   #controller?: FlowSourceController;
   #pending?: Promise<FlowSourceController | undefined>;
+  #loadFailed = false;
   #epoch = 0;
 
   constructor(
@@ -91,6 +102,8 @@ export class FlowSourceBridge {
   ) {}
 
   get controller(): FlowSourceController | undefined { return this.#controller; }
+  /** Whether the last attempt to load the source controller failed; each host update tries again. */
+  get loadFailed(): boolean { return this.#loadFailed && !this.#controller; }
   get nodes(): readonly FlowNode[] { return this.#controller?.nodes ?? EMPTY_FLOW_NODES; }
   get edges(): readonly FlowEdge[] { return this.#controller?.edges ?? EMPTY_FLOW_EDGES; }
   get total(): number | null { return this.#controller?.total ?? null; }
@@ -113,6 +126,7 @@ export class FlowSourceBridge {
     const work = loadFlowSourceModule().then(
       () => {
         if (this.#pending === work) this.#pending = undefined;
+        this.#loadFailed = false;
         if (epoch !== this.#epoch || !this.host.isConnected || this.host.graphSource === undefined) return undefined;
         const controller = this.#attachSync();
         if (!controller) return undefined;
@@ -124,6 +138,11 @@ export class FlowSourceBridge {
       },
       () => {
         if (this.#pending === work) this.#pending = undefined;
+        // Only the first failure asks for an update: that update is the next attempt.
+        if (!this.#loadFailed && this.host.isConnected && this.host.graphSource !== undefined) {
+          this.#loadFailed = true;
+          this.options.invalidate();
+        }
         return undefined;
       },
     );
@@ -315,6 +334,11 @@ export class FlowListBridge {
     private readonly onResize: () => void,
     private readonly onLoaded: () => Promise<unknown> | void,
   ) {}
+
+  /** The load a hydrating update must wait for: the server already rendered the list. */
+  pendingLoad(): Promise<unknown> | undefined {
+    return listModule ? undefined : loadFlowListModule().catch(() => undefined);
+  }
 
   ensureLoaded(): boolean {
     if (listModule) return true;

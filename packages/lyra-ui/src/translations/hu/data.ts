@@ -449,7 +449,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Naplóbejegyzés másolása',
   logViewerFieldKey: 'Mező',
   logViewerFieldValue: 'Érték',
-  logViewerFieldsTruncated: 'További beágyazott mezők ki lettek hagyva.',
   logViewerValueTruncated: 'Rövidítve: {total} karakterből {shown} látható.',
   logViewerCircular: 'Körkörös hivatkozás',
   logViewerLimit: 'A legújabb {shown} naplóbejegyzés látható (összesen {total}).',

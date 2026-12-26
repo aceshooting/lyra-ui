@@ -46,12 +46,15 @@ when server-rendering populated lists).
 - `label?: string` supplies the visible panel label and accessible name. The default is localized.
   A host `aria-label` names the panel instead, and a blank `label` keeps the localized name.
   Action names quote at most 80 characters of a title, after the visible action text.
-- `unreadCount: number` is a read-only count of displayed unread items for an external badge.
+- `unreadCount: number` is a read-only count of all unread items for an external badge.
+- A list with more than 200 items shows the first 200, a localized note and a "Show more" button that
+  adds 200 rows at a time. `unreadCount` and the bulk read action still cover every item, including
+  those not shown yet.
 - The `empty` slot replaces the default blank-state message.
 
 **Events:**
 - Non-cancelable `lr-notification-read-request` carries a frozen `LyraNotificationReadRequestDetail { readonly ids: readonly string[] }` for one unread notification or all
-  displayed unread notifications. Apply the change to your data and assign a new `items` array.
+  unread notifications, shown or not. Apply the change to your data and assign a new `items` array.
 - Cancelable `lr-notification-open` carries `LyraNotificationOpenDetail { readonly id: string; readonly href?: string }`. An accepted `href` uses
   native link navigation. Call `preventDefault()` when using application routing. Rows without
   an accepted URL expose Open as a button for application-defined handling. With `row-activation`,

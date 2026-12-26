@@ -79,14 +79,6 @@ export type DialogCloseReason =
   | 'unmount'
   | (string & Record<never, never>);
 
-/** Transitional type retained until generated event maps remove `lr-request-close`. */
-export type LyraDialogRequestCloseSource = 'close-button' | 'keyboard' | 'overlay';
-
-/** Transitional detail type retained until generated event maps remove `lr-request-close`. */
-export interface LyraDialogRequestCloseDetail {
-  source: LyraDialogRequestCloseSource;
-}
-
 /** Accepted dismissal reason carried by `lr-hide`. */
 export interface LyraDialogHideDetail {
   reason: DialogCloseReason;
@@ -1163,7 +1155,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     const settled = this.settleTransition('lr-after-hide');
     this.hideSettled = settled;
     this.emit('lr-hide', { reason });
-    this.emit('lr-close', { reason });
+    // A listener that reopened the dialog owns the state now: reporting a close would be wrong.
+    if (!this._open) this.emit('lr-close', { reason });
     return finish(settled);
   }
 

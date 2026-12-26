@@ -269,7 +269,7 @@ function sourceProvider(): Source {
     records: {
       revision: 1,
       query: async (request) => {
-        const start = request.page * request.pageSize;
+        const start = (request.pageNumber - 1) * request.pageSize;
         return { rows: Array.from({ length: request.pageSize }, (_, offset) => nodeRecord(start + offset)), total: 1_000_000, summary: total };
       },
       locate: async (key) => Number(key.slice(key.indexOf(':') + 1)),
@@ -316,14 +316,14 @@ describe('graph source mode', () => {
     expect((await selection).detail.selectedNodeIds).to.deep.equal(['0']);
   });
 
-  it('retires source scene error via the Retry button, handles programmatic sourcePage/sourcePageSize changes, and activates nodes without explicit positions', async () => {
+  it('retires source scene error via the Retry button, handles programmatic sourcePageNumber/sourcePageSize changes, and activates nodes without explicit positions', async () => {
     let failScene = true;
     const provider: Source = {
       revision: 1,
       records: {
         revision: 1,
         query: async (request) => {
-          const start = request.page * request.pageSize;
+          const start = (request.pageNumber - 1) * request.pageSize;
           return {
             rows: Array.from({ length: request.pageSize }, (_, offset) => nodeRecord(start + offset)),
             total: 1000,
@@ -360,7 +360,7 @@ describe('graph source mode', () => {
     expect(typeof accepted === 'function' && accepted()).to.equal(true);
     setGraphSourceComposition(el, undefined);
 
-    // Programmatic sourcePage / sourcePageSize changes in list view preserve navigation and activate records with omitted positions.
+    // Programmatic sourcePageNumber / sourcePageSize changes in list view preserve navigation and activate records with omitted positions.
     el.view = 'list';
     await el.updateComplete;
     await waitUntil(() => el.shadowRoot!.querySelector('[data-source-key="node:0"]') !== null, 'list row 0 shown');
@@ -370,7 +370,7 @@ describe('graph source mode', () => {
     firstRow.click();
     expect((await activated).detail).to.deep.equal({ nodeId: '0', x: 0, y: 0, z: 0 });
 
-    el.sourcePage = 1;
+    el.sourcePageNumber = 2;
     await el.updateComplete;
     await waitUntil(() => el.shadowRoot!.querySelector('[data-source-key="node:100"]') !== null, 'page 1 shown');
     el.sourcePageSize = 50;

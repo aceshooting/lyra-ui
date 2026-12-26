@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Seda komponenti ei õnnestunud laadida.',
   noData: 'Andmed puuduvad',
   legendTypeShown: '{label} on nähtav',
   legendTypeHidden: '{label} on peidetud',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Kasutaja',
   promptStudioRoleAssistant: 'Assistent',
   schemaViewerRequired: 'Kohustuslik',
+  contextInspectorTruncated: 'Kärbitud',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Teadmata',
   moveUp: 'Liiguta üles',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Akvamariin',
   styleAccentSapphire: 'Safiir',
   styleAccentHematite: 'Hematiit',
+  logViewerFieldsTruncated: 'Täiendavad pesastatud väljad jäeti välja.',
 };
 
 registerLyraLocale('et', strings);

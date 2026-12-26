@@ -4,7 +4,7 @@ import { captureDeprecationWarnings } from '../../../../test/expected-deprecatio
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { registerLyraLocale } from '../../../internal/localization.js';
 import { LyraEditable } from './editable.class.js';
-import type { LyraEditableCommitDetail, LyraEditableValueDetail } from './editable.class.js';
+import type { LyraEditableCancelDetail, LyraEditableCommitDetail, LyraEditableValueDetail } from './editable.class.js';
 import '../../lr-editable.js';
 
 function dispatchInput(control: HTMLInputElement | HTMLTextAreaElement, value: string): void {
@@ -128,7 +128,7 @@ describe('<lr-editable>', () => {
     const el = await fixture<LyraEditable>(html`
       <lr-editable name="title" value="Original"></lr-editable>
     `);
-    const cancels: LyraEditableCommitDetail[] = [];
+    const cancels: LyraEditableCancelDetail[] = [];
     let changeCount = 0;
     el.addEventListener('lr-cancel', (e) => cancels.push(e.detail));
     el.addEventListener('lr-change', () => { changeCount += 1; });
@@ -154,7 +154,7 @@ describe('<lr-editable>', () => {
     expect(el.editing).to.equal(false);
     expect(el.value).to.equal('Original');
     expect(changeCount).to.equal(0);
-    expect(cancels).to.deep.equal([{ value: 'Original', previousValue: 'Discarded draft' }]);
+    expect(cancels).to.deep.equal([{ value: 'Original', draft: 'Discarded draft' }]);
     expect(sinkTexts('polite')).to.include('Editing cancelled.');
 
     const preview = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="preview"]')!;

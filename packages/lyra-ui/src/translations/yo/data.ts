@@ -437,7 +437,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Dàkọ àkọsílẹ̀',
   logViewerFieldKey: 'Pápá',
   logViewerFieldValue: 'Iye',
-  logViewerFieldsTruncated: 'A fo àwọn pápá inú mìíràn sílẹ̀.',
   logViewerValueTruncated: 'A ti gé e kúrú: lẹ́tà {shown} nínú {total} ni a fi hàn.',
   logViewerCircular: 'Ìtọ́kasí aláyípo',
   logViewerLimit: 'Ó ń fi àwọn àkọsílẹ̀ {shown} tuntun jù lọ hàn nínú {total}.',

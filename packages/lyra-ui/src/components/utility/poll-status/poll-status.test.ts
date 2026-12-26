@@ -29,7 +29,7 @@ describe('lr-poll-status', () => {
     expect(el.shadowRoot!.querySelector('[part="countdown"]')!.textContent).to.include('Refreshing');
   });
 
-  it('keeps the existing DOM and automatic null-detail event when the refresh option is unset', async () => {
+  it('keeps the existing DOM and automatic event when the refresh option is unset', async () => {
     const wrapper = await fixture(html`<div><lr-poll-status next-in-ms="100"></lr-poll-status></div>`);
     const el = wrapper.querySelector('lr-poll-status') as LyraPollStatus;
     expect(el.withRefresh).to.be.false;
@@ -37,7 +37,7 @@ describe('lr-poll-status', () => {
     expect(el.shadowRoot!.querySelectorAll('button')).to.have.length(1);
 
     const due = await oneEvent(wrapper, 'lr-poll-due');
-    expect((due as CustomEvent<null>).detail).to.equal(null);
+    expect((due as CustomEvent<{ readonly manual: boolean }>).detail).to.deep.equal({ manual: false });
     expect(due.bubbles).to.be.true;
     expect(due.composed).to.be.true;
   });
@@ -63,9 +63,9 @@ describe('lr-poll-status', () => {
 
     await focusByKeyboard(button);
     expect(button.matches(':focus-visible')).to.be.true;
-    const events: CustomEvent<{ readonly manual: true } | null>[] = [];
+    const events: CustomEvent<{ readonly manual: boolean }>[] = [];
     wrapper.addEventListener('lr-poll-due', (event) =>
-      events.push(event as CustomEvent<{ readonly manual: true } | null>),
+      events.push(event as CustomEvent<{ readonly manual: boolean }>),
     );
     await sendKeys({ press: 'Enter' });
     expect(events).to.have.length(1);
@@ -88,7 +88,7 @@ describe('lr-poll-status', () => {
       'the restarted automatic deadline fires',
       { timeout: 2200 },
     );
-    expect(events[2]!.detail).to.equal(null);
+    expect(events[2]!.detail).to.deep.equal({ manual: false });
     expect(performance.now() - restartedAt).to.be.greaterThan(800);
     expect(ownedTimerPending(el, 'tickTimer'), 'no extra automatic event is armed after the restarted deadline').to.equal(false);
     expect(events).to.have.length(3);
@@ -106,7 +106,7 @@ describe('lr-poll-status', () => {
     }) as typeof window.setTimeout;
     let timersVisibleToListener = -1;
     el.addEventListener('lr-poll-due', (event) => {
-      if ((event as CustomEvent<{ manual?: boolean } | null>).detail?.manual) {
+      if ((event as CustomEvent<{ manual: boolean }>).detail.manual) {
         timersVisibleToListener = scheduledCount;
       }
     });
@@ -125,9 +125,9 @@ describe('lr-poll-status', () => {
       html`<lr-poll-status with-refresh next-in-ms="0" paused></lr-poll-status>`,
     )) as LyraPollStatus;
     const button = el.shadowRoot!.querySelector('[part="refresh-button"]') as HTMLButtonElement;
-    const details: Array<{ manual: true } | null> = [];
+    const details: Array<{ manual: boolean }> = [];
     el.addEventListener('lr-poll-due', (event) => {
-      details.push((event as CustomEvent<{ manual: true } | null>).detail);
+      details.push((event as CustomEvent<{ manual: boolean }>).detail);
     });
 
     el.paused = false;
@@ -137,7 +137,7 @@ describe('lr-poll-status', () => {
       () => details.length === 2,
       'one zero-delay automatic event follows the manual event',
     );
-    expect(details[1]).to.equal(null);
+    expect(details[1]).to.deep.equal({ manual: false });
     expect(ownedTimerPending(el, 'tickTimer'), 'no second zero-delay automatic event is armed').to.equal(false);
     expect(details).to.have.length(2);
   });

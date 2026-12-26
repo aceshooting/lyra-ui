@@ -314,7 +314,7 @@ describe('<lr-comment-thread> interactions, keyboard & focus', () => {
     expect(ev2.detail).to.deep.equal({ commentId: 'c1', emoji: '❤️', reacted: false });
   });
 
-  it('handles cancelable lr-thread-resolve, VetoWriteGuard, resolved collapse/expand, and reopen focus repair', async () => {
+  it('handles cancelable lr-thread-resolve-request, VetoWriteGuard, resolved collapse/expand, and reopen focus repair', async () => {
     const el = await fixture<LyraCommentThread>(html`
       <lr-comment-thread allow-resolve .comments=${THREAD_COMMENTS}></lr-comment-thread>
     `);
@@ -323,7 +323,13 @@ describe('<lr-comment-thread> interactions, keyboard & focus', () => {
     const vetoOnce = (event: Event): void => {
       event.preventDefault();
     };
-    el.addEventListener('lr-thread-resolve', vetoOnce, { once: true });
+    const committed: boolean[] = [];
+    el.addEventListener('lr-thread-resolve', (event) => {
+      expect(event.cancelable).to.equal(false);
+      expect(el.resolved).to.equal(event.detail.resolved);
+      committed.push(event.detail.resolved);
+    });
+    el.addEventListener('lr-thread-resolve-request', vetoOnce, { once: true });
     const resolveBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="resolve"]')!;
     await focusByKeyboard(resolveBtn);
     resolveBtn.click();
@@ -332,7 +338,7 @@ describe('<lr-comment-thread> interactions, keyboard & focus', () => {
 
     // 2. Synchronous host write inside listener wins via VetoWriteGuard.
     el.addEventListener(
-      'lr-thread-resolve',
+      'lr-thread-resolve-request',
       () => {
         el.resolved = false;
       },
@@ -342,8 +348,10 @@ describe('<lr-comment-thread> interactions, keyboard & focus', () => {
     await el.updateComplete;
     expect(el.resolved).to.equal(false);
 
+    expect(committed).to.deep.equal([]);
+
     // 3. Uncanceled resolve commits resolved=true, collapses body, announces, and moves focus to banner.
-    const pendingResolve = oneEvent(el, 'lr-thread-resolve');
+    const pendingResolve = oneEvent(el, 'lr-thread-resolve-request');
     resolveBtn.click();
     const resEv = (await pendingResolve) as CustomEvent<LyraThreadResolveDetail>;
     expect(resEv.cancelable).to.equal(true);
@@ -377,7 +385,7 @@ describe('<lr-comment-thread> interactions, keyboard & focus', () => {
 
     // Reopen thread restores focus to Resolve button.
     await focusByKeyboard(reopenBtn);
-    const pendingReopen = oneEvent(el, 'lr-thread-resolve');
+    const pendingReopen = oneEvent(el, 'lr-thread-resolve-request');
     reopenBtn.click();
     const reopenEv = (await pendingReopen) as CustomEvent<LyraThreadResolveDetail>;
     expect(reopenEv.detail).to.deep.equal({ resolved: false });
@@ -385,6 +393,7 @@ describe('<lr-comment-thread> interactions, keyboard & focus', () => {
     await Promise.resolve();
 
     expect(el.resolved).to.equal(false);
+    expect(committed).to.deep.equal([true, false]);
     expect(sinkTexts('polite')).to.include('Thread reopened.');
     expect(
       deepActiveElementIn(document) === el.shadowRoot!.querySelector('[data-action="resolve"]'),
@@ -462,7 +471,7 @@ describe('<lr-comment-thread> interactions, keyboard & focus', () => {
 
     // Disconnecting inside lr-thread-resolve prevents stale commit.
     el.addEventListener(
-      'lr-thread-resolve',
+      'lr-thread-resolve-request',
       () => {
         el.remove();
       },
@@ -507,6 +516,7 @@ describe('<lr-comment-thread> interactions, keyboard & focus', () => {
       'lr-comment-edit',
       'lr-comment-delete',
       'lr-comment-react',
+      'lr-thread-resolve-request',
       'lr-thread-resolve',
     ]) {
       el.addEventListener(type, () => {
@@ -612,7 +622,7 @@ describe('<lr-comment-thread> interactions, keyboard & focus', () => {
     const el = wrap.querySelector<LyraCommentThread>('lr-comment-thread')!;
 
     // 1. Controlled async resolve: veto click, then set resolved = true later.
-    el.addEventListener('lr-thread-resolve', (event) => event.preventDefault(), { once: true });
+    el.addEventListener('lr-thread-resolve-request', (event) => event.preventDefault(), { once: true });
     const resolveBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="resolve"]')!;
     await focusByKeyboard(resolveBtn);
     resolveBtn.click();

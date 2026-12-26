@@ -408,11 +408,11 @@ describe('lite-chart robustness regressions', () => {
     const pointHit = line.shadowRoot!.querySelector('[data-mark-hit-target="point"]')!;
     expect(Number(pointHit.getAttribute('r')) * 2).to.be.at.least(24);
     let detail: unknown;
-    line.addEventListener('lr-point-activate', (event) => {
+    line.addEventListener('lr-datum-activate', (event) => {
       detail = (event as CustomEvent).detail;
     }, { once: true });
     pointHit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(detail).to.deep.equal({ datasetIndex: 0, index: 0, label: 'A', value: 1 });
+    expect(detail).to.deep.equal({ kind: 'point', datasetIndex: 0, index: 0, label: 'A', value: 1 });
 
     const bars = await mount(html`
       <lr-lite-chart

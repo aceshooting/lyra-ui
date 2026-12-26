@@ -27,6 +27,7 @@ import {
 } from '../../../internal/option-selection.js';
 import { styles } from './option.styles.js';
 import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { parentNodeOf } from '../../../internal/safe-dom-read.js';
 
 /** Removing one of these string attributes restores `''`, never Lit's `null` fallback. */
 const EMPTY_STRING_DEFAULT = declaredDefaultConverter('');
@@ -519,7 +520,11 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
       // Notify on slot reassignment even when decorative text leaves the label unchanged.
       if (record.type === 'attributes' && record.attributeName === 'slot' && this.contains(record.target)) return true;
       let node: Node | null = record.target;
-      while (node && node !== this && node.parentNode !== this) node = node.parentNode;
+      while (node && node !== this) {
+        const parent: ParentNode | null = parentNodeOf(node);
+        if (parent === this) break;
+        node = parent;
+      }
       if (node && node !== this && !isDefaultLabelNode(node)) return true;
       return record.type === 'childList' && record.target === this &&
         [...record.addedNodes, ...record.removedNodes].some((child) => !isDefaultLabelNode(child));

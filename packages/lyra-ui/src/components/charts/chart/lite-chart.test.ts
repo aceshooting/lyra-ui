@@ -226,23 +226,23 @@ it('skips null values in a line series without throwing, and without a point for
   expect(el.shadowRoot!.querySelectorAll('[part="point"]').length).to.equal(2);
 });
 
-it('emits lr-point-activate with the right detail on bar click', async () => {
+it('emits lr-datum-activate with the right detail on bar click', async () => {
   const el = await mount(html`<lr-lite-chart
     type="bar"
     .labels=${BAR_LABELS}
     .datasets=${BAR_DATASETS}
   ></lr-lite-chart>`);
   const detailPromise = new Promise<CustomEvent>((resolve) =>
-    el.addEventListener('lr-point-activate', (e) => resolve(e as CustomEvent), { once: true }),
+    el.addEventListener('lr-datum-activate', (e) => resolve(e as CustomEvent), { once: true }),
   );
   const rects = [...el.shadowRoot!.querySelectorAll('[part="bar"]')] as SVGRectElement[];
   // Dataset B ('Tue') -> second dataset, index 1.
   rects[3]!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   const { detail } = await detailPromise;
-  expect(detail).to.deep.equal({ datasetIndex: 1, index: 1, label: 'Tue', value: 5 });
+  expect(detail).to.deep.equal({ kind: 'bar', datasetIndex: 1, index: 1, label: 'Tue', value: 5 });
 });
 
-it('emits lr-point-activate on Enter and Space while a bar is focused, not on other keys', async () => {
+it('emits lr-datum-activate on Enter and Space while a bar is focused, not on other keys', async () => {
   const el = await mount(html`<lr-lite-chart
     type="bar"
     .labels=${['only']}
@@ -250,7 +250,7 @@ it('emits lr-point-activate on Enter and Space while a bar is focused, not on ot
   ></lr-lite-chart>`);
   const bar = el.shadowRoot!.querySelector('[part="bar"]')! as SVGRectElement;
   let count = 0;
-  el.addEventListener('lr-point-activate', () => count++);
+  el.addEventListener('lr-datum-activate', () => count++);
 
   for (const init of [{ key: 'ArrowRight', altKey: true }, { key: ' ', ctrlKey: true },
     { key: 'Enter', metaKey: true }, { key: 'Enter', isComposing: true }, { key: 'End', keyCode: 229 }]) {
@@ -473,18 +473,18 @@ it('routes the unified formatter through the multi-series table (value and total
   });
 });
 
-it('emits lr-point-activate for a line point too, with the same detail shape', async () => {
+it('emits lr-datum-activate for a line point too, with the same detail shape', async () => {
   const el = await mount(html`<lr-lite-chart
     type="line"
     .labels=${['x']}
     .datasets=${[{ label: 'Series', data: [42] }]}
   ></lr-lite-chart>`);
   const detailPromise = new Promise<CustomEvent>((resolve) =>
-    el.addEventListener('lr-point-activate', (e) => resolve(e as CustomEvent), { once: true }),
+    el.addEventListener('lr-datum-activate', (e) => resolve(e as CustomEvent), { once: true }),
   );
   el.shadowRoot!.querySelector('[part="point"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   const { detail } = await detailPromise;
-  expect(detail).to.deep.equal({ datasetIndex: 0, index: 0, label: 'x', value: 42 });
+  expect(detail).to.deep.equal({ kind: 'point', datasetIndex: 0, index: 0, label: 'x', value: 42 });
 });
 
 it('renders no legend by default, and one legend-item per dataset when legend is set', async () => {

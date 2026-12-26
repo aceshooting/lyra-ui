@@ -220,7 +220,9 @@ export class LiteChartStreamBuffer {
     const found = !reusable ? this.#scan(seriesIndex, from, to)
       : known.to === to ? known : mergeExtrema(known, this.#scan(seriesIndex, known.to, to));
     if (found !== known) {
-      if (this.#extrema.size >= MAX_KNOWN_EXTREMA) this.#extrema.clear();
+      // A window that is still in use moves to the end, so the entry dropped is the least recent one.
+      if (known) this.#extrema.delete(key);
+      else if (this.#extrema.size >= MAX_KNOWN_EXTREMA) this.#extrema.delete(this.#extrema.keys().next().value!);
       this.#extrema.set(key, { ...found, to });
     }
     const offset = shift - this.#dropped;

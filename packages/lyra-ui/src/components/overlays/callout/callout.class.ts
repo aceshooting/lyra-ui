@@ -334,13 +334,15 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
     return this.normalizedText(hostLabel);
   }
 
-  /** Baseline text for a silent mount (`announce === false`): avoids ancestor and plain-text
+  /** Baseline text for a silent mount (`announce === false`): avoids plain-text
    *  `getComputedStyle()` walks while still entering complex/custom nodes to discover shadow roots
-   *  and pending element upgrades. */
+   *  and pending element upgrades. A hidden callout starts from an empty baseline, so revealing it
+   *  is announced. */
   private seedAnnouncementText(controller: SlottedAnnouncementController): string {
     controller.resetRoots();
-    const collectSeed = (node: Node): string =>
-      fastPlainAnnouncementText([node]) ?? controller.collect(node);
+    if (!isAccessibilityVisible(this)) return '';
+    const collectSeed = (nodes: Node[]): string =>
+      fastPlainAnnouncementText(nodes) ?? controller.collect(nodes);
     const context = this.normalizedText(this.hostAriaLabel);
     const heading = [
       this.heading,
@@ -350,12 +352,10 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
             node.nodeType === 1 &&
             (node as Element).getAttribute('slot') === 'heading'
         )
-        .map(collectSeed),
+        .map((node) => collectSeed([node])),
     ];
-    const message = Array.from(this.childNodes)
-      .filter(isDefaultLabelNode)
-      .map(collectSeed);
-    const content = this.normalizedText([...heading, ...message].join(' '));
+    const message = collectSeed(Array.from(this.childNodes).filter(isDefaultLabelNode));
+    const content = this.normalizedText([...heading, message].join(' '));
     if (!context || context === content) return content;
     return content
       ? this.localize('calloutAnnouncementWithContext', undefined, {
@@ -380,10 +380,8 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
         )
         .map((node) => controller.collect(node)),
     ];
-    const message = Array.from(this.childNodes)
-      .filter(isDefaultLabelNode)
-      .map((node) => controller.collect(node));
-    const content = this.normalizedText([...heading, ...message].join(' '));
+    const message = controller.collect(Array.from(this.childNodes).filter(isDefaultLabelNode));
+    const content = this.normalizedText([...heading, message].join(' '));
     if (!context || context === content) return content;
     return content
       ? this.localize('calloutAnnouncementWithContext', undefined, {

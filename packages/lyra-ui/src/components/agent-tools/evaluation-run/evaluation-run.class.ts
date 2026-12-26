@@ -750,8 +750,8 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
           @lr-tool-activate=${(e: CustomEvent<ToolTimelineActivateDetail>) => this.onToolActivate(id, e)}
           @lr-tool-render-error=${(e: CustomEvent<ToolTimelineRenderErrorDetail>) =>
             this.onToolRenderError(id, e)}
-          @lr-tool-approval-open=${this.stopOwnedEvent}
-          @lr-tool-approval-close=${this.stopOwnedEvent}
+          @lr-approval-open=${this.stopOwnedEvent}
+          @lr-approval-close=${this.stopOwnedEvent}
         ></lr-tool-timeline>
       </section>
     `;

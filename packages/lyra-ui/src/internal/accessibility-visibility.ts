@@ -598,7 +598,7 @@ type TextWork =
       candidates: ArrayLike<Node>;
       depth: number;
       fallback: ArrayLike<Node>;
-      foundAssigned: boolean;
+      foundAssigned: Node | undefined;
       index: number;
       inheritedTextVisible: boolean;
       kind: 'slot';
@@ -867,7 +867,7 @@ function scheduleRenderedChildNodes(
       candidates,
       depth,
       fallback: slot.childNodes,
-      foundAssigned: false,
+      foundAssigned: undefined,
       index: 0,
       inheritedTextVisible,
       kind: 'slot',
@@ -1098,7 +1098,7 @@ function processAccessibilityTextWork(context: AccessibilityTextContext): void {
       const assigned = Boolean(node && assignedSlotOf(node) === work.slot);
       context.stack.push({
         ...work,
-        foundAssigned: work.foundAssigned || assigned,
+        foundAssigned: assigned ? node : work.foundAssigned,
         index: work.index + 1,
       });
       if (node && assigned) {
@@ -1111,7 +1111,7 @@ function processAccessibilityTextWork(context: AccessibilityTextContext): void {
           work.available,
           true,
         );
-        if (work.foundAssigned) context.stack.push({ kind: 'text', value: ' ' });
+        if (work.foundAssigned && !continuesTextRun(work.foundAssigned, node)) context.stack.push({ kind: 'text', value: ' ' });
       }
       continue;
     }
@@ -1128,7 +1128,8 @@ function processAccessibilityTextWork(context: AccessibilityTextContext): void {
         work.referenced,
         work.available,
       );
-      if (work.index > 0) context.stack.push({ kind: 'text', value: ' ' });
+      const previous = work.nodes[work.index - 1];
+      if (previous && !continuesTextRun(previous, node)) context.stack.push({ kind: 'text', value: ' ' });
       continue;
     }
     if (context.visited.has(work.node)) continue;
@@ -1231,12 +1232,15 @@ function normalizedTextOptions(
 }
 
 /**
- * Whether two consecutive roots are one run of text that the DOM merely splits: a template engine
+ * Whether two neighbouring nodes are one run of text that a template split: a template literal
  * renders `${number}. ${title}` as sibling text nodes with comment markers between them, and a
  * separator there would put a space into the name that the page does not show.
  */
-function continuesTextRun(previous: Node, next: Node): boolean {
-  return previous.nextSibling === next && previous.nodeType !== 1 && next.nodeType !== 1;
+export function continuesTextRun(previous: Node, next: Node): boolean {
+  if (previous.nodeType === 1 || next.nodeType === 1) return false;
+  let node = previous.nextSibling;
+  while (node && node !== next && node.nodeType === 8) node = node.nextSibling;
+  return node === next;
 }
 
 /**

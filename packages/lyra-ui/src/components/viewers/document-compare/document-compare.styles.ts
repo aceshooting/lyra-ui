@@ -91,6 +91,10 @@ export const styles = css`
       flex-basis: auto;
     }
   }
+  [part="error"] {
+    color: var(--lr-color-danger);
+    font-size: var(--lr-font-size-sm);
+  }
   @media (forced-colors: active) {
     /* no-pressed-state: scroll region panes carry no activation press behavior. */
     [part="pane-old"]:hover,

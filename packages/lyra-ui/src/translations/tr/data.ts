@@ -446,7 +446,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Günlük kaydını kopyala',
   logViewerFieldKey: 'Alan',
   logViewerFieldValue: 'Değer',
-  logViewerFieldsTruncated: 'Ek iç içe alanlar atlandı.',
   logViewerValueTruncated: 'Kısaltıldı: {total} karakterden {shown} tanesi gösteriliyor.',
   logViewerCircular: 'Döngüsel başvuru',
   logViewerLimit: 'Toplam {total} günlük kaydından en yeni {shown} tanesi gösteriliyor.',

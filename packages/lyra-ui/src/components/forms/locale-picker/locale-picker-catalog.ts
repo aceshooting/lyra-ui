@@ -1,10 +1,10 @@
-import { getDisplayNames, localeNativeName as intlNativeName } from '../../../internal/intl-cache.js';
+import { getDisplayNames, languageNativeName } from '../../../internal/intl-cache.js';
 import { LOCALE_ENDONYMS } from '../../../internal/locale-names.generated.js';
 import { getRegisteredLyraLocales } from '../../../internal/localization-runtime.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { foldSearchText } from '../../../internal/search-haystack.js';
 
-/** One offered locale row. `label` overrides the derived `localeNativeName(tag)` endonym when
+/** One offered locale row. `label` overrides the derived `languageNativeName(tag)` endonym when
  *  given -- e.g. offering a locale before its strings are registered ("Français (bientôt)"), or
  *  supplying names the host already has so the row never resolves one through `Intl`.
  *  `country` overrides the row's derived flag country when given -- e.g. showing Lebanon's flag
@@ -12,7 +12,7 @@ import { foldSearchText } from '../../../internal/search-haystack.js';
 export interface LyraLocaleEntry {
   /** BCP-47 locale tag, e.g. `'pt-BR'`. */
   readonly tag: string;
-  /** Overrides `localeNativeName(tag)` when given. */
+  /** Overrides `languageNativeName(tag)` when given. */
   readonly label?: string;
   /** ISO 3166-1 alpha-2 or alpha-3 country code (e.g. `'lb'` or `'lbn'`) overriding this row's `<lr-flag>` derivation
    *  -- when given, the row renders `<lr-flag country={country}>` instead of the default
@@ -84,7 +84,7 @@ export function snapshotLocaleCatalog(source: unknown): { rows: LyraLocaleCatalo
 /** The tag's endonym from the running Intl, falling back to the library's pinned table when that
  *  Intl has no display name (it then returns the bare tag). */
 export function localeNativeName(tag: string): string {
-  const name = intlNativeName(tag);
+  const name = languageNativeName(tag);
   // An own-key lookup: a caller tag such as `constructor` must never resolve an inherited member.
   return name === tag && Object.hasOwn(LOCALE_ENDONYMS, tag) ? LOCALE_ENDONYMS[tag]! : name;
 }

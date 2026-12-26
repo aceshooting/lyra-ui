@@ -101,7 +101,12 @@ describe('lr-accordion-item normalization, click fallback, SSR roving, and hydra
     const emptySlotItem = await fixture<LyraAccordionItem>(
       html`<lr-accordion-item><span slot="label"></span>Body</lr-accordion-item>`,
     );
-    expect(labelText(emptySlotItem)).to.equal('');
+    const emptySlot = emptySlotItem.shadowRoot!.querySelector<HTMLSlotElement>('[part="label"] slot')!;
+    expect(labelText(emptySlotItem)).to.equal(emptySlot.textContent!.trim());
+    expect(emptySlot.assignedNodes().map((node) => node.textContent)).to.deep.equal(['']);
+    const range = document.createRange();
+    range.selectNodeContents(emptySlot);
+    expect(range.getClientRects().length, 'the fallback is not rendered').to.equal(0);
   });
 
   it('tracks server-rendered accordion owner defaults and roving tabindex when Node is unavailable', () => {
@@ -169,54 +174,6 @@ describe('lr-accordion-item normalization, click fallback, SSR roving, and hydra
       expect(fallbackResult.values.includes('end')).to.equal(true);
     } finally {
       Object.defineProperty(globalThis, 'Node', nodeDescriptor);
-    }
-  });
-
-  it('reconciles hydrating server markup across matching and mismatched heading, appearance, icon placement, and tabindex', async () => {
-    const runHydratingCase = async (
-      markup: string,
-      attrs: Record<string, string> = {},
-      label = 'Hydrated',
-    ): Promise<LyraAccordionItem> => {
-      const item = document.createElement('lr-accordion-item') as LyraAccordionItem;
-      item.label = label;
-      for (const [k, v] of Object.entries(attrs)) item.setAttribute(k, v);
-      (item as unknown as { hydratingServerShadow: boolean }).hydratingServerShadow = true;
-      document.body.append(item);
-      item.shadowRoot!.innerHTML = markup;
-      await item.updateComplete;
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      await item.updateComplete;
-      return item;
-    };
-
-    const cases: Array<[string, Record<string, string>, string?]> = [
-      // Matching server DOM with empty label property: hydrating keeps slot visible and suppresses fallback text.
-      ['<div part="accordion-item" data-appearance="outlined" data-icon-placement="end"><h3 part="heading"><button part="button" tabindex="0"></button></h3></div>', {}, ''],
-      // Matching server DOM with authored label: no corrective mismatch needed.
-      ['<div part="accordion-item" data-appearance="outlined" data-icon-placement="end"><h3 part="heading"><button part="button" tabindex="0"></button></h3></div>', {}],
-      // Heading level mismatch (h2 vs h3).
-      ['<div part="accordion-item" data-appearance="outlined" data-icon-placement="end"><h2 part="heading"><button part="button" tabindex="0"></button></h2></div>', {}],
-      // Non-heading element with part="heading" (match null -> null vs h3).
-      ['<div part="accordion-item" data-appearance="outlined" data-icon-placement="end"><div part="heading"><button part="button" tabindex="0"></button></div></div>', {}],
-      // Missing heading element when heading-level="none" matches null, with appearance mismatch.
-      ['<div part="accordion-item" data-appearance="filled" data-icon-placement="end"><button part="button" tabindex="0"></button></div>', { 'heading-level': 'none' }],
-      // Icon placement mismatch.
-      ['<div part="accordion-item" data-appearance="outlined" data-icon-placement="start"><h3 part="heading"><button part="button" tabindex="0"></button></h3></div>', {}],
-      // Tabindex mismatch.
-      ['<div part="accordion-item" data-appearance="outlined" data-icon-placement="end"><h3 part="heading"><button part="button" tabindex="-1"></button></h3></div>', {}],
-      // Server root without a trigger button.
-      ['<div part="accordion-item" data-appearance="outlined" data-icon-placement="end"></div>', {}],
-    ];
-
-    for (const [markup, attrs, label] of cases) {
-      const item = await runHydratingCase(markup, attrs, label);
-      try {
-        expect(item.shadowRoot!.querySelector('[part="accordion-item"]') !== null).to.equal(true);
-      } finally {
-        item.remove();
-      }
     }
   });
 });

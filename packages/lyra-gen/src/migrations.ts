@@ -1,4 +1,5 @@
-import { copyDashboardJson, DashboardError, validateDashboardDefinition } from './persistence.js';
+import { copyDashboardJson, DashboardError } from './dashboard-json.js';
+import { validateDashboardDefinition } from './persistence.js';
 import type { DashboardDefinition } from './persistence.js';
 import type { JsonObject, LyraGenCatalog } from './types.js';
 

@@ -94,6 +94,8 @@ export function createBrowserDocxPort(options: DocxSessionOptions): DocxSessionP
     async open(source, operation) {
       if (operation.signal.aborted) return { ok: false, code: 'aborted' };
       const adapterPromise = import('./eigenpal-adapter.js');
+      // Awaited below, unless admission refuses the document first.
+      adapterPromise.catch(() => {});
       if (source.kind === 'docx') {
         const { admitDocx } = await import('./admission.js');
         const admission = await admitDocx(source.bytes, operation.signal);

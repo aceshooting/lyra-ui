@@ -22,7 +22,8 @@ interface DirectCustomErrorHost extends LitElement {
 
 interface CustomErrorInstanceState {
   readonly getCustomValidityMessage: () => string;
-  committing: boolean;
+  /** The outermost wrapped method now running; a subclass override may call the one it inherits. */
+  active?: ((...args: any[]) => unknown) | undefined;
   resetting: boolean;
 }
 
@@ -55,17 +56,17 @@ function installCustomErrorDescriptors(target: DirectCustomErrorHost): void {
         currentSet.call(this, message);
         return;
       }
-      if (state.committing) {
-        if (state.resetting) currentSet.call(this, message);
+      if (state.active) {
+        if (state.resetting || state.active !== commit) currentSet.call(this, message);
         return;
       }
       const old = state.getCustomValidityMessage() || null;
-      state.committing = true;
+      state.active = commit;
       try {
         currentSet.call(this, message);
         reflectCustomErrorAttribute(this, state.getCustomValidityMessage() || '');
       } finally {
-        state.committing = false;
+        state.active = undefined;
       }
       this.requestUpdate('customError', old);
     };
@@ -90,16 +91,19 @@ function installCustomErrorDescriptors(target: DirectCustomErrorHost): void {
         currentReset.call(this);
         return;
       }
-      if (state.committing) return;
+      if (state.active) {
+        if (state.resetting && state.active !== reset) currentReset.call(this);
+        return;
+      }
       const old = state.getCustomValidityMessage() || null;
-      state.committing = true;
+      state.active = reset;
       state.resetting = true;
       try {
         currentReset.call(this);
         reflectCustomErrorAttribute(this, state.getCustomValidityMessage() || '');
       } finally {
         state.resetting = false;
-        state.committing = false;
+        state.active = undefined;
       }
       this.requestUpdate('customError', old);
     };
@@ -124,7 +128,6 @@ export function installCustomErrorProperty(
   if (instanceStates.has(host) || Object.prototype.hasOwnProperty.call(host, 'customError')) return;
   instanceStates.set(host, {
     getCustomValidityMessage,
-    committing: false,
     resetting: false,
   });
   const proto = Object.getPrototypeOf(host) as DirectCustomErrorHost | null;

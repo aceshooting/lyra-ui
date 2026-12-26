@@ -866,8 +866,9 @@ describe("lr-pptx-viewer", () => {
       const extra = document.createElement('span');
       extra.textContent = ' extra';
       para.append(extra);
-      await waitUntil(() => el.highlights.length === 1);
+      el.highlights = [{ id: 'extra', anchor: { kind: 'text-quote', quote: 'the south extra' } }];
       await el.updateComplete;
+      expect(await el.scrollToAnchor({ kind: 'text-quote', quote: 'the south extra' }), 'the added text is indexed').to.equal(true);
       // Selection inside the mounted slide builds a text-quote anchor.
       const range = document.createRange();
       range.selectNodeContents(para.firstChild!);
@@ -884,6 +885,9 @@ describe("lr-pptx-viewer", () => {
         fallbackEl.src = 'https://example.test/deck-fallback.pptx';
         await fallbackLoaded;
         await fallbackEl.goToSlide(2);
+        // A quote is marked although no highlight is set.
+        expect(await fallbackEl.scrollToAnchor({ kind: 'text-quote', quote: 'Quarterly revenue' })).to.equal(true);
+        expect(container!.querySelectorAll('mark[data-lr-highlight-name="lr-highlight-flash"]').length).to.be.greaterThan(0);
         fallbackEl.highlights = [{ id: 'h2', anchor: { kind: 'text-quote', quote: 'Quarterly revenue' }, tone: 'warning' }];
         fallbackEl.activeHighlightId = 'h2';
         await fallbackEl.updateComplete;

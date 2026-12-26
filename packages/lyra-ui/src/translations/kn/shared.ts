@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'ಈ ಘಟಕವನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
   noData: 'ಡೇಟಾ ಇಲ್ಲ',
   legendTypeShown: '{label} ತೋರಿಸಲಾಗಿದೆ',
   legendTypeHidden: '{label} ಮರೆಮಾಡಲಾಗಿದೆ',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'ಬಳಕೆದಾರ',
   promptStudioRoleAssistant: 'ಸಹಾಯಕ',
   schemaViewerRequired: 'ಅಗತ್ಯವಿದೆ',
+  contextInspectorTruncated: 'ಕತ್ತರಿಸಲಾಗಿದೆ',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'ಅಜ್ಞಾತ',
   moveUp: 'ಮೇಲಕ್ಕೆ ಸರಿಸಿ',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'ಅಕ್ವಾಮರೀನ್',
   styleAccentSapphire: 'ನೀಲಮಣಿ',
   styleAccentHematite: 'ಹೆಮಟೈಟ್',
+  logViewerFieldsTruncated: 'ಹೆಚ್ಚುವರಿ ಒಳಗಿನ ಕ್ಷೇತ್ರಗಳನ್ನು ಬಿಡಲಾಗಿದೆ.',
 };
 
 registerLyraLocale('kn', strings);

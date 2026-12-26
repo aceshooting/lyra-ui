@@ -142,29 +142,35 @@ test('all connectors disable redirects and omit credentials, reject redirects, a
   const openaiCaptured: Captured[] = [];
   const oa = createConnector('openai', { apiKey: KEY, fetch: fakeFetch(() => sseResponse(fixture('openai-tool')), openaiCaptured) });
   await collect(oa.stream(request(), new AbortController().signal));
-  assert.equal(openaiCaptured[0]?.init.redirect, 'error');
+  assert.equal(openaiCaptured[0]?.init.redirect, 'manual');
   assert.equal(openaiCaptured[0]?.init.credentials, 'omit');
 
   const geminiCaptured: Captured[] = [];
   const gn = createConnector('gemini', { apiKey: KEY, fetch: fakeFetch(() => sseResponse(fixture('gemini-native-text')), geminiCaptured) });
   await collect(gn.stream(request(), new AbortController().signal));
-  assert.equal(geminiCaptured[0]?.init.redirect, 'error');
+  assert.equal(geminiCaptured[0]?.init.redirect, 'manual');
   assert.equal(geminiCaptured[0]?.init.credentials, 'omit');
 
   const anthropicCaptured: Captured[] = [];
   const an = createConnector('anthropic', { apiKey: KEY, anthropicVersion: 'version-fixture', fetch: fakeFetch(() => sseResponse(fixture('anthropic-text')), anthropicCaptured) });
   await collect(an.stream(request(), new AbortController().signal));
-  assert.equal(anthropicCaptured[0]?.init.redirect, 'error');
+  assert.equal(anthropicCaptured[0]?.init.redirect, 'manual');
   assert.equal(anthropicCaptured[0]?.init.credentials, 'omit');
 
-  // Redirect refusal (Fetch throws TypeError under redirect: 'error') maps to network error.
-  const redirectError = createConnector('anthropic', {
-    apiKey: KEY,
-    anthropicVersion: 'version-fixture',
-    fetch: (async () => { throw new TypeError('redirect mode is set to error'); }) as typeof fetch,
-  });
-  const err = await failure(() => collect(redirectError.stream(request(), new AbortController().signal)));
-  assert.equal(err.code, 'network');
+  // Edge runtimes throw on `redirect: 'error'`; a turn completes there, and a redirect is refused unfollowed.
+  const edge = (response: () => Response, urls: string[]) => (async (url: string | URL | Request, init?: RequestInit) => {
+    if (init?.redirect === 'error') throw new TypeError('Invalid redirect value, must be one of "follow" or "manual".');
+    urls.push(String(url));
+    return response();
+  }) as typeof fetch;
+  const connector = (response: () => Response, urls: string[]) => createConnector('anthropic', { apiKey: KEY, anthropicVersion: 'version-fixture', fetch: edge(response, urls) });
+  assert.ok((await collect(connector(() => sseResponse(fixture('anthropic-text')), []).stream(request(), new AbortController().signal))).length > 0);
+  const asked: string[] = [];
+  const redirected = connector(() => new Response(null, { status: 302, headers: { location: 'https://elsewhere.example/' } }), asked);
+  const err = await failure(() => collect(redirected.stream(request(), new AbortController().signal)));
+  assert.equal(err.code, 'provider-rejected');
+  assert.equal(err.status, 302);
+  assert.equal(asked.length, 1);
 
   // Base URLs with embedded credentials, query strings, or fragments are rejected across all connector kinds.
   const badUrls = [

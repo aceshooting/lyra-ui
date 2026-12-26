@@ -31,10 +31,7 @@ import {
   overlaySurfaceControlEdge,
   overlaySurfaceFill,
 } from '../../../internal/overlay-surface.styles.js';
-import {
-  pickerLoadRetryStyles,
-  pickerWebkitSearchResetStyles,
-} from '../../../internal/picker-chrome.styles.js';
+import { pickerLoadRetryStyles } from '../../../internal/picker-chrome.styles.js';
 
 export const styles: CSSResultGroup = [
   formControlTextDirection,
@@ -45,7 +42,6 @@ export const styles: CSSResultGroup = [
   emptyStateStyles,
   listboxControlCommon,
   pickerLoadRetryStyles,
-  pickerWebkitSearchResetStyles,
   css`
     :host {
       ${blockHost}
@@ -300,6 +296,7 @@ export const styles: CSSResultGroup = [
       ${focusRingInset}
     }
     [part='empty'] {
+      font-size: inherit;
       padding: var(--lr-space-s);
       text-align: start;
     }

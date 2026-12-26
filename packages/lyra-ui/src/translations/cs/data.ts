@@ -469,7 +469,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Kopírovat záznam protokolu',
   logViewerFieldKey: 'Pole',
   logViewerFieldValue: 'Hodnota',
-  logViewerFieldsTruncated: 'Další vnořená pole byla vynechána.',
   logViewerValueTruncated: 'Zkráceno: zobrazené znaky {shown} z {total}.',
   logViewerCircular: 'Cyklický odkaz',
   logViewerLimit: 'Zobrazeno nejnovějších {shown} z {total} záznamů protokolu.',

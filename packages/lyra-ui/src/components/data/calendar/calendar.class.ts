@@ -950,10 +950,9 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     const count = dayEvents?.length ?? 0;
     const [dayNumber, fullDate] = cell.labels(date, dateIso);
     const body = dayContent === undefined && count === 0 ? nothing : this.renderDayBody(dayContent, dayEvents ?? [], cell, customYearDay);
-    if (this.withoutDayNumber || customYearDay) {
-      return html`<div part=${dayParts} role="gridcell" data-date=${dateIso} data-outside=${String(outside)} data-today=${String(current)} data-selected=${String(selected)} ?data-year-day-custom=${customYearDay} aria-selected=${String(selected)} aria-disabled=${outOfRange ? 'true' : nothing} aria-current=${current ? 'date' : nothing} tabindex=${!outOfRange && dateIso === cell.anchor ? '0' : '-1'}><span class="sr-only">${fullDate}</span>${body === nothing ? nothing : html` ${body}`}</div>`;
-    }
-    return html`<div part=${dayParts} role="gridcell" data-date=${dateIso} data-outside=${String(outside)} data-today=${String(current)} data-selected=${String(selected)} aria-selected=${String(selected)} aria-disabled=${outOfRange ? 'true' : nothing} aria-current=${current ? 'date' : nothing} tabindex=${!outOfRange && dateIso === cell.anchor ? '0' : '-1'}><span part="date">${dayNumber}</span> <span class="sr-only">${fullDate}</span>${body === nothing ? nothing : html` ${body}`}</div>`;
+    // One template for both faces: a day that gets or loses custom content keeps its cell and the focus in it.
+    const unnumbered = this.withoutDayNumber || customYearDay;
+    return html`<div part=${dayParts} role="gridcell" data-date=${dateIso} data-outside=${String(outside)} data-today=${String(current)} data-selected=${String(selected)} ?data-year-day-custom=${customYearDay} aria-selected=${String(selected)} aria-disabled=${outOfRange ? 'true' : nothing} aria-current=${current ? 'date' : nothing} tabindex=${!outOfRange && dateIso === cell.anchor ? '0' : '-1'}><span part=${unnumbered ? nothing : 'date'} ?hidden=${unnumbered}>${unnumbered ? nothing : dayNumber}</span> <span class="sr-only">${fullDate}</span>${body === nothing ? nothing : html` ${body}`}</div>`;
   }
 
   private renderDayEvents(events: readonly CanonicalCalendarEvent[]): TemplateResult {

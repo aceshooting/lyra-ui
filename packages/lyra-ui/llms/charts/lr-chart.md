@@ -271,7 +271,7 @@ canvas capability becomes available.
   so without it one formatter cannot render a secondary axis correctly. `datasetIndex`, `index`,
   `label` and `seriesLabel` reach the `tooltip`, `legend`, `visual`, `table`, `export` and `spoken`
   surfaces, with indexes in source space — the same space the data table, the CSV export and
-  `lr-point-activate` use. A `tick` call carries `axis` but none of those four. A
+  `lr-datum-activate` use. A `tick` call carries `axis` but none of those four. A
   `stackTotals`/`tableTotals` stack total is also an exception: it is a sum
   *across* the stack's datasets, so it carries `statistic: 'total'`, the category `index`/`label`
   and the stack's own `axis`, but no `datasetIndex` and no `seriesLabel` — naming the topmost

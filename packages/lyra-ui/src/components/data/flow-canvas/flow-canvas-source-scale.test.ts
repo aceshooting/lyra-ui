@@ -8,12 +8,12 @@ import type { LyraFlowCanvas } from './flow-canvas.class.js';
 import type { FlowNode, FlowEdge, FlowStructureSnapshot } from './flow-types.js';
 import type { LyraGraphSource, LyraGraphSourceQuery } from '../../../data-sources.js';
 type Source=LyraGraphSource<FlowNode,FlowEdge>;
-type Canvas=LyraFlowCanvas & { graphSource:Source|undefined;sourcePage:number;sourcePageSize:number;readonly sourceTotal:number|null;revealSourceKey(key:string):Promise<boolean> };
+type Canvas=LyraFlowCanvas & { graphSource:Source|undefined;sourcePageNumber:number;sourcePageSize:number;readonly sourceTotal:number|null;revealSourceKey(key:string):Promise<boolean> };
 function provider(){
  const indices=new Uint32Array(1_000_000);for(let i=0;i<indices.length;i++)indices[i]=i;
- const queries:{query:LyraGraphSourceQuery;page:number;pageSize:number}[]=[];let reads=0,scenes=0,overviews=0;
+ const queries:{query:LyraGraphSourceQuery;pageNumber: number; pageSize:number}[]=[];let reads=0,scenes=0,overviews=0;
  const row=(key:string)=>({key,order:Number(key.slice(5)),value:key.startsWith('node:')?{kind:'node' as const,value:{id:key.slice(5),accessibleLabel:`Node ${key.slice(5)}`}}:{kind:'edge' as const,value:{id:key.slice(5),source:'0',target:'1',label:`Edge ${key.slice(5)}`}}});
- const source:Source={revision:1,records:{revision:1,query:async request=>{queries.push(request);const start=request.page*request.pageSize;const ids=indices.subarray(start,start+request.pageSize);reads+=ids.length;return {rows:Array.from(ids,i=>row(`${request.query.kind==='nodes'?'node':'edge'}:${i}`)),total:indices.length,summary:{nodes:indices.length,edges:indices.length}};},lookup:async keys=>keys.map(row),locate:async key=>Number(key.slice(5))},
+ const source:Source={revision:1,records:{revision:1,query:async request=>{queries.push(request);const start=(request.pageNumber - 1) * request.pageSize;const ids=indices.subarray(start,start+request.pageSize);reads+=ids.length;return {rows:Array.from(ids,i=>row(`${request.query.kind==='nodes'?'node':'edge'}:${i}`)),total:indices.length,summary:{nodes:indices.length,edges:indices.length}};},lookup:async keys=>keys.map(row),locate:async key=>Number(key.slice(5))},
  scene:async request=>{scenes++;const keys=[...new Set(['node:0','node:1',...request.includeKeys.filter(key=>key.startsWith('node:'))])];return {nodes:keys.map((key,i)=>({key,value:{id:key.slice(5),data:{label:`Node ${key.slice(5)}`}},position:{x:i*100,y:0}})),edges:[],coverage:'neighborhood',total:{nodes:indices.length,edges:indices.length},worldBounds:{x:-1000,y:-1000,width:2000,height:2000}};},
  overview:async()=>{overviews++;return {bounds:{x:-1000,y:-1000,width:2000,height:2000},bins:[{bounds:{x:-1000,y:-1000,width:2000,height:2000},count:indices.length}]};}};
  return {source,queries,get reads(){return reads;},get scenes(){return scenes;},get overviews(){return overviews;}};
@@ -21,7 +21,7 @@ function provider(){
 const ready=(el:Canvas)=>waitUntil(()=>el.sourceTotal===1_000_000,'source page',{timeout:3000});
 it('navigates million node and edge records without full flow layout',async()=>{
  const data=provider();const el=await fixture<Canvas>(html`<lr-flow-canvas style="width:640px;height:480px" .graphSource=${data.source}></lr-flow-canvas>`);await ready(el);
- expect(await el.revealSourceKey('node:999999')).to.equal(true);expect(el.sourcePage).to.equal(9999);
+ expect(await el.revealSourceKey('node:999999')).to.equal(true);expect(el.sourcePageNumber).to.equal(10000);
  expect(await el.revealSourceKey('edge:999999')).to.equal(true);expect(el.shadowRoot!.querySelectorAll('[data-source-key]').length).to.equal(100);expect(data.reads).to.be.at.most(600);
  expect(el.nodes.length).to.equal(0);expect(el.shadowRoot!.querySelectorAll('[part="node"]').length).to.be.at.most(500);
  recordScaleMeasurement('lr-flow-canvas', 'million source node and edge routes', { allocatedIndices: 1_000_000, logicalNodes: 1_000_000, logicalEdges: 1_000_000, queries: data.queries.length, recordReads: data.reads, mountedRecords: el.shadowRoot!.querySelectorAll('[data-source-key]').length });
@@ -37,7 +37,7 @@ it('publishes exact source-wide overview once and updates viewport scenes separa
  const data=provider();const el=await fixture<Canvas>(html`<lr-flow-canvas style="width:640px;height:480px" .graphSource=${data.source}></lr-flow-canvas>`);await ready(el);
  let snapshot:FlowStructureSnapshot|undefined;el.registerCompanion(value=>{snapshot=value;});await waitUntil(()=>Boolean(snapshot?.source?.overview));
  expect(snapshot!.source!.worldBounds.x).to.equal(-1000);expect(snapshot!.source!.overview!.bins[0]!.count).to.equal(1_000_000);const scenes=data.scenes;
- el.sourcePage=1;await waitUntil(()=>data.queries.length===2);await el.updateComplete;expect(data.scenes).to.equal(scenes);
+ el.sourcePageNumber=2;await waitUntil(()=>data.queries.length===2);await el.updateComplete;expect(data.scenes).to.equal(scenes);
  el.setViewport({x:50,y:0,zoom:1});await waitUntil(()=>data.scenes>scenes);expect(data.overviews).to.equal(1);
 });
 it('restores latest legacy flow inputs when source is unset',async()=>{
@@ -122,9 +122,9 @@ it('reaches the final and first global records by keyboard',async()=>{
  const data=provider();const el=await fixture<Canvas>(html`<lr-flow-canvas .graphSource=${data.source}></lr-flow-canvas>`);await ready(el);await el.updateComplete;
  await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[data-source-key="node:0"]')!);
  await sendKeys({ press: 'End' });
- await waitUntil(()=>el.shadowRoot!.activeElement?.getAttribute('data-source-key')==='node:999999');expect(el.sourcePage).to.equal(9999);
+ await waitUntil(()=>el.shadowRoot!.activeElement?.getAttribute('data-source-key')==='node:999999');expect(el.sourcePageNumber).to.equal(10000);
  await sendKeys({ press: 'Home' });
- await waitUntil(()=>el.shadowRoot!.activeElement?.getAttribute('data-source-key')==='node:0');expect(el.sourcePage).to.equal(0);
+ await waitUntil(()=>el.shadowRoot!.activeElement?.getAttribute('data-source-key')==='node:0');expect(el.sourcePageNumber).to.equal(1);
 });
 for(const action of ['replace','revision','reveal'] as const)it(`stops inspecting a stale record after descriptor ${action} reentry`,async()=>{
  const data=provider();let el:Canvas|undefined;let armed=false,reads=0;const query=data.source.records.query;
@@ -143,8 +143,8 @@ it('keeps one physical records request across ignored abort and source replaceme
  const old=provider(),latest=provider();let calls=0,release:()=>void=()=>{};const query=old.source.records.query;
  old.source.records.query=async request=>{calls++;await new Promise<void>(resolve=>release=resolve);return query(request);};
  const el=await fixture<Canvas>(html`<lr-flow-canvas .graphSource=${old.source}></lr-flow-canvas>`);await waitUntil(()=>calls===1);
- el.sourcePage=2;el.sourcePage=3;el.graphSource=latest.source;await el.updateComplete;expect(latest.queries.length).to.equal(0);expect(calls).to.equal(1);
- release();await ready(el);expect(latest.queries.length).to.equal(1);expect(latest.queries[0]!.page).to.equal(0);
+ el.sourcePageNumber=3;el.sourcePageNumber=4;el.graphSource=latest.source;await el.updateComplete;expect(latest.queries.length).to.equal(0);expect(calls).to.equal(1);
+ release();await ready(el);expect(latest.queries.length).to.equal(1);expect(latest.queries[0]!.pageNumber).to.equal(1);
 });
 it('revokes obsolete retry controls and recovers an explicit failed-source refresh',async()=>{
  const bad=provider();let failing=true;const query=bad.source.records.query;
@@ -176,7 +176,7 @@ it('preserves source overview identity across viewport-only companion updates',a
 
 function source(): Source {
  const row=(i:number)=>({key:`node:${i}`,order:i,value:{kind:'node' as const,value:{id:String(i)}}});
- return {revision:1,records:{revision:1,query:async r=>({rows:[0,1].slice(r.page*r.pageSize,(r.page+1)*r.pageSize).map(row),total:2,summary:{nodes:2,edges:0}}),lookup:async keys=>keys.map(k=>row(Number(k.slice(5)))),locate:async k=>Number(k.slice(5))},scene:async()=>({nodes:[0,1].map(i=>({key:`node:${i}`,value:{id:String(i)},position:{x:i*100,y:0}})),edges:[],coverage:'complete',total:{nodes:2,edges:0},worldBounds:{x:0,y:0,width:200,height:100}})};
+ return {revision:1,records:{revision:1,query:async r=>({rows:[0,1].slice((r.pageNumber - 1) * r.pageSize,r.pageNumber * r.pageSize).map(row),total:2,summary:{nodes:2,edges:0}}),lookup:async keys=>keys.map(k=>row(Number(k.slice(5)))),locate:async k=>Number(k.slice(5))},scene:async()=>({nodes:[0,1].map(i=>({key:`node:${i}`,value:{id:String(i)},position:{x:i*100,y:0}})),edges:[],coverage:'complete',total:{nodes:2,edges:0},worldBounds:{x:0,y:0,width:200,height:100}})};
 }
 it('final activation authority capture cannot emit after revision getter unsets source',async()=>{
  const data=source();let armed=false,reads=0;let el:LyraFlowCanvas;
@@ -189,9 +189,9 @@ it('final activation authority capture cannot emit after revision getter unsets 
 });
 it('publishes corrected source page after request beyond final page',async()=>{
  const el=await fixture<LyraFlowCanvas>(html`<lr-flow-canvas .graphSource=${source()}></lr-flow-canvas>`);
- await waitUntil(()=>el.sourceTotal===2);el.sourcePage=100;await waitUntil(()=>el.sourceTotal===2);await el.updateComplete;
+ await waitUntil(()=>el.sourceTotal===2);el.sourcePageNumber=101;await waitUntil(()=>el.sourceTotal===2);await el.updateComplete;
  expect(el.shadowRoot!.querySelectorAll('[data-source-key]').length).to.equal(2);
- expect(el.sourcePage).to.equal(0);expect(el.shadowRoot!.querySelector<HTMLInputElement>('[data-source-page]')!.value).to.equal('1');
+ expect(el.sourcePageNumber).to.equal(1);expect(el.shadowRoot!.querySelector<HTMLInputElement>('[data-source-page]')!.value).to.equal('1');
 });
 
 for (const invalid of ['groups', 'tags', 'kind', 'excess-total', 'missing-total', 'scene-nodes', 'scene-edges'] as const) {
@@ -213,7 +213,7 @@ for (const invalid of ['groups', 'tags', 'kind', 'excess-total', 'missing-total'
       if (invalid === 'scene-edges') return { ...result, summary: { ...result.summary, edges: result.summary.edges + 1 } };
       return result;
     };
-    el.sourcePage = 1;
+    el.sourcePageNumber = 2;
     await waitUntil(() => el.shadowRoot!.textContent?.includes('Records unavailable') === true);
     expect(el.sourceTotal).to.equal(null);
     expect(el.shadowRoot!.querySelectorAll('[data-source-key]').length).to.equal(0);
@@ -224,7 +224,7 @@ for (const invalid of ['groups', 'tags', 'kind', 'excess-total', 'missing-total'
     retry.click(); await ready(el); await el.updateComplete;
     expect(el.shadowRoot!.querySelectorAll('[data-source-key]').length).to.equal(100);
     expect(el.shadowRoot!.textContent).not.to.include('Records unavailable');
-    expect(el.sourcePage).to.equal(data.queries.at(-1)!.page);
+    expect(el.sourcePageNumber).to.equal(data.queries.at(-1)!.pageNumber);
   });
 }
 
@@ -260,16 +260,16 @@ it('routes record kind, search, page entry and pagination controls through the s
   expect(data.queries.at(-1)!.query).to.include({ kind: 'edges', search: 'needle' });
   const page = el.shadowRoot!.querySelector<HTMLInputElement>('[data-source-page]')!;
   page.value = '3'; page.dispatchEvent(new Event('change')); await ready(el); await el.updateComplete;
-  expect(el.sourcePage).to.equal(2); expect(data.queries.at(-1)!.page).to.equal(2);
+  expect(el.sourcePageNumber).to.equal(3); expect(data.queries.at(-1)!.pageNumber).to.equal(3);
   const pagination = () => [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="source-controls"]')][1]!
     .querySelectorAll<HTMLButtonElement>('button');
   pagination()[0]!.click(); await ready(el); await el.updateComplete;
-  expect(el.sourcePage).to.equal(1); expect(data.queries.at(-1)!.query.search).to.equal('needle');
+  expect(el.sourcePageNumber).to.equal(2); expect(data.queries.at(-1)!.query.search).to.equal('needle');
   pagination()[1]!.click(); await ready(el); await el.updateComplete;
-  expect(el.sourcePage).to.equal(2);
+  expect(el.sourcePageNumber).to.equal(3);
   kind.value = 'nodes'; kind.dispatchEvent(new Event('change')); await ready(el); await el.updateComplete;
   expect(data.queries.at(-1)!.query).to.include({ kind: 'nodes', search: '', centerKey: null });
-  expect(el.sourcePage).to.equal(0);
+  expect(el.sourcePageNumber).to.equal(1);
 });
 
 it('scopes incident edges, changes direction, clears scope and reveals an endpoint', async () => {
@@ -315,7 +315,7 @@ it('revokes detached source controls immediately when a different provider is as
   expect(old.queries.length).to.equal(calls);
   expect(latest.queries.length).to.equal(1);
   expect(latest.queries[0]!.query).to.include({ kind: 'nodes', search: '', centerKey: null });
-  expect(latest.queries[0]!.page).to.equal(0); expect(el.sourcePage).to.equal(0);
+  expect(latest.queries[0]!.pageNumber).to.equal(1); expect(el.sourcePageNumber).to.equal(1);
 });
 
 function disabledRecordProvider() {
@@ -325,11 +325,11 @@ function disabledRecordProvider() {
     worldBounds: { x: 0, y: 0, width: 100, height: 100 },
   });
   source.overview = undefined;
-  source.records.query = async ({ page, pageSize }) => ({
+  source.records.query = async ({ pageNumber, pageSize }) => ({
     rows: Array.from({ length: 6 }, (_, index) => ({
       key: `node:${index}`, order: index,
       value: { kind: 'node' as const, value: { id: String(index), disabled: index !== 1 && index !== 4 } },
-    })).slice(page * pageSize, (page + 1) * pageSize),
+    })).slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
     total: 6, summary: { nodes: 6, edges: 0 },
   });
   return source;
@@ -359,7 +359,7 @@ it('retains a usable page control after a source navigation button becomes disab
   await waitUntil(() => Boolean(next && !next.disabled));
   await focusByKeyboard(next!);
   await sendKeys({ press: 'Enter' });
-  await waitUntil(() => el.sourcePage === 1 && Boolean(previous && !previous.disabled));
+  await waitUntil(() => el.sourcePageNumber === 2 && Boolean(previous && !previous.disabled));
   const usable = () => root.activeElement === previous || root.activeElement?.hasAttribute('data-source-page');
   await waitUntil(usable, 'the pager retains focus within usable controls');
 });
@@ -405,15 +405,15 @@ it('navigates source pages with localized digits and a translated page control',
   expect(field.value).to.equal('١');
   field.value = '٣';
   field.dispatchEvent(new Event('change', { bubbles: true }));
-  await waitUntil(() => data.queries.at(-1)?.page === 2 && field.getAttribute('aria-valuenow') === '3');
-  expect(el.sourcePage).to.equal(2);
+  await waitUntil(() => data.queries.at(-1)?.pageNumber === 3 && field.getAttribute('aria-valuenow') === '3');
+  expect(el.sourcePageNumber).to.equal(3);
   field.value = '٣؟';
   field.dispatchEvent(new Event('change', { bubbles: true }));
   expect(field.value).to.equal('٣');
-  expect(el.sourcePage).to.equal(2);
+  expect(el.sourcePageNumber).to.equal(3);
   field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
-  await waitUntil(() => data.queries.at(-1)?.page === 1);
-  expect(el.sourcePage).to.equal(1);
+  await waitUntil(() => data.queries.at(-1)?.pageNumber === 2);
+  expect(el.sourcePageNumber).to.equal(2);
   const press = (init: KeyboardEventInit): KeyboardEvent => {
     const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
     field.dispatchEvent(event);
@@ -423,8 +423,8 @@ it('navigates source pages with localized digits and a translated page control',
   expect(press({ key: 'Home' }).defaultPrevented).to.equal(false);
   expect(press({ key: 'ArrowUp', altKey: true }).defaultPrevented).to.equal(false);
   await el.updateComplete;
-  expect(el.sourcePage).to.equal(1);
+  expect(el.sourcePageNumber).to.equal(2);
   expect(press({ key: 'ArrowUp' }).defaultPrevented).to.equal(true);
-  await waitUntil(() => data.queries.at(-1)?.page === 2);
-  expect(el.sourcePage).to.equal(2);
+  await waitUntil(() => data.queries.at(-1)?.pageNumber === 3);
+  expect(el.sourcePageNumber).to.equal(3);
 });

@@ -446,7 +446,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Kopier loggoppføring',
   logViewerFieldKey: 'Felt',
   logViewerFieldValue: 'Verdi',
-  logViewerFieldsTruncated: 'Fleire nesta felt vart utelatne.',
   logViewerValueTruncated: 'Forkorta: {shown} av {total} teikn blir viste.',
   logViewerCircular: 'Sirkulær referanse',
   logViewerLimit: 'Viser dei nyaste {shown} av {total} loggoppføringar.',

@@ -439,7 +439,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'မှတ်တမ်းအချက် ကူးယူရန်',
   logViewerFieldKey: 'အကွက်',
   logViewerFieldValue: 'တန်ဖိုး',
-  logViewerFieldsTruncated: 'အပိုအတွင်းအကွက်များကို ချန်လှပ်ထားသည်။',
   logViewerValueTruncated: 'အတိုချုံ့ထားသည်- စာလုံး {total} လုံးအနက် {shown} လုံးကို ပြထားသည်။',
   logViewerCircular: 'စက်ဝိုင်းပတ် ကိုးကားမှု',
   logViewerLimit: 'မှတ်တမ်းအချက် {total} ခုအနက် အသစ်ဆုံး {shown} ခုကို ပြထားသည်။',

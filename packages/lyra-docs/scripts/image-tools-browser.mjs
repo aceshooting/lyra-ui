@@ -389,7 +389,7 @@ export async function runImageTools(page, check, { createEditor, saveEditor, ass
   await check('read-only image controls disable every action while cached description remains readable', async () => {
     const id = 'image-ui-readonly';
     const opened = await page.evaluate(async id => {
-      const element = document.createElement('lr-docx-editor'); element.id = id; element.readOnly = true;
+      const element = document.createElement('lr-docx-editor'); element.id = id; element.readonly = true;
       document.querySelector('#fixture').append(element); return element.open(await window.__docxTest.fixture('image-simple'));
     }, id);
     assert.equal(opened.ok, true);

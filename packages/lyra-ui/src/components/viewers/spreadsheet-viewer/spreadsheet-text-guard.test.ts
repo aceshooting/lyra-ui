@@ -1,0 +1,71 @@
+import { expect } from '@open-wc/testing';
+import * as XLSX from 'xlsx';
+import { expectResourceLimit } from '../../../../test/zip-fixtures.js';
+import { readableSpreadsheetSource } from './spreadsheet-text-guard.js';
+import { assertXlsxArchiveWithinLimits } from './xlsx-resource-guard.js';
+
+const latin = (text: string): ArrayBuffer => Uint8Array.from(text, (char) => char.charCodeAt(0)).buffer;
+const utf16 = (text: string): ArrayBuffer => {
+  const codes = [0xfeff, ...Array.from({ length: text.length }, (_, index) => text.charCodeAt(index))];
+  const view = new DataView(new ArrayBuffer(codes.length * 2));
+  codes.forEach((code, index) => view.setUint16(index * 2, code, true));
+  return view.buffer;
+};
+
+async function admit(source: ArrayBuffer, maxRows: number, maxCells: number): Promise<void> {
+  await assertXlsxArchiveWithinLimits(readableSpreadsheetSource(source), 10, 100_000, { maxRows, maxCells });
+}
+
+/** The dimensions SheetJS gives the sheet, which the count must never fall below. */
+function parsedSize(source: ArrayBuffer): { rows: number; columns: number } {
+  const book = XLSX.read(readableSpreadsheetSource(source), { type: 'array' });
+  const range = XLSX.utils.decode_range(book.Sheets[book.SheetNames[0]!]!['!ref']!);
+  return { rows: range.e.r + 1, columns: range.e.c + 1 };
+}
+
+describe('spreadsheet text guard', () => {
+  for (const [name, text, rows, cells] of [
+    ['tab-separated text', 'Name\tCity\nAda\tParis\n', 2, 4],
+    ['commas and CRLF', 'a,b,c\r\n1,2,3\r\n', 2, 6],
+    ['lone carriage returns', 'a;b\r1;2', 2, 4],
+    ['quoted separators and line breaks', '"a,\n\r\nb",c\n"say ""hi"", x",d', 2, 4],
+    ['a quote inside a cell', 'a"b,c\nd"e,f', 2, 4],
+    ['blank lines', 'a\n\n\nb\n', 4, 4],
+    ['a separator line', 'sep=|\r\na|b,c\r\nd|e', 2, 4],
+    ['a separator SheetJS never guesses', 'sep=x\naxb\ncxd', 2, 4],
+    ['an unusable separator line', 'sep=;;\na;b', 2, 5],
+    ['the preferred separator on a tie', 'a,b;c\n', 1, 2],
+    ['no separator', 'only', 1, 1],
+    ['a separator past the guessed part', `${'a;b\n'.repeat(300)}${'c,'.repeat(900)}`, 301, 601],
+    ['text behind an angle bracket', '<b,c\nd,e', 2, 4],
+  ] as const) {
+    it(`counts ${name} as SheetJS reads it, in one-byte text and UTF-16`, async () => {
+      for (const source of [latin(text), utf16(text)]) {
+        await admit(source, rows, cells);
+        await expectResourceLimit(() => admit(source, rows - 1, cells));
+        await expectResourceLimit(() => admit(source, rows, cells - 1));
+        const parsed = parsedSize(source);
+        expect(parsed.rows).to.equal(rows);
+        expect(parsed.columns).to.be.at.most(cells);
+      }
+    });
+  }
+
+  it('counts UTF-16 markup after decoding it, and refuses a bomb', async () => {
+    const table = '\r\n<table><tr><td>\u0639</td><td>2</td></tr></table>';
+    await admit(utf16(table), 1, 2);
+    await expectResourceLimit(() => admit(utf16(table), 1, 1));
+    await expectResourceLimit(() => admit(utf16('<table><tr><td colspan="5000" rowspan="5000">x</td></tr></table>'), 10, 1_000));
+  });
+
+  it('refuses other formats as unsupported rather than too large', async () => {
+    for (const text of [
+      'ID;P\nC;Y1;X1;K1\nE', 'TABLE\n0,1\n', '{\\rtf1 a}', 'socialcalc:version:1.5\ncell:XFD1048576:v:1', '1\n\n\n',
+      '\u0083abc', 'a,b\u0000c', '\u00ef\u00bb\u00bfsocialcalc:version:1.5\n', '\u00ef\u00bb\u00bfa,\u00ff\u00fe\n', '\u00efab<td>', '',
+    ]) {
+      let caught: unknown;
+      try { await admit(latin(text), 100, 1_000); } catch (error) { caught = error; }
+      expect((caught as Error | undefined)?.name, JSON.stringify(text)).to.equal('Error');
+    }
+  });
+});

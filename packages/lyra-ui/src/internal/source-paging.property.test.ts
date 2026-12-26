@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
-import { displayedSourcePage, normalizeSourcePage, normalizeSourcePageSize, sourcePageOfRecord, SourceQueryInputs } from './source-paging.js';
+import { normalizeSourcePageNumber, normalizeSourcePageSize, rejectZeroBasedPage, sourcePageNumberOfRecord, sourcePageStart, SourceQueryInputs } from './source-paging.js';
 
 const anyNumber = fc.oneof(fc.double(), fc.integer(), fc.constantFrom(Number.MAX_SAFE_INTEGER, -0, Infinity, -Infinity, NaN));
 
@@ -13,22 +13,27 @@ it('normalizes a page size to a whole number from 1 to 500', () => {
   }), propertyRuns());
 });
 
-it('keeps the first record offset of a normalized page a safe integer', () => {
+it('counts pages from 1 and keeps every record offset of a normalized page a safe integer', () => {
   fc.assert(fc.property(anyNumber, anyNumber, (page, pageSize) => {
-    const normalized = normalizeSourcePage(page, pageSize);
-    expect(Number.isInteger(normalized) && normalized >= 0).to.equal(true);
+    const normalized = normalizeSourcePageNumber(page, pageSize);
+    expect(Number.isInteger(normalized) && normalized >= 1).to.equal(true);
     expect(Number.isSafeInteger(normalized * normalizeSourcePageSize(pageSize))).to.equal(true);
   }), propertyRuns());
 });
 
-it('shows a safe one-based page and locates a record on the page that contains it', () => {
-  fc.assert(fc.property(anyNumber, fc.nat(), anyNumber, (page, index, pageSize) => {
-    const shown = displayedSourcePage(page);
-    expect(Number.isSafeInteger(shown) && shown >= 1).to.equal(true);
+it('locates a record on the page that contains it', () => {
+  fc.assert(fc.property(fc.nat(), anyNumber, (index, pageSize) => {
     const size = normalizeSourcePageSize(pageSize);
-    const located = sourcePageOfRecord(index, pageSize);
-    expect(located * size <= index && index < (located + 1) * size).to.equal(true);
+    const start = sourcePageStart(sourcePageNumberOfRecord(index, pageSize), size);
+    expect(start <= index && index < start + size).to.equal(true);
   }), propertyRuns());
+});
+
+it('throws when a payload is read under the zero-based name, and copies without it', () => {
+  const payload = Object.freeze(rejectZeroBasedPage({ pageNumber: 1, pageSize: 10 }));
+  expect(() => (payload as unknown as { page: number }).page).to.throw(TypeError, 'pageNumber');
+  expect({ ...payload }).to.deep.equal({ pageNumber: 1, pageSize: 10 });
+  expect(JSON.stringify(payload)).to.equal('{"pageNumber":1,"pageSize":10}');
 });
 
 it('reports a query change only after a previous request with different inputs', () => {

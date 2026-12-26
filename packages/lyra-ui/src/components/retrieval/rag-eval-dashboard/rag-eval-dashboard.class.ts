@@ -95,7 +95,7 @@ const CONTROL_GROUPS: readonly string[] = ['run', 'metric', 'slice'];
  * disclose admission and facet omissions separately. Each metric's latest value comes from one
  * backward pass over the filtered runs, bounded by the runs' admitted metric entries.
  *
- * The composed trend chart's activation events (`lr-datum-activate`, `lr-point-activate`,
+ * The composed trend chart's activation events (`lr-datum-activate`,
  * `lr-category-activate`) stay inside; activate a `[part="run"]` button instead. When an update
  * removes the focused slice, metric or run control, focus moves to a surviving control, or to the
  * `[part="base"]` region when none remains.
@@ -414,7 +414,7 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
   }
 
   /** Stops the composed trend chart's own interactive events (`lr-datum-activate`,
-   *  `lr-point-activate`, `lr-category-activate`, `lr-zoom`, legend visibility): the run buttons
+   *  `lr-category-activate`, `lr-zoom-request`, `lr-zoom`, legend visibility): the run buttons
    *  are the public activation surface, and the chart's windowed indices mean nothing outside it. */
   private containChartEvent = (event: Event): void => {
     if (event.composedPath()[0] === event.currentTarget) event.stopPropagation();
@@ -598,10 +598,10 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
                   ])}
                   aria-label=${active.label}
                   @lr-datum-activate=${this.containChartEvent}
-                  @lr-point-activate=${this.containChartEvent}
                   @lr-category-activate=${this.containChartEvent}
                   @lr-legend-visibility-change-request=${this.containChartEvent}
                   @lr-legend-visibility-change=${this.containChartEvent}
+                  @lr-zoom-request=${this.containChartEvent}
                   @lr-zoom=${this.containChartEvent}
                   @lr-source-point-select=${this.containChartEvent}
                   @lr-source-category-select=${this.containChartEvent}

@@ -4,6 +4,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { forcedColorsMatchMedia } from '../../../../test/chart-forced-colors-media.js';
 import '../../lr-lite-chart.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
+import { liteChartParts } from './lite-chart-plot.js';
 import type { LyraChartFormatterContext } from './chart-host.js';
 
 // Grouped charts import this on first use; loading it here keeps a slow host out of the waits below.
@@ -199,6 +200,15 @@ it('supports formatter, legendText, part="legend-text", and legend-display in po
   await chart.updateComplete;
   expect(details()).to.deep.equal(['25 (25%)', '75 (75%)']);
 
+  chart.strings = { chartValuePercentageLabel: '{label}：{value}［{percentage}］' };
+  await chart.updateComplete;
+  expect(details()).to.deep.equal(['25［25%］', '75［75%］']);
+  chart.strings = { chartValuePercentageLabel: '{percentage} of all: {value} for {label}' };
+  await chart.updateComplete;
+  expect([...root.querySelectorAll('[part="legend-item"]')].map(item => item.textContent!.trim()))
+    .to.deep.equal(['25% of all: 25 for Alpha', '75% of all: 75 for Beta']);
+  chart.strings = {};
+
   chart.legendDisplay = 'value';
   chart.legendText = (label, idx) => `${label}#${idx}`;
   await chart.updateComplete;
@@ -314,3 +324,53 @@ it('computes LiteChartModel.sliceShare directly from finite positive values only
   await el.updateComplete;
   expect(model.sliceShare(0, 1)).to.equal(undefined);
 });
+
+const failures = [
+  { part: 'polar', type: 'pie', drawn: 'slice', message: 'Chart rendering is unavailable.' },
+  { part: 'scatter', type: 'scatter', drawn: 'point', message: 'Chart rendering is unavailable.' },
+  { part: 'categoryBands', type: 'bar', drawn: 'category-gap', missing: ['A'],
+    message: 'Chart annotations are unavailable, but the core chart remains available.' },
+  { part: 'categoryBands', type: 'line', drawn: 'category-band', bands: [{ start: 0, end: 1, label: 'Survey' }],
+    message: 'Chart annotations are unavailable, but the core chart remains available.' },
+  { part: 'annotations', type: 'bar', drawn: 'annotation', annotations: [{ axis: 'y', value: 2, label: 'Limit' }],
+    message: 'Chart annotations are unavailable, but the core chart remains available.' },
+] as const;
+
+for (const failure of failures) {
+  it(`names what a ${failure.type} chart lacks while its ${failure.part} code cannot load, and draws it after a retry (${failure.drawn})`, async () => {
+    const loader = liteChartParts[failure.part] as unknown as {
+      importer: () => Promise<unknown>; pending: Promise<unknown> | undefined; loaded: unknown;
+    };
+    const { importer, pending, loaded } = loader;
+    let attempts = 0;
+    loader.pending = loader.loaded = undefined;
+    loader.importer = () => { attempts++; return Promise.reject(new Error('offline')); };
+    try {
+      const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type=${failure.type} with-data-table
+        .labels=${['A', 'B']} .datasets=${[{ label: 'Share', data: 'missing' in failure ? [null, 3] : [1, 3] }]}
+        .missingCategories=${'missing' in failure ? failure.missing : []}
+        .categoryBands=${'bands' in failure ? failure.bands : []}
+        .annotations=${'annotations' in failure ? failure.annotations : []}></lr-lite-chart>`);
+      const root = el.shadowRoot!;
+      const errors = () => [...root.querySelectorAll('[part~="error"]')].map(error => error.textContent);
+      const drawn = () => root.querySelectorAll(`[part="${failure.drawn}"]`).length;
+      await waitUntil(() => errors().length > 0, 'message shown');
+      expect(errors()).to.deep.equal([failure.message]);
+      expect(drawn()).to.equal(0);
+      await waitUntil(
+        () => [...document.querySelectorAll('[aria-live="assertive"], [role="alert"]')].some(sink => sink.textContent?.includes(failure.message)),
+        'failure announced',
+      );
+      await new Promise(resolve => setTimeout(resolve, 50));
+      // Each genuine update (a size report, for example) may retry once; showing the message does not.
+      expect(attempts, 'a failure does not retry in a loop').to.be.lessThan(6);
+      await expect(el).to.be.accessible();
+      loader.importer = importer;
+      el.requestUpdate();
+      await waitUntil(() => drawn() > 0, 'drawn after a retry');
+      expect(errors()).to.deep.equal([]);
+    } finally {
+      Object.assign(loader, { importer, pending, loaded });
+    }
+  });
+}

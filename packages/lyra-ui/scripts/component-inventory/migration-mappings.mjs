@@ -97,13 +97,6 @@ const WA_DATA_GRID_V9_DRIFT = [
     actual: 'frame',
   },
   {
-    code: 'reflection-mismatch',
-    section: 'attributes',
-    member: 'appearance',
-    expected: true,
-    actual: false,
-  },
-  {
     code: 'type-mismatch',
     section: 'attributes',
     member: 'child-rows',
@@ -366,8 +359,16 @@ const DECISION_OVERRIDES = new Map([
     'sl-alert',
     {
       classification: 'warning-required',
-      rationale: SHOELACE_LIFECYCLE_CANCELABILITY_RATIONALE,
+      rationale:
+        `${SHOELACE_LIFECYCLE_CANCELABILITY_RATIONALE} The default variant looks the same but reads as brand; primary is an accepted name for it.`,
       expectedDrift: [
+        {
+          code: 'default-mismatch',
+          section: 'attributes',
+          member: 'variant',
+          expected: 'primary',
+          actual: 'brand',
+        },
         {
           code: 'cancelability-mismatch',
           section: 'events',
@@ -444,7 +445,7 @@ const DECISION_OVERRIDES = new Map([
     {
       classification: 'warning-required',
       rationale:
-        'Lyra snapshots collection inputs and event details synchronously into frozen readonly values, removes the redundant wa-data-request alias, uses 1-based page numbering, deprecates appearance (in favor of frame), searchTerm (in favor of query), and the unprefixed request event (in favor of lr-request). Migrated code that mutates arrays or event details in place, assigns derived collections, relies on 0-based page numbering, listens for the removed alias, or uses deprecated names must be reviewed.',
+        'Lyra snapshots collection inputs and event details synchronously into frozen readonly values, removes the redundant wa-data-request alias, starts page, and the page in its events, at 1 instead of 0 (add 1 to a page value written for wa-data-grid; offset is unchanged), deprecates appearance (in favor of frame), searchTerm (in favor of query), and the unprefixed request event (in favor of lr-request). Migrated code that mutates arrays or event details in place, assigns derived collections, relies on 0-based page numbering, listens for the removed alias, or uses deprecated names must be reviewed.',
       expectedDrift: WA_DATA_GRID_V9_DRIFT,
     },
   ],

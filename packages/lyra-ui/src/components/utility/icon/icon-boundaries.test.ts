@@ -1,8 +1,8 @@
-import { aTimeout, expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { registerIconLibrary, unregisterIconLibrary } from './icon-library.js';
 import type { IconRemoteHost } from './icon-remote-runtime.js';
 import { __clearIconResourceCacheForTesting } from './icon-resource.js';
-import { LyraIcon } from './icon.class.js';
+import { __setIconChunkLoadersForTesting, LyraIcon } from './icon.class.js';
 import '../../lr-icon.js';
 
 type RemoteRuntimeModule = typeof import('./icon-remote-runtime.js');
@@ -91,6 +91,54 @@ describe('lr-icon boundary guards and remote runtime failures', () => {
     missingSvgIcon.name = 'unknown-glyph';
     await missingSvgIcon.updateComplete;
     expect(missingSvgIcon.shadowRoot!.querySelector('svg') === null).to.equal(true);
+  });
+
+  it('settles after a failed custom-SVG chunk load and draws the content once a later load succeeds', async () => {
+    let loads = 0;
+    __setIconChunkLoadersForTesting({ safeSvg: () => {
+      loads += 1;
+      return loads === 1 ? Promise.reject(new Error('chunk failed')) : import('../../../internal/safe-svg.js');
+    } });
+    const copies = (icon: LyraIcon): number => icon.shadowRoot!.querySelectorAll('[data-lr-custom-copy]').length;
+    try {
+      const first = await fixture<LyraIcon>(html`<lr-icon><circle cx="12" cy="12" r="5"></circle></lr-icon>`);
+      await waitUntil(() => loads === 1, 'the chunk was never requested');
+      await first.updateComplete;
+      expect(copies(first)).to.equal(0);
+
+      const second = await fixture<LyraIcon>(html`<lr-icon><circle cx="12" cy="12" r="5"></circle></lr-icon>`);
+      await waitUntil(() => copies(second) === 1, 'a later icon never retried the chunk');
+      expect(loads).to.equal(2);
+
+      first.querySelector('circle')!.setAttribute('r', '6');
+      await waitUntil(() => copies(first) === 1, 'the first icon never recovered');
+    } finally {
+      __setIconChunkLoadersForTesting();
+    }
+  });
+
+  it('downloads the remote-icon chunk again after a failed load, for later icons and for a new src', async () => {
+    let online = false;
+    __setIconChunkLoadersForTesting({ remoteRuntime: () => online
+      ? Promise.resolve({
+        async runIconRemoteLoad(host: IconRemoteHost, generation: number) {
+          await host.publishSpriteIcon('#loaded', generation);
+        },
+      } as RemoteRuntimeModule)
+      : Promise.reject(new Error('chunk failed')) });
+    const has = (icon: LyraIcon, name: string): boolean => icon.shadowRoot!.querySelector(`[part="${name}"]`) !== null;
+    try {
+      const first = await fixture<LyraIcon>(html`<lr-icon src="https://icons.test/first.svg"></lr-icon>`);
+      await waitUntil(() => has(first, 'error'), 'the failed load was never reported');
+
+      online = true;
+      const second = await fixture<LyraIcon>(html`<lr-icon src="https://icons.test/second.svg"></lr-icon>`);
+      await waitUntil(() => has(second, 'use'), 'a later icon never retried the chunk');
+      first.src = 'https://icons.test/third.svg';
+      await waitUntil(() => has(first, 'use'), 'the first icon never recovered');
+    } finally {
+      __setIconChunkLoadersForTesting();
+    }
   });
 
   it('reports lr-error when remote runtime loading fails for src and library icons, and suppresses stale or disconnected failures', async () => {

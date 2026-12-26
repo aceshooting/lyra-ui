@@ -439,7 +439,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Salin entri log',
   logViewerFieldKey: 'Medan',
   logViewerFieldValue: 'Nilai',
-  logViewerFieldsTruncated: 'Medan bersarang tambahan ditinggalkan.',
   logViewerValueTruncated: 'Dipendekkan: {shown} daripada {total} aksara dipaparkan.',
   logViewerCircular: 'Rujukan berkitar',
   logViewerLimit: 'Memaparkan {shown} entri log terkini daripada {total} entri.',

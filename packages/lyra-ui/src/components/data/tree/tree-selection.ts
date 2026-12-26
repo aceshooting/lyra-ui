@@ -41,7 +41,7 @@ function applyNodeSelection(
 }
 
 /** Cascades and derives multiple-selection state across all disclosed rows. */
-export function normalizeMultipleTreeSelection(host: TreeSelectionHost): void {
+function normalizeMultipleTreeSelection(host: TreeSelectionHost): void {
   const leavesOnly = host.selection === 'leaf-multiple';
   const apply = (node: TreeNode, selected: boolean, indeterminate: boolean) =>
     applyNodeSelection(node, selected, indeterminate);

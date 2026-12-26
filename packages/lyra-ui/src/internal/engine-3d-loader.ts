@@ -138,7 +138,7 @@ export function createEngine3dLoader(options: Engine3dLoaderOptions): Engine3dLo
     warningKey: `lyra-3d-${options.entry}-unavailable`,
     warning:
       `<${options.tag}> could not load its optional \`${specifier}\` engine — install it with ` +
-      '`pnpm add @aceshooting/lyra-3d`.',
+      '`pnpm add @aceshooting/lyra-3d three`.',
   });
   const incompatible = () =>
     devWarnOnce(

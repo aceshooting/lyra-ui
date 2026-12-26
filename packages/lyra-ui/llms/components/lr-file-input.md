@@ -55,7 +55,8 @@ The shared file-intake event detail and rejection types are available as type-on
 **Properties:**
 
 - `multiple: boolean = false` (reflected) — `multiple="false"` reads as false, like
-  `lr-drop-zone` and `lr-attachment-trigger`; bare `multiple` opts into batches
+  `lr-drop-zone` and `lr-attachment-trigger`; bare `multiple` opts into batches.
+  Removing it while several files are held keeps the first one without an event; read `files` afterwards.
 - `disabled: boolean = false` (reflected)
 - `files: File[] = []` — selected files; programmatic writes are event-silent and immediately
   synchronize rendering, validity, and form submission. Only genuine `File` entries among the first
@@ -63,8 +64,9 @@ The shared file-intake event detail and rejection types are available as type-on
   drop or paste selection runs `validators` once, against the files it leaves behind
 - `readonly fileCount: number` and `readonly dragging: boolean` — derived state. Assigning `files`
   updates the selected-file count. Drag events update `dragging`.
-- `name: string | null = null`, `defaultValue` (attribute: false; form-reset baseline from `FormAssociated`), `required: boolean = false`, `form`, `labels`, `validity`,
-  `validationMessage`, and `willValidate` — standard form-associated surface. One file submits as a
+- `name: string | null = null`, `required: boolean = false`, `form`, `labels`, `validity`,
+  `validationMessage`, and `willValidate` — standard form-associated surface.
+  The selection is `files`; there is no `value`, and a form reset empties it. One file submits as a
   `File`; `multiple` submits repeated entries under `name`
 - `customError: string | null` (attribute `custom-error`) — reflected consumer validation message;
   a non-empty value blocks submission until cleared with `setCustomValidity('')` or
@@ -111,11 +113,11 @@ The shared file-intake event detail and rejection types are available as type-on
 - `directory: boolean = false` (reflected) — enables native directory selection where supported
 - `withoutPaste: boolean = false` (reflected, attribute `without-paste`) — ignores files pasted
   into the dropzone, which are otherwise accepted.
-- `label?: string | null` — form-control label, rendered in `form-control-label` and naming the dropzone
+- `label: string = ''` — form-control label, rendered in `form-control-label` and naming the dropzone
   button unless the host has a nonblank `aria-label`. It never replaces the dropzone
   instruction — customize that with the `dropzone` slot or the `fileInputDefaultLabel` string.
   Omitted, `''` and whitespace-only values render identically: no visible label, and the button is
-  named by the localized instruction. `hint: string | null = ''`
+  named by the localized instruction. `hint: string = ''`
   remains empty when omitted and can be supplied through the named slot as well
 - `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected) —
   `'hidden'` removes the label visually while keeping it as the accessible name; hint, error and

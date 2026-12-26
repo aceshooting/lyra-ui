@@ -7,6 +7,7 @@ import { hasHeadingSemantics, slotHoldsHeading, slottedElements } from '../../..
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import { isAccessibilityVisible } from '../../../internal/accessibility-exposure.js';
+import { afterFrameOrHidden } from '../../../internal/owner-animation-frame.js';
 import { fastPlainAnnouncementText } from '../../../internal/announcement-text.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -148,9 +149,7 @@ export class LyraEmpty extends LyraElement {
     void this.updateComplete.then(() => {
       if (!this.isConnected || generation !== this.announcementGeneration) return;
       this.syncContentTextObserver();
-      this.lastAnnouncementText = this.announce
-        ? this.announcementText()
-        : this.seedAnnouncementText();
+      this.lastAnnouncementText = this.seedAnnouncementText();
       this.announcementsArmed = true;
       // Opted-in initial content goes through the one existing announcement path, so accessibility
       // visibility and slot-flattened text resolve exactly as they do for a later change. `force`
@@ -160,6 +159,12 @@ export class LyraEmpty extends LyraElement {
         this.initialContentAnnounced = true;
         if (this.announce) this.announceCurrentContent(true);
       }
+      // Reading the host's own visibility needs its style, so a silent mount does it after a paint.
+      void afterFrameOrHidden(this.ownerDocument).then(() => {
+        if (!this.isConnected || generation !== this.announcementGeneration || isAccessibilityVisible(this)) return;
+        this.lastAnnouncementText = '';
+        this.syncContentTextObserver(true);
+      });
     });
   }
 
@@ -193,8 +198,9 @@ export class LyraEmpty extends LyraElement {
     return Boolean(description && description.assignedNodes().length > 0);
   }
 
-  private syncContentTextObserver(): void {
-    this.contentText.setEnabled(this.hasSlottedAnnouncementContent());
+  /** Slotted content is observed for changes, a hidden host for its reveal. */
+  private syncContentTextObserver(hidden = false): void {
+    this.contentText.setEnabled(hidden || this.hasSlottedAnnouncementContent());
   }
 
   private slotContent(name: 'heading' | 'description', allowStyleFreeFastPath = false): { assigned: boolean; text: string } {
@@ -211,10 +217,8 @@ export class LyraEmpty extends LyraElement {
       // Native slot fallback is suppressed by direct assignment, even when the assigned branch is
       // empty or accessibility-hidden. Keep that fact separate from the flattened text extractor.
       assigned: true,
-      text: flattened
-        // The wrapper's `hidden` lags the slot assignment by a render, so it must not gate the text.
-        .map((node) => composedAccessibilityText(node, { skipRootAncestorValidation: true, requireRendered: false }))
-        .join(' '),
+      // The wrapper's `hidden` lags the slot assignment by a render, so it must not gate the text.
+      text: composedAccessibilityText(flattened, { skipRootAncestorValidation: true, requireRendered: false }),
     };
   }
 
@@ -230,7 +234,6 @@ export class LyraEmpty extends LyraElement {
   }
 
   private announcementText(): string {
-    if (!isAccessibilityVisible(this)) return '';
     const headingSlot = this.slotContent('heading');
     const descriptionSlot = this.slotContent('description');
     return [
@@ -241,7 +244,9 @@ export class LyraEmpty extends LyraElement {
 
   private announceCurrentContent(force = false): void {
     if (!this.announcementsArmed || !this.isConnected) return;
-    const text = this.announcementText();
+    const visible = isAccessibilityVisible(this);
+    this.syncContentTextObserver(!visible);
+    const text = visible ? this.announcementText() : '';
     if (!force && text === this.lastAnnouncementText) return;
     this.lastAnnouncementText = text;
     if (text) this.announcements.announcePolite(text);

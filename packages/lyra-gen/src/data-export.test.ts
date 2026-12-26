@@ -222,7 +222,7 @@ test('every exportable role has a builder', () => {
   }
 });
 
-const fakeElement = (view: LyraGenView) => ({ exportSnapshot: () => view });
+const fakeElement = (view: LyraGenView) => ({ exportDisplayedView: () => view });
 const wrap = (...children: LyraGenNode[]): LyraGenView => ({ version: '1', catalog: { id: 'x', version: '1' }, surfaceId: 's', revision: 1, root: { id: 'root', type: 'stack', children } } as LyraGenView);
 
 test('exportableNodes lists exporting nodes with labels and unique file names, for a view or an element', () => {
@@ -243,10 +243,10 @@ test('exportableNodes lists exporting nodes with labels and unique file names, f
 
 test('an element source reports the displayed snapshot and layers headings under options.headings', () => {
   const v = wrap(sample('bar-list', { items: [{ label: 'A', value: 1 }] }));
-  const element = { exportSnapshot: () => v, exportHeadings: () => ({ label: 'Libellé', value: 'Valeur' }) as never };
+  const element = { exportDisplayedView: () => v, exportHeadings: () => ({ label: 'Libellé', value: 'Valeur' }) as never };
   assert.deepEqual(ok(exportViewData(element))[0]!.columns, ['Libellé', 'Valeur']);
   assert.deepEqual(ok(exportViewData(element, undefined, { headings: { value: 'Total' } }))[0]!.columns, ['Libellé', 'Total']);
-  assert.deepEqual(ok(exportViewData({ exportSnapshot: () => undefined })), []);
+  assert.deepEqual(ok(exportViewData({ exportDisplayedView: () => undefined })), []);
 });
 
 test('formatted columns put the currency or unit in the header and keep raw numbers', () => {
@@ -428,7 +428,7 @@ test('timeline rows resolve their items against bound state, and printing takes 
   const tables = ok(exportViewData(v, { ...createSurfaceState(v), values: { when: '2026-02-02T00:00:00Z' } }));
   assert.deepEqual(tables[0]!.rows, [['2026-02-02T00:00:00Z', 'Down', null]]);
   let snapshots = 0;
-  const element = { exportSnapshot: () => { snapshots++; return wrap({ id: 'b', type: 'bar-list', props: { label: 'B', items: [{ label: 'A', value: 1 }] } } as LyraGenNode); } };
+  const element = { exportDisplayedView: () => { snapshots++; return wrap({ id: 'b', type: 'bar-list', props: { label: 'B', items: [{ label: 'A', value: 1 }] } } as LyraGenNode); } };
   ok(await exportPrintableHtml(element));
   assert.equal(snapshots, 1);
 });

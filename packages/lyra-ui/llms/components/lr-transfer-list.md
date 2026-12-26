@@ -47,7 +47,7 @@ Form-associated dual-pane shuttle transfer picker for assigning 50–1,000+ item
 
 - `lr-transfer` — fired when items move between panes with `{ direction, moved, value }`.
 - `lr-input`, `lr-change` — fired on user selection or reorder changes with `{ value }`.
-- `input`, `change` — native form events dispatched alongside `lr-input`/`lr-change`.
+- `input`, `change` — native form events. One user change fires `lr-transfer` (transfers only), `input`, `lr-input`, `change`, `lr-change`, in this order.
 - `lr-invalid` — cancelable event fired when constraint validation fails.
 - `focus`, `blur` — relayed when focus enters or leaves the control.
 

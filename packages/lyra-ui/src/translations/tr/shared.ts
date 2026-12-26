@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Bu bileşen yüklenemedi.',
   noData: 'Veri yok',
   legendTypeShown: '{label} gösteriliyor',
   legendTypeHidden: '{label} gizlendi',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Kullanıcı',
   promptStudioRoleAssistant: 'Asistan',
   schemaViewerRequired: 'Zorunlu',
+  contextInspectorTruncated: 'Kısaltıldı',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Bilinmiyor',
   moveUp: 'Yukarı taşı',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Akuamarin',
   styleAccentSapphire: 'Safir',
   styleAccentHematite: 'Hematit',
+  logViewerFieldsTruncated: 'Ek iç içe alanlar atlandı.',
 };
 
 registerLyraLocale('tr', strings);

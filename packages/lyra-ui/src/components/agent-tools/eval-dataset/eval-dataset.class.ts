@@ -12,7 +12,7 @@ import { requestThenCommit } from '../../../internal/request-commit.js';
 import type { LyraPageSource, LyraPageResult, LyraSourceRecord } from '../../../data-sources.js';
 import { readOwnSourceField, SOURCE_TEXT_UNIT_LIMIT, SourcePageController } from '../../../internal/source-page-controller.js';
 
-import { displayedSourcePage, normalizeSourcePage, normalizeSourcePageSize, SourceQueryInputs } from '../../../internal/source-paging.js';
+import { normalizeSourcePageNumber, normalizeSourcePageSize, SourceQueryInputs } from '../../../internal/source-paging.js';
 import { createHaystackMemo } from '../../../internal/search-haystack.js';
 import { indexByKey } from '../../../internal/keyed-index.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -196,7 +196,7 @@ export interface LyraEvalDatasetEventMap {
  * announced politely, coalesced while typing.
  *
  * With dataSource, the provider owns global text filtering, OR-tag filtering and server sorting.
- * Zero-based sourcePage and sourcePageSize (1..500) address the complete source; sourceTotal is
+ * sourcePageNumber (from 1) and sourcePageSize (1..500) address the complete source; sourceTotal is
  * null until an authoritative page arrives. Provider rows have at most 500 tags and 65,536 total
  * display-text UTF-16 units; opaque metadata is not traversed or rendered. Catalogue facets are
  * required, independent of the loaded page, and reserve active tags inside the 500-facet budget.
@@ -392,8 +392,8 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
     this.sourceEpoch += 1;
     this.requestUpdate('dataSource', previous);
   }
-  /** Zero-based provider page; legacy table paging is unchanged. */
-  @property({ converter: blankNumberConverter(0), attribute: 'source-page' }) sourcePage = 0;
+  /** Provider page, from 1; legacy table paging is unchanged. */
+  @property({ converter: blankNumberConverter(1), attribute: 'source-page-number' }) sourcePageNumber = 1;
   /** Provider rows per page, normalized to 1..500. */
   @property({ converter: blankNumberConverter(100), attribute: 'source-page-size' }) sourcePageSize = 100;
   /** Exact current-query total, or null while pending, invalid or outside provider mode. */
@@ -436,9 +436,9 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
       }
       const source = this.dataSource!; const epoch = this.sourceEpoch + this.explicitRefresh;
       const size = normalizeSourcePageSize(this.sourcePageSize);
-      let page = normalizeSourcePage(this.sourcePage, size);
+      let page = normalizeSourcePageNumber(this.sourcePageNumber, size);
       const queryInputs = [this.searchText, this.activeTags, this.sourceSortKey, this.sourceSortDir, size];
-      if (this.sourceQueryInputs.changed(queryInputs)) { page = 0; this.sourcePage = 0; }
+      if (this.sourceQueryInputs.changed(queryInputs)) { page = 1; this.sourcePageNumber = 1; }
       const revision = source.revision;
       const inputs = [source, revision, epoch, this.effectiveLocale, ...queryInputs, page];
       if (this.sourceInputs && inputs.every((value, index) => value === this.sourceInputs![index])) return;
@@ -468,12 +468,12 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
     this.sourceFacetLabels = new Map(result.tags!.values.map(facet => [facet.key, facet.label]));
     const removed = new Set(result.tags!.unavailableSelected);
     if ([...this.activeTags].some(key => removed.has(key))) { this.activeTags = new Set([...this.activeTags].filter(key => !removed.has(key))); return; }
-    if (this.sourcePage !== this.sourcePages.state.page) {
-      this.sourceSyncing = true; this.sourcePage = this.sourcePages.state.page; this.sourceSyncing = false; this.sourceInputs = this.sourceInputs ? [...this.sourceInputs.slice(0, -1), this.sourcePages.state.page] : undefined;
+    if (this.sourcePageNumber !== this.sourcePages.state.pageNumber) {
+      this.sourceSyncing = true; this.sourcePageNumber = this.sourcePages.state.pageNumber; this.sourceSyncing = false; this.sourceInputs = this.sourceInputs ? [...this.sourceInputs.slice(0, -1), this.sourcePages.state.pageNumber] : undefined;
     }
   }
   private onSourcePage = (event: CustomEvent<{ page: number }>): void => {
-    event.stopPropagation(); if (this.sourceMode && !this.disabled) this.sourcePage = event.detail.page - 1;
+    event.stopPropagation(); if (this.sourceMode && !this.disabled) this.sourcePageNumber = event.detail.page;
   };
   private onSourceSort = (event: LyraTableEventMap<EvalExample>['lr-sort']): void => {
     if (this.disabled) {
@@ -610,7 +610,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     if (args[0] === undefined) this.explicitRefresh = (this.explicitRefresh ?? 0) + 1;
-    if (args[0] === undefined || ['dataSource', 'sourcePage', 'sourcePageSize', 'searchText', 'activeTags'].includes(String(args[0]))) this.syncSource();
+    if (args[0] === undefined || ['dataSource', 'sourcePageNumber', 'sourcePageSize', 'searchText', 'activeTags'].includes(String(args[0]))) this.syncSource();
     super.requestUpdate(...args);
   }
 
@@ -926,7 +926,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
               .selected=${this.activeTags.has(tag)}
               .disabled=${this.disabled}
               @lr-change-request=${(e: CustomEvent<ChipSelectDetail>) => this.onTagChipToggle(tag, e)}
-              @lr-chip-change=${this.stopOwnedEvent}
+              @lr-change=${this.stopOwnedEvent}
               @lr-remove=${this.stopOwnedEvent}
               >${this.sourceMode ? this.sourceFacetLabels.get(tag) ?? tag : tag}</lr-chip
             >`,
@@ -965,7 +965,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
           aria-label=${label}
           .strings=${this.strings}
           .paginationMode=${this.sourceMode ? 'server' : 'client'}
-          .page=${this.sourceMode ? displayedSourcePage(this.sourcePage) : 1}
+          .page=${this.sourceMode ? normalizeSourcePageNumber(this.sourcePageNumber, this.sourcePageSize) : 1}
           .totalItems=${this.sourceMode ? this.sourceTotal ?? 0 : -1}
           .unknownTotal=${this.sourceMode && this.sourceTotal === null}
           .hasNext=${!this.sourceMode || this.sourceTotal !== null}

@@ -15,4 +15,5 @@ export type {
   LyraGenStateChange,
   LyraGenViewEventMap,
   LyraGenErrorDetail,
+  LyraGenWarningDetail,
 } from './gen-view.class.js';

@@ -1,5 +1,5 @@
 import { ownAccessibleName } from '../accessible-name.js';
-import { validateContentProperties, validateFieldPurpose } from '../content-policy.js';
+import { validateContentProperties, validateFieldPurpose } from '../content-admission.js';
 import { propertyProblems } from '../isolation.js';
 import { checkJsonBounds, firstMessage, pointerSegment, safeKey } from '../json-admission.js';
 import { validateView } from '../runtime.js';

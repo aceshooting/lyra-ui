@@ -10,10 +10,24 @@ type ActionableCheck = (element: Element) => boolean;
 let actionableCheck: ActionableCheck | undefined;
 let actionableCheckLoad: Promise<ActionableCheck | undefined> | undefined;
 
+const importActionableCheck = (): Promise<ActionableCheck> =>
+  import('./button-extras-runtime.js').then((mod) => mod._be[6]);
+let importCheck = importActionableCheck;
+
+/** @internal Replaces the check's import; call without an argument to restore it. */
+export function setActionableCheckImportForTest(load: () => Promise<ActionableCheck> = importActionableCheck): void {
+  importCheck = load;
+  actionableCheck = undefined;
+}
+
+/** Stands in for the full check when its module cannot load: rather no activation than a second one. */
+const mayBeActionable: ActionableCheck = (element) => element.localName.includes('-') ||
+  element.matches('a[href],button,input,select,textarea,summary,audio,video,iframe,[role],[tabindex],[contenteditable]');
+
 function loadActionableCheck(): Promise<ActionableCheck | undefined> {
   if (actionableCheck) return Promise.resolve(actionableCheck);
-  actionableCheckLoad ??= import('./button-extras-runtime.js').then(
-    (mod) => (actionableCheck = mod._be[6]),
+  actionableCheckLoad ??= importCheck().then(
+    (check) => (actionableCheck = check),
     () => {
       actionableCheckLoad = undefined;
       return undefined;
@@ -148,7 +162,7 @@ class ButtonExternalLabelController implements ReactiveController {
     }
     if (!check && targets.length > 0) {
       void loadActionableCheck().then((loaded) => {
-        if (loaded && targets.some(loaded)) return;
+        if (targets.some(loaded ?? mayBeActionable)) return;
         this.activateFromLabel(event, label);
       });
       return;

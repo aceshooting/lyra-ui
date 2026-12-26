@@ -574,6 +574,8 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   private readonly autoOrientationPassKey = {};
   private autoFontSize?: number;
   private autoGap?: number;
+  /** The pending pass derives the axis of a fresh mount, which is no change to report. */
+  private autoPassSilent = false;
   /** ARIA idrefs do not cross a shadow boundary, so a host-authored `aria-describedby` is carried
    *  onto `[part="base"]`'s own `role="list"`, and follows later changes to it or its targets. */
   private readonly hostDescription = new HostDescriptionController(
@@ -630,6 +632,9 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     if (!(width > 0)) return;
     this.resizeFrame.schedule(() => {
       this.measuredInlineSize = width;
+      // The text size may have changed with the allocation: measure both again.
+      this.autoFontSize = undefined;
+      this.autoGap = undefined;
       this.updateEffectiveOrientation(width, true);
     });
   });
@@ -768,6 +773,9 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    // Children were not watched until now (before the first render, or while `steps` was in use).
+    if (this.isConnected && this.steps.length === 0 && !this.childStepsObserver.active)
+      this.updateBrowserDerivedState(this.seedChildStepsNow);
     if (changed.has('readonly') && this.hasUpdated) {
       // Switching to a read-only strip swaps the focused <button part=step> for a plain <div>, so
       // the focused node is removed; remember that focus was inside so it can be repaired.
@@ -982,6 +990,8 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
    *  and resize never interleave style/layout reads with `data-effective-orientation` writes. */
   private scheduleAutoOrientationPass(emitOnChange: boolean, observedWidth?: number): void {
     if (!this.isConnected || this.orientation !== 'auto') return;
+    // The first resize delivery can replace the mount's own pass before it ran.
+    if (!emitOnChange) this.autoPassSilent = true;
     requestLayoutPass(this.ownerDocument, this.autoOrientationPassKey, () => {
       if (!this.isConnected || this.orientation !== 'auto') return undefined;
       const baseWidth = this.baseEl?.clientWidth;
@@ -995,7 +1005,9 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
         this.measuredInlineSize = liveWidth;
         this.autoFontSize = fontSize;
         this.autoGap = gap;
-        this.updateEffectiveOrientation(liveWidth, emitOnChange);
+        const silent = this.autoPassSilent;
+        this.autoPassSilent = false;
+        this.updateEffectiveOrientation(liveWidth, !silent);
       };
     });
   }

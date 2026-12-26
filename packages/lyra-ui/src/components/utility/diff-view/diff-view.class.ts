@@ -710,7 +710,8 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     super.updated(changed); // reaches DocumentAnchorTarget's own live-region wiring
     if (this.pendingVirtualRowRefresh) {
       this.pendingVirtualRowRefresh = false;
-      this.virtualList?.requestUpdate('renderItem', null);
+      // An element whose definition has not arrived has no such method; it renders these rows once upgraded.
+      this.virtualList?.requestUpdate?.('renderItem', null);
     }
     this.syncActiveMatch();
     if (this.pendingSearchResetEvent) {

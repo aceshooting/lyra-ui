@@ -459,7 +459,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Kopēt žurnāla ierakstu',
   logViewerFieldKey: 'Lauks',
   logViewerFieldValue: 'Vērtība',
-  logViewerFieldsTruncated: 'Papildu ligzdotie lauki tika izlaisti.',
   logViewerValueTruncated: 'Saīsināts: parādītas rakstzīmes – {shown} no {total}.',
   logViewerCircular: 'Cikliska atsauce',
   logViewerLimit: 'Tiek rādīti {shown} jaunākie no {total} žurnāla ierakstiem.',

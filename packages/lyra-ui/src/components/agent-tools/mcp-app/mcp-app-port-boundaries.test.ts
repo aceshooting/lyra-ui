@@ -4,7 +4,7 @@ import type { LyraMcpApp } from './mcp-app.class.js';
 
 describe('MCP app public port and resource boundaries', () => {
   it('rejects malformed messages and error replies over the real sandbox port while preserving a valid exchange', async () => {
-    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app height="280" max-height="not-a-length"></lr-mcp-app>`);
+    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy" height="280" max-height="not-a-length"></lr-mcp-app>`);
     const calls: string[] = [];
     const heights: number[] = [];
     const replies: unknown[] = [];
@@ -55,7 +55,7 @@ describe('MCP app public port and resource boundaries', () => {
   });
 
   it('remounts equal-looking documents when cyclic metadata prevents proving document equivalence', async () => {
-    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app></lr-mcp-app>`);
+    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"></lr-mcp-app>`);
     const first: Record<string, unknown> = { theme: 'light' };
     first['self'] = first;
     const second: Record<string, unknown> = { theme: 'light' };
@@ -75,7 +75,7 @@ describe('MCP app public port and resource boundaries', () => {
   });
 
   it('rejects empty or non-string inline documents and restores default sizing when height attributes are removed', async () => {
-    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app height="240" max-height="400"
+    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy" height="240" max-height="400"
       .strings=${{ mcpAppUnavailable: 'Application unavailable' }}></lr-mcp-app>`);
     for (const content of ['', 17]) {
       Reflect.set(el, 'resource', { uri: 'ui://invalid-document', html: content });

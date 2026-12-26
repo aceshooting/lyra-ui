@@ -48,8 +48,8 @@ it('keeps the previous overview window when a track press is vetoed and restores
   await waitUntil(() => points(chart).length === 2);
   const visible = () => points(chart).map(point => Number(point.dataset['index']));
   const events: unknown[] = [];
-  chart.addEventListener('lr-zoom', event => events.push(event.detail));
-  chart.addEventListener('lr-zoom', event => event.preventDefault(), { once: true });
+  chart.addEventListener('lr-zoom-request', event => events.push(event.detail));
+  chart.addEventListener('lr-zoom-request', event => event.preventDefault(), { once: true });
   const strip = chart.shadowRoot!.querySelector('[part="overview"]')!.getBoundingClientRect();
   const position: [number, number] = [Math.round(strip.left + strip.width * 0.1), Math.round(strip.top + strip.height / 2)];
   try {

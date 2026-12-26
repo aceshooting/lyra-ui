@@ -244,7 +244,6 @@ export const LYRA_DEFAULT_logViewerEntryDetails: LyraMessage = 'Entry details';
 export const LYRA_DEFAULT_logViewerExport: LyraMessage = 'Export JSONL';
 export const LYRA_DEFAULT_logViewerFieldKey: LyraMessage = 'Field';
 export const LYRA_DEFAULT_logViewerFieldValue: LyraMessage = 'Value';
-export const LYRA_DEFAULT_logViewerFieldsTruncated: LyraMessage = 'Additional nested fields were omitted.';
 export const LYRA_DEFAULT_logViewerFollow: LyraMessage = 'Follow';
 export const LYRA_DEFAULT_logViewerFollowPaused: LyraMessage = 'Live tail paused.';
 export const LYRA_DEFAULT_logViewerFollowResumed: LyraMessage = 'Following latest logs.';

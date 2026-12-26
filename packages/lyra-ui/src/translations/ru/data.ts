@@ -464,7 +464,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Копировать запись журнала',
   logViewerFieldKey: 'Поле',
   logViewerFieldValue: 'Значение',
-  logViewerFieldsTruncated: 'Дополнительные вложенные поля опущены.',
   logViewerValueTruncated: 'Сокращено: показано символов: {shown} из {total}.',
   logViewerCircular: 'Циклическая ссылка',
   logViewerLimit: 'Показаны самые новые записи журнала: {shown} из {total}.',

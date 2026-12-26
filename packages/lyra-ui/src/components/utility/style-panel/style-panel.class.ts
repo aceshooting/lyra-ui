@@ -587,6 +587,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     this.lightDomObserver?.disconnect();
     this.lightDomObserver ??= new Observer(() => {
       this.syncLightDomObserver();
+      this.slotPresence.invalidate();
       this.requestUpdate();
     });
     this.lightDomObserverSubtree = hasChildren;

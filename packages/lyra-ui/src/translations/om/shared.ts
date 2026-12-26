@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Qaama kana fe’uun hin danda’amne.',
   noData: 'Odeeffannoon hin jiru',
   legendTypeShown: '{label} agarsiifame',
   legendTypeHidden: '{label} dhokate',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Fayyadamaa',
   promptStudioRoleAssistant: 'Gargaaraa',
   schemaViewerRequired: 'Dirqama',
+  contextInspectorTruncated: 'Murameera',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Hin beekamne',
   moveUp: 'Ol siqsi',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Akuwaamariinii',
   styleAccentSapphire: 'Saafayarii',
   styleAccentHematite: 'Heemaatayitii',
+  logViewerFieldsTruncated: 'Dirreewwan keessaa dabalataa hambifamaniiru.',
 };
 
 registerLyraLocale('om', strings);

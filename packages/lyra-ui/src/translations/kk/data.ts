@@ -449,7 +449,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Журнал жазбасын көшіру',
   logViewerFieldKey: 'Өріс',
   logViewerFieldValue: 'Мән',
-  logViewerFieldsTruncated: 'Қосымша кірістірілген өрістер алынып тасталды.',
   logViewerValueTruncated: 'Қысқартылды: {total} таңбаның {shown} таңбасы көрсетілген.',
   logViewerCircular: 'Циклдік сілтеме',
   logViewerLimit: '{total} журнал жазбасының ең соңғы {shown} жазбасы көрсетілуде.',

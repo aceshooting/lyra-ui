@@ -1,11 +1,12 @@
 import { html as staticHtml, type StaticValue } from 'lit/static-html.js';
 import { combineShikiLanguageSources } from '../../../internal/shiki-language-sources.js';
 import type { LyraClipboardWriteSuccess, LyraClipboardWriteFailure } from '../../../internal/clipboard.js';
-import { html, noChange, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import { html, isServer, noChange, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import { tag } from '../../../internal/prefix.js';
 import { Announcer } from '../../../internal/announcer.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import type { ShikiLanguageInput, ShikiLanguageLoader, ShikiLanguageSource } from '../../lr-code-block.js';
@@ -178,6 +179,7 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
   private lastScannedContent?: string;
   private lastScannedResult = false;
   private markdownDetector?: IncrementalMarkdownDetector;
+  private markdownLoadFailed = false;
 
   private readonly coalescer: Announcer;
 
@@ -257,9 +259,9 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.effectiveMarkdown) ensureLazyChildren(this, this.lazyChildrenOwner);
+    if (this.effectiveMarkdown) this.loadMarkdown();
     // Markdown announces its own settled content.
-    if (changed.has('displayedContent') && !this.effectiveMarkdown && this.isConnected) {
+    if (changed.has('displayedContent') && (!this.effectiveMarkdown || this.markdownUnavailable) && this.isConnected) {
       this.emit('lr-content-settled', null);
     }
   }
@@ -283,6 +285,26 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
     if (this.contentMode === 'markdown') return true;
     if (this.contentMode === 'plain') return false;
     return this.lastScannedResult;
+  }
+
+  /** Whether the Markdown element has no definition (yet), so it would show nothing. Server markup
+   *  never carries the text beside it, and the render that adopts that markup must match. */
+  private get markdownUnavailable(): boolean {
+    return !isServer && !this.hydratingRender &&
+      customElements.get(tag(this.lazyChildrenOwner === 'streaming-text' ? 'markdown' : 'markdown-core')) === undefined;
+  }
+
+  /** Loads the Markdown element and renders again once that ends; a failure is retried once here,
+   *  then with each later update. */
+  private loadMarkdown(): void {
+    const load = loadLazyChildren(this.lazyChildrenOwner, this.renderRoot);
+    if (!load) return;
+    trackLazyChildLoad(this, load.then((loaded) => {
+      if (!loaded && this.markdownLoadFailed) return undefined;
+      this.markdownLoadFailed = !loaded;
+      this.requestUpdate();
+      return super.getUpdateComplete();
+    }));
   }
 
   protected stopOwnedEvent(event: Event): void {
@@ -323,6 +345,7 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
       @lr-highlight-activate=${this.stopOwnedEvent}
       @lr-text-select=${this.stopOwnedEvent}
       @lr-anchor-result=${this.stopOwnedEvent}
+      @lr-error=${this.stopOwnedEvent}
     ></${element}>`;
   }
 
@@ -337,7 +360,8 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
     // prettier-ignore
     return html`<div part="base"
       >${this.effectiveMarkdown
-        ? html`${this.renderMarkdown()}${cursor}`
+        ? html`${this.renderMarkdown()}${this.markdownUnavailable
+          ? html`<span class="plain" dir="auto">${streamingTailText(this.displayedContent)}</span> ` : nothing}${cursor}`
         : html`<span class="plain" dir="auto">${streamingTailText(this.displayedContent)}</span> ${cursor}`}</div
     >`;
   }

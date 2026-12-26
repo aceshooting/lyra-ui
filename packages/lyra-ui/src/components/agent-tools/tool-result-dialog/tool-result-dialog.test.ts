@@ -824,29 +824,30 @@ it('uses the quiet foreground and transparent background defaults for pending st
   expect(getComputedStyle(status).backgroundColor).to.equal(transparentBackground);
 });
 
-describe('lr-tool-result-dialog retired lr-maximize-change event', () => {
+describe('lr-tool-result-dialog lr-maximize-change veto', () => {
   const clickMaximize = (el: LyraToolResultDialog): void =>
     (el.shadowRoot!.querySelector('[part="maximize-button"]') as HTMLElement).click();
 
-  it('ignores the old event while the canonical request still commits or vetoes maximization', async () => {
+  it('ignores preventDefault() on the notification while the request commits or vetoes maximization', async () => {
     const el = await fixture<LyraToolResultDialog>(html`<lr-tool-result-dialog tool-name="t" open></lr-tool-result-dialog>`);
     const requests: boolean[] = [];
-    let retiredCount = 0;
+    const changes: boolean[] = [];
     el.addEventListener('lr-maximize-change-request', (event) => requests.push(event.detail.maximized));
-    (el as HTMLElement).addEventListener('lr-maximize-change', (event) => {
-      retiredCount++;
+    el.addEventListener('lr-maximize-change', (event) => {
+      changes.push(event.detail.maximized);
       event.preventDefault();
     });
     clickMaximize(el);
     await el.updateComplete;
     expect(requests).to.deep.equal([true]);
-    expect(retiredCount).to.equal(0);
+    expect(changes).to.deep.equal([true]);
     expect(el.maximized).to.equal(true);
 
     el.addEventListener('lr-maximize-change-request', (event) => event.preventDefault());
     clickMaximize(el);
     await el.updateComplete;
     expect(requests).to.deep.equal([true, false]);
+    expect(changes).to.deep.equal([true]);
     expect(el.maximized).to.equal(true);
   });
 });
@@ -860,11 +861,12 @@ describe('lr-tool-result-dialog maximize notifications', () => {
     const requests: boolean[] = [];
     const changes: boolean[] = [];
     el.addEventListener('lr-maximize-change-request', (event) => requests.push(event.detail.maximized));
-    el.addEventListener('lr-after-maximize-change', event => {
+    el.addEventListener('lr-maximize-change', event => {
       expect(event.cancelable).to.equal(false);
       changes.push(event.detail.maximized);
       event.preventDefault();
     });
+    el.addEventListener('lr-after-maximize-change', () => changes.push(false));
     clickMaximize(el);
     await el.updateComplete;
     expect(requests).to.deep.equal([true]);

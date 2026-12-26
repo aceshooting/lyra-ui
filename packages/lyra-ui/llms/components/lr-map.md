@@ -227,6 +227,9 @@ style that uses its scheme (`@aceshooting/lyra-map` for the default, `maplibre-g
 `engine="maplibre"`). The host protocol handler supplies real tile bytes and owns its transport,
 authorization and cancellation. Remove registrations with `removeProtocol()` when no remaining
 map uses them. A protocol registration is peer setup, not an `lr-map` provider property.
+The fonts of a style are an exception: `glyphs` and `font-faces` addresses must be relative or
+HTTP(S). An address on a custom protocol, `data:` or `blob:` is left out with a development warning
+and the labels that need it stay blank, so serve the glyphs of a packaged map from an HTTP(S) route.
 
 Use bounded `dataLayers` for changing selections or local overlays fetched by identity or spatial
 query. Only the first 100 descriptors are inspected, and `markers` inspects at most 2,000 entries;
@@ -1724,9 +1727,11 @@ moving a few tracked points re-tiles only the tiles they leave and enter. The ex
 next order is preserved: an unchanged prefix stays in place and only the invalidated suffix is
 removed and re-added. Lyra snapshots control and projection data while retaining opaque GeoJSON
 identity at the MapLibre boundary. Immutable admitted geometry and bbox identities reuse their
-validated comparison projections; replace those identities when their contents change. Otherwise,
+validated comparison projections; replace those identities when their contents change. Feature
+properties are compared again for every new collection, so the same feature objects with edited
+properties can be passed in a new `FeatureCollection`. Otherwise,
 a bounded, accessor-free comparison verifies the JSON geometry graph. Automatic comparison
-supports at most 10,000 features, with a work budget of at least 50,000 values or 4,096 values per
+supports at most 50,000 features, with a work budget of at least 50,000 values or 4,096 values per
 feature, whichever is larger, capped at 10,000,000 values. A missing/duplicate ID, a changed `bbox`,
 a geometry that becomes null or absent, a geometry mutated in place (including after an explicit
 `requestUpdate()` refresh), an exceeded bound, or an uncertain comparison falls back to `setData()`

@@ -6,7 +6,6 @@ export const LYRA_DEFAULT_activityFeedInputLimit: LyraMessage = 'Only the newest
 export const LYRA_DEFAULT_activityFeedLabel: LyraMessage = 'Activity';
 export const LYRA_DEFAULT_agentQuestionAccept: LyraMessage = 'Submit response';
 export const LYRA_DEFAULT_agentQuestionDecline: LyraMessage = 'Decline';
-export const LYRA_DEFAULT_agentQuestionFormLoadFailed: LyraMessage = 'This component could not be loaded.';
 export const LYRA_DEFAULT_agentQuestionLabel: LyraMessage = 'Agent question';
 export const LYRA_DEFAULT_agentQuestionSubmitted: LyraMessage = 'Response submitted';
 export const LYRA_DEFAULT_agentQuestionUnsupported: LyraMessage = 'This question uses an unsupported form schema.';
@@ -111,7 +110,6 @@ export const LYRA_DEFAULT_contextInspectorLabel: LyraMessage = 'Context inspecto
 export const LYRA_DEFAULT_contextInspectorLimit: LyraMessage = 'Only the first {count} segments are shown.';
 export const LYRA_DEFAULT_contextInspectorRedacted: LyraMessage = 'Redacted';
 export const LYRA_DEFAULT_contextInspectorSegmentTokens: LyraMessage = { one: '{tokens} token', other: '{tokens} tokens' };
-export const LYRA_DEFAULT_contextInspectorTruncated: LyraMessage = 'Truncated';
 export const LYRA_DEFAULT_contextInspectorTruncatedCount: LyraMessage = {
     one: 'Truncated — {count} token omitted',
     other: 'Truncated — {count} tokens omitted',

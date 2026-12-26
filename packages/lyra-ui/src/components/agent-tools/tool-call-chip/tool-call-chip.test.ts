@@ -344,7 +344,7 @@ it('no longer projects the removed icon slot: its content is unassigned and the 
   expect(el.querySelector('[slot="icon"]')!.assignedSlot === null).to.equal(true);
 });
 
-it('emits only lr-tool-call-chip-select — the removed lr-tool-chip-select alias never fires', async () => {
+it('emits only lr-tool-call-chip-select for one activation, none of the removed names', async () => {
   const el = (await fixture(
     html`<lr-tool-call-chip name="web_search" call-id="call-42"></lr-tool-call-chip>`,
   )) as LyraToolCallChip;
@@ -352,7 +352,7 @@ it('emits only lr-tool-call-chip-select — the removed lr-tool-chip-select alia
   let canonical = 0;
   let removed = 0;
   el.addEventListener('lr-tool-call-chip-select', () => canonical++);
-  el.addEventListener('lr-tool-chip-select', () => removed++);
+  for (const name of ['lr-tool-chip-select', 'lr-tool-activate']) el.addEventListener(name, () => removed++);
 
   base.click();
   await el.updateComplete;

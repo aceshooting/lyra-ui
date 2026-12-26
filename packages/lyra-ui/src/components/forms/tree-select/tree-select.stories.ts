@@ -81,7 +81,7 @@ export const MultipleCascade: StoryObj = {
       max-tag-count="2"
       placeholder="Select scopes…"
       .nodes=${ORG_NODES}
-      .values=${['eng-fe-ds', 'ops-it']}
+      .value=${['eng-fe-ds', 'ops-it']}
     ></lr-tree-select>
   `,
 };

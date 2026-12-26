@@ -51,7 +51,7 @@ const MAX_ITEMS = 10_000;
 const MAX_ITEM_RECTS = 1_000;
 /** Minimum time the reduced-motion flash cue stays visible when there is no animation to follow. */
 const FLASH_HOLD_MS = 600;
-const VIEWPORT_LENGTH_UNIT = /\d(?:[sdl]?v[whib]|vmin|vmax)\b/i;
+const VIEWPORT_LENGTH_UNIT = /\d(?:[sdl]?v[whib]|[sdl]?v(?:min|max)|cq(?:[whib]|min|max))\b/i;
 
 function readOwnItemField(candidate: object, key: 'label' | 'tone'): unknown {
   const descriptor = getOwnDataDescriptor(candidate, key);

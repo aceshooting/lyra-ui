@@ -1,6 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { expectDevWarning } from '../../test/expected-dev-warnings.js';
 import { toRgba } from '../../test/color-contrast.js';
+import { inNewPage } from '../../test/new-page.js';
 
 // A page without theme.css or tokens-root.css. This file must not import a Lyra module statically:
 // the first registration, in `before`, is what starts loading the layer text.
@@ -111,5 +112,26 @@ describe('document token layer: fallback without a stylesheet', () => {
       tokens.adoptLyraTokens(document);
     }
     expect(ownLayerSheets(document).length).to.equal(1);
+  });
+
+  it('holds the first paint for a scope in an application root around the element\'s own', async () => {
+    const tokens = new URL('../styles/tokens-root.css', import.meta.url).href;
+    const adoptedAtFirstUpdate = await inNewPage<boolean>(`
+      const { LyraElement } = await load('internal/lyra-element.ts');
+      const outer = document.createElement('div');
+      outer.attachShadow({ mode: 'open' }).innerHTML = '<section data-lr-theme="dark"><div></div></section>';
+      const inner = outer.shadowRoot.querySelector('div').attachShadow({ mode: 'open' });
+      document.body.append(outer);
+      let adopted;
+      class First extends LyraElement {
+        firstUpdated() { adopted = outer.shadowRoot.adoptedStyleSheets.some((sheet) => sheet.cssRules.length > 0); }
+      }
+      customElements.define('first-paint-probe', First);
+      const probe = document.createElement('first-paint-probe');
+      inner.append(probe);
+      await settle(probe);
+      return adopted;
+    `, { head: `<style>@import url("${tokens}");</style>` });
+    expect(adoptedAtFirstUpdate).to.equal(true);
   });
 });

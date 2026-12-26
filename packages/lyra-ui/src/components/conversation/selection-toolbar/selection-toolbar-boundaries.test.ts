@@ -153,4 +153,47 @@ describe('selection toolbar top layer', () => {
     await el.updateComplete;
     expect(document.activeElement === opener).to.equal(false);
   });
+
+  for (const stop of ['built-in', 'slotted'] as const) {
+    it(`returns focus to the opener when it closes with focus on a ${stop} action`, async () => {
+      const wrapper = await fixture<HTMLDivElement>(html`
+        <div>
+          <textarea id="toolbar-opener"></textarea>
+          <input id="toolbar-other" type="text" />
+          <lr-selection-toolbar text="selected passage"
+            >${stop === 'slotted' ? html`<button slot="actions" type="button">Translate</button>` : ''}</lr-selection-toolbar>
+        </div>
+      `);
+      const opener = wrapper.querySelector<HTMLTextAreaElement>('#toolbar-opener')!;
+      const other = wrapper.querySelector<HTMLInputElement>('#toolbar-other')!;
+      const el = wrapper.querySelector<LyraSelectionToolbar>('lr-selection-toolbar')!;
+      const focusAction = async (): Promise<HTMLElement> => {
+        opener.focus();
+        el.open = true;
+        await el.updateComplete;
+        const action = stop === 'slotted'
+          ? el.querySelector<HTMLElement>('button')!
+          : el.shadowRoot!.querySelector('lr-button')!.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+        await waitUntil(() => action.tabIndex === 0 || stop === 'slotted');
+        action.focus();
+        expect(document.activeElement?.localName).to.equal(stop === 'slotted' ? 'button' : 'lr-selection-toolbar');
+        return action;
+      };
+
+      key(await focusAction(), 'Escape');
+      await el.updateComplete;
+      expect(el.open).to.equal(false);
+      expect(document.activeElement?.id).to.equal('toolbar-opener');
+
+      await focusAction();
+      el.open = false;
+      await el.updateComplete;
+      expect(document.activeElement?.id).to.equal('toolbar-opener');
+
+      el.addEventListener('lr-dismiss', () => other.focus(), { once: true });
+      key(await focusAction(), 'Escape');
+      await el.updateComplete;
+      expect(document.activeElement?.id).to.equal('toolbar-other');
+    });
+  }
 });

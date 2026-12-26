@@ -94,3 +94,13 @@ it('leaves tables and strikethrough alone without GitHub extensions', () => {
   expect(complete('| a | b', { gfm: false })).to.equal('| a | b');
   expect(complete('a ~~b', { gfm: false })).to.equal('a ~~b');
 });
+
+it('reads a long run of spaces, addresses or backticks in one pass', () => {
+  const gap = ' '.repeat(3000);
+  for (const source of [`a\n${gap}x`, `- a\n- ${gap}x`, `a\n> ${gap}x`, `a ${'www.'.repeat(20_000)} b`, `\`a ${'``'.repeat(10_000)}b`]) {
+    const start = performance.now();
+    complete(source);
+    expect(performance.now() - start, `${source.length} characters`).to.be.lessThan(500);
+  }
+  expect(complete(`a\n${gap}x`)).to.equal(`a\n${gap}x`);
+});

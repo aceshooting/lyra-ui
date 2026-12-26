@@ -235,8 +235,8 @@ it('reveals the active provider row without a page-change event when an unnormal
   const record = (order: number): LyraSourceRecord<LyraChatThread> => ({ key: `t${order}`, order, value: { id: `t${order}`, title: `Thread ${order}` } });
   const provider: ThreadListSource = {
     revision: 1,
-    query: async ({ page, pageSize }) => ({ total, groups: [],
-      rows: Array.from({ length: Math.max(0, Math.min(pageSize, total - page * pageSize)) }, (_, offset) => record(page * pageSize + offset)) }),
+    query: async ({ pageNumber, pageSize }) => ({ total, groups: [],
+      rows: Array.from({ length: Math.max(0, Math.min(pageSize, total - (pageNumber - 1) * pageSize)) }, (_, offset) => record((pageNumber - 1) * pageSize + offset)) }),
     lookup: async keys => keys.map(key => record(Number(key.slice(1)))),
     locate: async key => Number(key.slice(1)),
   };
@@ -244,8 +244,8 @@ it('reveals the active provider row without a page-change event when an unnormal
     .sourcePageSize=${total} .dataSource=${provider}></lr-thread-list>`);
   await waitUntil(() => el.itemElement('t0') !== null, 'the first provider row renders');
   const pages: number[] = [];
-  el.addEventListener('lr-source-page-change', (event: CustomEvent<{ page: number }>) => pages.push(event.detail.page));
-  el.sourcePage = -1;
+  el.addEventListener('lr-source-page-change', (event: CustomEvent<{ pageNumber: number }>) => pages.push(event.detail.pageNumber));
+  el.sourcePageNumber = -1;
   await el.updateComplete;
   el.activeConversationId = 't55';
   await waitUntil(() => el.itemElement('t55') !== null, 'the active row is revealed');

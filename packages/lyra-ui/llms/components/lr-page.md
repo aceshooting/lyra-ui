@@ -7,7 +7,7 @@
 - **Family** `components/layout/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `8.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `disableNavigationToggle` / `disable-navigation-toggle` since `unreleased`; use property `without-navigation-toggle`; removal not before `41.0.0` — Hiding an optional chrome control uses the shared without- prefix.
+- **Deprecations** none
 - **Optional peers** none
 - **Themeable via** 22 parts, 31 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `aside`: `--lr-page-aside-bg`; `banner`: `--lr-page-banner-bg`; `header`: `--lr-page-header-bg`, `--lr-page-header-position`; `menu`: `--lr-page-menu-bg`; `subheader`: `--lr-page-subheader-bg`
@@ -69,8 +69,9 @@ whose main grows.
 - The native `tabIndex` property reflects the host's `tabindex` attribute. The Page sets it to `-1` by default
   and preserves an authored value. The default keeps the host programmatically focusable so a
   skip link or URL fragment can transfer focus into the main content.
-- `withoutNavigationToggle: boolean = false` (attribute `without-navigation-toggle`, reflected;
-  deprecated alias `disableNavigationToggle` / `disable-navigation-toggle`, not reflected) —
+- `withoutNavigationToggle: boolean = false` (attribute `without-navigation-toggle`, reflected) and
+  `disableNavigationToggle: boolean = false` (attribute `disable-navigation-toggle`, the Web Awesome
+  name, not reflected) are one switch; either one is enough —
   hides the built-in mobile toggle and suppresses the unused fixed `[part~="dialog-wrapper"]`
   layer while closed on mobile. One or more custom controls assigned to `navigation-toggle`, or
   a slotted control carrying `data-toggle-nav`, can still open the drawer (`nav-open`). While no

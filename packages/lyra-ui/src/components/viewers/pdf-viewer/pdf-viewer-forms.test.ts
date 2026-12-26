@@ -176,7 +176,7 @@ describe('lr-pdf-viewer forms', () => {
     const place = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="place-signature"]')!;
     expect(place.getAttribute('aria-disabled')).to.equal('true');
     let early = 0;
-    el.addEventListener('lr-annotation-create', () => early++, { once: true });
+    el.addEventListener('lr-annotation-create-request', () => early++, { once: true });
     place.click();
     expect(early).to.equal(0);
     const pad = el.shadowRoot!.querySelector('lr-signature-pad') as HTMLElement & { strokes: unknown };
@@ -184,7 +184,7 @@ describe('lr-pdf-viewer forms', () => {
     pad.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true }));
     await el.updateComplete;
     expect(place.getAttribute('aria-disabled')).to.equal('false');
-    const created = oneEvent(el, 'lr-annotation-create');
+    const created = oneEvent(el, 'lr-annotation-create-request');
     place.click();
     const detail = (await created).detail;
     expect([detail.annotation.kind, detail.annotation.field, detail.annotation.rect]).to.deep.equal(['signature', 'signer', [10, 100, 190, 140]]);

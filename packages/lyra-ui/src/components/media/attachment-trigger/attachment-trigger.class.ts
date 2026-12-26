@@ -1,5 +1,7 @@
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { tag } from '../../../internal/prefix.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, svg, type PropertyValues, type TemplateResult, type SVGTemplateResult } from 'lit';
@@ -25,6 +27,7 @@ import type { LyraMessageKey } from '../../../internal/localization-types.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_attachmentAdd, LYRA_DEFAULT_attachmentMenuAudio, LYRA_DEFAULT_attachmentMenuCamera, LYRA_DEFAULT_attachmentMenuFiles, LYRA_DEFAULT_attachmentMenuImage, LYRA_DEFAULT_attachmentTriggerAudio, LYRA_DEFAULT_attachmentTriggerCamera, LYRA_DEFAULT_attachmentTriggerFiles, LYRA_DEFAULT_attachmentTriggerImage } from '../../../internal/default-strings/media.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type LyraAttachmentCapability = 'files' | 'image' | 'camera' | 'audio';
@@ -255,6 +258,7 @@ export interface LyraAttachmentTriggerEventMap {
  * @csspart menu - The `<lr-dropdown>` shell. Only rendered when `capabilities.length > 1`.
  * @csspart menu-trigger - The multi-capability button slotted into `<lr-dropdown>`'s `trigger` slot. Only rendered when `capabilities.length > 1`.
  * @csspart expand-icon - The disclosure chevron inside the multi-capability trigger button. Only rendered when `capabilities.length > 1`.
+ * @csspart error - The notice that the capability menu could not be loaded.
  * @csspart hidden-input - The internal native `<input type="file">` that actually opens the OS file
  *   picker. Hidden (`display: none`) by default; exposed as a part only so a consumer can override
  *   that with `::part(hidden-input)` in the unlikely case their integration needs to.
@@ -269,6 +273,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     attachmentAdd: LYRA_DEFAULT_attachmentAdd,
     attachmentMenuAudio: LYRA_DEFAULT_attachmentMenuAudio,
     attachmentMenuCamera: LYRA_DEFAULT_attachmentMenuCamera,
@@ -418,6 +423,8 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
   /** Defers mounting `<lr-dropdown>`, `<lr-menu>`, and `<lr-menu-item>` until first open. */
   @state() private menuBuilt = false;
   private menuOpenGeneration = 0;
+  private readonly announcements = new AnnouncementSinkController(this);
+  private readonly lazyParts = new LazyPartFailures(this, () => this.announcements, () => this.localize('agentQuestionFormLoadFailed'));
 
   // Which file-backed capability the hidden input's next 'change' event
   // belongs to -- set synchronously right before the synthetic .click(), so
@@ -629,6 +636,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.hostDescription.adopted();
+    this.announcements.adopted();
   }
   private onControlFocus = (event: FocusEvent): void => {
     const related = event.relatedTarget;
@@ -663,9 +671,37 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     void this.openDeferredMenu(focus);
   };
 
+  /** Loads the menu elements before the working trigger is replaced; after a failure it stays, so the next use retries. */
+  private async buildMenu(): Promise<boolean> {
+    const probe = this.ownerDocument.createElement('div');
+    // Only missing elements: a defined one that is never connected would never finish its first update.
+    for (const name of ['dropdown', 'menu-item']) {
+      if (!customElements.get(tag(name))) probe.append(this.ownerDocument.createElement(tag(name)));
+    }
+    const load = this.lazyParts.children('attachment-trigger', probe, 'menu', true);
+    if (!load) {
+      this.menuBuilt = true;
+      await this.updateComplete;
+      return true;
+    }
+    const build = load.then(async (loaded) => {
+      if (!loaded || this.disabled || !this.isConnected || this.effectiveCapabilities.length < 2) return false;
+      this.menuBuilt = true;
+      await super.getUpdateComplete();
+      return true;
+    });
+    trackLazyChildLoad(this, build);
+    return build;
+  }
+
   private async openDeferredMenu(focus?: 'first' | 'last'): Promise<void> {
     const generation = ++this.menuOpenGeneration;
-    if (!this.menuBuilt) this.menuBuilt = true;
+    if (!this.menuBuilt) {
+      const focused = this.shadowRoot?.activeElement != null;
+      if (!await this.buildMenu()) return;
+      // The menu brings its own trigger, which takes the place of the focused one.
+      if (focused && this.isConnected && this.shadowRoot?.activeElement == null) this.composedTriggerEl?.focus({ preventScroll: true });
+    }
     await this.updateComplete;
     if (generation !== this.menuOpenGeneration || this.disabled || !this.isConnected) return;
     const dropdown = this.dropdownEl;
@@ -785,7 +821,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     const multi = capabilities.length > 1;
     return html`${single ? this.renderSingleTrigger(capabilities[0]!) : nothing}${multi
       ? this.renderMenu()
-      : nothing}${this.hasFileCapability ? this.renderHiddenInput() : nothing}`;
+      : nothing}${multi ? this.lazyParts.render() : nothing}${this.hasFileCapability ? this.renderHiddenInput() : nothing}`;
   }
 }
 

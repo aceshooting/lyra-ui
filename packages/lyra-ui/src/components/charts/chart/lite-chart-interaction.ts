@@ -268,8 +268,6 @@ export class LiteChartInteraction {
       label,
       value,
     });
-    if (!this.host.isConnected || generation !== this.activationGeneration) return;
-    this.hooks.emit('lr-point-activate', { datasetIndex, index, label, value });
   }
 
   onPointKeyDown(

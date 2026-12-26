@@ -409,4 +409,32 @@ describe('<lr-ebook-viewer> chapter sanitization, frame lifecycle, and boundary 
     expect(await targetEl.scrollToAnchor({ kind: 'text-quote', quote: 'passage' })).to.equal(false);
     expect(displayCalls).to.deep.equal([]);
   });
+
+  it('reads the book spine once for all chapter links', async () => {
+    window.fetch = () => Promise.resolve(new Response(minimalEpubBytes));
+    let spineReads = 0;
+    const spineItems = new Proxy([{ href: 'text/one.xhtml' }], {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === '0') spineReads += 1;
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    const harness = installFakeBook({ spineItems });
+    const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer src="https://example.test/links.epub"></lr-ebook-viewer>`);
+    await waitUntil(
+      () => el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-busy') === 'false',
+      'book ready',
+    );
+    spineReads = 0;
+    for (let chapter = 0; chapter < 2; chapter += 1) {
+      const doc = new DOMParser().parseFromString(
+        `<body>${'<a class="in" href="one.xhtml">1</a><a class="out" href="none.xhtml">2</a>'.repeat(50)}</body>`,
+        'text/html',
+      );
+      harness.spineContentHooks[0]!(doc, { href: 'text/two.xhtml' });
+      expect(doc.querySelectorAll('a.in[href]').length).to.equal(50);
+      expect(doc.querySelectorAll('a.out[href]').length).to.equal(0);
+    }
+    expect(spineReads).to.equal(1);
+  });
 });

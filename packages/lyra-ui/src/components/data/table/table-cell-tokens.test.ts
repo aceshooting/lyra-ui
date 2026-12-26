@@ -186,9 +186,22 @@ describe('lr-table numeric variant, cell-editor min-inline-size and cell white-s
     const scoreCell = el.shadowRoot!.querySelector<HTMLElement>('[part="cell"][data-col-key="score"]')!;
     const scoreLabel = scoreCell.querySelector<HTMLElement>('[part="cell-label"]')!;
     const nameLabel = el.shadowRoot!.querySelector<HTMLElement>('[part="cell"][data-col-key="name"] [part="cell-label"]')!;
-    expect(getComputedStyle(scoreCell).fontFamily).to.equal('monospace');
+    expect(getComputedStyle(scoreCell.querySelector('.numeric-value')!).fontFamily).to.equal('monospace');
     expect(getComputedStyle(scoreLabel).fontFamily, 'caption keeps body font instead of numeric monospace').to.equal(getComputedStyle(nameLabel).fontFamily);
     expect(getComputedStyle(scoreLabel).fontVariantNumeric, 'caption resets numeric variant').to.equal('normal');
+  });
+
+  it('gives stacked captions the font that is set on the table', async () => {
+    const cols: TableColumn<Row>[] = [
+      { key: 'name', label: 'Name', cell: (r) => r.name },
+      { key: 'score', label: 'Score', align: 'end', cell: (r) => String(r.score) },
+    ];
+    const el = await make('font-family: Georgia, serif; --lr-table-numeric-font-family: monospace', cols, 'stack="always"', '320px');
+    const own = cs(el, '[part="cell"][data-col-key="name"]').fontFamily;
+    expect(own).to.contain('Georgia');
+    for (const key of ['name', 'score']) {
+      expect(cs(el, `[part="cell"][data-col-key="${key}"] [part="cell-label"]`).fontFamily, key).to.equal(own);
+    }
   });
 
   it('computes sticky column offsets after priority hiding in a single geometry pass', async () => {

@@ -210,6 +210,9 @@ style that uses its scheme (`@aceshooting/lyra-map` for the default, `maplibre-g
 `engine="maplibre"`). The host protocol handler supplies real tile bytes and owns its transport,
 authorization and cancellation. Remove registrations with `removeProtocol()` when no remaining
 map uses them. A protocol registration is peer setup, not an `lr-map` provider property.
+The fonts of a style are an exception: `glyphs` and `font-faces` addresses must be relative or
+HTTP(S). An address on a custom protocol, `data:` or `blob:` is left out with a development warning
+and the labels that need it stay blank, so serve the glyphs of a packaged map from an HTTP(S) route.
 
 Use bounded `dataLayers` for changing selections or local overlays fetched by identity or spatial
 query. Only the first 100 descriptors are inspected, and `markers` inspects at most 2,000 entries;

@@ -192,8 +192,6 @@ export class ChartInteraction {
     this.controls.selectSource(datum.datasetIndex, datum.index);
     if (!current()) return;
     this.controls.emit('lr-datum-activate', { ...datum, kind, ...this.controls.activateBin(datum.index) });
-    if (!current()) return;
-    this.controls.emit('lr-point-activate', { ...datum });
   }
 
   resetSyncTooltip(): void {

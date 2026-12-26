@@ -229,7 +229,6 @@ it('retains a primitive scatter id on real pointer, keyboard, table, and family 
       detail: (event as CustomEvent).detail,
     });
   };
-  el.addEventListener('lr-point-activate', receive);
   el.addEventListener('lr-datum-activate', receive);
 
   try {
@@ -240,7 +239,7 @@ it('retains a primitive scatter id on real pointer, keyboard, table, and family 
         Math.round(rect.top + center.y * rect.height / chart.height),
       ],
     });
-    await waitUntil(() => activations.length === 2, 'the native pointer click should activate the point');
+    await waitUntil(() => activations.length === 1, 'the native pointer click should activate the point');
     const canvasElement = canvas as HTMLCanvasElement;
     await focusByKeyboard(canvasElement);
     canvasElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
@@ -252,34 +251,23 @@ it('retains a primitive scatter id on real pointer, keyboard, table, and family 
     tableButtons[1]!.click();
     tableButtons[2]!.click();
   } finally {
-    el.removeEventListener('lr-point-activate', receive);
     el.removeEventListener('lr-datum-activate', receive);
     await resetMouse();
   }
 
   expect(activations.map(({ event }) => event)).to.deep.equal([
-    'lr-datum-activate', 'lr-point-activate',
-    'lr-datum-activate', 'lr-point-activate',
-    'lr-datum-activate', 'lr-point-activate',
-    'lr-datum-activate', 'lr-point-activate',
-    'lr-datum-activate', 'lr-point-activate',
-    'lr-datum-activate', 'lr-point-activate',
+    'lr-datum-activate', 'lr-datum-activate', 'lr-datum-activate',
+    'lr-datum-activate', 'lr-datum-activate', 'lr-datum-activate',
   ]);
   expect(activations.map(({ detail }) => (detail as { value: unknown }).value)).to.deep.equal([
     { x: 1, y: 2, id: 'listing-7', label: 'Listing 7' },
     { x: 1, y: 2, id: 'listing-7', label: 'Listing 7' },
     { x: 1, y: 2, id: 'listing-7', label: 'Listing 7' },
     { x: 1, y: 2, id: 'listing-7', label: 'Listing 7' },
-    { x: 1, y: 2, id: 'listing-7', label: 'Listing 7' },
-    { x: 1, y: 2, id: 'listing-7', label: 'Listing 7' },
-    { x: 1, y: 2, id: 'listing-7', label: 'Listing 7' },
-    { x: 1, y: 2, id: 'listing-7', label: 'Listing 7' },
     { x: 3, y: 4, id: 23, label: 'Listing 23' },
-    { x: 3, y: 4, id: 23, label: 'Listing 23' },
-    { x: 5, y: 6, label: 'Invalid id' },
     { x: 5, y: 6, label: 'Invalid id' },
   ]);
-  expect(activations.filter(({ event }) => event === 'lr-datum-activate').every(({ detail }) =>
+  expect(activations.every(({ detail }) =>
     (detail as { kind: unknown }).kind === 'point')).to.be.true;
 });
 
@@ -307,13 +295,11 @@ it('does not evaluate or expose accessor-backed and structured ids from admitted
   expect(getterCalls).to.equal(0);
 
   const details: unknown[] = [];
-  el.addEventListener('lr-point-activate', (event) => details.push((event as CustomEvent).detail));
   el.addEventListener('lr-datum-activate', (event) => details.push((event as CustomEvent).detail));
   el.shadowRoot!.querySelector<HTMLButtonElement>('[part="data-table"] tbody button')!.click();
 
   expect(getterCalls).to.equal(0);
   expect(details.map((detail) => (detail as { value: unknown }).value)).to.deep.equal([
-    { x: 11, y: 12, label: 'Descriptor safe' },
     { x: 11, y: 12, label: 'Descriptor safe' },
   ]);
   expect(details.some((detail) => JSON.stringify(detail).includes('field99'))).to.be.false;

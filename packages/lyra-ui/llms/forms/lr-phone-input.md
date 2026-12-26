@@ -148,8 +148,8 @@ null` (attribute `custom-error`) carries a consumer-supplied validation message.
   copy uses the localized `phoneInputIncomplete` message. Explicit nonempty text, including the
   English default, wins verbatim; an empty override retains the localized native error reason.
   Removing the attribute restores its declared English property default and resumes localization.
-- `invalidText: string = 'The value is invalid.'` (attribute `invalid-text`) — completed-invalid
-  validation message. Omitted copy uses localized `valueInvalid`; explicit nonempty text,
+- `invalidText: string = 'Enter a valid phone number.'` (attribute `invalid-text`) — completed-invalid
+  validation message. Omitted copy uses localized `phoneInputInvalid`; explicit nonempty text,
   including the English default, wins verbatim. An empty override retains the localized native
   error reason. Removing the attribute restores its declared English property default and resumes
   localization.

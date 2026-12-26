@@ -7,20 +7,23 @@
 //! and [`TranscriptStore`].
 
 use std::collections::{HashMap, HashSet};
+use std::fmt;
 use std::fs;
-use std::io::{ErrorKind, Read, Write};
+use std::io::{BufReader, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, SystemTime};
 
-use serde::{Deserialize, Serialize};
+use serde::de::value::MapAccessDeserializer;
+use serde::de::{IgnoredAny, MapAccess, SeqAccess, Visitor};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::history::{
     ConversationStore, HistoryRecord, HistorySummary, ListQuery, Mode, OwnerScope, StoreError,
     Transcript, TranscriptStore, is_id, push_bounded, summary,
 };
 
-/// Upper bound on any single conversation file read from disk (50 × 512 KiB records + transcript).
+/// Default upper bound on any single conversation file, written or read (50 × 512 KiB records + transcript).
 const MAX_FILE_BYTES: u64 = 32 * 1024 * 1024;
 
 /// One conversation's file: a plain array of records when nobody owns it and there is no
@@ -85,6 +88,153 @@ impl Document {
     }
 }
 
+/// Longest member name or owner [`Bounded`] lets through: `identify` names have at most 200
+/// characters, each at most 12 bytes when escaped.
+const MAX_OUTLINE_STRING_BYTES: usize = 4096;
+/// Deepest nesting [`Bounded`] lets through; `serde_json` never parsed a stored value deeper.
+const MAX_OUTLINE_DEPTH: usize = 256;
+
+/// What a deletion needs to know about a file, read without keeping its records or transcript.
+#[derive(Debug, PartialEq, Eq)]
+struct Outline {
+    owner: Option<String>,
+    has_records: bool,
+}
+
+impl Outline {
+    /// Reads a whole document in constant memory. Anything but one complete document with at most
+    /// one, well-typed owner fails, so that an owner is never guessed.
+    fn read(reader: impl Read) -> Result<Self, StoreError> {
+        serde_json::from_reader(Bounded::new(reader)).map_err(|_| StoreError::Failed)
+    }
+}
+
+impl<'de> Deserialize<'de> for Outline {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct OutlineVisitor;
+
+        impl<'de> Visitor<'de> for OutlineVisitor {
+            type Value = Outline;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a conversation document")
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Outline, A::Error> {
+                Ok(Outline {
+                    owner: None,
+                    has_records: skip_items(seq)?,
+                })
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Outline, A::Error> {
+                let envelope = EnvelopeOutline::deserialize(MapAccessDeserializer::new(map))?;
+                Ok(Outline {
+                    owner: envelope.owner,
+                    has_records: envelope.records.0,
+                })
+            }
+        }
+
+        deserializer.deserialize_any(OutlineVisitor)
+    }
+}
+
+/// [`Document::Envelope`] with its bodies skipped.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EnvelopeOutline {
+    #[serde(default)]
+    owner: Option<String>,
+    #[serde(default)]
+    records: SkippedRecords,
+    #[serde(default, rename = "transcript")]
+    _transcript: IgnoredAny,
+}
+
+/// Whether a skipped record array held anything.
+#[derive(Default)]
+struct SkippedRecords(bool);
+
+impl<'de> Deserialize<'de> for SkippedRecords {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct RecordsVisitor;
+
+        impl<'de> Visitor<'de> for RecordsVisitor {
+            type Value = SkippedRecords;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("an array of records")
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<SkippedRecords, A::Error> {
+                skip_items(seq).map(SkippedRecords)
+            }
+        }
+
+        deserializer.deserialize_seq(RecordsVisitor)
+    }
+}
+
+/// Skips an array to its end; whether it held anything.
+fn skip_items<'de, A: SeqAccess<'de>>(mut seq: A) -> Result<bool, A::Error> {
+    let mut any = false;
+    while seq.next_element::<IgnoredAny>()?.is_some() {
+        any = true;
+    }
+    Ok(any)
+}
+
+/// A JSON reader that fails before the parser could buffer without limit: `serde_json` skips
+/// strings unbuffered but keeps the member names and the owner, the only strings directly inside
+/// the document, and one byte for each open bracket.
+struct Bounded<R> {
+    inner: R,
+    depth: usize,
+    /// Bytes of the string being read, when inside one.
+    string: Option<usize>,
+    escaped: bool,
+}
+
+impl<R> Bounded<R> {
+    fn new(inner: R) -> Self {
+        Self {
+            inner,
+            depth: 0,
+            string: None,
+            escaped: false,
+        }
+    }
+
+    /// Whether the document stays within the bounds after `byte`.
+    fn admit(&mut self, byte: u8) -> bool {
+        if let Some(length) = self.string {
+            let closes = byte == b'"' && !self.escaped;
+            self.escaped = byte == b'\\' && !self.escaped;
+            self.string = (!closes).then_some(length + 1);
+            return self.depth > 1 || length < MAX_OUTLINE_STRING_BYTES;
+        }
+        match byte {
+            b'"' => self.string = Some(0),
+            b'[' | b'{' => self.depth += 1,
+            b']' | b'}' => self.depth = self.depth.saturating_sub(1),
+            _ => {}
+        }
+        self.depth <= MAX_OUTLINE_DEPTH
+    }
+}
+
+impl<R: Read> Read for Bounded<R> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        let count = self.inner.read(buffer)?;
+        if buffer[..count].iter().all(|&byte| self.admit(byte)) {
+            Ok(count)
+        } else {
+            Err(ErrorKind::InvalidData.into())
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 struct CachedSummary {
     modified: SystemTime,
@@ -104,6 +254,7 @@ struct FileState {
 pub struct FileStore {
     dir: PathBuf,
     max_conversations: usize,
+    max_file_bytes: u64,
     /// Serializes every access; holds the last write time and an mtime-validated listing cache.
     state: Mutex<FileState>,
 }
@@ -128,11 +279,20 @@ impl FileStore {
         Ok(Self {
             dir,
             max_conversations: max_conversations.max(1),
+            max_file_bytes: MAX_FILE_BYTES,
             state: Mutex::new(FileState {
                 last_stored: SystemTime::UNIX_EPOCH,
                 summaries: HashMap::new(),
             }),
         })
+    }
+
+    /// Lowers the file limit, so that tests reach it with small files.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_max_file_bytes(mut self, max_file_bytes: u64) -> Self {
+        self.max_file_bytes = max_file_bytes;
+        self
     }
 
     fn lock(&self) -> MutexGuard<'_, FileState> {
@@ -143,7 +303,8 @@ impl FileStore {
         is_id(id).then(|| self.dir.join(format!("{id}.json")))
     }
 
-    fn load_doc(&self, id: &str) -> Result<Option<Document>, StoreError> {
+    /// A conversation's file and its length, `None` when there is none.
+    fn open_file(&self, id: &str) -> Result<Option<(fs::File, u64)>, StoreError> {
         let Some(path) = self.path(id) else {
             return Ok(None);
         };
@@ -153,14 +314,38 @@ impl FileStore {
             Err(_) => return Err(StoreError::Failed),
         };
         let len = file.metadata().map_err(|_| StoreError::Failed)?.len();
-        if len > MAX_FILE_BYTES {
+        Ok(Some((file, len)))
+    }
+
+    /// The outline of a file of any size, so an owner can delete one past the file limit.
+    fn outline(&self, id: &str) -> Result<Option<Outline>, StoreError> {
+        match self.open_file(id)? {
+            Some((file, len)) if len > self.max_file_bytes => {
+                Outline::read(BufReader::new(file)).map(Some)
+            }
+            Some(_) => Ok(self.load_doc(id)?.map(|stored| {
+                let (owner, records, _) = stored.into_parts();
+                Outline {
+                    owner,
+                    has_records: !records.is_empty(),
+                }
+            })),
+            None => Ok(None),
+        }
+    }
+
+    fn load_doc(&self, id: &str) -> Result<Option<Document>, StoreError> {
+        let Some((file, len)) = self.open_file(id)? else {
+            return Ok(None);
+        };
+        if len > self.max_file_bytes {
             return Err(StoreError::Failed);
         }
         let mut bytes = Vec::with_capacity(usize::try_from(len).unwrap_or(0));
-        file.take(MAX_FILE_BYTES + 1)
+        file.take(self.max_file_bytes.saturating_add(1))
             .read_to_end(&mut bytes)
             .map_err(|_| StoreError::Failed)?;
-        if bytes.len() as u64 > MAX_FILE_BYTES {
+        if bytes.len() as u64 > self.max_file_bytes {
             return Err(StoreError::Failed);
         }
         serde_json::from_slice(&bytes)
@@ -212,6 +397,10 @@ impl FileStore {
         let path = self.path(id).ok_or(StoreError::Failed)?;
         let temporary = self.dir.join(format!(".{id}.tmp"));
         let bytes = serde_json::to_vec(document).map_err(|_| StoreError::Failed)?;
+        // A larger file could not be read back.
+        if bytes.len() as u64 > self.max_file_bytes {
+            return Err(StoreError::Failed);
+        }
         let written = (|| -> std::io::Result<()> {
             let mut options = fs::OpenOptions::new();
             options.write(true).create(true).truncate(true);
@@ -347,10 +536,17 @@ impl ConversationStore for FileStore {
         self.records(conversation_id, scope)
     }
 
+    fn contains(&self, conversation_id: &str, scope: OwnerScope<'_>) -> Result<bool, StoreError> {
+        let _guard = self.lock();
+        Ok(self
+            .outline(conversation_id)?
+            .is_some_and(|stored| stored.has_records && scope.admits(stored.owner.as_deref())))
+    }
+
     fn delete(&self, conversation_id: &str, scope: OwnerScope<'_>) -> Result<(), StoreError> {
         let mut state = self.lock();
-        match self.load_doc(conversation_id)? {
-            Some(stored) if scope.admits(stored.owner()) => {
+        match self.outline(conversation_id)? {
+            Some(stored) if scope.admits(stored.owner.as_deref()) => {
                 self.remove(conversation_id)?;
                 state.summaries.remove(conversation_id);
                 Ok(())
@@ -426,6 +622,9 @@ mod tests {
     use super::*;
     use crate::types::{Message, Role, Usage};
 
+    /// The file limit of the stores that test it.
+    const SMALL_LIMIT: u64 = 4096;
+
     fn sample_record(id: &str, conversation_id: &str, mode: Mode) -> HistoryRecord {
         HistoryRecord {
             id: id.to_owned(),
@@ -495,18 +694,133 @@ mod tests {
     }
 
     #[test]
+    fn limits_a_file_to_the_documented_size_by_default() {
+        let dir = std::env::temp_dir().join(format!("lyra-live-def-{}", uuid::Uuid::new_v4()));
+        let store = FileStore::open(&dir, 4).unwrap();
+        assert_eq!(store.max_file_bytes, 32 * 1024 * 1024);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn rejects_oversized_conversation_files_before_reading() {
         let dir = std::env::temp_dir().join(format!("lyra-live-cap-{}", uuid::Uuid::new_v4()));
-        let store = FileStore::open(&dir, 4).unwrap();
+        let store = FileStore::open(&dir, 4)
+            .unwrap()
+            .with_max_file_bytes(SMALL_LIMIT);
         let path = dir.join("conv-huge01.json");
         let file = fs::File::create(&path).unwrap();
-        file.set_len(MAX_FILE_BYTES + 1).unwrap();
+        file.set_len(SMALL_LIMIT + 1).unwrap();
         drop(file);
         assert_eq!(
             store.read("conv-huge01", OwnerScope::Any),
             Err(StoreError::Failed)
         );
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn refuses_an_oversized_write_and_keeps_the_earlier_file() {
+        let dir = std::env::temp_dir().join(format!("lyra-live-big-{}", uuid::Uuid::new_v4()));
+        let store = FileStore::open(&dir, 4)
+            .unwrap()
+            .with_max_file_bytes(SMALL_LIMIT);
+        let first = sample_record("record-0001", "conv-big0001", Mode::Hosted);
+        store.append(&first, Some("ada")).unwrap();
+        let mut large = sample_record("record-0002", "conv-big0001", Mode::Hosted);
+        large.reply = "x".repeat(usize::try_from(SMALL_LIMIT).unwrap());
+        assert_eq!(store.append(&large, Some("ada")), Err(StoreError::Failed));
+
+        let scope = OwnerScope::Owned(Some("ada"));
+        assert_eq!(store.read("conv-big0001", scope), Ok(vec![first]));
+        store.delete("conv-big0001", scope).unwrap();
+        assert_eq!(store.read("conv-big0001", scope), Ok(Vec::new()));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn deletes_an_oversized_file_only_for_its_owner() {
+        let dir = std::env::temp_dir().join(format!("lyra-live-old-{}", uuid::Uuid::new_v4()));
+        let store = FileStore::open(&dir, 4)
+            .unwrap()
+            .with_max_file_bytes(SMALL_LIMIT);
+        let id = "conv-old0001";
+        let path = dir.join(format!("{id}.json"));
+        let mut record = sample_record("record-0001", id, Mode::Hosted);
+        record.reply = "x".repeat(usize::try_from(SMALL_LIMIT).unwrap());
+        let ada = OwnerScope::Owned(Some("ada"));
+        let bob = OwnerScope::Owned(Some("bob"));
+        let unnamed = OwnerScope::Owned(None);
+        for (owner, own, others) in [
+            (Some("ada"), ada, [bob, unnamed]),
+            (None, unnamed, [ada, bob]),
+        ] {
+            let document = Document::new(owner, vec![record.clone()], None);
+            fs::write(&path, serde_json::to_vec(&document).unwrap()).unwrap();
+            assert_eq!(store.read(id, own), Err(StoreError::Failed));
+            for other in others {
+                assert_eq!(store.contains(id, other), Ok(false));
+                assert_eq!(store.delete(id, other), Ok(()));
+                assert!(path.exists(), "{other:?} must not delete it");
+            }
+            assert_eq!(store.contains(id, own), Ok(true));
+            assert_eq!(store.delete(id, own), Ok(()));
+            assert!(!path.exists(), "{own:?} deletes it");
+        }
+
+        // Without a readable owner nobody deletes it, whatever the scope.
+        let file = fs::File::create(&path).unwrap();
+        file.set_len(SMALL_LIMIT + 1).unwrap();
+        drop(file);
+        for scope in [OwnerScope::Any, ada, unnamed] {
+            assert_eq!(store.delete(id, scope), Err(StoreError::Failed));
+        }
+        assert!(path.exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn outlines_a_document_or_fails_without_guessing_an_owner() {
+        let outline = |text: &str| Outline::read(text.as_bytes());
+        let found = |owner: Option<&str>, has_records| {
+            Ok(Outline {
+                owner: owner.map(str::to_owned),
+                has_records,
+            })
+        };
+        assert_eq!(outline("[]"), found(None, false));
+        assert_eq!(outline(r#"[{"owner":"ada"}]"#), found(None, true));
+        assert_eq!(
+            outline(
+                r#"{"records":[{"owner":"bob","reply":"]}\""}],"transcript":{},"owner":"ada"}"#
+            ),
+            found(Some("ada"), true)
+        );
+        assert_eq!(outline(r#"{"owner":"a\"da"}"#), found(Some("a\"da"), false));
+        let long = "x".repeat(MAX_OUTLINE_STRING_BYTES + 1);
+        assert_eq!(
+            outline(&format!(
+                r#"{{"owner":"ada","records":[{{"{long}":"{long}"}}]}}"#
+            )),
+            found(Some("ada"), true)
+        );
+        let deep = "[".repeat(MAX_OUTLINE_DEPTH);
+        let closed = "]".repeat(MAX_OUTLINE_DEPTH);
+        for refused in [
+            String::new(),
+            "null".to_owned(),
+            r#"{"owner":"ada","records":[{"#.to_owned(),
+            r#"{"owner":"ada","records":[]} []"#.to_owned(),
+            r#"{"owner":"ada","records":[],"owner":"bob"}"#.to_owned(),
+            r#"{"owner":7,"records":[]}"#.to_owned(),
+            r#"{"owner":"ada","records":{}}"#.to_owned(),
+            r#"{"Owner":"ada","records":[]}"#.to_owned(),
+            format!(r#"{{"owner":"{long}","records":[]}}"#),
+            format!(r#"{{"{long}":1,"owner":"ada"}}"#),
+            format!(r#"{{"owner":"ada","records":{deep}{closed}}}"#),
+        ] {
+            let shown: String = refused.chars().take(60).collect();
+            assert_eq!(outline(&refused), Err(StoreError::Failed), "{shown}");
+        }
     }
 
     #[test]

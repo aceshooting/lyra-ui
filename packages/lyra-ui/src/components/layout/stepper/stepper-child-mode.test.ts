@@ -1,9 +1,10 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import type { LyraStepper, LyraStepChangeDetail } from './stepper.class.js';
 import type { LyraStep } from './step.class.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { steps } from '../../../../test/stepper-fixtures.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-stepper.js';
 import '../../lr-step.js';
@@ -819,4 +820,16 @@ describe('lr-stepper upstream-compatible surface', () => {
     expect(seen[0]!.step === pay).to.equal(true);
     expect(seen[0]!.previousStep === cart).to.equal(true);
   });
+});
+
+it('reads step children that arrived while nothing watched them', async () => {
+  const step = (name: string): LyraStep => Object.assign(document.createElement('lr-step') as LyraStep, { name, textContent: name });
+  const el = await fixture<LyraStepper>(html`<lr-stepper .steps=${steps()}></lr-stepper>`);
+  el.append(step('a'), step('b'), step('c'));
+  // Their own first render reflects attributes, which must not be what tells the stepper.
+  await Promise.all(stepsOf(el).map((s) => s.updateComplete));
+  await nextFrame();
+  el.steps = [];
+  await waitUntil(() => stepsOf(el).map((s) => s.position).join() === '1,2,3', 'added while the array was shown');
+  expect(activeNames(el)).to.deep.equal(['a']);
 });

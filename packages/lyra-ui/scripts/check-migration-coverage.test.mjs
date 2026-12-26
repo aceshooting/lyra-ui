@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import {
   analyzeGlobalsSurface,
   analyzeMigrationCoverage,
+  analyzeMirroredDeprecations,
   formatMigrationCoverageSummary,
   hasInvertedPolarity,
   invertedName,
@@ -244,3 +245,24 @@ const polarityErrors = (result) =>
 }
 
 console.log('migration-coverage tests passed.');
+
+// --- deprecated names that are current upstream names -------------------------------------------
+
+{
+  const inventory = {
+    upstreams: { webawesome: { components: [{ tag: 'wa-pager', surface: { properties: [{ name: 'hideSinglePage' }] } }] } },
+    mappings: [{ upstreamTag: 'wa-pager', targetTag: 'lr-pager', classification: 'exact', rewrites: {} }],
+    components: [{
+      tag: 'lr-pager',
+      maturity: { deprecations: [{ kind: 'property', name: 'hideSinglePage' }, { kind: 'property', name: 'ownName' }] },
+    }],
+  };
+  const errors = analyzeMirroredDeprecations(inventory);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /^lr-pager property hideSinglePage is a current wa-pager name/);
+  assert.deepEqual(analyzeMirroredDeprecations(inventory, ['lr-pager property hideSinglePage']), []);
+  assert.match(
+    analyzeMirroredDeprecations(inventory, ['lr-pager property hideSinglePage', 'lr-pager property gone'])[0],
+    /"lr-pager property gone" no longer matches/,
+  );
+}

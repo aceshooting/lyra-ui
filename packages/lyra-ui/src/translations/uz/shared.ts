@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Bu komponentni yuklab boʻlmadi.',
   noData: 'Maʼlumot yoʻq',
   legendTypeShown: '{label} koʻrsatildi',
   legendTypeHidden: '{label} yashirildi',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Foydalanuvchi',
   promptStudioRoleAssistant: 'Yordamchi',
   schemaViewerRequired: 'Majburiy',
+  contextInspectorTruncated: 'Qisqartirildi',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Nomaʼlum',
   moveUp: 'Yuqoriga koʻchirish',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Akvamarin',
   styleAccentSapphire: 'Sapfir',
   styleAccentHematite: 'Gematit',
+  logViewerFieldsTruncated: 'Qoʻshimcha ichki maydonlar tushirib qoldirildi.',
 };
 
 registerLyraLocale('uz', strings);

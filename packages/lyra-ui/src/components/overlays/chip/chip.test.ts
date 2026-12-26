@@ -558,7 +558,7 @@ for (const [transition, rebind] of [
   it(`retires a toggle when its request listener ${transition}`, async () => {
     const chip = await fixture<LyraChip>(html`<lr-chip toggleable value="original">Filter</lr-chip>`);
     let changes = 0;
-    chip.addEventListener('lr-chip-change', () => { changes += 1; });
+    chip.addEventListener('lr-change', () => { changes += 1; });
     chip.addEventListener('lr-change-request', () => rebind(chip));
 
     chip.click();

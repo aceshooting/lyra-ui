@@ -183,13 +183,13 @@ export const RunningIndicatorSize: Story = {
 /** Pages are generated on demand; the host never constructs a million-element array. */
 const millionSource: TestResultsSource = {
   revision: 1,
-  async query({ page, pageSize, query }) {
+  async query({ pageNumber, pageSize, query }) {
     const statuses: TestStatus[] = ['passed', 'skipped', 'running', 'failed'];
     const offsets = statuses.map((status, index) => !query.statuses.length || query.statuses.includes(status) ? index : -1).filter(index => index >= 0);
     const total = 250_000 * offsets.length;
     return { total, summary: { total: 1_000_000, passed: 250_000, skipped: 250_000, running: 250_000, failed: 250_000 },
-      rows: Array.from({ length: Math.min(pageSize, Math.max(0, total - page * pageSize)) }, (_, offset) => {
-        const position = page * pageSize + offset;
+      rows: Array.from({ length: Math.min(pageSize, Math.max(0, total - (pageNumber - 1) * pageSize)) }, (_, offset) => {
+        const position = (pageNumber - 1) * pageSize + offset;
         const index = Math.floor(position / offsets.length) * 4 + offsets[position % offsets.length]!;
         const id = `test-${index}`;
         return { key: JSON.stringify(['suite', id]), order: index, value: { suiteId: 'suite', suiteName: 'Complete run',

@@ -9,18 +9,18 @@ import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 
 type Source = LyraGraphSource<LyraGraphNode, LyraGraphEdge & { readonly id: string }>;
 type Record = LyraSourceRecord<LyraGraphRecord<LyraGraphNode, LyraGraphEdge & { readonly id: string }>>;
-type SourceGraph = LyraGraph & { graphSource?: Source; sourcePage: number; sourcePageSize: number; readonly sourceTotal: number | null; revealSourceKey(key: string): Promise<boolean> };
+type SourceGraph = LyraGraph & { graphSource?: Source; sourcePageNumber: number; sourcePageSize: number; readonly sourceTotal: number | null; revealSourceKey(key: string): Promise<boolean> };
 const total = { nodes: 1_000_000, edges: 1_000_000 };
 function record(kind: 'nodes' | 'edges', index: number, prefix = ''): Record {
   return kind === 'nodes' ? { key: `node:${index}`, order: index, value: { kind: 'node', value: { id: String(index), label: `${prefix}Node ${index}` } } }
     : { key: `edge:${index}`, order: 1_000_000 + index, value: { kind: 'edge', value: { id: String(index), source: '0', target: String(index % 999_999 + 1), label: `${prefix}Edge ${index}` } } };
 }
 function provider() {
-  const queries: { query: LyraGraphSourceQuery; page: number; pageSize: number }[] = [];
+  const queries: { query: LyraGraphSourceQuery; pageNumber: number; pageSize: number }[] = [];
   const scenes: LyraGraphSceneRequest[] = [];
   let prefix = ''; let readRows = 0;
   const source: Source = { revision: 1, records: { revision: 1,
-    query: async request => { queries.push(request); const start = request.page * request.pageSize;
+    query: async request => { queries.push(request); const start = (request.pageNumber - 1) * request.pageSize;
       const rows = Array.from({ length: Math.min(request.pageSize, 1_000_000 - start) }, (_, offset) => record(request.query.kind, start + offset, prefix)); readRows += rows.length;
       return { rows, total: 1_000_000, summary: total };
     },
@@ -53,12 +53,12 @@ it('reaches first middle and final nodes and edges in the global million-record 
   seam.loadSpatialController = () => { throw new Error('List navigation must not import the spatial renderer'); };
   seam.connect2d = () => { throw new Error('List navigation must not import D3'); };
   await fixture(graph);
-  await ready(graph, 'node:0'); graph.sourcePage = 5000; await ready(graph, 'node:500000');
-  graph.sourcePage = 9999; await ready(graph, 'node:999999');
+  await ready(graph, 'node:0'); graph.sourcePageNumber = 5001; await ready(graph, 'node:500000');
+  graph.sourcePageNumber = 10000; await ready(graph, 'node:999999');
   const kind = graph.shadowRoot!.querySelector<HTMLSelectElement>('[data-source-kind]')!;
   kind.value = 'edges'; kind.dispatchEvent(new Event('change', { bubbles: true }));
-  await ready(graph, 'edge:0'); graph.sourcePage = 5000; await ready(graph, 'edge:500000');
-  graph.sourcePage = 9999; await ready(graph, 'edge:999999');
+  await ready(graph, 'edge:0'); graph.sourcePageNumber = 5001; await ready(graph, 'edge:500000');
+  graph.sourcePageNumber = 10000; await ready(graph, 'edge:999999');
   expect(graph.sourceTotal).to.equal(1_000_000);
   expect(data.scenes.length).to.equal(0);
   expect(data.readRows).to.equal(600);
@@ -91,7 +91,7 @@ it('pages a high-degree node through its final incident edge and keeps original 
   const graph = await fixture<SourceGraph>(html`<lr-graph view="list" .graphSource=${data.source}></lr-graph>`);
   await ready(graph, 'node:0');
   graph.shadowRoot!.querySelector<HTMLButtonElement>('[data-source-incident="node:0"]')!.click();
-  await ready(graph, 'edge:0'); graph.sourcePage = 9999; await ready(graph, 'edge:999999');
+  await ready(graph, 'edge:0'); graph.sourcePageNumber = 10000; await ready(graph, 'edge:999999');
   expect(data.queries.at(-1)!.query.centerKey).to.equal('node:0');
   expect(data.queries.at(-1)!.query.direction).to.equal('both');
   const details: unknown[] = []; graph.addEventListener('lr-edge-activate', event => details.push(event.detail));
@@ -189,7 +189,7 @@ it('keeps scene geometry stable on page and selection changes and displays a bou
   await placed(() => graph.getNodePosition('0'), 'node 0 placed');
   const calls = data.scenes.length;
   const position = graph.getNodePosition('0');
-  graph.sourcePage = 5000; await ready(graph, 'node:500000');
+  graph.sourcePageNumber = 5001; await ready(graph, 'node:500000');
   graph.selectedNodeIds = ['999999']; await graph.updateComplete;
   expect(data.scenes.length).to.equal(calls);
   expect(graph.getNodePosition('0')).to.deep.equal(position);
@@ -267,8 +267,8 @@ it('provides localized source names, host naming and bounded keyboard endpoints'
   row(graph, 'node:0')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
   await graph.updateComplete;
   expect(graph.shadowRoot!.activeElement === row(graph, 'node:99')).to.equal(true);
-  expect(graph.sourcePage).to.equal(0);
-  graph.sourcePage = 9999; await ready(graph, 'node:999999');
+  expect(graph.sourcePageNumber).to.equal(1);
+  graph.sourcePageNumber = 10000; await ready(graph, 'node:999999');
   expect(graph.shadowRoot!.activeElement === row(graph, 'node:999900')).to.equal(true);
   expect(data.queries.length).to.equal(2);
   await expect(graph).to.be.accessible();
@@ -392,7 +392,7 @@ it('revokes incident controls before render on page/query changes and removal', 
     const graph = await fixture<SourceGraph>(html`<lr-graph view="list" .graphSource=${data.source}></lr-graph>`);
     await ready(graph, 'node:0');
     const old = graph.shadowRoot!.querySelector<HTMLButtonElement>('[data-source-incident="node:0"]')!;
-    if (change === 'page') graph.sourcePage = 1;
+    if (change === 'page') graph.sourcePageNumber = 2;
     else if (change === 'query') {
       const input = graph.shadowRoot!.querySelector<HTMLInputElement>('[part="source-search"]')!;
       input.value = 'new'; input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -462,8 +462,8 @@ it('revokes a global reveal when the final revision read installs a newer provid
   expect(await graph.revealSourceKey('node:999999')).to.equal(false);
   await waitUntil(() => next.queries.length > 0);
   expect(graph.graphSource === next.source).to.equal(true);
-  expect(graph.sourcePage).to.equal(0);
-  expect(next.queries.every(request => request.page === 0)).to.equal(true);
+  expect(graph.sourcePageNumber).to.equal(1);
+  expect(next.queries.every(request => request.pageNumber === 1)).to.equal(true);
 });
 
 for (const dir of ['ltr', 'rtl'] as const) it(`moves source row focus with ArrowDown/ArrowUp and the inline arrows under dir=${dir}, clamping at both ends`, async () => {
@@ -593,14 +593,14 @@ describe('global reveal boundaries', () => {
     release();
     expect(await reveal).to.equal(false);
     await ready(graph, 'node:0');
-    expect(fresh.queries.every(request => request.page === 0)).to.equal(true);
+    expect(fresh.queries.every(request => request.pageNumber === 1)).to.equal(true);
   });
 
   it('resolves false when the located row is no longer in the returned page', async () => {
     const data = provider();
     data.source.records.locate = async () => 250;
     const query = data.source.records.query;
-    data.source.records.query = async request => request.page === 2 ? { ...await query(request), rows: [] } : query(request);
+    data.source.records.query = async request => request.pageNumber === 3 ? { ...await query(request), rows: [] } : query(request);
     const graph = await fixture<SourceGraph>(html`<lr-graph view="list" .graphSource=${data.source}></lr-graph>`);
     await ready(graph, 'node:0');
     expect(await graph.revealSourceKey('node:250')).to.equal(false);
@@ -619,7 +619,7 @@ describe('global reveal boundaries', () => {
     const data = provider(), fresh = provider();
     const query = data.source.records.query;
     let release: (() => void) | undefined;
-    data.source.records.query = request => request.page === 5 ? new Promise(resolve => { release = () => resolve(query(request)); }) : query(request);
+    data.source.records.query = request => request.pageNumber === 6 ? new Promise(resolve => { release = () => resolve(query(request)); }) : query(request);
     const graph = await fixture<SourceGraph>(html`<lr-graph view="list" .graphSource=${data.source}></lr-graph>`);
     await ready(graph, 'node:0');
     const reveal = graph.revealSourceKey('node:500');
@@ -699,7 +699,7 @@ describe('global reveal boundaries', () => {
     const graph = await fixture<SourceGraph>(html`<lr-graph view="list" .graphSource=${data.source}></lr-graph>`);
     await ready(graph, 'node:3');
     const stale = row(graph, 'node:3')!;
-    graph.sourcePage = 1;
+    graph.sourcePageNumber = 2;
     await ready(graph, 'node:100');
     let activations = 0; graph.addEventListener('lr-node-activate', () => activations++);
     const scenes = data.scenes.length;
@@ -778,7 +778,7 @@ it('leaves focus in place when a page change retires the source rows before rend
   await ready(graph, 'node:2');
   const active = row(graph, 'node:2')!;
   await focusByKeyboard(active);
-  graph.sourcePage = 1;
+  graph.sourcePageNumber = 2;
   const event = new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true });
   active.dispatchEvent(event);
   expect(event.defaultPrevented).to.equal(false);

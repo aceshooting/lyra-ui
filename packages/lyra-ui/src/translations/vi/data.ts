@@ -437,7 +437,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Sao chép mục nhật ký',
   logViewerFieldKey: 'Trường',
   logViewerFieldValue: 'Giá trị',
-  logViewerFieldsTruncated: 'Các trường lồng nhau khác đã được lược bớt.',
   logViewerValueTruncated: 'Đã rút gọn: hiển thị {shown} trên {total} ký tự.',
   logViewerCircular: 'Tham chiếu vòng',
   logViewerLimit: 'Đang hiển thị {shown} mục nhật ký mới nhất trong tổng số {total} mục.',

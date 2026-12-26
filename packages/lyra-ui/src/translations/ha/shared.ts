@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Ba a iya loda wannan sashi ba.',
   noData: 'Babu bayanai',
   legendTypeShown: 'An nuna {label}',
   legendTypeHidden: 'An ɓoye {label}',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Mai amfani',
   promptStudioRoleAssistant: 'Mataimaki',
   schemaViewerRequired: 'Ana buƙata',
+  contextInspectorTruncated: 'An taƙaita',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Ba a sani ba',
   moveUp: 'Matsar sama',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Aquamarine',
   styleAccentSapphire: 'Yakutu shuɗi',
   styleAccentHematite: 'Hematite',
+  logViewerFieldsTruncated: 'An tsallake ƙarin filayen ciki.',
 };
 
 registerLyraLocale('ha', strings);

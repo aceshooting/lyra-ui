@@ -70,19 +70,19 @@ const sessions: Record<string, () => Session> = {
     const record = (name: string, index: number) => ({ key: `k${index}`, order: index, value: { id: name } });
     const source = (name: string): LyraPageSource<{ id: string }, { search: string }> => ({
       revision: 1,
-      query: async ({ page, pageSize }) => ({ total: 3, rows: Array.from({ length: Math.min(pageSize, 3 - page * pageSize) }, (_, index) => record(name, page * pageSize + index)) }),
+      query: async ({ pageNumber, pageSize }) => ({ total: 3, rows: Array.from({ length: Math.min(pageSize, 3 - (pageNumber - 1) * pageSize) }, (_, index) => record(name, (pageNumber - 1) * pageSize + index)) }),
       lookup: async (keys) => keys.map((key) => record(name, Number(key.slice(1)))),
       locate: async (key) => Number(key.slice(1)),
     });
     return {
       show: (name, wrap) => {
         control.bind(wrap({ source: source(name), revision: 1, epoch: 0, locale: 'en' }));
-        void control.request({ search: '' }, 4, 2);
+        void control.request({ search: '' }, 5, 2);
         void control.locate('k1');
         void resolveSourceSelection(control, ['k0', 'k2']);
       },
       shown: () => control.state.result?.rows[0]?.value.id,
-      pokes: [() => control.request({ search: 'x' }, 0, 2), () => control.locate('k2'), () => control.bind(undefined)],
+      pokes: [() => control.request({ search: 'x' }, 1, 2), () => control.locate('k2'), () => control.bind(undefined)],
       dispose,
     };
   },

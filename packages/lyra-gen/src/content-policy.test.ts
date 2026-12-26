@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCatalog, initialCatalog, subsetCatalog } from './catalog.js';
-import { assertComponentContentPolicy, isReviewedUrl, validateContentProperties, validateNavigationDestination } from './content-policy.js';
+import { assertComponentContentPolicy, isReviewedUrl, validateContentProperties, validateNavigationDestination } from './content-admission.js';
 import * as admission from './json-admission.js';
 const { jsonEqual } = admission;
 import { snapshotJson, validateSchema } from './schema.js';
@@ -196,4 +196,11 @@ test('a remembered schema verdict never hides a nested URL added to a schema tha
   assert.deepEqual(validateContentProperties({ data: [] }, component), []);
   inner.properties['href'] = { type: 'string' };
   assert.ok(validateContentProperties({ data: [] }, component).some(item => item.code === 'content.url-profile'));
+});
+
+test('the single steps of the admission stay private to the package', async () => {
+  const steps = ['assertComponentContentPolicy', 'validateContentProperties', 'isContentUrlProperty', 'snapshotFieldPolicy', 'validateFieldPurpose', 'copyDashboardJson'];
+  for (const entry of [await import('./index.js'), await import('./content-policy.js'), await import('./persistence.js')])
+    assert.deepEqual(steps.filter(name => name in entry), []);
+  assert.deepEqual(Object.keys(await import('./content-policy.js')).sort(), ['isReviewedUrl', 'validateNavigationDestination']);
 });

@@ -156,7 +156,7 @@ describe('<lr-transfer-list> interactions, scale virtualization, RTL, and visual
     // Move selected right moves beta, gamma, epsilon (3 items)
     el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="move-selected-right"]')!.click();
     await el.updateComplete;
-    expect(events).to.deep.equal(['lr-transfer', 'lr-input', 'input', 'lr-change', 'change']);
+    expect(events).to.deep.equal(['lr-transfer', 'input', 'lr-input', 'change', 'lr-change']);
     expect(lastTransfer).to.deep.equal({
       direction: 'to-selected',
       moved: ['beta', 'gamma', 'epsilon'],
@@ -667,7 +667,15 @@ it('repairs focus on shuttle transfers, reorder bounds, and emptying a pane, and
     try {
       const selItem = el.shadowRoot!.querySelector<HTMLElement>('[part~="selected-list"] [part="item"][data-active]')!;
       const cb = selItem.querySelector<HTMLElement>('[part~="item-checkbox"]')!;
-      expect(getComputedStyle(cb).borderTopColor).to.not.equal('');
+      const probe = document.createElement('span');
+      probe.style.color = 'HighlightText';
+      document.body.append(probe);
+      const highlightText = getComputedStyle(probe).color;
+      probe.style.color = 'CanvasText';
+      const canvasText = getComputedStyle(probe).color;
+      probe.remove();
+      expect(highlightText).to.not.equal(canvasText);
+      expect(getComputedStyle(cb).borderTopColor).to.equal(highlightText);
     } finally {
       await setForcedColors('none');
     }

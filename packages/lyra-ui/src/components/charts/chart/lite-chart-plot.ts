@@ -4,7 +4,7 @@ import type { ChartSyncPresentation } from './chart-sync.js';
 import type { LazyChartSyncController } from './chart-sync-lazy.js';
 import type { resolveCategoryBands } from './lite-chart-category-bands.js';
 import { nativeSvgTitle } from '../../../internal/svg-title.js';
-import { svg, nothing, noChange } from 'lit';
+import { svg, isServer, nothing, noChange } from 'lit';
 import { Directive, directive, type ChildPart } from 'lit/directive.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { nextId } from '../../../internal/a11y.js';
@@ -44,10 +44,17 @@ import type { LiteChartCanvasGeometry } from './lite-chart-canvas-fast.js';
 export type LiteChartPreparedModule = typeof import('./lite-chart-prepared.js');
 type LiteChartAnnotationsModule = typeof import('./lite-chart-annotations.js');
 
-const loadScatter = /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-scatter.js'));
-const loadAnnotations = /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-annotations.js'));
-const loadPolar = /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-polar.js'));
-const loadCategoryBands = /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-category-bands.js'));
+/** The plot code each chart type or annotation fetches on first use. */
+export const liteChartParts = {
+  scatter: /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-scatter.js')),
+  annotations: /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-annotations.js')),
+  polar: /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-polar.js')),
+  categoryBands: /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-category-bands.js')),
+};
+export type LiteChartPart = keyof typeof liteChartParts;
+
+/** A server render cannot wait for an import, so a server fetches every part with this module. */
+if (isServer) for (const load of Object.values(liteChartParts)) void load().catch(() => undefined);
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -152,21 +159,21 @@ export class LiteChartPlot {
   }
 
   get annotationsModule(): LiteChartAnnotationsModule | undefined {
-    return loadAnnotations.loaded;
+    return liteChartParts.annotations.loaded;
   }
 
   get polarModule(): LiteChartPolarModule | undefined {
-    return loadPolar.loaded;
+    return liteChartParts.polar.loaded;
   }
 
   get categoryBandsModule(): LiteChartCategoryBandsModule | undefined {
-    return loadCategoryBands.loaded;
+    return liteChartParts.categoryBands.loaded;
   }
 
-  pendingScatterLoad?: Promise<void>;
-  pendingAnnotationsLoad?: Promise<void>;
-  pendingPolarLoad?: Promise<void>;
-  pendingCategoryBandsLoad?: Promise<void>;
+  readonly #pendingParts = new Map<LiteChartPart, Promise<void>>();
+  readonly #failedParts = new Set<LiteChartPart>();
+  readonly #unshownFailures = new Set<LiteChartPart>();
+
   plotBounds = { x: 0, y: 0, width: 0, height: 0 };
 
   setZoomGeometry(
@@ -180,44 +187,33 @@ export class LiteChartPlot {
     zoom.bounds = bounds;
   }
 
-  ensureScatter(onReady: () => void): void {
-    if (loadScatter.loaded || this.pendingScatterLoad) return;
-    const pending = loadScatter()
-      .then(() => { onReady(); }, () => undefined)
-      .finally(() => {
-        if (this.pendingScatterLoad === pending) this.pendingScatterLoad = undefined;
-      });
-    this.pendingScatterLoad = pending;
+  /** Whether the last attempt to fetch `part` failed. */
+  partFailed(part: LiteChartPart): boolean {
+    return this.#failedParts.has(part) && !liteChartParts[part].loaded;
   }
 
-  ensureAnnotations(onReady: () => void): void {
-    if (loadAnnotations.loaded || this.pendingAnnotationsLoad) return;
-    const pending = loadAnnotations()
-      .then(() => { onReady(); }, () => undefined)
-      .finally(() => {
-        if (this.pendingAnnotationsLoad === pending) this.pendingAnnotationsLoad = undefined;
-      });
-    this.pendingAnnotationsLoad = pending;
+  /** The loads in progress, or `undefined` when there is none. */
+  get pendingParts(): Promise<unknown> | undefined {
+    return this.#pendingParts.size ? Promise.all(this.#pendingParts.values()) : undefined;
   }
 
-  ensurePolar(onReady: () => void): void {
-    if (loadPolar.loaded || this.pendingPolarLoad) return;
-    const pending = loadPolar()
-      .then(() => { onReady(); }, () => undefined)
-      .finally(() => {
-        if (this.pendingPolarLoad === pending) this.pendingPolarLoad = undefined;
-      });
-    this.pendingPolarLoad = pending;
-  }
-
-  ensureCategoryBands(onReady: () => void): void {
-    if (loadCategoryBands.loaded || this.pendingCategoryBandsLoad) return;
-    const pending = loadCategoryBands()
-      .then(() => { onReady(); }, () => undefined)
-      .finally(() => {
-        if (this.pendingCategoryBandsLoad === pending) this.pendingCategoryBandsLoad = undefined;
-      });
-    this.pendingCategoryBandsLoad = pending;
+  /** Fetches `part` unless it is there. A failed fetch is repeated by the next host update. */
+  ensurePart(part: LiteChartPart): void {
+    // The update that shows a failure does not ask again, or an offline page would never settle.
+    if (this.#unshownFailures.delete(part)) return;
+    const load = liteChartParts[part];
+    if (load.loaded || this.#pendingParts.has(part)) return;
+    const settle = (failed: boolean): void => {
+      this.#pendingParts.delete(part);
+      if (failed) this.#failedParts.add(part);
+      else this.#failedParts.delete(part);
+      if (!this.host.isConnected) return;
+      // The coming update shows every failure, so it asks for none of the failed parts again: with two of
+      // them, each failure would otherwise fetch the other for ever.
+      if (failed) for (const each of this.#failedParts) this.#unshownFailures.add(each);
+      this.host.requestUpdate();
+    };
+    this.#pendingParts.set(part, load().then(() => settle(false), () => settle(true)));
   }
 
   renderScatterPlot(
@@ -226,10 +222,10 @@ export class LiteChartPlot {
     awaitingFitMeasurement: boolean,
     suppressMarks = false,
   ): { width: number; canvasGeometry: LiteChartCanvasGeometry | undefined; content: unknown } {
-    if (!loadScatter.loaded) {
+    if (!liteChartParts.scatter.loaded) {
       return { width: measuredWidth, canvasGeometry: undefined, content: nothing };
     }
-    return loadScatter.loaded.renderScatterPlot(this, measuredWidth, h, awaitingFitMeasurement, suppressMarks);
+    return liteChartParts.scatter.loaded.renderScatterPlot(this, measuredWidth, h, awaitingFitMeasurement, suppressMarks);
   }
 
   comparisonBounds?: { left: number; width: number; min: number; max: number };
@@ -352,7 +348,7 @@ export class LiteChartPlot {
   }
 
   bandContext(index: number): string[] {
-    const mod = loadCategoryBands.loaded;
+    const mod = liteChartParts.categoryBands.loaded;
     if (!mod) return [];
     return this.bandRanges.filter(range => range.start <= index && index <= range.end)
       .map(range => mod.categoryBandName(range.band));
@@ -651,7 +647,7 @@ export class LiteChartPlot {
   }
 
   renderPolarPlot(width: number, height: number) {
-    const polarMod = loadPolar.loaded;
+    const polarMod = liteChartParts.polar.loaded;
     if (!polarMod) return nothing;
     const { model } = this;
     const cx = width / 2, cy = height / 2;

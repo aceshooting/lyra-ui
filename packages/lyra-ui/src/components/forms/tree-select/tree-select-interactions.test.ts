@@ -694,6 +694,7 @@ describe('<lr-tree-select> disabled branches, retry and empty search', () => {
     const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!;
     expect(searchInput.getAttribute('role')).to.equal('combobox');
     expect(searchInput.getAttribute('aria-autocomplete')).to.equal('list');
+    expect(searchInput.getAttribute('aria-haspopup')).to.equal('tree');
     expect(searchInput.getAttribute('aria-expanded')).to.equal('true');
     const firstActive = searchInput.getAttribute('aria-activedescendant');
     expect(Boolean(firstActive)).to.equal(true);
@@ -777,7 +778,7 @@ describe('<lr-tree-select> disabled branches, retry and empty search', () => {
     expect(el.values).to.deep.equal(['ops', 'ops-it', 'ops-fin']);
     // Pristine after reset: updating the reflected `value` attribute updates live value.
     el.setAttribute('value', 'eng-be');
-    expect(el.value).to.equal('eng-be');
+    expect(el.value).to.deep.equal(['eng-be']);
 
     // Deep tree bottom-up cascade toggle matches check-state invariants.
     const buildDeep = (depth: number): LyraTreeSelectNode => {

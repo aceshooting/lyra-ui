@@ -4,7 +4,7 @@ import test from 'node:test';
 import { DashboardApplication } from './application.js';
 import { createCatalog, initialCatalog } from './catalog.js';
 import { createChatStream, type LyraGenChatOptions, type LyraGenChatSnapshot } from './chat.js';
-import { validateContentProperties } from './content-policy.js';
+import { validateContentProperties } from './content-admission.js';
 import { viewToChart, viewToTable } from './converters.js';
 import { copyDashboardPanel } from './dashboard-copy.js';
 import { dryRunDashboard, planDashboard } from './dashboard-plan.js';
@@ -264,15 +264,15 @@ test('an export refuses an unsafe slot, address and value, and print stops at it
   assert.equal(JSON.stringify(exported({ id: 'a', type: 'text', text: 'A', props: { data: deep } })).includes('[[[['), false);
   let tree: LyraGenNode = { id: 'leaf', type: 'text', text: 'Leaf' };
   for (let depth = 0; depth < 200; depth++) tree = { id: `n${depth}`, type: 'stack', children: [tree] };
-  const printed = await exportPrintableHtml({ exportSnapshot: () => viewOf(tree), catalog } as never);
+  const printed = await exportPrintableHtml({ exportDisplayedView: () => viewOf(tree), catalog } as never);
   assert.equal(printed.ok, false);
   const nodes = exportableNodes({ ...viewOf({ id: 'ticker', type: 'number-ticker', props: { value: 5, format: { style: 'percent' } } }) });
   assert.ok(nodes.length <= 1);
   const ticker = viewOf(stack({ id: 'ticker', type: 'number-ticker', props: { value: 0.5, label: 'Share', format: { style: 'percent' } } }));
-  const shown = await exportPrintableHtml({ exportSnapshot: () => ticker, catalog } as never, { locale: 'en' });
+  const shown = await exportPrintableHtml({ exportDisplayedView: () => ticker, catalog } as never, { locale: 'en' });
   assert.ok(shown.ok);
   assert.match(shown.value, /50/);
-  assert.deepEqual(codes(await exportPrintableHtml({ exportSnapshot: () => ticker, catalog } as never, { locale: 'not a locale' })), ['print.locale']);
+  assert.deepEqual(codes(await exportPrintableHtml({ exportDisplayedView: () => ticker, catalog } as never, { locale: 'not a locale' })), ['print.locale']);
 });
 
 test('telemetry counts without attributes', () => {

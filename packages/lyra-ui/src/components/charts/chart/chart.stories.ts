@@ -484,7 +484,7 @@ export const PublicCssHooks: Story = {
 };
 
 /**
- * `lr-point-activate` fires whenever a click lands on (or nearest,
+ * `lr-datum-activate` fires whenever a click lands on (or nearest,
  * intersect-only) a data point/segment. The focused canvas exposes the same
  * points through Arrow/Home/End navigation and Enter/Space activation.
  * `refreshTheme()` forces a redraw so an out-of-band theme change (e.g. a
@@ -501,7 +501,7 @@ export const PointClickAndRefreshTheme: Story = {
         style="width: 22rem"
         .labels=${['Q1', 'Q2', 'Q3', 'Q4']}
         .datasets=${series}
-        @lr-point-activate=${(e: CustomEvent) => console.log('lr-point-activate', e.detail)}
+        @lr-datum-activate=${(e: CustomEvent) => console.log('lr-datum-activate', e.detail)}
       ></lr-chart>
       <button
         type="button"
@@ -641,7 +641,7 @@ export const DrawWhenVisible: Story = {
 
 export const CompactTableAndZoom: Story = {
   parameters: {
-    docs: { description: { story: 'The size scale controls plot density. with-data-table exposes the numbers, without-zero-baseline follows their range, and zoomable enables wheel, drag and pinch exploration. Point activation uses lr-point-activate for pointer and keyboard input.' } },
+    docs: { description: { story: 'The size scale controls plot density. with-data-table exposes the numbers, without-zero-baseline follows their range, and zoomable enables wheel, drag and pinch exploration. Point activation uses lr-datum-activate for pointer and keyboard input.' } },
   },
   render: () => html`
     <lr-chart type="line" size="s" with-data-table without-zero-baseline zoomable

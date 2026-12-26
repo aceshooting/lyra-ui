@@ -59,12 +59,13 @@ interface ResolvedScheme {
   readonly scopes: readonly string[];
 }
 
-type OpenapiTruncationKind =
+export type OpenapiTruncationKind =
   | 'parameters'
   | 'responses'
   | 'media-types'
   | 'headers'
   | 'examples'
+  | 'example-size'
   | 'security-alternatives'
   | 'security-schemes'
   | 'security-scopes'
@@ -120,7 +121,7 @@ function resolveExamples(doc: Fields, media: Fields, recordTruncation: Truncatio
   const resolved: ResolvedExample[] = [];
   for (const [name, value] of values) {
     const formatted = exampleCodeResult(value);
-    if (formatted.truncated) recordTruncation('examples', 8_192);
+    if (formatted.truncated) recordTruncation('example-size', 8_192);
     if (formatted.code !== undefined) resolved.push({ name, code: formatted.code, value });
   }
   return resolved;

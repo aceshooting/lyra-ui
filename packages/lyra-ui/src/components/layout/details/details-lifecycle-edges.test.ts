@@ -91,9 +91,14 @@ describe('lr-accordion-item edges', () => {
     custom.slot = 'label';
     custom.textContent = 'Slotted';
     item.append(custom);
-    await waitUntil(() => item.shadowRoot!.querySelector('[part="label"]')!.textContent?.trim() === '');
+    // The authored label is the slot's fallback, so the slotted one is shown in its place.
+    const labelSlot = item.shadowRoot!.querySelector<HTMLSlotElement>('[part="label"] slot')!;
+    await waitUntil(() => labelSlot.assignedElements()[0] === custom);
+    expect(item.shadowRoot!.querySelector('[part="label"]')!.textContent!.trim()).to.equal(labelSlot.textContent!.trim());
+    expect(custom.getClientRects().length).to.be.greaterThan(0);
     custom.remove();
     await waitUntil(() => item.shadowRoot!.querySelector('[part="label"]')!.textContent?.includes('Fallback') ?? false);
+    await waitUntil(() => labelSlot.assignedNodes().length === 0);
 
     item.appearance = 'filled';
     await item.updateComplete;

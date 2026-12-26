@@ -236,7 +236,7 @@ export async function runCommandsAndSearch(page, check, { createEditor, saveEdit
     const id = 'search-readonly';
     const source = [...await page.evaluate(() => window.__docxTest.fixture('basic-editing'))];
     assert.equal(await page.evaluate(async ({ id, source }) => {
-      const editor = document.createElement('lr-docx-editor'); editor.id = id; editor.readOnly = true;
+      const editor = document.createElement('lr-docx-editor'); editor.id = id; editor.readonly = true;
       document.querySelector('#fixture').append(editor); return (await editor.open(Uint8Array.from(source))).ok;
     }, { id, source }), true);
     await host(id).locator('.docx-pages').click();

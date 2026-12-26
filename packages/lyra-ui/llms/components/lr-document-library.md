@@ -90,11 +90,11 @@ The provider supplies the callback's trimmed, request-locale-folded text argumen
 remote translation of that callback. It must not filter only the returned page. Source-mode
 `tagFilter` accepts at most 500 keys; its legacy 10,000-key allowance applies only without a source.
 
-`sourcePage: number = 0` (`source-page`) is zero-based; `sourcePageSize: number = 100`
+`sourcePageNumber: number = 1` (`source-page-number`) is one-based; `sourcePageSize: number = 100`
 (`source-page-size`) normalizes to 1–500. Readonly `sourceTotal: number | null` is the exact
 accepted query total, or `null` before a current authoritative result. The nested table converts
 to its one-based page convention, shows unknown-total/loading/error states, and delegates sorting
-to the source. Query or page-size changes reset to source page zero. An out-of-range page receives
+to the source. Query or page-size changes return to the first source page. An out-of-range page receives
 one corrective last-page request. No complete array, row index or full-source search corpus is
 built by the component.
 
@@ -143,7 +143,7 @@ sort **before** paging, with the same query/callback semantics as the counted ro
 reject a query it cannot implement instead of silently ignoring it or filtering only loaded rows.
 
 The nested table renders only the current batch. `sourcePageSize` supplies the request limit
-(default 100, normalized to 1–500); `sourcePage` is inactive, and assigning it does not refetch.
+(default 100, normalized to 1–500); `sourcePageNumber` is inactive, and assigning it does not refetch.
 `sourceTotal` remains `null`, including at the end. No match count, facet catalogue or total is
 inferred from visited batches. The built-in tag picker and omitted-facet count are absent;
 document tags still render, and a host may bind `tagFilter` from an external control. Partial

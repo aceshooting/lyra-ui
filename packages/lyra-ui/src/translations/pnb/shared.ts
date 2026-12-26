@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'ایہہ کمپوننٹ لوڈ نئیں ہو سکیا۔',
   noData: 'کوئی ڈیٹا نئیں',
   legendTypeShown: '{label} وکھایا گیا',
   legendTypeHidden: '{label} لُکایا گیا',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'ورتن والا',
   promptStudioRoleAssistant: 'مددگار',
   schemaViewerRequired: 'لازمی',
+  contextInspectorTruncated: 'مختصر کیتا گیا',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'نامعلوم',
   moveUp: 'اُتے لے جاؤ',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'ایکوامیرین',
   styleAccentSapphire: 'نیلم',
   styleAccentHematite: 'ہیمیٹائٹ',
+  logViewerFieldsTruncated: 'اضافی اندرونی فیلڈاں چھڈ دتیاں گئیاں۔',
 };
 
 registerLyraLocale('pnb', strings, { dir: 'rtl', name: 'پنجابی' });

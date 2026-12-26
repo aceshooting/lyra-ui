@@ -86,11 +86,33 @@ describe('<lr-log-viewer> rows', () => {
       await resetMouse();
       document.getSelection()?.removeAllRanges();
     }
-    for (const init of [{ detail: 2 }, { detail: 1, shiftKey: true }]) {
+    const click = async (init: MouseEventInit): Promise<void> => {
+      part(el, 'message').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
       part(el, 'message').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, ...init }));
+      await elementUpdated(el);
+    };
+    await click({ detail: 1, shiftKey: true });
+    expect(opened(el), 'extending the selection').to.equal(true);
+    // Browsers report a double-click as one click with detail 1 and another one with detail 2.
+    await click({ detail: 1 });
+    expect(opened(el), 'the first click of a double-click').to.equal(false);
+    await click({ detail: 2 });
+    expect(opened(el), 'a double-click').to.equal(true);
+    await click({ detail: 3 });
+    expect(opened(el), 'a triple click').to.equal(true);
+  });
+
+  it('leaves the row as it was after a double-click and reports both changes', async () => {
+    const el = await fixture<LyraLogViewer>(html`<lr-log-viewer .entries=${ENTRIES}></lr-log-viewer>`);
+    const reported: boolean[] = [];
+    el.addEventListener('lr-log-select', (event) => reported.push(event.detail.expanded));
+    for (const detail of [1, 2]) {
+      part(el, 'message').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail }));
     }
     await elementUpdated(el);
-    expect(opened(el), 'extending the selection').to.equal(true);
+    expect(opened(el)).to.equal(false);
+    expect(el.shadowRoot!.querySelector('[part~="row-selected"]') === null).to.equal(true);
+    expect(reported).to.deep.equal([true, false]);
   });
 
   it('keeps a long source and message readable in a narrow wrapped row', async () => {
@@ -118,6 +140,7 @@ describe('<lr-log-viewer> rows', () => {
 
   it('outlines rows in forced colors, where a fill would hide the text selection', async () => {
     const el = await fixture<LyraLogViewer>(html`<lr-log-viewer .entries=${ENTRIES}></lr-log-viewer>`);
+    el.style.setProperty('--lr-transition-fast', '0s');
     if (!(await enterForcedColors())) return;
     try {
       const plain = getComputedStyle(all(el, 'row')[1]!).backgroundColor;
@@ -147,7 +170,7 @@ describe('<lr-log-viewer> timestamps and detail limits', () => {
       hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3, hour12: false,
     }).format(MOMENT));
     await withClipboard({ writeText: async () => {} }, async () => {
-      const copied = oneEvent(el, 'lr-log-copy') as Promise<CustomEvent<LyraLogCopyDetail>>;
+      const copied = oneEvent(el, 'lr-copy') as Promise<CustomEvent<LyraLogCopyDetail>>;
       part(el, 'copy-button').click();
       expect((await copied).detail.text.startsWith(shown)).to.equal(true);
     });

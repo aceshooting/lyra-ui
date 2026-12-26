@@ -16,7 +16,7 @@ use crate::connector::{
     BoxFuture, Connector, EventStream, ModelInfo, ModelRequest, ProviderError, StopReason,
     StreamEvent,
 };
-use crate::settings::ConfigError;
+use crate::settings::{ConfigError, MAX_TURN_TIMEOUT};
 use crate::sse::{self, SseEvent};
 use crate::types::{Effort, ErrorCode, Json, Message, Part, Role, Usage};
 
@@ -28,7 +28,9 @@ const MAX_BLOCKS: usize = 256;
 const MAX_TOOL_CALLS: usize = 64;
 const MAX_MODELS_BYTES: usize = 4_194_304;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
-const READ_TIMEOUT: Duration = Duration::from_secs(60);
+/// Also covers the wait for the first token, which a self-hosted model can need minutes for, so it
+/// never ends a request before the turn timeout does.
+const READ_TIMEOUT: Duration = MAX_TURN_TIMEOUT;
 const MODELS_TIMEOUT: Duration = Duration::from_secs(30);
 const X_API_KEY: HeaderName = HeaderName::from_static("x-api-key");
 const ANTHROPIC_VERSION: HeaderName = HeaderName::from_static("anthropic-version");
@@ -1293,5 +1295,21 @@ mod tests {
                 status: Some(200)
             })
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_first_token_may_take_almost_the_longest_turn() {
+        let events = crate::test_upstream::events_after(
+            MAX_TURN_TIMEOUT - Duration::from_secs(1),
+            |url| {
+                AnthropicConnector::new("key", "2023-06-01")
+                    .and_then(|connector| connector.base_url(&url))
+                    .unwrap()
+            },
+            include_str!("../../test/fixtures/sse/anthropic-text.txt"),
+        )
+        .await
+        .expect("silence within the turn timeout is not a failure");
+        assert!(matches!(events.last(), Some(StreamEvent::Stop { .. })));
     }
 }

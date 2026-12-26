@@ -449,7 +449,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Protokollentrée kopéieren',
   logViewerFieldKey: 'Feld',
   logViewerFieldValue: 'Wäert',
-  logViewerFieldsTruncated: 'Weider verschachtelt Felder goufen ewechgelooss.',
   logViewerValueTruncated: 'Gekierzt: {shown} vun {total} Zeeche ginn ugewisen.',
   logViewerCircular: 'Zirkulär Referenz',
   logViewerLimit: 'Déi neist {shown} vun {total} Protokollentréeë gi gewisen.',

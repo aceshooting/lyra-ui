@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Não foi possível carregar este componente.',
   noData: 'Sem dados',
   legendTypeShown: '{label} exibido',
   legendTypeHidden: '{label} oculto',
@@ -205,6 +206,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Usuário',
   promptStudioRoleAssistant: 'Assistente',
   schemaViewerRequired: 'Obrigatório',
+  contextInspectorTruncated: 'Truncado',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Desconhecido',
   moveUp: 'Mover para cima',
@@ -247,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Água-marinha',
   styleAccentSapphire: 'Safira',
   styleAccentHematite: 'Hematita',
+  logViewerFieldsTruncated: 'Campos aninhados adicionais foram omitidos.',
 };
 
 registerLyraLocale('pt-BR', strings);

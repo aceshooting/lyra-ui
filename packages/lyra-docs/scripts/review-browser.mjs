@@ -123,7 +123,7 @@ export async function runReview(page, check, { createEditor, saveEditor }) {
     for (const readOnly of [false, true]) {
       const id = 'review-refusals', bytes = readOnly ? source : [...zipSync(entries)];
       assert.equal(await page.evaluate(async ({ id, bytes, readOnly }) => {
-        const element = document.createElement('lr-docx-editor'); element.id = id; element.readOnly = readOnly;
+        const element = document.createElement('lr-docx-editor'); element.id = id; element.readonly = readOnly;
         document.querySelector('#fixture').append(element); return (await element.open(Uint8Array.from(bytes))).ok;
       }, { id, bytes, readOnly }), true);
       try {

@@ -6,6 +6,7 @@ import type { LyraGraphColumns } from '../../../internal/typed-columns.js';
 import type { Graph2dReconciler } from './graph-2d-reconciler.js';
 import type { GraphActions } from './graph-actions.js';
 import type { GraphCanvasSurface } from './graph-canvas-surface.js';
+import { graphChunks } from './graph-chunks.js';
 import { hasD3ForceModules, type GraphHost, type GraphMessages } from './graph-host.js';
 import type { D3Modules, D3PresetModules } from './graph-loader.js';
 import type { LyraGraphNodeRenderer } from './graph-node-renderer.js';
@@ -64,6 +65,8 @@ export class GraphLifecycleController {
   reconcilerLoad?: Promise<void>;
   libraryLoad?: Promise<void>;
   d3LoadFailed = false;
+  /** Code of the 2D view that could not be fetched: its runtime, or the surface of a renderer. */
+  readonly #failedChunks = new Set<'runtime' | 'svg' | 'canvas'>();
   cursorUpdate = false;
   paintUpdate = true;
   #detachReleaseTimer?: ReturnType<typeof globalThis.setTimeout>;
@@ -92,7 +95,51 @@ export class GraphLifecycleController {
   ) {}
 
   get loadFailureMessageKey(): 'graphMissingLibrary' | 'graphSourceSceneError' {
-    return graphLoadFailureMessageKey(this.bridge.optionalLoadFailure, this.d3LoadFailed);
+    return graphLoadFailureMessageKey(this.d3LoadFailed);
+  }
+
+  /** Every other `renderer` value draws with SVG. */
+  get #surfaceChunk(): 'svg' | 'canvas' {
+    return this.host.renderer === 'canvas' ? 'canvas' : 'svg';
+  }
+
+  /** Hydration first renders the loading state of the server, whatever failed meanwhile. */
+  get #chunkFailed(): boolean {
+    return this.host.hasUpdated && (this.#failedChunks.has('runtime') || this.#failedChunks.has(this.#surfaceChunk));
+  }
+
+  get load2dFailed(): boolean {
+    return this.d3LoadFailed || this.#chunkFailed;
+  }
+
+  /**
+   * Keep the server loading branch until Lit claims the hydration markers. A cached import could
+   * otherwise replace the shadow tree. Client-only mounts need just the first update.
+   */
+  async #firstUpdateSettled(): Promise<boolean> {
+    try {
+      await this.hooks.superUpdateComplete();
+    } catch {
+      return false;
+    }
+    await new Promise<void>((resolve) => this.hooks.updateBrowserDerivedState(resolve));
+    return true;
+  }
+
+  async #failChunk(chunk: 'runtime' | 'svg' | 'canvas'): Promise<void> {
+    this.#failedChunks.add(chunk);
+    if (!(await this.#firstUpdateSettled())) return;
+    if (!this.host.isConnected || this.host.view !== '2d' || !this.#chunkFailed) return;
+    this.hooks.setLoading(false);
+    this.hooks.setLoadFailed(true);
+  }
+
+  #ensureSurface(): void {
+    const chunk = this.#surfaceChunk;
+    const surface = chunk === 'canvas' ? this.canvasSurface : this.svgSurface;
+    void surface.ensureLoaded().then(() => {
+      if (this.#failedChunks.delete(chunk)) this.hooks.paintGraph();
+    }, () => this.#failChunk(chunk));
   }
 
   onThemeChange(): void {
@@ -131,7 +178,7 @@ export class GraphLifecycleController {
     if (this.reconcilerLoad) return this.reconcilerLoad;
     const pending = Promise.all([
       this.scene.ensure2dLoaded(),
-      import('./graph-2d-reconciler.js'),
+      graphChunks.reconciler(),
     ])
       .then(([, { createGraph2dReconciler }]) => {
         if (!this.reconciler) {
@@ -262,13 +309,13 @@ export class GraphLifecycleController {
     // Restart an interrupted layered load before callers can read a settled updateComplete.
     if (this.host.hasUpdated && !this.hooks.loadFailed()) void this.bridge.ensureLayered();
     // Preload the active 2D surface in parallel with d3.
-    if (this.host.renderer === 'canvas') void this.canvasSurface.ensureLoaded();
-    else void this.svgSurface.ensureLoaded();
+    this.#ensureSurface();
     // Synchronous reparenting preserves the DOM and stopped simulation. Resume in place to keep
     // settled positions and avoid restarting the full animation.
     const needsForce = this.host.layout === 'force';
     const d3Ready = this.viewport.d3 && (!needsForce || hasD3ForceModules(this.viewport.d3));
     if (d3Ready && this.reconciler) {
+      if (this.#failedChunks.delete('runtime')) this.hooks.setLoadFailed(this.load2dFailed);
       if (this.viewport.visible && !this.#reducedMotion && this.scene.safeSeed == null) {
         if (this.hooks.simNodes().length >= 1500) this.scene.resumeLargeForceLoop();
         else this.scene.simulation?.restart();
@@ -290,16 +337,9 @@ export class GraphLifecycleController {
     const runtimePromise = this.#ensure2dRuntime();
     const pending = Promise.all([loaderPromise, runtimePromise])
       .then(async ([mods]) => {
-        // Keep the server loading branch until Lit claims the hydration markers. A cached d3
-        // import could otherwise replace the shadow tree. Client-only mounts need just the first
-        // update.
-        try {
-          await this.hooks.superUpdateComplete();
-        } catch {
-          return;
-        }
-        await new Promise<void>((resolve) => this.hooks.updateBrowserDerivedState(resolve));
+        if (!(await this.#firstUpdateSettled())) return;
         if (generation !== this.#loadGeneration || !this.host.isConnected) return;
+        this.#failedChunks.delete('runtime');
         this.hooks.setLoading(false);
         // Only a missing d3 module warrants a visible error and light-DOM alert. A disconnect does
         // not.
@@ -309,10 +349,10 @@ export class GraphLifecycleController {
           return;
         }
         this.d3LoadFailed = false;
-        this.hooks.setLoadFailed(false);
+        this.hooks.setLoadFailed(this.load2dFailed);
         this.viewport.d3 = mods;
         this.scene.rebuildSimulation();
-      })
+      }, () => (generation === this.#loadGeneration ? this.#failChunk('runtime') : undefined))
       .finally(() => {
         if (this.libraryLoad === pending) this.libraryLoad = undefined;
       });
@@ -482,10 +522,9 @@ export class GraphLifecycleController {
         this.canvasSurface.retire();
       }
     }
-    if (this.host.view === '2d') {
-      if (this.host.renderer === 'canvas') void this.canvasSurface.ensureLoaded();
-      else void this.svgSurface.ensureLoaded();
-    }
+    // The update that shows a failure does not fetch again, or an offline page would never settle.
+    const retry2d = this.host.view === '2d' && !(changed.has('loadFailed') && this.#chunkFailed);
+    if (retry2d) this.#ensureSurface();
     if (
       changed.has('layout') &&
       this.host.view === '2d' &&
@@ -495,6 +534,7 @@ export class GraphLifecycleController {
     ) {
       this.hooks.connect2d();
     }
+    if (retry2d && this.#failedChunks.has('runtime') && !this.libraryLoad && this.host.isConnected) this.hooks.connect2d();
     // Blocked columns render only the error part, which waits on no optional module.
     const needsForce = this.host.layout === 'force' && !hasD3ForceModules(this.viewport.d3);
     this.hooks.setLoading(

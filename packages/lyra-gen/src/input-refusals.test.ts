@@ -10,7 +10,7 @@ import { schemaHint } from './diagnostic-hints.js';
 import { summarizeFailureCategories } from './diagnostics.js';
 import { createExampleAblation, selectExamples } from './examples.js';
 import { createDefaultFunctions, LyraGenFunctionRegistry } from './functions.js';
-import { copyDashboardJson } from './persistence.js';
+import { copyDashboardJson } from './dashboard-json.js';
 import { createOpenAiTool, parseToolInput } from './provider-tools.js';
 import { completeJsonView } from './recovery.js';
 import { formatRepairMessage } from './repair-message.js';

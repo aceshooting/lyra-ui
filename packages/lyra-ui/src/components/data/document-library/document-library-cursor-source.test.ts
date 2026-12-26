@@ -77,10 +77,10 @@ function recordingSource(
 function exactSource(): DocumentLibrarySource {
   return {
     revision: 'r1',
-    query: async ({ page: index, pageSize }) => ({
+    query: async ({ pageNumber, pageSize }) => ({
       total: 3,
-      rows: ['exact-a', 'exact-b', 'exact-c'].slice(index * pageSize, (index + 1) * pageSize)
-        .map((id, offset) => ({ key: id, order: index * pageSize + offset, value: { id, name: id } })),
+      rows: ['exact-a', 'exact-b', 'exact-c'].slice((pageNumber - 1) * pageSize, pageNumber * pageSize)
+        .map((id, offset) => ({ key: id, order: (pageNumber - 1) * pageSize + offset, value: { id, name: id } })),
       tags: { total: 1, values: [{ key: 'global-tag', label: 'Global tag' }], unavailableSelected: [] },
     }),
     lookup: async keys => keys.flatMap(id => {
@@ -181,7 +181,7 @@ it('preserves exact counted paging, global facets and numeric filter notificatio
   const source = exactSource();
   const pages: number[] = [];
   const query = source.query;
-  source.query = request => { pages.push(request.page); return query(request); };
+  source.query = request => { pages.push(request.pageNumber); return query(request); };
   const element = await fixture<CursorLibrary>(html`<lr-document-library
     .dataSource=${source} .sourcePageSize=${2}
   ></lr-document-library>`);
@@ -191,14 +191,14 @@ it('preserves exact counted paging, global facets and numeric filter notificatio
   expect(grid(element).rows.map(row => row.id)).to.deep.equal(['exact-a', 'exact-b']);
   expect(element.shadowRoot!.querySelector('lr-option')?.textContent).to.equal('Global tag');
   expect(element.shadowRoot!.querySelectorAll('[part~="cursor-navigation"]').length).to.equal(0);
-  element.sourcePage = 1;
+  element.sourcePageNumber = 2;
   await waitUntil(() => grid(element).rows[0]?.id === 'exact-c');
   const counts: number[] = [];
   element.addEventListener('lr-filter-change', event => counts.push(event.detail.matchCount));
   search(element, 'updated');
   await waitUntil(() => counts.length === 1);
   expect(counts).to.deep.equal([3]);
-  expect(pages).to.deep.equal([0, 1, 0]);
+  expect(pages).to.deep.equal([1, 2, 1]);
 });
 
 it('accepts a minimal cursor provider without consulting total, order, lookup, locate or facet metadata', async () => {
@@ -491,13 +491,13 @@ it('keeps the newest source assigned by an abort callback instead of overwriting
   } finally { pendingResult.resolve(page([], null)); }
 });
 
-it('keeps named paints and numeric sourcePage assignments inert while same-source and explicit refresh restart once', async () => {
+it('keeps named paints and numeric sourcePageNumber assignments inert while same-source and explicit refresh restart once', async () => {
   const provider = recordingSource(request => page([request.cursor === null ? 'a' : 'b'], request.cursor === null ? 'next' : null));
   const element = await mount(provider.source);
   await ready(element, 'a');
   expect(await element.nextCursorPage()).to.equal(true);
   await ready(element, 'b');
-  element.sourcePage = 9000;
+  element.sourcePageNumber = 9001;
   element.label = 'Documents';
   element.strings = { documentLibraryNameColumn: 'Title' };
   await settle(element);

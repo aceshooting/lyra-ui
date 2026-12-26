@@ -223,6 +223,16 @@ pub trait ConversationStore: Send + Sync + fmt::Debug {
         serde_json::to_string(&self.read(conversation_id, scope)?).map_err(|_| StoreError::Failed)
     }
 
+    /// Whether a conversation with records is in `scope`. Asked before a deletion, so a store whose
+    /// records can grow past what [`read`](Self::read) returns answers without reading them.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Failed`].
+    fn contains(&self, conversation_id: &str, scope: OwnerScope<'_>) -> Result<bool, StoreError> {
+        Ok(!self.read(conversation_id, scope)?.is_empty())
+    }
+
     /// Deletes a conversation; does nothing when it is unknown or outside `scope`.
     ///
     /// # Errors
@@ -269,14 +279,13 @@ pub trait TranscriptStore: Send + Sync + fmt::Debug {
     ) -> Result<(), StoreError>;
 
     /// Whether a transcript exists for `conversation_id` under any owner. Used to prevent
-    /// browser-mode history appends from colliding with an active hosted conversation.
+    /// browser-mode history appends from colliding with an active hosted conversation. There is no
+    /// default: [`load`](Self::load) answers for one owner only and would miss the others.
     ///
     /// # Errors
     ///
     /// [`StoreError::Failed`].
-    fn exists(&self, conversation_id: &str) -> Result<bool, StoreError> {
-        Ok(self.load(conversation_id, None)?.is_some())
-    }
+    fn exists(&self, conversation_id: &str) -> Result<bool, StoreError>;
 }
 
 #[derive(Debug, Default)]

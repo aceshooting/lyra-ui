@@ -23,6 +23,8 @@ import {
   textMatchesQuery,
 } from './log-viewer-model.js';
 import '../../lr-log-viewer.js';
+import '../../../translations/ar/data.js';
+import '../../../translations/ar/shared.js';
 
 restoreLyraLocaleAfterEach();
 
@@ -538,7 +540,22 @@ describe('<lr-log-viewer>', () => {
     expect(isSafeRegexPattern('a??')).to.equal(true);
     expect(isSafeRegexPattern('a{1,3}?')).to.equal(true);
     expect(isSafeRegexPattern('a{2,}')).to.equal(true);
+    // The documented limit: one open-ended quantifier, the others bounded.
+    expect(isSafeRegexPattern('user=\\w+ status=\\d+')).to.equal(false);
+    expect(isSafeRegexPattern('user=\\w{1,40} status=\\d+')).to.equal(true);
     expect(isSafeRegexPattern('((a+)b)')).to.equal(true);
+    // Many ways to split the same text: alternatives and bounded quantifiers are priced together.
+    for (const slow of [
+      '(\\w|a)'.repeat(42) + '!', '(\u00b5|\u03bc)'.repeat(42) + '!', '(a|ab)'.repeat(42) + '!',
+      'a{0,99}a{0,99}a+!', 'a{0,99}a+!', 'a{0,99}(a{0,99})a{0,99}!', '[^\\d]{0,99}\\w{0,99}a+!',
+      '\\x2e{0,99}\\.{0,99}\\.+!', '(\\d{1,40})?\\d{1,40}\\d+!', '.*\\w{0,99}!', 'a+a{0,90}!', '.*aaa\\w{0,60}!',
+    ]) expect(isSafeRegexPattern(slow), slow).to.equal(false);
+    for (const search of [
+      '\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}.*error', '(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3}).*error',
+      '\\d{1,3}.\\d{1,3}.\\d{1,3}.\\d{1,3}.*error', 'user=[^\\s]{1,40} id=\\w{1,40}\\t.*(timeout|refused|reset)',
+      '(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \\d{1,2} .*(error|warn|fatal|critical)', 'https?://.*(?:ab)?',
+      'error.*user=\\w{1,40} status=\\d{1,3}', 'foo.{0,20}bar.*baz',
+    ]) expect(isSafeRegexPattern(search), search).to.equal(true);
     expect(isSafeRegexPattern('(?<id>[a-f0-9]{4})')).to.equal(true);
 
     // Zero-length regex match terminates cleanly without emitting empty highlights.
@@ -667,8 +684,21 @@ describe('<lr-log-viewer>', () => {
     const timestamp = el.shadowRoot!.querySelector<HTMLElement>('[part="timestamp"]')!;
     expect(getComputedStyle(regexToggle).direction).to.equal('ltr');
     expect(getComputedStyle(regexToggle).unicodeBidi).to.equal('isolate');
+    // A time in digits reads left to right; a date with a right-to-left mark keeps that order.
     expect(getComputedStyle(timestamp).direction).to.equal('ltr');
     expect(getComputedStyle(timestamp).unicodeBidi).to.equal('isolate');
+    const entries = el.entries;
+    el.lang = 'ar-AE';
+    el.timestampFormat = 'datetime';
+    el.entries = [{ message: 'late', timestamp: '2026-03-01T21:15:00Z' }];
+    await elementUpdated(el);
+    const arabic = el.shadowRoot!.querySelector<HTMLElement>('[part="timestamp"]')!;
+    expect(arabic.textContent).to.match(/[\u0600-\u06ff\u200f]/);
+    expect(getComputedStyle(arabic).direction).to.equal('rtl');
+    el.lang = '';
+    el.timestampFormat = 'time';
+    el.entries = entries;
+    await elementUpdated(el);
 
     el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="row"]')!.click();
     await elementUpdated(el);

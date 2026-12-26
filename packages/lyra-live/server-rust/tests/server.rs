@@ -38,6 +38,9 @@ impl Host for TestHost {
     fn identify(&self, request: &RequestInfo) -> Option<String> {
         request.header("x-user").map(str::to_owned)
     }
+    fn identifies_callers(&self) -> bool {
+        true
+    }
     fn on_tool_error(&self, tool: &str, error: &str) {
         let mut errors = self.tool_errors.lock().unwrap();
         errors.push((tool.to_owned(), error.to_owned()));
@@ -301,6 +304,25 @@ async fn a_caller_reaches_only_their_own_conversations() {
             "without an owner an unknown id stays 204"
         );
     }
+}
+
+#[tokio::test]
+async fn an_owner_can_delete_a_conversation_file_too_large_to_read() {
+    let dir = scratch();
+    let files = FileStore::open(&dir, 10).unwrap();
+    let store = Arc::new(files.with_max_file_bytes(4096));
+    let server = answering().store(store).build().unwrap();
+    let file = dir.join("conversation-old.json");
+    let reply = "x".repeat(5000);
+    let document = json!({ "owner": "ada", "records": [{ "reply": reply }] });
+    std::fs::write(&file, document.to_string()).unwrap();
+    let path = "/history/conversation-old";
+    for (user, status) in [(Some("bob"), 404), (None, 404), (Some("ada"), 204)] {
+        assert!(file.exists());
+        let response = send(&server, "DELETE", path, &named(user), None).await;
+        assert_eq!(response.status(), status, "as {user:?}");
+    }
+    assert!(!file.exists());
 }
 
 #[tokio::test]

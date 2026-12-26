@@ -3,6 +3,13 @@ import { expect } from '@open-wc/testing';
 import JSZip from 'jszip';
 import { assertXlsxArchiveWithinLimits, requiresSheetJsZipReader } from './xlsx-resource-guard.js';
 
+async function expectUnsupported(operation: () => unknown): Promise<void> {
+  let caught: unknown;
+  try { await operation(); } catch (error) { caught = error; }
+  expect((caught as Error | undefined)?.name).to.equal('Error');
+  expect((caught as Error).message).to.match(/not (?:a )?supported/);
+}
+
 
 
 
@@ -60,7 +67,7 @@ describe('xlsx resource guard', () => {
       assertXlsxArchiveWithinLimits(await zip('xl/worksheets/sheet1.BIN', new Uint8Array(64)), 10, 10_000, { maxCells: 4 }));
     await assertXlsxArchiveWithinLimits(await zip('xl/vbaProject.bin', new Uint8Array(64)), 10, 10_000, { maxCells: 16 });
     for (const name of ['META-INF/manifest.xml', 'objectdata.xml', 'Index/Document.iwa', 'nested\\Index.zip']) {
-      await expectResourceLimit(async () => assertXlsxArchiveWithinLimits(await zip(name, '<x/>')));
+      await expectUnsupported(async () => assertXlsxArchiveWithinLimits(await zip(name, '<x/>')));
     }
   });
 
@@ -142,13 +149,13 @@ describe('xlsx resource guard', () => {
 
     // Non-ODS OpenDocument (.odt), oversized mimetype, and OOXML+manifest polyglots remain refused.
     const odt = await buildOds('<office:document-content/>', 'application/vnd.oasis.opendocument.text');
-    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(odt));
+    await expectUnsupported(() => assertXlsxArchiveWithinLimits(odt));
     const oversizedMime = await buildOds('<office:document-content/>', 'x'.repeat(300));
-    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(oversizedMime));
+    await expectUnsupported(() => assertXlsxArchiveWithinLimits(oversizedMime));
     const polyglot = await buildOds('<office:document-content/>', 'application/vnd.oasis.opendocument.spreadsheet', {
       'xl/workbook.xml': '<workbook/>',
     });
-    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(polyglot));
+    await expectUnsupported(() => assertXlsxArchiveWithinLimits(polyglot));
 
     // SheetJS-only ZIP detection distinguishes XLSB/ODS from XML workbooks and legacy non-ZIP XLS.
     const xlsb = await new JSZip().file('xl/workbook.bin', new Uint8Array([1, 2, 3])).generateAsync({ type: 'arraybuffer' });
@@ -202,7 +209,7 @@ describe('xlsx resource guard', () => {
     // Bounded repeat counts within limits remain admitted and row repeat resets after </table:table-row>
     const boundedRepeat = await buildOds(
       '<office:document-content><office:body><office:spreadsheet><table:table>'
-      + '<table:table-row table:number-rows-repeated="4"><table:table-cell table:number-columns-repeated="2"/></table:table-row>'
+      + '<table:table-row table:number-rows-repeated="4"><table:table-cell table:number-columns-repeated="2"><text:p>A</text:p></table:table-cell></table:table-row>'
       + '<table:table-row><table:table-cell/></table:table-row>'
       + '</table:table></office:spreadsheet></office:body></office:document-content>',
     );
@@ -231,8 +238,8 @@ describe('xlsx resource guard', () => {
 
     // UTF-16LE non-ZIP FODS and unsupported non-ZIP formats (e.g. SYLK) are rejected
     const utf16Fods = new Uint8Array([0xff, 0xfe, 0x3c, 0x00, 0x61, 0x00, 0x2f, 0x00, 0x3e, 0x00]);
-    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(utf16Fods.buffer));
-    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(enc.encode('ID;P\nC;Y1;X1;K1\nE').buffer));
+    await expectUnsupported(() => assertXlsxArchiveWithinLimits(utf16Fods.buffer));
+    await expectUnsupported(() => assertXlsxArchiveWithinLimits(enc.encode('ID;P\nC;Y1;X1;K1\nE').buffer));
 
     // Legacy BIFF2-5 .xls header remains admitted when bounded
     await assertXlsxArchiveWithinLimits(new Uint8Array([0x09, 0x08, 0x10, 0x00, 0x00, 0x06]).buffer);
@@ -255,13 +262,12 @@ describe('xlsx resource guard', () => {
       + '<table:table-row table:number-rows-repeated="   " table:style-name="ro1">'
       + '<table:table-cell table:number-columns-repeated="" table:style-name="ce1"/>'
       + '</table:table-row>'
-      + '<table:table-row table:number-rows-repeated="5"/>'
-      + '<table:table-cell/>'
+      + '<table:table-row table:number-rows-repeated="5"><table:table-cell office:value-type="float" office:value="1"></table:table-cell></table:table-row>'
       + '</table:table></office:spreadsheet></office:body></office:document-content>',
     );
-    await assertXlsxArchiveWithinLimits(blankRepeat, 10, 10_000, { maxRows: 6, maxCells: 2 });
-    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(blankRepeat, 10, 10_000, { maxRows: 5, maxCells: 2 }));
-    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(blankRepeat, 10, 10_000, { maxRows: 6, maxCells: 1 }));
+    await assertXlsxArchiveWithinLimits(blankRepeat, 10, 10_000, { maxRows: 6, maxCells: 6 });
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(blankRepeat, 10, 10_000, { maxRows: 5, maxCells: 6 }));
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(blankRepeat, 10, 10_000, { maxRows: 6, maxCells: 5 }));
 
     const infRepeat = await buildOds(
       '<table:table><table:table-row table:number-rows-repeated="1e309"><table:table-cell/></table:table-row></table:table>',
@@ -269,19 +275,19 @@ describe('xlsx resource guard', () => {
     await expectResourceLimit(() => assertXlsxArchiveWithinLimits(infRepeat, 10, 10_000, { maxRows: 100 }));
 
     const suffixRepeat = await buildOds(
-      '<table:table><table:table-row table:number-rows-repeated="500px"><table:table-cell/></table:table-row></table:table>',
+      '<table:table><table:table-row table:number-rows-repeated="500px"><table:table-cell><text:p>A</text:p></table:table-cell></table:table-row></table:table>',
     );
     await expectResourceLimit(() => assertXlsxArchiveWithinLimits(suffixRepeat, 10, 10_000, { maxRows: 100 }));
 
     // Sub-4-byte non-ZIP buffers: empty rejects, 3-byte UTF-8 markup <a> passes both < 4 guards.
-    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(new ArrayBuffer(0)));
+    await expectUnsupported(() => assertXlsxArchiveWithinLimits(new ArrayBuffer(0)));
     await assertXlsxArchiveWithinLimits(new Uint8Array([0x3c, 0x61, 0x3e]).buffer);
 
     // UTF-8 BOM-prefixed HTML markup is admitted, while partial/invalid BOM prefixes are rejected.
     const bomHtml = new Uint8Array([0xef, 0xbb, 0xbf, ...enc.encode('<table><tr><td>1</td></tr></table>')]);
     await assertXlsxArchiveWithinLimits(bomHtml.buffer, 10, 10_000, { maxRows: 1, maxCells: 1 });
-    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(new Uint8Array([0xef, 0x00, 0x00, 0x00]).buffer));
-    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(new Uint8Array([0xef, 0xbb, 0x00, 0x00]).buffer));
+    await expectUnsupported(() => assertXlsxArchiveWithinLimits(new Uint8Array([0xef, 0x00, 0x00, 0x00]).buffer));
+    await expectUnsupported(() => assertXlsxArchiveWithinLimits(new Uint8Array([0xef, 0xbb, 0x00, 0x00]).buffer));
 
     // HTML colspan/rowspan multiplication, case-insensitive/colon/long/boolean/spaced/garbage attributes,
     // unquoted values, and unclosed tag followed immediately by `<`.
@@ -357,5 +363,83 @@ describe('xlsx resource guard', () => {
     }
     expect(midAbort).to.be.instanceOf(DOMException);
     expect((midAbort as DOMException).name).to.equal('AbortError');
+  });
+
+  describe('OpenDocument repeats', () => {
+    const buildOds = (rows: string): Promise<ArrayBuffer> => {
+      const archive = new JSZip();
+      archive.file('mimetype', 'application/vnd.oasis.opendocument.spreadsheet', { compression: 'STORE' });
+      archive.file('META-INF/manifest.xml', '<manifest:manifest/>');
+      archive.file('content.xml', `<office:document-content><table:table table:name="S">${rows}</table:table></office:document-content>`);
+      archive.file('styles.xml', '<office:document-styles/>');
+      return archive.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+    };
+    const row = (content: string, repeat = ''): string =>
+      `<table:table-row table:style-name="ro1"${repeat && ` table:number-rows-repeated="${repeat}"`}>${content}</table:table-row>`;
+    const data = row('<table:table-cell office:value-type="string"><text:p>A</text:p></table:table-cell><table:table-cell table:number-columns-repeated="16383"/>');
+    const text = '<text:p>A</text:p>';
+
+    it('admits the empty rows and cells that fill the rest of a sheet', async () => {
+      for (const filler of [
+        '<table:table-cell table:number-columns-repeated="16384"/>',
+        '<table:table-cell table:style-name="ce1" table:number-columns-repeated="16384" />',
+        '<table:covered-table-cell table:number-columns-repeated="16384"/>',
+        '<table:table-cell table:style-name="ce1" table:number-columns-repeated="16384"></table:table-cell>',
+      ]) {
+        await assertXlsxArchiveWithinLimits(await buildOds(data + row(filler, '1048573') + data));
+      }
+      await assertXlsxArchiveWithinLimits(await buildOds(`<!-- </table:table-row> -->${data}${row('<table:table-cell/>', '1048573')}`));
+    });
+
+    it('expands SheetJS input exactly where it counts a repeat', async () => {
+      const { read } = await import('xlsx');
+      const stored = async (rows: string): Promise<number> =>
+        Object.keys(read(await buildOds(rows), { type: 'array' }).Sheets['S']!).filter(key => !key.startsWith('!')).length;
+      for (const [cell, expected] of [
+        ['<table:table-cell table:number-columns-repeated="3"/>', 0],
+        ['<table:table-cell table:style-name="ce1" table:number-columns-repeated="3"></table:table-cell>', 0],
+        ['<table:covered-table-cell table:number-columns-repeated="3"/>', 0],
+        [`<table:table-cell table:number-columns-repeated="3">${text}</table:table-cell>`, 12],
+        ['<table:table-cell office:value-type="float" office:value="1" table:number-columns-repeated="3"></table:table-cell>', 12],
+        ['<table:table-cell table:number-columns-repeated="3"/></table:table-cell>', 12],
+      ] as const) {
+        const rows = row(cell, '4');
+        expect(await stored(rows), cell).to.equal(expected);
+        const source = await buildOds(rows);
+        if (expected) await expectResourceLimit(() => assertXlsxArchiveWithinLimits(source, 10, 10_000, { maxCells: expected - 1 }));
+        else await assertXlsxArchiveWithinLimits(source, 10, 10_000, { maxRows: 1, maxCells: 1 });
+      }
+    });
+
+    it('still refuses repeated content, however the repeat is written', async () => {
+      const cell = `<table:table-cell>${text}</table:table-cell>`;
+      const wide = `<table:table-cell table:number-columns-repeated="2000000">${text}</table:table-cell>`;
+      for (const bomb of [
+        row(cell, '1048573'),
+        row(wide),
+        row(`<table:table-cell table:number-columns-repeated="16384"/>${cell}`, '1048573'),
+        row('<table:table-cell office:value-type="float" office:value="1" table:number-columns-repeated="2000000"></table:table-cell>'),
+        row('<table:table-cell table:number-columns-repeated="2000000"/></table:table-cell>'),
+        row(`<table:table-cell><table:covered-table-cell table:number-columns-repeated="2000000"/>${text}</table:table-cell>`),
+        `<table:table-row table:number-rows-repeated="1048573"/>${cell}`,
+        row(`<!--</table:table-row><table:table-row>-->${cell}`, '1048573'),
+        row(`<x:y a="</table:table-row>"/>${cell}`, '1048573'),
+        row(`<TABLE:TABLE-ROW>${cell}`, '1048573'),
+        row(`<table:table-row a='1'>${cell}`, '1048573'),
+        row(`<table:table-row a = "1">${cell}`, '1048573'),
+        row(`<table:table-row a="1"b="2">${cell}`, '1048573'),
+        row(`<table:table-row / a="1">${cell}`, '1048573'),
+        row(`<a:b:table-row>${cell}`, '1048573'),
+        row(`</table:table-row x>${cell}`, '1048573'),
+        row(`<<!-- -->table:table-row>${cell}`),
+        `<table:table-row_x table:number-rows-repeated="1048573">${cell}</table:table-row_x>`,
+        `<1:table-row number-rows-repeated="1048573">${cell}</1:table-row>`,
+        `<table-row number-rows-repeated_x="1048573">${cell}</table-row>`,
+        `<\u884c number-rows-repeated="1048573">${cell}</\u884c>`,
+      ]) {
+        const source = await buildOds(bomb);
+        await expectResourceLimit(() => assertXlsxArchiveWithinLimits(source));
+      }
+    });
   });
 });

@@ -446,7 +446,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'ଲଗ୍ ଏଣ୍ଟ୍ରି ନକଲ କରନ୍ତୁ',
   logViewerFieldKey: 'କ୍ଷେତ୍ର',
   logViewerFieldValue: 'ମୂଲ୍ୟ',
-  logViewerFieldsTruncated: 'ଅତିରିକ୍ତ ନେଷ୍ଟେଡ୍ କ୍ଷେତ୍ର ଛାଡ଼ି ଦିଆଯାଇଛି।',
   logViewerValueTruncated: 'ଛୋଟ କରାଯାଇଛି: {total}ଟି ମଧ୍ୟରୁ {shown}ଟି ଅକ୍ଷର ଦେଖାଯାଉଛି।',
   logViewerCircular: 'ବୃତ୍ତାକାର ସନ୍ଦର୍ଭ',
   logViewerLimit: 'ମୋଟ {total}ଟି ଲଗ୍ ଏଣ୍ଟ୍ରିରୁ ନୂତନତମ {shown}ଟି ଦେଖାଯାଉଛି।',

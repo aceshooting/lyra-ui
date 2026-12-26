@@ -116,7 +116,7 @@ const TRANSPORT_INPUTS = ['mode', 'transport', 'endpoint', 'providers', 'baseUrl
  * @event {CustomEvent<{ title: string; view: LyraGenView; provisional: boolean }>} lr-live-dashboard - Dashboard shown; `provisional` while revising.
  * @event {CustomEvent<LiveToolStep>} lr-live-tool - Tool step finished (`{ name, input, result }`; no `result` for server-side tools).
  * @event {CustomEvent<{ format: LiveExportFormat }>} lr-live-export - Export requested; cancel to handle directly.
- * @event {CustomEvent<{ title: string; view: LyraGenView }>} lr-live-save - Save requested; cancel to store directly instead of downloading JSON.
+ * @event {CustomEvent<{ title: string; view: LyraGenView }>} lr-live-save - Save requested, with the complete view to store; cancel to store directly instead of downloading JSON.
  * @event {CustomEvent<{ code: string }>} lr-live-error - Turn, config, or model list failed (`LiveErrorCode` or host code).
  * @event {CustomEvent<undefined>} lr-live-unauthorized - Server answered 401/403; sign in then call `retry()`.
  * @event {CustomEvent<{ mode: LiveChatMode }>} lr-live-mode-change - User selected another mode.
@@ -137,7 +137,7 @@ const TRANSPORT_INPUTS = ['mode', 'transport', 'endpoint', 'providers', 'baseUrl
  * @csspart usage - Token-usage line under a reply.
  * @csspart canvas - Dashboard canvas.
  * @csspart data - Tool result table or host template area.
- * @csspart metrics - Render-time metrics when `show-metrics` is set.
+ * @csspart metrics - Render-time metrics when `with-metrics` is set.
  * @csspart composer - Message composer.
  * @csspart pickers - Provider, model and effort pickers.
  * @csspart data-note - Provider line under the composer.
@@ -207,7 +207,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   /** Conversation store. Browser mode appends turns (with a notice); any mode lists it in the history panel. */
   @property({ attribute: false }) history?: ConversationStore;
   /** Hide the history panel, for a store the reader may append to but not list. */
-  @property({ type: Boolean, attribute: 'hide-history' }) hideHistory = false;
+  @property({ type: Boolean, attribute: 'without-history' }) withoutHistory = false;
   /** Browser mode: the system prompt; default `buildLiveSystemPrompt(catalog)`. */
   @property({ attribute: false }) system?: string;
   /** Example prompts shown as chips before the first turn. */
@@ -225,9 +225,9 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   /** Localize host error codes; undefined falls back to the built-in text. */
   @property({ attribute: false }) errorText?: (code: string) => string | undefined;
   /** Show the last dashboard's render time. */
-  @property({ type: Boolean, attribute: 'show-metrics', reflect: true }) showMetrics = false;
+  @property({ type: Boolean, attribute: 'with-metrics', reflect: true }) withMetrics = false;
   /** Hide token usage. */
-  @property({ type: Boolean, attribute: 'hide-usage', reflect: true }) hideUsage = false;
+  @property({ type: Boolean, attribute: 'without-usage', reflect: true }) withoutUsage = false;
   /** Display name of a tool in steps, status and captions; undefined keeps its name. */
   @property({ attribute: false }) toolLabel?: (name: string) => string | undefined;
   /** Renders a finished tool step on the canvas: a view, a template, or undefined for the default table. A tool a server ran in a turn has no `result`. */
@@ -255,7 +255,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @state() private notSaved?: LyraLiveStringKey;
   @state() private busy = false;
   @state() private error?: ShownError;
-  /** Render time of the latest dashboard in milliseconds, when `show-metrics` is set. */
+  /** Render time of the latest dashboard in milliseconds, when `with-metrics` is set. */
   @state() private renderMs?: number;
   /** `liveDashboardCatalog`, once loaded for a host that set no `catalog`. */
   @state() private defaultCatalog?: LyraGenCatalog;
@@ -312,7 +312,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     strings: () => this.strings,
     locale: () => this.effectiveLocale,
     direction: () => this.effectiveDirection,
-    store: () => (this.hideHistory ? undefined : this.store),
+    store: () => (this.withoutHistory ? undefined : this.store),
     busy: () => this.busy,
     conversation: () => `${this.generation}:${this.nextTurnId}`,
     onError: code => this.showError(code),
@@ -1050,7 +1050,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   private onReady(event: Event): void {
     const detail = (event as CustomEvent<LyraGenReady>).detail;
     this.focusLink.noteReady(detail, this.liveView);
-    if (this.showMetrics && this.renderStarted !== undefined) {
+    if (this.withMetrics && this.renderStarted !== undefined) {
       const ms = Math.max(0, performance.now() - this.renderStarted);
       this.renderMs = Math.round(ms);
     }
@@ -1086,8 +1086,9 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
 
   /** `lr-live-save`, then by default download the dashboard as lyra-gen's saved-dashboard JSON. */
   private onSave(): void {
-    const view = this.liveView?.exportSnapshot() ?? this.view;
-    const catalog = this.viewCatalog;
+    // The complete view: what the canvas displays has lost its bindings, actions and isolated components.
+    const { view, viewCatalog: catalog } = this;
+    const legacy = this.replay || (this.viewOptions as LiveViewOptions | null)?.legacy === true;
     const { generation } = this;
     if (!view || !catalog || this.emit('lr-live-save', { title: this.viewTitle, view }, { cancelable: true }).defaultPrevented) return;
     if (generation !== this.generation || !this.isConnected) return;
@@ -1095,7 +1096,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     void import('./live-chat-save.js')
       .then(({ saveDashboard }) => {
         if (generation !== this.generation || !this.isConnected) return;
-        saveDashboard(view, title, catalog, this.ownerDocument);
+        saveDashboard(view, title, catalog, this.ownerDocument, legacy);
       })
       .catch(() => {
         if (generation === this.generation && this.isConnected) this.showError('failed');
@@ -1269,7 +1270,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
       })}
       <${splitPanelTag} class="split" position="40" stack-breakpoint="45rem" .strings=${this.strings}>
         <section slot="start" part="conversation" class="conversation" aria-label=${this.t('liveConversation')}>
-          <${chatViewportTag} class="viewport" label=${this.t('liveConversation')} .strings=${this.strings}>${renderTranscript({ turns: this.turns, t: this.t, strings: this.strings, formatNumber: n => this.formatLocaleNumber(n), showUsage: mode !== 'scripted' && !this.hideUsage, label: name => this.label(name), toolLabel: this.toolLabel, locale: this.effectiveLocale })}${chips}</${chatViewportTag}>
+          <${chatViewportTag} class="viewport" label=${this.t('liveConversation')} .strings=${this.strings}>${renderTranscript({ turns: this.turns, t: this.t, strings: this.strings, formatNumber: n => this.formatLocaleNumber(n), showUsage: mode !== 'scripted' && !this.withoutUsage, label: name => this.label(name), toolLabel: this.toolLabel, locale: this.effectiveLocale })}${chips}</${chatViewportTag}>
           ${this.renderApproval()}
           ${this.renderAlert()}
           ${renderNotices(controls)}
@@ -1287,7 +1288,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
           provisional: this.provisional,
           data: this.data,
           toolsOnly: this.toolsOnly,
-          metrics: this.showMetrics && this.renderMs !== undefined ? this.t('liveMetrics', { ms: this.formatLocaleNumber(this.renderMs) }) : undefined,
+          metrics: this.withMetrics && this.renderMs !== undefined ? this.t('liveMetrics', { ms: this.formatLocaleNumber(this.renderMs) }) : undefined,
           onAction: e => this.onAction(e),
           onReady: e => this.onReady(e),
           locale: this.effectiveLocale,

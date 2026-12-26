@@ -144,3 +144,20 @@ export function captureFocusContinuity(host: Element): () => boolean {
     return active === origin || active === document.body || active === document.documentElement;
   };
 }
+
+/**
+ * True when some prototype between `host`'s own class and `HTMLElement.prototype` already declares
+ * its own `autofocus` accessor -- i.e. the component already manages the attribute itself (a
+ * `@property() override autofocus` forwarded onto an internal native control, or a bespoke
+ * scheduling mechanism such as `<lr-slider>`'s) rather than relying on `LyraElement`'s
+ * central handling. Walking the chain, instead of a fixed list of component classes, means a
+ * future component that adds its own handling is recognized automatically with no change here.
+ */
+export function hasOwnAutofocusAccessor(host: HTMLElement): boolean {
+  let prototype: object | null = Object.getPrototypeOf(host);
+  while (prototype && prototype !== HTMLElement.prototype) {
+    if (Object.getOwnPropertyDescriptor(prototype, 'autofocus')) return true;
+    prototype = Object.getPrototypeOf(prototype);
+  }
+  return false;
+}

@@ -198,4 +198,39 @@ describe('overlay glass parity and top-layer independent roots', () => {
     expect(backdropBlurOf(popup)).to.equal('none');
     expect(toRgba(getComputedStyle(popup).backgroundColor)[3]).to.equal(255);
   });
+
+  it('keeps the blur over the visible part of a scrolled suggestion list and period popup', async function () {
+    if (!SUPPORTS_BACKDROP) this.skip();
+    const search = await fixture<LyraSearchQueryInput>(html`
+      <lr-search-query-input
+        .facets=${[{ key: 'status', label: 'Status', options: Array.from({ length: 40 }, (_, i) => ({ value: `s${i}`, label: `Option ${i}` })) }]}
+      ></lr-search-query-input>
+    `);
+    const input = search.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!;
+    input.focus();
+    input.value = 'status:';
+    input.setSelectionRange(7, 7);
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    await search.updateComplete;
+    const picker = await fixture<LyraPeriodPicker>(html`<lr-period-picker value="month:2026-11"></lr-period-picker>`);
+    const listbox = search.shadowRoot!.querySelector<HTMLElement>('[part="listbox"]')!;
+    await waitUntil(() => !listbox.hidden && listbox.hasAttribute('data-positioned'));
+    const check = async (surface: HTMLElement): Promise<void> => {
+      surface.style.maxBlockSize = '80px';
+      await waitUntil(() => surface.scrollHeight > surface.clientHeight + 20, 'the popup must overflow');
+      surface.scrollTop = surface.scrollHeight;
+      await waitUntil(() => surface.scrollTop > 0);
+      const layer = surface.querySelector<HTMLElement>(':scope > .glass-scroll-layer');
+      expect(layer === null, 'the blur is painted by a layer of its own').to.equal(false);
+      await waitUntil(
+        () => Math.abs(layer!.getBoundingClientRect().top - surface.getBoundingClientRect().top) <= 2,
+        'the blur scrolled away with the content',
+      );
+      expect(backdropBlurOf(surface)).to.match(/blur\(/);
+    };
+    await check(listbox);
+    picker.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!.click();
+    await picker.updateComplete;
+    await check(picker.shadowRoot!.querySelector<HTMLElement>('[part="popup"]')!);
+  });
 });

@@ -4,7 +4,7 @@ import type { LyraGauge } from '../../src/components/lr-gauge.js';
 
 it('hydrates linear marks and recomputes the generated value text as the reading changes', async () => {
   const gauge = await ssrFixture<LyraGauge>(html`<lr-gauge shape="linear" label="Reading"
-    value="14" target="17" target-kind="floor" show-thresholds
+    value="14" target="17" target-kind="floor" with-thresholds
     .thresholds=${[{ at: 10, variant: 'warning' }]}></lr-gauge>`);
   expect(gauge.shadowRoot!.querySelectorAll('[part="threshold"]').length).to.equal(1);
   expect(gauge.shadowRoot!.querySelectorAll('[part="target"]').length).to.equal(1);

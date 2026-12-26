@@ -3,6 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { withClipboard } from '../../../lyra-ui/test/clipboard.js';
 import { focusByKeyboard } from '../../../lyra-ui/test/wtr-focus.js';
 import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import type { LyraGenNode } from '@aceshooting/lyra-gen/types.js';
 import { scriptedTransport } from '@aceshooting/lyra-live/scripted-transport.js';
 import { browserTransport } from '@aceshooting/lyra-live/browser-transport.js';
 import { createKeyStorage } from '@aceshooting/lyra-live/key-storage.js';
@@ -267,6 +268,40 @@ describe('lr-live-chat layout', () => {
     element.reset();
     await elementUpdated(element);
     expect(shadow(element, '[data-action="save"]') === null).to.equal(true);
+  });
+
+  it('saves the complete dashboard, with the bindings and the component the canvas isolates', async () => {
+    const children: readonly LyraGenNode[] = [
+      { id: 'title', type: 'text', text: 'Sales' },
+      { id: 'name', type: 'input', props: { label: 'Name', value: '' }, bindings: { value: '/name' } },
+      { id: 'broken', type: 'no-such-role', props: { rows: [1, 2] } },
+    ];
+    const board = { ...view('Sales'), root: { id: 'root', type: 'stack', children } };
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .catalog=${initialCatalog} .transport=${fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns: [[{ type: 'dashboard', title: 'Sales', view: board } as LiveWireEvent, doneEvent('Q', 'A')]] })}></lr-live-chat>`);
+    await sendAndWait(element, 'Q');
+    await waitUntil(() => element.liveView?.shadowRoot?.querySelector('[part~="isolated"]') !== null, 'isolated component shown', { timeout: 5000 });
+    const created: Blob[] = [];
+    const original = URL.createObjectURL;
+    URL.createObjectURL = (blob: Blob | MediaSource) => { created.push(blob as Blob); return 'blob:test'; };
+    try {
+      const event = oneEvent(element, 'lr-live-save');
+      shadow(element, '[part~="save"]')!.click();
+      expect((await event).detail.view.root.children).to.deep.equal(children);
+      await waitUntil(() => created.length === 1, 'one download', { timeout: 5000 });
+      expect((JSON.parse(await created[0]!.text()) as { view: { root: { children: unknown } } }).view.root.children).to.deep.equal(children);
+      expect(shadow(element, '[part~="error"]') === null).to.equal(true);
+    } finally {
+      URL.createObjectURL = original;
+    }
+  });
+
+  it('says so when a dashboard cannot be saved', async () => {
+    const board = { ...view('Sales'), catalog: { id: 'other', version: '1' } };
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .catalog=${initialCatalog} .transport=${fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns: [[{ type: 'dashboard', title: 'Sales', view: board } as LiveWireEvent, doneEvent('Q', 'A')]] })}></lr-live-chat>`);
+    await sendAndWait(element, 'Q');
+    await waitFor(element, '[part~="save"]');
+    shadow(element, '[part~="save"]')!.click();
+    await waitFor(element, '[part~="error"]');
   });
 
   it('names saved files after the title', () => {

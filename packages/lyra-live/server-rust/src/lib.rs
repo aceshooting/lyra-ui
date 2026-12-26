@@ -50,6 +50,8 @@ mod server;
 mod session;
 mod settings;
 mod sse;
+#[cfg(test)]
+mod test_upstream;
 mod tool;
 mod types;
 mod view_context;

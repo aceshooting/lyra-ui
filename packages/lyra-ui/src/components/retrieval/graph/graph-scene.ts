@@ -3,6 +3,7 @@ import { readCanvasRgba } from '../../../internal/canvas-color.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
+import { graphChunks } from './graph-chunks.js';
 import {
   categoricalPaletteColor,
   graphLinkIdentity,
@@ -145,7 +146,7 @@ export class GraphScene implements GraphSceneCore {
   ensure2dLoaded(): Promise<void> {
     if (this.#scene2d) return Promise.resolve();
     if (this.#scene2dLoad) return this.#scene2dLoad;
-    const pending = import('./graph-2d-scene.js').then(({ Graph2dScene }) => {
+    const pending = graphChunks.scene().then(({ Graph2dScene }) => {
       const runtime = new Graph2dScene(this.host, this.viewport, this, this.messages, this.options);
       this.#applyOverrides(runtime);
       this.#scene2d = runtime;

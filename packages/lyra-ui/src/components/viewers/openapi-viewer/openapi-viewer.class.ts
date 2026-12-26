@@ -1,6 +1,6 @@
 import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { SERVER_TEXTAREA_TEXT } from '../../../internal/server-textarea.js';
-import { html, nothing, type PropertyValues } from 'lit';
+import { html, isServer, nothing, type PropertyValues } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -19,7 +19,8 @@ import { styles } from './openapi-viewer.styles.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { projectStringList } from '../../../internal/data-descriptors.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren } from '../../../internal/lazy-children.js';
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { ViewerLinks, type LyraViewerLinks } from '../../../internal/viewer-links.js';
 import {
   createViewContext, DEFAULT_MAX_BODY_LENGTH, DEFAULT_MAX_RESPONSE_BYTES, MAX_BODY_LENGTH_CEILING,
@@ -36,7 +37,7 @@ import type {
 } from './openapi-request.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_download, LYRA_DEFAULT_invalidJson, LYRA_DEFAULT_loading, LYRA_DEFAULT_navigation, LYRA_DEFAULT_noData, LYRA_DEFAULT_otherCategory, LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_search, LYRA_DEFAULT_showMore, LYRA_DEFAULT_statusError, LYRA_DEFAULT_toolParamBooleanUnset, LYRA_DEFAULT_treeLimit, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_cancel, LYRA_DEFAULT_contextInspectorTruncated, LYRA_DEFAULT_download, LYRA_DEFAULT_invalidJson, LYRA_DEFAULT_loading, LYRA_DEFAULT_logViewerFieldsTruncated, LYRA_DEFAULT_navigation, LYRA_DEFAULT_noData, LYRA_DEFAULT_otherCategory, LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_search, LYRA_DEFAULT_showMore, LYRA_DEFAULT_statusError, LYRA_DEFAULT_toolParamBooleanUnset, LYRA_DEFAULT_treeLimit, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentViewerLabel, LYRA_DEFAULT_openapiViewerBinaryResponse, LYRA_DEFAULT_openapiViewerNoSecurity, LYRA_DEFAULT_openapiViewerResponseTruncated, LYRA_DEFAULT_openapiViewerScopes, LYRA_DEFAULT_openapiViewerSecurityAny, LYRA_DEFAULT_openapiViewerTagOperations, LYRA_DEFAULT_openapiViewerTryIt } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -128,13 +129,16 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     cancel: LYRA_DEFAULT_cancel,
+    contextInspectorTruncated: LYRA_DEFAULT_contextInspectorTruncated,
     documentPreviewFailedToLoad: LYRA_DEFAULT_documentPreviewFailedToLoad,
     documentPreviewResourceTooLarge: LYRA_DEFAULT_documentPreviewResourceTooLarge,
     documentViewerLabel: LYRA_DEFAULT_documentViewerLabel,
     download: LYRA_DEFAULT_download,
     invalidJson: LYRA_DEFAULT_invalidJson,
     loading: LYRA_DEFAULT_loading,
+    logViewerFieldsTruncated: LYRA_DEFAULT_logViewerFieldsTruncated,
     navigation: LYRA_DEFAULT_navigation,
     noData: LYRA_DEFAULT_noData,
     openapiViewerBinaryResponse: LYRA_DEFAULT_openapiViewerBinaryResponse,
@@ -226,6 +230,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   @state() private schemaParts: ReadonlyMap<string, number> = new Map();
   @state() private bodyType = '';
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
+  private readonly lazyParts = new LazyPartFailures(this, () => this.announcements, () => this.localize('agentQuestionFormLoadFailed'));
   private readonly source: ViewerSourceController = new ViewerSourceController(this, {
     retainAcrossMove: () => true,
     load: async (response, token) => {
@@ -248,11 +253,13 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     this,
     () => { this.requestUpdate(); },
     () => this.refreshAfterLazyLoad(),
+    this.lazyParts,
   );
   // @renderController OpenapiDetailBridge
   private readonly detailBridge = new OpenapiDetailBridge(
     this,
     () => this.refreshAfterLazyLoad(),
+    this.lazyParts,
   );
   private readonly documentLinks = new ViewerLinks(
     this,
@@ -280,6 +287,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
       this.activeOperation = (entry as HTMLElement).dataset['operation'] ?? '';
     },
     () => this.refreshAfterLazyLoad(),
+    this.lazyParts,
   );
 
   private readonly onHashChange = (): void => { this.readHash('scroll'); };
@@ -458,6 +466,8 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     this.navigationBridge.resume();
     this.bindHashWindow();
     if (this.hasUpdated && this.src && this.spec === undefined) this.requestUpdate('src', undefined);
+    // A part that finished loading while the viewer was out of the page is still missing.
+    else if (this.hasUpdated) this.requestUpdate();
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
@@ -510,7 +520,8 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    if (this.reference) ensureLazyChildren(this, OPENAPI_VIEWER_CHILDREN);
+    if (this.reference) void this.lazyParts.children(OPENAPI_VIEWER_CHILDREN);
+    if (this.withNavigation && this.navigationHeld) this.scheduleAfterUpdate(() => { this.requestUpdate(); }, 'navigation');
     this.navigationBridge.observe(this.withNavigation ? [...this.renderRoot.querySelectorAll('.entry')] : []);
     this.revealPending();
     if (this.withNavigation && ['activeTag', 'activeOperation'].some(name => (changed as ReadonlyMap<PropertyKey, unknown>).has(name))) {
@@ -697,6 +708,8 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     </div>`;
   }
 
+  private navigationHeld = false;
+
   private navigation(activeTag: string) {
     const expanded = (group: string): boolean => this.navigationGroups.get(group) ?? group === activeTag;
     return this.navigationBridge.render(this.context, {
@@ -723,6 +736,9 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
 
   protected override render() {
     this.tryIt.clearServerTextareaTexts();
+    // Whether the navigation code is already loaded must not decide what a server sends, nor what the
+    // browser compares with it.
+    this.navigationHeld = isServer || (this.hydratingServerShadow === true && !this.hasUpdated);
     // A host aria-label names the whole reference, so the host becomes the named region.
     const info = fields(this.reference?.doc['info']);
     const infoTitle = normalizeLabel(stringField(info['title']));
@@ -741,7 +757,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     const selectedGroup = this.reference.operations.find(item => operationKey(item) === this.selected)?.group;
     const activeTag = [this.activeTag, selectedGroup].find(shown) ?? this.groups[0]?.[0] ?? '';
     return html`<section part="base" aria-label=${ariaLabel || nothing} aria-busy="false">
-      ${this.withNavigation && this.groups.length > 0 ? this.navigation(activeTag) : nothing}
+      ${this.lazyParts.render()}${this.withNavigation && !this.navigationHeld && this.groups.length > 0 ? this.navigation(activeTag) : nothing}
       <div part="content">
         ${infoDescription
           ? html`<div part="overview">
@@ -754,7 +770,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
               ></lr-markdown-core>
             </div>`
           : nothing}
-        ${this.reference.truncations.map(({ limit }) => renderLimitNotice(this.context, limit))}
+        ${this.reference.truncations.map(({ kind, limit }) => renderLimitNotice(this.context, limit, kind === 'strings' ? 'text' : 'items'))}
         <label>${this.localize('search')} <input part="search-input" type="search" maxlength="4096" spellcheck="false" autocorrect="off" autocapitalize="off" .value=${live(this.filter)}
           @input=${(event: Event) => { this.filter = (event.target as HTMLInputElement).value.slice(0, 4096); }}></label>
         ${this.groups.length ? this.groups.map((group, index) => this.renderGroup(group, index)) : this.localize('viewerSearchNoMatches')}

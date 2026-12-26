@@ -32,6 +32,7 @@ import type { LyraChartZoomAxis, LyraChartZoomLimits, LyraChartAnnotation, LyraC
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { ChartModel, loadChartPreparedRuntime, type RuntimeChartConfiguration, normalizeChartType } from './chart-model.js';
 import { ChartText } from './chart-text.js';
+import { renderChartUnavailable } from './chart-unavailable.js';
 import type { ChartPaint } from './chart-paint.js';
 import type { ChartLayout } from './chart-layout.js';
 import type { ChartSpatialPlot } from './chart-spatial-plot.js';
@@ -67,7 +68,7 @@ import type {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chartAnnotationsUnavailable, LYRA_DEFAULT_chartAxisTotal, LYRA_DEFAULT_chartBandRange, LYRA_DEFAULT_chartBubblePointCoordinates, LYRA_DEFAULT_chartDataLabelsUnavailable, LYRA_DEFAULT_chartDataSampled, LYRA_DEFAULT_chartLabeledPoint, LYRA_DEFAULT_chartMissingLibrary, LYRA_DEFAULT_chartPlotSampled, LYRA_DEFAULT_chartPointCoordinates, LYRA_DEFAULT_chartPointLabel, LYRA_DEFAULT_chartPreparedSummaryZoom, LYRA_DEFAULT_chartPrimaryAxis, LYRA_DEFAULT_chartRenderUnavailable, LYRA_DEFAULT_chartSecondaryAxis, LYRA_DEFAULT_chartSeriesLabel, LYRA_DEFAULT_chartSeriesNoData, LYRA_DEFAULT_chartSpatialBin, LYRA_DEFAULT_chartSpatialDensityLegend, LYRA_DEFAULT_chartSpatialHidden, LYRA_DEFAULT_chartSpatialPoint, LYRA_DEFAULT_chartSpatialRadiusDomain, LYRA_DEFAULT_chartSpatialSummary, LYRA_DEFAULT_chartStackTotalsUnavailable, LYRA_DEFAULT_chartSummaryEmpty, LYRA_DEFAULT_chartSummaryWithData, LYRA_DEFAULT_chartTypeBar, LYRA_DEFAULT_chartTypeBubble, LYRA_DEFAULT_chartTypeDoughnut, LYRA_DEFAULT_chartTypeLine, LYRA_DEFAULT_chartTypePie, LYRA_DEFAULT_chartTypePolarArea, LYRA_DEFAULT_chartTypeRadar, LYRA_DEFAULT_chartTypeScatter, LYRA_DEFAULT_chartValuePercentageLabel, LYRA_DEFAULT_chartZoomUnavailable, LYRA_DEFAULT_liteChartCustomMarkSummary, LYRA_DEFAULT_liteChartMarkSummary } from '../../../internal/default-strings/charts.generated.js';
-import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartLegend, LYRA_DEFAULT_chartPreparedSummary, LYRA_DEFAULT_chartPreparedUnavailable, LYRA_DEFAULT_chartSummary, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_chartTotal, LYRA_DEFAULT_chartTrendDecreasing, LYRA_DEFAULT_chartTrendFlat, LYRA_DEFAULT_chartTrendIncreasing, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_collapse, LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_navigation, LYRA_DEFAULT_noData, LYRA_DEFAULT_open, LYRA_DEFAULT_resetZoom, LYRA_DEFAULT_search, LYRA_DEFAULT_select } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartLegend, LYRA_DEFAULT_chartPreparedSummary, LYRA_DEFAULT_chartPreparedUnavailable, LYRA_DEFAULT_chartSummary, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_chartTotal, LYRA_DEFAULT_chartTrendDecreasing, LYRA_DEFAULT_chartTrendFlat, LYRA_DEFAULT_chartTrendIncreasing, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_resetZoom } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
@@ -133,8 +134,7 @@ let spatialPlotCtor: typeof ChartSpatialPlot | undefined;
  * @event lr-spatial-bin-select - A spatial density bin was activated.
  * @event lr-source-point-select - A prepared observation was activated.
  * @event lr-source-category-select - A prepared category aggregate was activated.
- * @event lr-point-activate - A datum was activated by pointer, keyboard, or generated table.
- * @event lr-datum-activate - Family-normalized datum activation event adding `kind`.
+ * @event lr-datum-activate - A datum was activated by pointer, keyboard, or generated table; `detail.kind` names its mark.
  * @event lr-legend-visibility-change-request - Cancelable dataset legend visibility proposal.
  * @event lr-legend-visibility-change - Committed dataset legend visibility change.
  * @event lr-datum-visibility-change-request - Cancelable datum legend visibility proposal.
@@ -274,20 +274,11 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     chartValueLabel: LYRA_DEFAULT_chartValueLabel,
     chartValuePercentageLabel: LYRA_DEFAULT_chartValuePercentageLabel,
     chartZoomUnavailable: LYRA_DEFAULT_chartZoomUnavailable,
-    collapse: LYRA_DEFAULT_collapse,
-    copy: LYRA_DEFAULT_copy,
-    date: LYRA_DEFAULT_date,
-    details: LYRA_DEFAULT_details,
     liteChartCustomMarkSummary: LYRA_DEFAULT_liteChartCustomMarkSummary,
     liteChartMarkSummary: LYRA_DEFAULT_liteChartMarkSummary,
     loading: LYRA_DEFAULT_loading,
-    map: LYRA_DEFAULT_map,
-    navigation: LYRA_DEFAULT_navigation,
     noData: LYRA_DEFAULT_noData,
-    open: LYRA_DEFAULT_open,
     resetZoom: LYRA_DEFAULT_resetZoom,
-    search: LYRA_DEFAULT_search,
-    select: LYRA_DEFAULT_select,
   };
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;
@@ -751,8 +742,9 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   /** Returns a spreadsheet-safe CSV snapshot or the current canvas PNG data URL. */
   exportData(format: LyraChartExportFormat, options: LyraCsvTextOptions = {}): string {
+    // Prepared data replaced twice within a frame waits for the next one; an export shows the latest.
+    this.lifecycle.canvasRuntime?.canvasRenderer.flushPreparedUpdate();
     if (format === 'png') {
-      this.lifecycle.canvasRuntime?.canvasRenderer.flushPreparedUpdate();
       return this.chart?.toBase64Image?.() ?? '';
     }
     return exportChartCsv(this, this.model, this.text, options);
@@ -1032,15 +1024,16 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       if (prepared) prepared.refreshPreparedModel();
       else {
         this.lifecycle.ensurePreparedRuntime();
-        return html`<div part="base"><span class="sr-only">${this.localize('loading')}</span>
+        if (!this.lifecycle.preparedLoadFailed) return html`<div part="base"><span class="sr-only">${this.localize('loading')}</span>
           <lr-skeleton shape="rect" .announce=${false} .strings=${this.strings}></lr-skeleton></div>`;
       }
     }
-    if (prepared?.preparedInvalid) return html`<div part="base"><div part="error">${this.localize('chartPreparedUnavailable')}</div></div>`;
+    if (hasPrepared && (!prepared || prepared.preparedInvalid)) return html`<div part="base"><div part="error">${this.localize('chartPreparedUnavailable')}</div></div>`;
     if (!this.usesChartJs) return this.renderBuiltinChart();
     const runtime = this.lifecycle.getCanvasRuntime();
     if (!runtime) this.lifecycle.ensureCanvasRuntime();
-    const loading = !runtime || this.loading || (prepared?.spatialImport !== undefined && !this.model.spatialActive);
+    const unavailable = !runtime && this.loadFailed;
+    const loading = !unavailable && (!runtime || this.loading || (prepared?.spatialImport !== undefined && !this.model.spatialActive));
     return html`
       <div
         part="base"
@@ -1052,7 +1045,9 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
         ${loading
           ? html`<span class="sr-only">${this.localize('loading')}</span>
               <lr-skeleton shape="rect" .announce=${false} .strings=${this.strings}></lr-skeleton>`
-          : runtime.renderCanvasChart(this.#descriptionId, this.#dataTableId)}
+          : runtime
+            ? runtime.renderCanvasChart(this.#descriptionId, this.#dataTableId)
+            : renderChartUnavailable(this, this.model, this.text)}
       </div>
     `;
   }

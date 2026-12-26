@@ -1431,39 +1431,34 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   }
 
   private async activateLinkOverlay(generation: number): Promise<void> {
-    // Load the nonmodal overlay stack lazily so editing without the link popover avoids pulling
-    // the overlay stack into the editor's eager bundle.
-    let overlayModule: typeof import('../../../internal/nonmodal-overlay-manager.js') | undefined;
-    try {
-      const [, loaded] = await Promise.all([
-        this.updateComplete,
-        import('../../../internal/nonmodal-overlay-manager.js'),
-      ]);
-      overlayModule = loaded;
-    } catch {
-      await this.updateComplete;
-    }
-    if (
-      generation !== this.linkOverlayGeneration ||
-      !this.linkEditorOpen ||
-      !this.isConnected ||
-      this.readonly ||
-      isLiveDisabled(this)
-    ) return;
-    const panel = this.renderRoot.querySelector<HTMLElement>('[part="link-editor"]');
-    if (!panel) {
+    // The overlay stack loads on demand, so editing without the link popover avoids pulling it into
+    // the editor's eager bundle. Focus must not wait for it: until it moves, typing edits the content.
+    const loading = import('../../../internal/nonmodal-overlay-manager.js').catch(() => undefined);
+    await this.updateComplete;
+    if (!this.isLinkEditorCurrent(generation)) return;
+    if (!this.renderRoot.querySelector('[part="link-editor"]')) {
       this.linkEditorOpen = false;
       return;
     }
+    this.linkInputEl?.focus();
+    this.linkInputEl?.select();
+    const overlay = await loading;
+    if (!overlay || !this.isLinkEditorCurrent(generation)) return;
     this.linkOverlay?.deactivate({ restoreFocus: false });
-    this.linkOverlay = overlayModule?.activateNonmodalOverlay({
+    this.linkOverlay = overlay.activateNonmodalOverlay({
       host: this,
       panel: () => this.renderRoot.querySelector<HTMLElement>('[part="link-editor"]'),
       onEscape: () => this.closeLinkEditor(true),
       restoreFocusTo: this.contentEl,
     });
-    this.linkInputEl?.focus();
-    this.linkInputEl?.select();
+  }
+
+  private isLinkEditorCurrent(generation: number): boolean {
+    return generation === this.linkOverlayGeneration &&
+      this.linkEditorOpen &&
+      this.isConnected &&
+      !this.readonly &&
+      !isLiveDisabled(this);
   }
 
   private closeLinkEditor(returnFocus: boolean): void {
@@ -1488,6 +1483,14 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
       event.preventDefault();
       this.applyLink();
     }
+  };
+
+  /** Escape while the overlay stack is still loading, or could not load. */
+  private onLinkEditorKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || this.linkOverlay || isHandledOrComposingKey(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.closeLinkEditor(true);
   };
 
   private applyLink = (): void => {
@@ -1518,7 +1521,8 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     if (!this.linkEditorOpen) return nothing;
     const disabled = this.effectiveDisabled;
     const hasLink = Boolean(this.engine?.isActive('link'));
-    return html`<div part="link-editor" role="group" aria-label=${this.localize('markdownEditorLink')}>
+    return html`<div part="link-editor" role="group" aria-label=${this.localize('markdownEditorLink')}
+      @keydown=${this.onLinkEditorKeyDown}>
       <label class="link-label" for="link-input">${this.localize('richTextEditorLinkUrl')}</label>
       <input
         id="link-input"

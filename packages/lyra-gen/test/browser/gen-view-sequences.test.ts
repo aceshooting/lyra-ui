@@ -48,7 +48,7 @@ async function mounted(children: readonly LyraGenNode[], members: Partial<LyraGe
   const host = await fixture<HTMLElement>(html`<div></div>`);
   const element = document.createElement('lr-gen-view') as LyraGenViewElement;
   Object.assign(element, { catalog, document: view(children) }, members);
-  element.addEventListener('lr-gen-error', event => errors.push(...(event as CustomEvent<{ diagnostics: readonly { code: string }[] }>).detail.diagnostics.map(item => item.code)));
+  for (const type of ['lr-gen-error', 'lr-gen-warning'] as const) element.addEventListener(type, event => errors.push(...(event as CustomEvent<{ diagnostics: readonly { code: string }[] }>).detail.diagnostics.map(item => item.code)));
   element.addEventListener('lr-gen-action', event => actions.push((event as CustomEvent<{ payload?: unknown }>).detail.payload));
   element.addEventListener('lr-gen-state-change', event => states.push((event as CustomEvent<LyraGenStateChange>).detail));
   host.append(element);
@@ -302,10 +302,10 @@ describe('lr-gen-view previews, snapshots and state', () => {
   it('has nothing to export while its root is hidden', async () => {
     const hidden = { ...view([]), root: { id: 'root', type: 'stack', visible: { source: 'live', pointer: '/on', op: 'truthy' }, children: [{ id: 't', type: 'text', text: 'T' }] } } as LyraGenView;
     const { element } = await mounted([], { document: hidden, liveData: { on: false } });
-    expect(element.exportSnapshot()).to.equal(undefined);
+    expect(element.exportDisplayedView()).to.equal(undefined);
     element.liveData = { on: true };
     await waitUntil(() => !node(element, 'root').hidden);
-    expect(element.exportSnapshot()?.root.children?.length).to.equal(1);
+    expect(element.exportDisplayedView()?.root.children?.length).to.equal(1);
   });
 
   it('retries nodes fed by a repeat item when the host replaces its query provider', async () => {

@@ -4,6 +4,7 @@ import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { discoverComponentSideEffectModules } from './generate-side-effects.mjs';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const fixtureRoot = mkdtempSync(join(tmpdir(), 'lyra-side-effects-'));
@@ -324,6 +325,44 @@ try {
   );
 } finally {
   rmSync(fixtureRoot, { recursive: true, force: true });
+}
+
+// A call runs at import time whichever statement holds it. The register entries that serve two file
+// formats make their only call inside a `for...of`.
+const callStatements = {
+  'block': '{ install(); }',
+  'conditional': 'ready ? install() : undefined;',
+  'do-while': 'do { install(); } while (false);',
+  'for': 'for (let i = 0; i < 2; i++) { install(i); }',
+  'for-in': 'for (const key in kinds) { install(key); }',
+  'for-of': 'for (const kind of kinds) { install(kind); }',
+  'for-of-guarded': 'for (const kind of kinds) if (kind) { try { install(kind); } catch {} }',
+  'for-of-unbraced': 'for (const kind of kinds) install(kind);',
+  'if-for-of': 'if (kinds.length) { for (const kind of kinds) void install(kind); }',
+  'labelled': 'outer: for (const kind of kinds) { for (const other of kinds) { if (other) continue outer; install(kind); } }',
+  'logical': 'ready && install();',
+  'optional-call': 'registry.install?.();',
+  'sequence': '(prepare, install());',
+  'switch': "switch (mode) { case 'a': break; default: install(); }",
+  'while': 'while (pending()) { install(); }',
+};
+const inertStatements = {
+  'loop-of-assignments': 'for (let i = 0; i < 2; i++) { table[i] = i; }',
+  'loop-of-local-setup': 'export class Shared {}\nfor (const names of lists) installAliases(Shared.prototype, names);',
+  'logical-without-call': 'ready && (globalReady = true);',
+  'loop-in-function': 'export function installAll() { for (const kind of kinds) install(kind); }',
+};
+const statementsRoot = mkdtempSync(join(tmpdir(), 'lyra-side-effect-statements-'));
+try {
+  for (const [name, source] of Object.entries({ ...callStatements, ...inertStatements })) {
+    writeFileSync(join(statementsRoot, `${name}.ts`), `${source}\nexport const marker = 1;\n`);
+  }
+  assert.deepEqual(
+    discoverComponentSideEffectModules(statementsRoot),
+    Object.keys(callStatements).map((name) => `${name}.ts`).sort(),
+  );
+} finally {
+  rmSync(statementsRoot, { recursive: true, force: true });
 }
 
 console.log('sideEffects generator retention and determinism tests passed.');

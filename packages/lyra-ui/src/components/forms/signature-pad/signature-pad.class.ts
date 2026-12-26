@@ -99,8 +99,6 @@ const signaturePadFormValueAdapter: FormValueAdapter<string> = {
   empty: '',
   toFormValue: (value) => value || null,
   isEmpty: (value) => value === '',
-  fromAttribute: () => '',
-  toAttribute: () => null,
 };
 
 /**
@@ -178,6 +176,7 @@ const signaturePadFormValueAdapter: FormValueAdapter<string> = {
 export class LyraSignaturePad extends FormAssociated(
   LyraSignaturePadBase,
   signaturePadFormValueAdapter,
+  ['defaultValue'],
 ) {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
@@ -199,7 +198,6 @@ export class LyraSignaturePad extends FormAssociated(
 
   static override styles = [LyraElement.styles, sizes, styles];
   static override properties = {
-    defaultValue: { attribute: false, noAccessor: true },
     readonly: { type: Boolean, reflect: true, noAccessor: true },
     strokes: { attribute: false, noAccessor: true },
   };
@@ -324,13 +322,6 @@ export class LyraSignaturePad extends FormAssociated(
   override get value(): string {
     return this._strokes?.length ? (this.dataUrl ??= this.exportPng()) : '';
   }
-
-  /** @internal Signatures have no markup default value; writing `defaultValue` is a no-op. */
-  override get defaultValue(): string {
-    return '';
-  }
-  /** @internal */
-  override set defaultValue(_next: string | null) {}
 
   /** Removes every stroke without firing events. */
   clear(): void {

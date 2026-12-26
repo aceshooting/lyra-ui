@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Не удалось загрузить этот компонент.',
   noData: 'Нет данных',
   legendTypeShown: '{label}: показано',
   legendTypeHidden: '{label}: скрыто',
@@ -213,6 +214,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Пользователь',
   promptStudioRoleAssistant: 'Ассистент',
   schemaViewerRequired: 'Обязательное',
+  contextInspectorTruncated: 'Обрезано',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Неизвестно',
   moveUp: 'Переместить вверх',
@@ -257,6 +259,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Аквамарин',
   styleAccentSapphire: 'Сапфир',
   styleAccentHematite: 'Гематит',
+  logViewerFieldsTruncated: 'Дополнительные вложенные поля опущены.',
 };
 
 registerLyraLocale('ru', strings);

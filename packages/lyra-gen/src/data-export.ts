@@ -492,13 +492,13 @@ export function canExportNode(node: LyraGenNode, state?: LyraGenSurfaceState): b
 }
 
 /**
- * A live `lr-gen-view`: its `exportSnapshot()` is the view as displayed (resolved values, expanded
+ * A live `lr-gen-view`: its `exportDisplayedView()` is the view as displayed (resolved values, expanded
  * repeats, hidden nodes omitted). Passing it instead of a plain view exports what the reader sees.
  */
-export interface ExportableViewElement { exportSnapshot(): LyraGenView | undefined; exportHeadings?(): DataExportHeadings }
+export interface ExportableViewElement { exportDisplayedView(): LyraGenView | undefined; exportHeadings?(): DataExportHeadings }
 /** What export reads: a plain view, or a live view element. */
 export type ExportSource = LyraGenView | ExportableViewElement;
-const isElement = (source: ExportSource): source is ExportableViewElement => typeof (source as ExportableViewElement).exportSnapshot === 'function';
+const isElement = (source: ExportSource): source is ExportableViewElement => typeof (source as ExportableViewElement).exportDisplayedView === 'function';
 
 /**
  * Extract the data of every data-bearing node of a view as named tables, in document order.
@@ -518,7 +518,7 @@ export function exportViewData(input: ExportSource | LyraGenViewStateSource, sec
     if (!input || typeof input !== 'object') return failure('export.invalid', 'The export input must be an object.');
     if (isElement(input as ExportSource)) {
       const element = input as ExportableViewElement;
-      const view = element.exportSnapshot();
+      const view = element.exportDisplayedView();
       // A view element with nothing accepted fails like any state source; a bare snapshot source exports nothing.
       if (!view) return 'acceptedView' in element ? failure('export.state', 'The source has no accepted view and state.') : { ok: true, value: [], diagnostics: [] };
       const options = (second as DataExportOptions | undefined) ?? third;
@@ -721,7 +721,7 @@ function formatRangeEndpoint(value: unknown, format: unknown, locale: string, fa
  * the same allowlist reduction as server markup.
  */
 function markupFromView(element: ExportableViewElement, options: PrintableHtmlOptions, locale?: string): LyraGenResult<string> {
-  const view = element.exportSnapshot();
+  const view = element.exportDisplayedView();
   if (!view) return failure('print.empty', 'The view has nothing to print.');
   // Tables come from the same snapshot that is printed, so text and tables cannot disagree.
   const displayLocale = locale ?? 'en';

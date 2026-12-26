@@ -581,15 +581,24 @@ impl LiveServer {
     /// Deleting another caller's conversation is 404, as is any unknown one for a named caller; a
     /// host that names nobody keeps the plain 204.
     async fn delete(&self, id: &str, owner: Option<&str>) -> Result<Response, Refusal> {
-        if owner.is_some() || !self.records(id, true, None).await?.is_empty() {
-            self.own_records(id, owner).await?;
-        }
-        let owned_id = id.to_owned();
+        let id = id.to_owned();
         let owned = owner.map(str::to_owned);
-        Ok(self
-            .run_store(move |store| store.delete(&owned_id, OwnerScope::Owned(owned.as_deref())))
-            .await
-            .map_or_else(store_failure, |()| no_content()))
+        let deleted = self
+            .run_store(move |store| {
+                let own = OwnerScope::Owned(owned.as_deref());
+                if !store.contains(&id, own)?
+                    && (owned.is_some() || store.contains(&id, OwnerScope::Any)?)
+                {
+                    return Ok(false);
+                }
+                store.delete(&id, own).map(|()| true)
+            })
+            .await;
+        match deleted {
+            Ok(true) => Ok(no_content()),
+            Ok(false) => Err(refuse(StatusCode::NOT_FOUND, ErrorCode::Request)),
+            Err(error) => Ok(store_failure(error)),
+        }
     }
 
     /// `POST {base}/history`: one browser-mode record, stored as `byok` with `usageSource:

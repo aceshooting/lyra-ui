@@ -59,8 +59,10 @@ it('applies a new maxContacts to the loaded contacts without another request', a
     const viewer = await fixture<LimitViewer>('<lr-contact-viewer></lr-contact-viewer>');
     viewer.src = '/contacts';
     await settled(viewer, 'lr-load');
+    const refused = settled(viewer, 'lr-render-error');
     viewer['maxContacts'] = 1;
-    await Promise.race([settled(viewer, 'lr-load'), settled(viewer, 'lr-render-error')]);
+    await refused;
+    expect(viewer.shadowRoot!.querySelectorAll('[part="error"]').length).to.equal(1);
     expect(requests()).to.equal(1);
   });
 });

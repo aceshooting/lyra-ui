@@ -406,4 +406,15 @@ describe('lr-transfer-manager embedded and admission limit', () => {
       root.querySelectorAll = origQsa;
     }
   });
+
+  it('shows row content whose slot name is set after it was added', async () => {
+    const el = await mount([file('a'), file('b')]);
+    const note = Object.assign(document.createElement('p'), { textContent: 'Note' });
+    el.append(note);
+    await el.updateComplete;
+    note.slot = 'content-a';
+    await waitUntil(() => note.assignedSlot !== null, 'shown in the first row');
+    note.slot = 'content-b';
+    await waitUntil(() => note.assignedSlot?.name === 'content-b', 'moved to the second row');
+  });
 });

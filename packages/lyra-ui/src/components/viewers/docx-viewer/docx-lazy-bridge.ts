@@ -1,5 +1,6 @@
 import { nothing, type TemplateResult } from 'lit';
 import type { LyraAnchor } from '../../../internal/document-anchors.js';
+import type { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import type { HighlightHandle, ResolvedHighlightRange } from '../../../internal/text-highlights.js';
 import type { TextQuoteScope } from '../../../internal/text-quote.js';
 import type { TextQuoteIndex } from '../../../internal/text-quote-index.js';
@@ -39,10 +40,12 @@ function loadDocxTextRuntime(): Promise<DocxTextRuntimeModule> {
 export class DocxTextBridge {
   #runtime?: DocxTextRuntime;
   #pending?: Promise<DocxTextRuntime | undefined>;
+  #requested = false;
 
   constructor(
     private readonly host: DocxTextRuntimeHost,
     private readonly hooks: DocxTextRuntimeHooks,
+    private readonly failures?: LazyPartFailures,
   ) {}
 
   #attachSync(): DocxTextRuntime | undefined {
@@ -52,22 +55,31 @@ export class DocxTextBridge {
     return this.#runtime;
   }
 
-  ensureLoaded(): Promise<DocxTextRuntime | undefined> {
+  /** `requested` marks a load the user or the application waits for, whose repeated failure is said again. */
+  ensureLoaded(requested = false): Promise<DocxTextRuntime | undefined> {
     const ready = this.#attachSync();
     if (ready) return Promise.resolve(ready);
+    if (requested) this.#requested = true;
     if (this.#pending) return this.#pending;
     const work = loadDocxTextRuntime().then(
       () => {
         if (this.#pending === work) this.#pending = undefined;
+        this.#settle(true);
         return this.#attachSync();
       },
       () => {
         if (this.#pending === work) this.#pending = undefined;
+        this.#settle(false);
         return undefined;
       },
     );
     this.#pending = work;
     return work;
+  }
+
+  #settle(loaded: boolean): void {
+    this.failures?.settle('text', loaded, this.#requested);
+    this.#requested = false;
   }
 
   get highlightHandle(): HighlightHandle | undefined {
@@ -112,7 +124,7 @@ export class DocxTextBridge {
   }
 
   async applyAnchor(root: Element, anchor: LyraAnchor): Promise<boolean> {
-    const runtime = await this.ensureLoaded();
+    const runtime = await this.ensureLoaded(true);
     return runtime ? runtime.applyAnchor(root, anchor) : false;
   }
 
@@ -157,7 +169,7 @@ export class DocxTextBridge {
   }
 
   async search(query: string): Promise<number> {
-    const runtime = await this.ensureLoaded();
+    const runtime = await this.ensureLoaded(true);
     return runtime ? runtime.search(query) : 0;
   }
 

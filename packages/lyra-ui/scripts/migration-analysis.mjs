@@ -84,7 +84,7 @@ export function htmlTemplateStyleRanges(text) {
     if (!quoted || text[quoted[0]] !== '`') continue;
     if (!/\bhtml\s*$/.test(text.slice(0, quoted[0]))) continue;
     if (insideTemplateExpression(text, quoted[0], match.index)) continue;
-    const bodyStart = match.index + match[0].indexOf(match.groups.body);
+    const bodyStart = match.index + match[0].indexOf('>') + 1;
     ranges.push([bodyStart, bodyStart + match.groups.body.length]);
   }
   return ranges;

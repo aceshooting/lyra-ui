@@ -8,7 +8,7 @@ import type { LyraSourceRecord } from '../../../data-sources.js';
 const entry = (order: number): LyraSourceRecord<EvalExample> => ({ key: `e${order}`, order, value: { id: `e${order}`, input: `Example ${order}`, tags: ['row-tag'] } });
 const tags = { total: 1, values: [{ key: 'global', label: 'Global tag' }], unavailableSelected: [] };
 function source(): EvalDatasetSource { return { revision: 1,
-  query: async ({ page, pageSize }) => ({ total: 1_000_000, rows: Array.from({ length: Math.min(pageSize, 1_000_000 - page * pageSize) }, (_, i) => entry(page * pageSize + i)), tags }),
+  query: async ({ pageNumber, pageSize }) => ({ total: 1_000_000, rows: Array.from({ length: Math.min(pageSize, 1_000_000 - (pageNumber - 1) * pageSize) }, (_, i) => entry((pageNumber - 1) * pageSize + i)), tags }),
   lookup: async keys => keys.map(key => entry(Number(key.slice(1)))), locate: async key => Number(key.slice(1)) }; }
 async function table(el: LyraEvalDataset, first: string) {
   await waitUntil(() => el.shadowRoot?.querySelector<LyraTable<EvalExample>>('lr-table')?.rows[0]?.id === first);
@@ -17,7 +17,7 @@ async function table(el: LyraEvalDataset, first: string) {
 }
 it('reaches first, middle and final million-source pages and clears selection once per transition', async () => {
   const provider = source(); const calls: number[] = []; const query = provider.query;
-  provider.query = request => { calls.push(request.page); return query(request); };
+  provider.query = request => { calls.push(request.pageNumber); return query(request); };
   const el = await fixture<LyraEvalDataset>(html`<lr-eval-dataset .dataSource=${provider}></lr-eval-dataset>`);
   const grid = await table(el, 'e0'); const selected: (string | null)[] = [];
   el.addEventListener('lr-example-select', e => selected.push(e.detail.exampleId));
@@ -28,7 +28,7 @@ it('reaches first, middle and final million-source pages and clears selection on
   const finalJump = grid.shadowRoot!.querySelector('lr-pagination')!.shadowRoot!.querySelector<HTMLInputElement>('[part="page-input"]')!;
   finalJump.value = '10000'; finalJump.dispatchEvent(new Event('change')); await table(el, 'e999900');
   expect(selected).to.deep.equal(['e0', null]); expect(grid.rows[99]?.id).to.equal('e999999');
-  expect(el.sourceTotal).to.equal(1_000_000); expect(el.examples.length).to.equal(0); expect(calls).to.deep.equal([0, 5000, 9999]);
+  expect(el.sourceTotal).to.equal(1_000_000); expect(el.examples.length).to.equal(0); expect(calls).to.deep.equal([1, 5001, 10000]);
   recordScaleMeasurement('lr-eval-dataset', 'n=1000000 source first middle final pages', {
     sourceTotal: el.sourceTotal!, retainedExamples: el.examples.length, pageRows: grid.rows.length, providerQueries: calls.length,
   });
@@ -111,16 +111,16 @@ it('stops old row descriptor reads when an early descriptor changes the source p
   let invalidated = false; let laterReads = 0;
   const value = new Proxy(entry(0).value, {
     getOwnPropertyDescriptor(target, key) {
-      if (key === 'id' && !invalidated) { invalidated = true; el.sourcePage = 1; }
+      if (key === 'id' && !invalidated) { invalidated = true; el.sourcePageNumber = 2; }
       if (key === 'input') laterReads++;
       return Reflect.getOwnPropertyDescriptor(target, key);
     }
   });
-  provider.query = request => request.page === 0
+  provider.query = request => request.pageNumber === 1
     ? Promise.resolve({ total: 1_000_000, rows: [{ ...entry(0), value }, ...Array.from({ length: 99 }, (_, i) => entry(i + 1))], tags })
     : query(request);
   el.dataSource = provider;
   await table(el, 'e100');
   expect(invalidated).to.equal(true); expect(laterReads).to.equal(0);
-  expect(el.sourcePage).to.equal(1); expect(el.sourceTotal).to.equal(1_000_000);
+  expect(el.sourcePageNumber).to.equal(2); expect(el.sourceTotal).to.equal(1_000_000);
 });

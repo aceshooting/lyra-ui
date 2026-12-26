@@ -15,6 +15,13 @@ function runCli(cwd, ...args) {
   return spawnSync(process.execPath, [cli, 'check-usage', ...args], { cwd, encoding: 'utf8' });
 }
 
+test('keeps comment offsets exact after characters outside the BMP', () => {
+  const emoji = '\u{1F600}';
+  const tagsOf = (text) => scanMarkupTags(text, 'page.html').map((entry) => entry.tag);
+  assert.deepEqual(tagsOf(`<p>${emoji}</p><!-- x --><lr-unlisted></lr-unlisted>`), ['lr-unlisted']);
+  assert.deepEqual(tagsOf(`<p>${emoji.repeat(40)}</p><!-- <lr-commented></lr-commented> --><lr-badge></lr-badge>`), ['lr-badge']);
+});
+
 test('flags unknown <lr-*> tags and unknown attributes while allowing valid HTML, ARIA, data-*, and framework bindings', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'lyra-check-usage-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
@@ -370,6 +377,22 @@ test('supports real component-metadata.json kinds (component, property, event) w
   );
   assert.match(report.findings[0].message, /Use <lr-tag> instead\./u);
   assert.match(report.findings[1].message, /Use click instead\./u);
+});
+
+test('--check-imports separates statements in code without semicolons', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-check-usage-no-semicolons-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(join(cwd, 'src'), { recursive: true });
+  const file = join(cwd, 'src', 'view.ts');
+  const view = 'export const view = html`<lr-button>A</lr-button>`\n';
+  const button = "from '@aceshooting/lyra-ui/components/lr-button.js'\n";
+  const missing = (source) => {
+    writeFileSync(file, source + view);
+    return checkUsage(['src'], { cwd, checkImports: true }).findings.map((f) => `${f.rule} ${f.tag}`);
+  };
+  assert.deepEqual(missing(`export type X = string\nimport { LyraButton } ${button}`), []);
+  assert.deepEqual(missing(`import './app.css'\nimport type { LyraButton } ${button}`), ['missing-import lr-button']);
+  assert.deepEqual(missing(`import {\n  LyraButton,\n} ${button}`), []);
 });
 
 test('--check-imports ignores import type / export type and requires real companion registration subpaths', (t) => {

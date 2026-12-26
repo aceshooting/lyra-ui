@@ -8,6 +8,7 @@ import { isShadowRootNode } from './dom-guards.js';
 import { listenUntilPointerEnd } from './document-pointer.js';
 import type { TextSelectRect } from './document-anchors.js';
 import { boundedSelectionRects, boundedSelectionText } from './text-selection.js';
+import { parentNodeOf } from './safe-dom-read.js';
 
 type ComposedSelection = Selection & {
   getComposedRanges?: (options: { shadowRoots: ShadowRoot[] }) => StaticRange[];
@@ -68,7 +69,7 @@ function subscribeSelectionEnd(document: Document, root: Element, shadows: () =>
     const route =(node: Node | null, into: Set<() => void>): void => {
       while (node) {
         for (const callback of roots.get(node as Element) ?? []) into.add(callback);
-        node = node.nodeType === 11 && 'host' in node ? (node as ShadowRoot).host : node.parentNode;
+        node = node.nodeType === 11 && 'host' in node ? (node as ShadowRoot).host : parentNodeOf(node);
       }
     };
     const deliver = (): void => {
@@ -172,7 +173,7 @@ function containsAcrossShadowBoundaries(ancestor: Node, node: Node): boolean {
     if (current === ancestor) return true;
     current = current.nodeType === 11 && 'host' in current
       ? (current as ShadowRoot).host
-      : current.parentNode;
+      : parentNodeOf(current);
   }
   return false;
 }

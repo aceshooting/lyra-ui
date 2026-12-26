@@ -136,6 +136,7 @@ function handlerFor(fixture: Fixture): (request: Request) => Promise<Response> {
     ...(server.allowedOrigins ? { allowedOrigins: server.allowedOrigins } : {}),
     ...(server.history ? { store: fixtureStore(server.store ?? []) } : {}),
     ...(server.limits ? { limits: server.limits } : {}),
+    ...(server.history || server.stateful ? { sharedHistory: true } : {}),
     ...(server.stateful ? { transcripts: memoryTranscripts() } : {}),
     dashboardValidation: server.dashboardValidation,
   });

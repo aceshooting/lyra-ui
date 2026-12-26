@@ -66,8 +66,8 @@ const FORWARDED = ['forwarded', 'via', 'x-forwarded-for', 'x-forwarded-host', 'x
  *   }
  *
  * Only the exact value `true` admits a request; anything else answers 401 before the body is read.
- * Everyone it admits shares one history. With several users, also pass
- * `identify: request => userIdOf(request)` below: each of them then sees only their own conversations.
+ * Everyone it admits shares one history (`sharedHistory: true` below). With several users, replace
+ * that line with `identify: request => userIdOf(request)`: each then sees only their own conversations.
  */
 async function authorize(request) {
   return LOOPBACK.has(livePeerAddress(request) ?? '')
@@ -82,6 +82,8 @@ const handler = createLiveChatHandler({
   catalog: liveDashboardCatalog,
   authorize,
   store: jsonFileConversationStore({ directory: env('LYRA_LIVE_HISTORY_DIR') || '.lyra-live-history' }),
+  // One person uses this machine. Everyone `authorize` admits can read and delete every conversation.
+  sharedHistory: true,
   // The model and the page only learn that a tool failed, unless it throws a LiveToolError.
   onToolError: (error, tool) => console.error(`Tool ${tool} failed:`, error),
   basePath: BASE_PATH,

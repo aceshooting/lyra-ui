@@ -22,7 +22,7 @@ import { awaitLazyChildren, ensureLazyChildren, loadLazyChildren, trackLazyChild
 import { tag } from '../../../internal/prefix.js';
 import { firstByRetrievalIdentity } from '../retrieval-identity.js';
 import { finiteCount } from '../../../internal/numbers.js';
-import { displayedSourcePage, normalizeSourcePage, normalizeSourcePageSize } from '../../../internal/source-paging.js';
+import { normalizeSourcePageNumber, normalizeSourcePageSize } from '../../../internal/source-paging.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { createRetryForwarder } from '../../../internal/retry-forwarder.js';
 import {
@@ -435,8 +435,8 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
     this.sourceEpoch = (this.sourceEpoch ?? 0) + 1;
     this.requestUpdate('dataSource', old);
   }
-  /** Zero-based provider page. */
-  @property({ converter: blankNumberConverter(0), attribute: 'source-page' }) sourcePage = 0;
+  /** Provider page, from 1. */
+  @property({ converter: blankNumberConverter(1), attribute: 'source-page-number' }) sourcePageNumber = 1;
   /** Provider page size, normalized to 1–500. */
   @property({ converter: blankNumberConverter(100), attribute: 'source-page-size' }) sourcePageSize = 100;
   /** Accepted full-source total; null while pending, failed, or using sources. */
@@ -448,7 +448,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
   }
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     if (args[0] === undefined) this.sourceEpoch = (this.sourceEpoch ?? 0) + 1;
-    if (args[0] === undefined || ['dataSource', 'sourcePage', 'sourcePageSize'].includes(String(args[0]))) this.syncSource();
+    if (args[0] === undefined || ['dataSource', 'sourcePageNumber', 'sourcePageSize'].includes(String(args[0]))) this.syncSource();
     super.requestUpdate(...args);
   }
   override connectedCallback(): void { this.detached.cancel(); super.connectedCallback(); this.syncSource(); }
@@ -468,8 +468,8 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
     if (!result || result === this.sourceResult) return;
     this.sourceResult = result;
     this.sourceRows = result.rows.map(record => record.value);
-    if (this.sourceInputs) this.sourceInputs = [...this.sourceInputs.slice(0, -1), this.sourcePages.state.page];
-    this.sourcePage = this.sourcePages.state.page;
+    if (this.sourceInputs) this.sourceInputs = [...this.sourceInputs.slice(0, -1), this.sourcePages.state.pageNumber];
+    this.sourcePageNumber = this.sourcePages.state.pageNumber;
   }
   private clearSourceLifecycle(): void {
     this.sourceEpoch++; this.sourceVersion++; this.sourceInputs = undefined;
@@ -493,13 +493,13 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
       const revision = source.revision;
       if (!current()) return;
       const locale = this.effectiveLocale; const size = normalizeSourcePageSize(this.sourcePageSize);
-      let page = normalizeSourcePage(this.sourcePage, size);
-      if (this.sourceInputs && (size !== this.sourceInputs[6] || this.sourceSortKey !== this.sourceInputs[4] || this.sourceSortDir !== this.sourceInputs[5])) page = 0;
+      let page = normalizeSourcePageNumber(this.sourcePageNumber, size);
+      if (this.sourceInputs && (size !== this.sourceInputs[6] || this.sourceSortKey !== this.sourceInputs[4] || this.sourceSortDir !== this.sourceInputs[5])) page = 1;
       const inputs = [source, revision, epoch, locale, this.sourceSortKey, this.sourceSortDir, size, page];
       if (this.sourceInputs && inputs.every((value, index) => value === this.sourceInputs![index])) return;
       const version = ++this.sourceVersion;
       this.sourceInputs = inputs; this.sourceRows = []; this.sourceResult = undefined; this.sourceFailure = undefined;
-      this.closeActionMenus(); this.sourcePage = page;
+      this.closeActionMenus(); this.sourcePageNumber = page;
       this.sourcePages.bind({ source, revision, epoch, locale });
       if (!current() || this.sourceVersion !== version) return;
       void this.loadSourcePage(version, Object.freeze({ sortKey: this.sourceSortKey, sortDir: this.sourceSortDir }), page, size);
@@ -518,8 +518,8 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
     if (accepted) {
       this.sourceResult = this.sourcePages.state.result;
       this.sourceRows = this.sourceResult!.rows.map(record => record.value);
-      if (this.sourceInputs) this.sourceInputs = [...this.sourceInputs.slice(0, -1), this.sourcePages.state.page];
-      this.sourcePage = this.sourcePages.state.page;
+      if (this.sourceInputs) this.sourceInputs = [...this.sourceInputs.slice(0, -1), this.sourcePages.state.pageNumber];
+      this.sourcePageNumber = this.sourcePages.state.pageNumber;
     }
     this.requestUpdate('sourceStateVersion', null);
   }
@@ -1017,7 +1017,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
           .strings=${this.strings}
           .paginationMode=${source ? 'server' : 'client'}
           .sortMode=${source ? 'server' : 'client'}
-          .page=${live(source ? displayedSourcePage(this.sourcePage) : this.legacyPage)}
+          .page=${live(source ? normalizeSourcePageNumber(this.sourcePageNumber, this.sourcePageSize) : this.legacyPage)}
           .pageSize=${source ? normalizeSourcePageSize(this.sourcePageSize) : 100}
           .sortKey=${source ? this.sourceSortKey ?? '' : ''}
           .sortDir=${source ? this.sourceSortDir : 'asc'}
@@ -1029,7 +1029,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
           @lr-page-change=${(event: CustomEvent<{ page: number }>) => {
             event.stopPropagation();
             if (!source) this.legacyPage = event.detail.page;
-            else if (current()) this.sourcePage = event.detail.page - 1;
+            else if (current()) this.sourcePageNumber = event.detail.page;
           }}
           @lr-sort-request=${(event: CustomEvent<{ sortKey: string; sortDir: 'asc' | 'desc' }>) => {
             if (!source) { event.stopPropagation(); return; }

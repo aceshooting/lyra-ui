@@ -177,9 +177,9 @@ export const answerMediaRoles: Readonly<Record<string, LyraGenComponent>> = {
     tag: 'lr-entity-card',
     properties: { entity, communityLabel: string(256), headingLevel: choice('1', '2', '3', '4', '5', '6', 'none'), size: choice('s', 'm', 'l'), frame },
     required: ['entity'],
-    hostProperties: ['withoutFocusButton'],
+    hostProperties: ['withoutFocus'],
     // The focus button asks a host to move a graph; generated content has no handler for it.
-    prepareProperties: literalAdapter(props => ({ ...props, withoutFocusButton: true })),
+    prepareProperties: literalAdapter(props => ({ ...props, withoutFocus: true })),
     useWhen: 'Show a dossier card for one named entity: its label, a description, up to 40 text or number rows in properties, a relationship count (degree) and a community id; no type badge colours, links or actions.',
     examples: [example('vendor', 'entity-card', { entity: { id: 'acme', label: 'Acme Corp', description: 'Primary hardware supplier.', properties: { Region: 'EU', Contracts: 4 }, degree: 12, communityId: 'suppliers' }, communityLabel: 'Suppliers', headingLevel: '3' })],
     load: () => import('@aceshooting/lyra-ui/components/lr-entity-card.js'),

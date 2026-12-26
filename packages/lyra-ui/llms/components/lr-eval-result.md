@@ -34,10 +34,10 @@ interactive table; use `label` to distinguish several comparison grids on one pa
 
 **Full-source comparison runs:** `dataSource: EvalResultSource | undefined`
 (attribute: false) takes precedence over `runs`; invalid defined providers fail visibly.
-Setting `undefined` restores current legacy runs. `sourcePage: number = 0` (`source-page`) is
-zero-based; `sourcePageSize: number = 100` (`source-page-size`) normalizes to 1–500. Readonly
+Setting `undefined` restores current legacy runs. `sourcePageNumber: number = 1` (`source-page-number`) is
+one-based; `sourcePageSize: number = 100` (`source-page-size`) normalizes to 1–500. Readonly
 `sourceTotal: number | null` is the accepted current-query total, or null while unavailable/without
-a source. Page-size and accepted sort changes reset page zero. An out-of-range page receives at
+a source. Page-size and accepted sort changes return to page 1. An out-of-range page receives at
 most one corrective last-page request.
 
 ```ts
@@ -48,7 +48,7 @@ import type { LyraPageSource, LyraPageResult, LyraSourceRecord } from
 ```
 
 `EvalResultSource` is `LyraPageSource<EvalRunResult, EvalResultSourceQuery>`. The immutable provider
-revision is a nonempty string or finite number. `query({ revision, locale, signal, page, pageSize,
+revision is a nonempty string or finite number. `query({ revision, locale, signal, pageNumber, pageSize,
 query })` returns `{ rows, total }`; query is `{ sortKey: string | null, sortDir: 'asc' | 'desc' }`,
 initially null/asc. Each record is `{ key, order, value }`, with `key === value.id`, nonblank original
 ID and safe canonical source `order`; page keys/orders are unique and rows exactly fill the
@@ -60,7 +60,7 @@ without sorting a partial page locally.
 Source mode forwards the table's original cancelable `lr-sort-request`
 `{ phase: 'request', sortKey, sortDir }` and accepted `lr-sort`
 `{ phase: 'commit', sortKey, sortDir }` once. Veto prevents a source order change; only a current
-commit updates the server query and resets page zero. These sort events remain contained in the
+commit updates the server query and returns to page 1. These sort events remain contained in the
 legacy route. Existing columns define the sorting choices rather than a new sort property API.
 
 `selectedRunId` and `baselineRunId` stay fully controlled and are never rewritten. A null ID means

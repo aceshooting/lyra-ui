@@ -14,7 +14,7 @@ import {
   getPluralRules,
   getRelativeTimeFormat,
   getSegmenter,
-  localeNativeName,
+  languageNativeName,
   resolveIntlLocale,
 } from './intl-cache.js';
 
@@ -599,12 +599,12 @@ describe('high-cardinality and multi-column cache resilience', () => {
     }
   });
 
-  it('exposes cached localeNativeName directly from intl-cache with LRU eviction and invalid-tag fallback', () => {
-    expect(localeNativeName('fr')).to.equal('français');
-    expect(localeNativeName('fr')).to.equal('français');
-    expect(localeNativeName('de')).to.equal('Deutsch');
-    expect(localeNativeName('not a locale')).to.equal('not a locale');
-    expect(localeNativeName('')).to.equal('');
+  it('exposes cached languageNativeName directly from intl-cache with LRU eviction and invalid-tag fallback', () => {
+    expect(languageNativeName('fr')).to.equal('français');
+    expect(languageNativeName('fr')).to.equal('français');
+    expect(languageNativeName('de')).to.equal('Deutsch');
+    expect(languageNativeName('not a locale')).to.equal('not a locale');
+    expect(languageNativeName('')).to.equal('');
 
     // Fill past 256 entries so LRU promotion + eviction execute cleanly.
     const originalOf = Intl.DisplayNames.prototype.of;
@@ -614,18 +614,18 @@ describe('high-cardinality and multi-column cache resilience', () => {
       return `name:${code}`;
     };
     try {
-      expect(localeNativeName('en')).to.equal('name:en');
+      expect(languageNativeName('en')).to.equal('name:en');
       for (let index = 0; index < 270; index += 1) {
-        expect(localeNativeName(`qaa-x-n${index}`)).to.equal(`name:qaa-x-n${index}`);
-        if (index % 50 === 0) expect(localeNativeName('en')).to.equal('name:en');
+        expect(languageNativeName(`qaa-x-n${index}`)).to.equal(`name:qaa-x-n${index}`);
+        if (index % 50 === 0) expect(languageNativeName('en')).to.equal('name:en');
       }
       calls = 0;
-      expect(localeNativeName('en')).to.equal('name:en');
-      expect(localeNativeName('qaa-x-n269')).to.equal('name:qaa-x-n269');
+      expect(languageNativeName('en')).to.equal('name:en');
+      expect(languageNativeName('qaa-x-n269')).to.equal('name:qaa-x-n269');
       expect(calls).to.equal(0);
     } finally {
       Intl.DisplayNames.prototype.of = originalOf;
     }
-    expect(localeNativeName('fr')).to.equal('français');
+    expect(languageNativeName('fr')).to.equal('français');
   });
 });

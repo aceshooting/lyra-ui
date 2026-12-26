@@ -6,15 +6,15 @@ import type { IngestionQueueSource, LyraIngestionQueue } from '../ingestion-queu
 
 function knowledge() {
   const pages: number[] = [];
-  const source: KnowledgeBaseSource = { revision: 1, lookup: async () => [], locate: async () => null, query: async ({ page, pageSize }) => {
-    pages.push(page); return { total: 201, summary: { total: 201, synced: 201, syncing: 0, attention: 0 }, rows: Array.from({ length: Math.min(pageSize, Math.max(0, 201 - page * pageSize)) }, (_, i) => { const index = page * pageSize + i; return { key: `s${index}`, order: index, value: { id: `s${index}`, name: `Source ${index}`, syncStatus: 'synced' as const } }; }) };
+  const source: KnowledgeBaseSource = { revision: 1, lookup: async () => [], locate: async () => null, query: async ({ pageNumber, pageSize }) => {
+    pages.push(pageNumber); return { total: 201, summary: { total: 201, synced: 201, syncing: 0, attention: 0 }, rows: Array.from({ length: Math.min(pageSize, Math.max(0, 201 - (pageNumber - 1) * pageSize)) }, (_, i) => { const index = (pageNumber - 1) * pageSize + i; return { key: `s${index}`, order: index, value: { id: `s${index}`, name: `Source ${index}`, syncStatus: 'synced' as const } }; }) };
   } };
   return { source, pages };
 }
 function ingestion() {
   const pages: number[] = [];
-  const source: IngestionQueueSource = { revision: 1, lookup: async () => [], locate: async () => null, query: async ({ page, pageSize }) => {
-    pages.push(page); return { total: 201, rows: Array.from({ length: Math.min(pageSize, Math.max(0, 201 - page * pageSize)) }, (_, i) => { const index = page * pageSize + i; return { key: `i${index}`, order: index, value: { id: `i${index}`, document: { id: `d${index}`, name: `Document ${index}` }, stage: 'failed' as const, attempts: 2 } }; }) };
+  const source: IngestionQueueSource = { revision: 1, lookup: async () => [], locate: async () => null, query: async ({ pageNumber, pageSize }) => {
+    pages.push(pageNumber); return { total: 201, rows: Array.from({ length: Math.min(pageSize, Math.max(0, 201 - (pageNumber - 1) * pageSize)) }, (_, i) => { const index = (pageNumber - 1) * pageSize + i; return { key: `i${index}`, order: index, value: { id: `i${index}`, document: { id: `d${index}`, name: `Document ${index}` }, stage: 'failed' as const, attempts: 2 } }; }) };
   } };
   return { source, pages };
 }
@@ -27,14 +27,14 @@ async function queue(host: LyraKnowledgeBaseAdmin) {
   const child = host.shadowRoot!.querySelector<LyraIngestionQueue>('lr-ingestion-queue')!; await child.updateComplete; return child;
 }
 
-it('forwards provider identity to only the active child and remounts at page zero', async () => {
+it('forwards provider identity to only the active child and remounts at page 1', async () => {
   const sources = knowledge(); const items = ingestion();
   const host = await fixture<LyraKnowledgeBaseAdmin>(html`<lr-knowledge-base-admin .dataSource=${sources.source} .ingestionSource=${items.source}></lr-knowledge-base-admin>`);
-  let child = await inventory(host); expect(child.dataSource === sources.source).to.equal(true); expect(sources.pages).to.deep.equal([0]); expect(items.pages).to.deep.equal([]);
-  child.sourcePage = 2; await waitUntil(() => child.sourceTotal === 201 && child.sourcePage === 2); expect(sources.pages).to.deep.equal([0, 2]);
-  host.activeTab = 'ingestion'; const ingestionChild = await queue(host); expect(ingestionChild.dataSource === items.source).to.equal(true); expect(items.pages).to.deep.equal([0]);
+  let child = await inventory(host); expect(child.dataSource === sources.source).to.equal(true); expect(sources.pages).to.deep.equal([1]); expect(items.pages).to.deep.equal([]);
+  child.sourcePageNumber = 3; await waitUntil(() => child.sourceTotal === 201 && child.sourcePageNumber === 3); expect(sources.pages).to.deep.equal([1, 3]);
+  host.activeTab = 'ingestion'; const ingestionChild = await queue(host); expect(ingestionChild.dataSource === items.source).to.equal(true); expect(items.pages).to.deep.equal([1]);
   expect(host.shadowRoot!.querySelector('lr-knowledge-base') === null).to.equal(true);
-  host.activeTab = 'sources'; child = await inventory(host); expect(child.sourcePage).to.equal(0); expect(sources.pages).to.deep.equal([0, 2, 0]);
+  host.activeTab = 'sources'; child = await inventory(host); expect(child.sourcePageNumber).to.equal(1); expect(sources.pages).to.deep.equal([1, 3, 1]);
 });
 it('keeps inactive providers opaque and stores same-reference assignments silently', async () => {
   const sources = knowledge(); let reads = 0;
@@ -122,7 +122,7 @@ it('restores provider-unset legacy inputs and leaves no page or total protocol o
   const child = await inventory(host); host.dataSource = undefined; await host.updateComplete; await child.updateComplete; expect(child.sources[0]!.id).to.equal('legacy'); expect(child.sourceTotal).to.equal(null);
   host.activeTab = 'ingestion'; const ingestionChild = await queue(host); host.ingestionSource = undefined; await host.updateComplete; await ingestionChild.updateComplete;
   expect(ingestionChild.items[0]!.id).to.equal('old'); expect(ingestionChild.sourceTotal).to.equal(null); expect(host.sources[0]!.id).to.equal('legacy');
-  expect('sourcePage' in host).to.equal(false); expect('sourcePageSize' in host).to.equal(false); expect('sourceTotal' in host).to.equal(false);
+  expect('sourcePageNumber' in host).to.equal(false); expect('sourcePageSize' in host).to.equal(false); expect('sourceTotal' in host).to.equal(false);
 });
 it('keeps the page across a same-task move and refetches once after adoption without reviving captured old events', async () => {
   const data = knowledge(); const wrapper = await fixture<HTMLDivElement>(html`<div><iframe title="New document"></iframe><lr-knowledge-base-admin .dataSource=${data.source}></lr-knowledge-base-admin></div>`);
@@ -136,7 +136,7 @@ it('keeps focused tab normalization and only queries the newly active provider',
   const { focusByKeyboard } = await import('../../../../test/wtr-focus.js'); const { sendKeys } = await import('@web/test-runner-commands');
   await focusByKeyboard(tabs[0]!); await sendKeys({ press: 'ArrowLeft' }); await queue(host); expect(host.shadowRoot!.activeElement === tabs[1]).to.equal(true);
   host.withoutIngestion = true; await inventory(host); expect(host.activeTab).to.equal('sources'); expect(host.shadowRoot!.activeElement === tabs[0]).to.equal(true);
-  expect(data.pages).to.deep.equal([0, 0]); expect(items.pages).to.deep.equal([0]);
+  expect(data.pages).to.deep.equal([1, 1]); expect(items.pages).to.deep.equal([1]);
 });
 it('keeps presentation paints and tab re-picks query-silent while inherited locale refreshes once', async () => {
   const data = knowledge(); const items = ingestion(); const host = await fixture<LyraKnowledgeBaseAdmin>(html`<lr-knowledge-base-admin .dataSource=${data.source} .ingestionSource=${items.source}></lr-knowledge-base-admin>`);

@@ -1,5 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import '../../lr-button.js';
+import { setActionableCheckImportForTest } from './button-external-label.js';
 import type { LyraButton } from './button.class.js';
 
 const settle = async () => {
@@ -112,6 +113,28 @@ describe('lr-button external label activation', () => {
       expect(count, `#${id} activates the labelled button`).to.equal(expected);
     }
   });
+});
+
+it('leaves a nested link its click and still answers plain text when the actionable check cannot load', async () => {
+  setActionableCheckImportForTest(() => Promise.reject(new Error('offline')));
+  try {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <label for="label-offline-target"><span>Save</span> <a href="#label-help">help</a></label>
+      <lr-button id="label-offline-target">Go</lr-button>
+    </div>`);
+    const button = wrapper.querySelector<LyraButton>('lr-button')!;
+    await button.updateComplete;
+    let count = 0;
+    button.addEventListener('click', (event) => { if (event.composedPath()[0] !== button) count += 1; });
+    wrapper.querySelector('a')!.click();
+    await settle();
+    expect(count).to.equal(0);
+    wrapper.querySelector('span')!.click();
+    await settle();
+    expect(count).to.equal(1);
+  } finally {
+    setActionableCheckImportForTest();
+  }
 });
 
 describe('lr-button type normalization', () => {

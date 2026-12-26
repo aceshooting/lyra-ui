@@ -5,6 +5,26 @@ import '../../lr-rich-text-editor.js';
 import type { LyraRichTextEditor } from '../../lr-rich-text-editor.js';
 
 describe('lr-rich-text-editor lazy link overlay', () => {
+  // First in its file: the overlay stack loads once per page, and these keys arrive before it has.
+  it('focuses the link field, and closes it on Escape, while the overlay stack is still loading', async () => {
+    const el = await fixture<LyraRichTextEditor>(html`
+      <lr-rich-text-editor label="Notes" value="<p>Hello world</p>"></lr-rich-text-editor>
+    `);
+    await waitUntil(() => el.shadowRoot?.querySelector('[part="content"]')?.getAttribute('aria-busy') === 'false');
+    el.select();
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="link"]')!.click();
+    await el.updateComplete;
+    for (let turn = 0; turn < 5; turn++) await Promise.resolve();
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="link-input"]')!;
+    expect(el.shadowRoot!.activeElement === input).to.equal(true);
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true });
+    input.dispatchEvent(escape);
+    await el.updateComplete;
+    expect(escape.defaultPrevented).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[part="link-editor"]') === null).to.equal(true);
+    expect(el.value).to.equal('<p>Hello world</p>');
+  });
+
   it('loads the nonmodal overlay lazily when opening the link popover, dismisses on Escape, and handles rapid cancel/disconnect', async () => {
     const el = await fixture<LyraRichTextEditor>(html`
       <lr-rich-text-editor label="Notes" value="<p>Hello world</p>"></lr-rich-text-editor>

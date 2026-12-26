@@ -165,6 +165,8 @@ function show(slot: Slot, next: MarkdownProvisional, settled: boolean): Element[
     slot.code.data === shown.fence.text) {
     // The common step of a long code block: only its new characters are written.
     if (next.fence.text !== shown.fence.text) patchText(slot.code, next.fence.text);
+    // The parsed markup still holds the earlier text: a later patch must compare with the new one.
+    slot.source = undefined;
     slot.shown = next;
     return touched;
   }

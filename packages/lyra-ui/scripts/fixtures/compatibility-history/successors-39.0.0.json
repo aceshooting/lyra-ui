@@ -1,5 +1,5 @@
 {
- "$comment": "Published, undeprecated member names removed outright in 39.0.0, with the member that replaces each. Retired names whose published replacement is one of these resolve through this list to a current member.",
+ "$comment": "Published, undeprecated member names removed outright in 39.0.0, with the member that replaces each. Retired names whose published replacement is one of these resolve through this list to a current member. A name retired in an earlier major that returns with another meaning is listed in reintroduced.",
  "schemaVersion": 1,
  "removedIn": "39.0.0",
  "successors": [
@@ -27,6 +27,50 @@
   },
   {
    "key": {
+    "tag": "lr-bar-chart",
+    "kind": "event",
+    "name": "lr-point-activate"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-datum-activate"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-box-plot",
+    "kind": "event",
+    "name": "lr-point-activate"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-datum-activate"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-bubble-chart",
+    "kind": "event",
+    "name": "lr-point-activate"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-datum-activate"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-chart",
+    "kind": "event",
+    "name": "lr-point-activate"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-datum-activate"
+   }
+  },
+  {
+   "key": {
     "tag": "lr-checkbox",
     "kind": "event",
     "name": "lr-checkbox-toggle-request"
@@ -45,6 +89,17 @@
    "replacement": {
     "kind": "event",
     "name": "lr-change-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-chip",
+    "kind": "event",
+    "name": "lr-chip-change"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-change"
    }
   },
   {
@@ -137,6 +192,17 @@
   },
   {
    "key": {
+    "tag": "lr-doughnut-chart",
+    "kind": "event",
+    "name": "lr-point-activate"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-datum-activate"
+   }
+  },
+  {
+   "key": {
     "tag": "lr-env-list",
     "kind": "event",
     "name": "lr-error"
@@ -159,6 +225,28 @@
   },
   {
    "key": {
+    "tag": "lr-histogram",
+    "kind": "event",
+    "name": "lr-point-activate"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-datum-activate"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-histogram-core",
+    "kind": "event",
+    "name": "lr-point-activate"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-datum-activate"
+   }
+  },
+  {
+   "key": {
     "tag": "lr-json-viewer",
     "kind": "event",
     "name": "lr-error"
@@ -166,6 +254,50 @@
    "replacement": {
     "kind": "event",
     "name": "lr-copy-error"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-line-chart",
+    "kind": "event",
+    "name": "lr-point-activate"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-datum-activate"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-lite-chart",
+    "kind": "event",
+    "name": "lr-point-activate"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-datum-activate"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-log-viewer",
+    "kind": "event",
+    "name": "lr-log-copy"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-copy"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-log-viewer",
+    "kind": "event",
+    "name": "lr-log-export"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-export-request"
    }
   },
   {
@@ -203,6 +335,50 @@
   },
   {
    "key": {
+    "tag": "lr-pdf-viewer",
+    "kind": "event",
+    "name": "lr-annotation-create"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-annotation-create-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-pdf-viewer",
+    "kind": "event",
+    "name": "lr-annotation-delete"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-annotation-delete-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-pdf-viewer",
+    "kind": "event",
+    "name": "lr-annotation-update"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-annotation-update-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-pie-chart",
+    "kind": "event",
+    "name": "lr-point-activate"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-datum-activate"
+   }
+  },
+  {
+   "key": {
     "tag": "lr-pivot-table",
     "kind": "event",
     "name": "lr-error"
@@ -210,6 +386,28 @@
    "replacement": {
     "kind": "event",
     "name": "lr-copy-error"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-polar-area-chart",
+    "kind": "event",
+    "name": "lr-point-activate"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-datum-activate"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-radar-chart",
+    "kind": "event",
+    "name": "lr-point-activate"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-datum-activate"
    }
   },
   {
@@ -232,6 +430,17 @@
    "replacement": {
     "kind": "event",
     "name": "lr-change-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-scatter-chart",
+    "kind": "event",
+    "name": "lr-point-activate"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-datum-activate"
    }
   },
   {
@@ -346,6 +555,28 @@
   },
   {
    "key": {
+    "tag": "lr-tool-call-chip",
+    "kind": "event",
+    "name": "lr-tool-activate"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-tool-call-chip-select"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-tool-result-dialog",
+    "kind": "event",
+    "name": "lr-after-maximize-change"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-maximize-change"
+   }
+  },
+  {
+   "key": {
     "tag": "lr-tool-result-dialog",
     "kind": "event",
     "name": "lr-request-close"
@@ -381,11 +612,44 @@
    "key": {
     "tag": "lr-tool-timeline",
     "kind": "event",
+    "name": "lr-tool-approval-close"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-approval-close"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-tool-timeline",
+    "kind": "event",
     "name": "lr-tool-approval-decide-request"
    },
    "replacement": {
     "kind": "event",
     "name": "lr-approval-decision-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-tool-timeline",
+    "kind": "event",
+    "name": "lr-tool-approval-open"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-approval-open"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-tour",
+    "kind": "event",
+    "name": "lr-tour-end-request"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-close-request"
    }
   },
   {
@@ -398,6 +662,13 @@
     "kind": "event",
     "name": "lr-copy-error"
    }
+  }
+ ],
+ "reintroduced": [
+  {
+   "tag": "lr-tool-result-dialog",
+   "kind": "event",
+   "name": "lr-maximize-change"
   }
  ]
 }

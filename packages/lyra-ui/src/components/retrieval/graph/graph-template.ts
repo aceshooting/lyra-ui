@@ -11,13 +11,9 @@ import type { GraphSpatialBridge } from './graph-spatial-bridge.js';
 import type { GraphSvgSurface } from './graph-svg-surface.js';
 import type { GraphViewport } from './graph-viewport.js';
 
-export function graphLoadFailureMessageKey(
-  optionalLoadFailure: 'spatial' | 'layered' | undefined,
-  d3LoadFailed: boolean,
-): 'graphMissingLibrary' | 'graphSourceSceneError' {
-  return optionalLoadFailure === 'layered' && !d3LoadFailed
-    ? 'graphSourceSceneError'
-    : 'graphMissingLibrary';
+/** Only an absent d3 peer names the package to install; code of the graph itself names the view. */
+export function graphLoadFailureMessageKey(d3LoadFailed: boolean): 'graphMissingLibrary' | 'graphSourceSceneError' {
+  return d3LoadFailed ? 'graphMissingLibrary' : 'graphSourceSceneError';
 }
 
 export interface GraphRenderInput {

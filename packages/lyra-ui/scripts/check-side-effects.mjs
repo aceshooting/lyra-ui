@@ -131,6 +131,18 @@ for (const relPath of discoverComponentSideEffectModules(componentsRoot)) {
   if (!sideEffectsCover(sideEffects, distEntry)) errors.push(`package.json#sideEffects is missing "${distEntry}"`);
 }
 
+// The loop above shares the generator's discovery, so a statement form that discovery cannot read is
+// invisible to both. A `*-register` route promises an import-time effect by name: hold every exported
+// one to an entry without asking what its source looks like.
+for (const [route, target] of Object.entries(pkg.exports)) {
+  if (!route.endsWith('-register.js')) continue;
+  const distEntry = typeof target === 'string' ? target : target.default;
+  const srcEntry = distEntry.replace(/^\.\/dist\//, './src/').replace(/\.js$/, '.ts');
+  for (const entry of [srcEntry, distEntry]) {
+    if (!sideEffectsCover(sideEffects, entry)) errors.push(`package.json#sideEffects is missing "${entry}", the target of the exported ${route}`);
+  }
+}
+
 // The compatibility entries (`src/all.ts` / `dist/all.js`, and their server-only `ssr/all`
 // counterpart) register every component via their own bare imports; all four forms of those
 // all-components barrels must stay declared too. The package root (`src/lyra.ts`) is deliberately

@@ -32,16 +32,20 @@
     ]
   },
   {
-    "entry": "retiredEvents lr-sheet lr-request-close",
+    "entry": "retiredEvents lr-dialog lr-request-close",
     "syntax": "react",
     "input": "<lr-dialog onlr-request-close={onClose} />",
-    "reports": []
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-request-close"
+    ]
   },
   {
-    "entry": "retiredEvents lr-sheet lr-request-close",
+    "entry": "retiredEvents lr-drawer lr-request-close",
     "syntax": "react",
     "input": "<lr-drawer onlr-request-close={onClose} />",
-    "reports": []
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-request-close"
+    ]
   },
   {
     "entry": "renames lr-action-bar attribute escape-clears",
@@ -1773,6 +1777,22 @@
     "input": "import { LyraToolApprovalDecideRequestEvent } from '@aceshooting/lyra-ui/event-classes';",
     "reports": [
       "GLOBAL_REVIEW:LyraToolApprovalDecideRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraRequestCloseEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraRequestCloseEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraRequestCloseEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraRequestCloseEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraRequestCloseEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraRequestCloseEvent"
     ]
   },
   {
@@ -3678,6 +3698,1118 @@
     "input": "html`<lr-unit-picker @lr-load-error=${this.onEvent}></lr-unit-picker>`;",
     "reports": [
       "DETAIL_SHAPE_REVIEW:lr-load-error"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-combobox lr-filter",
+    "syntax": "lit",
+    "input": "html`<lr-combobox @lr-filter=${this.onFilter}></lr-combobox>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-filter"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-lightbox lr-hide",
+    "syntax": "lit",
+    "input": "html`<lr-lightbox @lr-hide=${this.onHide}></lr-lightbox>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-hide"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-dialog lr-request-close",
+    "syntax": "lit",
+    "input": "html`<lr-dialog @lr-request-close=${this.guard} @lr-hide=${this.guard}></lr-dialog>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-request-close",
+      "DETAIL_SHAPE_REVIEW:lr-hide"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-drawer lr-request-close",
+    "syntax": "lit",
+    "input": "html`<lr-drawer @lr-request-close=${this.guard} @lr-hide=${this.guard}></lr-drawer>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-request-close",
+      "DETAIL_SHAPE_REVIEW:lr-hide"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraDialogRequestCloseDetail .",
+    "syntax": "ts",
+    "input": "import type { LyraDialogRequestCloseDetail } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraDialogRequestCloseDetail"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraDialogRequestCloseDetail ./components/lr-dialog.js",
+    "syntax": "ts",
+    "input": "import type { LyraDialogRequestCloseDetail } from '@aceshooting/lyra-ui/components/lr-dialog.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraDialogRequestCloseDetail"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraDialogRequestCloseDetail ./components/overlays",
+    "syntax": "ts",
+    "input": "import type { LyraDialogRequestCloseDetail } from '@aceshooting/lyra-ui/components/overlays';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraDialogRequestCloseDetail"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraDialogRequestCloseDetail ./components/overlays/dialog/dialog.class.js",
+    "syntax": "ts",
+    "input": "import type { LyraDialogRequestCloseDetail } from '@aceshooting/lyra-ui/components/overlays/dialog/dialog.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraDialogRequestCloseDetail"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraDialogRequestCloseSource .",
+    "syntax": "ts",
+    "input": "import type { LyraDialogRequestCloseSource } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraDialogRequestCloseSource"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraDialogRequestCloseSource ./components/lr-dialog.js",
+    "syntax": "ts",
+    "input": "import type { LyraDialogRequestCloseSource } from '@aceshooting/lyra-ui/components/lr-dialog.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraDialogRequestCloseSource"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraDialogRequestCloseSource ./components/overlays",
+    "syntax": "ts",
+    "input": "import type { LyraDialogRequestCloseSource } from '@aceshooting/lyra-ui/components/overlays';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraDialogRequestCloseSource"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraDialogRequestCloseSource ./components/overlays/dialog/dialog.class.js",
+    "syntax": "ts",
+    "input": "import type { LyraDialogRequestCloseSource } from '@aceshooting/lyra-ui/components/overlays/dialog/dialog.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraDialogRequestCloseSource"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-table maxSelected",
+    "syntax": "html",
+    "input": "<lr-table max-selected=\"2\"></lr-table>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:maxSelected"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-table selectionMode",
+    "syntax": "html",
+    "input": "<lr-table selection-mode=\"single\"></lr-table>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:selectionMode"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-chart lr-point-activate",
+    "syntax": "react",
+    "input": "<lr-chart onlr-point-activate={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-point-activate"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-bar-chart lr-point-activate",
+    "syntax": "react",
+    "input": "<lr-bar-chart onlr-point-activate={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-point-activate"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-bubble-chart lr-point-activate",
+    "syntax": "react",
+    "input": "<lr-bubble-chart onlr-point-activate={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-point-activate"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-doughnut-chart lr-point-activate",
+    "syntax": "react",
+    "input": "<lr-doughnut-chart onlr-point-activate={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-point-activate"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-histogram lr-point-activate",
+    "syntax": "react",
+    "input": "<lr-histogram onlr-point-activate={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-point-activate"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-histogram-core lr-point-activate",
+    "syntax": "react",
+    "input": "<lr-histogram-core onlr-point-activate={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-point-activate"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-line-chart lr-point-activate",
+    "syntax": "react",
+    "input": "<lr-line-chart onlr-point-activate={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-point-activate"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-pie-chart lr-point-activate",
+    "syntax": "react",
+    "input": "<lr-pie-chart onlr-point-activate={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-point-activate"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-polar-area-chart lr-point-activate",
+    "syntax": "react",
+    "input": "<lr-polar-area-chart onlr-point-activate={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-point-activate"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-radar-chart lr-point-activate",
+    "syntax": "react",
+    "input": "<lr-radar-chart onlr-point-activate={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-point-activate"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-scatter-chart lr-point-activate",
+    "syntax": "react",
+    "input": "<lr-scatter-chart onlr-point-activate={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-point-activate"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-lite-chart lr-point-activate",
+    "syntax": "react",
+    "input": "<lr-lite-chart onlr-point-activate={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-point-activate"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-box-plot lr-point-activate",
+    "syntax": "react",
+    "input": "<lr-box-plot onlr-point-activate={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-point-activate"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-chip lr-chip-change",
+    "syntax": "react",
+    "input": "<lr-chip onlr-chip-change={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-chip-change"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-tour lr-tour-end-request",
+    "syntax": "react",
+    "input": "<lr-tour onlr-tour-end-request={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-tour-end-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-log-viewer lr-log-export",
+    "syntax": "react",
+    "input": "<lr-log-viewer onlr-log-export={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-log-export"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-log-viewer lr-log-copy",
+    "syntax": "react",
+    "input": "<lr-log-viewer onlr-log-copy={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-log-copy"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-tool-timeline lr-tool-approval-open",
+    "syntax": "react",
+    "input": "<lr-tool-timeline onlr-tool-approval-open={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-tool-approval-open"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-tool-timeline lr-tool-approval-close",
+    "syntax": "react",
+    "input": "<lr-tool-timeline onlr-tool-approval-close={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-tool-approval-close"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-tool-call-chip lr-tool-activate",
+    "syntax": "react",
+    "input": "<lr-tool-call-chip onlr-tool-activate={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-tool-activate"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-tool-result-dialog lr-after-maximize-change",
+    "syntax": "react",
+    "input": "<lr-tool-result-dialog onlr-after-maximize-change={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-after-maximize-change"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-comment-thread lr-thread-resolve",
+    "syntax": "react",
+    "input": "<lr-comment-thread onlr-thread-resolve={onEvent} />",
+    "reports": [
+      "DETAIL_CHANGE_REVIEW:lr-thread-resolve"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-lite-chart lr-zoom",
+    "syntax": "react",
+    "input": "<lr-lite-chart onlr-zoom={onEvent} />",
+    "reports": [
+      "DETAIL_CHANGE_REVIEW:lr-zoom"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-poll-status lr-poll-due",
+    "syntax": "react",
+    "input": "<lr-poll-status onlr-poll-due={onEvent} />",
+    "reports": [
+      "DETAIL_CHANGE_REVIEW:lr-poll-due"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-thread-list lr-source-page-change-request",
+    "syntax": "react",
+    "input": "<lr-thread-list onlr-source-page-change-request={onEvent} />",
+    "reports": [
+      "DETAIL_CHANGE_REVIEW:lr-source-page-change-request"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-thread-list lr-source-page-change",
+    "syntax": "react",
+    "input": "<lr-thread-list onlr-source-page-change={onEvent} />",
+    "reports": [
+      "DETAIL_CHANGE_REVIEW:lr-source-page-change"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-tree-select lr-input",
+    "syntax": "react",
+    "input": "<lr-tree-select onlr-input={onEvent} />",
+    "reports": [
+      "DETAIL_CHANGE_REVIEW:lr-input"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-tree-select lr-change",
+    "syntax": "react",
+    "input": "<lr-tree-select onlr-change={onEvent} />",
+    "reports": [
+      "DETAIL_CHANGE_REVIEW:lr-change"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-editable lr-cancel",
+    "syntax": "react",
+    "input": "<lr-editable onlr-cancel={onEvent} />",
+    "reports": [
+      "DETAIL_CHANGE_REVIEW:lr-cancel"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-document-library sourcePageNumber",
+    "syntax": "html",
+    "input": "<script>const el = document.querySelector('lr-document-library'); el.sourcePage = saved;</script>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:sourcePage"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-eval-dataset sourcePageNumber",
+    "syntax": "html",
+    "input": "<script>const el = document.querySelector('lr-eval-dataset'); el.sourcePage = saved;</script>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:sourcePage"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-eval-result sourcePageNumber",
+    "syntax": "html",
+    "input": "<script>const el = document.querySelector('lr-eval-result'); el.sourcePage = saved;</script>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:sourcePage"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-flow-canvas sourcePageNumber",
+    "syntax": "html",
+    "input": "<script>const el = document.querySelector('lr-flow-canvas'); el.sourcePage = saved;</script>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:sourcePage"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-graph sourcePageNumber",
+    "syntax": "html",
+    "input": "<script>const el = document.querySelector('lr-graph'); el.sourcePage = saved;</script>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:sourcePage"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-ingestion-queue sourcePageNumber",
+    "syntax": "html",
+    "input": "<script>const el = document.querySelector('lr-ingestion-queue'); el.sourcePage = saved;</script>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:sourcePage"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-knowledge-base sourcePageNumber",
+    "syntax": "html",
+    "input": "<script>const el = document.querySelector('lr-knowledge-base'); el.sourcePage = saved;</script>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:sourcePage"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-knowledge-graph-explorer sourcePageNumber",
+    "syntax": "html",
+    "input": "<script>const el = document.querySelector('lr-knowledge-graph-explorer'); el.sourcePage = saved;</script>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:sourcePage"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-neighbor-list sourcePageNumber",
+    "syntax": "html",
+    "input": "<script>const el = document.querySelector('lr-neighbor-list'); el.sourcePage = saved;</script>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:sourcePage"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-retrieval-results sourcePageNumber",
+    "syntax": "html",
+    "input": "<script>const el = document.querySelector('lr-retrieval-results'); el.sourcePage = saved;</script>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:sourcePage"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-test-results sourcePageNumber",
+    "syntax": "html",
+    "input": "<script>const el = document.querySelector('lr-test-results'); el.sourcePage = saved;</script>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:sourcePage"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-thread-list sourcePageNumber",
+    "syntax": "html",
+    "input": "<script>const el = document.querySelector('lr-thread-list'); el.sourcePage = saved;</script>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:sourcePage"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-agent-workspace withoutImages",
+    "syntax": "html",
+    "input": "<lr-agent-workspace without-images=\"false\"></lr-agent-workspace>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:withoutImages"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-mcp-app protocol",
+    "syntax": "html",
+    "input": "<script>const el = document.querySelector('lr-mcp-app'); el.protocol = mode;</script>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:protocol"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-tree-select value",
+    "syntax": "html",
+    "input": "<script>const el = document.querySelector('lr-tree-select'); save(el.value);</script>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:value"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-tree-select defaultValue",
+    "syntax": "html",
+    "input": "<script>const el = document.querySelector('lr-tree-select'); save(el.defaultValue);</script>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:defaultValue"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-file-input label",
+    "syntax": "html",
+    "input": "<script>const el = document.querySelector('lr-file-input'); if (el.label === undefined) start();</script>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:label"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-file-input hint",
+    "syntax": "html",
+    "input": "<script>const el = document.querySelector('lr-file-input'); el.hint = null;</script>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:hint"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-native-time-input min",
+    "syntax": "html",
+    "input": "<script>const el = document.querySelector('lr-native-time-input'); el.min = 9;</script>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:min"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-native-time-input max",
+    "syntax": "html",
+    "input": "<script>const el = document.querySelector('lr-native-time-input'); el.max = 9;</script>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:max"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraPointActivateEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraPointActivateEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraPointActivateEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraPointActivateEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraPointActivateEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraPointActivateEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraChipChangeEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraChipChangeEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraChipChangeEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraChipChangeEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraChipChangeEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraChipChangeEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraTourEndRequestEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraTourEndRequestEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraTourEndRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraTourEndRequestEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraTourEndRequestEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraTourEndRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraLogExportEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraLogExportEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraLogExportEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraLogExportEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraLogExportEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraLogExportEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraToolApprovalOpenEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraToolApprovalOpenEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraToolApprovalOpenEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraToolApprovalOpenEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraToolApprovalOpenEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraToolApprovalOpenEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraToolApprovalCloseEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraToolApprovalCloseEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraToolApprovalCloseEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraToolApprovalCloseEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraToolApprovalCloseEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraToolApprovalCloseEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraAfterMaximizeChangeEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraAfterMaximizeChangeEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraAfterMaximizeChangeEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraAfterMaximizeChangeEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraAfterMaximizeChangeEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraAfterMaximizeChangeEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraLogCopyEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraLogCopyEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraLogCopyEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraLogCopyEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraLogCopyEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraLogCopyEvent"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraPageRequest .",
+    "syntax": "ts",
+    "input": "import type { LyraPageRequest } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraPageRequest"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraPageRequest ./data-sources.js",
+    "syntax": "ts",
+    "input": "import type { LyraPageRequest } from '@aceshooting/lyra-ui/data-sources.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraPageRequest"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraLogCopyDetail .",
+    "syntax": "ts",
+    "input": "import type { LyraLogCopyDetail } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraLogCopyDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraLogCopyDetail ./components/data/log-viewer/log-viewer.class.js",
+    "syntax": "ts",
+    "input": "import type { LyraLogCopyDetail } from '@aceshooting/lyra-ui/components/data/log-viewer/log-viewer.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraLogCopyDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraLogCopyDetail ./components/lr-log-viewer.js",
+    "syntax": "ts",
+    "input": "import type { LyraLogCopyDetail } from '@aceshooting/lyra-ui/components/lr-log-viewer.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraLogCopyDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export selectLyraLook ./theme.js",
+    "syntax": "ts",
+    "input": "import { selectLyraLook } from '@aceshooting/lyra-ui/theme.js';",
+    "reports": [
+      "GLOBAL_REVIEW:selectLyraLook"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadDocxDeps .",
+    "syntax": "ts",
+    "input": "import { loadDocxDeps } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:loadDocxDeps"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadDocxDeps ./components/lr-docx-viewer.js",
+    "syntax": "ts",
+    "input": "import { loadDocxDeps } from '@aceshooting/lyra-ui/components/lr-docx-viewer.js';",
+    "reports": [
+      "GLOBAL_REVIEW:loadDocxDeps"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadDocxDeps ./components/viewers",
+    "syntax": "ts",
+    "input": "import { loadDocxDeps } from '@aceshooting/lyra-ui/components/viewers';",
+    "reports": [
+      "GLOBAL_REVIEW:loadDocxDeps"
+    ]
+  },
+  {
+    "entry": "globals retired-export getDocxDepsIfLoaded .",
+    "syntax": "ts",
+    "input": "import { getDocxDepsIfLoaded } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:getDocxDepsIfLoaded"
+    ]
+  },
+  {
+    "entry": "globals retired-export getDocxDepsIfLoaded ./components/lr-docx-viewer.js",
+    "syntax": "ts",
+    "input": "import { getDocxDepsIfLoaded } from '@aceshooting/lyra-ui/components/lr-docx-viewer.js';",
+    "reports": [
+      "GLOBAL_REVIEW:getDocxDepsIfLoaded"
+    ]
+  },
+  {
+    "entry": "globals retired-export getDocxDepsIfLoaded ./components/viewers",
+    "syntax": "ts",
+    "input": "import { getDocxDepsIfLoaded } from '@aceshooting/lyra-ui/components/viewers';",
+    "reports": [
+      "GLOBAL_REVIEW:getDocxDepsIfLoaded"
+    ]
+  },
+  {
+    "entry": "globals retired-export clearDocxDepsCache .",
+    "syntax": "ts",
+    "input": "import { clearDocxDepsCache } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:clearDocxDepsCache"
+    ]
+  },
+  {
+    "entry": "globals retired-export clearDocxDepsCache ./components/lr-docx-viewer.js",
+    "syntax": "ts",
+    "input": "import { clearDocxDepsCache } from '@aceshooting/lyra-ui/components/lr-docx-viewer.js';",
+    "reports": [
+      "GLOBAL_REVIEW:clearDocxDepsCache"
+    ]
+  },
+  {
+    "entry": "globals retired-export clearDocxDepsCache ./components/viewers",
+    "syntax": "ts",
+    "input": "import { clearDocxDepsCache } from '@aceshooting/lyra-ui/components/viewers';",
+    "reports": [
+      "GLOBAL_REVIEW:clearDocxDepsCache"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadMammothAndSanitizer .",
+    "syntax": "ts",
+    "input": "import { loadMammothAndSanitizer } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:loadMammothAndSanitizer"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadMammothAndSanitizer ./components/lr-docx-viewer.js",
+    "syntax": "ts",
+    "input": "import { loadMammothAndSanitizer } from '@aceshooting/lyra-ui/components/lr-docx-viewer.js';",
+    "reports": [
+      "GLOBAL_REVIEW:loadMammothAndSanitizer"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadMammothAndSanitizer ./components/viewers",
+    "syntax": "ts",
+    "input": "import { loadMammothAndSanitizer } from '@aceshooting/lyra-ui/components/viewers';",
+    "reports": [
+      "GLOBAL_REVIEW:loadMammothAndSanitizer"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadEmailDeps .",
+    "syntax": "ts",
+    "input": "import { loadEmailDeps } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:loadEmailDeps"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadEmailDeps ./components/lr-email-viewer.js",
+    "syntax": "ts",
+    "input": "import { loadEmailDeps } from '@aceshooting/lyra-ui/components/lr-email-viewer.js';",
+    "reports": [
+      "GLOBAL_REVIEW:loadEmailDeps"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadEmailDeps ./components/viewers",
+    "syntax": "ts",
+    "input": "import { loadEmailDeps } from '@aceshooting/lyra-ui/components/viewers';",
+    "reports": [
+      "GLOBAL_REVIEW:loadEmailDeps"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadEmailAndSanitizer .",
+    "syntax": "ts",
+    "input": "import { loadEmailAndSanitizer } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:loadEmailAndSanitizer"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadEmailAndSanitizer ./components/lr-email-viewer.js",
+    "syntax": "ts",
+    "input": "import { loadEmailAndSanitizer } from '@aceshooting/lyra-ui/components/lr-email-viewer.js';",
+    "reports": [
+      "GLOBAL_REVIEW:loadEmailAndSanitizer"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadEmailAndSanitizer ./components/viewers",
+    "syntax": "ts",
+    "input": "import { loadEmailAndSanitizer } from '@aceshooting/lyra-ui/components/viewers';",
+    "reports": [
+      "GLOBAL_REVIEW:loadEmailAndSanitizer"
+    ]
+  },
+  {
+    "entry": "globals retired-export getEmailDepsIfLoaded .",
+    "syntax": "ts",
+    "input": "import { getEmailDepsIfLoaded } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:getEmailDepsIfLoaded"
+    ]
+  },
+  {
+    "entry": "globals retired-export getEmailDepsIfLoaded ./components/lr-email-viewer.js",
+    "syntax": "ts",
+    "input": "import { getEmailDepsIfLoaded } from '@aceshooting/lyra-ui/components/lr-email-viewer.js';",
+    "reports": [
+      "GLOBAL_REVIEW:getEmailDepsIfLoaded"
+    ]
+  },
+  {
+    "entry": "globals retired-export getEmailDepsIfLoaded ./components/viewers",
+    "syntax": "ts",
+    "input": "import { getEmailDepsIfLoaded } from '@aceshooting/lyra-ui/components/viewers';",
+    "reports": [
+      "GLOBAL_REVIEW:getEmailDepsIfLoaded"
+    ]
+  },
+  {
+    "entry": "globals retired-export clearEmailDepsCache .",
+    "syntax": "ts",
+    "input": "import { clearEmailDepsCache } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:clearEmailDepsCache"
+    ]
+  },
+  {
+    "entry": "globals retired-export clearEmailDepsCache ./components/lr-email-viewer.js",
+    "syntax": "ts",
+    "input": "import { clearEmailDepsCache } from '@aceshooting/lyra-ui/components/lr-email-viewer.js';",
+    "reports": [
+      "GLOBAL_REVIEW:clearEmailDepsCache"
+    ]
+  },
+  {
+    "entry": "globals retired-export clearEmailDepsCache ./components/viewers",
+    "syntax": "ts",
+    "input": "import { clearEmailDepsCache } from '@aceshooting/lyra-ui/components/viewers';",
+    "reports": [
+      "GLOBAL_REVIEW:clearEmailDepsCache"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadIcal .",
+    "syntax": "ts",
+    "input": "import { loadIcal } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:loadIcal"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadIcal ./components/lr-calendar-viewer.js",
+    "syntax": "ts",
+    "input": "import { loadIcal } from '@aceshooting/lyra-ui/components/lr-calendar-viewer.js';",
+    "reports": [
+      "GLOBAL_REVIEW:loadIcal"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadIcal ./components/viewers",
+    "syntax": "ts",
+    "input": "import { loadIcal } from '@aceshooting/lyra-ui/components/viewers';",
+    "reports": [
+      "GLOBAL_REVIEW:loadIcal"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadIcalDeps .",
+    "syntax": "ts",
+    "input": "import { loadIcalDeps } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:loadIcalDeps"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadIcalDeps ./components/lr-calendar-viewer.js",
+    "syntax": "ts",
+    "input": "import { loadIcalDeps } from '@aceshooting/lyra-ui/components/lr-calendar-viewer.js';",
+    "reports": [
+      "GLOBAL_REVIEW:loadIcalDeps"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadIcalDeps ./components/viewers",
+    "syntax": "ts",
+    "input": "import { loadIcalDeps } from '@aceshooting/lyra-ui/components/viewers';",
+    "reports": [
+      "GLOBAL_REVIEW:loadIcalDeps"
+    ]
+  },
+  {
+    "entry": "globals retired-export clearIcalCache .",
+    "syntax": "ts",
+    "input": "import { clearIcalCache } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:clearIcalCache"
+    ]
+  },
+  {
+    "entry": "globals retired-export clearIcalCache ./components/lr-calendar-viewer.js",
+    "syntax": "ts",
+    "input": "import { clearIcalCache } from '@aceshooting/lyra-ui/components/lr-calendar-viewer.js';",
+    "reports": [
+      "GLOBAL_REVIEW:clearIcalCache"
+    ]
+  },
+  {
+    "entry": "globals retired-export clearIcalCache ./components/viewers",
+    "syntax": "ts",
+    "input": "import { clearIcalCache } from '@aceshooting/lyra-ui/components/viewers';",
+    "reports": [
+      "GLOBAL_REVIEW:clearIcalCache"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadSheetJs .",
+    "syntax": "ts",
+    "input": "import { loadSheetJs } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:loadSheetJs"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadSheetJs ./components/lr-spreadsheet-viewer.js",
+    "syntax": "ts",
+    "input": "import { loadSheetJs } from '@aceshooting/lyra-ui/components/lr-spreadsheet-viewer.js';",
+    "reports": [
+      "GLOBAL_REVIEW:loadSheetJs"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadSheetJs ./components/viewers",
+    "syntax": "ts",
+    "input": "import { loadSheetJs } from '@aceshooting/lyra-ui/components/viewers';",
+    "reports": [
+      "GLOBAL_REVIEW:loadSheetJs"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadSheetJsCached .",
+    "syntax": "ts",
+    "input": "import { loadSheetJsCached } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:loadSheetJsCached"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadSheetJsCached ./components/lr-spreadsheet-viewer.js",
+    "syntax": "ts",
+    "input": "import { loadSheetJsCached } from '@aceshooting/lyra-ui/components/lr-spreadsheet-viewer.js';",
+    "reports": [
+      "GLOBAL_REVIEW:loadSheetJsCached"
+    ]
+  },
+  {
+    "entry": "globals retired-export loadSheetJsCached ./components/viewers",
+    "syntax": "ts",
+    "input": "import { loadSheetJsCached } from '@aceshooting/lyra-ui/components/viewers';",
+    "reports": [
+      "GLOBAL_REVIEW:loadSheetJsCached"
+    ]
+  },
+  {
+    "entry": "globals retired-export clearSheetJsCache .",
+    "syntax": "ts",
+    "input": "import { clearSheetJsCache } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:clearSheetJsCache"
+    ]
+  },
+  {
+    "entry": "globals retired-export clearSheetJsCache ./components/lr-spreadsheet-viewer.js",
+    "syntax": "ts",
+    "input": "import { clearSheetJsCache } from '@aceshooting/lyra-ui/components/lr-spreadsheet-viewer.js';",
+    "reports": [
+      "GLOBAL_REVIEW:clearSheetJsCache"
+    ]
+  },
+  {
+    "entry": "globals retired-export clearSheetJsCache ./components/viewers",
+    "syntax": "ts",
+    "input": "import { clearSheetJsCache } from '@aceshooting/lyra-ui/components/viewers';",
+    "reports": [
+      "GLOBAL_REVIEW:clearSheetJsCache"
+    ]
+  },
+  {
+    "entry": "globals retired-export localeNativeName ./components/media/flag/language-map.js",
+    "syntax": "ts",
+    "input": "import { localeNativeName } from '@aceshooting/lyra-ui/components/media/flag/language-map.js';",
+    "reports": [
+      "GLOBAL_REVIEW:localeNativeName"
+    ]
+  },
+  {
+    "entry": "defaults lr-mcp-app protocol",
+    "syntax": "html",
+    "input": "<lr-mcp-app></lr-mcp-app>",
+    "expected": "<lr-mcp-app protocol=\"legacy\"></lr-mcp-app>",
+    "reports": []
+  },
+  {
+    "entry": "globals export localeNativeName .",
+    "syntax": "ts",
+    "input": "import { localeNativeName } from '@aceshooting/lyra-ui';\nlocaleNativeName('fr');",
+    "expected": "import { languageNativeName as localeNativeName } from '@aceshooting/lyra-ui';\nlocaleNativeName('fr');",
+    "reports": []
+  },
+  {
+    "entry": "globals changed-export LyraDialogHideDetail .",
+    "syntax": "ts",
+    "input": "import type { LyraDialogHideDetail } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraDialogHideDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraDialogHideDetail ./components/overlays/dialog/dialog.class.js",
+    "syntax": "ts",
+    "input": "import type { LyraDialogHideDetail } from '@aceshooting/lyra-ui/components/overlays/dialog/dialog.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraDialogHideDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraDialogHideDetail ./components/lr-dialog.js",
+    "syntax": "ts",
+    "input": "import type { LyraDialogHideDetail } from '@aceshooting/lyra-ui/components/lr-dialog.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraDialogHideDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraLightboxHideDetail .",
+    "syntax": "ts",
+    "input": "import type { LyraLightboxHideDetail } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraLightboxHideDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraLightboxHideDetail ./components/media/lightbox/lightbox.class.js",
+    "syntax": "ts",
+    "input": "import type { LyraLightboxHideDetail } from '@aceshooting/lyra-ui/components/media/lightbox/lightbox.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraLightboxHideDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraLightboxHideDetail ./components/lr-lightbox.js",
+    "syntax": "ts",
+    "input": "import type { LyraLightboxHideDetail } from '@aceshooting/lyra-ui/components/lr-lightbox.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraLightboxHideDetail"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-pdf-viewer lr-annotation-create",
+    "syntax": "react",
+    "input": "<lr-pdf-viewer onlr-annotation-create={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-annotation-create"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-pdf-viewer lr-annotation-update",
+    "syntax": "react",
+    "input": "<lr-pdf-viewer onlr-annotation-update={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-annotation-update"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-pdf-viewer lr-annotation-delete",
+    "syntax": "react",
+    "input": "<lr-pdf-viewer onlr-annotation-delete={onEvent} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-annotation-delete"
     ]
   }
 ]

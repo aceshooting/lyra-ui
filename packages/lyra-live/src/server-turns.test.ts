@@ -335,13 +335,14 @@ test('a tool whose validate hook throws fails that call, not the turn or the req
   assert.deepEqual(failures, ['picky', 'picky']);
 });
 
-test('browser-mode appends need authorize unless a rate limiter is configured', async () => {
+test('browser-mode appends need authorize unless the host opens them', async () => {
   const record = { id: 'record-0001', conversationId: 'conversation-1', createdAt: '2026-12-01T10:00:00.000Z', mode: 'byok', provider: 'p', model: 'm', prompt: 'hi', reply: 'ok', dashboards: [], toolCalls: [], usage: { input: 1, output: 1 }, usageSource: 'browser', outcome: 'ok' };
   const refused = async () => false;
   const closed = harness(undefined, { authorize: refused });
   assert.equal((await closed.handler(post('/history', record))).status, 401);
   assert.equal(closed.store.records.length, 0);
-  assert.equal((await harness(undefined, { authorize: refused, rateLimit: () => true }).handler(post('/history', record))).status, 204);
+  assert.equal((await harness(undefined, { authorize: refused, rateLimit: () => true }).handler(post('/history', record))).status, 401, 'a rate limiter opens nothing');
+  assert.equal((await harness(undefined, { authorize: refused, rateLimit: () => true, historyAppend: 'public' }).handler(post('/history', record))).status, 204);
   assert.equal((await harness(undefined, { authorize: refused, historyAppend: 'public' }).handler(post('/history', record))).status, 204);
   assert.equal((await harness().handler(post('/history', record))).status, 204);
 });

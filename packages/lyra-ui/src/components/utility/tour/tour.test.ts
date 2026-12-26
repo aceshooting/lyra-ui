@@ -37,6 +37,23 @@ describe('lr-tour', () => {
     expect(tour.shadowRoot!.querySelector('[part="popover"]') == null).to.be.true;
   });
 
+  it('lets a consumer replace the panel padding and gap through the popover-content part', async () => {
+    const el = await fixture<HTMLDivElement>(html`<div>
+      <style>lr-tour.flush::part(popover-content) { padding: 0; gap: 4px; }</style>
+      <lr-tour class="flush" .steps=${makeSteps(2)}></lr-tour>
+      ${targetButtons(2)}
+    </div>`);
+    const tour = el.querySelector<LyraTour>('lr-tour')!;
+    tour.start();
+    await tour.updateComplete;
+    const part = (name: string) => tour.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`)!;
+    const box = getComputedStyle(part('popover').querySelector(':scope > div')!);
+    expect([box.paddingTop, box.rowGap]).to.deep.equal(['0px', '4px']);
+    const popover = part('popover');
+    expect(part('heading').getBoundingClientRect().left)
+      .to.be.closeTo(popover.getBoundingClientRect().left + popover.clientLeft, 0.5);
+  });
+
   it('start() opens at the given index (default 0), sets open, and fires lr-tour-start', async () => {
     const el = (await fixture(
       html`<div>
@@ -76,7 +93,7 @@ describe('lr-tour', () => {
     const wrapper = await fixture<HTMLDivElement>(html`<div><lr-tour></lr-tour>${targetButtons(1)}</div>`);
     const tour = wrapper.querySelector<LyraTour>('lr-tour')!;
     const events: string[] = [];
-    for (const name of ['lr-tour-start', 'lr-tour-step-change-request', 'lr-tour-end-request', 'lr-tour-end']) {
+    for (const name of ['lr-tour-start', 'lr-tour-step-change-request', 'lr-close-request', 'lr-tour-end']) {
       tour.addEventListener(name, () => events.push(name));
     }
     tour.next();
@@ -97,7 +114,7 @@ describe('lr-tour', () => {
     tour.next();
     await tour.updateComplete;
     expect(tour.open).to.equal(false);
-    expect(events).to.deep.equal(['lr-tour-start', 'lr-tour-end-request', 'lr-tour-end']);
+    expect(events).to.deep.equal(['lr-tour-start', 'lr-close-request', 'lr-tour-end']);
   });
 
   it('uses step content when the default slot contains only indentation whitespace', async () => {
@@ -724,7 +741,7 @@ describe('lr-tour', () => {
     )) as HTMLDivElement;
     const tour2 = el2.querySelector('lr-tour') as LyraTour;
     await tour2.updateComplete;
-    tour2.addEventListener('lr-tour-end-request', (e) => e.preventDefault());
+    tour2.addEventListener('lr-close-request', (e) => e.preventDefault());
     (tour2.shadowRoot!.querySelector('[part="skip-button"]') as HTMLButtonElement).click();
     await tour2.updateComplete;
     expect(tour2.open, 'preventDefault() must keep the tour open').to.be.true;

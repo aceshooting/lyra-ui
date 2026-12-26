@@ -27,11 +27,11 @@ import { findDeclarationFindings } from './check-declaration-links.mjs';
 import { publishedDeclarationRoots } from './prune-build-declarations.mjs';
 import { findNativePayloadFindings } from './check-native-payloads.mjs';
 import { findUnguardedPeerImports, optionalPeerNames } from './guard-optional-peer-imports.mjs';
+import { findUnsafeDynamicJsonImports } from './lib/json-imports.mjs';
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Emitted text files worth reading; anything else in `dist` is a copied asset. */
-const BARE_JSON_IMPORT = /\bimport\(\s*(['"`])[^'"`]+\.json\1\s*\)/;
 const TEXT_EXTENSIONS = ['.js', '.mjs', '.cjs', '.ts', '.css'];
 
 /** Both comment spellings tsc emits (`//# ...` for JS/d.ts, `/*# ... *\/` for CSS). */
@@ -83,7 +83,7 @@ export function findBuildArtifactFindings(files, read, { packageDirectory, expor
         findings.push(`${file}: imports optional peer ${specifier} outside a try block -- a bundler then requires the peer to be installed`);
       }
     }
-    if (file.endsWith('.js') && BARE_JSON_IMPORT.test(read(file))) {
+    if (file.endsWith('.js') && findUnsafeDynamicJsonImports(read(file)).length > 0) {
       findings.push(`${file}: imports JSON without \`with { type: 'json' }\` -- native ESM loaders (Node, browsers) reject it`);
     }
     if (MAP_REFERENCE.test(read(file))) {

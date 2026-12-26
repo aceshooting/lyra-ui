@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Không thể tải thành phần này.',
   noData: 'Chưa có dữ liệu',
   legendTypeShown: 'Đang hiển thị {label}',
   legendTypeHidden: 'Đã ẩn {label}',
@@ -189,6 +190,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Người dùng',
   promptStudioRoleAssistant: 'Trợ lý',
   schemaViewerRequired: 'Bắt buộc',
+  contextInspectorTruncated: 'Đã cắt bớt',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Không xác định',
   moveUp: 'Di chuyển lên',
@@ -227,6 +229,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Ngọc xanh biển',
   styleAccentSapphire: 'Lam ngọc',
   styleAccentHematite: 'Hematit',
+  logViewerFieldsTruncated: 'Các trường lồng nhau khác đã được lược bớt.',
 };
 
 registerLyraLocale('vi', strings);

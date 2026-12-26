@@ -82,9 +82,9 @@ bounded diagram of at most 500 nodes and 1,000 edges, with up to 32 reserved act
 Provider totals describe the complete source; scene coverage is disclosed separately, and
 `fit()` frames only the current scene.
 
-`sourcePage: number = 0` (attribute `source-page`) is the zero-based global record page;
+`sourcePageNumber: number = 1` (attribute `source-page-number`) is the one-based global record page;
 `sourcePageSize: number = 100` (attribute `source-page-size`) normalizes to 1–500, and changing
-its effective size resets page zero. Readonly `sourceTotal: number | null` reports the exact
+its effective size returns to page 1. Readonly `sourceTotal: number | null` reports the exact
 active node/edge query total after a successful current response, or `0` for an empty composed
 filter; otherwise `null` without a current response.
 `revealSourceKey(key: string): Promise<boolean>` clears query filters, uses provider `locate`,
@@ -103,7 +103,7 @@ or aggregate data before binding when the complete graph exceeds admission.
 values normalize to `'2d'`. The default retains the existing 2D SVG/canvas behavior and adds no
 controls. Spatial/list mode adds a toolbar with 3D/List, fit, orbit and zoom controls. All items
 remain reachable in the visible list, 200 per page, with Previous/Next controls; this is pagination,
-not truncation. If canvas creation fails, the component displays and announces a localized error
+not truncation. If canvas creation fails or the 3D drawing code cannot load, the component displays and announces a localized error
 and shows that list. Communities remain available in the list; 3D does not paint community hulls.
 
 `LyraGraphNode.position?: LyraGraphPosition` supplies readonly `{ x, y, z }` coordinates in graph
@@ -413,9 +413,9 @@ drawn edge label, only rendered when `withEdgeLabels` is set),
 ring tracking `focusNodeId`'s node), `hull` (a community hull), `community-label`,
 `live-region`, `limit` (shown when node or link snapshots truncate), `data-list` (the first 200 node/link/community data records in original order,
 including inert links, with a localized shown/total notice when capped), `empty`, `error` (neutral visible message shown instead of the graph when
-the optional `d3-force`/`d3-drag`/`d3-zoom`/`d3-selection` peers fail to load; that transition is
+the optional `d3-force`/`d3-drag`/`d3-zoom`/`d3-selection` peers or the graph's own code fail to load; that transition is
 announced through a shared assertive light-DOM region — distinct from the empty state, which means
-the peers loaded fine but `nodes` is empty),
+the code loaded fine but `nodes` is empty),
 `canvas`/`tooltip`/`cursor-items`/`cursor-item`
 (`renderer="canvas"` only — the drawing surface, its hover tooltip replacing the SVG `<title>`, and
 the offscreen keyboard-roving items), `spatial-toolbar` (3D/list view and camera controls),
@@ -472,7 +472,9 @@ to make new token values visible.
 together for `layout="force"`; `layout="preset"` loads only `d3-zoom` and `d3-selection`;
 lazy-`import()`ed once per page, and a failed load is retried by the next graph). Each loaded
 module is validated for the named callable capabilities the graph uses; a missing package or malformed
-module fails closed through the localized `part="error"` alert. Install with
+module fails closed through the localized `part="error"` alert. Code of the graph itself that cannot
+load (offline, or a page older than the deployment) shows and announces "The graph view could not be
+loaded." there instead, and the next graph update or reconnect tries it again. Install with
 `pnpm add d3-force d3-drag d3-zoom d3-selection`.
 
 ```html

@@ -1,8 +1,7 @@
 export type { AnchorResultDetail, TextSelectDetail } from '../internal/document-anchors.js';
 export type { LyraSearchChangeDetail, LyraTextViewerTargetEventMap } from '../internal/text-viewer-target.js';
-export {
-  clearEmailDepsCache, getEmailDepsIfLoaded, loadEmailAndSanitizer, loadEmailDeps,
-  type EmailDeps, type PostalAddressApi, type PostalAttachmentApi, type PostalMessageApi, type PostalMimeApi,
+export type {
+  EmailDeps, PostalAddressApi, PostalAttachmentApi, PostalMessageApi, PostalMimeApi,
 } from './viewers/email-viewer/email-loader.js';
 export * from './viewers/email-viewer/email-viewer.class.js';
 import { defineElement } from '../internal/prefix.js';

@@ -1,3 +1,5 @@
+import { parentElementOf, parentNodeOf } from './safe-dom-read.js';
+
 /** Scrolls only `container` so the band `[top, top + height)` is visible below a sticky `inset`. */
 export function revealRange(container: HTMLElement, top: number, height: number, inset = 0): void {
   const bottom = top + height;
@@ -111,12 +113,12 @@ export function detectBoundedViewport(
       scroller: base ?? undefined,
     };
   }
-  let parent = host.parentElement;
+  let parent = parentElementOf(host);
   for (let depth = 0; depth < MAX_SCROLLER_ANCESTOR_DEPTH && parent && parent !== doc.body && parent !== doc.documentElement; depth += 1) {
     if (scrolls(view.getComputedStyle(parent).overflowY)) {
       return { bounded: true, hostHeightBounded: false, hostMaxBounded: false, scroller: parent };
     }
-    parent = parent.parentElement;
+    parent = parentElementOf(parent);
   }
   return { bounded: false, hostHeightBounded: false, hostMaxBounded: false, scroller: undefined };
 }
@@ -126,7 +128,7 @@ export function detectBoundedViewport(
 function ownedScrollers(target: Element): OwnedScrollers {
   let horizontal: HTMLElement | null = null;
   let vertical: HTMLElement | null = null;
-  let node: Node | null = target.parentNode;
+  let node: Node | null = parentNodeOf(target);
   while (node && node.nodeType === 1 && (!horizontal || !vertical)) {
     const element = node as HTMLElement;
     const overflowsX = !horizontal && element.scrollWidth > element.clientWidth;
@@ -137,7 +139,7 @@ function ownedScrollers(target: Element): OwnedScrollers {
       if (overflowsX && scrolls(style.overflowX)) horizontal = element;
       if (overflowsY && scrolls(style.overflowY)) vertical = element;
     }
-    node = element.parentNode;
+    node = parentNodeOf(element);
   }
   return { horizontal, vertical };
 }

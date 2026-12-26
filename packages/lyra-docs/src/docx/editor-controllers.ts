@@ -181,17 +181,22 @@ export class EditorControllers {
       (Boolean(doc.snapshot.image) || internalDocxCharts(doc.session).length > 0);
   }
 
+  /** Only decorates the document, so a chunk that fails to load is asked for again by the next change or scroll. */
+  private loadOverlays(): void {
+    void this.ensureOverlays().then(overlays => { overlays.scheduleImageFrame(); }, () => {});
+  }
+
   scheduleOverlays(): void {
     if (this.overlays) { this.overlays.scheduleImageFrame(); return; }
     if (this.hasActiveOverlayContent()) {
-      void this.ensureOverlays().then(overlays => { overlays.scheduleImageFrame(); });
+      this.loadOverlays();
     }
   }
 
   onScroll(): void {
     if (this.overlays) { this.overlays.onScroll(); return; }
     if (this.hasActiveOverlayContent()) {
-      void this.ensureOverlays().then(overlays => { overlays.scheduleImageFrame(); });
+      this.loadOverlays();
     }
   }
 
@@ -260,7 +265,7 @@ export class EditorControllers {
     const owner = doc.session, sequence = doc.sourceReadSequence, generation = ++this.pendingSearchGen;
     void Promise.all([this.ensureSearch(), loadDocumentControls('input', 'checkbox')]).then(([search]) => {
       if (generation === this.pendingSearchGen && doc.commandOwnerCurrent(owner, sequence)) search.showFind();
-    });
+    }, () => { /* The next request loads it again. */ });
   }
 
   showDocumentPanel(panel: DocxDocumentPanelKind, original?: CommandIntent): void {

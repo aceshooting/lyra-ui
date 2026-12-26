@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
-import { completeStreamingMarkdown } from './markdown-tail-completion.js';
+import { completeStreamingMarkdown, MARKER_ONLY } from './markdown-tail-completion.js';
 
 const piece = fc.constantFrom('word', ' ', '\n', '\n\n', '*', '**', '_', '~~', '`', '```', '[', ']', '(', ')', '!', '<b', '>', '$', '$$', '|', '-', '- ', '1. ', '#', '\\', 'https://a.b/');
 const options = fc.record({ gfm: fc.boolean(), math: fc.boolean() });
@@ -22,4 +22,16 @@ it('returns ordinary prose unchanged', () => {
     const source = words.join(' ');
     expect(completeStreamingMarkdown(source, flags)).to.equal(source);
   }), propertyRuns());
+});
+
+it('recognizes the same marker-only lines as the plain form of its pattern', () => {
+  const plain = /^[ \t>]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*(?:\d{1,9}[.)]?|#{1,6}|[-+*_=:|~` \t]+|\[[ xX]?\]?)?[ \t]*$/;
+  const mark = fc.constantFrom(...' \t>-*+1.)#_=:|~`[]xXa', '- ', '1. ', '[ ]', '12345678901');
+  let matched = 0;
+  fc.assert(fc.property(fc.array(mark, { maxLength: 7 }), (marks) => {
+    const line = marks.join('');
+    if (plain.test(line)) matched++;
+    expect(MARKER_ONLY.test(line), JSON.stringify(line)).to.equal(plain.test(line));
+  }), propertyRuns(4000));
+  expect(matched).to.be.greaterThan(200);
 });

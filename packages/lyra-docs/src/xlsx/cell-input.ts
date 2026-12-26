@@ -9,7 +9,9 @@ export interface InputContext {
   readonly date1904: boolean;
   readonly hasSheet: (name: string) => boolean;
 }
-export const errorValues: ReadonlySet<string> = new Set(['#NULL!', '#DIV/0!', '#VALUE!', '#REF!', '#NAME?', '#NUM!', '#N/A']);
+const errorValues: ReadonlySet<string> = new Set(['#NULL!', '#DIV/0!', '#VALUE!', '#REF!', '#NAME?', '#NUM!', '#N/A']);
+/** The errors a cell can hold: the ones a reader can type, and the newer ones `formula-tokens.ts` reads. */
+export const storedErrors: ReadonlySet<string> = new Set([...errorValues, '#GETTING_DATA', '#SPILL!', '#CALC!', '#FIELD!', '#BLOCKED!', '#UNKNOWN!', '#CONNECT!']);
 
 /**
  * Typed text as a value, as a spreadsheet program reads it. A leading apostrophe or a cell formatted as text keeps it

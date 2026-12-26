@@ -40,12 +40,17 @@ corresponding text without throwing. Under a coarse pointer, the editing surface
   readonly previousValue: string;
 }`
 
+`LyraEditableCancelDetail {
+  readonly value: string;
+  readonly draft: string;
+}`
+
 `LyraEditableEventMap {
   'lr-edit-start': CustomEvent<LyraEditableValueDetail>;
   'lr-input': CustomEvent<LyraEditableValueDetail>;
   'lr-change': CustomEvent<LyraEditableValueDetail>;
   'lr-submit': CustomEvent<LyraEditableCommitDetail>;
-  'lr-cancel': CustomEvent<LyraEditableCommitDetail>;
+  'lr-cancel': CustomEvent<LyraEditableCancelDetail>;
   'lr-invalid': CustomEvent<null>;
   input: InputEvent;
   change: Event;
@@ -113,7 +118,7 @@ Also inherits the read-only `FormAssociated` getters `effectiveDisabled`, `label
 | `lr-input` | `LyraEditableValueDetail` (`{ readonly value: string }`) | No | Fired on every user edit while in edit mode. |
 | `lr-change` | `LyraEditableValueDetail` (`{ readonly value: string }`) | No | Fired when a committed edit changes the value from its pre-edit value. |
 | `lr-submit` | `LyraEditableCommitDetail` (`{ readonly value: string; readonly previousValue: string }`) | No | Fired whenever an active edit commits. |
-| `lr-cancel` | `LyraEditableCommitDetail` (`{ readonly value: string; readonly previousValue: string }`) | No | Fired whenever an active edit is cancelled. |
+| `lr-cancel` | `LyraEditableCancelDetail` (`{ readonly value: string; readonly draft: string }`) | No | Fired whenever an active edit is cancelled. `value` is the restored value, `draft` the discarded text. |
 | `lr-invalid` | `null` | Yes | Fired when a validity check fails; `preventDefault()` suppresses the native validation bubble. |
 | `input` | none (`InputEvent`) | No | Native-style composed event relayed on user edits. |
 | `change` | none (`Event`) | No | Native-style composed event dispatched when a committed edit changes the value. |

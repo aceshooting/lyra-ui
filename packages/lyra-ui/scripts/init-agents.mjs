@@ -263,6 +263,7 @@ function isEphemeralCachePath(directory) {
   return segments.some((segment, index) =>
     segment === '_npx' ||
     segment === 'bunx' ||
+    segment.startsWith('bunx-') ||
     segment.startsWith('dlx-') ||
     (segment === 'dlx' && index > 0 && /pnpm|yarn/iu.test(segments[index - 1]))
   );

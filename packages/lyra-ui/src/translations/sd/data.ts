@@ -446,7 +446,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'لاگ داخلا ڪاپي ڪريو',
   logViewerFieldKey: 'فيلڊ',
   logViewerFieldValue: 'قدر',
-  logViewerFieldsTruncated: 'اضافي اندروني فيلڊ ڇڏيا ويا.',
   logViewerValueTruncated: 'ننڍو ڪيو ويو: {total} مان {shown} اکر ڏيکاريل آهن.',
   logViewerCircular: 'دائروي حوالو',
   logViewerLimit: 'ڪل {total} لاگ داخلائن مان تازيون {shown} ڏيکاريون پيون وڃن.',

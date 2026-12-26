@@ -305,8 +305,8 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
   }
 
   /** Requests closing the bar with `reason` (default `'api'`) through the cancelable `lr-close-request` lifecycle. */
-  close(reason: LyraActionBarCloseReason = 'api'): boolean {
-    return this.requestOpen(false, reason);
+  close(reason: LyraActionBarCloseReason = 'api'): void {
+    this.requestOpen(false, reason);
   }
 
   /** Closes the bar with reason `'api'`. */
@@ -530,6 +530,8 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     if (!next) {
       const detail = Object.freeze({ reason });
       this.emit('lr-hide', detail);
+      // A listener that reopened the bar owns the state now: reporting a close would be wrong.
+      if (this._open) return false;
       this.emit('lr-close', detail);
     }
     return true;
@@ -556,7 +558,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     ) {
       return false;
     }
-    if (!this.close(reason)) return false;
+    if (!this.requestOpen(false, reason)) return false;
     this.emit('lr-clear', detail);
     this.announcements.announcePolite(this.localize('actionBarSelectionCleared'));
     this.lastAnnouncedCount = 0;

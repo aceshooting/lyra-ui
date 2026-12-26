@@ -188,9 +188,9 @@ export const SourceOverview: Story = {
       revision: 1,
       records: {
         revision: 1,
-        query: async ({ query, page, pageSize }) => {
+        query: async ({ query, pageNumber, pageSize }) => {
           const matches = query.kind === 'nodes' ? values.filter(value => !query.search || value.id.includes(query.search)) : [];
-          return { rows: matches.slice(page * pageSize, (page + 1) * pageSize).map(row), total: matches.length, summary: { nodes: 4, edges: 0 } };
+          return { rows: matches.slice((pageNumber - 1) * pageSize, pageNumber * pageSize).map(row), total: matches.length, summary: { nodes: 4, edges: 0 } };
         },
         lookup: async keys => values.filter(value => keys.includes(`node:${value.id}`)).map(row),
         locate: async (key, query) => {

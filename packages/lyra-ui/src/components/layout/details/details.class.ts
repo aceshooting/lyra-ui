@@ -18,6 +18,7 @@ import { DisclosureMotionController } from './disclosure-motion.js';
 import { repairComposedFocus } from '../../../internal/focus-navigation.js';
 import { styles } from './details.styles.js';
 import { booleanProperty } from '../../../internal/native-boolean-property.js';
+import { attributeOf, parentElementOf } from '../../../internal/safe-dom-read.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_details } from '../../../internal/default-strings/shared.generated.js';
@@ -674,13 +675,9 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
   private isDefaultContentTarget(target: Element): boolean {
     if (target === this || !this.contains(target)) return false;
     let topLevel = target;
-    while (topLevel.parentElement && topLevel.parentElement !== this) {
-      topLevel = topLevel.parentElement;
-    }
-    return (
-      topLevel.parentElement === this &&
-      (topLevel.getAttribute('slot') ?? '') === ''
-    );
+    let parent = parentElementOf(topLevel);
+    while (parent && parent !== this) parent = parentElementOf((topLevel = parent));
+    return parent === this && (attributeOf(topLevel, 'slot') ?? '') === '';
   }
 
   private async settleTransition(

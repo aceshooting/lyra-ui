@@ -51,7 +51,7 @@ export interface LyraToolResultDialogEventMap {
   'lr-close-request': CustomEvent<{ reason: 'escape' | 'backdrop' | 'close-button' }>;
   'lr-close': CustomEvent<LyraToolResultDialogCloseDetail>;
   /** Non-cancelable notification fired after a maximize or restore toggle commits. */
-  'lr-after-maximize-change': CustomEvent<{ readonly maximized: boolean }>;
+  'lr-maximize-change': CustomEvent<{ readonly maximized: boolean }>;
   /** Cancelable request to toggle `maximized`, fired before it changes. */
   'lr-maximize-change-request': CustomEvent<{ readonly maximized: boolean }>;
 }
@@ -124,7 +124,7 @@ const TOOL_RESULT_DIALOG_STATUS = literalSetConverter<ToolStatus>(TOOL_CALL_STAT
  * dialog inside a consumer's own `<lr-dialog>` means that dialog's `lr-close` listener also
  * observes this event. See `<lr-dialog>`'s own `lr-close` docs for the full list of emitters and
  * the `event.target !== event.currentTarget` guard.
- * @event lr-after-maximize-change - The committed maximize or restore action, with detail.maximized.
+ * @event lr-maximize-change - The committed maximize or restore action, with detail.maximized.
  * @event lr-maximize-change-request - Cancelable. `detail: { maximized: boolean }` (the would-be
  * new `maximized` state), fired when the header's maximize/restore toggle is clicked, *before*
  * `maximized` itself changes. Calling `preventDefault()` vetoes the toggle and leaves `maximized`
@@ -363,7 +363,7 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
       const request = this.emit('lr-maximize-change-request', Object.freeze({ maximized: next }), { cancelable: true });
       if (!request.defaultPrevented && this.pendingMaximized === next) {
         this.maximized = next;
-        this.scheduleAfterUpdate(() => this.emit('lr-after-maximize-change', { maximized: this.maximized }), 'maximize-change');
+        this.scheduleAfterUpdate(() => this.emit('lr-maximize-change', { maximized: this.maximized }), 'maximize-change');
       }
     } finally {
       this.pendingMaximized = undefined;

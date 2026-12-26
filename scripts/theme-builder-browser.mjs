@@ -759,7 +759,10 @@ try {
       const add = MediaQueryList.prototype.addEventListener; const remove = MediaQueryList.prototype.removeEventListener;
       globalThis.builderMediaRows = [];
       MediaQueryList.prototype.addEventListener = function(type, listener, ...rest) {
-        if (type === 'change' && new Error().stack.includes('/view-')) globalThis.builderMediaRows.push({ target: this, listener, removed: false });
+        // The components' shared host-preference query lives as long as its document, not as long as the view
+        // that happens to mount the first component; every other listener added by the view must be released.
+        const shared = ['forced-colors', 'prefers-contrast', 'prefers-reduced-motion'].every(feature => this.media.includes(feature));
+        if (type === 'change' && !shared && new Error().stack.includes('/view-')) globalThis.builderMediaRows.push({ target: this, listener, removed: false });
         return add.call(this, type, listener, ...rest);
       };
       MediaQueryList.prototype.removeEventListener = function(type, listener, ...rest) {

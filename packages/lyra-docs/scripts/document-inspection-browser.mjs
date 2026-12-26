@@ -63,7 +63,7 @@ export async function runDocumentInspection(page, check, { createEditor, saveEdi
     await check(`body outline and metadata diagnostics are bounded readonly queries (${readOnly ? 'viewing' : 'editing'})`, async () => {
       const id = `inspection-${readOnly}`;
       const opened = await page.evaluate(async ({ id, bytes, readOnly }) => {
-        const element = document.createElement('lr-docx-editor'); element.id = id; element.readOnly = readOnly;
+        const element = document.createElement('lr-docx-editor'); element.id = id; element.readonly = readOnly;
         document.querySelector('#fixture').append(element); return element.open(Uint8Array.from(bytes));
       }, { id, bytes, readOnly });
       assert.equal(opened.ok, true, JSON.stringify(opened));

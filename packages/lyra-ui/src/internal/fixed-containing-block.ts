@@ -1,6 +1,7 @@
 import { assignedSlotOf } from './composed-tree.js';
 import { isElementNode, isHtmlElement, isShadowRootNode } from './dom-guards.js';
 import { nativePopoverSupported } from './native-popover.js';
+import { parentNodeOf } from './safe-dom-read.js';
 
 /**
  * Containing-block detection for `position: fixed` surfaces, shared by the positioner's WebKit
@@ -123,7 +124,7 @@ export function fixedContainingBlockParentNode(node: Node): Node {
   const assignedSlot = node.nodeType === 1 ? assignedSlotOf(node) : null;
   const result: Node =
     assignedSlot ??
-    node.parentNode ??
+    parentNodeOf(node) ??
     (isShadowRootNode(node) ? node.host : null) ??
     node.ownerDocument?.documentElement ??
     node;

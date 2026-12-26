@@ -301,7 +301,7 @@ describe('<lr-audio-player> playlist, synchronous auto-advance, keyboard & local
     audio.dispatchEvent(new Event('ended'));
     expect(playCalls).to.equal(beforeUnsafeEnded);
 
-    // Auto-advancing into an unsafe track fails closed with lr-error; blank track clears safely.
+    // Auto-advancing into an unsafe track fails closed with lr-render-error; blank track clears safely.
     el.src = '';
     el.repeat = 'none';
     el.items = [
@@ -310,7 +310,7 @@ describe('<lr-audio-player> playlist, synchronous auto-advance, keyboard & local
       { id: 'empty', src: '   ', title: 'Blank' },
     ];
     await el.updateComplete;
-    const errPromise = oneEvent(el, 'lr-error') as Promise<CustomEvent<LyraAudioPlayerErrorDetail>>;
+    const errPromise = oneEvent(el, 'lr-render-error') as Promise<CustomEvent<LyraAudioPlayerErrorDetail>>;
     audio.dispatchEvent(new Event('ended'));
     expect((await errPromise).detail.code).to.equal('unsafe-src');
     expect(el.activeIndex).to.equal(1);

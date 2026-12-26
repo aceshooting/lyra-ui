@@ -17,9 +17,7 @@ for (const replacement of ['labels', 'datasets', 'configuration', 'type'] as con
       const chart = element.chart as unknown as Chart;
       const original = chart.getElementsAtEventForMode;
       const activations: unknown[] = [];
-      const points: unknown[] = [];
       element.addEventListener('lr-datum-activate', event => activations.push(event.detail));
-      element.addEventListener('lr-point-activate', event => points.push(event.detail));
       let replaced = false;
       const replace = (): void => {
         if (replaced) return;
@@ -52,7 +50,6 @@ for (const replacement of ['labels', 'datasets', 'configuration', 'type'] as con
         expect(() => click(chart)).not.to.throw();
         expect(replaced).to.equal(true);
         expect(activations).to.deep.equal([]);
-        expect(points).to.deep.equal([]);
       } finally { chart.getElementsAtEventForMode = original; }
 
       await element.updateComplete;
@@ -70,7 +67,6 @@ for (const replacement of ['labels', 'datasets', 'configuration', 'type'] as con
         click(current);
         const detail = { datasetIndex: 0, index: 0, label, value };
         expect(activations).to.deep.equal([{ ...detail, kind: replacement === 'type' ? 'segment' : 'bar' }]);
-        expect(points).to.deep.equal([detail]);
         expect(element.exportData('csv')).to.include(`${label},${value}`);
       } finally { current.getElementsAtEventForMode = query; }
     });

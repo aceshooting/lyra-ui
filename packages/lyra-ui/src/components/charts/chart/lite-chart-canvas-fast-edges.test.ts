@@ -470,7 +470,7 @@ describe('lite-chart-canvas-fast scatter, hover, and keyboard edge cases', () =>
 
     // Moving onto the invalid scatter point (index 2) announces noData cleanly and Enter emits null value.
     const invalidActivated: (number | null)[] = [];
-    el.addEventListener('lr-point-activate', (e) => invalidActivated.push(e.detail.value));
+    el.addEventListener('lr-datum-activate', (e) => invalidActivated.push(e.detail.value));
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     expect(crosshair.hidden).to.equal(false);
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
@@ -480,7 +480,7 @@ describe('lite-chart-canvas-fast scatter, hover, and keyboard edge cases', () =>
     el.dir = 'rtl';
     await el.updateComplete;
     const activated: number[] = [];
-    el.addEventListener('lr-point-activate', (e) => activated.push(e.detail.index));
+    el.addEventListener('lr-datum-activate', (e) => activated.push(e.detail.index));
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));

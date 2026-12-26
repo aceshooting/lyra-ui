@@ -35,15 +35,15 @@ string, `Uint8Array` (identified by its internal type, not `Symbol.toStringTag`,
 or another typed array is omitted), and `ArrayBuffer` attachment bytes are copied before use, and every
 `lr-attachment-open` creates a fresh Blob, so later source mutation cannot change event bytes.
 
-Sanitized HTML uses the passive-document profile: anchors, form controls, and custom elements are
+Sanitized HTML uses the passive-document profile: form controls, custom elements and, with `links="off"`, links are
 unwrapped to ordinary text/children where safe, remote navigation/resource attributes are removed,
-and an `<a>` itself never remains. Images render only inline base64 GIF, JPEG, PNG, or WebP data;
+and a kept link has no `href` and follows `links`. Images render only inline base64 GIF, JPEG, PNG, or WebP data;
 same-document SVG fragment references may remain.
 
 Remote resources are capped at 25 MiB; exceeding it surfaces the localized
 `documentPreviewResourceTooLarge` message instead of the message.
 
-**Properties:** `src: string = ''`, `links: LyraViewerLinks = 'off'` (`'off'` unwraps links passively,
+**Properties:** `src: string = ''`, `links: LyraViewerLinks = 'event'` (`'off'` unwraps links passively,
 `'event'` retains neutralized HTTP(S) links in HTML bodies that emit cancelable `lr-link-activate`,
 and `'native'` opens uncanceled links in a new tab with `noopener,noreferrer`), `name: string = ''`, and `maxHeight: string = ''` (attribute
 `max-height`); invalid CSS

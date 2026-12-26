@@ -360,7 +360,8 @@ export class VirtualListMeasurementsController<T> {
    * `hydrateIndexedWindowMeasurements()`.
    */
   reconcileIndexedMeasurements(): void {
-    this.pendingRowMeasurements.clear();
+    // Heights still waiting for their frame stay queued: a row that keeps its identity stays
+    // observed and is not reported again, and a changed identity is dropped when they are applied.
     this.pendingRemapHeightsByToken.clear();
     const source = this.deps.effectiveSource();
     if (!isIndexedSource(source) || this.fixedRowHeight != null || !source.keyAt) {

@@ -22,7 +22,7 @@ import { property, state, query } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { normalizeSourcePage, normalizeSourcePageSize } from '../../../internal/source-paging.js';
+import { normalizeSourcePageNumber, normalizeSourcePageSize } from '../../../internal/source-paging.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
@@ -316,18 +316,18 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     this.requestUpdate('graphSource', previous);
   }
 
-  private _sourcePage = 0;
-  /** Zero-based page of the sole child-owned global record navigator. */
-  @property({ converter: blankNumberConverter(0), attribute: 'source-page', noAccessor: true })
-  get sourcePage(): number { return this._sourcePage; }
-  set sourcePage(value: number) {
-    const old = this._sourcePage;
-    this._sourcePage = value;
+  private _sourcePageNumber = 1;
+  /** Page, from 1, of the sole child-owned global record navigator. */
+  @property({ converter: blankNumberConverter(1), attribute: 'source-page-number', noAccessor: true })
+  get sourcePageNumber(): number { return this._sourcePageNumber; }
+  set sourcePageNumber(value: number) {
+    const old = this._sourcePageNumber;
+    this._sourcePageNumber = value;
     const size = normalizeSourcePageSize(this.sourcePageSize);
-    const page = normalizeSourcePage(value, size);
+    const page = normalizeSourcePageNumber(value, size);
     const child = this.sourceChild;
-    if (child && child.sourcePage !== page) child.sourcePage = page;
-    this.requestUpdate('sourcePage', old);
+    if (child && child.sourcePageNumber !== page) child.sourcePageNumber = page;
+    this.requestUpdate('sourcePageNumber', old);
   }
 
   private _sourcePageSize = 100;
@@ -337,7 +337,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   set sourcePageSize(value: number) {
     const old = this._sourcePageSize;
     this._sourcePageSize = value;
-    if (!Object.is(old, value)) this.sourcePage = 0;
+    if (!Object.is(old, value)) this.sourcePageNumber = 1;
     const size = normalizeSourcePageSize(value);
     const child = this.sourceChild;
     if (child && child.sourcePageSize !== size) child.sourcePageSize = size;

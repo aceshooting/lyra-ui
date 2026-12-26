@@ -22,7 +22,7 @@ const TAB_LABELS: Readonly<Record<LyraGenDevtoolsTab, LyraGenDevtoolsStringKey>>
   events: 'genDevtoolsTabEvents',
   catalog: 'genDevtoolsTabCatalog',
 };
-const EVENTS: readonly DevtoolsEventType[] = ['lr-gen-ready', 'lr-gen-state-change', 'lr-gen-action', 'lr-gen-error'];
+const EVENTS: readonly DevtoolsEventType[] = ['lr-gen-ready', 'lr-gen-state-change', 'lr-gen-action', 'lr-gen-error', 'lr-gen-warning'];
 /** Temporary attribute on the inspected generated element; removed on deselect and disconnect. */
 export const LYRA_GEN_INSPECTED_ATTRIBUTE = 'data-gen-inspected';
 

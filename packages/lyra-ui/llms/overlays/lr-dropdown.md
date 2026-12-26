@@ -75,7 +75,7 @@ its surface.
 - `hoist: boolean = false` (reflected) — uses viewport-fixed positioning; otherwise the popup uses
   the containing-block (`absolute`) strategy.
 - `sync?: 'width'|'height'|'both'` (reflected) — copies the trigger dimension(s) onto the popup.
-- `positioningStrategy: PlaceStrategy = 'absolute'` (attribute `positioning-strategy`, reflected) —
+- `positioningStrategy: PlaceStrategy = 'absolute'` (attribute `positioning-strategy`, reflected) — <!-- llms-default-exempt: the inherited declaration names lr-popover's own default; defaultPositioningStrategy overrides it here -->
   see `<lr-popover>`. `hoist: boolean = false` is its retained exact alias
   (`hoist` ⇔ `positioning-strategy="fixed"`); writing either spelling updates the other, so the two
   attributes can never disagree. Prefer `positioning-strategy` in new code. `<lr-dropdown>` also

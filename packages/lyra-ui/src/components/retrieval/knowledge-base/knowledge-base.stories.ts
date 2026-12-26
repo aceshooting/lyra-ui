@@ -126,11 +126,11 @@ export const ServerPages: Story = {
     };
     const source: KnowledgeBaseSource = {
       revision: 1,
-      query: async ({ page, pageSize, query }) => ({
+      query: async ({ pageNumber, pageSize, query }) => ({
         total,
         summary: { total, synced: total, syncing: 0, attention: 0 },
-        rows: Array.from({ length: Math.min(pageSize, Math.max(0, total - page * pageSize)) }, (_, offset) => {
-          const order = page * pageSize + offset;
+        rows: Array.from({ length: Math.min(pageSize, Math.max(0, total - (pageNumber - 1) * pageSize)) }, (_, offset) => {
+          const order = (pageNumber - 1) * pageSize + offset;
           const index = query.sortDir === 'desc' ? total - order - 1 : order;
           return record(index);
         }),

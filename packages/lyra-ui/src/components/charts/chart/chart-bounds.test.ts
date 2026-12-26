@@ -693,11 +693,12 @@ describe('bounded chart surface regressions', () => {
   });
 
   it('bounds both simplified and raw visual data while retaining raw export fidelity', async () => {
-    const el = (await fixture(html`<lr-chart></lr-chart>`)) as LyraChart;
+    // Wider than the cap of 1,000, so the plot width does not lower the bound further.
+    const el = (await fixture(html`<lr-chart style="inline-size: 1600px"></lr-chart>`)) as LyraChart;
     el.labels = Array.from({ length: 2_000 }, (_, index) => `L${index}`);
     el.datasets = [{ label: 'series', data: el.labels.map((_, index) => index) }];
-    // The plot width can lower the bound further.
-    expect((el as unknown as { buildConfig(): any }).buildConfig().data.labels.length).to.be.within(100, 1_000);
+    await el.updateComplete;
+    expect((el as unknown as { buildConfig(): any }).buildConfig().data.labels).to.have.length(1_000);
 
     const rawLabels = Array.from({ length: 1_500 }, (_, index) => `R${index}`);
     el.config = { data: { labels: rawLabels, datasets: [{ label: 'raw', data: rawLabels }] } };
@@ -708,7 +709,7 @@ describe('bounded chart surface regressions', () => {
     expect(el.exportData('csv')).to.contain('R1499');
   });
 
-  it('exposes renderChart and emits the normalized datum event before the point event', () => {
+  it('exposes renderChart and emits one datum event for an activation', () => {
     const el = document.createElement('lr-chart') as LyraChart;
     let renders = 0;
     (el as unknown as { drawIfVisible(): void }).drawIfVisible = () => { renders += 1; };
@@ -718,7 +719,6 @@ describe('bounded chart surface regressions', () => {
       order.push('datum');
       detail = (event as CustomEvent).detail;
     });
-    el.addEventListener('lr-point-activate', () => order.push('point'));
 
     el.renderChart();
     (el as unknown as { interaction: { activateDatum(value: unknown): void } }).interaction.activateDatum({
@@ -729,7 +729,7 @@ describe('bounded chart surface regressions', () => {
     });
 
     expect(renders).to.equal(1);
-    expect(order).to.deep.equal(['datum', 'point']);
+    expect(order).to.deep.equal(['datum']);
     expect(detail).to.deep.equal({ datasetIndex: 0, index: 1, label: 'B', value: 2, kind: 'bar' });
   });
 

@@ -386,9 +386,8 @@ are already fully resolved.
 
 **Which tags an entry registers, and which message keys it can reach (`registrations.json`).** A
 stable per-tag entry (`@aceshooting/lyra-ui/components/lr-<name>.js`) can define more than one
-custom element. The table entry registers `<lr-empty>` and `<lr-spinner>` immediately. It loads
-`<lr-pagination>`, `<lr-skeleton>` and `<lr-number-input>` when a pager, skeleton row or localized
-numeric cell editor first renders.
+custom element. The table entry loads `<lr-empty>`, `<lr-spinner>`, `<lr-pagination>`,
+`<lr-skeleton>` and `<lr-number-input>` when the table first renders them.
 `custom-elements.json` declares one custom element per family source module, with no field for a
 stable per-tag entry specifier and none for the extra tags importing it registers as a side effect.
 For that, read the generated `@aceshooting/lyra-ui/registrations.json` instead (`schemaVersion: 1`):
@@ -444,7 +443,7 @@ Each of the eleven component families has an entry point that registers every el
 `charts`, `conversation`, `data`, `layout`, `media`, `retrieval`, `utility` and `viewers`.
 
 A family barrel is **side-effectful by design**: importing it registers every tag in that family, the
-same way `all.js` registers its root-included tags (the package root itself registers nothing — see
+same way `all.js` registers every tag (the package root itself registers nothing — see
 "Importing and registering components"). Reach for one when you genuinely use most of a family
 and want a single import; reach for the granular
 `@aceshooting/lyra-ui/components/<tag>.js` path when you do not, because a barrel cannot be

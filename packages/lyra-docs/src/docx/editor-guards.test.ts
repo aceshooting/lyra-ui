@@ -1042,6 +1042,18 @@ test('events of the editor\'s own controls are contained, those of slotted conte
   }
 });
 
+test('New that the application cancels returns focus to its button', async () => {
+  const focused: string[] = [];
+  const { i } = editor({ sourceReadSequence: 0, isConnected: true, openInProgress: false });
+  (i as unknown as { hasUnsavedContent(): boolean }).hasUnsavedContent = () => true;
+  (i as unknown as { emit(name: string): unknown }).emit = () => ({ defaultPrevented: true });
+  i.renderRoot = { querySelector: (selector: string) => ({ hasAttribute: () => false, focus: () => { focused.push(selector); } }) };
+  i.newFromToolbar();
+  await flush();
+  assert.equal(i.sourceReadSequence, 0);
+  assert.deepEqual(focused, ['[part="new-button"]']);
+});
+
 test('refused New or Open falls back to commands-button when file-actions hides file buttons', async () => {
   const focused: string[] = [];
   const { i, stub } = editor({ sourceReadSequence: 0 });

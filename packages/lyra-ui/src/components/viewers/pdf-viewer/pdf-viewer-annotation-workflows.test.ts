@@ -63,7 +63,7 @@ describe('PDF viewer public annotation workflows', () => {
     const sources: string[] = [];
     const changes: string[] = [];
     let veto = true;
-    viewer.addEventListener('lr-annotation-update', (event) => {
+    viewer.addEventListener('lr-annotation-update-request', (event) => {
       sources.push(event.detail.source);
       if (veto) event.preventDefault();
     });
@@ -143,7 +143,7 @@ describe('PDF viewer public annotation workflows', () => {
     const viewer = await mount(annotations);
     let requests = 0;
     let changes = 0;
-    viewer.addEventListener('lr-annotation-create', () => { requests++; });
+    viewer.addEventListener('lr-annotation-create-request', () => { requests++; });
     viewer.addEventListener('lr-annotation-change', () => { changes++; });
     viewer.annotationTool = 'rect';
     await focusDrawingSurface(viewer);

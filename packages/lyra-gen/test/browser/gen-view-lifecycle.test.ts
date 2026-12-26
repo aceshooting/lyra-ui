@@ -2,7 +2,7 @@ import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { createCatalog } from '../../src/catalog.js';
 import { LyraGenFunctionRegistry } from '../../src/functions.js';
 import { LyraGenViewElement } from '../../src/gen-view.js';
-import type { LyraGenErrorDetail, LyraGenQueryRequest, LyraGenSettled, LyraGenStateChange } from '../../src/gen-view.class.js';
+import type { LyraGenErrorDetail, LyraGenWarningDetail, LyraGenQueryRequest, LyraGenSettled, LyraGenStateChange } from '../../src/gen-view.class.js';
 import type { LyraGenPartialView } from '../../src/partial-view.js';
 import type { JsonValue, LyraGenAction, LyraGenNode, LyraGenView } from '../../src/types.js';
 
@@ -165,7 +165,7 @@ describe('lr-gen-view render failures', () => {
       { id: 'query', type: 'plot', props: { value: [1] }, dataQuery: { name: 'total' }, liveReads: { value: '/points' } });
     const errors: string[] = [];
     const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${large} .functions=${functions} .liveData=${{ points }} .queryProvider=${() => ({ points })}
-      @lr-gen-error=${(event: CustomEvent<LyraGenErrorDetail>) => errors.push(...event.detail.diagnostics.map(diagnostic => diagnostic.code))} .document=${view(root)}></lr-gen-view>`);
+      @lr-gen-error=${(event: CustomEvent<LyraGenErrorDetail>) => errors.push(...event.detail.diagnostics.map(diagnostic => diagnostic.code))} @lr-gen-warning=${(event: CustomEvent<LyraGenWarningDetail>) => errors.push(...event.detail.diagnostics.map(diagnostic => diagnostic.code))} .document=${view(root)}></lr-gen-view>`);
     const shown = (id: string): number => (node(element, id) as unknown as { value: readonly number[] }).value.length;
     await waitUntil(() => element.status === 'ready' && shown('query') === 3000, 'The query result shows', { timeout: 5000 });
     expect(shown('live')).to.equal(3000);
@@ -174,9 +174,9 @@ describe('lr-gen-view render failures', () => {
   });
 
   it('reports a live value its property refuses once, until the property shows a live value again', async () => {
-    const seen: unknown[] = [], details: LyraGenErrorDetail[] = [];
+    const seen: unknown[] = [], details: LyraGenWarningDetail[] = [];
     const root: LyraGenNode = { id: 'l', type: 'list', props: { items: ['own'] }, liveReads: { items: '/items' } };
-    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${listing(seen)} @lr-gen-error=${(event: CustomEvent<LyraGenErrorDetail>) => details.push(event.detail)} .document=${view(root)}></lr-gen-view>`);
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${listing(seen)} @lr-gen-error=${() => { throw new Error('A refused live value is no failure.'); }} @lr-gen-warning=${(event: CustomEvent<LyraGenWarningDetail>) => details.push(event.detail)} .document=${view(root)}></lr-gen-view>`);
     await waitUntil(() => element.status === 'ready', 'Ready', { timeout: 5000 });
     const publish = async (live: JsonValue): Promise<unknown> => { element.liveData = live; await element.updateComplete; return (node(element, 'l') as unknown as { items: unknown }).items; };
     expect(await publish({ items: null })).to.deep.equal(['own']);
@@ -184,8 +184,8 @@ describe('lr-gen-view render failures', () => {
     expect(details.length, 'a value the host has not published yet').to.equal(0);
     expect(await publish({ items: ['a', 'b', 'c', 'd', 'e'] })).to.deep.equal(['own']);
     expect(await publish({ items: ['a', 'b', 'c', 'd', 'e', 'f'] })).to.deep.equal(['own']);
-    expect(details.map(({ rejected, isolated, diagnostics }) => ({ rejected, isolated, diagnostics: diagnostics.map(({ code, path, severity }) => ({ code, path, severity })) }))).to.deep.equal(
-      [{ rejected: false, isolated: [], diagnostics: [{ code: 'live.refused', path: '/root/liveReads/items', severity: 'warning' }] }]);
+    expect(details.map(({ isolated, diagnostics }) => ({ isolated, diagnostics: diagnostics.map(({ code, path, severity }) => ({ code, path, severity })) }))).to.deep.equal(
+      [{ isolated: [], diagnostics: [{ code: 'live.refused', path: '/root/liveReads/items', severity: 'warning' }] }]);
     expect(element.status).to.equal('ready');
     expect(await publish({ items: ['a'] })).to.deep.equal(['a']);
     await publish({ items: 'none' });

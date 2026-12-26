@@ -207,7 +207,7 @@ it('keeps a disabled Save at rest under the pointer and mixes Run hover from its
 it('contains the owned pickers\' request and overflow events', async () => {
   const el = await fixture<LyraGraphQueryBuilder>(html`<lr-graph-query-builder .value=${query()}></lr-graph-query-builder>`);
   const leaked: string[] = [];
-  const names = ['lr-change-request', 'lr-create', 'lr-retry-request', 'lr-source-error', 'lr-chip-change', 'lr-overflow-toggle'];
+  const names = ['lr-change-request', 'lr-create', 'lr-retry-request', 'lr-source-error', 'lr-overflow-toggle'];
   for (const name of names) el.addEventListener(name, () => leaked.push(name));
   const inner = el.shadowRoot!.querySelector('lr-select, lr-combobox, input, button')!;
   for (const name of names) inner.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, cancelable: true }));

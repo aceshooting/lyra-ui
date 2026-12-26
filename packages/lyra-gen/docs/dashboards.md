@@ -93,7 +93,8 @@ immutable published values. `fork()` requires permission, creates a new document
 and starts an independent draft. Editing the shared original and editing a fork should be visibly
 different host UI actions.
 
-`list()` returns authorized metadata for a host gallery. `export()` returns an authorized portable
+`list()` returns authorized metadata for a host gallery. A `records` array from the storage adapter must be
+a plain array of at most 10,000 entries; use its `cursor` for more. `export()` returns an authorized portable
 definition without host metadata or instance state. `import()` validates and creates a new draft.
 Export is not permission to disclose the data referenced by that definition. Share links and route
 ids confer no rights beyond the host's current authorization policy.

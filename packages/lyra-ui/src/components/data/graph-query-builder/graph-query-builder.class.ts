@@ -256,8 +256,6 @@ const graphQueryFormValueAdapter: FormValueAdapter<GraphQuery> = {
     }
   },
   isEmpty: () => false,
-  fromAttribute: () => EMPTY_VALUE,
-  toAttribute: () => null,
 };
 
 /**
@@ -444,6 +442,7 @@ const graphQueryFormValueAdapter: FormValueAdapter<GraphQuery> = {
 export class LyraGraphQueryBuilder extends FormAssociated(
   LyraGraphQueryBuilderBase,
   graphQueryFormValueAdapter,
+  ['defaultValue', 'required'],
 ) {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
@@ -488,7 +487,6 @@ export class LyraGraphQueryBuilder extends FormAssociated(
   ]);
 
   static override properties = {
-    defaultValue: { attribute: false, noAccessor: true },
     value: { attribute: false, noAccessor: true },
   };
 

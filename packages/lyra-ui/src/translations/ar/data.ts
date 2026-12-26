@@ -489,7 +489,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'نسخ إدخال السجل',
   logViewerFieldKey: 'الحقل',
   logViewerFieldValue: 'القيمة',
-  logViewerFieldsTruncated: 'تم حذف حقول متداخلة إضافية.',
   logViewerValueTruncated: 'مختصر: يظهر {shown} من أصل {total} من الأحرف.',
   logViewerCircular: 'مرجع دائري',
   logViewerLimit: 'عرض أحدث {shown} من أصل {total} إدخال سجل.',

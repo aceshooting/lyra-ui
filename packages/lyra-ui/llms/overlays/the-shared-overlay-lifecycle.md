@@ -2,8 +2,10 @@
 
 `lr-dialog`, `lr-drawer`, `lr-popover`, `lr-dropdown` and `lr-tooltip` all open and close over the
 page, and they do it through one contract. Each component's own section below documents
-what it _adds_ to that contract, not a private variant of it. `lr-context-menu` emits the same four
-events with the same timing and cancelability; the differences are noted below.
+what it _adds_ to that contract, not a private variant of it. They differ in where a close can be
+vetoed: on the event table below, `lr-popover`, `lr-dropdown` and `lr-tooltip` are the anchored
+overlays, `lr-dialog` and `lr-drawer` the modal family. `lr-context-menu` emits the same four events
+as the anchored overlays, with the same timing and cancelability; the differences are noted below.
 
 **One way to open, one way to close.** All five expose `show()`, `hide()` and a reflected `open`
 boolean, and all three drive the same code path: `el.show()` is indistinguishable from
@@ -14,28 +16,41 @@ the `detail.reason` string that `lr-close` carries.
 
 **Four events, and where the veto sits.**
 
-| Event           | Cancelable | Fires                                              |
-| --------------- | ---------- | -------------------------------------------------- |
-| `lr-show`       | yes        | before the overlay opens                           |
-| `lr-after-show` | no         | once the enter animation has finished              |
-| `lr-hide`       | yes        | before the overlay closes, on every dismissal path |
-| `lr-after-hide` | no         | once the exit animation has finished               |
+| Event           | Anchored overlays                                 | `lr-dialog`, `lr-drawer`                              |
+| --------------- | ------------------------------------------------- | ----------------------------------------------------- |
+| `lr-show`       | cancelable, before it opens                       | cancelable, before it opens                           |
+| `lr-after-show` | once the enter animation has finished             | once the enter animation has finished                 |
+| `lr-hide`       | cancelable, before it closes on every dismissal path | not cancelable, right after an accepted close      |
+| `lr-after-hide` | once the exit animation has finished              | once the exit animation has finished                  |
+
+**`lr-close-request` is the one close veto of `lr-dialog` and `lr-drawer`.** It fires before the
+state changes, for Escape, the backdrop, the close button, `hide()`, `close(reason)` and
+`open = false` alike, with `{ reason: DialogCloseReason }`; `preventDefault()` keeps the dialog open.
+Calling `preventDefault()` on their `lr-hide` does nothing, and `lr-request-close` is not emitted.
+An unsaved-changes guard listens to `lr-close-request`:
+
+```js
+dialog.addEventListener("lr-close-request", (event) => {
+  if (event.target === event.currentTarget && form.dirty) event.preventDefault();
+});
+```
 
 > **These four names are not overlay-instance-scoped — filter by target.** Overlay-family
 > descendants emit the same bubbling, composed lifecycle events, so a listener on an
 > `<lr-dialog>` also receives (for example) a nested popover's or tooltip's event. This applies to
-> both pre-events and both `lr-after-*` events. When the handler is intended only for the element
+> every event in this section. When the handler is intended only for the element
 > it is attached to, start with `if (event.target !== event.currentTarget) return;`.
 
-Both pre-events fire **before** the state changes, so `el.open` read inside an `lr-show`/`lr-hide`
-handler is still the _old_ value, and `preventDefault()` cancels the transition rather than undoing
-it: a vetoed `lr-show` leaves the overlay closed for the trigger interaction, `show()` and
-`open = true` alike; a vetoed `lr-hide` leaves it open for Escape, light dismiss, the close button,
-`hide()` and `open = false` alike. The two `lr-after-*` events are never cancelable, and none of the
-four fires for markup that renders open from the start. The generic popover/dropdown/tooltip events
-carry no detail; dialog/drawer `lr-hide` carries `{ source: Element }`. That is the
-timing `wa-show`/`wa-hide` have, so a mechanical `wa-*` → `lr-*` rename maps all four names
-with matching timing _and_ matching cancelability.
+A cancelable event fires **before** the state changes, so `el.open` read inside its handler is still
+the _old_ value, and `preventDefault()` cancels the transition rather than undoing it: a vetoed
+`lr-show` leaves the overlay closed for the trigger interaction, `show()` and `open = true` alike; a
+vetoed `lr-hide` leaves an anchored overlay open for Escape, light dismiss, `hide()` and
+`open = false` alike. The two `lr-after-*` events are never cancelable, and none of the four fires
+for markup that renders open from the start. The anchored overlays' events carry no detail;
+dialog/drawer `lr-hide` carries `{ reason: DialogCloseReason }`. On the anchored overlays that is the
+timing `wa-show`/`wa-hide` have, so a mechanical `wa-*` → `lr-*` rename keeps timing and
+cancelability. On a dialog or drawer, move a `wa-hide`/`sl-hide` or `sl-request-close` veto to
+`lr-close-request`.
 
 `lr-context-menu` differs in three ways: its `lr-show` carries `LyraContextMenuShowDetail`; it has
 no `open` setter and no `show()` (a context menu needs a point, so it opens through a gesture or
@@ -45,17 +60,17 @@ Four surfaces deliberately keep their own lifecycle instead of the four-event sh
 `lr-command-palette` opens through `show()`/`hide()` or `open` and emits `lr-show`,
 `lr-close-request`, a non-cancelable `lr-hide`, `lr-close`, and `lr-after-show` /
 `lr-after-hide` once rendered (the veto is `lr-close-request`); `lr-tour` follows
-`start()`/`end()` with `lr-tour-start`, `lr-tour-end-request` and `lr-tour-end`, and an `open`
+`start()`/`end()` with `lr-tour-start`, `lr-close-request` (its only veto) and `lr-tour-end`, and an `open`
 write routes through them; `lr-mention-popover` reports dismissal as `lr-mention-close` and a
 commit as `lr-mention-select`; `lr-toast-item` shows itself once connected (usually created by
 `toast()` or an `<lr-toast>` region's `create()`), so it has no `show()` or `open`, and emits
 `lr-show`, `lr-after-show`, `lr-hide`, `lr-close-request`, `lr-close` and `lr-after-hide` itself.
 
-`lr-dialog` and `lr-drawer` retain upstream `lr-initial-focus` and `lr-request-close` veto
-points. After `lr-hide`, the Lyra-specific `lr-close-request` proposes dismissal with
-`{ reason: DialogCloseReason }`. Preventing either proposal keeps the dialog open. Accepted
-changes emit non-cancelable `lr-close` with the same reason object after `open` becomes false,
-then `lr-after-hide` after the transition. Tool dialogs also report `{ reason }` on `lr-close`.
+`lr-dialog` and `lr-drawer` also emit the upstream cancelable `lr-initial-focus`. Their close
+sequence is `lr-close-request`, then `open` becomes false, then `lr-hide` and `lr-close` with the
+same `{ reason }`, then `lr-after-hide` after the transition. `lr-sheet`, `lr-alert`,
+`lr-toast-item` and `lr-action-bar` close in the same order with the same single veto. Tool dialogs
+also report `{ reason }` on `lr-close`.
 
 Close events bubble from descendants. Check `event.target === event.currentTarget` when handling
 only the owning dialog. The upstream-mirrored `lr-tab` close event retains its null detail.

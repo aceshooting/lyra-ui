@@ -145,7 +145,6 @@ for (const reconnectDuringHit of [false, true]) for (const phase of ['hit testin
     const parent = el.parentNode!;
     const activations: string[] = [];
     el.addEventListener('lr-datum-activate', () => activations.push('datum'));
-    el.addEventListener('lr-point-activate', () => activations.push('point'));
     const original = chart.getElementsAtEventForMode;
     let retired = false;
     const retire = (): void => {
@@ -167,7 +166,7 @@ for (const reconnectDuringHit of [false, true]) for (const phase of ['hit testin
     try {
       chart.options.onClick?.call(chart, { type: 'click', x: 50, y: 50, native: new MouseEvent('click') }, [], chart);
       expect(retired).to.equal(true);
-      expect(activations).to.deep.equal(reconnectDuringHit ? ['datum', 'point'] : []);
+      expect(activations).to.deep.equal(reconnectDuringHit ? ['datum'] : []);
     } finally { chart.getElementsAtEventForMode = original; }
     if (reconnectDuringHit) {
       expect(el.chart === (chart as unknown), 'a same-task move keeps the peer').to.equal(true);
@@ -181,7 +180,7 @@ for (const reconnectDuringHit of [false, true]) for (const phase of ['hit testin
     current.getElementsAtEventForMode = () => [{ datasetIndex: 0, index: 0 }] as ReturnType<Chart['getElementsAtEventForMode']>;
     try {
       current.options.onClick?.call(current, { type: 'click', x: 50, y: 50, native: new MouseEvent('click') }, [], current);
-      expect(activations).to.deep.equal(['datum', 'point']);
+      expect(activations).to.deep.equal(['datum']);
     } finally { current.getElementsAtEventForMode = hitTest; }
   });
 }

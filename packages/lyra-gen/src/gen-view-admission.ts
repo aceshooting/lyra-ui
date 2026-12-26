@@ -75,7 +75,7 @@ export interface GenViewAdmissionHost {
   retryFailedQueries(): void;
   definitionOf(node: LyraGenNode): LyraGenComponent;
   settleSuperseded(): void;
-  emitError(diagnostics: readonly LyraGenDiagnostic[], isolated?: readonly string[]): void;
+  emitWarning(diagnostics: readonly LyraGenDiagnostic[], isolated: readonly string[]): void;
   rejectView(diagnostics: readonly LyraGenDiagnostic[]): void;
 }
 
@@ -241,9 +241,6 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
       ? validateView(host.viewSource, catalog, { ...validation, legacy: true, normalize: true })
       : validateCanonicalView(host.viewSource, catalog, validation);
     if (!result.ok) { host.rejectView(result.diagnostics); return; }
-    if (result.isolated?.length && result.diagnostics.length) {
-      host.emitError(result.diagnostics, Object.freeze(result.isolated.map(isolation => isolation.nodeId)));
-    }
     const rendered = host.accepted;
     // Previews never move the committed baseline: state and revision checks always compare against
     // the last committed view, however many previews rendered since.
@@ -296,6 +293,10 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
       if (stateIssues) host.rejectView(stateIssues);
     } catch {
       host.rejectView([{ code: 'state.invalid', path: '', message: 'Initial state could not be admitted.', severity: 'error' }]);
+    }
+    // Only for a view that was accepted: a rejection reports itself, never as a warning.
+    if (!host.invalid && result.isolated?.length && result.diagnostics.length) {
+      host.emitWarning(result.diagnostics, result.isolated.map(isolation => isolation.nodeId));
     }
   } else if (stateAdmission && host.accepted && host.acceptedCatalog) {
     host.cancelConfirmations();

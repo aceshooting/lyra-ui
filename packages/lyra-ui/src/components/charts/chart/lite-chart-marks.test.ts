@@ -235,17 +235,19 @@ it('markAnnouncement falls back to the localized generic series label when the m
 
 it('onMarkFocus is a no-op for an out-of-range mark index (defensive guard)', async () => {
   const el = await mount(html`<lr-lite-chart type="bar" .labels=${['a']} .datasets=${[{ label: 's', data: [1] }]}></lr-lite-chart>`);
-  const before = (el as unknown as { activeMarkIndex: number }).activeMarkIndex;
+  const { interaction } = el as unknown as { interaction: { activeMarkIndex: number } };
+  expect(interaction.activeMarkIndex).to.equal(0);
   (el as unknown as { onMarkFocus: (i: number) => void }).onMarkFocus(99);
-  expect((el as unknown as { activeMarkIndex: number }).activeMarkIndex).to.equal(before);
+  expect(interaction.activeMarkIndex).to.equal(0);
 });
 
 it('focusMark is a no-op for an out-of-range mark index (defensive guard)', async () => {
   const el = await mount(html`<lr-lite-chart type="bar" .labels=${['a']} .datasets=${[{ label: 's', data: [1] }]}></lr-lite-chart>`);
-  const before = (el as unknown as { activeMarkIndex: number }).activeMarkIndex;
+  const { interaction } = el as unknown as { interaction: { activeMarkIndex: number } };
+  expect(interaction.activeMarkIndex).to.equal(0);
   (el as unknown as { focusMark: (i: number) => void }).focusMark(99);
   await el.updateComplete;
-  expect((el as unknown as { activeMarkIndex: number }).activeMarkIndex).to.equal(before);
+  expect(interaction.activeMarkIndex).to.equal(0);
 });
 
 it('focusMark tolerates the addressed mark disappearing before its scheduled re-focus resolves (defensive guard)', async () => {
@@ -323,7 +325,7 @@ it('skips a null/non-finite value when computing the stacked domain extent, with
 it('emits null (not undefined, and without throwing) for a point-click index that has no backing data value', async () => {
   const el = await mount(html`<lr-lite-chart type="bar" .labels=${['a', 'b']} .datasets=${[{ label: 's', data: [1, 2] }]}></lr-lite-chart>`);
   const detailPromise = new Promise<CustomEvent>((resolve) =>
-    el.addEventListener('lr-point-activate', (e) => resolve(e as CustomEvent), { once: true }),
+    el.addEventListener('lr-datum-activate', (e) => resolve(e as CustomEvent), { once: true }),
   );
   (el as unknown as { emitPoint: (di: number, i: number) => void }).emitPoint(0, 99);
   const { detail } = await detailPromise;
@@ -552,4 +554,37 @@ it("stretches [part='base'] to fill a grid/flex-stretched host instead of shrink
 
   const base = el.shadowRoot!.querySelector('[part="base"]') as HTMLElement;
   expect(getComputedStyle(base).blockSize).to.equal('500px');
+});
+
+it('drops only the oldest remembered title when a streamed point needs room', async () => {
+  const el = await mount(html`<lr-lite-chart type="bar" .labels=${['a']} .datasets=${[{ label: 's', data: [1] }]}></lr-lite-chart>`);
+  const { pointTitles } = (el as unknown as { plot: { pointTitles: Map<string, string> } }).plot;
+  pointTitles.clear();
+  for (let index = 0; index < 10_000; index++) pointTitles.set(`k${index}`, 'title');
+  el.appendData('b', [2]);
+  await el.updateComplete;
+  expect(pointTitles.has('k0')).to.equal(false);
+  expect(pointTitles.has('k9999')).to.equal(true);
+  expect(pointTitles.size).to.equal(10_000);
+});
+
+it('remembers recent axis labels when it has measured more than it keeps', async () => {
+  const labelsOf = (set: number) => Array.from({ length: 40 }, (_, index) => `${set}.${index}`);
+  const el = await mount(html`<lr-lite-chart type="bar" style="inline-size: 2400px; block-size: 200px"
+    .labels=${labelsOf(100)} .datasets=${[{ label: 's', data: Array.from({ length: 40 }, () => 1) }]}></lr-lite-chart>`);
+  const show = async (set: number): Promise<void> => { el.labels = labelsOf(set); await el.updateComplete; };
+  // Value ticks such as 0.2 are not counted.
+  const categoryLabel = /^\d{3}\.\d/;
+  let measured = 0;
+  const canvas = CanvasRenderingContext2D.prototype, text = SVGTextContentElement.prototype;
+  const { measureText } = canvas, { getComputedTextLength } = text;
+  canvas.measureText = function (value) { if (categoryLabel.test(value)) measured++; return measureText.call(this, value); };
+  text.getComputedTextLength = function () { if (categoryLabel.test(this.textContent!)) measured++; return getComputedTextLength.call(this); };
+  try {
+    for (let set = 101; set <= 151; set++) await show(set);
+    expect(measured, 'new labels are measured').to.be.greaterThan(2_000);
+    measured = 0;
+    await show(149);
+    expect(measured, 'recent labels are not').to.equal(0);
+  } finally { Object.assign(canvas, { measureText }); Object.assign(text, { getComputedTextLength }); }
 });

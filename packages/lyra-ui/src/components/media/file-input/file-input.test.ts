@@ -38,7 +38,7 @@ it("renders the label text by default", async () => {
 
 it('uses the localized dropzone instruction when the form label is omitted or empty', async () => {
   const omitted = (await fixture(html`<lr-file-input></lr-file-input>`)) as LyraFileInput;
-  expect(omitted.label).to.equal(undefined);
+  expect(omitted.label).to.equal('');
   expect(omitted.shadowRoot!.querySelector('[part="dropzone-text"]')!.textContent).to.contain(
     'Drop files here or click to browse',
   );

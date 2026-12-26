@@ -91,4 +91,20 @@ describe('lr-map dataLayers geometry updates', () => {
       expect(diff.update.map((u) => u.id)).to.deep.equal(['f-12345']);
     } finally { el.remove(); }
   });
+
+  it('sends a property edited in place when the same features come in a new collection', async () => {
+    const { el, writes } = await mountWithRecordingSource();
+    try {
+      const features: PointFeature[] = [{ type: 'Feature', id: 'a', geometry: point(0), properties: { speed: 1 } }];
+      el.dataLayers = [{ sourceId: 'fleet', geojson: points(...features) }];
+      await el.updateComplete;
+      features[0]!.properties['speed'] = 9;
+      el.dataLayers = [{ sourceId: 'fleet', geojson: points(...features) }];
+      await el.updateComplete;
+      expect(writes.map((write) => write.kind)).to.deep.equal(['add', 'update']);
+      expect((writes[1]!.value as { update: unknown[] }).update).to.deep.equal([
+        { id: 'a', addOrUpdateProperties: [{ key: 'speed', value: 9 }], removeProperties: [] },
+      ]);
+    } finally { el.remove(); }
+  });
 });

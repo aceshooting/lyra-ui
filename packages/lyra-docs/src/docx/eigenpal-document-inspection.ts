@@ -118,6 +118,8 @@ const complexNames = new Set(['ins', 'del', 'moveFrom', 'moveTo', 'sdt', 'fldSim
 const forbiddenTableNames = new Set([...complexNames, 'gridSpan', 'vMerge', 'hMerge', 'gridBefore', 'gridAfter', 'tblPrChange', 'trPrChange', 'tcPrChange']);
 
 const fragmentLimits = DOCX_FRAGMENT_LIMITS;
+/** Characters of one block in a move preview. */
+const excerptText = 160;
 const elementName = (node: unknown): string | null => data(node, 'kind') === 'textValue' ? null :
   `${String(data(node, 'namespaceUri'))}|${String(data(node, 'localName'))}`;
 const wordName = (name: string) => `${W}|${name}`;
@@ -569,13 +571,13 @@ export function createDocumentInspection(current: () => DocxEditorInstance,
       try {
         const { blocks, valid } = bodyBlocks();
         const clampedStart = Math.max(0, start), clampedEnd = Math.min(blocks.length, end);
-        const budget: FragmentBudget = { nodes: fragmentLimits.nodes, text: fragmentLimits.defaultText };
+        const budget: FragmentBudget = { nodes: fragmentLimits.nodes, text: fragmentLimits.blocks * excerptText };
         const items: Readonly<{ index: number; kind: DocxFragmentBlockKind; excerpt: string }>[] = [];
         for (let index = clampedStart; index < clampedEnd && items.length < fragmentLimits.blocks; index++) {
           const block = blocks[index]!, name = elementName(block);
           const kind: DocxFragmentBlockKind = name === wordName('p') ? 'paragraph' : name === wordName('tbl') ? 'table' : 'other';
           const blockNodes = Math.min(budget.nodes, 2000);
-          const blockTextCap = Math.min(budget.text, 160);
+          const blockTextCap = Math.min(budget.text, excerptText);
           const sliceBudget: FragmentBudget = { nodes: blockNodes, text: blockTextCap };
           const content = blockTextCap > 0 && blockNodes > 0 ? blockText(block, sliceBudget) : { text: '' };
           budget.nodes = Math.max(0, budget.nodes - (blockNodes - sliceBudget.nodes));

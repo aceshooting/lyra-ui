@@ -207,6 +207,7 @@ describe('media-panorama', () => {
     });
     expect(unavailableWarnings).to.have.length(1);
     expect(unavailableWarnings[0]).to.contain(`<${videoTag}>`);
+    expect(unavailableWarnings[0]).to.contain('`pnpm add @aceshooting/lyra-3d three`');
     expect(unavailableWarnings[0]).to.not.contain(`<${imageViewerTag}>`);
 
     const incompatibleWarnings = await captureDevWarnings(async () => {

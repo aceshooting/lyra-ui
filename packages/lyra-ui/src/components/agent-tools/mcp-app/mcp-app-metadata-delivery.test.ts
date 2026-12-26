@@ -20,7 +20,7 @@ const reportingApp = (expression: string): string => `<script>
 </script>`;
 
 async function appWith(metadata: unknown, expression: string): Promise<{ el: LyraMcpApp; reports: unknown[] }> {
-  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app></lr-mcp-app>`);
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"></lr-mcp-app>`);
   const reports: unknown[] = [];
   el.addEventListener('lr-mcp-log', event => reports.push(event.detail.value));
   el.resource = { uri: 'ui://metadata', html: reportingApp(expression), metadata } as McpAppResource;
@@ -66,7 +66,7 @@ describe('MCP app metadata delivery', () => {
     ['a regular expression', () => /pattern/g],
   ] as const) {
     it(`treats a resource whose metadata holds ${name} as unavailable`, async () => {
-      const el = await fixture<LyraMcpApp>(html`<lr-mcp-app></lr-mcp-app>`);
+      const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy"></lr-mcp-app>`);
       const warnings = await captureConsoleWarnings(async () => {
         el.resource = { uri: 'ui://binary', html: '<p>App</p>', metadata: { value: value() } } as McpAppResource;
         await el.updateComplete;
@@ -112,7 +112,7 @@ describe('MCP app frame lifecycle', () => {
   });
 
   it('ignores a frame load that lands after its resource was withdrawn', async () => {
-    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app .resource=${{ uri: 'ui://first', html: '<p>First</p>' }}></lr-mcp-app>`);
+    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy" .resource=${{ uri: 'ui://first', html: '<p>First</p>' }}></lr-mcp-app>`);
     const ready: string[] = [];
     el.addEventListener('lr-mcp-ready', event => ready.push(event.detail.uri));
     const frame = el.shadowRoot!.querySelector('iframe')!;
@@ -125,7 +125,7 @@ describe('MCP app frame lifecycle', () => {
   });
 
   it('ignores a frame load that lands after its resource was replaced', async () => {
-    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app .resource=${{ uri: 'ui://first', html: '<p>First</p>' }}></lr-mcp-app>`);
+    const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy" .resource=${{ uri: 'ui://first', html: '<p>First</p>' }}></lr-mcp-app>`);
     const ready: string[] = [];
     el.addEventListener('lr-mcp-ready', event => ready.push(event.detail.uri));
     const frame = el.shadowRoot!.querySelector('iframe')!;

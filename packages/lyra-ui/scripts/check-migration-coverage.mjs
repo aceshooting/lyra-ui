@@ -21,7 +21,7 @@ import { buildMigrationContract, buildMirrorMap, readRenameLedger } from './migr
 import { readCurrentCompatibilityContext } from './check-published-compatibility.mjs';
 import { readComponentMetadataSources, assembleComponentMetadata } from './component-metadata-source.mjs';
 import { inspectExportContract } from './component-metadata.mjs';
-import { compareVersions, validateRenameLedger } from './lyra-rename-ledger.mjs';
+import { compareVersions, mirroredMembers, validateRenameLedger } from './lyra-rename-ledger.mjs';
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLASSIFICATIONS = [
@@ -30,6 +30,11 @@ const CLASSIFICATIONS = [
   'warning-required',
   'conceptual-only',
   'unsupported',
+];
+// Deprecated on purpose: the shared `frame` and `query` vocabulary replaces these two grid members.
+const REVIEWED_MIRRORED_DEPRECATIONS = [
+  'lr-data-grid property appearance',
+  'lr-data-grid property searchTerm',
 ];
 const NEGATING = /^(?:no|not|without|hide|disable|suppress)-/;
 const ASSERTING = /^(?:with|show|enable)-/;
@@ -124,6 +129,25 @@ export function invertedName(name) {
 
 function kebabName(name) {
   return name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+}
+
+/**
+ * A deprecation record announces a removal, but a member that carries the current name of its Web
+ * Awesome or Shoelace counterpart is permanent: consumers reach it by renaming the prefix only.
+ * `exempt` holds reviewed `tag kind name` keys; one that matches nothing any more is an error too.
+ */
+export function analyzeMirroredDeprecations(inventory, exempt = []) {
+  const mirrored = mirroredMembers(inventory);
+  const unused = new Set(exempt);
+  const errors = [];
+  for (const component of inventory?.components ?? []) {
+    for (const record of component.maturity?.deprecations ?? []) {
+      const upstream = mirrored.get(`${component.tag}\u0000${record.kind}\u0000${record.name}`);
+      if (!upstream || unused.delete(`${component.tag} ${record.kind} ${record.name}`)) continue;
+      errors.push(`${component.tag} ${record.kind} ${record.name} is a current ${upstream} name; keep it as a permanent alias without a deprecation record`);
+    }
+  }
+  return [...errors, ...[...unused].map((key) => `reviewed mirrored deprecation "${key}" no longer matches a record; remove it`)];
 }
 
 /** Released policy evidence stays separate from the current manifest after an alias is removed. */
@@ -678,6 +702,7 @@ async function run() {
     sharedTokens: new Set(Object.keys(readJson('tokens', 'canonical-tokens.json').tokens)),
     globalsSurface: readGlobalsSurface(),
   });
+  result.errors.push(...analyzeMirroredDeprecations(inventory, REVIEWED_MIRRORED_DEPRECATIONS));
 
   if (result.errors.length) {
     console.error(`Migration coverage contract failed with ${result.errors.length} finding(s):`);

@@ -1042,20 +1042,29 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     return typeof format === 'string' ? format.toUpperCase() : format.label;
   }
 
+  /** Closes the menu after a choice and returns focus to the trigger, unless a request listener has
+   *  already moved focus elsewhere, for example into a dialog. WebKit focuses no button on a pointer
+   *  press, so focus on the page itself also counts as not moved. */
+  #finishMenuChoice(): void {
+    const active = deepActiveElementIn(this.ownerDocument);
+    const unmoved = !active || active === this.ownerDocument.body || this.renderRoot.contains(active);
+    this.#closeMenu();
+    if (unmoved) this.triggerEl?.focus();
+  }
+
   private doExport(formatOption: LyraExportFormatOption): void {
     if (!this.isConnected || this.disabled || this.loading) return;
     const generation = this.connectionGeneration;
     const format = this.formatId(formatOption);
     const request = this.emit('lr-export-request', Object.freeze({ format }), { cancelable: true });
-    if (request.defaultPrevented || !this.isConnected || generation !== this.connectionGeneration || this.disabled || this.loading ||
-        !this.formats.some(option => this.formatId(option) === format)) return;
-    this.#closeMenu();
-    this.triggerEl?.focus();
-    if (!this.isConnected || generation !== this.connectionGeneration || this.disabled || this.loading ||
-        !this.formats.some(option => this.formatId(option) === format)) return;
-    // A fresh accepted attempt clears any earlier failure's visible/announced state, whether or not
-    // this attempt reaches the built-in download path below.
+    if (!this.isConnected || generation !== this.connectionGeneration || this.disabled || this.loading) return;
+    // A prevented request is still a completed choice: the application supplies its own download.
+    this.#finishMenuChoice();
+    if (!this.isConnected || generation !== this.connectionGeneration || this.disabled || this.loading) return;
+    // A fresh attempt clears any earlier failure's visible/announced state, whether or not it
+    // reaches the built-in download path below.
     this.exportFailed = false;
+    if (request.defaultPrevented || !this.formats.some(option => this.formatId(option) === format)) return;
 
     if (format !== 'csv' && format !== 'json') {
       // Custom formats are intentionally handler-only: Lyra owns the menu and

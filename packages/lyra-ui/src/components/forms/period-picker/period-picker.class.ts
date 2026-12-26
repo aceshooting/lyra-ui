@@ -4,6 +4,7 @@ import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { keyed } from 'lit/directives/keyed.js';
+import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
@@ -508,6 +509,11 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     if (!this.disabled) this.triggerElement?.click();
   }
 
+  constructor() {
+    super();
+    new GlassScrollLayer(this, '[part="popup"]', () => this.open);
+  }
+
   private get popupElement(): HTMLElement | null {
     return this.renderRoot.querySelector<HTMLElement>('[part~="popup"]');
   }
@@ -741,7 +747,8 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
 
   private renderPopup(name: string): TemplateResult {
     const draft = this.draftGranularity;
-    return html`<div part="popup" data-lr-glass-surface id=${this.popupId} role="dialog" aria-label=${name}>
+    return html`<div part="popup" data-lr-glass-surface="scroll" id=${this.popupId} role="dialog" aria-label=${name}>
+      <span class="glass-scroll-layer" aria-hidden="true"></span>
       <div part="granularities">
         ${this.offered.map((granularity) => {
           const pressed = granularity === draft;

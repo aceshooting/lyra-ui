@@ -134,7 +134,7 @@ describe('lite-chart semantics and geometry', () => {
       '[part="point"][data-dataset-index="0"][data-index="1"]',
     )!;
     const pointEvents: CustomEvent[] = [];
-    line.addEventListener('lr-point-activate', (event) => pointEvents.push(event as CustomEvent));
+    line.addEventListener('lr-datum-activate', (event) => pointEvents.push(event as CustomEvent));
     const rect = earlierPoint.getBoundingClientRect();
 
     try {
@@ -151,6 +151,7 @@ describe('lite-chart semantics and geometry', () => {
 
     expect(pointEvents).to.have.length(1);
     expect(pointEvents[0]!.detail).to.deep.equal({
+      kind: 'point',
       datasetIndex: 0,
       index: 1,
       label: 'Target',
@@ -173,7 +174,7 @@ describe('lite-chart semantics and geometry', () => {
       '[part="point"][data-dataset-index="1"][data-index="0"]',
     )!;
     const pointEvents: CustomEvent[] = [];
-    line.addEventListener('lr-point-activate', (event) => pointEvents.push(event as CustomEvent));
+    line.addEventListener('lr-datum-activate', (event) => pointEvents.push(event as CustomEvent));
     const rect = laterPoint.getBoundingClientRect();
 
     try {
@@ -190,6 +191,7 @@ describe('lite-chart semantics and geometry', () => {
 
     expect(pointEvents).to.have.length(1);
     expect(pointEvents[0]!.detail).to.deep.equal({
+      kind: 'point',
       datasetIndex: 1,
       index: 0,
       label: 'Target',
@@ -208,7 +210,7 @@ describe('lite-chart semantics and geometry', () => {
       ) => void;
     } }).plot;
     const detailPromise = new Promise<CustomEvent>((resolve) =>
-      el.addEventListener('lr-point-activate', (e) => resolve(e as CustomEvent), { once: true }),
+      el.addEventListener('lr-datum-activate', (e) => resolve(e as CustomEvent), { once: true }),
     );
     // Exercise a synthetic target outside any SVG.
     const fakeEvent = { currentTarget: document.createElement('div'), detail: 0, clientX: 0, clientY: 0 } as unknown as MouseEvent;
@@ -245,7 +247,7 @@ describe('lite-chart semantics and geometry', () => {
       ) => void;
     } }).plot;
     const detailPromise = new Promise<CustomEvent>((resolve) =>
-      el.addEventListener('lr-point-activate', (e) => resolve(e as CustomEvent), { once: true }),
+      el.addEventListener('lr-datum-activate', (e) => resolve(e as CustomEvent), { once: true }),
     );
     // Click the first point with an absent identity so distance alone determines the selection.
     const fakeEvent = {

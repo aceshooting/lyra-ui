@@ -2,7 +2,8 @@ import { installServerControlSupport } from '../../../internal/server-control-ed
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { BUILDER_CHILD_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren } from '../../../internal/lazy-children.js';
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { needsLocalizedNumberField } from '../../../internal/native-number-locale.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -37,7 +38,7 @@ import { styles } from './image-editor.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_imageComparerLabel, LYRA_DEFAULT_imageEditorAfter, LYRA_DEFAULT_imageEditorAnnotationCount, LYRA_DEFAULT_imageEditorAspect, LYRA_DEFAULT_imageEditorBefore, LYRA_DEFAULT_imageEditorContrast, LYRA_DEFAULT_imageEditorCropKeyboard, LYRA_DEFAULT_imageEditorCropScale, LYRA_DEFAULT_imageEditorCropX, LYRA_DEFAULT_imageEditorCropY, LYRA_DEFAULT_imageEditorCustom, LYRA_DEFAULT_imageEditorExport, LYRA_DEFAULT_imageEditorExportError, LYRA_DEFAULT_imageEditorExposure, LYRA_DEFAULT_imageEditorFlipX, LYRA_DEFAULT_imageEditorFlipY, LYRA_DEFAULT_imageEditorFree, LYRA_DEFAULT_imageEditorHighlights, LYRA_DEFAULT_imageEditorLabel, LYRA_DEFAULT_imageEditorMarkupKeyboard, LYRA_DEFAULT_imageEditorMarkupTools, LYRA_DEFAULT_imageEditorMonochrome, LYRA_DEFAULT_imageEditorOriginal, LYRA_DEFAULT_imageEditorPreset, LYRA_DEFAULT_imageEditorRedo, LYRA_DEFAULT_imageEditorSaturation, LYRA_DEFAULT_imageEditorShadows, LYRA_DEFAULT_imageEditorStraighten, LYRA_DEFAULT_imageEditorTint, LYRA_DEFAULT_imageEditorToolArrow, LYRA_DEFAULT_imageEditorToolArrowDescription, LYRA_DEFAULT_imageEditorToolPen, LYRA_DEFAULT_imageEditorToolPenDescription, LYRA_DEFAULT_imageEditorToolRect, LYRA_DEFAULT_imageEditorToolRectDescription, LYRA_DEFAULT_imageEditorToolRedact, LYRA_DEFAULT_imageEditorToolRedactDescription, LYRA_DEFAULT_imageEditorUndo, LYRA_DEFAULT_imageEditorVibrance, LYRA_DEFAULT_imageEditorVignette, LYRA_DEFAULT_imageEditorVivid, LYRA_DEFAULT_imageEditorWarmth, LYRA_DEFAULT_imageViewerFailedToLoad, LYRA_DEFAULT_imageViewerRotate } from '../../../internal/default-strings/media.generated.js';
-import { LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_loading, LYRA_DEFAULT_sentencePair } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_loading, LYRA_DEFAULT_sentencePair } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -146,6 +147,7 @@ export interface LyraImageEditorEventMap {
  * @csspart base - The editor and its controls.
  * @csspart preview - The preview canvas.
  * @csspart controls - The editing controls.
+ * @csspart error - The notice that a part of the editor could not be loaded.
  * @status experimental
  * @since 33.3.0
  */
@@ -154,6 +156,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     documentPreviewEmpty: LYRA_DEFAULT_documentPreviewEmpty,
     documentPreviewTypeImage: LYRA_DEFAULT_documentPreviewTypeImage,
     imageComparerLabel: LYRA_DEFAULT_imageComparerLabel,
@@ -471,6 +474,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   @state() private exportFailed = false;
   @state() private loadAttempt = 0;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['assertive', 'polite'] });
+  private readonly lazyParts = new LazyPartFailures(this, () => this.announcements, () => this.localize('agentQuestionFormLoadFailed'));
   private readonly themeWatcher = new ThemeWatcher(this, () => {
     this.invalidatePreviewPaint();
     if (this.isConnected && this.image) this.queuePreview();
@@ -563,7 +567,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     // Only the precise value fields compose a child element (the localized number field).
-    if (this.image && needsLocalizedNumberField(this.effectiveLocale, this.ownerDocument)) ensureLazyChildren(this, 'image-editor');
+    if (this.image && needsLocalizedNumberField(this.effectiveLocale, this.ownerDocument)) void this.lazyParts.children('image-editor');
     // A server-rendered image can finish before hydration attaches its load listener.
     if ((changed.has('src') || changed.has('loadAttempt')) && !this.image && !this.failed) {
       // A source that is already unusable on mount is shown, and reported, without interrupting.
@@ -1001,7 +1005,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
         : html`<p>${unavailable ? this.localize('imageViewerFailedToLoad') : url ? this.localize('loading')
           : this.localize('documentPreviewEmpty', undefined, { type: this.localize('documentPreviewTypeImage') })}</p>`}
       ${this.tools.length || this._annotations.length ? html`<span class="markup-scope" hidden></span>` : nothing}
-      ${this.image ? html`<div part="controls">
+      ${this.lazyParts.render()}${this.image ? html`<div part="controls">
         ${this.tools.length ? this.renderMarkupTools(crop || split) : nothing}
         ${split ? html`<label>${this.localize('imageComparerLabel')}
           <input part="comparison-slider" type="range" min="0" max="100" .value=${live(String(this.comparisonPosition))}

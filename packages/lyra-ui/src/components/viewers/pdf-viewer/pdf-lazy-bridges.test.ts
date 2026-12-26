@@ -234,6 +234,24 @@ describe('PDF lazy bridges', () => {
     third.bridge.clearResources();
   });
 
+  it('drops a search that was cleared before the search code answered', async () => {
+    let release!: (mod: typeof import('./pdf-search.js')) => void;
+    setPdfLazyBridgeLoadersForTest({ search: () => new Promise((resolve) => { release = resolve; }) });
+    const { state, bridge } = await createSearchHarness();
+    const downloading = bridge.search('needle');
+    bridge.resetSearchState();
+    release(await import('./pdf-search.js'));
+    expect(await downloading).to.equal(0);
+    expect(state.query).to.equal('');
+
+    const attached = bridge.search('needle');
+    bridge.resetSearchState();
+    expect(await attached).to.equal(0);
+    expect(state.query).to.equal('');
+    void bridge.search('needle');
+    await waitUntil(() => state.query === 'needle', 'a later search still runs');
+  });
+
   it('covers PdfFormsBridge pre-load formValues deduplication, link discovery, and loader failure recovery', async () => {
     setPdfLazyBridgeLoadersForTest({
       forms: () => Promise.reject(new Error('forms chunk missing')),
@@ -273,6 +291,21 @@ describe('PDF lazy bridges', () => {
     await waitUntil(() => getRefreshed() >= 1);
     expect(bridge.renderFormLayer(2)).to.equal(nothing);
     bridge.reset();
+  });
+
+  it('paints pages mounted before the form code again, so their fields are not drawn twice', async () => {
+    let release!: (mod: typeof import('./pdf-forms-controller.js')) => void;
+    setPdfLazyBridgeLoadersForTest({ forms: () => new Promise((resolve) => { release = resolve; }) });
+    const { host, bridge, doc, page, hooks } = await createFormsHarness();
+    const painted: number[] = [];
+    Object.assign(hooks, { rerenderPage: (pageNumber: number) => { painted.push(pageNumber); } });
+    host.forms = true;
+    bridge.prepareAnnotations(2, page, doc, createMockViewport());
+    bridge.ensureLoaded();
+    expect(painted).to.deep.equal([]);
+    release(await import('./pdf-forms-controller.js'));
+    await waitUntil(() => painted.length > 0);
+    expect(painted).to.deep.equal([2]);
   });
 
   it('covers PdfAnnotationsBridge pre-load accessors, dialogs, load failures, and post-load delegation', async () => {

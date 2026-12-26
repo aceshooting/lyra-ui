@@ -3,6 +3,7 @@ import { activeElementIn } from './active-element.js';
 import { requestContextUpdate } from './context-update.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from './dev-mode-attribute-warning.js';
 import { resolveLyraServerLocale } from './localization-runtime.js';
+import { discardServerMarkup, drainHydrationSeeds, hasHydratedLitAncestor } from './lyra-element-chunk-fallback.js';
 
 /** Structural host contract for lazily-loaded SSR hydration recovery and mismatch abandonment. */
 export interface HydrationHost extends HTMLElement {
@@ -108,38 +109,12 @@ export function hasServerlessDataValue(readValue: () => unknown): boolean {
   }
 }
 
-/** Removes a server render, keeping the leading `<style>` Lit emits for the component's styles. */
-export function discardServerMarkup(root: ParentNode & Node): void {
-  const styles =
-    root.firstElementChild === root.firstChild && root.firstElementChild?.localName === 'style'
-      ? root.firstChild
-      : null;
-  while (root.lastChild && root.lastChild !== styles) root.lastChild.remove();
-}
-
-/** Reports a deferred seed's failure like any task error, without stopping remaining seeds. */
-export function reportSeedError(error: unknown): void {
-  if (typeof globalThis.reportError === 'function') globalThis.reportError(error);
-  else setTimeout(() => { throw error; }, 0);
-}
-
 /** Schedules a zero-delay task in `host`'s owner realm and returns a cancellation callback. */
 export function scheduleOwnerRealmTask(host: Element, run: () => void): () => void {
   const view = host.ownerDocument?.defaultView;
   const timers = view?.setTimeout ? view : globalThis;
   const timer = timers.setTimeout(run, 0);
   return () => timers.clearTimeout(timer);
-}
-
-/** Runs queued post-hydration seed callbacks, reporting any error without stranding siblings. */
-export function drainHydrationSeeds(seeds: Iterable<() => void>): void {
-  for (const deferred of seeds) {
-    try {
-      deferred();
-    } catch (error) {
-      reportSeedError(error);
-    }
-  }
 }
 
 /** Focuses the newly rendered counterpart of a focused server node after hydration abandonment. */
@@ -161,18 +136,6 @@ export function hasPrecedingLitNodeMarker(host: Element): boolean {
     if (node.nodeType === 8 && (node as Comment).data.startsWith('lit-node')) return true;
     if (node.nodeType === 1) return false;
     if (node.nodeType === 3 && (node as Text).data.trim() !== '') return false;
-  }
-  return false;
-}
-
-/** True once any ancestor container has completed Lit `hydrate()` (`_$litPart$` attached). */
-export function hasHydratedLitAncestor(host: Element): boolean {
-  let current: Node | null = host.parentNode;
-  while (current) {
-    if ('_$litPart$' in current && (current as { _$litPart$?: unknown })._$litPart$ !== undefined) {
-      return true;
-    }
-    current = current.parentNode;
   }
   return false;
 }

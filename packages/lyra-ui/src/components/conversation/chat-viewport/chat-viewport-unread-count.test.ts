@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-chat-message.js';
 import '../../lr-chat-viewport.js';
 import type { LyraChatViewport } from '../../lr-chat-viewport.js';
@@ -38,5 +38,30 @@ describe('jump pill unread count', () => {
 
   it('shows no count when only other elements are unread', async () => {
     expect(await pillText([message, message, message, date], 3)).to.equal('Jump to latest');
+  });
+
+  it('answers for unchanged rows without searching them again, and notices a message added later', async () => {
+    const el = await fixture<LyraChatViewport>(html`
+      <lr-chat-viewport style="block-size: 120px" follow="false" unread-start-index="0">
+        ${Array.from({ length: 6 }, () => html`<div style="block-size: 80px"></div>`)}
+      </lr-chat-viewport>
+    `);
+    await el.updateComplete;
+    const pill = (): string => el.shadowRoot!.querySelector('[part="jump-pill"]')?.textContent?.trim() ?? '';
+    await waitUntil(() => pill() === '6 new messages');
+    const rows = [...el.querySelectorAll('div[style]')];
+    let searches = 0;
+    for (const row of rows) {
+      const native = row.querySelector.bind(row);
+      row.querySelector = ((selector: string) => { searches += 1; return native(selector); }) as typeof row.querySelector;
+    }
+    el.append(Object.assign(document.createElement('div'), { textContent: 'Row' }));
+    await waitUntil(() => pill() === '7 new messages');
+    expect(searches).to.equal(0);
+
+    rows[0]!.append(document.createElement('lr-chat-message'));
+    el.append(Object.assign(document.createElement('div'), { textContent: 'Another row' }));
+    await waitUntil(() => pill() !== '7 new messages', 'counted again');
+    expect(pill(), 'only messages count from now on').to.equal('1 new message');
   });
 });

@@ -439,7 +439,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'ログ項目をコピー',
   logViewerFieldKey: 'フィールド',
   logViewerFieldValue: '値',
-  logViewerFieldsTruncated: '追加の入れ子フィールドは省略されました。',
   logViewerValueTruncated: '短縮表示：{total} 文字中 {shown} 文字を表示しています。',
   logViewerCircular: '循環参照',
   logViewerLimit: '全 {total} 件のログ項目のうち、最新の {shown} 件を表示しています。',

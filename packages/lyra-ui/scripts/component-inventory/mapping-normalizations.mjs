@@ -465,16 +465,12 @@ const REVIEWED_DEPRECATION_EQUIVALENCE_GROUPS = new Map([
     'wa-page',
     [
       ['parts', ['base'], true, null, false, null],
-      ['attributes', ['disable-navigation-toggle'], false, null, true, 'withoutNavigationToggle'],
-      ['properties', ['disableNavigationToggle'], false, null, true, 'withoutNavigationToggle'],
     ],
   ],
   [
     'wa-pagination',
     [
       ['parts', ['base'], true, null, false, null],
-      ['attributes', ['hide-single-page'], false, null, true, 'withoutSinglePage'],
-      ['properties', ['hideSinglePage'], false, null, true, 'withoutSinglePage'],
     ],
   ],
   // Exported parts upstream deprecated in favor of component-named exports; the target keeps
@@ -851,20 +847,6 @@ const REVIEWED_MAPPING_NORMALIZATIONS = new Map([
   [
     'wa-file-input',
     {
-      derivedDefaultEquivalences: [
-        {
-          memberKind: 'attribute',
-          member: 'label',
-          upstream: '',
-          target: 'unset: no form-control label, rendered identically to the empty upstream default',
-        },
-        {
-          memberKind: 'property',
-          member: 'label',
-          upstream: '',
-          target: 'unset: no form-control label, rendered identically to the empty upstream default',
-        },
-      ],
       cancelabilityEquivalences: [
         reviewedCancelabilityEquivalence('wa-invalid', 'never', 'always'),
       ],

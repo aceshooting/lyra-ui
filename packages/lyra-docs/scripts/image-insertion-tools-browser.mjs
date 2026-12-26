@@ -461,7 +461,7 @@ export async function runImageInsertionTools(page, check, { createEditor, saveEd
   await check('read-only and active composition disable the local image trigger', async () => {
     const id = 'insert-ui-readonly';
     assert.equal((await page.evaluate(async id => { const element = document.createElement('lr-docx-editor'); element.id = id;
-      element.readOnly = true; document.querySelector('#fixture').append(element); return element.newDocument(); }, id)).ok, true);
+      element.readonly = true; document.querySelector('#fixture').append(element); return element.newDocument(); }, id)).ok, true);
     assert.equal(await part(page, id, 'trigger').evaluate(element => element.disabled), true); await dispose(page, id);
     await createPlain(page, id, createEditor);
     // Explicit synthetic composition lifecycle stress, not native IME qualification.

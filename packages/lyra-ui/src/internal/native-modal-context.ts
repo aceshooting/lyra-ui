@@ -152,8 +152,8 @@ function hasCandidateNativeModal(doc: Document): boolean {
  *
  * When no native modal is open (no focused modal ancestor, no open light-DOM `<dialog>`, and no
  * registered modal carrier), returns `null` immediately without walking the DOM or attaching
- * temporary observers. Otherwise caches the probe until the current task's microtasks run, or
- * until focus moves, an `open` attribute mutates, or a library carrier opens or closes.
+ * temporary observers. Otherwise caches the probe, also one that found no modal, until the current
+ * task's microtasks run, or until focus moves, an `open` attribute mutates, or a library carrier opens or closes.
  */
 export function getActiveNativeModal(doc: Document | null | undefined): HTMLDialogElement | null {
   if (!doc) return null;
@@ -174,7 +174,6 @@ export function getActiveNativeModal(doc: Document | null | undefined): HTMLDial
   const focused = modalAncestor(deepActiveElementIn(doc));
   if (!focused && !hasCandidateNativeModal(doc)) return null;
   const modal = probeActiveNativeModal(doc, focused);
-  if (!modal) return null;
   // `showModal()` and `close()` toggle `open` and normally move focus synchronously, so capture
   // focus listeners plus a short-lived `open`-attribute observer invalidate the cache within the
   // same task and detach immediately once the cache clears at the microtask checkpoint.

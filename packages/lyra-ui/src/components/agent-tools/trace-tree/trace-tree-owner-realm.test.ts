@@ -229,11 +229,9 @@ it('handles SVG ancestors, non-HTML focus targets, text clicks, stale keydown, t
   await vTree.updateComplete;
   iframe.remove();
   // Owner window is now null while vTree stays connected to frameDoc with an attached scroller listener.
-  const internals = vTree as unknown as { onVirtualScroll(): void; syncVirtualScrollPosition(count: number): void };
-  internals.onVirtualScroll();
-  internals.syncVirtualScrollPosition(5);
-  internals.syncVirtualScrollPosition(1_200);
-  vTree.requestUpdate();
-  await vTree.updateComplete;
   expect(vTree.ownerDocument.defaultView === null).to.equal(true);
+  scroller.dispatchEvent(new Event('scroll'));
+  vTree.spans = spans(1_300);
+  await vTree.updateComplete;
+  expect(rows(vTree)[0]?.dataset['id']).to.equal('s0');
 });

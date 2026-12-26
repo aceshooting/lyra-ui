@@ -14,7 +14,7 @@ function provider(first = 0): Source {
   return {
     revision: 1,
     records: { revision: 1,
-      query: async request => ({ rows: indices.slice(request.page * request.pageSize, (request.page + 1) * request.pageSize).map(row),
+      query: async request => ({ rows: indices.slice((request.pageNumber - 1) * request.pageSize, request.pageNumber * request.pageSize).map(row),
         total: 2, summary: { nodes: 2, edges: 0 } }),
       lookup: async keys => keys.map(key => row(Number(key.slice(5)))),
       locate: async key => Number(key.slice(5)) - first,
@@ -189,7 +189,7 @@ for (const stage of ['initial page', 'locate', 'destination page'] as const) {
         armed = false;
         return new Promise(resolve => { finish = () => resolve(result); });
       };
-      source.records.query = async request => hold(request.page === 0 ? 'initial page' : 'destination page', await query(request));
+      source.records.query = async request => hold(request.pageNumber === 1 ? 'initial page' : 'destination page', await query(request));
       source.records.locate = async (key, request, context) => hold('locate', await locate(key, request, context));
       const el = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas .graphSource=${source} .sourcePageSize=${1}></lr-flow-canvas>`);
       await ready(el);
@@ -207,7 +207,7 @@ for (const stage of ['initial page', 'locate', 'destination page'] as const) {
       if (latest) {
         expect(await latest).to.equal(true);
         expect(el.shadowRoot!.activeElement?.getAttribute('data-source-key')).to.equal('node:0');
-        expect(el.sourcePage).to.equal(0);
+        expect(el.sourcePageNumber).to.equal(1);
       } else {
         if (retirement !== 'replacement') el.graphSource = replacement;
         if (retirement === 'disconnect') parent.appendChild(el);
@@ -227,7 +227,7 @@ it('returns false when the located record disappears from its page and recovers 
   let missing = true;
   source.records.query = async request => {
     const result = await query(request);
-    return request.page === 1 && missing ? { ...result, rows: [] } : result;
+    return request.pageNumber === 2 && missing ? { ...result, rows: [] } : result;
   };
   const el = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas .graphSource=${source} .sourcePageSize=${1}></lr-flow-canvas>`);
   await ready(el);
@@ -250,7 +250,7 @@ it('lets a newer reveal from a focus listener own the final focused record', asy
   expect(latest !== undefined).to.equal(true);
   expect(await latest).to.equal(true);
   expect(el.shadowRoot!.activeElement?.getAttribute('data-source-key')).to.equal('node:1');
-  expect(el.sourcePage).to.equal(1);
+  expect(el.sourcePageNumber).to.equal(2);
 });
 
 for (const retirement of ['replacement', 'unset', 'disconnect', 'new reveal'] as const) {
@@ -259,7 +259,7 @@ for (const retirement of ['replacement', 'unset', 'disconnect', 'new reveal'] as
     let finish: (() => void) | undefined, pendingSignal: AbortSignal | undefined;
     source.records.query = async request => {
       const result = await query(request);
-      if (request.page !== 1) return result;
+      if (request.pageNumber !== 2) return result;
       pendingSignal = request.signal;
       return new Promise(resolve => { finish = () => resolve(result); });
     };
@@ -269,7 +269,7 @@ for (const retirement of ['replacement', 'unset', 'disconnect', 'new reveal'] as
     await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[data-source-key="node:0"]')!);
     await sendKeys({ press: 'End' });
     await waitUntil(() => finish !== undefined, 'keyboard navigation has requested the destination page');
-    expect(el.sourcePage).to.equal(1);
+    expect(el.sourcePageNumber).to.equal(2);
     try {
       let latest: Promise<boolean> | undefined;
       if (retirement === 'replacement') el.graphSource = replacement;
@@ -287,7 +287,7 @@ for (const retirement of ['replacement', 'unset', 'disconnect', 'new reveal'] as
       }
       await nextFrame();
       expect(el.shadowRoot!.activeElement?.getAttribute('data-source-key')).to.equal(latest ? 'node:0' : 'node:8');
-      expect(el.sourcePage).to.equal(latest ? 0 : 1);
+      expect(el.sourcePageNumber).to.equal(latest ? 1 : 2);
       expect(el.selectedNodeIds).to.deep.equal([]);
       expect(el.shadowRoot!.querySelectorAll('[data-source-key="node:1"]').length).to.equal(0);
     } finally { finish?.(); }
@@ -301,7 +301,7 @@ for (const unavailable of ['missing', 'disabled'] as const) {
     let attemptedUnavailablePage = false;
     source.records.query = async request => {
       const result = await query(request);
-      if (request.page !== 1 || !invalid) return result;
+      if (request.pageNumber !== 2 || !invalid) return result;
       attemptedUnavailablePage = true;
       return { ...result, rows: unavailable === 'missing' ? [] : result.rows.map(row => ({ ...row,
         value: { kind: 'node' as const, value: { ...row.value.value, disabled: true } },
@@ -312,7 +312,7 @@ for (const unavailable of ['missing', 'disabled'] as const) {
     await ready(el);
     await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[data-source-key="node:0"]')!);
     await sendKeys({ press: 'End' });
-    await waitUntil(() => attemptedUnavailablePage && el.sourcePage === (unavailable === 'missing' ? 1 : 0) &&
+    await waitUntil(() => attemptedUnavailablePage && el.sourcePageNumber === (unavailable === 'missing' ? 2 : 1) &&
       el.shadowRoot!.querySelector('[part="source-navigator"]')?.getAttribute('aria-busy') === 'false');
     await nextFrame();
     expect(el.shadowRoot!.activeElement?.getAttribute('data-source-key') === 'node:1').to.equal(false);
@@ -342,7 +342,7 @@ it('ignores keyboard events from a retired records navigator', async () => {
   expect(event.defaultPrevented).to.equal(false);
   expect(queries).to.equal(before);
   await ready(el, 'node:7');
-  expect(el.sourcePage).to.equal(0);
+  expect(el.sourcePageNumber).to.equal(1);
   expect(el.selectedNodeIds).to.deep.equal([]);
 });
 
@@ -357,7 +357,7 @@ it('bounds arrow navigation to the first and last source records and leaves unre
   const event = new KeyboardEvent('keydown', { key: 'x', bubbles: true, cancelable: true });
   el.shadowRoot!.activeElement!.dispatchEvent(event);
   expect(event.defaultPrevented).to.equal(false);
-  expect(el.sourcePage).to.equal(0);
+  expect(el.sourcePageNumber).to.equal(1);
   expect(el.selectedNodeIds).to.deep.equal([]);
 });
 
@@ -365,7 +365,7 @@ it('preserves newer focus when a keyboard record request completes', async () =>
   const source = provider(), query = source.records.query;
   let finish: (() => void) | undefined;
   source.records.query = async (request) => {
-    if (request.page === 1) await new Promise<void>((resolve) => { finish = resolve; });
+    if (request.pageNumber === 2) await new Promise<void>((resolve) => { finish = resolve; });
     return query(request);
   };
   const wrapper = await fixture<HTMLElement>(html`
@@ -395,7 +395,7 @@ it('restores the focused record when later pages contain only disabled records',
   const query = source.records.query;
   const visited: number[] = [];
   source.records.query = async (request) => {
-    visited.push(request.page);
+    visited.push(request.pageNumber);
     const response = await query(request);
     return {
       ...response,
@@ -413,9 +413,9 @@ it('restores the focused record when later pages contain only disabled records',
   const original = record()!;
   await focusByKeyboard(original);
   await sendKeys({ press: 'ArrowDown' });
-  await waitUntil(() => visited.includes(1) && visited.at(-1) === 0 && record() !== null && root.activeElement === record());
-  expect(visited.at(-1)).to.equal(0);
-  expect(el.sourcePage).to.equal(0);
+  await waitUntil(() => visited.includes(2) && visited.at(-1) === 1 && record() !== null && root.activeElement === record());
+  expect(visited.at(-1)).to.equal(1);
+  expect(el.sourcePageNumber).to.equal(1);
   expect(el.selectedNodeIds).to.deep.equal([]);
 });
 
@@ -444,7 +444,7 @@ it('lets only the current records retry recover a failed graph source', async ()
   await ready(canvas, 'node:7');
   expect(retry() === undefined).to.equal(true);
   rejectReplacement = true;
-  canvas.sourcePage = 1;
+  canvas.sourcePageNumber = 2;
   await waitUntil(() => Boolean(retry()), 'show a distinct retry for the replacement source');
 
   const current = retry()!;

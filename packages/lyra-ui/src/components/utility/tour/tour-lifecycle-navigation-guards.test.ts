@@ -358,11 +358,13 @@ describe('<lr-tour> lifecycle and navigation guards', () => {
 
     // Reentrant next() inside lr-tour-step-change-request does not dispatch duplicate requests.
     let stepRequests = 0;
-    tour.addEventListener('lr-tour-step-change-request', () => {
+    const requestAgain = (): void => {
       stepRequests += 1;
-      if (stepRequests === 1) tour.next();
-    }, { once: true });
+      if (stepRequests < 5) tour.next();
+    };
+    tour.addEventListener('lr-tour-step-change-request', requestAgain);
     tour.next();
+    tour.removeEventListener('lr-tour-step-change-request', requestAgain);
     await tour.updateComplete;
     expect(stepRequests).to.equal(1);
     expect(tour.activeIndex).to.equal(1);
@@ -372,7 +374,7 @@ describe('<lr-tour> lifecycle and navigation guards', () => {
     tour.next();
     expect(tour.activeIndex).to.equal(1);
 
-    // Disconnect inside lr-tour-end-request aborts without committing open=false or emitting lr-tour-end synchronously.
+    // Disconnect inside lr-close-request aborts without committing open=false or emitting lr-tour-end synchronously.
     const root2 = await fixture<HTMLElement>(html`<div>
       ${targetButtons(2)}
       <lr-tour .steps=${makeSteps(2)}></lr-tour>
@@ -384,10 +386,44 @@ describe('<lr-tour> lifecycle and navigation guards', () => {
     tour2.addEventListener('lr-tour-end', (event) => {
       endReasons.push((event as CustomEvent<{ reason: string }>).detail.reason);
     });
-    tour2.addEventListener('lr-tour-end-request', () => { tour2.remove(); }, { once: true });
+    tour2.addEventListener('lr-close-request', () => { tour2.remove(); }, { once: true });
     tour2.end('skip');
     expect(endReasons).to.deep.equal([]);
     expect(tour2.open).to.equal(true);
+  });
+
+  it('lands on the step a request listener redirects to, and ends when two redirects point at each other', async () => {
+    const root = await fixture<HTMLElement>(html`<div>
+      ${targetButtons(4)}
+      <lr-tour .steps=${makeSteps(4)}></lr-tour>
+    </div>`);
+    const tour = root.querySelector<LyraTour>('lr-tour')!;
+    try {
+      tour.start(0);
+      await tour.updateComplete;
+      const requested: number[] = [];
+      let redirects: Record<number, number> = { 1: 2 };
+      tour.addEventListener('lr-tour-step-change-request', (event) => {
+        const { index } = (event as CustomEvent<{ index: number }>).detail;
+        requested.push(index);
+        const target = redirects[index];
+        if (target === undefined) return;
+        event.preventDefault();
+        tour.goToStep(target);
+      });
+      tour.next();
+      await tour.updateComplete;
+      expect(tour.activeIndex).to.equal(2);
+      expect(requested).to.deep.equal([1, 2]);
+
+      redirects = { 1: 3, 3: 1 };
+      requested.length = 0;
+      tour.back();
+      expect(tour.activeIndex).to.equal(2);
+      expect(requested).to.deep.equal([1, 3]);
+    } finally {
+      tour.end('api');
+    }
   });
 
   it('emits standard cancelable lr-show/lr-close-request and non-cancelable lr-hide/lr-close/lr-after-* events', async () => {

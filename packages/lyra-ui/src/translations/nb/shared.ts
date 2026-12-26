@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Denne komponenten kunne ikke lastes inn.',
   noData: 'Ingen data',
   legendTypeShown: '{label} vises',
   legendTypeHidden: '{label} skjult',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Bruker',
   promptStudioRoleAssistant: 'Assistent',
   schemaViewerRequired: 'Obligatorisk',
+  contextInspectorTruncated: 'Avkortet',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Ukjent',
   moveUp: 'Flytt opp',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Akvamarin',
   styleAccentSapphire: 'Safir',
   styleAccentHematite: 'Hematitt',
+  logViewerFieldsTruncated: 'Flere nestede felt ble utelatt.',
 };
 
 registerLyraLocale('nb', strings);

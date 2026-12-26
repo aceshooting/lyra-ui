@@ -44,28 +44,42 @@ describe('message actions with hostile slotted children', () => {
     }
   });
 
-  it('skips a provider and a wrapper whose own DOM methods throw', async () => {
-    const managed: number[] = [];
-    const toolbar = await toolbarOf(html`<div id="provider"></div><div id="wrapper"><button id="inside">Inside</button></div><button id="survivor">Safe</button>`);
-    const provider = toolbar.querySelector('#provider')!;
-    Object.defineProperty(provider, 'getToolbarActions', { value: () => [action('p', (next) => { managed.push(next); })] });
-    for (const id of ['#provider', '#wrapper']) {
-      const element = toolbar.querySelector(id)!;
+  it('reaches a provider and a wrapper without calling their own DOM methods that throw', async () => {
+    const toolbar = await toolbarOf(html`<div id="provider"><button id="provided">Provided</button></div><div id="wrapper"><button id="inside">Inside</button></div><button id="survivor">Safe</button>`);
+    const [provider, provided, inside, survivor] = ['provider', 'provided', 'inside', 'survivor']
+      .map((id) => toolbar.querySelector<HTMLElement>(`#${id}`)!) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
+    Object.defineProperty(provider, 'getToolbarActions', { value: (): LyraToolbarAction[] => [{
+      id: 'p',
+      disabled: false,
+      focus: () => provided.focus(),
+      setTabIndex: (next) => { provided.tabIndex = next; },
+      matchesEventPath: (path) => path.includes(provided),
+    }] });
+    let failedReads = 0;
+    for (const element of [provider, toolbar.querySelector('#wrapper')!]) {
       for (const name of ['getAttribute', 'hasAttribute'] as const) {
         const native = element[name].bind(element);
         Object.defineProperty(element, name, { configurable: true, value: (attribute: string) => {
-          if (['hidden', 'inert', 'aria-hidden'].includes(attribute)) throw new Error('availability unreadable');
+          if (['hidden', 'inert', 'aria-hidden'].includes(attribute)) {
+            failedReads += 1;
+            throw new Error('availability unreadable');
+          }
           return native(attribute);
         } });
       }
     }
+    const tabStops = () => [provided, inside, survivor].filter((button) => button.tabIndex === 0).map(({ id }) => id);
     refresh(provider);
-    const survivor = toolbar.querySelector<HTMLElement>('#survivor')!;
-    await waitUntil(() => survivor.tabIndex === 0 && survivor.hasAttribute('tabindex'));
+    await waitUntil(() => tabStops().length === 1, 'one tab stop');
     await focusByKeyboard(survivor);
-    await sendKeys({ press: 'Home' });
-    expect(document.activeElement === survivor).to.equal(true);
-    expect(managed).to.deep.equal([]);
+    const visited: Array<string | undefined> = [];
+    for (const press of ['Home', 'ArrowRight', 'ArrowRight']) {
+      await sendKeys({ press });
+      visited.push(document.activeElement?.id);
+      expect(tabStops()).to.deep.equal([document.activeElement?.id]);
+    }
+    expect(visited).to.deep.equal(['provided', 'inside', 'survivor']);
+    expect(failedReads).to.equal(0);
   });
 
   it('leaves arrow keys alone when nothing is navigable or the key came from outside every action', async () => {

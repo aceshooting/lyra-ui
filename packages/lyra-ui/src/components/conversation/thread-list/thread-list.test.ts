@@ -473,16 +473,16 @@ it('suppresses automatic group-collapse commit when a request listener writes ba
   expect(settled).to.deep.equal([]);
 });
 
-it('suppresses automatic source-page commit when a request listener writes back sourcePage without preventDefault', async () => {
+it('suppresses automatic source-page commit when a request listener writes back sourcePageNumber without preventDefault', async () => {
   const el = await fixture<LyraThreadList>(html`
     <lr-thread-list
       grouping="none"
       source-page-size="1"
       .dataSource=${{
         revision: 1,
-        query: async ({ page }: { page: number }) => ({
+        query: async ({ pageNumber }: { pageNumber: number }) => ({
           total: 2,
-          rows: [{ key: `t${page}`, order: page, value: { id: `t${page}`, title: `Thread ${page}` } }],
+          rows: [{ key: `t${pageNumber - 1}`, order: pageNumber - 1, value: { id: `t${pageNumber - 1}`, title: `Thread ${pageNumber - 1}` } }],
           groups: [],
         }),
         lookup: async (keys: readonly string[]) =>
@@ -495,13 +495,13 @@ it('suppresses automatic source-page commit when a request listener writes back 
   await el.updateComplete;
   const pager = el.shadowRoot!.querySelector<HTMLElement>('[part="source-pagination"]')!;
   const settled: number[] = [];
-  el.addEventListener('lr-source-page-change', (event) => settled.push(event.detail.page));
+  el.addEventListener('lr-source-page-change', (event) => settled.push(event.detail.pageNumber));
   el.addEventListener('lr-source-page-change-request', () => {
-    el.sourcePage = el.sourcePage;
+    el.sourcePageNumber = el.sourcePageNumber;
   });
 
   pager.dispatchEvent(new CustomEvent('lr-page-change', { bubbles: true, composed: true, detail: { page: 2 } }));
   await el.updateComplete;
-  expect(el.sourcePage).to.equal(0);
+  expect(el.sourcePageNumber).to.equal(1);
   expect(settled).to.deep.equal([]);
 });

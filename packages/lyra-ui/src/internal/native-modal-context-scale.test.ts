@@ -44,6 +44,16 @@ it('answers a burst of same-task callers with one probe', async () => {
   }
 });
 
+it('answers a burst with one probe when no modal is open beside another shadow root', async () => {
+  const host = await fixture<HTMLElement>(html`<div></div>`);
+  host.attachShadow({ mode: 'open' }).innerHTML = '<p>Another library</p>';
+  await new Promise<void>((resolve) => setTimeout(resolve));
+  const hitTests = countHitTests(document, () => {
+    for (let index = 0; index < 20; index += 1) getActiveNativeModal(document);
+  });
+  expect(hitTests, 'one probe, not one per caller').to.be.at.most(3);
+});
+
 it('notices a modal opening and closing within the same task', async () => {
   const root = await fixture<HTMLElement>(html`
     <div><button id="outside">Outside</button><dialog><button>Inside</button></dialog></div>

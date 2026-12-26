@@ -115,7 +115,7 @@ export class MapControlInstallation {
       );
     }
     const generation = session.styleGeneration, connection = session.connection;
-    session.trackFeatureLoad(sceneConfigPromise.then(mod => {
+    session.trackFeatureLoad(view.lazyPart('scene-configuration', sceneConfigPromise).then(mod => {
       if (!mod || !host.isConnected || session.map !== map || session.styleGeneration !== generation || session.connection !== connection) return;
       apply(mod);
     }));
@@ -147,7 +147,7 @@ export class MapControlInstallation {
     if (controlOptionsModule) {
       return [...controlOptionsModule.normalizeMapControlOptions(input).controls.values()].sort((a, b) => a.order - b.order);
     }
-    const load = loadControlOptions().then(mod => {
+    const load = this.session.view.lazyPart('controls', loadControlOptions()).then(mod => {
       if (mod && this.host.isConnected) this.host.requestUpdate('controlOutlinesRevision', null);
     });
     this.session.trackUiLoad(load);
@@ -234,7 +234,7 @@ export class MapControlInstallation {
     const loadedLayers = loadedLayersControlModule();
     if (loadedLayers) { apply(loadedLayers); return undefined; }
     const connection = this.session.connection;
-    const load = loadLayersControlModule().then(mod => {
+    const load = this.session.view.lazyPart('layers-control', loadLayersControlModule()).then(mod => {
       if (mod && this.host.isConnected && this.session.map === map && this.session.connection === connection) apply(mod);
     });
     this.session.trackUiLoad(load);
@@ -279,7 +279,7 @@ export class MapControlInstallation {
       const ready = session.controlsReadiness.begin();
       const connection = session.connection;
       const current = () => ready.isCurrent() && host.isConnected && session.map === map && host.controls === input && session.connection === connection;
-      const load = loadControlOptions().then(mod => {
+      const load = session.view.lazyPart('controls', loadControlOptions()).then(mod => {
         if (!current()) return;
         if (mod) this.#syncControlsWithProjected(map, input, connection, ready, layersLoad, mod.normalizeMapControlOptions(input));
         else ready.fail();

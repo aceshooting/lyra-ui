@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'دا برخه نه شوه راوړل کېدای.',
   noData: 'هېڅ معلومات نشته',
   legendTypeShown: '{label} ښکاري',
   legendTypeHidden: '{label} پټ دی',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'کارن',
   promptStudioRoleAssistant: 'مرستیال',
   schemaViewerRequired: 'اړین',
+  contextInspectorTruncated: 'لنډ شوی',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'ناپېژندل شوی',
   moveUp: 'پورته وړل',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'اکوامارین',
   styleAccentSapphire: 'نیلم',
   styleAccentHematite: 'هیماټایټ',
+  logViewerFieldsTruncated: 'اضافي دننني ډګرونه پرېښودل شول.',
 };
 
 registerLyraLocale('ps', strings, { dir: 'rtl', name: 'پښتو' });

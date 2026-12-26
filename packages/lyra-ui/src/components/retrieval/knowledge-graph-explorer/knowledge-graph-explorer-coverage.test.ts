@@ -150,7 +150,7 @@ function makeExplorerSource(nodes: readonly LyraGraphNode[]): ExplorerSource {
     records: {
       revision: 1,
       query: async (request) => {
-        const start = request.page * request.pageSize;
+        const start = (request.pageNumber - 1) * request.pageSize;
         const rows = records.slice(start, start + request.pageSize);
         return { rows, total: records.length, summary: { nodes: records.length, edges: 0 } };
       },
@@ -195,12 +195,12 @@ describe('knowledge graph explorer source filter, total, activation, and hostile
 
     // Programmatic page size and page updates sync down to the composed child graph.
     el.sourcePageSize = 50;
-    el.sourcePage = 1;
+    el.sourcePageNumber = 2;
     await el.updateComplete;
     const childGraph = el.shadowRoot!.querySelector<LyraGraph>('[part="graph"]')!;
     expect(childGraph.sourcePageSize).to.equal(50);
-    expect(childGraph.sourcePage).to.equal(1);
-    el.sourcePage = 0;
+    expect(childGraph.sourcePageNumber).to.equal(2);
+    el.sourcePageNumber = 1;
     await el.updateComplete;
 
     // Hiding all types makes sourceFilter empty -> sourceTotal is 0 and clear-types button restores it.

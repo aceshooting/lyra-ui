@@ -263,10 +263,13 @@ test('flags a built JSON import that lost its import attribute', () => {
   const contents = new Map([
     ['dist/a.js', "const f=()=>import(\"x/data.json\");"],
     ['dist/b.js', "const f=()=>import(\"x/data.json\",{with:{type:\"json\"}});"],
+    ['dist/c.js', "const f=()=>import(\"x/data.json\"),g=()=>import('x/data.json',{with:{type:'json'}});"],
+    ['dist/d.js', "const f=()=>import(\"x/data.json\"),g=()=>import(\"x/other.json\",{with:{type:\"json\"}});"],
+    ['dist/e.js', "const f=o=>import(\"x/data.json\",o);"],
   ]);
   const findings = findBuildArtifactFindings([...contents.keys()], (file) => contents.get(file) ?? '');
-  assert.equal(findings.length, 1);
-  assert.match(findings[0], /dist\/a\.js: imports JSON without/);
+  assert.deepEqual(findings.map((finding) => finding.slice(0, 9)), ['dist/a.js', 'dist/d.js', 'dist/e.js']);
+  assert.match(findings[0], /imports JSON without/);
 });
 
 test('rejects tooling-only token records in publish emit and runtime references to them', () => {

@@ -263,9 +263,10 @@ describe('init-agents agent selection', () => {
     assert.match(relinked.text, /Skills link into node_modules/u);
   });
 
-  test('defaults to copy when invoked from an ephemeral _npx cache and warns explicitly on --link', async () => {
+  for (const cache of ['.npm/_npx/abc123', 'bunx-1000-@aceshooting/lyra-ui@latest'])
+  test(`defaults to copy when invoked from the ephemeral cache ${cache} and warns explicitly on --link`, async () => {
     const { root, project } = workspace();
-    const npxPkg = path.join(root, '.npm', '_npx', 'abc123', 'node_modules', '@aceshooting', 'lyra-ui');
+    const npxPkg = path.join(root, ...cache.split('/'), 'node_modules', '@aceshooting', 'lyra-ui');
     for (const name of SKILLS) {
       mkdirSync(path.join(npxPkg, 'skills', name, 'references'), { recursive: true });
       writeFileSync(path.join(npxPkg, 'skills', name, 'SKILL.md'), `---\nname: ${name}\ndescription: npx\n---\n`);

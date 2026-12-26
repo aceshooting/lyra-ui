@@ -689,9 +689,16 @@ it('paints a theme-aware compact attribution glyph while preserving native discl
   await sendKeys({ press: 'Enter' });
   await waitUntil(() => details.open !== opened, 'native keyboard toggle');
   expect(attribution.querySelector('a')?.getAttribute('href')).to.equal('https://example.com');
-  attribution.style.setProperty('--lr-icon-button-size', '24px');
-  expect(summary.getBoundingClientRect().width).to.be.at.least(24);
-  expect(summary.getBoundingClientRect().height).to.be.at.least(24);
+  expect(summary.getBoundingClientRect().width).to.be.greaterThan(24);
+  const recipe = document.createElement('style');
+  recipe.textContent = 'lr-map::part(attribution) { --lr-icon-button-size: 24px; }';
+  document.head.append(recipe);
+  try {
+    expect(summary.getBoundingClientRect().width).to.equal(24);
+    expect(summary.getBoundingClientRect().height).to.equal(24);
+  } finally {
+    recipe.remove();
+  }
   el.setAttribute('data-lr-theme-scope', '');
   el.style.setProperty('--lr-color-text', 'rgb(221, 238, 255)');
   el.style.setProperty('--lr-color-surface', 'rgb(17, 34, 51)');

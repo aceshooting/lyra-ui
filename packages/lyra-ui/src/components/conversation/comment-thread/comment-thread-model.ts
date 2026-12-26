@@ -68,7 +68,7 @@ export interface LyraCommentReactDetail {
   readonly reacted: boolean;
 }
 
-/** Detail carried by cancelable `lr-thread-resolve`. */
+/** Detail carried by `lr-thread-resolve-request` and `lr-thread-resolve`. */
 export interface LyraThreadResolveDetail {
   readonly resolved: boolean;
 }
@@ -79,6 +79,7 @@ export interface LyraCommentThreadEventMap {
   'lr-comment-edit': CustomEvent<LyraCommentEditDetail>;
   'lr-comment-delete': CustomEvent<LyraCommentDeleteDetail>;
   'lr-comment-react': CustomEvent<LyraCommentReactDetail>;
+  'lr-thread-resolve-request': CustomEvent<LyraThreadResolveDetail>;
   'lr-thread-resolve': CustomEvent<LyraThreadResolveDetail>;
 }
 

@@ -460,7 +460,7 @@ test('a coverage run clears earlier output, builds under coverage, runs both sui
   const base = { NODE_V8_COVERAGE: nodeV8, TMPDIR: scratch, TMP: scratch, TEMP: scratch };
   assert.deepEqual(await runCoverage(options), { exitCode: 0, metadata });
   assert.equal(existsSync(scratch), false, 'the scratch directory does not outlive the run');
-  assert.deepEqual(calls.map(call => call.scratchExisted), [true, true, true, true, true, true, true], 'every command ran with its scratch directory in place');
+  assert.deepEqual(calls.map(call => call.scratchExisted), [true, true, true, true, true, true, true, true], 'every command ran with its scratch directory in place');
   assert.equal(existsSync(resolve(root, 'coverage/stale.txt')), false);
   assert.equal(existsSync(resolve(root, '.coverage-output/stale.txt')), false);
   assert.equal(existsSync(nodeV8), true);
@@ -497,10 +497,13 @@ test('a coverage run clears earlier output, builds under coverage, runs both sui
   const spreadsheet = calls[5];
   assert.deepEqual([spreadsheet.command, ...spreadsheet.args], [process.execPath, 'scripts/xlsx-browser.mjs']);
   assert.deepEqual(spreadsheet.environment, { ...base, DOCX_COVERAGE: '1', DOCX_BROWSERS: 'chromium', XLSX_ONLY: '' });
-  const performance = calls[6];
+  const regressions = calls[6];
+  assert.deepEqual([regressions.command, ...regressions.args], [process.execPath, 'test/xlsx-editor-regressions.mjs']);
+  assert.deepEqual(regressions.environment, { ...base, DOCX_COVERAGE: '1', DOCX_BROWSERS: 'chromium' });
+  const performance = calls[7];
   assert.deepEqual([performance.command, ...performance.args], [process.execPath, 'scripts/performance-browser.mjs']);
   assert.deepEqual(performance.environment, base, 'the performance harness is measured, never timed under the suite');
-  assert.equal(calls.length, 7);
+  assert.equal(calls.length, 8);
   assert.deepEqual(reported, [{ root, unitStatus: 0, browserStatus: 0, tooling: TOOLING }]);
   assert.deepEqual(targets, [metadata]);
   assert.deepEqual(toolingTargets, [metadata]);
@@ -519,11 +522,12 @@ test('a failing build step ends the run with its status before anything else exe
 test('failed suites still produce a diagnostic report but never reach the coverage target', async context => {
   // [statuses by command index, exit code, commands run, browser-side status reported]
   const cases = [
-    [{ 3: 2 }, 2, 7, 0],
+    [{ 3: 2 }, 2, 8, 0],
     [{ 4: 5 }, 5, 5, 5],
     [{ 3: 2, 4: 5 }, 2, 5, 5],
     [{ 5: 6 }, 6, 6, 6],
     [{ 6: 6 }, 6, 7, 6],
+    [{ 7: 6 }, 6, 8, 6],
     [{ 3: 2, 5: 6 }, 2, 6, 6],
   ];
   for (const [statuses, exitCode, commands, browserStatus] of cases) {

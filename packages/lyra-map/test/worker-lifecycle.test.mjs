@@ -25,16 +25,17 @@ test('WorkerPool clears workersPromise on rejection with prewarm and terminates 
     browser: { hardwareConcurrency: 4 },
     isSafari: () => false,
     warnOnce() {},
+    respondedWorkers: new WeakSet(),
     workerFactory: async () => {
       attempt++;
       if (attempt === 1) throw new Error('Missing worker URL');
       if (attempt === 2) {
-        const w = { id: 'partial', terminated: false, terminate() { this.terminated = true; } };
+        const w = { id: 'partial', terminated: false, addEventListener() {}, terminate() { this.terminated = true; } };
         created.push(w);
         return w;
       }
       if (attempt === 3) throw new Error('Second worker failed');
-      const w = { id: `ok-${attempt}`, terminated: false, terminate() { this.terminated = true; } };
+      const w = { id: `ok-${attempt}`, terminated: false, addEventListener() {}, terminate() { this.terminated = true; } };
       created.push(w);
       return w;
     }
@@ -155,4 +156,56 @@ test('Actor rejects and drains pending requests on worker error and remove() whi
   actor2.remove();
   await assert.rejects(pending2, { name: 'AbortError' });
   assert.equal(getEventListeners(abort2.signal, 'abort').length, 0);
+
+  // Case 3: an uncaught error in a worker that already answered is reported, and the worker stays in use.
+  const worker3 = makeWorker();
+  const posted = [];
+  worker3.postMessage = message => posted.push(message);
+  const reported = [];
+  const { actors: [actor3] } = createActors([worker3], 'map-3', { fire: e => reported.push(e) });
+  worker3.dispatchEvent(new MessageEvent('message', { data: { id: 'other', type: '<response>', origin: 'https://app.example.com' } }));
+  worker3.dispatchEvent(new Event('error'));
+  assert.equal(reported.length, 1);
+  const pending3 = actor3.sendAsync({ type: 'PF', data: {} });
+  assert.equal(posted.length, 1);
+  actor3.remove();
+  await assert.rejects(pending3, { name: 'AbortError' });
+});
+
+test('WorkerPool drops a set whose script never loaded and keeps one that already answered', async () => {
+  const respondedWorkers = new WeakSet();
+  const created = [];
+  const events = [];
+  const { WorkerPool } = await loadTransformed('util/worker_pool.ts', ['WorkerPool'], {
+    Evented: class { fire(type) { events.push(type); } },
+    browser: { hardwareConcurrency: 4 },
+    isSafari: () => false,
+    warnOnce() {},
+    respondedWorkers,
+    workerFactory: async () => {
+      const worker = new EventTarget();
+      worker.terminated = false;
+      worker.terminate = () => { worker.terminated = true; };
+      created.push(worker);
+      return worker;
+    }
+  });
+  const pool = new WorkerPool();
+  WorkerPool.workerCount = 2;
+  const dead = await pool.acquire('map-a');
+  respondedWorkers.add(dead[1]);
+  let peerErrors = 0;
+  dead[1].addEventListener('error', () => { if (!respondedWorkers.has(dead[1])) peerErrors++; });
+  dead[0].dispatchEvent(new Event('error'));
+  assert.deepEqual(dead.map(worker => worker.terminated), [true, true]);
+  assert.equal(peerErrors, 1, 'the other worker of the set fails its maps too');
+  assert.deepEqual(events, ['create', 'terminate']);
+
+  const fresh = await pool.acquire('map-b');
+  assert.equal(created.length, 4);
+  assert.equal(pool.numActive(), 2, 'both maps keep their claims');
+  for (const worker of fresh) respondedWorkers.add(worker);
+  fresh[0].dispatchEvent(new Event('error'));
+  assert.deepEqual(fresh.map(worker => worker.terminated), [false, false]);
+  assert.equal((await pool.acquire('map-c'))[0], fresh[0]);
 });

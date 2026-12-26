@@ -4,7 +4,8 @@ import { property, state } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
 import { downloadIcon, fileIcon } from '../../../internal/icons.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
@@ -54,7 +55,7 @@ import { guard } from 'lit/directives/guard.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_download, LYRA_DEFAULT_highlightOfTotal, LYRA_DEFAULT_highlightWithLabel } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_download, LYRA_DEFAULT_highlightOfTotal, LYRA_DEFAULT_highlightWithLabel } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_convertingDocument, LYRA_DEFAULT_documentPreviewAlt, LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewGenericError, LYRA_DEFAULT_documentPreviewGenericFile, LYRA_DEFAULT_documentPreviewNotAvailable, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentPreviewTypeDocument, LYRA_DEFAULT_documentPreviewUrlNotAllowed, LYRA_DEFAULT_loadingDocument } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -295,6 +296,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     convertingDocument: LYRA_DEFAULT_convertingDocument,
     documentPreviewAlt: LYRA_DEFAULT_documentPreviewAlt,
     documentPreviewEmpty: LYRA_DEFAULT_documentPreviewEmpty,
@@ -476,6 +478,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
     },
   });
   private readonly announcements = new ViewerAnnouncementController(this);
+  private readonly lazyParts = new LazyPartFailures(this, () => this.announcements, () => this.localize('agentQuestionFormLoadFailed'));
 
   private readonly detached = new DeferredTeardown(() => this.releaseDetachedPreview());
 
@@ -538,7 +541,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.zoomable && this.format === 'image') {
-      const pending = loadLazyChildren('document-preview', this.renderRoot);
+      const pending = this.lazyParts.children('document-preview');
       if (pending) {
         trackLazyChildLoad(
           this,
@@ -907,7 +910,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
         <div part="header" ?hidden=${!this.displayName}>
           <span part="filename" dir="auto" title=${this.displayName}>${this.displayName}</span>
         </div>
-        <div part="body">${this.renderBody()}</div>
+        ${this.lazyParts.render()}<div part="body">${this.renderBody()}</div>
       </div>
     `;
   }

@@ -190,6 +190,7 @@ test('analyzeChildEventContainment loads shared containment constants, scans sib
     path.join(packageDir, 'src', 'demo', 'host.class.ts'),
     [
       "import { html } from 'lit';",
+      "import { renderExtra } from './host-render.js';",
       'export class LyraDemoHost {',
       '  override createRenderRoot() {',
       '    const root = super.createRenderRoot();',
@@ -205,6 +206,11 @@ test('analyzeChildEventContainment loads shared containment constants, scans sib
   writeFileSync(
     path.join(packageDir, 'src', 'demo', 'host-render.ts'),
     "import { html } from 'lit';\nexport const renderExtra = () => html`<lr-demo-input></lr-demo-input>`;\n",
+  );
+
+  writeFileSync(
+    path.join(packageDir, 'src', 'demo', 'unrelated-render.ts'),
+    "import { html } from 'lit';\nexport const renderOther = () => html`<lr-demo-input></lr-demo-input>`;\n",
   );
 
   const fixtureManifest = {
@@ -261,4 +267,46 @@ test('analyzeChildEventContainment loads shared containment constants, scans sib
   assert.deepEqual(result.staleBaseline, [
     'child-event-uncontained:src/demo/host.class.ts:lr-demo-input:lr-stale',
   ]);
+});
+
+test('accepts a loop that installs the stopping listener per event name on the render root', () => {
+  const host = (body) => `
+    import { html } from 'lit';
+    const EVENTS = ['lr-input', 'lr-change', 'lr-clear', 'focus', 'blur'];
+    const PREFIXED = [...EVENTS.filter((type) => type.startsWith('lr-')), 'focus'];
+    export class LyraHost {
+      private readonly stop = (event) => event.stopPropagation();
+      private readonly note = () => {};
+      connectedCallback() { ${body} }
+      render() { return html\`<lr-input></lr-input>\`; }
+    }
+  `;
+  const uncontained = (body) => findUncontainedChildEvents({
+    source: host(body),
+    file: 'src/components/demo/host.class.ts',
+    parentTag: 'lr-host',
+    cemEventsByTag,
+  }).map((finding) => finding.event).sort();
+
+  assert.deepEqual(uncontained('for (const type of EVENTS) this.renderRoot.addEventListener(type, containShadowChildEvent);'), []);
+  assert.deepEqual(uncontained('for (const type of PREFIXED) this.renderRoot.addEventListener(type, this.stop);'), ['blur']);
+  const all = ['blur', 'focus', 'lr-change', 'lr-clear', 'lr-input'];
+  assert.deepEqual(uncontained('for (const type of EVENTS) this.renderRoot.addEventListener(type, this.note);'), all);
+  assert.deepEqual(uncontained('for (const type of EVENTS) this.addEventListener(type, this.stop);'), all);
+});
+
+test('accepts a module-level stopping handler and ignores events the child cannot fire as rendered', () => {
+  const uncontained = (attributes) => findUncontainedChildEvents({
+    source: `
+      const stopOwned = (event) => { if (event.target === event.currentTarget) event.stopPropagation(); };
+      function note() {}
+      export class LyraHost { render() { return html\`<lr-chip ${attributes}></lr-chip>\`; } }
+    `,
+    file: 'src/components/demo/host.class.ts',
+    parentTag: 'lr-host',
+    cemEventsByTag: new Map([['lr-chip', new Set(['lr-change', 'lr-remove'])]]),
+  }).map((finding) => finding.event).sort();
+  assert.deepEqual(uncontained('@lr-change=${stopOwned}'), []);
+  assert.deepEqual(uncontained('@lr-change=${note}'), ['lr-change']);
+  assert.deepEqual(uncontained('?removable=${true} @lr-change=${stopOwned}'), ['lr-remove']);
 });

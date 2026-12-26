@@ -92,7 +92,8 @@ export class ScrollOverflowController implements ReactiveController {
   #scrollTarget?: Element;
   #rtl?: boolean;
   #pendingResizeNotify = false;
-  #measuredTargets = new WeakSet<Element>();
+  /** Border-box size of each target at a layout pass, for the observer's first delivery. */
+  #measuredTargets = new WeakMap<Element, readonly [number, number]>();
   #observedSizes = new WeakMap<Element, string>();
   #extras = new Map<Element, ResizeObserverBoxOptions>();
   #onScroll = (): void => {
@@ -178,7 +179,13 @@ export class ScrollOverflowController implements ReactiveController {
                 this.#observedSizes.set(entry.target, sizeKey);
                 // Initial baseline observations for targets already covered by a completed layout
                 // pass do not need a redundant follow-up pass when there is no `onResize` hook.
-                if (!this.#measuredTargets.has(entry.target)) changed = true;
+                // A size that moved since that pass does: the first delivery is its only report.
+                const measured = this.#measuredTargets.get(entry.target);
+                if (
+                  !measured ||
+                  Math.abs(measured[0] - rawWidth) > TOLERANCE_PX ||
+                  Math.abs(measured[1] - rawHeight) > TOLERANCE_PX
+                ) changed = true;
               } else if (previous !== sizeKey) {
                 this.#observedSizes.set(entry.target, sizeKey);
                 changed = true;
@@ -241,7 +248,7 @@ export class ScrollOverflowController implements ReactiveController {
     this.#ownerWindow = undefined;
     this.#rtl = undefined;
     this.#pendingResizeNotify = false;
-    this.#measuredTargets = new WeakSet<Element>();
+    this.#measuredTargets = new WeakMap();
     this.#observedSizes = new WeakMap<Element, string>();
     this.#scrollTarget?.removeEventListener('scroll', this.#onScroll);
     this.#scrollTarget = undefined;
@@ -261,8 +268,12 @@ export class ScrollOverflowController implements ReactiveController {
   }
 
   private readEdges(element: Element, refreshRtl: boolean): ScrollEdges {
-    this.#measuredTargets.add(element);
-    for (const extra of this.#extras.keys()) this.#measuredTargets.add(extra);
+    if (!this.onResize) for (const target of [element, ...this.#extras.keys()]) {
+      if (this.#observedSizes.has(target)) continue;
+      const { offsetWidth, offsetHeight } = target as HTMLElement;
+      // An SVG extra has no offset size; NaN keeps its first delivery a plain baseline.
+      this.#measuredTargets.set(target, [offsetWidth ?? NaN, offsetHeight ?? NaN]);
+    }
     const extent = Math.max(0, element.scrollWidth - element.clientWidth);
     const overflows = extent > TOLERANCE_PX;
     let hasStart = false;

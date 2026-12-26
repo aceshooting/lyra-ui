@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'এই কম্পোনেন্টটি লোড করা যায়নি।',
   noData: 'কোনো ডেটা নেই',
   legendTypeShown: '{label} দেখানো হয়েছে',
   legendTypeHidden: '{label} লুকানো হয়েছে',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'ব্যবহারকারী',
   promptStudioRoleAssistant: 'সহায়ক',
   schemaViewerRequired: 'আবশ্যক',
+  contextInspectorTruncated: 'সংক্ষিপ্ত করা হয়েছে',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'অজানা',
   moveUp: 'উপরে সরান',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'অ্যাকোয়ামেরিন',
   styleAccentSapphire: 'নীলকান্তমণি',
   styleAccentHematite: 'হেমাটাইট',
+  logViewerFieldsTruncated: 'অতিরিক্ত নেস্টেড ফিল্ড বাদ দেওয়া হয়েছে।',
 };
 
 registerLyraLocale('bn', strings);

@@ -26,6 +26,7 @@ import { setCustomState } from '../../../internal/custom-states.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
+import { attributeOf, nodeTypeOf, parentNodeOf } from '../../../internal/safe-dom-read.js';
 import { cascadeUpdateComplete } from './update-cascade.js';
 import { styles } from './tree-item.styles.js';
 import {
@@ -536,16 +537,17 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
 
   private isDeclarativeLabelNode(node: Node): boolean {
     if (this.isChildItem(node)) return false;
-    if (node.nodeType !== 1) return true;
-    const slotName = (node as Element).getAttribute('slot');
+    if (nodeTypeOf(node) !== 1) return true;
+    const slotName = attributeOf(node, 'slot');
     return slotName === null || slotName === '';
   }
 
   private labelForwardingSlots(): HTMLSlotElement[] {
     return Array.from(this.querySelectorAll<HTMLSlotElement>('slot')).filter((slot) => {
       let top: Node = slot;
-      while (top.parentNode && top.parentNode !== this) top = top.parentNode;
-      return top.parentNode === this && this.isDeclarativeLabelNode(top);
+      let parent = parentNodeOf(top);
+      while (parent && parent !== this) parent = parentNodeOf((top = parent));
+      return parent === this && this.isDeclarativeLabelNode(top);
     });
   }
 
@@ -1262,11 +1264,11 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     return html`
       <div part="row" style=${styleMap(depthStyleMap(this.ownerContext.depth))} @click=${this.onRowClick}>
         <span part="indentation" aria-hidden="true"></span>
-        ${this.ownerContext.pointerReorderable && !this.isDisabled
+        ${// hit-area-exempt: the compact toggle below may be 24px; it keeps the shared icon-button minimum
+          // when hover is unavailable or the pointer is coarse.
+          this.ownerContext.pointerReorderable && !this.isDisabled
           ? html`<span part="reorder-handle" aria-hidden="true">⠿</span>` : nothing}
         <span part="expand-button">
-          <!-- hit-area-exempt: compact rows allow a 24px disclosure target and retain the
-               shared icon-button minimum when hover is unavailable or the pointer is coarse. -->
           <button
             part="toggle"
             type="button"

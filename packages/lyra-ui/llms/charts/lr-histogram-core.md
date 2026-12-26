@@ -43,7 +43,7 @@ and table surfaces) and `formatter`. `labels` and `datasets` are derived and rea
 **Methods:** `appendSamples(values, maxSamples?)` with the same rolling-window semantics as
 `lr-histogram`.
 
-**Events:** `lr-datum-activate` (adds `binRange` and `upperInclusive`), `lr-point-activate`,
+**Events:** `lr-datum-activate` (adds `binRange` and `upperInclusive`),
 `lr-legend-visibility-change-request` (cancelable) and `lr-legend-visibility-change`.
 
 **Slots:** `data-table`. **CSS parts:** `base`, `plot`, `limit`, `error`, plus the forwarded

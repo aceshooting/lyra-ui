@@ -133,7 +133,7 @@ fn server_for(fixture: &Json) -> LiveServer {
     };
     let rounds: Vec<Vec<Json>> = serde_json::from_value(fixture["model"].clone()).unwrap();
     let connector = Arc::new(ScriptedConnector::new("fixture", rounds));
-    let mut builder = LiveServer::builder(host);
+    let mut builder = LiveServer::builder(host).shared_history(true);
     for entry in server["providers"].as_array().unwrap() {
         let models: Vec<ModelInfo> = entry["models"]
             .as_array()

@@ -569,7 +569,8 @@ it('mounts its assertive announcement sink lazily only when a flag load fails', 
   expect(document.querySelector(selector) === null, 'a loading flag does not eagerly mount an assertive sink').to.equal(true);
   el.shadowRoot!.querySelector('img')!.dispatchEvent(new Event('error'));
   await waitUntil(() => document.querySelector(selector) !== null, 'the sink mounts on failure');
-  expect(document.querySelector(selector)!.textContent).to.include('Flag unavailable');
+  expect(document.querySelector(selector)!.textContent, 'the region is there before its text').to.equal('');
+  await waitUntil(() => document.querySelector(selector)!.textContent!.includes('Flag unavailable'), 'announced');
   el.remove();
 });
 

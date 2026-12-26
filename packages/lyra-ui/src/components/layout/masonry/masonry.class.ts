@@ -20,11 +20,11 @@ import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import {
-  computeMasonryLayout,
   DEFAULT_MASONRY_MIN_COLUMN_WIDTH,
   normalizeMasonryColumns,
   resolveMasonryColumnCount,
   resolveMasonryColumnWidth,
+  solveMasonryLayout,
   type LyraMasonryColumns,
   type LyraMasonryItemPlacement,
   type LyraMasonryLayoutInput,
@@ -98,7 +98,7 @@ interface MasonryItemOwnership {
 /** Tracks each item's pre-masonry baseline styles and current owner across reparenting. */
 const itemOwnership = new WeakMap<HTMLElement, MasonryItemOwnership>();
 
-const VIEWPORT_LENGTH_UNIT = /\d(?:[sdl]?v[whib]|vmin|vmax)\b/i;
+const LIVE_LENGTH_UNIT = /\d(?:[sdl]?v(?:[whib]|min|max)|cq(?:[whib]|min|max))\b/i;
 
 /** Payload emitted with `lr-layout` whenever column count, visible item count, or total height changes. */
 export interface LyraMasonryLayoutDetail {
@@ -433,7 +433,7 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
     rootFontSize: string,
   ): number | undefined {
     if (!raw) return undefined;
-    if (VIEWPORT_LENGTH_UNIT.test(raw)) {
+    if (LIVE_LENGTH_UNIT.test(raw)) {
       return resolveCssTokenLength(raw, { host: this });
     }
     const fontKey = `${rootFontSize}\u0000${hostFontSize}`;
@@ -441,11 +441,11 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
       this.tokenLengthFontKey = fontKey;
       this.tokenLengthCache.clear();
     }
-    if (this.tokenLengthCache.has(raw)) {
-      return this.tokenLengthCache.get(raw);
-    }
-    const resolved = resolveCssTokenLength(raw, { host: this });
-    if (this.tokenLengthCache.size >= 16) this.tokenLengthCache.clear();
+    const cached = this.tokenLengthCache.has(raw);
+    const resolved = cached ? this.tokenLengthCache.get(raw) : resolveCssTokenLength(raw, { host: this });
+    // Re-inserting keeps the most recent keys last, so a full cache drops the one unused longest.
+    if (cached) this.tokenLengthCache.delete(raw);
+    else if (this.tokenLengthCache.size >= 16) this.tokenLengthCache.delete(this.tokenLengthCache.keys().next().value!);
     this.tokenLengthCache.set(raw, resolved);
     return resolved;
   }
@@ -618,7 +618,7 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
     }
 
     // Phase 4 (Pure Computation): zero DOM access, flat typed buffers.
-    const layout = computeMasonryLayout({
+    const layout = solveMasonryLayout({
       containerWidth,
       columns: colCount,
       minColumnWidth: effectiveMinWidth,
@@ -627,7 +627,7 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
       packing: this.packing,
       itemHeights: heights,
       rtl,
-    });
+    }, heights.length);
 
     // Phase 5 (Batch Write): apply GPU-composited transforms and total block-size.
     const stride = layout.columnWidth + columnGap;

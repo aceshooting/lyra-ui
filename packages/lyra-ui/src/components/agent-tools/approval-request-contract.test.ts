@@ -132,7 +132,7 @@ describe('lr-approval-decision-request contract', () => {
         let requests = 0;
         const closes: string[] = [];
         document.addEventListener(REQUEST, (event) => { requests++; event.preventDefault(); }, options);
-        for (const name of ['lr-approval-close', 'lr-tool-approval-close', 'lr-close']) {
+        for (const name of ['lr-approval-close', 'lr-close']) {
           document.addEventListener(name, () => closes.push(name), { capture: true, signal: controller.signal });
         }
         try {

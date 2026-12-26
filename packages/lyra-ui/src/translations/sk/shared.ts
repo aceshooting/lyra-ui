@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Tento komponent sa nepodarilo načítať.',
   noData: 'Žiadne údaje',
   legendTypeShown: 'Zobrazené: {label}',
   legendTypeHidden: 'Skryté: {label}',
@@ -213,6 +214,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Používateľ',
   promptStudioRoleAssistant: 'Asistent',
   schemaViewerRequired: 'Povinné',
+  contextInspectorTruncated: 'Skrátené',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Neznáme',
   moveUp: 'Posunúť nahor',
@@ -257,6 +259,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Akvamarín',
   styleAccentSapphire: 'Zafír',
   styleAccentHematite: 'Hematit',
+  logViewerFieldsTruncated: 'Ďalšie vnorené polia boli vynechané.',
 };
 
 registerLyraLocale('sk', strings);

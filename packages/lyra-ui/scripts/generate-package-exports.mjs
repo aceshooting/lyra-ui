@@ -127,10 +127,8 @@ export const ACKNOWLEDGED_INTERNAL_HELPER_MODULES = Object.freeze([
   'src/components/retrieval/graph/graph-loader.ts',
   'src/components/viewers/pptx-viewer/pptx-loader.ts',
 
-  // Already reachable without a dedicated route: each viewer's registration module (which already
-  // has its own package export via the component inventory, and is re-exported again by the
-  // `./components/viewers` family barrel) does `export * from './<name>-loader.js'` wholesale, so
-  // a second granular route here would just be a redundant alias for an already-public surface.
+  // Private to their viewers since 39: the registration entries re-export only the structural types
+  // of the peer, never the loader functions. An application imports the peer package itself.
   'src/components/viewers/calendar-viewer/calendar-loader.ts',
   'src/components/viewers/docx-viewer/docx-loader.ts',
   'src/components/viewers/email-viewer/email-loader.ts',

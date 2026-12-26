@@ -3442,7 +3442,7 @@
         {
           "tag": "lr-tour",
           "event": "lr-tour-end",
-          "summary": "Tour end now carries { reason } instead of a raw reason and is a non-cancelable notification after closing. Move ordinary-end vetoes to lr-tour-end-request. Forced unmount still emits lr-tour-end with reason unmount and cannot be vetoed."
+          "summary": "Tour end now carries { reason } instead of a raw reason and is a non-cancelable notification after closing. Move ordinary-end vetoes to lr-close-request. Forced unmount still emits lr-tour-end with reason unmount and cannot be vetoed."
         }
       ],
       "reviews": [
@@ -9632,6 +9632,11 @@
           "value": "plain"
         },
         {
+          "tag": "lr-mcp-app",
+          "attribute": "protocol",
+          "value": "legacy"
+        },
+        {
           "tag": "lr-message-parts",
           "attribute": "streaming-render",
           "value": "plain"
@@ -9661,7 +9666,7 @@
         {
           "tag": "lr-action-bar",
           "event": "lr-hide",
-          "summary": "lr-hide is now a non-cancelable notification carrying { reason } (LyraActionBarCloseDetail) instead of null; move preventDefault() to lr-close-request."
+          "summary": "detail now carries { reason } (LyraActionBarCloseDetail) instead of null. The event stays non-cancelable; the new lr-close-request can keep the bar open."
         },
         {
           "tag": "lr-alert",
@@ -9672,6 +9677,16 @@
           "tag": "lr-bar-list",
           "event": "lr-selection-change",
           "summary": "Read detail.selectedKey; detail.selected is deprecated."
+        },
+        {
+          "tag": "lr-combobox",
+          "event": "lr-filter",
+          "summary": "Read detail.query; detail.value is deprecated and carries the same text."
+        },
+        {
+          "tag": "lr-comment-thread",
+          "event": "lr-thread-resolve",
+          "summary": "lr-thread-resolve is now a non-cancelable notification after the thread is resolved or reopened; move preventDefault() to lr-thread-resolve-request."
         },
         {
           "tag": "lr-country-picker",
@@ -9729,6 +9744,11 @@
           "summary": "lr-hide is now a non-cancelable notification carrying { reason } instead of cancelable { source }; move preventDefault() to lr-close-request."
         },
         {
+          "tag": "lr-editable",
+          "event": "lr-cancel",
+          "summary": "detail.previousValue is renamed to detail.draft, with the same discarded text. lr-submit keeps previousValue, so check a handler that both events share."
+        },
+        {
           "tag": "lr-emoji-picker",
           "event": "lr-load-error",
           "summary": "detail now carries { error } instead of null."
@@ -9742,6 +9762,21 @@
           "tag": "lr-knowledge-base-admin",
           "event": "lr-tab-change",
           "summary": "Read detail.value; detail.activeTab is deprecated and carries the same tab."
+        },
+        {
+          "tag": "lr-lightbox",
+          "event": "lr-hide",
+          "summary": "lr-hide is now a non-cancelable notification carrying { reason } instead of cancelable { source }; move preventDefault() to lr-close-request."
+        },
+        {
+          "tag": "lr-lite-chart",
+          "event": "lr-zoom",
+          "summary": "lr-zoom is now a non-cancelable notification after xRange changes; move preventDefault() to lr-zoom-request."
+        },
+        {
+          "tag": "lr-poll-status",
+          "event": "lr-poll-due",
+          "summary": "An automatic poll carries { manual: false } instead of null, so a check for a null detail no longer matches."
         },
         {
           "tag": "lr-scheduler",
@@ -9779,6 +9814,16 @@
           "summary": "Read detail.query; detail.text is deprecated."
         },
         {
+          "tag": "lr-thread-list",
+          "event": "lr-source-page-change",
+          "summary": "The detail is { pageNumber }, counted from 1, instead of { page }, counted from 0. Reading page throws; use pageNumber - 1 for an offset."
+        },
+        {
+          "tag": "lr-thread-list",
+          "event": "lr-source-page-change-request",
+          "summary": "The detail is { pageNumber }, counted from 1, instead of { page }, counted from 0. Reading page throws; use pageNumber - 1 for an offset."
+        },
+        {
           "tag": "lr-time-zone-picker",
           "event": "lr-load-error",
           "summary": "detail now carries { error } instead of null."
@@ -9787,6 +9832,16 @@
           "tag": "lr-toast-item",
           "event": "lr-hide",
           "summary": "lr-hide is now a non-cancelable notification emitted after dismissal is accepted; move preventDefault() to lr-close-request."
+        },
+        {
+          "tag": "lr-tree-select",
+          "event": "lr-change",
+          "summary": "With multiple, detail.value is an array of every selected value instead of the first one; detail.values is always an array."
+        },
+        {
+          "tag": "lr-tree-select",
+          "event": "lr-input",
+          "summary": "With multiple, detail.value is an array of every selected value instead of the first one; detail.values is always an array."
         },
         {
           "tag": "lr-unit-picker",
@@ -10127,6 +10182,12 @@
           "summary": "Defaults to progressive: Markdown renders while it streams. Set streaming-render=\"plain\" to keep the source as text until the end."
         },
         {
+          "tag": "lr-agent-workspace",
+          "property": "withoutImages",
+          "attribute": "without-images",
+          "summary": "On by default: images in the built-in messages show their alternative text. Set without-images=\"false\" only when you trust the messages."
+        },
+        {
           "tag": "lr-alert",
           "property": "variant",
           "attribute": "variant",
@@ -10230,10 +10291,20 @@
           "summary": "lr-dialog no longer registers lr-icon-button (import @aceshooting/lyra-ui/components/lr-icon-button.js where you use it) and locks scroll on document.body.style.overflow when <html> has overflow: visible and no scrollbar width compensation is needed."
         },
         {
+          "tag": "lr-document-library",
+          "property": "sourcePageNumber",
+          "attribute": "source-page-number",
+          "former": "sourcePage",
+          "attributes": [
+            "source-page"
+          ],
+          "summary": "Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values."
+        },
+        {
           "tag": "lr-docx-viewer",
           "property": "links",
           "attribute": "links",
-          "summary": "Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-click. Set links=\"off\" to keep links non-interactive."
+          "summary": "Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-activate. Set links=\"off\" to keep links non-interactive."
         },
         {
           "tag": "lr-drawer",
@@ -10255,7 +10326,37 @@
           "tag": "lr-email-viewer",
           "property": "links",
           "attribute": "links",
-          "summary": "Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-click. Set links=\"off\" to keep links non-interactive."
+          "summary": "Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-activate. Set links=\"off\" to keep links non-interactive."
+        },
+        {
+          "tag": "lr-eval-dataset",
+          "property": "sourcePageNumber",
+          "attribute": "source-page-number",
+          "former": "sourcePage",
+          "attributes": [
+            "source-page"
+          ],
+          "summary": "Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values."
+        },
+        {
+          "tag": "lr-eval-result",
+          "property": "sourcePageNumber",
+          "attribute": "source-page-number",
+          "former": "sourcePage",
+          "attributes": [
+            "source-page"
+          ],
+          "summary": "Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values."
+        },
+        {
+          "tag": "lr-file-input",
+          "property": "hint",
+          "summary": "Its type no longer accepts null; write '' to clear it."
+        },
+        {
+          "tag": "lr-file-input",
+          "property": "label",
+          "summary": "Defaults to '' instead of undefined, and its type no longer accepts null. Test for an empty string."
         },
         {
           "tag": "lr-file-tree",
@@ -10263,15 +10364,65 @@
           "summary": "More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all."
         },
         {
+          "tag": "lr-flow-canvas",
+          "property": "sourcePageNumber",
+          "attribute": "source-page-number",
+          "former": "sourcePage",
+          "attributes": [
+            "source-page"
+          ],
+          "summary": "Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values."
+        },
+        {
+          "tag": "lr-graph",
+          "property": "sourcePageNumber",
+          "attribute": "source-page-number",
+          "former": "sourcePage",
+          "attributes": [
+            "source-page"
+          ],
+          "summary": "Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values."
+        },
+        {
           "tag": "lr-html-viewer",
           "property": "links",
           "attribute": "links",
-          "summary": "Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-click. Set links=\"off\" to keep links non-interactive."
+          "summary": "Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-activate. Set links=\"off\" to keep links non-interactive."
+        },
+        {
+          "tag": "lr-ingestion-queue",
+          "property": "sourcePageNumber",
+          "attribute": "source-page-number",
+          "former": "sourcePage",
+          "attributes": [
+            "source-page"
+          ],
+          "summary": "Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values."
         },
         {
           "tag": "lr-json-schema-viewer",
           "property": "schema",
           "summary": "schema and every JsonSchemaNode sub-schema now accept boolean schemas (true or false); TypeScript code reading sub-schemas must handle booleans."
+        },
+        {
+          "tag": "lr-knowledge-base",
+          "property": "sourcePageNumber",
+          "attribute": "source-page-number",
+          "former": "sourcePage",
+          "attributes": [
+            "source-page"
+          ],
+          "summary": "Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values."
+        },
+        {
+          "tag": "lr-knowledge-graph-explorer",
+          "property": "sourcePageNumber",
+          "attribute": "source-page-number",
+          "former": "sourcePage",
+          "attributes": [
+            "source-page"
+          ],
+          "summary": "Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values."
         },
         {
           "tag": "lr-markdown",
@@ -10284,6 +10435,12 @@
           "property": "streamingRender",
           "attribute": "streaming-render",
           "summary": "Defaults to progressive: Markdown renders while it streams. Set streaming-render=\"plain\" to keep the source as text until the end."
+        },
+        {
+          "tag": "lr-mcp-app",
+          "property": "protocol",
+          "attribute": "protocol",
+          "summary": "Defaults to 'mcp-apps' instead of 'legacy'. Set protocol=\"legacy\" for an app written against lr-mcp-tool-call, lr-mcp-send-message and postToolResult()."
         },
         {
           "tag": "lr-menu-item",
@@ -10305,6 +10462,16 @@
         },
         {
           "tag": "lr-native-time-input",
+          "property": "max",
+          "summary": "Its type accepts only a time string such as '09:00'; a number was never a valid limit."
+        },
+        {
+          "tag": "lr-native-time-input",
+          "property": "min",
+          "summary": "Its type accepts only a time string such as '09:00'; a number was never a valid limit."
+        },
+        {
+          "tag": "lr-native-time-input",
           "property": "type",
           "former": [
             "passwordToggle",
@@ -10316,6 +10483,16 @@
             "type"
           ],
           "summary": "type is always 'time', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only."
+        },
+        {
+          "tag": "lr-neighbor-list",
+          "property": "sourcePageNumber",
+          "attribute": "source-page-number",
+          "former": "sourcePage",
+          "attributes": [
+            "source-page"
+          ],
+          "summary": "Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values."
         },
         {
           "tag": "lr-number-input",
@@ -10367,6 +10544,16 @@
           "summary": "type is always 'text', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypad, keypadCommit, mask, formatValue, parseValue and noSpinButtons are also gone. LyraRecurrenceInput no longer extends LyraInput, so instanceof LyraInput is now false."
         },
         {
+          "tag": "lr-retrieval-results",
+          "property": "sourcePageNumber",
+          "attribute": "source-page-number",
+          "former": "sourcePage",
+          "attributes": [
+            "source-page"
+          ],
+          "summary": "Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values."
+        },
+        {
           "tag": "lr-spreadsheet-viewer",
           "property": "maxBytes",
           "attribute": "max-bytes",
@@ -10403,6 +10590,12 @@
         },
         {
           "tag": "lr-table",
+          "property": "maxSelected",
+          "attribute": "max-selected",
+          "summary": "Lowering it below the number of selected rows cuts the selection without lr-selection-change; read selectedRowKeys afterwards."
+        },
+        {
+          "tag": "lr-table",
           "property": "recycleRows",
           "attribute": "recycle-rows",
           "summary": "Rows with only native content are reused by default; recycleRows now only adds rows with custom elements or media. Set withoutRowReuse to always create new rows."
@@ -10418,6 +10611,32 @@
           "summary": "Reads as a frozen array instead of a Set; use includes() and length. Any iterable is still accepted."
         },
         {
+          "tag": "lr-table",
+          "property": "selectionMode",
+          "attribute": "selection-mode",
+          "summary": "Changing it to single or none cuts the selection without lr-selection-change; read selectedRowKeys afterwards."
+        },
+        {
+          "tag": "lr-test-results",
+          "property": "sourcePageNumber",
+          "attribute": "source-page-number",
+          "former": "sourcePage",
+          "attributes": [
+            "source-page"
+          ],
+          "summary": "Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values."
+        },
+        {
+          "tag": "lr-thread-list",
+          "property": "sourcePageNumber",
+          "attribute": "source-page-number",
+          "former": "sourcePage",
+          "attributes": [
+            "source-page"
+          ],
+          "summary": "Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values."
+        },
+        {
           "tag": "lr-time-strip",
           "property": "segments",
           "summary": "--lr-time-strip-segment-separator is now drawn only between two adjacent segments that touch, no longer after the last segment or before a gap."
@@ -10426,6 +10645,16 @@
           "tag": "lr-tree",
           "property": "data",
           "summary": "More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all."
+        },
+        {
+          "tag": "lr-tree-select",
+          "property": "defaultValue",
+          "summary": "With multiple, an array of every selected value instead of the first one. Without multiple it stays a string."
+        },
+        {
+          "tag": "lr-tree-select",
+          "property": "value",
+          "summary": "With multiple, an array of every selected value instead of the first one. Without multiple it stays a string."
         }
       ],
       "retiredEvents": [
@@ -10445,6 +10674,38 @@
           "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
         },
         {
+          "tag": "lr-bar-chart",
+          "event": "lr-point-activate",
+          "replacement": "lr-datum-activate",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
+        },
+        {
+          "tag": "lr-box-plot",
+          "event": "lr-point-activate",
+          "replacement": "lr-datum-activate",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
+        },
+        {
+          "tag": "lr-bubble-chart",
+          "event": "lr-point-activate",
+          "replacement": "lr-datum-activate",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
+        },
+        {
+          "tag": "lr-chart",
+          "event": "lr-point-activate",
+          "replacement": "lr-datum-activate",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
+        },
+        {
           "tag": "lr-checkbox",
           "event": "lr-checkbox-toggle-request",
           "replacement": "lr-change-request",
@@ -10459,6 +10720,14 @@
           "direct": true,
           "reportGained": true,
           "summary": "The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. The boxes inside the group no longer dispatch a request of their own."
+        },
+        {
+          "tag": "lr-chip",
+          "event": "lr-chip-change",
+          "replacement": "lr-change",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same detail. A listener on an ancestor also receives lr-change of other controls, so check event.target."
         },
         {
           "tag": "lr-chip",
@@ -10497,6 +10766,13 @@
           "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
         },
         {
+          "tag": "lr-dialog",
+          "event": "lr-request-close",
+          "replacement": "lr-close-request",
+          "direct": true,
+          "summary": "The detail is { reason } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener, which also covers close() and open = false."
+        },
+        {
           "tag": "lr-diff-view",
           "event": "lr-error",
           "replacement": "lr-copy-error",
@@ -10516,6 +10792,21 @@
           "replacement": "lr-copy-error",
           "direct": true,
           "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        },
+        {
+          "tag": "lr-doughnut-chart",
+          "event": "lr-point-activate",
+          "replacement": "lr-datum-activate",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
+        },
+        {
+          "tag": "lr-drawer",
+          "event": "lr-request-close",
+          "replacement": "lr-close-request",
+          "direct": true,
+          "summary": "The detail is { reason } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener, which also covers close() and open = false."
         },
         {
           "tag": "lr-env-list",
@@ -10554,11 +10845,59 @@
           "summary": "Cancelable task-resize proposals now use the -request suffix with the same detail; move preventDefault() to lr-task-resize-request."
         },
         {
+          "tag": "lr-histogram",
+          "event": "lr-point-activate",
+          "replacement": "lr-datum-activate",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
+        },
+        {
+          "tag": "lr-histogram-core",
+          "event": "lr-point-activate",
+          "replacement": "lr-datum-activate",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
+        },
+        {
           "tag": "lr-json-viewer",
           "event": "lr-error",
           "replacement": "lr-copy-error",
           "direct": true,
           "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        },
+        {
+          "tag": "lr-line-chart",
+          "event": "lr-point-activate",
+          "replacement": "lr-datum-activate",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
+        },
+        {
+          "tag": "lr-lite-chart",
+          "event": "lr-point-activate",
+          "replacement": "lr-datum-activate",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
+        },
+        {
+          "tag": "lr-log-viewer",
+          "event": "lr-log-copy",
+          "replacement": "lr-copy",
+          "direct": true,
+          "reportGained": true,
+          "summary": "lr-copy fires after a success only; a failed copy fires lr-copy-error. A handler that looked at ok needs both listeners."
+        },
+        {
+          "tag": "lr-log-viewer",
+          "event": "lr-log-export",
+          "replacement": "lr-export-request",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same cancelable detail."
         },
         {
           "tag": "lr-markdown",
@@ -10582,11 +10921,59 @@
           "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
         },
         {
+          "tag": "lr-pdf-viewer",
+          "event": "lr-annotation-create",
+          "replacement": "lr-annotation-create-request",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same cancelable detail. An old listener is never called, so its preventDefault() no longer stops the change."
+        },
+        {
+          "tag": "lr-pdf-viewer",
+          "event": "lr-annotation-delete",
+          "replacement": "lr-annotation-delete-request",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same cancelable detail. An old listener is never called, so its preventDefault() no longer stops the change."
+        },
+        {
+          "tag": "lr-pdf-viewer",
+          "event": "lr-annotation-update",
+          "replacement": "lr-annotation-update-request",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same cancelable detail. An old listener is never called, so its preventDefault() no longer stops the change."
+        },
+        {
+          "tag": "lr-pie-chart",
+          "event": "lr-point-activate",
+          "replacement": "lr-datum-activate",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
+        },
+        {
           "tag": "lr-pivot-table",
           "event": "lr-error",
           "replacement": "lr-copy-error",
           "direct": true,
           "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        },
+        {
+          "tag": "lr-polar-area-chart",
+          "event": "lr-point-activate",
+          "replacement": "lr-datum-activate",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
+        },
+        {
+          "tag": "lr-radar-chart",
+          "event": "lr-point-activate",
+          "replacement": "lr-datum-activate",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
         },
         {
           "tag": "lr-radio",
@@ -10603,6 +10990,14 @@
           "direct": true,
           "reportGained": true,
           "summary": "The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener."
+        },
+        {
+          "tag": "lr-scatter-chart",
+          "event": "lr-point-activate",
+          "replacement": "lr-datum-activate",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
         },
         {
           "tag": "lr-scheduler",
@@ -10701,6 +11096,20 @@
           "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
         },
         {
+          "tag": "lr-tool-call-chip",
+          "event": "lr-tool-activate",
+          "replacement": "lr-tool-call-chip-select",
+          "direct": true,
+          "summary": "One activation is one event; its detail also has invocationId. lr-tool-timeline keeps lr-tool-activate. The element fired both names before, so a page that listens to both must drop one listener."
+        },
+        {
+          "tag": "lr-tool-result-dialog",
+          "event": "lr-after-maximize-change",
+          "replacement": "lr-maximize-change",
+          "direct": true,
+          "summary": "The replacement carries the same detail and is not cancelable. Code from before 22.0.0 used lr-maximize-change for the request: migrate that to lr-maximize-change-request first."
+        },
+        {
           "tag": "lr-tool-result-dialog",
           "event": "lr-request-close",
           "replacement": "lr-close-request",
@@ -10725,11 +11134,35 @@
         },
         {
           "tag": "lr-tool-timeline",
+          "event": "lr-tool-approval-close",
+          "replacement": "lr-approval-close",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same detail. Ancestors that already listen to it for lr-approval-queue now also hear the timeline."
+        },
+        {
+          "tag": "lr-tool-timeline",
           "event": "lr-tool-approval-decide-request",
           "replacement": "lr-approval-decision-request",
           "direct": true,
           "reportGained": true,
           "summary": "Every approve or deny proposal is one cancelable lr-approval-decision-request."
+        },
+        {
+          "tag": "lr-tool-timeline",
+          "event": "lr-tool-approval-open",
+          "replacement": "lr-approval-open",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same detail. Ancestors that already listen to it for lr-approval-queue now also hear the timeline."
+        },
+        {
+          "tag": "lr-tour",
+          "event": "lr-tour-end-request",
+          "replacement": "lr-close-request",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same cancelable { reason }. Move preventDefault() to the replacement listener."
         },
         {
           "tag": "lr-xml-viewer",
@@ -10763,6 +11196,69 @@
         },
         {
           "kind": "changed-export",
+          "module": ".",
+          "from": "LyraDialogHideDetail",
+          "summary": "Shape changed from { source } to { reason: DialogCloseReason }; lr-hide can no longer be vetoed.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/lr-dialog.js",
+          "from": "LyraDialogHideDetail",
+          "summary": "Shape changed from { source } to { reason: DialogCloseReason }; lr-hide can no longer be vetoed.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/overlays/dialog/dialog.class.js",
+          "from": "LyraDialogHideDetail",
+          "summary": "Shape changed from { source } to { reason: DialogCloseReason }; lr-hide can no longer be vetoed.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": ".",
+          "from": "LyraLightboxHideDetail",
+          "summary": "Shape changed from { source } to { reason: LyraLightboxCloseReason }; lr-hide can no longer be vetoed.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/lr-lightbox.js",
+          "from": "LyraLightboxHideDetail",
+          "summary": "Shape changed from { source } to { reason: LyraLightboxCloseReason }; lr-hide can no longer be vetoed.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/media/lightbox/lightbox.class.js",
+          "from": "LyraLightboxHideDetail",
+          "summary": "Shape changed from { source } to { reason: LyraLightboxCloseReason }; lr-hide can no longer be vetoed.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": ".",
+          "from": "LyraLogCopyDetail",
+          "summary": "Describes a successful copy only: ok is true and there is no reason. LyraLogCopyErrorDetail describes a failure.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/data/log-viewer/log-viewer.class.js",
+          "from": "LyraLogCopyDetail",
+          "summary": "Describes a successful copy only: ok is true and there is no reason. LyraLogCopyErrorDetail describes a failure.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/lr-log-viewer.js",
+          "from": "LyraLogCopyDetail",
+          "summary": "Describes a successful copy only: ok is true and there is no reason. LyraLogCopyErrorDetail describes a failure.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
           "module": "./components/forms/input/number-input.class.js",
           "from": "LyraNumberInput",
           "summary": "LyraNumberInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/mask/format/parse members.",
@@ -10773,6 +11269,20 @@
           "module": "./components/lr-number-input.js",
           "from": "LyraNumberInput",
           "summary": "LyraNumberInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/mask/format/parse members.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": ".",
+          "from": "LyraPageRequest",
+          "summary": "pageNumber, counted from 1, replaces page, counted from 0; use pageNumber - 1 for an offset. Reading page throws.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./data-sources.js",
+          "from": "LyraPageRequest",
+          "summary": "pageNumber, counted from 1, replaces page, counted from 0; use pageNumber - 1 for an offset. Reading page throws.",
           "since": "39.0.0"
         },
         {
@@ -10850,6 +11360,21 @@
           "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
           "from": "OpenapiOperationRequest",
           "summary": "parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./theme.js",
+          "from": "selectLyraLook",
+          "summary": "Always returns a promise of the style in effect and rejects when the stylesheet fails to load. Read .look instead of .style.look, and catch the failure.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "export",
+          "module": ".",
+          "from": "localeNativeName",
+          "to": "languageNativeName",
+          "summary": "The function is the same; localeNativeName from locale-names.js keeps its name.",
           "since": "39.0.0"
         },
         {
@@ -11050,6 +11575,20 @@
         {
           "kind": "retired-export",
           "module": "./event-classes",
+          "from": "LyraAfterMaximizeChangeEvent",
+          "summary": "The event lr-after-maximize-change is gone; import LyraMaximizeChangeEvent for lr-maximize-change.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraAfterMaximizeChangeEvent",
+          "summary": "The event lr-after-maximize-change is gone; import LyraMaximizeChangeEvent for lr-maximize-change.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
           "from": "LyraCheckboxGroupToggleRequestEvent",
           "summary": "The event lr-checkbox-group-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request.",
           "since": "39.0.0"
@@ -11078,6 +11617,20 @@
         {
           "kind": "retired-export",
           "module": "./event-classes",
+          "from": "LyraChipChangeEvent",
+          "summary": "The event lr-chip-change is gone; import LyraChangeEvent for lr-change.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraChipChangeEvent",
+          "summary": "The event lr-chip-change is gone; import LyraChangeEvent for lr-change.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
           "from": "LyraChipToggleRequestEvent",
           "summary": "The event lr-chip-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request.",
           "since": "39.0.0"
@@ -11087,6 +11640,62 @@
           "module": "./events",
           "from": "LyraChipToggleRequestEvent",
           "summary": "The event lr-chip-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": ".",
+          "from": "LyraDialogRequestCloseDetail",
+          "summary": "Dialog and drawer no longer dispatch lr-request-close; type an lr-close-request listener with LyraDialogEventMap[\"lr-close-request\"], whose detail is { reason: DialogCloseReason }.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/lr-dialog.js",
+          "from": "LyraDialogRequestCloseDetail",
+          "summary": "Dialog and drawer no longer dispatch lr-request-close; type an lr-close-request listener with LyraDialogEventMap[\"lr-close-request\"], whose detail is { reason: DialogCloseReason }.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/overlays",
+          "from": "LyraDialogRequestCloseDetail",
+          "summary": "Dialog and drawer no longer dispatch lr-request-close; type an lr-close-request listener with LyraDialogEventMap[\"lr-close-request\"], whose detail is { reason: DialogCloseReason }.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/overlays/dialog/dialog.class.js",
+          "from": "LyraDialogRequestCloseDetail",
+          "summary": "Dialog and drawer no longer dispatch lr-request-close; type an lr-close-request listener with LyraDialogEventMap[\"lr-close-request\"], whose detail is { reason: DialogCloseReason }.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": ".",
+          "from": "LyraDialogRequestCloseSource",
+          "summary": "Dialog and drawer no longer dispatch lr-request-close; use DialogCloseReason, where \"escape\" replaces \"keyboard\" and \"backdrop\" replaces \"overlay\".",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/lr-dialog.js",
+          "from": "LyraDialogRequestCloseSource",
+          "summary": "Dialog and drawer no longer dispatch lr-request-close; use DialogCloseReason, where \"escape\" replaces \"keyboard\" and \"backdrop\" replaces \"overlay\".",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/overlays",
+          "from": "LyraDialogRequestCloseSource",
+          "summary": "Dialog and drawer no longer dispatch lr-request-close; use DialogCloseReason, where \"escape\" replaces \"keyboard\" and \"backdrop\" replaces \"overlay\".",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/overlays/dialog/dialog.class.js",
+          "from": "LyraDialogRequestCloseSource",
+          "summary": "Dialog and drawer no longer dispatch lr-request-close; use DialogCloseReason, where \"escape\" replaces \"keyboard\" and \"backdrop\" replaces \"overlay\".",
           "since": "39.0.0"
         },
         {
@@ -11148,6 +11757,48 @@
         {
           "kind": "retired-export",
           "module": "./event-classes",
+          "from": "LyraLogCopyEvent",
+          "summary": "The event lr-log-copy is gone; import LyraCopyEvent for lr-copy and LyraCopyErrorEvent for lr-copy-error.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraLogCopyEvent",
+          "summary": "The event lr-log-copy is gone; import LyraCopyEvent for lr-copy and LyraCopyErrorEvent for lr-copy-error.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraLogExportEvent",
+          "summary": "The event lr-log-export is gone; import LyraExportRequestEvent for lr-export-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraLogExportEvent",
+          "summary": "The event lr-log-export is gone; import LyraExportRequestEvent for lr-export-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraPointActivateEvent",
+          "summary": "The event lr-point-activate is gone; import LyraDatumActivateEvent for lr-datum-activate.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraPointActivateEvent",
+          "summary": "The event lr-point-activate is gone; import LyraDatumActivateEvent for lr-datum-activate.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
           "from": "LyraRadioSelectRequestEvent",
           "summary": "The event lr-radio-select-request is gone; import LyraChangeRequestEvent for lr-change-request.",
           "since": "39.0.0"
@@ -11171,6 +11822,20 @@
           "module": "./events",
           "from": "LyraRepositionRequestEvent",
           "summary": "The event lr-reposition-request is gone; import LyraResizeRequestEvent for lr-resize-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraRequestCloseEvent",
+          "summary": "The event lr-request-close is gone; import LyraCloseRequestEvent for lr-close-request, whose detail is { reason }.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraRequestCloseEvent",
+          "summary": "The event lr-request-close is gone; import LyraCloseRequestEvent for lr-close-request, whose detail is { reason }.",
           "since": "39.0.0"
         },
         {
@@ -11274,6 +11939,20 @@
         {
           "kind": "retired-export",
           "module": "./event-classes",
+          "from": "LyraToolApprovalCloseEvent",
+          "summary": "The event lr-tool-approval-close is gone; import LyraApprovalCloseEvent for lr-approval-close.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraToolApprovalCloseEvent",
+          "summary": "The event lr-tool-approval-close is gone; import LyraApprovalCloseEvent for lr-approval-close.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
           "from": "LyraToolApprovalDecideRequestEvent",
           "summary": "The event lr-tool-approval-decide-request is gone; import LyraApprovalDecisionRequestEvent for lr-approval-decision-request, and check the changed detail.",
           "since": "39.0.0"
@@ -11283,6 +11962,335 @@
           "module": "./events",
           "from": "LyraToolApprovalDecideRequestEvent",
           "summary": "The event lr-tool-approval-decide-request is gone; import LyraApprovalDecisionRequestEvent for lr-approval-decision-request, and check the changed detail.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraToolApprovalOpenEvent",
+          "summary": "The event lr-tool-approval-open is gone; import LyraApprovalOpenEvent for lr-approval-open.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraToolApprovalOpenEvent",
+          "summary": "The event lr-tool-approval-open is gone; import LyraApprovalOpenEvent for lr-approval-open.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraTourEndRequestEvent",
+          "summary": "The event lr-tour-end-request is gone; import LyraCloseRequestEvent for lr-close-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraTourEndRequestEvent",
+          "summary": "The event lr-tour-end-request is gone; import LyraCloseRequestEvent for lr-close-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": ".",
+          "from": "clearDocxDepsCache",
+          "summary": "The loader is internal; import mammoth and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/lr-docx-viewer.js",
+          "from": "clearDocxDepsCache",
+          "summary": "The loader is internal; import mammoth and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/viewers",
+          "from": "clearDocxDepsCache",
+          "summary": "The loader is internal; import mammoth and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": ".",
+          "from": "clearEmailDepsCache",
+          "summary": "The loader is internal; import postal-mime and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/lr-email-viewer.js",
+          "from": "clearEmailDepsCache",
+          "summary": "The loader is internal; import postal-mime and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/viewers",
+          "from": "clearEmailDepsCache",
+          "summary": "The loader is internal; import postal-mime and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": ".",
+          "from": "clearIcalCache",
+          "summary": "The loader is internal; import ical.js in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/lr-calendar-viewer.js",
+          "from": "clearIcalCache",
+          "summary": "The loader is internal; import ical.js in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/viewers",
+          "from": "clearIcalCache",
+          "summary": "The loader is internal; import ical.js in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": ".",
+          "from": "clearSheetJsCache",
+          "summary": "The loader is internal; import xlsx in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/lr-spreadsheet-viewer.js",
+          "from": "clearSheetJsCache",
+          "summary": "The loader is internal; import xlsx in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/viewers",
+          "from": "clearSheetJsCache",
+          "summary": "The loader is internal; import xlsx in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": ".",
+          "from": "getDocxDepsIfLoaded",
+          "summary": "The loader is internal; import mammoth and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/lr-docx-viewer.js",
+          "from": "getDocxDepsIfLoaded",
+          "summary": "The loader is internal; import mammoth and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/viewers",
+          "from": "getDocxDepsIfLoaded",
+          "summary": "The loader is internal; import mammoth and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": ".",
+          "from": "getEmailDepsIfLoaded",
+          "summary": "The loader is internal; import postal-mime and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/lr-email-viewer.js",
+          "from": "getEmailDepsIfLoaded",
+          "summary": "The loader is internal; import postal-mime and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/viewers",
+          "from": "getEmailDepsIfLoaded",
+          "summary": "The loader is internal; import postal-mime and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": ".",
+          "from": "loadDocxDeps",
+          "summary": "The loader is internal; import mammoth and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/lr-docx-viewer.js",
+          "from": "loadDocxDeps",
+          "summary": "The loader is internal; import mammoth and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/viewers",
+          "from": "loadDocxDeps",
+          "summary": "The loader is internal; import mammoth and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": ".",
+          "from": "loadEmailAndSanitizer",
+          "summary": "The loader is internal; import postal-mime and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/lr-email-viewer.js",
+          "from": "loadEmailAndSanitizer",
+          "summary": "The loader is internal; import postal-mime and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/viewers",
+          "from": "loadEmailAndSanitizer",
+          "summary": "The loader is internal; import postal-mime and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": ".",
+          "from": "loadEmailDeps",
+          "summary": "The loader is internal; import postal-mime and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/lr-email-viewer.js",
+          "from": "loadEmailDeps",
+          "summary": "The loader is internal; import postal-mime and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/viewers",
+          "from": "loadEmailDeps",
+          "summary": "The loader is internal; import postal-mime and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": ".",
+          "from": "loadIcal",
+          "summary": "The loader is internal; import ical.js in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/lr-calendar-viewer.js",
+          "from": "loadIcal",
+          "summary": "The loader is internal; import ical.js in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/viewers",
+          "from": "loadIcal",
+          "summary": "The loader is internal; import ical.js in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": ".",
+          "from": "loadIcalDeps",
+          "summary": "The loader is internal; import ical.js in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/lr-calendar-viewer.js",
+          "from": "loadIcalDeps",
+          "summary": "The loader is internal; import ical.js in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/viewers",
+          "from": "loadIcalDeps",
+          "summary": "The loader is internal; import ical.js in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": ".",
+          "from": "loadMammothAndSanitizer",
+          "summary": "The loader is internal; import mammoth and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/lr-docx-viewer.js",
+          "from": "loadMammothAndSanitizer",
+          "summary": "The loader is internal; import mammoth and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/viewers",
+          "from": "loadMammothAndSanitizer",
+          "summary": "The loader is internal; import mammoth and dompurify in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": ".",
+          "from": "loadSheetJs",
+          "summary": "The loader is internal; import xlsx in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/lr-spreadsheet-viewer.js",
+          "from": "loadSheetJs",
+          "summary": "The loader is internal; import xlsx in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/viewers",
+          "from": "loadSheetJs",
+          "summary": "The loader is internal; import xlsx in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": ".",
+          "from": "loadSheetJsCached",
+          "summary": "The loader is internal; import xlsx in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/lr-spreadsheet-viewer.js",
+          "from": "loadSheetJsCached",
+          "summary": "The loader is internal; import xlsx in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/viewers",
+          "from": "loadSheetJsCached",
+          "summary": "The loader is internal; import xlsx in your own code instead.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/media/flag/language-map.js",
+          "from": "localeNativeName",
+          "summary": "The function is named languageNativeName; localeNativeName from locale-names.js keeps its name.",
           "since": "39.0.0"
         },
         {

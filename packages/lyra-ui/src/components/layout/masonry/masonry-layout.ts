@@ -156,8 +156,14 @@ export function resolveMasonryColumnWidth(
 /**
  * Pure O(N * C) masonry layout solver using flat typed column buffers.
  * Computes exact column widths, `(x, y)` coordinates (mirrored under RTL), and total block height.
+ * Places at most the first 10,000 heights, so an untrusted sparse array cannot hang the page.
  */
 export function computeMasonryLayout(input: MasonryLayoutInput): MasonryLayoutResult {
+  return solveMasonryLayout(input, MAX_MASONRY_ITEMS);
+}
+
+/** @internal The solver without a fixed ceiling, for heights measured from real elements. */
+export function solveMasonryLayout(input: MasonryLayoutInput, maxItems: number): MasonryLayoutResult {
   if (!isPlainDataRecord(input)) {
     return { columns: MIN_MASONRY_COLUMNS, columnWidth: 0, height: 0, items: [] };
   }
@@ -190,7 +196,7 @@ export function computeMasonryLayout(input: MasonryLayoutInput): MasonryLayoutRe
   );
   const columnWidth = resolveMasonryColumnWidth(safeWidth, columns, safeColumnGap);
   const rawCount = isRuntimeArray(rawItemHeights) ? readOwnArrayLength(rawItemHeights) : undefined;
-  const count = rawCount === undefined ? 0 : Math.min(rawCount, MAX_MASONRY_ITEMS);
+  const count = rawCount === undefined ? 0 : Math.min(rawCount, maxItems);
 
   if (count === 0) {
     return { columns, columnWidth, height: 0, items: [] };

@@ -103,6 +103,14 @@ it('reflects canonical without-panels without stamping no-panels and keeps depre
       true, true, true,
     ]);
     expect(legacy.shadowRoot!.querySelectorAll('[part="body"]').length).to.equal(0);
+    const panel = legacy.querySelector('lr-tab-panel')!;
+    expect(panel.getClientRects().length).to.equal(0);
+    legacy.withoutPanels = false;
+    await legacy.updateComplete;
+    expect(legacy.hasAttribute('no-panels')).to.equal(true);
+    expect(panel.getClientRects().length).to.be.greaterThan(0);
+    legacy.withoutPanels = true;
+    await legacy.updateComplete;
     legacy.removeAttribute('no-panels');
     await legacy.updateComplete;
     expect([legacy.withoutPanels, legacy.noPanels, legacy.hasAttribute('without-panels')]).to.deep.equal([

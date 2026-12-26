@@ -43,7 +43,7 @@ styles. Translations are in the `xlsx-editor` family of `@aceshooting/lyra-trans
 
 | Name | Default | Meaning |
 | --- | --- | --- |
-| `read-only` | off | Refuse edits. Applies at once. |
+| `readonly` | off | Refuse edits. Applies at once. |
 | `label` | | Accessible name. A host `aria-label` wins. |
 | `file-actions` | `open save` | Toolbar buttons: `open`, `save`, `download`. An empty value hides them. |
 | `active-sheet` | `0` | Index of the shown sheet among the visible worksheets. |

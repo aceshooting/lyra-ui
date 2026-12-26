@@ -41,3 +41,16 @@ it('applies the server-rendered byte limit when the browser loads a URL', async 
   viewer.maxBytes = 1024;
   await waitUntil(() => viewer.shadowRoot?.querySelector('button')?.textContent?.includes('List titles'));
 });
+
+it('serves the same content whether or not the navigation code is loaded, and adds the navigation after hydration', async () => {
+  const template = html`<lr-openapi-viewer with-navigation .spec=${specification}></lr-openapi-viewer>`;
+  const markup = async () => (await ssrStaticDocument(template)).querySelector('lr-openapi-viewer')!.shadowRoot!.querySelectorAll('[part="navigation"]').length;
+  expect(await markup()).to.equal(0);
+  for (let round = 0; round < 2; round++) {
+    const viewer = await ssrFixture<LyraOpenapiViewer>(template, {
+      skipClientRenderComparison: 'The navigation is added by the update after hydration.',
+    });
+    await waitUntil(() => viewer.shadowRoot!.querySelector('[part="navigation"]') !== null, `navigation, round ${round}`);
+  }
+  expect(await markup(), 'after the navigation code was used').to.equal(0);
+});

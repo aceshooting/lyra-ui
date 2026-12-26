@@ -42,26 +42,21 @@ export const styles = css`
     grid-template-columns: repeat(var(--_lr-masonry-columns, 1), minmax(0, 1fr));
   }
 
+  /* Placed items are position: absolute, so one empty track stands in for their width. Its zero
+     minimum lets every parent shrink the masonry; its maximum, the width at first measurement,
+     keeps a shrink-to-fit parent from collapsing. */
   [part='base'][data-ready] {
-    display: block;
-    block-size: var(--_lr-masonry-height, auto);
-  }
-
-  /* Keep shrink-to-fit parents from collapsing to 0px once items become position: absolute,
-     while max-inline-size: 100% lets definite, flex, and grid parents shrink freely. */
-  [part='base'][data-ready]::before {
-    content: '';
-    display: block;
-    inline-size: var(
-      --_lr-masonry-intrinsic-inline-size,
+    grid-template-columns: minmax(
+      0,
       var(
-        --lr-masonry-min-column-width,
-        var(--_lr-masonry-min-column-width, var(--lr-size-15rem))
+        --_lr-masonry-intrinsic-inline-size,
+        var(
+          --lr-masonry-min-column-width,
+          var(--_lr-masonry-min-column-width, var(--lr-size-15rem))
+        )
       )
     );
-    max-inline-size: 100%;
-    block-size: 0;
-    pointer-events: none;
+    block-size: var(--_lr-masonry-height, auto);
   }
 
   [part='base'] ::slotted(*) {

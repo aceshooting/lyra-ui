@@ -37,7 +37,7 @@ export interface LiveViewOptions {
 
 /** The live `lr-gen-view` members the canvas helpers read. */
 export type LiveViewElement = HTMLElement & LyraGenViewStateSource & {
-  exportSnapshot(): LyraGenView | undefined;
+  exportDisplayedView(): LyraGenView | undefined;
   exportHeadings?(): DataExportHeadings;
   elementForNode(nodeId: string): HTMLElement | undefined;
 };
@@ -59,7 +59,7 @@ export interface CanvasOptions {
   provisional: boolean;
   /** The live dashboard data area: a table or a host template. */
   data: LiveDataTable | TemplateResult | undefined;
-  /** The localized render-time label of the latest view, when `show-metrics` is set. */
+  /** The localized render-time label of the latest view, when `with-metrics` is set. */
   metrics: string | undefined;
   /** Tools-only: the empty canvas asks for a tool run, not a question. */
   toolsOnly: boolean;

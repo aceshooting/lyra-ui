@@ -59,8 +59,7 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
   background, 1024 px on the long side at the surface's last measured aspect ratio (3:1 before the
   first layout). It never depends on `devicePixelRatio`, the theme or the rendered size, so the same
   strokes give the same PNG on any screen.
-- `defaultValue: string` (property only) — inherited form-associated reset default (`''` initially;
-  `form.reset()` clears every stroke).
+- There is no default value: `form.reset()` clears every stroke.
 - `form` — the owning form; assign a form element or its `id` (reflected to `form`) to associate
   the pad with a form elsewhere in the document.
 - `validity`, `validationMessage`, `willValidate`, `labels` (read-only) — the native form-control

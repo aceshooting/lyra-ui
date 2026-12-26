@@ -244,7 +244,7 @@ export class MapGeographicScene {
         () => { scenePanelPromise = undefined; return undefined; },
       );
     }
-    const load = scenePanelPromise.then(mod => {
+    const load = this.session.view.lazyPart('scene-panel', scenePanelPromise).then(mod => {
       if (mod && this.host.isConnected) this.host.requestUpdate('sceneStatusRevision', null);
     });
     this.session.trackUiLoad(load);

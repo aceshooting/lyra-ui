@@ -20,7 +20,7 @@ const del = (path: string, headers: Record<string, string> = { 'x-lyra-live': '1
 
 test('a BYOK append is stored as byok with browser usage whatever the body claims, keys stripped', async () => {
   const kinds: string[] = [];
-  const h = harness(undefined, { authorize: async () => false, rateLimit: async (_r, kind) => { kinds.push(kind); return true; } });
+  const h = harness(undefined, { authorize: async () => false, historyAppend: 'public', rateLimit: async (_r, kind) => { kinds.push(kind); return true; } });
   const response = await h.handler(post('/history', { ...record(), apiKey: 'sk-leak', mode: 'hosted', usageSource: 'provider' }));
   assert.equal(response.status, 204);
   assert.equal(response.headers.get('cache-control'), 'no-store');
@@ -48,6 +48,18 @@ test('historyAppend authorized gates the append behind authorize; rateLimit refu
   const limited = harness(undefined, { rateLimit: async () => false });
   assert.equal((await limited.handler(post('/history', record()))).status, 429);
   assert.equal(limited.store.records.length + gated.store.records.length, 0);
+});
+
+test('only the exact public setting opens appends', async () => {
+  const refuse = { authorize: async () => false, rateLimit: () => true };
+  for (const historyAppend of [undefined, 'authorized', 'Public', true]) {
+    const h = harness(undefined, { ...refuse, historyAppend } as never);
+    assert.equal((await h.handler(post('/history', record()))).status, 401, String(historyAppend));
+    assert.equal(h.store.records.length, 0);
+  }
+  const open = harness(undefined, { ...refuse, historyAppend: 'public' });
+  assert.equal((await open.handler(post('/history', record()))).status, 204);
+  assert.equal((await open.handler(get('/history'))).status, 401, 'reading stays authorized');
 });
 
 test('reading, listing, exporting and deleting history require authorize', async () => {

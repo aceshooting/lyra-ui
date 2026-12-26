@@ -706,3 +706,20 @@ it('uses the schema bounds and effective decimal separator in numeric editors', 
   await control.updateComplete;
   expect(control.validity.rangeOverflow).to.equal(true);
 });
+
+it('takes its reset value from the first render and its requiredness from the schema', async () => {
+  const el = await fixture<LyraToolParamForm>(html`<lr-tool-param-form
+    .schema=${{ type: 'object', properties: { city: { type: 'string' } } }}
+    .value=${{ city: 'first' }}
+  ></lr-tool-param-form>`);
+  el.value = { city: 'edited' };
+  el.formResetCallback();
+  expect(el.value).to.deep.equal({ city: 'first' });
+
+  el.value = {};
+  el.setAttribute('required', '');
+  await el.updateComplete;
+  expect(el.checkValidity()).to.equal(true);
+  el.schema = { type: 'object', properties: { city: { type: 'string' } }, required: ['city'] };
+  expect(el.checkValidity()).to.equal(false);
+});

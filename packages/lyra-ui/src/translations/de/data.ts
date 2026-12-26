@@ -449,7 +449,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Protokolleintrag kopieren',
   logViewerFieldKey: 'Feld',
   logViewerFieldValue: 'Wert',
-  logViewerFieldsTruncated: 'Weitere verschachtelte Felder wurden ausgelassen.',
   logViewerValueTruncated: 'Gekürzt: {shown} von {total} Zeichen werden angezeigt.',
   logViewerCircular: 'Zirkuläre Referenz',
   logViewerLimit: 'Die neuesten {shown} von {total} Protokolleinträgen werden angezeigt.',

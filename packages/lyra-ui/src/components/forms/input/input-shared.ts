@@ -24,6 +24,7 @@ import { tag } from '../../../internal/prefix.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { styles } from './input.styles.js';
+import { formatNativeBound, nativeProbe, readTemporalValue, temporalValueText } from './native-input-probe.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
@@ -44,7 +45,7 @@ import {
   blankNumberConverter,
   optionalLiteralSetConverter,
 } from '../../../internal/converters.js';
-import { getPlainDateTimeFormat, getPlainNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount, finiteDuration, finiteNumber } from '../../../internal/numbers.js';
 import { isImplicitSubmission, submitOnEnter } from '../../../internal/submit-on-enter.js';
 import {
@@ -94,24 +95,6 @@ const boundConverter = {
         ? Number(value)
         : value,
 };
-/** One detached native input per document, so a probe never outlives (or crosses into) the realm
- *  of the document a field was adopted into. */
-const nativeProbes = new WeakMap<Document, HTMLInputElement>();
-/** A detached native input of `type`, owned by `doc`, for the platform's own value conversions. */
-function nativeProbe(doc: Document, type: string): HTMLInputElement {
-  let probe = nativeProbes.get(doc);
-  if (!probe) {
-    probe = doc.createElement('input');
-    nativeProbes.set(doc, probe);
-  }
-  if (probe.type !== type) probe.type = type;
-  return probe;
-}
-/** A detached native input of a date/time `type` that parses and formats values; else undefined. */
-function temporalProbeFor(doc: Document, type: string): HTMLInputElement | undefined {
-  if (type !== 'date' && type !== 'time' && type !== 'datetime-local') return undefined;
-  return nativeProbe(doc, type);
-}
 /** Ids the shared template gives its own description nodes. */
 const INTERNAL_IDS: readonly string[] = ['input-error', 'input-hint', 'input-required'];
 
@@ -608,6 +591,8 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
       } finally {
         this.settlingValueFromInput = false;
       }
+      // The rollback owns the value now, so the rejected one must not settle later.
+      this.settledDebounce?.cancel();
       if (this.inputEl) this.inputEl.value = this.nativeInputText;
     }
     if (!accepted) {
@@ -826,20 +811,12 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
 
   /** A date/time value at UTC fields, the native `valueAsDate` reading. Silent. */
   get valueAsUTCDate(): Date | null {
-    const probe = temporalProbeFor(this.ownerDocument, this.type);
-    if (!probe) return null;
-    probe.value = this.value;
-    return Number.isNaN(probe.valueAsNumber) ? null : new Date(probe.valueAsNumber);
+    return readTemporalValue(this.ownerDocument, this.type, this.value);
   }
 
   set valueAsUTCDate(next: Date | null) {
-    const probe = temporalProbeFor(this.ownerDocument, this.type);
-    if (!probe) return;
-    const ms = isDateObject(next) ? next.getTime() : NaN;
-    probe.value = '';
-    // WebKit throws on a NaN write; a time input takes milliseconds since midnight.
-    if (!Number.isNaN(ms)) probe.valueAsNumber = this.type === 'time' ? ((ms % 86_400_000) + 86_400_000) % 86_400_000 : ms;
-    this.value = probe.value;
+    const text = temporalValueText(this.ownerDocument, this.type, next);
+    if (text !== undefined) this.value = text;
   }
 
   /** Native numeric view (milliseconds for date/time inputs, numeric value for number inputs).
@@ -1107,7 +1084,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
         });
       }
     }
-    const fmt = (val: string): string => this.formatBound(native.type, val);
+    const fmt = (val: string): string => formatNativeBound(this.ownerDocument, this.effectiveLocale, native.type, val);
     if (native.type === 'time' && flags.rangeUnderflow && flags.rangeOverflow) {
       return this.localize('timeInputRangeMessage', undefined, { min: fmt(native.min), max: fmt(native.max) });
     }
@@ -1130,28 +1107,6 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
       return title ? this.localize('inputPatternHint', undefined, { title }) : this.localize('inputPatternMismatch');
     }
     return '';
-  }
-
-  /** Native date and time numbers encode wall-clock fields on the UTC timeline. */
-  private formatBound(type: string, value: string): string {
-    const probe = nativeProbe(this.ownerDocument, type);
-    probe.value = value;
-    const number = probe.valueAsNumber;
-    if (!Number.isFinite(number)) return value;
-    if (type === 'number') return getPlainNumberFormat(this.effectiveLocale, { maximumSignificantDigits: 21 }).format(number);
-    const options: Intl.DateTimeFormatOptions = { timeZone: 'UTC' };
-    if (type !== 'time') {
-      options.year = 'numeric';
-      options.month = 'numeric';
-      options.day = 'numeric';
-    }
-    if (type !== 'date') {
-      options.hour = 'numeric';
-      options.minute = '2-digit';
-      if (number % 60_000) options.second = '2-digit';
-      if (number % 1000) options.fractionalSecondDigits = 3;
-    }
-    return getPlainDateTimeFormat(this.effectiveLocale, options).format(number);
   }
 
   /** Whether `match` is set, currently resolves to a live element, and that element's own value

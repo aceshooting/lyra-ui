@@ -1036,6 +1036,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    this.#props.ensureHoverReadout();
     this.session.updates.updated(changed);
   }
 

@@ -21,7 +21,7 @@ for (const dir of ['ltr', 'rtl']) {
       .barX=${(index: number) => [48, 96, 182][index]} .labels=${labels} .datasets=${datasets}
       .categoryText=${(label: string, index: number) => `${label}, survey ${index + 1}`}
       .selectedIndices=${[2]} @lr-category-activate=${(e: CustomEvent) => selected.push(e.detail)}
-      @lr-point-activate=${(e: Event) => pointEvents.push(e)} @lr-datum-activate=${(e: Event) => pointEvents.push(e)}></lr-lite-chart>`);
+      @lr-datum-activate=${(e: Event) => pointEvents.push(e)}></lr-lite-chart>`);
     await waitUntil(() => chart.shadowRoot!.querySelectorAll('[part="bar"]').length === 4);
     const targets = categories(chart);
     expect(targets.map(node => node.getAttribute('aria-label'))).to.deep.equal(['April, survey 1', 'June, survey 3']);

@@ -313,11 +313,8 @@ it('uses selectedRowKeys as the default roving-tabindex row when no row has been
 });
 
 describe('expandable rows', () => {
-  it('exposes expandedRowKeys defaulting to an empty, Set-like read-only facade', async () => {
+  it('exposes expandedRowKeys as an empty array by default', async () => {
     const el = (await fixture(html`<lr-table></lr-table>`)) as LyraTable<Row>;
-    // Not a literal `instanceof Set` -- the getter returns a frozen facade (see the
-    // `readonlyKeySet()` JSDoc above `expandedRowKeys` in table.class.ts), so assert the
-    // documented Set-like contract instead of the class identity.
     expect(el.expandedRowKeys.length).to.equal(0);
     expect([...el.expandedRowKeys]).to.deep.equal([]);
     expect(el.expandedRowKeys.includes('anything')).to.equal(false);

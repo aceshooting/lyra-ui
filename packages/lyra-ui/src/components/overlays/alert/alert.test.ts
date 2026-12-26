@@ -919,3 +919,15 @@ it('honors reentrant supersession and disconnect during lr-show and lr-close-req
   expect(el2Hides).to.equal(0);
   expect(el2Closes).to.equal(0);
 });
+
+it('sends no lr-close when an lr-hide listener reopens the alert', async () => {
+  const el = await fixture<LyraAlert>(html`<lr-alert open>Saved</lr-alert>`);
+  let closes = 0;
+  el.addEventListener('lr-close', () => { closes += 1; });
+  el.addEventListener('lr-hide', () => { el.open = true; }, { once: true });
+  el.open = false;
+  expect(el.open).to.equal(true);
+  expect(closes).to.equal(0);
+  await el.hide();
+  expect(closes).to.equal(1);
+});

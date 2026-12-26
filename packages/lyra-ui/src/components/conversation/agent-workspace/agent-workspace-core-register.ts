@@ -21,6 +21,7 @@ export class LyraAgentWorkspace extends Workspace {
       .content=${content}
       .strings=${this.strings}
       .streamingRender=${this.streamingRender}
+      .withoutImages=${this.withoutImages}
       .fenceRenderers=${this.fenceRenderers}
       @lr-highlight-activate=${this.stopOwnedEvent}
       @lr-text-select=${this.stopOwnedEvent}

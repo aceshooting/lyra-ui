@@ -1,7 +1,9 @@
 import { html, nothing, svg, type PropertyValues, type SVGTemplateResult, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { guard } from 'lit/directives/guard.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { live } from 'lit/directives/live.js';
+import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -80,7 +82,7 @@ import {
   type LyraAudioPlayerRateChangeDetail,
   type LyraAudioPlayerRepeat,
   type LyraAudioPlayerSeekDetail,
-  type LyraAudioPlayerTimeUpdateDetail,
+  type LyraAudioPlayerTimeChangeDetail,
   type LyraAudioPlayerTrackChangeDetail,
 } from './audio-player-model.js';
 import { styles } from './audio-player.styles.js';
@@ -111,7 +113,7 @@ export type {
   LyraAudioPlayerRateChangeDetail,
   LyraAudioPlayerRepeat,
   LyraAudioPlayerSeekDetail,
-  LyraAudioPlayerTimeUpdateDetail,
+  LyraAudioPlayerTimeChangeDetail,
   LyraAudioPlayerTrackChangeDetail,
 };
 
@@ -161,15 +163,15 @@ function volumeMutedGlyph(): SVGTemplateResult {
  * @slot header - Optional leading header content such as cover artwork beside the track title.
  * @slot actions - Optional extra action controls rendered beside the download and close buttons.
  * @event lr-play - Fired when playback starts on the native `<audio>` element.
- * @event lr-pause - Fired when playback pauses.
+ * @event lr-pause - Fired when playback pauses, or ends because its source was cleared or replaced.
  * @event lr-ended - Fired when the active track finishes playback.
- * @event lr-time-update - Fired when playback position updates. Detail carries `{ currentTime, duration }`.
+ * @event lr-time-change - Fired when playback position updates. Detail carries `{ currentTime, duration }`.
  * @event lr-seek - Fired when the user scrubs or invokes `seek()`, `skipBackward()`, or `skipForward()`. Detail carries `{ currentTime }`.
- * @event lr-rate-change - Fired when the playback rate changes via the rate selector, `setPlaybackRate()`, or native rate change. Detail carries `{ playbackRate }`.
+ * @event lr-rate-change - Fired when the playback rate changes via the rate selector, `setPlaybackRate()`, or native rate change. Detail carries `{ rate }`.
  * @event lr-track-change - Fired when playlist selection changes via `goTo()`, `next()`, `previous()`, clicking a playlist row, or automatic advancement. Detail carries `{ previousIndex, currentIndex, item }` where `item` is a frozen detached snapshot or `null`.
  * @event lr-playlist-end - Fired when the final track in a playlist ends with `repeat="none"` and auto-advance enabled.
  * @event lr-close - Fired when the optional close button (`with-close`) is activated.
- * @event lr-error - Fired when a source URL is rejected, audio fails to load, or playback cannot start. Detail carries `{ code, error? }`; raw `error.message` text is never rendered into the DOM.
+ * @event lr-render-error - Fired when a source URL is rejected, audio fails to load, or playback cannot start. Detail carries `{ error, code }`; raw `error.message` text is never rendered into the DOM.
  * @csspart base - Outer player region (`role="region"`).
  * @csspart audio - Hidden native `<audio>` element.
  * @csspart header - Track metadata and utility actions row.
@@ -260,6 +262,10 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
+  static {
+    installServerControlSupport();
+  }
+
   protected static override collectionSupport = eventCollectionSupport;
 
   protected static override readonly immutableEventDetails = Object.freeze([
@@ -345,10 +351,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
 
   set currentTime(value: number) {
     const old = this._currentTime;
-    const max = this._duration > 0 ? this._duration : Number.POSITIVE_INFINITY;
-    const next = finiteRange(value, 0, 0, max);
-    this._currentTime = next;
-    this.applyCurrentTimeToAudio(next);
+    this.moveTo(value, this._duration > 0 ? this._duration : Number.POSITIVE_INFINITY);
     this.requestUpdate('currentTime', old);
   }
 
@@ -525,8 +528,13 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
   private resolvedSafeSrc: string | null = null;
   private appliedAudioSrc: string | null = null;
   private pendingResumeTime: number | null = null;
+  /** Set when `pendingResumeTime` belongs to a source the next update still has to apply. */
+  private resumesNextSource = false;
   private sourceGeneration = 0;
+  /** The source generation whose load failure a rejected `play()` reported before the error event. */
+  private loadFailureFromPlay = -1;
   private hasCompletedInitialUpdate = false;
+  private applyingUpdate = false;
 
   /** True while the active track is currently playing. */
   get playing(): boolean {
@@ -555,12 +563,19 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     return item ? item.src : this.src;
   }
 
+  /** Whether `src`, `items` or `activeIndex` names a source the audio element does not hold yet. */
+  private get sourceChangePending(): boolean {
+    if (!this.hasCompletedInitialUpdate || !this.isUpdatePending) return false;
+    const raw = this.activeRawSrc.trim();
+    return (raw === '' ? null : safeMediaSrcFor(this, raw)) !== this.appliedAudioSrc;
+  }
+
   private get isEmpty(): boolean {
     return this.items.length === 0 && this.src.trim() === '';
   }
 
   private get canPlay(): boolean {
-    return this.resolvedSafeSrc !== null && this.errorCode !== 'unsafe-src' && this.errorCode !== 'load-failed';
+    return this.resolvedSafeSrc !== null && this.errorCode !== 'unsafe-src';
   }
 
   private announce(politeness: 'polite' | 'assertive', message: string): void {
@@ -601,12 +616,22 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     this.syncCustomStates();
   }
 
+  protected override performUpdate(): void {
+    this.applyingUpdate = true;
+    try {
+      super.performUpdate();
+    } finally {
+      this.applyingUpdate = false;
+    }
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     const isInitial = !this.hasCompletedInitialUpdate;
     if (isInitial || changed.has('src') || changed.has('items') || changed.has('activeIndex')) {
       this.validateActiveSource(!isInitial);
-      const keepPendingResume = isInitial || changed.has('currentTime');
+      const keepPendingResume = isInitial || changed.has('currentTime') || this.resumesNextSource;
+      this.resumesNextSource = false;
       this.prepareAudioSourceState(keepPendingResume);
     }
     this.syncCustomStates();
@@ -656,15 +681,32 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     return this.shadowRoot?.querySelector<HTMLAudioElement>('[part="audio"]') ?? null;
   }
 
-  /** Starts or resumes playback of the active track. */
+  /** Starts or resumes playback of the active track. Called right after a source change it plays the
+   *  new source; after a load failure it loads the source again. */
   play(): Promise<void> {
+    // Commit a new source in the caller's task, which keeps the user activation play() may need.
+    if (this.isConnected && !this.applyingUpdate && this.sourceChangePending) this.performUpdate();
     const audio = this.getAudioElement();
     if (!audio || !this.resolvedSafeSrc || this.errorCode === 'unsafe-src') {
       return Promise.resolve();
     }
     this.syncAudioElementSource(audio);
     this.applyAudioPreferences(audio);
+    if (this.errorCode === 'load-failed') this.reloadSource(audio);
     return this.invokeNativePlay(audio, this.sourceGeneration);
+  }
+
+  private reloadSource(audio: HTMLAudioElement): void {
+    this.errorCode = null;
+    this.syncCustomStates();
+    if (this._currentTime > 0) this.pendingResumeTime = this._currentTime;
+    this.loadAudio(audio);
+  }
+
+  /** `load()` resets the native rate; the chosen one outlives its source. */
+  private loadAudio(audio: HTMLAudioElement): void {
+    audio.load();
+    this.applyAudioPreferences(audio);
   }
 
   /** Pauses playback. */
@@ -679,6 +721,11 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
       return Promise.resolve();
     }
     return this.play();
+  }
+
+  /** Same as `togglePlay()`, under the name `<lr-audio-waveform>` uses. */
+  toggle(): Promise<void> {
+    return this.togglePlay();
   }
 
   private seekLimit(): number {
@@ -701,9 +748,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
 
   /** Seeks to `seconds` (clamped to `[0, duration]` when duration is known) and emits `lr-seek`. */
   seek(seconds: number): void {
-    const target = finiteRange(seconds, 0, 0, this.seekLimit());
-    this._currentTime = target;
-    this.applyCurrentTimeToAudio(target);
+    const target = this.moveTo(seconds, this.seekLimit());
     this.mediaSessionController.syncPositionState();
     this.requestUpdate();
     this.emit('lr-seek', { currentTime: target });
@@ -765,7 +810,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     this.playbackRate = next;
     if (next !== previous) {
       this.mediaSessionController.syncPositionState();
-      this.emit('lr-rate-change', { playbackRate: next });
+      this.emit('lr-rate-change', { rate: next });
     }
   }
 
@@ -823,7 +868,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
       const wasUnsafe = this.errorCode === 'unsafe-src';
       this.errorCode = 'unsafe-src';
       if (notify && !wasUnsafe) {
-        this.emit('lr-error', { code: 'unsafe-src' });
+        this.emit('lr-render-error', { error: new Error('The audio source URL was rejected.'), code: 'unsafe-src' });
         this.announce('assertive', this.localize('audioPlayerErrorLoad'));
       }
       return;
@@ -839,6 +884,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     if (targetSrc === this.appliedAudioSrc) return;
 
     this.sourceGeneration += 1;
+    const wasPlaying = this.isPlaying;
     this.isPlaying = false;
     this._duration = finitePositiveDuration(this.activeItem?.duration);
 
@@ -852,6 +898,8 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     if (targetSrc !== null) {
       this.errorCode = null;
     }
+    // The native pause arrives late, or not at all for a replaced URL.
+    if (wasPlaying) this.emit('lr-pause');
   }
 
   private syncAudioElementSource(audio: HTMLAudioElement): void {
@@ -878,7 +926,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     this.appliedAudioSrc = null;
     if (audio.hasAttribute('src')) {
       audio.removeAttribute('src');
-      audio.load();
+      this.loadAudio(audio);
     }
   }
 
@@ -892,6 +940,20 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     if (audio.muted !== this.muted) {
       audio.muted = this.muted;
     }
+  }
+
+  /** Moves to `seconds`, at most `max` of the current source. A source that is still to be applied
+   *  has no known length and must not move the audio it replaces. */
+  private moveTo(seconds: number, max: number): number {
+    if (this.sourceChangePending) {
+      this._currentTime = finiteRange(seconds, 0, 0);
+      this.pendingResumeTime = this._currentTime;
+      this.resumesNextSource = true;
+    } else {
+      this._currentTime = finiteRange(seconds, 0, 0, max);
+      this.applyCurrentTimeToAudio(this._currentTime);
+    }
+    return this._currentTime;
   }
 
   private applyCurrentTimeToAudio(target: number): void {
@@ -944,15 +1006,24 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     if (isAbortError(error) || !this.isConnected || generation !== this.sourceGeneration) {
       return;
     }
+    // The failed load has already been reported by the audio element's own error event.
+    if (this.errorCode === 'load-failed') return;
+    if ((error as { name?: unknown } | null | undefined)?.name === 'NotSupportedError') {
+      // No usable source: some browsers reject before they fire that event, which is then not news.
+      this.loadFailureFromPlay = generation;
+      this.reportLoadFailure(error);
+      return;
+    }
     this.isPlaying = false;
     this.errorCode = 'playback-failed';
     this.syncCustomStates();
     this.mediaSessionController.handlePause();
-    this.emit('lr-error', { code: 'playback-failed', error });
+    this.emit('lr-render-error', { error, code: 'playback-failed' });
     this.announce('assertive', this.localize('audioPlayerErrorPlayback'));
   }
 
   private switchTrack(previousIndex: number, nextIndex: number, shouldPlay: boolean): void {
+    const wasPlaying = this.isPlaying;
     const nextItem = this.items[nextIndex]!;
     const audio = this.getAudioElement();
 
@@ -972,7 +1043,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
       if (audio) this.clearAudioSource(audio);
       if (rawSrc !== '') {
         this.errorCode = 'unsafe-src';
-        this.emit('lr-error', { code: 'unsafe-src' });
+        this.emit('lr-render-error', { error: new Error('The audio source URL was rejected.'), code: 'unsafe-src' });
         this.announce('assertive', this.localize('audioPlayerErrorLoad'));
       } else {
         this.errorCode = null;
@@ -980,6 +1051,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
       this.syncCustomStates();
       this.mediaSessionController.handlePause();
       this.mediaSessionController.syncTrack();
+      if (wasPlaying) this.emit('lr-pause');
       this.emit('lr-track-change', {
         previousIndex,
         currentIndex: nextIndex,
@@ -1004,6 +1076,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     this.syncCustomStates();
     if (!this.isPlaying) this.mediaSessionController.handlePause();
     this.mediaSessionController.syncTrack();
+    if (wasPlaying && !shouldPlay) this.emit('lr-pause');
     this.emit('lr-track-change', {
       previousIndex,
       currentIndex: nextIndex,
@@ -1076,6 +1149,10 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     if (nativeDuration > 0) {
       this._duration = nativeDuration;
     }
+    if (this.errorCode === 'load-failed') {
+      this.errorCode = null;
+      this.syncCustomStates();
+    }
     if (this.pendingResumeTime !== null) {
       this.flushPendingResume(audio, this.pendingResumeTime);
     }
@@ -1105,7 +1182,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     }
     this._currentTime = finiteRange(audio.currentTime, this._currentTime, 0, this.seekLimit());
     this.requestUpdate();
-    this.emit('lr-time-update', {
+    this.emit('lr-time-change', {
       currentTime: this._currentTime,
       duration: this.duration,
     });
@@ -1146,20 +1223,25 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
       repairReflectedNumber(this, 'playback-rate', nativeRate);
       this.requestUpdate('playbackRate', old);
       this.mediaSessionController.syncPositionState();
-      this.emit('lr-rate-change', { playbackRate: nativeRate });
+      this.emit('lr-rate-change', { rate: nativeRate });
     }
   };
 
   private readonly onNativeError = (event: Event): void => {
     if (this.resolvedSafeSrc === null) return;
-    const audio = event.currentTarget as HTMLAudioElement;
+    const reported = this.loadFailureFromPlay === this.sourceGeneration && this.errorCode === 'load-failed';
+    this.loadFailureFromPlay = -1;
+    if (!reported) this.reportLoadFailure((event.currentTarget as HTMLAudioElement).error ?? undefined);
+  };
+
+  private reportLoadFailure(error: unknown): void {
     this.isPlaying = false;
     this.errorCode = 'load-failed';
     this.syncCustomStates();
     this.mediaSessionController.handlePause();
-    this.emit('lr-error', { code: 'load-failed', error: audio.error ?? undefined });
+    this.emit('lr-render-error', { error: error ?? new Error('The audio failed to load.'), code: 'load-failed' });
     this.announce('assertive', this.localize('audioPlayerErrorLoad'));
-  };
+  }
 
   private readonly onPlayClick = (): void => {
     void this.togglePlay();
@@ -1506,7 +1588,13 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
                 aria-label=${this.localize('audioPlayerPlaylist')}
                 @keydown=${this.onPlaylistKeyDown}
               >
-                ${this.items.map((item, index) => {
+                ${guard([
+                  this.items,
+                  this.activeIndex,
+                  locale,
+                  this.localize('accessibleLabelSeparator'),
+                  this.localize('audioPlayerUntitledTrack', undefined, { position: '' }),
+                ], () => this.items.map((item, index) => {
                   const isCurrent = index === this.activeIndex;
                   const title = this.resolveItemTitle(item, index);
                   const meta = formatTrackSubtitle(
@@ -1537,11 +1625,17 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
                       </button>
                     </li>
                   `;
-                })}
+                }))}
               </ul>
             `
           : nothing}
       </div>
     `;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'lr-audio-player': LyraAudioPlayer;
   }
 }

@@ -6,7 +6,7 @@ import { createAgUiViewReducer } from './adapters/ag-ui.js';
 import { applyJsonPatch } from './adapters/json-patch.js';
 import { LyraGenAiSdkBridge } from './ai-sdk.js';
 import { answerBlocksCatalog, createCatalog, dashboardCatalog, initialCatalog, subsetCatalog } from './catalog.js';
-import { assertComponentContentPolicy, validateFieldPurpose } from './content-policy.js';
+import { assertComponentContentPolicy, validateFieldPurpose } from './content-admission.js';
 import { copyDashboardPanel } from './dashboard-copy.js';
 import { dryRunDashboard, planDashboard } from './dashboard-plan.js';
 import { exportableNodes } from './data-export.js';

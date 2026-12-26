@@ -150,7 +150,7 @@ export function extractPublishedCompatibility({ metadata, inventory, packageJson
 }
 
 /** Validates actual-version eligibility and produces detached facts for existing ledger operations. */
-export function assembleCompatibilityContext({ packageVersion, releaseVersion = packageVersion, successors = [], currentInventory, currentExportDeprecations = [],
+export function assembleCompatibilityContext({ packageVersion, releaseVersion = packageVersion, successors = [], reintroduced = [], currentInventory, currentExportDeprecations = [],
   currentExportSurface = null, componentRegistrationRoutes = {}, captures = [], retirementIndex = [] }) {
   version(packageVersion); version(releaseVersion);
   requireThat(Array.isArray(captures) && Array.isArray(retirementIndex), 'Compatibility captures and retirements must be arrays');
@@ -171,6 +171,14 @@ export function assembleCompatibilityContext({ packageVersion, releaseVersion = 
   const currentMirrors = new Set([...mirroredMembers(currentInventory)].map(([key]) => {
     const [tag, kind, name] = key.split('\u0000'); return compatibilityKey(policyKey({ tag, kind, name }));
   }));
+  // A retired name may return for another meaning, but only by an explicit entry: the old policy stays
+  // retired, and the member of today must be a supported one of a later major.
+  const returned = index(reintroduced, item => compatibilityKey({ scope: 'member', ...item }), 'reintroduced member');
+  for (const [id, item] of Object.entries(returned)) {
+    const now = member(components[item.tag], item.kind, item.name); const retirement = retirements[id];
+    requireThat(now && !now.deprecated && !currentRecords[id], `Reintroduced member is not a supported current member: ${id}`);
+    requireThat(retirement && version(releaseVersion)[0] > version(retirement.removedIn)[0], `Reintroduced member was not retired in an earlier major: ${id}`);
+  }
   const protectedMirror = id => mirrors.has(id) && currentMirrors.has(id);
   const historical = Object.create(null); const sourceComponents = Object.create(null); const capturesByRelease = new Map(); const mirrors = new Set();
   const exposure = Object.fromEntries(exposureKinds.map(kind => [kind, Object.create(null)]));
@@ -262,7 +270,7 @@ export function assembleCompatibilityContext({ packageVersion, releaseVersion = 
       records[id] = { state: 'current', key, policy, sourceMember: currentMember, sourceOwner: key.tag ?? null };
     } else {
       if (key.scope === 'member' && key.kind === 'property' && policy.attribute) requireThat(!member(components[key.tag], 'attribute', policy.attribute), `Current notice is missing for surviving paired attribute: ${id}`);
-      requireThat(!currentMember || key.kind === 'slot-content', `Current notice is missing for surviving source: ${id}`);
+      requireThat(!currentMember || key.kind === 'slot-content' || returned[id], `Current notice is missing for surviving source: ${id}`);
       requireThat(retirement, `Missing retirement record: ${id}`);
       requireThat(sources.includes(retirement.sourceRelease), `Retirement has no exact published source: ${id}`);
       const retirementSource = capturesByRelease.get(retirement.sourceRelease);

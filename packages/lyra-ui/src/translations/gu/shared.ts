@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'આ ઘટક લોડ કરી શકાયો નથી.',
   noData: 'કોઈ ડેટા નથી',
   legendTypeShown: '{label} દેખાડવામાં આવ્યું',
   legendTypeHidden: '{label} છુપાવ્યું',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'વપરાશકર્તા',
   promptStudioRoleAssistant: 'સહાયક',
   schemaViewerRequired: 'જરૂરી',
+  contextInspectorTruncated: 'ટૂંકાવ્યું',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'અજ્ઞાત',
   moveUp: 'ઉપર ખસેડો',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'એક્વામરીન',
   styleAccentSapphire: 'નીલમ',
   styleAccentHematite: 'હેમેટાઇટ',
+  logViewerFieldsTruncated: 'વધારાનાં નેસ્ટેડ ક્ષેત્રો છોડી દેવાયાં છે.',
 };
 
 registerLyraLocale('gu', strings);

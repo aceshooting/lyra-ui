@@ -146,6 +146,10 @@ export const listboxOptionChrome = css`
     font-size: var(--lr-font-size-xs);
     color: var(--lr-color-text-quiet);
   }
+  /* Quiet text is below 4.5:1 on the highlighted row's fill. */
+  [part='option']:where(:not([aria-disabled='true'])):is([data-active], :hover, :active) [part='option-sub'] {
+    color: var(--lr-color-text);
+  }
   .group-label {
     padding: var(--lr-space-xs) var(--lr-space-s) 0;
     font-size: var(--lr-size-0-6875rem);

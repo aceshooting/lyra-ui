@@ -6,17 +6,19 @@
  */
 import {
   composedAccessibilityTextResult,
+  continuesTextRun,
   type ComposedAccessibilityTextOptions,
 } from './accessibility-visibility.js';
 
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { CustomElementUpgradeObserver } from './custom-element-upgrade-observer.js';
 import { afterFrameOrHidden } from './owner-animation-frame.js';
+import { parentNodeOf } from './safe-dom-read.js';
 
 /** Collects announcement text and follows definitions that can introduce new shadow roots. */
 class AnnouncementUpgradeObserver extends CustomElementUpgradeObserver {
   collect(
-    node: Node,
+    node: Node | Iterable<Node>,
     roots: Set<ShadowRoot>,
     options: ComposedAccessibilityTextOptions = {},
   ): string {
@@ -51,12 +53,20 @@ const FAST_PLAIN_TEXT_MAX_DEPTH = 16;
  */
 export function fastPlainAnnouncementText(nodes: Iterable<Node>): string | undefined {
   let visited = 0;
-  const parts: string[] = [];
+  let text = '';
+  const walkList = (list: Iterable<Node>, depth: number): boolean => {
+    let previous: Node | undefined;
+    for (const node of list) {
+      if (previous && !continuesTextRun(previous, node)) text += ' ';
+      if (!walk(node, depth)) return false;
+      previous = node;
+    }
+    return true;
+  };
   const walk = (node: Node, depth: number): boolean => {
     if (depth > FAST_PLAIN_TEXT_MAX_DEPTH || ++visited > FAST_PLAIN_TEXT_MAX_NODES) return false;
     if (node.nodeType === 3) {
-      const value = node.textContent;
-      if (value) parts.push(value);
+      text += node.textContent ?? '';
       return true;
     }
     if (node.nodeType === 8) return true;
@@ -67,15 +77,9 @@ export function fastPlainAnnouncementText(nodes: Iterable<Node>): string | undef
     for (let index = 0; index < STYLE_OR_A11Y_ATTRIBUTES.length; index += 1) {
       if (element.hasAttribute(STYLE_OR_A11Y_ATTRIBUTES[index]!)) return false;
     }
-    for (let child = element.firstChild; child; child = child.nextSibling) {
-      if (!walk(child, depth + 1)) return false;
-    }
-    return true;
+    return walkList(element.childNodes, depth + 1);
   };
-  for (const node of nodes) {
-    if (!walk(node, 0)) return undefined;
-  }
-  return parts.join(' ').replace(/\s+/g, ' ').trim();
+  return walkList(nodes, 0) ? text.replace(/\s+/g, ' ').trim() : undefined;
 }
 
 /** Attributes whose change can alter the announced text or its exposure. */
@@ -179,8 +183,8 @@ export class SlottedAnnouncementController implements ReactiveController {
     this.host.removeEventListener('slotchange', this.onSlotChange);
   }
 
-  /** Extracts one fed child's text through the upgrade-aware traversal, recording shadow roots. */
-  collect(node: Node): string {
+  /** Extracts the text of fed children through the upgrade-aware traversal, recording shadow roots. */
+  collect(node: Node | Iterable<Node>): string {
     return this.upgrades.collect(node, this.roots);
   }
 
@@ -192,8 +196,9 @@ export class SlottedAnnouncementController implements ReactiveController {
   /** Top-level light children that feed the announcement. */
   topLevel(node: Node): Node | undefined {
     let top: Node = node;
-    while (top.parentNode && top.parentNode !== this.host) top = top.parentNode;
-    return top.parentNode === this.host ? top : undefined;
+    let parent = parentNodeOf(top);
+    while (parent && parent !== this.host) parent = parentNodeOf((top = parent));
+    return parent === this.host ? top : undefined;
   }
 
   /** Slots forwarded from the host's light DOM into a fed child, whose assignment changes announce. */

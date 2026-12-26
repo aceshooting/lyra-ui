@@ -71,7 +71,7 @@ describe('lr-lite-chart x zoom', () => {
     const chart = await lineChart(html`<lr-lite-chart zoomable type="line" style="width:600px" height="16rem"
       .labels=${labels} .datasets=${datasets} @lr-zoom=${(event: CustomEvent<LyraLiteChartZoomDetail>) => details.push(event.detail)}></lr-lite-chart>`);
     const activations: Event[] = [];
-    chart.addEventListener('lr-point-activate', event => activations.push(event));
+    chart.addEventListener('lr-datum-activate', event => activations.push(event));
     await drag(chart, 2, 5);
     await waitUntil(() => details.length === 1);
     expect(details[0]).to.deep.equal({ zoomed: true, range: { startIndex: 2, endIndex: 5 } });
@@ -136,7 +136,7 @@ describe('lr-lite-chart x zoom', () => {
     const details: LyraLiteChartZoomDetail[] = [];
     const activations: Event[] = [];
     const chart = await lineChart(html`<lr-lite-chart zoomable type="line" style="width:600px" height="16rem"
-      .labels=${labels} .datasets=${datasets} @lr-point-activate=${(event: Event) => activations.push(event)}
+      .labels=${labels} .datasets=${datasets} @lr-datum-activate=${(event: Event) => activations.push(event)}
       @lr-zoom=${(event: CustomEvent<LyraLiteChartZoomDetail>) => details.push(event.detail)}></lr-lite-chart>`);
     const start = root(chart).querySelector<SVGElement>('[part="point"][data-dataset-index="0"][data-index="1"]')!;
     await focusByKeyboard(start);
@@ -187,14 +187,37 @@ describe('lr-lite-chart x zoom', () => {
     expect(details[1]!.range).to.deep.equal({ startIndex: 4, endIndex: 5 });
   });
 
+  it('asks before the window changes and reports the applied window once', async () => {
+    const chart = await lineChart(html`<lr-lite-chart zoomable type="line" style="width:600px" height="16rem"
+      .labels=${labels} .datasets=${datasets}></lr-lite-chart>`);
+    const seen: unknown[] = [];
+    for (const name of ['lr-zoom-request', 'lr-zoom'] as const) {
+      chart.addEventListener(name, (event) => {
+        seen.push([event.type, event.cancelable, event.detail, chart.xRange]);
+        if (name === 'lr-zoom') event.preventDefault();
+      });
+    }
+    await drag(chart, 2, 5);
+    await waitUntil(() => seen.length === 2);
+    const range = { startIndex: 2, endIndex: 5 };
+    expect(seen).to.deep.equal([
+      ['lr-zoom-request', true, { zoomed: true, range }, null],
+      ['lr-zoom', false, { zoomed: true, range }, range],
+    ]);
+    expect(chart.xRange).to.deep.equal(range);
+  });
+
   it('lets a host veto the zoom and control xRange silently', async () => {
     const details: LyraLiteChartZoomDetail[] = [];
+    const applied: Event[] = [];
     const chart = await lineChart(html`<lr-lite-chart zoomable type="line" style="width:600px" height="16rem"
       .labels=${labels} .datasets=${datasets}
-      @lr-zoom=${(event: CustomEvent<LyraLiteChartZoomDetail>) => { details.push(event.detail); event.preventDefault(); }}></lr-lite-chart>`);
+      @lr-zoom=${(event: Event) => applied.push(event)}
+      @lr-zoom-request=${(event: CustomEvent<LyraLiteChartZoomDetail>) => { details.push(event.detail); event.preventDefault(); }}></lr-lite-chart>`);
     await drag(chart, 2, 5);
     await waitUntil(() => details.length === 1);
     await chart.updateComplete;
+    expect(applied.length).to.equal(0);
     expect(chart.xRange).to.equal(null);
     expect(pointIndexes(chart).length).to.equal(labels.length);
     chart.xRange = { startIndex: 7, endIndex: 30 };
@@ -404,7 +427,7 @@ describe('lr-lite-chart x zoom', () => {
 
     const resetBtn = root(chart).querySelector<HTMLButtonElement>('[part="reset-zoom-button"]')!;
     await focusByKeyboard(resetBtn);
-    chart.addEventListener('lr-zoom', (event) => event.preventDefault(), { once: true });
+    chart.addEventListener('lr-zoom-request', (event) => event.preventDefault(), { once: true });
     resetBtn.click();
     await chart.updateComplete;
     const external = document.createElement('button');

@@ -1,5 +1,5 @@
 import type { LyraGenCatalog, LyraGenComponent } from './types.js';
-import { assertComponentContentPolicy, isContentUrlProperty, snapshotFieldPolicy } from './content-policy.js';
+import { assertComponentContentPolicy, isContentUrlProperty, snapshotFieldPolicy } from './content-admission.js';
 import { validateSchema } from './schema.js';
 import { assertSchemaPatterns } from './schema-pattern.js';
 import { markCreatedCatalog } from './catalog-trust.js';

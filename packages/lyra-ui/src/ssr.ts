@@ -894,7 +894,7 @@ export const LYRA_SSR_SUPPORT_MATRIX = Object.freeze({
   }),
   registrations: Object.freeze({
     root: 'none' as const,
-    all: 'root-included' as const,
+    all: 'complete-inventory' as const,
     serverAll: 'complete-inventory' as const,
   }),
   declarativeShadowDom: Object.freeze({

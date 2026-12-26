@@ -294,7 +294,7 @@ describe('lr-lite-chart type="scatter" and logarithmic axes', () => {
     await focusByKeyboard(points[0]!);
     await sendKeys({ press: 'ArrowRight' });
     expect(chart.shadowRoot!.activeElement === points[1]).to.equal(true);
-    const activated = oneEvent(chart, 'lr-point-activate');
+    const activated = oneEvent(chart, 'lr-datum-activate');
     await sendKeys({ press: 'Enter' });
     const detail = (await activated).detail as { datasetIndex: number; index: number; value: number; label: string };
     expect(detail.datasetIndex).to.equal(0);

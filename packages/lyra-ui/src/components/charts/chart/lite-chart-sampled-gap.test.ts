@@ -30,14 +30,14 @@ for (const gap of [null, Number.NaN]) {
     expect(csv.split('\r\n').length).to.equal(8);
     for (const label of labels) expect(csv).to.include(label);
     const selected: unknown[] = [];
-    element.addEventListener('lr-point-activate', event => selected.push((event as CustomEvent).detail));
+    element.addEventListener('lr-datum-activate', event => selected.push((event as CustomEvent).detail));
     const first = element.shadowRoot!.querySelector<SVGCircleElement>('[part="point"]')!;
     await focusByKeyboard(first as unknown as HTMLElement);
     await sendKeys({ press: 'ArrowRight' });
     await waitUntil(() => element.shadowRoot!.activeElement?.getAttribute('data-index') === '6');
     await sendKeys({ press: 'Enter' });
     await waitUntil(() => selected.length === 1);
-    expect(selected).to.deep.equal([{ datasetIndex: 0, index: 6, label: 'Source 6', value: 7 }]);
+    expect(selected).to.deep.equal([{ kind: 'point', datasetIndex: 0, index: 6, label: 'Source 6', value: 7 }]);
     element.datasets = [{ label: 'Signal', data: [1, 2, 3, 4, 5, 6, 7] }];
     await element.updateComplete;
     expect(commands(paths(element)[0]!)).to.deep.equal({ moves: 1, lines: 1 });

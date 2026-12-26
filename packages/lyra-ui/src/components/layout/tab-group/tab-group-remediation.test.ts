@@ -531,7 +531,8 @@ describe('lr-tab-group descriptor state and presentation', () => {
     trigger()!.click();
     await waitUntil(() => overflowGroup.shadowRoot!.querySelectorAll('[part="overflow-item"]').length >= 1, 'overflow items render');
     const menu = overflowGroup.shadowRoot!.querySelector<HTMLElement>('[part="overflow-menu"]')!;
-    const item = overflowGroup.shadowRoot!.querySelector<HTMLElement>('[part="overflow-item"]')!;
+    // Wide fonts also fold the active first tab at this width, so pick an item that is not selected yet.
+    const item = overflowGroup.shadowRoot!.querySelector<HTMLElement>('[part="overflow-item"]:not([data-slot="a"])')!;
     const slotName = item.getAttribute('data-slot')!;
     expect(item.textContent).to.equal(slotName === 'b' ? 'Second section' : 'Third section');
     const beforeMenu = menu.getBoundingClientRect();

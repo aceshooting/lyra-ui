@@ -15,4 +15,13 @@ describe('lr-box-plot CSV export of unlabeled series', () => {
     await element.updateComplete;
     expect(element.exportData('csv').split('\r\n').slice(1, 3)).to.deep.equal(['West,Measured,1,2,3,4,5', 'West,Reihe,1,2,3,4,5']);
   });
+
+  for (const labels of [undefined, null]) {
+    it(`exports rows without a category while labels is ${labels}`, async () => {
+      const element = await fixture<LyraBoxPlot>(html`<lr-box-plot .datasets=${[{ label: 'Measured', data: [point] }]}></lr-box-plot>`);
+      element.labels = labels as never;
+      await element.updateComplete;
+      expect(element.exportData('csv').split('\r\n').slice(1)).to.deep.equal([',Measured,1,2,3,4,5']);
+    });
+  }
 });

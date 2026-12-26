@@ -93,7 +93,7 @@ export const SourcePages: Story = {
     const record = (index: number) => ({ key: `run-${index}`, order: index, value: run(index) });
     const source: EvalResultSource = {
       revision: 1,
-      query: async ({ page, pageSize, query }) => ({ total, rows: Array.from({ length: Math.min(pageSize, total - page * pageSize) }, (_, offset) => record(query.sortDir === 'desc' ? total - 1 - page * pageSize - offset : page * pageSize + offset)) }),
+      query: async ({ pageNumber, pageSize, query }) => ({ total, rows: Array.from({ length: Math.min(pageSize, total - (pageNumber - 1) * pageSize) }, (_, offset) => record(query.sortDir === 'desc' ? total - 1 - (pageNumber - 1) * pageSize - offset : (pageNumber - 1) * pageSize + offset)) }),
       lookup: async keys => keys.flatMap(key => {
         const index = Number(key.slice(4));
         return /^run-\d+$/.test(key) && Number.isSafeInteger(index) && index < total ? [record(index)] : [];

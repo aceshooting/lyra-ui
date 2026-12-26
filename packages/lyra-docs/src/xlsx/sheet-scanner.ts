@@ -104,6 +104,7 @@ export async function scanSheet(text: string, namespace: string, limits: Session
     protected: false, reason: null, alternates: false, tables: [] };
   const shared = new Map<number, SharedFormula>();
   let section = '', views = 0, dataStart = -1, dataOpen = -1;
+  let spanned = 0;
   let row: RowRecord | null = null, cell: CellRecord | null = null;
   let previousRow = -1, previousColumn = -1, outside = false;
   let formulaTag: SaxesTagNS | null = null, formulaStart = 0, phonetic = 0;
@@ -200,6 +201,8 @@ export async function scanSheet(text: string, namespace: string, limits: Session
           if (first < 1 || last < first) refuse();
           // Styles of new cells are looked up by position, which needs the order the format requires.
           if (first - 1 <= (sheet.columns.at(-1)?.end ?? -1)) unsupported();
+          // The grid walks every span, so spans that repeat the same columns cannot add up without end.
+          if ((spanned += Math.min(last - first + 1, XLSX_LIMITS.columns)) > XLSX_LIMITS.columns * 64) refuse('resource-limit');
           sheet.columns.push({ start: first - 1, end: last - 1, style: count(tag, 'style') ?? -1, hidden: flag(tag, 'hidden'),
             width: attribute(tag, 'width') !== undefined && Number.isFinite(width) && width >= 0 ? width : null });
         } else if (section === 'mergeCells' && name === 'mergeCell') {

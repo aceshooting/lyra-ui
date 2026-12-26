@@ -1,4 +1,4 @@
-import type { LyraCopyErrorReason } from '../../../internal/clipboard.js';
+import type { LyraClipboardWriteFailure, LyraClipboardWriteSuccess } from '../../../internal/clipboard.js';
 import { getCollectionDateTime } from '../../../internal/collection-snapshot.js';
 import {
   MISSING_OWN_DATA_DESCRIPTOR,
@@ -55,11 +55,12 @@ export interface LyraLogFilterChangeDetail {
   readonly filteredCount: number;
 }
 
-export interface LyraLogCopyDetail {
-  readonly ok: boolean;
+export interface LyraLogCopyDetail extends LyraClipboardWriteSuccess {
   readonly entry: LyraLogEntry;
-  readonly text: string;
-  readonly reason?: LyraCopyErrorReason;
+}
+
+export interface LyraLogCopyErrorDetail extends LyraClipboardWriteFailure {
+  readonly entry: LyraLogEntry;
 }
 
 export interface LyraLogExportDetail {
@@ -72,8 +73,9 @@ export interface LyraLogViewerEventMap {
   'lr-log-select': CustomEvent<LyraLogSelectDetail>;
   'lr-follow-change': CustomEvent<LyraLogFollowChangeDetail>;
   'lr-filter-change': CustomEvent<LyraLogFilterChangeDetail>;
-  'lr-log-copy': CustomEvent<LyraLogCopyDetail>;
-  'lr-log-export': CustomEvent<LyraLogExportDetail>;
+  'lr-copy': CustomEvent<LyraLogCopyDetail>;
+  'lr-copy-error': CustomEvent<LyraLogCopyErrorDetail>;
+  'lr-export-request': CustomEvent<LyraLogExportDetail>;
 }
 
 export interface NormalizedLogRecord {
@@ -147,7 +149,15 @@ export const DEFAULT_MAX_FIELD_LENGTH = 2_000;
 export const MAX_FIELD_LENGTH = 100_000;
 const MAX_QUANTIFIER_BOUND = 100;
 const MAX_UNBOUNDED_QUANTIFIERS = 1;
-const MAX_BOUNDED_QUANTIFIER_CHOICES = 10_000;
+/**
+ * Backtracking a pattern may cost, in tries per start position on a line of
+ * `MAX_SEARCH_LINE_LENGTH` characters. At this limit the slowest patterns need one to two seconds
+ * for one such line; `a+!` needs about 12 ms.
+ */
+const MAX_REGEX_WORK = 100_000;
+/** Measured cost of one open-ended repeat over a full line, and of going on from each place it can stop. */
+const OPEN_ENDED_WORK = 1_024;
+const OPEN_ENDED_WAYS = 3_072;
 const MAX_JSON_DEPTH = 12;
 
 const LOG_LEVEL_SET: ReadonlySet<string> = new Set(LOG_LEVELS);
@@ -291,10 +301,155 @@ export function normalizeLogEntry(raw: unknown, sequence: number): NormalizedLog
   });
 }
 
+/** One group while it is read; the pattern itself is the outermost one. */
 interface GroupFrame {
   hasQuantifier: boolean;
   hasAlternation: boolean;
   hasNestedGroup: boolean;
+  /** Ways to reach the current position of the current alternative, and the work spent so far. */
+  ways: number;
+  work: number;
+  /** Totals of the finished alternatives. */
+  doneWays: number;
+  doneWork: number;
+  /** Uppercase text of the current alternative and of the finished ones; null once one is not plain text. */
+  literal: string | null;
+  literals: string[] | null;
+  /** The last quantifier, until the next atom shows whether it leaves more than one way open. */
+  pending: { readonly choices: number; readonly set: bigint } | null;
+}
+
+const newGroupFrame = (): GroupFrame => ({
+  hasQuantifier: false,
+  hasAlternation: false,
+  hasNestedGroup: false,
+  ways: 1,
+  work: 0,
+  doneWays: 0,
+  doneWork: 0,
+  literal: '',
+  literals: [],
+  pending: null,
+});
+
+// Character sets are bit masks: one bit per ASCII character and one for everything else. A set may
+// be too large, never too small, so two sets without a common bit never match the same character.
+const OTHER_CHARACTERS = 1n << 128n;
+const ANY_CHARACTER = (OTHER_CHARACTERS << 1n) - 1n;
+
+function characterSet(char: string): bigint {
+  let set = 0n;
+  for (const variant of [char.toLowerCase(), char.toUpperCase()]) {
+    const code = variant.length === 1 ? variant.charCodeAt(0) : 128;
+    set |= code < 128 ? 1n << BigInt(code) : OTHER_CHARACTERS;
+  }
+  return set;
+}
+
+function characterRange(from: number, to: number): bigint {
+  let set = 0n;
+  for (let code = from; code <= Math.min(to, 127); code += 1) set |= characterSet(String.fromCharCode(code));
+  return to > 127 ? set | OTHER_CHARACTERS : set;
+}
+
+const DIGITS = characterRange(48, 57);
+const WORD_CHARACTERS = DIGITS | characterRange(65, 90) | characterSet('_');
+const SPACES = characterRange(9, 13) | characterSet(' ') | OTHER_CHARACTERS;
+const CLASS_ESCAPES: Readonly<Record<string, bigint>> = {
+  d: DIGITS,
+  D: ANY_CHARACTER ^ DIGITS,
+  w: WORD_CHARACTERS,
+  W: ANY_CHARACTER ^ WORD_CHARACTERS,
+  s: SPACES,
+  S: ANY_CHARACTER ^ (SPACES ^ OTHER_CHARACTERS),
+  t: characterSet('\t'),
+};
+
+/** Reads the escape at `index`. `literal` is set when it stands for one known character. */
+function readEscape(pattern: string, index: number): { endIndex: number; set: bigint; literal: string | null } {
+  const next = pattern[index + 1]!;
+  const known = CLASS_ESCAPES[next];
+  if (known !== undefined) return { endIndex: index + 1, set: known, literal: null };
+  if (!/[a-z0-9]/i.test(next)) return { endIndex: index + 1, set: characterSet(next), literal: next };
+  const digits = next === 'x' ? 2 : next === 'u' ? 4 : 0;
+  const coded = digits > 0 && /^[\da-f]+$/i.test(pattern.slice(index + 2, index + 2 + digits).padEnd(digits, '!'));
+  return { endIndex: index + 1 + (coded ? digits : next === 'c' ? 1 : 0), set: ANY_CHARACTER, literal: null };
+}
+
+/** Reads the character class that opens at `index`, or null when it never closes. */
+function readCharacterClass(pattern: string, index: number): { endIndex: number; set: bigint } | null {
+  const negated = pattern[index + 1] === '^';
+  let set = 0n;
+  let exact = true;
+  let cursor = index + (negated ? 2 : 1);
+  while (cursor < pattern.length && pattern[cursor] !== ']') {
+    if (pattern[cursor] === '\\') {
+      if (pattern[cursor + 1] === undefined) return null;
+      const escape = readEscape(pattern, cursor);
+      set |= escape.set;
+      exact &&= escape.set !== ANY_CHARACTER;
+      // A range that starts or ends with an escape is read as "anything".
+      if (pattern[escape.endIndex + 1] === '-' && pattern[escape.endIndex + 2] !== ']') {
+        set = ANY_CHARACTER;
+        exact = false;
+      }
+      cursor = escape.endIndex + 1;
+      continue;
+    }
+    const end = pattern[cursor + 2];
+    if (pattern[cursor + 1] === '-' && end !== undefined && end !== ']') {
+      set |= end === '\\' ? ANY_CHARACTER : characterRange(pattern.charCodeAt(cursor), end.charCodeAt(0));
+      if (end === '\\') exact = false;
+      cursor += end === '\\' ? 2 : 3;
+      continue;
+    }
+    set |= characterSet(pattern[cursor]!);
+    cursor += 1;
+  }
+  if (cursor >= pattern.length) return null;
+  if (!negated) return { endIndex: cursor, set };
+  // Only an exact set may be inverted; characters outside ASCII always stay possible.
+  return {
+    endIndex: cursor,
+    set: exact ? (ANY_CHARACTER ^ (set | OTHER_CHARACTERS)) | OTHER_CHARACTERS : ANY_CHARACTER,
+  };
+}
+
+/**
+ * Settles the last quantifier of `frame` when `next` (the characters of the following required atom)
+ * is known. `\d{1,3}\.` can only stop where the dot is, so it leaves one way; `\d{1,3}.` leaves three.
+ */
+function settlePending(frame: GroupFrame, next: bigint, spacing = 1): void {
+  if (frame.pending && (frame.pending.set & next) !== 0n) frame.ways *= Math.max(1, frame.pending.choices / spacing);
+  frame.pending = null;
+}
+
+/** Least distance between two matches of the plain text at `index`: after `.*`, `user=` fits only every fifth place. */
+function plainTextSpacing(pattern: string, index: number): number {
+  let text = /^[\w \-=:,;"'/@%&#<>]*/.exec(pattern.slice(index))![0];
+  if (readQuantifier(pattern, index + text.length)) text = text.slice(0, -1);
+  let period = 1;
+  while (period < text.length && !text.startsWith(text.slice(period))) period += 1;
+  return period;
+}
+
+function finishAlternative(frame: GroupFrame): void {
+  settlePending(frame, ANY_CHARACTER);
+  frame.doneWays += frame.ways;
+  frame.doneWork += frame.work + 1;
+  if (frame.literal === null) frame.literals = null;
+  else frame.literals?.push(frame.literal);
+  frame.ways = 1;
+  frame.work = 0;
+  frame.literal = '';
+}
+
+/** Plain-text alternatives of which none begins another can never both match at one position. */
+function alternativesExclude(literals: readonly string[] | null): boolean {
+  if (!literals) return false;
+  const sorted = [...literals].sort();
+  // Every text that starts with `sorted[i]` directly follows it in this order.
+  return sorted.every((text, index) => index === 0 || !text.startsWith(sorted[index - 1]!));
 }
 
 interface QuantifierToken {
@@ -302,6 +457,8 @@ interface QuantifierToken {
   readonly repeats: boolean;
   readonly unbounded: boolean;
   readonly huge: boolean;
+  /** Whether the atom may be left out. */
+  readonly optional: boolean;
   readonly choices: number;
 }
 
@@ -314,6 +471,7 @@ function readQuantifier(pattern: string, index: number): QuantifierToken | null 
       repeats: true,
       unbounded: true,
       huge: false,
+      optional: ch === '*',
       choices: 1,
     };
   }
@@ -324,6 +482,7 @@ function readQuantifier(pattern: string, index: number): QuantifierToken | null 
       repeats: false,
       unbounded: false,
       huge: false,
+      optional: true,
       choices: 2,
     };
   }
@@ -343,6 +502,7 @@ function readQuantifier(pattern: string, index: number): QuantifierToken | null 
           repeats: max > 1,
           unbounded,
           huge: min > MAX_QUANTIFIER_BOUND || (Number.isFinite(max) && max > MAX_QUANTIFIER_BOUND),
+          optional: min === 0,
           choices: unbounded ? 1 : Math.max(1, max - min + 1),
         };
       }
@@ -353,108 +513,114 @@ function readQuantifier(pattern: string, index: number): QuantifierToken | null 
 
 /**
  * Linear-time static validator rejecting regex patterns with catastrophic backtracking (ReDoS)
- * structures, lookarounds, backreferences, excessive quantifier bounds, or overlong patterns.
+ * structures, lookarounds, backreferences, excessive quantifier bounds, or overlong patterns. What
+ * is left is priced: every quantifier and alternation multiplies the ways to reach what follows it,
+ * unless the next atom allows only one of them.
  * @internal
  */
 export function isSafeRegexPattern(pattern: string): boolean {
   if (pattern.length === 0 || pattern.length > MAX_REGEX_PATTERN_LENGTH) return false;
+  const root = newGroupFrame();
   const stack: GroupFrame[] = [];
-  let inCharClass = false;
-  let lastAtomWasGroup = false;
-  let lastClosedGroup: GroupFrame | null = null;
+  let frame = root;
   let unboundedCount = 0;
-  let boundedChoices = 1;
 
   for (let index = 0; index < pattern.length; index += 1) {
     const ch = pattern[index]!;
+    let set = ANY_CHARACTER;
+    let literal: string | null = null;
+    let closed: GroupFrame | null = null;
     if (ch === '\\') {
       const next = pattern[index + 1];
       if (next === undefined) return false;
-      if (!inCharClass && ((next >= '1' && next <= '9') || next === 'k')) return false;
-      index += 1;
-      lastAtomWasGroup = false;
-      lastClosedGroup = null;
-      continue;
-    }
-    if (inCharClass) {
-      if (ch === ']') {
-        inCharClass = false;
-        lastAtomWasGroup = false;
-        lastClosedGroup = null;
+      if ((next >= '1' && next <= '9') || next === 'k') return false;
+      const escape = readEscape(pattern, index);
+      index = escape.endIndex;
+      if (next === 'b' || next === 'B') {
+        frame.literal = null;
+        continue;
       }
-      continue;
-    }
-    if (ch === '[') {
-      inCharClass = true;
-      lastAtomWasGroup = false;
-      lastClosedGroup = null;
-      continue;
-    }
-    if (ch === '(') {
+      ({ set, literal } = escape);
+    } else if (ch === '[') {
+      const characters = readCharacterClass(pattern, index);
+      if (!characters) return false;
+      index = characters.endIndex;
+      set = characters.set;
+    } else if (ch === '(') {
+      settlePending(frame, ANY_CHARACTER);
+      frame.hasNestedGroup = true;
+      frame.literal = null;
       if (pattern[index + 1] === '?') {
         const marker = pattern[index + 2];
-        if (marker === '=' || marker === '!' || marker === '<') {
-          const fourth = pattern[index + 3];
-          if (marker !== '<' || fourth === '=' || fourth === '!') return false;
-        }
+        const fourth = pattern[index + 3];
+        if (marker === '=' || marker === '!' || (marker === '<' && (fourth === '=' || fourth === '!'))) return false;
+        const end = pattern.indexOf(marker === '<' ? '>' : ':', index);
+        if (end < 0) return false;
+        index = end;
       }
-      if (stack.length > 0) stack[stack.length - 1]!.hasNestedGroup = true;
-      stack.push({ hasQuantifier: false, hasAlternation: false, hasNestedGroup: false });
-      lastAtomWasGroup = false;
-      lastClosedGroup = null;
+      stack.push(frame);
+      frame = newGroupFrame();
       continue;
-    }
-    if (ch === ')') {
-      const closed = stack.pop();
-      if (!closed) return false;
-      if (stack.length > 0) {
-        const parent = stack[stack.length - 1]!;
-        if (closed.hasQuantifier) parent.hasQuantifier = true;
-        if (closed.hasAlternation) parent.hasAlternation = true;
-      }
-      lastAtomWasGroup = true;
-      lastClosedGroup = closed;
+    } else if (ch === '|') {
+      frame.hasAlternation = true;
+      finishAlternative(frame);
       continue;
-    }
-    if (ch === '|') {
-      if (stack.length > 0) stack[stack.length - 1]!.hasAlternation = true;
-      lastAtomWasGroup = false;
-      lastClosedGroup = null;
+    } else if (ch === '^' || ch === '$') {
+      frame.literal = null;
       continue;
+    } else if (ch === ')') {
+      const parent = stack.pop();
+      if (!parent) return false;
+      closed = frame;
+      frame = parent;
+      if (closed.hasQuantifier) frame.hasQuantifier = true;
+      if (closed.hasAlternation) frame.hasAlternation = true;
+    } else if (ch !== '.') {
+      set = characterSet(ch);
+      literal = ch;
     }
 
-    const quant = readQuantifier(pattern, index);
-    if (quant) {
-      if (quant.huge) return false;
-      if (quant.unbounded) {
-        unboundedCount += 1;
-        if (unboundedCount > MAX_UNBOUNDED_QUANTIFIERS) return false;
-      } else if (quant.choices > 1) {
-        boundedChoices *= quant.choices;
-        if (boundedChoices > MAX_BOUNDED_QUANTIFIER_CHOICES) return false;
+    const quant = readQuantifier(pattern, index + 1);
+    if (closed) {
+      if (!quant && !closed.hasAlternation) {
+        // `(\d{1,3})\.` reads like `\d{1,3}\.`: the last quantifier stays open.
+        frame.work += frame.ways * closed.work;
+        frame.ways *= closed.ways;
+        frame.pending = closed.pending;
+        continue;
       }
-      if (
-        lastAtomWasGroup &&
-        lastClosedGroup &&
-        quant.repeats &&
-        (lastClosedGroup.hasQuantifier || lastClosedGroup.hasAlternation || lastClosedGroup.hasNestedGroup)
-      ) {
-        return false;
+      finishAlternative(closed);
+      frame.work += frame.ways * closed.doneWork;
+      frame.ways *= closed.hasAlternation && alternativesExclude(closed.literals) ? 1 : closed.doneWays;
+      if (!quant) continue;
+    } else {
+      settlePending(frame, quant?.optional ? ANY_CHARACTER : set, literal === ch ? plainTextSpacing(pattern, index) : 1);
+      if (!quant) {
+        if (literal === null) frame.literal = null;
+        else if (frame.literal !== null) frame.literal += literal.toUpperCase();
+        continue;
       }
-      if (stack.length > 0 && (quant.repeats || quant.unbounded || quant.choices > 1)) {
-        stack[stack.length - 1]!.hasQuantifier = true;
-      }
-      index = quant.endIndex;
-      lastAtomWasGroup = false;
-      lastClosedGroup = null;
-      continue;
     }
 
-    lastAtomWasGroup = false;
-    lastClosedGroup = null;
+    if (quant.huge) return false;
+    if (quant.unbounded) {
+      unboundedCount += 1;
+      if (unboundedCount > MAX_UNBOUNDED_QUANTIFIERS) return false;
+    }
+    if (closed && quant.repeats && (closed.hasQuantifier || closed.hasAlternation || closed.hasNestedGroup)) {
+      return false;
+    }
+    frame.literal = null;
+    if (quant.repeats || quant.unbounded || quant.choices > 1) frame.hasQuantifier = true;
+    frame.work += frame.ways * (quant.unbounded ? OPEN_ENDED_WORK : quant.choices);
+    const choices = quant.unbounded ? OPEN_ENDED_WAYS : quant.choices;
+    if (choices > 1) frame.pending = { choices, set };
+    index = quant.endIndex;
   }
 
-  return !inCharClass && stack.length === 0;
+  if (stack.length > 0) return false;
+  finishAlternative(root);
+  return root.doneWork <= MAX_REGEX_WORK;
 }
 
 /** Compiles a search query into a literal or safe regex matcher, failing closed on bad/unsafe regex. */

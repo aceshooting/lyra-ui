@@ -1,5 +1,4 @@
 import { keyed } from 'lit/directives/keyed.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { writeAcceptedClipboardText } from '../../../internal/clipboard.js';
 import { safeDocumentNavigationUrl } from '../../../internal/safe-url.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -22,7 +21,7 @@ export async function openCoordinateMenu(
   let shown = false;
   try {
     await host.updateComplete;
-    await loadLazyChildren('map', view.renderRoot);
+    await view.lazyParts.children('map', view.renderRoot, 'coordinate-menu', true);
     const menu = view.renderRoot.querySelector<HTMLElement & {
       updateComplete: Promise<boolean>;
       showAt(point: { x: number; y: number; contextElement: HTMLElement }, options: { returnFocusTo: HTMLElement }): void;

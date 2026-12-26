@@ -30,10 +30,10 @@ truncation is announced politely. Virtualization continues to window the admitte
 **Full-source paging:** `dataSource: RetrievalResultsSource | undefined`
 (attribute: false) supplies the complete logical collection while retaining only bounded pages.
 A defined source takes display precedence over `chunks`; an invalid defined source fails visibly.
-Setting `undefined` restores the current legacy chunks. `sourcePage: number = 0` (`source-page`)
-is zero-based; `sourcePageSize: number = 100` (`source-page-size`) normalizes to 1–500.
+Setting `undefined` restores the current legacy chunks. `sourcePageNumber: number = 1` (`source-page-number`)
+is one-based; `sourcePageSize: number = 100` (`source-page-size`) normalizes to 1–500.
 Readonly `sourceTotal: number | null` reports the exact current-query total after success, or
-`null` before success and without a source. Query/page-size changes reset page zero. A total shrink
+`null` before success and without a source. Query/page-size changes return to page 1. A total shrink
 receives at most one corrective request for the last valid page.
 
 ```ts
@@ -45,7 +45,7 @@ import type { LyraPageSource, LyraPageResult, LyraSourceRecord } from
 
 `RetrievalResultsSource` is `LyraPageSource<RetrievalChunk, RetrievalResultsSourceQuery>`.
 The immutable provider `revision` is a nonempty string or finite number. `query({ revision,
-locale, signal, page, pageSize, query })` returns `{ rows, total, groups? }`, where each row is
+locale, signal, pageNumber, pageSize, query })` returns `{ rows, total, groups? }`, where each row is
 `{ key, order, value }`, `value` is a complete `RetrievalChunk`, and `order` is its stable canonical
 source order. Counts/orders are safe nonnegative integers; page keys/orders are unique and the
 returned row count must exactly fill the requested in-bounds page. `lookup(keys, context)` returns

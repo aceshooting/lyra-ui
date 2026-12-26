@@ -225,7 +225,7 @@ export async function runTableEditing(page, check, { createEditor, saveEditor, a
     assert.deepEqual(await page.locator('#table-range').evaluate(element => element.execute({ type: 'delete-table' })), { ok: false, code: 'unsupported' });
     await dispose(page, 'table-range');
     const result = await page.evaluate(async () => {
-      const element = document.createElement('lr-docx-editor'); element.id = 'table-readonly'; element.readOnly = true;
+      const element = document.createElement('lr-docx-editor'); element.id = 'table-readonly'; element.readonly = true;
       document.querySelector('#fixture').append(element); await element.open(await window.__docxTest.fixture('table-simple'));
       return element.execute({ type: 'delete-table' });
     });

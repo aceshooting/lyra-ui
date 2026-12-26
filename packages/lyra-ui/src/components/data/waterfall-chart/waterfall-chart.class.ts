@@ -7,7 +7,7 @@ import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/act
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { bdi, isolateText } from '../../../internal/bidi.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
-import { literalSetConverter, trueDefaultBooleanConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter, trueDefaultBooleanConverter } from '../../../internal/converters.js';
 import {
   isRovingTargetAvailable,
   resolveListMove,
@@ -149,7 +149,7 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
     showConnectors: ['withoutConnectors', (value) => !value, (value) => !value],
     showValues: ['withoutValues', (value) => !value, (value) => !value],
     showTable: 'withDataTable',
-    selectedId: 'selectedKey',
+    selectedId: ['selectedKey', (value) => value ?? '', (value) => value === '' ? undefined : value],
   };
 
   /** Ordered waterfall steps. Assigned arrays are detached, bounded, and frozen on admission. */
@@ -198,8 +198,8 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
   @property({ attribute: false })
   formatValue?: (value: number, step?: LyraWaterfallStep) => string;
 
-  /** Key of the currently selected step. */
-  @property({ attribute: 'selected-key' }) selectedKey?: string;
+  /** Key of the currently selected step; empty when none is selected. */
+  @property({ attribute: 'selected-key', converter: declaredDefaultConverter('') }) selectedKey = '';
 
   /** Identifier of the currently selected step. @deprecated Use `selected-key` (`selectedKey`). */
   @property({ attribute: 'selected-id' }) selectedId?: string;

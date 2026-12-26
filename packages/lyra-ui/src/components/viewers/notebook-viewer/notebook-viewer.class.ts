@@ -3,7 +3,8 @@ import { ViewerLinks, type LyraViewerLinks } from '../../../internal/viewer-link
 export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
 import { scrollRegion } from './scroll-region-directive.js';
 import { tag } from '../../../internal/prefix.js';
-import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import type { LyraViewerDiagnosticEventDetail } from '../viewer-diagnostics.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
@@ -34,7 +35,7 @@ import { boundedViewerSearchQuery, ViewerSearchWorkBudget } from '../viewer-sear
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentPreviewTypeDocument, LYRA_DEFAULT_documentPreviewUrlNotAllowed, LYRA_DEFAULT_documentViewerMissingSanitizer, LYRA_DEFAULT_loadingDocument, LYRA_DEFAULT_notebookViewerCodeCell, LYRA_DEFAULT_notebookViewerErrorOutput, LYRA_DEFAULT_notebookViewerFullOutput, LYRA_DEFAULT_notebookViewerInPrompt, LYRA_DEFAULT_notebookViewerInPromptEmpty, LYRA_DEFAULT_notebookViewerInvalid, LYRA_DEFAULT_notebookViewerLabel, LYRA_DEFAULT_notebookViewerMarkdownCell, LYRA_DEFAULT_notebookViewerRawCell, LYRA_DEFAULT_notebookViewerTooManyCells, LYRA_DEFAULT_notebookViewerUnrenderedOutput, LYRA_DEFAULT_notebookViewerUnsupportedVersion } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -707,6 +708,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     anchorJumped: LYRA_DEFAULT_anchorJumped,
     anchorJumpedToPage: LYRA_DEFAULT_anchorJumpedToPage,
     anchorNotFound: LYRA_DEFAULT_anchorNotFound,
@@ -860,6 +862,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     },
     onDetached: () => this.#releaseDetachedNotebook(),
   });
+  readonly #lazyParts = new LazyPartFailures(this, () => this.#sourceHost.announcements, () => this.localize('agentQuestionFormLoadFailed'));
   #lastSearchLocale = '';
   #sanitizerGeneration = 0;
   #sanitizerFailureReported = false;
@@ -877,11 +880,10 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   #ensureNotebookCellChildren(): void {
     const list = this.renderRoot.querySelector<Element & { updateComplete?: Promise<unknown> }>(tag('virtual-list'));
     if (!list) return;
-    const immediate = list.shadowRoot ? loadLazyChildren('notebook-viewer', list.shadowRoot) : undefined;
-    if (immediate) trackLazyChildLoad(this, immediate);
+    if (list.shadowRoot) void this.#lazyParts.children('notebook-viewer', list.shadowRoot);
     const deferred = Promise.resolve(list.updateComplete).then(() => {
       if (!this.isConnected || !list.shadowRoot) return;
-      return loadLazyChildren('notebook-viewer', list.shadowRoot);
+      return this.#lazyParts.children('notebook-viewer', list.shadowRoot);
     });
     trackLazyChildLoad(this, deferred);
   }
@@ -889,7 +891,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   readonly #onNotebookVisibleRange = (event: Event): void => {
     this.#stopOwnedEvent(event);
     const list = event.currentTarget as (Element & { shadowRoot: ShadowRoot | null }) | null;
-    if (list?.shadowRoot) void loadLazyChildren('notebook-viewer', list.shadowRoot);
+    if (list?.shadowRoot) void this.#lazyParts.children('notebook-viewer', list.shadowRoot);
   };
 
   protected override getUpdateComplete(): Promise<boolean> {
@@ -1513,7 +1515,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       aria-label=${label ?? nothing}
       aria-busy=${this.loadState.kind === 'loading' ? 'true' : 'false'}
     >
-      ${this.loadState.kind === 'loaded'
+      ${this.#lazyParts.render()}${this.loadState.kind === 'loaded'
         // Rows read viewer state (expanded outputs, highlights, sanitizer status, strings) while the
         // cells array is unchanged, so a fresh renderItem is the list's per-render invalidation.
         ? html`<lr-virtual-list

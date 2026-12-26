@@ -44,7 +44,7 @@ export type LyraAudioPlayerRepeat = (typeof AUDIO_PLAYER_REPEATS)[number];
 /** Preload mode union for `<lr-audio-player>`. */
 export type LyraAudioPlayerPreload = (typeof AUDIO_PLAYER_PRELOADS)[number];
 
-/** Structured error codes reported by `lr-error`. */
+/** Structured error codes reported by `lr-render-error`. */
 export type LyraAudioPlayerErrorCode = 'unsafe-src' | 'load-failed' | 'playback-failed';
 
 /** One immutable audio playlist track entry. */
@@ -58,8 +58,8 @@ export interface LyraAudioPlayerItem {
   readonly downloadUrl?: string | undefined;
 }
 
-/** Detail carried by `lr-time-update`. */
-export interface LyraAudioPlayerTimeUpdateDetail {
+/** Detail carried by `lr-time-change`. */
+export interface LyraAudioPlayerTimeChangeDetail {
   readonly currentTime: number;
   readonly duration: number;
 }
@@ -71,7 +71,7 @@ export interface LyraAudioPlayerSeekDetail {
 
 /** Detail carried by `lr-rate-change`. */
 export interface LyraAudioPlayerRateChangeDetail {
-  readonly playbackRate: number;
+  readonly rate: number;
 }
 
 /** Detail carried by `lr-track-change`. */
@@ -81,10 +81,10 @@ export interface LyraAudioPlayerTrackChangeDetail {
   readonly item: LyraAudioPlayerItem | null;
 }
 
-/** Detail carried by `lr-error`. */
+/** Detail carried by `lr-render-error`. */
 export interface LyraAudioPlayerErrorDetail {
+  readonly error: unknown;
   readonly code: LyraAudioPlayerErrorCode;
-  readonly error?: unknown;
 }
 
 /** Event map for `<lr-audio-player>`. */
@@ -92,13 +92,13 @@ export interface LyraAudioPlayerEventMap {
   'lr-play': CustomEvent<null>;
   'lr-pause': CustomEvent<null>;
   'lr-ended': CustomEvent<null>;
-  'lr-time-update': CustomEvent<LyraAudioPlayerTimeUpdateDetail>;
+  'lr-time-change': CustomEvent<LyraAudioPlayerTimeChangeDetail>;
   'lr-seek': CustomEvent<LyraAudioPlayerSeekDetail>;
   'lr-rate-change': CustomEvent<LyraAudioPlayerRateChangeDetail>;
   'lr-track-change': CustomEvent<LyraEventDetailSnapshot<LyraAudioPlayerTrackChangeDetail>>;
   'lr-playlist-end': CustomEvent<null>;
   'lr-close': CustomEvent<null>;
-  'lr-error': CustomEvent<LyraAudioPlayerErrorDetail>;
+  'lr-render-error': CustomEvent<LyraAudioPlayerErrorDetail>;
 }
 
 /** Resolution for a native `ended` event when automatic advancement is enabled. */

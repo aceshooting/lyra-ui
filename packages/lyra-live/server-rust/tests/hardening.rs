@@ -59,6 +59,50 @@ impl Host for SessionHost {
     }
 }
 
+#[test]
+fn a_server_that_stores_conversations_builds_only_with_a_decision_about_whose_they_are() {
+    /// Names callers; `declared` is what `identifies_callers` answers.
+    struct NamingHost {
+        declared: bool,
+    }
+    impl Host for NamingHost {
+        fn authorize(&self, _request: &RequestInfo) -> bool {
+            true
+        }
+        fn identify(&self, request: &RequestInfo) -> Option<String> {
+            request.header("x-user").map(str::to_owned)
+        }
+        fn identifies_callers(&self) -> bool {
+            self.declared
+        }
+    }
+    let base = |declared| {
+        let connector = Arc::new(ScriptedConnector::repeating("fake", "ok"));
+        LiveServer::builder(NamingHost { declared })
+            .provider(ProviderConfig::new("fake", connector).models(vec![ModelInfo::new("m", "M")]))
+    };
+    let memory = || Arc::new(MemoryStore::new(2));
+    for refused in [
+        base(false).store(memory()).build(),
+        base(false).transcripts(memory()).build(),
+        base(false).store(memory()).shared_history(false).build(),
+    ] {
+        let message = refused.expect_err("no decision").to_string();
+        assert!(message.contains("shared_history(true)"), "{message}");
+        assert!(message.contains("identifies_callers"), "{message}");
+    }
+    assert!(base(false).build().is_ok(), "nothing is stored");
+    assert!(
+        base(false)
+            .store(memory())
+            .transcripts(memory())
+            .shared_history(true)
+            .build()
+            .is_ok()
+    );
+    assert!(base(true).store(memory()).build().is_ok());
+}
+
 #[tokio::test]
 async fn password_protected_server_refuses_anonymous_history_append_and_accepts_signed_in_session()
 {
@@ -79,6 +123,7 @@ async fn password_protected_server_refuses_anonymous_history_append_and_accepts_
     })
     .base_path("/api/live")
     .provider(ProviderConfig::new("fake", connector).models(vec![ModelInfo::new("model-a", "A")]))
+    .shared_history(true)
     .store(store.clone())
     .build()
     .unwrap();
@@ -394,6 +439,7 @@ async fn stateful_file_store_blocks_byok_hijack_and_survives_restart() {
             ProviderConfig::new("fake", connector.clone())
                 .models(vec![ModelInfo::new("model-a", "A")]),
         )
+        .shared_history(true)
         .store(files.clone())
         .transcripts(files)
         .history_append(Access::Public)
@@ -474,6 +520,7 @@ async fn stateful_file_store_blocks_byok_hijack_and_survives_restart() {
         .provider(
             ProviderConfig::new("fake", connector).models(vec![ModelInfo::new("model-a", "A")]),
         )
+        .shared_history(true)
         .store(reopened.clone())
         .transcripts(reopened)
         .build()
@@ -508,6 +555,7 @@ async fn stateful_file_store_blocks_byok_hijack_and_survives_restart() {
             ProviderConfig::new("fake", Arc::new(ScriptedConnector::repeating("fake", "ok")))
                 .models(vec![ModelInfo::new("model-a", "A")]),
         )
+        .shared_history(true)
         .store(sep_files)
         .transcripts(sep_mem)
         .history_append(Access::Public)
@@ -574,6 +622,7 @@ async fn blocking_transcript_store_does_not_stall_tokio_async_worker() {
             ProviderConfig::new("fake", Arc::new(ScriptedConnector::repeating("fake", "ok")))
                 .models(vec![ModelInfo::new("m", "M")]),
         )
+        .shared_history(true)
         .transcripts(store)
         .build()
         .unwrap();
@@ -765,6 +814,7 @@ async fn history_append_rejects_incomplete_or_overly_deep_dashboard_views() {
             ProviderConfig::new("fake", Arc::new(ScriptedConnector::repeating("fake", "ok")))
                 .models(vec![ModelInfo::new("m", "M")]),
         )
+        .shared_history(true)
         .store(store)
         .history_append(Access::Public)
         .build()

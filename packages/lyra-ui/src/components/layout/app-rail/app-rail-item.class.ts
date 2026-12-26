@@ -12,7 +12,7 @@ import {
   shadowFocusTarget,
 } from '../../../internal/active-element.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
-import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
@@ -170,7 +170,9 @@ export interface LyraAppRailItemEventMap {
  *   inline `var()` fallback (never on `:host`), so setting it on the element or an ancestor recolors
  *   only the current item without hijacking the library-wide `--lr-color-brand-quiet` token.
  * @cssprop [--lr-app-rail-item-current-color=var(--lr-color-brand)] - Text/icon color of the
- *   `current`/`aria-current="page"` item.
+ *   `current`/`aria-current="page"` item, at rest and hovered. A pressed current item uses it when
+ *   `--lr-app-rail-item-active-color` is unset. Unset, a hovered or pressed current item uses
+ *   `var(--lr-color-brand-on-quiet)`.
  * @cssprop [--lr-app-rail-item-font-weight=inherit] - Font weight of the resting link or button.
  * @cssprop [--lr-app-rail-item-current-font-weight=var(--lr-font-weight-semibold)] - Font weight
  *   of the `current`/`aria-current="page"` item, decoupled from the shared
@@ -198,10 +200,12 @@ export interface LyraAppRailItemEventMap {
  * @cssprop [--lr-app-rail-item-radius=var(--lr-radius)] - Corner radius of the row and icon-only tile.
  * @cssprop [--lr-app-rail-item-hover-bg=var(--lr-color-brand-quiet)] - Hover background.
  * @cssprop [--lr-app-rail-item-current-hover-bg] - Hover background of the current row; unset, hover mixes one tier past the current background.
- * @cssprop [--lr-app-rail-item-hover-color=var(--lr-color-brand)] - Hover text/icon color.
+ * @cssprop [--lr-app-rail-item-hover-color=var(--lr-color-brand)] - Hover text/icon color. On the current
+ *   item `--lr-app-rail-item-current-color` wins.
  * @cssprop --lr-app-rail-item-active-bg - Pressed background; defaults to the brand-quiet
  *   active mix.
- * @cssprop [--lr-app-rail-item-active-color=var(--lr-color-brand)] - Pressed text/icon color.
+ * @cssprop [--lr-app-rail-item-active-color=var(--lr-color-brand-on-quiet)] - Pressed text/icon color, also
+ *   on the current item.
  * @cssprop [--lr-app-rail-item-min-block-size=var(--lr-icon-button-size)] - `[part="base"]`'s row
  *   minimum height. Hovering fine-pointer devices without touch input may shrink a labeled row to
  *   24 CSS px. Other devices and auto-sized icon-only tiles keep the shared icon-button floor.
@@ -424,7 +428,6 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
    *  removal, when the document has already dropped focus and the slot no longer holds the node. */
   private nestedFocus?: Element;
   private focusReturnTarget?: HTMLElement;
-  private readonly childrenId = nextId('app-rail-item-children');
 
   /** Reads direct element children for `slot="children"` only in browser contexts, keeping SSR
    *  and hydrating first render free of direct `this.children` reads. */
@@ -831,7 +834,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
           part="toggle"
           type="button"
           aria-expanded=${this._expanded ? 'true' : 'false'}
-          aria-controls=${this.childrenId}
+          aria-controls="children"
           aria-label=${this.localize('appRailItemToggle', undefined, { label: this.tooltipText })}
           ?disabled=${this.disabled}
           @focus=${this.onToggleFocus}
@@ -841,7 +844,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     // Keep `<slot name="children">` present during SSR and hydrating first render so pre-expanded
     // nested items project cleanly without JS, then unmount the wrapper after hydration when empty.
     const childrenList = renderChildrenSlot
-      ? html`<span part="children" id=${this.childrenId} ?hidden=${!this._expanded}
+      ? html`<span part="children" id="children" ?hidden=${!this._expanded}
           @focusin=${this.onChildrenFocusIn} @focusout=${this.onChildrenFocusOut}
           ><slot name="children"></slot
         ></span>`

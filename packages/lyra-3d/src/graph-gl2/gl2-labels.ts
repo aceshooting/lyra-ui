@@ -6,11 +6,11 @@
 import type { Lyra3dState } from '../core/contract.js';
 import { LYRA_3D_FIELD_OF_VIEW, orbitNearPlane, projectOrbitPoint, type Lyra3dOrbitCamera, type Lyra3dViewportSize } from '../core/orbit.js';
 import type { Lyra3dRgba, ResolvedLyra3dStyle } from '../core/style.js';
+import { cappedPixelRatio } from '../core/viewport-sizing.js';
 
 const TEXT_WIDTH_LRU_MAX = 4096;
 const DEFAULT_CELL_PX = 128;
 const DEFAULT_CELL_CAP = 2;
-const MAX_LABEL_CANVAS = 2048;
 const MAX_GRID_CELLS = 4096;
 
 function rgbaCss(color: Lyra3dRgba): string {
@@ -40,6 +40,8 @@ export interface Gl2LabelDrawInput {
   readonly state: Lyra3dState;
   readonly dimmedOpacity: number;
   readonly labelLimit: number;
+  /** Largest canvas edge the graph's GPU accepts; the default cap applies when absent. */
+  readonly maxBackingAxis?: number | undefined;
 }
 
 /** Bounded LRU text-width cache keyed on `${font}\0${text}` (cap 4096). */
@@ -152,9 +154,10 @@ export class Gl2LabelOverlay {
 
     const cssW = Math.max(1, Number.isFinite(input.viewport.width) ? input.viewport.width : 1);
     const cssH = Math.max(1, Number.isFinite(input.viewport.height) ? input.viewport.height : 1);
-    const ratio = Math.min(input.style.devicePixelRatio, MAX_LABEL_CANVAS / Math.max(1, cssW, cssH));
-    const pixelW = Math.max(1, Math.min(MAX_LABEL_CANVAS, Math.round(cssW * ratio)));
-    const pixelH = Math.max(1, Math.min(MAX_LABEL_CANVAS, Math.round(cssH * ratio)));
+    // The same limits as the graph canvas below it, so labels are as sharp as the nodes.
+    const ratio = cappedPixelRatio(cssW, cssH, input.style.devicePixelRatio, input.maxBackingAxis);
+    const pixelW = Math.max(1, Math.floor(cssW * ratio));
+    const pixelH = Math.max(1, Math.floor(cssH * ratio));
     if (this.canvas.width !== pixelW || this.canvas.height !== pixelH) {
       this.canvas.width = pixelW;
       this.canvas.height = pixelH;

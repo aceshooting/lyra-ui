@@ -52,4 +52,11 @@ export const XLSX_EDITOR_STRINGS = Object.freeze({
   xlsxEditorNothingToUndo: 'There is nothing to undo.',
   xlsxEditorNothingToRedo: 'There is nothing to redo.',
 });
-export type XlsxEditorMessage = keyof typeof XLSX_EDITOR_STRINGS;
+
+/** Keys that belong to lyra-ui, so that every registered locale already translates them. They stay out of
+ * the table above, which holds only the messages this package adds. */
+export const XLSX_SHARED_STRINGS = Object.freeze({
+  copied: 'Copied!',
+  copyFailed: 'Copy failed',
+});
+export type XlsxEditorMessage = keyof typeof XLSX_EDITOR_STRINGS | keyof typeof XLSX_SHARED_STRINGS;

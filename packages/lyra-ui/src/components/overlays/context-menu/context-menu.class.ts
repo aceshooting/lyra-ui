@@ -18,6 +18,7 @@ import { requiredSizeConverter, type LyraSize } from '../../../internal/variants
 import type { MenuItemSelectDetail } from '../../layout/menu/menu.class.js';
 import type { LyraDropdown } from '../overlay/dropdown.class.js';
 import { styles } from './context-menu.styles.js';
+import { parentNodeOf } from '../../../internal/safe-dom-read.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_menuLabel } from '../../../internal/default-strings/shared.generated.js';
@@ -765,9 +766,9 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     const observeChain = (): void => {
       if (!observer) return;
       observer.disconnect();
-      for (let parent = anchor.parentNode; parent; ) {
+      for (let parent: ParentNode | null = parentNodeOf(anchor); parent; ) {
         observer.observe(parent, { childList: true });
-        parent = isShadowRootNode(parent) ? parent.host : parent.parentNode;
+        parent = isShadowRootNode(parent) ? parent.host : parentNodeOf(parent);
       }
     };
     observeChain();

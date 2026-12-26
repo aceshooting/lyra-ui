@@ -1,13 +1,15 @@
 import { composedAccessibilityText } from './accessibility-visibility.js';
 import { isAccessibilitySubtreeExcluded } from './accessibility-exposure.js';
 import { isClosedDetailsBranchBounded, isShadowRootNode } from './dom-guards.js';
+import { parentElementOf, parentNodeOf } from './safe-dom-read.js';
 
 const UNBOUNDED = (): boolean => true;
 
 /** The composed parent of a node: its parent element, or the host of the shadow root holding it. */
 function sourceParent(node: Node): Element | null {
-  if (node.parentElement) return node.parentElement;
-  const parent = node.parentNode;
+  const element = parentElementOf(node);
+  if (element) return element;
+  const parent = parentNodeOf(node);
   return isShadowRootNode(parent) ? parent.host : null;
 }
 
@@ -59,18 +61,25 @@ export function slottedActionLabel(
   preferLightDom: boolean,
 ): string {
   const availability = new Map<Element, boolean>();
-  return nodes
-    .map((node) =>
-      composedAccessibilityText(node, {
+  // A template can split one phrase into several text nodes, so neighbours are read together; only
+  // a forwarding slot, which renders no box of its own, needs its own options.
+  const isSlot = (node: Node): boolean => node.nodeType === 1 && (node as Element).localName === 'slot';
+  const runs: Node[][] = [];
+  for (const node of nodes) {
+    const run = runs.at(-1);
+    if (run && !isSlot(node) && !isSlot(run[0]!)) run.push(node);
+    else runs.push([node]);
+  }
+  return runs
+    .map((run) =>
+      composedAccessibilityText(run, {
         ancestorBoundary: host,
         isSubtreeExcluded: (element, excluded) =>
           element.getRootNode() === renderRoot &&
           element.getAttribute('part')?.split(/\s+/).includes(fencePart)
             ? false
             : excluded,
-        requireRendered: preferLightDom
-          ? false
-          : node.nodeType !== 1 || (node as Element).localName !== 'slot',
+        requireRendered: !preferLightDom && !isSlot(run[0]!),
         shouldPruneNode: (candidate) =>
           !host.contains(candidate) && !isLabelSourceAvailable(candidate, availability),
         ignoreInheritedVisibility: true,

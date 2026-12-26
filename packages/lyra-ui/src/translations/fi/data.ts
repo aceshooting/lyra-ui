@@ -449,7 +449,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Kopioi lokimerkintä',
   logViewerFieldKey: 'Kenttä',
   logViewerFieldValue: 'Arvo',
-  logViewerFieldsTruncated: 'Muut sisäkkäiset kentät jätettiin pois.',
   logViewerValueTruncated: 'Lyhennetty: näytetään {shown}/{total} merkkiä.',
   logViewerCircular: 'Kehäviittaus',
   logViewerLimit: 'Näytetään {shown} uusinta lokimerkintää (yhteensä {total}).',

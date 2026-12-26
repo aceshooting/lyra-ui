@@ -60,7 +60,7 @@ export interface LyraAudioWaveformEventMap {
   'lr-load': CustomEvent<{ duration: number }>;
   'lr-play': CustomEvent<null>;
   'lr-pause': CustomEvent<null>;
-  'lr-seek': CustomEvent<{ currentTime: number }>;
+  'lr-seek-request': CustomEvent<{ currentTime: number }>;
   'lr-time-change': CustomEvent<{ currentTime: number }>;
   'lr-trim-input': CustomEvent<LyraAudioWaveformRange>;
   'lr-trim-change': CustomEvent<LyraAudioWaveformRange>;
@@ -124,7 +124,7 @@ function positive(value: number): number {
  * seeking along the waveform, and an optional trim selection whose range the host reads. Playback
  * runs on a native `<audio>` element without browser chrome, attaches to an external host-owned
  * `HTMLMediaElement` via `media`, or runs in controlled mode via `duration`, `currentTime` and
- * cancelable `lr-seek` (with `without-controls` to omit the built-in controls row). Nothing is
+ * cancelable `lr-seek-request` (with `without-controls` to omit the built-in controls row). Nothing is
  * edited or exported: the selection is reported, and the host does the cutting.
  *
  * **External media & controlled mode.** Assigning `media` takes precedence over `src` and `data`
@@ -132,7 +132,7 @@ function positive(value: number): number {
  * lifecycle and settings (`muted`, `loop`, `volume`, `playbackRate`); disconnecting, swapping or
  * clearing `media` only detaches listeners without pausing or reloading it. Without `media`, `src`
  * or `data`, supplying `duration` (and optionally `currentTime` / `peaks`) runs the waveform in
- * controlled mode: play controls stay inactive while seeking and trimming emit `lr-seek` and trim
+ * controlled mode: play controls stay inactive while seeking and trimming emit `lr-seek-request` and trim
  * events.
  *
  * **Waveform source.** Supply `peaks` (normalized `0..1` amplitudes spanning the whole clip) for an
@@ -178,7 +178,7 @@ function positive(value: number): number {
  * @event lr-load - The clip's metadata loaded. `detail: { duration }` (0 while unknown).
  * @event lr-play - Playback started.
  * @event lr-pause - Playback paused, including at the end of a trim selection.
- * @event lr-seek - User or API requested a seek. Cancelable; `detail: { currentTime }`.
+ * @event lr-seek-request - User or API requested a seek. Cancelable; `detail: { currentTime }`.
  *   Preventing it leaves the current position unchanged and suppresses `lr-time-change`.
  * @event lr-time-change - `detail: { currentTime }`, at most four per second while playing, plus one
  *   for every seek.
@@ -461,7 +461,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
   }
 
   /** Playback position in seconds (attribute `current-time`, default `0`). Setting it seeks
-   *  silently; `seek()` emits cancelable `lr-seek` and reports `lr-time-change`.
+   *  silently; `seek()` emits cancelable `lr-seek-request` and reports `lr-time-change`.
    *  @default 0 */
   @property({ converter: blankNumberConverter(0), attribute: 'current-time' })
   get currentTime(): number {
@@ -524,7 +524,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     });
   }
 
-  /** Requests a seek to `seconds` (clamped to the clip) via cancelable `lr-seek`; unless prevented,
+  /** Requests a seek to `seconds` (clamped to the clip) via cancelable `lr-seek-request`; unless prevented,
    *  writes the position and reports `lr-time-change`. */
   seek(seconds: number): void {
     this.requestSeek(seconds, true);
@@ -667,7 +667,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
 
   private requestSeek(seconds: number, forceTimeChange: boolean): boolean {
     const target = this.clampTime(seconds);
-    const seekEvent = this.emit('lr-seek', { currentTime: target }, { cancelable: true });
+    const seekEvent = this.emit('lr-seek-request', { currentTime: target }, { cancelable: true });
     if (seekEvent.defaultPrevented) return false;
     this.currentTime = target;
     this.emitTimeChange(forceTimeChange);
@@ -693,6 +693,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
       }
       return;
     }
+    this.controlledTime = 0;
     this.mediaController.currentTime = time;
   }
 
@@ -785,6 +786,11 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
       // A late pointer release from the previous clip cannot restore its trim range on this one.
       this.abortGestures('source-change');
       this.refreshMediaSource();
+      if (this.externalMedia === null && this.hasOwnedSource && this.controlledTime > 0) {
+        // `current-time` written before the source arrived is where that source starts.
+        this.writeTime(this.controlledTime);
+        this.currentTimeState = this.readTime();
+      }
       if (this.hasUpdated) {
         this.resetDecode();
         if (!changed.has('trimStart') && !changed.has('trimEnd')) {

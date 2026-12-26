@@ -11,7 +11,7 @@ const node = (id: string, localName: string, children: unknown[] = [], attribute
   attributes: Object.entries(attributes).map(([localName, value]) => ({ localName, namespaceUri: W, value })),
 });
 /** An adapter over a two-paragraph package whose paragraph-style writes and undo the fake engine applies. */
-async function batchHarness(options: { readOnly?: boolean; paragraphCount?: number } = {}) {
+async function batchHarness(options: { readOnly?: boolean; paragraphCount?: number; filler?: string } = {}) {
   const h = harness();
   const count = options.paragraphCount ?? 2;
   let revision = 0, owned = true, styles = Array.from({ length: count }, () => 'Normal'), lastGroup: object | null = null;
@@ -19,7 +19,7 @@ async function batchHarness(options: { readOnly?: boolean; paragraphCount?: numb
   const build = () => {
     const paragraphs = styles.map((style, index) => node(`p${index + 1}`, 'p', [
       node(`r${index}-${revision}`, 'pPr', [node(`s${index}-${revision}`, 'pStyle', [], { val: style })]),
-      node(`run${index}-${revision}`, 'r', [node(`t${index}-${revision}`, 't', [{ kind: 'textValue', id: `tv${index}-${revision}`, value: `Paragraph ${index + 1}` }])]),
+      node(`run${index}-${revision}`, 'r', [node(`t${index}-${revision}`, 't', [{ kind: 'textValue', id: `tv${index}-${revision}`, value: `Paragraph ${index + 1}${options.filler ?? ''}` }])]),
     ]));
     const body = { ...node('b', 'body', paragraphs), kind: 'body' };
     const part = { name: '/word/document.xml', contentType: 'main', root: { ...node('d', 'document', [body]), kind: 'document' } };
@@ -227,6 +227,15 @@ test('previewBatch computes targeted paragraph and block-move diffs without flus
 
   assert.deepEqual(h.styles(), ['Normal', 'Normal'], 'package styles untouched');
   assert.deepEqual([h.f.groups, h.f.flushes, h.f.commands.length, h.events.length], [0, 0, 0, 0], 'zero engine mutations or events');
+});
+
+test('previewBatch keeps the text of every block when a move spans 64 long paragraphs', async () => {
+  const h = await batchHarness({ paragraphCount: 64, filler: ' text'.repeat(40) });
+  const moved = h.port.previewBatch({ documentId: 'doc-75', value: 0 }, [{ edit: { type: 'move-blocks', start: 62, end: 64, before: 0 } }]);
+  assert.equal(moved.ok, true);
+  if (!moved.ok) return;
+  assert.match(moved.value.changes[0]!.after, /^63\. Paragraph 63/u);
+  assert.doesNotMatch(moved.value.changes[0]!.after, /\[paragraph\]/u);
 });
 
 test('previewBatch preserves >64-block backward and forward move-blocks diffs without dropping changes', async () => {

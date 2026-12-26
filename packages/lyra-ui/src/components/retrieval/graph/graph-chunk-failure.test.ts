@@ -1,0 +1,107 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sinkTexts } from '../../../../test/announcements.js';
+import '../../lr-graph.js';
+import type { LyraGraph } from './graph.class.js';
+import { graphChunks } from './graph-chunks.js';
+
+const nodes = [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }];
+const edges = [{ source: 'a', target: 'b' }];
+const sceneError = 'The graph view could not be loaded.';
+const spatialError = 'The 3D drawing surface is unavailable. Graph items are available in List view.';
+const recordsError = 'Graph records could not be loaded.';
+
+const part = (graph: LyraGraph, name: string): HTMLElement | null => graph.shadowRoot!.querySelector(`[part~="${name}"]`);
+
+type Chunk = keyof typeof graphChunks;
+const original = { ...graphChunks };
+let attempts = 0;
+
+/** Makes one chunk of the graph fail like a request to a file that is gone. */
+function breakChunk(chunk: Chunk): void {
+  attempts = 0;
+  Object.assign(graphChunks, { [chunk]: () => { attempts++; return Promise.reject(new Error('offline')); } });
+}
+afterEach(() => { Object.assign(graphChunks, original); });
+
+for (const [chunk, renderer, drawn] of [
+  ['svg', 'svg', 'node'],
+  ['svg', 'unknown', 'node'],
+  ['scene', 'svg', 'node'],
+  ['reconciler', 'svg', 'node'],
+  ['canvas', 'canvas', 'canvas'],
+] as const) {
+  it(`shows and announces a failed ${chunk} chunk of the 2D view with renderer ${renderer}, then draws after a retry`, async () => {
+    breakChunk(chunk);
+    const announced = sinkTexts('assertive').filter(text => text === sceneError).length;
+    const graph = await fixture<LyraGraph>(html`<lr-graph renderer=${renderer as 'svg'} .nodes=${nodes} .edges=${edges}></lr-graph>`);
+    await waitUntil(() => part(graph, 'error'), 'the failure is shown', { timeout: 10_000 });
+    await graph.updateComplete;
+    expect(part(graph, 'error')!.textContent!.trim()).to.equal(sceneError);
+    expect(graph.getAttribute('aria-busy')).to.equal('false');
+    expect(sinkTexts('assertive').filter(text => text === sceneError).length).to.equal(announced + 1);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(attempts, 'a failure does not retry in a loop').to.be.lessThan(4);
+    await expect(graph).to.be.accessible();
+
+    Object.assign(graphChunks, original);
+    graph.nodes = [...nodes, { id: 'c', label: 'C' }];
+    await waitUntil(() => part(graph, drawn), 'the graph draws after a retry', { timeout: 10_000 });
+    await graph.updateComplete;
+    expect(part(graph, 'error') === null).to.equal(true);
+    await waitUntil(() => graph.getNodePosition('c') !== undefined, 'the new node has a position');
+  });
+}
+
+it('names the view, not a package to install, when the loader of the d3 peer cannot be fetched', async () => {
+  const graph = document.createElement('lr-graph');
+  (graph as unknown as { loadLibrary(): Promise<never> }).loadLibrary = () => Promise.reject(new Error('offline'));
+  (await fixture<HTMLDivElement>(html`<div></div>`)).append(graph);
+  await waitUntil(() => part(graph, 'error'), 'the failure is shown');
+  await graph.updateComplete;
+  expect(part(graph, 'error')!.textContent!.trim()).to.equal(sceneError);
+});
+
+it('draws with another renderer while the chunk of the first one stays unavailable', async () => {
+  breakChunk('canvas');
+  const graph = await fixture<LyraGraph>(html`<lr-graph renderer="canvas" .nodes=${nodes} .edges=${edges}></lr-graph>`);
+  await waitUntil(() => part(graph, 'error'), 'the failure is shown', { timeout: 10_000 });
+  graph.renderer = 'svg';
+  await waitUntil(() => part(graph, 'node'), 'the SVG surface draws', { timeout: 10_000 });
+  expect(part(graph, 'error') === null).to.equal(true);
+});
+
+it('lists the items of a 3D view whose drawing code cannot load, and draws when 3D is chosen again', async () => {
+  breakChunk('builtin3d');
+  const graph = await fixture<LyraGraph>(html`<lr-graph view="3d" .nodes=${nodes} .edges=${edges}></lr-graph>`);
+  await waitUntil(() => part(graph, 'error'), 'the failure is shown', { timeout: 10_000 });
+  await graph.updateComplete;
+  expect(part(graph, 'error')!.textContent!.trim()).to.equal(spatialError);
+  expect(part(graph, 'spatial-list')!.textContent).to.include('A');
+  expect(sinkTexts('assertive')).to.include(spatialError);
+  expect(attempts).to.equal(1);
+
+  let loaded = 0;
+  graphChunks.builtin3d = () => { loaded++; return original.builtin3d(); };
+  graph.shadowRoot!.querySelector<HTMLButtonElement>('[data-spatial-action="3d"]')!.click();
+  await waitUntil(() => part(graph, 'spatial-canvas') && loaded === 1, 'the 3D view loads again');
+  await graph.updateComplete;
+  expect(part(graph, 'error') === null).to.equal(true);
+});
+
+it('shows a failed source chunk with a retry button and settles pending lookups', async () => {
+  breakChunk('source');
+  const graph = await fixture<LyraGraph>(html`<lr-graph .graphSource=${{ revision: 1, records: { revision: 1,
+    query: async () => ({ rows: [], total: 0, summary: { nodes: 0, edges: 0 } }), lookup: async () => [], locate: async () => null },
+    scene: async () => ({ nodes: [], edges: [], total: { nodes: 0, edges: 0 }, coverage: 'complete', worldBounds: null }) }}></lr-graph>`);
+  await waitUntil(() => part(graph, 'source-action'), 'the retry button is shown', { timeout: 10_000 });
+  await graph.updateComplete;
+  expect(part(graph, 'source-navigator')!.textContent).to.include(recordsError);
+  expect(part(graph, 'source-navigator')!.getAttribute('aria-busy')).to.equal('false');
+  expect(sinkTexts('assertive')).to.include(recordsError);
+  expect(await graph.revealSourceKey('node:a')).to.equal(false);
+
+  Object.assign(graphChunks, original);
+  part(graph, 'source-action')!.click();
+  await waitUntil(() => !part(graph, 'source-navigator')!.textContent!.includes(recordsError), 'the source loads after a retry');
+  await graph.updateComplete;
+});

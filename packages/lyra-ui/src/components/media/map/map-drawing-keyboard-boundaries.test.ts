@@ -83,6 +83,17 @@ describe('lr-map drawing keyboard boundaries', () => {
     expect(changes).to.equal(0);
   });
 
+  it('moves focus to the map surface when Escape removes the focused vertex handle', async () => {
+    const { element, peer } = await mount();
+    peer.canvas.tabIndex = 0;
+    expect(element.editDrawing(completed())).to.equal(true); await settle(element, peer);
+    await waitUntil(() => handles(element).length === 3);
+    await focusByKeyboard(handles(element)[0]!);
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => handles(element).length === 0);
+    expect(element.shadowRoot!.activeElement === peer.canvas).to.equal(true);
+  });
+
   it('moves an LTR vertex by normal and accelerated arrow steps with one end event per accepted move', async () => {
     const { element, peer } = await mount();
     expect(element.editDrawing(completed())).to.equal(true); await settle(element, peer);

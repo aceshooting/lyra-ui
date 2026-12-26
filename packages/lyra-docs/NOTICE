@@ -12,8 +12,7 @@ fallbacks with distinct paragraph identifiers and run languages. Each modified
 source file is identified in scripts/engine-source.lock.json and carries a
 modification notice in the distributed patch.
 
-Lyra bundles the published emf-converter 5.0.4 browser modules, including
-the metafile rasterizer and embedded image decoders.
+The optional EMF, WMF and TIFF decoders of the upstream engine are not included.
 
 The Apache-2.0 license and upstream notices, including the HarfBuzz license,
 Material Symbols attribution and Ecma notice for ECMA-376 derived preset shape

@@ -14,13 +14,14 @@ import {
   literalSetConverter,
 } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { isElementNode } from '../../../internal/dom-guards.js';
+import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import {
   FormAssociated,
   isBarredFromValidation,
   isLiveDisabled,
   type FormSubmissionValue,
+  type FormValueAdapter,
 } from '../../../internal/form-associated.js';
 import {
   formControlSupportingState,
@@ -69,6 +70,7 @@ import {
   normalizeTreeSelectNodes,
   normalizeTreeSelectValues,
   projectVisibleRows,
+  readTreeSelectSelection,
   toggleTreeSelectNode,
   type LyraTreeSelectBranchDetail,
   type LyraTreeSelectCascade,
@@ -120,6 +122,14 @@ const TREE_SELECT_CASCADE = literalSetConverter<LyraTreeSelectCascade>(
 const TREE_SELECT_APPEARANCE = appearanceConverter('outlined');
 
 class LyraTreeSelectBase extends LyraElement<LyraTreeSelectEventMap> {}
+
+const treeSelectFormValueAdapter: FormValueAdapter<string | string[]> = {
+  empty: '',
+  // The control commits `values` itself, see `commitFormValue()`.
+  toFormValue: () => null,
+  // The attribute can name one value only.
+  toAttribute: (value) => (typeof value === 'string' ? value : value.length === 1 ? value[0]! : null),
+};
 
 /**
  * `<lr-tree-select>` — a form-associated hierarchical tree selector supporting single and
@@ -236,7 +246,10 @@ class LyraTreeSelectBase extends LyraElement<LyraTreeSelectEventMap> {}
  * @status experimental
  * @since 38.3.0
  */
-export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
+export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, string | string[]>(
+  LyraTreeSelectBase,
+  treeSelectFormValueAdapter,
+) {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -278,7 +291,6 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
   private _index: TreeSelectIndex = EMPTY_TREE_SELECT_INDEX;
   private _values: readonly string[] = EMPTY_TREE_SELECT_VALUES;
   private _defaultValues?: readonly string[];
-  private _syncingValue = false;
   private _multiple = false;
   private _open = false;
   private _readonly = false;
@@ -313,6 +325,8 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
   private externalDescriptionLease?: NativeControlDescriptionLease;
   private _isFirstUpdate = true;
   private openVetoed = false;
+  /** The open or close transition whose after-event is still due. */
+  private settling?: Promise<void>;
   private openStateGeneration = 0;
   private pendingOpenTransitionStart?: boolean;
   private suppressedOpenLifecycleGeneration?: number;
@@ -320,7 +334,10 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
   private readonly popupController = new PopupController({
     host: this,
     popup: () => this.renderRoot.querySelector<HTMLElement>('[part="popup"]'),
-    emit: (name, cancelable) => emitPopupEvent(this, name, cancelable),
+    emit: (name, cancelable) => {
+      if (name === 'lr-after-show' || name === 'lr-after-hide') this.settling = undefined;
+      return emitPopupEvent(this, name, cancelable);
+    },
     onPointer: (event: PointerEvent) => {
       if (event.composedPath().includes(this)) return;
       this.overlayHandle?.dismissBackdrop();
@@ -352,25 +369,11 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     return this._values;
   }
   set values(next: readonly string[]) {
-    const old = this._values;
-    const normalized = normalizeTreeSelectValues(next);
-    const resolved =
-      !this._multiple && this.hasUpdated && normalized.length > 1
-        ? Object.freeze([normalized[0]!])
-        : normalized;
-    this._values = resolved;
-    this._syncingValue = true;
-    try {
-      super.value = resolved[0] ?? '';
-    } finally {
-      this._syncingValue = false;
-    }
-    this.commitFormValue(this.value);
-    this.updateValidity();
-    this.requestUpdate('values', old);
+    this.applySelection(normalizeTreeSelectValues(next));
   }
 
-  /** Optional multi-select reset default used by `formResetCallback()`. */
+  /** Optional multi-select reset default used by `formResetCallback()`. While set, it takes
+   *  precedence over the `value` attribute and `defaultValue`. */
   @property({ attribute: false })
   get defaultValues(): readonly string[] | undefined {
     return this._defaultValues;
@@ -381,17 +384,55 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     this.requestUpdate('defaultValues', old);
   }
 
-  /** Selected value string (single mode value, or first selected value in `multiple` mode). */
-  override get value(): string {
-    return super.value;
+  /**
+   * The selection: a string in single mode, an array of every selected value in `multiple` mode.
+   * Either mode accepts a string or an array; `null` clears the selection.
+   * @type {string | string[]}
+   */
+  override get value(): string | string[] {
+    return this.shapeSelection(this._values);
   }
-  override set value(next: string | null) {
-    const normalized = typeof next === 'string' ? next : '';
-    if (!this._syncingValue) {
-      this._values =
-        normalized.length > 0 ? Object.freeze([normalized]) : EMPTY_TREE_SELECT_VALUES;
+  override set value(next: string | readonly string[] | null) {
+    this.applySelection(readTreeSelectSelection(next));
+  }
+
+  /**
+   * The selection a form reset restores, in the shape of `value`. The `value` attribute sets it to
+   * one value; assign an array for several. A pristine control follows it.
+   * @type {string | string[]}
+   * @default ''
+   */
+  override get defaultValue(): string | string[] {
+    return this.shapeSelection(
+      (this._multiple ? this._defaultValues : undefined) ?? readTreeSelectSelection(super.defaultValue),
+    );
+  }
+  override set defaultValue(next: string | readonly string[] | null) {
+    if (typeof next === 'string' || next == null) {
+      super.defaultValue = next;
+      return;
     }
-    super.value = normalized;
+    const values = normalizeTreeSelectValues(next);
+    if (this._defaultValues !== undefined) this.defaultValues = values;
+    super.defaultValue = [...values];
+  }
+
+  /** The public shape of a selection in the current mode. */
+  private shapeSelection(values: readonly string[]): string | string[] {
+    return this._multiple ? [...values] : values[0] ?? '';
+  }
+
+  /** Several values stay held until the first update, which may still turn on `multiple`. */
+  private clampSelection(values: readonly string[]): readonly string[] {
+    return !this._multiple && this.hasUpdated && values.length > 1 ? Object.freeze([values[0]!]) : values;
+  }
+
+  /** Every selection write: the base setter commits the form value and the validity. */
+  private applySelection(values: readonly string[]): void {
+    const old = this._values;
+    this._values = this.clampSelection(values);
+    super.value = this.shapeSelection(this._values);
+    this.requestUpdate('values', old);
   }
 
   /** Submission name. Rebuilds multi-value `FormData` synchronously when changed. */
@@ -400,7 +441,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
   }
   override set name(next: string | null) {
     super.name = next;
-    this.commitFormValue(this.value);
+    this.commitFormValue();
   }
 
   /** Disabling the control synchronously closes any open popup. */
@@ -422,16 +463,8 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     const resolved = Boolean(next);
     if (old === resolved) return;
     this._multiple = resolved;
-    if (!resolved && this._values.length > 1) {
-      this._values = Object.freeze([this._values[0]!]);
-      this._syncingValue = true;
-      try {
-        super.value = this._values[0]!;
-      } finally {
-        this._syncingValue = false;
-      }
-    }
-    this.commitFormValue(this.value);
+    if (!resolved && this._values.length > 1) this.applySelection(Object.freeze([this._values[0]!]));
+    this.commitFormValue();
     this.updateValidity();
     this.requestUpdate('multiple', old);
   }
@@ -569,7 +602,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
   /** Blurs the active shadow control. */
   override blur(): void {
     const active = shadowFocusTarget(this);
-    if (active instanceof HTMLElement) active.blur();
+    if (isHtmlElement(active)) active.blur();
     else this.triggerElement?.blur();
   }
 
@@ -623,8 +656,8 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     this._searchQuery = '';
     this.forceCloseOpenState();
     if (this._defaultValues !== undefined) {
-      this._values = this._defaultValues;
-      this.restoreLiveValueCheckpoint({ value: this._defaultValues[0] ?? '', dirty: false });
+      this._values = this.clampSelection(this._defaultValues);
+      this.restoreLiveValueCheckpoint({ value: this.value, dirty: false });
       this.setInteracted(false);
       this.syncValidityStates();
       this.requestUpdate('values');
@@ -645,12 +678,13 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     this.values = restoreTreeSelectMultipleState(state);
   }
 
-  protected override commitFormValue(value: string): void {
-    commitTreeSelectFormValue(this.internals, this._multiple, this.name, value, this._values);
+  protected override commitFormValue(): void {
+    // The base constructor runs this before the fields of this class exist.
+    commitTreeSelectFormValue(this.internals, this._multiple, this.name, this._values ?? EMPTY_TREE_SELECT_VALUES);
   }
 
   protected override isMissingValue(): boolean {
-    return this._multiple ? this._values.length === 0 : this.value === '';
+    return !this._values?.length;
   }
 
   protected requiredMessage(): string {
@@ -675,14 +709,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     this._isFirstUpdate = !this.hasUpdated;
 
     if (this._isFirstUpdate && !this._multiple && this._values.length > 1) {
-      this._values = Object.freeze([this._values[0]!]);
-      this._syncingValue = true;
-      try {
-        super.value = this._values[0]!;
-      } finally {
-        this._syncingValue = false;
-      }
-      this.commitFormValue(this.value);
+      this.applySelection(Object.freeze([this._values[0]!]));
     }
 
     this.announceOpenTransition(changed);
@@ -725,9 +752,9 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
       if (this._open && this.isConnected) {
         this.activatePopup();
         if (!suppressOpenLifecycle) {
-          void this.popupController.settle('lr-after-show', {
+          this.trackSettling(this.popupController.settle('lr-after-show', {
             waitForPosition: () => waitForDeferredPlacement(() => this.stopPlacement),
-          });
+          }));
         }
       } else if (!this._open && !this._isFirstUpdate) {
         const shouldRestore =
@@ -735,11 +762,11 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
         this.restoreFocusOnClose = true;
         this.teardownPopup(this.isConnected && shouldRestore);
         if (this.isConnected && !suppressOpenLifecycle) {
-          void this.popupController.settle('lr-after-hide', {
+          this.trackSettling(this.popupController.settle('lr-after-hide', {
             conceal: () => {
               if (!this._open) this._popupHidden = true;
             },
-          });
+          }));
         } else {
           this._popupHidden = true;
         }
@@ -759,6 +786,13 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     if (this._open && changed.has('_activeIndex')) {
       this.revealActiveRow();
     }
+  }
+
+  private trackSettling(settling: Promise<void>): void {
+    this.settling = settling;
+    void settling.finally(() => {
+      if (this.settling === settling) this.settling = undefined;
+    });
   }
 
   private hasFocusInside(): boolean {
@@ -799,9 +833,15 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     if (
       !changed.has('open') ||
       this._isFirstUpdate ||
-      this.suppressedOpenLifecycleGeneration === this.openStateGeneration ||
-      changed.get('open') === this._open
+      this.suppressedOpenLifecycleGeneration === this.openStateGeneration
     ) {
+      return;
+    }
+    if (changed.get('open') === this._open) {
+      // show() and hide() in one task: nothing is announced, so nothing settles. A transition still
+      // running in this direction releases the callers itself.
+      this.openVetoed = true;
+      if (!this.settling) this.popupController.cancel();
       return;
     }
     const opening = this._open;
@@ -957,17 +997,8 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
       nextValues.some((entry, idx) => entry !== oldValues[idx]);
     if (!changed) return;
 
-    this._values = nextValues;
-    this._syncingValue = true;
-    try {
-      super.value = nextValues[0] ?? '';
-    } finally {
-      this._syncingValue = false;
-    }
-    this.commitFormValue(this.value);
+    this.applySelection(nextValues);
     this.setInteracted(true);
-    this.updateValidity();
-    this.requestUpdate('values', oldValues);
 
     const detail: LyraTreeSelectValueDetail = Object.freeze({
       value: this.value,

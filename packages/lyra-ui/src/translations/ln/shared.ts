@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Tokoki te kocharger composant oyo.',
   noData: 'Data ezali te',
   legendTypeShown: '{label} emonisami',
   legendTypeHidden: '{label} ebombami',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Mosaleli',
   promptStudioRoleAssistant: 'Mosungi',
   schemaViewerRequired: 'Esengeli',
+  contextInspectorTruncated: 'Ekatami',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Eyebani te',
   moveUp: 'Mata',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Aigue-marine',
   styleAccentSapphire: 'Saphir',
   styleAccentHematite: 'Hématite',
+  logViewerFieldsTruncated: 'Ba champ mosusu ya kati elongolami.',
 };
 
 registerLyraLocale('ln', strings);

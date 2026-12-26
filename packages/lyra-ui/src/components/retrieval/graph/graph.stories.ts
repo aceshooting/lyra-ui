@@ -590,12 +590,12 @@ export const SourceNavigator: Story = {
       revision: 1,
       records: {
         revision: 1,
-        query: async ({ query, page, pageSize }) => {
+        query: async ({ query, pageNumber, pageSize }) => {
           const search = query.search.trim().replace(/^entity\s+/i, '');
           const target = Number(search) - 1;
           const filtered = search.length > 0;
           const total = query.kind === 'edges' ? 0 : filtered ? Number.isInteger(target) && target >= 0 && target < count ? 1 : 0 : count;
-          const start = page * pageSize;
+          const start = (pageNumber - 1) * pageSize;
           const rows = Array.from({ length: Math.max(0, Math.min(pageSize, total - start)) }, (_, offset) => row(filtered ? target : start + offset));
           return { rows, total, summary: { nodes: count, edges: 0 } };
         },

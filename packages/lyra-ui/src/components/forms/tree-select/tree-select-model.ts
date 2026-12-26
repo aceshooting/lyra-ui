@@ -37,7 +37,8 @@ export type LyraTreeSelectChildLoader = (
 
 /** Event detail emitted by `lr-input` and `lr-change`. */
 export interface LyraTreeSelectValueDetail {
-  readonly value: string;
+  /** The control's `value`: an array in `multiple` mode, a string otherwise. */
+  readonly value: string | readonly string[];
   readonly values: readonly string[];
 }
 
@@ -379,6 +380,11 @@ export function normalizeTreeSelectValues(
     out.push(entry);
   }
   return out.length === 0 ? EMPTY_TREE_SELECT_VALUES : Object.freeze(out);
+}
+
+/** Reads a `value` or `defaultValue` write of either shape as a normalized selection. */
+export function readTreeSelectSelection(input: unknown): readonly string[] {
+  return normalizeTreeSelectValues(typeof input === 'string' ? [input] : input);
 }
 
 /** Whether a node can be directly selected by the user. */

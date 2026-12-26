@@ -31,9 +31,9 @@ Mammoth preserves document structure such as headings, paragraphs, lists, tables
 inline raster images; it is not intended to reproduce pixel-exact Word page layout. There is no
 unsanitized rendering escape
 hatch: if `dompurify` is unavailable, rendering is blocked even when Mammoth converted successfully.
-Converted markup then passes through the passive-document profile: anchors, form controls, and
-custom elements are unwrapped to ordinary text/children where safe, remote navigation/resource
-attributes are removed, and an `<a>` itself never remains. Images render only inline base64 GIF,
+Converted markup then passes through the passive-document profile: form controls, custom elements and,
+with `links="off"`, links are unwrapped to ordinary text/children where safe, remote navigation/resource
+attributes are removed, and a kept link has no `href` and follows `links`. Images render only inline base64 GIF,
 JPEG, PNG, or WebP data; same-document SVG fragment references may remain.
 
 Word 97 to 2003 binary documents (`.doc`, `application/msword`) open in the same viewer through a
@@ -46,7 +46,7 @@ fonts, colors, list numbers and hyperlink targets are not shown. Text deleted un
 and hidden text are left out. Hyperlink targets are never read, so `links` has no effect.
 Headings, anchors, highlights and search work as for `.docx`. Encrypted files, files older than Word 97 and malformed files show
 the load error. Input is capped at 16 MiB, 4,000,000 characters, 50,000 paragraphs, 100,000 table
-cells and 500 pictures of at most 10 MiB each (40 MiB in total). The EMF, WMF and BMP pictures of a
+cells and 500 pictures of at most 10 MiB each (40 MiB of stored picture data in total; an EMF or WMF drawing past it is left out). The EMF, WMF and BMP pictures of a
 document share 67,108,864 bitmap pixels, 64 MiB of output and five seconds; one past a limit is left out.
 DOCX admission now shares the editor's ZIP checks: input and each expanded entry are capped at
 16 MiB, with at most 2,048 entries, 64 MiB total expansion, 250,000 XML nodes, and XML depth 128.
@@ -76,7 +76,7 @@ the shared quote-scoping helpers; `highlights` re-resolve by quote after every r
 keyboard actions are exposed only for highlights whose quote resolves in the currently loaded
 document; unresolved highlights and idle/loading/error states never expose an enabled no-op.
 
-**Properties:** `src: string = ''`, `links: LyraViewerLinks = 'off'` (`'off'` unwraps links passively,
+**Properties:** `src: string = ''`, `links: LyraViewerLinks = 'event'` (`'off'` unwraps links passively,
 `'event'` retains neutralized HTTP(S) links that emit cancelable `lr-link-activate`, and `'native'`
 opens uncanceled links in a new tab with `noopener,noreferrer`), `name: string = ''`, and `maxHeight: string = ''` (attribute
 `max-height`). A nonempty host `aria-label` makes the host the sole named semantic owner: the host takes the

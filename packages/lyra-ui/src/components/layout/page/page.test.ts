@@ -1,5 +1,4 @@
 import { elementUpdated, nextFrame, expect, fixture, html, waitUntil } from '@open-wc/testing';
-import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 import '../../lr-page.js';
 import type { LyraPage } from '../../lr-page.js';
@@ -1738,42 +1737,20 @@ it('hides closed dialog-wrapper under without-navigation-toggle while keeping na
   expect(getComputedStyle(mainContent).minBlockSize).to.equal('0px');
 });
 
-it('reflects canonical without-navigation-toggle without stamping disable-navigation-toggle and keeps deprecated disable-navigation-toggle working with one warning', async () => {
-  const usage = [{ tag: 'lr-page', kind: 'property', name: 'disableNavigationToggle' }] as const;
-  const canonicalWarnings = await captureDeprecationWarnings(usage, async () => {
-    const page = await fixture<LyraPage>(html`<lr-page style="inline-size:320px"></lr-page>`);
+it('hides the built-in toggle and the closed drawer wrapper under either name of the switch', async () => {
+  for (const name of ['withoutNavigationToggle', 'disableNavigationToggle'] as const) {
+    const page = await fixture<LyraPage>(
+      name === 'withoutNavigationToggle'
+        ? html`<lr-page style="inline-size:320px" without-navigation-toggle></lr-page>`
+        : html`<lr-page style="inline-size:320px" disable-navigation-toggle></lr-page>`
+    );
     access(page).applyMeasuredInlineSize(320);
     await page.updateComplete;
-    expect([page.withoutNavigationToggle, page.disableNavigationToggle]).to.deep.equal([false, false]);
-    expect([page.hasAttribute('without-navigation-toggle'), page.hasAttribute('disable-navigation-toggle')]).to.deep.equal([false, false]);
-    expect(getComputedStyle(byPart(page, 'navigation-toggle')).display).to.not.equal('none');
-
-    page.withoutNavigationToggle = true;
+    expect(page[name], name).to.equal(true);
+    expect(getComputedStyle(byPart(page, 'navigation-toggle')).display, name).to.equal('none');
+    expect(getComputedStyle(byPart(page, 'dialog-wrapper')).display, name).to.equal('none');
+    page.removeAttribute(name === 'withoutNavigationToggle' ? 'without-navigation-toggle' : 'disable-navigation-toggle');
     await page.updateComplete;
-    expect([page.withoutNavigationToggle, page.disableNavigationToggle]).to.deep.equal([true, true]);
-    expect([page.hasAttribute('without-navigation-toggle'), page.hasAttribute('disable-navigation-toggle')]).to.deep.equal([true, false]);
-    expect(getComputedStyle(byPart(page, 'navigation-toggle')).display).to.equal('none');
-
-    page.withoutNavigationToggle = false;
-    await page.updateComplete;
-    expect([page.disableNavigationToggle, page.hasAttribute('without-navigation-toggle'), page.hasAttribute('disable-navigation-toggle')]).to.deep.equal([false, false, false]);
-    expect(getComputedStyle(byPart(page, 'navigation-toggle')).display).to.not.equal('none');
-  });
-  expect(canonicalWarnings.length).to.equal(0);
-
-  const aliasWarnings = await captureDeprecationWarnings(usage, async () => {
-    const legacy = await fixture<LyraPage>(html`<lr-page style="inline-size:320px" disable-navigation-toggle></lr-page>`);
-    access(legacy).applyMeasuredInlineSize(320);
-    await legacy.updateComplete;
-    expect([legacy.withoutNavigationToggle, legacy.hasAttribute('without-navigation-toggle')]).to.deep.equal([true, true]);
-    expect(getComputedStyle(byPart(legacy, 'navigation-toggle')).display).to.equal('none');
-    legacy.withoutNavigationToggle = false;
-    await legacy.updateComplete;
-    expect(legacy.disableNavigationToggle).to.equal(false);
-    legacy.disableNavigationToggle = true;
-    await legacy.updateComplete;
-    expect([legacy.withoutNavigationToggle, getComputedStyle(byPart(legacy, 'navigation-toggle')).display]).to.deep.equal([true, 'none']);
-  });
-  expect(aliasWarnings.length).to.equal(1);
-  expect(aliasWarnings[0]!.message).to.contain('without-navigation-toggle');
+    expect(getComputedStyle(byPart(page, 'navigation-toggle')).display, `${name} off`).to.not.equal('none');
+  }
 });

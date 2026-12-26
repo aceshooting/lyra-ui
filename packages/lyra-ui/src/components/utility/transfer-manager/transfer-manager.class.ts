@@ -250,8 +250,9 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   private namesIcons = false;
   /** IDs rendered on the latest list pass, shared with `TransferRowFocusController` to avoid DOM queries. */
   private renderedRowIds: readonly string[] = [];
-  private readonly lightChildrenObserver = new OwnedMutationObserver(this, () => {
-    this.requestUpdate();
+  /** Rows render a slot only for content that exists, so a child's `slot` counts like its presence. */
+  private readonly lightChildrenObserver = new OwnedMutationObserver(this, (records) => {
+    if (records.some(({ type, target }) => (type === 'childList' ? target : target.parentNode) === this)) this.requestUpdate();
   });
   @state() private rateStale = false;
   private staleTimer?: number;
@@ -326,7 +327,8 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.lightChildrenObserver.observe(this, { childList: true });
+    if (this.hydratingRender) this.seedFirstRenderState(() => this.requestUpdate());
+    this.lightChildrenObserver.observe(this, { childList: true, subtree: true, attributeFilter: ['slot'] });
     if (this.hasUpdated) {
       this.observeRows();
       this.sample();
@@ -573,8 +575,9 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     const content = this.renderContent?.(row) ?? nothing;
     const iconSlot = `icon-${row.id}`;
     const contentSlot = `content-${row.id}`;
-    const hasIconSlot = slottedNames?.has(iconSlot) === true;
-    const hasContentSlot = slottedNames?.has(contentSlot) === true;
+    // The server cannot see light children, so it renders both slots; an unused one goes after hydration.
+    const hasIconSlot = this.renderSlotPresence(slottedNames?.has(iconSlot) === true);
+    const hasContentSlot = this.renderSlotPresence(slottedNames?.has(contentSlot) === true);
     const fallbackContent =
       content === nothing || content === '' ? nothing : html`<div part="content">${content}</div>`;
     return html`<li part="item" data-id=${row.id} data-status=${row.status}

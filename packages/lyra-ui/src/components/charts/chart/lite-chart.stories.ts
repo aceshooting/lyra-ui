@@ -193,7 +193,7 @@ export const Line: Story = {
   },
 };
 
-/** Clicking (or Enter/Space on a focused) bar/point fires `lr-point-activate`, same detail shape as `lr-chart`'s. */
+/** Clicking (or Enter/Space on a focused) bar/point fires `lr-datum-activate`, same detail shape as `lr-chart`'s. */
 export const ClickToFilter: Story = {
   render: () => {
     const series: LyraLiteChartSeries[] = [{ label: 'Runs', data: [12, 19, 14, 22] }];
@@ -204,7 +204,7 @@ export const ClickToFilter: Story = {
         style="width: 22rem"
         .labels=${['Q1', 'Q2', 'Q3', 'Q4']}
         .datasets=${series}
-        @lr-point-activate=${(e: CustomEvent) => alert(JSON.stringify(e.detail))}
+        @lr-datum-activate=${(e: CustomEvent) => alert(JSON.stringify(e.detail))}
       ></lr-lite-chart>
     `;
   },
@@ -820,8 +820,8 @@ export const ExportPng: Story = {
 };
 
 /** `exportStandaloneSvg()` writes the live colors and fonts into the markup, so the image below
- *  renders the themed chart with no component CSS in scope. The raw `exportData('svg')` markup
- *  keeps token references that only resolve inside the component. */
+ *  renders the themed chart with no component CSS in scope. The raw markup of
+ *  `exportData('svg', { standalone: false })` keeps token references that only resolve inside the component. */
 export const ExportStandaloneSvg: Story = {
   render: () => html`<section>
     <button type="button" @click=${(event: Event) => {

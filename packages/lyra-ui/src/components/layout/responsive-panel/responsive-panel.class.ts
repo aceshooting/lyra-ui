@@ -36,6 +36,7 @@ import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 import { styles } from './responsive-panel.styles.js';
 import { resolveResponsivePanelEffectiveMode } from './responsive-panel-mode.js';
 import type { LyraResponsivePanelMode, LyraResponsivePanelEffectiveMode } from './responsive-panel-mode.js';
+import { parentElementOf } from '../../../internal/safe-dom-read.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_responsivePanel } from '../../../internal/default-strings/layout.generated.js';
@@ -640,7 +641,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   }
 
   private excludedWithinHeader(element: Element, roots: Element[]): boolean {
-    for (let current: Element | null = element; current; current = current.parentElement) {
+    for (let current: Element | null = element; current; current = parentElementOf(current)) {
       if (isAccessibilitySubtreeExcluded(current)) return true;
       if (roots.includes(current)) return false;
     }

@@ -24,10 +24,19 @@ import type { FlowViewport, OwnedAnimationFrame } from './flow-viewport.js';
 
 let autoLayoutFn: typeof FlowAutoLayoutFn | undefined;
 let autoLayoutPromise: Promise<typeof FlowAutoLayoutFn> | undefined;
+const importAutoLayout = (): Promise<{ readonly flowAutoLayout: typeof FlowAutoLayoutFn }> => import('./flow-auto-layout.js');
+let importLayout = importAutoLayout;
+
+/** @internal Forgets the loaded layout and optionally replaces its import for tests. */
+export function setFlowAutoLayoutLoaderForTest(load = importAutoLayout): void {
+  autoLayoutFn = undefined;
+  autoLayoutPromise = undefined;
+  importLayout = load;
+}
 
 function loadFlowAutoLayout(): Promise<typeof FlowAutoLayoutFn> {
   if (autoLayoutFn) return Promise.resolve(autoLayoutFn);
-  return (autoLayoutPromise ??= import('./flow-auto-layout.js').then(
+  return (autoLayoutPromise ??= importLayout().then(
     (mod) => {
       autoLayoutFn = mod.flowAutoLayout;
       return mod.flowAutoLayout;
@@ -97,6 +106,7 @@ export class FlowLayoutCoordinator {
   #hasConnectedLayoutBaseline = false;
   #layoutLimitAnnouncementPending = false;
   #pendingAutoLayoutLoad?: Promise<void>;
+  #autoLayoutFailed = false;
   readonly #companionCallbacks = new Set<(snapshot: FlowStructureSnapshot) => void>();
 
   constructor(
@@ -115,16 +125,26 @@ export class FlowLayoutCoordinator {
     const work = loadFlowAutoLayout().then(
       () => {
         if (this.#pendingAutoLayoutLoad === work) this.#pendingAutoLayoutLoad = undefined;
+        this.#autoLayoutFailed = false;
         if (this.host.isConnected && !this.hooks.hasSource() && this.model.hasUnpositionedNodes) {
           this.scheduleLayoutPass();
         }
       },
       () => {
         if (this.#pendingAutoLayoutLoad === work) this.#pendingAutoLayoutLoad = undefined;
+        if (this.#autoLayoutFailed) return;
+        // Frame the canvas with the positions it has. That layout pass is also the next attempt.
+        this.#autoLayoutFailed = true;
+        this.scheduleLayoutPass();
       },
     );
     this.#pendingAutoLayoutLoad = work;
     trackLazyChildLoad(this.host, work);
+  }
+
+  /** Whether nodes stay unplaced because the layout code could not be loaded; each layout pass tries again. */
+  get autoLayoutFailed(): boolean {
+    return this.#autoLayoutFailed && !this.hooks.hasSource() && this.model.hasUnpositionedNodes;
   }
 
   get hasCompanions(): boolean {
@@ -393,7 +413,7 @@ export class FlowLayoutCoordinator {
       this.hooks.onViewportRevision();
       this.host.requestUpdate();
       this.flushFraming();
-      if (!this.#hasFitOnce) this.#hasFitOnce = this.applyFit(DEFAULT_FIT_PADDING, true);
+      if (!this.#hasFitOnce) this.#hasFitOnce = this.applyFit(DEFAULT_FIT_PADDING, true) && !this.#autoLayoutFailed;
     });
   }
 
@@ -421,7 +441,7 @@ export class FlowLayoutCoordinator {
       const layout = autoLayoutFn;
       if (!layout) {
         this.preloadAutoLayout();
-        return false;
+        return this.#autoLayoutFailed;
       }
       const result = layout({
         nodes: this.hooks.modelNodes(),

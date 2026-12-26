@@ -41,6 +41,8 @@ export function createDiagramFenceRenderer(options: DiagramFenceOptions = {}): M
     if (!sanitizer) return null;
     const format = options.format ?? 'auto';
     const { ownerDocument } = host;
+    // Another window has its own element registry: there the viewer would stay an empty element.
+    if (!ownerDocument.defaultView?.customElements.get(tag('diagram-viewer'))) return null;
     try {
       const { svg } = await diagram.resolveDiagramSvg(source, format, {
         theme: readDiagramTheme(host),

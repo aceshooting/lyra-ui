@@ -394,6 +394,23 @@ test('style snapshots refuse cycles, excessive depth and accessors without runni
   assert.throws(() => snapshotStyle(diamond), { name: 'TypeError', message: /size limit|node limit/ });
 });
 
+test('inline GeoJSON does not count against the style limit but stays bounded', () => {
+  const { snapshotStyle } = createPreparationRuntime({});
+  const coordinates = Array.from({ length: 30_000 }, (_, index) => [index % 180, index % 90]);
+  const data = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } };
+  const style = { version: 8, sources: { areas: { type: 'geojson', data } }, layers: [] };
+  const snapshot = snapshotStyle(style);
+  assert.equal(snapshot.sources.areas.data.geometry.coordinates.length, 30_000);
+  assert.notEqual(snapshot.sources.areas.data, data);
+  // The same amount anywhere else in the style is still refused.
+  for (const value of [{ metadata: { areas: { data } } }, { sources: { areas: { type: 'geojson', other: data } } }]) {
+    assert.throws(() => snapshotStyle(value), { name: 'TypeError', message: /size limit/ });
+  }
+  let diamond = {};
+  for (let index = 0; index < 30; index++) diamond = [diamond, diamond];
+  assert.throws(() => snapshotStyle({ sources: { areas: { type: 'geojson', data: diamond } } }), { name: 'TypeError', message: /size limit/ });
+});
+
 test('preparation skips missing sparse layer entries and strips explicit undefined refs before deref', async () => {
   const sparse = new Array(3);
   sparse[1] = { id: 'dots', type: 'circle' };

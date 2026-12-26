@@ -14,13 +14,13 @@ import type { LyraEntityCard } from '../entity-card/entity-card.class.js';
 
 // A press that fails mid-test must not leave the pointer down or hovering for the next test.
 afterEach(() => resetMouse());
-type Explorer = LyraKnowledgeGraphExplorer & { graphSource: GraphSource | undefined; sourcePage: number; sourcePageSize: number; readonly sourceTotal: number | null; revealSourceKey(key: string): Promise<boolean> };
+type Explorer = LyraKnowledgeGraphExplorer & { graphSource: GraphSource | undefined; sourcePageNumber: number; sourcePageSize: number; readonly sourceTotal: number | null; revealSourceKey(key: string): Promise<boolean> };
 function provider() {
  const ids = new Uint32Array(1_000_000); for(let i=0;i<ids.length;i++) ids[i]=i;
- const queries: {query: LyraGraphSourceQuery; page: number; pageSize: number}[] = []; const lookups: readonly string[][] = []; let scenes = 0, read = 0;
+ const queries: {query: LyraGraphSourceQuery; pageNumber: number; pageSize: number}[] = []; const lookups: readonly string[][] = []; let scenes = 0, read = 0;
  const row = (key: string) => key.startsWith('node:') ? {key,order:Number(key.slice(5)),value:{kind:'node' as const,value:{id:key.slice(5),label:`Node ${key.slice(5)}`}}} : {key,order:Number(key.slice(5)),value:{kind:'edge' as const,value:{id:key.slice(5),source:'0',target:'1'}}};
  const source: GraphSource = {revision:1,records:{revision:1,
- query:async request=>{queries.push(request); const total=request.query.search ? 777 : ids.length; const start=request.page*request.pageSize; read+=Math.max(0,Math.min(total-start,request.pageSize)); return {rows:Array.from(ids.subarray(start,Math.min(total,start+request.pageSize)),i=>row(`${request.query.kind==='nodes'?'node':'edge'}:${i}`)),total,summary:{nodes:ids.length,edges:ids.length}};},
+ query:async request=>{queries.push(request); const total=request.query.search ? 777 : ids.length; const start=(request.pageNumber - 1) * request.pageSize; read+=Math.max(0,Math.min(total-start,request.pageSize)); return {rows:Array.from(ids.subarray(start,Math.min(total,start+request.pageSize)),i=>row(`${request.query.kind==='nodes'?'node':'edge'}:${i}`)),total,summary:{nodes:ids.length,edges:ids.length}};},
  lookup:async keys=>{(lookups as string[][]).push([...keys]);return keys.filter(key=>key!=='node:missing').map(row);},locate:async key=>Number(key.slice(5))},
  scene:async request=>{scenes++; const keys=request.includeKeys.filter(key=>key.startsWith('node:')); return {nodes:keys.map(key=>({key,value:{id:key.slice(5),label:`Node ${key.slice(5)}`,position:{x:0,y:0,z:0}}})),edges:[],total:{nodes:ids.length,edges:ids.length},coverage:'neighborhood',worldBounds:null};}};
  return {source,queries,lookups,get scenes(){return scenes;},get read(){return read;}};
@@ -68,7 +68,7 @@ async function ready(el: Explorer){await waitUntil(()=>el.sourceTotal!==undefine
 it('composes one global navigator and forwards million-node and edge reveal',async()=>{
  const data=provider();const el=await fixture<Explorer>(html`<lr-knowledge-graph-explorer view="list" .graphSource=${data.source}></lr-knowledge-graph-explorer>`);await ready(el);
  expect(el.sourceTotal).to.equal(1_000_000);expect(data.queries.length).to.equal(1);expect(data.scenes).to.equal(0);
- expect(await el.revealSourceKey('node:999999')).to.equal(true);expect(el.sourcePage).to.equal(9999);
+ expect(await el.revealSourceKey('node:999999')).to.equal(true);expect(el.sourcePageNumber).to.equal(10000);
  expect(await el.revealSourceKey('edge:999999')).to.equal(true);expect(el.sourceTotal).to.equal(1_000_000);
  expect(graph(el).shadowRoot!.querySelectorAll('[data-source-key]').length).to.equal(100);
  expect(graph(el).shadowRoot!.querySelectorAll('[part="source-search"]').length).to.equal(0);
@@ -141,7 +141,7 @@ it('keeps provider replacement and same-source refresh silent and restores lates
 it('does not forward a reveal started on a replaced provider',async()=>{
  const old=provider(),fresh=provider();const el=await fixture<Explorer>(html`<lr-knowledge-graph-explorer view="list" .graphSource=${old.source}></lr-knowledge-graph-explorer>`);await ready(el);
  const reveal=el.revealSourceKey('node:999999');el.graphSource=fresh.source;
- expect(await reveal).to.equal(false);await ready(el);expect(el.sourcePage).to.equal(0);
+ expect(await reveal).to.equal(false);await ready(el);expect(el.sourcePageNumber).to.equal(1);
 });
 it('exposes English and overridden filter status with an accessible populated source navigator',async()=>{
  const data=provider();const el=await fixture<Explorer>(html`<lr-knowledge-graph-explorer view="list" style="width:320px" dir="rtl" .graphSource=${data.source} .nodeTypes=${[{id:'person',label:'Person'}]} .hiddenTypes=${['person']}></lr-knowledge-graph-explorer>`);
@@ -171,7 +171,7 @@ it('keeps the toolbar coherent when an off-page entity activation clears the glo
  const data=provider();const el=await fixture<Explorer>(html`<lr-knowledge-graph-explorer view="list" .graphSource=${data.source} .query=${'match'}></lr-knowledge-graph-explorer>`);await ready(el);
  el.shadowRoot!.querySelector('[part="base"]')!.dispatchEvent(new CustomEvent('lr-entity-select',{detail:{entityId:'999999'},bubbles:true,composed:true}));
  await waitUntil(()=>Boolean(el.shadowRoot!.querySelector<HTMLElement & {open:boolean}>('[part="detail-popover"]')?.open),'off-page details',{timeout:3000});
- expect(el.query).to.equal('');expect(el.sourcePage).to.equal(9999);expect(el.sourceTotal).to.equal(1_000_000);
+ expect(el.query).to.equal('');expect(el.sourcePageNumber).to.equal(10000);expect(el.sourceTotal).to.equal(1_000_000);
 });
 
 for (const transition of ['unset', 'replace'] as const) it(`rejects retained source pin, path and detail actions after source ${transition}`, async () => {
@@ -210,18 +210,18 @@ it('resets source navigation when page size changes and renders the normalized r
  expect(rows().length).to.equal(100);
  let currentSize = 100;
  for (const [requested, expected] of [[0, 1], [501, 500], [12.75, 12], [NaN, 100]] as const) {
-  el.sourcePage = 2;
+  el.sourcePageNumber = 3;
   await waitUntil(() => rows()[0]?.dataset['sourceKey'] === `node:${2 * currentSize}`);
-  expect(el.sourcePage).to.equal(2);
-  expect(child.sourcePage).to.equal(2);
+  expect(el.sourcePageNumber).to.equal(3);
+  expect(child.sourcePageNumber).to.equal(3);
 
   el.sourcePageSize = requested;
-  expect(el.sourcePage).to.equal(0);
-  expect(child.sourcePage).to.equal(0);
+  expect(el.sourcePageNumber).to.equal(1);
+  expect(child.sourcePageNumber).to.equal(1);
   expect(child.sourcePageSize).to.equal(expected);
   await waitUntil(() => rows().length === expected && rows()[0]?.dataset['sourceKey'] === 'node:0');
   expect(rows().at(-1)?.dataset['sourceKey']).to.equal(`node:${expected - 1}`);
-  expect(data.queries.at(-1)!.page).to.equal(0);
+  expect(data.queries.at(-1)!.pageNumber).to.equal(1);
   expect(data.queries.at(-1)!.pageSize).to.equal(expected);
   currentSize = expected;
  }

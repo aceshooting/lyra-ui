@@ -180,14 +180,16 @@ describe('Word binary documents', () => {
     expect(failureOf(() => parseDoc(buildDoc({ paragraphs: [{ text: `${'\x13'.repeat(300)}\r` }] }))), 'nested fields').to.equal('BinaryFormatError');
   });
 
-  it('caps repeated inflated/drawn metafile picture bytes and budgets clx property blocks', () => {
-    const bigBlip = metafileBlip(0xf01a, buildEmf([]), 12 * 1024 * 1024);
+  it('keeps metafiles whatever their inflated size, caps repeated drawn picture bytes and budgets clx property blocks', () => {
+    const bigBlip = metafileBlip(0xf01a, buildEmf([]), 6 * 1024 * 1024);
     const props = [...concat(property(0x0855, 1), property(0x6a03, 0, 0, 0, 0))];
-    expect(failureOf(() => parseDoc(buildDoc({
-      paragraphs: [paragraph('\x01\x01\x01\x01')],
-      runs: [{ length: 4, properties: props }],
+    const large = parseDoc(buildDoc({
+      paragraphs: [paragraph(`${'\x01'.repeat(7)}Kept`)],
+      runs: [{ length: 7, properties: props }],
       data: docPicture(undefined, bigBlip),
-    }))), 'inflated BLIP bytes during parse').to.equal('LyraResourceLimitError');
+    })).blocks[0]!;
+    expect(large.kind === 'paragraph' && large.runs.map(({ text, picture }) => picture ? 'picture' : text))
+      .to.deep.equal([...Array.from({ length: 7 }, () => 'picture'), 'Kept']);
 
     const entry = metafileBlip(0xf01a, buildEmf([]));
     const { blocks, storedPictures } = parseDoc(buildDoc({

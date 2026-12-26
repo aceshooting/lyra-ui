@@ -26,6 +26,8 @@ const LIST_TIMEOUT: Duration = Duration::from_secs(10);
 const RESERVED_TOOLS: [&str; 2] = ["render_dashboard", "read_element_docs"];
 const MAX_TAGS: usize = 8;
 const MAX_MESSAGES: usize = 1200;
+/// The longest whole-turn timeout [`Limits::timeout`] can be set to.
+pub(crate) const MAX_TURN_TIMEOUT: Duration = Duration::from_secs(600);
 pub(crate) const MAX_PROVIDERS: usize = 32;
 pub(crate) const MAX_CONFIG_MODELS: usize = 200;
 pub(crate) const MAX_LABEL_LEN: usize = 200;
@@ -240,7 +242,7 @@ impl Limits {
                 self.timeout,
                 d.timeout,
                 Duration::from_secs(1),
-                Duration::from_secs(600),
+                MAX_TURN_TIMEOUT,
             ),
             max_context_bytes: clamp(self.max_context_bytes, d.max_context_bytes, 256, 4_194_304)
                 .min(max_body_bytes),
@@ -370,6 +372,7 @@ pub struct LiveServerBuilder<H> {
     surface_id: String,
     store: Option<Arc<dyn ConversationStore>>,
     transcripts: Option<Arc<dyn TranscriptStore>>,
+    shared_history: bool,
     history_append: Access,
     tools_access: Access,
     allowed_origins: Option<Vec<String>>,
@@ -399,6 +402,7 @@ impl<H: Host> LiveServerBuilder<H> {
             surface_id: "live".to_owned(),
             store: None,
             transcripts: None,
+            shared_history: false,
             history_append: Access::Authorized,
             tools_access: Access::Authorized,
             allowed_origins: None,
@@ -464,6 +468,15 @@ impl<H: Host> LiveServerBuilder<H> {
         self
     }
 
+    /// States that every caller [`Host::authorize`] admits may list, read, export, delete and
+    /// continue every stored conversation. Required with a store or transcripts unless
+    /// [`Host::identifies_callers`] is `true`, where it has no effect.
+    #[must_use]
+    pub fn shared_history(mut self, shared: bool) -> Self {
+        self.shared_history = shared;
+        self
+    }
+
     /// Whether `POST {base}/history` needs `authorize`; default authorized. Open it with
     /// [`Access::Public`] for browser-mode pages without a sign-in, and only with a
     /// [`Host::rate_limit`]: anyone can then store records.
@@ -509,11 +522,20 @@ impl<H: Host> LiveServerBuilder<H> {
     ///
     /// [`ConfigError`] for a configuration that could never serve a request: neither a provider
     /// nor a tool, an unknown default provider, a provider without models, an unknown default
-    /// model or effort, or a repeated, reserved or invalid tool name.
+    /// model or effort, a repeated, reserved or invalid tool name, or a store or transcripts
+    /// without a decision about whose conversations they are (see [`Self::shared_history`]).
     pub fn build(self) -> Result<LiveServer, ConfigError> {
         if self.providers.is_empty() && self.tools.is_empty() {
             return Err(ConfigError::new(
                 "the server needs at least one provider or tool",
+            ));
+        }
+        if (self.store.is_some() || self.transcripts.is_some())
+            && !self.shared_history
+            && !self.host.identifies_callers()
+        {
+            return Err(ConfigError::new(
+                "the server stores conversations but does not know whose they are: implement Host::identify and Host::identifies_callers to keep them per caller, or call shared_history(true) to let every admitted caller read, continue and delete all of them",
             ));
         }
         if self.providers.len() > MAX_PROVIDERS {

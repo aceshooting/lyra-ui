@@ -153,7 +153,7 @@ describe('lr-pdf-viewer interaction edges', () => {
     await focusByKeyboard(second);
     expect(key(second, { key: 'Delete', ctrlKey: true }).defaultPrevented).to.equal(false);
     expect(key(second, { key: 'Escape' }).defaultPrevented).to.equal(false);
-    el.addEventListener('lr-annotation-delete', (event) => event.preventDefault(), { once: true });
+    el.addEventListener('lr-annotation-delete-request', (event) => event.preventDefault(), { once: true });
     expect(key(second, { key: 'Delete' }).defaultPrevented).to.equal(true);
     await el.updateComplete;
     expect([el.annotations.length, rows(el)!.activeElement === second]).to.deep.equal([2, true]);
@@ -229,7 +229,7 @@ describe('lr-pdf-viewer interaction edges', () => {
     pad.strokes = [[[0.1, 0.5], [0.9, 0.5]]];
     pad.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true }));
     await el.updateComplete;
-    const created = oneEvent(el, 'lr-annotation-create');
+    const created = oneEvent(el, 'lr-annotation-create-request');
     el.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="place-signature"]')!.click();
     const { annotation } = (await created).detail;
     expect([annotation.kind, annotation.field]).to.deep.equal(['signature', undefined]);

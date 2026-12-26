@@ -101,8 +101,9 @@ export async function revealTreeDataNode(host: TreeBulkHost, id: string): Promis
     host.element.isConnected &&
     host.element.ownerDocument === owner &&
     host.treeSource === undefined &&
-    !host.hasAuthoredItems &&
-    host.data === data;
+    !host.hasAuthoredItems;
+  // New data keeps the call going: a listener may store the expansion it was told about. A row it removed
+  // is not attached any more and ends the call below.
   for (const item of chain.slice(0, -1)) {
     if (!current()) return false;
     const branch = host[TREE_ATTACHED_ITEM](item.id);

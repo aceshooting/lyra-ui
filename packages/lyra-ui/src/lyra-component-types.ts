@@ -424,7 +424,7 @@ export type {
   LyraAttachmentIdDetail, LyraAttachmentPreviewRequestDetail, LyraAttachmentTriggerEventMap,
   LyraAttachmentUploadStatus, LyraAudioPlayerErrorCode, LyraAudioPlayerErrorDetail,
   LyraAudioPlayerEventMap, LyraAudioPlayerItem, LyraAudioPlayerPreload, LyraAudioPlayerRateChangeDetail,
-  LyraAudioPlayerRepeat, LyraAudioPlayerSeekDetail, LyraAudioPlayerTimeUpdateDetail,
+  LyraAudioPlayerRepeat, LyraAudioPlayerSeekDetail, LyraAudioPlayerTimeChangeDetail,
   LyraAudioPlayerTrackChangeDetail, LyraAudioWaveformErrorSource, LyraAudioWaveformEventMap,
   LyraAudioWaveformPreload, LyraAudioWaveformRange, LyraAvActiveCue, LyraAvControlsSurface, LyraAvCue,
   LyraAvCueChangeDetail, LyraAvCueSearch, LyraAvCueSource, LyraAvKind, LyraAvPlayerEventMap,
@@ -515,8 +515,8 @@ export type {
   LyraContextMenuEventMap, LyraContextMenuPoint, LyraContextMenuShowDetail, LyraContextMenuSource,
 } from './components/overlays/context-menu/context-menu.class.js';
 export type {
-  DialogCloseReason, LyraDialogHideDetail, LyraDialogModalController, LyraDialogRequestCloseDetail,
-  LyraDialogRequestCloseSource, LyraDialogCloseDetail, LyraDialogEventMap,
+  DialogCloseReason, LyraDialogHideDetail, LyraDialogModalController,
+  LyraDialogCloseDetail, LyraDialogEventMap,
 } from './components/overlays/dialog/dialog.class.js';
 export type { LyraDrawerPlacement } from './components/overlays/drawer/drawer.class.js';
 export type {

@@ -7,14 +7,7 @@ import { join } from 'node:path';
 const componentInventory = JSON.parse(
   await readFile(new URL('../packages/lyra-ui/scripts/fixtures/component-inventory.json', import.meta.url), 'utf8'),
 );
-const rootIncludedTags = componentInventory.components
-  .filter((component) => component.rootIncluded)
-  .map((component) => component.tag)
-  .sort();
-const optionalPeerFamilyTags = componentInventory.components
-  .filter((component) => !component.rootIncluded)
-  .map((component) => component.tag)
-  .sort();
+const everyTag = componentInventory.components.map((component) => component.tag).sort();
 
 // A direct Node import and a production tree-shaken import must agree: the package root defines no
 // tags. Imperative helpers register the exact elements they need only when the helper is invoked.
@@ -128,16 +121,14 @@ console.log('Node ESM package imports passed.');
   );
   // The 8.0.0 registration split's whole contract, asserted in ONE fresh module registry so the
   // three stages are ordered rather than independently true: the root must not register the
-  // library, a granular entry must register exactly one tag, and `all.js` must register the whole
-  // root-included set and nothing from an optional-peer family. Split across processes each stage
+  // library, a granular entry must register exactly one tag, and `all.js` must register every
+  // component, also when no optional peer is installed. Split across processes each stage
   // would still pass with the other two broken. Registered-tag counts come from the same inventory
   // `src/all.ts` is generated from, so a new component is covered the day it is scaffolded.
   await writeFile(
     join(fixtureDir, 'src', 'node-registration-contract.mjs'),
     `const ROOT_EXPECTED_TAGS = ${JSON.stringify(rootHelperRegisteredTags)};
-const ROOT_INCLUDED_TAGS = ${JSON.stringify(rootIncludedTags)};
-const OPTIONAL_PEER_TAGS = ${JSON.stringify(optionalPeerFamilyTags)};
-const EVERY_TAG = [...ROOT_INCLUDED_TAGS, ...OPTIONAL_PEER_TAGS];
+const EVERY_TAG = ${JSON.stringify(everyTag)};
 const definedAmong = (tags) => tags.filter((tag) => customElements.get(tag) !== undefined);
 
 // 1. The root entry carries the curated helper/type surface without component constructors or registrations.
@@ -176,22 +167,18 @@ if (customElements.get('lr-date-time-input') !== dateTimeRegistration.LyraDateTi
   throw new Error('the granular date-time entry did not register the composed field and its editors');
 }
 
-// 3. all.js is the compatibility path: every root-included tag, and no optional-peer family.
+// 3. all.js registers every component without loading an optional peer.
 await import('@aceshooting/lyra-ui/all.js');
-const unregistered = ROOT_INCLUDED_TAGS.filter((tag) => customElements.get(tag) === undefined);
+const unregistered = EVERY_TAG.filter((tag) => customElements.get(tag) === undefined);
 if (unregistered.length > 0) {
   throw new Error(
-    'all.js left ' + unregistered.length + ' of ' + ROOT_INCLUDED_TAGS.length +
-      ' root-included tag(s) unregistered: ' + unregistered.slice(0, 10).join(','),
+    'all.js left ' + unregistered.length + ' of ' + EVERY_TAG.length +
+      ' tag(s) unregistered: ' + unregistered.slice(0, 10).join(','),
   );
-}
-const leaked = definedAmong(OPTIONAL_PEER_TAGS);
-if (leaked.length > 0) {
-  throw new Error('all.js registered optional-peer-family tag(s): ' + leaked.join(','));
 }
 console.log(
   'Registration-split contract passed (root registers no tags; all.js registers ' +
-    ROOT_INCLUDED_TAGS.length + ').',
+    EVERY_TAG.length + ').',
 );
 `,
   );

@@ -431,20 +431,22 @@ test('paste and drop handlers sanitize HTML synchronously and asynchronously whi
   const h = harness();
   let revision = 1;
   let anchorOffset = 0;
-  const pasted: { kind: 'prepared' | 'sync'; plain: string; html: string | null }[] = [];
+  let headOffset = 0;
+  const pasted: { kind: 'prepared' | 'sync'; plain: string; html: string | null; at: [number, number] }[] = [];
   let usePrepared = true;
   Object.defineProperty(h.engine, 'surface', {
     configurable: true,
     value: {
       session: { packageRevision: () => revision },
       state: () => ({
-        selection: { anchor: { paragraphId: 'p1', offset: anchorOffset }, head: { paragraphId: 'p1', offset: anchorOffset } },
+        selection: { anchor: { paragraphId: 'p1', offset: anchorOffset }, head: { paragraphId: 'p1', offset: headOffset } },
         cellSelection: null,
       }),
+      setSelection(next: { anchor: { offset: number }; head: { offset: number } }) { anchorOffset = next.anchor.offset; headOffset = next.head.offset; },
       get pasteRichPrepared() {
-        return usePrepared ? async (plain: string, html: string | null) => { pasted.push({ kind: 'prepared', plain, html }); } : undefined;
+        return usePrepared ? async (plain: string, html: string | null) => { pasted.push({ kind: 'prepared', plain, html, at: [anchorOffset, headOffset] }); } : undefined;
       },
-      pasteRich(plain: string, html: string | null) { pasted.push({ kind: 'sync', plain, html }); },
+      pasteRich(plain: string, html: string | null) { pasted.push({ kind: 'sync', plain, html, at: [anchorOffset, headOffset] }); },
     },
   });
   Object.assign(h.engine, { mountGeneration: 0 });
@@ -456,6 +458,15 @@ test('paste and drop handlers sanitize HTML synchronously and asynchronously whi
     if (type === 'paste') event.clipboardData = bag;
     else event.dataTransfer = bag;
     return event;
+  };
+  // The engine resolves the drop point and reports the drop before it inserts anything.
+  const drop = (target: typeof h, event: Event, offset = 7) => {
+    let reached = false;
+    const engineDrop = () => { reached = true; target.emit('drop', { event, position: { part: '/word/document.xml', paragraphId: 'p1', offset } }); };
+    target.child.addEventListener('drop', engineDrop);
+    target.child.dispatchEvent(event);
+    target.child.removeEventListener('drop', engineDrop);
+    return reached;
   };
 
   // Provide a minimal inert DOMParser double in Node so clipboard HTML sanitization exercises DOM removal paths.
@@ -535,18 +546,21 @@ test('paste and drop handlers sanitize HTML synchronously and asynchronously whi
 
     // Drop events: missing dataTransfer, empty html, unchanged safe HTML pass through; unsafe HTML sanitizes and pastes.
     const dropNoBag = makeClipboardEvent('drop', null);
-    h.child.dispatchEvent(dropNoBag);
+    drop(h, dropNoBag);
     assert.equal(dropNoBag.defaultPrevented, false);
     const dropEmptyHtml = makeClipboardEvent('drop', { 'text/plain': 'only' });
-    h.child.dispatchEvent(dropEmptyHtml);
+    drop(h, dropEmptyHtml);
     assert.equal(dropEmptyHtml.defaultPrevented, false);
     const dropSafe = makeClipboardEvent('drop', { 'text/plain': 'safe', 'text/html': '<p>safe</p>' });
-    h.child.dispatchEvent(dropSafe);
+    drop(h, dropSafe);
     assert.equal(dropSafe.defaultPrevented, false);
     const dropDirty = makeClipboardEvent('drop', { 'text/plain': 'dirty', 'text/html': '<svg></svg><p>dirty</p>' });
-    h.child.dispatchEvent(dropDirty);
+    anchorOffset = 1; headOffset = 4; // The reader's own selection, away from the drop point.
+    assert.equal(drop(h, dropDirty), true, 'the engine still sees the drop, so it can clear its drop caret');
     assert.equal(dropDirty.defaultPrevented, true);
     assert.equal(pasted.length, 3);
+    assert.deepEqual(pasted[2]!.at, [7, 7], 'content lands at the drop point and the selected text stays');
+    assert.equal(pasted[2]!.html?.includes('<svg'), false);
 
     // Docx-fragment HTML paste/drop runs async sanitization and commits when revision and selection remain unchanged.
     const fragHtml = '<div data-docx-fragment="1"><p>frag</p></div>';
@@ -556,9 +570,18 @@ test('paste and drop handlers sanitize HTML synchronously and asynchronously whi
     await new Promise(resolve => setTimeout(resolve, 20));
     assert.equal(pasted.length, 4);
 
+    // A dropped fragment is inserted at its drop point too, after the async admission.
+    anchorOffset = 1; headOffset = 4;
+    const fragDropped = makeClipboardEvent('drop', { 'text/plain': 'frag', 'text/html': fragHtml });
+    drop(h, fragDropped, 9);
+    assert.equal(fragDropped.defaultPrevented, true);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.deepEqual(pasted.pop()?.at, [9, 9]);
+    assert.equal(pasted.length, 4);
+
     // Drop with data-docx-fragment also enters async dispatchSanitizedHtml; changing revision discards stale paste.
     const fragDrop = makeClipboardEvent('drop', { 'text/plain': 'stale', 'text/html': fragHtml });
-    h.child.dispatchEvent(fragDrop);
+    drop(h, fragDrop);
     revision++;
     await new Promise(resolve => setTimeout(resolve, 20));
     assert.equal(pasted.length, 4, 'revision change cancels async paste commit');
@@ -587,7 +610,7 @@ test('paste and drop handlers sanitize HTML synchronously and asynchronously whi
     ro.child.dispatchEvent(roPaste);
     assert.equal(roPaste.defaultPrevented, false);
     const roDrop = makeClipboardEvent('drop', { 'text/plain': 'x', 'text/html': '<svg></svg><p>x</p>' });
-    ro.child.dispatchEvent(roDrop);
+    drop(ro, roDrop);
     assert.equal(roDrop.defaultPrevented, false);
     roPort.destroy();
   } finally {

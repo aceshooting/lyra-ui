@@ -79,7 +79,6 @@ const EMPTY_FILES: readonly File[] = Object.freeze([]);
 const fileInputFormValueAdapter: FormValueAdapter<readonly File[]> = {
   empty: EMPTY_FILES,
   toFormValue: () => null,
-  toAttribute: () => null,
 };
 
 /** Most entries a programmatic `files` write is read for; later entries are ignored. */
@@ -313,8 +312,9 @@ class LyraFileInputBase extends LyraFormControlElement<LyraFileInputEventMap> {}
 export class LyraFileInput extends FormAssociated<
   typeof LyraFileInputBase,
   readonly File[],
-  string | null
->(LyraFileInputBase, fileInputFormValueAdapter) {
+  string | null,
+  'value' | 'defaultValue'
+>(LyraFileInputBase, fileInputFormValueAdapter, ['value', 'defaultValue']) {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -354,7 +354,6 @@ export class LyraFileInput extends FormAssociated<
 
   static override properties = {
     files: { attribute: false, noAccessor: true },
-    defaultValue: { attribute: false, noAccessor: true },
   };
 
   /** Lets the user pick or drop more than one file. Forwarded to the hidden file input's `multiple` attribute and reflects to the `multiple` attribute. */
@@ -444,9 +443,9 @@ export class LyraFileInput extends FormAssociated<
    *  customize that with the `dropzone` slot or the `fileInputDefaultLabel` string. Omitted, `''`
    *  and whitespace-only values render identically: no visible label, and the button is named by
    *  the instruction. */
-  @property() label?: string | null;
+  @property() label = '';
   /** Optional hint copy. Removing the attribute removes its text and description association. */
-  @property() hint: string | null = '';
+  @property() hint = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually; hint, error and required semantics are unaffected. Reflected so styles

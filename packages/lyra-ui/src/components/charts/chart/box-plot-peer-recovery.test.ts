@@ -28,7 +28,7 @@ it('contains native hit-testing failures and accepts the next valid box activati
   const element = await mount();
   const chart = runtime(element)!;
   const details: unknown[] = [];
-  element.addEventListener('lr-point-activate', event => details.push(event.detail));
+  element.addEventListener('lr-datum-activate', event => details.push(event.detail));
   const original = chart.getElementsAtEventForMode;
   try {
     chart.getElementsAtEventForMode = () => { throw new Error('Box hit testing unavailable'); };
@@ -36,7 +36,7 @@ it('contains native hit-testing failures and accepts the next valid box activati
     expect(details).to.deep.equal([]);
     chart.getElementsAtEventForMode = hit;
     click(chart);
-    expect(details).to.deep.equal([{ datasetIndex: 0, index: 0, label: 'North', value: point }]);
+    expect(details).to.deep.equal([{ kind: 'box', datasetIndex: 0, index: 0, label: 'North', value: point }]);
   } finally { chart.getElementsAtEventForMode = original; }
 });
 
@@ -48,7 +48,6 @@ for (const reconnect of [false, true]) for (const phase of ['hit testing', 'data
     const chart = runtime(element)!;
     const activations: string[] = [];
     element.addEventListener('lr-datum-activate', () => activations.push('datum'));
-    element.addEventListener('lr-point-activate', () => activations.push('point'));
     const original = chart.getElementsAtEventForMode;
     let retired = false;
     const retire = (): void => {
@@ -66,7 +65,7 @@ for (const reconnect of [false, true]) for (const phase of ['hit testing', 'data
     try {
       click(chart);
       expect(retired).to.equal(true);
-      expect(activations).to.deep.equal(reconnect ? ['datum', 'point'] : []);
+      expect(activations).to.deep.equal(reconnect ? ['datum'] : []);
     } finally { chart.getElementsAtEventForMode = original; }
     if (reconnect) {
       expect(runtime(element) === chart, 'a same-task move keeps the chart').to.equal(true);
@@ -80,7 +79,7 @@ for (const reconnect of [false, true]) for (const phase of ['hit testing', 'data
     current.getElementsAtEventForMode = hit;
     try {
       click(current);
-      expect(activations).to.deep.equal(['datum', 'point']);
+      expect(activations).to.deep.equal(['datum']);
     } finally { current.getElementsAtEventForMode = currentHitTest; }
   });
 }

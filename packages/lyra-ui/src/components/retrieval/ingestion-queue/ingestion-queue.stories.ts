@@ -212,11 +212,11 @@ export const InputLimit: Story = {
 
 const millionQueueSource: import('./ingestion-queue.class.js').IngestionQueueSource = {
   revision: 1,
-  async query({ page, pageSize, signal }) {
+  async query({ pageNumber, pageSize, signal }) {
     await new Promise(resolve => setTimeout(resolve, 40));
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-    return { total: 1_000_000, rows: Array.from({ length: Math.min(pageSize, Math.max(0, 1_000_000 - page * pageSize)) }, (_, offset) => {
-      const order = page * pageSize + offset;
+    return { total: 1_000_000, rows: Array.from({ length: Math.min(pageSize, Math.max(0, 1_000_000 - (pageNumber - 1) * pageSize)) }, (_, offset) => {
+      const order = (pageNumber - 1) * pageSize + offset;
       const value: IngestionQueueItem = { id: `queue-${order}`, document: { id: `document-${order}`, name: `Document ${order}` },
         stage: order % 3 === 0 ? 'failed' : order % 3 === 1 ? 'embedding' : 'done',
         ...(order % 3 === 0 ? { error: 'An earlier ingestion attempt failed', attempts: 1 } : { progress: 60 }) };

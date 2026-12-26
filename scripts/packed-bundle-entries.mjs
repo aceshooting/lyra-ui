@@ -31,7 +31,7 @@ const coreRawBudget = {
 export const bundleEntries = {
   core: {
     fixture: 'core',
-    // Measures the entire non-optional registration graph from `all.js`; the bare package root
+    // Measures the complete registration graph from `all.js`; the bare package root
     // has its separate tree-shaking canary below. The reviewed raw sum includes every emitted file.
     maxRawBytes:
       coreRawBudget.reviewedCoreMeasurementBytes +

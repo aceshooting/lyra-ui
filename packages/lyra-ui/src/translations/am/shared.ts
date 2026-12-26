@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'ይህን ክፍል መጫን አልተቻለም።',
   noData: 'ምንም ውሂብ የለም',
   legendTypeShown: '{label} ታይቷል',
   legendTypeHidden: '{label} ተደብቋል',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'ተጠቃሚ',
   promptStudioRoleAssistant: 'ረዳት',
   schemaViewerRequired: 'አስፈላጊ',
+  contextInspectorTruncated: 'ተቆርጧል',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'ያልታወቀ',
   moveUp: 'ወደ ላይ አንቀሳቅስ',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'አኳማሪን',
   styleAccentSapphire: 'ሰንፔር',
   styleAccentHematite: 'ሄማታይት',
+  logViewerFieldsTruncated: 'ተጨማሪ የተካተቱ መስኮች ተትተዋል።',
 };
 
 registerLyraLocale('am', strings);

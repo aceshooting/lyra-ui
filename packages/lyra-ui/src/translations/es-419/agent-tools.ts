@@ -10,7 +10,6 @@ const strings: LyraLocaleStrings = {
   toolParamMinimum: 'Ingrese un valor de al menos {value}.',
   toolParamMaximum: 'Ingrese un valor de como máximo {value}.',
   toolParamFormat: 'Ingrese un valor {format} válido.',
-  agentQuestionFormLoadFailed: 'No se pudo cargar este componente.',
   toolTimelineLoadError: 'No se pudo cargar la vista de la herramienta.',
   mcpAppUnavailable: 'No se pudo cargar esta aplicación interactiva.',
   cost: 'Costo',

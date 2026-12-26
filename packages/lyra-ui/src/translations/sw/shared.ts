@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Kijenzi hiki hakikuweza kupakiwa.',
   noData: 'Hakuna data',
   legendTypeShown: '{label} inaonyeshwa',
   legendTypeHidden: '{label} imefichwa',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Mtumiaji',
   promptStudioRoleAssistant: 'Msaidizi',
   schemaViewerRequired: 'Inahitajika',
+  contextInspectorTruncated: 'Imekatizwa',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Haijulikani',
   moveUp: 'Sogeza juu',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Akwamarini',
   styleAccentSapphire: 'Yakuti samawi',
   styleAccentHematite: 'Hematiti',
+  logViewerFieldsTruncated: 'Sehemu za ziada zilizomo ndani zimeachwa.',
 };
 
 registerLyraLocale('sw', strings);

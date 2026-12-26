@@ -203,6 +203,25 @@ describe('lr-chart prepared updates', () => {
     expect(points(el).at(-1)!.y).to.equal(6);
   });
 
+  it('exports and photographs the latest prepared data while a replacement waits for the next frame', async () => {
+    const el = await mounted();
+    await nextFrame();
+    el.preparedData = stream(2);
+    await el.updateComplete;
+    el.preparedData = stream(9);
+    await el.updateComplete;
+    expect(points(el).at(-1)!.y, 'the replacement waits').to.equal(5);
+    expect(el.exportData('csv').trim().split('\r\n').at(-1)).to.match(/\b12\b/);
+
+    await nextFrame();
+    el.preparedData = stream(3);
+    await el.updateComplete;
+    el.preparedData = stream(20);
+    await el.updateComplete;
+    expect(await el.snapshotPng()).to.match(/^data:image\/png/);
+    expect(points(el).at(-1)!.y).to.equal(23);
+  });
+
   it('keeps synchronized charts current when prepared data is replaced', async () => {
     const el = await mounted('prepared-protocol-sync');
     el.preparedData = stream(2);

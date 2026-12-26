@@ -390,7 +390,7 @@ it('forwards .strings overrides to composed chips and the opened approval dialog
   expect(approvalDialog.shadowRoot!.querySelector('[part="deny-button"]')!.textContent!.trim()).to.equal('Refuser');
 });
 
-it('reopens the shared approval dialog when an lr-tool-approval-close listener synchronously selects another pending entry', async () => {
+it('reopens the shared approval dialog when an lr-approval-close listener synchronously selects another pending entry', async () => {
   const el = await fixture<LyraToolTimeline>(html`
     <lr-tool-timeline
       .entries=${[
@@ -406,7 +406,7 @@ it('reopens the shared approval dialog when an lr-tool-approval-close listener s
   expect(approvalDialog.open).to.equal(true);
   expect(approvalDialog.proposalKey).to.equal(JSON.stringify([null, 'call-a']));
 
-  el.addEventListener('lr-tool-approval-close', () => {
+  el.addEventListener('lr-approval-close', () => {
     chipIn(entryAt(el, 1)).shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!.click();
   }, { once: true });
 
@@ -439,10 +439,10 @@ it('clears pending review state on approval surface load failure, suppresses det
   };
 
   const events: string[] = [];
-  el.addEventListener('lr-tool-approval-open', (event) => {
+  el.addEventListener('lr-approval-open', (event) => {
     events.push(`open:${event.detail.invocationId}`);
   });
-  el.addEventListener('lr-tool-approval-close', (event) => {
+  el.addEventListener('lr-approval-close', (event) => {
     events.push(`close:${event.detail.invocationId}:${event.detail.reason}`);
   });
 
@@ -484,10 +484,10 @@ it('emits balanced close and open events when switching directly between two pen
     ></lr-tool-timeline>
   `);
   const events: Array<{ type: string; invocationId: string; reason?: string }> = [];
-  el.addEventListener('lr-tool-approval-open', (event) => {
+  el.addEventListener('lr-approval-open', (event) => {
     events.push({ type: 'open', invocationId: event.detail.invocationId });
   });
-  el.addEventListener('lr-tool-approval-close', (event) => {
+  el.addEventListener('lr-approval-close', (event) => {
     events.push({ type: 'close', invocationId: event.detail.invocationId, reason: event.detail.reason });
   });
 

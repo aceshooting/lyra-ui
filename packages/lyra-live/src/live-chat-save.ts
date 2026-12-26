@@ -1,10 +1,11 @@
 /**
- * "Save dashboard" of `<lr-live-chat>`, loaded on the first save: the shown view as lyra-gen's
- * saved-dashboard document (`format: 'lyra-dashboard'`, validated against the catalog by
- * `validateDashboardDefinition`), downloaded as JSON.
+ * "Save dashboard" of `<lr-live-chat>`, loaded on the first save: the complete view behind the
+ * canvas, with its bindings, actions and defective components, as lyra-gen's saved-dashboard document
+ * (`format: 'lyra-dashboard'`), downloaded as JSON.
  */
 import { downloadBlob } from '@aceshooting/lyra-ui/utilities/download.js';
 import { validateDashboardDefinition, type DashboardDefinition } from '@aceshooting/lyra-gen/persistence.js';
+import { validateView } from '@aceshooting/lyra-gen/runtime.js';
 import type { LyraGenCatalog, LyraGenView } from '@aceshooting/lyra-gen/types.js';
 
 /** lyra-gen caps a saved dashboard's title at 512 characters. */
@@ -26,13 +27,19 @@ export function dashboardFileName(title: string): string {
   return `${base}.lyra-dashboard.json`;
 }
 
-/** The view as a validated saved-dashboard document; throws when the catalog rejects the view. */
-function savedDashboard(view: LyraGenView, title: string, catalog: LyraGenCatalog): DashboardDefinition {
-  return validateDashboardDefinition({ format: 'lyra-dashboard', version: 1, title: title.slice(0, MAX_TITLE), view, dataSources: [] }, catalog);
+/**
+ * The view as a saved-dashboard document; throws when the catalog rejects the view. A component the
+ * canvas isolates stays in the document as it is, so the file needs `recovery: 'isolate'` to open.
+ */
+export function savedDashboard(view: LyraGenView, title: string, catalog: LyraGenCatalog, legacy = false): DashboardDefinition {
+  const checked = validateView(view, catalog, { recovery: 'isolate', legacy, keepDefective: true });
+  if (!checked.ok) throw new TypeError('The dashboard cannot be saved.');
+  const definition = { format: 'lyra-dashboard', version: 1, title: title.slice(0, MAX_TITLE), view: checked.storable as unknown as LyraGenView, dataSources: [] } as const;
+  return checked.isolated?.length ? definition : validateDashboardDefinition(definition, catalog);
 }
 
-/** Download the view as a saved-dashboard JSON file. */
-export function saveDashboard(view: LyraGenView, title: string, catalog: LyraGenCatalog, doc: Document): void {
-  const definition = savedDashboard(view, title, catalog);
+/** Download the view as a saved-dashboard JSON file. `legacy`: the canvas shows it with `legacy`. */
+export function saveDashboard(view: LyraGenView, title: string, catalog: LyraGenCatalog, doc: Document, legacy = false): void {
+  const definition = savedDashboard(view, title, catalog, legacy);
   downloadBlob(JSON.stringify(definition, null, 2), dashboardFileName(definition.title), 'application/json', doc);
 }

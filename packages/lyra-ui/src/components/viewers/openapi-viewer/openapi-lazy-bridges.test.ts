@@ -1,5 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { nothing } from 'lit';
+import '../../lr-openapi-viewer.js';
+import type { LyraOpenapiViewer } from '../../lr-openapi-viewer.js';
 import { createViewContext } from './openapi-context.js';
 import {
   OpenapiDetailBridge,
@@ -100,6 +102,33 @@ describe('OpenAPI lazy bridges', () => {
     releaseDetached(await import('./openapi-navigation.js'));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(loaded3).to.equal(0);
+  });
+
+  it('shows its navigation when it loaded while the viewer was out of the page, and names a failed part', async () => {
+    let release!: (mod: typeof import('./openapi-navigation.js')) => void;
+    setOpenapiLazyBridgeLoadersForTest({
+      navigation: () => new Promise((resolve) => { release = resolve; }),
+      detail: () => Promise.reject(new Error('offline')),
+    });
+    const wrapper = await fixture<HTMLElement>(html`<div></div>`);
+    const viewer = document.createElement('lr-openapi-viewer') as LyraOpenapiViewer;
+    viewer.withNavigation = true;
+    viewer.spec = SAMPLE_SPEC;
+    wrapper.append(viewer);
+    await waitUntil(() => viewer.shadowRoot?.querySelector('[part="content"]'));
+    expect(viewer.shadowRoot!.querySelector('[part="navigation"]') === null).to.equal(true);
+    viewer.remove();
+    release(await import('./openapi-navigation.js'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    wrapper.append(viewer);
+    await waitUntil(() => viewer.shadowRoot!.querySelector('[part="navigation"]') !== null, 'navigation');
+
+    viewer.shadowRoot!.querySelector<HTMLButtonElement>('[part="content"] button')!.click();
+    await waitUntil(() => viewer.shadowRoot!.querySelector('[part="error"]') !== null, 'the notice');
+    expect(viewer.shadowRoot!.querySelector('[part="error"]')!.textContent).to.equal('This component could not be loaded.');
+    setOpenapiLazyBridgeLoadersForTest();
+    viewer.requestUpdate();
+    await waitUntil(() => viewer.shadowRoot!.querySelector('[part="error"]') === null, 'the operation arrives');
   });
 
   it('recovers from detail module failure and skips detached hosts when detail load completes', async () => {

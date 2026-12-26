@@ -479,7 +479,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Cóipeáil iontráil loga',
   logViewerFieldKey: 'Réimse',
   logViewerFieldValue: 'Luach',
-  logViewerFieldsTruncated: 'Fágadh réimsí neadaithe breise ar lár.',
   logViewerValueTruncated: 'Giorraithe: {shown} as {total} carachtar á dtaispeáint.',
   logViewerCircular: 'Tagairt chiorclach',
   logViewerLimit: 'Ag taispeáint na {shown} iontráil loga is déanaí as {total}.',

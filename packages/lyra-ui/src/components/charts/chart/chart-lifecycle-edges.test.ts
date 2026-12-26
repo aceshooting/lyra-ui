@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import type { LyraSpatialChartPoint, LyraSpatialChartSource } from '../../../utilities/data-spatial.js';
+import { prepareLyraSeriesData } from '../../../utilities/data-preparation.js';
 import '../../lr-chart.js';
 import { LyraChart } from './chart.class.js';
 import { loadChartCanvasRuntime, loadChartPreparedRuntime } from './chart-model.js';
@@ -90,11 +91,29 @@ describe('lr-chart cold runtime, spatial plot recovery, and lifecycle boundaries
       resetCanvasLoader();
       canvasLoader.importer = () => Promise.reject(new Error('canvas chunk offline'));
       const failingCanvas = document.createElement('lr-chart') as LyraChart;
+      failingCanvas.type = 'line';
+      failingCanvas.withoutAnimation = true;
+      failingCanvas.labels = ['Jan', 'Feb'];
+      failingCanvas.datasets = [{ label: 'Visits', data: [3, null] }];
       (failingCanvas as unknown as { lifecycle: { importCoreLoader(): Promise<unknown> } }).lifecycle.importCoreLoader =
         () => Promise.reject(new Error('core loader offline'));
       document.body.append(failingCanvas);
       await waitUntil(() => (failingCanvas as unknown as { loadFailed: boolean }).loadFailed === true);
       expect((failingCanvas as unknown as { loading: boolean }).loading).to.equal(false);
+      await failingCanvas.updateComplete;
+      const failedRoot = failingCanvas.shadowRoot!;
+      expect(failedRoot.querySelectorAll('lr-skeleton').length).to.equal(0);
+      expect(failedRoot.querySelector('[part="error"]')?.textContent).to.equal('Chart rendering is unavailable.');
+      const cells = [...failedRoot.querySelectorAll('[part="data-table"] :is(th, td)')].map((cell) => cell.textContent!.trim());
+      expect(cells).to.deep.equal(['Category', 'Visits', 'Jan', '3', 'Feb', 'No data']);
+      expect(failingCanvas.getAttribute('aria-busy')).to.equal('false');
+      await expect(failingCanvas).to.be.accessible();
+      // The next host update retries, and the chart replaces the error.
+      canvasLoader.importer = origCanvasImporter;
+      failingCanvas.requestUpdate();
+      await waitUntil(() => failingCanvas.chart !== undefined, 'chart recovered from a failed runtime load', { timeout: 5000 });
+      await failingCanvas.updateComplete;
+      expect(failedRoot.querySelectorAll('[part="error"]').length).to.equal(0);
       failingCanvas.remove();
 
       // 3. Canvas runtime rejection after disconnect or switching usesChartJs=false ignores stale failure cleanly.
@@ -141,12 +160,29 @@ describe('lr-chart cold runtime, spatial plot recovery, and lifecycle boundaries
       // Use a series source here so spatialPlotCtor and spatialTools remain unloaded for the next test.
       const seriesPrepared = { kind: 'series', revision: 1, series: [] } as unknown as LyraChart['preparedData'];
       resetPreparedLoader();
-      preparedLoader.importer = () => Promise.reject(new Error('prepared chunk offline'));
+      let preparedAttempts = 0;
+      preparedLoader.importer = () => {
+        preparedAttempts++;
+        return Promise.reject(new Error('prepared chunk offline'));
+      };
       const failingPrepared = document.createElement('lr-chart') as LyraChart;
       failingPrepared.type = 'line';
-      failingPrepared.preparedData = seriesPrepared;
+      failingPrepared.preparedData = await prepareLyraSeriesData([{ id: 's', label: 'Small', input: {
+        revision: 'r', count: 2, read: (start, size) => Array.from({ length: size }, (_, i) => ({ x: start + i, y: start + i + 1 })),
+      } }]);
       document.body.append(failingPrepared);
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      const preparedRoot = failingPrepared.shadowRoot!;
+      await waitUntil(() => preparedRoot.querySelector('[part="error"]') !== null, 'prepared failure shown');
+      expect(preparedRoot.querySelector('[part="error"]')!.textContent)
+        .to.equal('Prepared chart data is unavailable or incompatible with this chart.');
+      expect(preparedRoot.querySelectorAll('lr-skeleton').length).to.equal(0);
+      await failingPrepared.updateComplete;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      // Each genuine update (a size report, for example) may retry once; showing the error does not.
+      expect(preparedAttempts, 'a failure does not retry in a loop').to.be.lessThan(6);
+      preparedLoader.importer = origPreparedImporter;
+      failingPrepared.requestUpdate();
+      await waitUntil(() => preparedRoot.querySelector('canvas') !== null, 'prepared chart recovered', { timeout: 5000 });
       failingPrepared.remove();
 
       resetPreparedLoader();

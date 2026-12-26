@@ -71,10 +71,18 @@ export interface LyraEditableValueDetail {
   readonly value: string;
 }
 
-/** Detail payload for `lr-submit` and `lr-cancel`. */
+/** Detail payload for `lr-submit`. */
 export interface LyraEditableCommitDetail {
   readonly value: string;
   readonly previousValue: string;
+}
+
+/** Detail payload for `lr-cancel`. */
+export interface LyraEditableCancelDetail {
+  /** The value from before the edit, which the control holds again. */
+  readonly value: string;
+  /** The discarded text. It was never the value. */
+  readonly draft: string;
 }
 
 /** Events emitted by `<lr-editable>`. */
@@ -83,7 +91,7 @@ export interface LyraEditableEventMap {
   'lr-input': CustomEvent<LyraEditableValueDetail>;
   'lr-change': CustomEvent<LyraEditableValueDetail>;
   'lr-submit': CustomEvent<LyraEditableCommitDetail>;
-  'lr-cancel': CustomEvent<LyraEditableCommitDetail>;
+  'lr-cancel': CustomEvent<LyraEditableCancelDetail>;
   'lr-invalid': CustomEvent<null>;
   input: InputEvent;
   change: Event;
@@ -138,7 +146,7 @@ class LyraEditableBase extends LyraElement<LyraEditableEventMap> {}
  * @event lr-input - Fired on every user edit while in edit mode. Non-cancelable. `detail: { value }`.
  * @event lr-change - Fired when a committed edit changes the value from its pre-edit value. Non-cancelable. `detail: { value }`.
  * @event lr-submit - Fired whenever an active edit commits (Enter/Ctrl+Enter, blur, Submit button, or `submit()`). Non-cancelable. `detail: { value, previousValue }`.
- * @event lr-cancel - Fired when an active edit is cancelled (Escape, Cancel button, or `cancel()`). Non-cancelable. `detail: { value, previousValue }`.
+ * @event lr-cancel - Fired when an active edit is cancelled (Escape, Cancel button, or `cancel()`). Non-cancelable. `detail: { value, draft }`: the restored value and the discarded text.
  * @event lr-invalid - Fired when a validity check finds the control invalid. Cancelable: `preventDefault()` suppresses the native validation bubble and `reportValidity()`'s focus/scroll.
  * @event input - Native-style composed `InputEvent` relayed on user edits while editing.
  * @event change - Native-style composed `Event` dispatched when a committed edit changes the value.
@@ -598,7 +606,7 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
 
   private cancelEdit(restoreFocus: boolean): boolean {
     if (!this.editing) return false;
-    const discardedValue = this.editorEl ? this.editorEl.value : safeString(this.value);
+    const draft = this.editorEl ? this.editorEl.value : safeString(this.value);
     const checkpoint = this.editCheckpoint;
     this.editCheckpoint = undefined;
     if (checkpoint) {
@@ -608,7 +616,7 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
     this.editing = false;
     this.emit(
       'lr-cancel',
-      Object.freeze({ value: safeString(this.value), previousValue: discardedValue }),
+      Object.freeze({ value: safeString(this.value), draft }),
     );
     this.announcementSink.announcePolite(this.localize('editableCancelled'));
     if (restoreFocus) {

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import './flag-peer.js';
 import '../../lr-popover.js';
-import { languageToCountry, localeNativeName } from './language-map.js';
+import { languageToCountry, languageNativeName } from './language-map.js';
 
 const meta: Meta = {
   title: 'Flag',
@@ -58,7 +58,7 @@ export const FidelityTiers: Story = {
 
 /**
  * A locale picker is a composition, not a component: `lr-popover` supplies the light-dismiss
- * surface, `lr-flag` the country mark, `localeNativeName()` the endonym (each locale named in its
+ * surface, `lr-flag` the country mark, `languageNativeName()` the endonym (each locale named in its
  * own language, from `Intl.DisplayNames` — no name table ships), and `aria-current="true"` marks
  * the active choice. Which locales exist is the app's decision, so the app owns the list.
  */
@@ -71,7 +71,7 @@ export const LocalePicker: Story = {
       <lr-popover placement="bottom-start">
         <button slot="trigger" style="display:flex; align-items:center; gap:0.5rem;">
           <lr-flag language=${current} label="" style="height: 1rem"></lr-flag>
-          <span>${localeNativeName(current)}</span>
+          <span>${languageNativeName(current)}</span>
         </button>
         <ul role="list" style="list-style:none; margin:0; padding:0; min-width:12rem;">
           ${locales.map(
@@ -84,7 +84,7 @@ export const LocalePicker: Story = {
                   @click=${() => console.log('locale selected', tag)}
                 >
                   <lr-flag language=${tag} fidelity="compact" label="" style="height: 1rem"></lr-flag>
-                  <span>${localeNativeName(tag)}</span>
+                  <span>${languageNativeName(tag)}</span>
                   <span style="margin-inline-start:auto; opacity:0.6;">${languageToCountry(tag)}</span>
                 </button>
               </li>

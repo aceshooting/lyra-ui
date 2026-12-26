@@ -93,7 +93,8 @@ export interface LyraChartFormatterContext {
    * Fraction in [0, 1] of the represented total. DOM legends use their represented entries.
    * For the tooltip, table and spoken text of a pie, doughnut or polar-area slice, the denominator is the sum of
    * absolute sampled slice values in the same dataset, including hidden slices. A zero total
-   * gives zero. Null and non-finite slices do not contribute.
+   * gives zero. Null and non-finite slices do not contribute. `lr-lite-chart` draws only positive
+   * slices: its denominator is their sum, and a zero or negative slice gives zero.
    */
   readonly percentage?: number;
 }
@@ -143,13 +144,6 @@ export interface LyraChartEventMap {
   'lr-spatial-bin-select': CustomEvent<LyraSpatialBinSelectDetail>;
   'lr-source-point-select': CustomEvent<LyraChartSourcePointSelectDetail>;
   'lr-source-category-select': CustomEvent<LyraChartSourceCategorySelectDetail>;
-  /** A data point, segment or generated-table value was activated by pointer or keyboard. */
-  'lr-point-activate': CustomEvent<{
-    datasetIndex: number;
-    index: number;
-    label: string | undefined;
-    value: unknown;
-  }>;
   'lr-zoom': CustomEvent<{ zoomed: boolean; range?: LyraChartCategoryRange | { min: number; max: number } }>;
   /** Canonical name for the legend-visibility veto point. */
   'lr-legend-visibility-change-request': CustomEvent<LyraChartLegendVisibilityChangeDetail>;
@@ -157,6 +151,7 @@ export interface LyraChartEventMap {
   /** Canonical name for the datum-visibility veto point. */
   'lr-datum-visibility-change-request': CustomEvent<LyraChartDatumVisibilityChangeDetail>;
   'lr-datum-visibility-change': CustomEvent<LyraChartDatumVisibilityChangeDetail>;
+  /** A data point, segment or generated-table value was activated by pointer or keyboard. */
   'lr-datum-activate': CustomEvent<
     LyraChartDatumActivateDetail<LyraCoreChartDatumKind>
   >;

@@ -22,6 +22,7 @@ import {
 } from './focus-navigation.js';
 import { isHtmlElement } from './dom-guards.js';
 import { shouldIgnoreNavigationKey } from './key-guards.js';
+import { childrenOf } from './safe-dom-read.js';
 import {
   leaseInlineStyleProperty,
   type InlineStylePropertyLease,
@@ -271,7 +272,7 @@ const MAX_PENDING_SCAN_NODES = 2_000;
 function composedCustomElements(panel: HTMLElement): HTMLElement[] {
   const found: HTMLElement[] = [];
   const visited = new Set<Element>();
-  const pending: Element[] = [...panel.children, ...(panel.shadowRoot?.children ?? [])];
+  const pending: Element[] = [...childrenOf(panel), ...(panel.shadowRoot?.children ?? [])];
   let budget = MAX_PENDING_SCAN_NODES;
   while (pending.length > 0 && budget > 0) {
     const element = pending.pop()!;
@@ -281,10 +282,10 @@ function composedCustomElements(panel: HTMLElement): HTMLElement[] {
     if (element.localName.includes('-') && isHtmlElement(element)) found.push(element);
     if (element.localName === 'slot' && 'assignedElements' in element) {
       const assigned = (element as HTMLSlotElement).assignedElements({ flatten: true });
-      pending.push(...(assigned.length > 0 ? assigned : element.children));
+      pending.push(...(assigned.length > 0 ? assigned : childrenOf(element)));
     } else {
       if (element.shadowRoot) pending.push(...element.shadowRoot.children);
-      pending.push(...element.children);
+      pending.push(...childrenOf(element));
     }
   }
   return found;

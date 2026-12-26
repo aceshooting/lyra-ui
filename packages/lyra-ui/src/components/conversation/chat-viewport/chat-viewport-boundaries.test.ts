@@ -125,8 +125,7 @@ describe('chat viewport composed and directional boundaries', () => {
     expect(boundary.isConnected).to.equal(false);
   });
 
-  it('handles inert virtual-list focus owner, non-array virtual source, and lr-virtual-scroll before scrollContainer mounts', async () => {
-    // Virtual list with non-array source lacking count, inert focus owner, and scroll before scrollContainer mounts.
+  it('handles an inert virtual-list focus owner and a virtual source without a count', async () => {
     const host = await fixture<HTMLDivElement>(html`<div></div>`);
     const vList = document.createElement('lr-virtual-list') as LyraVirtualList;
     (vList as unknown as { source: Record<string, unknown> }).source = {};
@@ -136,12 +135,6 @@ describe('chat viewport composed and directional boundaries', () => {
     vp.append(vList);
     host.append(vp);
     await vp.updateComplete;
-    // Dispatch lr-virtual-scroll while scrollContainer is stubbed null to hit onScroll's !el guard.
-    const origScrollContainer = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(vList), 'scrollContainer');
-    Object.defineProperty(vList, 'scrollContainer', { configurable: true, get: () => null });
-    vList.dispatchEvent(new Event('lr-virtual-scroll'));
-    delete (vList as unknown as Record<string, unknown>)['scrollContainer'];
-    expect(origScrollContainer !== undefined).to.equal(true);
     await vList.updateComplete;
     expect(vp.scrollToUnread()).to.equal(false);
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +7,7 @@ import { strFromU8 } from 'fflate';
 import { chromium, firefox, webkit } from 'playwright';
 import { buildFixture, serveFixture } from './lib/browser-fixture.mjs';
 import { prepareBrowserOutputPaths } from './lib/browser-output.mjs';
-import { assertNoAxeViolations, openFileChooser, paints, screenshot, zipParts } from './lib/harness.mjs';
+import { addCoverage, assertNoAxeViolations, openFileChooser, paints, screenshot, zipParts } from './lib/harness.mjs';
 import { contractSuites } from './xlsx-contracts-browser.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -234,7 +234,7 @@ const suites = {
       await page.keyboard.type('open');
       await page.keyboard.press('Enter');
       await until(page, () => value(page, 'B1', 2), 'unlocked cell', 'open');
-      await editor(page).evaluate(element => { element.readOnly = true; return element.updateComplete; });
+      await editor(page).evaluate(element => { element.readonly = true; return element.updateComplete; });
       await select(page, 'B1', { plain: true });
       await page.keyboard.type('x');
       await heard(page, 'This workbook is read-only.');
@@ -591,17 +591,6 @@ assert.deepEqual((await page.locator(`#${id} lr-tab`).allTextContents()).map(nam
   ...contractSuites({ id, mount, editor, part, textOf, field, cell, select, until, value, log, heard, paste }),
 };
 
-/** Adds this page to the measurements of the DOCX suite, under the folder this bundle is written to. */
-async function addCoverage(entries) {
-  const file = resolve(root, 'coverage/browser-v8.json');
-  const moved = entries.filter(({ url }) => url.startsWith('http:')).map(entry => {
-    const url = new URL(entry.url);
-    url.pathname = `/xlsx${url.pathname}`;
-    return { ...entry, url: url.href };
-  });
-  await writeFile(file, `${JSON.stringify([...JSON.parse(await readFile(file, 'utf8')), ...moved])}\n`);
-}
-
 async function runBrowser(name, url) {
   const browser = await ({ chromium, firefox, webkit })[name].launch({ headless: true });
   const failures = [], errors = [];
@@ -623,7 +612,7 @@ async function runBrowser(name, url) {
       catch (error) { failures.push(label); console.error(`FAIL ${name}: ${label}\n${error.stack ?? error}\nLast events: ${JSON.stringify(await page.evaluate(() => window.__log?.slice(-5)).catch(() => null))}`); await picture(page, `xlsx-failure-${failures.length}`); }
     };
     for (const [suite, run] of Object.entries(suites)) if (!only || only.split(',').includes(suite)) await run(page, check);
-    if (measured) await addCoverage(await page.coverage.stopJSCoverage());
+    if (measured) await addCoverage(root, 'xlsx', await page.coverage.stopJSCoverage());
   } finally { await browser.close(); }
   if (errors.length) { failures.push('page errors'); console.error(`FAIL ${name}: page errors\n${[...new Set(errors)].join('\n')}`); }
   console.log(`${name}: ${passed} passed, ${failures.length} failed`);

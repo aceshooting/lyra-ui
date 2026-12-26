@@ -64,7 +64,7 @@ describe('conversation components with data they cannot use', () => {
     expect(el.shadowRoot!.textContent!.includes('top-secret')).to.equal(false);
   });
 
-  it('lr-chat-viewport announces nothing for a message added in the task that turns settling off', async () => {
+  it('lr-chat-viewport announces a message once when settling is turned off in the task that added it', async () => {
     const el = await fixture<LyraChatViewport>(html`<lr-chat-viewport live="polite" live-settle="50"></lr-chat-viewport>`);
     const row = document.createElement('div');
     row.textContent = 'First part';
@@ -77,7 +77,7 @@ describe('conversation components with data they cannot use', () => {
     await el.updateComplete;
     el.append(Object.assign(document.createElement('div'), { textContent: 'Third part' }));
     await waitUntil(() => sinkTexts('polite').includes('Third part'));
-    expect(sinkTexts('polite').filter(text => text === 'Second part').length <= 1).to.equal(true);
+    expect(sinkTexts('polite').filter(text => text === 'Second part').length).to.equal(1);
   });
 
   it('lr-code-block highlights slotted code although code and language are null', async () => {

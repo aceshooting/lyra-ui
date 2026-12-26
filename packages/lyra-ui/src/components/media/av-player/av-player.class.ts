@@ -12,7 +12,8 @@ import { ref } from 'lit/directives/ref.js';
 import { blankNumberConverter, repairReflectedNumber } from '../../../internal/converters.js';
 import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
 import { tag } from '../../../internal/prefix.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren } from '../../../internal/lazy-children.js';
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
@@ -85,7 +86,7 @@ import {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_avPlayerFailedToLoad, LYRA_DEFAULT_avPlayerHighlightAt, LYRA_DEFAULT_avPlayerHighlightRange, LYRA_DEFAULT_avPlayerLabel, LYRA_DEFAULT_avPlayerPlaybackRate, LYRA_DEFAULT_avPlayerPosition, LYRA_DEFAULT_avPlayerRateOption, LYRA_DEFAULT_avPlayerTimeline, LYRA_DEFAULT_avPlayerTranscript, LYRA_DEFAULT_avPlayerTranscriptUnavailable, LYRA_DEFAULT_avPlayerWaveformUnavailable, LYRA_DEFAULT_viewerHighlightLabel } from '../../../internal/default-strings/media.generated.js';
-import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_loading, LYRA_DEFAULT_sourceSearchUnavailable } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_loading, LYRA_DEFAULT_sourceSearchUnavailable } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraAvCue, LyraAvTrack } from './av-metadata.js';
@@ -262,6 +263,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     anchorJumped: LYRA_DEFAULT_anchorJumped,
     anchorJumpedToPage: LYRA_DEFAULT_anchorJumpedToPage,
     anchorNotFound: LYRA_DEFAULT_anchorNotFound,
@@ -611,6 +613,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   private searchMatchIndices = new Set<number>();
   private cueKeys: string[] = [];
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['assertive'] });
+  private readonly lazyParts = new LazyPartFailures(this, () => this.announcements, () => this.localize('agentQuestionFormLoadFailed'));
   private readonly waveformController = new AvWaveformController(this, {
     getCanvas: () => this.canvasEl,
     getHasWaveform: () => this.hasWaveform,
@@ -781,7 +784,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'av-player');
+    void this.lazyParts.children('av-player');
     if (changed.has('playbackRate')) {
       this.mediaController.playbackRate = this.playbackRate;
       this.mediaSessionController.syncPositionState();
@@ -1330,7 +1333,8 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
           : finiteRange(range.end, startSeconds, startSeconds, this.duration);
       const start = (startSeconds / this.duration) * 100;
       const end = (endSeconds / this.duration) * 100;
-      markers.push(html`<!-- hit-area-exempt: the range sets the painted width; the button pseudo-element supplies the timeline-clamped pointer target. --><button
+      // hit-area-exempt: the range sets the painted width; the button pseudo-element supplies the timeline-clamped pointer target.
+      markers.push(html`<button
         part="timeline-marker"
         type="button"
         data-tone=${h.tone ?? 'accent'}
@@ -1526,7 +1530,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
             >${this.renderTracks()}</video
           >`)}${this.sourceError || this.playbackError
         ? html`<div part="error">${this.localize('avPlayerFailedToLoad')}</div>`
-        : nothing}${this.waveformUnavailable ? html`<div part="error">${this.localize('avPlayerWaveformUnavailable')}</div>` : nothing}<div
+        : nothing}${this.waveformUnavailable ? html`<div part="error">${this.localize('avPlayerWaveformUnavailable')}</div>` : nothing}${this.lazyParts.render()}<div
         part="toolbar"
       ><span class="rate-select-wrapper"><select
             part="rate-select"

@@ -5,6 +5,7 @@ import {
   isHandledOrComposingKey,
   shouldIgnoreNavigationKey,
 } from '../../../internal/key-guards.js';
+import { graphChunks } from './graph-chunks.js';
 import type { admitGraphNodeRenderer } from './graph-node-renderer.js';
 import type { GraphEngineColumns } from './graph-engine-columns.js';
 import {
@@ -179,7 +180,8 @@ export class GraphSpatialController {
       return;
     }
     const epoch = ++this.#builtinEpoch;
-    const pending = import('./graph-builtin-3d-engine.js')
+    const pending = graphChunks
+      .builtin3d()
       .then(({ GraphBuiltin3dEngine }) => {
         this.#builtinCtor = GraphBuiltin3dEngine;
         if (
@@ -194,6 +196,13 @@ export class GraphSpatialController {
           this.builtin = new GraphBuiltin3dEngine(this.canvas, this.context);
           this.schedule();
         }
+      }, () => {
+        if (epoch !== this.#builtinEpoch || !this.host.isConnected || this.host.view !== '3d' || this.#contextFailed) return;
+        // The items stay reachable in the list; its 3D button asks for the drawing code again.
+        this.#contextFailed = true;
+        this.#engineSync.failEngine('unavailable');
+        this.options.unavailable();
+        this.options.repaint();
       })
       .finally(() => {
         if (this.#builtinLoad === pending) this.#builtinLoad = undefined;

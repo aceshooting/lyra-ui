@@ -1,6 +1,6 @@
 /**
- * Generated from the authoritative component inventory. Root-excluded optional-peer families
- * stay separate so importing the all-components barrel cannot load their eager dependencies.
+ * Generated from the authoritative component inventory. all.js registers both lists; the
+ * optional-peer families stay listed apart for the checks that treat them separately.
  * Run `pnpm registrations` after changing registration metadata; do not edit these arrays.
  */
 export const ROOT_BARREL_TAGS = [

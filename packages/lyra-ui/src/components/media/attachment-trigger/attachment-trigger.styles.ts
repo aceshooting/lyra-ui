@@ -94,6 +94,11 @@ export const styles = css`
     --_lr-attachment-trigger-font-size: var(--lr-font-size-lg);
   }
 
+  [part='error'] {
+    color: var(--lr-color-danger);
+    font-size: var(--lr-font-size-sm);
+  }
+
   /* Shared placement for the single-capability control ([part='trigger']) and the multi-capability
      one ([part='menu-trigger']) slotted into lr-dropdown's trigger slot. The latter cannot reuse
      part='trigger' -- reserved for the single-capability case so a consumer's ::part(trigger)

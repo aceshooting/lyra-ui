@@ -76,6 +76,9 @@ export interface LyraSelectEventMap<Multiple extends boolean = boolean> {
   'lr-hide': CustomEvent<null>;
   'lr-after-hide': CustomEvent<null>;
   'lr-clear': CustomEvent<null>;
+  /** `detail.data` is index-aligned with `detail.value`: `data[i]` is the opaque `data` payload
+   *  behind `value[i]`, by reference and never deep-cloned, or `undefined` for a value resolving
+   *  to no live option. */
   'lr-input': CustomEvent<
     LyraEventDetailSnapshot<{
       readonly value: LyraPickerDetailValue<Multiple>;
@@ -83,6 +86,7 @@ export interface LyraSelectEventMap<Multiple extends boolean = boolean> {
       readonly data: readonly unknown[];
     }>
   >;
+  /** Same detail as `lr-input`. */
   'lr-change': CustomEvent<
     LyraEventDetailSnapshot<{
       readonly value: LyraPickerDetailValue<Multiple>;
@@ -90,6 +94,7 @@ export interface LyraSelectEventMap<Multiple extends boolean = boolean> {
       readonly data: readonly unknown[];
     }>
   >;
+  /** Cancelable proposal before a user selection change; opaque data items retain identity. */
   'lr-change-request': CustomEvent<
     LyraEventDetailSnapshot<{
       readonly value: LyraPickerDetailValue<Multiple>;
@@ -104,6 +109,11 @@ export interface LyraSelectEventMap<Multiple extends boolean = boolean> {
   focus: FocusEvent;
 }
 
+/**
+ * Stable per-event aliases, so a host can name one event's type without restating the detail
+ * schema. Each narrows with the same `Multiple` parameter the component does:
+ * `LyraSelectChangeEvent<false>`'s `detail.value` is a `string`.
+ */
 export type LyraSelectChangeEvent<Multiple extends boolean = boolean> =
   LyraSelectEventMap<Multiple>['lr-change'];
 export type LyraSelectInputEvent<Multiple extends boolean = boolean> =

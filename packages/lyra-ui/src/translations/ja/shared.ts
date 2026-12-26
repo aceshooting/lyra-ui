@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first}{second}',
   connectorManagerStatusChanged: '{name}：{status}',
+  agentQuestionFormLoadFailed: 'このコンポーネントを読み込めませんでした。',
   noData: 'データなし',
   legendTypeShown: '{label} 表示中',
   legendTypeHidden: '{label} 非表示',
@@ -189,6 +190,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'ユーザー',
   promptStudioRoleAssistant: 'アシスタント',
   schemaViewerRequired: '必須',
+  contextInspectorTruncated: '切り詰め済み',
   retrievalFilterChipLabel: '{key}：{value}',
   statusUnknown: '不明',
   moveUp: '上へ移動',
@@ -227,6 +229,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'アクアマリン',
   styleAccentSapphire: 'サファイア',
   styleAccentHematite: 'ヘマタイト',
+  logViewerFieldsTruncated: '追加の入れ子フィールドは省略されました。',
 };
 
 registerLyraLocale('ja', strings);

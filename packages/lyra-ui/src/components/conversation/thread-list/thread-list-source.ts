@@ -1,6 +1,7 @@
 import type { ReactiveControllerHost, TemplateResult } from 'lit';
 import type { LyraPageResult, LyraSourceRecord } from '../../../data-sources.js';
 import { SourcePageController, SOURCE_TEXT_UNIT_LIMIT, readOwnSourceField } from '../../../internal/source-page-controller.js';
+import { sourcePageStart } from '../../../internal/source-paging.js';
 import { normalizeLyraTimestamp, type LyraTimestamp } from '../timestamp.js';
 import type { LyraVirtualListGroup, LyraVirtualListIndexedSource } from '../../layout/virtual-list/virtual-list.class.js';
 import type { LyraChatThread, ThreadListGrouping } from './thread-list-types.js';
@@ -133,7 +134,7 @@ export class ThreadListPageController<Q extends { readonly grouping: ThreadListG
   constructor(host: HTMLElement & ReactiveControllerHost, onChange: () => void) {
     super(host, {
       normalizeRecord: (record, isCurrent) => this.projectSourceThread(record, isCurrent),
-      validateMetadata: (result, query, page) => this.validateSourceGroups(result, query, page),
+      validateMetadata: (result, query, pageNumber) => this.validateSourceGroups(result, query, pageNumber),
       onChange,
     });
   }
@@ -172,7 +173,7 @@ export class ThreadListPageController<Q extends { readonly grouping: ThreadListG
     return { key: record.key, order: record.order, value };
   }
 
-  private validateSourceGroups(result: LyraPageResult<LyraChatThread>, query: Q, page: number): void {
+  private validateSourceGroups(result: LyraPageResult<LyraChatThread>, query: Q, pageNumber: number): void {
     if (query.grouping === 'none') {
       if (result.groups?.length) throw new TypeError('Unexpected source groups');
       return;
@@ -180,7 +181,7 @@ export class ThreadListPageController<Q extends { readonly grouping: ThreadListG
     if (!result.groups) throw new TypeError('Missing source groups');
     if (!result.rows.length) return;
     const size = this.state.pageSize;
-    const start = page * size;
+    const start = sourcePageStart(pageNumber, size);
     const end = start + result.rows.length;
     let covered = start;
     let previousEnd = -1;
@@ -205,7 +206,7 @@ export class ThreadListPageController<Q extends { readonly grouping: ThreadListG
     if (!groups.length) items.push(...this.sourceRows.map((thread): ThreadListItem => ({ kind: 'thread', thread })));
     else {
       const collapsed = new Set(collapsedGroupIds);
-      const start = this.state.page * this.state.pageSize;
+      const start = sourcePageStart(this.state.pageNumber, this.state.pageSize);
       for (const group of groups) {
         const header: Extract<ThreadListItem, { kind: 'group' }> = { kind: 'group', id: group.key, label: group.label, collapsed: collapsed.has(group.key) };
         this.sourceGroupIdentities.add(header);

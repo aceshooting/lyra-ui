@@ -156,7 +156,7 @@ describe('lr-lite-chart host interactions, streaming, and locale overrides', () 
 
     // Pending stream flushed by click and keydown.
     const activations: number[] = [];
-    el.addEventListener('lr-point-activate', (e) => activations.push(e.detail.index));
+    el.addEventListener('lr-datum-activate', (e) => activations.push(e.detail.index));
     el.appendData('t202', [24], n);
     svgEl.dispatchEvent(new MouseEvent('click', {
       bubbles: true,

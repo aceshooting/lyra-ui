@@ -1227,3 +1227,48 @@ it('treats a label that is not text as no label', async () => {
   await el.updateComplete;
   expect(el.label).to.equal('');
 });
+
+describe('lr-sheet requests made by its own listeners', () => {
+  const mount = (): Promise<LyraSheet> =>
+    fixture<LyraSheet>(html`<lr-sheet non-modal label="Details" detents="0.3,0.6,0.9"><p>Body</p></lr-sheet>`);
+
+  it('opens at the detent an lr-show listener asks for, unless the opening is vetoed', async () => {
+    const el = await mount();
+    el.addEventListener('lr-show', () => void el.show(2), { once: true });
+    await el.show(1);
+    expect([el.open, el.activeDetent]).to.deep.equal([true, 2]);
+    await el.close();
+    el.addEventListener('lr-show', (event) => { void el.show(0); event.preventDefault(); }, { once: true });
+    await el.show(1);
+    expect([el.open, el.activeDetent]).to.deep.equal([false, 2]);
+    await el.show(1);
+    expect(el.activeDetent, 'a vetoed request leaves nothing behind').to.equal(1);
+    await el.close();
+  });
+
+  it('stays open at the detent an lr-close-request listener asks for', async () => {
+    const el = await mount();
+    await el.show(0);
+    const snaps: number[] = [];
+    el.addEventListener('lr-snap-change', (event) => snaps.push(event.detail.index));
+    el.addEventListener('lr-close-request', () => void el.show(2), { once: true });
+    await el.close();
+    expect([el.open, el.activeDetent, ...snaps]).to.deep.equal([true, 2, 2]);
+    el.addEventListener('lr-close-request', () => { void el.show(1); el.open = false; }, { once: true });
+    await el.close();
+    expect([el.open, el.activeDetent]).to.deep.equal([false, 2]);
+  });
+
+  it('does not report a close that an lr-hide listener undid', async () => {
+    const el = await mount();
+    await el.show();
+    let closes = 0;
+    el.addEventListener('lr-close', () => { closes += 1; });
+    el.addEventListener('lr-hide', () => { el.open = true; }, { once: true });
+    await el.close();
+    await el.updateComplete;
+    expect([el.open, closes]).to.deep.equal([true, 0]);
+    await el.close();
+    expect([el.open, closes]).to.deep.equal([false, 1]);
+  });
+});

@@ -143,12 +143,12 @@ export class MapPresentation {
             : html`<span class="sr-only">${view.localize('loading')}</span>`}<lr-skeleton class="initialization-skeleton" part="initialization-skeleton" shape="rect" .announce=${false} .strings=${host.strings}></lr-skeleton>${
           outlines}</div>` : initializationControls.length ? outlines : nothing}${
         session.scene.render()}${
-        view.hashIssue || view.controlIssue || view.sceneControlIssue || view.exportIssue || view.dataLayerIssue || view.styleIssue || view.featureStateIssue || view.drawingIssue ? html`<div class="configuration-errors">${
+        view.hashIssue || view.controlIssue || view.sceneControlIssue || view.exportIssue || view.dataLayerIssue || view.styleIssue || view.featureStateIssue || view.drawingIssue || view.lazyParts.any ? html`<div class="configuration-errors">${
           view.hashIssue || view.controlIssue || view.sceneControlIssue ? html`<div part="configuration-error">${session.controls.configurationMessage(view.hashIssue ?? view.controlIssue ?? 'mapControlUnavailable')}</div>` : nothing}${
           view.exportIssue ? html`<div part="configuration-error">${view.localize('mapExportUnavailable')}</div>` : nothing}${
           view.dataLayerIssue || view.styleIssue ? html`<div part="configuration-error">${view.localize('mapInitializationFailed')}</div>` : nothing}${
           view.featureStateIssue ? html`<div part="configuration-error">${view.localize('mapFeatureStateUnavailable')}</div>` : nothing}${
-          view.drawingIssue ? html`<div part="configuration-error">${session.drawing.errorMessage()}</div>` : nothing}</div>` : nothing}${
+          view.drawingIssue ? html`<div part="configuration-error">${session.drawing.errorMessage()}</div>` : nothing}${view.lazyParts.render('configuration-error')}</div>` : nothing}${
         showPickBar ? html`<div part="pick-controls"><button type="button" part="pick-center" ?disabled=${view.interactionBlocked} @click=${pointer.pickMapCenter}>${view.localize('mapPickAtCenter')}</button><button
           type="button" part="pick-cancel" ?disabled=${view.interactionBlocked} @click=${pointer.cancelMapPick}>${view.localize('mapCancelPick')}</button></div>` : nothing}${
         showDrawingBar ? html`<div part="drawing-controls" role="group" aria-label=${view.localize('mapDrawingControls')}><button
@@ -170,7 +170,7 @@ export class MapPresentation {
   #renderCoordinateMenu(target: LyraMapInteractionDetail): TemplateResult | typeof nothing {
     const mod = coordinateMenuModule;
     if (!mod) {
-      const load = loadCoordinateMenuModule().then(loaded => {
+      const load = this.session.view.lazyPart('coordinate-menu', loadCoordinateMenuModule()).then(loaded => {
         if (loaded && this.host.isConnected && this.session.view.coordinateTarget === target) {
           this.host.requestUpdate('coordinateMenuRevision', null);
         }

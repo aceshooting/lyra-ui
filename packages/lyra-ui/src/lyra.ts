@@ -1,6 +1,6 @@
 // The package root is registration-free: importing it defines no custom element, so a bundler
 // can drop every component a consumer never names. `@aceshooting/lyra-ui/all.js` is the explicit
-// entry that registers the whole root-included set.
+// entry that registers every component.
 //
 // Component constructors are available from their canonical registration-free `*.class.js`
 // subpaths. This curated root contains shared helpers and types without registering custom elements.
@@ -100,7 +100,7 @@ export {
 export {
   LANGUAGE_TO_COUNTRY,
   languageToCountry,
-  localeNativeName,
+  languageNativeName,
 } from './components/media/flag/language-map.js';
 export {
   escapeCsvField,
@@ -368,36 +368,14 @@ export type {
   LyraDashboardCell, LyraDashboardCollisionPolicy, LyraDashboardPlacementResult,
 } from './components/layout/dashboard-grid/layout.js';
 
-export {
-  clearSheetJsCache,
-  loadSheetJs,
-  loadSheetJsCached,
-} from './components/viewers/spreadsheet-viewer/spreadsheet-loader.js';
 export type { SheetJsApi } from './components/viewers/spreadsheet-viewer/spreadsheet-loader.js';
 
-export {
-  clearDocxDepsCache,
-  getDocxDepsIfLoaded,
-  loadDocxDeps,
-  loadMammothAndSanitizer,
-} from './components/viewers/docx-viewer/docx-loader.js';
 export type { DocxDeps, MammothApi } from './components/viewers/docx-viewer/docx-loader.js';
 
-export {
-  clearEmailDepsCache,
-  getEmailDepsIfLoaded,
-  loadEmailAndSanitizer,
-  loadEmailDeps,
-} from './components/viewers/email-viewer/email-loader.js';
 export type {
   EmailDeps, PostalAddressApi, PostalAttachmentApi, PostalMessageApi, PostalMimeApi,
 } from './components/viewers/email-viewer/email-loader.js';
 
-export {
-  clearIcalCache,
-  loadIcal,
-  loadIcalDeps,
-} from './components/viewers/calendar-viewer/calendar-loader.js';
 export type { IcalTimeApi } from './components/viewers/calendar-viewer/calendar-loader.js';
 
 export type { FileIntakeDetail } from './internal/file-intake.js';

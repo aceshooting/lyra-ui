@@ -1,6 +1,6 @@
+import { copyDashboardJson, DashboardError } from './dashboard-json.js';
 import { jsonEqual, pointerSegment } from './json-admission.js';
 import { validateView } from './runtime.js';
-import { snapshotJson } from './schema.js';
 import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenView } from './types.js';
 
 /** Portable content only. Identity, grants, routes and credentials belong to the host. */
@@ -113,14 +113,7 @@ export interface DashboardStoreOptions {
 }
 /** Default for `DashboardStoreOptions.maxHistory`. */
 export const DEFAULT_DASHBOARD_MAX_HISTORY = 100;
-export class DashboardError extends Error {
-  readonly code: 'denied' | 'invalid' | 'missing' | 'conflict' | 'unpublished';
-  constructor(code: DashboardError['code'], message: string) {
-    super(message);
-    this.name = 'DashboardError';
-    this.code = code;
-  }
-}
+export { DashboardError };
 export class DashboardConflict extends DashboardError {
   readonly expectedRevision: number | null;
   /** The caller's proposal is retained for deliberate conflict resolution. */
@@ -144,12 +137,6 @@ function identifier(value: unknown): string {
   if (typeof value !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(value)) invalid('Invalid identifier.');
   return value;
 }
-/** Reject executable/accessor values before serialization, with bounded traversal. */
-export function copyDashboardJson(input: unknown): JsonValue {
-  const result = snapshotJson(input, { maxNodes: 50000, maxDepth: 48, maxBytes: 2_000_000 });
-  if (!result.ok) invalid(result.diagnostics.map(item => item.message).join('; '));
-  return result.value;
-}
 
 function ownDataProperty(target: object, key: string): unknown {
   const descriptor = Object.getOwnPropertyDescriptor(target, key);
@@ -157,13 +144,16 @@ function ownDataProperty(target: object, key: string): unknown {
   return descriptor.value;
 }
 
-function plainRecord(input: unknown, allowed: readonly string[]): Record<string, unknown> {
+function plainRecord(input: unknown, allowed: readonly string[], ignoreOthers = false): Record<string, unknown> {
   if (input === null || typeof input !== 'object' || Array.isArray(input)) invalid('Expected an object.');
   const prototype: unknown = Object.getPrototypeOf(input);
   if (prototype !== Object.prototype && prototype !== null) invalid('Objects must have a plain prototype.');
   const out: Record<string, unknown> = {};
   for (const key of Reflect.ownKeys(input)) {
-    if (typeof key !== 'string' || !allowed.includes(key)) invalid('Unexpected document field.');
+    if (typeof key !== 'string' || !allowed.includes(key)) {
+      if (ignoreOthers) continue;
+      invalid('Unexpected document field.');
+    }
     out[key] = ownDataProperty(input, key);
   }
   return out;
@@ -380,7 +370,8 @@ export class DashboardStore {
     const page = await this.#options.adapter.list(context, cursor);
     await this.#check(context, 'list');
     const checkedPage = inspect(() => {
-      const envelope = plainRecord(page, ['records', 'cursor']);
+      // A host's page may carry more, such as a total; only these two fields are read.
+      const envelope = plainRecord(page, ['records', 'cursor'], true);
       if (!Object.hasOwn(envelope, 'records')) invalid('Incomplete dashboard page.');
       const rawRecords = envelope['records'];
       if (!Array.isArray(rawRecords) || Object.getPrototypeOf(rawRecords) !== Array.prototype || rawRecords.length > 10_000 || Reflect.ownKeys(rawRecords).length !== rawRecords.length + 1) {
@@ -388,7 +379,7 @@ export class DashboardStore {
       }
       const records: unknown[] = [];
       for (let index = 0; index < rawRecords.length; index++) records.push(ownDataProperty(rawRecords, String(index)));
-      const nextCursor = envelope['cursor'];
+      const nextCursor = envelope['cursor'] ?? undefined;
       if (nextCursor !== undefined && typeof nextCursor !== 'string') invalid('Invalid dashboard page cursor.');
       return { records, cursor: nextCursor };
     });

@@ -449,7 +449,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'کپی ورودی گزارش',
   logViewerFieldKey: 'فیلد',
   logViewerFieldValue: 'مقدار',
-  logViewerFieldsTruncated: 'فیلدهای تودرتوی اضافی حذف شدند.',
   logViewerValueTruncated: 'کوتاه‌شده: {shown} از {total} نویسه نمایش داده می‌شود.',
   logViewerCircular: 'ارجاع دوری',
   logViewerLimit: 'نمایش تازه‌ترین {shown} مورد از {total} ورودی گزارش.',

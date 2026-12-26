@@ -267,7 +267,7 @@ const strings: LyraLocaleStrings = {
   audioPlayerEmpty: 'କୌଣସି ଅଡିଓ ନାହିଁ',
   audioPlayerErrorLoad: 'ଅଡିଓ ଲୋଡ୍ ହୋଇପାରିଲା ନାହିଁ।',
   audioPlayerErrorPlayback: 'ଅଡିଓ ପ୍ଲେବ୍ୟାକ୍ ଆରମ୍ଭ କରିହେଲା ନାହିଁ।',
-  audioPlayerLabel: 'ଅଡିଓ ପ୍લેୟର୍',
+  audioPlayerLabel: 'ଅଡିଓ ପ୍ଲେୟର୍',
   audioPlayerMute: 'ନିରବ କରନ୍ତୁ',
   audioPlayerNextTrack: 'ପରବର୍ତ୍ତୀ ଟ୍ରାକ୍',
   audioPlayerNowPlaying: 'ବର୍ତ୍ତମାନ ଚାଲୁଛି: {title}',

@@ -481,9 +481,10 @@ describe('SourceWindowController provider call contracts', () => {
     };
     try {
       test.bind(view);
+      // Asked before the row is retained, so this key comes from the provider too.
+      expect(test.control.source.keyAt!(1)).to.equal('row-1');
       const slot = test.control.source.itemAt(1);
       expect(slot.state === 'ready' ? slot.value.key : '').to.equal('row-1');
-      expect(test.control.source.keyAt!(1)).to.equal('row-1');
       expect(test.control.source.indexOfKey!('row-1')).to.equal(1);
       expect(receivers).to.deep.equal([true, true, true, true]);
       expect(indices).to.deep.equal([1, 1, 1]);

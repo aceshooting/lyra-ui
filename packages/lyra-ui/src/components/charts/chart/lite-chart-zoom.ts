@@ -30,6 +30,7 @@ export class LiteChartZoom {
       refocus(): void;
       announce(text: string): void;
       propose(detail: LyraLiteChartZoomDetail): Event;
+      notify(detail: LyraLiteChartZoomDetail): void;
     },
   ) {}
 
@@ -90,6 +91,7 @@ export class LiteChartZoom {
         ? this.model.view.localize('liteChartZoomReset')
         : this.rangeText(range.startIndex, range.endIndex));
     }
+    this.controls.notify(detail);
     return true;
   }
 

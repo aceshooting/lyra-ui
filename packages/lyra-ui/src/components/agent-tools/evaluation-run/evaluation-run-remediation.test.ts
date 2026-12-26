@@ -93,7 +93,7 @@ describe('lr-eval-run remediation', () => {
   it('correlates a nested citation preview request with its example and contains nested content events', async () => {
     const el = await fixture<LyraEvalRun>(html`<lr-eval-run .examples=${examples}></lr-eval-run>`);
     const leaked: string[] = [];
-    for (const type of ['lr-citation-open', 'lr-content-settled', 'lr-copy', 'lr-tool-approval-open']) {
+    for (const type of ['lr-citation-open', 'lr-content-settled', 'lr-copy', 'lr-approval-open']) {
       el.addEventListener(type, () => leaked.push(type));
     }
     toggle(el, true);

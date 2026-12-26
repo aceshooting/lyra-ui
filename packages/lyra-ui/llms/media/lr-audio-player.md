@@ -70,9 +70,12 @@ event handler so locked mobile browsers preserve continuous playback.
 
 **Methods:**
 
-- `play(): Promise<void>` — starts or resumes playback of the active track.
+- `play(): Promise<void>` — starts or resumes playback of the active track. Right after a `src`,
+  `items` or `activeIndex` change it plays the new source; after a `load-failed` error it loads the
+  source again, as the play button does.
 - `pause(): void` — pauses playback.
 - `togglePlay(): Promise<void>` — toggles between playing and paused states.
+- `toggle(): Promise<void>` — the same as `togglePlay()`, under the name `lr-audio-waveform` uses.
 - `seek(seconds: number): void` — seeks to `seconds` (clamped) and emits `lr-seek`.
 - `skipBackward(seconds?: number): void` — skips backward by `seconds` (or `skipBackwardSeconds`) and emits `lr-seek`.
 - `skipForward(seconds?: number): void` — skips forward by `seconds` (or `skipForwardSeconds`) and emits `lr-seek`.
@@ -105,7 +108,7 @@ event handler so locked mobile browsers preserve continuous playback.
   readonly downloadUrl?: string | undefined;
 }`
 
-`LyraAudioPlayerTimeUpdateDetail {
+`LyraAudioPlayerTimeChangeDetail {
   readonly currentTime: number;
   readonly duration: number;
 }`
@@ -115,7 +118,7 @@ event handler so locked mobile browsers preserve continuous playback.
 }`
 
 `LyraAudioPlayerRateChangeDetail {
-  readonly playbackRate: number;
+  readonly rate: number;
 }`
 
 `LyraAudioPlayerTrackChangeDetail {
@@ -141,14 +144,15 @@ event handler so locked mobile browsers preserve continuous playback.
 **Events:**
 
 - `lr-play` (`CustomEvent<null>`) — bubbles and composes (non-cancelable); playback started.
-- `lr-pause` (`CustomEvent<null>`) — bubbles and composes (non-cancelable); playback paused.
+- `lr-pause` (`CustomEvent<null>`) — bubbles and composes (non-cancelable); playback paused, or ended because
+  its source was cleared or replaced. A playlist that goes on with another track sends none.
 - `lr-ended` (`CustomEvent<null>`) — bubbles and composes (non-cancelable); active track ended.
-- `lr-time-update` (`CustomEvent<LyraAudioPlayerTimeUpdateDetail>`) — bubbles and composes
+- `lr-time-change` (`CustomEvent<LyraAudioPlayerTimeChangeDetail>`) — bubbles and composes
   (non-cancelable); `{ currentTime, duration }`.
 - `lr-seek` (`CustomEvent<LyraAudioPlayerSeekDetail>`) — bubbles and composes (non-cancelable);
   `{ currentTime }`.
 - `lr-rate-change` (`CustomEvent<LyraAudioPlayerRateChangeDetail>`) — bubbles and composes
-  (non-cancelable); `{ playbackRate }`.
+  (non-cancelable); `{ rate }`.
 - `lr-track-change` (`CustomEvent<LyraEventDetailSnapshot<LyraAudioPlayerTrackChangeDetail>>`) —
   bubbles and composes (non-cancelable); `{ previousIndex, currentIndex, item }` with a frozen
   detached `item` snapshot.
@@ -156,7 +160,7 @@ event handler so locked mobile browsers preserve continuous playback.
   finished with `repeat="none"` and auto-advance enabled.
 - `lr-close` (`CustomEvent<null>`) — bubbles and composes (non-cancelable); optional close button
   activated.
-- `lr-error` (`CustomEvent<LyraAudioPlayerErrorDetail>`) — bubbles and composes (non-cancelable);
+- `lr-render-error` (`CustomEvent<LyraAudioPlayerErrorDetail>`) — bubbles and composes (non-cancelable);
   `{ code, error? }` with `code` `'unsafe-src' | 'load-failed' | 'playback-failed'`. Raw
   `error.message` values are never rendered into the DOM.
 

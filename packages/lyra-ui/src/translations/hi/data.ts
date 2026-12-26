@@ -449,7 +449,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'लॉग प्रविष्टि कॉपी करें',
   logViewerFieldKey: 'फ़ील्ड',
   logViewerFieldValue: 'मान',
-  logViewerFieldsTruncated: 'अतिरिक्त नेस्टेड फ़ील्ड छोड़ दिए गए।',
   logViewerValueTruncated: 'छोटा किया गया: {total} में से {shown} वर्ण दिखाए गए हैं।',
   logViewerCircular: 'चक्रीय संदर्भ',
   logViewerLimit: 'कुल {total} लॉग प्रविष्टियों में से नवीनतम {shown} दिखाई जा रही हैं।',

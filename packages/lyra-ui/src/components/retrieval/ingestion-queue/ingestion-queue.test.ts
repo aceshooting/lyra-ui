@@ -1289,8 +1289,8 @@ describe('source lifecycle', () => {
   function provider(total = 250): IngestionQueueSource & { pages: number[] } {
     const pages: number[] = [];
     return { pages, revision: 1,
-      query: async ({ page, pageSize }) => { pages.push(page); return { total, rows: Array.from(
-        { length: Math.max(0, Math.min(pageSize, total - page * pageSize)) }, (_, i) => sourceEntry(page * pageSize + i)) }; },
+      query: async ({ pageNumber, pageSize }) => { pages.push(pageNumber); return { total, rows: Array.from(
+        { length: Math.max(0, Math.min(pageSize, total - (pageNumber - 1) * pageSize)) }, (_, i) => sourceEntry((pageNumber - 1) * pageSize + i)) }; },
       lookup: async keys => keys.map(key => sourceEntry(Number(key.slice(1)))), locate: async key => Number(key.slice(1)) };
   }
   const firstName = (el: LyraIngestionQueue) => el.shadowRoot!.querySelector('[part="item-name"]')?.textContent;
@@ -1300,7 +1300,7 @@ describe('source lifecycle', () => {
     const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue .dataSource=${source}></lr-ingestion-queue>`);
     await waitUntil(() => firstName(el) === 'Source 0');
     const parent = el.parentNode!;
-    el.remove(); el.sourcePage = 1; parent.appendChild(el);
+    el.remove(); el.sourcePageNumber = 2; parent.appendChild(el);
     await waitUntil(() => firstName(el) === 'Source 100' ||
       el.shadowRoot!.querySelector('[part="source-retry"]') !== null);
     expect(el.shadowRoot!.querySelector('[part="source-retry"]') === null).to.equal(true);

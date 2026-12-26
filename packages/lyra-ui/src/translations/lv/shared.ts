@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Neizdevās ielādēt šo komponentu.',
   noData: 'Nav datu',
   legendTypeShown: '{label} redzams',
   legendTypeHidden: '{label} paslēpts',
@@ -205,6 +206,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Lietotājs',
   promptStudioRoleAssistant: 'Asistents',
   schemaViewerRequired: 'Obligāts',
+  contextInspectorTruncated: 'Saīsināts',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Nezināms',
   moveUp: 'Pārvietot augšup',
@@ -247,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Akvamarīns',
   styleAccentSapphire: 'Safīrs',
   styleAccentHematite: 'Hematīts',
+  logViewerFieldsTruncated: 'Papildu ligzdotie lauki tika izlaisti.',
 };
 
 registerLyraLocale('lv', strings);

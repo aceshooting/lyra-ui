@@ -64,7 +64,7 @@ describe('held activation keys do not repeat activation', () => {
     await el.updateComplete;
     const mark = el.shadowRoot!.querySelector<SVGElement>('[part="bar"]')!;
     const activations: string[] = [];
-    el.addEventListener('lr-point-activate', () => activations.push('point'));
+    el.addEventListener('lr-datum-activate', () => activations.push('datum'));
     press(mark, false);
     press(mark, true);
     press(mark, true);
@@ -120,29 +120,6 @@ describe('request listeners that change state do not receive stale commits', () 
     expect(changes).to.deep.equal([]);
     expect(el.hiddenDatasets ?? []).to.deep.equal([]);
   });
-
-  it('lr-box-plot emits no point event after a datum listener removes it', async () => {
-    const box = { min: 1, q1: 2, median: 3, q3: 4, max: 5 };
-    const el = await fixture<LyraBoxPlot>(html`<lr-box-plot .labels=${['A']}
-      .datasets=${[{ label: 'S', data: [box] }]}></lr-box-plot>`);
-    const points: string[] = [];
-    el.addEventListener('lr-point-activate', () => points.push('point'));
-    el.addEventListener('lr-datum-activate', () => el.remove());
-    (el as unknown as { activateBox(value: unknown): void }).activateBox({ datasetIndex: 0, index: 0, label: 'A', value: box });
-    expect(points).to.deep.equal([]);
-  });
-
-  it('lr-lite-chart stops after a datum listener removes the chart', async () => {
-    const el = await settledLite(html`<lr-lite-chart type="bar" style="inline-size:400px;block-size:200px"
-      .labels=${['A', 'B']} .datasets=${[{ label: 'S', data: [1, 2] }]}></lr-lite-chart>`);
-    await el.updateComplete;
-    const events: string[] = [];
-    el.addEventListener('lr-datum-activate', () => events.push('datum'));
-    el.addEventListener('lr-point-activate', () => events.push('point'));
-    el.addEventListener('lr-datum-activate', () => el.remove());
-    el.shadowRoot!.querySelector('[part="bar"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
-    expect(events).to.deep.equal(['datum']);
-  });
 });
 
 describe('lr-lite-chart tiny tick values', () => {
@@ -155,42 +132,6 @@ describe('lr-lite-chart tiny tick values', () => {
     expect(JSON.stringify(labels)).to.not.contain('"0","0"');
     expect(new Set(labels).size, JSON.stringify(labels)).to.equal(labels.length);
     expect(labels.filter(text => text !== '0').length, JSON.stringify(labels)).to.be.greaterThan(1);
-  });
-});
-
-describe('chart activation after synchronous data changes', () => {
-  it('drops a point notification when a chart listener replaces the labels', async () => {
-    const el = await fixture<LyraChart>(html`<lr-chart .labels=${['A']}
-      .datasets=${[{ label: 'Sales', data: [7] }]}></lr-chart>`);
-    await waitUntil(() => !!el.chart);
-    let points = 0;
-    el.addEventListener('lr-point-activate', () => points++);
-    el.addEventListener('lr-datum-activate', () => { el.labels = ['B']; });
-    press(el.shadowRoot!.querySelector('canvas')!, false);
-    expect(points).to.equal(0);
-    expect(el.labels).to.deep.equal(['B']);
-  });
-
-  it('drops a point notification when a lite chart listener refreshes the data', async () => {
-    const el = await settledLite(html`<lr-lite-chart type="bar" .labels=${['A']}
-      .datasets=${[{ label: 'Sales', data: [7] }]}></lr-lite-chart>`);
-    let points = 0;
-    el.addEventListener('lr-point-activate', () => points++);
-    el.addEventListener('lr-datum-activate', () => { el.requestUpdate(); });
-    press(el.shadowRoot!.querySelector('[part="bar"]')!, false);
-    expect(points).to.equal(0);
-  });
-
-  it('drops a point notification when a box listener refreshes the data', async () => {
-    const box = { min: 1, q1: 2, median: 3, q3: 4, max: 5 };
-    const el = await fixture<LyraBoxPlot>(html`<lr-box-plot .labels=${['A']}
-      .datasets=${[{ label: 'Sales', data: [box] }]}></lr-box-plot>`);
-    await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'));
-    let points = 0;
-    el.addEventListener('lr-point-activate', () => points++);
-    el.addEventListener('lr-datum-activate', () => { el.requestUpdate(); });
-    press(el.shadowRoot!.querySelector('canvas')!, false);
-    expect(points).to.equal(0);
   });
 });
 
@@ -276,7 +217,7 @@ it('activates a point from its data-table button only, not from the row heading 
     .datasets=${[{ label: 'Units', data: [1] }]}></lr-chart>`);
   await waitUntil(() => !!el.chart);
   let activations = 0;
-  el.addEventListener('lr-point-activate', () => { activations++; });
+  el.addEventListener('lr-datum-activate', () => { activations++; });
   el.shadowRoot!.querySelector<HTMLElement>('[part="data-table"] tbody th')!.click();
   expect(activations).to.equal(0);
   el.shadowRoot!.querySelector<HTMLElement>('[part~="data-table-button"]')!.click();
@@ -334,7 +275,6 @@ it('stops prepared activation after a source listener replaces the data', async 
     const events: string[] = [];
     chart.addEventListener('lr-source-point-select', () => { events.push('source'); chart.preparedData = null; });
     chart.addEventListener('lr-datum-activate', () => events.push('datum'));
-    chart.addEventListener('lr-point-activate', () => events.push('point'));
     press(child.shadowRoot!.querySelector('canvas,[part="point"]')!, false);
     expect(events, child.localName).to.deep.equal(['source']);
   }

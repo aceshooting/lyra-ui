@@ -512,6 +512,65 @@ test('splits an oversized shard into bounded sessions and merges their raw repor
   }
 });
 
+test('runs every session after a failed one, names the failed files and never accepts the totals', async (context) => {
+  const fixture = await mkdtemp(join(tmpdir(), 'lyra-coverage-failed-session-'));
+  const errors = [];
+  context.mock.method(console, 'error', (message) => errors.push(message));
+  try {
+    const many = Array.from({ length: MAX_FILES_PER_COVERAGE_SESSION * COVERAGE_SHARD_TOTAL * 3 }, (_value, index) =>
+      `src/many-${String(index).padStart(4, '0')}.test.ts`,
+    );
+    await writeCompleteFixture(fixture, many);
+    const calls = [];
+    let nativeRan = false;
+    const status = runCoverageShard(1, many, {
+      coverageDirectory: fixture,
+      packageDirectory: fixture,
+      runNativeScrollbarVerification: () => { nativeRan = true; return 0; },
+      spawn: (_executable, files, options) => {
+        const directory = options.env.WTR_COVERAGE_REPORT_DIR;
+        const session = calls.push(files);
+        mkdirSync(directory, { recursive: true });
+        // The second session dies without a report; the first has one failing file and one that never loaded.
+        if (session === 2) return { status: 3 };
+        const source = `/workspace/src/session-${session}.ts`;
+        writeFileSync(join(directory, 'coverage-final.json'), JSON.stringify({ [source]: fileCoverage(source) }));
+        const cases = files.slice(session === 1 ? 1 : 0).map((file, index) =>
+          `<testcase name="a &gt; b" file="${file}"${session === 1 && index === 0 ? '><failure message="no"/></testcase>' : '/>'}`);
+        writeFileSync(join(directory, 'junit.xml'), `<testsuites><testsuite name="s">${cases.join('')}</testsuite></testsuites>`);
+        return { status: session === 1 ? 1 : 0 };
+      },
+    });
+    const shardFiles = shardTestFiles(many, 1, COVERAGE_SHARD_TOTAL);
+    assert.equal(status, 1, 'the shard fails with its first failing status');
+    assert.equal(calls.length, 3);
+    assert.deepEqual(calls.flat(), shardFiles, 'no file is skipped');
+    assert.equal(nativeRan, false);
+
+    const directory = coverageShardDirectory(fixture, 1);
+    const failed = [calls[0][0], calls[0][1], ...calls[1]];
+    const manifest = JSON.parse(await readFile(join(directory, 'test-files.json'), 'utf8'));
+    assert.deepEqual(manifest.testFiles, shardFiles);
+    assert.deepEqual(manifest.failedFiles, failed);
+    for (const file of failed) assert.ok(errors.at(-1).includes(file), file);
+    assert.equal(errors.at(-1).includes(calls[2][0]), false);
+    const merged = JSON.parse(await readFile(join(directory, 'coverage-final.json'), 'utf8'));
+    assert.deepEqual(Object.keys(merged).sort(), ['/workspace/src/session-1.ts', '/workspace/src/session-3.ts']);
+
+    // The report is still written for diagnosis, and the merge command fails.
+    const merge = (testFiles) => mergeCoverageReports(testFiles, {
+      coverageDirectory: fixture, repositoryRoot: '/workspace', loadSsrCoverage: () => ({}),
+    });
+    assert.equal(await executeCoverageCommand({ mode: 'merge' }, { discover: async () => many, merge }), 1);
+    assert.ok(existsSync(join(fixture, 'coverage-summary.json')));
+    assert.ok(errors.at(-1).startsWith('Coverage shards 1 had failing tests'));
+    await writeCompleteFixture(fixture, many);
+    assert.equal(await executeCoverageCommand({ mode: 'merge' }, { discover: async () => many, merge }), 0);
+  } finally {
+    await rm(fixture, { recursive: true, force: true });
+  }
+});
+
 for (const invokedFirst of [true, false]) {
   test(`split-session merging preserves an unexecuted method branch with the ${invokedFirst ? 'invoked' : 'idle'} method first`, async () => {
     const fixture = await mkdtemp(join(tmpdir(), 'lyra-coverage-session-boundary-'));

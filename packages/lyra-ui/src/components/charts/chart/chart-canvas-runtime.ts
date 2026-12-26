@@ -213,7 +213,7 @@ export class ChartCanvasRuntime {
       setLoadFailed: (value) => { state.loadFailed = value; },
       updateBrowserDerivedState: (resolve) => state.updateBrowserDerivedState(resolve),
       requestUpdate: (name, oldValue) => host.requestUpdate(name, oldValue),
-      localize: (key) => state.localize(key),
+      localize: state.localize,
       loadLibrary: (withZoom) => state.loadLibrary(withZoom),
       loadZoomFeature: () => state.loadZoomFeature(),
       loadDataLabelsFeature: () => state.loadDataLabelsFeature(),
@@ -261,7 +261,7 @@ export class ChartCanvasRuntime {
       toggleDataTable: () => state.toggleDataTable(),
       inputLimitMessage: () => state.inputLimitMessage(),
       renderSupplement: () => state.renderSupplement(),
-      localize: (key) => state.localize(key),
+      localize: state.localize,
     };
     this.features = new ChartFeatureController(featureHost, this.paint, this.canvas);
     this.canvasRenderer = new ChartCanvasRenderer(

@@ -455,7 +455,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Copiar entrada de log',
   logViewerFieldKey: 'Campo',
   logViewerFieldValue: 'Valor',
-  logViewerFieldsTruncated: 'Campos aninhados adicionais foram omitidos.',
   logViewerValueTruncated: 'Encurtado: {shown} de {total} caracteres exibidos.',
   logViewerCircular: 'Referência circular',
   logViewerLimit: 'Mostrando as {shown} entradas de log mais recentes de {total}.',

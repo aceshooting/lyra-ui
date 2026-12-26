@@ -53,6 +53,9 @@ defaults: `htmlMode: 'sanitize' | 'escape' | 'trusted' = 'sanitize'` (attribute 
 (attribute `max-height`). For model-authored messages set `without-images` (and narrow
 `link-schemes`) here instead of re-implementing text parts through `renderPart`:
 `<lr-message-parts without-images link-schemes="https"></lr-message-parts>`.
+`without-images` also covers widget parts: an image widget shows its file name instead of the image.
+It knows `lr-media-card` and the Markdown elements in `widgetRegistry`; any other element that you
+register there, and everything that `renderPart` or `fenceRenderers` returns, stays yours.
 `fenceRenderers?: MarkdownFenceRenderers` (attribute: false) — forwarded the same way; renders fenced
 blocks of chosen languages, such as Mermaid diagrams (see `<lr-markdown>`).
 `maxRenderedParts: number = 0` (attribute `max-rendered-parts`) — `0` (the default) renders every

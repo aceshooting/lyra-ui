@@ -21,7 +21,7 @@ use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue};
 use crate::connector::{
     BoxFuture, Connector, EventStream, ModelInfo, ModelRequest, ProviderError, StreamEvent,
 };
-use crate::settings::ConfigError;
+use crate::settings::{ConfigError, MAX_TURN_TIMEOUT};
 use crate::sse::{self, SseError, SseEvent};
 use crate::types::{ErrorCode, Json};
 
@@ -31,7 +31,9 @@ use wire::{BodyOptions, ChunkReader, Flow, MaxTokensParam};
 /// Ceiling for a model-list response body.
 const MAX_MODELS_BYTES: usize = 4_194_304;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
-const READ_TIMEOUT: Duration = Duration::from_secs(60);
+/// Also covers the wait for the first token, which a self-hosted model can need minutes for, so it
+/// never ends a request before the turn timeout does.
+const READ_TIMEOUT: Duration = MAX_TURN_TIMEOUT;
 const MODELS_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// A Chat Completions connector for any OpenAI-compatible endpoint. Requests carry only

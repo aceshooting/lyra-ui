@@ -460,7 +460,11 @@ export class ComboboxOptionCatalog {
     let dropped = false;
     const options = this.#created.size ? this.bindings.options() : [];
     for (const created of this.#created) {
-      if (!created.isConnected) this.#created.delete(created);
+      // Membership, not connection: a combobox that is off the page still owns its options.
+      if (created.parentNode !== this.host) {
+        this.#created.delete(created);
+        continue;
+      }
       if (!options.includes(created)) continue;
       const own = options.find((option) => option.value === created.value && !this.#created.has(option));
       if (!own) continue;

@@ -465,10 +465,10 @@ test('dashboard-input, dashboard-plan, data-export, model-context, export, islan
   });
   const nodes = exportableNodes(unnamedTableView);
   assert.equal(nodes.length, 1);
-  const plainTextPrint = await exportPrintableHtml({ exportSnapshot: () => viewOf(initialCatalog, { id: 'root', type: 'text', text: 'Solo line' }) });
+  const plainTextPrint = await exportPrintableHtml({ exportDisplayedView: () => viewOf(initialCatalog, { id: 'root', type: 'text', text: 'Solo line' }) });
   assert.equal(plainTextPrint.ok, true);
   const emptyPartsPrint = await exportPrintableHtml({
-    exportSnapshot: () => viewOf(initialCatalog, {
+    exportDisplayedView: () => viewOf(initialCatalog, {
       id: 'root',
       type: 'stack',
       children: [
@@ -482,7 +482,7 @@ test('dashboard-input, dashboard-plan, data-export, model-context, export, islan
   let deepNode: LyraGenNode = { id: 'leaf', type: 'text', text: 'deep' };
   for (let i = 0; i < 70; i++) deepNode = { id: `n${i}`, type: 'stack', children: [deepNode] };
   const deepView = viewOf(initialCatalog, deepNode);
-  const printLimited = await exportPrintableHtml({ exportSnapshot: () => deepView });
+  const printLimited = await exportPrintableHtml({ exportDisplayedView: () => deepView });
   assert.equal(printLimited.ok, false);
 
   // model-context: exceeds maxBytes

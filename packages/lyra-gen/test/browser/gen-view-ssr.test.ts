@@ -76,6 +76,26 @@ describe('static server snapshots and explicit client restoration', () => {
     expect([section.hasAttribute('lang'), section.hasAttribute('dir'), element.shadowRoot!.querySelector('[data-gen-id="root"]')?.textContent]).to.deep.equal([false, false, 'Plain']);
   });
 
+  it('restores a view that only has a warning', async () => {
+    const plain = { version: '1' as const, surfaceId: 'warned', revision: 0, catalog: { id: initialCatalog.id, version: initialCatalog.version }, root: { id: 'root', type: 'text', text: 'Plain' } };
+    const rendered = renderGenSnapshot(createSnapshot(plain), initialCatalog);
+    const host = await fixture<HTMLElement>(html`<div>${rendered.ok ? rendered.value.template : ''}</div>`);
+    const section = host.querySelector('section')!;
+    const seen: string[] = [];
+    // Dispatched while the view starts, before it is ready.
+    const observer = new MutationObserver(() => {
+      const view = section.querySelector('lr-gen-view');
+      if (!view || seen.length) return;
+      seen.push('warned');
+      view.dispatchEvent(new CustomEvent('lr-gen-warning', { detail: { diagnostics: [], isolated: [] } }));
+    });
+    observer.observe(section, { childList: true });
+    try {
+      const restored = await restoreGenSnapshotElement(section, initialCatalog);
+      expect([restored.ok, seen]).to.deep.equal([true, ['warned']]);
+    } finally { observer.disconnect(); }
+  });
+
   it('leaves the server content intact when identity, catalog, or state is invalid', async () => {
     const section = await serverFixture();
     const original = section.querySelector('table');

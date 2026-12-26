@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { forcedColorsMatchMedia } from '../../../../test/chart-forced-colors-media.js';
+import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import '../../lr-lite-chart.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
 import type { LyraHistogram } from './histogram.class.js';
@@ -60,6 +61,15 @@ function recordText(): { calls: TextCall[]; restore(): void } {
   };
   return { calls, restore: () => { CanvasRenderingContext2D.prototype.fillText = original; } };
 }
+
+it('warns in development when an export is requested before its code has loaded', async () => {
+  const el = document.createElement('lr-lite-chart') as LyraLiteChart;
+  let png: string | undefined;
+  const warnings = await captureDevWarnings(() => { png = el.exportData('png'); }, ['lyra-lite-chart-export:']);
+  expect(png).to.equal('');
+  expect(warnings).to.have.length(1);
+  expect(warnings[0]).to.include('updateComplete');
+});
 
 describe('lr-lite-chart PNG export', () => {
   it('exportData("png") rasterizes the current view at its allocation and device pixel ratio with resolved token colors', async () => {

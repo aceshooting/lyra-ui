@@ -78,7 +78,7 @@ it('uses one compact localized import instruction with a matching accessible nam
   // The tight dropzone density comes from the dropzone hooks, not the deprecated `compact`.
   expect(picker.hasAttribute('compact')).to.equal(false);
   expect(getComputedStyle(picker.shadowRoot!.querySelector<HTMLElement>('[part~="file-input"]')!).paddingTop).to.equal('8px');
-  expect(picker.label).to.equal(undefined);
+  expect(picker.label).to.equal('');
   expect(picker.querySelector('[slot="dropzone"]')!.textContent).to.equal('Importer les exemples');
   expect(picker.shadowRoot!.querySelector<HTMLElement>('[part~="form-control-label"]')!.hidden).to.equal(true);
   expect(picker.shadowRoot!.querySelector('[part~="file-input"]')!.getAttribute('aria-label')).to.equal('Importer les exemples');
@@ -94,7 +94,11 @@ it('renders every example as a table row', async () => {
 it('renders the built-in empty state when there are no examples', async () => {
   const el = (await fixture(html`<lr-eval-dataset></lr-eval-dataset>`)) as LyraEvalDataset;
   await el.updateComplete;
-  const empty = el.shadowRoot!.querySelector('lr-table')!.shadowRoot!.querySelector('[part="empty"]') as
+  const table = el.shadowRoot!.querySelector<LyraTable>('lr-table')!;
+  // The table registers its empty state on first render.
+  await table.updateComplete;
+  await customElements.whenDefined('lr-empty');
+  const empty = table.shadowRoot!.querySelector('[part="empty"]') as
     | (HTMLElement & { heading: string })
     | null;
   expect((empty) != null).to.equal(true);

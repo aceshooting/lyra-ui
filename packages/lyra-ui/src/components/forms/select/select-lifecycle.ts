@@ -83,6 +83,8 @@ export class SelectLifecycleController {
   placedTopLayer?: boolean;
   isFirstUpdate = true;
   openVetoed = false;
+  /** The open or close transition whose after-event is still due. */
+  private settling?: Promise<void>;
   openStateGeneration = 0;
   pendingOpenTransitionStart?: boolean;
   suppressedOpenLifecycleGeneration?: number;
@@ -105,7 +107,10 @@ export class SelectLifecycleController {
     this.popupController = new PopupController({
       host,
       popup: () => host.renderRoot.querySelector('[part="listbox"]'),
-      emit: (name, cancelable) => emitPopupEvent(host, name, cancelable),
+      emit: (name, cancelable) => {
+        if (name === 'lr-after-show' || name === 'lr-after-hide') this.settling = undefined;
+        return emitPopupEvent(host, name, cancelable);
+      },
       onPointer: outsidePressHandler(host, {
         overlay: () => this.overlayHandle,
         dismiss: this.dismissWithoutFocus,
@@ -234,9 +239,15 @@ export class SelectLifecycleController {
     if (
       !changed.has('open') ||
       this.isFirstUpdate ||
-      this.suppressedOpenLifecycleGeneration === this.openStateGeneration ||
-      changed.get('open') === this.host.open
+      this.suppressedOpenLifecycleGeneration === this.openStateGeneration
     ) {
+      return;
+    }
+    if (changed.get('open') === this.host.open) {
+      // show() and hide() in one task: nothing is announced, so nothing settles. A transition still
+      // running in this direction releases the callers itself.
+      this.openVetoed = true;
+      if (!this.settling) this.popupController.cancel();
       return;
     }
     const opening = this.host.open;
@@ -393,7 +404,7 @@ export class SelectLifecycleController {
   }
 
   settleTransition(event: 'lr-after-show' | 'lr-after-hide'): Promise<void> {
-    return this.popupController.settle(event, {
+    const settling = this.popupController.settle(event, {
       waitForPosition: () => waitForDeferredPlacement(() => this.bind.cleanup()),
       conceal: () => {
         this.bind.setListboxHidden(true);
@@ -402,6 +413,12 @@ export class SelectLifecycleController {
         this.lastVirtualSliceKey = '';
       },
     });
+    this.settling = settling;
+    const done = (): void => {
+      if (this.settling === settling) this.settling = undefined;
+    };
+    void settling.then(done, done);
+    return settling;
   }
 
   updated(changed: PropertyValues): void {

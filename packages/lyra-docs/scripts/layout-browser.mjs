@@ -433,7 +433,7 @@ export async function runEditorLayout(page, check, { createEditor, saveEditor, e
     });
     assert.equal(canceled.revision, restoredSelection.revision, 'Escape creates no edit or history entry');
     assert.deepEqual(canceled.image, start, 'Escape preserves the selected image and its document dimensions');
-    await host.evaluate(async element => { element.setAttribute('read-only', ''); await element.open(await (await element.save()).value.bytes); });
+    await host.evaluate(async element => { element.setAttribute('readonly', ''); await element.open(await (await element.save()).value.bytes); });
     await host.locator('.docx-pages img').first().click();
     await page.waitForTimeout(200);
     assert.equal(await host.locator('[part="image-handle"]').count(), 0, 'Read-only documents show no handles');

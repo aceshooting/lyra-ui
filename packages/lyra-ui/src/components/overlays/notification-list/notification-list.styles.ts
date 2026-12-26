@@ -105,6 +105,10 @@ export const styles = css`
     border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
   }
 
+  .more {
+    padding: 0 var(--lr-space-m) var(--lr-space-s);
+  }
+
   :host([row-activation]) [part~='item'] {
     position: relative;
     isolation: isolate;

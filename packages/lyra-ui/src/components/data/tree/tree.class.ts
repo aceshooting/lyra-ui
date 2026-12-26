@@ -58,7 +58,6 @@ import {
 } from './tree-operations.js';
 import {
   applyUserTreeSelection,
-  normalizeMultipleTreeSelection,
   normalizeTreeSelection,
   reportTreeRefreshSelectionChange,
   type TreeNode,
@@ -89,6 +88,7 @@ import {
   type TreeSyncHost,
 } from './tree-sync.js';
 import { renderTreeTemplate } from './tree-render.js';
+import { localNameOf, parentElementOf } from '../../../internal/safe-dom-read.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_treeDefaultLabel } from '../../../internal/default-strings/data.generated.js';
@@ -602,7 +602,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
 
   /** Opens the ancestors of the data node `id`, scrolls its row into view and focuses it. Resolves
    *  `false` when the node is absent, disabled or below a disabled one, or when focus moved
-   *  elsewhere meanwhile. With `treeSource` it is `revealSourceKey()`. */
+   *  elsewhere meanwhile. New `data` during the call does not stop it. With `treeSource` it is `revealSourceKey()`. */
   revealNode(id: string): Promise<boolean> {
     return revealTreeDataNode(this.bulkHost(), id);
   }
@@ -631,13 +631,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     };
   }
 
-  private normalizeMultipleSelection(): void {
-    normalizeMultipleTreeSelection(this.selectionHost());
-  }
-
   private normalizeSelection(): void {
-    if (this.selection === 'multiple') this.normalizeMultipleSelection();
-    else normalizeTreeSelection(this.selectionHost());
+    normalizeTreeSelection(this.selectionHost());
   }
 
   /** Applies a user selection and reports whether any node's final state differs from before. */
@@ -1052,11 +1047,10 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
    *  -- or `null` if `node` is not inside this tree's declarative child model at all. */
   private rootTreeItemAncestor(node: Element): LyraTreeItem | null {
     const itemTag = tag('tree-item');
-    let current: Element | null = node;
-    while (current && current.parentElement && current.parentElement !== this) {
-      current = current.parentElement;
-    }
-    return current && current.parentElement === this && current.localName === itemTag
+    let current = node;
+    let parent = parentElementOf(current);
+    while (parent && parent !== this) parent = parentElementOf((current = parent));
+    return parent === this && localNameOf(current) === itemTag
       ? (current as LyraTreeItem)
       : null;
   }

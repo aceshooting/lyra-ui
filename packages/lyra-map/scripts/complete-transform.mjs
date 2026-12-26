@@ -214,6 +214,46 @@ export const completePlugin = {
     if (rel === 'util/worker_pool.ts') {
       code = replace(
         code,
+        "import type {ActorTarget} from './actor.ts';",
+        "import {respondedWorkers, type ActorTarget} from './actor.ts';"
+      );
+      code = replace(
+        code,
+        '            promises.push(workerFactory());',
+        '            promises.push(workerFactory().then(watch));'
+      );
+      // A worker whose script never loaded stays silent, so the set must leave the pool before the next map claims it.
+      code = replace(
+        code,
+        '        const promises: Array<Promise<Worker>> = [];',
+        `        let workers: Worker[] | undefined;
+        let failed = false;
+        const watch = (worker: Worker): Worker => {
+            worker.addEventListener('error', () => {
+                if (respondedWorkers.has(worker)) return;
+                failed = true;
+                if (!workers || this.workersPromise !== workersPromise) return;
+                this.workersPromise = null;
+                this.fire('terminate');
+                for (const peer of workers) {
+                    if (peer === worker) continue;
+                    respondedWorkers.delete(peer);
+                    peer.dispatchEvent(new globalThis.Event('error'));
+                }
+                for (const member of workers) member.terminate();
+            });
+            return worker;
+        };
+        const promises: Array<Promise<Worker>> = [];`
+      );
+      code = replace(
+        code,
+        '        const workers = await workersPromise;',
+        '        const created = await workersPromise;'
+      );
+      code = replace(code, '        return workers.slice();', '        return created.slice();');
+      code = replace(
+        code,
         '        const workersPromise = this.workersPromise = Promise.all(promises);',
         `        const workersPromise = this.workersPromise = Promise.allSettled(promises).then(results => {
             let firstRejection: unknown;
@@ -223,6 +263,10 @@ export const completePlugin = {
                 if (result.status === 'fulfilled') fulfilled.push(result.value);
                 else if (!hasRejection) { hasRejection = true; firstRejection = result.reason; }
             }
+            if (!hasRejection && failed) {
+                hasRejection = true;
+                firstRejection = new Error('Worker failed to load. Check that the worker URL is correct.');
+            }
             if (hasRejection) {
                 for (const worker of fulfilled) {
                     try { worker.terminate(); } catch { /* Best-effort cleanup of partially created workers. */ }
@@ -230,6 +274,7 @@ export const completePlugin = {
                 if (this.workersPromise === workersPromise) this.workersPromise = null;
                 throw firstRejection;
             }
+            workers = fulfilled;
             return fulfilled;
         });`
       );
@@ -313,7 +358,10 @@ export const completePlugin = {
     });
     return {actors, workerErrorSubscriptions};
 }`,
-        `export function createActors(workers: ActorTarget[], mapId: string | number, errorTarget: Evented<ErrorEventType>): {actors: Actor[]; workerErrorSubscriptions: Subscription[]} {
+        `/** Workers that have sent a message: their script loaded, so a later error is one failure, not a dead worker. */
+export const respondedWorkers = new WeakSet<object>();
+
+export function createActors(workers: ActorTarget[], mapId: string | number, errorTarget: Evented<ErrorEventType>): {actors: Actor[]; workerErrorSubscriptions: Subscription[]} {
     const actors = workers.map((worker, i) => {
         const actor = new Actor(worker, mapId);
         actor.name = \`Worker \${i}\`;
@@ -321,9 +369,12 @@ export const completePlugin = {
     });
     const workerErrorSubscriptions = workers.map((worker, i) => subscribe(worker, 'error', () => {
         const error = new Error('Worker failed to load. Check that the worker URL is correct.');
-        actors[i]._fail(error);
+        if (!respondedWorkers.has(worker)) actors[i]._fail(error);
         errorTarget.fire(new ErrorEvent(error));
     }, false));
+    for (const worker of workers) {
+        workerErrorSubscriptions.push(subscribe(worker, 'message', () => { respondedWorkers.add(worker); }, false));
+    }
     return {actors, workerErrorSubscriptions};
 }`
       );

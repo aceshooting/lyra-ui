@@ -21,7 +21,7 @@ const render = (description, { narrow = false, readOnly = false } = {}) => html`
   <div style=${container}>
     <p>${description}</p>
     <div style=${narrow ? 'inline-size:20rem;max-inline-size:100%;min-inline-size:0' : 'min-inline-size:0'}>
-      <lr-xlsx-editor file-actions="open save download" ?read-only=${readOnly}></lr-xlsx-editor>
+      <lr-xlsx-editor file-actions="open save download" ?readonly=${readOnly}></lr-xlsx-editor>
     </div>
   </div>`;
 

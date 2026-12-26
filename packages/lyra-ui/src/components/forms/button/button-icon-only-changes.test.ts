@@ -37,5 +37,21 @@ describe('lr-button whose content or description changes after it rendered', () 
     }
     buttons[0]!.removeAttribute('aria-describedby');
     await waitUntil(() => !described(buttons[0]!), 'no longer described');
+    buttons[1]!.remove();
+    expect(described(buttons[1]!), 'released with the page').to.equal(false);
+  });
+
+  it('publishes the icon-button state on every icon button, whenever it mounts', async () => {
+    const icon = html`<lr-button aria-label="Add"><svg width="16" height="16"></svg></lr-button>`;
+    const published = (el: LyraButton): boolean => el.matches(':state(icon-button)');
+    const first = await fixture<LyraButton>(icon);
+    await waitUntil(() => published(first), 'first');
+    const second = document.createElement('lr-button') as LyraButton;
+    second.innerHTML = '<svg width="16" height="16"></svg>';
+    first.after(second);
+    await second.updateComplete;
+    expect([iconOnly(second), published(second)], 'with its first render').to.deep.equal([true, true]);
+    second.textContent = 'Add item';
+    await waitUntil(() => !published(second), 'text button');
   });
 });

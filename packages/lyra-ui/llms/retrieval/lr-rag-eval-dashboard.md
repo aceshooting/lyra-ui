@@ -1,6 +1,6 @@
 ## `lr-rag-eval-dashboard`
 
-At most 500 metric controls render (the active metric is always one of them); a longer list adds a localized `metrics-limit` part notice. Latest metric cards are computed in one pass over the admitted runs. Removing the `chart-height` attribute restores `220px`. The trend chart's `lr-datum-activate`, `lr-point-activate` and `lr-category-activate` stay inside. When a focused run, metric or slice control, or the trend chart holding focus, disappears, focus moves to a surviving control (its own group first), or to the region. `.strings` overrides reach every composed child.
+At most 500 metric controls render (the active metric is always one of them); a longer list adds a localized `metrics-limit` part notice. Latest metric cards are computed in one pass over the admitted runs. Removing the `chart-height` attribute restores `220px`. The trend chart's `lr-datum-activate` and `lr-category-activate` stay inside. When a focused run, metric or slice control, or the trend chart holding focus, disappears, focus moves to a surviving control (its own group first), or to the region. `.strings` overrides reach every composed child.
 
 Controlled RAG evaluation overview with latest metric cards, per-metric trends, evaluation slices,
 and run history. The host computes metrics and owns evaluation execution. Metric cards show

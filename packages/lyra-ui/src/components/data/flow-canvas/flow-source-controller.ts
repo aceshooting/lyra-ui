@@ -14,7 +14,7 @@ import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
-import { normalizeSourcePage, normalizeSourcePageSize, sourcePageOfRecord } from '../../../internal/source-paging.js';
+import { normalizeSourcePageNumber, normalizeSourcePageSize, sourcePageNumberOfRecord, sourcePageStart } from '../../../internal/source-paging.js';
 import type { FlowNode, FlowEdge } from './flow-types.js';
 
 const EMPTY_FLOW_QUERY: LyraGraphSourceQuery = Object.freeze({ kind: 'nodes', search: '', centerKey: null, direction: 'both', nodeTypes: Object.freeze([]) });
@@ -30,7 +30,7 @@ export interface FlowSourceHost extends HTMLElement, ReactiveControllerHost {
   readonly selectedEdgeIds: readonly string[];
   readonly sourcePageSize: number;
   readonly sourceTotal: number | null;
-  sourcePage: number;
+  sourcePageNumber: number;
   revealSourceKey(key: string): Promise<boolean>;
 }
 
@@ -38,7 +38,7 @@ export interface FlowSourceOptions {
   locale(): string;
   localize(key: string, fallback?: string, values?: Record<string, string | number>): string;
   formatNumber(value: number): string;
-  acceptPage(page: number): void;
+  acceptPage(pageNumber: number): void;
   bounds(): LyraSourceBounds;
   invalidate(): void;
   sceneChanged(): void;
@@ -58,7 +58,7 @@ export class FlowSourceController {
   constructor(private readonly host: FlowSourceHost, private readonly options: FlowSourceOptions) {}
 
   #pageSize(): number { return normalizeSourcePageSize(this.host.sourcePageSize); }
-  #page(size: number): number { return normalizeSourcePage(this.host.sourcePage, size); }
+  #page(size: number): number { return normalizeSourcePageNumber(this.host.sourcePageNumber, size); }
 
   get #hasSource(): boolean { return this.host.graphSource !== undefined; }
 
@@ -101,8 +101,8 @@ export class FlowSourceController {
       if (!this.#hasSource) return;
       const state = this.#pages.state;
       if (state.result && !state.pending && !state.error) {
-        this.options.acceptPage(state.page);
-        this.#pageInputs = [this.#query, state.page, state.pageSize];
+        this.options.acceptPage(state.pageNumber);
+        this.#pageInputs = [this.#query, state.pageNumber, state.pageSize];
       }
       this.options.invalidate();
     },
@@ -244,7 +244,7 @@ export class FlowSourceController {
     void run().finally(() => { this.#overviewRunning = false; this.#pumpOverview(); });
   }
   #setQuery(query: LyraGraphSourceQuery): void {
-    this.#intent++; this.#query = Object.freeze(query); this.options.acceptPage(0); this.#pageInputs = undefined;
+    this.#intent++; this.#query = Object.freeze(query); this.options.acceptPage(1); this.#pageInputs = undefined;
     this.sync(); this.options.invalidate();
   }
   async reveal(key: string): Promise<boolean> {
@@ -254,7 +254,7 @@ export class FlowSourceController {
     await this.#pagePromise; if (!current()) return false;
     const index = await this.#pages.locate(key); if (!current()) return false;
     if (index === null) { this.#missing = true; this.options.invalidate(); return false; }
-    this.options.acceptPage(sourcePageOfRecord(index, this.host.sourcePageSize));
+    this.options.acceptPage(sourcePageNumberOfRecord(index, this.host.sourcePageSize));
     this.sync(); await this.#pagePromise; if (!current()) return false;
     this.options.invalidate(); await this.host.updateComplete; if (!current()) return false;
     const target = this.#recordButton(key);
@@ -286,7 +286,7 @@ export class FlowSourceController {
     const startIntent = this.#intent;
     const authority = this.authority();
     if (!authority() || this.#intent !== startIntent) return;
-    const startPage = this.host.sourcePage;
+    const startPage = this.host.sourcePageNumber;
     const startKey = origin.dataset['sourceKey'];
     const size = this.#pageSize();
     let intent = ++this.#intent;
@@ -296,20 +296,21 @@ export class FlowSourceController {
         (focused === origin || !focused || focused === document.body || focused === document.documentElement);
     };
     const load = async (page: number): Promise<boolean> => {
-      if (this.host.sourcePage !== page) {
+      if (this.host.sourcePageNumber !== page) {
         intent++;
-        this.host.sourcePage = page;
+        this.host.sourcePageNumber = page;
         if (!current() || !await this.#pagePromise) return false;
       }
       await this.host.updateComplete;
-      return current() && this.host.sourcePage === page && !this.#pages.state.pending;
+      return current() && this.host.sourcePageNumber === page && !this.#pages.state.pending;
     };
 
     while (index >= 0 && index < total) {
-      const page = Math.floor(index / size);
+      const page = sourcePageNumberOfRecord(index, size);
+      const start = sourcePageStart(page, size);
       if (!await load(page)) return;
       const buttons = this.host.renderRoot.querySelectorAll<HTMLButtonElement>('[data-source-key]');
-      for (; index >= page * size && index < Math.min(total, (page + 1) * size); index += direction) {
+      for (; index >= start && index < Math.min(total, start + size); index += direction) {
         const button = buttons[index % size];
         if (!button || button.disabled) continue;
         this.#focusButton(button, current);
@@ -317,7 +318,7 @@ export class FlowSourceController {
       }
     }
     // If all remaining pages on this side were disabled, keep the starting record available.
-    if (this.host.sourcePage !== startPage && await load(startPage)) {
+    if (this.host.sourcePageNumber !== startPage && await load(startPage)) {
       repairUnavailableControlFocus(origin, [
         this.#recordButton(startKey),
         this.host.renderRoot.querySelector<HTMLElement>('[data-source-page]'),
@@ -329,7 +330,7 @@ export class FlowSourceController {
     const control = event.currentTarget as HTMLButtonElement;
     const ownerDocument = this.host.ownerDocument;
     const ownsFocus = deepActiveElementIn(ownerDocument) === control;
-    this.host.sourcePage = page;
+    this.host.sourcePageNumber = page;
     if (!ownsFocus) return;
     await this.host.updateComplete;
     if (!this.host.isConnected || this.host.ownerDocument !== ownerDocument) return;
@@ -372,25 +373,25 @@ export class FlowSourceController {
     const locale = this.options.locale();
     const localized = needsLocalizedNumberField(locale, this.host.ownerDocument);
     const pageLabel = localize('paginationPage');
-    const pageText = localized ? formatLocaleNumber(String(page + 1), locale) : String(page + 1);
+    const pageText = localized ? formatLocaleNumber(String(page), locale) : String(page);
     const changePage = (event: Event): void => {
       const field = event.currentTarget as HTMLInputElement;
       const canonical = localized ? parseLocaleNumber(field.value, locale) : field.value;
       const number = canonical ? Number(canonical) : Number.NaN;
-      const next = current() && Number.isFinite(number) ? normalizeSourcePage(number - 1, size) : page;
-      field.value = localized ? formatLocaleNumber(String(next + 1), locale) : String(next + 1);
-      if (next !== page) this.host.sourcePage = next;
+      const next = current() && Number.isFinite(number) ? normalizeSourcePageNumber(number, size) : page;
+      field.value = localized ? formatLocaleNumber(String(next), locale) : String(next);
+      if (next !== page) this.host.sourcePageNumber = next;
     };
     const stepPage = (event: KeyboardEvent): void => {
       if (!current() || shouldIgnoreNavigationKey(event)) return;
       const direction = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0;
       if (!direction) return;
       event.preventDefault();
-      this.host.sourcePage = normalizeSourcePage(page + direction, size);
+      this.host.sourcePageNumber = normalizeSourcePageNumber(page + direction, size);
     };
     const pageInput = localized
       ? html`<input data-source-page type="text" inputmode="numeric" role="spinbutton" lang=${locale}
-          aria-label=${pageLabel} aria-valuemin="1" aria-valuenow=${page + 1} .value=${live(pageText)}
+          aria-label=${pageLabel} aria-valuemin="1" aria-valuenow=${page} .value=${live(pageText)}
           @change=${changePage} @keydown=${stepPage}>`
       : html`<input data-source-page type="number" lang=${locale} min="1" .value=${live(pageText)} @change=${changePage}>`;
     return html`<section part="source-navigator" aria-label=${localize('graphSourceRecords')} aria-busy=${String(state.pending)}>
@@ -411,7 +412,7 @@ export class FlowSourceController {
         return html`<div part="source-record"><button type="button" data-source-key=${row.key} ?disabled=${value.kind === 'node' && value.value.disabled}
           @keydown=${(event: KeyboardEvent) => {
             if (!rowCurrent() || total === null || total === 0 || shouldIgnoreNavigationKey(event)) return;
-            const index = page * size + rowIndex;
+            const index = sourcePageStart(page, size) + rowIndex;
             const direction = event.key === 'Home' || event.key === 'ArrowDown' ? 1 :
               event.key === 'End' || event.key === 'ArrowUp' ? -1 : null;
             if (direction === null) return;
@@ -422,9 +423,9 @@ export class FlowSourceController {
           @click=${(event: MouseEvent) => { if (!rowCurrent()) return; this.options.activate(value, event.ctrlKey || event.metaKey); }}>${label}</button>
           ${value.kind === 'node' ? html`<button type="button" @click=${() => { if (rowCurrent()) this.#setQuery({ ...EMPTY_FLOW_QUERY, kind: 'edges', centerKey: row.key }); }}>${localize('graphSourceIncidentEdges', undefined, { label })}</button>` : html`<button type="button" aria-label=${localize('flowSourceRevealSourceNode', undefined, { node: value.value.source, edge: label })} @click=${() => { if (rowCurrent()) void this.host.revealSourceKey(`node:${value.value.source}`); }}>${value.value.source}</button><button type="button" aria-label=${localize('flowSourceRevealTargetNode', undefined, { node: value.value.target, edge: label })} @click=${() => { if (rowCurrent()) void this.host.revealSourceKey(`node:${value.value.target}`); }}>${value.value.target}</button>`}</div>`;
       })}</div>
-      <div part="source-controls"><button type="button" data-source-page-button ?disabled=${state.pending || page === 0} @click=${(event: Event) => { if (current()) void this.#activateSourcePager(event, page - 1); }}>${localize('previous')}</button>
+      <div part="source-controls"><button type="button" data-source-page-button ?disabled=${state.pending || page === 1} @click=${(event: Event) => { if (current()) void this.#activateSourcePager(event, page - 1); }}>${localize('previous')}</button>
         <label>${pageLabel}${pageInput}</label>
-        <button type="button" data-source-page-button ?disabled=${state.pending || total === null || (page + 1) * size >= total} @click=${(event: Event) => { if (current()) void this.#activateSourcePager(event, page + 1); }}>${localize('next')}</button></div>
+        <button type="button" data-source-page-button ?disabled=${state.pending || total === null || page * size >= total} @click=${(event: Event) => { if (current()) void this.#activateSourcePager(event, page + 1); }}>${localize('next')}</button></div>
     </section>`;
   }
 }

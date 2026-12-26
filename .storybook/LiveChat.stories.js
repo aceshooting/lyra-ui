@@ -85,7 +85,7 @@ export const BrowserModeFakeProvider = {
       catalog: liveDashboardCatalog,
       fetch: fakeProviderFetch(),
     });
-    return html`<lr-live-chat style=${frameStyle} mode="browser" show-metrics .catalog=${liveDashboardCatalog} .transport=${transport}
+    return html`<lr-live-chat style=${frameStyle} mode="browser" with-metrics .catalog=${liveDashboardCatalog} .transport=${transport}
       .examples=${['Show the weather in Paris this week']}></lr-live-chat>`;
   },
 };

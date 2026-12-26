@@ -464,7 +464,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Kopiraj vnos dnevnika',
   logViewerFieldKey: 'Polje',
   logViewerFieldValue: 'Vrednost',
-  logViewerFieldsTruncated: 'Dodatna ugnezdena polja so bila izpuščena.',
   logViewerValueTruncated: 'Skrajšano: prikazani znaki {shown} od {total}.',
   logViewerCircular: 'Krožni sklic',
   logViewerLimit: 'Prikazanih je najnovejših {shown} od {total} vnosov dnevnika.',

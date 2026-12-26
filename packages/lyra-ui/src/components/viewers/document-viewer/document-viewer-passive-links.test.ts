@@ -4,9 +4,11 @@ import type { LyraDocumentViewer } from '../../lr-document-viewer.js';
 import type { LyraHighlight } from '../../../internal/document-anchors.js';
 import { createDocumentRendererRegistry } from './registry.js';
 
+const OWN_BLOB = `blob:${location.origin}/1`;
 const registry = createDocumentRendererRegistry([['text/x-links', { render: () => html`<div class="links">
   <a class="empty" href="  ">Empty</a><a class="hash" href="#part">Section</a><a class="script" href="javascript:void 0">Script</a>
-  <a class="data" href="data:text/html,hi">Data</a><a class="blob" href="blob:https://example.test/1">Blob</a>
+  <a class="data" href="data:text/html,hi">Data</a><a class="blob" href=${OWN_BLOB}>Blob</a>
+  <a class="blob-dl" href="blob:https://example.test/1" download="a.csv">Foreign</a><a class="own-dl" href=${OWN_BLOB} download="a.csv">Own</a>
   <a class="mail" href="mailto:reader@example.test">Mail</a><a class="login" href="https://user:password@example.com/">Login</a>
   <a class="broken" href="https://[broken/">Broken</a><a class="web" href="https://example.test/guide">Guide</a>
   <a class="dl" href="https://example.test/file.bin" download="file.bin">Download</a>
@@ -31,7 +33,7 @@ const click = (target: Element, type = 'click', init: MouseEventInit = {}): Mous
 describe('lr-document-viewer links in rendered documents', () => {
   it('blocks unsafe, credentialed, blank, and download anchors in capture phase before failing open, while sparing plain fragments', async () => {
     const { link, hrefs } = await mount();
-    for (const name of ['empty', 'script', 'data', 'blob', 'mail', 'login', 'broken', 'dl-hash']) {
+    for (const name of ['empty', 'script', 'data', 'blob', 'blob-dl', 'login', 'broken', 'dl-hash']) {
       let preventedAtTarget = false;
       const target = link(name);
       target.addEventListener('click', (event) => {
@@ -61,6 +63,22 @@ describe('lr-document-viewer links in rendered documents', () => {
     const dlClick = click(link('dl'));
     expect(dlClick.defaultPrevented).to.equal(true);
     expect(hrefs).to.deep.equal(['https://example.test/guide', 'https://example.test/file.bin']);
+  });
+
+  it('leaves mail links and downloads of its own blobs to the browser, unless links are off', async () => {
+    const { el, link, hrefs } = await mount();
+    const reaches = (name: string, type = 'click', init: MouseEventInit = {}): boolean => {
+      let open = false;
+      link(name).addEventListener(type, (event) => { open = !event.defaultPrevented; event.preventDefault(); }, { once: true });
+      click(link(name), type, init);
+      return open;
+    };
+    expect(['mail', 'own-dl', 'blob', 'blob-dl'].map(name => reaches(name))).to.deep.equal([true, true, false, false]);
+    expect([reaches('own-dl', 'click', { ctrlKey: true }), reaches('own-dl', 'auxclick', { button: 1 })]).to.deep.equal([false, false]);
+    el.links = 'off';
+    await el.updateComplete;
+    expect(['mail', 'own-dl'].map(name => reaches(name))).to.deep.equal([false, false]);
+    expect(hrefs).to.deep.equal([]);
   });
 
   it('follows the middle button and Enter, and ignores other buttons and keys', async () => {

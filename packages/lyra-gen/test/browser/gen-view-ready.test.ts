@@ -532,11 +532,11 @@ describe('generated view public readiness', () => {
       id: 'list', type: 'list', repeat: { from: 'live', items: '/rows', key: '/id' },
       children: [{ id: 'row', type: 'row' }],
     }, repeatCatalog);
-    const errors: { rejected: boolean; codes: string[] }[] = [];
+    const errors: string[][] = [];
     const readies: number[] = [];
     const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${repeatCatalog} .document=${doc}
-      @lr-gen-error=${(event: CustomEvent<{ rejected: boolean; diagnostics: readonly { code: string }[] }>) => {
-        errors.push({ rejected: event.detail.rejected, codes: event.detail.diagnostics.map(d => d.code) });
+      @lr-gen-error=${(event: CustomEvent<{ diagnostics: readonly { code: string }[] }>) => {
+        errors.push(event.detail.diagnostics.map(d => d.code));
       }}
       @lr-gen-ready=${(event: CustomEvent<LyraGenReady>) => readies.push(event.detail.revision)}></lr-gen-view>`);
     rowLoad.reject(new Error('offline row chunk'));
@@ -547,6 +547,6 @@ describe('generated view public readiness', () => {
     // Once liveData expands an item, the failed row definition now reports component.load and enters error.
     element.liveData = { rows: [{ id: 'r1' }] };
     await waitUntil(() => element.status === 'error', 'Expanded repeat fails with component.load', { timeout: 5000 });
-    expect(errors.some(e => e.rejected === true && e.codes.includes('component.load'))).to.equal(true);
+    expect(errors.some(codes => codes.includes('component.load'))).to.equal(true);
   });
 });

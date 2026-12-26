@@ -14,6 +14,7 @@ import {
   rendersAsFocusTarget,
   styleExcludesFocusSubtree,
 } from './focus-candidates.js';
+import { childrenOf, matchesOf } from './safe-dom-read.js';
 import { isActionableElement, isSemanticActionElement } from './actionable-element.js';
 
 export { isActionableElement, isSemanticActionElement };
@@ -374,7 +375,7 @@ export function isComposedFocusAvailable(
   const context = createFocusTraversalContext(options);
   if (!consumeFocusWork(context) || !composedAncestorsAvailable(element, context)) return false;
   const state = cachedRenderedElementState(context, element);
-  if (state.subtreeUnavailable || element.matches(':disabled')) return false;
+  if (state.subtreeUnavailable || matchesOf(element, ':disabled')) return false;
   return isRenderedFocusCandidate(context, element, state);
 }
 
@@ -489,13 +490,13 @@ export function repairUnavailableControlFocus(
 ): boolean {
   const ownerDocument = control.ownerDocument;
   const current = deepActiveElementIn(ownerDocument);
-  if (current === control && !control.matches(':disabled')) return false;
+  if (current === control && !matchesOf(control, ':disabled')) return false;
   if (current && current !== control && current !== ownerDocument.body &&
     current !== ownerDocument.documentElement) return false;
 
   for (const candidate of fallbacks) {
     if (!candidate?.isConnected || candidate.ownerDocument !== ownerDocument ||
-      candidate.matches(':disabled')) continue;
+      matchesOf(candidate, ':disabled')) continue;
     let branch: Element | null = candidate;
     for (let depth = 0; branch && depth <= DEFAULT_FOCUS_MAX_DEPTH; depth++) {
       if (hasFocusExcludingAttributes(branch)) break;
@@ -760,7 +761,7 @@ function traverseComposedElements(
       return;
     }
     if (element.localName === 'details' && !element.hasAttribute('open')) {
-      for (const child of element.children) {
+      for (const child of childrenOf(element)) {
         if (!consumeFocusWork(context)) return;
         if (child.localName === 'summary') {
           schedule(child, depth, ancestorsAvailable, scope, true);
@@ -769,7 +770,7 @@ function traverseComposedElements(
       }
       return;
     }
-    scheduleChildren(element.shadowRoot?.children ?? element.children, depth, ancestorsAvailable, scope);
+    scheduleChildren(element.shadowRoot?.children ?? childrenOf(element), depth, ancestorsAvailable, scope);
   };
 
   if (isShadowRootNode(root)) {
@@ -806,7 +807,7 @@ function traverseComposedElements(
       }
       const node = work.candidates[work.index];
       const assigned = Boolean(
-        node && (node as Node & { assignedSlot?: HTMLSlotElement | null }).assignedSlot === work.slot,
+        node && assignedSlotOf(node) === work.slot,
       );
       stack.push({
         ...work,
@@ -1017,7 +1018,7 @@ export function collectComposedFocusTargets(
 ): ComposedFocusCollectionResult {
   const mode = options.mode ?? 'tabbable';
   const traversed = traverseComposedElements(root, options, (candidate, available, state, context) => {
-    if (!available || !isBrowserFocusElement(candidate) || candidate.matches(':disabled')) return false;
+    if (!available || !isBrowserFocusElement(candidate) || matchesOf(candidate, ':disabled')) return false;
     if (!isRenderedFocusCandidate(context, candidate, state)) return false;
     if (mode === 'programmatic') return candidate.hasAttribute('tabindex') || isActionableElement(candidate);
     return (candidate.hasAttribute('tabindex') || isActionableElement(candidate)) && isTabbableCandidate(candidate);
@@ -1055,7 +1056,7 @@ export function firstComposedFocusTarget(
     root,
     { ...options, mode: 'programmatic' },
     (candidate, available, state, context) => {
-      if (!available || !isBrowserFocusElement(candidate) || candidate.matches(':disabled')) return false;
+      if (!available || !isBrowserFocusElement(candidate) || matchesOf(candidate, ':disabled')) return false;
       if (!isRenderedFocusCandidate(context, candidate, state)) return false;
       return candidate.hasAttribute('tabindex') || isActionableElement(candidate);
     },

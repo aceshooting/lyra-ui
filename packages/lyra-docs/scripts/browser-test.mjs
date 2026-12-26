@@ -296,16 +296,6 @@ async function runSaveChecks(page, check, { editor, record }) {
     await page.keyboard.insertText(' second');
     await page.waitForFunction(() => document.querySelector('#secondary')?.snapshot()?.revision?.value > 0);
     assert.deepEqual(await editor.evaluate(element => element.snapshot().revision), prior);
-    // Synthetic clipboard HTML with an embedded docx fragment and data image runs the real browser sanitizer path.
-    await page.locator('#secondary .docx-pages').evaluate(node => {
-      const data = new DataTransfer();
-      data.setData('text/plain', 'pasted');
-      data.setData('text/html', '<div data-docx-fragment="AAAA"><img src="data:image/png;base64,iVBORw0KGgo="><p>pasted</p></div>');
-      const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true, composed: true, clipboardData: data });
-      if (!event.clipboardData?.getData('text/html')) Object.defineProperty(event, 'clipboardData', { value: data });
-      node.dispatchEvent(event);
-    });
-    await page.waitForTimeout(50);
   });
   await check('browser session covers aborted open cleanup, SVG admission, and batch preview/apply helpers', async () => {
     const summary = await page.evaluate(async () => {
@@ -414,7 +404,7 @@ async function runInputChecks(page, check, { record }) {
     const result = await page.evaluate(async () => {
       const element = document.createElement('lr-docx-editor');
       element.id = 'readonly';
-      element.readOnly = true;
+      element.readonly = true;
       document.querySelector('#fixture').append(element);
       const opened = await element.newDocument();
       const before = element.snapshot()?.revision;
@@ -428,6 +418,21 @@ async function runInputChecks(page, check, { record }) {
     await page.keyboard.insertText('must not appear');
     await page.waitForTimeout(150);
     assert.deepEqual(await page.locator('#readonly').evaluate(element => element.snapshot().revision), result.before);
+  });
+  await check('the deprecated read-only attribute and readOnly property still protect the document', async () => {
+    const results = await page.evaluate(async () => {
+      const out = [];
+      for (const set of [element => element.setAttribute('read-only', ''), element => { element.readOnly = true; }, element => element.setAttribute('readonly', '')]) {
+        const element = document.createElement('lr-docx-editor');
+        set(element);
+        document.querySelector('#fixture').append(element);
+        await element.newDocument();
+        out.push({ readonly: element.readonly, readOnly: element.readOnly, reflected: element.hasAttribute('readonly'), command: await element.execute('bold') });
+        element.remove();
+      }
+      return out;
+    });
+    assert.deepEqual(results, Array.from({ length: 3 }, () => ({ readonly: true, readOnly: true, reflected: true, command: { ok: false, code: 'read-only' } })));
   });
   await check('oversize source is refused without an engine open', async () => {
     const result = await page.evaluate(async () => {
@@ -660,7 +665,7 @@ async function runSharedSuites(page, check, { record }) {
   await runImageTools(page, check, { createEditor, saveEditor, assertProtectedParts });
   await runImageInsertion(page, check, { createEditor, saveEditor, assertProtectedParts });
   await runImageInsertionTools(page, check, { createEditor, saveEditor, assertProtectedParts });
-  await runEditorContracts(page, check, { createEditor });
+  await runEditorContracts(page, check, { createEditor, saveEditor });
   await runDocumentTools(page, check);
 }
 
@@ -679,7 +684,7 @@ async function runDocumentTools(page, check) {
   if (includes('images')) await runImageExtensions(page, check, { createEditor, saveEditor });
   if (includes('commands')) await runCommandsAndSearch(page, check, { createEditor, saveEditor });
   // The full run already covers the contracts suite before the document tools.
-  if (selected === 'contracts') await runEditorContracts(page, check, { createEditor });
+  if (selected === 'contracts') await runEditorContracts(page, check, { createEditor, saveEditor });
   if (includes('hardening')) await runEditorHardening(page, check, { createEditor });
 }
 

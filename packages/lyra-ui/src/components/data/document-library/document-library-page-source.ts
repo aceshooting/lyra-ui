@@ -3,7 +3,7 @@ import type { LyraPageResult } from '../../../data-sources.js';
 import { formatLocaleNumber } from '../../../internal/locale-number.js';
 import type { LyraElement } from '../../../internal/lyra-element.js';
 import { SourcePageController, resolveSourceSelection } from '../../../internal/source-page-controller.js';
-import { normalizeSourcePage, normalizeSourcePageSize, SourceQueryInputs } from '../../../internal/source-paging.js';
+import { normalizeSourcePageNumber, normalizeSourcePageSize, SourceQueryInputs } from '../../../internal/source-paging.js';
 import type { TableSortDirection } from '../table/table.class.js';
 import {
   MAX_TAG_FACETS,
@@ -17,7 +17,7 @@ import type { LibraryDocumentSortKey } from './document-library-types.js';
 
 export interface DocumentLibraryPageSourceHost extends LyraElement<LyraDocumentLibraryEventMap> {
   readonly dataSource: DocumentLibrarySource | undefined;
-  sourcePage: number;
+  sourcePageNumber: number;
   readonly sourcePageSize: number;
   readonly searchTerm: string;
   tagFilter: readonly string[];
@@ -141,7 +141,7 @@ export class DocumentLibraryPageSourceController {
       const source = this.host.dataSource!;
       const epoch = this.epoch + this.hooks.explicitRefresh();
       const size = normalizeSourcePageSize(this.host.sourcePageSize);
-      let page = normalizeSourcePage(this.host.sourcePage, size);
+      let page = normalizeSourcePageNumber(this.host.sourcePageNumber, size);
       const queryInputs = [
         this.host.searchTerm,
         this.host.tagFilter,
@@ -151,8 +151,8 @@ export class DocumentLibraryPageSourceController {
         size,
       ];
       if (this.queryInputs.changed(queryInputs)) {
-        page = 0;
-        this.host.sourcePage = 0;
+        page = 1;
+        this.host.sourcePageNumber = 1;
       }
       const revision = source.revision;
       const locale = this.hooks.locale();
@@ -249,11 +249,11 @@ export class DocumentLibraryPageSourceController {
       this.host.tagFilter = this.host.tagFilter.filter((key) => !removed.has(key));
       return;
     }
-    if (this.host.sourcePage !== this.pages.state.page) {
+    if (this.host.sourcePageNumber !== this.pages.state.pageNumber) {
       this.syncing = true;
-      this.host.sourcePage = this.pages.state.page;
+      this.host.sourcePageNumber = this.pages.state.pageNumber;
       this.syncing = false;
-      this.inputs = this.inputs ? [...this.inputs.slice(0, -1), this.pages.state.page] : undefined;
+      this.inputs = this.inputs ? [...this.inputs.slice(0, -1), this.pages.state.pageNumber] : undefined;
     }
     if (this.filterEvent) {
       this.filterEvent = false;

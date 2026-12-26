@@ -38,6 +38,7 @@ import type {
   LyraToggleGroupLink,
 } from '../toggle/toggle.class.js';
 import { styles } from './toggle-group.styles.js';
+import { attributeOf, parentElementOf } from '../../../internal/safe-dom-read.js';
 
 /** `multiple`: zero or more pressed. `single`: zero or one pressed, so the choice can be cleared. */
 export type LyraToggleGroupSelectionMode = 'single' | 'multiple';
@@ -424,10 +425,11 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     if (typeof closest !== 'function') return false;
     if (closest.call(element, tag('toggle-group')) !== this) return false;
     let topLevel: Element = element;
-    while (topLevel.parentElement && topLevel.parentElement !== this) topLevel = topLevel.parentElement;
-    if (topLevel.parentElement !== this) return false;
+    let parent = parentElementOf(topLevel);
+    while (parent && parent !== this) parent = parentElementOf((topLevel = parent));
+    if (!parent) return false;
     // The group renders only a default slot, so a child assigned to any named slot is never shown.
-    return !topLevel.getAttribute('slot');
+    return !attributeOf(topLevel, 'slot');
   }
 
   private isOwnedToggle(target: EventTarget | null): target is LyraToggle {

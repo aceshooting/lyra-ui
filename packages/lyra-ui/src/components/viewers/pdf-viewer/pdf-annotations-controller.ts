@@ -34,7 +34,7 @@ import type { PdfLoadState } from './pdf-page-renderer.js';
 /** What produced an annotation request: a user gesture, `undo()` or `redo()`. */
 export type LyraPdfAnnotationRequestSource = 'user' | 'undo' | 'redo';
 
-/** Detail of the cancelable `lr-annotation-create`/`-update`/`-delete` requests. */
+/** Detail of the cancelable `lr-annotation-create-request`/`-update-request`/`-delete-request` requests. */
 export interface LyraPdfAnnotationRequestDetail {
   /** The annotation to add, its replacement, or the annotation to remove. */
   readonly annotation: LyraPdfAnnotation;
@@ -136,7 +136,7 @@ export interface PdfAnnotationsHooks {
   readonly rerenderMountedPages: () => void;
   readonly announcePolite: (message: string) => void;
   readonly emitRequest: (
-    event: 'lr-annotation-create' | 'lr-annotation-update' | 'lr-annotation-delete',
+    event: 'lr-annotation-create-request' | 'lr-annotation-update-request' | 'lr-annotation-delete-request',
     detail: LyraPdfAnnotationRequestDetail,
     init: { cancelable: true },
   ) => CustomEvent<LyraPdfAnnotationRequestDetail>;
@@ -433,7 +433,7 @@ export class PdfAnnotationsController implements ReactiveController {
           requestDetail: Object.freeze(image
             ? { annotation: operation.annotation, source, image }
             : { annotation: operation.annotation, source }),
-          emitRequest: (detail, init: { cancelable: true }) => this.hooks.emitRequest('lr-annotation-create', detail, init),
+          emitRequest: (detail, init: { cancelable: true }) => this.hooks.emitRequest('lr-annotation-create-request', detail, init),
           commit,
           guard,
         });
@@ -441,7 +441,7 @@ export class PdfAnnotationsController implements ReactiveController {
       case 'update':
         requestThenCommit({
           requestDetail: Object.freeze({ annotation: operation.annotation, previous: operation.previous, source }),
-          emitRequest: (detail, init: { cancelable: true }) => this.hooks.emitRequest('lr-annotation-update', detail, init),
+          emitRequest: (detail, init: { cancelable: true }) => this.hooks.emitRequest('lr-annotation-update-request', detail, init),
           commit,
           guard,
         });
@@ -449,7 +449,7 @@ export class PdfAnnotationsController implements ReactiveController {
       case 'delete':
         requestThenCommit({
           requestDetail: Object.freeze({ annotation: operation.annotation, source }),
-          emitRequest: (detail, init: { cancelable: true }) => this.hooks.emitRequest('lr-annotation-delete', detail, init),
+          emitRequest: (detail, init: { cancelable: true }) => this.hooks.emitRequest('lr-annotation-delete-request', detail, init),
           commit,
           guard,
         });

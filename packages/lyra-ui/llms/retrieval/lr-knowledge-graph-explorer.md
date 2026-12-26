@@ -66,7 +66,7 @@ navigation is separate from the bounded accepted canvas scene: a source does not
 record is drawn simultaneously or that a global minimap is available. Source editing remains
 read-only; existing editing/drag mutation controls do not become provider write operations.
 
-`sourcePage: number = 0` (`source-page`) is the child's zero-based global record page;
+`sourcePageNumber: number = 1` (`source-page-number`) is the child's one-based global record page;
 `sourcePageSize: number = 100` (`source-page-size`) normalizes to 1–500, and size changes reset page
 zero. Readonly `sourceTotal: number | null` is the exact active filtered node/edge record total,
 distinct from the complete graph summary. It is null without an accepted current total, without a

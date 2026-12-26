@@ -148,9 +148,9 @@ describe('test-results provider admission and authority', () => {
 
   it('makes one exact out-of-range correction', async () => {
     const pages: number[] = [];
-    const source = provider(async ({ page }) => { pages.push(page); const value = result(); return { ...value, rows: page ? [] : value.rows }; });
-    const el = await fixture<LyraTestResults>(html`<lr-test-results .sourcePage=${99} .dataSource=${source}></lr-test-results>`);
-    await ready(el); expect(pages).to.deep.equal([99, 0]); expect(el.sourcePage).to.equal(0);
+    const source = provider(async ({ pageNumber }) => { pages.push(pageNumber); const value = result(); return { ...value, rows: pageNumber > 1 ? [] : value.rows }; });
+    const el = await fixture<LyraTestResults>(html`<lr-test-results .sourcePageNumber=${100} .dataSource=${source}></lr-test-results>`);
+    await ready(el); expect(pages).to.deep.equal([100, 1]); expect(el.sourcePageNumber).to.equal(1);
   });
 });
 
@@ -171,19 +171,19 @@ describe('test-results provider transitions', () => {
   it('bounds ignored-abort request concurrency and admits only the latest page intent', async () => {
     const releases: (() => void)[] = [];
     const pages: number[] = []; let active = 0; let maxActive = 0;
-    const source = provider(({ page }) => new Promise(resolve => {
-      pages.push(page); active++; maxActive = Math.max(active, maxActive);
-      releases.push(() => { active--; const response = result(`page-${page}`); response.total = 20; response.summary.total = 20; response.summary.failed = 20; resolve(response); });
+    const source = provider(({ pageNumber }) => new Promise(resolve => {
+      pages.push(pageNumber); active++; maxActive = Math.max(active, maxActive);
+      releases.push(() => { active--; const response = result(`page-${pageNumber}`); response.total = 20; response.summary.total = 20; response.summary.failed = 20; resolve(response); });
     }));
     const el = await fixture<LyraTestResults>(html`<lr-test-results .sourcePageSize=${1} .dataSource=${source}></lr-test-results>`);
     await waitUntil(() => releases.length === 1);
-    for (let page = 1; page < 20; page++) el.sourcePage = page;
+    for (let page = 2; page <= 20; page++) el.sourcePageNumber = page;
     expect(el.sourceTotal).to.equal(null);
     releases.shift()!(); await waitUntil(() => pages.length === 2);
-    expect(pages).to.deep.equal([0, 19]); expect(maxActive).to.equal(1);
+    expect(pages).to.deep.equal([1, 20]); expect(maxActive).to.equal(1);
     releases.shift()!(); await ready(el);
-    expect(el.shadowRoot!.textContent).to.include('page-19');
-    expect(el.shadowRoot!.textContent).not.to.include('page-0');
+    expect(el.shadowRoot!.textContent).to.include('page-20');
+    expect(el.shadowRoot!.textContent).not.to.include('page-1');
   });
 
   it('clears page-only expansion while retaining exact punctuation and surrogate IDs', async () => {
@@ -288,7 +288,7 @@ it('rejects completion text made obsolete during localization', async () => {
 });
 it('drops deferred completion when the same run resumes before summary arrives', async () => {
   const delayed = provider(async () => result());
-  const answer = await delayed.query({ page: 0, pageSize: 100, query: { statuses: [] }, revision: 1, locale: 'en', signal: new AbortController().signal });
+  const answer = await delayed.query({ pageNumber: 1, pageSize: 100, query: { statuses: [] }, revision: 1, locale: 'en', signal: new AbortController().signal });
   let release!: (value: typeof answer) => void;
   delayed.query = () => new Promise(resolve => { release = resolve; });
   const el = await fixture<LyraTestResults>(html`<lr-test-results run-id="run" run-state="running" .dataSource=${delayed}></lr-test-results>`);

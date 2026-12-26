@@ -17,13 +17,17 @@ import {
 export const mapEngineChromeStyles = css`
   :host {
     --_lr-map-engine-gap: var(--lr-map-control-gap, var(--lr-space-xs));
-    --_lr-map-engine-ctl-size: var(--lr-map-control-size, var(--lr-icon-button-size));
     --_lr-map-engine-ctl-color: var(--lr-map-control-color, var(--lr-color-text));
     --_lr-map-engine-ctl-pressed: var(--lr-map-control-pressed-color, var(--lr-color-brand));
-    --_lr-map-engine-toggle-size: var(--lr-map-attribution-toggle-size, var(--_lr-map-engine-ctl-size));
     --_lr-map-engine-toggle-icon: var(--lr-map-attribution-toggle-icon-size, var(--lr-size-1rem));
     --_lr-map-engine-scale-pad-b: var(--lr-map-scale-padding-block, var(--lr-space-2xs));
     --_lr-map-engine-scale-pad-i: var(--lr-map-scale-padding-inline, var(--lr-space-xs));
+  }
+  /* Declared again on the control and credits elements, so a size token set through their own part
+     changes only them. */
+  :host, .maplibregl-ctrl-group, .maplibregl-ctrl-attrib {
+    --_lr-map-engine-ctl-size: var(--lr-map-control-size, var(--lr-icon-button-size));
+    --_lr-map-engine-toggle-size: var(--lr-map-attribution-toggle-size, var(--_lr-map-engine-ctl-size));
   }
   /* MapLibre creates these nodes inside the container above, so inside this shadow root: page-level
      peer CSS cannot reach them, and the wrapper owns their layout and interaction rules. */

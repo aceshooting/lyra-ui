@@ -1,5 +1,5 @@
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import type { LyraToolApprovalDialog } from '../tool-approval-dialog/tool-approval-dialog.class.js';
+import type { LyraToolApprovalDialog, ToolApprovalDialogCloseReason } from '../tool-approval-dialog/tool-approval-dialog.class.js';
 import type { ApprovalWaitUntil } from '../../../internal/approval-wait-until.js';
 import { approvalRequestsAreForwarded } from '../../../internal/approval-request-scope.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
@@ -106,10 +106,22 @@ export interface ToolTimelineRenderErrorDetail extends ToolTimelineActivateDetai
 /** Which approval action is waiting for a host that vetoed `lr-approval-decision-request` to settle it. */
 export type ToolTimelineApprovalPending = ApprovalAction | null;
 
+/**
+ * Why a review ended, as `lr-approval-close` reports it: the review dialog's own close reason, or
+ * one of the timeline's. `'superseded'` means another pending entry was selected for review,
+ * `'request-invalidated'` that an `entries` update removed the reviewed entry or settled its
+ * approval, and `'load-error'` that the approval surface failed to load.
+ */
+export type ToolTimelineApprovalCloseReason =
+  | ToolApprovalDialogCloseReason
+  | 'superseded'
+  | 'request-invalidated'
+  | 'load-error';
+
 export interface LyraToolTimelineEventMap {
   'lr-approval-decision-request': CustomEvent<ToolTimelineApprovalDetail>;
-  'lr-tool-approval-open': CustomEvent<ToolTimelineActivateDetail>;
-  'lr-tool-approval-close': CustomEvent<ToolTimelineActivateDetail & {reason: string}>;
+  'lr-approval-open': CustomEvent<ToolTimelineActivateDetail>;
+  'lr-approval-close': CustomEvent<ToolTimelineActivateDetail & { reason: ToolTimelineApprovalCloseReason }>;
   'lr-tool-activate': CustomEvent<ToolTimelineActivateDetail>;
   'lr-tool-render-error': CustomEvent<ToolTimelineRenderErrorDetail>;
 }
@@ -298,8 +310,8 @@ function entryCorrelation(entry: CanonicalToolTimelineEntry): ToolTimelineActiva
  *   host-edited arguments) is present only when `approved` is `true`. Cancelable; preventing it
  *   preserves the pending dialog and its current argument edits, sets `pendingApproval`, and
  *   requires `finalizePendingApproval()` or `revertPendingApproval()` to settle the held action.
- * @event lr-tool-approval-open - A review opened for the correlated invocation.
- * @event lr-tool-approval-close - A review closed. `detail: { invocationId, sourceKey?, reason }`.
+ * @event lr-approval-open - A review opened for the correlated invocation.
+ * @event lr-approval-close - A review closed. `detail: { invocationId, sourceKey?, reason }`.
  *   `reason` is the review dialog's own close reason (`'approve'`, `'deny'`, `'escape'`,
  *   `'backdrop'`, `'api'`) or a timeline-originated one: `'superseded'` (another pending entry
  *   was selected for review), `'request-invalidated'` (an `entries` update removed the reviewed
@@ -530,7 +542,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
         this.reviewingEntryKey = undefined;
         this.reviewedArgs = undefined;
         if (previous && this.isConnected) {
-          this.emit('lr-tool-approval-close', { ...entryCorrelation(previous), reason: 'load-error' });
+          this.emit('lr-approval-close', { ...entryCorrelation(previous), reason: 'load-error' });
         }
       }
       if (!this.isConnected) return;
@@ -570,7 +582,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
       if (!still || !(still.needsApproval && still.approved === undefined)) {
         this.reviewingEntryKey = undefined;
         this.reviewedArgs = undefined;
-        if (previousReview) this.emit('lr-tool-approval-close', {
+        if (previousReview) this.emit('lr-approval-close', {
           ...entryCorrelation(previousReview), reason: 'request-invalidated',
         });
       }
@@ -657,14 +669,14 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
       if (previous) {
         this.reviewingEntryKey = undefined;
         this.reviewedArgs = undefined;
-        this.emit('lr-tool-approval-close', { ...entryCorrelation(previous), reason: 'superseded' });
+        this.emit('lr-approval-close', { ...entryCorrelation(previous), reason: 'superseded' });
         if (this.disabled || !this.isConnected || this.reviewingEntryKey !== undefined || !this.entryStillNeedsApproval(key)) {
           return;
         }
       }
       this.reviewingEntryKey = key;
       this.reviewedArgs = undefined;
-      this.emit('lr-tool-approval-open', entryCorrelation(entry));
+      this.emit('lr-approval-open', entryCorrelation(entry));
       return;
     }
     this.emit('lr-tool-activate', entryCorrelation(entry));
@@ -722,13 +734,13 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     }
   };
 
-  private onDialogClose = (event: CustomEvent<{reason: string}>): void => {
+  private onDialogClose = (event: CustomEvent<{reason: ToolApprovalDialogCloseReason}>): void => {
     if (event.composedPath()[0] !== event.currentTarget) return;
     event.stopPropagation();
     const entry = this.reviewingEntry;
     this.reviewingEntryKey = undefined;
     this.reviewedArgs = undefined;
-    if (entry) this.emit('lr-tool-approval-close', {...entryCorrelation(entry), reason: event.detail.reason});
+    if (entry) this.emit('lr-approval-close', {...entryCorrelation(entry), reason: event.detail.reason});
   };
 
   /** Completes a vetoed approval/denial after the host has persisted the controlled entry. Closes
@@ -834,7 +846,6 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
               .icon=${entry.icon ?? ''}
               .strings=${this.strings}
               call-id=${entry.id}
-              @lr-tool-activate=${this.stopOwnedEvent}
               @lr-tool-call-chip-select=${(event: Event) => this.onChipSelect(entry, event)}
             ></lr-tool-call-chip>
             ${retryCount > 0

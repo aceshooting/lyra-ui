@@ -13,6 +13,7 @@ import { srOnly } from '../../../internal/a11y.styles.js';
 import { safeMediaSrc, safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { styles } from './flag.styles.js';
 import { ALPHA2_RE, alpha3ToAlpha2, languageToCountry } from './language-map.js';
+import { announceAfterMount } from '../../../internal/lazy-part-failures.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { getFlagResolverGeneration, subscribeFlagResolver, loadFlagUrlResolver, warnMissingFlagResolver } from './flag-url-resolver.js';
@@ -439,7 +440,7 @@ export class LyraFlag extends LyraElement {
   }
 
   private announceLoadError(): void {
-    this.announcements.announceAssertive(this.localize(FLAG_LOAD_ERROR_KEY));
+    announceAfterMount(this, this.announcements, () => this.localize(FLAG_LOAD_ERROR_KEY), () => this.sourceState.status === 'error');
   }
 
   private setSourceState(state: LyraFlagSourceState, announceError = false): void {

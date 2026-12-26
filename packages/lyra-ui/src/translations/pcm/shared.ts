@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'E no fit load dis component.',
   noData: 'No data dey',
   legendTypeShown: 'Dem show {label}',
   legendTypeHidden: 'Dem hide {label}',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'User',
   promptStudioRoleAssistant: 'Assistant',
   schemaViewerRequired: 'You suppose provide am',
+  contextInspectorTruncated: 'Dem cut am short',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Dem no know',
   moveUp: 'Move am up',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Aquamarine',
   styleAccentSapphire: 'Sapphire',
   styleAccentHematite: 'Hematite',
+  logViewerFieldsTruncated: 'Dem comot extra nested fields.',
 };
 
 registerLyraLocale('pcm', strings);

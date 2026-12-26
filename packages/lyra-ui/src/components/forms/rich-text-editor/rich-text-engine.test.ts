@@ -1,4 +1,4 @@
-import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import type { FormatToolbarAction } from '../../../internal/format-toolbar.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
@@ -731,8 +731,10 @@ it('guards cut, dragover without dataTransfer, empty sanitized drop, AllSelectio
     // bypasses ProseMirror's keydown keymap — in both editable and non-editable states.
     engine.setContent('<p>hello</p>');
     engine.focus();
+    // Right after a focus the editor can still restore its own selection over the first key.
+    await nextFrame(); await nextFrame();
     await sendKeys({ type: 'x' });
-    expect(engine.getHtml()).to.equal('<p>xhello</p>');
+    await waitUntil(() => engine!.getHtml() === '<p>xhello</p>');
     let sawTrustedUndo = false;
     const observeUndo = (event: Event): void => {
       if (event.isTrusted && (event as InputEvent).inputType === 'historyUndo') sawTrustedUndo = true;

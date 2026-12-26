@@ -118,8 +118,9 @@ The pager revalidates the requested page after `lr-before-page-change` returns. 
   buttons outside previous/next, each drawn with a doubled chevron
 - `withoutNav: boolean = false` (attribute `without-nav`, reflected) — omits previous/next while
   retaining numbered pages and any `with-edges` first/last controls
-- `withoutSinglePage: boolean = false` (attribute `without-single-page`, reflected; deprecated alias
-  `hideSinglePage` / `hide-single-page`, not reflected) — renders nothing when
+- `withoutSinglePage: boolean = false` (attribute `without-single-page`, reflected) and
+  `hideSinglePage: boolean = false` (attribute `hide-single-page`, not reflected) are one switch;
+  either one is enough — renders nothing when
   the normalized data set has zero or one page
 - `hrefTemplate: string | ((page: number) => string) = ''` (attribute `href-template`) — renders
   every navigation target outside the compact field as an `<a>` instead of a `<button>`, so the

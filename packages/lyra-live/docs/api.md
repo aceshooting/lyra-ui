@@ -150,7 +150,7 @@ The handler and the browser transport add both tools themselves; tool names `ren
 ## server.js
 
 `createLiveChatHandler(options)` returns `(request: Request) => Promise<Response>`. Required:
-`providers`, `catalog`, `authorize`.
+`providers`, `catalog`, `authorize`; with a `store` or `transcripts` also `identify` or `sharedHistory: true`.
 
 | Option | Purpose |
 | --- | --- |
@@ -159,7 +159,7 @@ The handler and the browser transport add both tools themselves; tool names `ren
 | `tools` | host tools for the model and for `POST {base}/tools` |
 | `catalog`, `system`, `surfaceId` | dashboard catalog; system prompt (default `buildLiveSystemPrompt(catalog)`); view surface (default `live`) |
 | `authorize(request, signal)` | runs before any body read; only `true` admits |
-| `identify(request)` | names the caller after `authorize`, on every route but a public `/tools`; each caller then lists, reads, exports, deletes and continues only their own conversations (the `store` and `transcripts` get the owner as `scope`), and tools get `ctx.owner`; a throw is 401. The owner is a string (1 to 200 characters) or a JSON object (at most 2048 characters serialized, `LiveOwner`); anything else is unnamed. Without the hook every admitted caller shares one history. Return only what the hook verified: it also runs on public appends, which `authorize` does not check |
+| `identify(request)` | names the caller after `authorize`, on every route but a public `/tools`; each caller then lists, reads, exports, deletes and continues only their own conversations (the `store` and `transcripts` get the owner as `scope`), and tools get `ctx.owner`; a throw is 401. The owner is a string (1 to 200 characters) or a JSON object (at most 2048 characters serialized, `LiveOwner`); anything else is unnamed. Required with a `store` or `transcripts`, unless `sharedHistory` is `true`. Return only what the hook verified: it also runs on public appends, which `authorize` does not check |
 | `toolsAccess` | `'authorized'` (default) or `'public'`: whether `POST {base}/tools` needs `authorize`; public stays rate-limited as `tool` |
 | `rateLimit(request, kind, signal)` | `kind` is `chat` (checked after body validation), `tool` or `history-append`; return a boolean or `{ ok, retryAfterMs?, remaining?, release? }`. `remaining` caps `done.turnsLeft`; `release()` runs once when the admitted work ends (a chat turn when its stream closes), for one-turn-per-session limits |
 | `turnOptions(request, body)` | per-turn `{ serverTools?: false }` after validation, for example no web search for one user |
@@ -171,7 +171,8 @@ The handler and the browser transport add both tools themselves; tool names `ren
 | `renderWith` | server validation: `{ isolated?, warnings? }` shows boards with isolated components or layout advice as `provisional` while asking the model for a fix |
 | `transcripts` | a `LiveTranscriptStore` (`load(id, scope?)`, `save(id, transcript, scope?)`); makes the handler stateful. A new conversation is saved empty before its first turn, so a turn that fails or is stopped can be sent again |
 | `store` | a `ConversationStore`; enables the history routes |
-| `historyAppend` | `'public'` (rate-limited only; default with a `rateLimit`) or `'authorized'` (default without one) |
+| `sharedHistory` | `true` states that every admitted caller may list, read, export, delete and continue all conversations. A handler with a `store` or `transcripts` and neither this nor `identify` throws a `TypeError` at start; it has no effect with `identify` |
+| `historyAppend` | `'authorized'` (default) or `'public'`: whether `POST {base}/history` needs `authorize`; public stays rate-limited as `history-append` |
 | `allowedOrigins` | origins allowed to call; others get 403 |
 | `basePath` | route prefix, for example `/api/live` |
 | `limits` | `LiveLimits` plus `maxBodyBytes` (default 262144, 1024 to 4194304), `maxMessages` (history messages per request; default `maxTurns` × 2 × `maxRounds`, 120 with the defaults, at most 1200; over it 400 `conversation-full`), `timeoutMs` (default 120000, 1000 to 600000) and `maxContextBytes` (default 4096, at most `maxBodyBytes`; over it 413 `context-too-large`) |

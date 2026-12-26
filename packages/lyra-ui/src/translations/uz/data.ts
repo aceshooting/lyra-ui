@@ -446,7 +446,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Jurnal yozuvini nusxalash',
   logViewerFieldKey: 'Maydon',
   logViewerFieldValue: 'Qiymat',
-  logViewerFieldsTruncated: 'Qoʻshimcha ichki maydonlar tushirib qoldirildi.',
   logViewerValueTruncated: 'Qisqartirilgan: {total} ta belgidan {shown} tasi koʻrsatilmoqda.',
   logViewerCircular: 'Siklik havola',
   logViewerLimit: '{total} ta jurnal yozuvidan eng yangi {shown} tasi koʻrsatilmoqda.',

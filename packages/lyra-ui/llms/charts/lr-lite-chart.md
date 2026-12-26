@@ -56,10 +56,11 @@ drag never activates the mark under it. A `zoomable` or `with-overview` chart re
 `xRange: LyraChartCategoryRange | null = null` (property only) is the applied window in inclusive
 original category indexes, `{ startIndex, endIndex }`. Assign it to set or restore a window; the
 write is silent. Endpoints clamp to the data, and a window covering every category is the
-unzoomed view. A user zoom or reset emits cancelable `lr-zoom` with
+unzoomed view. A user zoom or reset emits cancelable `lr-zoom-request` with
 `LyraLiteChartZoomDetail { zoomed: boolean; range?: LyraChartCategoryRange }` (the same shape as
 `lr-chart`'s category zoom) and then updates `xRange`, unless the listener calls
-`preventDefault()` to apply the window itself. Events, `selectedIndices`, `categoryBands`,
+`preventDefault()` to apply the window itself. `lr-zoom` follows with the same detail once `xRange`
+holds the window; it is not cancelable and does not fire for a vetoed proposal. Events, `selectedIndices`, `categoryBands`,
 `annotations` and callbacks keep original indexes.
 
 While zoomed, the marks, x labels, value-axis domain, bands, annotations and the generated data
@@ -87,7 +88,7 @@ a narrower one). From a focused mark, ArrowLeft/ArrowRight at the first or last 
 the window one category and Home/End there pan it to the start or end of the data; the revealed
 category takes focus and the new window is announced. `-` widens the window and `+` narrows it by a
 factor of two (around the focused category when one has focus); a fully widened window reports
-`{ zoomed: false }`. Every pan or step goes through the cancelable `lr-zoom` like a drag.
+`{ zoomed: false }`. Every pan or step goes through the cancelable `lr-zoom-request` like a drag.
 
 `defaultWindow: LyraLiteChartDefaultWindow | null = null` (property only) is the resting window
 shown while `xRange` is `null`: `{ last: n }` (`LyraLiteChartLastWindow { readonly last: number }`) keeps the newest `n`
@@ -123,12 +124,12 @@ gates only the plot gestures), never animates, and paints in system colors under
 Theme it with `--lr-lite-chart-overview-window-fill`, `--lr-lite-chart-overview-window-border-color`
 and `--lr-lite-chart-overview-line-color`.
 
-Downsampled history with finer server data: keep the coarse series, and on `lr-zoom` fetch finer
+Downsampled history with finer server data: keep the coarse series, and on `lr-zoom-request` fetch finer
 points for the requested categories, splice them in and point `xRange` at them. The window is
 index-based, so set it after replacing the data:
 
 ```js
-chart.addEventListener('lr-zoom', async (event) => {
+chart.addEventListener('lr-zoom-request', async (event) => {
   const range = event.detail.range;
   if (!range) return restoreCoarse();                    // back to the full or resting view
   event.preventDefault();                                // apply the window once data is ready
@@ -196,7 +197,8 @@ zero and negative numbers. When the record budget samples categories, omitted sl
 their angular space empty. If the sampled endpoints and extrema would leave the plot empty,
 the largest positive category replaces the final sampled row in both the plot and the table.
 Multiple series keep the table available and show a localized
-rendering message. A series with no positive values shows the localized empty state.
+rendering message. A plot, category band, missing-category gap or annotation whose code could not load
+shows and announces a localized message too; the next chart update tries it again. A series with no positive values shows the localized empty state.
 
 Supply `datasets[0].colors[index]` for a category color. A missing or invalid entry falls back to
 the series `color`, then to the chart palette at the original category index. Forced colors pair
@@ -308,7 +310,8 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - `legendDisplay: LyraChartLegendDisplay = 'auto'` (attribute `legend-display`) controls secondary
   legend readout text (`'auto' | 'label' | 'value' | 'percentage' | 'value-percentage'`) inside
   `<span part="legend-text">` on both polar slice legends and Cartesian legends; `formatter`
-  receives `surface: 'legend'` with `percentage` and `legendText` applies to polar slices too.
+  receives `surface: 'legend'` with `percentage`; the localized `chartValuePercentageLabel` message joins
+  value and percentage, and `legendText` applies to polar slices too.
   Click a button or use Enter or Space to toggle its series. A visible series has
   `aria-pressed="true"`. Hidden buttons retain their swatches and expose `::part(legend-item-hidden)`.
 - `hiddenDatasets?: readonly number[]` controls visibility by original dataset index, including when
@@ -346,7 +349,7 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   carries the category `index` as well as the series, so one formatter written against
   `lr-chart`'s dual-axis context serves both components unchanged. On pie and doughnut charts the
   visual, table and spoken contexts of a slice also carry `percentage`: its share, from 0 to 1, of
-  the sum of the absolute finite values in the same dataset.
+  the sum of the positive finite values in the same dataset. A zero or negative slice gives 0.
 - `tableCellFormatter?: LyraLiteChartTableCellFormatter` (attribute: false) — formats each finite
   numeric cell in the built-in multi-series accessible table. The callback receives `(value,
   context)`, where `context` is `{ kind: 'value' | 'total'; datasetIndex: number | null; index:
@@ -637,25 +640,25 @@ bound to its committed revision while a replacement is pending; obsolete detache
 act on the new model.
 
 **Events:** `lr-datum-activate` — canonical family activation with `kind: 'bar'|'point'|'slice'`,
-`datasetIndex`, `index`, `label`, and `value`. `lr-point-activate` is emitted for the same pointer
-or Enter/Space activation with the `lr-chart`-compatible detail. When
+`datasetIndex`, `index`, `label`, and `value`, for a pointer or Enter/Space activation. When
 different series' expanded line-point targets overlap, pointer activation selects the closest
 rendered point in two-dimensional screen space; an exact distance tie retains the point whose
 target received the click.
 - `lr-category-activate` reports a categorical bar activation in category mode. Its
   `LyraLiteChartCategoryActivateDetail` contains the data index and original label.
-- `lr-zoom` (`detail: LyraLiteChartZoomDetail`, see above) — a user zoom or reset
+- `lr-zoom-request` (`detail: LyraLiteChartZoomDetail`, see above) — a user zoom or reset
   proposes a new x window while `zoomable` or `withOverview` is set; `range: { startIndex, endIndex }` holds inclusive
   original category indexes while zoomed. Cancelable: `preventDefault()` keeps `xRange` unchanged so
   a controlling host can apply the window itself.
+- `lr-zoom` (the same detail) — the accepted window is applied. Not cancelable.
 - `lr-legend-visibility-change-request` proposes a user toggle. Its
   `LyraChartLegendVisibilityChangeDetail` contains `datasetIndex`, the proposed `visible` boolean,
   and the complete sorted `hiddenDatasets` snapshot. Cancel the request to retain the existing visibility.
 - `lr-legend-visibility-change` publishes the committed snapshot after an accepted toggle updates
   `hiddenDatasets`. Programmatic assignments are silent.
 
-**Methods:** `appendData(label, values, maxPoints?)` appends a category and per-series values; `resetZoom()` restores the resting x window (`defaultWindow`, else the full range); `revealSourcePoint(ref)` locates and reveals a prepared source observation; `exportData('csv' | 'svg' | 'png', options?)` returns a spreadsheet-safe CSV snapshot, the current SVG
-markup, or a PNG data URL of the rendered plot. With `preparedData = null`, CSV rows cover the canonical record count — the maximum of `labels.length` and every
+**Methods:** `appendData(label, values, maxPoints?)` appends a category and per-series values; `resetZoom()` restores the resting x window (`defaultWindow`, else the full range); `revealSourcePoint(ref)` locates and reveals a prepared source observation; `exportData('csv' | 'svg' | 'png', options?)` returns a spreadsheet-safe CSV snapshot, a standalone SVG
+document, or a PNG data URL of the rendered plot. With `preparedData = null`, CSV rows cover the canonical record count — the maximum of `labels.length` and every
 `dataset.data.length` — and use empty cells for missing labels/values, so a longer or ragged series
 is never truncated or shifted. The method does not download a file; pair it with
 `lr-export-button` for download UX. Prepared exports synchronously serialize the current bounded
@@ -665,10 +668,24 @@ coordinates, a value in its own series column, and empty cells for other series.
 hide a zero bar but does not omit that admitted value from CSV. SVG exports the current rendered
 view. Complete raw-source export remains host-owned.
 
-`exportData('svg')` returns the raw rendered markup: it references theme tokens such as
-`var(--lr-chart-color-1, …)` and relies on the component stylesheet, so outside the component the
-marks paint black and the grid lines disappear. `exportStandaloneSvg()` returns a standalone SVG
-document for files and other viewers (`''` before the plot renders or without `XMLSerializer`): each
+`exportData('svg')` and `exportStandaloneSvg()` return the same standalone SVG document for files and
+other viewers. `exportData('svg', { standalone: false })` returns the raw rendered markup instead: it
+references theme tokens such as `var(--lr-chart-color-1, …)` and relies on the component stylesheet, so
+outside the component the marks paint black and the grid lines disappear.
+
+The standalone SVG and the PNG need code that the chart loads after its first render. Await
+`updateComplete` before you export:
+
+```js
+await chart.updateComplete;
+const svg = chart.exportData('svg');
+```
+
+Both return `''` before that code has loaded or if it could not load (a development build warns), while
+an update is pending, and before the plot has a layout. The next export call or chart update tries a
+failed load again.
+
+In the standalone document (also `''` without `XMLSerializer`), each
 element carries its live computed fill, stroke, opacity, stroke width and dashes, font family, size,
 weight and text anchor as concrete presentation attributes (colors as sRGB, an alpha folded into
 `fill-opacity`/`stroke-opacity`), `style` attributes are dropped, assigned `slot="center"`
@@ -679,7 +696,7 @@ embedded. `lr-data-view` saves this form from its SVG download.
 
 `exportData('png')` synchronously rasterizes the rendered plot at its CSS size times
 `devicePixelRatio` with a transparent background, like the canvas charts' current-canvas PNG. It
-returns `''` while an update is pending, before the plot has a layout box, or when the canvas
+also returns `''` when the canvas
 cannot draw or encode. `snapshotPng(options?: LyraChartSnapshotOptions): Promise<string>` follows
 `lr-chart`'s contract: it waits for pending updates, defaults to the rendered plot size at one
 pixel per CSS pixel, and takes `width`, `height`, `includeLegend` and `background`. A supplied
@@ -721,7 +738,7 @@ must be represented.
 **Slots:** `data-table` supplies a complete, paginated, or virtualized accessible alternative.
 `center` places a label or value at the center of a pie or doughnut plot.
 
-**CSS parts:** `base`, `loading` (the visible loading placeholder while `loading` is set), `description` (accessible summary and visible prepared loading/error text), `error` (the same prepared-data failure text, which carries both `description` and `error`), `overview` (the
+**CSS parts:** `base`, `loading` (the visible loading placeholder while `loading` is set), `description` (accessible summary and visible prepared loading/error text), `error` (the same prepared-data failure text, or the message for a plot, its bands or its annotations whose code could not load; it carries both `description` and `error`), `overview` (the
 `with-overview` strip under the plot), `overview-track` (the decorative whole-range sparkline), `overview-line` (one
 series' sparkline path), `overview-window` (the shown x window, a slider that pans it), `overview-handle` (either
 window-edge slider; also `overview-handle-start` or `overview-handle-end`), `overview-handle-start`,

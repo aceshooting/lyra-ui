@@ -72,7 +72,7 @@ export const SourceNeighborhood: Story = {
       revision: 1,
       records: {
         revision: 1,
-        query: async ({ page, pageSize }) => ({ rows: Array.from({ length: Math.min(pageSize, total - page * pageSize) }, (_, offset) => row(page * pageSize + offset)), total, summary: { nodes: total, edges: total } }),
+        query: async ({ pageNumber, pageSize }) => ({ rows: Array.from({ length: Math.min(pageSize, total - (pageNumber - 1) * pageSize) }, (_, offset) => row((pageNumber - 1) * pageSize + offset)), total, summary: { nodes: total, edges: total } }),
         lookup: async keys => keys.filter(key => /^node:\d+$/.test(key) && Number(key.slice(5)) < total).map(key => row(Number(key.slice(5)))),
         locate: async key => /^node:\d+$/.test(key) && Number(key.slice(5)) < total ? Number(key.slice(5)) : null,
       },

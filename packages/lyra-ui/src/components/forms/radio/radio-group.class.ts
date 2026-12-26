@@ -51,6 +51,7 @@ import {
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { AdjacentRunScheduler, measureAdjacentRuns, type AdjacentRunPosition } from '../../../internal/adjacent-runs.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
+import { attributeOf, nodeTypeOf, parentElementOf, parentNodeOf } from '../../../internal/safe-dom-read.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_radioRequired } from '../../../internal/default-strings/forms.generated.js';
@@ -526,11 +527,10 @@ export class LyraRadioGroup extends FormAssociated(
     const group = element.closest(tag('radio-group'));
     if (!group) return null;
     let topLevelChild = element;
-    while (topLevelChild.parentElement && topLevelChild.parentElement !== group) {
-      topLevelChild = topLevelChild.parentElement;
-    }
-    if (topLevelChild.parentElement !== group) return null;
-    const slot = topLevelChild.getAttribute('slot');
+    let parent = parentElementOf(topLevelChild);
+    while (parent && parent !== group) parent = parentElementOf((topLevelChild = parent));
+    if (!parent) return null;
+    const slot = attributeOf(topLevelChild, 'slot');
     return slot ? null : group;
   }
 
@@ -826,9 +826,13 @@ export class LyraRadioGroup extends FormAssociated(
   private affectsMembership(record: MutationRecord): boolean {
     if (record.target === this) return true;
     let topLevel: Node | null = record.target;
-    while (topLevel && topLevel.parentNode !== this) topLevel = topLevel.parentNode;
+    while (topLevel) {
+      const parent: ParentNode | null = parentNodeOf(topLevel);
+      if (parent === this) break;
+      topLevel = parent;
+    }
     // The group itself (children added or removed) or a detached target: always reconcile.
-    if (!topLevel || topLevel.nodeType !== 1 || !(topLevel as Element).getAttribute('slot')) return true;
+    if (!topLevel || nodeTypeOf(topLevel) !== 1 || !attributeOf(topLevel, 'slot')) return true;
     return record.target === topLevel && record.attributeName === 'slot';
   }
 

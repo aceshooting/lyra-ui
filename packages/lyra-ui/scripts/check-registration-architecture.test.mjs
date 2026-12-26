@@ -5,7 +5,7 @@ import {
   dynamicRelativeSpecifiers,
   findTransitiveRegistrationPaths,
   inventoryAllRegistrationSpecifiers,
-  inventoryRootRegistrationSpecifiers,
+  inventoryBrowserRegistrationSpecifiers,
   inventoryRootRegistrationSets,
   parseRootRegistrationAllowlist,
   rootRegistrationSpecifiers,
@@ -50,12 +50,13 @@ assert.deepEqual(
 );
 
 assert.deepEqual(
-  inventoryRootRegistrationSpecifiers(registrationInventory),
+  inventoryBrowserRegistrationSpecifiers(registrationInventory),
   [
     './components/media/lazy-peer/lazy-peer.js',
+    './components/charts/opt-in/opt-in.js',
     './components/forms/safe/safe.js',
   ],
-  'root registration specifiers preserve tag order while using exact inventory modules',
+  'all.js registration specifiers cover every tag, preserve tag order while using exact inventory modules',
 );
 
 assert.deepEqual(

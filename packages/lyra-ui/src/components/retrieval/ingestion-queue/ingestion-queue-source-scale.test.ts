@@ -11,7 +11,7 @@ import type { LyraSourceRecord } from '../../../data-sources.js';
 const entry = (order: number): LyraSourceRecord<IngestionQueueItem> => ({ key: `q${order}`, order,
   value: { id: `q${order}`, document: { id: `d${order}`, name: `Document ${order}` }, stage: order % 2 ? 'queued' : 'failed', error: `Historical failure ${order}`, attempts: 2 } });
 function source(): IngestionQueueSource { return { revision: 1,
-  query: async ({ page, pageSize }) => ({ total: 1_000_000, rows: Array.from({ length: Math.min(pageSize, Math.max(0, 1_000_000 - page * pageSize)) }, (_, i) => entry(page * pageSize + i)) }),
+  query: async ({ pageNumber, pageSize }) => ({ total: 1_000_000, rows: Array.from({ length: Math.min(pageSize, Math.max(0, 1_000_000 - (pageNumber - 1) * pageSize)) }, (_, i) => entry((pageNumber - 1) * pageSize + i)) }),
   lookup: async keys => keys.map(key => entry(Number(key.slice(1)))), locate: async key => Number(key.slice(1)) }; }
 async function page(el: LyraIngestionQueue, name: string): Promise<LyraPagination> {
   await waitUntil(() => el.shadowRoot!.querySelector('[part="item-name"]')?.textContent === name);
@@ -19,7 +19,7 @@ async function page(el: LyraIngestionQueue, name: string): Promise<LyraPaginatio
 }
 it('reaches first, middle and final million-record pages through the mounted queue pager', async () => {
   const provider = source(); const query = provider.query; const pages: number[] = [];
-  provider.query = request => { pages.push(request.page); expect(Object.keys(request.query)).to.deep.equal([]); return query(request); };
+  provider.query = request => { pages.push(request.pageNumber); expect(Object.keys(request.query)).to.deep.equal([]); return query(request); };
   const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue .dataSource=${provider}></lr-ingestion-queue>`);
   let pager = await page(el, 'Document 0'); expect(el.sourceTotal).to.equal(1_000_000); expect(el.items.length).to.equal(0);
   expect(el.shadowRoot!.querySelectorAll('[part="item"]').length).to.equal(100);
@@ -28,7 +28,7 @@ it('reaches first, middle and final million-record pages through the mounted que
   input = pager.shadowRoot!.querySelector<HTMLInputElement>('[part="page-input"]')!;
   input.value = '10000'; input.dispatchEvent(new Event('change')); await page(el, 'Document 999900');
   expect(el.shadowRoot!.querySelectorAll('[part="item-name"]')[99]?.textContent).to.equal('Document 999999');
-  expect(el.sourcePage).to.equal(9999); expect(pages).to.deep.equal([0, 5000, 9999]);
+  expect(el.sourcePageNumber).to.equal(10000); expect(pages).to.deep.equal([1, 5001, 10000]);
   recordScaleMeasurement('lr-ingestion-queue', 'n=1000000 source first middle final pages', {
     sourceTotal: el.sourceTotal!, retainedInputRows: el.items.length, mountedQueueRows: el.shadowRoot!.querySelectorAll('[part="item"]').length,
     providerQueries: pages.length,
@@ -37,10 +37,10 @@ it('reaches first, middle and final million-record pages through the mounted que
 it('keeps pending totals unknown and exposes no old actionable rows before replacement', async () => {
   const provider = source(); const query = provider.query;
   let release!: (result: Awaited<ReturnType<IngestionQueueSource['query']>>) => void;
-  provider.query = request => request.page === 0 ? query(request) : new Promise(resolve => { release = resolve; });
+  provider.query = request => request.pageNumber === 1 ? query(request) : new Promise(resolve => { release = resolve; });
   const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue .dataSource=${provider}></lr-ingestion-queue>`);
   await page(el, 'Document 0'); const oldButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="retry-button"]')!;
-  let events = 0; el.addEventListener('lr-retry', () => events++); el.sourcePage = 1; oldButton.click();
+  let events = 0; el.addEventListener('lr-retry', () => events++); el.sourcePageNumber = 2; oldButton.click();
   await el.updateComplete; const pager = el.shadowRoot!.querySelector<LyraPagination>('lr-pagination')!;
   expect(el.sourceTotal).to.equal(null); expect(pager.total).to.equal(-1); expect(pager.disabled).to.equal(true);
   expect(el.shadowRoot!.querySelectorAll('[part="item"]').length).to.equal(0); expect(events).to.equal(0);
@@ -51,7 +51,7 @@ it('leaves historical failures quiet across browsing, explicit refresh and recon
   const provider = source(); const query = provider.query; let queries = 0;
   provider.query = request => { queries++; return query(request); };
   const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue announce .dataSource=${provider}></lr-ingestion-queue>`);
-  await page(el, 'Document 0'); el.sourcePage = 1; await page(el, 'Document 100');
+  await page(el, 'Document 0'); el.sourcePageNumber = 2; await page(el, 'Document 100');
   el.requestUpdate(); await waitUntil(() => queries === 3); await page(el, 'Document 100');
   const parent = el.parentNode!; el.remove(); await new Promise(resolve => setTimeout(resolve)); parent.appendChild(el); await waitUntil(() => queries === 4); await page(el, 'Document 100');
   expect(sinkTexts('assertive').some(text => text.includes('Historical failure'))).to.equal(false);
@@ -85,14 +85,14 @@ it('preserves unset defaults and restores legacy items, while invalid present so
   expect(el.shadowRoot!.querySelectorAll('[part="item"]').length).to.equal(0);
 });
 it('bounds ignored-abort page work to one physical request and the latest intent', async () => {
-  const provider = source(); const pending: { page: number; signal: AbortSignal; release: (value: Awaited<ReturnType<IngestionQueueSource['query']>>) => void }[] = [];
-  provider.query = request => new Promise(release => pending.push({ page: request.page, signal: request.signal, release }));
+  const provider = source(); const pending: { pageNumber: number; signal: AbortSignal; release: (value: Awaited<ReturnType<IngestionQueueSource['query']>>) => void }[] = [];
+  provider.query = request => new Promise(release => pending.push({ pageNumber: request.pageNumber, signal: request.signal, release }));
   const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue .dataSource=${provider}></lr-ingestion-queue>`);
   await waitUntil(() => pending.length === 1);
-  for (let i = 1; i <= 100; i++) el.sourcePage = i;
+  for (let i = 2; i <= 101; i++) el.sourcePageNumber = i;
   expect(pending[0]!.signal.aborted).to.equal(true); expect(pending.length).to.equal(1); expect(el.sourceTotal).to.equal(null);
   pending[0]!.release({ total: 1_000_000, rows: Array.from({ length: 100 }, (_, i) => entry(i)) });
-  await waitUntil(() => pending.length === 2); expect(pending[1]!.page).to.equal(100);
+  await waitUntil(() => pending.length === 2); expect(pending[1]!.pageNumber).to.equal(101);
   pending[1]!.release({ total: 1_000_000, rows: Array.from({ length: 100 }, (_, i) => entry(10000 + i)) });
   await page(el, 'Document 10000'); expect(pending.length).to.equal(2);
 });
@@ -113,10 +113,10 @@ it('reuses provider pages on named paints and bypasses legacy item normalization
 });
 it('corrects a stale page once and keeps a settled empty total distinct from unknown', async () => {
   const provider = source(); const pages: number[] = []; let empty = false;
-  provider.query = async ({ page, pageSize }) => { pages.push(page); const total = empty ? 0 : 103;
-    return { total, rows: Array.from({ length: Math.min(pageSize, Math.max(0, total - page * pageSize)) }, (_, i) => entry(page * pageSize + i)) }; };
-  const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue .dataSource=${provider} .sourcePage=${9999}></lr-ingestion-queue>`);
-  await page(el, 'Document 100'); expect(pages).to.deep.equal([9999, 1]); expect(el.sourcePage).to.equal(1);
+  provider.query = async ({ pageNumber, pageSize }) => { pages.push(pageNumber); const total = empty ? 0 : 103;
+    return { total, rows: Array.from({ length: Math.min(pageSize, Math.max(0, total - (pageNumber - 1) * pageSize)) }, (_, i) => entry((pageNumber - 1) * pageSize + i)) }; };
+  const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue .dataSource=${provider} .sourcePageNumber=${10000}></lr-ingestion-queue>`);
+  await page(el, 'Document 100'); expect(pages).to.deep.equal([10000, 2]); expect(el.sourcePageNumber).to.equal(2);
   empty = true; el.dataSource = provider; await waitUntil(() => el.sourceTotal === 0); await el.updateComplete;
   expect(el.shadowRoot!.querySelector<LyraPagination>('lr-pagination')!.total).to.equal(0);
   expect(el.shadowRoot!.querySelector('[part="source-retry"]') === null).to.equal(true);
@@ -145,8 +145,8 @@ it('bounds a raised page size to500 and virtualizes the admitted page independen
   await waitUntil(() => el.sourceTotal === 1_000_000); await el.updateComplete;
   const list = el.shadowRoot!.querySelector<LyraVirtualList>('lr-virtual-list')!; await list.updateComplete;
   expect(sizes).to.deep.equal([500]); expect(list.items.length).to.equal(500); expect(list.renderedRows.length).to.be.lessThan(100);
-  el.sourcePage = 2; await waitUntil(() => sizes.length === 2); el.sourcePageSize = 1;
-  await page(el, 'Document 0'); expect(el.sourcePage).to.equal(0); expect(sizes[sizes.length - 1]).to.equal(1);
+  el.sourcePageNumber = 3; await waitUntil(() => sizes.length === 2); el.sourcePageSize = 1;
+  await page(el, 'Document 0'); expect(el.sourcePageNumber).to.equal(1); expect(sizes[sizes.length - 1]).to.equal(1);
 });
 it('keeps source actions keyboard accessible in RTL and forwards pager strings without leaking child events', async () => {
   const provider = source(); provider.query = async () => ({ total: 1, rows: [entry(0)] });
@@ -195,18 +195,18 @@ it('stops old row descriptor reads when an early descriptor changes the source p
   let invalidated = false; let laterReads = 0;
   const value = new Proxy(entry(0).value, {
     getOwnPropertyDescriptor(target, key) {
-      if (key === 'id' && !invalidated) { invalidated = true; el.sourcePage = 1; }
+      if (key === 'id' && !invalidated) { invalidated = true; el.sourcePageNumber = 2; }
       if (key === 'document') laterReads++;
       return Reflect.getOwnPropertyDescriptor(target, key);
     }
   });
-  provider.query = request => request.page === 0
+  provider.query = request => request.pageNumber === 1
     ? Promise.resolve({ total: 1_000_000, rows: [{ ...entry(0), value }, ...Array.from({ length: 99 }, (_, i) => entry(i + 1))] })
     : query(request);
   el.dataSource = provider;
   await page(el, 'Document 100');
   expect(invalidated).to.equal(true); expect(laterReads).to.equal(0);
-  expect(el.sourcePage).to.equal(1); expect(el.sourceTotal).to.equal(1_000_000);
+  expect(el.sourcePageNumber).to.equal(2); expect(el.sourceTotal).to.equal(1_000_000);
 });
 it('does not refetch for a host aria-label or dir change, but refetches on requestUpdate()', async () => {
   const provider = source(); const query = provider.query; let calls = 0;

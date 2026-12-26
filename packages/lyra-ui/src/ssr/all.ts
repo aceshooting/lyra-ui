@@ -1,7 +1,6 @@
 // <generated:ssr-all-component-registrations>
 // Generated from scripts/fixtures/component-inventory.json. Run `pnpm registrations` to refresh.
-// The server-only convenience entry registers the complete inventory, including components whose
-// optional-peer families are intentionally excluded from the browser all.js compatibility entry.
+// The server-only convenience entry registers the complete inventory, as the browser all.js does.
 import '../components/lr-accordion.js';
 import '../components/lr-accordion-item.js';
 import '../components/lr-action-bar.js';
@@ -138,7 +137,7 @@ import '../components/lr-file-tree.js';
 import '../components/lr-filter-bar.js';
 import '../components/lr-flag.js';
 import '../components/lr-flame-graph.js';
-import '../components/lr-flow-canvas.js';
+import './flow-canvas.js';
 import '../components/lr-flow-controls.js';
 import '../components/lr-flow-minimap.js';
 import '../components/lr-flow-node.js';
@@ -184,7 +183,7 @@ import '../components/lr-known-date.js';
 import '../components/lr-lightbox.js';
 import '../components/lr-lightbox-item.js';
 import '../components/lr-line-chart.js';
-import '../components/lr-lite-chart.js';
+import './lite-chart.js';
 import '../components/lr-live-region.js';
 import '../components/lr-locale-picker.js';
 import '../components/lr-log-viewer.js';

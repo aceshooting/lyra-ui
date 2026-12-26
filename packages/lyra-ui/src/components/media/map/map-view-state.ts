@@ -2,6 +2,7 @@ import type { Feature } from 'geojson';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
+import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import type { LyraEmitArgs, LyraEmittedEvent } from '../../../internal/lyra-element.js';
 import type { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -231,15 +232,27 @@ export class MapViewState {
   readonly scheduleAfterUpdate: MapViewCapabilities['scheduleAfterUpdate'];
   readonly followTrackHead: MapViewCapabilities['followTrackHead'];
 
+  /** Parts of the map whose code could not be loaded. The next use of each tries again. */
+  readonly lazyParts: LazyPartFailures;
+
   constructor(
     private readonly host: MapViewStateHost,
     private readonly capabilities: MapViewCapabilities,
   ) {
+    this.lazyParts = new LazyPartFailures(host as HTMLElement & MapViewStateHost, capabilities.getAnnouncements, () => this.localize('mapControlUnavailable'));
     this.emit = capabilities.emit;
     this.localize = capabilities.localize;
     this.formatLocaleNumber = capabilities.formatLocaleNumber;
     this.scheduleAfterUpdate = capabilities.scheduleAfterUpdate;
     this.followTrackHead = capabilities.followTrackHead;
+  }
+
+  /** Passes on a loader's result, `undefined` for a failure, and records it for the user. */
+  lazyPart<T>(name: string, work: Promise<T | undefined>, requested = false): Promise<T | undefined> {
+    return work.then((loaded) => {
+      this.lazyParts.settle(name, loaded !== undefined, requested);
+      return loaded;
+    });
   }
 
   get announcements(): AnnouncementSinkController { return this.capabilities.getAnnouncements(); }
@@ -484,7 +497,7 @@ export function createMapViewState(
 
 export function attachMapHoverReadout(
   host: HTMLElement,
-  session: { trackUiLoad(promise: Promise<unknown>): void },
+  session: { trackUiLoad(promise: Promise<unknown>): void; readonly view: Pick<MapViewState, 'lazyPart'> },
   hasFormatter: () => boolean,
   getReadout: () => MapHoverReadout<LyraMapHoverReadoutDetail> | undefined,
   setReadout: (readout: MapHoverReadout<LyraMapHoverReadoutDetail>) => void,
@@ -496,7 +509,7 @@ export function attachMapHoverReadout(
     setReadout(new loaded.MapHoverReadout<LyraMapHoverReadoutDetail>(host as never, bumpRevision));
     return;
   }
-  session.trackUiLoad(loadHoverReadoutModule().then((mod) => {
+  session.trackUiLoad(session.view.lazyPart('hover-readout', loadHoverReadoutModule()).then((mod) => {
     if (!mod || !hasFormatter() || getReadout()) return;
     setReadout(new mod.MapHoverReadout<LyraMapHoverReadoutDetail>(host as never, bumpRevision));
   }));

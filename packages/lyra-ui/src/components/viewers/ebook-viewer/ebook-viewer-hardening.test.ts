@@ -210,6 +210,23 @@ describe('lr-ebook-viewer hardening', () => {
     expect(fake.displayed).to.deep.equal([undefined, 'epubcfi(/6/4!/4/2)']);
   });
 
+  it('keeps stylesheets reached with ../ inside the archive, and the form attribute of a MathML operator', async () => {
+    const fake = fakeBook({ spine: { 'Text/ch1.xhtml': 'One' } });
+    __setEpubJsForTesting(fake.factory);
+    const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer src="https://example.test/book.epub"></lr-ebook-viewer>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-busy') === 'false', 'book ready');
+    const chapter = new DOMParser().parseFromString('<html xmlns="http://www.w3.org/1999/xhtml"><head>'
+      + '<link rel="stylesheet" href="../Styles/book.css"/>'
+      + '<link rel="stylesheet" href="../../../outside.css"/>'
+      + '<link rel="stylesheet" href="..%2F..%2F..%2Foutside.css"/>'
+      + '</head><body><math xmlns="http://www.w3.org/1998/Math/MathML"><mo form="prefix" onclick="alert(1)">|</mo></math>'
+      + '<p form="x">Text</p></body></html>', 'application/xhtml+xml');
+    for (const hook of fake.hooks.content) hook(chapter, { href: 'Text/ch1.xhtml' } as never);
+    expect([...chapter.querySelectorAll('link')].map((node) => node.getAttribute('href'))).to.deep.equal(['../Styles/book.css']);
+    expect(chapter.querySelector('mo')!.getAttributeNames()).to.deep.equal(['form']);
+    expect(chapter.querySelector('p')!.hasAttribute('form')).to.equal(false);
+  });
+
   it('rejects backslash, root-relative, and unlisted internal chapter links and strips interactive/prefetch chapter markup', async () => {
     const fake = fakeBook({ spine: { 'chapter1.xhtml': 'One', 'chapter2.xhtml': 'Two' } });
     __setEpubJsForTesting(fake.factory);

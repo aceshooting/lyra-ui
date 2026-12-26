@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'இந்தக் கூறை ஏற்ற முடியவில்லை.',
   noData: 'தரவு இல்லை',
   legendTypeShown: '{label} காட்டப்பட்டது',
   legendTypeHidden: '{label} மறைக்கப்பட்டது',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'பயனர்',
   promptStudioRoleAssistant: 'உதவியாளர்',
   schemaViewerRequired: 'கட்டாயம்',
+  contextInspectorTruncated: 'வெட்டப்பட்டது',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'தெரியவில்லை',
   moveUp: 'மேலே நகர்த்து',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'அக்குவாமரின்',
   styleAccentSapphire: 'நீலக்கல்',
   styleAccentHematite: 'ஹேமடைட்',
+  logViewerFieldsTruncated: 'கூடுதல் உள்ளமைக்கப்பட்ட புலங்கள் தவிர்க்கப்பட்டன.',
 };
 
 registerLyraLocale('ta', strings);

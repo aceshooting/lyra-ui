@@ -29,6 +29,7 @@ import { Slugger } from '../../../internal/slugger.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
+import { isUnsafeSvgPresentationValue, SVG_URL_PRESENTATION_ATTRIBUTES } from '../../../internal/safe-svg.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { safeLinkHref, safeLinkHrefWithin, safeMediaSrcFor, type UrlOwner } from '../../../internal/safe-url.js';
@@ -1048,13 +1049,18 @@ function restoreMarkdownHighlightStylesInRoot(root: DocumentFragment): boolean {
   return changed;
 }
 
-const MARKDOWN_IMAGE_MARKUP = /<(?:img|image|feimage|input|source|video)\b/i;
+/** SVG presentation attributes that can name an image or an external resource with `url(...)`. */
+const SVG_RESOURCE_SELECTOR = [...SVG_URL_PRESENTATION_ATTRIBUTES].map((name) => `[${name}]`).join();
+const MARKDOWN_IMAGE_MARKUP = new RegExp(
+  `<(?:img|image|feimage|input|source|video)\\b|\\b(?:background|${[...SVG_URL_PRESENTATION_ATTRIBUTES].join('|')})\\s*=`, 'i',
+);
 
 /**
  * `withoutImages` enforcement over the finished markup, whatever produced it (raw HTML in any mode,
  * or a consumer parser extension). Runs inside an inert `<template>`, so no image ever loads:
  * `<img>` and `<input type="image">` become their alt text (as a refused Markdown image does),
- * `<picture>` sources and SVG `<image>`/`<feImage>` are removed, and `<video poster>` is dropped.
+ * `<picture>` sources and SVG `<image>`/`<feImage>` are removed, and `<video poster>`, the
+ * `background` attribute and an SVG attribute that names an external resource are dropped.
  */
 function stripMarkdownImagesInRoot(root: DocumentFragment): boolean {
   const doc = root.ownerDocument;
@@ -1071,6 +1077,17 @@ function stripMarkdownImagesInRoot(root: DocumentFragment): boolean {
   for (const element of root.querySelectorAll('video[poster]')) {
     element.removeAttribute('poster');
     changed = true;
+  }
+  for (const element of root.querySelectorAll('[background]')) {
+    element.removeAttribute('background');
+    changed = true;
+  }
+  for (const element of root.querySelectorAll(SVG_RESOURCE_SELECTOR)) {
+    for (const name of element.getAttributeNames()) {
+      if (!isUnsafeSvgPresentationValue(name, element.getAttribute(name)!)) continue;
+      element.removeAttribute(name);
+      changed = true;
+    }
   }
   return changed;
 }

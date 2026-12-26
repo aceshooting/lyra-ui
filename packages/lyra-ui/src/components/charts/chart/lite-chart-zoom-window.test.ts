@@ -315,7 +315,7 @@ describe('lr-lite-chart zoom window', () => {
       const coarse = { labels: ['Q1', 'Q2', 'Q3', 'Q4'], data: [10, 20, 30, 40] };
       const chart = await lineChart(html`<lr-lite-chart zoomable type="line" style="width:600px" height="16rem"
         .labels=${coarse.labels} .datasets=${[{ label: 'Load', data: coarse.data }]}></lr-lite-chart>`);
-      chart.addEventListener('lr-zoom', (event) => {
+      chart.addEventListener('lr-zoom-request', (event) => {
         const detail = (event as CustomEvent<LyraLiteChartZoomDetail>).detail;
         if (!detail.range) return;
         // Splice finer months in for the requested quarters and keep the window on them.

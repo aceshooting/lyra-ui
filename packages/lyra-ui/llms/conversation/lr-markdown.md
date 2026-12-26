@@ -75,7 +75,8 @@ uses for its own `[part="body"]`.
   page request an arbitrary URL as soon as it renders. With `without-images`, every Markdown image
   renders as its alt text, exactly like a refused URL, and the finished HTML is enforced too:
   raw-HTML `<img>` and `<input type="image">` become their alt text, `<picture>` sources and SVG
-  `<image>`/`<feImage>` are removed, and `<video>` loses its `poster`. `sanitize` mode always removes
+  `<image>`/`<feImage>` are removed, `<video>` loses its `poster`, a table its `background`, and an
+  SVG shape any attribute that names an external resource, such as `mask`. `sanitize` mode always removes
   authored `<style>` elements; `trusted` mode does not inspect authored CSS. Changing it
   re-renders. Pair it with the default `sanitize` mode for language-model output:
   `<lr-markdown without-images></lr-markdown>`.

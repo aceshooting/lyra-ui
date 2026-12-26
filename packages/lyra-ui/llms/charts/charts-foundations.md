@@ -62,7 +62,7 @@ The aliases removed in 23.0.0 no longer affect rendering: use `size="s"` instead
 `zoomable` instead of `zoom`, and `with-data-table` instead of `show-data-table`. Replace
 `begin-at-zero="false"` with `without-zero-baseline`; omit both controls to keep the zero baseline.
 Box and lite charts use `with-legend` instead of `legend` and continue to hide their legends by default.
-Listen to `lr-point-activate` instead of `lr-point-click`, and theme canvas tooltip text with
+Listen to `lr-datum-activate` instead of `lr-point-click` or `lr-point-activate`, and theme canvas tooltip text with
 `--lr-chart-tooltip-color` instead of `--lr-chart-tooltip-text`.
 
 For `lr-lite-chart`, use the native host `aria-label`; an explicitly empty host label remains

@@ -980,8 +980,9 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   private popupHiddenSyncToken = 0;
 
   private syncPopupHidden(hidden: boolean, popup: HTMLElement | null): void {
-    if (this.popupHidden === hidden) return;
+    // The element may disagree with the state: server markup is hidden when no anchor resolved there.
     if (popup) popup.hidden = hidden;
+    if (this.popupHidden === hidden) return;
     if (!this.inUpdated) {
       this.popupHidden = hidden;
       return;

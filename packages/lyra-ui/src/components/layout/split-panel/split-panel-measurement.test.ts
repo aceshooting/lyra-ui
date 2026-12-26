@@ -248,55 +248,23 @@ it('defers measurement until the host reports a nonzero size along its resize ax
   expect(element.position).to.equal(50);
 });
 
-it('batches concurrent ResizeObserver deliveries so all geometry reads finish before CSS and ARIA writes', async () => {
+it('keeps a fixed-size pane at its size within the resize delivery, before the frame paints', async () => {
   const ro = installResizeObserverStub();
-  const order: Array<'read' | 'write'> = [];
-  const origRect = HTMLElement.prototype.getBoundingClientRect;
   try {
-    const wrapper = await fixture<HTMLElement>(html`<div>
-      ${Array.from({ length: 4 }, () => html`
-        <lr-split-panel style="display:block;inline-size:300px;block-size:120px" primary="start" position="40">
-          <div slot="start">Start</div>
-          <div slot="end">End</div>
-        </lr-split-panel>
-      `)}
-    </div>`);
-    const panels = Array.from(wrapper.querySelectorAll<LyraSplitPanel>('lr-split-panel'));
-    await Promise.all(panels.map((panel) => elementUpdated(panel)));
-    await layoutPassDone();
-
-    const bases = panels.map((panel) => base(panel));
-    const dividers = panels.map((panel) => divider(panel));
-    const baseSet = new Set<HTMLElement>(bases);
-    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement): DOMRect {
-      if (baseSet.has(this)) order.push('read');
-      return origRect.call(this);
-    };
-    for (let index = 0; index < panels.length; index += 1) {
-      const panel = panels[index]!;
-      panel.style.inlineSize = '400px';
-      const panelBase = bases[index]!;
-      const origSetProp = panelBase.style.setProperty.bind(panelBase.style);
-      panelBase.style.setProperty = (name: string, value: string | null, priority?: string): void => {
-        if (name === '--_lr-split-panel-start-position') order.push('write');
-        origSetProp(name, value, priority);
-      };
-      const div = dividers[index]!;
-      const origSetAttr = div.setAttribute.bind(div);
-      div.setAttribute = (name: string, value: string): void => {
-        if (name === 'aria-valuenow') order.push('write');
-        origSetAttr(name, value);
-      };
-    }
-
+    const el = await fixture<LyraSplitPanel>(html`
+      <lr-split-panel style="display:block;inline-size:300px;block-size:120px" primary="start" position="40">
+        <div slot="start">Start</div>
+        <div slot="end">End</div>
+      </lr-split-panel>
+    `);
+    await elementUpdated(el);
+    const pane = el.shadowRoot!.querySelector<HTMLElement>('[part~="start"]')!;
+    const before = pane.getBoundingClientRect().width;
+    el.style.inlineSize = '600px';
     for (const cb of ro.callbacks) cb([], {} as ResizeObserver);
-    await layoutPassDone();
-
-    expect(order.filter((step) => step === 'read').length).to.be.at.least(panels.length);
-    expect(order.filter((step) => step === 'write').length).to.be.at.least(panels.length);
-    expect(order.lastIndexOf('read'), 'all split-panel reads precede the first style/ARIA write').to.be.lessThan(order.indexOf('write'));
+    expect(pane.getBoundingClientRect().width).to.be.closeTo(before, 1);
+    expect(before).to.be.greaterThan(50);
   } finally {
-    HTMLElement.prototype.getBoundingClientRect = origRect;
     ro.restore();
   }
 });

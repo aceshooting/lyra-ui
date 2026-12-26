@@ -50,16 +50,16 @@ continues to handle selection, rename, and row actions as usual.
 **Full-source paging:** `dataSource: ThreadListSource | undefined` (attribute:
 false) takes display precedence over `threads` and the default slot. An invalid defined provider
 fails visibly; setting `undefined` restores the current legacy data/slotted precedence.
-`sourcePage: number = 0` (`source-page`) is zero-based, and `sourcePageSize: number = 100`
+`sourcePageNumber: number = 1` (`source-page-number`) is one-based, and `sourcePageSize: number = 100`
 (`source-page-size`) normalizes to 1–500. Readonly `sourceTotal: number | null` is the exact global
 current-query record count before group collapse, or `null` before success and without a source.
-Query/page-size changes reset page zero; collapse changes preserve the current record page.
+Query/page-size changes return to page 1; collapse changes preserve the current record page.
 An out-of-range page receives at most one corrective last-page request.
-The built-in pager proposes a page with cancelable `lr-source-page-change-request` (`detail: { page }`,
-zero-based); `preventDefault()` skips the write. Every component-owned `sourcePage` write (an
+The built-in pager proposes a page with cancelable `lr-source-page-change-request` (`detail: { pageNumber }`,
+one-based); `preventDefault()` skips the write. Every component-owned `sourcePageNumber` write (an
 accepted pager request, the page-zero reset, the provider's last-page correction, or the jump to
-the page holding `activeConversationId`) then fires `lr-source-page-change` (`detail: { page }`), so
-a controlled `.sourcePage=${state.page}` binding can follow it; host assignments never fire it, and
+the page holding `activeConversationId`) then fires `lr-source-page-change` (`detail: { pageNumber }`), so
+a controlled `.sourcePageNumber=${state.pageNumber}` binding can follow it; host assignments never fire it, and
 one that replaces a component write before it is reported silences that report.
 
 ```ts
@@ -287,7 +287,7 @@ the internal search `<input>`'s own `blur`/`focus`, bubbling and composed unlike
 which are neither. `lr-retry-request` (`detail: null`, cancelable) — the built-in `[part='retry-button']`
 was activated, only rendered while `error` is set or a `dataSource` page fails; the default action clears `error`,
 `preventDefault()` leaves it set instead. `dataSource` only: `lr-source-page-change-request`
-(`detail: { page }`, cancelable) and `lr-source-page-change` (`detail: { page }`), described under
+(`detail: { pageNumber }`, cancelable) and `lr-source-page-change` (`detail: { pageNumber }`), described under
 **Full-source paging**.
 - `lr-thread-drag-start` (cancelable) carries `ThreadRowDragDetail` with `conversationId` and
   `dataTransfer`. The native transfer is already populated. The listener can customize it

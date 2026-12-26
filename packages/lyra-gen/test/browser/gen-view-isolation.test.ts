@@ -3,6 +3,7 @@ import '@aceshooting/lyra-translations/fr/conversation.js';
 import { focusByKeyboard } from '../../../lyra-ui/test/wtr-focus.js';
 import { createCatalog } from '../../src/catalog.js';
 import { LyraGenViewElement } from '../../src/gen-view.js';
+import type { LyraGenErrorDetail, LyraGenWarningDetail } from '../../src/gen-view.js';
 import { LYRA_GEN_STRINGS } from '../../src/localization.js';
 import { validateView } from '../../src/runtime.js';
 import type { LyraGenAction, LyraGenView } from '../../src/types.js';
@@ -121,11 +122,10 @@ describe('generated view error isolation', () => {
     await expect(host).to.be.accessible();
   });
 
-  it('marks lr-gen-error for an accepted view with isolated components apart from a rejection', async () => {
-    type ErrorDetail = { diagnostics: readonly { severity: string }[]; rejected: boolean; isolated: readonly string[] };
-    const details: ErrorDetail[] = [];
+  it('reports isolated components of an accepted view as a warning, and a rejection as an error', async () => {
+    const events: { type: string; detail: LyraGenWarningDetail | LyraGenErrorDetail }[] = [];
     const host = document.createElement('lr-gen-view') as LyraGenViewElement;
-    host.addEventListener('lr-gen-error', event => details.push((event as CustomEvent<ErrorDetail>).detail));
+    for (const type of ['lr-gen-error', 'lr-gen-warning'] as const) host.addEventListener(type, event => events.push({ type, detail: event.detail }));
     const categories: string[] = [];
     host.failureCategories = found => { categories.push(...found); };
     host.catalog = catalog;
@@ -135,18 +135,31 @@ describe('generated view error isolation', () => {
     parent.append(host);
     await settled(host);
     expect(host.status).to.equal('ready');
-    expect(details.length).to.equal(1);
-    expect(details[0]!.rejected).to.equal(false);
-    expect(details[0]!.isolated).to.deep.equal(['broken']);
-    expect(details[0]!.diagnostics.every(diagnostic => diagnostic.severity === 'warning')).to.equal(true);
+    expect(events.map(event => event.type)).to.deep.equal(['lr-gen-warning']);
+    expect((events[0]!.detail as LyraGenWarningDetail).isolated).to.deep.equal(['broken']);
+    expect(events[0]!.detail.diagnostics.every(diagnostic => diagnostic.severity === 'warning')).to.equal(true);
     expect(categories.length > 0).to.equal(true);
     host.recovery = 'strict';
     host.document = view(1);
     await settled(host);
     expect(host.status).to.equal('error');
-    expect(details.length).to.equal(2);
-    expect(details[1]!.rejected).to.equal(true);
-    expect(details[1]!.isolated).to.deep.equal([]);
+    expect(events.map(event => event.type)).to.deep.equal(['lr-gen-warning', 'lr-gen-error']);
+    expect(Object.keys(events[1]!.detail)).to.deep.equal(['diagnostics']);
+  });
+
+  it('reports a view that is rejected after isolation only as an error', async () => {
+    const events: string[] = [];
+    const host = document.createElement('lr-gen-view') as LyraGenViewElement;
+    for (const type of ['lr-gen-error', 'lr-gen-warning'] as const) host.addEventListener(type, () => events.push(type));
+    host.catalog = catalog;
+    host.recovery = 'isolate';
+    host.bindingState = { get hostile() { throw new Error('Unreadable state'); } } as never;
+    host.document = view(0);
+    const parent = await fixture<HTMLElement>(html`<div></div>`);
+    parent.append(host);
+    await settled(host);
+    expect(host.status).to.equal('error');
+    expect(events).to.deep.equal(['lr-gen-error']);
   });
 
   it('renders an isolated document that a host persisted and re-validated, even under strict recovery', async () => {

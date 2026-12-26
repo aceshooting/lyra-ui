@@ -63,7 +63,9 @@ export function isMarkdownFenceCloser(opening: MarkdownFenceLine, line: Markdown
 
 /** Whether a parser's fence token, already free of list and quote markers, ends in its closing fence. */
 export function isMarkdownFenceClosed(raw: string): boolean {
-  const lines = raw.replace(/\n+$/, '').split('\n');
+  let end = raw.length;
+  while (end > 0 && raw[end - 1] === '\n') end--;
+  const lines = raw.slice(0, end).split('\n');
   const opening = matchMarkdownFenceLine(lines[0]!);
   const closing = lines.length > 1 ? matchMarkdownFenceLine(lines.at(-1)!) : null;
   return Boolean(opening && closing && closing.indent <= 3 && isMarkdownFenceCloser(opening, closing));

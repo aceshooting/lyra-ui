@@ -1,5 +1,6 @@
 import { snapshotPublicCollection } from '../../../internal/collection-snapshot.js';
 import { getOwnDataDescriptor, isPlainDataRecord, MISSING_OWN_DATA_DESCRIPTOR, readOwnArrayLength, readOwnDataValueOr, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
+import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { isFetchableProtocolUrl, safeFetchUrl } from '../../../internal/safe-url.js';
 
 const CONTROL_PATTERN = /[\u0000-\u001f\u007f]/u;
@@ -97,6 +98,10 @@ function fontFaces(value: unknown, view?: Window | null): Readonly<Record<string
   return Object.keys(output).length > 0 ? Object.freeze({ ...output }) : invalid();
 }
 
+function warnRefusedFont(name: 'glyphs' | 'font-faces'): void {
+  if (DEV_DIAGNOSTICS) devWarnOnce(`lyra-map-style-${name}`, `<lr-map>: the style's \`${name}\` was left out, so labels that need it stay blank. Font addresses must be relative or HTTP(S); custom protocols, \`data:\` and \`blob:\` are not accepted.`);
+}
+
 /** Preserve the general immutable style boundary while admitting font providers by their schema. */
 export function snapshotMapStyle(value: unknown, view?: Window | null): unknown {
   if (!isPlainDataRecord(value)) return snapshotPublicCollection(value, view);
@@ -105,10 +110,11 @@ export function snapshotMapStyle(value: unknown, view?: Window | null): unknown 
     const glyphs = own(value, 'glyphs');
     const faces = own(value, 'font-faces');
     const glyphProvider = isSafeFontUrl(glyphs, view, true);
+    if (!glyphProvider && glyphs !== undefined) warnRefusedFont('glyphs');
     let admittedFaces: Readonly<Record<string, unknown>> | undefined;
     if (faces !== undefined) {
       try { admittedFaces = fontFaces(faces, view); }
-      catch { if (!glyphProvider) throw new Error('Invalid map font source.'); }
+      catch { warnRefusedFont('font-faces'); if (!glyphProvider) throw new Error('Invalid map font source.'); }
     }
     providers = Object.freeze({ ...(glyphProvider ? { glyphs } : {}), ...(admittedFaces ? { 'font-faces': admittedFaces } : {}) });
   } catch {

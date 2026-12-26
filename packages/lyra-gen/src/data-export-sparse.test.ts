@@ -10,7 +10,7 @@ const rowsOf = (type: string, props: unknown): readonly (readonly DataExportCell
   assert.ok(result.ok);
   return result.value[0]?.rows;
 };
-const element = (root: unknown): ExportableViewElement => ({ exportSnapshot: () => (root === undefined ? undefined : viewOf(root)) });
+const element = (root: unknown): ExportableViewElement => ({ exportDisplayedView: () => (root === undefined ? undefined : viewOf(root)) });
 
 test('names fall back to ids, and an id nothing declares is exported as it is', () => {
   const cases: [string, unknown, unknown][] = [
@@ -82,12 +82,14 @@ test('exportViewData enforces maxCells on zero-column tables, stops early on hug
   // Huge multi-level tree halts before materializing all rows.
   let visitedChildren = 0;
   const leaves = Array.from({ length: 50 }, (_, index) => ({ id: `l${index}`, label: `L${index}` }));
-  const branches = Array.from({ length: 50 }, (_, index) => ({ id: `b${index}`, label: `B${index}`, children: leaves }));
+  const branches = Array.from({ length: 50 }, (_, index) => new Proxy({ id: `b${index}`, label: `B${index}`, children: leaves }, {
+    getOwnPropertyDescriptor(target, key) { if (key === 'children') visitedChildren++; return Reflect.getOwnPropertyDescriptor(target, key); },
+  }));
   const roots = Array.from({ length: 50 }, (_, index) => ({ id: `r${index}`, label: `R${index}`, children: branches }));
   const hugeTree = exportViewData(viewOf({ id: 'tr', type: 'tree', props: { data: roots } }), undefined, { maxCells: 30 });
   assert.equal(hugeTree.ok, false);
   assert.equal(hugeTree.diagnostics[0]?.code, 'export.limit');
-  assert.equal(visitedChildren, 0);
+  assert.ok(visitedChildren < 50, `read ${visitedChildren} of 2500 branches`);
 
   // Revoked Proxy, null, and throwing element snapshot return structured failure rather than throwing TypeError.
   const revoked = Proxy.revocable({}, {});
@@ -101,7 +103,7 @@ test('exportViewData enforces maxCells on zero-column tables, stops early on hug
     { root: null },
     viewOf({ id: 'r', type: 'stack', children: [null as never] }),
     viewOf({ id: 't', type: 'table', props: { columns: [{ key: 'c0', label: 'A' }], rows: [revoked.proxy as never] } }),
-    { exportSnapshot() { throw new Error('boom'); } },
+    { exportDisplayedView() { throw new Error('boom'); } },
   ]) {
     const result = exportViewData(hostile as never);
     assert.equal(result.ok, false);
@@ -110,7 +112,7 @@ test('exportViewData enforces maxCells on zero-column tables, stops early on hug
   const printRevoked = await exportPrintableHtml(revoked.proxy as never);
   assert.equal(printRevoked.ok, false);
   assert.equal(printRevoked.diagnostics[0]?.code, 'print.render');
-  const printThrow = await exportPrintableHtml({ exportSnapshot() { throw new Error('boom'); } });
+  const printThrow = await exportPrintableHtml({ exportDisplayedView() { throw new Error('boom'); } });
   assert.equal(printThrow.ok, false);
   assert.equal(printThrow.diagnostics[0]?.code, 'print.render');
 

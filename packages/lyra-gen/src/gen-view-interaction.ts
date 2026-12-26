@@ -34,7 +34,7 @@ const CONTAINED_SURFACE_EVENTS: readonly string[] = Object.freeze([
   'lr-invalid', 'lr-activate', 'lr-filter', 'lr-select', 'lr-toggle',
   'lr-expand', 'lr-collapse', 'lr-tab-show', 'lr-tab-hide', 'lr-page-change',
   'lr-open', 'lr-dismiss', 'lr-copy', 'lr-retry', 'lr-retry-request',
-  'lr-change-request', 'lr-create', 'lr-source-error', 'lr-chip-change',
+  'lr-change-request', 'lr-create', 'lr-source-error',
   'lr-overflow-toggle', 'lr-layout-change', 'lr-load', 'lr-error',
 ]);
 
@@ -108,6 +108,18 @@ export interface GenViewInteractionHost {
   requestUpdate(): void;
 }
 
+/**
+ * Contain whatever the element itself dispatches, by name and before it bubbles: most component events
+ * are declared by no role. User input events stay native, so they are left to the fixed list.
+ */
+function containDispatchedEvents(host: GenViewInteractionHost, element: HTMLElement): void {
+  const dispatch = element.dispatchEvent.bind(element);
+  element.dispatchEvent = event => {
+    if (!('view' in event)) host.containEvent(event.type);
+    return dispatch(event);
+  };
+}
+
 /** Attach state-binding, form, and action listeners for one rendered node with reentrancy and composed-inert guards. */
 export function installNodeEvents(host: GenViewInteractionHost, record: RenderedNode): void {
   const events = new Set([
@@ -115,6 +127,7 @@ export function installNodeEvents(host: GenViewInteractionHost, record: Rendered
     ...Object.values(record.definition.bindings ?? {}).map(binding => binding.event),
   ]);
   if (record.definition.tag === 'form') events.add('reset');
+  containDispatchedEvents(host, record.element);
   for (const name of events) {
     host.containEvent(name);
     record.element.addEventListener(name, event => {
@@ -342,8 +355,11 @@ function deepestActiveElement(root: ShadowRoot | null): Element | null {
   return active;
 }
 
-/** Realm-neutral check that an element inside the view can currently hold keyboard focus. */
-function isElementFocusable(element: Element | null): boolean {
+/**
+ * Realm-neutral check that an element inside the view can currently hold keyboard focus. An
+ * `aria-disabled` item keeps the focus it has, but is no target for rescued focus.
+ */
+function isElementFocusable(element: Element | null, held = false): boolean {
   if (!element || !element.isConnected) return false;
   if (isHiddenInComposedTree(element) || isInertInComposedTree(element)) return false;
   let current: Element | null = element;
@@ -353,7 +369,7 @@ function isElementFocusable(element: Element | null): boolean {
       candidate['disabled'] === true ||
       candidate['effectiveDisabled'] === true ||
       current.hasAttribute('disabled') ||
-      current.getAttribute('aria-disabled') === 'true'
+      (!held && current.getAttribute('aria-disabled') === 'true')
     ) return false;
     const root = current.getRootNode();
     current = root && root !== current && 'host' in root ? (root as ShadowRoot).host : null;
@@ -361,8 +377,8 @@ function isElementFocusable(element: Element | null): boolean {
   return typeof (element as { focus?: unknown }).focus === 'function';
 }
 
-function tryFocusElement(shadowRoot: ShadowRoot, candidate: Element | null): boolean {
-  if (!isElementFocusable(candidate)) return false;
+function tryFocusElement(shadowRoot: ShadowRoot, candidate: Element | null, held = false): boolean {
+  if (!isElementFocusable(candidate, held)) return false;
   (candidate as HTMLElement).focus({ preventScroll: true });
   return shadowRoot.activeElement !== null;
 }
@@ -404,10 +420,10 @@ export function restoreOrRescueFocus(
 ): void {
   if (!captured.hadFocus || !shadowRoot) return;
   const currentActive = deepestActiveElement(shadowRoot);
-  if (currentActive && isElementFocusable(currentActive)) return;
+  if (currentActive && isElementFocusable(currentActive, true)) return;
 
   // Try exact restoration first (e.g. keyed reorder where insertBefore temporarily dropped focus).
-  if (tryFocusElement(shadowRoot, captured.focused)) return;
+  if (tryFocusElement(shadowRoot, captured.focused, true)) return;
 
   // Rescue to nearest surviving focusable control in DOM order around the previous node index.
   const surviving = [...surface.querySelectorAll('[data-gen-id]')];

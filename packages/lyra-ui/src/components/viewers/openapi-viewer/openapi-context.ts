@@ -14,7 +14,7 @@ export type OpenapiMessageKey =
   | 'cancel' | 'download' | 'loading' | 'navigation' | 'openapiViewerBinaryResponse' | 'openapiViewerNoSecurity'
   | 'openapiViewerResponseTruncated' | 'openapiViewerScopes' | 'openapiViewerSecurityAny' | 'openapiViewerTagOperations'
   | 'openapiViewerTryIt' | 'otherCategory' | 'schemaViewerRequired' | 'showMore' | 'statusError' | 'toolParamBooleanUnset'
-  | 'treeLimit';
+  | 'treeLimit' | 'contextInspectorTruncated' | 'logViewerFieldsTruncated';
 
 /** What the render helpers of the viewer need from the element. */
 export interface OpenapiViewContext {
@@ -29,10 +29,17 @@ export function createViewContext(context: OpenapiViewContext): OpenapiViewConte
   return context;
 }
 
+/** What a display limit cut: a list after its first entries, a text, or the levels of a nested schema. */
+export type OpenapiLimitUnit = 'items' | 'text' | 'levels';
+
 /** Renders a localized truncation notice when a display limit omits additional content. */
-export function renderLimitNotice(context: OpenapiViewContext, limit: number): TemplateResult {
-  const count = getNumberFormat(context.locale).format(limit);
-  return html`<p part="limit" role="note">${context.localize('treeLimit', undefined, { count })}</p>`;
+export function renderLimitNotice(context: OpenapiViewContext, limit: number, unit: OpenapiLimitUnit = 'items'): TemplateResult {
+  const message = unit === 'text'
+    ? context.localize('contextInspectorTruncated')
+    : unit === 'levels'
+      ? context.localize('logViewerFieldsTruncated')
+      : context.localize('treeLimit', undefined, { count: getNumberFormat(context.locale).format(limit) });
+  return html`<p part="limit" role="note">${message}</p>`;
 }
 
 /** Any character that can open a Markdown construct, or a line that opens a list. */

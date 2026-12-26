@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Ova komponenta nije mogla da se učita.',
   noData: 'Nema podataka',
   legendTypeShown: '{label}: prikazano',
   legendTypeHidden: '{label}: skriveno',
@@ -205,6 +206,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Korisnik',
   promptStudioRoleAssistant: 'Asistent',
   schemaViewerRequired: 'Obavezno',
+  contextInspectorTruncated: 'Skraćeno',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Nepoznato',
   moveUp: 'Pomeri nagore',
@@ -247,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Akvamarin',
   styleAccentSapphire: 'Safir',
   styleAccentHematite: 'Hematit',
+  logViewerFieldsTruncated: 'Dodatna ugnežđena polja su izostavljena.',
 };
 
 registerLyraLocale('sr-Latn', strings);

@@ -84,7 +84,7 @@ Verify each name in the component file before use.
 - Hand-written byte/duration/number/relative-time text → `formatBytes` (`unitNames: 'iec'`),
   `formatDuration`, `formatNumber`, `formatRelativeTime` (`utilities/format.js`) or `lr-format-*`.
 - Timer debounce → `lr-input` `debounce` + `lr-input-settled`. Post-commit undo → cancel
-  `lr-change-request`; dismissal veto → `lr-close-request` (`lr-request-close` on dialog and drawer).
+  `lr-change-request`; dismissal veto → `lr-close-request` (dialog and drawer too; their `lr-hide` cannot be vetoed).
 - Native/hand-built select/input/details/dl/progress/pager/drawer/tabs/pressed-button
   group/menu/typeahead/number/`confirm()` → `lr-select`, `lr-input`, `lr-details`,
   `lr-description-list`, `lr-progress-bar`, `lr-pagination`, `lr-drawer`, `lr-tab-group`,

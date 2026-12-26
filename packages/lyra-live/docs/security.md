@@ -37,8 +37,8 @@ decides whether it is allowed. The connectors send the smallest header set each 
 | `gemini` (native) | `x-goog-api-key`, `Content-Type` | The key never goes in a `?key=` query parameter, so it stays out of URLs, logs and referrers. |
 | `ollama`, `vllm`, `custom` | `Content-Type`, plus `Authorization` only when a key is given | Self-hosted servers: the key is optional. |
 
-Provider calls are cross-origin `fetch` requests with default credentials, so your site's cookies
-are not sent. If you serve the page under a Content
+Provider calls are `fetch` requests that never send cookies, not even to a gateway on your own
+origin, and never follow a redirect. If you serve the page under a Content
 Security Policy, add each offered provider's origin to `connect-src` (the browser starter lists the defaults; add a
 `custom` provider's origin).
 
@@ -70,12 +70,14 @@ override the flag with `dataLeavesHost`.
   (prompt 4000 characters, reply 64 KiB, at most 8 dashboards each validated against the catalog,
   at most 32 tool calls, 512 KiB in total) and unknown keys dropped at every level, so a stray
   `apiKey` field cannot be persisted.
-- `POST {base}/history` needs `authorize` like every other route until you configure a `rateLimit`; then it
-  is public by default, so browser-mode pages without a sign-in can store their turns.
-  `historyAppend: 'public'` or `'authorized'` overrides that. Reading, exporting and deleting always
+- `POST {base}/history` needs `authorize` like every other route, with or without a `rateLimit`.
+  `historyAppend: 'public'` opens it, so browser-mode pages without a sign-in can store their turns;
+  add a `rateLimit`, or any visitor can fill the store. Reading, exporting and deleting always
   pass `authorize`, and `DELETE` also needs the `x-lyra-live: 1` header.
-- **Who sees what.** Without an `identify` hook every caller `authorize` admits shares one history:
-  they can list, read, export, delete and continue each other's conversations. With it, a conversation
+- **Who sees what.** A handler that stores conversations (`store` or `transcripts`) must say whose they
+  are, or `createLiveChatHandler()` throws at start. `sharedHistory: true` gives every caller
+  `authorize` admits one history: they can list, read, export, delete and continue each other's
+  conversations. With an `identify` hook, a conversation
   belongs to the caller who started it and is 404 for everyone else. A caller the hook does not name
   reaches only conversations without an owner, which includes everything stored before you added the
   hook. The starter's JSON-file store and the Rust stores apply this; your own store must honor

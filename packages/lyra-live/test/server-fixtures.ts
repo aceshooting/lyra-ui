@@ -72,6 +72,7 @@ export function harness(rounds: FakeRound[] = [textRound('Hello')], overrides: P
       return true;
     },
     basePath: '/api/live',
+    ...(overrides.identify ? {} : { sharedHistory: true }),
     ...overrides,
   });
   return { handler, connector, store, authorizeCalls };

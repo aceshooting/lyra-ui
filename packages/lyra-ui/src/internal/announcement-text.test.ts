@@ -2,7 +2,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { html as litHtml } from 'lit';
 import { LyraElement } from './lyra-element.js';
 import { defineElement } from './prefix.js';
-import { SlottedAnnouncementController } from './announcement-text.js';
+import { fastPlainAnnouncementText, SlottedAnnouncementController } from './announcement-text.js';
 import { composedAccessibilityText, composedAccessibilityTextResult } from './accessibility-visibility.js';
 
 function normalizedText(node: Node): string {
@@ -539,4 +539,11 @@ describe('SlottedAnnouncementController', () => {
     await waitUntil(() => host.announced.length === 1, 'the relabelled text is announced');
     expect(host.announced).to.deep.equal(['Beta']);
   });
+});
+
+it('reads the same text through the fast path as through the full one', async () => {
+  const host = await fixture<HTMLElement>(html`<div>Files (${3})<b>new (${2})</b><i></i>${'left'}<!-- note -->${'over'}</div>`);
+  const fast = fastPlainAnnouncementText(host.childNodes);
+  expect(fast).to.equal('Files (3) new (2) leftover');
+  expect(fast).to.equal(composedAccessibilityText(host.childNodes).replace(/\s+/g, ' ').trim());
 });

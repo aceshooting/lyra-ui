@@ -174,4 +174,40 @@ describe('lr-app-rail-item contrast in Lyra solid look', () => {
       await resetMouse();
     }
   });
+
+  for (const highlight of ['base', 'row'] as const) {
+    it(`pairs text with the fill it is painted on when current and pressed colours are both set (${highlight})`, async () => {
+      const scope = await fixture<HTMLElement>(html`
+        <div data-lr-theme-scope
+          style="
+            --lr-transition-fast: 0s;
+            --lr-app-rail-item-current-bg: rgb(0, 0, 128);
+            --lr-app-rail-item-current-color: rgb(255, 255, 255);
+            --lr-app-rail-item-hover-bg: rgb(230, 230, 250);
+            --lr-app-rail-item-hover-color: rgb(0, 0, 128);
+            --lr-app-rail-item-active-bg: rgb(255, 255, 255);
+            --lr-app-rail-item-active-color: rgb(0, 0, 0);
+          "
+          @click=${(event: Event) => { event.preventDefault(); }}
+        >
+          <lr-app-rail-item current highlight=${highlight} href="/inbox">Inbox</lr-app-rail-item>
+        </div>
+      `);
+      const item = scope.querySelector<LyraAppRailItem>('lr-app-rail-item')!;
+      await item.updateComplete;
+      const base = item.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+      const paint = item.shadowRoot!.querySelector<HTMLElement>(`[part="${highlight}"]`)!;
+      try {
+        await hoverUntilMatched(base, 'current item never matched :hover');
+        await waitUntil(() => getComputedStyle(paint).backgroundColor !== 'rgb(0, 0, 128)');
+        expect(getComputedStyle(base).color).to.equal('rgb(255, 255, 255)');
+        await sendMouse({ type: 'down' });
+        await waitUntil(() => getComputedStyle(paint).backgroundColor === 'rgb(255, 255, 255)');
+        expect(getComputedStyle(base).color).to.equal('rgb(0, 0, 0)');
+      } finally {
+        await sendMouse({ type: 'up' });
+        await resetMouse();
+      }
+    });
+  }
 });

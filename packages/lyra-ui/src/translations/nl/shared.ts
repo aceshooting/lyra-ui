@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Deze component kon niet worden geladen.',
   noData: 'Geen gegevens',
   legendTypeShown: '{label} weergegeven',
   legendTypeHidden: '{label} verborgen',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Gebruiker',
   promptStudioRoleAssistant: 'Assistent',
   schemaViewerRequired: 'Vereist',
+  contextInspectorTruncated: 'Afgekapt',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Onbekend',
   moveUp: 'Omhoog verplaatsen',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Aquamarijn',
   styleAccentSapphire: 'Saffier',
   styleAccentHematite: 'Hematiet',
+  logViewerFieldsTruncated: 'Extra geneste velden zijn weggelaten.',
 };
 
 registerLyraLocale('nl', strings);

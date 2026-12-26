@@ -83,6 +83,11 @@ while doing something else. The vocabulary rules apply to every component, mirro
   fixture first. Run `./package.sh` to regenerate `llms/migration.md` and the packaged reference
   in the same change as the table edit.
 
+- **A current upstream name is permanent.** Read it beside the Lyra name (`this.withoutX || this.hideX`);
+  never list it in `static deprecatedAliases`, which warns, and never give it a deprecation record:
+  `check-migration-coverage.mjs` rejects one unless it is a reviewed exception listed there.
+- **Announce every ledger entry.** `check-ledger-changesets.mjs` fails while an entry of the pending
+  profile has no bullet in an `@aceshooting/lyra-ui` changeset that names both its tag and its member.
 - **Lyra-only renames are ledger data too.** A `component-metadata.json#deprecations` record that
   retires a Lyra-only name in a migration profile's alias-removal major lands with its
   `scripts/fixtures/lyra-renames.json` entry in the same change, or `check-migration-coverage.mjs`

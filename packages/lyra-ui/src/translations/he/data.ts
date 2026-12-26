@@ -459,7 +459,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'העתק רשומת יומן',
   logViewerFieldKey: 'שדה',
   logViewerFieldValue: 'ערך',
-  logViewerFieldsTruncated: 'שדות מקוננים נוספים הושמטו.',
   logViewerValueTruncated: 'קוצר: מוצגים {shown} מתוך {total} תווים.',
   logViewerCircular: 'הפניה מעגלית',
   logViewerLimit: 'מוצגות {shown} רשומות היומן החדשות ביותר מתוך {total}.',

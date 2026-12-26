@@ -1,7 +1,9 @@
 // A read-only graph inside a scrolling page: shared scrolling, focus return, predecessor names, list.
+import { sendKeys } from '@web/test-runner-commands';
 import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import '../../lr-flow-canvas.js';
 import '../../lr-flow-controls.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
 import type { FlowEdge, FlowNode, FlowPresentation, LyraFlowCanvas } from '../../lr-flow-canvas.js';
 
@@ -299,6 +301,18 @@ describe('flow canvas with a long graph', () => {
       expect(el.viewport.x).to.equal(end.x + 82);
     });
   }
+
+  it('reaches the viewport of a panning read-only canvas with the Tab key', async () => {
+    const el = await long({ initialMinZoom: 0.8, panWhileReadonly: true });
+    const before = document.createElement('button');
+    el.before(before);
+    await focusByKeyboard(before);
+    await sendKeys({ press: 'Tab' });
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('viewport');
+    const x = el.viewport.x;
+    await sendKeys({ press: 'ArrowRight' });
+    expect(el.viewport.x).to.equal(x - 32);
+  });
 
   it('leaves vertical scrolling to the page with cooperative gestures', async () => {
     const el = await long({ initialMinZoom: 0.8, panWhileReadonly: true, orientation: 'vertical' });

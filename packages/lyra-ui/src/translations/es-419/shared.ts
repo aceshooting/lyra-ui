@@ -7,6 +7,7 @@ import { registerLyraLocaleDelta } from '../../internal/localization-runtime.js'
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
+  agentQuestionFormLoadFailed: 'No se pudo cargar este componente.',
   dateInputInvalid: 'Ingrese una fecha válida.',
   anchorJumped: 'Se saltó al pasaje resaltado.',
   anchorJumpedToPage: 'Se saltó a la página {page}.',

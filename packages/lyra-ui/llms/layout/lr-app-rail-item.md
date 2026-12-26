@@ -213,7 +213,11 @@ current state through the indicator bar and `--lr-app-rail-item-current-font-wei
 token explicitly applies the same value in both presentations.
 Ordinary interaction states are independently inheritable through
 `--lr-app-rail-item-hover-bg`, `--lr-app-rail-item-current-hover-bg` (the current row's hover fill; unset, one mix tier past the current fill), `--lr-app-rail-item-hover-color`,
-`--lr-app-rail-item-active-bg`, and `--lr-app-rail-item-active-color`.
+`--lr-app-rail-item-active-bg`, and `--lr-app-rail-item-active-color` (default
+`var(--lr-color-brand-on-quiet)`). On the current item `--lr-app-rail-item-current-color` also colors
+the hovered row and wins over `--lr-app-rail-item-hover-color`, because the hover fill derives from the
+current fill. While pressed, `--lr-app-rail-item-active-color` wins, then the current color. With none of
+them set, a hovered or pressed current item uses `var(--lr-color-brand-on-quiet)`.
 `--lr-app-rail-item-color` (default `var(--lr-color-text)`) sets the resting text and icon color.
 `--lr-app-rail-item-radius` (default `var(--lr-radius)`) applies to labeled rows and icon-only
 tiles. `--lr-app-rail-item-min-block-size` defaults to `var(--lr-icon-button-size)`. To make

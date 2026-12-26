@@ -66,3 +66,14 @@ it('drops a removed min or max bound from the native control and its validation'
   expect(nativeInput(el).hasAttribute('max')).to.equal(false);
   expect(el.checkValidity()).to.equal(true);
 });
+
+it('takes only times as limits', async () => {
+  const el = await fixture<LyraNativeTimeInput>(html`<lr-native-time-input label="Start time"></lr-native-time-input>`);
+  el.min = '09:00';
+  el.max = '17:00';
+  // @ts-expect-error a number is not a time
+  const invalid: LyraNativeTimeInput['min'] = 9;
+  void invalid;
+  await el.updateComplete;
+  expect([nativeInput(el).min, nativeInput(el).max]).to.deep.equal(['09:00', '17:00']);
+});

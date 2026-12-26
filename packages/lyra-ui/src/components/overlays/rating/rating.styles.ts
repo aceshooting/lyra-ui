@@ -51,7 +51,7 @@ export const styles = css`
     align-items: center;
     /* The default gap keeps adjacent symbol centres at least 1.5rem apart (WCAG 2.5.8); a public
        gap value wins. */
-    gap: var(
+    --_lr-rating-gap: var(
       --lr-rating-gap,
       var(
         --symbol-spacing,
@@ -61,6 +61,7 @@ export const styles = css`
         )
       )
     );
+    gap: var(--_lr-rating-gap);
     ${iconHitTarget}
     max-inline-size: 100%;
   }
@@ -101,7 +102,6 @@ export const styles = css`
     flex: 1 1 var(--_lr-rating-symbol-size);
     min-inline-size: 0;
     max-inline-size: var(--_lr-rating-symbol-size);
-    overflow: hidden;
     color: var(
       --lr-rating-empty-color,
       var(--symbol-color, var(--lr-color-border))
@@ -153,9 +153,12 @@ export const styles = css`
   :host([readonly]:not(:disabled)) [part~="base"] {
     cursor: default;
   }
+  /* Each star carries its own touch target. It reaches half a gap to either side, so two targets
+     never overlap, and the row's padding keeps the outer targets inside the control. It paints below
+     the stars: where a small author gap makes wrapped rows overlap, the visible star still wins. */
   @media (hover: none), (pointer: coarse) {
     [part~="base"] {
-      gap: var(
+      --_lr-rating-gap: var(
         --lr-rating-gap,
         var(
           --symbol-spacing,
@@ -165,8 +168,17 @@ export const styles = css`
           )
         )
       );
+      isolation: isolate;
+      padding-inline: calc(var(--_lr-rating-gap) / 2);
       min-inline-size: var(--_lr-touch-target-min);
       min-block-size: var(--_lr-touch-target-min);
+    }
+    [part="star"]::after {
+      content: "";
+      position: absolute;
+      inset-inline: calc(var(--_lr-rating-gap) / -2);
+      inset-block: min(0px, calc((100% - var(--_lr-touch-target-min)) / 2));
+      z-index: calc(var(--lr-layer-base) - var(--lr-layer-content));
     }
   }
   @media (forced-colors: active) {

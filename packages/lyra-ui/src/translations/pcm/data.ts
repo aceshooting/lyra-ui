@@ -446,7 +446,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Copy dis log entry',
   logViewerFieldKey: 'Field',
   logViewerFieldValue: 'Value',
-  logViewerFieldsTruncated: 'Dem comot extra nested fields.',
   logViewerValueTruncated: 'We don shorten am: {shown} out of {total} characters dey show.',
   logViewerCircular: 'Reference wey dey go round',
   logViewerLimit: 'We dey show di newest {shown} out of {total} log entries.',

@@ -26,6 +26,7 @@ import {
   formControlActionRow,
   iconHitTarget,
 } from '../../../internal/interactive-control.styles.js';
+import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import { glassSurfaceSheet } from '../../../internal/glass-surface.styles.js';
 import { containerHost } from '../../../internal/layout-fragments.styles.js';
@@ -316,7 +317,7 @@ export const styles: CSSResultGroup = [formControlTextDirection,
       min-inline-size: var(--lr-size-3rem);
     }
   }
-`, glassIndependentRootStyles, ...glassSurfaceSheet, css`
+`, glassScrollLayerStyles, glassIndependentRootStyles, ...glassSurfaceSheet, css`
   ${formControlInvalidBorder(css`[part='input-wrapper']`, css`--lr-search-query-input-invalid-border-color`)}
   ${formControlTouchFontFloor(css`[part='input']`)}
 

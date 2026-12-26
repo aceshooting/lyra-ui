@@ -43,7 +43,9 @@ The default
 `layout="panel"` displays the appearance controls inline.
 
 Each control writes its own axis through `setLyraStyle()`, which persists and applies it like any
-other caller. Look, surface, density and named-accent choices go through `selectLyraLook()` and
+other caller. A panel that lives in another document than the page that loaded the library, such as an
+iframe or a popup, applies its choices to that document only and saves nothing; the style of the
+loading page does not change. Look, surface, density and named-accent choices go through `selectLyraLook()` and
 `selectLyraStyle()` instead, so a page whose theme bootstrap loads optional stylesheets on demand
 (`optionalSheets`) fetches `surfaces/glass.css`, `density.css` or `accents.css` before the choice
 applies. A failed load keeps the previous choice, returns the control to it and emits `lr-style-error`
@@ -73,8 +75,12 @@ Opt in to `contrast`, `motion`, `shape`, `elevation`, `typography`, `chart-palet
 Shape and elevation can follow the look. Automatic typography follows the document language.
 The chart palette control includes a preview of the current categorical palette. The custom accent
 control edits the same accent as the gemstone picker and offers a no-accent action. Its color
-picker registers on the first client render that uses it. Import the color-picker registration
-before rendering the panel on the server when that axis is present.
+picker registers on the first client render that uses it.
+
+The panel loads its button, segmented, select, option, slider and swatch-picker controls on the first
+client render. Import `lr-button.js`, `lr-segmented.js`, `lr-select.js`, `lr-option.js`, `lr-slider.js`
+and `lr-swatch-picker.js` before you render the panel on a server, and `lr-color-picker.js` when the
+`custom-accent` axis is present; otherwise the server HTML contains those controls empty.
 
 **Properties:**
 

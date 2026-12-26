@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import { zipEntry } from '../test/zip.mjs';
 import { paints } from './lib/harness.mjs';
 
 /** Element contracts: deferred controls, session loss, steady toolbar, localization, landmarks, zoom and contained events. */
-export async function runEditorContracts(page, check, { createEditor }) {
+export async function runEditorContracts(page, check, { createEditor, saveEditor }) {
   const host = id => page.locator(`#${id}`);
   const remove = id => page.evaluate(id => document.getElementById(id)?.remove(), id);
 
@@ -203,6 +204,88 @@ export async function runEditorContracts(page, check, { createEditor }) {
         document.removeEventListener(type, window.__escapeListener);
       return window.__escaped;
     }), ['lr-clear'], 'only the slotted icon event leaves the editor');
+    await remove(id);
+  });
+
+  // Synthetic events carry their own data; some engines ignore the constructor's and need the property.
+  const transfer = (id, type, html, plain, point = null) => host(id).locator('.docx-pages').evaluate((node, { type, html, plain, point }) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', plain);
+    data.setData('text/html', html);
+    const init = { bubbles: true, cancelable: true, composed: true, ...(point ? { clientX: point.x, clientY: point.y } : {}) };
+    const event = type === 'paste' ? new ClipboardEvent(type, init) : new DragEvent(type, init);
+    Object.defineProperty(event, type === 'paste' ? 'clipboardData' : 'dataTransfer', { value: data });
+    (point ? document.elementFromPoint(point.x, point.y) : node).dispatchEvent(event);
+  }, { type, html, plain, point });
+  const waitForText = (id, text) => page.waitForFunction(({ id, text }) =>
+    document.getElementById(id).querySelector('.docx-pages').textContent.includes(text), { id, text });
+  const type = async (id, text) => {
+    await host(id).locator('.docx-pages').click();
+    await page.keyboard.insertText(text);
+    await waitForText(id, text);
+  };
+  const svg = `<img src="data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><text>vector</text></svg>').toString('base64')}">`;
+
+  await check('pasted web content loses SVG images and refused document fragments', async () => {
+    const id = 'contracts-paste';
+    await createEditor(page, id);
+    await type(id, 'Typed ');
+    // A complete document whose body the engine would insert, with a remote frame that admission refuses.
+    const forged = Buffer.from(await page.evaluate(async () => [...await window.__docxTest.fixture('external')])).toString('base64');
+    await transfer(id, 'paste', `<div data-docx-fragment="${forged}"><p>pasted ${svg}</p></div>`, 'pasted');
+    await waitForText(id, 'pasted');
+    await paints(page);
+    const bytes = await saveEditor(page, id), xml = zipEntry(bytes, 'word/document.xml');
+    assert.ok(xml.includes('pasted'), 'The pasted text was not saved');
+    assert.equal(xml.includes('Hello'), false, 'The body of a refused fragment was inserted');
+    assert.equal(/<w:drawing|<w:pict/u.test(xml), false, 'A pasted SVG image was inserted');
+    assert.equal(/\.svg|image\/svg|frame\.html/u.test(Buffer.from(bytes).toString('latin1')), false, 'A refused part was stored');
+    await remove(id);
+  });
+
+  await check('a refused fragment written as escaped or unquoted text is not inserted either', async () => {
+    const bytes = await page.evaluate(async () => [...await window.__docxTest.fixture('external')]);
+    const forged = Buffer.from(bytes).toString('base64');
+    const cases = [
+      `<p>pasted data-docx-fragm&#101;nt=&quot;${forged}&quot;</p>${svg}`,
+      `<p data-docx-fragment=${forged}>pasted</p>${svg}`,
+    ];
+    for (const [index, html] of cases.entries()) {
+      const id = `contracts-escaped-${index}`;
+      await createEditor(page, id);
+      await type(id, 'Typed ');
+      await transfer(id, 'paste', html, 'pasted');
+      await waitForText(id, 'pasted');
+      await paints(page);
+      const xml = zipEntry(await saveEditor(page, id), 'word/document.xml');
+      assert.equal(xml.includes('Hello'), false, `The body of a refused fragment was inserted (${index})`);
+      await remove(id);
+    }
+  });
+
+  await check('dropped web content lands at the drop point and keeps the selected text', async () => {
+    const id = 'contracts-drop';
+    await createEditor(page, id);
+    await type(id, 'Alpha Bravo');
+    await page.keyboard.press('Home');
+    for (let index = 0; index < 5; index++) await page.keyboard.press('Shift+ArrowRight');
+    await page.waitForFunction(() => document.getSelection()?.toString() === 'Alpha');
+    const point = await host(id).locator('.docx-pages').evaluate(node => {
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const at = walker.currentNode.data.indexOf('Bravo');
+        if (at < 0) continue;
+        const range = document.createRange();
+        range.setStart(walker.currentNode, at + 4); range.setEnd(walker.currentNode, at + 5);
+        const box = range.getBoundingClientRect();
+        return { x: box.right - 1, y: box.top + box.height / 2 };
+      }
+      return null;
+    });
+    assert.ok(point, 'The typed text is not on the page');
+    await transfer(id, 'drop', `<b>Dropped</b>${svg}`, 'Dropped', point);
+    await waitForText(id, 'Dropped');
+    assert.match(await host(id).locator('.docx-pages').textContent(), /Alpha Bravo\s*Dropped/u);
     await remove(id);
   });
 }

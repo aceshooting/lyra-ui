@@ -130,7 +130,8 @@ misreported as a value-serialization failure.
   over `default` for this same materialization, and additionally renders that field's control
   `readonly` so the locked value is visible and submitted but not editable.
 - `name: string = ''` — submission key for optional native `<form>` participation
-- `defaultValue` (attribute: false) — clone-owned form-reset baseline captured on first render via `FormAssociated`
+- A form reset restores the `value` of the first render. Requiredness comes per property from
+  `schema.required`; the form has no `defaultValue` or `required` of its own.
 - `disabled: boolean = false` (reflected)
 - `customError: string | null = null` (attribute `custom-error`) — reflected consumer validation
   message

@@ -144,11 +144,10 @@ export interface LyraBoxPlotPointDetail {
 }
 
 export interface LyraBoxPlotEventMap {
-  /** A box was activated by pointer or keyboard. */
-  'lr-point-activate': CustomEvent<LyraBoxPlotPointDetail>;
   /** Canonical name for the legend-visibility veto point. */
   'lr-legend-visibility-change-request': CustomEvent<LyraEventDetailSnapshot<LyraChartLegendVisibilityChangeDetail>>;
   'lr-legend-visibility-change': CustomEvent<LyraEventDetailSnapshot<LyraChartLegendVisibilityChangeDetail>>;
+  /** A box was activated by pointer or keyboard. */
   'lr-datum-activate': CustomEvent<
     LyraChartDatumActivateDetail<'box', LyraBoxPlotSummary | null>
   >;
@@ -247,11 +246,10 @@ function summaryOf(point: LyraBoxPlotSummary): LyraBoxPlotSummary {
  * @event lr-legend-visibility-change-request - Cancelable proposed DOM legend visibility change.
  *   This request is the sole veto point for the gesture.
  * @event lr-legend-visibility-change - Committed DOM legend visibility change.
- * @event lr-point-activate - Fired when pointer input lands on a box, or when Enter/Space
- *   activates the keyboard-current box. `detail: { datasetIndex: number, index: number, label:
+ * @event lr-datum-activate - Fired when pointer input lands on a box, or when Enter/Space
+ *   activates the keyboard-current box. `detail: { kind: 'box', datasetIndex: number, index: number, label:
  *   string | undefined, value: LyraBoxPlotSummary | null }`, where `value` is that box's complete
  *   five-number summary. Mirrors `<lr-chart>`/`<lr-lite-chart>`'s event of the same name.
- * @event lr-datum-activate - Family-normalized box activation; the legacy detail plus `kind: 'box'`.
  * @slot data-table - An optional consumer-provided complete/paginated accessible table alternative.
  * @cssprop [--lr-chart-height=var(--lr-size-280px)] - Consumer-owned chart height. The `height`
  *   property supplies only a private fallback, so this public token always wins when set.
@@ -1042,7 +1040,8 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
       'q3',
       'max',
     ], csv);
-    const { labels, datasets, formatter, valueFormatter } = this;
+    const { datasets, formatter, valueFormatter } = this;
+    const labels = this.#labelTexts;
     const fallbackSeriesLabel = this.localize('chartSeriesLabel');
     const statistics = ['min', 'q1', 'median', 'q3', 'max'] as const;
     const rows: string[] = [];
@@ -1244,10 +1243,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
       this.keyboardDatumIndex = position;
       this.keyboardDatumAnnouncement = this.boxAnnouncement(datum, position, datums.length);
     }
-    const generation = this.activationGeneration;
     this.emit('lr-datum-activate', { ...datum, kind: 'box' });
-    if (!this.isConnected || this.activationGeneration !== generation) return;
-    this.emit('lr-point-activate', { ...datum });
   }
 
   /**

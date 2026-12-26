@@ -12,7 +12,7 @@ function provider(total = 12) {
   const pages: [number, number][] = [];
   const lookups: string[][] = [];
   const source: EvalResultSource = { revision: 1,
-    query: async ({ page, pageSize }) => { pages.push([page, pageSize]); return { total, rows: Array.from({ length: Math.min(pageSize, Math.max(0, total - page * pageSize)) }, (_, i) => record(page * pageSize + i)) }; },
+    query: async ({ pageNumber, pageSize }) => { pages.push([pageNumber, pageSize]); return { total, rows: Array.from({ length: Math.min(pageSize, Math.max(0, total - (pageNumber - 1) * pageSize)) }, (_, i) => record((pageNumber - 1) * pageSize + i)) }; },
     lookup: async keys => { lookups.push([...keys]); return keys.filter(key => /^r\d+$/.test(key) && Number(key.slice(1)) < total).map(key => record(Number(key.slice(1)))); },
     locate: async () => null,
   };
@@ -46,18 +46,18 @@ describe('eval result source', () => {
   });
   it('primes the first global fallback on the same page lane before an initial nonzero page', async () => {
     const { source, pages, lookups } = provider();
-    const el = await fixture<LyraEvalResult>(html`<lr-eval-result .sourcePage=${2} .sourcePageSize=${3} .dataSource=${source}></lr-eval-result>`);
+    const el = await fixture<LyraEvalResult>(html`<lr-eval-result .sourcePageNumber=${3} .sourcePageSize=${3} .dataSource=${source}></lr-eval-result>`);
     await table(el, 'r6'); await review(el, 'r0');
-    expect(pages).to.deep.equal([[0, 1], [2, 3]]); expect(lookups).to.deep.equal([['r0']]);
-    expect(el.sourcePage).to.equal(2); expect(el.sourceTotal).to.equal(12);
-    el.sourcePage = 3; await table(el, 'r9'); await review(el, 'r0');
-    expect(pages).to.deep.equal([[0, 1], [2, 3], [3, 3]]); expect(lookups.length).to.equal(1);
+    expect(pages).to.deep.equal([[1, 1], [3, 3]]); expect(lookups).to.deep.equal([['r0']]);
+    expect(el.sourcePageNumber).to.equal(3); expect(el.sourceTotal).to.equal(12);
+    el.sourcePageNumber = 4; await table(el, 'r9'); await review(el, 'r0');
+    expect(pages).to.deep.equal([[1, 1], [3, 3], [4, 3]]); expect(lookups.length).to.equal(1);
   });
   it('resolves explicit selected and baseline IDs outside the page without priming or changing controlled IDs', async () => {
     const { source, pages, lookups } = provider();
-    const el = await fixture<LyraEvalResult>(html`<lr-eval-result .sourcePage=${2} .sourcePageSize=${3} selected-run-id="r11" baseline-run-id="r1" .dataSource=${source}></lr-eval-result>`);
+    const el = await fixture<LyraEvalResult>(html`<lr-eval-result .sourcePageNumber=${3} .sourcePageSize=${3} selected-run-id="r11" baseline-run-id="r1" .dataSource=${source}></lr-eval-result>`);
     await table(el, 'r6'); await review(el, 'r11');
-    expect(pages).to.deep.equal([[2, 3]]); expect(lookups).to.deep.equal([['r11', 'r1']]);
+    expect(pages).to.deep.equal([[3, 3]]); expect(lookups).to.deep.equal([['r11', 'r1']]);
     const diff = el.shadowRoot!.querySelector('lr-diff-view') as HTMLElement & { oldText: string; newText: string };
     expect(diff.oldText).to.equal('Output 1'); expect(diff.newText).to.equal('Output 11');
     expect(el.selectedRunId).to.equal('r11'); expect(el.baselineRunId).to.equal('r1');
@@ -141,10 +141,10 @@ it('keeps late priming and lookup settlements from replacing a newer page and pa
   const data = provider(); let settle!: () => void;
   const first = data.source.query; let held = true;
   data.source.query = request => held ? new Promise(resolve => { settle = () => { held = false; void Promise.resolve(first(request)).then(resolve); }; }) : first(request);
-  const el = await fixture<LyraEvalResult>(html`<lr-eval-result .dataSource=${data.source} .sourcePage=${2} .sourcePageSize=${3}></lr-eval-result>`);
-  await waitUntil(() => !!settle); expect(el.sourceTotal).to.equal(null); expect(el.sourcePage).to.equal(2);
-  el.sourcePage = 3; settle(); await table(el, 'r9'); await review(el, 'r0');
-  expect(el.sourcePage).to.equal(3); expect(data.pages[data.pages.length - 1]).to.deep.equal([3, 3]);
+  const el = await fixture<LyraEvalResult>(html`<lr-eval-result .dataSource=${data.source} .sourcePageNumber=${3} .sourcePageSize=${3}></lr-eval-result>`);
+  await waitUntil(() => !!settle); expect(el.sourceTotal).to.equal(null); expect(el.sourcePageNumber).to.equal(3);
+  el.sourcePageNumber = 4; settle(); await table(el, 'r9'); await review(el, 'r0');
+  expect(el.sourcePageNumber).to.equal(4); expect(data.pages[data.pages.length - 1]).to.deep.equal([4, 3]);
 });
 it('distinguishes failed lookup from missing IDs and retries only the selected pair', async () => {
   const data = provider(); let fail = true; const lookup = data.source.lookup;
@@ -174,10 +174,10 @@ it('rejects malformed fixed fields and oversized configured review without trave
   expect(el.shadowRoot!.querySelector('lr-rubric-form') === null).to.equal(true);
 });
 it('clears retained page and pair work on disconnect and reconnects at the requested page', async () => {
-  const data = provider(); const el = await fixture<LyraEvalResult>(html`<lr-eval-result .dataSource=${data.source} .sourcePage=${1} .sourcePageSize=${3}></lr-eval-result>`);
+  const data = provider(); const el = await fixture<LyraEvalResult>(html`<lr-eval-result .dataSource=${data.source} .sourcePageNumber=${2} .sourcePageSize=${3}></lr-eval-result>`);
   // A real disconnect (a task passes) clears the page; a same-task move keeps it (tested above).
   await table(el, 'r3'); await review(el, 'r0'); const parent = el.parentNode!; el.remove(); await new Promise(resolve => setTimeout(resolve)); parent.appendChild(el);
-  await table(el, 'r3'); await review(el, 'r0'); expect(data.pages).to.deep.equal([[0, 1], [1, 3], [0, 1], [1, 3]]);
+  await table(el, 'r3'); await review(el, 'r0'); expect(data.pages).to.deep.equal([[1, 1], [2, 3], [1, 1], [2, 3]]);
 });
 it('keeps initial failure quiet and announces later page failure exactly once', async () => {
   const { AnnouncementSinkController } = await import('../../../internal/announcer.js');
@@ -199,7 +199,7 @@ it('keeps initial failure quiet and announces later page failure exactly once', 
 });
 it('resets the null fallback for sorted order and locale but keeps explicit pair lookup source-keyed', async () => {
   const data = provider(3); let reverse = false;
-  data.source.query = async ({ page, pageSize, query }) => { data.pages.push([page, pageSize]); reverse = query.sortKey !== null; return { total: 3, rows: Array.from({ length: Math.min(pageSize, 3 - page * pageSize) }, (_, i) => record(reverse ? 2 - page * pageSize - i : page * pageSize + i)) }; };
+  data.source.query = async ({ pageNumber, pageSize, query }) => { data.pages.push([pageNumber, pageSize]); reverse = query.sortKey !== null; return { total: 3, rows: Array.from({ length: Math.min(pageSize, 3 - (pageNumber - 1) * pageSize) }, (_, i) => record(reverse ? 2 - (pageNumber - 1) * pageSize - i : (pageNumber - 1) * pageSize + i)) }; };
   const el = await fixture<LyraEvalResult>(html`<lr-eval-result .dataSource=${data.source} .columns=${[{ key: 'label', label: 'Run', sortable: true, cell: (run: EvalRunResult) => run.label }]}></lr-eval-result>`);
   const grid = await table(el, 'r0'); await review(el, 'r0');
   grid.shadowRoot!.querySelector<HTMLElement>('[role="columnheader"][tabindex]')!.click(); await table(el, 'r2'); await review(el, 'r2');
@@ -275,7 +275,7 @@ it('honors source replacement reentry from an abort listener while the old physi
     settle = () => { void Promise.resolve(query(request)).then(resolve); };
   });
   el = await fixture<LyraEvalResult>(html`<lr-eval-result selected-run-id="none" baseline-run-id="none" .dataSource=${data.source}></lr-eval-result>`);
-  await waitUntil(() => !!settle); el.sourcePage = 1; settle(); await table(el, 'r0');
+  await waitUntil(() => !!settle); el.sourcePageNumber = 2; settle(); await table(el, 'r0');
   expect(el.dataSource === replacement.source).to.equal(true); expect(el.sourceTotal).to.equal(1); expect(data.pages.length).to.equal(1);
 });
 it('renders long selection failures at 320px with a keyboard-accessible localized retry', async () => {
@@ -325,14 +325,14 @@ it('uses unregistered English loading/selection fallbacks and live strings overr
 it('uses native RTL header navigation and resets the provider page after keyboard sorting', async () => {
   const data = provider(); const sorts: (string | null)[] = []; const query = data.source.query;
   data.source.query = request => { sorts.push(request.query.sortKey); return query(request); };
-  const el = await fixture<LyraEvalResult>(html`<lr-eval-result dir="rtl" .dataSource=${data.source} .sourcePage=${1} .sourcePageSize=${3} selected-run-id="none" baseline-run-id="none" .columns=${[
+  const el = await fixture<LyraEvalResult>(html`<lr-eval-result dir="rtl" .dataSource=${data.source} .sourcePageNumber=${2} .sourcePageSize=${3} selected-run-id="none" baseline-run-id="none" .columns=${[
     { key: 'label', label: 'Run', sortable: true, cell: (row: EvalRunResult) => row.label },
     { key: 'output', label: 'Output', sortable: true, cell: (row: EvalRunResult) => row.output },
   ]}></lr-eval-result>`);
   const grid = await table(el, 'r3'); const headers = [...grid.shadowRoot!.querySelectorAll<HTMLElement>('[role="columnheader"][tabindex]')];
   const { focusByKeyboard } = await import('../../../../test/wtr-focus.js'); const { sendKeys } = await import('@web/test-runner-commands');
   await focusByKeyboard(headers[0]!); await sendKeys({ press: 'ArrowLeft' }); expect(grid.shadowRoot!.activeElement === headers[1]).to.equal(true);
-  await sendKeys({ press: 'Enter' }); await table(el, 'r0'); expect(sorts).to.deep.equal([null, 'output']); expect(el.sourcePage).to.equal(0);
+  await sendKeys({ press: 'Enter' }); await table(el, 'r0'); expect(sorts).to.deep.equal([null, 'output']); expect(el.sourcePageNumber).to.equal(1);
 });
 it('renders successful emptiness without comparison or a fabricated selection failure', async () => {
   const data = provider(0); const el = await fixture<LyraEvalResult>(html`<lr-eval-result .dataSource=${data.source}></lr-eval-result>`);
@@ -351,13 +351,13 @@ it('refreshes the explicit pair when navigation observes a new revision on the s
   let lookups = 0;
   const row = (index: number): LyraSourceRecord<EvalRunResult> => ({ key: `r${index}`, order: index, value: { id: `r${index}`, label: `Run ${index}`, output: `revision ${source.revision}: ${index}` } });
   const source = { revision: 1,
-    query: async ({ page, pageSize }: { page: number; pageSize: number }) => ({ total: 6, rows: Array.from({ length: Math.min(pageSize, 6 - page * pageSize) }, (_, offset) => row(page * pageSize + offset)) }),
+    query: async ({ pageNumber, pageSize }: { pageNumber: number; pageSize: number }) => ({ total: 6, rows: Array.from({ length: Math.min(pageSize, 6 - (pageNumber - 1) * pageSize) }, (_, offset) => row((pageNumber - 1) * pageSize + offset)) }),
     lookup: async (keys: readonly string[]) => { lookups++; return keys.map(key => row(Number(key.slice(1)))); }, locate: async () => null,
   };
   const element = await fixture<LyraEvalResult>(html`<lr-eval-result .dataSource=${source} .sourcePageSize=${2} selected-run-id="r5" baseline-run-id="r4"></lr-eval-result>`);
   const diff = () => element.shadowRoot!.querySelector('lr-diff-view') as HTMLElement & { newText: string } | null;
   await waitUntil(() => diff()?.newText === 'revision 1: 5');
-  source.revision = 2; element.sourcePage = 1;
+  source.revision = 2; element.sourcePageNumber = 2;
   await waitUntil(() => element.sourceTotal === 6 && element.shadowRoot!.querySelector<LyraTable<EvalRunResult>>('lr-table')?.rows[0]?.output === 'revision 2: 2');
   await element.updateComplete;
   expect(diff()?.newText).to.equal('revision 2: 5'); expect(lookups).to.equal(2);
@@ -367,25 +367,25 @@ it('stops obsolete row descriptor capture after a descriptor navigates to a newe
   let element!: LyraEvalResult; let navigated = false; let obsoleteLabels = 0;
   const old = new Proxy({ id: 'r0', label: 'Old', output: 'Old output' }, {
     getOwnPropertyDescriptor(target, key) {
-      if (key === 'id' && !navigated) { navigated = true; element.sourcePage = 1; }
+      if (key === 'id' && !navigated) { navigated = true; element.sourcePageNumber = 2; }
       else if (key === 'label' && navigated) obsoleteLabels++;
       return Reflect.getOwnPropertyDescriptor(target, key);
     },
   });
   const source = { revision: 1,
-    query: async ({ page }: { page: number }) => ({ total: 2, rows: [{ key: `r${page}`, order: page, value: page ? { id: 'r1', label: 'New', output: 'New output' } : old }] }),
+    query: async ({ pageNumber }: { pageNumber: number }) => ({ total: 2, rows: [{ key: `r${pageNumber - 1}`, order: pageNumber - 1, value: pageNumber > 1 ? { id: 'r1', label: 'New', output: 'New output' } : old }] }),
     lookup: async () => [], locate: async () => null,
   };
   element = await fixture<LyraEvalResult>(html`<lr-eval-result .sourcePageSize=${1} selected-run-id="missing" baseline-run-id="missing"></lr-eval-result>`);
   element.dataSource = source;
   await waitUntil(() => element.sourceTotal === 2 && element.shadowRoot!.querySelector<LyraTable<EvalRunResult>>('lr-table')?.rows[0]?.id === 'r1');
-  expect(element.sourcePage).to.equal(1); expect(obsoleteLabels).to.equal(0);
+  expect(element.sourcePageNumber).to.equal(2); expect(obsoleteLabels).to.equal(0);
 });
 it('keeps an explicit pair projection current when its descriptor changes only the displayed page', async () => {
   let element!: LyraEvalResult; let navigated = false; let labels = 0;
   const selected = new Proxy(record(5).value, {
     getOwnPropertyDescriptor(target, key) {
-      if (key === 'id' && !navigated) { navigated = true; element.sourcePage = 1; }
+      if (key === 'id' && !navigated) { navigated = true; element.sourcePageNumber = 2; }
       else if (key === 'label') labels++;
       return Reflect.getOwnPropertyDescriptor(target, key);
     },
@@ -396,7 +396,7 @@ it('keeps an explicit pair projection current when its descriptor changes only t
   element.dataSource = data.source;
   await table(element, 'r2'); await review(element, 'r5');
   expect(labels).to.equal(1); expect(element.shadowRoot!.querySelector('[part="selection-retry"]') === null).to.equal(true);
-  expect(element.sourcePage).to.equal(1); expect(element.selectedRunId).to.equal('r5');
+  expect(element.sourcePageNumber).to.equal(2); expect(element.selectedRunId).to.equal('r5');
 });
 
 
@@ -505,13 +505,13 @@ it('retries the failed initial fallback lookup through the table action and rest
   let fail = true;
   source.query = request => {
     if (fail) {
-      pages.push([request.page, request.pageSize]);
+      pages.push([request.pageNumber, request.pageSize]);
       return Promise.reject(new Error('Provider failed'));
     }
     return query(request);
   };
   const host = await fixture<LyraEvalResult>(html`<lr-eval-result .dataSource=${source}
-    .sourcePage=${2} .sourcePageSize=${3} .strings=${{ tableLoadFailed: 'Cannot load runs', retry: 'Try again' }}
+    .sourcePageNumber=${3} .sourcePageSize=${3} .strings=${{ tableLoadFailed: 'Cannot load runs', retry: 'Try again' }}
   ></lr-eval-result>`);
   const retry = () => host.shadowRoot?.querySelector('lr-table')?.shadowRoot?.querySelector<HTMLButtonElement>('[part="retry-button"]');
   await waitUntil(() => !!retry(), 'initial result page displays a retry action');
@@ -521,7 +521,7 @@ it('retries the failed initial fallback lookup through the table action and rest
   retry()!.click();
   await table(host, 'r6');
   await review(host, 'r0');
-  expect(pages).to.deep.equal([[0, 1], [0, 1], [2, 3]]);
-  expect(host.sourcePage).to.equal(2);
+  expect(pages).to.deep.equal([[1, 1], [1, 1], [3, 3]]);
+  expect(host.sourcePageNumber).to.equal(3);
   expect(host.sourceTotal).to.equal(12);
 });

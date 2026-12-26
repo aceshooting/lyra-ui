@@ -322,28 +322,34 @@ function readNativeWillValidate(internals: ElementInternals): boolean | undefine
   }
 }
 
-/**
- * Public surface a `FormAssociated`-mixed element exposes to consumers and subclasses.
- *
- * `TValue` defaults to `string`, so every existing reference to the bare
- * `FormAssociatedInterface` keeps its exact former meaning.
- */
-export interface FormAssociatedInterface<TValue = string, TName extends string | null = string> {
-  internals: ElementInternals;
-  get name(): TName;
-  set name(next: string | null);
+/** Mixin members a control can leave out, because its own value model replaces or lacks them. */
+export type FormAssociatedOptionalMember = 'value' | 'defaultValue' | 'required';
+
+export interface FormAssociatedValueMember<TValue> {
   /** Reads the current value; writing `null` restores the control's empty/default value. */
   get value(): TValue;
   set value(next: TValue | null);
+}
+
+export interface FormAssociatedDefaultValueMember<TValue> {
   /** Reset default on read; null on write removes its markup value. */
   get defaultValue(): TValue;
   set defaultValue(next: TValue | null);
+}
+
+export interface FormAssociatedRequiredMember {
+  get required(): boolean;
+  set required(next: boolean);
+}
+
+/** The members every form control has, whatever its value model. */
+export interface FormAssociatedCoreInterface<TName extends string | null> {
+  get name(): TName;
+  set name(next: string | null);
   get customError(): string | null;
   set customError(next: string | null);
   get disabled(): boolean;
   set disabled(next: boolean);
-  get required(): boolean;
-  set required(next: boolean);
   get effectiveDisabled(): boolean;
   /** Browser-resolved owner on read; accepts an owner id, form element, or `null` on write. */
   get form(): HTMLFormElement | null;
@@ -352,7 +358,6 @@ export interface FormAssociatedInterface<TValue = string, TName extends string |
   readonly validity: ValidityState;
   readonly validationMessage: string;
   readonly willValidate: boolean;
-  setFormValue(next: TValue): void;
   getForm(): HTMLFormElement | null;
   checkValidity(): boolean;
   reportValidity(): boolean;
@@ -367,6 +372,37 @@ export interface FormAssociatedInterface<TValue = string, TName extends string |
   /** @internal */
   [SET_ANCHORED_VALIDITY](flags: ValidityStateFlags, message?: IntrinsicValidityMessage): void;
 }
+
+/**
+ * Public surface a `FormAssociated`-mixed element exposes to consumers and subclasses.
+ *
+ * `TValue` defaults to `string`, so every existing reference to the bare
+ * `FormAssociatedInterface` keeps its exact former meaning.
+ */
+export interface FormAssociatedInterface<TValue = string, TName extends string | null = string>
+  extends FormAssociatedCoreInterface<TName>,
+    FormAssociatedValueMember<TValue>,
+    FormAssociatedDefaultValueMember<TValue>,
+    FormAssociatedRequiredMember {
+  internals: ElementInternals;
+  setFormValue(next: TValue): void;
+}
+
+/** `internals` of a control that omits members: for its own class only. */
+export declare class FormAssociatedProtectedInternals {
+  protected internals: ElementInternals;
+}
+
+/** What `FormAssociated()` adds when it omits `Omitted`; `internals` and `setFormValue()` go too. */
+export type FormAssociatedWithout<
+  TValue,
+  TName extends string | null,
+  Omitted extends FormAssociatedOptionalMember,
+> = FormAssociatedCoreInterface<TName> &
+  FormAssociatedProtectedInternals &
+  ('value' extends Omitted ? unknown : FormAssociatedValueMember<TValue>) &
+  ('defaultValue' extends Omitted ? unknown : FormAssociatedDefaultValueMember<TValue>) &
+  ('required' extends Omitted ? unknown : FormAssociatedRequiredMember);
 
 /** Subclass-only transaction seam retained in the mixin's explicit constructor return type. */
 export declare class FormAssociatedSubclassInterface<TValue = string> {
@@ -505,6 +541,31 @@ export function FormAssociated<
 >(
   Base: T,
   valueAdapter?: FormValueAdapter<TValue>,
+): T & Constructor<FormAssociatedInterface<TValue, TName> & FormAssociatedSubclassInterface<TValue>>;
+/**
+ * @internal For a control whose own value model replaces or lacks some members. Those in `omitted`,
+ * and `setFormValue()`, do not exist on it, and `internals` is protected. The class then overrides
+ * every hook that would read an omitted member: reset, restore, `updateValidity()`,
+ * `reportsRequired()`.
+ */
+export function FormAssociated<
+  T extends Constructor<LitElement>,
+  TValue,
+  TName extends string | null = string,
+  Omitted extends FormAssociatedOptionalMember = never,
+>(
+  Base: T,
+  valueAdapter: FormValueAdapter<TValue>,
+  omitted: readonly Omitted[],
+): T & Constructor<FormAssociatedWithout<TValue, TName, Omitted> & FormAssociatedSubclassInterface<TValue>>;
+export function FormAssociated<
+  T extends Constructor<LitElement>,
+  TValue = string,
+  TName extends string | null = string,
+>(
+  Base: T,
+  valueAdapter?: FormValueAdapter<TValue>,
+  omitted?: readonly FormAssociatedOptionalMember[],
 ): T & Constructor<FormAssociatedInterface<TValue, TName> & FormAssociatedSubclassInterface<TValue>> {
   installFormControlLabelSupport();
   const adapter = resolveFormValueAdapter<TValue>(valueAdapter);
@@ -1156,6 +1217,15 @@ export function FormAssociated<
       // `value` write.
       this.updateValidity();
       this.syncValidityStates();
+    }
+  }
+
+  if (omitted) {
+    // This class belongs to this one call, and Lit has not read `properties` yet.
+    const { prototype, properties } = FormAssociatedElement;
+    for (const name of [...omitted, 'setFormValue']) {
+      Reflect.deleteProperty(prototype, name);
+      Reflect.deleteProperty(properties, name);
     }
   }
 

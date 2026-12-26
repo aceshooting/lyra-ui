@@ -44,12 +44,13 @@ describe('effective chart contract', () => {
     );
 
     let detail: unknown;
-    el.addEventListener('lr-point-activate', (event) => {
+    el.addEventListener('lr-datum-activate', (event) => {
       detail = (event as CustomEvent).detail;
     }, { once: true });
     await focusByKeyboard(canvas);
     canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(detail).to.deep.equal({
+      kind: 'bar',
       datasetIndex: 0,
       index: 0,
       label: 'Configured A',
@@ -122,11 +123,12 @@ describe('effective chart contract', () => {
     expect(announcementTexts().at(-1)).to.contain('North cluster');
 
     let keyboardDetail: unknown;
-    el.addEventListener('lr-point-activate', (event) => {
+    el.addEventListener('lr-datum-activate', (event) => {
       keyboardDetail = (event as CustomEvent).detail;
     }, { once: true });
     canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(keyboardDetail).to.deep.equal({
+      kind: 'point',
       datasetIndex: 0,
       index: 0,
       label: 'North cluster',
@@ -138,11 +140,12 @@ describe('effective chart contract', () => {
     chart.getElementsAtEventForMode = () => [{ datasetIndex: 0, index: 1 }];
     try {
       let detail: unknown;
-      el.addEventListener('lr-point-activate', (event) => {
+      el.addEventListener('lr-datum-activate', (event) => {
         detail = (event as CustomEvent).detail;
       }, { once: true });
       (el as any).buildConfig().options.onClick({} as never, [], chart);
       expect(detail).to.deep.equal({
+        kind: 'point',
         datasetIndex: 0,
         index: 1,
         label: 'South cluster',

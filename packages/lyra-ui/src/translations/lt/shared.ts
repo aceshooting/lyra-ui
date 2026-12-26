@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Nepavyko įkelti šio komponento.',
   noData: 'Duomenų nėra',
   legendTypeShown: '{label} rodoma',
   legendTypeHidden: '{label} paslėpta',
@@ -213,6 +214,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Naudotojas',
   promptStudioRoleAssistant: 'Asistentas',
   schemaViewerRequired: 'Privaloma',
+  contextInspectorTruncated: 'Sutrumpinta',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Nežinoma',
   moveUp: 'Perkelti aukštyn',
@@ -257,6 +259,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Akvamarinas',
   styleAccentSapphire: 'Safyras',
   styleAccentHematite: 'Hematitas',
+  logViewerFieldsTruncated: 'Papildomi įdėtiniai laukai praleisti.',
 };
 
 registerLyraLocale('lt', strings);

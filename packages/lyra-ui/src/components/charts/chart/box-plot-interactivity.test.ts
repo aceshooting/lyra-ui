@@ -69,14 +69,13 @@ describe('box-plot family-contract regressions', () => {
       order.push('datum');
       detail = (event as CustomEvent).detail;
     });
-    el.addEventListener('lr-point-activate', () => order.push('point'));
     (el as unknown as { activateBox(value: unknown): void }).activateBox({
       datasetIndex: 0,
       index: 0,
       label: 'A',
       value: { min: 1, q1: 2, median: 3, q3: 4, max: 5 },
     });
-    expect(order).to.deep.equal(['datum', 'point']);
+    expect(order).to.deep.equal(['datum']);
     expect(detail).to.deep.include({ kind: 'box', datasetIndex: 0, index: 0 });
   });
 
@@ -615,7 +614,7 @@ describe('per-box interactivity', () => {
     expect(politeTexts().at(-1)).to.equal(first);
   });
 
-  it('emits lr-point-activate carrying the five-number summary on keyboard activation', async () => {
+  it('emits lr-datum-activate carrying the five-number summary on keyboard activation', async () => {
     const el = (await fixture(html`<lr-box-plot></lr-box-plot>`)) as LyraBoxPlot;
     el.labels = ['A', 'B'];
     el.datasets = twoSeries();
@@ -627,7 +626,7 @@ describe('per-box interactivity', () => {
     await el.updateComplete;
 
     const details: unknown[] = [];
-    el.addEventListener('lr-point-activate', (event) => details.push((event as CustomEvent).detail));
+    el.addEventListener('lr-datum-activate', (event) => details.push((event as CustomEvent).detail));
     for (const init of [{ key: 'ArrowRight', altKey: true }, { key: ' ', ctrlKey: true },
       { key: 'Enter', metaKey: true }, { key: 'Enter', isComposing: true }, { key: 'End', keyCode: 229 }]) {
       const key = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
@@ -638,6 +637,7 @@ describe('per-box interactivity', () => {
     canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(details).to.deep.equal([
       {
+        kind: 'box',
         datasetIndex: 0,
         index: 0,
         label: 'A',
@@ -650,7 +650,7 @@ describe('per-box interactivity', () => {
     expect((details[1] as { index: number }).index).to.equal(1);
   });
 
-  it('emits lr-point-activate from the wired pointer handler and stays silent on a miss', async () => {
+  it('emits lr-datum-activate from the wired pointer handler and stays silent on a miss', async () => {
     const el = (await fixture(html`<lr-box-plot></lr-box-plot>`)) as LyraBoxPlot;
     el.labels = ['A', 'B'];
     el.datasets = twoSeries();
@@ -674,10 +674,11 @@ describe('per-box interactivity', () => {
     try {
       const onClick = (el as any).buildConfig().options.onClick;
       const details: unknown[] = [];
-      el.addEventListener('lr-point-activate', (event) => details.push((event as CustomEvent).detail));
+      el.addEventListener('lr-datum-activate', (event) => details.push((event as CustomEvent).detail));
       onClick({}, [], chart);
       expect(details).to.deep.equal([
         {
+          kind: 'box',
           datasetIndex: 1,
           index: 1,
           label: 'B',
@@ -710,10 +711,10 @@ describe('per-box interactivity', () => {
     await el.updateComplete;
 
     const details: unknown[] = [];
-    el.addEventListener('lr-point-activate', (event) => details.push((event as CustomEvent).detail));
+    el.addEventListener('lr-datum-activate', (event) => details.push((event as CustomEvent).detail));
     canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(details).to.deep.equal([
-      { datasetIndex: 0, index: 0, label: 'A', value: { min: 1, q1: 2, median: 3, q3: 4, max: 5 } },
+      { kind: 'box', datasetIndex: 0, index: 0, label: 'A', value: { min: 1, q1: 2, median: 3, q3: 4, max: 5 } },
     ]);
   });
 
@@ -833,7 +834,7 @@ describe('per-box interactivity', () => {
     expect(politeTexts().at(-1) ?? '', 'only the 2 valid points are addressable').to.contain('of 2');
 
     const details: unknown[] = [];
-    el.addEventListener('lr-point-activate', (event) => details.push((event as CustomEvent).detail));
+    el.addEventListener('lr-datum-activate', (event) => details.push((event as CustomEvent).detail));
     canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     await el.updateComplete;
     canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));

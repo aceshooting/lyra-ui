@@ -174,7 +174,8 @@ function route(settings: HandlerSettings, path: string): Route | undefined {
  * `done` or `error`, and stops when the request is aborted, the client cancels the body or
  * `limits.timeoutMs` passes (`timeout`). With a store, every hosted turn is appended as a
  * `hosted` record, failed turns included (`outcome` and `errorCode`, prompt only). Throws a
- * `TypeError` for an unusable configuration (neither a provider nor a tool, an unknown
+ * `TypeError` for an unusable configuration (neither a provider nor a tool, a `store` or
+ * `transcripts` with neither `identify` nor `sharedHistory: true`, an unknown
  * `defaultProvider`, a provider without models, an unknown `defaultModel` or `defaultEffort`, a
  * repeated or reserved tool name). `toNodeListener` adapts the handler to `node:http`.
  */

@@ -341,6 +341,7 @@ export class LyraInput extends LyraInputShared {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (this.hydratingRender && this.keypad) this.seedFirstRenderState(() => this.requestUpdate());
     const stagedReady = this.isStagedTextKeypad && !this.effectiveDisabled && !this.readonly;
     if (!stagedReady && this.stagedKeypadDraft) this.clearStagedKeypad(false);
   }
@@ -443,7 +444,8 @@ export class LyraInput extends LyraInputShared {
 
   /** @internal The on-screen keypad shown while `keypad` is set. */
   private renderKeypad(): TemplateResult | typeof nothing {
-    if (!stagedKeypadModule || !TEXT_KEYPAD_TYPES.has(this.type)) return nothing;
+    // The server renders without the on-demand keypad, so the hydrating render does too.
+    if (!stagedKeypadModule || this.hydratingRender || !TEXT_KEYPAD_TYPES.has(this.type)) return nothing;
     const staged = this._keypadCommit === 'staged';
     const draft = staged ? this.stagedKeypadDraft : undefined;
     return stagedKeypadModule.renderInputKeypad(

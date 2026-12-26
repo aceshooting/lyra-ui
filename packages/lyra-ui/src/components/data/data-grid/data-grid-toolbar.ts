@@ -1,8 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
-import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { closeIcon } from '../../../internal/icons.js';
-import { dataGridToolbarStyles } from './data-grid-toolbar.styles.js';
 
 /** Options for rendering `<lr-data-grid>`'s optional search and column-visibility toolbar. */
 export interface DataGridToolbarOptions {
@@ -17,11 +15,6 @@ export interface DataGridToolbarOptions {
   readonly onClearSearch: () => void;
   readonly onFocusRelay: (event: FocusEvent) => void;
   readonly columnsMenu: TemplateResult | typeof nothing;
-}
-
-/** Adopts the toolbar and search-field stylesheet into the grid's shadow root. */
-export function adoptDataGridToolbarStyles(host: HTMLElement): void {
-  if (host.shadowRoot) adoptStyles(host.shadowRoot, dataGridToolbarStyles.cssText);
 }
 
 /** Renders the `<lr-data-grid>` toolbar with search input, clear action, and columns menu slot. */

@@ -41,7 +41,7 @@ export class MapAnchorPlacement {
     if (!ownListLength(this.host.controlsAvoid) && !this.controlsAvoidance) return;
     if (!this.controlsAvoidance && !anchorAvoidModule) {
       const connection = this.session.connection;
-      this.session.trackUiLoad(loadAnchorAvoid().then(mod => {
+      this.session.trackUiLoad(this.session.view.lazyPart('anchor-avoid', loadAnchorAvoid()).then(mod => {
         if (mod && this.host.isConnected && this.session.connection === connection) this.syncControlsAvoidance();
       }));
       return;
@@ -55,7 +55,7 @@ export class MapAnchorPlacement {
     if (!ownListLength(this.host.legendAvoidElements) && !this.legendAvoidance) return;
     if (!this.legendAvoidance && !anchorAvoidModule) {
       const connection = this.session.connection;
-      this.session.trackUiLoad(loadAnchorAvoid().then(mod => {
+      this.session.trackUiLoad(this.session.view.lazyPart('anchor-avoid', loadAnchorAvoid()).then(mod => {
         if (mod && this.host.isConnected && this.session.connection === connection) this.syncLegendAvoidance();
       }));
       return;
@@ -80,7 +80,7 @@ export class MapAnchorPlacement {
     if (!ownListLength(host.anchorAvoid) && !ownListLength(host.anchorAvoidSides) && !this.anchorAvoidance) return;
     if (!this.anchorAvoidance && !anchorAvoidModule) {
       const connection = this.session.connection;
-      this.session.trackUiLoad(loadAnchorAvoid().then(mod => {
+      this.session.trackUiLoad(this.session.view.lazyPart('anchor-avoid', loadAnchorAvoid()).then(mod => {
         if (mod && host.isConnected && this.session.connection === connection) this.syncAnchorAvoidance();
       }));
       return;

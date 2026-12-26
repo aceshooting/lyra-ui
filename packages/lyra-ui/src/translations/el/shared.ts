@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Δεν ήταν δυνατή η φόρτωση αυτού του στοιχείου.',
   noData: 'Δεν υπάρχουν δεδομένα',
   legendTypeShown: 'Εμφανίζεται το {label}',
   legendTypeHidden: 'Το {label} είναι κρυφό',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Χρήστης',
   promptStudioRoleAssistant: 'Βοηθός',
   schemaViewerRequired: 'Υποχρεωτικό',
+  contextInspectorTruncated: 'Περικόπηκε',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Άγνωστο',
   moveUp: 'Μετακίνηση προς τα πάνω',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Ακουαμαρίνα',
   styleAccentSapphire: 'Ζαφείρι',
   styleAccentHematite: 'Αιματίτης',
+  logViewerFieldsTruncated: 'Παραλείφθηκαν επιπλέον ένθετα πεδία.',
 };
 
 registerLyraLocale('el', strings);

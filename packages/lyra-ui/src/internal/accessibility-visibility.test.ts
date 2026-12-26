@@ -311,6 +311,14 @@ describe('composedAccessibilityText / composedAccessibilityTextResult', () => {
     expect(composedAccessibilityText(texts)).to.match(/^1\. Core\s+left\s+right$/);
   });
 
+  it('keeps split text together inside an element and across a slot', async () => {
+    const host = await fixture<HTMLElement>(html`<p>Files (${3})</p>`);
+    expect(composedAccessibilityText(host)).to.equal('Files (3)');
+    const slotted = await fixture<HTMLElement>(html`<div>Files (${3})</div>`);
+    slotted.attachShadow({ mode: 'open' }).innerHTML = '<slot></slot>';
+    expect(composedAccessibilityText(slotted)).to.equal('Files (3)');
+  });
+
   it('extracts a plain text node', () => {
     const node = document.createTextNode('Hello world');
     expect(composedAccessibilityText(node)).to.equal('Hello world');

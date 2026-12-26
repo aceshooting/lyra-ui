@@ -375,3 +375,24 @@ test('POST /tools enforces requiresApproval and approveTool fail-closed under bo
   assert.equal(runs, 1);
   assert.deepEqual(asked, [{ name: 'wipe_db', args: { dryRun: false } }]);
 });
+
+test('POST /tools waits for an approval that takes longer than other host hooks, until the caller leaves', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const slow = defineTool({ name: 'slow_wipe', description: 'Wipe.', inputSchema: { type: 'object', properties: {} }, requiresApproval: true, run: async () => 'wiped' });
+  let decide!: (approved: boolean) => void;
+  let asked!: () => void;
+  const harnessed = () => harness(undefined, { tools: [slow], approveTool: () => { asked(); return new Promise<boolean>(resolve => { decide = resolve; }); } });
+  let waiting = new Promise<void>(resolve => { asked = resolve; });
+  const answer = harnessed().handler(post('/tools', { name: 'slow_wipe', input: {} }));
+  await waiting;
+  t.mock.timers.tick(60_000);
+  decide(true);
+  assert.equal((await answer).status, 200);
+
+  waiting = new Promise<void>(resolve => { asked = resolve; });
+  const leaving = new AbortController();
+  const left = harnessed().handler(new Request(post('/tools', { name: 'slow_wipe', input: {} }), { signal: leaving.signal }));
+  await waiting;
+  leaving.abort();
+  assert.equal((await left).status, 403);
+});

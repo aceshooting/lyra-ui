@@ -4,25 +4,25 @@ import {
   LANGUAGE_TO_COUNTRY,
   alpha3ToAlpha2,
   languageToCountry,
-  localeNativeName,
+  languageNativeName,
 } from './language-map.js';
 
-describe('localeNativeName', () => {
+describe('languageNativeName', () => {
   it('names a locale in its own language', () => {
-    expect(localeNativeName('fr')).to.equal('français');
-    expect(localeNativeName('de')).to.equal('Deutsch');
+    expect(languageNativeName('fr')).to.equal('français');
+    expect(languageNativeName('de')).to.equal('Deutsch');
   });
 
   it('keeps the region distinction for a regional tag', () => {
-    const brazilian = localeNativeName('pt-BR');
+    const brazilian = languageNativeName('pt-BR');
     expect(brazilian).to.equal(new Intl.DisplayNames(['pt-BR'], { type: 'language' }).of('pt-BR'));
     expect(brazilian, 'the Brazilian variant must not collapse to plain "português"').to.contain('Brasil');
-    expect(brazilian).to.not.equal(localeNativeName('pt'));
+    expect(brazilian).to.not.equal(languageNativeName('pt'));
   });
 
   it('degrades to the tag itself for an unknown tag', () => {
     // Structurally valid, but no display name exists for it.
-    expect(localeNativeName('zz')).to.equal('zz');
+    expect(languageNativeName('zz')).to.equal('zz');
   });
 
   it('degrades to the tag when a formatter returns no display name', () => {
@@ -31,7 +31,7 @@ describe('localeNativeName', () => {
       return tag === 'qaa' ? (undefined as unknown as string) : original.call(this, tag);
     };
     try {
-      expect(localeNativeName('qaa')).to.equal('qaa');
+      expect(languageNativeName('qaa')).to.equal('qaa');
     } finally {
       Intl.DisplayNames.prototype.of = original;
     }
@@ -39,14 +39,14 @@ describe('localeNativeName', () => {
 
   it('degrades to the tag itself for a structurally invalid tag instead of throwing', () => {
     // `Intl.DisplayNames` throws a RangeError on these rather than returning a fallback.
-    expect(localeNativeName('not a locale')).to.equal('not a locale');
-    expect(localeNativeName('')).to.equal('');
-    expect(localeNativeName('en_US!')).to.equal('en_US!');
+    expect(languageNativeName('not a locale')).to.equal('not a locale');
+    expect(languageNativeName('')).to.equal('');
+    expect(languageNativeName('en_US!')).to.equal('en_US!');
   });
 
   it('stays usable after an invalid tag (a throwing lookup must not poison the shared cache)', () => {
-    expect(localeNativeName('¡nope!')).to.equal('¡nope!');
-    expect(localeNativeName('fr')).to.equal('français');
+    expect(languageNativeName('¡nope!')).to.equal('¡nope!');
+    expect(languageNativeName('fr')).to.equal('français');
   });
 
   it('reuses the shared Intl cache instead of constructing per call', () => {
@@ -61,9 +61,9 @@ describe('localeNativeName', () => {
     (Intl as { DisplayNames: typeof Intl.DisplayNames }).DisplayNames = counting;
     try {
       // A locale no other assertion in this file touches, so the first call is a genuine cache miss.
-      localeNativeName('is');
-      localeNativeName('is');
-      localeNativeName('is');
+      languageNativeName('is');
+      languageNativeName('is');
+      languageNativeName('is');
     } finally {
       (Intl as { DisplayNames: typeof Intl.DisplayNames }).DisplayNames = original;
     }
@@ -73,7 +73,7 @@ describe('localeNativeName', () => {
   it('pairs with the flag mapping to describe a locale', () => {
     expect(languageToCountry('pt-BR')).to.equal('br');
     expect(LANGUAGE_TO_COUNTRY['fr']).to.equal('fr');
-    expect(localeNativeName('pt-BR')).to.contain('Brasil');
+    expect(languageNativeName('pt-BR')).to.contain('Brasil');
   });
 
   it('does not mistake Unicode-extension or private-use tokens for regions', () => {
@@ -157,8 +157,8 @@ describe('localeNativeName', () => {
     expect(languageToCountry('fa-IR')).to.equal('ir');
     expect(languageToCountry('he')).to.equal('il');
     expect(languageToCountry('he-IL')).to.equal('il');
-    expect(localeNativeName('fa')).to.equal(new Intl.DisplayNames(['fa'], { type: 'language' }).of('fa'));
-    expect(localeNativeName('he')).to.equal(new Intl.DisplayNames(['he'], { type: 'language' }).of('he'));
+    expect(languageNativeName('fa')).to.equal(new Intl.DisplayNames(['fa'], { type: 'language' }).of('fa'));
+    expect(languageNativeName('he')).to.equal(new Intl.DisplayNames(['he'], { type: 'language' }).of('he'));
   });
 
   it('maps the expanded translation locales to representative flag countries', () => {

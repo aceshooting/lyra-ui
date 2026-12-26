@@ -31,7 +31,7 @@ export interface GraphSpatialBridgeHooks {
   readonly repaint: () => void;
   readonly engineColumns: () => GraphEngineColumns | undefined;
   readonly engineColumnsInvalid: () => boolean;
-  readonly d3LoadFailed: () => boolean;
+  readonly load2dFailed: () => boolean;
   readonly setLoading: (value: boolean) => void;
   readonly setLoadFailed: (value: boolean) => void;
   readonly announceAssertive: (message: string) => void;
@@ -108,7 +108,7 @@ export class GraphSpatialBridge implements ReactiveController {
     }
     const failed = this.host.view !== '2d'
       ? this.optionalLoadFailure === 'spatial'
-      : this.hooks.d3LoadFailed() || (this.host.layout === 'layered' && this.optionalLoadFailure === 'layered');
+      : this.hooks.load2dFailed() || (this.host.layout === 'layered' && this.optionalLoadFailure === 'layered');
     this.hooks.setLoadFailed(failed);
     if (changed.has('layout') && this.host.layout !== 'layered') {
       this.#layeredGeneration++;

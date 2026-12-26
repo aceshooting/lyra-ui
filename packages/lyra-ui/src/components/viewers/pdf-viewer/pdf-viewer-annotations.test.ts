@@ -156,7 +156,7 @@ describe('lr-pdf-viewer annotations', () => {
     const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer annotate annotation-tool="ink" .annotations=${host}></lr-pdf-viewer>`);
     await open(el);
     const target = await surface(el);
-    const created = oneEvent(el, 'lr-annotation-create');
+    const created = oneEvent(el, 'lr-annotation-create-request');
     const changed = oneEvent(el, 'lr-annotation-change');
     pointer(target, 'pointerdown', 20, 30);
     pointer(target, 'pointermove', 60, 30);
@@ -184,13 +184,13 @@ describe('lr-pdf-viewer annotations', () => {
     const target = await surface(el);
     let changes = 0;
     el.addEventListener('lr-annotation-change', () => changes++);
-    el.addEventListener('lr-annotation-create', (event) => event.preventDefault(), { once: true });
+    el.addEventListener('lr-annotation-create-request', (event) => event.preventDefault(), { once: true });
     pointer(target, 'pointerdown', 10, 10);
     pointer(target, 'pointerup', 80, 60);
     await el.updateComplete;
     expect(el.annotations.length).to.equal(0);
     const owned: LyraPdfAnnotation[] = [{ id: 'mine', kind: 'rect', page: 1, rect: [0, 0, 5, 5] }];
-    el.addEventListener('lr-annotation-create', () => { el.annotations = owned; }, { once: true });
+    el.addEventListener('lr-annotation-create-request', () => { el.annotations = owned; }, { once: true });
     pointer(target, 'pointerdown', 10, 10);
     pointer(target, 'pointerup', 80, 60);
     await el.updateComplete;
@@ -203,7 +203,7 @@ describe('lr-pdf-viewer annotations', () => {
     await open(el);
     const target = await surface(el);
     let requests = 0;
-    el.addEventListener('lr-annotation-create', () => requests++);
+    el.addEventListener('lr-annotation-create-request', () => requests++);
     for (const end of ['pointercancel', 'lostpointercapture']) {
       pointer(target, 'pointerdown', 20, 20);
       pointer(target, 'pointermove', 50, 50);
@@ -221,7 +221,7 @@ describe('lr-pdf-viewer annotations', () => {
     const target = await surface(el);
     const box = target.getBoundingClientRect();
     let annotation: LyraPdfAnnotation | undefined;
-    el.addEventListener('lr-annotation-create', (event) => { annotation = event.detail.annotation; }, { once: true });
+    el.addEventListener('lr-annotation-create-request', (event) => { annotation = event.detail.annotation; }, { once: true });
     await sendMouse({ type: 'move', position: [Math.round(box.left + 20), Math.round(box.top + 40)] });
     await sendMouse({ type: 'down' });
     await sendMouse({ type: 'move', position: [Math.round(box.left + 45), Math.round(box.top + 65)] });
@@ -240,7 +240,7 @@ describe('lr-pdf-viewer annotations', () => {
       await open(el);
       const target = await surface(el);
       await focusByKeyboard(target);
-      const created = oneEvent(el, 'lr-annotation-create');
+      const created = oneEvent(el, 'lr-annotation-create-request');
       await sendKeys({ press: 'Enter' });
       for (let index = 0; index < 10; index++) await sendKeys({ press: 'ArrowRight' });
       for (let index = 0; index < 10; index++) await sendKeys({ press: 'ArrowDown' });
@@ -279,18 +279,18 @@ describe('lr-pdf-viewer annotations', () => {
     await sendKeys({ press: 'Enter' });
     await waitUntil(() => deepActiveElementIn(document)?.localName === 'textarea', 'comment editor focused');
     await sendKeys({ type: 'Follow up' });
-    const created = oneEvent(el, 'lr-annotation-create');
+    const created = oneEvent(el, 'lr-annotation-create-request');
     el.shadowRoot!.querySelector<HTMLButtonElement>('[part="comment-editor"] button')!.click();
     const { annotation } = (await created).detail;
     expect([annotation.kind, annotation.point, annotation.text]).to.deep.equal(['note', [100, 150], 'Follow up']);
     await el.updateComplete;
 
-    const undone = oneEvent(el, 'lr-annotation-delete');
+    const undone = oneEvent(el, 'lr-annotation-delete-request');
     expect(el.undo()).to.equal(true);
     expect((await undone).detail.source).to.equal('undo');
     expect(el.annotations.length).to.equal(0);
     expect(el.undo()).to.equal(false);
-    const redone = oneEvent(el, 'lr-annotation-create');
+    const redone = oneEvent(el, 'lr-annotation-create-request');
     expect(el.redo()).to.equal(true);
     expect((await redone).detail.source).to.equal('redo');
     expect(el.annotations[0]!.text).to.equal('Follow up');
@@ -321,7 +321,7 @@ describe('lr-pdf-viewer annotations', () => {
     expect((await activated).detail.annotationId).to.equal('r1');
     await el.updateComplete;
     expect(targets()[1]!.getAttribute('aria-pressed')).to.equal('true');
-    const deleted = oneEvent(el, 'lr-annotation-delete');
+    const deleted = oneEvent(el, 'lr-annotation-delete-request');
     await sendKeys({ press: 'Delete' });
     expect((await deleted).detail.annotation.id).to.equal('r1');
     await waitUntil(() => (deepActiveElementIn(document) as HTMLElement | null)?.dataset['annotationId'] === 'n1', 'focus moves to the next annotation');
@@ -365,7 +365,7 @@ describe('lr-pdf-viewer annotations', () => {
       rangeCount: 1,
     })) as unknown as typeof window.getSelection;
     try {
-      const created = oneEvent(el, 'lr-annotation-create');
+      const created = oneEvent(el, 'lr-annotation-create-request');
       el.shadowRoot!.querySelector('[part="base"]')!.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
       const { annotation } = (await created).detail;
       expect([annotation.kind, annotation.page, annotation.text]).to.deep.equal(['highlight', 1, 'Quarterly']);
@@ -468,10 +468,10 @@ describe('lr-pdf-viewer annotations', () => {
     expect(el.deleteAnnotation('n')).to.equal(true);
     const again = (event: string, step: () => boolean): void =>
       el.addEventListener(event, () => { expect(step(), event).to.equal(true); }, { once: true });
-    again('lr-annotation-create', () => el.undo());
+    again('lr-annotation-create-request', () => el.undo());
     expect(el.undo()).to.equal(false);
     expect(el.annotations.map(({ id }) => id)).to.deep.equal(['n']);
-    again('lr-annotation-delete', () => el.redo());
+    again('lr-annotation-delete-request', () => el.redo());
     expect(el.redo()).to.equal(false);
     expect(el.annotations.length).to.equal(0);
   });
@@ -513,7 +513,7 @@ describe('lr-pdf-viewer annotations', () => {
     const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer annotate annotation-tool="ink"></lr-pdf-viewer>`);
     await open(el);
     const overlay = await surface(el);
-    el.addEventListener('lr-annotation-create', () => { el.src = 'https://example.test/another.pdf'; });
+    el.addEventListener('lr-annotation-create-request', () => { el.src = 'https://example.test/another.pdf'; });
     pointer(overlay, 'pointerdown', 10, 10);
     pointer(overlay, 'pointerup', 20, 20);
     expect(el.annotations.length).to.equal(0);
@@ -580,7 +580,7 @@ describe('lr-pdf-viewer annotations', () => {
     const editor = el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="comment-editor"] textarea');
     expect(editor !== null).to.equal(true);
     editor!.value = 'Pinned';
-    const created = oneEvent(el, 'lr-annotation-create');
+    const created = oneEvent(el, 'lr-annotation-create-request');
     el.shadowRoot!.querySelector<HTMLButtonElement>('[part="comment-editor"] button')!.click();
     const { annotation } = (await created).detail;
     expect([annotation.kind, annotation.text]).to.deep.equal(['note', 'Pinned']);
@@ -614,7 +614,7 @@ describe('lr-pdf-viewer annotations', () => {
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('[part="comment-editor"]') === null).to.equal(true);
 
-    const deleted = oneEvent(el, 'lr-annotation-delete');
+    const deleted = oneEvent(el, 'lr-annotation-delete-request');
     toolbarButton(el, 'Delete annotation').click();
     expect((await deleted).detail.annotation.id).to.equal('n1');
     expect(el.annotations.map((annotation) => annotation.id)).to.deep.equal(['h1', 'r1']);

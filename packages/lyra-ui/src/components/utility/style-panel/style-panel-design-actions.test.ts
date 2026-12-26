@@ -163,4 +163,14 @@ describe('<lr-style-panel> design dialog', () => {
     action.remove();
     await waitUntil(() => panel.shadowRoot!.querySelector('slot[name="axis-actions-mode"]') === null);
   });
+
+  it('projects an existing child that gets an axis-actions slot later, also between other children', async () => {
+    const panel = await fixture<LyraStylePanel>(html`
+      <lr-style-panel axes="mode look" without-language><i></i><button>Reset</button><i></i></lr-style-panel>`);
+    await panel.updateComplete;
+    const button = panel.querySelector('button')!;
+    expect(button.assignedSlot === null).to.equal(true);
+    button.slot = 'axis-actions-look';
+    await waitUntil(() => button.assignedSlot?.name === 'axis-actions-look', 'the late slot was not noticed');
+  });
 });

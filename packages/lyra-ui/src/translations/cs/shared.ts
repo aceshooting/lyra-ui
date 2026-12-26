@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Tuto komponentu se nepodařilo načíst.',
   noData: 'Žádná data',
   legendTypeShown: 'Zobrazeno: {label}',
   legendTypeHidden: 'Skryto: {label}',
@@ -213,6 +214,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Uživatel',
   promptStudioRoleAssistant: 'Asistent',
   schemaViewerRequired: 'Povinné',
+  contextInspectorTruncated: 'Zkráceno',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Neznámé',
   moveUp: 'Posunout nahoru',
@@ -257,6 +259,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Akvamarín',
   styleAccentSapphire: 'Safír',
   styleAccentHematite: 'Hematit',
+  logViewerFieldsTruncated: 'Další vnořená pole byla vynechána.',
 };
 
 registerLyraLocale('cs', strings);

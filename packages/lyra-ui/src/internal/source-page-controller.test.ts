@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing';
+import { captureKeyedWarnings } from '../../test/expected-dev-warnings.js';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import type { LyraPageRequest, LyraPageResult, LyraPageSource, LyraSourceRecord } from '../data-sources.js';
 import { readOwnSourceField, SOURCE_TEXT_UNIT_LIMIT, SourcePageController, type SourcePageOptions, resolveSourceSelection } from './source-page-controller.js';
@@ -10,7 +11,7 @@ const tick = async () => { for (let i = 0; i < 16; i++) await Promise.resolve();
 const record = (index: number): LyraSourceRecord<Row> => ({ key: `key-${index}`, order: index, value: { id: `key-${index}`, text: `Row ${index}` } });
 function deferred<T>() { let resolve!: (value: T) => void; let reject!: (error: unknown) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
 function provider(total = 1_000_000): LyraPageSource<Row, Query> {
-  return { revision: 1, query: async ({ page, pageSize }) => ({ total, rows: Array.from({ length: Math.min(pageSize, Math.max(0, total - page * pageSize)) }, (_, i) => record(page * pageSize + i)) }),
+  return { revision: 1, query: async ({ pageNumber, pageSize }) => ({ total, rows: Array.from({ length: Math.min(pageSize, Math.max(0, total - (pageNumber - 1) * pageSize)) }, (_, i) => record((pageNumber - 1) * pageSize + i)) }),
     lookup: async keys => keys.map(key => record(Number(key.slice(4)))), locate: async key => Number(key.slice(4)) };
 }
 function setup<S = undefined>(extra: Partial<SourcePageOptions<Row, Query, S>> = {}, scopeOwner?: object) {
@@ -43,11 +44,11 @@ describe('SourcePageController', () => {
     const test = setup();
     const source = provider(1);
     test.bind(source);
-    expect(await test.control.request({ search: '' }, 0, 1)).to.equal(true);
+    expect(await test.control.request({ search: '' }, 1, 1)).to.equal(true);
     const malformed: unknown[] = [null, 1, {}, { total: 1, rows: {} }, { total: 1, rows: [{ key: 'key-0', order: 0 }] }];
     for (const raw of malformed) {
       source.query = async () => raw as LyraPageResult<Row>;
-      expect(await test.control.request({ search: '' }, 0, 1)).to.equal(false);
+      expect(await test.control.request({ search: '' }, 1, 1)).to.equal(false);
       expect(test.control.state.result).to.equal(undefined);
       expect(test.control.state.pending).to.equal(false);
       expect(test.control.state.error).to.be.instanceOf(TypeError);
@@ -83,7 +84,7 @@ describe('SourcePageController', () => {
       { total: 0, values, unavailableSelected: [] },
     ]) {
       source.query = async () => ({ total: 1, rows: [record(0)], tags });
-      expect(await test.control.request({ search: '' }, 0, 1)).to.equal(false);
+      expect(await test.control.request({ search: '' }, 1, 1)).to.equal(false);
       expect(test.control.state.result).to.equal(undefined);
       expect(test.control.state.error).to.be.instanceOf(Error);
     }
@@ -98,7 +99,7 @@ describe('SourcePageController', () => {
     expect(await test.control.locate('key-0')).to.equal(null);
     test.bind(source);
     expect(await test.control.locate('key-0')).to.equal(null);
-    expect(await test.control.request({ search: '' }, 0, 1)).to.equal(true);
+    expect(await test.control.request({ search: '' }, 1, 1)).to.equal(true);
     expect(await test.control.locate('')).to.equal(null);
     expect(calls).to.equal(0);
     expect(await test.control.locate('key-1')).to.equal(null);
@@ -122,7 +123,7 @@ describe('SourcePageController', () => {
         },
       });
       test.bind(source);
-      expect(await test.control.request({ search: '' }, 0, 1)).to.equal(false);
+      expect(await test.control.request({ search: '' }, 1, 1)).to.equal(false);
       expect(test.control.state.result).to.equal(undefined);
       expect(test.control.state.pending).to.equal(false);
       test.disconnect();
@@ -133,10 +134,10 @@ describe('SourcePageController', () => {
     let projections = 0;
     const test = setup({ normalizeRecord: value => { projections++; return { ...value, value: value.value as Row }; } });
     test.bind(provider());
-    for (const page of [0, 5000, 9999]) {
-      expect(await test.control.request({ search: '' }, page, 100)).to.equal(true);
-      expect(test.control.state.result?.rows[0]?.order).to.equal(page * 100);
-      expect(test.control.state.result?.rows[99]?.order).to.equal(page * 100 + 99);
+    for (const pageNumber of [1, 5001, 10_000]) {
+      expect(await test.control.request({ search: '' }, pageNumber, 100)).to.equal(true);
+      expect(test.control.state.result?.rows[0]?.order).to.equal((pageNumber - 1) * 100);
+      expect(test.control.state.result?.rows[99]?.order).to.equal((pageNumber - 1) * 100 + 99);
       expect(test.control.state.result?.total).to.equal(1_000_000);
     }
     expect(projections).to.equal(300);
@@ -150,8 +151,8 @@ describe('SourcePageController', () => {
     const source = provider();
     source.query = request => { calls.push(request); return calls.length === 1 ? pending.promise : Promise.resolve({ total: 1, rows: [record(9)] }); };
     const test = setup(); test.bind(source);
-    const old = test.control.request({ search: 'old' }, 0, 1); await tick();
-    const replacements = Array.from({ length: 100 }, (_, i) => test.control.request({ search: `new-${i}` }, 0, 1));
+    const old = test.control.request({ search: 'old' }, 1, 1); await tick();
+    const replacements = Array.from({ length: 100 }, (_, i) => test.control.request({ search: `new-${i}` }, 1, 1));
     expect(await old).to.equal(false);
     expect(await Promise.all(replacements.slice(0, -1))).to.deep.equal(Array(99).fill(false));
     expect(calls.length).to.equal(1); expect(calls[0]?.signal.aborted).to.equal(true);
@@ -164,12 +165,12 @@ describe('SourcePageController', () => {
 
   it('corrects an obsolete page once and rejects a second inconsistent total', async () => {
     const test = setup(); const source = provider(123); const pages: number[] = [];
-    const query = source.query; source.query = request => { pages.push(request.page); return query(request); };
+    const query = source.query; source.query = request => { pages.push(request.pageNumber); return query(request); };
     test.bind(source);
-    expect(await test.control.request({ search: '' }, 9000, 100)).to.equal(true);
-    expect(pages).to.deep.equal([9000, 1]); expect(test.control.state.page).to.equal(1);
-    source.query = async request => ({ total: request.page === 9000 ? 123 : 0, rows: [] });
-    expect(await test.control.request({ search: '' }, 9000, 100)).to.equal(false);
+    expect(await test.control.request({ search: '' }, 9001, 100)).to.equal(true);
+    expect(pages).to.deep.equal([9001, 2]); expect(test.control.state.pageNumber).to.equal(2);
+    source.query = async request => ({ total: request.pageNumber === 9001 ? 123 : 0, rows: [] });
+    expect(await test.control.request({ search: '' }, 9001, 100)).to.equal(false);
     expect(test.control.state.error).to.be.instanceOf(Error); test.disconnect();
   });
 
@@ -179,13 +180,13 @@ describe('SourcePageController', () => {
     const rows = new Array<LyraSourceRecord<Row>>(1_000_000);
     Object.defineProperty(rows, 0, { get: () => { reads++; return record(0); } });
     source.query = async () => ({ total: 1_000_000, rows });
-    expect(await test.control.request({ search: '' }, 0, 100)).to.equal(false); expect(reads).to.equal(0);
+    expect(await test.control.request({ search: '' }, 1, 100)).to.equal(false); expect(reads).to.equal(0);
     const accessor = [record(0)]; Object.defineProperty(accessor, 0, { get: () => { reads++; return record(0); } });
     source.query = async () => ({ total: 1, rows: accessor });
-    expect(await test.control.request({ search: '' }, 0, 1)).to.equal(false); expect(reads).to.equal(0);
+    expect(await test.control.request({ search: '' }, 1, 1)).to.equal(false); expect(reads).to.equal(0);
     for (const bad of [{ ...record(0), order: -1 }, { ...record(0), key: 'x'.repeat(65_537) }, { ...record(0), value: { id: 'wrong', text: '' } }]) {
       source.query = async () => ({ total: 1, rows: [bad] });
-      expect(await test.control.request({ search: '' }, 0, 1)).to.equal(false);
+      expect(await test.control.request({ search: '' }, 1, 1)).to.equal(false);
     }
     expect(test.control.state.error).to.be.instanceOf(Error); test.disconnect();
   });
@@ -200,12 +201,12 @@ describe('SourcePageController', () => {
     const tags = { total: 900, values: [{ key: 'off-page', label: 'Other', count: 700 }], unavailableSelected: ['missing'] };
     const groups = [{ key: 'group', label: 'Global', startIndex: 0, itemCount: 1000 }];
     source.query = async () => ({ total: 1_000_000, rows: [record(500)], tags, groups }); test.bind(source);
-    expect(await test.control.request({ search: '', tags: ['missing'] }, 500, 1)).to.equal(true);
+    expect(await test.control.request({ search: '', tags: ['missing'] }, 501, 1)).to.equal(true);
     tags.values[0]!.label = 'changed'; groups[0]!.label = 'changed';
     expect(test.control.state.result?.tags?.values[0]?.label).to.equal('Other');
     expect(test.control.state.result?.groups?.[0]?.label).to.equal('Global');
     tags.unavailableSelected = Array(501).fill('missing');
-    expect(await test.control.request({ search: '' }, 500, 1)).to.equal(false); expect(validations).to.equal(1);
+    expect(await test.control.request({ search: '' }, 501, 1)).to.equal(false); expect(validations).to.equal(1);
     test.disconnect();
   });
 
@@ -216,13 +217,13 @@ describe('SourcePageController', () => {
     } });
     const summary = { count: 7, privateDetail: new Array(1000) };
     const source = { ...provider(), query: async () => ({ total: 1, rows: [record(0)], summary }) };
-    test.bind(source); expect(await test.control.request({ search: '' }, 0, 1)).to.equal(true);
+    test.bind(source); expect(await test.control.request({ search: '' }, 1, 1)).to.equal(true);
     expect(test.control.state.result?.summary).to.deep.equal({ count: 7 }); expect(test.control.state.result?.summary).not.to.equal(summary);
     test.disconnect();
     const unprojected = setup(); unprojected.bind(provider());
     const raw = { ...provider(), query: async () => ({ total: 1, rows: [record(0)], summary }) };
     Reflect.apply(unprojected.bind, undefined, [raw]);
-    expect(await unprojected.control.request({ search: '' }, 0, 1)).to.equal(false); unprojected.disconnect();
+    expect(await unprojected.control.request({ search: '' }, 1, 1)).to.equal(false); unprojected.disconnect();
   });
 
   it('resolves all 10000 selected keys in twenty bounded batches and reuses cache across queries', async () => {
@@ -233,7 +234,7 @@ describe('SourcePageController', () => {
     const rows = await resolveSourceSelection(test.control, keys);
     expect(rows?.length).to.equal(10_000); expect(rows?.[0]?.order).to.equal(0); expect(rows?.[9999]?.order).to.equal(9999);
     expect(sizes).to.deep.equal(Array(20).fill(500));
-    await test.control.request({ search: 'changed' }, 0, 100);
+    await test.control.request({ search: 'changed' }, 1, 100);
     expect((await resolveSourceSelection(test.control, keys))?.length).to.equal(10_000); expect(sizes.length).to.equal(20);
     test.disconnect();
   });
@@ -244,7 +245,7 @@ describe('SourcePageController', () => {
     source.query = async () => { throw new Error('Page failed'); };
     const test = setup(); test.bind(source);
     const selection = resolveSourceSelection(test.control, ['key-1', 'key-2']); await tick();
-    expect(await test.control.request({ search: 'new' }, 0, 100)).to.equal(false);
+    expect(await test.control.request({ search: 'new' }, 1, 100)).to.equal(false);
     expect(signal?.aborted).to.equal(false); expect(test.control.state.selectionPending).to.equal(true);
     expect(test.control.state.selectionError).to.equal(undefined);
     lookup.resolve([record(2)]);
@@ -263,7 +264,7 @@ describe('SourcePageController', () => {
     expect(calls).to.equal(1); old.resolve([record(0)]);
     expect(await next[99]).to.equal(undefined); expect(calls).to.equal(2);
     expect(test.control.state.selectionError).to.be.instanceOf(Error);
-    expect(await test.control.request({ search: '' }, 0, 1)).to.equal(true);
+    expect(await test.control.request({ search: '' }, 1, 1)).to.equal(true);
     expect(test.control.state.selectionError).to.be.instanceOf(Error); test.disconnect();
   });
 
@@ -271,10 +272,10 @@ describe('SourcePageController', () => {
     const source = provider(); const old = deferred<number | null>(); let calls = 0; let lookups = 0;
     source.locate = () => { calls++; return calls === 1 ? old.promise : Promise.resolve(9); };
     source.lookup = async keys => { lookups++; return keys.map(key => record(Number(key.slice(4)))); };
-    const test = setup(); test.bind(source); await test.control.request({ search: '' }, 0, 1);
+    const test = setup(); test.bind(source); await test.control.request({ search: '' }, 1, 1);
     await resolveSourceSelection(test.control, ['key-2']);
     const first = test.control.locate('key-8'); await tick();
-    await test.control.request({ search: 'new' }, 0, 1); expect(await first).to.equal(null);
+    await test.control.request({ search: 'new' }, 1, 1); expect(await first).to.equal(null);
     const latest = test.control.locate('key-9'); await tick(); expect(calls).to.equal(1);
     old.resolve(8); expect(await latest).to.equal(9);
     await resolveSourceSelection(test.control, ['key-2']); expect(lookups).to.equal(1); test.disconnect();
@@ -283,12 +284,12 @@ describe('SourcePageController', () => {
   it('reconnects latest bounded intents and does not repaint or commit old-document work', async () => {
     const test = setup(); const source = provider(); let calls = 0; const query = source.query;
     source.query = request => { calls++; return query(request); }; test.bind(source);
-    await test.control.request({ search: '' }, 5000, 1); test.disconnect(); test.reconnect(); await tick();
+    await test.control.request({ search: '' }, 5001, 1); test.disconnect(); test.reconnect(); await tick();
     expect(calls, 'a same-task move keeps the accepted page').to.equal(1); expect(test.control.state.result?.rows[0]?.order).to.equal(5000);
     test.disconnect(); await tick(); expect(test.control.state.result).to.equal(undefined); test.reconnect(); await tick();
     expect(calls).to.equal(2); expect(test.control.state.result?.rows[0]?.order).to.equal(5000);
     const deferredPage = deferred<LyraPageResult<Row>>(); source.query = () => deferredPage.promise;
-    const pending = test.control.request({ search: 'old' }, 0, 1); await tick();
+    const pending = test.control.request({ search: 'old' }, 1, 1); await tick();
     const oldPaints = test.paints(); document.implementation.createHTMLDocument().adoptNode(test.host); test.control.adopted();
     expect(await pending).to.equal(false); deferredPage.resolve({ total: 1, rows: [record(0)] }); await tick();
     expect(test.paints()).to.equal(oldPaints); expect(test.control.state.result).to.equal(undefined); test.disconnect();
@@ -300,11 +301,11 @@ describe('SourcePageController', () => {
     source.query = request => {
       calls.push(request.query.search);
       if (request.query.search !== 'old') return Promise.resolve({ total: 1, rows: [record(2)] });
-      request.signal.addEventListener('abort', () => { void test.control.request({ search: 'nested' }, 0, 1); });
+      request.signal.addEventListener('abort', () => { void test.control.request({ search: 'nested' }, 1, 1); });
       return pending.promise;
     };
-    test.bind(source); const first = test.control.request({ search: 'old' }, 0, 1); await tick();
-    const outer = test.control.request({ search: 'outer' }, 0, 1);
+    test.bind(source); const first = test.control.request({ search: 'old' }, 1, 1); await tick();
+    const outer = test.control.request({ search: 'outer' }, 1, 1);
     expect(await first).to.equal(false); expect(await outer).to.equal(false);
     pending.resolve({ total: 1, rows: [record(0)] }); await tick();
     expect(calls).to.deep.equal(['old', 'nested']); expect(test.control.state.result?.rows[0]?.order).to.equal(2);
@@ -314,21 +315,21 @@ describe('SourcePageController', () => {
     const test = setup(); const source = provider(); let reads = 0;
     const rows = new Proxy([record(0)], { get: () => { reads++; throw new Error('Unexpected array get'); } });
     source.query = async () => ({ total: 1, rows }); test.bind(source);
-    expect(await test.control.request({ search: '' }, 0, 1)).to.equal(true);
+    expect(await test.control.request({ search: '' }, 1, 1)).to.equal(true);
     expect(reads).to.equal(0); test.disconnect();
   });
 
   it('rejects malformed counts, offsets, duplicate metadata and aggregate strings without stale results', async () => {
     const test = setup(); const source = provider(); test.bind(source);
-    expect(await test.control.request({ search: 'good' }, 2, 25)).to.equal(true);
-    expect(test.control.state.page).to.equal(2);
+    expect(await test.control.request({ search: 'good' }, 3, 25)).to.equal(true);
+    expect(test.control.state.pageNumber).to.equal(3);
     expect(test.control.state.pageSize).to.equal(25);
-    for (const [page, size] of [[-1, 1], [0, 0], [0, 501], [Number.MAX_SAFE_INTEGER, 2]]) {
+    for (const [page, size] of [[-1, 1], [0, 1], [1, 0], [1, 501], [Number.MAX_SAFE_INTEGER, 2]]) {
       expect(await test.control.request({ search: '' }, page!, size!)).to.equal(false);
       expect(test.control.state.error).to.be.instanceOf(Error);
       expect(test.control.state.pending).to.equal(false);
       expect(test.control.state.result).to.equal(undefined);
-      expect(test.control.state.page, 'prior valid page must be preserved on validation failure').to.equal(2);
+      expect(test.control.state.pageNumber, 'prior valid page must be preserved on validation failure').to.equal(3);
       expect(test.control.state.pageSize, 'prior valid pageSize must be preserved on validation failure').to.equal(25);
     }
     expect(await test.control.locate('key-0'), 'lastPage cleared on validation failure').to.equal(null);
@@ -341,7 +342,7 @@ describe('SourcePageController', () => {
     ];
     for (const result of malformed) {
       source.query = () => Promise.resolve(result as LyraPageResult<Row>);
-      expect(await test.control.request({ search: '' }, 0, 2)).to.equal(false);
+      expect(await test.control.request({ search: '' }, 1, 2)).to.equal(false);
       expect(test.control.state.result).to.equal(undefined); expect(test.control.state.error).to.be.instanceOf(Error);
     }
     expect(await resolveSourceSelection(test.control, Array(10_001).fill('key-0'))).to.equal(undefined);
@@ -370,10 +371,10 @@ describe('SourcePageController', () => {
       return pendingLocate.promise;
     };
     test.bind(source);
-    expect(await test.control.request({ search: 'initial' }, 3, 20)).to.equal(true);
+    expect(await test.control.request({ search: 'initial' }, 4, 20)).to.equal(true);
     const inFlightLocate = test.control.locate('key-5');
     await tick();
-    const inFlightPage = test.control.request({ search: 'hold' }, 4, 30);
+    const inFlightPage = test.control.request({ search: 'hold' }, 5, 30);
     await tick();
     expect(locateSignal?.aborted).to.equal(true);
     expect(await inFlightLocate).to.equal(null);
@@ -383,7 +384,7 @@ describe('SourcePageController', () => {
     expect(await test.control.request({ search: 'bad' }, -5, 999)).to.equal(false);
     expect(pageSignal?.aborted).to.equal(true);
     expect(await inFlightPage).to.equal(false);
-    expect(test.control.state.page).to.equal(4);
+    expect(test.control.state.pageNumber).to.equal(5);
     expect(test.control.state.pageSize).to.equal(30);
     expect(test.control.state.pending).to.equal(false);
     expect(test.control.state.result).to.equal(undefined);
@@ -400,21 +401,21 @@ describe('SourcePageController', () => {
     expect(queries).to.equal(queriesBeforeReconnect);
 
     // Validation failure also aborts an in-flight locate and yields to a valid request started inside abort.
-    expect(await test.control.request({ search: 'ok' }, 1, 10)).to.equal(true);
+    expect(await test.control.request({ search: 'ok' }, 2, 10)).to.equal(true);
     let nested: Promise<boolean> | undefined;
     const secondLocate = deferred<number | null>();
     source.locate = (_key, _query, context) => {
       context.signal.addEventListener('abort', () => {
-        nested = test.control.request({ search: 'recovered' }, 5, 15);
+        nested = test.control.request({ search: 'recovered' }, 6, 15);
       }, { once: true });
       return secondLocate.promise;
     };
     const activeLocate = test.control.locate('key-1');
     await tick();
-    expect(await test.control.request({ search: 'invalid' }, 0, 0)).to.equal(false);
+    expect(await test.control.request({ search: 'invalid' }, 1, 0)).to.equal(false);
     expect(await activeLocate).to.equal(null);
     expect(await nested).to.equal(true);
-    expect(test.control.state.page).to.equal(5);
+    expect(test.control.state.pageNumber).to.equal(6);
     expect(test.control.state.pageSize).to.equal(15);
     expect(test.control.state.error).to.equal(undefined);
     secondLocate.resolve(1);
@@ -441,9 +442,9 @@ describe('SourcePageController', () => {
     let rebind = () => {};
     const test = setup({ normalizeRecord: value => { rebind(); return { ...value, value: value.value as Row }; } });
     test.bind(provider()); rebind = () => test.bind(provider(), 1);
-    expect(await test.control.request({ search: '' }, 0, 1)).to.equal(false);
+    expect(await test.control.request({ search: '' }, 1, 1)).to.equal(false);
     expect(test.control.state.result).to.equal(undefined); expect(test.control.state.error).to.equal(undefined);
-    rebind = () => {}; expect(await test.control.request({ search: 'new' }, 0, 1)).to.equal(true);
+    rebind = () => {}; expect(await test.control.request({ search: 'new' }, 1, 1)).to.equal(true);
     test.disconnect();
   });
 
@@ -455,8 +456,8 @@ describe('SourcePageController', () => {
       request.signal.addEventListener('abort', () => { nested = test.control.locate('key-2'); });
       return pending.promise;
     };
-    test.bind(source); const first = test.control.request({ search: 'old' }, 0, 1); await tick();
-    const latest = test.control.request({ search: 'new' }, 0, 1);
+    test.bind(source); const first = test.control.request({ search: 'old' }, 1, 1); await tick();
+    const latest = test.control.request({ search: 'new' }, 1, 1);
     expect(await first).to.equal(false); expect(await nested).to.equal(2);
     pending.resolve({ total: 100, rows: [record(0)] }); expect(await latest).to.equal(true);
     test.disconnect();
@@ -466,10 +467,10 @@ describe('SourcePageController', () => {
     const test = setup(); const source = provider(); const pending = deferred<number | null>();
     let nested: Promise<boolean> | undefined;
     source.locate = (_key, _query, context) => {
-      context.signal.addEventListener('abort', () => { nested = test.control.request({ search: 'nested' }, 9, 1); });
+      context.signal.addEventListener('abort', () => { nested = test.control.request({ search: 'nested' }, 10, 1); });
       return pending.promise;
     };
-    test.bind(source); await test.control.request({ search: '' }, 0, 1);
+    test.bind(source); await test.control.request({ search: '' }, 1, 1);
     const old = test.control.locate('key-2'); await tick();
     test.bind(source, 0, 'fr'); expect(await old).to.equal(null);
     expect(await nested).to.equal(true); expect(test.control.state.result?.rows[0]?.order).to.equal(9);
@@ -482,18 +483,18 @@ for (const capability of ['query', 'lookup', 'locate'] as const) {
   it(`does not invoke ${capability} after its getter replaces the source`, async () => {
     const test = setup(); const source = provider(); const next = provider(5);
     test.bind(source);
-    if (capability === 'locate') await test.control.request({ search: '' }, 0, 1);
+    if (capability === 'locate') await test.control.request({ search: '' }, 1, 1);
     let calls = 0;
     const original = source[capability];
     Object.defineProperty(source, capability, { configurable: true, get() {
       test.bind(next, 1);
       return (...args: unknown[]) => { calls++; return Reflect.apply(original, source, args); };
     } });
-    const result = capability === 'query' ? await test.control.request({ search: '' }, 0, 1)
+    const result = capability === 'query' ? await test.control.request({ search: '' }, 1, 1)
       : capability === 'lookup' ? await resolveSourceSelection(test.control, ['key-0']) : await test.control.locate('key-0');
     expect(calls).to.equal(0);
     expect(result).to.equal(capability === 'query' ? false : capability === 'lookup' ? undefined : null);
-    expect(await test.control.request({ search: 'current' }, 0, 1)).to.equal(true);
+    expect(await test.control.request({ search: 'current' }, 1, 1)).to.equal(true);
     expect(test.control.state.result?.total).to.equal(5);
     test.disconnect();
   });
@@ -518,14 +519,14 @@ for (const channel of ['page', 'selection'] as const) {
       return { key: entry.key, order: entry.order, value: { id, text } };
     } });
     const source = provider(2);
-    source.query = async ({ page }) => ({ total: 2, rows: [page === 0 ? { key: 'key-0', order: 0, value: row } : record(1)] });
+    source.query = async ({ pageNumber }) => ({ total: 2, rows: [pageNumber === 1 ? { key: 'key-0', order: 0, value: row } : record(1)] });
     source.lookup = async () => [{ key: 'key-0', order: 0, value: row }];
     test.bind(source);
     let nextPage: Promise<boolean> | undefined;
-    navigate = () => { nextPage = test.control.request({ search: 'next' }, 1, 1); };
+    navigate = () => { nextPage = test.control.request({ search: 'next' }, 2, 1); };
     try {
       if (channel === 'page') {
-        expect(await test.control.request({ search: 'first' }, 0, 1)).to.equal(false);
+        expect(await test.control.request({ search: 'first' }, 1, 1)).to.equal(false);
         expect(laterReads).to.equal(0);
       } else {
         expect((await resolveSourceSelection(test.control, ['key-0']))?.map(value => value.key)).to.deep.equal(['key-0']);
@@ -545,14 +546,14 @@ for (const lane of ['page', 'selection', 'locate'] as const) {
     if (lane === 'selection') source.lookup = async function () { expect(this === source).to.equal(true); await enter(); return [record(0)]; };
     if (lane === 'locate') source.locate = async function () { expect(this === source).to.equal(true); await enter(); return 0; };
     const first = setup({}, owner); first.bind(source);
-    if (lane === 'locate') await first.control.request({ search: '' }, 0, 1);
-    const run = (test: { control: SourcePageController<Row, Query> }) => lane === 'page' ? test.control.request({ search: '' }, 0, 1)
+    if (lane === 'locate') await first.control.request({ search: '' }, 1, 1);
+    const run = (test: { control: SourcePageController<Row, Query> }) => lane === 'page' ? test.control.request({ search: '' }, 1, 1)
       : lane === 'selection' ? resolveSourceSelection(test.control, ['key-0']) : test.control.locate('key-0');
     const old = run(first); await tick(); expect(calls).to.equal(1);
     first.disconnect();
     const current = setup({}, owner); current.bind(source);
     try {
-      if (lane === 'locate') await current.control.request({ search: '' }, 0, 1);
+      if (lane === 'locate') await current.control.request({ search: '' }, 1, 1);
       const latest = run(current); await tick();
       expect(calls).to.equal(1); expect(peak).to.equal(1);
       pending.resolve();
@@ -568,15 +569,15 @@ it('drops abandoned queued hosts and runs only the latest remounted intent', asy
   const owner = {}; const pending = deferred<LyraPageResult<Row>>(); const source = provider(1); const calls: string[] = [];
   source.query = request => { calls.push(request.query.search); return calls.length === 1 ? pending.promise : Promise.resolve({ total: 1, rows: [record(0)] }); };
   const first = setup({}, owner); first.bind(source);
-  const old = first.control.request({ search: 'old' }, 0, 1); await tick(); first.disconnect();
+  const old = first.control.request({ search: 'old' }, 1, 1); await tick(); first.disconnect();
   for (let i = 0; i < 20; i++) {
     const abandoned = setup({}, owner); abandoned.bind(source);
-    const queued = abandoned.control.request({ search: `abandoned-${i}` }, 0, 1); await tick();
+    const queued = abandoned.control.request({ search: `abandoned-${i}` }, 1, 1); await tick();
     abandoned.disconnect(); expect(await queued).to.equal(false);
   }
   const current = setup({}, owner); current.bind(source);
   try {
-    const latest = current.control.request({ search: 'latest' }, 0, 1); await tick();
+    const latest = current.control.request({ search: 'latest' }, 1, 1); await tick();
     expect(calls).to.deep.equal(['old']);
     pending.resolve({ total: 1, rows: [record(0)] });
     expect(await old).to.equal(false); expect(await latest).to.equal(true);
@@ -588,13 +589,13 @@ it('revokes an older queued scope assignment even before its host disconnects', 
   const owner = {}; const pending = deferred<LyraPageResult<Row>>(); const source = provider(1); let calls = 0;
   source.query = () => ++calls === 1 ? pending.promise : Promise.resolve({ total: 1, rows: [record(0)] });
   const first = setup({}, owner); first.bind(source);
-  void first.control.request({ search: 'old' }, 0, 1); await tick(); first.disconnect();
+  void first.control.request({ search: 'old' }, 1, 1); await tick(); first.disconnect();
   const replaced = setup({}, owner); replaced.bind(source);
-  const canceled = replaced.control.request({ search: 'replaced' }, 0, 1); await tick();
+  const canceled = replaced.control.request({ search: 'replaced' }, 1, 1); await tick();
   const current = setup({}, owner); current.bind(source);
   try {
     expect(await canceled).to.equal(false);
-    const latest = current.control.request({ search: 'current' }, 0, 1); await tick();
+    const latest = current.control.request({ search: 'current' }, 1, 1); await tick();
     expect(calls).to.equal(1);
     pending.resolve({ total: 1, rows: [record(0)] });
     expect(await latest).to.equal(true); expect(calls).to.equal(2);
@@ -606,10 +607,10 @@ it('does not serialize distinct providers within the composition', async () => {
   const owner = {}; const pending = deferred<LyraPageResult<Row>>(); const source = provider(1); let oldCalls = 0;
   source.query = () => { oldCalls++; return pending.promise; };
   const first = setup({}, owner); first.bind(source);
-  const old = first.control.request({ search: '' }, 0, 1); await tick(); first.disconnect();
+  const old = first.control.request({ search: '' }, 1, 1); await tick(); first.disconnect();
   const current = setup({}, owner); current.bind(provider(2));
   try {
-    expect(await current.control.request({ search: '' }, 0, 1)).to.equal(true);
+    expect(await current.control.request({ search: '' }, 1, 1)).to.equal(true);
     expect(oldCalls).to.equal(1); expect(current.control.state.result?.total).to.equal(2);
     expect(await old).to.equal(false);
   } finally { pending.resolve({ total: 1, rows: [record(0)] }); current.disconnect(); }
@@ -622,7 +623,7 @@ for (const scoped of [false, true]) {
     const first = setup({}, scoped ? {} : undefined); const second = setup({}, scoped ? {} : undefined);
     first.bind(source); second.bind(source);
     try {
-      const a = first.control.request({ search: '' }, 0, 1); const b = second.control.request({ search: '' }, 0, 1); await tick();
+      const a = first.control.request({ search: '' }, 1, 1); const b = second.control.request({ search: '' }, 1, 1); await tick();
       expect(calls).to.equal(2);
       pending.resolve({ total: 1, rows: [record(0)] });
       expect(await a).to.equal(true); expect(await b).to.equal(true);
@@ -634,12 +635,12 @@ it('keeps repeated same-host registration inert and releases a failed physical o
   const owner = {}; const pending = deferred<LyraPageResult<Row>>(); const source = provider(1); let calls = 0;
   source.query = () => ++calls === 1 ? pending.promise : Promise.resolve({ total: 1, rows: [record(0)] });
   const first = setup({}, owner); first.bind(source);
-  const old = first.control.request({ search: '' }, 0, 1); await tick();
+  const old = first.control.request({ search: '' }, 1, 1); await tick();
   setSourcePageScope(first.host, owner); setSourcePageScope(first.host, owner);
   first.disconnect();
   const current = setup({}, owner); current.bind(source);
   try {
-    const latest = current.control.request({ search: '' }, 0, 1); await tick(); expect(calls).to.equal(1);
+    const latest = current.control.request({ search: '' }, 1, 1); await tick(); expect(calls).to.equal(1);
     pending.reject(new Error('Old failure'));
     expect(await old).to.equal(false); expect(await latest).to.equal(true);
     expect(current.control.state.error).to.equal(undefined);
@@ -650,14 +651,14 @@ it('rechecks authority after waiting before a reentrant method getter can dispat
   const owner = {}; const pending = deferred<LyraPageResult<Row>>(); const source = provider(1); let calls = 0;
   source.query = () => { calls++; return pending.promise; };
   const first = setup({}, owner); first.bind(source);
-  void first.control.request({ search: '' }, 0, 1); await tick(); first.disconnect();
+  void first.control.request({ search: '' }, 1, 1); await tick(); first.disconnect();
   const current = setup({}, owner); current.bind(source);
   let newer: Promise<boolean> | undefined; let staleCalls = 0;
   try {
-    const obsolete = current.control.request({ search: 'waiting' }, 0, 1); await tick(); expect(calls).to.equal(1);
+    const obsolete = current.control.request({ search: 'waiting' }, 1, 1); await tick(); expect(calls).to.equal(1);
     Object.defineProperty(source, 'query', { configurable: true, get() {
       current.bind(provider(2), 1);
-      newer = current.control.request({ search: 'newer' }, 0, 1);
+      newer = current.control.request({ search: 'newer' }, 1, 1);
       return async () => { staleCalls++; return { total: 1, rows: [record(0)] }; };
     } });
     pending.resolve({ total: 1, rows: [record(0)] });
@@ -672,7 +673,7 @@ it('does not revoke current work when the active host registers the same scope a
   source.query = request => { signal = request.signal; return pending.promise; };
   const test = setup({}, owner); test.bind(source);
   try {
-    const current = test.control.request({ search: '' }, 0, 1); await tick();
+    const current = test.control.request({ search: '' }, 1, 1); await tick();
     setSourcePageScope(test.host, owner); setSourcePageScope(test.host, owner);
     expect(signal?.aborted).to.equal(false);
     pending.resolve({ total: 1, rows: [record(0)] });
@@ -689,19 +690,19 @@ it('cancels queued work when its existing host moves to another composition owne
     return calls.length === 1 ? pending.promise : Promise.resolve({ total: 1, rows: [record(0)] });
   };
   const first = setup({}, owner); first.bind(source);
-  const held = first.control.request({ search: 'held' }, 0, 1);
+  const held = first.control.request({ search: 'held' }, 1, 1);
   await tick(); first.disconnect();
   const moved = setup({}, owner); moved.bind(source);
   let disconnectSuccessor: (() => void) | undefined;
   try {
-    const canceled = moved.control.request({ search: 'obsolete' }, 0, 1);
+    const canceled = moved.control.request({ search: 'obsolete' }, 1, 1);
     await tick(); expect(calls).to.deep.equal(['held']);
     setSourcePageScope(moved.host, movedOwner);
     expect(await canceled).to.equal(false);
     expect(moved.control.state.result).to.equal(undefined);
-    expect(await moved.control.request({ search: 'moved' }, 0, 1)).to.equal(true);
+    expect(await moved.control.request({ search: 'moved' }, 1, 1)).to.equal(true);
     const successor = setup({}, owner); disconnectSuccessor = successor.disconnect; successor.bind(source);
-    const latest = successor.control.request({ search: 'successor' }, 0, 1);
+    const latest = successor.control.request({ search: 'successor' }, 1, 1);
     await tick(); expect(calls).to.deep.equal(['held', 'moved']);
     pending.resolve({ total: 1, rows: [record(0)] });
     expect(await held).to.equal(false);
@@ -715,14 +716,14 @@ it('settles a scope revoked before its queued page starts without calling the pr
   const owner = {}; const source = provider(1); let calls = 0;
   source.query = async () => { calls++; return { total: 1, rows: [record(0)] }; };
   const obsolete = setup({}, owner); obsolete.bind(source);
-  const canceled = obsolete.control.request({ search: 'obsolete' }, 0, 1);
+  const canceled = obsolete.control.request({ search: 'obsolete' }, 1, 1);
   const current = setup({}, owner); current.bind(source);
   try {
     expect(await canceled).to.equal(false);
     expect(calls).to.equal(0);
     expect(obsolete.control.state.result).to.equal(undefined);
     expect(obsolete.control.state.error).to.equal(undefined);
-    expect(await current.control.request({ search: 'current' }, 0, 1)).to.equal(true);
+    expect(await current.control.request({ search: 'current' }, 1, 1)).to.equal(true);
     expect(calls).to.equal(1);
     expect(current.control.state.result?.rows[0]?.key).to.equal('key-0');
   } finally { obsolete.disconnect(); current.disconnect(); }
@@ -731,39 +732,39 @@ it('settles a scope revoked before its queued page starts without calling the pr
 it('passes the queried page index into validateMetadata across an out-of-range retry when total grows', async () => {
   const validatedPages: number[] = [];
   const test = setup({
-    validateMetadata: (_result, _query, page) => { validatedPages.push(page); },
+    validateMetadata: (_result, _query, pageNumber) => { validatedPages.push(pageNumber); },
   });
   const source = provider();
   let attempt = 0;
   source.query = async request => {
     attempt++;
     if (attempt === 1) return { total: 3, rows: [] };
-    return { total: 8, rows: [record(request.page * request.pageSize), record(request.page * request.pageSize + 1)] };
+    return { total: 8, rows: [record((request.pageNumber - 1) * request.pageSize), record((request.pageNumber - 1) * request.pageSize + 1)] };
   };
   test.bind(source);
   try {
-    expect(await test.control.request({ search: '' }, 5, 2)).to.equal(true);
+    expect(await test.control.request({ search: '' }, 6, 2)).to.equal(true);
     // The out-of-range answer is discarded before projection, so only the retried page is validated.
-    expect(validatedPages).to.deep.equal([1]);
-    expect(test.control.state.page).to.equal(1);
+    expect(validatedPages).to.deep.equal([2]);
+    expect(test.control.state.pageNumber).to.equal(2);
     expect(test.control.state.result?.rows.map(item => item.key)).to.deep.equal(['key-2', 'key-3']);
   } finally { test.disconnect(); }
 });
 
 it('corrects an out-of-range page answered with the last page instead of rejecting its rows', async () => {
   const validatedPages: number[] = [];
-  const test = setup({ validateMetadata: (_result, _query, page) => { validatedPages.push(page); } });
+  const test = setup({ validateMetadata: (_result, _query, pageNumber) => { validatedPages.push(pageNumber); } });
   const source = provider();
   const requested: number[] = [];
   source.query = async request => {
-    requested.push(request.page);
-    const start = Math.min(request.page, 2) * request.pageSize;
+    requested.push(request.pageNumber);
+    const start = Math.min(request.pageNumber - 1, 2) * request.pageSize;
     return { total: 5, rows: Array.from({ length: Math.min(request.pageSize, 5 - start) }, (_, i) => record(start + i)) };
   };
   test.bind(source);
   try {
-    expect(await test.control.request({ search: '' }, 40, 2)).to.equal(true);
-    expect([requested, validatedPages, test.control.state.page]).to.deep.equal([[40, 2], [2], 2]);
+    expect(await test.control.request({ search: '' }, 41, 2)).to.equal(true);
+    expect([requested, validatedPages, test.control.state.pageNumber]).to.deep.equal([[41, 3], [3], 3]);
     expect(test.control.state.result?.rows.map(item => item.key)).to.deep.equal(['key-4']);
     expect(test.control.state.error).to.equal(undefined);
   } finally { test.disconnect(); }
@@ -796,4 +797,34 @@ describe('readOwnSourceField', () => {
   it('exposes the shared text budget', () => {
     expect(SOURCE_TEXT_UNIT_LIMIT).to.equal(65_536);
   });
+});
+
+it('asks for page 1 first and throws when a provider reads the removed zero-based page', async () => {
+  const test = setup(); const source = provider(); const query = source.query; const keys: string[] = [];
+  source.query = request => { keys.push(...Object.keys(request)); return query(request); };
+  test.bind(source);
+  try {
+    expect(await test.control.request({ search: '' }, 1, 2)).to.equal(true);
+    expect(test.control.state.result?.rows.map(row => row.key)).to.deep.equal(['key-0', 'key-1']);
+    expect(keys).to.include('pageNumber').and.not.include('page');
+    source.query = request => query({ ...request, pageNumber: (request as unknown as { page: number }).page + 1 });
+    expect(await test.control.request({ search: '' }, 2, 2)).to.equal(false);
+    expect((test.control.state.error as Error).message).to.include("use 'pageNumber', which starts at 1");
+  } finally { test.disconnect(); }
+});
+
+it('reports a provider that answers two pages with the same rows', async () => {
+  const test = setup(); const source = provider(8); test.bind(source);
+  const captures = (key: string) => key === 'lyra-repeated-source-page:div';
+  try {
+    expect((await captureKeyedWarnings({ captures }, async () => {
+      for (const page of [1, 2, 2, 1]) await test.control.request({ search: '' }, page, 2);
+    })).length, 'different pages').to.equal(0);
+    source.query = async () => ({ total: 8, rows: [record(0), record(1)] });
+    const warnings = await captureKeyedWarnings({ captures }, async () => {
+      for (const page of [1, 2]) await test.control.request({ search: 'same' }, page, 2);
+    });
+    expect(warnings.length).to.equal(1);
+    expect(String(warnings[0]!.args[0])).to.include('pages 1 and 2');
+  } finally { test.disconnect(); }
 });

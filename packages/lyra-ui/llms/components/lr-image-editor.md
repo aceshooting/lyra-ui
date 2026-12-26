@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecated property** `density` / `density` since `unreleased`; use property `size="s" or size="m"`; removal not before `41.0.0` — Component footprint uses the shared size ladder instead of a component-local density attribute.
 - **Optional peers** none
-- **Themeable via** 4 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 5 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -70,4 +70,4 @@ Set `tools` to offer markup, e.g. `tools="pen rect arrow redact"` or `editor.too
 <lr-image-editor src="/photos/river.jpg" alt="Sunlit riverbank"></lr-image-editor>
 ```
 
-**CSS parts:** `base` wraps the editor, `preview` exposes the canvas, `controls` groups the editing controls, and `comparison-slider` exposes the split slider.
+**CSS parts:** `base` wraps the editor, `preview` exposes the canvas, `controls` groups the editing controls, `comparison-slider` exposes the split slider, and `error` is the notice that a part of the editor could not be loaded.

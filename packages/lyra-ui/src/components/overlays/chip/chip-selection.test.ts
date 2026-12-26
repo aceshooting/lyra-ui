@@ -128,11 +128,11 @@ describe('selected', () => {
     }
   });
 
-  it('emits lr-chip-change after the toggle commits, and not for a vetoed request', async () => {
+  it('emits lr-change after the toggle commits, and not for a vetoed request', async () => {
     const el = (await fixture(html`<lr-chip toggleable value="a">Tag</lr-chip>`)) as LyraChip;
     const button = el.shadowRoot!.querySelector('[part="toggle-button"]') as HTMLButtonElement;
     const seen: unknown[] = [];
-    el.addEventListener('lr-chip-change', (event) => {
+    el.addEventListener('lr-change', (event) => {
       seen.push({ detail: (event as CustomEvent).detail, selected: el.selected, cancelable: event.cancelable });
     });
     button.click();

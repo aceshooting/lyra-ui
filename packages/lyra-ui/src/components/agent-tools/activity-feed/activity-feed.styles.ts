@@ -20,6 +20,8 @@ export const styles: CSSResultGroup = [
       --_lr-panel-bg: var(--lr-activity-feed-bg);
       --_lr-panel-compact-header-padding: var(--lr-activity-feed-compact-header-padding);
       --_lr-panel-compact-header-gap: var(--lr-activity-feed-compact-header-gap);
+      /* Not inherit: a surrounding panel sets this value for its own header. */
+      --_lr-panel-compact-header-font-size: initial;
       --_lr-panel-header-hover-bg: var(--lr-activity-feed-header-hover-bg);
       --_lr-panel-header-active-bg: var(--lr-activity-feed-header-active-bg);
     }

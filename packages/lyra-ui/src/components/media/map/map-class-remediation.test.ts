@@ -1,4 +1,5 @@
 import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
 import '../../lr-map.js';
@@ -65,6 +66,18 @@ describe('map controls, overlays and locale updates', () => {
   afterEach(() => {
     fixtureCleanup();
     restoreWebgl2?.(); restoreWebgl2 = undefined; HTMLCanvasElement.prototype.toBlob = originalToBlob;
+  });
+
+  it('shows and announces a part whose code failed to load, until a later use loads it', async () => {
+    const { element } = await mount();
+    const { view } = (element as unknown as { session: { view: { lazyPart<T>(name: string, work: Promise<T | undefined>): Promise<T | undefined> } } }).session;
+    await view.lazyPart('legend', Promise.resolve(undefined));
+    await element.updateComplete;
+    expect(banner(element)?.textContent).to.equal('A map control could not be loaded');
+    await waitUntil(() => sinkTexts('assertive').includes('A map control could not be loaded'), 'announced');
+    await view.lazyPart('legend', Promise.resolve({}));
+    await element.updateComplete;
+    expect(banner(element) === null).to.equal(true);
   });
 
   it('paints a configuration error above the map container where a sighted user can read it', async () => {

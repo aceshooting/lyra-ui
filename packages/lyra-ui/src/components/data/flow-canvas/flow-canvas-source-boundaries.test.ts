@@ -34,7 +34,7 @@ function provider(total: number, coverage: 'complete' | 'aggregate' | 'neighborh
         revision: 1,
         query: async (request) => {
           state.queries++;
-          const start = request.page * request.pageSize;
+          const start = (request.pageNumber - 1) * request.pageSize;
           const rows = Array.from({ length: total }, (_, index) => row(index)).slice(start, start + request.pageSize);
           return { rows, total, summary: { nodes: total, edges: 0 } };
         },
@@ -192,7 +192,7 @@ it('declines record navigation from a row without focus and revokes a reveal whe
   const queries = data.queries;
   row.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
   await el.updateComplete;
-  expect(el.sourcePage).to.equal(0);
+  expect(el.sourcePageNumber).to.equal(1);
   expect(data.queries).to.equal(queries);
   const parent = el.parentElement!;
   el.shadowRoot!.addEventListener('focusin', () => el.remove(), { once: true });

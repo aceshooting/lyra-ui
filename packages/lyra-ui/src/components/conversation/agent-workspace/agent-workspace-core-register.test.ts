@@ -58,3 +58,14 @@ it('forwards per-instance .strings overrides onto lr-markdown-core', async () =>
   await waitUntil(() => body.shadowRoot?.querySelector('[part="table-wrapper"]')?.getAttribute('aria-label') === 'Updated table region');
   expect(body.shadowRoot!.querySelector('[part="table-wrapper"]')!.getAttribute('aria-label')).to.equal('Updated table region');
 });
+
+it('shows images as their alternative text unless without-images="false" is set', async () => {
+  const el = await fixture<LyraAgentWorkspace>(html`<lr-agent-workspace .messages=${[
+    { id: 'one', role: 'assistant', text: 'See ![chart](data:image/gif;base64,R0lGODlhAQABAAAAACw=) here' },
+  ]}></lr-agent-workspace>`);
+  const body = () => el.shadowRoot!.querySelector('lr-markdown-core')!.shadowRoot!;
+  await waitUntil(() => body().querySelector('p')?.textContent === 'See chart here', 'alternative text');
+  expect(body().querySelectorAll('img').length).to.equal(0);
+  el.setAttribute('without-images', 'false');
+  await waitUntil(() => body().querySelectorAll('img').length === 1, 'image after the opt-in');
+});

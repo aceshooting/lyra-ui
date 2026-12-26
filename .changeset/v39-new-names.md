@@ -2,14 +2,14 @@
 "@aceshooting/lyra-ui": minor
 ---
 
-New names. The old ones are deprecated and keep working until 41.0.0; `--origin=lyra-v38` rewrites them.
+New names. The old ones are deprecated and keep working until 41.0.0, unless a line says otherwise; `--origin=lyra-v38` rewrites or reports them.
 
 - `lr-sheet` has `without-handle`; `show-handle` is deprecated and keeps working until 41.0.0.
 - `lr-action-bar` has `without-escape-clears`; `escape-clears` is deprecated and keeps working until 41.0.0.
 - `lr-tool-approval-dialog` and `lr-tool-select-dialog` have a boolean autocorrect property that also accepts null for unset; the string `autoCorrect` property is deprecated until 41.0.0 and the autocorrect attribute is unchanged.
 - `lr-country-picker`: `without-flags` hides the flags; flags is deprecated and keeps working until 41.0.0.
 - `lr-transfer-list`: `without-counts` hides the counts in the pane headers; `show-counts` is deprecated and keeps working until 41.0.0.
-- `lr-table` and `lr-document-library`: filter and query events carry query; `filterText` and `searchTerm` are deprecated copies.
+- `lr-table` (`lr-filter-change`) and `lr-document-library` (`lr-filter-change`, `lr-query-change`): the detail carries query; `filterText` and `searchTerm` are deprecated copies.
 - `lr-table` and `lr-data-grid`: autocorrect is a boolean property; the string property `autoCorrect` is deprecated, and the attribute is unchanged.
 - `lr-calendar`: `with-week-numbers` replaces `show-week-numbers`, which is deprecated.
 - `lr-waterfall-chart` and `lr-flame-graph`: `with-data-table` replaces `show-table`, which is deprecated.
@@ -32,3 +32,26 @@ New names. The old ones are deprecated and keep working until 41.0.0; `--origin=
 - `lr-sequence-playback`: use `interval-ms` (`intervalMs`); `autoplay-interval` (`autoplayInterval`) is deprecated.
 - `lr-barcode`: `without-value-text` hides the text below the bars; `display-value` is deprecated.
 - `lr-diagram-viewer`: `without-toolbar` hides the toolbar; `show-toolbar` is deprecated.
+- `lr-sheet`: `non-modal` (`nonModal`) and `without-dismiss` (`withoutDismiss`) replace modal and dismissible, which are deprecated and have the opposite meaning.
+- `lr-dialog`, `lr-drawer` and `lr-app-rail`: `without-close` (`withoutClose`) replaces `without-close-button`, which is deprecated.
+- `lr-tab-group`: `without-panels` (`withoutPanels`) replaces `no-panels`, which is deprecated.
+- `lr-section-nav`: `without-open-details` (`withoutOpenDetails`) replaces `open-details`, which is deprecated and has the opposite meaning.
+- `lr-sparkline`: `fill-style` (`fillStyle`) replaces appearance, which is deprecated.
+- `lr-number-input`: `with-native-spin-buttons` (`withNativeSpinButtons`) replaces `without-spin-buttons`, which is deprecated and has the opposite meaning.
+- `lr-gauge`: `with-thresholds` (`withThresholds`) replaces `show-thresholds`, which is deprecated.
+- `lr-key-value-input` and `lr-transfer-list`: reorderable replaces `allow-reorder`, which is deprecated.
+- `lr-gantt` and `lr-waterfall-chart`: `selected-key` (`selectedKey`) replaces `selected-id`, which is deprecated.
+- `lr-diagram-viewer`: `with-source` (`withSource`) replaces `show-source`, which is deprecated.
+- `lr-document-viewer`: `without-download` (`withoutDownload`) replaces `suppress-download`, which is deprecated.
+- `lr-editable`: `with-controls` (`withControls`) replaces `show-controls`, and `without-select-on-focus` (`withoutSelectOnFocus`) replaces `select-on-focus`, which has the opposite meaning. Both old names are deprecated.
+- `lr-pptx-viewer`: `with-notes` (`withNotes`) replaces `show-notes`, which is deprecated.
+- `lr-rich-text-editor`: `without-input-rules` (`withoutInputRules`) replaces `input-rules`, which is deprecated and has the opposite meaning.
+- `lr-table`: `query` replaces `filter-text` (`filterText`), which is deprecated.
+- `lr-data-grid`: `frame` replaces appearance ('outlined' is `frame="card"`), and query replaces `searchTerm`, in the property and in the detail of `lr-search-change`. The old names are deprecated.
+- `lr-combobox`: the detail of `lr-filter` has query; value is deprecated and carries the same text.
+- `lr-pagination` has `without-single-page` and `lr-page` has `without-navigation-toggle`. `hide-single-page` and `disable-navigation-toggle`, the names Web Awesome uses, keep working and are not deprecated.
+- `lr-image-editor`: `size` ('s' or 'm') replaces `density`, which is deprecated.
+- `lr-tour`: new `show()`, `hide()` and `close()`, and the events `lr-show`, `lr-after-show`, `lr-close-request`, `lr-hide`, `lr-close` and `lr-after-hide`. `preventDefault()` on `lr-close-request` keeps the tour open.
+- `lr-action-bar`: new `show()`, `hide()` and `close()`, and the events `lr-after-show`, `lr-close` and `lr-after-hide`.
+- `lr-help`: new `open`, `disabled`, `show()`, `hide()` and `toggle()`, and the events `lr-show`, `lr-after-show`, `lr-hide` and `lr-after-hide`. `lr-show` and `lr-hide` can be canceled.
+- `lr-menu-item` and `lr-dropdown-item`: new `start` and `end` slots and parts. The slots and parts icon, prefix and suffix keep working.

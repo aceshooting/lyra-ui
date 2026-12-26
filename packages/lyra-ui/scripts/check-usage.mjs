@@ -757,7 +757,8 @@ function isJsScriptOpeningTag(openTag) {
 function blankCommentsPreservingMarkup(text, file) {
   const ext = extname(file).toLowerCase();
   const isScript = ext === '.ts' || ext === '.tsx' || ext === '.js' || ext === '.jsx';
-  const out = [...text];
+  // UTF-16 units, like every offset below: spreading would split by code point.
+  const out = text.split('');
   const len = text.length;
   if (isScript) {
     blankJsComments(text, out, 0, len, false);
@@ -995,7 +996,7 @@ function extractRuntimeModuleSpecifiers(content) {
     specifiers.push(match[2]);
   }
   // 2. Static `import ... from 'spec'` / `export ... from 'spec'` (skipping type-only forms)
-  const staticFromRe = /\b(?:import|export)\s+(type\b\s*(?![\s,]*from\b))?([^;]*?)\bfrom\s*(['"])([^'"]+)\3/gu;
+  const staticFromRe = /\b(?:import|export)\s+(type\b\s*(?![\s,]*from\b))?((?:(?!\b(?:import|export)\b)[^;'"])*?)\bfrom\s*(['"])([^'"]+)\3/gu;
   for (const match of content.matchAll(staticFromRe)) {
     const [, typeKeyword, clause, , specifier] = match;
     if (typeKeyword) continue;

@@ -44,7 +44,7 @@ describe('builder and composite child event containment', () => {
     expect(leaked).to.deep.equal([]);
   });
 
-  it('contains raw input, change, focus, blur, lr-select, and lr-option-change inside lr-filter-bar', async () => {
+  it('contains focus, blur, lr-select, lr-option-change, and lr-input-settled inside lr-filter-bar while native input and change leave it', async () => {
     const el = await fixture<LyraFilterBar>(html`
       <lr-filter-bar
         .filters=${[
@@ -65,7 +65,7 @@ describe('builder and composite child event containment', () => {
     for (const name of ['lr-select', 'lr-option-change', 'focus', 'blur']) {
       combo.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true }));
     }
-    expect(leaked).to.deep.equal([]);
+    expect(leaked).to.deep.equal(['input', 'change']);
   });
 
   it('contains focus, blur, lr-select, lr-option-change, lr-invalid, and lr-input-settled inside lr-document-library', async () => {

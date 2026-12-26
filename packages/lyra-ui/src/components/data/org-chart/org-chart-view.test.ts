@@ -1,0 +1,204 @@
+// What stays in view while the chart zooms, changes and moves focus, and what custom card content keeps.
+import { sendKeys } from '@web/test-runner-commands';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
+import type { LyraOrgChart, LyraOrgChartNode, LyraOrgChartNodeRenderer } from './org-chart.class.js';
+import '../../lr-org-chart.js';
+
+const people = (count: number): LyraOrgChartNode[] => [
+  { id: 'root', name: 'Root', children: Array.from({ length: count }, (_, i) => ({ id: `r${i}`, name: `Report ${i}` })) },
+];
+const viewport = (el: LyraOrgChart): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!;
+const card = (el: LyraOrgChart, id: string): HTMLElement =>
+  el.shadowRoot!.querySelector<HTMLElement>(`[role="treeitem"][data-node-id="${id}"]`)!;
+const active = (el: LyraOrgChart): string | undefined =>
+  (el.shadowRoot!.activeElement as HTMLElement | null)?.dataset['nodeId'];
+const centre = (target: Element): [number, number] => {
+  const rect = target.getBoundingClientRect();
+  return [rect.left + rect.width / 2, rect.top + rect.height / 2];
+};
+function overlap(el: LyraOrgChart, id: string): number {
+  const view = viewport(el).getBoundingClientRect();
+  const rect = card(el, id).getBoundingClientRect();
+  const across = Math.min(view.right, rect.right) - Math.max(view.left, rect.left);
+  const down = Math.min(view.bottom, rect.bottom) - Math.max(view.top, rect.top);
+  return across > 0 && down > 0 ? (across * down) / (rect.width * rect.height) : 0;
+}
+const settle = async (el: LyraOrgChart): Promise<void> => {
+  await el.updateComplete;
+  await nextFrame();
+  await nextFrame();
+  await el.updateComplete;
+};
+async function chart(nodes: LyraOrgChartNode[], options: { dir?: string; renderNode?: LyraOrgChartNodeRenderer } = {}): Promise<LyraOrgChart> {
+  const box = await fixture<HTMLElement>(html`<div dir=${options.dir ?? 'ltr'} style="width:600px">
+    <lr-org-chart .nodes=${nodes} .renderNode=${options.renderNode}></lr-org-chart>
+  </div>`);
+  const el = box.querySelector('lr-org-chart')!;
+  await settle(el);
+  return el;
+}
+
+describe('<lr-org-chart> view', () => {
+  afterEach(async () => {
+    await resetMouse();
+  });
+
+  for (const dir of ['ltr', 'rtl']) {
+    it(`keeps the middle of the view in place on every zoom without a pointer (${dir})`, async () => {
+      const el = await chart(people(20), { dir });
+      const middle = centre(viewport(el))[0];
+      const start = centre(card(el, 'root'))[0];
+      expect(start).to.be.closeTo(middle, 2);
+      const steps: [string, () => void][] = [
+        ['zoomOut', () => el.zoomOut()],
+        ['the button', () => el.shadowRoot!.querySelector<HTMLElement>('[part="zoom-in"]')!.click()],
+        ['the property', () => { el.zoom = 0.4; }],
+        ['resetZoom', () => el.resetZoom()],
+      ];
+      for (const [name, change] of steps) {
+        change();
+        await settle(el);
+        expect(centre(card(el, 'root'))[0], name).to.be.closeTo(middle, 3);
+      }
+    });
+
+    it(`keeps the focused card in view for arrow keys (${dir})`, async () => {
+      const el = await chart(people(20), { dir });
+      card(el, 'root').focus();
+      for (const [key, id] of [['ArrowDown', 'r0'], ['ArrowUp', 'root'], ['End', 'r19'], ['Home', 'root']] as const) {
+        await sendKeys({ press: key });
+        await settle(el);
+        expect(active(el), key).to.equal(id);
+        expect(overlap(el, id), key).to.be.greaterThan(0.99);
+        expect([viewport(el).scrollLeft, viewport(el).scrollTop], key).to.deep.equal([0, 0]);
+      }
+    });
+  }
+
+  it('shows a card after the branches close or the people change', async () => {
+    const el = await chart(people(20));
+    el.focusNode('r19');
+    await settle(el);
+    expect(overlap(el, 'r19')).to.be.greaterThan(0.99);
+    el.collapseAll();
+    await settle(el);
+    expect(overlap(el, 'root'), 'collapseAll').to.be.greaterThan(0.99);
+
+    el.expandAll();
+    el.focusNode('r19');
+    await settle(el);
+    el.nodes = [{ id: 'other', name: 'Other' }];
+    await settle(el);
+    expect(overlap(el, 'other'), 'new people').to.be.greaterThan(0.99);
+  });
+
+  it('shows a panned away card that gets focus from outside the chart', async () => {
+    const el = await chart(people(20));
+    for (const deltaX of [2500, -2500]) {
+      el.resetZoom();
+      await settle(el);
+      viewport(el).dispatchEvent(new WheelEvent('wheel', { deltaX, bubbles: true, cancelable: true }));
+      await settle(el);
+      expect(overlap(el, 'root')).to.equal(0);
+      card(el, 'root').focus();
+      await settle(el);
+      expect(overlap(el, 'root'), String(deltaX)).to.be.greaterThan(0.99);
+      expect(viewport(el).scrollLeft).to.equal(0);
+      card(el, 'root').blur();
+    }
+  });
+
+  it('accepts a card click right after a drag over the empty canvas', async () => {
+    const el = await chart(people(1));
+    const view = viewport(el).getBoundingClientRect();
+    const [x, y] = [view.right - 40, view.bottom - 40];
+    await sendMouse({ type: 'move', position: [x, y] });
+    await sendMouse({ type: 'down' });
+    await sendMouse({ type: 'move', position: [x - 20, y - 20] });
+    await waitUntil(() => viewport(el).hasAttribute('data-panning'));
+    await sendMouse({ type: 'up' });
+    await settlePointer();
+    await sendMouse({ type: 'click', position: centre(card(el, 'root')) });
+    await waitUntil(() => el.selectedKey === 'root', 'the click after the drag was lost');
+  });
+});
+
+describe('<lr-org-chart> custom card content', () => {
+  const renderNode: LyraOrgChartNodeRenderer = (node) => html`
+    <a href="#org-chart-link" @click=${(event: Event) => { event.preventDefault(); clicked.push(node.id); }}>${node.name}</a>
+    <input aria-label=${`Note for ${node.name}`} size="4" />
+  `;
+  let clicked: string[] = [];
+  beforeEach(() => { clicked = []; });
+  afterEach(async () => {
+    await resetMouse();
+  });
+
+  it('leaves keys and clicks to the links and fields of a card', async () => {
+    const el = await chart(people(2), { renderNode });
+    const link = card(el, 'r0').querySelector('a')!;
+    link.focus();
+    await sendKeys({ press: 'Enter' });
+    expect(clicked).to.deep.equal(['r0']);
+    expect(el.selectedKey).to.equal('');
+
+    const field = card(el, 'r0').querySelector('input')!;
+    await sendMouse({ type: 'click', position: centre(field) });
+    await waitUntil(() => el.shadowRoot!.activeElement === field, 'the field lost focus to its card');
+    await sendKeys({ type: '10-+ a' });
+    expect(field.value).to.equal('10-+ a');
+    expect([el.zoom, el.selectedKey]).to.deep.equal([1, '']);
+    await sendKeys({ press: 'ArrowLeft' });
+    expect(field.selectionStart).to.equal(5);
+    expect(el.shadowRoot!.activeElement === field).to.equal(true);
+  });
+
+  it('selects the text of a field with a drag instead of moving the chart', async () => {
+    const el = await chart(people(2), { renderNode });
+    const field = card(el, 'root').querySelector('input')!;
+    const [x, y] = centre(field);
+    await sendMouse({ type: 'move', position: [x, y] });
+    await sendMouse({ type: 'down' });
+    await sendMouse({ type: 'move', position: [x + 15, y + 15] });
+    await settlePointer();
+    expect(viewport(el).hasAttribute('data-panning')).to.equal(false);
+    await sendMouse({ type: 'up' });
+  });
+
+  it('moves with the arrow keys after a click on the toggle, and leaves Enter and Space to it', async () => {
+    const el = await chart(people(2));
+    const toggle = card(el, 'root').querySelector<HTMLButtonElement>('[part="toggle"]')!;
+    toggle.focus();
+    await sendKeys({ press: 'Enter' });
+    await settle(el);
+    expect([el.selectedKey, card(el, 'root').getAttribute('aria-expanded')]).to.deep.equal(['', 'false']);
+    await sendKeys({ press: 'Space' });
+    await settle(el);
+    expect([el.selectedKey, card(el, 'root').getAttribute('aria-expanded')]).to.deep.equal(['', 'true']);
+    await sendKeys({ press: 'ArrowDown' });
+    await settle(el);
+    expect(active(el)).to.equal('r0');
+  });
+
+  it('shows hover and press on the selected card in forced colors', async function () {
+    if (!(await enterForcedColors())) this.skip();
+    try {
+      const el = await chart(people(1));
+      el.selectedKey = 'root';
+      await el.updateComplete;
+      const root = card(el, 'root');
+      await hoverUntilMatched(root, 'selected card not hovered');
+      const hovered = getComputedStyle(root);
+      expect(hovered.outlineStyle).to.equal('solid');
+      expect(hovered.outlineColor).to.not.equal(hovered.backgroundColor);
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => getComputedStyle(root).outlineStyle === 'double', 'no press cue');
+      expect(getComputedStyle(root).outlineColor).to.not.equal(getComputedStyle(root).backgroundColor);
+      await sendMouse({ type: 'up' });
+    } finally {
+      await setForcedColors('none');
+    }
+  });
+});

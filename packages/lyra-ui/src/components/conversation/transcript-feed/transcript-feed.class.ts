@@ -166,8 +166,9 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
   /** Overrides the default `Intl.DateTimeFormat` short-time rendering. A formatter that throws, or
    *  returns `null`/`undefined`, falls back to the default. */
   @property({ attribute: false }) formatTimestamp?: (date: Date) => string;
-  /** `> 0` renders only the newest N rows (host `entries` data is untouched); `0` explicitly
-   *  opts into rendering the full history. */
+  /** `> 0` offers only the newest N entries (host `entries` data is untouched); `0` offers the full
+   *  history. Above 200 final entries the feed mounts only the rows near the viewport, so browser
+   *  find-in-page, select-all and print reach just those rows. */
   @property({ converter: blankNumberConverter(500), attribute: 'max-rendered-entries' }) maxRenderedEntries = 500;
   /** Session identity. Changing it resets final-announcement history and treats
    *  the new session's current entries as a silent baseline. */
@@ -198,6 +199,8 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
   private measurePasses = 0;
   private measureQueued = false;
   private pendingPinToTail = false;
+  /** A corrected scroll position, applied once the spacers that make it reachable have rendered. */
+  private pendingScrollTop?: number;
   private expectedScrollTop?: number;
   private resizeObserver?: ResizeObserver;
   private observedBase: HTMLElement | null = null;
@@ -331,6 +334,12 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
       if (this.indexedFinals.length > 0) {
         this.indexedFinals = [];
         this.rowOffsets.resize(0);
+        // Measurements stop below the threshold: a stale size would make every later scroll look
+        // like a resize, and heights cached at that size would be wrong on the way back up.
+        this.lastMeasuredWidth = 0;
+        this.lastMeasuredHeight = 0;
+        this.measuredById.clear();
+        this.rowEstimateCalibrated = false;
       }
       return;
     }
@@ -430,6 +439,11 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     const log = this.renderRoot.querySelector<HTMLElement>('[part="log"]');
     if (!log) return;
 
+    // Read the row being viewed from the offsets this scroll position belongs to, before a width
+    // change rebuilds them from the estimate.
+    const anchorIndex = !this.follow ? this.rowOffsets.indexAt(base.scrollTop) : -1;
+    const anchorSubOffset = anchorIndex >= 0 ? base.scrollTop - this.rowOffsets.offsetOf(anchorIndex) : 0;
+
     let changed = false;
     if (this.lastMeasuredWidth > 0 && Math.abs(viewportWidth - this.lastMeasuredWidth) >= 1) {
       this.lastMeasuredWidth = viewportWidth;
@@ -447,9 +461,6 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
       this.measuredRowGap = rowGap;
       changed = true;
     }
-
-    const anchorIndex = !this.follow ? this.rowOffsets.indexAt(base.scrollTop) : -1;
-    const anchorSubOffset = anchorIndex >= 0 ? base.scrollTop - this.rowOffsets.offsetOf(anchorIndex) : 0;
 
     const mountedEls = log.querySelectorAll<HTMLElement>('[part~="entry"]');
     const expectedCount = this.lastWindowEnd - this.lastWindowStart;
@@ -507,12 +518,11 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
       this.virtualScrollTop = nextScrollTop;
       this.pendingPinToTail = true;
     } else if (anchorIndex >= 0) {
-      const nextTop = Math.max(0, this.rowOffsets.offsetOf(anchorIndex) + anchorSubOffset);
-      if (Math.abs(nextTop - base.scrollTop) >= 1) {
-        base.scrollTop = nextTop;
-        this.expectedScrollTop = base.scrollTop;
-      }
-      this.virtualScrollTop = base.scrollTop;
+      // Stay inside the same row when it became shorter.
+      const subOffset = Math.min(anchorSubOffset, Math.max(0, this.rowOffsets.heightAt(anchorIndex) - 1));
+      const nextTop = Math.max(0, this.rowOffsets.offsetOf(anchorIndex) + subOffset);
+      if (Math.abs(nextTop - base.scrollTop) >= 1) this.pendingScrollTop = nextTop;
+      this.virtualScrollTop = nextTop;
     }
     this.requestUpdate();
   }
@@ -581,6 +591,12 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     const reengaged = changed.has('follow') && this.follow && changed.get('follow') === false;
     const pinNow = this.pendingPinToTail;
     this.pendingPinToTail = false;
+    const pendingScrollTop = this.pendingScrollTop;
+    this.pendingScrollTop = undefined;
+    if (pendingScrollTop !== undefined && !this.follow && this.baseElement) {
+      this.baseElement.scrollTop = pendingScrollTop;
+      this.expectedScrollTop = this.baseElement.scrollTop;
+    }
     if (changed.has('entries') || reengaged || pinNow) {
       const base = this.follow ? this.baseElement : null;
       if (base) {

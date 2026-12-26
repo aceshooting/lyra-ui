@@ -186,9 +186,9 @@ export function renderColorPickerSwatches(options: RenderSwatchesOptions): Templ
     ], () =>
       entries.map((entry, index) => {
         const name = entry.label ?? localize('colorPickerSwatch', undefined, { color: entry.color });
+        // hit-area-exempt: palette swatches are 24px targets separated by at least 4px, so adjacent
+        // centres stay 28px apart -- WCAG 2.5.8's target-spacing exception.
         return html`
-        <!-- hit-area-exempt: palette swatches are 24px targets separated by at least 4px, so
-             adjacent centres stay 28px apart -- WCAG 2.5.8's target-spacing exception. -->
         <button
           type="button"
           role="radio"

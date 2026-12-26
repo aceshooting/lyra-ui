@@ -1,0 +1,239 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../localization.js';
+import '../../lr-barcode-scanner.js';
+import type { LyraBarcodeScanner } from '../../lr-barcode-scanner.js';
+
+type Facing = 'environment' | 'user';
+
+/** A camera track that can end on its own, as a real one does when it is unplugged. */
+class FakeTrack extends EventTarget {
+  readonly kind = 'video';
+  readonly label = '';
+  readyState = 'live';
+  constructor(readonly deviceId: string, readonly facingMode: Facing) { super(); }
+  stop(): void { this.readyState = 'ended'; }
+  getSettings(): MediaTrackSettings { return { deviceId: this.deviceId, facingMode: this.facingMode }; }
+  getCapabilities(): MediaTrackCapabilities { return {}; }
+}
+
+interface Cameras {
+  readonly tracks: FakeTrack[];
+  readonly requests: MediaTrackConstraints[];
+  enumerate: () => Promise<MediaDeviceInfo[]>;
+}
+
+const device = (deviceId: string): MediaDeviceInfo => ({ kind: 'videoinput', deviceId, label: '' }) as MediaDeviceInfo;
+
+let restore: (() => void) | undefined;
+afterEach(() => {
+  restore?.();
+  restore = undefined;
+});
+
+function installCameras(deny = false): Cameras {
+  const cameras: Cameras = { tracks: [], requests: [], enumerate: async () => [device('back'), device('front')] };
+  const own = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: {
+      enumerateDevices: () => cameras.enumerate(),
+      getUserMedia: async (constraints: MediaStreamConstraints) => {
+        const video = constraints.video as MediaTrackConstraints;
+        cameras.requests.push(video);
+        if (deny) throw new DOMException('denied', 'NotAllowedError');
+        const id = (video.deviceId as { exact?: string } | undefined)?.exact;
+        const user = id ? id === 'front' : JSON.stringify(video.facingMode).includes('user');
+        const track = new FakeTrack(user ? 'front' : 'back', user ? 'user' : 'environment');
+        cameras.tracks.push(track);
+        return { getTracks: () => [track], getVideoTracks: () => [track] } as unknown as MediaStream;
+      },
+    },
+  });
+  restore = () => {
+    if (own) Object.defineProperty(navigator, 'mediaDevices', own);
+    else delete (navigator as { mediaDevices?: unknown }).mediaDevices;
+  };
+  return cameras;
+}
+
+async function mount(): Promise<LyraBarcodeScanner> {
+  const el = await fixture<LyraBarcodeScanner>(html`<lr-barcode-scanner></lr-barcode-scanner>`);
+  el.decoder = () => [];
+  return el;
+}
+
+describe('lr-barcode-scanner camera sessions', () => {
+  it('ends the session with a camera error when the camera stops, and forgets that camera', async () => {
+    const cameras = installCameras();
+    const el = await mount();
+    expect(await el.start('front')).to.equal(true);
+    const codes: string[] = [];
+    el.addEventListener('lr-error', (event) => codes.push(event.detail.code));
+    cameras.tracks[0]!.dispatchEvent(new Event('ended'));
+    expect(codes).to.deep.equal(['camera-error']);
+    expect([el.state, el.active, el.activeDeviceId]).to.deep.equal(['error', false, '']);
+    await el.updateComplete;
+    expect(el.state).to.equal('error');
+
+    expect(await el.start()).to.equal(true);
+    expect(cameras.requests.at(-1)!.deviceId).to.equal(undefined);
+    el.stop();
+    // A track that was released on purpose reports nothing.
+    cameras.tracks.at(-1)!.dispatchEvent(new Event('ended'));
+    expect(codes).to.have.length(1);
+    expect(el.state).to.equal('idle');
+  });
+
+  for (const mode of ['stopped', 'paused'] as const) {
+    it(`opens the camera of a facing set while ${mode}`, async () => {
+      const cameras = installCameras();
+      const el = await mount();
+      await el.start();
+      expect(el.activeDeviceId).to.equal('back');
+      if (mode === 'stopped') el.stop();
+      else el.pause();
+      await el.updateComplete;
+      el.facing = 'user';
+      if (mode === 'stopped') await el.start();
+      else {
+        await el.updateComplete;
+        await el.resume();
+      }
+      expect(cameras.requests.at(-1)!.deviceId).to.equal(undefined);
+      expect(JSON.stringify(cameras.requests.at(-1)!.facingMode)).to.include('user');
+      expect([el.facing, el.activeDeviceId]).to.deep.equal(['user', 'front']);
+
+      // Without a new facing, the same camera is opened again.
+      el.stop();
+      await el.start();
+      expect(cameras.requests.at(-1)!.deviceId).to.deep.equal({ exact: 'front' });
+      el.stop();
+    });
+  }
+
+  it('leaves the error state when an image is decoded after the camera was refused', async () => {
+    installCameras(true);
+    const el = await mount();
+    await el.start();
+    expect(el.state).to.equal('error');
+    el.decoder = () => [{ value: 'A1', format: 'code_128' }];
+    const states: string[] = [];
+    el.addEventListener('lr-state-change', (event) => states.push(event.detail.state));
+    await el.scanImage(document.createElement('canvas'));
+    expect([el.state, el.errorCode]).to.deep.equal(['idle', null]);
+    expect(states).to.deep.equal(['idle']);
+    expect(el.matches(':state(error)')).to.equal(false);
+  });
+
+  it('clears an image error with the next live detection', async () => {
+    installCameras();
+    const el = await mount();
+    el.scanIntervalMs = 50;
+    await el.start();
+    el.decoder = () => { throw new Error('unreadable image'); };
+    // The image is decoded in this task, before the next live frame.
+    const failed = el.scanImage(document.createElement('canvas'));
+    el.decoder = () => [];
+    await failed;
+    expect([el.state, el.errorCode]).to.deep.equal(['scanning', 'decode-failed']);
+    el.decoder = () => [{ value: 'B2', format: 'qr_code' }];
+    await waitUntil(() => el.lastDetection?.value === 'B2', 'live detection');
+    expect(el.errorCode).to.equal(null);
+    el.stop();
+  });
+
+  it('keeps the newer camera when an older start finishes late', async () => {
+    const cameras = installCameras();
+    const el = await mount();
+    let release!: () => void;
+    const devices = cameras.enumerate;
+    cameras.enumerate = () => new Promise((resolve) => { release = () => resolve([device('back')]); });
+    const first = el.start('back');
+    await waitUntil(() => release !== undefined, 'first start lists the cameras');
+    cameras.enumerate = devices;
+    expect(await el.start('front')).to.equal(true);
+    release();
+    expect(await first).to.equal(false);
+    expect(cameras.tracks.map((track) => [track.deviceId, track.readyState])).to.deep.equal([['back', 'ended'], ['front', 'live']]);
+    expect(el.state).to.equal('scanning');
+    el.stop();
+  });
+
+  it('stops the camera when it is paused in the same task as its start', async () => {
+    const cameras = installCameras();
+    const el = await mount();
+    const started = el.start();
+    el.paused = true;
+    await started;
+    await waitUntil(() => el.state === 'paused', 'paused');
+    expect(cameras.tracks.every((track) => track.readyState === 'ended')).to.equal(true);
+  });
+
+  it('waits for the first camera frame before it calls a custom decoder', async () => {
+    const cameras = installCameras();
+    const el = await mount();
+    let calls = 0;
+    el.decoder = async () => { calls += 1; return []; };
+    navigator.mediaDevices.getUserMedia = async () => new MediaStream();
+    await el.start();
+    expect(el.state).to.equal('scanning');
+    await new Promise((resolve) => setTimeout(resolve, 90));
+    expect([calls, el.state, cameras.tracks.length]).to.deep.equal([0, 'scanning', 0]);
+    el.stop();
+  });
+
+  it('reads a file of another window, and ends an earlier failure when an image holds no barcode', async () => {
+    const el = await mount();
+    const canvas = document.createElement('canvas');
+    el.decoder = async () => { throw new Error('broken'); };
+    await el.scanImage(canvas);
+    expect([el.state, el.errorCode]).to.deep.equal(['error', 'decode-failed']);
+    let decoded: unknown;
+    el.decoder = async (source) => { decoded = source; return []; };
+    await el.scanImage(canvas);
+    expect([el.state, el.errorCode]).to.deep.equal(['idle', null]);
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Other window"></iframe>`);
+    const png = await new Promise<Blob>((resolve) => canvas.toBlob((blob) => resolve(blob!)));
+    const { Blob: OtherBlob } = frame.contentWindow as unknown as typeof globalThis;
+    await el.scanImage(new OtherBlob([await png.arrayBuffer()], { type: 'image/png' }));
+    expect((decoded as Element | undefined)?.localName).to.equal('img');
+  });
+
+  it('keeps a name for its region when the label is blank', async () => {
+    const el = await mount();
+    el.label = '  ';
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal(LYRA_DEFAULT_STRINGS.barcodeScannerLabel);
+  });
+
+  it('ends a drag that started before the file fallback was switched off', async () => {
+    const el = await mount();
+    const viewport = el.shadowRoot!.querySelector('[part="viewport"]')!;
+    const drag = (type: string): void => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File(['x'], 'x.png'));
+      viewport.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+    };
+    drag('dragenter');
+    await el.updateComplete;
+    expect(viewport.hasAttribute('data-dragging')).to.equal(true);
+    el.withoutFileFallback = true;
+    drag('dragleave');
+    await el.updateComplete;
+    expect(viewport.hasAttribute('data-dragging')).to.equal(false);
+  });
+
+  it('groups its controls and numbers unnamed cameras in the reader\'s digits', async () => {
+    installCameras();
+    const el = await mount();
+    registerLyraLocale('ar-EG', { ...LYRA_DEFAULT_STRINGS });
+    el.lang = 'ar-EG';
+    await el.start();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="toolbar"]')!.getAttribute('role')).to.equal('group');
+    const names = [...el.shadowRoot!.querySelectorAll('[part="camera-select"] option')].map((option) => option.textContent);
+    expect(names.map((name) => name!.match(/\p{Nd}+/u)?.[0])).to.deep.equal(['\u0661', '\u0662']);
+    await expect(el).to.be.accessible();
+    el.stop();
+  });
+});

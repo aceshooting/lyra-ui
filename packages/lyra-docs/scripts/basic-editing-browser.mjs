@@ -487,7 +487,7 @@ export async function runBasicEditing(page, check, { createEditor, saveEditor, a
     const result = await page.evaluate(async bytes => {
       const element = document.createElement('lr-docx-editor');
       element.id = 'basic-readonly';
-      element.readOnly = true;
+      element.readonly = true;
       document.querySelector('#fixture').append(element);
       const opened = await element.open(Uint8Array.from(bytes));
       if (!opened.ok) return { opened };

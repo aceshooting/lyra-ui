@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 35 parts, 29 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 36 parts, 29 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -59,14 +59,14 @@ branch shoulder off its manager's stem. Dotted-line reporting links may be suppl
 - `nodes: readonly LyraOrgChartNode[] = []` (`attribute: false`) — hierarchy records; assign a new
   array to update.
 - `dottedLinks: readonly LyraOrgChartDottedLink[] = []` (`attribute: false`) — explicit
-  dotted-line reporting links.
+  dotted-line reporting links. A `label` is drawn on the link and read out on the reporting card.
 - `orientation: LyraOrgChartOrientation = 'vertical'` (reflected) — `'vertical'` (top-down) or
   `'horizontal'` (inline-start to inline-end, mirrored automatically under RTL).
 - `frame: LyraFrame = 'card'` (reflected) — `'card'` or `'plain'`.
 - `selectedKey: string = ''` (attribute `selected-key`, reflected) — selected node id.
 - `query: string = ''` — case-insensitive substring query matching name, title, department, badge,
   statusLabel, or id; highlights matches, dims non-matches, and temporarily reveals ancestors of
-  matched nodes.
+  matched nodes. A branch closed while the query is active stays closed until the query changes.
 - `collapsedKeys: readonly string[] = []` (`attribute: false`) — currently collapsed branch ids.
 - `defaultExpandedDepth?: number` (attribute `default-expanded-depth`) — collapses branches at or
   deeper than this depth on initial load when `collapsedKeys` is not explicitly set.
@@ -83,7 +83,8 @@ branch shoulder off its manager's stem. Dotted-line reporting links may be suppl
 - `withMinimap: boolean = false` (attribute `with-minimap`, reflected) — enables the click-to-pan
   overview minimap.
 - `label: string = ''` — accessible name fallback for `role="tree"`; a host `aria-label` wins.
-- `renderNode?: LyraOrgChartNodeRenderer` (`attribute: false`) — custom card body renderer.
+- `renderNode?: LyraOrgChartNodeRenderer` (`attribute: false`) — custom card body renderer. Links, buttons and
+  fields in the body keep their own clicks and keys: using one neither selects the card nor moves the chart.
 
 **Getters:** `matchCount` (number of nodes matching a non-empty `query`), `dataTruncated` (whether
 normalization omitted malformed, duplicate, cyclic, over-depth, or over-limit records).
@@ -106,14 +107,16 @@ child, `ArrowUp` moves to the parent, `Backspace` collapses an expanded branch, 
 `ArrowRight`/`ArrowLeft` expand/enter children and collapse/return to parent (swapped under RTL),
 and `ArrowUp`/`ArrowDown` move between siblings. `Home`/`End` jump to the first/last visible node,
 `Enter`/`Space` select, `*` expands collapsed siblings, and `+`/`-`/`0` zoom in, out, or reset.
-Ctrl/Meta+wheel zooms around the pointer; plain wheel and pointer drag pan the canvas.
+Ctrl/Meta+wheel zooms around the pointer, every other zoom around the middle of the view; plain wheel and
+pointer drag pan the canvas. `resetZoom()` returns to the first view. The first view
+centers the root when the chart is too wide (`horizontal`: too tall) to show it at the start edge.
 
 **Slots:** `start`, `end` (toolbar chrome), `empty` (replaces the localized empty state).
 
 **CSS parts:** `base`, `toolbar`, `search`, `search-input`, `search-clear`, `match-count`,
 `controls`, `zoom-out`, `zoom-reset`, `zoom-in`, `fit-button`, `expand-all`, `collapse-all`,
 `limit`, `viewport`, `canvas`, `tree`, `connectors`, `connector` (`connector-assistant`,
-`connector-dotted`), `card` (`card-selected`, `card-assistant`, `card-match`, `card-dimmed`,
+`connector-dotted`), `connector-label`, `card` (`card-selected`, `card-assistant`, `card-match`, `card-dimmed`,
 `card-disabled`), `card-header`, `avatar`, `name`, `title`, `department`, `status`, `badge`,
 `toggle`, `toggle-icon`, `descendant-count`, `minimap`, `minimap-svg`, `minimap-node`,
 `minimap-viewport`, `empty`.

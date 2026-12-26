@@ -446,7 +446,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Logvermelding kopiëren',
   logViewerFieldKey: 'Veld',
   logViewerFieldValue: 'Waarde',
-  logViewerFieldsTruncated: 'Extra geneste velden zijn weggelaten.',
   logViewerValueTruncated: 'Ingekort: {shown} van {total} tekens weergegeven.',
   logViewerCircular: 'Kringverwijzing',
   logViewerLimit: 'De nieuwste {shown} van {total} logvermeldingen worden getoond.',

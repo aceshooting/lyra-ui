@@ -255,8 +255,9 @@ key and focuses its current visible row; it resolves `false` for absent, invalid
 unset-source requests. Source `reveal` responses need a valid `focusIndex` to resolve successfully.
 `revealNode(id: string): Promise<boolean>` does the same for `data`, windowed or not: it opens the
 node's ancestors, scrolls to its row and focuses it. It resolves `false` when the id is absent,
-disabled or below a disabled node, or when focus moved elsewhere meanwhile. With `treeSource` it is
-`revealSourceKey()`.
+disabled or below a disabled node, or when focus moved elsewhere meanwhile. New `data`
+assigned during the call, for example to store the expansion, does not stop it. With `treeSource` it
+is `revealSourceKey()`.
 `expandAll(): Promise<void>`, `collapseAll(): Promise<void>` (both iterative, bounded
 by hierarchy depth, and resolved only after the affected rendered item cascade settles). Items at
 each depth expand together, preserving their individual lifecycle events, motion durations and lazy

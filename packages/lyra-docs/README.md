@@ -136,7 +136,7 @@ when export fails or is canceled. Both options are optional. Export shares Save'
 serialization barrier, so another export or save can return `busy` until it settles.
 The returned byte array belongs to the caller. The session exposes the same method.
 
-The `read-only` property is applied when the next document is opened. It stays
+The `readonly` property (the older names `readOnly` and `read-only` still work but are deprecated) is applied when the next document is opened. It stays
 fixed for that session; changing the property does not alter an already open
 session. Read-only sessions still allow selection, focus, and export.
 
@@ -375,7 +375,7 @@ an eligible image is selected. Document tools share the editing tools' control h
 | `fileActions: string` | `file-actions` | `'new open save'` | Visible file controls in the toolbar |
 | `toolbarPlacement: 'inline' \| 'layout'` | `toolbar-placement` | `'inline'` | Toolbar and document together, or independently allocated by the editor's parent layout |
 
-These properties reflect to their attributes; removing an attribute restores its default. `readOnly` (`read-only`) and `zoom` also reflect. This editor places the document tools in the first row.
+These properties reflect to their attributes; removing an attribute restores its default. `readonly` and `zoom` also reflect. This editor places the document tools in the first row.
 
 ```html
 <lr-docx-editor document-tools-placement="first-row"></lr-docx-editor>
@@ -699,7 +699,7 @@ this prevents capability reads from committing queued typing. It otherwise valid
 exists in the current document and that a link meets the safe URL policy.
 Links may target HTTP(S) without credentials, `mailto:`, or a same-document fragment, and
 destinations are never fetched. Admission polices relationship targets only: a `HYPERLINK` field-code target is
-not refused by this package, and the engine renders schemes other than HTTP(S), `mailto:`, `tel:` and `ftp:` inert. Family names are limited to 64
+not refused by this package, and the engine applies the same rule when it renders: `tel:`, `ftp:`, relative and credentialed links are inert. Family names are limited to 64
 Unicode code points; font size is 1–1638 points in half-point steps; colors
 are `#RRGGBB` or `auto`; style ids are limited to 128 code units; link URLs to
 2048 and link/replacement text to 4096 code units. Catalogs cap at 256 styles

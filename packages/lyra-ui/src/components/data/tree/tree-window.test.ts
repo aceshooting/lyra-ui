@@ -73,6 +73,24 @@ describe('large data trees', () => {
     expect(tree.selectedItems.map((row) => row.nodeId)).to.deep.equal(['f1-3']);
   });
 
+  it('keeps a partial branch selection in multiple mode when the tree leaves the windowed form', async () => {
+    const { tree } = await mount(folders(20), (rows) =>
+      html`<lr-tree label="Rows" selection="multiple" max-nodes="10000" .data=${rows}></lr-tree>`);
+    item(tree, 'f1')!.expand();
+    await settled(tree);
+    item(tree, 'f1-3')!.select();
+    await settled(tree);
+    expect(tree.selectedItems.map((row) => row.nodeId)).to.deep.equal(['f1-3']);
+    const reported: number[] = [];
+    tree.addEventListener('lr-selection-change', (event) => reported.push(event.detail.selection.length));
+    tree.data = tree.data.slice(0, 2);
+    await settled(tree);
+    expect(windowed(tree)).to.equal(false);
+    expect(tree.selectedItems.map((row) => row.nodeId)).to.deep.equal(['f1-3']);
+    expect(item(tree, 'f1')!.indeterminate).to.equal(true);
+    expect(reported).to.deep.equal([]);
+  });
+
   it('reports the end of a motion that the switch to the windowed form cuts short', async () => {
     const small: LyraTreeNodeData[] = folders(3, 3);
     const { tree } = await mount(small, (rows) => html`<lr-tree label="Rows" style="--show-duration: 5s; --hide-duration: 5s" .data=${rows}></lr-tree>`);

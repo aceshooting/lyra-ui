@@ -10,7 +10,7 @@ import type { LyraCheckbox } from '../../forms/checkbox/checkbox.class.js';
 import type { RetrievalChunk } from '../../../ai/types.js';
 const entry = (order: number) => ({ key: `c${order}`, order, value: { id: `c${order}`, text: `Text ${order}`, score: (order % 100) / 100, source: { id: 'source', name: `Source ${order}` } } });
 function source(): RetrievalResultsSource { return { revision: 1,
-  query: async ({ page, pageSize, query }) => ({ total: 1_000_000, rows: Array.from({ length: Math.min(pageSize, Math.max(0, 1_000_000 - page * pageSize)) }, (_, i) => entry(page * pageSize + i)),
+  query: async ({ pageNumber, pageSize, query }) => ({ total: 1_000_000, rows: Array.from({ length: Math.min(pageSize, Math.max(0, 1_000_000 - (pageNumber - 1) * pageSize)) }, (_, i) => entry((pageNumber - 1) * pageSize + i)),
     groups: query.grouping === 'none' ? [] : [{ key: 'source', label: 'Global source', startIndex: 0, itemCount: 1_000_000 }] }),
   lookup: async keys => keys.map(key => entry(Number(key.slice(1)))), locate: async key => Number(key.slice(1)) }; }
 async function list(el: LyraRetrievalResults, id: string): Promise<LyraVirtualList> {
@@ -24,7 +24,7 @@ async function checkbox(el: LyraRetrievalResults, id: string): Promise<LyraCheck
 }
 it('reaches million-result first middle final pages through the pager preserving provider order', async () => {
   const provider = source(); const query = provider.query; const calls: number[] = [];
-  provider.query = request => { calls.push(request.page); return query(request); };
+  provider.query = request => { calls.push(request.pageNumber); return query(request); };
   const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results .dataSource=${provider}></lr-retrieval-results>`);
   let virtual = await list(el, 'c0'); expect((virtual.items[0] as RetrievalChunk).id).to.equal('c0');
   for (const page of [5001, 10000]) { const pager = el.shadowRoot!.querySelector<LyraPagination>('lr-pagination')!; await pager.updateComplete;
@@ -34,7 +34,7 @@ it('reaches million-result first middle final pages through the pager preserving
   // Measure the settled window: rows mounted while the scroll is still being reconciled are transient.
   let settled = -1;
   await waitUntil(async () => { await virtual.updateComplete; await nextFrame(); const count = virtual.renderedRows.length; const stable = count === settled; settled = count; return stable; });
-  expect(calls).to.deep.equal([0, 5000, 9999]); expect(el.chunks.length).to.equal(0); expect(virtual.renderedRows.length).to.be.lessThan(40);
+  expect(calls).to.deep.equal([1, 5001, 10000]); expect(el.chunks.length).to.equal(0); expect(virtual.renderedRows.length).to.be.lessThan(40);
   recordScaleMeasurement('lr-retrieval-results', 'n=1000000 source first middle final pages', {
     sourceTotal: el.sourceTotal!, retainedChunks: el.chunks.length, providerQueries: calls.length, mountedRows: virtual.renderedRows.length,
   });
@@ -46,7 +46,7 @@ it('resolves10000 canonical selected IDs in20 bounded batches independently of p
   const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results .selectedChunkIds=${selected} .dataSource=${provider}></lr-retrieval-results>`);
   await list(el, 'c0'); await waitUntil(() => sizes.length === 20 && !el.shadowRoot!.querySelector('[part="source-selection-status"]'));
   expect(sizes).to.deep.equal(Array(20).fill(500)); expect(el.selectedChunkIds.length).to.equal(10000);
-  el.sourcePage = 2; await list(el, 'c200'); el.sort = 'none'; await list(el, 'c0'); expect(sizes.length).to.equal(20);
+  el.sourcePageNumber = 3; await list(el, 'c200'); el.sort = 'none'; await list(el, 'c0'); expect(sizes.length).to.equal(20);
 });
 it('uses occurrence keys for rows but canonical lookup records and order for selection events', async () => {
   const provider = source(); provider.query = async () => ({ total: 2, rows: [0, 1].map(i => ({ key: `occ${i}`, order: i, value: { ...entry(9).value, text: `Occurrence ${i}` } })) });
@@ -61,7 +61,7 @@ it('locates the final active canonical ID once without overriding manual pages',
   const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results .dataSource=${provider}></lr-retrieval-results>`);
   await list(el, 'c0'); el.activeChunkId = 'c999999'; await list(el, 'c999999');
   await waitUntil(() => !!el.shadowRoot!.querySelector<LyraVirtualList>('lr-virtual-list')!.shadowRoot!.querySelector('[data-chunk-id="c999999"]'));
-  el.sourcePage = 1; await list(el, 'c100'); expect(locates).to.equal(1); expect(el.activeChunkId).to.equal('c999999');
+  el.sourcePageNumber = 2; await list(el, 'c100'); expect(locates).to.equal(1); expect(el.activeChunkId).to.equal('c999999');
 });
 it('fails closed for a present invalid source and restores legacy chunks when unset', async () => {
   const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results .chunks=${[entry(1).value]} .dataSource=${{} as RetrievalResultsSource}></lr-retrieval-results>`);
@@ -71,20 +71,20 @@ it('fails closed for a present invalid source and restores legacy chunks when un
 it('forwards global grouping callbacks without invoking them on page-local rows', async () => {
   const provider = source(); const query = provider.query; let callbacks = 0; const forbidden = () => { callbacks++; throw new Error('Partial group'); };
   provider.query = request => { expect(request.query.groupBy).to.equal(forbidden); expect(request.query.groupLabel).to.equal(forbidden); return query(request); };
-  const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results grouping="custom" .sourcePage=${5000} .dataSource=${provider} .groupBy=${forbidden} .groupLabel=${forbidden}></lr-retrieval-results>`);
+  const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results grouping="custom" .sourcePageNumber=${5001} .dataSource=${provider} .groupBy=${forbidden} .groupLabel=${forbidden}></lr-retrieval-results>`);
   const virtual = await list(el, 'c500000'); expect(callbacks).to.equal(0); expect(virtual.groups![0]!.label).to.equal('Global source');
 });
 it('keeps unknown totals and stale rows non-actionable while100 ignored-abort pages coalesce', async () => {
-  const provider = source(); const query = provider.query; const pending: { page: number; signal: AbortSignal; release: (result: Awaited<ReturnType<RetrievalResultsSource['query']>>) => void }[] = [];
+  const provider = source(); const query = provider.query; const pending: { pageNumber: number; signal: AbortSignal; release: (result: Awaited<ReturnType<RetrievalResultsSource['query']>>) => void }[] = [];
   const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results .dataSource=${provider}></lr-retrieval-results>`);
   const old = await checkbox(el, 'c0'); let events = 0; el.addEventListener('lr-selection-change', () => events++);
-  provider.query = request => new Promise(release => pending.push({ page: request.page, signal: request.signal, release }));
-  el.sourcePage = 1; await waitUntil(() => pending.length === 1);
-  for (let i = 2; i <= 101; i++) el.sourcePage = i;
+  provider.query = request => new Promise(release => pending.push({ pageNumber: request.pageNumber, signal: request.signal, release }));
+  el.sourcePageNumber = 2; await waitUntil(() => pending.length === 1);
+  for (let i = 3; i <= 102; i++) el.sourcePageNumber = i;
   old.click(); await el.updateComplete; expect(events).to.equal(0); expect(pending[0]!.signal.aborted).to.equal(true);
   expect(el.sourceTotal).to.equal(null); expect(el.shadowRoot!.querySelector<LyraPagination>('lr-pagination')!.total).to.equal(-1);
-  pending[0]!.release(await query({ page: 1, pageSize: 100, query: { sort: 'score', withoutDedupe: false, grouping: 'none', groupBy: undefined, groupLabel: undefined, groupOrder: undefined }, signal: new AbortController().signal, locale: 'en', revision: 1 }));
-  await waitUntil(() => pending.length === 2); expect(pending[1]!.page).to.equal(101);
+  pending[0]!.release(await query({ pageNumber: 2, pageSize: 100, query: { sort: 'score', withoutDedupe: false, grouping: 'none', groupBy: undefined, groupLabel: undefined, groupOrder: undefined }, signal: new AbortController().signal, locale: 'en', revision: 1 }));
+  await waitUntil(() => pending.length === 2); expect(pending[1]!.pageNumber).to.equal(102);
   pending[1]!.release({ total: 1_000_000, rows: Array.from({ length: 100 }, (_, i) => entry(10100 + i)) }); await list(el, 'c10100'); expect(pending.length).to.equal(2);
 });
 it('keeps pending selection intent and canonical cache through independent page retry and query changes', async () => {
@@ -96,7 +96,7 @@ it('keeps pending selection intent and canonical cache through independent page 
   expect(el.shadowRoot!.querySelector('[part="source-selection-status"]') !== null).to.equal(true); expect(events.length).to.equal(0);
   release([entry(0)]); await waitUntil(() => events.length === 1); expect(events).to.deep.equal([['c0']]);
   const query = provider.query; provider.query = () => Promise.reject(new Error('Private failure'));
-  el.sourcePage = 1; await waitUntil(() => !!el.shadowRoot!.querySelector('[part="source-retry"]'));
+  el.sourcePageNumber = 2; await waitUntil(() => !!el.shadowRoot!.querySelector('[part="source-retry"]'));
   provider.query = query; el.shadowRoot!.querySelector<HTMLButtonElement>('[part="source-retry"]')!.click(); await list(el, 'c100'); expect(lookups).to.equal(1);
 });
 it('fails canonical lookup identities closed and retries only selection without emitting partial records', async () => {
@@ -158,29 +158,29 @@ it('preserves a pending user selection transaction across a failed page retry', 
   provider.lookup = () => { lookups++; return new Promise(resolve => { release = resolve; }); };
   const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results .dataSource=${provider}></lr-retrieval-results>`);
   const control = await checkbox(el, 'c0'); let events = 0; el.addEventListener('lr-selection-change', () => events++); control.click(); await waitUntil(() => lookups === 1);
-  const query = provider.query; provider.query = () => Promise.reject(undefined); el.sourcePage = 1;
+  const query = provider.query; provider.query = () => Promise.reject(undefined); el.sourcePageNumber = 2;
   await waitUntil(() => !!el.shadowRoot!.querySelector('[part="source-retry"]')); provider.query = query;
   el.shadowRoot!.querySelector<HTMLButtonElement>('[part="source-retry"]')!.click(); await list(el, 'c100');
   release([entry(0)]); await waitUntil(() => !el.shadowRoot!.querySelector('[part="source-selection-status"]'));
   expect(events).to.equal(1); expect(lookups).to.equal(1);
 });
 it('keeps duplicate canonical selection across occurrence pages and locates the first occurrence', async () => {
-  const provider = source(); provider.query = async ({ page }) => ({ total: 2, rows: [{ key: `occ${page}`, order: page, value: entry(9).value }] }); provider.locate = async () => 0;
+  const provider = source(); provider.query = async ({ pageNumber }) => ({ total: 2, rows: [{ key: `occ${pageNumber}`, order: pageNumber - 1, value: entry(9).value }] }); provider.locate = async () => 0;
   const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results without-dedupe source-page-size="1" .dataSource=${provider}></lr-retrieval-results>`);
-  const first = await checkbox(el, 'c9'); first.click(); await waitUntil(() => !first.disabled); el.sourcePage = 1; await list(el, 'c9');
+  const first = await checkbox(el, 'c9'); first.click(); await waitUntil(() => !first.disabled); el.sourcePageNumber = 2; await list(el, 'c9');
   const second = await checkbox(el, 'c9'); expect(second.checked).to.equal(true);
-  el.activeChunkId = 'c9'; await waitUntil(() => el.sourcePage === 0); await list(el, 'c9'); expect(el.selectedChunkIds).to.deep.equal(['c9']);
+  el.activeChunkId = 'c9'; await waitUntil(() => el.sourcePageNumber === 1); await list(el, 'c9'); expect(el.selectedChunkIds).to.deep.equal(['c9']);
 });
 it('uses one corrective request and normalizes the published page after a total shrinks', async () => {
-  const provider = source(); const calls: number[] = []; provider.query = async ({ page }) => { calls.push(page); return { total: 1, rows: page === 0 ? [entry(0)] : [] }; };
-  const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results source-page="9999" .dataSource=${provider}></lr-retrieval-results>`);
-  await list(el, 'c0'); expect(calls).to.deep.equal([9999, 0]); expect(el.sourcePage).to.equal(0);
+  const provider = source(); const calls: number[] = []; provider.query = async ({ pageNumber }) => { calls.push(pageNumber); return { total: 1, rows: pageNumber === 1 ? [entry(0)] : [] }; };
+  const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results source-page-number="10000" .dataSource=${provider}></lr-retrieval-results>`);
+  await list(el, 'c0'); expect(calls).to.deep.equal([10000, 1]); expect(el.sourcePageNumber).to.equal(1);
 });
 it('preserves500 bounded provider groups and does not allocate a logical million-row model', async () => {
-  const provider = source(); provider.query = async ({ page, pageSize }) => ({ total: 1_000_000,
-    rows: Array.from({ length: pageSize }, (_, i) => entry(page * pageSize + i)),
-    groups: Array.from({ length: pageSize }, (_, i) => ({ key: `g${i}`, label: `Group ${i}`, startIndex: page * pageSize + i, itemCount: 1 })) });
-  const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results grouping="source" source-page="1000" source-page-size="500" .dataSource=${provider}></lr-retrieval-results>`);
+  const provider = source(); provider.query = async ({ pageNumber, pageSize }) => ({ total: 1_000_000,
+    rows: Array.from({ length: pageSize }, (_, i) => entry((pageNumber - 1) * pageSize + i)),
+    groups: Array.from({ length: pageSize }, (_, i) => ({ key: `g${i}`, label: `Group ${i}`, startIndex: (pageNumber - 1) * pageSize + i, itemCount: 1 })) });
+  const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results grouping="source" source-page-number="1001" source-page-size="500" .dataSource=${provider}></lr-retrieval-results>`);
   const virtual = await list(el, 'c500499'); expect(virtual.items.length).to.equal(500); expect(virtual.groups!.length).to.equal(500);
   virtual.scrollToIndex(499, { align: 'end', behavior: 'auto' }); await waitUntil(() => !!virtual.shadowRoot!.querySelector('[data-chunk-id="c500499"]')); expect(virtual.renderedRows.length).to.be.lessThan(40);
 });
@@ -291,15 +291,15 @@ it('stops obsolete source descriptor capture when an early field navigates pages
   let navigated = false; let laterReads = 0;
   const row = entry(0);
   row.value = new Proxy(row.value, { getOwnPropertyDescriptor(target, key) {
-    if (key === 'id' && !navigated) { navigated = true; el.sourcePage = 1; }
+    if (key === 'id' && !navigated) { navigated = true; el.sourcePageNumber = 2; }
     else if (key === 'text') laterReads++;
     return Reflect.getOwnPropertyDescriptor(target, key);
   } });
   const provider = source();
-  provider.query = async ({ page }) => ({ total: 2, rows: [page === 0 ? row : entry(1)] });
+  provider.query = async ({ pageNumber }) => ({ total: 2, rows: [pageNumber === 1 ? row : entry(1)] });
   el.dataSource = provider;
   const virtual = await list(el, 'c1');
-  expect(laterReads).to.equal(0); expect(el.sourcePage).to.equal(1);
+  expect(laterReads).to.equal(0); expect(el.sourcePageNumber).to.equal(2);
   expect(virtual.items.length).to.equal(1); expect(el.shadowRoot!.querySelector('[part="source-retry"]') === null).to.equal(true);
 });
 it('keeps canonical selection projection current when its descriptor changes only the page', async () => {
@@ -307,7 +307,7 @@ it('keeps canonical selection projection current when its descriptor changes onl
   const control = await checkbox(el, 'c0'); let navigated = false; let textReads = 0;
   const row = entry(0);
   row.value = new Proxy(row.value, { getOwnPropertyDescriptor(target, key) {
-    if (key === 'id' && !navigated) { navigated = true; el.sourcePage = 1; }
+    if (key === 'id' && !navigated) { navigated = true; el.sourcePageNumber = 2; }
     else if (key === 'text') textReads++;
     return Reflect.getOwnPropertyDescriptor(target, key);
   } });
@@ -323,16 +323,16 @@ for (const field of ['quote', 'rect'] as const) {
     let nestedReads = 0;
     const nested = new Proxy({ first: 'first', later: 'later' }, { getOwnPropertyDescriptor(target, key) {
       nestedReads++;
-      if (key === 'first') el.sourcePage = 1;
+      if (key === 'first') el.sourcePageNumber = 2;
       return Reflect.getOwnPropertyDescriptor(target, key);
     } });
     const locator = field === 'quote' ? { kind: 'text-quote', quote: nested } : { kind: 'region', rect: { x: nested, y: 0, width: 1, height: 1 } };
     const old = { ...entry(0), value: { ...entry(0).value, locator } };
     const provider = source();
-    provider.query = async ({ page }) => ({ total: 2, rows: [page === 0 ? old : entry(1)] }) as Awaited<ReturnType<RetrievalResultsSource['query']>>;
+    provider.query = async ({ pageNumber }) => ({ total: 2, rows: [pageNumber === 1 ? old : entry(1)] }) as Awaited<ReturnType<RetrievalResultsSource['query']>>;
     el.dataSource = provider;
     await waitUntil(() => el.sourceTotal === 2 || !!el.shadowRoot!.querySelector('[part="source-retry"]'));
-    expect(nestedReads).to.equal(0); expect(el.sourcePage).to.equal(0);
+    expect(nestedReads).to.equal(0); expect(el.sourcePageNumber).to.equal(1);
     expect(el.sourceTotal).to.equal(null); expect(el.shadowRoot!.querySelectorAll('[part="source-retry"]').length).to.equal(1);
   });
 }
@@ -360,10 +360,10 @@ it('ignores a located page for an active ID that was replaced while locate was p
   el.activeChunkId = 'c500'; await waitUntil(() => pending.has('c500'));
   el.activeChunkId = 'c700'; await el.updateComplete;
   pending.get('c500')!(500); await nextFrame();
-  expect(el.sourcePage).to.equal(0);
+  expect(el.sourcePageNumber).to.equal(1);
   await waitUntil(() => pending.has('c700'));
   pending.get('c700')!(700); await list(el, 'c700');
-  expect(el.sourcePage).to.equal(7);
+  expect(el.sourcePageNumber).to.equal(8);
   expect(el.activeChunkId).to.equal('c700');
 });
 it('skips revealing a located row once an error replaces the provider list', async () => {
@@ -378,7 +378,7 @@ it('skips revealing a located row once an error replaces the provider list', asy
   expect(el.shadowRoot!.textContent).to.contain('Results unavailable');
   el.errorText = '';
   await list(el, 'c50');
-  expect(el.sourcePage).to.equal(0);
+  expect(el.sourcePageNumber).to.equal(1);
   expect(el.activeChunkId).to.equal('c50');
   expect(el.shadowRoot!.textContent).not.to.contain('Results unavailable');
 });
@@ -459,16 +459,16 @@ it('stops chasing a repeatedly shrinking total and retries the original page int
   const provider = source();
   const pages: number[] = [];
   let stable = false;
-  provider.query = async ({ page }) => {
-    pages.push(page);
-    if (!stable) return { total: page === 10 ? 4 : 2, rows: [] };
-    return { total: 2, rows: page < 2 ? [entry(page)] : [] };
+  provider.query = async ({ pageNumber }) => {
+    pages.push(pageNumber);
+    if (!stable) return { total: pageNumber === 11 ? 4 : 2, rows: [] };
+    return { total: 2, rows: pageNumber < 3 ? [entry(pageNumber - 1)] : [] };
   };
   const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results
-    .sourcePage=${10} .sourcePageSize=${1} .dataSource=${provider}></lr-retrieval-results>`);
+    .sourcePageNumber=${11} .sourcePageSize=${1} .dataSource=${provider}></lr-retrieval-results>`);
   const retry = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="source-retry"]');
   await waitUntil(() => retry() !== null);
-  expect(pages).to.deep.equal([10, 3]);
+  expect(pages).to.deep.equal([11, 4]);
   expect(el.sourceTotal).to.equal(null);
   expect(el.shadowRoot!.querySelector('lr-virtual-list') === null).to.equal(true);
   expect(el.shadowRoot!.textContent).not.to.contain('Inconsistent source page total');
@@ -477,9 +477,9 @@ it('stops chasing a repeatedly shrinking total and retries the original page int
   await focusByKeyboard(retry()!);
   await sendKeys({ press: 'Enter' });
   const result = await list(el, 'c1');
-  expect(pages).to.deep.equal([10, 3, 10, 1]);
+  expect(pages).to.deep.equal([11, 4, 11, 2]);
   expect(el.sourceTotal).to.equal(2);
-  expect(el.sourcePage).to.equal(1);
+  expect(el.sourcePageNumber).to.equal(2);
   expect(result.items.map(item => (item as RetrievalChunk).id)).to.deep.equal(['c1']);
   expect(retry() === null).to.equal(true);
 });

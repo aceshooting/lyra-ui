@@ -7,7 +7,7 @@ import { renderDataState } from '../../../internal/data-state-renderer.js';
 import { archiveIcon, chevronIcon, closeIcon, pinIcon, trashIcon } from '../../../internal/icons.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import type { LyraElement } from '../../../internal/lyra-element.js';
-import { displayedSourcePage, normalizeSourcePageSize } from '../../../internal/source-paging.js';
+import { normalizeSourcePageNumber, normalizeSourcePageSize } from '../../../internal/source-paging.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import type {
   LyraVirtualListGroup,
@@ -301,7 +301,7 @@ export interface ThreadDataListTemplateOptions {
   readonly stickyGroups: boolean;
   readonly withoutGroupIcon: boolean;
   readonly activeConversationId: string;
-  readonly sourcePage: number;
+  readonly sourcePageNumber: number;
   readonly sourcePageSize: number;
   readonly sourceTotal: number | null;
   readonly sourceBlocked: boolean;
@@ -388,7 +388,7 @@ export function renderThreadListDataContent(
       ? html`<lr-pagination
           part="source-pagination"
           format="compact"
-          .page=${displayedSourcePage(options.sourcePage)}
+          .page=${normalizeSourcePageNumber(options.sourcePageNumber, options.sourcePageSize)}
           .pageSize=${normalizeSourcePageSize(options.sourcePageSize)}
           .total=${options.sourceTotal ?? -1}
           .disabled=${options.sourceBlocked || options.sourceTotal === null}

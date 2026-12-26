@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-locale-picker.js';
 import type { LyraLocalePicker } from './locale-picker.class.js';
@@ -87,5 +88,33 @@ it('does not open or commit from a composing trigger key', async () => {
     expect(event.defaultPrevented).to.equal(false);
     expect(el.open).to.equal(false);
     expect(el.value).to.equal('');
+  }
+});
+
+it('sets the empty message in the font size of the picker and keeps the native clear button of the search', async () => {
+  const el = await fixture<LyraLocalePicker>(html`
+    <lr-locale-picker label="Language" searchable without-flags .locales=${[]}
+      style="--lr-duration-base: 0ms; font-size: 20px"></lr-locale-picker>
+  `);
+  try {
+    await openPicker(el);
+    const input = el.input!;
+    await focusByKeyboard(input);
+    await sendKeys({ type: 'zz' });
+    const empty = el.shadowRoot!.querySelector<HTMLElement>('[part="empty"]')!;
+    expect(getComputedStyle(empty).fontSize).to.equal(getComputedStyle(empty.parentElement!).fontSize);
+    // Firefox has no native clear button to keep.
+    if (CSS.supports('selector(::-webkit-search-cancel-button)') && !navigator.userAgent.includes('Firefox')) {
+      const box = input.getBoundingClientRect();
+      const end = box.right - parseFloat(getComputedStyle(input).paddingInlineEnd);
+      for (const offset of [4, 8, 12]) {
+        await sendMouse({ type: 'click', position: [Math.round(end - offset), Math.round(box.top + box.height / 2)] });
+        if (input.value === '') break;
+      }
+      expect(input.value).to.equal('');
+    }
+  } finally {
+    await resetMouse();
+    await closePicker(el);
   }
 });

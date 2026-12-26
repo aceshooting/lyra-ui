@@ -55,9 +55,9 @@ describe('lr-eval-dataset remediation', () => {
   it('contains tag chip and chip-group events raised inside its shadow root', async () => {
     const el = await fixture<LyraEvalDataset>(html`<lr-eval-dataset .examples=${examples()}></lr-eval-dataset>`);
     const leaked: string[] = [];
-    for (const type of ['lr-chip-change', 'lr-remove', 'lr-overflow-toggle']) el.addEventListener(type, () => leaked.push(type));
+    for (const type of ['lr-change', 'lr-remove', 'lr-overflow-toggle']) el.addEventListener(type, () => leaked.push(type));
     const chip = el.shadowRoot!.querySelector('lr-chip')!;
-    chip.dispatchEvent(new CustomEvent('lr-chip-change', { bubbles: true, composed: true, detail: {} }));
+    chip.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true, detail: {} }));
     chip.dispatchEvent(new CustomEvent('lr-remove', { bubbles: true, composed: true, detail: {} }));
     el.shadowRoot!.querySelector('lr-chip-group')!.dispatchEvent(new CustomEvent('lr-overflow-toggle', { bubbles: true, composed: true, detail: {} }));
     expect(leaked).to.deep.equal([]);
@@ -68,7 +68,7 @@ describe('lr-eval-dataset remediation', () => {
     let leaked = 0;
     el.addEventListener('lr-before-page-change', () => { leaked++; });
     el.shadowRoot!.querySelector('lr-table')!.dispatchEvent(new CustomEvent('lr-before-page-change', {
-      bubbles: true, composed: true, cancelable: true, detail: { page: 2, pageSize: 10, offset: 10 },
+      bubbles: true, composed: true, cancelable: true, detail: { pageNumber: 3, pageSize: 10, offset: 10 },
     }));
     expect(leaked).to.equal(0);
   });

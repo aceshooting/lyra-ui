@@ -357,6 +357,9 @@ export class SourceWindowController<T> implements ReactiveController {
         const indexed = isIndexed(binding.view);
         if (!this.current(binding, generation, owner)) return index;
         if (indexed) {
+          // A retained row's key was checked against the provider's own answer when it was admitted.
+          const retained = this.local.get(index)?.key;
+          if (retained !== undefined) return retained;
           const keyAt = binding.view.keyAt;
           if (!this.current(binding, generation, owner)) return index;
           if (keyAt) {

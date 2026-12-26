@@ -160,8 +160,7 @@ positioned graphs that do not request custom 3D node meshes or glow:
   double-buffered async PBO/fence readbacks that cancel across pointer leave, drags, resizes and
   data/appearance changes. Node labels and WCAG focus rings draw on a hybrid 2D overlay using
   resolved styles, RTL alignment mirroring, and foreground-luminance halo contrast. Backing
-  stores obey the same 8192-pixel / 33,554,432-pixel GPU caps as `/core`, and the label canvas
-  is capped at 2048 pixels per side.
+  stores and the label canvas obey the same 8192-pixel / 33,554,432-pixel caps as `/core`.
 
 ## Optional immersive points presentation
 

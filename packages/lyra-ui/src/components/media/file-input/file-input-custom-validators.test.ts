@@ -54,7 +54,7 @@ describe("reviewed Web Awesome Pro file-input surface", () => {
     expect(el.fileCount).to.equal(0);
     expect(el.dragging).to.be.false;
     expect(el.hint).to.equal("");
-    expect(el.label).to.equal(undefined);
+    expect(el.label).to.equal("");
     expect(el.name).to.equal(null);
     expect(el.required).to.be.false;
     expect(el.size).to.equal("m");

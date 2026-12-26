@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Hindi ma-load ang component na ito.',
   noData: 'Walang datos',
   legendTypeShown: 'Ipinapakita ang {label}',
   legendTypeHidden: 'Nakatago ang {label}',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Gumagamit',
   promptStudioRoleAssistant: 'Assistant',
   schemaViewerRequired: 'Kinakailangan',
+  contextInspectorTruncated: 'Pinutol',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Hindi alam',
   moveUp: 'Itaas',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Akwamarina',
   styleAccentSapphire: 'Sapiro',
   styleAccentHematite: 'Hematita',
+  logViewerFieldsTruncated: 'Nilaktawan ang mga karagdagang naka-nest na field.',
 };
 
 registerLyraLocale('tl', strings);

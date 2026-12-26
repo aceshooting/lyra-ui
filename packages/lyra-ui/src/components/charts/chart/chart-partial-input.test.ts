@@ -28,10 +28,10 @@ function pointer(type: string, target: Element, clientX: number, clientY: number
 function pressed(chart: LyraLiteChart, across: number, down: number): unknown {
   const seen: unknown[] = [];
   const record = (event: Event): void => { seen.push((event as CustomEvent).detail); };
-  chart.addEventListener('lr-point-activate', record);
+  chart.addEventListener('lr-datum-activate', record);
   const plot = chart.shadowRoot!.querySelector('svg')!, box = plot.getBoundingClientRect();
   plot.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, clientX: box.left + box.width * across, clientY: box.top + box.height * down }));
-  chart.removeEventListener('lr-point-activate', record);
+  chart.removeEventListener('lr-datum-activate', record);
   return seen[0];
 }
 
@@ -159,11 +159,17 @@ describe('lr-lite-chart changed during a gesture', () => {
     const chart = await lite({ type: 'line', renderer: 'canvas', zoomable: true, labels, datasets });
     await waitUntil(() => part(chart, 'plot-canvas'));
     const canvas = chart.shadowRoot!.querySelector('svg')!, box = canvas.getBoundingClientRect(), y = box.top + box.height / 2;
+    const reading = part(chart, 'canvas-crosshair')!;
+    pointer('pointermove', canvas, box.left + 100, y);
+    expect(reading.hidden, 'a pointer without a button shows the reading').to.equal(false);
     pointer('pointerdown', canvas, box.left + 100, y);
-    for (const x of [150, 250]) pointer('pointermove', canvas, box.left + x, y);
+    for (const x of [150, 250]) {
+      pointer('pointermove', canvas, box.left + x, y);
+      expect(reading.hidden, 'no reading while selecting').to.equal(true);
+    }
     pointer('pointerup', canvas, box.left + 250, y);
     await chart.updateComplete;
-    expect(chart.xRange === null || chart.xRange.endIndex > chart.xRange.startIndex).to.equal(true);
+    expect(chart.xRange!.endIndex).to.be.greaterThan(chart.xRange!.startIndex);
   });
 
   it('includes data appended in the same task in a snapshot', async () => {
@@ -213,7 +219,7 @@ describe('lr-chart with partial data', () => {
   it('leaves values that are not finite out of the keyboard order', async () => {
     const chart = await drawn({ type: 'line', labels: ['a', 'b', 'c'], datasets: [{ label: 'S', data: [1, Number.POSITIVE_INFINITY, 3] }] });
     const canvas = chart.shadowRoot!.querySelector<HTMLElement>('canvas')!, seen: string[] = [];
-    chart.addEventListener('lr-point-activate', event => { seen.push(String((event as CustomEvent).detail.label)); });
+    chart.addEventListener('lr-datum-activate', event => { seen.push(String((event as CustomEvent).detail.label)); });
     canvas.focus();
     for (const key of ['Home', 'Enter', 'ArrowRight', 'Enter']) canvas.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }));
     expect(seen).to.deep.equal(['a', 'c']);

@@ -26,6 +26,16 @@ it('stores an empty label for a streamed label that is not text', () => {
   expect(buffer.valueAt(0, 1)).to.equal(2);
 });
 
+it('drops only the oldest window when it remembers too many', () => {
+  const values = Array.from({ length: 5_000 }, (_, index) => index % 97);
+  const buffer = new LiteChartStreamBuffer(5_000, values.map(String), [{ label: 'S', data: values }]);
+  for (let end = 1; end <= 4_097; end += 1) buffer.extremaAt(0, 0, end);
+  // Reads after this write show which windows were scanned again.
+  (buffer.rawColumn(0) as unknown as number[])[0] = 1_000;
+  expect(buffer.extremaAt(0, 0, 4_096).max, 'a recent window is remembered').to.equal(96);
+  expect(buffer.extremaAt(0, 0, 1).max, 'the oldest window is not').to.equal(1_000);
+});
+
 it('keeps window extremes correct after more windows than it remembers', () => {
   const values = Array.from({ length: 5_000 }, (_, index) => index % 97);
   const buffer = new LiteChartStreamBuffer(5_000, values.map(String), [{ label: 'S', data: values }]);

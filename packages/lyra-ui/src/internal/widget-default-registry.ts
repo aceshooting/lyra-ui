@@ -1,5 +1,5 @@
 import { tag } from './prefix.js';
-import { createWidgetTypeRegistry } from './widget-type-registry.js';
+import { createWidgetTypeRegistry, isWidgetTypeRegistry, type LyraWidgetTypeDefinition, type LyraWidgetTypeRegistry } from './widget-type-registry.js';
 
 /** Immutable registry used by a renderer unless its instance receives an explicit override. */
 export const DEFAULT_WIDGET_TYPE_REGISTRY = createWidgetTypeRegistry([
@@ -76,3 +76,27 @@ export const DEFAULT_WIDGET_TYPE_REGISTRY = createWidgetTypeRegistry([
     },
   ],
 ]);
+
+const imageFreeRegistries = new WeakMap<LyraWidgetTypeRegistry, LyraWidgetTypeRegistry>();
+
+/** What `definition` must force so that its element cannot load an image, or `undefined`. */
+function imageFreeProps(definition: LyraWidgetTypeDefinition): Readonly<Record<string, unknown>> | undefined {
+  if (definition.tag === tag('markdown') || definition.tag === tag('markdown-core')) return { withoutImages: true };
+  // A media card without a source keeps its name and never requests the image.
+  const kind = definition.forcedProps?.['kind'];
+  return definition.tag === tag('media-card') && kind !== 'video' && kind !== 'file' ? { src: '' } : undefined;
+}
+
+/** `registry` with every Lyra element that shows an image kept from loading it, cached per registry. */
+export function widgetRegistryWithoutImages(registry: LyraWidgetTypeRegistry): LyraWidgetTypeRegistry {
+  if (!isWidgetTypeRegistry(registry)) return registry;
+  let imageFree = imageFreeRegistries.get(registry);
+  if (!imageFree) {
+    imageFree = createWidgetTypeRegistry([...registry].map(([type, definition]) => {
+      const forced = imageFreeProps(definition);
+      return [type, forced ? { ...definition, forcedProps: { ...definition.forcedProps, ...forced } } : definition] as const;
+    }));
+    imageFreeRegistries.set(registry, imageFree);
+  }
+  return imageFree;
+}

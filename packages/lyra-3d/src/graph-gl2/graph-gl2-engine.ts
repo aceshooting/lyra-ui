@@ -949,6 +949,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       state,
       dimmedOpacity: graph.spatialAppearance?.dimmedOpacity ?? 0.35,
       labelLimit: graph.spatialAppearance?.labelLimit ?? 256,
+      maxBackingAxis,
     });
   };
 

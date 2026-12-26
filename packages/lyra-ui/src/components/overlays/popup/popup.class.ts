@@ -357,8 +357,9 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
   }
 
   private setPopupHiddenState(hidden: boolean): void {
-    if (this.popupHidden === hidden) return;
+    // The element may disagree with the state: server markup is hidden when no anchor resolved there.
     if (this.popup) this.popup.hidden = hidden;
+    if (this.popupHidden === hidden) return;
     if (!this.inUpdated) {
       this.popupHidden = hidden;
       return;
@@ -415,7 +416,7 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
       }
       return;
     }
-    if (this.popupHidden) {
+    if (this.popupHidden || this.popup.hidden) {
       this.cancelHideSettle();
       this.setPopupHiddenState(false);
     }

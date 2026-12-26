@@ -1,3 +1,4 @@
+import { isFocusLost } from '../shared/focus.js';
 import { html, type TemplateResult } from 'lit';
 import { html as staticHtml } from 'lit/static-html.js';
 import type { AnnouncementSink } from '@aceshooting/lyra-ui/utilities/announcer.js';
@@ -177,14 +178,7 @@ export class EditorTools {
   recoverLostFocus(selectors: readonly string[], still: () => boolean, fromDocument = false): void {
     const owner = this.doc.session, sequence = this.doc.sourceReadSequence, doc = this.host.ownerDocument;
     if (!doc) return;
-    const isLost = (): boolean => {
-      const active = doc.activeElement;
-      let lost = !active || active === doc.body || active === doc.documentElement || (fromDocument && Boolean(this.doc.mount?.contains(active)));
-      // A composed control disables its inner element only in its own later render, so every level is checked.
-      for (let level = active; level && !lost; level = level.shadowRoot?.activeElement ?? null)
-        lost = Boolean(level.matches?.(':disabled')) || Boolean(level.closest?.('[disabled]'));
-      return lost;
-    };
+    const isLost = (): boolean => isFocusLost(doc) || (fromDocument && Boolean(this.doc.mount?.contains(doc.activeElement)));
     void this.host.updateComplete.then(async () => {
       if (!this.doc.commandOwnerCurrent(owner, sequence) || this.host.ownerDocument !== doc || !still() || !isLost()) return;
       for (const selector of selectors) {

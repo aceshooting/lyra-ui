@@ -24,7 +24,6 @@ export const styles: CSSResultGroup = [css`
     --_lr-app-rail-overlay-color: var(--lr-color-overlay);
     --_lr-ar-icon-w: var(--lr-app-rail-icon-width, var(--_lr-app-rail-icon-width));
     --_lr-ar-edge-subtle: var(--lr-app-rail-edge-border, var(--lr-border-width-thin) solid var(--lr-color-border-subtle));
-    --_lr-ar-edge-strong: var(--lr-app-rail-edge-border, var(--lr-border-width-thin) solid var(--lr-color-border));
     --_lr-ar-frame-border: var(--lr-app-rail-frame-border, var(--lr-border-width-thin) solid var(--lr-color-border-subtle));
   }
 
@@ -145,6 +144,8 @@ export const styles: CSSResultGroup = [css`
      light-DOM node assigning to one <slot> at a time. The part attribute switches names per
      render, so the two rulesets below are mutually exclusive. */
   [part="base"] {
+    /* Declared here, not on :host: glass corrects --lr-color-border on this surface only. */
+    --_lr-ar-edge-strong: var(--lr-app-rail-edge-border, var(--lr-border-width-thin) solid var(--lr-color-border));
     /* The resizer is anchored by :host (a sibling relationship), not by this element. */
     position: relative;
     display: flex;

@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'A kò lè gbé ẹ̀yà yìí wọlé.',
   noData: 'Kò sí dátà',
   legendTypeShown: 'A ti fi {label} hàn',
   legendTypeHidden: 'A ti fi {label} pamọ́',
@@ -189,6 +190,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Olùlò',
   promptStudioRoleAssistant: 'Olùrànlọ́wọ́',
   schemaViewerRequired: 'Pọndandan',
+  contextInspectorTruncated: 'A gé kúrú',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'A kò mọ̀',
   moveUp: 'Gbé sókè',
@@ -227,6 +229,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Akuamarínì',
   styleAccentSapphire: 'Sàfáyà',
   styleAccentHematite: 'Hẹ́mátáìtì',
+  logViewerFieldsTruncated: 'A fo àwọn pápá inú mìíràn sílẹ̀.',
 };
 
 registerLyraLocale('yo', strings);

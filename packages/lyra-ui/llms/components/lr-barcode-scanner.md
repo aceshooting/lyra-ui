@@ -35,9 +35,9 @@ error, and `disconnectedCallback()`.
   camera facing mode (`'environment' | 'user'`). Invalid values normalize to `'environment'`.
 - `formats: readonly string[] = []` (attribute `formats`) — optional list of accepted barcode
   formats (array property or comma-separated attribute, e.g. `formats="qr_code,ean_13"`).
-- `scanInterval: number = 200` (attribute `scan-interval`) — minimum interval in milliseconds
+- `scanIntervalMs: number = 200` (attribute `scan-interval-ms`) — minimum interval in milliseconds
   between live frame decode attempts, clamped to `50`–`5000`. Blank attributes keep the default `200`.
-- `cooldown: number = 1500` (attribute `cooldown`) — deduplication window in milliseconds suppressing
+- `cooldownMs: number = 1500` (attribute `cooldown-ms`) — deduplication window in milliseconds suppressing
   repeated live detections of the same `(format, value)` pair, clamped to `0`–`60000`. Set `0` to
   emit every detected frame. Blank attributes keep the default `1500`.
 - `withoutTorch: boolean = false` (attribute `without-torch`, reflected) — hides the flashlight/torch
@@ -57,7 +57,9 @@ error, and `disconnectedCallback()`.
 **Readonly state getters:**
 
 - `state: LyraBarcodeScannerState` — `'idle' | 'starting' | 'scanning' | 'paused' | 'error'`.
-- `errorCode: LyraBarcodeScannerErrorCode | null` — active error code when in error state, else `null`.
+- `errorCode: LyraBarcodeScannerErrorCode | null` — active error code, else `null`. A camera that is
+  unplugged or loses its permission while scanning ends the session with `'camera-error'`. A code
+  found in an uploaded image, or by the next live detection, clears the error.
 - `torchEnabled: boolean` — whether the camera torch/flashlight is currently on.
 - `torchSupported: boolean` — whether the active camera video track advertises torch capability.
 - `devices: readonly LyraBarcodeScannerDevice[]` — frozen list of enumerated video input devices.

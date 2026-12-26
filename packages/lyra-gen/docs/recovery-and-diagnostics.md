@@ -86,7 +86,7 @@ without invoking diagnostic getters and processes at most 100 diagnostics per ca
 boundaries. `summarizeFailureCategories(diagnostics)` returns just the frozen category array.
 The library makes no network request, stores no reports and installs no telemetry. Any further
 handling is application-owned. Omitting the callback changes no rendering, status, validation,
-action or `lr-gen-error` behavior. Throwing callbacks and rejected callback promises are isolated;
+action, `lr-gen-error` or `lr-gen-warning` behavior. Throwing callbacks and rejected callback promises are isolated;
 the library does not await them or use their return values to decide how to render.
 
 ## Error isolation
@@ -112,34 +112,32 @@ and follows later revisions and locale changes; unaffected nodes keep their stat
 actions, and no action is emitted for a marker. A chat island whose defects were contained stays
 `ready` and lists them in `LyraGenChatIsland.isolated`.
 
-An accepted view with contained components still emits `lr-gen-error` with the warnings, so
-failure-category callbacks keep firing. Its detail tells it apart from a failure: `rejected` is
-`false` and `isolated` lists the replaced node ids, while a rejected view or state, a failed load or a
-refused action carries `rejected: true` and an empty `isolated`. A live or query value that a
+A rejected view or state, a failed load and a refused action emit `lr-gen-error` with
+`{ diagnostics }`. A view that renders with something left out emits `lr-gen-warning` with
+`{ diagnostics, isolated }` instead, and failure-category callbacks fire for both. After isolation,
+`isolated` lists the replaced node ids. A live or query value that a
 property cannot take is not a failure either: the node shows its own `props` value, and a
-`live.refused` warning (`rejected: false`, empty `isolated`) names the `liveReads` entry and the
+`live.refused` warning (empty `isolated`) names the `liveReads` entry and the
 reason, once until that property shows a live value again or a new document arrives. A `repeat` shows
 no items when its live data, query result or state value is not a list, or when its live data is above
 the hard limits or cannot be read. The warning then names that `repeat`, once until its list shows
 again or a new document arrives. A value that is missing, `undefined` or `null` gets no warning, and
 neither does one that only a streaming `partial` preview reads. A query result or state that is above
-its limits or cannot be read is a failure with `rejected: true` instead; after a failed query
-(`query.failed`) the `repeat` keeps its last items. Check `detail.rejected` (or `status`) before
-treating `lr-gen-error` as a failure:
+its limits or cannot be read is a failure (`lr-gen-error`) instead; after a failed query
+(`query.failed`) the `repeat` keeps its last items:
 
 ```ts
-view.addEventListener('lr-gen-error', event => {
-  if (!event.detail.rejected) reportContained(event.detail.isolated);
-  else showFailure(event.detail.diagnostics);
-});
+view.addEventListener('lr-gen-error', event => showFailure(event.detail.diagnostics));
+view.addEventListener('lr-gen-warning', event => reportContained(event.detail.isolated));
 ```
 
 A node whose values pass validation but still cannot be prepared at render time, such as a value
 read from state or live data that a role's `validateProperties` refuses or a trusted adapter that
-throws, fails alone: only that node renders a fallback, and the `lr-gen-error` diagnostic carries
+throws, fails alone: only that node renders a fallback, and the diagnostic carries
 its path in the accepted view (for example `/root/children/1/props`). In strict mode the fallback
 has part `error` and readiness becomes `error`; under `recovery="isolate"` it renders like an
-isolation marker, the diagnostics are warnings, and the view still becomes `ready`. The failure
+isolation marker, `lr-gen-warning` reports it, and the view still becomes `ready`, unless the failed
+node is the root, which leaves nothing to show and is an error in both modes. The failure
 clears when the document, catalog, limits or recovery change.
 
 Isolation budgets keep a mostly defective view from passing as a page of empty markers:

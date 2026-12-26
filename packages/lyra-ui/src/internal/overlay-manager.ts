@@ -14,6 +14,15 @@ import {
 } from './overlay-stack.js';
 import { flattenedParentElement } from './composed-tree.js';
 import { isShadowRootNode } from './dom-guards.js';
+import {
+  assignedSlotOf,
+  childrenOf,
+  getRootNodeOf,
+  hasAttributeOf,
+  nodeTypeOf,
+  parentNodeOf,
+  toggleAttributeOf,
+} from './safe-dom-read.js';
 
 /** A fixed return target or a live target resolved after modal resources have been released. */
 export type OverlayRestoreFocusTarget = HTMLElement | null | (() => HTMLElement | null);
@@ -290,7 +299,7 @@ function handleMutations(state: ModalDocumentState, records: MutationRecord[]): 
     }
     if (record.attributeName === 'slot') {
       // A light-DOM child reassigned into or out of a slot on a modal's path changes its siblings.
-      if (!needsInertUpdate && state.allowedParents.has((record.target as Node).parentNode as ParentNode)) {
+      if (!needsInertUpdate && state.allowedParents.has(parentNodeOf(record.target) as ParentNode)) {
         needsInertUpdate = true;
       }
       continue;
@@ -316,7 +325,7 @@ function recordInertChange(
   nextRecord: MutationRecord | undefined,
 ): boolean {
   const element = record.target as HTMLElement;
-  const newValue = nextRecord ? nextRecord.oldValue !== null : element.hasAttribute('inert');
+  const newValue = nextRecord ? nextRecord.oldValue !== null : hasAttributeOf(element, 'inert');
   const pending = state.pendingInertWrites.get(element);
   if (pending?.[0] === newValue) {
     pending.shift();
@@ -401,7 +410,7 @@ function startModalState(state: ModalDocumentState): void {
 function stopModalState(state: ModalDocumentState): void {
   state.started = false;
   absorbPendingInertRecords(state);
-  for (const [element, intended] of state.inerted) element.inert = intended;
+  for (const [element, intended] of state.inerted) toggleAttributeOf(element, 'inert', intended);
   state.inerted.clear();
   state.allowedParents = new Set();
   state.pendingInertWrites.clear();
@@ -437,8 +446,8 @@ function retainModalState(doc: Document): () => void {
 }
 
 function setInertByManager(state: ModalDocumentState, element: HTMLElement, value: boolean): void {
-  if (element.inert === value) return;
-  if (state.observer && state.observedRoots.has(element.getRootNode() as Document | ShadowRoot)) {
+  if (hasAttributeOf(element, 'inert') === value) return;
+  if (state.observer && state.observedRoots.has(getRootNodeOf(element) as Document | ShadowRoot)) {
     let pending = state.pendingInertWrites.get(element);
     if (!pending) {
       pending = [];
@@ -448,7 +457,7 @@ function setInertByManager(state: ModalDocumentState, element: HTMLElement, valu
   } else {
     state.pendingInertWrites.delete(element);
   }
-  element.inert = value;
+  toggleAttributeOf(element, 'inert', value);
 }
 
 function inertElement(state: ModalDocumentState, element: Element, desired: Set<HTMLElement>): void {
@@ -461,16 +470,16 @@ function inertElement(state: ModalDocumentState, element: Element, desired: Set<
   if (isPageHelperRegion(element)) return;
   const htmlElement = element as HTMLElement;
   desired.add(htmlElement);
-  if (!state.inerted.has(htmlElement)) state.inerted.set(htmlElement, htmlElement.inert);
+  if (!state.inerted.has(htmlElement)) state.inerted.set(htmlElement, hasAttributeOf(htmlElement, 'inert'));
   setInertByManager(state, htmlElement, true);
 }
 
 function pathParent(element: Element): ParentNode | null {
-  return element.assignedSlot ?? element.parentNode;
+  return assignedSlotOf(element) ?? parentNodeOf(element);
 }
 
 function parentPathElement(parent: ParentNode): Element | null {
-  if ((parent as Node).nodeType === Node.ELEMENT_NODE) return parent as Element;
+  if (nodeTypeOf(parent) === Node.ELEMENT_NODE) return parent as Element;
   return (parent as ShadowRoot).host ?? null;
 }
 
@@ -478,7 +487,7 @@ function composedChildren(parent: ParentNode): Element[] {
   if ((parent as Element).localName === 'slot') {
     return (parent as HTMLSlotElement).assignedElements({ flatten: true });
   }
-  return Array.from(parent.children);
+  return Array.from(nodeTypeOf(parent) === Node.ELEMENT_NODE ? childrenOf(parent) : parent.children);
 }
 
 function addAllowedPath(
@@ -563,7 +572,10 @@ function inertOutsideAllowedPaths(
     if ((parent as Element).localName === 'slot') {
       // A slot's children are its assigned nodes: a sibling appended to the light-DOM host that
       // distributes them is recorded against that host, so watch it too.
-      for (const child of children) if (child.parentNode) state.allowedParents.add(child.parentNode);
+      for (const child of children) {
+        const owner = parentNodeOf(child);
+        if (owner) state.allowedParents.add(owner);
+      }
     }
     if (isShadowRootNode(parent)) observeMutationRoot(state, parent);
     for (const child of composedChildren(parent)) {

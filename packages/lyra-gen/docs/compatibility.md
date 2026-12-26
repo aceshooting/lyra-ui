@@ -19,7 +19,7 @@ registration-free `gen-view.class.js` and `devtools.class.js` entries.
 Node must satisfy the package's declared engine, and the installed Lyra UI must satisfy its peer
 range. A type-only import of a browser API does not make its runtime server-compatible.
 
-The 2.x profile covers catalog-bound views, restricted input streams, rendering and state,
+The 3.x profile covers catalog-bound views, restricted input streams, rendering and state,
 chat, repair/replay, and saved/live dashboards through those public entries. It also includes
 [static SSR](ssr.md) under its 13-role `lyra-gen-static-v1` profile, the exact
 [AI SDK integration](ai-sdk.md), and the owned [A2UI processor and AG-UI/A2A host recipes](a2ui.md).
@@ -83,7 +83,8 @@ safe integers and can only lower those ceilings. Default structural tags are `st
 the resulting view against the active catalog. JSON completion defaults to `reject` and never
 repairs Markup automatically.
 
-The renderer defaults to `initialCatalog`, empty local binding state and `controlled = false`.
+The renderer has no default catalog: set `catalog` on `<lr-gen-view>`, or the view is refused with a
+`view.catalog` diagnostic. It defaults to empty local binding state and `controlled = false`.
 Omitted `enabledActions` permits actions declared by the host catalog; `[]` denies all. Only
 catalog actions marked `confirm` require `confirmAction`, and absence of that callback refuses
 them. The initial reviewed catalog declares no application actions. Model output never grants
@@ -140,19 +141,36 @@ separate. Views, runtime snapshots and replay formats retain string version `'1'
 format `lyra-dashboard` and instance state use numeric version `1`. The reviewed catalog remains
 `lyra-reviewed` / `'1'`, with its declared roles and the five `chat`, `forms`, `data`, `retrieval`
 and `agent-ops` presets. A catalog role, property, default or preset change needs an explicit catalog
-compatibility decision even if TypeScript still compiles. Packages `1.0.0` and `2.0.0` did not change
+compatibility decision even if TypeScript still compiles. Packages `1.0.0`, `2.0.0` and `3.0.0` did not change
 these format values. An SDK or protocol pin change requires qualification of that exact integration;
 it does not imply support for all upstream versions or automatic migration of stored content.
 
 ## Upgrades
 
 Pin the package version and use a lockfile. Review its release notes, declared Lyra UI peer range
-and exported entry points before upgrading. The 2.x compatibility contract preserves documented
+and exported entry points before upgrading. The 3.x compatibility contract preserves documented
 public APIs, defaults, diagnostic meanings and admission/cancellation behavior across minor and
 patch releases; an incompatible change requires a major release and migration guidance.
 The separately experimental `adapters/a2ui-candidate.js` entry may change incompatibly in a minor
 release. Earlier 0.x releases used an experimental minor-release compatibility policy; check their
 release notes when migrating. Lyra UI's own version does not determine the companion's contract.
+
+### From 2.x to 3.x
+
+- `<lr-gen-view>` has no default catalog: set `catalog`.
+- `lr-gen-error` reports failures only, with `{ diagnostics }`. Warnings about a view that renders moved
+  to `lr-gen-warning` with `{ diagnostics, isolated }`, and `rejected` is gone. A listener that still
+  tests `event.detail.rejected` finds `undefined` and treats a failure as a warning: remove the test,
+  and move what it did for warnings to an `lr-gen-warning` listener.
+- `exportSnapshot()` on `<lr-gen-view>` and `ExportableViewElement` is `exportDisplayedView()`. Its result
+  is what the reader sees and cannot be restored; a restorable snapshot is
+  `createSnapshot(view.acceptedView, view.surfaceState)`.
+- `assertComponentContentPolicy()`, `validateContentProperties()`, `isContentUrlProperty()`,
+  `snapshotFieldPolicy()`, `validateFieldPurpose()` and `copyDashboardJson()` are no longer exported.
+  Each did one part of the admission; `createCatalog()`, `validateView()` and
+  `validateDashboardDefinition()` do all of it.
+
+### Stored content
 
 For stored content, make upgrades explicit:
 

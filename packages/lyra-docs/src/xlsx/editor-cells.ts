@@ -6,6 +6,7 @@ import type { LyraTextarea } from '@aceshooting/lyra-ui/components/forms/textare
 import type { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
 import { ownDataRecord } from '../shared/own-data-record.js';
 import { xlsxCellName } from './address.js';
+import { storedErrors } from './cell-input.js';
 import type { Localize } from './editor-chrome.js';
 import {
   copyTextForCell, hasActiveTextSelection, parseHtmlTable, parseTsv, sameCellValue, serializeHtmlTable, serializeTsv, writeClipboardText,
@@ -21,7 +22,7 @@ export type CellsElement = Pick<
   'isConnected' | 'ownerDocument' | 'renderRoot' | 'shadowRoot' | 'updateComplete' | 'strings' | 'requestUpdate'
 > & {
   activeSheet: number;
-  readonly readOnly: boolean;
+  readonly readonly: boolean;
   readonly withoutFormulaBar: boolean;
 };
 
@@ -396,10 +397,10 @@ export class EditorCells {
     this.element.requestUpdate();
   };
 
-  private get canEditSheet(): boolean { return this.host.snapshot?.status === 'ready' && !this.element.readOnly && !this.view?.sheet.readOnlyReason; }
+  private get canEditSheet(): boolean { return this.host.snapshot?.status === 'ready' && !this.element.readonly && !this.view?.sheet.readOnlyReason; }
   private sheetRefusalReason(): XlsxRefusalCode {
     if (this.host.snapshot?.status !== 'ready') return 'not-ready';
-    if (this.element.readOnly) return 'read-only';
+    if (this.element.readonly) return 'read-only';
     return this.view?.sheet.readOnlyReason ?? 'read-only';
   }
 
@@ -429,6 +430,9 @@ export class EditorCells {
           const interpreted = session.interpretInput({ sheet, row, column }, `=${candidate.formula}`);
           if (!interpreted.ok) { rejected.push(interpreted.code); continue; }
           nextValue = interpreted.value;
+        } else if (candidate && typeof candidate === 'object' && 'error' in candidate && !storedErrors.has(candidate.error)) {
+          // The session takes a batch as a whole, so an error it cannot store must not reach it.
+          rejected.push('invalid-option'); continue;
         } else nextValue = candidate;
       }
       const previousValue = view.read(row, column).cell?.value ?? null;
@@ -577,7 +581,12 @@ export class EditorCells {
     event.clipboardData.setData('text/html', copied.html);
     event.preventDefault();
     if (cut) this.clearPositions('cut', session, view, revision, rows, columns);
+    else this.announceCopy(true);
   };
+
+  private announceCopy(ok: boolean): void {
+    if (this.element.isConnected) this.host.announce(this.host.text(ok ? 'copied' : 'copyFailed'), !ok);
+  }
 
   /** Before the grid sees a key or a double click. */
   private readonly onGridActivate = (event: KeyboardEvent | MouseEvent): void => {
@@ -604,11 +613,12 @@ export class EditorCells {
         const writing = writeClipboardText(this.element.ownerDocument, copied.tsv);
         if (cut) {
           void writing.then(ok => {
+            if (!ok) this.announceCopy(false);
             if (!ok || cutToken !== this.cutToken || !this.element.isConnected || this.host.session !== session || this.view !== view) return;
             if (session.snapshot().revision !== revision || this.grid?.editingCell) return;
             this.clearPositions('cut', session, view, revision, rows, columns);
           });
-        } else void writing;
+        } else void writing.then(ok => { this.announceCopy(ok); });
         return;
       }
       if (event.ctrlKey || event.metaKey || event.altKey) return;

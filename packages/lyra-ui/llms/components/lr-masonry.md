@@ -118,7 +118,8 @@ coalesced single-frame read-then-write pass that avoids layout thrashing.
 
 **Pure helpers (granular import from `@aceshooting/lyra-ui/components/lr-masonry.js`):**
 
-- `computeMasonryLayout(input: LyraMasonryLayoutInput): LyraMasonryLayoutResult`
+- `computeMasonryLayout(input: LyraMasonryLayoutInput): LyraMasonryLayoutResult` places at most the first
+  10,000 heights; the element itself places every child.
 - `normalizeMasonryColumns(value: unknown): LyraMasonryColumns`
 - `normalizeMasonryPacking(value: unknown): LyraMasonryPacking`
 - `resolveMasonryColumnCount(containerWidth: number, columns: LyraMasonryColumns, minColumnWidth: number, columnGap: number): number`

@@ -246,6 +246,27 @@ describe("resizable", () => {
     expect(edge(iconOnly!)).to.equal("rgb(1, 2, 3)");
   });
 
+  it("paints the resizable edge with the border colour the glass surface corrected", async function () {
+    if (!CSS.supports("backdrop-filter", "blur(1px)") && !CSS.supports("-webkit-backdrop-filter", "blur(1px)")) this.skip();
+    for (const placement of ["start", "end"] as const) {
+      const el = await fixture<LyraAppRail>(html`<lr-app-rail resizable placement=${placement}></lr-app-rail>`);
+      await el.updateComplete;
+      const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+      const probe = (parent: ParentNode) => {
+        const node = document.createElement("span");
+        node.style.color = "var(--lr-color-border)";
+        parent.append(node);
+        const color = getComputedStyle(node).color;
+        node.remove();
+        return color;
+      };
+      const style = getComputedStyle(base);
+      const edge = placement === "end" ? style.borderInlineStartColor : style.borderInlineEndColor;
+      expect(edge, placement).to.equal(probe(base));
+      expect(edge, placement).to.not.equal(probe(el.shadowRoot!));
+    }
+  });
+
   it("emits a cancelable resize request before the existing non-cancelable committed resize event", async () => {
     const el = (await fixture(
       html`<lr-app-rail

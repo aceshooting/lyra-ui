@@ -36,7 +36,6 @@ export interface ToolChipSelectDetail {
 }
 
 export interface LyraToolCallChipEventMap {
-  'lr-tool-activate': CustomEvent<{ invocationId: string }>;
   'lr-tool-call-chip-select': CustomEvent<ToolChipSelectDetail>;
 }
 
@@ -94,7 +93,6 @@ const TOOL_CALL_CHIP_STATUS = literalSetConverter<ToolStatus>(TOOL_CALL_STATUSES
  * participates in shared Escape ordering even while only hovered, deferring to a genuinely
  * topmost overlay opened on top of it.
  * @slot status-icon - Overrides the built-in status glyph entirely.
- * @event lr-tool-activate - Activation with the invocationId for correlation.
  * @event lr-tool-call-chip-select - The chip was activated (click or
  * Enter/Space while focused). `detail: { name, callId, invocationId }`.
  * @csspart base - The clickable pill (`<button>`).
@@ -348,7 +346,6 @@ export class LyraToolCallChip extends LyraElement<LyraToolCallChipEventMap> {
       callId: invocationId,
       invocationId,
     });
-    this.emit('lr-tool-activate', { invocationId });
   };
 
   @query('[part="base"]') private baseEl?: HTMLButtonElement;

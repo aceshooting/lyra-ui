@@ -328,4 +328,16 @@ describe('fence controller pruning, hostile maps, and initial parse count', () =
     await waitUntil(() => outputText(el).join(',') === 'v2');
     expect(parses, 'same language key avoids re-parsing').to.equal(1);
   });
+
+  it('renders a fence language that is added in the same task as a move', async () => {
+    const source = `${fence('a')}\n\n${fence('b', 'diagram')}`;
+    const chart = ({ source: text }: MarkdownFence) => html`chart ${text}`;
+    const el = await mount('lr-markdown', { content: source, fenceRenderers: { chart } });
+    await waitUntil(() => outputs(el).length === 1);
+    const other = document.createElement('p');
+    el.parentElement!.append(other);
+    el.fenceRenderers = { chart, diagram: ({ source: text }) => html`diagram ${text}` };
+    other.after(el);
+    await waitUntil(() => outputs(el).length === 2, 'the new language stayed a plain code block');
+  });
 });

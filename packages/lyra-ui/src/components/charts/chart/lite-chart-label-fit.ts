@@ -232,12 +232,12 @@ export class LiteChartLabelFit {
   }
 
   #cacheFit(key: string, entry: FitCacheEntry): void {
-    if (this.#fitCache.size >= MAX_LABEL_CACHE_ENTRIES) this.#fitCache.clear();
+    if (this.#fitCache.size >= MAX_LABEL_CACHE_ENTRIES) this.#fitCache.delete(this.#fitCache.keys().next().value!);
     this.#fitCache.set(key, entry);
   }
 
   #cacheWidth(text: string, width: number): void {
-    if (this.#textWidthCache.size >= MAX_LABEL_CACHE_ENTRIES) this.#textWidthCache.clear();
+    if (this.#textWidthCache.size >= MAX_LABEL_CACHE_ENTRIES) this.#textWidthCache.delete(this.#textWidthCache.keys().next().value!);
     this.#textWidthCache.set(text, width);
   }
 

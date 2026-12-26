@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Tätä komponenttia ei voitu ladata.',
   noData: 'Ei tietoja',
   legendTypeShown: '{label} näkyvissä',
   legendTypeHidden: '{label} piilotettu',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Käyttäjä',
   promptStudioRoleAssistant: 'Avustaja',
   schemaViewerRequired: 'Pakollinen',
+  contextInspectorTruncated: 'Katkaistu',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Tuntematon',
   moveUp: 'Siirrä ylös',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Akvamariini',
   styleAccentSapphire: 'Safiiri',
   styleAccentHematite: 'Hematiitti',
+  logViewerFieldsTruncated: 'Muut sisäkkäiset kentät jätettiin pois.',
 };
 
 registerLyraLocale('fi', strings);

@@ -30,7 +30,7 @@ function pointTitle(
         label,
         value: formatChartValue(value, model.view.locale(), format),
       });
-      if (plot.pointTitles.size >= 2 * MAX_LITE_CHART_RECORDS) plot.pointTitles.clear();
+      if (plot.pointTitles.size >= 2 * MAX_LITE_CHART_RECORDS) plot.pointTitles.delete(plot.pointTitles.keys().next().value!);
       plot.pointTitles.set(key, text);
     }
   }

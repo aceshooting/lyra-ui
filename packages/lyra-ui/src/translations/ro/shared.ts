@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Această componentă nu a putut fi încărcată.',
   noData: 'Fără date',
   legendTypeShown: '{label} afișat',
   legendTypeHidden: '{label} ascuns',
@@ -205,6 +206,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Utilizator',
   promptStudioRoleAssistant: 'Asistent',
   schemaViewerRequired: 'Obligatoriu',
+  contextInspectorTruncated: 'Trunchiat',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Necunoscut',
   moveUp: 'Deplasați mai sus',
@@ -247,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Acvamarin',
   styleAccentSapphire: 'Safir',
   styleAccentHematite: 'Hematit',
+  logViewerFieldsTruncated: 'Câmpurile imbricate suplimentare au fost omise.',
 };
 
 registerLyraLocale('ro', strings);

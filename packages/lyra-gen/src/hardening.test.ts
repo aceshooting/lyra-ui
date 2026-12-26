@@ -53,7 +53,7 @@ test('printable HTML never shows raw-text element content and prints checkbox st
   const comment = ok(await exportPrintableHtml('<style><!-- </style><p>Shown</p>'));
   assert.match(comment, /<p>Shown<\/p>/u);
   const view = { version: '1', catalog: { id: 'x', version: '1' }, surfaceId: 's', revision: 1, root: { id: 'c', type: 'checkbox', props: { label: 'Agree', value: 'on' } } } as LyraGenView;
-  const printed = ok(await exportPrintableHtml({ exportSnapshot: () => view }));
+  const printed = ok(await exportPrintableHtml({ exportDisplayedView: () => view }));
   assert.match(printed, /Agree<\/span>: <span>✗/u);
 });
 

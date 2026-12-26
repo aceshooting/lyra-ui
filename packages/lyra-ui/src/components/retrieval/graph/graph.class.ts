@@ -3,7 +3,7 @@ import type { LyraGraphNodeRenderer, LyraGraphNodeRenderErrorDetail } from './gr
 import { ENGINE_3D_PREFERENCE, type Engine3dPreference, type Engine3dFallbackDetail } from '../../../internal/engine-3d.js';
 import type { LyraGraphColumns } from '../../../internal/typed-columns.js';
 import { admitGraphEngineColumns, type GraphEngineColumns } from './graph-engine-columns.js';
-import { normalizeSourcePage, normalizeSourcePageSize } from '../../../internal/source-paging.js';
+import { normalizeSourcePageNumber, normalizeSourcePageSize } from '../../../internal/source-paging.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
@@ -404,7 +404,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   };
   // @renderController GraphSourceNavigator
   private readonly catalog = new GraphSourceNavigator(this, this.messages, {
-    page: size => normalizeSourcePage(this.sourcePage, size),
+    page: size => normalizeSourcePageNumber(this.sourcePageNumber, size),
     pageSize: () => normalizeSourcePageSize(this.sourcePageSize),
     modelChanged: () => { this.sourceModelVersion++; },
     clearPositions: () => this.scene.lastPositionById.clear(),
@@ -458,7 +458,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     repaint: () => this.#paintGraph(),
     engineColumns: () => this.#engineColumns,
     engineColumnsInvalid: () => this.#engineColumnsInvalid,
-    d3LoadFailed: () => this.#lifecycle.d3LoadFailed,
+    load2dFailed: () => this.#lifecycle.load2dFailed,
     setLoading: (value) => { this.loading = value; },
     setLoadFailed: (value) => { this.loadFailed = value; },
     announceAssertive: (message) => this.announcements.announceAssertive(message),
@@ -530,9 +530,9 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     this._graphSource = value; this.catalog.sourceEpoch++; this.catalog.sourceNavigation++;
     this.requestUpdate('graphSource', previous);
   }
-  /** Zero-based global records page. Applies only with graphSource. */
-  @property({ converter: blankNumberConverter(0), attribute: 'source-page' }) sourcePage = 0;
-  /** Records per source page, normalized to 1..500. Changing size resets sourcePage to zero. */
+  /** Global records page, from 1. Applies only with graphSource. */
+  @property({ converter: blankNumberConverter(1), attribute: 'source-page-number' }) sourcePageNumber = 1;
+  /** Records per source page, normalized to 1..500. Changing size resets sourcePageNumber to 1. */
   @property({ converter: blankNumberConverter(100), attribute: 'source-page-size' }) sourcePageSize = 100;
   /** Exact total for the active node/edge query, or null before a successful current response. */
   get sourceTotal(): number | null { return this.catalog.sourceTotal; }
@@ -792,7 +792,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   /** True until the lazy-loaded d3 peer dependencies have settled (success or failure). */
   @state() private loading = true;
 
-  /** An unavailable d3 peer shows an error and triggers a document-level announcement. */
+  /** An unavailable d3 peer or graph chunk shows an error and triggers a document-level announcement. */
   @state() private loadFailed = false;
 
   // Tests can substitute the loader before connection.
@@ -835,7 +835,8 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       this.canvasSurface.pendingLoad(),
     ].filter((load): load is Promise<void> => load !== undefined);
     if (pending.length) {
-      await Promise.all(pending);
+      // A load that failed is shown and announced; it does not reject the update.
+      await Promise.allSettled(pending);
       if (this.isUpdatePending) return this.getUpdateComplete();
       // The render those loads caused can already be done, with a pager that is still registering.
       return awaitLazyChildren(this, super.getUpdateComplete());

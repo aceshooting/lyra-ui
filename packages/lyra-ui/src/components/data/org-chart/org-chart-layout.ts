@@ -42,6 +42,8 @@ interface OrgChartConnector {
   readonly kind: 'hierarchy' | 'assistant' | 'dotted';
   readonly path: string;
   readonly label?: string;
+  /** Midpoint of the path's crossing segment, where the label is centered. */
+  readonly labelAt?: { readonly x: number; readonly y: number };
 }
 
 /** Complete positioned scene for a given org-chart model, collapsed set, and orientation. */
@@ -161,7 +163,7 @@ function buildDottedPath(
   to: OrgChartPositionedNode,
   orientation: LyraOrgChartOrientation,
   levelGap: number,
-): string {
+): { readonly path: string; readonly labelAt: { readonly x: number; readonly y: number } } {
   if (orientation === 'vertical') {
     const sx = from.x + from.width * 0.78;
     const sy = from.y + from.height;
@@ -169,11 +171,17 @@ function buildDottedPath(
     const ty = to.y;
     if (ty > sy + 12) {
       const midY = sy + (ty - sy) * 0.5;
-      return `M ${fmt(sx)} ${fmt(sy)} V ${fmt(midY)} H ${fmt(tx)} V ${fmt(ty)}`;
+      return {
+        path: `M ${fmt(sx)} ${fmt(sy)} V ${fmt(midY)} H ${fmt(tx)} V ${fmt(ty)}`,
+        labelAt: { x: (sx + tx) / 2, y: midY },
+      };
     }
     const stub = Math.max(12, levelGap * 0.35);
     const channelX = from.x <= to.x ? Math.max(from.x + from.width, to.x) + stub : Math.min(from.x, to.x + to.width) - stub;
-    return `M ${fmt(sx)} ${fmt(sy)} V ${fmt(sy + stub)} H ${fmt(channelX)} V ${fmt(ty - stub)} H ${fmt(tx)} V ${fmt(ty)}`;
+    return {
+        path: `M ${fmt(sx)} ${fmt(sy)} V ${fmt(sy + stub)} H ${fmt(channelX)} V ${fmt(ty - stub)} H ${fmt(tx)} V ${fmt(ty)}`,
+        labelAt: { x: channelX, y: (sy + ty) / 2 },
+      };
   }
 
   const sx = from.x + from.width;
@@ -182,11 +190,17 @@ function buildDottedPath(
   const ty = to.y + to.height * 0.22;
   if (tx > sx + 12) {
     const midX = sx + (tx - sx) * 0.5;
-    return `M ${fmt(sx)} ${fmt(sy)} H ${fmt(midX)} V ${fmt(ty)} H ${fmt(tx)}`;
+    return {
+        path: `M ${fmt(sx)} ${fmt(sy)} H ${fmt(midX)} V ${fmt(ty)} H ${fmt(tx)}`,
+        labelAt: { x: midX, y: (sy + ty) / 2 },
+      };
   }
   const stub = Math.max(12, levelGap * 0.35);
   const channelY = from.y <= to.y ? Math.max(from.y + from.height, to.y) + stub : Math.min(from.y, to.y + to.height) - stub;
-  return `M ${fmt(sx)} ${fmt(sy)} H ${fmt(sx + stub)} V ${fmt(channelY)} H ${fmt(tx - stub)} V ${fmt(ty)} H ${fmt(tx)}`;
+  return {
+        path: `M ${fmt(sx)} ${fmt(sy)} H ${fmt(sx + stub)} V ${fmt(channelY)} H ${fmt(tx - stub)} V ${fmt(ty)} H ${fmt(tx)}`,
+        labelAt: { x: (sx + tx) / 2, y: channelY },
+      };
 }
 
 /**
@@ -366,14 +380,15 @@ export function computeOrgChartLayout(
     const from = byId.get(edge.from);
     const to = byId.get(edge.to);
     if (!from || !to) continue;
+    const route = buildDottedPath(from, to, orientation, metrics.levelGap);
     connectors.push(
       Object.freeze({
         id: `dotted:${edge.id}`,
         from: edge.from,
         to: edge.to,
         kind: 'dotted',
-        path: buildDottedPath(from, to, orientation, metrics.levelGap),
-        ...(edge.label ? { label: edge.label } : {}),
+        path: route.path,
+        ...(edge.label ? { label: edge.label, labelAt: route.labelAt } : {}),
       }),
     );
   }

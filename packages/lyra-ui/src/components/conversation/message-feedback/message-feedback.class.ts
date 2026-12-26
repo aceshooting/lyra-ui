@@ -1258,7 +1258,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
                                 @lr-change-request=${(event: Event) => {
                                   this.toggleReason(reason.id, event, renderedDetail);
                                 }}
-                                @lr-chip-change=${this.stopReasonChipEvent}
+                                @lr-change=${this.stopReasonChipEvent}
                                 >${reason.label}</lr-chip
                               >
                             `

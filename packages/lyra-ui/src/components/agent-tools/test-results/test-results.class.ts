@@ -3,7 +3,7 @@ import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import type { LyraPageSource, LyraSourceRecord } from '../../../data-sources.js';
 import { readOwnSourceField, SOURCE_TEXT_UNIT_LIMIT, SourcePageController } from '../../../internal/source-page-controller.js';
 
-import { displayedSourcePage, normalizeSourcePage, normalizeSourcePageSize } from '../../../internal/source-paging.js';
+import { normalizeSourcePageNumber, normalizeSourcePageSize } from '../../../internal/source-paging.js';
 import { collectionSupport, publicCollectionTruncation, snapshotPublicCollection } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
@@ -311,8 +311,8 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
     this.pendingCompletionRun = undefined; this.sourceFilterAnnouncement = false;
     this.requestUpdate('dataSource', old);
   }
-  /** Zero-based provider page. */
-  @property({ converter: blankNumberConverter(0), attribute: 'source-page' }) sourcePage = 0;
+  /** Provider page, from 1. */
+  @property({ converter: blankNumberConverter(1), attribute: 'source-page-number' }) sourcePageNumber = 1;
   /** Provider page size, normalized to 1..500; changes reset the page. */
   @property({ converter: blankNumberConverter(100), attribute: 'source-page-size' }) sourcePageSize = 100;
   /** Exact current filtered count, or null while unavailable. */
@@ -353,8 +353,8 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
       if (statuses.some(status => !STATUSES.includes(status))) throw new TypeError('Invalid filter');
       const filter = JSON.stringify(statuses);
       const size = normalizeSourcePageSize(this.sourcePageSize);
-      let page = normalizeSourcePage(this.sourcePage, size);
-      if ((this.sourceSize !== undefined && this.sourceSize !== size) || (this.sourceFilter !== undefined && this.sourceFilter !== filter)) { page = 0; this.sourcePage = 0; }
+      let page = normalizeSourcePageNumber(this.sourcePageNumber, size);
+      if ((this.sourceSize !== undefined && this.sourceSize !== size) || (this.sourceFilter !== undefined && this.sourceFilter !== filter)) { page = 1; this.sourcePageNumber = 1; }
       this.sourceSize = size; this.sourceFilter = filter;
       const epoch = this.sourceEpoch;
       const revision = source.revision;
@@ -386,7 +386,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
     }
     if ((args[0] === 'runState' && this.runState !== 'complete') || args[0] === 'runId') this.pendingCompletionRun = undefined;
     if (args[0] === undefined) this.sourceEpoch = (this.sourceEpoch ?? 0) + 1;
-    if (args[0] === undefined || ['dataSource', 'sourcePage', 'sourcePageSize', 'statusFilter'].includes(String(args[0]))) this.syncSource();
+    if (args[0] === undefined || ['dataSource', 'sourcePageNumber', 'sourcePageSize', 'statusFilter'].includes(String(args[0]))) this.syncSource();
     super.requestUpdate(...args);
   }
 
@@ -502,9 +502,9 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
       this.lastSourceResult = this.sourcePages.state.result;
       this.sourceExpanded.clear();
     }
-    if (this.sourceMode && this.sourcePages.state.result && this.sourcePage !== this.sourcePages.state.page) {
-      this.sourceSyncing = true; this.sourcePage = this.sourcePages.state.page; this.sourceSyncing = false;
-      this.sourceInputs = this.sourceInputs ? [...this.sourceInputs.slice(0, -1), this.sourcePage] : undefined;
+    if (this.sourceMode && this.sourcePages.state.result && this.sourcePageNumber !== this.sourcePages.state.pageNumber) {
+      this.sourceSyncing = true; this.sourcePageNumber = this.sourcePages.state.pageNumber; this.sourceSyncing = false;
+      this.sourceInputs = this.sourceInputs ? [...this.sourceInputs.slice(0, -1), this.sourcePageNumber] : undefined;
     }
     if (!this.sourceMode && (changed.has('suites') || changed.has('dataSource') || this.legacyNeedsNormalization)) this.rebuildNormalizedSuites();
     else if (!this.sourceMode && !this.legacyPending && !this.legacyError && changed.has('statusFilter')) this.rebuildProjection();
@@ -921,10 +921,10 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
           >${run.rows.map(({ value, index }) => this.renderTest(value.suiteId, value.suiteName, value.test, index, 0))}</div
         ></div>`)}
       ${result && !rows.length ? html`<lr-empty part="empty" heading=${this.localize(result.summary!.total ? 'noMatches' : 'noData')}></lr-empty>` : nothing}
-      <lr-pagination part="source-pagination" format="compact" with-edges .page=${displayedSourcePage(this.sourcePage)}
+      <lr-pagination part="source-pagination" format="compact" with-edges .page=${normalizeSourcePageNumber(this.sourcePageNumber, this.sourcePageSize)}
         .pageSize=${normalizeSourcePageSize(this.sourcePageSize)} .total=${this.sourceTotal ?? -1} .disabled=${!result}
         .strings=${this.strings} @lr-page-change=${(event: CustomEvent<{ page: number }>) => {
-          event.stopPropagation(); if (this.sourcePages.state === state && result) this.sourcePage = event.detail.page - 1;
+          event.stopPropagation(); if (this.sourcePages.state === state && result) this.sourcePageNumber = event.detail.page;
         }} @lr-before-page-change=${(event: Event) => event.stopPropagation()} @lr-activate=${(event: Event) => event.stopPropagation()}></lr-pagination>
     </div><lr-live-region mode="polite"></lr-live-region>`;
   }

@@ -446,7 +446,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Kopiera loggpost',
   logViewerFieldKey: 'Fält',
   logViewerFieldValue: 'Värde',
-  logViewerFieldsTruncated: 'Ytterligare kapslade fält utelämnades.',
   logViewerValueTruncated: 'Förkortat: {shown} av {total} tecken visas.',
   logViewerCircular: 'Cirkelreferens',
   logViewerLimit: 'Visar de nyaste {shown} av {total} loggposter.',

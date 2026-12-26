@@ -662,7 +662,7 @@ hydration compares template strings.
 | `<lr-tool-result-dialog>` | `lr-close` | Close detail is now an object with reason. The notification follows the accepted state change and is not cancelable; use lr-close-request for available dismissal vetoes. |
 | `<lr-tool-select-dialog>` | `lr-change` | The change event is now a non-cancelable notification after the accepted state change. Move veto handlers to lr-change-request; preventing lr-change no longer cancels the proposal. |
 | `<lr-tool-select-dialog>` | `lr-close` | Close detail is now an object with reason. The notification follows the accepted state change and is not cancelable; use lr-close-request for available dismissal vetoes. |
-| `<lr-tour>` | `lr-tour-end` | Tour end now carries { reason } instead of a raw reason and is a non-cancelable notification after closing. Move ordinary-end vetoes to lr-tour-end-request. Forced unmount still emits lr-tour-end with reason unmount and cannot be vetoed. |
+| `<lr-tour>` | `lr-tour-end` | Tour end now carries { reason } instead of a raw reason and is a non-cancelable notification after closing. Move ordinary-end vetoes to lr-close-request. Forced unmount still emits lr-tour-end with reason unmount and cannot be vetoed. |
 
 The following aliases were still published in Lyra 21 and are removed in Lyra 22. They are
 reported without rewriting: move listeners and matching removals together, preserve unrelated
@@ -2129,6 +2129,7 @@ hydration compares template strings.
 | `<lr-html-viewer>` | `links` | `links="off"` |
 | `<lr-markdown>` | `streaming-render` | `streaming-render="plain"` |
 | `<lr-markdown-core>` | `streaming-render` | `streaming-render="plain"` |
+| `<lr-mcp-app>` | `protocol` | `protocol="legacy"` |
 | `<lr-message-parts>` | `streaming-render` | `streaming-render="plain"` |
 | `<lr-native-time-input>` | `appearance` | `appearance="filled-outlined"` |
 | `<lr-streaming-text>` | `streaming-render` | `streaming-render="plain"` |
@@ -2137,9 +2138,11 @@ hydration compares template strings.
 | Component | Event | Detail change in Lyra 39 (reported, never rewritten) |
 |---|---|---|
 | `<lr-action-bar>` | `lr-clear` | lr-clear is now a non-cancelable notification emitted after clearing is accepted; move preventDefault() to lr-clear-request. |
-| `<lr-action-bar>` | `lr-hide` | lr-hide is now a non-cancelable notification carrying { reason } (LyraActionBarCloseDetail) instead of null; move preventDefault() to lr-close-request. |
+| `<lr-action-bar>` | `lr-hide` | detail now carries { reason } (LyraActionBarCloseDetail) instead of null. The event stays non-cancelable; the new lr-close-request can keep the bar open. |
 | `<lr-alert>` | `lr-hide` | lr-hide is now a non-cancelable notification emitted after dismissal is accepted; move preventDefault() to lr-close-request. |
 | `<lr-bar-list>` | `lr-selection-change` | Read detail.selectedKey; detail.selected is deprecated. |
+| `<lr-combobox>` | `lr-filter` | Read detail.query; detail.value is deprecated and carries the same text. |
+| `<lr-comment-thread>` | `lr-thread-resolve` | lr-thread-resolve is now a non-cancelable notification after the thread is resolved or reopened; move preventDefault() to lr-thread-resolve-request. |
 | `<lr-country-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
 | `<lr-currency-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
 | `<lr-data-grid>` | `lr-activate` | detail.value is now 1-based (matching lr-pagination and lr-data-grid.page) instead of 0-based. |
@@ -2151,9 +2154,13 @@ hydration compares template strings.
 | `<lr-document-library>` | `lr-filter-change` | Read detail.query; detail.searchTerm is deprecated. |
 | `<lr-document-library>` | `lr-query-change` | Read detail.query; detail.searchTerm is deprecated. |
 | `<lr-drawer>` | `lr-hide` | lr-hide is now a non-cancelable notification carrying { reason } instead of cancelable { source }; move preventDefault() to lr-close-request. |
+| `<lr-editable>` | `lr-cancel` | detail.previousValue is renamed to detail.draft, with the same discarded text. lr-submit keeps previousValue, so check a handler that both events share. |
 | `<lr-emoji-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
 | `<lr-entity-dossier>` | `lr-tab-show` | Read detail.name; detail.tabId is deprecated and carries the same tab. |
 | `<lr-knowledge-base-admin>` | `lr-tab-change` | Read detail.value; detail.activeTab is deprecated and carries the same tab. |
+| `<lr-lightbox>` | `lr-hide` | lr-hide is now a non-cancelable notification carrying { reason } instead of cancelable { source }; move preventDefault() to lr-close-request. |
+| `<lr-lite-chart>` | `lr-zoom` | lr-zoom is now a non-cancelable notification after xRange changes; move preventDefault() to lr-zoom-request. |
+| `<lr-poll-status>` | `lr-poll-due` | An automatic poll carries { manual: false } instead of null, so a check for a null detail no longer matches. |
 | `<lr-scheduler>` | `lr-range-change` | start and end are Date values, and end is exclusive. startDay and endDay are the same bounds as ISO days, so endDay is the day after the last visible one. |
 | `<lr-sheet>` | `lr-close-request` | LyraSheetRequestCloseDetail carries { reason: LyraSheetCloseSource } ('escape' \| 'backdrop' \| 'close-button' \| 'drag') instead of { source } with 'keyboard'/'overlay'. |
 | `<lr-sheet>` | `lr-hide` | lr-hide is now a non-cancelable notification carrying { reason }; move preventDefault() to lr-close-request. |
@@ -2161,8 +2168,12 @@ hydration compares template strings.
 | `<lr-table>` | `lr-filter-change` | Read detail.query; detail.filterText is deprecated. |
 | `<lr-thread-list>` | `lr-filter-change` | Read detail.query; detail.text is deprecated. |
 | `<lr-thread-list>` | `lr-query-change` | Read detail.query; detail.text is deprecated. |
+| `<lr-thread-list>` | `lr-source-page-change` | The detail is { pageNumber }, counted from 1, instead of { page }, counted from 0. Reading page throws; use pageNumber - 1 for an offset. |
+| `<lr-thread-list>` | `lr-source-page-change-request` | The detail is { pageNumber }, counted from 1, instead of { page }, counted from 0. Reading page throws; use pageNumber - 1 for an offset. |
 | `<lr-time-zone-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
 | `<lr-toast-item>` | `lr-hide` | lr-hide is now a non-cancelable notification emitted after dismissal is accepted; move preventDefault() to lr-close-request. |
+| `<lr-tree-select>` | `lr-change` | With multiple, detail.value is an array of every selected value instead of the first one; detail.values is always an array. |
+| `<lr-tree-select>` | `lr-input` | With multiple, detail.value is an array of every selected value instead of the first one; detail.values is always an array. |
 | `<lr-unit-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
 
 The following aliases were still published in Lyra 38 and are removed in Lyra 39. They are
@@ -2173,28 +2184,49 @@ events with the same name, and check nested event targets and existing canonical
 |---|---|---|---|
 | `<lr-agent-workspace>` | `lr-tool-approval-decide-request` | `lr-approval-decision-request` | Every approve or deny proposal is one cancelable lr-approval-decision-request. |
 | `<lr-artifact-panel>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-bar-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
+| `<lr-box-plot>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
+| `<lr-bubble-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
+| `<lr-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
 | `<lr-checkbox>` | `lr-checkbox-toggle-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. |
 | `<lr-checkbox-group>` | `lr-checkbox-group-toggle-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. The boxes inside the group no longer dispatch a request of their own. |
+| `<lr-chip>` | `lr-chip-change` | `lr-change` | The replacement carries the same detail. A listener on an ancestor also receives lr-change of other controls, so check event.target. |
 | `<lr-chip>` | `lr-chip-toggle-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. |
 | `<lr-commit-card>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-context-inspector>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-data-grid>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error. A failure to load the editing module fires lr-editing-error. |
 | `<lr-diagram-viewer>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-dialog>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener, which also covers close() and open = false. |
 | `<lr-diff-view>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-dock-panel>` | `lr-resize-input` | `lr-resize` | Both events fired for each accepted step with the same detail; listen to lr-resize only. |
 | `<lr-document-compare>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-doughnut-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
+| `<lr-drawer>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener, which also covers close() and open = false. |
 | `<lr-env-list>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-eval-run>` | `lr-example-tool-approval-decide-request` | `lr-approval-decision-request` | Every approve or deny proposal is one cancelable lr-approval-decision-request. detail.exampleId still names the example. |
 | `<lr-gantt>` | `lr-task-move` | `lr-task-move-request` | Cancelable task-move proposals now use the -request suffix with the same detail; move preventDefault() to lr-task-move-request. |
 | `<lr-gantt>` | `lr-task-progress` | `lr-task-progress-request` | Cancelable task-progress proposals now use the -request suffix with the same detail; move preventDefault() to lr-task-progress-request. |
 | `<lr-gantt>` | `lr-task-resize` | `lr-task-resize-request` | Cancelable task-resize proposals now use the -request suffix with the same detail; move preventDefault() to lr-task-resize-request. |
+| `<lr-histogram>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
+| `<lr-histogram-core>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
 | `<lr-json-viewer>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-line-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
+| `<lr-lite-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
+| `<lr-log-viewer>` | `lr-log-copy` | `lr-copy` | lr-copy fires after a success only; a failed copy fires lr-copy-error. A handler that looked at ok needs both listeners. |
+| `<lr-log-viewer>` | `lr-log-export` | `lr-export-request` | The replacement carries the same cancelable detail. |
 | `<lr-markdown>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-markdown-core>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-message-actions>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-pdf-viewer>` | `lr-annotation-create` | `lr-annotation-create-request` | The replacement carries the same cancelable detail. An old listener is never called, so its preventDefault() no longer stops the change. |
+| `<lr-pdf-viewer>` | `lr-annotation-delete` | `lr-annotation-delete-request` | The replacement carries the same cancelable detail. An old listener is never called, so its preventDefault() no longer stops the change. |
+| `<lr-pdf-viewer>` | `lr-annotation-update` | `lr-annotation-update-request` | The replacement carries the same cancelable detail. An old listener is never called, so its preventDefault() no longer stops the change. |
+| `<lr-pie-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
 | `<lr-pivot-table>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-polar-area-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
+| `<lr-radar-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
 | `<lr-radio>` | `lr-radio-select-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. |
 | `<lr-radio-button>` | `lr-radio-select-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. |
+| `<lr-scatter-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
 | `<lr-scheduler>` | `lr-event-create` | `lr-event-create-request` | Cancelable event-creation proposals now use the -request suffix with the same detail; move preventDefault() to lr-event-create-request. |
 | `<lr-scheduler>` | `lr-event-move` | `lr-event-move-request` | Cancelable event-move proposals now use the -request suffix with the same detail; move preventDefault() to lr-event-move-request. |
 | `<lr-scheduler>` | `lr-event-resize` | `lr-event-resize-request` | Cancelable event-resize proposals now use the -request suffix with the same detail; move preventDefault() to lr-event-resize-request. |
@@ -2208,15 +2240,21 @@ events with the same name, and check nested event targets and existing canonical
 | `<lr-toggle-group>` | `lr-toggle-group-toggle-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. The toggles inside the group no longer dispatch a request of their own. |
 | `<lr-tool-approval-dialog>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }, with the same values. Move preventDefault() to the replacement listener. |
 | `<lr-tool-call-block>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-tool-call-chip>` | `lr-tool-activate` | `lr-tool-call-chip-select` | One activation is one event; its detail also has invocationId. lr-tool-timeline keeps lr-tool-activate. The element fired both names before, so a page that listens to both must drop one listener. |
+| `<lr-tool-result-dialog>` | `lr-after-maximize-change` | `lr-maximize-change` | The replacement carries the same detail and is not cancelable. Code from before 22.0.0 used lr-maximize-change for the request: migrate that to lr-maximize-change-request first. |
 | `<lr-tool-result-dialog>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }, with the same values. Move preventDefault() to the replacement listener. |
 | `<lr-tool-result-view>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-tool-select-dialog>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }, with the same values. Move preventDefault() to the replacement listener. |
+| `<lr-tool-timeline>` | `lr-tool-approval-close` | `lr-approval-close` | The replacement carries the same detail. Ancestors that already listen to it for lr-approval-queue now also hear the timeline. |
 | `<lr-tool-timeline>` | `lr-tool-approval-decide-request` | `lr-approval-decision-request` | Every approve or deny proposal is one cancelable lr-approval-decision-request. |
+| `<lr-tool-timeline>` | `lr-tool-approval-open` | `lr-approval-open` | The replacement carries the same detail. Ancestors that already listen to it for lr-approval-queue now also hear the timeline. |
+| `<lr-tour>` | `lr-tour-end-request` | `lr-close-request` | The replacement carries the same cancelable { reason }. Move preventDefault() to the replacement listener. |
 | `<lr-xml-viewer>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 
 | Component | Property | Semantic change in Lyra 39 (reported, never rewritten) |
 |---|---|---|
 | `<lr-agent-workspace>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
+| `<lr-agent-workspace>` | `withoutImages` | On by default: images in the built-in messages show their alternative text. Set without-images="false" only when you trust the messages. |
 | `<lr-alert>` | `variant` | Canonical default is now 'brand' instead of 'primary'; 'primary' remains accepted and normalizes to 'brand'. |
 | `<lr-calendar-viewer>` | `maxEvents` | Changing maxEvents applies the new limit to the already-loaded calendar without refetching src; assign a new src to reload. |
 | `<lr-chat-viewport>` | `unreadStartIndex` | A transcript in a slotted lr-virtual-list also opens at this row. Leave it unset to open at the end. |
@@ -2235,34 +2273,55 @@ events with the same name, and check nested event targets and existing canonical
 | `<lr-dataset-viewer>` | `maxColumns` | Changing maxColumns applies the new limit to the already-loaded dataset without refetching src; assign a new src to reload. |
 | `<lr-dataset-viewer>` | `maxRows` | Changing maxRows applies the new limit to the already-loaded dataset without refetching src; assign a new src to reload. |
 | `<lr-dialog>` | `open` | lr-dialog no longer registers lr-icon-button (import @aceshooting/lyra-ui/components/lr-icon-button.js where you use it) and locks scroll on document.body.style.overflow when <html> has overflow: visible and no scrollbar width compensation is needed. |
-| `<lr-docx-viewer>` | `links` | Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-click. Set links="off" to keep links non-interactive. |
+| `<lr-document-library>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
+| `<lr-docx-viewer>` | `links` | Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-activate. Set links="off" to keep links non-interactive. |
 | `<lr-drawer>` | `open` | lr-drawer no longer registers lr-icon-button (import @aceshooting/lyra-ui/components/lr-icon-button.js where you use it) and locks scroll on document.body.style.overflow when <html> has overflow: visible and no scrollbar width compensation is needed. |
 | `<lr-drilldown-panel>` | `path` | An array changed in place and assigned again is ignored: assign a new array. |
 | `<lr-drilldown-panel>` | `types` | An array changed in place and assigned again is ignored: assign a new array. |
-| `<lr-email-viewer>` | `links` | Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-click. Set links="off" to keep links non-interactive. |
+| `<lr-email-viewer>` | `links` | Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-activate. Set links="off" to keep links non-interactive. |
+| `<lr-eval-dataset>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
+| `<lr-eval-result>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
+| `<lr-file-input>` | `hint` | Its type no longer accepts null; write '' to clear it. |
+| `<lr-file-input>` | `label` | Defaults to '' instead of undefined, and its type no longer accepts null. Test for an empty string. |
 | `<lr-file-tree>` | `nodes` | More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all. |
-| `<lr-html-viewer>` | `links` | Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-click. Set links="off" to keep links non-interactive. |
+| `<lr-flow-canvas>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
+| `<lr-graph>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
+| `<lr-html-viewer>` | `links` | Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-activate. Set links="off" to keep links non-interactive. |
+| `<lr-ingestion-queue>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
 | `<lr-json-schema-viewer>` | `schema` | schema and every JsonSchemaNode sub-schema now accept boolean schemas (true or false); TypeScript code reading sub-schemas must handle booleans. |
+| `<lr-knowledge-base>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
+| `<lr-knowledge-graph-explorer>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
 | `<lr-markdown>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
 | `<lr-markdown-core>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
+| `<lr-mcp-app>` | `protocol` | Defaults to 'mcp-apps' instead of 'legacy'. Set protocol="legacy" for an app written against lr-mcp-tool-call, lr-mcp-send-message and postToolResult(). |
 | `<lr-menu-item>` | `variant` | Canonical default is now 'neutral' instead of 'default'; 'default' remains accepted and normalizes to 'neutral'. |
 | `<lr-message-parts>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
 | `<lr-native-time-input>` | `appearance` | Defaults to 'outlined' instead of 'filled-outlined', matching lr-input and lr-time-input. Set appearance="filled-outlined" to keep the previous treatment. |
+| `<lr-native-time-input>` | `max` | Its type accepts only a time string such as '09:00'; a number was never a valid limit. |
+| `<lr-native-time-input>` | `min` | Its type accepts only a time string such as '09:00'; a number was never a valid limit. |
 | `<lr-native-time-input>` | `type` | type is always 'time', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. |
+| `<lr-neighbor-list>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
 | `<lr-number-input>` | `type` | type is always 'number', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypadCommit, mask, formatValue and parseValue, which had no effect here, are also gone. LyraNumberInput no longer extends LyraInput, so instanceof LyraInput is now false. |
 | `<lr-openapi-viewer>` | `operationFetcher` | Each OpenapiOperationRequest.parameters entry now has the exported OpenapiOperationParameter shape with schema, style and explode fields. |
 | `<lr-recurrence-input>` | `type` | type is always 'text', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypad, keypadCommit, mask, formatValue, parseValue and noSpinButtons are also gone. LyraRecurrenceInput no longer extends LyraInput, so instanceof LyraInput is now false. |
+| `<lr-retrieval-results>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
 | `<lr-spreadsheet-viewer>` | `maxBytes` | Changing maxBytes applies the new limit to an already-loaded workbook without refetching src (files refused as too large still refetch); assign a new src to reload. |
 | `<lr-spreadsheet-viewer>` | `maxColumns` | Changing maxColumns applies the new limit to the already-loaded sheet without refetching src; assign a new src to reload. |
 | `<lr-spreadsheet-viewer>` | `maxRows` | Changing maxRows applies the new limit to the already-loaded sheet without refetching src; assign a new src to reload. |
 | `<lr-streaming-text>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
 | `<lr-streaming-text-core>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
 | `<lr-table>` | `expandedRowKeys` | Reads as a frozen array instead of a Set; use includes() and length. Any iterable is still accepted. |
+| `<lr-table>` | `maxSelected` | Lowering it below the number of selected rows cuts the selection without lr-selection-change; read selectedRowKeys afterwards. |
 | `<lr-table>` | `recycleRows` | Rows with only native content are reused by default; recycleRows now only adds rows with custom elements or media. Set withoutRowReuse to always create new rows. |
 | `<lr-table>` | `rows` | Rows with only native content are reused in place across updates by default; if code attaches DOM state or listeners to rendered rows, set without-row-reuse (withoutRowReuse) to force new rows. |
 | `<lr-table>` | `selectedRowKeys` | Reads as a frozen array instead of a Set; use includes() and length. Any iterable is still accepted. |
+| `<lr-table>` | `selectionMode` | Changing it to single or none cuts the selection without lr-selection-change; read selectedRowKeys afterwards. |
+| `<lr-test-results>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
+| `<lr-thread-list>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
 | `<lr-time-strip>` | `segments` | --lr-time-strip-segment-separator is now drawn only between two adjacent segments that touch, no longer after the last segment or before a gap. |
 | `<lr-tree>` | `data` | More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all. |
+| `<lr-tree-select>` | `defaultValue` | With multiple, an array of every selected value instead of the first one. Without multiple it stays a string. |
+| `<lr-tree-select>` | `value` | With multiple, an array of every selected value instead of the first one. Without multiple it stays a string. |
 
 | Component | Kind | Deprecated name | Replacement (manual) |
 |---|---|---|---|
@@ -2354,8 +2413,19 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 | changed-export | `JsonSchemaNode (package root)` | Changed | Reported only. Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties. |
 | changed-export | `JsonSchemaNode (./components/agent-tools/schema-viewer/schema-viewer.class.js)` | Changed | Reported only. Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties. |
 | changed-export | `JsonSchemaNode (./components/lr-json-schema-viewer.js)` | Changed | Reported only. Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties. |
+| changed-export | `LyraDialogHideDetail (package root)` | Changed | Reported only. Shape changed from { source } to { reason: DialogCloseReason }; lr-hide can no longer be vetoed. |
+| changed-export | `LyraDialogHideDetail (./components/lr-dialog.js)` | Changed | Reported only. Shape changed from { source } to { reason: DialogCloseReason }; lr-hide can no longer be vetoed. |
+| changed-export | `LyraDialogHideDetail (./components/overlays/dialog/dialog.class.js)` | Changed | Reported only. Shape changed from { source } to { reason: DialogCloseReason }; lr-hide can no longer be vetoed. |
+| changed-export | `LyraLightboxHideDetail (package root)` | Changed | Reported only. Shape changed from { source } to { reason: LyraLightboxCloseReason }; lr-hide can no longer be vetoed. |
+| changed-export | `LyraLightboxHideDetail (./components/lr-lightbox.js)` | Changed | Reported only. Shape changed from { source } to { reason: LyraLightboxCloseReason }; lr-hide can no longer be vetoed. |
+| changed-export | `LyraLightboxHideDetail (./components/media/lightbox/lightbox.class.js)` | Changed | Reported only. Shape changed from { source } to { reason: LyraLightboxCloseReason }; lr-hide can no longer be vetoed. |
+| changed-export | `LyraLogCopyDetail (package root)` | Changed | Reported only. Describes a successful copy only: ok is true and there is no reason. LyraLogCopyErrorDetail describes a failure. |
+| changed-export | `LyraLogCopyDetail (./components/data/log-viewer/log-viewer.class.js)` | Changed | Reported only. Describes a successful copy only: ok is true and there is no reason. LyraLogCopyErrorDetail describes a failure. |
+| changed-export | `LyraLogCopyDetail (./components/lr-log-viewer.js)` | Changed | Reported only. Describes a successful copy only: ok is true and there is no reason. LyraLogCopyErrorDetail describes a failure. |
 | changed-export | `LyraNumberInput (./components/forms/input/number-input.class.js)` | Changed | Reported only. LyraNumberInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/mask/format/parse members. |
 | changed-export | `LyraNumberInput (./components/lr-number-input.js)` | Changed | Reported only. LyraNumberInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/mask/format/parse members. |
+| changed-export | `LyraPageRequest (package root)` | Changed | Reported only. pageNumber, counted from 1, replaces page, counted from 0; use pageNumber - 1 for an offset. Reading page throws. |
+| changed-export | `LyraPageRequest (./data-sources.js)` | Changed | Reported only. pageNumber, counted from 1, replaces page, counted from 0; use pageNumber - 1 for an offset. Reading page throws. |
 | changed-export | `LyraRecurrenceInput (./components/forms/input/recurrence-input.class.js)` | Changed | Reported only. LyraRecurrenceInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/keypad/mask/format/parse/spin-button members. |
 | changed-export | `LyraRecurrenceInput (./components/lr-recurrence-input.js)` | Changed | Reported only. LyraRecurrenceInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/keypad/mask/format/parse/spin-button members. |
 | changed-export | `LyraSheetCloseSource (package root)` | Changed | Reported only. Values changed from 'keyboard' \| 'overlay' \| 'close-button' \| 'drag' to 'escape' \| 'backdrop' \| 'close-button' \| 'drag'. |
@@ -2367,6 +2437,8 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 | changed-export | `OpenapiOperationRequest (package root)` | Changed | Reported only. parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields. |
 | changed-export | `OpenapiOperationRequest (./components/lr-openapi-viewer.js)` | Changed | Reported only. parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields. |
 | changed-export | `OpenapiOperationRequest (./components/viewers/openapi-viewer/openapi-viewer.class.js)` | Changed | Reported only. parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields. |
+| changed-export | `selectLyraLook (./theme.js)` | Changed | Reported only. Always returns a promise of the style in effect and rejects when the stylesheet fails to load. Read .look instead of .style.look, and catch the failure. |
+| export | `localeNativeName (package root)` | `languageNativeName` | Import clause re-bound; other uses reported. The function is the same; localeNativeName from locale-names.js keeps its name. |
 | module | `@aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js` | Removed | Reported only. The loader is internal; call preloadCharts() from components/charts/chart/chart-preload.js, or import chart.js itself. Import the type ChartJsModule from components/charts/chart/box-plot.class.js. |
 | module | `@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js` | Removed | Reported only. The loaders are internal; call preloadCharts({ zoom, dataLabels, annotations }) from components/charts/chart/chart-preload.js, or import the Chart.js plugin itself. |
 | module | `@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js` | Removed | Reported only. The loader is internal; import shiki itself, and pass grammars with languages, languageLoaders or registerCodeGrammar(). Import the type ShikiHighlighter from the package root. |
@@ -2392,12 +2464,24 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 | part | `<lr-number-input> ::part(password-toggle-button)` | Use lr-input for a password field, or delete the rule. | Reported only. The control has no password toggle, so the part is never rendered. |
 | part | `<lr-recurrence-input> ::part(password-toggle-button)` | Use lr-input for a password field, or delete the rule. | Reported only. The control has no password toggle, so the part is never rendered. |
 | part | `<lr-log-viewer> ::part(row)` | Target ::part(expand-button) for aria-expanded styling and review styles that assumed [part="row"] was a <button>. | Reported only. Rows are now <div> elements instead of <button> so row text can be selected, and aria-expanded moved to [part="expand-button"]. |
+| retired-export | `LyraAfterMaximizeChangeEvent (./event-classes)` | Removed | Reported only. The event lr-after-maximize-change is gone; import LyraMaximizeChangeEvent for lr-maximize-change. |
+| retired-export | `LyraAfterMaximizeChangeEvent (./events)` | Removed | Reported only. The event lr-after-maximize-change is gone; import LyraMaximizeChangeEvent for lr-maximize-change. |
 | retired-export | `LyraCheckboxGroupToggleRequestEvent (./event-classes)` | Removed | Reported only. The event lr-checkbox-group-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
 | retired-export | `LyraCheckboxGroupToggleRequestEvent (./events)` | Removed | Reported only. The event lr-checkbox-group-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
 | retired-export | `LyraCheckboxToggleRequestEvent (./event-classes)` | Removed | Reported only. The event lr-checkbox-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
 | retired-export | `LyraCheckboxToggleRequestEvent (./events)` | Removed | Reported only. The event lr-checkbox-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
+| retired-export | `LyraChipChangeEvent (./event-classes)` | Removed | Reported only. The event lr-chip-change is gone; import LyraChangeEvent for lr-change. |
+| retired-export | `LyraChipChangeEvent (./events)` | Removed | Reported only. The event lr-chip-change is gone; import LyraChangeEvent for lr-change. |
 | retired-export | `LyraChipToggleRequestEvent (./event-classes)` | Removed | Reported only. The event lr-chip-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
 | retired-export | `LyraChipToggleRequestEvent (./events)` | Removed | Reported only. The event lr-chip-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
+| retired-export | `LyraDialogRequestCloseDetail (package root)` | Removed | Reported only. Dialog and drawer no longer dispatch lr-request-close; type an lr-close-request listener with LyraDialogEventMap["lr-close-request"], whose detail is { reason: DialogCloseReason }. |
+| retired-export | `LyraDialogRequestCloseDetail (./components/lr-dialog.js)` | Removed | Reported only. Dialog and drawer no longer dispatch lr-request-close; type an lr-close-request listener with LyraDialogEventMap["lr-close-request"], whose detail is { reason: DialogCloseReason }. |
+| retired-export | `LyraDialogRequestCloseDetail (./components/overlays)` | Removed | Reported only. Dialog and drawer no longer dispatch lr-request-close; type an lr-close-request listener with LyraDialogEventMap["lr-close-request"], whose detail is { reason: DialogCloseReason }. |
+| retired-export | `LyraDialogRequestCloseDetail (./components/overlays/dialog/dialog.class.js)` | Removed | Reported only. Dialog and drawer no longer dispatch lr-request-close; type an lr-close-request listener with LyraDialogEventMap["lr-close-request"], whose detail is { reason: DialogCloseReason }. |
+| retired-export | `LyraDialogRequestCloseSource (package root)` | Removed | Reported only. Dialog and drawer no longer dispatch lr-request-close; use DialogCloseReason, where "escape" replaces "keyboard" and "backdrop" replaces "overlay". |
+| retired-export | `LyraDialogRequestCloseSource (./components/lr-dialog.js)` | Removed | Reported only. Dialog and drawer no longer dispatch lr-request-close; use DialogCloseReason, where "escape" replaces "keyboard" and "backdrop" replaces "overlay". |
+| retired-export | `LyraDialogRequestCloseSource (./components/overlays)` | Removed | Reported only. Dialog and drawer no longer dispatch lr-request-close; use DialogCloseReason, where "escape" replaces "keyboard" and "backdrop" replaces "overlay". |
+| retired-export | `LyraDialogRequestCloseSource (./components/overlays/dialog/dialog.class.js)` | Removed | Reported only. Dialog and drawer no longer dispatch lr-request-close; use DialogCloseReason, where "escape" replaces "keyboard" and "backdrop" replaces "overlay". |
 | retired-export | `LyraEventCreateEvent (./event-classes)` | Removed | Reported only. The event lr-event-create is gone; import LyraEventCreateRequestEvent for lr-event-create-request. |
 | retired-export | `LyraEventCreateEvent (./events)` | Removed | Reported only. The event lr-event-create is gone; import LyraEventCreateRequestEvent for lr-event-create-request. |
 | retired-export | `LyraEventMoveEvent (./event-classes)` | Removed | Reported only. The event lr-event-move is gone; import LyraEventMoveRequestEvent for lr-event-move-request. |
@@ -2406,10 +2490,18 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 | retired-export | `LyraEventResizeEvent (./events)` | Removed | Reported only. The event lr-event-resize is gone; import LyraEventResizeRequestEvent for lr-event-resize-request. |
 | retired-export | `LyraExampleToolApprovalDecideRequestEvent (./event-classes)` | Removed | Reported only. The event lr-example-tool-approval-decide-request is gone; import LyraApprovalDecisionRequestEvent for lr-approval-decision-request, and check the changed detail. |
 | retired-export | `LyraExampleToolApprovalDecideRequestEvent (./events)` | Removed | Reported only. The event lr-example-tool-approval-decide-request is gone; import LyraApprovalDecisionRequestEvent for lr-approval-decision-request, and check the changed detail. |
+| retired-export | `LyraLogCopyEvent (./event-classes)` | Removed | Reported only. The event lr-log-copy is gone; import LyraCopyEvent for lr-copy and LyraCopyErrorEvent for lr-copy-error. |
+| retired-export | `LyraLogCopyEvent (./events)` | Removed | Reported only. The event lr-log-copy is gone; import LyraCopyEvent for lr-copy and LyraCopyErrorEvent for lr-copy-error. |
+| retired-export | `LyraLogExportEvent (./event-classes)` | Removed | Reported only. The event lr-log-export is gone; import LyraExportRequestEvent for lr-export-request. |
+| retired-export | `LyraLogExportEvent (./events)` | Removed | Reported only. The event lr-log-export is gone; import LyraExportRequestEvent for lr-export-request. |
+| retired-export | `LyraPointActivateEvent (./event-classes)` | Removed | Reported only. The event lr-point-activate is gone; import LyraDatumActivateEvent for lr-datum-activate. |
+| retired-export | `LyraPointActivateEvent (./events)` | Removed | Reported only. The event lr-point-activate is gone; import LyraDatumActivateEvent for lr-datum-activate. |
 | retired-export | `LyraRadioSelectRequestEvent (./event-classes)` | Removed | Reported only. The event lr-radio-select-request is gone; import LyraChangeRequestEvent for lr-change-request. |
 | retired-export | `LyraRadioSelectRequestEvent (./events)` | Removed | Reported only. The event lr-radio-select-request is gone; import LyraChangeRequestEvent for lr-change-request. |
 | retired-export | `LyraRepositionRequestEvent (./event-classes)` | Removed | Reported only. The event lr-reposition-request is gone; import LyraResizeRequestEvent for lr-resize-request. |
 | retired-export | `LyraRepositionRequestEvent (./events)` | Removed | Reported only. The event lr-reposition-request is gone; import LyraResizeRequestEvent for lr-resize-request. |
+| retired-export | `LyraRequestCloseEvent (./event-classes)` | Removed | Reported only. The event lr-request-close is gone; import LyraCloseRequestEvent for lr-close-request, whose detail is { reason }. |
+| retired-export | `LyraRequestCloseEvent (./events)` | Removed | Reported only. The event lr-request-close is gone; import LyraCloseRequestEvent for lr-close-request, whose detail is { reason }. |
 | retired-export | `LyraResizeInputEvent (./event-classes)` | Removed | Reported only. The event lr-resize-input is gone; import LyraResizeEvent for lr-resize. |
 | retired-export | `LyraResizeInputEvent (./events)` | Removed | Reported only. The event lr-resize-input is gone; import LyraResizeEvent for lr-resize. |
 | retired-export | `LyraSwitchToggleRequestEvent (./event-classes)` | Removed | Reported only. The event lr-switch-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
@@ -2424,8 +2516,57 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 | retired-export | `LyraToggleGroupToggleRequestEvent (./events)` | Removed | Reported only. The event lr-toggle-group-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
 | retired-export | `LyraToggleToggleRequestEvent (./event-classes)` | Removed | Reported only. The event lr-toggle-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
 | retired-export | `LyraToggleToggleRequestEvent (./events)` | Removed | Reported only. The event lr-toggle-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
+| retired-export | `LyraToolApprovalCloseEvent (./event-classes)` | Removed | Reported only. The event lr-tool-approval-close is gone; import LyraApprovalCloseEvent for lr-approval-close. |
+| retired-export | `LyraToolApprovalCloseEvent (./events)` | Removed | Reported only. The event lr-tool-approval-close is gone; import LyraApprovalCloseEvent for lr-approval-close. |
 | retired-export | `LyraToolApprovalDecideRequestEvent (./event-classes)` | Removed | Reported only. The event lr-tool-approval-decide-request is gone; import LyraApprovalDecisionRequestEvent for lr-approval-decision-request, and check the changed detail. |
 | retired-export | `LyraToolApprovalDecideRequestEvent (./events)` | Removed | Reported only. The event lr-tool-approval-decide-request is gone; import LyraApprovalDecisionRequestEvent for lr-approval-decision-request, and check the changed detail. |
+| retired-export | `LyraToolApprovalOpenEvent (./event-classes)` | Removed | Reported only. The event lr-tool-approval-open is gone; import LyraApprovalOpenEvent for lr-approval-open. |
+| retired-export | `LyraToolApprovalOpenEvent (./events)` | Removed | Reported only. The event lr-tool-approval-open is gone; import LyraApprovalOpenEvent for lr-approval-open. |
+| retired-export | `LyraTourEndRequestEvent (./event-classes)` | Removed | Reported only. The event lr-tour-end-request is gone; import LyraCloseRequestEvent for lr-close-request. |
+| retired-export | `LyraTourEndRequestEvent (./events)` | Removed | Reported only. The event lr-tour-end-request is gone; import LyraCloseRequestEvent for lr-close-request. |
+| retired-export | `clearDocxDepsCache (package root)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `clearDocxDepsCache (./components/lr-docx-viewer.js)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `clearDocxDepsCache (./components/viewers)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `clearEmailDepsCache (package root)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `clearEmailDepsCache (./components/lr-email-viewer.js)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `clearEmailDepsCache (./components/viewers)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `clearIcalCache (package root)` | Removed | Reported only. The loader is internal; import ical.js in your own code instead. |
+| retired-export | `clearIcalCache (./components/lr-calendar-viewer.js)` | Removed | Reported only. The loader is internal; import ical.js in your own code instead. |
+| retired-export | `clearIcalCache (./components/viewers)` | Removed | Reported only. The loader is internal; import ical.js in your own code instead. |
+| retired-export | `clearSheetJsCache (package root)` | Removed | Reported only. The loader is internal; import xlsx in your own code instead. |
+| retired-export | `clearSheetJsCache (./components/lr-spreadsheet-viewer.js)` | Removed | Reported only. The loader is internal; import xlsx in your own code instead. |
+| retired-export | `clearSheetJsCache (./components/viewers)` | Removed | Reported only. The loader is internal; import xlsx in your own code instead. |
+| retired-export | `getDocxDepsIfLoaded (package root)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `getDocxDepsIfLoaded (./components/lr-docx-viewer.js)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `getDocxDepsIfLoaded (./components/viewers)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `getEmailDepsIfLoaded (package root)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `getEmailDepsIfLoaded (./components/lr-email-viewer.js)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `getEmailDepsIfLoaded (./components/viewers)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `loadDocxDeps (package root)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `loadDocxDeps (./components/lr-docx-viewer.js)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `loadDocxDeps (./components/viewers)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `loadEmailAndSanitizer (package root)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `loadEmailAndSanitizer (./components/lr-email-viewer.js)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `loadEmailAndSanitizer (./components/viewers)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `loadEmailDeps (package root)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `loadEmailDeps (./components/lr-email-viewer.js)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `loadEmailDeps (./components/viewers)` | Removed | Reported only. The loader is internal; import postal-mime and dompurify in your own code instead. |
+| retired-export | `loadIcal (package root)` | Removed | Reported only. The loader is internal; import ical.js in your own code instead. |
+| retired-export | `loadIcal (./components/lr-calendar-viewer.js)` | Removed | Reported only. The loader is internal; import ical.js in your own code instead. |
+| retired-export | `loadIcal (./components/viewers)` | Removed | Reported only. The loader is internal; import ical.js in your own code instead. |
+| retired-export | `loadIcalDeps (package root)` | Removed | Reported only. The loader is internal; import ical.js in your own code instead. |
+| retired-export | `loadIcalDeps (./components/lr-calendar-viewer.js)` | Removed | Reported only. The loader is internal; import ical.js in your own code instead. |
+| retired-export | `loadIcalDeps (./components/viewers)` | Removed | Reported only. The loader is internal; import ical.js in your own code instead. |
+| retired-export | `loadMammothAndSanitizer (package root)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `loadMammothAndSanitizer (./components/lr-docx-viewer.js)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `loadMammothAndSanitizer (./components/viewers)` | Removed | Reported only. The loader is internal; import mammoth and dompurify in your own code instead. |
+| retired-export | `loadSheetJs (package root)` | Removed | Reported only. The loader is internal; import xlsx in your own code instead. |
+| retired-export | `loadSheetJs (./components/lr-spreadsheet-viewer.js)` | Removed | Reported only. The loader is internal; import xlsx in your own code instead. |
+| retired-export | `loadSheetJs (./components/viewers)` | Removed | Reported only. The loader is internal; import xlsx in your own code instead. |
+| retired-export | `loadSheetJsCached (package root)` | Removed | Reported only. The loader is internal; import xlsx in your own code instead. |
+| retired-export | `loadSheetJsCached (./components/lr-spreadsheet-viewer.js)` | Removed | Reported only. The loader is internal; import xlsx in your own code instead. |
+| retired-export | `loadSheetJsCached (./components/viewers)` | Removed | Reported only. The loader is internal; import xlsx in your own code instead. |
+| retired-export | `localeNativeName (./components/media/flag/language-map.js)` | Removed | Reported only. The function is named languageNativeName; localeNativeName from locale-names.js keeps its name. |
 | retired-member | `LyraElement.beginAbortableLoad` | Removed | Reported only. Removed from LyraElement; manage an AbortController directly in custom subclasses. |
 | retired-member | `LyraElement.effectiveIntlLocale` | Removed | Reported only. Removed from LyraElement; use this.effectiveLocale directly with Intl APIs. |
 | retired-member | `LyraElement.endAbortableLoad` | Removed | Reported only. Removed from LyraElement; manage an AbortController directly in custom subclasses. |
@@ -2477,7 +2618,7 @@ The pinned Web Awesome manifest is authoritative for this inventory; only rows m
 | `<wa-comparison>` | `<lr-image-comparer>` | `exact` | Automatic: tag and supported side-effect registration import. Before/after slotted surfaces with a keyboard-accessible range divider. |
 | `<wa-copy-button>` | `<lr-copy-button>` | `rewritten` | Automatic: tag/import plus events: wa-copy → lr-copy; events: wa-error → lr-error. |
 | `<wa-counter>` | `<lr-counter>` | `rewritten` | Automatic: tag/import plus events: wa-finish → lr-finish. |
-| `<wa-data-grid>` | `<lr-data-grid>` | `warning-required` | Manual: Lyra snapshots collection inputs and event details synchronously into frozen readonly values, removes the redundant wa-data-request alias, uses 1-based page numbering, deprecates appearance (in favor of frame), searchTerm (in favor of query), and the unprefixed request event (in favor of lr-request). Migrated code that mutates arrays or event details in place, assigns derived collections, relies on 0-based page numbering, listens for the removed alias, or uses deprecated names must be reviewed. |
+| `<wa-data-grid>` | `<lr-data-grid>` | `warning-required` | Manual: Lyra snapshots collection inputs and event details synchronously into frozen readonly values, removes the redundant wa-data-request alias, starts page, and the page in its events, at 1 instead of 0 (add 1 to a page value written for wa-data-grid; offset is unchanged), deprecates appearance (in favor of frame), searchTerm (in favor of query), and the unprefixed request event (in favor of lr-request). Migrated code that mutates arrays or event details in place, assigns derived collections, relies on 0-based page numbering, listens for the removed alias, or uses deprecated names must be reviewed. |
 | `<wa-date-input>` | `<lr-date-input>` | `warning-required` | Manual: Since 20.0.0 lr-date-input accepts the full shared LyraAppearance vocabulary (accent and plain in addition to the three upstream values). Every upstream value keeps its meaning, so migrated markup is unaffected; only exhaustive TypeScript switches over the narrower upstream union need review. Its lr-hide is cancelable except when disabling the field or making it readonly closes an open popup, which a listener cannot veto; handlers that rely on vetoing every hide need review. |
 | `<wa-date-picker>` | `<lr-date-picker>` | `rewritten` | Automatic: tag/import plus events: wa-focus-day → lr-focus-day; events: wa-view-change → lr-view-change. |
 | `<wa-details>` | `<lr-details>` | `rewritten` | Automatic: tag/import plus events: wa-after-hide → lr-after-hide; events: wa-after-show → lr-after-show; events: wa-hide → lr-hide; events: wa-show → lr-show. |
@@ -2557,7 +2698,7 @@ Shoelace relationships are classified independently; a same-suffix tag is never 
 
 | From | Lyra target or candidate | Classification | Disposition |
 |---|---|---|---|
-| `<sl-alert>` | `<lr-alert>` | `warning-required` | Manual: Pinned runtime evidence shows Shoelace emits non-cancelable state-change lifecycle notifications while Lyra provides synchronous pre-state veto events; automatic migration therefore requires review of listener timing and preventDefault() behavior. |
+| `<sl-alert>` | `<lr-alert>` | `warning-required` | Manual: Pinned runtime evidence shows Shoelace emits non-cancelable state-change lifecycle notifications while Lyra provides synchronous pre-state veto events; automatic migration therefore requires review of listener timing and preventDefault() behavior. The default variant looks the same but reads as brand; primary is an accepted name for it. |
 | `<sl-animated-image>` | `<lr-animated-image>` | `rewritten` | Automatic: tag/import plus events: sl-error → lr-error; events: sl-load → lr-load. |
 | `<sl-animation>` | `<lr-animation>` | `rewritten` | Automatic: tag/import plus events: sl-cancel → lr-cancel; events: sl-finish → lr-finish; events: sl-start → lr-start. |
 | `<sl-avatar>` | `<lr-avatar>` | `rewritten` | Automatic: tag/import plus events: sl-error → lr-error. |

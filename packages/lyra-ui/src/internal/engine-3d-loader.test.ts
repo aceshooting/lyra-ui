@@ -106,7 +106,7 @@ describe('engine-3d-loader', () => {
     });
     expect(attempt).to.equal(3);
     expect(messages).to.deep.equal([
-      '<lr-embedding-explorer> could not load its optional `@aceshooting/lyra-3d/points` engine — install it with `pnpm add @aceshooting/lyra-3d`.',
+      '<lr-embedding-explorer> could not load its optional `@aceshooting/lyra-3d/points` engine — install it with `pnpm add @aceshooting/lyra-3d three`.',
     ]);
   });
 

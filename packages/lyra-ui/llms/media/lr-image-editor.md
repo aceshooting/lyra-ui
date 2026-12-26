@@ -54,4 +54,4 @@ Set `tools` to offer markup, e.g. `tools="pen rect arrow redact"` or `editor.too
 <lr-image-editor src="/photos/river.jpg" alt="Sunlit riverbank"></lr-image-editor>
 ```
 
-**CSS parts:** `base` wraps the editor, `preview` exposes the canvas, `controls` groups the editing controls, and `comparison-slider` exposes the split slider.
+**CSS parts:** `base` wraps the editor, `preview` exposes the canvas, `controls` groups the editing controls, `comparison-slider` exposes the split slider, and `error` is the notice that a part of the editor could not be loaded.

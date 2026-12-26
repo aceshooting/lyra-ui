@@ -143,7 +143,8 @@ const bytes = (value: unknown): number => {
 /**
  * Report `lr-gen-ready` (a `lyra.gen.revision` span from the last request mark, or the previous
  * terminal event, to the ready event, with changed-node counts), `lr-gen-error` (an error span with
- * diagnostic codes and counts), `lr-gen-state-change` and `lr-gen-action` (counters). Event payload
+ * diagnostic codes and counts), `lr-gen-warning`, `lr-gen-state-change` and `lr-gen-action`
+ * (counters: a view with warnings renders, so it is no error and its revision span goes on). Event payload
  * values, state and action payloads are never copied: only ids, counts, codes and sizes.
  */
 export function observeGenView(element: LyraGenObservable, telemetry: LyraGenTelemetry): LyraGenObservation {
@@ -158,11 +159,19 @@ export function observeGenView(element: LyraGenObservable, telemetry: LyraGenTel
     const changes = object(detail['changes']);
     spanFrom('lyra.gen.revision', { surfaceId: detail['surfaceId'], revision: count(detail['revision']), added: length(changes['added']), changed: length(changes['changed']), removed: length(changes['removed']) }, 'ok');
   };
-  const onError = (event: Event): void => {
+  const diagnosed = (event: Event): { readonly list: readonly unknown[]; readonly codes: string } => {
     const diagnostics = object((event as CustomEvent).detail)['diagnostics'];
-    const list = Array.isArray(diagnostics) ? diagnostics : [];
+    const list: readonly unknown[] = Array.isArray(diagnostics) ? diagnostics : [];
     const codes = [...new Set(list.map(item => object(item)['code']).filter((code): code is string => typeof code === 'string' && SAFE_STRING.test(code)))].slice(0, 8);
-    spanFrom('lyra.gen.error', { diagnosticCount: list.length, codes: codes.join(','), errorCount: list.filter(item => object(item)['severity'] !== 'warning').length }, 'error');
+    return { list, codes: codes.join(',') };
+  };
+  const onError = (event: Event): void => {
+    const { list, codes } = diagnosed(event);
+    spanFrom('lyra.gen.error', { diagnosticCount: list.length, codes, errorCount: list.filter(item => object(item)['severity'] !== 'warning').length }, 'error');
+  };
+  const onWarning = (event: Event): void => {
+    const { list, codes } = diagnosed(event);
+    telemetry.count('lyra.gen.warning', 1, { diagnosticCount: list.length, codes, isolatedCount: length(object((event as CustomEvent).detail)['isolated']) });
   };
   const onState = (event: Event): void => {
     const detail = object((event as CustomEvent).detail);
@@ -172,7 +181,7 @@ export function observeGenView(element: LyraGenObservable, telemetry: LyraGenTel
     const detail = object((event as CustomEvent).detail);
     telemetry.count('lyra.gen.action', 1, { surfaceId: detail['surfaceId'] as string, nodeId: detail['nodeId'] as string, action: detail['name'] as string, revision: count(detail['revision']), payloadBytes: bytes(detail['payload']) });
   };
-  const listeners: ReadonlyArray<readonly [string, (event: Event) => void]> = [['lr-gen-ready', onReady], ['lr-gen-error', onError], ['lr-gen-state-change', onState], ['lr-gen-action', onAction]];
+  const listeners: ReadonlyArray<readonly [string, (event: Event) => void]> = [['lr-gen-ready', onReady], ['lr-gen-error', onError], ['lr-gen-warning', onWarning], ['lr-gen-state-change', onState], ['lr-gen-action', onAction]];
   for (const [type, listener] of listeners) element.addEventListener(type, listener);
   return {
     markRequest() { mark = telemetry.now(); },

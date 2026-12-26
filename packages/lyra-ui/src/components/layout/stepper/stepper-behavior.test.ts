@@ -1362,3 +1362,30 @@ describe("lr-stepper", () => {
     });
   });
 });
+
+it('does not report the axis an automatic stepper mounts with, whatever frame phase it mounts in', async () => {
+  const box = await fixture<HTMLElement>(html`<div style="inline-size: 200px"></div>`);
+  const el = document.createElement('lr-stepper') as LyraStepper;
+  el.orientation = 'auto';
+  el.steps = steps();
+  let changes = 0;
+  el.addEventListener('lr-stepper-orientation-change', () => { changes += 1; });
+  await new Promise<void>((resolve) => requestAnimationFrame(() => { box.append(el); resolve(); }));
+  await waitUntil(() => el.effectiveOrientation === 'vertical');
+  for (let frame = 0; frame < 3; frame += 1) await nextFrame();
+  expect(changes).to.equal(0);
+  box.style.inlineSize = '900px';
+  await waitUntil(() => changes === 1, 'a later change is reported');
+});
+
+it('measures the text size again when an automatic stepper with a breakpoint resizes', async () => {
+  const box = await fixture<HTMLElement>(html`<div style="inline-size: 500px; font-size: 16px">
+    <lr-stepper orientation="auto" orientation-breakpoint="100px"
+      .steps=${steps()}></lr-stepper></div>`);
+  const el = box.querySelector<LyraStepper>('lr-stepper')!;
+  for (let frame = 0; frame < 3; frame += 1) await nextFrame();
+  expect(el.effectiveOrientation).to.equal('horizontal');
+  el.style.fontSize = '40px';
+  box.style.inlineSize = '490px';
+  await waitUntil(() => el.effectiveOrientation === 'vertical', 'three steps of 6em need more than 490px');
+});

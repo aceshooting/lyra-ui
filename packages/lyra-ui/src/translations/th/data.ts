@@ -437,7 +437,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'คัดลอกรายการบันทึก',
   logViewerFieldKey: 'ฟิลด์',
   logViewerFieldValue: 'ค่า',
-  logViewerFieldsTruncated: 'ละเว้นฟิลด์ซ้อนเพิ่มเติมบางส่วน',
   logViewerValueTruncated: 'ย่อแล้ว: แสดง {shown} จาก {total} อักขระ',
   logViewerCircular: 'การอ้างอิงแบบวนซ้ำ',
   logViewerLimit: 'แสดงรายการบันทึกล่าสุด {shown} จาก {total} รายการ',

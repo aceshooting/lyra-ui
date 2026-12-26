@@ -224,7 +224,7 @@ it('maps a click on a row-sampled chart back to its original source row index/va
       }
       return originalHitTest.call(chart, event, mode, options, useFinalPosition);
     };
-    const eventPromise = oneEvent(el, 'lr-point-activate');
+    const eventPromise = oneEvent(el, 'lr-datum-activate');
     const rect = canvas.getBoundingClientRect();
     const area = chart.chartArea;
     canvas.dispatchEvent(new MouseEvent('click', {
@@ -234,6 +234,7 @@ it('maps a click on a row-sampled chart back to its original source row index/va
     }));
     const event = (await eventPromise) as CustomEvent;
     expect(event.detail).to.deep.equal({
+      kind: 'segment',
       datasetIndex: 0,
       index: originalRow,
       label: String(originalRow),

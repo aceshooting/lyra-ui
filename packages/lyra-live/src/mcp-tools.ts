@@ -91,9 +91,10 @@ function matchesJsonType(value: unknown, expected: string): boolean {
 
 /**
  * Bounded fallback validator for MCP tool schemas that use keywords outside lyra-gen's strict
- * subset (such as `format` or `default`). Still enforces `type`, `const`, `enum`, `anyOf`, `oneOf`,
- * numeric/string/array/object bounds, screened `pattern`, `properties`, `required` and
- * `additionalProperties`.
+ * subset (such as `format` or `default`) or leave an object open. Enforces `type`, `const`, `enum`,
+ * `anyOf`, `oneOf`, numeric/string/array/object bounds, `pattern`, `properties`, `patternProperties`,
+ * `required` and `additionalProperties`. A pattern that does not compile or could backtrack without
+ * bound is never run: the check is skipped, because the MCP server validates its own input.
  */
 function validateExtendedNode(value: unknown, schema: Record<string, unknown>, path: string, depth: number): string | undefined {
   const at = (msg: string): string => (path ? `invalid input at ${path}: ${msg}` : `invalid input: ${msg}`);
@@ -159,8 +160,7 @@ function validateExtendedNode(value: unknown, schema: Record<string, unknown>, p
     }
     if (typeof schema['pattern'] === 'string') {
       const regex = compileSchemaPattern(schema['pattern']);
-      if (!regex) return at('unsupported or unsafe pattern');
-      if (!regex.test(value)) return at('string does not match pattern');
+      if (regex && !regex.test(value)) return at('string does not match pattern');
     }
   }
 
@@ -194,15 +194,29 @@ function validateExtendedNode(value: unknown, schema: Record<string, unknown>, p
     if (typeof maxProps === 'number' && Number.isFinite(maxProps) && keys.length > maxProps) return at(`object has more than ${maxProps} properties`);
     const properties = isRecord(schema['properties']) ? schema['properties'] : undefined;
     const additional = schema['additionalProperties'];
+    const patterns = isRecord(schema['patternProperties'])
+      ? Object.entries(schema['patternProperties']).map(([source, node]) => ({ regex: compileSchemaPattern(source), node }))
+      : [];
     for (const key of keys) {
       if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
         return at(`disallowed property "${key}"`);
       }
       const entry = value[key];
+      let described = false;
       if (properties && Object.hasOwn(properties, key) && isRecord(properties[key])) {
+        described = true;
         const issue = validateExtendedNode(entry, properties[key], `${path}/${key}`, depth + 1);
         if (issue) return issue;
-      } else if (additional === false) {
+      }
+      for (const { regex, node } of patterns) {
+        if (regex && !regex.test(key)) continue;
+        // A key that a skipped pattern may describe is left to the server.
+        described = true;
+        const issue = regex && isRecord(node) ? validateExtendedNode(entry, node, `${path}/${key}`, depth + 1) : undefined;
+        if (issue) return issue;
+      }
+      if (described) continue;
+      if (additional === false) {
         return at(`unexpected property "${key}"`);
       } else if (isRecord(additional)) {
         const issue = validateExtendedNode(entry, additional, `${path}/${key}`, depth + 1);
@@ -214,11 +228,30 @@ function validateExtendedNode(value: unknown, schema: Record<string, unknown>, p
   return undefined;
 }
 
+/**
+ * Whether every object in an admitted strict-subset schema says what it does with other keys.
+ * lyra-gen closes an object that does not; JSON Schema leaves it open.
+ */
+function closesObjects(node: unknown): boolean {
+  if (!isRecord(node)) return true;
+  if (node['type'] === 'object' && !Object.hasOwn(node, 'additionalProperties')) return false;
+  const children = [node['items'], node['additionalProperties'], ...(Array.isArray(node['anyOf']) ? node['anyOf'] : []),
+    ...(isRecord(node['properties']) ? Object.values(node['properties']) : [])];
+  return children.every(closesObjects);
+}
+
+/** Whether a value is a plain JSON object rather than a `Map`, `Date` or other instance. */
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (!isRecord(value)) return false;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === null || Object.getPrototypeOf(prototype) === null;
+}
+
 /** Build a schema-enforcing `validate` hook for one discovered MCP tool. */
 function buildValidator(schema: JsonObjectSchema): (input: unknown) => LiveToolValidation {
   const probe = validateSchema(null, schema as unknown as LyraGenSchema);
   const strictSubset = probe.ok || !probe.diagnostics.some(item => item.code === 'schema.invalid');
-  if (strictSubset) {
+  if (strictSubset && closesObjects(schema)) {
     return (input: unknown): LiveToolValidation => {
       if (!isRecord(input)) return { ok: false, message: 'invalid input: expected a JSON object' };
       const checked = validateSchema(input, schema as unknown as LyraGenSchema);
@@ -229,7 +262,7 @@ function buildValidator(schema: JsonObjectSchema): (input: unknown) => LiveToolV
     };
   }
   return (input: unknown): LiveToolValidation => {
-    if (!isRecord(input)) return { ok: false, message: 'invalid input: expected a JSON object' };
+    if (!isPlainObject(input)) return { ok: false, message: 'invalid input: expected a JSON object' };
     const issue = validateExtendedNode(input, schema as Record<string, unknown>, '', 0);
     if (issue) return { ok: false, message: issue };
     return { ok: true, value: toJsonValue(input) };

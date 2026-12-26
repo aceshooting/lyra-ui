@@ -19,7 +19,7 @@ selected value is submitted under `name` and `required` requires at least one se
 For zero-or-more choices in button chrome behind one tab stop that submit nothing, use
 `lr-toggle-group`.
 
-**Properties:** `label`, `hint`, `errorText`, `value`, `defaultValue` (attribute: false; form-reset baseline snapshot), `customError` (`custom-error`), `name`,
+**Properties:** `label`, `hint`, `errorText`, `value`, `customError` (`custom-error`), `name`,
 `required`, `disabled`, `orientation: 'vertical' | 'horizontal' = 'vertical'`,
 `withLabel`/`withHint` (`with-label`/`with-hint` SSR presence hints),
 `accessibleLabel` (`aria-label`), and `size?: LyraSize` (reflected) — the optional size of the group's

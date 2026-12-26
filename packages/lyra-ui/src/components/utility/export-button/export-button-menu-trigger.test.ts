@@ -442,7 +442,8 @@ it('keeps focus on the same export format after its menu position changes', asyn
   await sendKeys({ press: 'Enter' });
   await el.updateComplete;
   expect(requests).to.deep.equal(['json']);
-  expect(el.open).to.equal(true);
+  expect(el.open).to.equal(false);
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('trigger');
 });
 
 for (const adopted of [false, true]) {

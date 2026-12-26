@@ -16,8 +16,10 @@ export function createPreparationRuntime({
   // Style JSON never nests this deeply; depth and total node bounds stop stack and DAG exhaustion.
   const styleDepthLimit = 256;
   const styleNodeLimit = 100_000;
+  // Inline source data holds coordinates, four nodes per position, so it has its own larger bound.
+  const sourceDataNodeLimit = 5_000_000;
   /** Detaches plain style data without running caller accessors. */
-  function snapshotStyle(value, ancestors = new Set(), budget = { count: 0 }) {
+  function snapshotStyle(value, ancestors = new Set(), budget = { count: 0, limit: styleNodeLimit, data: undefined }) {
     if (!value || typeof value !== 'object') return value;
     const array = Array.isArray(value);
     if (!array) {
@@ -25,11 +27,11 @@ export function createPreparationRuntime({
       if (prototype !== null && Object.getPrototypeOf(prototype) !== null) return value;
     }
     if (ancestors.has(value) || ancestors.size >= styleDepthLimit) throw new TypeError('Map style is cyclic or too deeply nested.');
-    if (++budget.count > styleNodeLimit) throw new TypeError('Map style exceeds size limit.');
-    const read = descriptor => {
+    if (++budget.count > budget.limit) throw new TypeError('Map style exceeds size limit.');
+    const read = (descriptor, nodes = budget) => {
       if (!descriptor || !Object.hasOwn(descriptor, 'value')) throw new TypeError('Map style must contain only data properties.');
-      if (++budget.count > styleNodeLimit) throw new TypeError('Map style exceeds size limit.');
-      return snapshotStyle(descriptor.value, ancestors, budget);
+      if (++nodes.count > nodes.limit) throw new TypeError('Map style exceeds size limit.');
+      return snapshotStyle(descriptor.value, ancestors, nodes);
     };
     ancestors.add(value);
     let result;
@@ -38,11 +40,15 @@ export function createPreparationRuntime({
       const length = Object.getOwnPropertyDescriptor(value, 'length').value;
       for (let index = 0; index < length; index++) result.push(read(Object.getOwnPropertyDescriptor(value, index)));
     } else {
+      const [style, sources] = ancestors;
+      const source = ancestors.size === 3 && sources === style.sources;
       const entries = [];
       for (const key of Reflect.ownKeys(value)) {
         if (typeof key !== 'string') continue;
         const descriptor = Object.getOwnPropertyDescriptor(value, key);
-        if (descriptor?.enumerable) entries.push([key, read(descriptor)]);
+        if (!descriptor?.enumerable) continue;
+        const nodes = source && key === 'data' ? budget.data ??= { count: 0, limit: sourceDataNodeLimit } : budget;
+        entries.push([key, read(descriptor, nodes)]);
       }
       result = Object.fromEntries(entries);
     }

@@ -4,6 +4,7 @@ import { positionIndex } from './keyed-index.js';
 import { isModifiedOrComposingKey } from './key-guards.js';
 import { finiteCount } from './numbers.js';
 import { MAX_RENDERED_OPTION_ROWS } from './option-selection.js';
+import { attributeOf, hasAttributeOf, matchesOf, parentElementOf } from './safe-dom-read.js';
 
 export interface ListMoveOptions {
   count: number;
@@ -68,7 +69,7 @@ export function resolveListMove(event: KeyboardEvent | string, options: ListMove
 export function isRovingTargetFocusable(element: HTMLElement | SVGElement, boundary?: Element): boolean {
   if (isDisabledTarget(element)) return false;
   for (let node: Element | null = element; node; node = composedParentElement(node)) {
-    if (node.hasAttribute('hidden') || node.hasAttribute('inert') || isAriaTrue(node.getAttribute('aria-hidden'))) {
+    if (hasAttributeOf(node, 'hidden') || hasAttributeOf(node, 'inert') || isAriaTrue(attributeOf(node, 'aria-hidden'))) {
       return false;
     }
     if (node === boundary) break;
@@ -80,7 +81,7 @@ export function isRovingTargetFocusable(element: HTMLElement | SVGElement, bound
  *  assignment, is `inert`. `closest('[inert]')` stops at the element's own shadow root. */
 export function isInertInComposedTree(element: Element): boolean {
   for (let node: Element | null = element; node; node = composedParentElement(node)) {
-    if (node.hasAttribute('inert')) return true;
+    if (hasAttributeOf(node, 'inert')) return true;
   }
   return false;
 }
@@ -91,7 +92,7 @@ export function isInertInComposedTree(element: Element): boolean {
  *  `boundary`: the walk stops after that element, so the widget can still settle its roving stop
  *  while the container is between states and the container focuses it once it is shown. */
 export function isRovingTargetAvailable(element: HTMLElement | SVGElement, boundary?: Element): boolean {
-  if (isAriaTrue(element.getAttribute('aria-disabled'))) return false;
+  if (isAriaTrue(attributeOf(element, 'aria-disabled'))) return false;
   return isRovingTargetFocusable(element, boundary);
 }
 
@@ -99,7 +100,7 @@ export function isRovingTargetAvailable(element: HTMLElement | SVGElement, bound
  *  ancestor `<fieldset disabled>` (`:disabled`), where `focus()` silently does nothing. */
 function isDisabledTarget(element: Element): boolean {
   if ('disabled' in element && Boolean((element as { disabled?: unknown }).disabled)) return true;
-  if (element.hasAttribute('disabled')) return true;
+  if (hasAttributeOf(element, 'disabled')) return true;
   // Non-form-associated custom elements (e.g. `<lr-option>`) never match `:disabled` via
   // `<fieldset disabled>`, so skip selector matching in hot catalog scans.
   if (
@@ -109,7 +110,7 @@ function isDisabledTarget(element: Element): boolean {
     return false;
   }
   try {
-    return element.matches(':disabled');
+    return matchesOf(element, ':disabled');
   } catch {
     return false;
   }
@@ -119,7 +120,7 @@ function isDisabledTarget(element: Element): boolean {
  *  `inert` or `aria-hidden="true"`. Call once before scanning a large option catalog. */
 export function isCatalogOwnerInertOrHidden(owner: Element): boolean {
   for (let node: Element | null = owner; node; node = composedParentElement(node)) {
-    if (node.hasAttribute('inert') || isAriaTrue(node.getAttribute('aria-hidden'))) return true;
+    if (hasAttributeOf(node, 'inert') || isAriaTrue(attributeOf(node, 'aria-hidden'))) return true;
   }
   return false;
 }
@@ -128,9 +129,9 @@ export function isCatalogOwnerInertOrHidden(owner: Element): boolean {
  *  {@link isCatalogOwnerInertOrHidden}. */
 export function isCatalogOptionAvailableWithinOwner(option: HTMLElement, owner: Element): boolean {
   if (isDisabledTarget(option)) return false;
-  if (isAriaTrue(option.getAttribute('aria-disabled'))) return false;
-  for (let node: Element | null = option; node && node !== owner; node = node.parentElement) {
-    if (node.hasAttribute('hidden') || node.hasAttribute('inert') || isAriaTrue(node.getAttribute('aria-hidden'))) {
+  if (isAriaTrue(attributeOf(option, 'aria-disabled'))) return false;
+  for (let node: Element | null = option; node && node !== owner; node = parentElementOf(node)) {
+    if (hasAttributeOf(node, 'hidden') || hasAttributeOf(node, 'inert') || isAriaTrue(attributeOf(node, 'aria-hidden'))) {
       return false;
     }
   }

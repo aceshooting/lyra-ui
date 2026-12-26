@@ -61,7 +61,7 @@ describe("lr-input (filter edits)", () => {
     ["status", "open"],
     ["tags", ["urgent"]],
   ] as const) {
-    it(`keeps ${filterId}'s child aliases and native input/change inside`, async () => {
+    it(`keeps ${filterId}'s child aliases inside while retaining native input/change`, async () => {
       const el = (await fixture(
         html`<lr-filter-bar .filters=${basicFilters}></lr-filter-bar>`
       )) as LyraFilterBar;
@@ -96,10 +96,22 @@ describe("lr-input (filter edits)", () => {
       expect(filterInputs[0]!.filterId).to.equal(filterId);
       expect(filterInputs[0]!.value[filterId]).to.deep.equal(expectedValue);
       expect(childChanges).to.equal(0);
-      expect(nativeInputs).to.equal(0);
-      expect(nativeChanges).to.equal(0);
+      expect(nativeInputs).to.equal(1);
+      expect(nativeChanges).to.equal(1);
     });
   }
+
+  it("keeps the relayed focus and blur of its controls inside", async () => {
+    const el = (await fixture(
+      html`<lr-filter-bar .filters=${basicFilters}></lr-filter-bar>`
+    )) as LyraFilterBar;
+    let leaked = 0;
+    for (const name of ["focus", "blur"]) el.addEventListener(name, () => { leaked += 1; });
+    for (const name of ["focus", "blur"]) {
+      control(el, "status")!.dispatchEvent(new FocusEvent(name, { bubbles: true, composed: true }));
+    }
+    expect(leaked).to.equal(0);
+  });
 
   it("never mutates value or emits while disabled, even from a directly-dispatched control change", async () => {
     const el = (await fixture(

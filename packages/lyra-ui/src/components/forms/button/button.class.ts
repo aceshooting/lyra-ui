@@ -794,20 +794,26 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       () => this.labelEl,
       () => this.isIconButton,
       (next) => {
-        this.isIconButton = next;
-        this.syncButtonStates();
+        this.setIconButton(next);
       },
     ));
   }
 
+  /** The documented `icon-button` state follows the flag wherever it changes. */
+  private setIconButton(next: boolean): void {
+    if (next === this.isIconButton) return;
+    this.isIconButton = next;
+    this.syncButtonStates();
+  }
+
   private syncIconOnlyState(armAfterLoad = false): void {
     if (!hasDefaultSlotElementChild(this)) {
-      this.isIconButton = false;
+      this.setIconButton(false);
       this.iconOnlyObserver?.disarm();
       return;
     }
     if (buttonExtras) {
-      this.isIconButton = buttonExtras[1](this);
+      this.setIconButton(buttonExtras[1](this));
       if (armAfterLoad && this.isConnected && this.labelEl) {
         this.ensureIconOnlyObserver(buttonExtras).arm();
       }
@@ -820,11 +826,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       this.iconOnlyQueued = false;
       if (!buttonExtras || !this.isConnected) return;
       this.updateBrowserDerivedState(() => {
-        const next = hasDefaultSlotElementChild(this) && buttonExtras![1](this);
-        if (next !== this.isIconButton) {
-          this.isIconButton = next;
-          this.syncButtonStates();
-        }
+        this.setIconButton(hasDefaultSlotElementChild(this) && buttonExtras![1](this));
         if (hasDefaultSlotElementChild(this) && this.labelEl) {
           this.ensureIconOnlyObserver(buttonExtras!).arm();
         }

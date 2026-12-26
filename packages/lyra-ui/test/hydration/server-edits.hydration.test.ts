@@ -507,6 +507,16 @@ describe('render-and-hydrate native control preservation across standalone widge
     expect(native<HTMLInputElement>(form, 'lr-command-palette', '[part="input"]').value).to.equal('billing');
   });
 
+  it('preserves pre-hydration search text on lr-org-chart', async () => {
+    const nodes = [{ id: 'a', name: 'Ada' }, { id: 'b', name: 'Grace' }];
+    const template = html`<form><lr-org-chart .nodes=${nodes}></lr-org-chart></form>`;
+    const form = await upgradeServed(template, (page) => {
+      native<HTMLInputElement>(page, 'lr-org-chart', '[part="search-input"]').value = 'gra';
+    });
+    expect(form.querySelector<HTMLElement & { query: string }>('lr-org-chart')!.query).to.equal('gra');
+    expect(native<HTMLInputElement>(form, 'lr-org-chart', '[part="search-input"]').value).to.equal('gra');
+  });
+
   it('preserves pre-hydration slider and rate edits on lr-sequence-playback', async () => {
     const template = html`<form><lr-sequence-playback item-count="10" current-index="2" with-rate></lr-sequence-playback></form>`;
     const form = await upgradeServed(template, (page) => {
@@ -565,6 +575,17 @@ describe('render-and-hydrate native control preservation across standalone widge
     });
     const host = form.querySelector<HTMLElement & { playbackRate: number }>('lr-av-player')!;
     expect(host.playbackRate).to.equal(1.5);
+  });
+
+  it('preserves pre-hydration volume edits on lr-audio-player and lr-video', async () => {
+    const template = html`<form><lr-audio-player src="data:audio/wav;base64,AAAA" preload="none"></lr-audio-player><lr-video controls="full"></lr-video></form>`;
+    const form = await upgradeServed(template, (page) => {
+      native<HTMLInputElement>(page, 'lr-audio-player', '[part="volume"]').value = '0.25';
+      native<HTMLInputElement>(page, 'lr-video', '[data-control="volume"]').value = '0.25';
+    });
+    for (const tag of ['lr-audio-player', 'lr-video']) {
+      expect(form.querySelector<HTMLElement & { volume: number }>(tag)!.volume, tag).to.equal(0.25);
+    }
   });
 
   it('serializes the served comment textarea on lr-message-feedback and hydrates without losing it', async () => {

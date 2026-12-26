@@ -343,6 +343,12 @@ export class MapEngineConnection {
       // A partially-created peer instance may not have completed enough setup to remove cleanly.
     }
     this.disposeMap(false);
+    if (session.connection === connection && view.activeMapStyle !== style && !session.map) {
+      // The style was replaced while the failed renderer was still attached, so its update kept this
+      // failure; the replacement is a fresh attempt.
+      this.initializationFailedControls = false;
+      session.controlsReadiness.reset();
+    }
     const publish = (): void => {
       if (!this.host.isConnected || session.connection !== connection || session.styleGeneration !== generation || view.activeMapStyle !== style || session.map) return;
       view.loading = false;

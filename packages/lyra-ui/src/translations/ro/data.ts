@@ -455,7 +455,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Copiați intrarea de jurnal',
   logViewerFieldKey: 'Câmp',
   logViewerFieldValue: 'Valoare',
-  logViewerFieldsTruncated: 'Câmpurile imbricate suplimentare au fost omise.',
   logViewerValueTruncated: 'Scurtat: se afișează {shown} din {total} caractere.',
   logViewerCircular: 'Referință circulară',
   logViewerLimit: 'Se afișează cele mai noi {shown} din {total} intrări de jurnal.',

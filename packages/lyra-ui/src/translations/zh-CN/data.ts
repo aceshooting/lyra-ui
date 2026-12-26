@@ -437,7 +437,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: '复制日志条目',
   logViewerFieldKey: '字段',
   logViewerFieldValue: '值',
-  logViewerFieldsTruncated: '已省略更多嵌套字段。',
   logViewerValueTruncated: '已缩短：显示{shown}个字符，共{total}个。',
   logViewerCircular: '循环引用',
   logViewerLimit: '正在显示最新的 {shown} 条日志，共 {total} 条。',

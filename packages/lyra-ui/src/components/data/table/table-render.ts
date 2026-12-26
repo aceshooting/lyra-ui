@@ -13,7 +13,7 @@ import {
   renderTableMoreButton,
   renderTableRevealColumnsButton,
 } from './table-controls.js';
-import type { TableFilterBarOptions } from './table-filter.js';
+import { renderTableFilterBar } from './table-filter.js';
 import { rowAttributes as applyRowAttributes } from './table-row-attributes.js';
 import {
   stickyDirection, columnWrap, sanitizeCellStyle, normalizedEditTrigger,
@@ -265,7 +265,8 @@ function renderTableBodyRows<T>(host: TableRenderHost<T>, state: TableRenderStat
             const rawBody = editing
               ? state.renderEditor(row, col, token, alwaysOn, `cell-error-${entryIndex}-${columnIndex}`, multipleRows ? getRowName() : undefined)
               : renderCellContent(col, row);
-            const body = editing || !hasBar ? rawBody : renderBarCell(rawBody, state.view.barShare(col, row, derived.barMaxima));
+            const cellBody = editing || !hasBar ? rawBody : renderBarCell(rawBody, state.view.barShare(col, row, derived.barMaxima));
+            const body = state.stacked && !editing && meta.align === 'end' ? html`<span class="numeric-value">${cellBody}</span>` : cellBody;
             if (col.rowHeader === true) {
               return html`<th
               part="cell"
@@ -514,7 +515,7 @@ export interface TableShellState {
   readonly onPaginationChange: (e: Event) => void;
   readonly onPageSizeRequest: (e: CustomEvent<{ page: number; pageSize: number }>) => void;
   readonly onPageSizeChange: (e: CustomEvent<{ page: number; pageSize: number }>) => void;
-  readonly renderFilterBar?: (options: TableFilterBarOptions) => TemplateResult;
+  readonly filterReady: boolean;
   readonly controlsReady: boolean;
 }
 
@@ -525,8 +526,8 @@ export function renderTableShell(host: TableShellHost, state: TableShellState): 
       data-stack-header=${state.stacked && host.stackHeader !== 'visible' ? host.stackHeader : nothing} aria-busy=${state.skeletonLoading || state.refreshing ? 'true' : 'false'}
       >${state.skeletonLoading
         ? html`<div part="loading" class="sr-only" aria-hidden="true">${state.loadingText()}</div>`
-        : nothing}${host.filterable && state.renderFilterBar
-        ? state.renderFilterBar({
+        : nothing}${host.filterable && state.filterReady
+        ? renderTableFilterBar({
             filterLabel: state.filterLabel(),
             filterPlaceholder: state.filterPlaceholder(),
             filterText: host.query ?? '',

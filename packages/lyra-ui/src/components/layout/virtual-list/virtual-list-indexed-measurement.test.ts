@@ -230,3 +230,33 @@ it('remaps numeric and signed-zero indexed keys via indexOfKey without losing me
     seam.rowResizeObserver = observer;
   }
 });
+
+it('keeps a height that was measured just before a keyed indexed source is replaced', async () => {
+  const makeSource = (count: number) => ({
+    count,
+    itemAt: (index: number) => `row-${index}`,
+    keyAt: (index: number) => `row-${index}`,
+  });
+  const el = await fixture<LyraVirtualList<string>>(html`<lr-virtual-list
+    row-height="auto"
+    style="--lr-virtual-list-height:200px"
+    .source=${makeSource(6)}
+    .renderItem=${(item: string) => html`<div style="height:90px">${item}</div>`}
+  ></lr-virtual-list>`);
+  const seam = el as unknown as MeasurementSeam & { observedRows: Map<string, HTMLElement> };
+  const row = seam.observedRows.get(seam.identityAt(0))!;
+  // A later observer is delivered in the same round, after the list queued its own heights.
+  const queued = await new Promise<number>((resolve) => {
+    const observer = new ResizeObserver(() => {
+      observer.disconnect();
+      const size = seam.pendingRowMeasurements.size;
+      el.source = makeSource(7);
+      resolve(size);
+    });
+    observer.observe(row);
+  });
+  expect(queued).to.be.greaterThan(0);
+  await el.updateComplete;
+  for (let frame = 0; frame < 6; frame += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+  expect(el.offsetForIndex(1)).to.be.closeTo(90, 1);
+});

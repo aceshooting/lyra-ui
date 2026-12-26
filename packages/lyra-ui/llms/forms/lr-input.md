@@ -35,7 +35,8 @@ an outside pointer press discards the draft cleanly without emitting events.
 `maxlength` is respected. Disabled and read-only fields disable the keys. The group is named by the
 field label, and backspace by the localized `kbdBackspaceWord` string. Keys keep the
 `--lr-icon-button-size` hit-area floor, which grows under a coarse pointer. For numeric amounts use
-`lr-number-input keypad` instead.
+`lr-number-input keypad` instead. Server-rendered markup holds the field without its pad and with the
+unformatted value; the pad, `mask` and `formatValue` apply once the page has hydrated.
 
 ```html
 <lr-input keypad label="Tax ID" name="tax-id" autocapitalize="characters" maxlength="12"></lr-input>

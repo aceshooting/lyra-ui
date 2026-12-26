@@ -228,14 +228,14 @@ export function renderColorGrid(options: RenderColorSurfaceOptions): TemplateRes
   const { color, disabled, readonly, formatNumber, localize, onPointerDown, onGridKeyDown, onControlKeyUp } = options;
   const saturation = Math.round(color.s);
   const brightness = Math.round(color.v);
+  // hit-area-exempt: the pointer target is the whole grid box, which is far larger than the icon-button
+  // floor; this handle is the visual thumb drawn at the current point and is reached by keyboard through its
+  // own role="slider" contract.
   return html`<div
     part="grid"
     style=${styleMap({ '--lr-color-picker-grid-hue': cssColor(hsva(color.h, 100, 100, 1)) })}
     @pointerdown=${(event: PointerEvent) => onPointerDown(event, 'grid', event.currentTarget as HTMLElement)}
   >
-    <!-- hit-area-exempt: the pointer target is the whole grid box, which is far larger than the
-         icon-button floor; this handle is the visual thumb drawn at the current point and is reached by
-         keyboard through its own role="slider" contract. -->
     <div
       part="grid-handle"
       role="slider"
@@ -263,12 +263,12 @@ export function renderColorGrid(options: RenderColorSurfaceOptions): TemplateRes
 export function renderHueSlider(options: RenderColorSurfaceOptions): TemplateResult {
   const { color, disabled, readonly, formatNumber, localize, onPointerDown, onHueKeyDown, onControlKeyUp } = options;
   const hue = Math.round(color.h);
+  // hit-area-exempt: the pointer target is the full-width slider track; the handle is its visual thumb,
+  // keyboard-reachable through its own role="slider" contract.
   return html`<div
     part="slider hue-slider"
     @pointerdown=${(event: PointerEvent) => onPointerDown(event, 'hue', event.currentTarget as HTMLElement)}
   >
-    <!-- hit-area-exempt: the pointer target is the full-width slider track; the handle is its
-         visual thumb, keyboard-reachable through its own role="slider" contract. -->
     <div
       part="slider-handle hue-slider-handle"
       role="slider"
@@ -296,6 +296,7 @@ export function renderOpacitySlider(options: RenderColorSurfaceOptions): Templat
   const opaque = cssColor(hsva(color.h, color.s, color.v, 1));
   const clear = cssColor(hsva(color.h, color.s, color.v, 0));
   const toEnd = direction === 'rtl' ? 'left' : 'right';
+  // hit-area-exempt: same track-versus-thumb split as the hue slider above.
   return html`<div
     part="slider opacity-slider"
     style=${styleMap({
@@ -303,7 +304,6 @@ export function renderOpacitySlider(options: RenderColorSurfaceOptions): Templat
     })}
     @pointerdown=${(event: PointerEvent) => onPointerDown(event, 'alpha', event.currentTarget as HTMLElement)}
   >
-    <!-- hit-area-exempt: same track-versus-thumb split as the hue slider above. -->
     <div
       part="slider-handle opacity-slider-handle"
       role="slider"

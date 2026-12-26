@@ -38,8 +38,10 @@ or when the admission bound is exceeded.
 - `formatValue?: (value: number, step?: LyraWaterfallStep) => string` (property only) — custom value
   formatter. Unset, throwing, or nullish results fall back to `Intl.NumberFormat(effectiveLocale)`
   with explicit signs (`+`/`-`) for non-zero deltas.
-- `selectedKey?: string` (attribute `selected-key`) — identifier of the currently selected step.
+- `selectedKey: string = ''` (attribute `selected-key`) — identifier of the currently selected step;
+  `''` while none is selected.
 - `selectedId?: string` (attribute `selected-id`) — deprecated; use `selectedKey` (`selected-key`).
+  It still reads `undefined` while none is selected.
 - `label?: string` (attribute `label`) — accessible chart name. A host `aria-label` takes precedence.
 - `emptyLabel?: string` (attribute `empty-label`) — custom empty-state message when `steps` has no
   valid entries. Defaults to the localized `noData` copy.

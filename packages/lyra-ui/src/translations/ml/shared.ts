@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'ഈ ഘടകം ലോഡ് ചെയ്യാനായില്ല.',
   noData: 'ഡാറ്റയില്ല',
   legendTypeShown: '{label} കാണിക്കുന്നു',
   legendTypeHidden: '{label} മറച്ചിരിക്കുന്നു',
@@ -197,6 +198,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'ഉപയോക്താവ്',
   promptStudioRoleAssistant: 'സഹായി',
   schemaViewerRequired: 'നിർബന്ധമാണ്',
+  contextInspectorTruncated: 'ചുരുക്കി',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'അജ്ഞാതം',
   moveUp: 'മുകളിലേക്ക് നീക്കുക',
@@ -237,6 +239,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'അക്വാമറൈൻ',
   styleAccentSapphire: 'ഇന്ദ്രനീലം',
   styleAccentHematite: 'ഹെമറ്റൈറ്റ്',
+  logViewerFieldsTruncated: 'അധിക നെസ്റ്റഡ് ഫീൽഡുകൾ ഒഴിവാക്കി.',
 };
 
 registerLyraLocale('ml', strings);

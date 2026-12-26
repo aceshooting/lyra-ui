@@ -159,6 +159,9 @@ test('scanner, workbook reader, and workbook state handle phonetic inline string
   const overlapCols = await openSession(sheetOf(row(1, number('A1', 1)), { before: '<cols><col min="1" max="2"/><col min="2" max="3"/></cols>' }));
   assert.equal(overlapCols.can({ sheet: 0, row: 0, column: 0 }).reason, 'unsupported-markup');
 
+  // Spans that repeat the same columns are bounded, because the grid walks each of them.
+  assert.equal(await openCode(sheetOf('', { before: `<cols>${'<col min="1" max="1000"/>'.repeat(65)}</cols>` })), 'resource-limit');
+
   // Missing col min/max, missing mergeCell ref, missing tablePart r:id (sheet-scanner.ts:199, 207, 208).
   assert.equal(await openCode(sheetOf('', { before: '<cols><col max="2"/></cols>' })), 'invalid-document');
   assert.equal(await openCode(sheetOf('', { before: '<cols><col min="1"/></cols>' })), 'invalid-document');

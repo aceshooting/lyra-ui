@@ -236,7 +236,8 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
       void this.runTransition(request);
       if (!normalized) {
         this.emit('lr-hide', { reason });
-        this.emit('lr-close', { reason });
+        // A listener that reopened the alert owns the state now: reporting a close would be wrong.
+        if (!this._open) this.emit('lr-close', { reason });
       }
     }
     return true;

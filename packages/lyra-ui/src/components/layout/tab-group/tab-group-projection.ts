@@ -15,6 +15,7 @@ import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { tag } from '../../../internal/prefix.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';
+import { localNameOf, nodeTypeOf, parentElementOf } from '../../../internal/safe-dom-read.js';
 import type { LyraTab } from './tab.class.js';
 
 /** Fallback panel-name stem for a labeled `<lr-tab>` with no `panel` attribute. Allocation is keyed
@@ -158,10 +159,11 @@ export class TabGroupProjectionController {
       const isDirectChild = (node: Node) => node.parentNode === this.host;
       const isElementTabContent = (node: Node): boolean => {
         let current: Element | null =
-          node.nodeType === 1 ? (node as Element) : node.parentElement;
+          nodeTypeOf(node) === 1 ? (node as Element) : parentElementOf(node);
         while (current && current !== this.host) {
-          if (current.localName === tag('tab') && current.parentNode === this.host) return true;
-          current = current.parentElement;
+          const parent: Element | null = parentElementOf(current);
+          if (localNameOf(current) === tag('tab') && parent === this.host) return true;
+          current = parent;
         }
         return false;
       };

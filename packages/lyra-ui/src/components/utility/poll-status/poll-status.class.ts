@@ -16,7 +16,7 @@ import { LYRA_DEFAULT_pollInactive, LYRA_DEFAULT_pollPause, LYRA_DEFAULT_pollPau
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraPollStatusEventMap {
-  'lr-poll-due': CustomEvent<{ readonly manual: true } | null>;
+  'lr-poll-due': CustomEvent<{ readonly manual: boolean }>;
   'lr-pause-change': CustomEvent<{ readonly paused: boolean }>;
 }
 
@@ -34,7 +34,7 @@ export interface LyraPollStatusEventMap {
  * action retains its minimum target size.
  *
  * @customElement lr-poll-status
- * @event lr-poll-due - Automatic countdowns fire once at zero with `detail: null` (suppressed while
+ * @event lr-poll-due - Automatic countdowns fire once at zero with `detail: { manual: false }` (suppressed while
  *   `paused`); activating the opt-in refresh button fires immediately with `detail: { manual: true }`
  *   after restarting the countdown.
  * @event lr-pause-change - Fired when `paused` changes via the built-in button.
@@ -353,7 +353,7 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
         this.due = true;
         this.pausedRemainingMs = undefined;
         this.disarmTicker();
-        this.emit('lr-poll-due');
+        this.emit('lr-poll-due', Object.freeze({ manual: false }));
         this.announce(this.localize('pollRefreshingAnnounce'));
       } else {
         this.scheduleTick(remaining);

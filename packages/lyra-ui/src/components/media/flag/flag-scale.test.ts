@@ -2,17 +2,17 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-flag.js';
 import type { LyraFlag } from '../../lr-flag.js';
 import { setFlagUrlResolver } from './flag-url-resolver.js';
-import { localeNativeName } from './language-map.js';
+import { languageNativeName } from './language-map.js';
 import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 
 it('reuses native locale names beyond the formatter cache capacity', () => {
   const tags=Array.from({length:1000},(_,index)=>`en-${String(index).padStart(3,'0')}`);
-  for(const tag of tags) localeNativeName(tag);
+  for(const tag of tags) languageNativeName(tag);
   const original=Intl.DisplayNames.prototype.of;
   let names=0;
   // Keep the same method identity during warmup and measured lookups.
   Intl.DisplayNames.prototype.of=function(tag){names++;return original.call(this,tag);};
-  try {for(const tag of tags) localeNativeName(tag);names=0;for(const tag of tags)localeNativeName(tag);expect(names).to.equal(0);recordScaleMeasurement('lr-flag','1000 native names second catalog pass',{displayNames:names});}
+  try {for(const tag of tags) languageNativeName(tag);names=0;for(const tag of tags)languageNativeName(tag);expect(names).to.equal(0);recordScaleMeasurement('lr-flag','1000 native names second catalog pass',{displayNames:names});}
   finally {Intl.DisplayNames.prototype.of=original;}
 });
 it('shares concurrent identical resolver work while allowing later retries', async () => {

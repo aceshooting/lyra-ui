@@ -76,8 +76,6 @@ export class ChartSpatialPlot {
     const index = this.model.spatialSeriesPoints(true)[datasetIndex]!.indexOf(point);
     if (index < 0) return;
     const datum = { datasetIndex, index, label: point.label, value: Object.freeze({ x: point.x, y: point.y, ...(point.radius === undefined ? {} : { r: point.radius }), ...(point.label === undefined ? {} : { label: point.label }) }) };
-    this.controls.emit('lr-point-activate', datum);
-    if (!current()) return;
     this.controls.emit('lr-datum-activate', { ...datum, kind: 'point' });
   }
   #activateSpatialBin(bin: LyraSpatialBin): void {

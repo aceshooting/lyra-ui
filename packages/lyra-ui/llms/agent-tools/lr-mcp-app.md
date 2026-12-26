@@ -9,8 +9,8 @@ URLs and use a fixed `no-referrer` policy; active-document `data:` and `blob:` U
 The frame can only request tool calls, messages, navigation, logs, and clamped resizing through
 typed events. Browser API permissions are denied unless explicitly enabled in `resource.permissions`.
 
-The default `protocol="legacy"` uses Lyra's existing nonce/port envelope. Set
-`protocol="mcp-apps"` for the supported JSON-RPC host subset of the
+`protocol: 'mcp-apps' | 'legacy' = 'mcp-apps'` selects the message protocol of the app. The default
+is the supported JSON-RPC host subset of the
 [MCP Apps 2026-01-26 protocol](https://github.com/modelcontextprotocol/ext-apps/blob/v2.0.3/specification/2026-01-26/apps.mdx).
 The wire contract is pinned against the public `@modelcontextprotocol/ext-apps` 2.0.3 types.
 An SDK-built interoperability fixture exercises initialization, tools, resources, context, text messages,
@@ -22,6 +22,15 @@ optional host capabilities are omitted from the initialization result, even if u
 them; their incoming requests fail with method-not-found and do not dispatch host work. App-exposed
 tools use the separate app capability direction: advertising them does not grant server-tool access,
 and this host does not discover or invoke them.
+
+Set `protocol="legacy"` for an app written against Lyra's own nonce and port envelope, which was the
+default before 39.0.0. Only that bridge dispatches `lr-mcp-tool-call` and `lr-mcp-send-message`, uses
+`postToolResult()` and works without `hostCapabilities`. An app that speaks one protocol gets no
+answer from the other:
+
+```html
+<lr-mcp-app protocol="legacy"></lr-mcp-app>
+```
 
 **Official protocol mode:**
 
@@ -81,7 +90,6 @@ window transport does not authenticate a document during the interval before a p
 loads. The origin allowlist constrains that interval but does not prove document identity. Do not deliver credentials or secrets as host context or tool data.
 
 ```ts
-element.protocol = "mcp-apps";
 element.hostCapabilities = { serverTools: {} };
 element.addEventListener("lr-mcp-request", async event => {
   const { requestId, requestToken, method, params, frameGeneration, signal } = event.detail;

@@ -66,19 +66,19 @@ export const InputAdmissionNotice: Story = {
 };
 
 export const Providers: Story = {
-  parameters: { docs: { description: { story: 'Only the active panel queries its provider. Switching back mounts a fresh child at page zero; provider removal restores the corresponding legacy collection.' } } },
+  parameters: { docs: { description: { story: 'Only the active panel queries its provider. Switching back mounts a fresh child at page 1; provider removal restores the corresponding legacy collection.' } } },
   render: () => {
     const sourceRecords = sources.map((value, order) => ({ key: value.id, order, value }));
     const ingestionRecords = ingestionItems.map((value, order) => ({ key: value.id, order, value }));
     const dataSource: KnowledgeBaseSource = {
       revision: 1,
-      query: async ({ page, pageSize }) => ({ total: sourceRecords.length, summary: { total: sourceRecords.length, synced: sourceRecords.length, syncing: 0, attention: 0 }, rows: sourceRecords.slice(page * pageSize, (page + 1) * pageSize) }),
+      query: async ({ pageNumber, pageSize }) => ({ total: sourceRecords.length, summary: { total: sourceRecords.length, synced: sourceRecords.length, syncing: 0, attention: 0 }, rows: sourceRecords.slice((pageNumber - 1) * pageSize, pageNumber * pageSize) }),
       lookup: async keys => sourceRecords.filter(record => keys.includes(record.key)),
       locate: async key => sourceRecords.find(record => record.key === key)?.order ?? null,
     };
     const ingestionSource: IngestionQueueSource = {
       revision: 1,
-      query: async ({ page, pageSize }) => ({ total: ingestionRecords.length, rows: ingestionRecords.slice(page * pageSize, (page + 1) * pageSize) }),
+      query: async ({ pageNumber, pageSize }) => ({ total: ingestionRecords.length, rows: ingestionRecords.slice((pageNumber - 1) * pageSize, pageNumber * pageSize) }),
       lookup: async keys => ingestionRecords.filter(record => keys.includes(record.key)),
       locate: async key => ingestionRecords.find(record => record.key === key)?.order ?? null,
     };

@@ -189,7 +189,7 @@ test('teardown releases every engine subscription and the surface even when each
   const port = await openSubscribed(h);
   failing = true;
   assert.doesNotThrow(() => port.destroy());
-  assert.deepEqual([...released].sort(), ['change', 'error', 'selectionChange']);
+  assert.deepEqual([...released].sort(), ['change', 'drop', 'error', 'selectionChange']);
   assertSurfaceReleased(h, 'failing releases');
 });
 

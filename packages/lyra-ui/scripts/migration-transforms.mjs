@@ -1156,9 +1156,11 @@ export function migrateText(original, contract, options = {}) {
   // A selector starts at a rule boundary; trying every later character too would be quadratic.
   const cssRule = /(?<=^|[{}])(?<selector>[^{}]+)\{(?<body>[^{}]*)\}/g;
   for (const match of original.matchAll(cssRule)) {
-    if (insideRanges(match.index, ignoredRanges)) continue;
+    // The selector text may start with a comment, so the opening brace decides whether the rule is live.
+    const openBrace = match.index + match.groups.selector.length;
+    if (insideRanges(openBrace, ignoredRanges)) continue;
     const selectorStart = match.index;
-    const bodyStart = match.index + match[0].indexOf(match.groups.body);
+    const bodyStart = openBrace + 1;
     for (const mapping of contract.mappings.values()) {
       // Type-selector position only: `.wa-card`, `#wa-card` and `[x=wa-card]` name the author's own
       // class, id or value, which no rewrite of the markup's tag would keep in step.

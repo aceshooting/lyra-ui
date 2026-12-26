@@ -6,7 +6,10 @@ import type { PlaceSync } from '../../../internal/positioner.js';
 import type { LyraAppearance } from '../../../internal/variants.js';
 import type { LyraOption } from '../combobox/option.class.js';
 
-/** Custom chip renderer for `multiple` mode. */
+/** Renders one selected option's chip in `multiple` mode. Whatever it returns replaces the
+ *  built-in `[part='tag']` chip for that option, so a caller that wants the default styling
+ *  hooks declares `part="tag"` on its own root node. A returned string renders as **text**,
+ *  never as markup. */
 export type LyraSelectTagRenderer = (
   option: LyraOption,
   index: number,

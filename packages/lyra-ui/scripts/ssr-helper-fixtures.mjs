@@ -19,7 +19,7 @@ export function assertServerHelperFixtures(assertIsolatedNodeImport) {
       const previous = getLyraStyle().density;
       assert.equal(setLyraStyle({ density: 'compact' }, { storageKey: 'request' }).density, 'compact');
       assert.equal(getLyraStyle().density, previous, 'a choice made for one request stays with it');
-      assert.equal((await selectLyraLook('terminal')).style.look, 'terminal');
+      assert.equal((await selectLyraLook('terminal')).look, 'terminal');
       assert.equal((await selectLyraStyle({ density: 'compact' })).density, 'compact');
 
       assert.deepEqual(getLyraPreferences(), {

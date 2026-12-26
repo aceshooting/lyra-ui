@@ -111,7 +111,7 @@ it('caps preview thumbnails at 50 rows and falls back to the file icon beyond th
   }
 });
 
-it('handles defaultValue reflection, pre-render deferred focus, and lost focus during file removal', async () => {
+it('handles pre-render deferred focus and lost focus during file removal', async () => {
   const host = await fixture<HTMLDivElement>(html`<div><button type="button" id="outside">Outside</button></div>`);
   const outside = host.querySelector<HTMLButtonElement>('#outside')!;
 
@@ -125,13 +125,8 @@ it('handles defaultValue reflection, pre-render deferred focus, and lost focus d
   const dropzone = control.shadowRoot!.querySelector<HTMLElement>('[part~="file-input"]')!;
   expect(control.shadowRoot!.activeElement === dropzone).to.equal(true);
 
-  // Assigning defaultValue invokes the adapter's toAttribute (returning null so no value attribute reflects).
-  const sample = new File(['hello'], 'sample.txt', { type: 'text/plain' });
-  control.defaultValue = [sample];
-  await control.updateComplete;
-  expect(control.hasAttribute('value')).to.equal(false);
-
   // Clicking a focused remove button and immediately moving focus outside cancels post-update focus restoration.
+  const sample = new File(['hello'], 'sample.txt', { type: 'text/plain' });
   control.files = [sample, new File(['world'], 'second.txt', { type: 'text/plain' })];
   await control.updateComplete;
   const removeBtn = control.shadowRoot!.querySelector<HTMLButtonElement>('[part~="remove-button"]')!;

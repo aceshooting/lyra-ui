@@ -170,8 +170,8 @@ describe('lr-agent-eval-dashboard remediation', () => {
     const chart = el.shadowRoot!.querySelector('lr-lite-chart')!;
     const names = [
       'lr-datum-activate',
-      'lr-point-activate',
       'lr-category-activate',
+      'lr-zoom-request',
       'lr-zoom',
       'lr-legend-visibility-change-request',
       'lr-legend-visibility-change',

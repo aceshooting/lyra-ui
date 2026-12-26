@@ -1,7 +1,7 @@
 import type { ReactiveController } from 'lit';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
-import { normalizeSourcePage, normalizeSourcePageSize } from '../../../internal/source-paging.js';
+import { normalizeSourcePageNumber, normalizeSourcePageSize } from '../../../internal/source-paging.js';
 import { findSourceRow } from '../../../internal/source-row.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
 import type { GraphSource, LyraGraph, LyraGraphNode } from '../graph/graph.class.js';
@@ -68,7 +68,7 @@ const INVALID_SOURCE_FILTER: SourceFilter = Object.freeze({
 
 export interface KnowledgeGraphSourceHost extends HTMLElement {
   readonly graphSource: GraphSource | undefined;
-  sourcePage: number;
+  sourcePageNumber: number;
   readonly sourcePageSize: number;
   query: string;
   hiddenTypes: readonly string[];
@@ -205,7 +205,7 @@ export class KnowledgeGraphSourceController implements ReactiveController {
     if (!snapshot.current() || this.host.graphSource === undefined || this.sourceChild?.graphSource !== this.host.graphSource) {
       return;
     }
-    if (this.host.sourcePage !== snapshot.page) this.host.sourcePage = snapshot.page;
+    if (this.host.sourcePageNumber !== snapshot.page) this.host.sourcePageNumber = snapshot.page;
     this.host.requestUpdate('sourcePaint', null);
     const intent = this.#sourceSearchIntent;
     if (
@@ -242,9 +242,9 @@ export class KnowledgeGraphSourceController implements ReactiveController {
     }
     this.sourceChild = graph;
     const size = normalizeSourcePageSize(this.host.sourcePageSize);
-    const page = normalizeSourcePage(this.host.sourcePage, size);
+    const page = normalizeSourcePageNumber(this.host.sourcePageNumber, size);
     if (graph.sourcePageSize !== size) graph.sourcePageSize = size;
-    if (graph.sourcePage !== page) graph.sourcePage = page;
+    if (graph.sourcePageNumber !== page) graph.sourcePageNumber = page;
     if (this.host.graphSource === undefined) {
       this.hooks.composition.set(graph, undefined);
       if (graph.graphSource !== undefined) graph.graphSource = undefined;

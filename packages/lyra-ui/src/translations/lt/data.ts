@@ -469,7 +469,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Kopijuoti žurnalo įrašą',
   logViewerFieldKey: 'Laukas',
   logViewerFieldValue: 'Reikšmė',
-  logViewerFieldsTruncated: 'Papildomi įdėtiniai laukai praleisti.',
   logViewerValueTruncated: 'Sutrumpinta: rodoma simbolių – {shown} iš {total}.',
   logViewerCircular: 'Ciklinė nuoroda',
   logViewerLimit: 'Rodoma naujausių žurnalo įrašų: {shown} iš {total}.',

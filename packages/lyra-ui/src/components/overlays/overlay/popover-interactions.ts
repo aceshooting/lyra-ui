@@ -302,10 +302,10 @@ export class PopoverInteractionController {
     if (!this.hooks.isTopmostOverlay()) return;
     const path = event.composedPath();
     if (this.hooks.isInsideLightDismissBoundary(path)) return;
-    // Pressing an outside focusable control must let that control keep focus; pressing empty
-    // background only rescues focus when it was inside the closing popup itself.
-    const focusTrigger = !this.pressedFocusableOutsideTarget(path) && this.hasFocusWithinPopup();
-    void this.hooks.hide({ focusTrigger });
+    // Pressing an outside focusable control must let that control keep focus. Pressing empty
+    // background follows `hide()`: it rescues focus from the closing popup and honours an explicit
+    // return target.
+    void this.hooks.hide(this.pressedFocusableOutsideTarget(path) ? { focusTrigger: false } : undefined);
   };
 
   private requestInteractionClose(next: EventTarget | null): void {

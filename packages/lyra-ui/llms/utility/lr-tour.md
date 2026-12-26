@@ -13,7 +13,7 @@ When the tour ends, focus returns to the element that held it when the tour star
 
 - `open: boolean = false` (reflected) — no separate `show()`/`hide()`; after the initial silent
   render, writes run `start()`/`end('api')` with their events, so `open = false` can be vetoed through
-  `lr-tour-end-request`. An `open` declared at mount while `steps` is still empty waits (reflected,
+  `lr-close-request`. An `open` declared at mount while `steps` is still empty waits (reflected,
   nothing rendered, no event) for the next `steps` assignment, however late: non-empty steps start
   the tour, an empty array ends it with `lr-tour-end` reason `unavailable`, and unsetting `open`
   ends the wait like any `end('api')`
@@ -68,19 +68,18 @@ opens, emits `lr-tour-start`), `next()` (on the last step ends with `'completed'
 `end(reason: LyraTourEndReason = 'api')` / `close(reason = 'api')` / `hide()`.
 
 **Events:** Standard overlay lifecycle events — cancelable `lr-show` (`detail: null`), non-cancelable
-`lr-after-show`, cancelable `lr-close-request` (`detail: { reason }`), non-cancelable `lr-hide` and
+`lr-after-show`, cancelable `lr-close-request` (`detail: { reason }`, the only veto of an ordinary end), non-cancelable `lr-hide` and
 `lr-close` (`detail: { reason }`), and non-cancelable `lr-after-hide` — fire alongside the tour
 events: `lr-tour-step-activate` fires after a changed step index renders. It carries `{ previousIndex, index, step, via }`. The source is `next`, `back`, `goto` or `api` for a direct write;
 `lr-tour-start` (`detail: { index }`, not cancelable); `lr-tour-step-change-request`
 (`detail: { index, previousIndex, step, via: 'next'|'back'|'goto' }`, **cancelable** — fires before
 `activeIndex` changes, so `preventDefault()` gates advancement on a real action; a deliberate
-departure from `lr-carousel`'s non-cancelable `lr-slide-change`); `lr-tour-end-request`
-(`detail: { reason }`, cancelable before ordinary completion alongside `lr-close-request`); `lr-tour-end`
+departure from `lr-carousel`'s non-cancelable `lr-slide-change`); `lr-tour-end`
 (`detail: { reason }`, non-cancelable after closing alongside `lr-hide`/`lr-close`). Forced removal still notifies with reason
 `unmount`, without a request because removal cannot be vetoed. If deferred placement fails, or
 `steps` becomes empty while open, the tour closes with reason `unavailable`, also without a
 request; the host can use `lr-close` or `lr-tour-end` to clear its own open state. Migrate old raw-detail reads to
-`detail.reason` and move end vetoes to `lr-close-request` / `lr-tour-end-request`.
+`detail.reason` and move end vetoes to `lr-close-request`.
 `lr-tour-target-missing` (`detail: { index, step }`, informational — the tour does **not** auto-end,
 it renders that step viewport-centered with no spotlight). If a target mounts while its step is already open, reassign the steps to resolve it.
 
@@ -91,7 +90,8 @@ step: a consumer needing different rich content per step swaps the slotted child
 **CSS parts:** `backdrop` (the full-viewport `<svg>` scrim with the cutout, `aria-hidden`),
 `spotlight` (the decorative ring around the padded target rect, `pointer-events: none`),
 `popover` (the step panel, `role="dialog"`, `aria-modal="true"` for default steps and `"false"` for
-an `interactiveTarget` step, `data-unanchored` when the target didn't resolve), `heading` (the
+an `interactiveTarget` step, `data-unanchored` when the target didn't resolve), `popover-content` (the scrolling box inside it that
+owns the padding, gap and overflow; set those here, not on `popover`), `heading` (the
 `aria-labelledby` target), `body` (slot or `step.content`),
 `progress` (wrapper), `progress-text` (the "Step X of Y" text — an `aria-describedby` target),
 `progress-dot` (one decorative dot per step, `data-current` on the active one, `aria-hidden`),

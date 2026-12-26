@@ -21,9 +21,9 @@ const key = (value: unknown): value is string | number => (typeof value === 'str
 /** A single-item pick that clears when the reader picks the same item again. */
 const toggle = (current: JsonValue | undefined, picked: string | number): JsonValue => Array.isArray(current) && current.length === 1 && current[0] === picked ? [] : [picked];
 
-/** `lr-scatter-chart` point pick (`lr-point-activate`) into `selectedPoints`, by the point's own `id`. */
+/** `lr-scatter-chart` point pick (`lr-datum-activate`) into `selectedPoints`, by the point's own `id`. */
 export const pointSelection: LyraGenBindingDefinition = Object.freeze({
-  event: 'lr-point-activate',
+  event: 'lr-datum-activate',
   property: 'selectedPoints',
   kind: 'selection',
   fromEvent: (event: Event, current: JsonValue | undefined) => {

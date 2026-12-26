@@ -622,7 +622,7 @@ it('coalesces a burst of theme attribute writes into a single redraw', async () 
   expect(refreshes).to.equal(1);
 });
 
-it('emits `lr-point-activate` with the resolved point detail when the wired onClick handler fires', async () => {
+it('emits `lr-datum-activate` with the resolved point detail when the wired onClick handler fires', async () => {
   const el = (await fixture(html`<lr-chart></lr-chart>`)) as LyraChart;
   el.type = 'bar';
   el.labels = ['A', 'B'];
@@ -642,9 +642,9 @@ it('emits `lr-point-activate` with the resolved point detail when the wired onCl
   try {
     const onClick = (el as any).buildConfig().options.onClick;
     let event: CustomEvent | undefined;
-    el.addEventListener('lr-point-activate', (e) => (event = e as CustomEvent), { once: true });
+    el.addEventListener('lr-datum-activate', (e) => (event = e as CustomEvent), { once: true });
     onClick({} as never, [], chart);
-    expect(event!.detail).to.deep.equal({ datasetIndex: 0, index: 1, label: 'B', value: 20 });
+    expect(event!.detail).to.deep.equal({ kind: 'bar', datasetIndex: 0, index: 1, label: 'B', value: 20 });
   } finally {
     chart.getElementsAtEventForMode = original;
   }
@@ -669,7 +669,7 @@ it('retains a safe scatter point id through pointer and keyboard activation', as
   chart.getElementsAtEventForMode = () => [{ datasetIndex: 0, index: 0 }];
   try {
     const details: unknown[] = [];
-    el.addEventListener('lr-point-activate', (event) => {
+    el.addEventListener('lr-datum-activate', (event) => {
       details.push((event as CustomEvent).detail);
     });
     (el as any).buildConfig().options.onClick({} as never, [], chart);
@@ -679,6 +679,7 @@ it('retains a safe scatter point id through pointer and keyboard activation', as
     expect(details).to.have.length(2);
     for (const detail of details) {
       expect(detail).to.deep.equal({
+        kind: 'point',
         datasetIndex: 0,
         index: 0,
         label: 'Listing 7',
@@ -690,7 +691,7 @@ it('retains a safe scatter point id through pointer and keyboard activation', as
   }
 });
 
-it('does not emit `lr-point-activate` when the click misses every point/segment', async () => {
+it('does not emit `lr-datum-activate` when the click misses every point/segment', async () => {
   const el = (await fixture(html`<lr-chart></lr-chart>`)) as LyraChart;
   el.type = 'bar';
   el.labels = ['A', 'B'];
@@ -704,7 +705,7 @@ it('does not emit `lr-point-activate` when the click misses every point/segment'
   try {
     const onClick = (el as any).buildConfig().options.onClick;
     let fired = false;
-    el.addEventListener('lr-point-activate', () => (fired = true), { once: true });
+    el.addEventListener('lr-datum-activate', () => (fired = true), { once: true });
     onClick({} as never, [], chart);
     expect(fired).to.equal(false);
   } finally {

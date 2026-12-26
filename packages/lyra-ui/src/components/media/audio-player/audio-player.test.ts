@@ -15,7 +15,7 @@ import {
   type LyraAudioPlayerItem,
   type LyraAudioPlayerRateChangeDetail,
   type LyraAudioPlayerSeekDetail,
-  type LyraAudioPlayerTimeUpdateDetail,
+  type LyraAudioPlayerTimeChangeDetail,
 } from '../../lr-audio-player.js';
 
 const createdUrls: string[] = [];
@@ -79,6 +79,17 @@ afterEach(async () => {
 });
 
 describe('<lr-audio-player> core controls & states', () => {
+  it('starts and stops playback with toggle(), like togglePlay()', async () => {
+    const el = await fixture<LyraAudioPlayer>(html`<lr-audio-player src=${createWavUrl(1)}></lr-audio-player>`);
+    const calls: string[] = [];
+    const audio = el.getAudioElement()!;
+    audio.play = () => { calls.push('play'); audio.dispatchEvent(new Event('play')); return Promise.resolve(); };
+    audio.pause = () => { calls.push('pause'); audio.dispatchEvent(new Event('pause')); };
+    await el.toggle();
+    await el.toggle();
+    expect(calls).to.deep.equal(['play', 'pause']);
+  });
+
   it('renders distinct empty state with zero native browser controls and passes accessibility checks', async () => {
     const el = await fixture<LyraAudioPlayer>(html`<lr-audio-player></lr-audio-player>`);
     const base = part(el, 'base')!;
@@ -196,7 +207,7 @@ describe('<lr-audio-player> core controls & states', () => {
     expect((await customFwd).detail.currentTime).to.equal(2);
 
     // Time update relay.
-    const timePromise = oneEvent(el, 'lr-time-update') as Promise<CustomEvent<LyraAudioPlayerTimeUpdateDetail>>;
+    const timePromise = oneEvent(el, 'lr-time-change') as Promise<CustomEvent<LyraAudioPlayerTimeChangeDetail>>;
     audio.currentTime = 1.5;
     audio.dispatchEvent(new Event('timeupdate'));
     const timeEv = await timePromise;
@@ -332,7 +343,7 @@ describe('<lr-audio-player> core controls & states', () => {
     const ratePromise = oneEvent(el, 'lr-rate-change') as Promise<CustomEvent<LyraAudioPlayerRateChangeDetail>>;
     select.value = '1.5';
     select.dispatchEvent(new Event('change', { bubbles: true }));
-    expect((await ratePromise).detail.playbackRate).to.equal(1.5);
+    expect((await ratePromise).detail).to.deep.equal({ rate: 1.5 });
     expect(el.playbackRate).to.equal(1.5);
 
     // Setting identical playback rate does not emit.
@@ -348,7 +359,7 @@ describe('<lr-audio-player> core controls & states', () => {
     const nativeRatePromise = oneEvent(el, 'lr-rate-change') as Promise<CustomEvent<LyraAudioPlayerRateChangeDetail>>;
     audio.playbackRate = 2;
     audio.dispatchEvent(new Event('ratechange'));
-    expect((await nativeRatePromise).detail.playbackRate).to.equal(2);
+    expect((await nativeRatePromise).detail).to.deep.equal({ rate: 2 });
     expect(el.playbackRate).to.equal(2);
 
     // Empty playbackRates hides the rate selector.
@@ -427,17 +438,18 @@ describe('<lr-audio-player> core controls & states', () => {
     expect(part(el, 'empty') !== null).to.equal(true);
     // Spurious native error while cleared is ignored.
     let errorCount = 0;
-    el.addEventListener('lr-error', () => {
+    el.addEventListener('lr-render-error', () => {
       errorCount += 1;
     });
     el.getAudioElement()!.dispatchEvent(new Event('error'));
     expect(errorCount).to.equal(0);
 
-    // Dynamic unsafe src emits lr-error and announces assertively.
-    const unsafeEvent = oneEvent(el, 'lr-error') as Promise<CustomEvent<LyraAudioPlayerErrorDetail>>;
+    // Dynamic unsafe src emits lr-render-error and announces assertively.
+    const unsafeEvent = oneEvent(el, 'lr-render-error') as Promise<CustomEvent<LyraAudioPlayerErrorDetail>>;
     el.src = 'javascript:alert(2)';
     await el.updateComplete;
-    expect((await unsafeEvent).detail.code).to.equal('unsafe-src');
+    const unsafe = (await unsafeEvent).detail;
+    expect([unsafe.code, unsafe.error instanceof Error]).to.deep.equal(['unsafe-src', true]);
     expect(announcements('assertive').at(-1)).to.equal('The audio failed to load.');
 
     // Valid source clears unsafe error; native error emits load-failed.
@@ -446,10 +458,11 @@ describe('<lr-audio-player> core controls & states', () => {
     await el.updateComplete;
     expect(part(el, 'error') === null).to.equal(true);
 
-    const loadErrPromise = oneEvent(el, 'lr-error') as Promise<CustomEvent<LyraAudioPlayerErrorDetail>>;
+    const loadErrPromise = oneEvent(el, 'lr-render-error') as Promise<CustomEvent<LyraAudioPlayerErrorDetail>>;
     el.getAudioElement()!.dispatchEvent(new Event('error'));
     const loadErr = await loadErrPromise;
     expect(loadErr.detail.code).to.equal('load-failed');
+    expect(loadErr.detail.error === undefined).to.equal(false);
     await el.updateComplete;
     expect(part(el, 'error')!.textContent!.trim()).to.equal('The audio failed to load.');
 
@@ -465,13 +478,13 @@ describe('<lr-audio-player> core controls & states', () => {
     const countErrors = (): void => {
       playbackErrors += 1;
     };
-    el.addEventListener('lr-error', countErrors);
+    el.addEventListener('lr-render-error', countErrors);
     await el.play();
     expect(playbackErrors).to.equal(0);
-    el.removeEventListener('lr-error', countErrors);
+    el.removeEventListener('lr-render-error', countErrors);
 
     stub.setPlayBehavior(() => Promise.reject(new DOMException(secretMessage, 'NotAllowedError')));
-    const playErrPromise = oneEvent(el, 'lr-error') as Promise<CustomEvent<LyraAudioPlayerErrorDetail>>;
+    const playErrPromise = oneEvent(el, 'lr-render-error') as Promise<CustomEvent<LyraAudioPlayerErrorDetail>>;
     await el.play();
     const playErr = await playErrPromise;
     expect(playErr.detail.code).to.equal('playback-failed');
@@ -483,7 +496,7 @@ describe('<lr-audio-player> core controls & states', () => {
     stub.setPlayBehavior(() => {
       throw new Error('sync play error');
     });
-    const syncErrPromise = oneEvent(el, 'lr-error') as Promise<CustomEvent<LyraAudioPlayerErrorDetail>>;
+    const syncErrPromise = oneEvent(el, 'lr-render-error') as Promise<CustomEvent<LyraAudioPlayerErrorDetail>>;
     await el.play();
     expect((await syncErrPromise).detail.code).to.equal('playback-failed');
 
@@ -658,6 +671,8 @@ describe('<lr-audio-player> core controls & states', () => {
     await rtlPlayer.updateComplete;
     expect(getComputedStyle(part(rtlPlayer, 'progress')!).direction).to.equal('ltr');
     expect(getComputedStyle(part(rtlPlayer, 'base')!).direction).to.equal('rtl');
+    const glyphs = [...rtlPlayer.shadowRoot!.querySelectorAll('[part="skip-backward-button"] svg, [part="previous-button"] svg')];
+    expect(new Set(glyphs.map((glyph) => getComputedStyle(glyph).transform))).to.deep.equal(new Set(['matrix(-1, 0, 0, 1, 0, 0)']));
     await expect(rtlPlayer).to.be.accessible();
   });
 

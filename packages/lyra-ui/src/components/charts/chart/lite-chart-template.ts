@@ -103,7 +103,8 @@ export interface LiteChartTemplateContext {
   readonly zoomSamplingHint: boolean;
   readonly inputLimit: string;
   readonly description: string;
-  readonly localize: (key: string) => string;
+  readonly plotFailure: string;
+  readonly localize: (key: string, values?: Record<string, string>) => string;
   readonly onSvgFocusIn: (event: FocusEvent) => void;
   readonly onSvgPointerMove: (event: PointerEvent) => void;
   readonly onSvgClick: (event: MouseEvent) => void;
@@ -229,6 +230,7 @@ export function renderLiteChartTemplate(ctx: LiteChartTemplateContext): Template
       ${ctx.description ? html`<p part="description" id=${ctx.plot.descriptionId} class="sr-only">${ctx.description}</p>` : nothing}
       ${model.pending ? html`<p part="description">${ctx.localize('loading')}</p>` : nothing}
       ${model.failed ? html`<p part="description error">${ctx.localize('chartPreparedUnavailable')}</p>` : nothing}
+      ${ctx.plotFailure ? html`<p part="description error">${ctx.plotFailure}</p>` : nothing}
       ${ctx.inputLimit || ctx.dataTruncation
         ? html`<div class="notices">
             ${ctx.inputLimit ? html`<p part="limit">${ctx.inputLimit}</p>` : nothing}

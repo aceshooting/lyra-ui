@@ -24,10 +24,10 @@ export function commitTreeSelectFormValue(
   internals: ElementInternals,
   multiple: boolean,
   name: string,
-  value: string,
   values: readonly string[],
 ): void {
   if (!multiple) {
+    const value = values[0] ?? '';
     internals.setFormValue(value, value || null);
     return;
   }

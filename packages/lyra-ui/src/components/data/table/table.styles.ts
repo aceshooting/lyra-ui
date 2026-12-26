@@ -450,8 +450,12 @@ export const styles: CSSResultGroup = [css`
   }
   [part='cell'][data-align='end'] {
     text-align: end;
-    font-family: var(--lr-table-numeric-font-family, inherit);
     font-variant-numeric: var(--lr-table-numeric-variant, tabular-nums);
+  }
+  /* A stacked cell also holds its caption, which keeps the table's own font. */
+  [part='base']:where(:not([data-stacked])) [part='cell'][data-align='end'],
+  .numeric-value {
+    font-family: var(--lr-table-numeric-font-family, inherit);
   }
   [part='row-total-cell'] {
     padding: var(--_lr-tbl-cell-pad);
@@ -633,7 +637,6 @@ export const styles: CSSResultGroup = [css`
   }
   [part='cell-label'] {
     color: var(--lr-color-text-quiet);
-    font-family: var(--lr-font);
     font-variant-numeric: normal;
     font-weight: var(--lr-font-weight-semibold);
     overflow-wrap: anywhere;

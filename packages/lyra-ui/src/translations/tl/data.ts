@@ -446,7 +446,6 @@ const strings: LyraLocaleStrings = {
   logViewerCopyEntry: 'Kopyahin ang entry ng log',
   logViewerFieldKey: 'Field',
   logViewerFieldValue: 'Halaga',
-  logViewerFieldsTruncated: 'Nilaktawan ang mga karagdagang naka-nest na field.',
   logViewerValueTruncated: 'Pinaikli: {shown} sa {total} character ang ipinapakita.',
   logViewerCircular: 'Pabilog na sanggunian',
   logViewerLimit: 'Ipinapakita ang pinakabagong {shown} sa {total} entry ng log.',

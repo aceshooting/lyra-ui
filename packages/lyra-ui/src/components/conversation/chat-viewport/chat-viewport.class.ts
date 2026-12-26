@@ -763,6 +763,8 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     return list ? virtualCount(list) : this.messageElements.length;
   }
 
+  private readonly messagesInRow = new WeakMap<HTMLElement, HTMLCollectionOf<Element>>();
+
   /** Slotted rows that are, or wrap, no `<lr-chat-message>` (a date line, a tool call) are not
    *  counted beside messages. A transcript built from other elements counts every row. */
   private get unreadCount(): number {
@@ -770,7 +772,13 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     if (unreadStartIndex == null) return 0;
     if (!this.listenedVirtualList) {
       const message = tag('chat-message');
-      const isMessage = (row: HTMLElement): boolean => row.localName === message || row.querySelector(message) !== null;
+      // The collection is live: an unchanged row answers from it without another search.
+      const isMessage = (row: HTMLElement): boolean => {
+        if (row.localName === message) return true;
+        let inside = this.messagesInRow.get(row);
+        if (!inside) this.messagesInRow.set(row, inside = row.getElementsByTagName(message));
+        return inside.item(0) !== null;
+      };
       const rows = this.messageElements;
       const unread = rows.slice(unreadStartIndex);
       const messages = unread.filter(isMessage).length;
@@ -779,8 +787,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     return Math.max(0, this.totalCount - unreadStartIndex);
   }
 
-  private pillLabel(): string {
-    const count = this.unreadCount;
+  private pillLabel(count: number): string {
     if (count <= 0) return this.localize('jumpToLatest');
     return this.localize('newMessagesCount', undefined, {
       count: getNumberFormat(this.effectiveLocale).format(count),
@@ -1390,6 +1397,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     // `:has()` is not supported inside `:host()` (Chromium reports
     // `CSS.supports('selector(:host(:has(> em)))')` as false and drops the whole rule).
     const virtual = this.virtualListEl !== null;
+    const unread = this.follow ? 0 : this.unreadCount;
     return html`<div part="base" ?data-virtual=${virtual}>
         <div
           part="scroll"
@@ -1418,9 +1426,9 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
               type="button"
               ?data-icon-only=${this.jumpIconOnly}
               aria-label=${this.jumpIconOnly ? this.localize('jumpToLatest') : nothing}
-              aria-description=${this.jumpIconOnly && this.unreadCount > 0 ? this.pillLabel() : nothing}
+              aria-description=${this.jumpIconOnly && unread > 0 ? this.pillLabel(unread) : nothing}
               @click=${this.onJumpClick}
-            >${this.jumpIconOnly ? html`<span class="jump-icon">${chevronIcon()}</span>` : this.pillLabel()}</button>`
+            >${this.jumpIconOnly ? html`<span class="jump-icon">${chevronIcon()}</span>` : this.pillLabel(unread)}</button>`
           : nothing}
       </div>`;
   }

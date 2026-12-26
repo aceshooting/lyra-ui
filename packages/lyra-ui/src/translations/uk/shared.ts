@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  agentQuestionFormLoadFailed: 'Не вдалося завантажити цей компонент.',
   noData: 'Немає даних',
   legendTypeShown: '{label} показано',
   legendTypeHidden: '{label} приховано',
@@ -213,6 +214,7 @@ const strings: LyraLocaleStrings = {
   promptStudioRoleUser: 'Користувач',
   promptStudioRoleAssistant: 'Асистент',
   schemaViewerRequired: 'Обов’язкове',
+  contextInspectorTruncated: 'Скорочено',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Невідомо',
   moveUp: 'Перемістити вгору',
@@ -257,6 +259,7 @@ const strings: LyraLocaleStrings = {
   styleAccentAquamarine: 'Аквамарин',
   styleAccentSapphire: 'Сапфір',
   styleAccentHematite: 'Гематит',
+  logViewerFieldsTruncated: 'Додаткові вкладені поля пропущено.',
 };
 
 registerLyraLocale('uk', strings);

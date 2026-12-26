@@ -5,6 +5,7 @@ import JSZip from 'jszip';
 import '../../lr-pptx-viewer.js';
 import type { LyraPptxViewer } from '../../lr-pptx-viewer.js';
 import type { PptxRendererModule, PptxViewerApi } from './pptx-loader.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 const P = 'http://schemas.openxmlformats.org/presentationml/2006/main';
@@ -122,6 +123,20 @@ describe('lr-pptx-viewer speaker notes', () => {
     await el.updateComplete;
     expect(part(el, 'notes-empty') !== null).to.equal(true);
     await expect(el).to.be.accessible();
+  });
+
+  it('says that the notes code could not be loaded, and tries again on the next slide', async () => {
+    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer with-notes></lr-pptx-viewer>`);
+    install(el);
+    const load = el.loadNotesReader;
+    el.loadNotesReader = () => Promise.reject(new Error('chunk unavailable'));
+    await open(el, await deck(['First', 'Second', null]));
+    await waitUntil(() => part(el, 'notes-unavailable') !== null, 'the notes are unavailable');
+    const message = part(el, 'notes-unavailable')!.textContent!;
+    await waitUntil(() => [...sinkTexts('polite'), ...sinkTexts('assertive')].includes(message), 'the announcement');
+    el.loadNotesReader = load;
+    await el.goToSlide(1);
+    await waitUntil(() => part(el, 'notes-text')?.textContent === 'Second', 'the notes arrive');
   });
 
   it('reads notes when with-notes is turned on after loading and keeps deprecated show-notes working with one warning', async () => {

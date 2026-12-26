@@ -72,18 +72,42 @@ export async function importLocaleJsonWithFallback(
 // base-language fallback in `resolveEmojiDataLocale()` below. Every specifier is a literal so
 // consumer bundlers can resolve and split each locale's dataset; a template-literal specifier is
 // not statically analyzable and fails to resolve in bundled builds.
-type LocaleImportOptions = { readonly with?: { readonly type: 'json' } };
-const JSON_IMPORT_OPTIONS: LocaleImportOptions = Object.freeze({ with: { type: 'json' } });
-const MODULE_IMPORT_OPTIONS: LocaleImportOptions = Object.freeze({});
+// Both forms of each import are written out: a bundler (esbuild in particular) leaves an import alone
+// when its second argument is a variable or an empty object, and a browser cannot resolve the rest.
+interface LocaleDataImporter {
+  readonly importModule: () => Promise<unknown>;
+  readonly importJson: () => Promise<unknown>;
+}
 
-const LOCALE_DATA_IMPORTERS: Readonly<Record<string, (options: LocaleImportOptions) => Promise<unknown>>> = Object.freeze({
-  'en': (options) => import('emoji-picker-element-data/en/emojibase/data.json', options),
-  'en-gb': (options) => import('emoji-picker-element-data/en-gb/emojibase/data.json', options),
-  'fr': (options) => import('emoji-picker-element-data/fr/emojibase/data.json', options),
-  'ja': (options) => import('emoji-picker-element-data/ja/emojibase/data.json', options),
-  'ru': (options) => import('emoji-picker-element-data/ru/emojibase/data.json', options),
-  'sv': (options) => import('emoji-picker-element-data/sv/emojibase/data.json', options),
-  'zh': (options) => import('emoji-picker-element-data/zh/emojibase/data.json', options),
+const LOCALE_DATA_IMPORTERS: Readonly<Record<string, LocaleDataImporter>> = Object.freeze({
+  'en': {
+    importModule: () => import('emoji-picker-element-data/en/emojibase/data.json'),
+    importJson: () => import('emoji-picker-element-data/en/emojibase/data.json', { with: { type: 'json' } }),
+  },
+  'en-gb': {
+    importModule: () => import('emoji-picker-element-data/en-gb/emojibase/data.json'),
+    importJson: () => import('emoji-picker-element-data/en-gb/emojibase/data.json', { with: { type: 'json' } }),
+  },
+  'fr': {
+    importModule: () => import('emoji-picker-element-data/fr/emojibase/data.json'),
+    importJson: () => import('emoji-picker-element-data/fr/emojibase/data.json', { with: { type: 'json' } }),
+  },
+  'ja': {
+    importModule: () => import('emoji-picker-element-data/ja/emojibase/data.json'),
+    importJson: () => import('emoji-picker-element-data/ja/emojibase/data.json', { with: { type: 'json' } }),
+  },
+  'ru': {
+    importModule: () => import('emoji-picker-element-data/ru/emojibase/data.json'),
+    importJson: () => import('emoji-picker-element-data/ru/emojibase/data.json', { with: { type: 'json' } }),
+  },
+  'sv': {
+    importModule: () => import('emoji-picker-element-data/sv/emojibase/data.json'),
+    importJson: () => import('emoji-picker-element-data/sv/emojibase/data.json', { with: { type: 'json' } }),
+  },
+  'zh': {
+    importModule: () => import('emoji-picker-element-data/zh/emojibase/data.json'),
+    importJson: () => import('emoji-picker-element-data/zh/emojibase/data.json', { with: { type: 'json' } }),
+  },
 });
 
 /** Admission ceilings `<lr-emoji-picker>` applies to any group list, built-in or caller-supplied. */
@@ -156,11 +180,8 @@ const FAILED_WARNING =
 export async function loadEmojiDataOutcome(
   locale = 'en',
   importData: (resolvedLocale: string) => Promise<unknown> = (resolvedLocale) => {
-    const importer = LOCALE_DATA_IMPORTERS[resolvedLocale]!;
-    return importLocaleJsonWithFallback(
-      importer.bind(null, JSON_IMPORT_OPTIONS),
-      importer.bind(null, MODULE_IMPORT_OPTIONS),
-    );
+    const { importJson, importModule } = LOCALE_DATA_IMPORTERS[resolvedLocale]!;
+    return importLocaleJsonWithFallback(importJson, importModule);
   },
 ): Promise<EmojiPickerGroup[] | EmojiDataLoadFailure> {
   let raw: unknown;

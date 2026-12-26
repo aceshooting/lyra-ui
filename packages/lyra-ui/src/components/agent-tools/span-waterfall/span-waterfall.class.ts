@@ -1001,11 +1001,11 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     const tabbable = visible && this.focusedId === span.id;
     const durationLabel = span.endMs != null ? this.formatDuration(span.endMs - span.startMs, ctx) : '';
     const statusText = (ctx.statusLabels[span.status] ??= this.localize(STATUS_LABEL_KEY[span.status]));
+    // hit-area-exempt: the duration sets the painted width. The button pseudo-element supplies the full track-clamped pointer target.
     return html`
       <div part="row" role="listitem" aria-posinset=${posInSet} aria-setsize=${setSize} ?data-active=${isActive}>
         <span part="name">${span.name}</span>
         <span part="bar-track">
-          <!-- hit-area-exempt: the duration sets the painted width. The button pseudo-element supplies the full track-clamped pointer target. -->
           <button
             part="bar"
             type="button"

@@ -75,7 +75,7 @@ export const HostOwnedAnnotations: Story = {
     annotation-tool="rect"
     src=${SAMPLE_PDF_URL}
     name="sample.pdf"
-    @lr-annotation-create=${(event: CustomEvent<LyraPdfAnnotationRequestDetail>) => {
+    @lr-annotation-create-request=${(event: CustomEvent<LyraPdfAnnotationRequestDetail>) => {
       event.preventDefault();
       const viewer = event.currentTarget as LyraPdfViewer;
       const source = viewer.data ?? viewer.src;

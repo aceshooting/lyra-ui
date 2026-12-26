@@ -723,6 +723,8 @@ test('formAssociatedMixinMembersPlugin honors explicit reflect: false, attribute
         }
 
         export class PlainInput extends FormAssociated(LyraElement) {}
+
+        export class Omitting extends FormAssociated(LyraElement, adapter, ['value', 'defaultValue']) {}
         `,
         ts.ScriptTarget.Latest,
         true,
@@ -761,6 +763,14 @@ test('formAssociatedMixinMembersPlugin honors explicit reflect: false, attribute
     false,
     'attribute: false does not synthesize a value attribute',
   );
+
+  const omitting = decls.get('Omitting');
+  assert.deepEqual(
+    ['value', 'defaultValue', 'required', 'disabled'].map((name) => omitting.members.some((m) => m.name === name)),
+    [false, false, true, true],
+    'members omitted from the mixin are not published',
+  );
+  assert.equal(omitting.attributes.some((a) => a.name === 'value'), false);
 
   const plain = decls.get('PlainInput');
   const plainDefault = plain.members.find((m) => m.kind === 'field' && m.name === 'defaultValue');
