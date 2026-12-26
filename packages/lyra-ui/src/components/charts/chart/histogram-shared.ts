@@ -82,11 +82,13 @@ function formattedHistogramLabel(
   return typeof formatted === 'string' && formatted.length <= MAX_PREPARED_LABEL_UNITS ? formatted : undefined;
 }
 
-/** The SVG renderer honors the mirrored `--fill-color-1`…`--fill-color-6` hooks like Chart.js;
- * later series keep the lite chart palette. */
+/** The SVG renderer honors `--lr-histogram-fill-color-1`…`--lr-histogram-fill-color-6` ahead of
+ * legacy `--fill-color-1`…`--fill-color-6`; later series keep the lite chart palette. */
 function builtinFillColor(index: number): string | undefined {
   const slot = index + 1;
-  return slot <= 6 ? `var(--fill-color-${slot}, var(--lr-chart-color-${slot}, var(--lr-color-chart-${slot})))` : undefined;
+  return slot <= 6
+    ? `var(--lr-histogram-fill-color-${slot}, var(--fill-color-${slot}, var(--lr-chart-color-${slot}, var(--lr-color-chart-${slot}))))`
+    : undefined;
 }
 
 /** Formats sample values with the precision of the narrowest finite bin width. */

@@ -21,12 +21,15 @@ function distribution(edges: readonly number[], domain: { min: number; max: numb
 }
 
 describe('histogram shared helpers', () => {
-  it('honors the --fill-color-N hooks for six series only, and keeps unlabeled series addressable', () => {
+  it('honors the --lr-histogram-fill-color-N and legacy --fill-color-N hooks for six series only, and keeps unlabeled series addressable', () => {
     // Untyped callers can omit labels; the builtin series still needs a string.
     const datasets = Array.from({ length: 7 }, (_v, index) => ({ data: [index] })) as unknown as LyraChartSeries[];
     const { series } = histogramBuiltinSeries(undefined, datasets, undefined);
     expect(series.map(entry => entry.label)).to.deep.equal(['', '', '', '', '', '', '']);
-    expect(series[0]!.color).to.equal('var(--fill-color-1, var(--lr-chart-color-1, var(--lr-color-chart-1)))');
+    expect(series[0]!.color).to.equal(
+      'var(--lr-histogram-fill-color-1, var(--fill-color-1, var(--lr-chart-color-1, var(--lr-color-chart-1))))',
+    );
+    expect(series[5]!.color).to.include('--lr-histogram-fill-color-6');
     expect(series[5]!.color).to.include('--fill-color-6');
     // The seventh series falls back to the lite chart palette instead of an unmirrored hook.
     expect(series[6]!.color).to.equal(undefined);

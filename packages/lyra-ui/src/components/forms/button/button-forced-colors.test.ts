@@ -88,6 +88,8 @@ describe('lr-button forced-colors hover and press readability', () => {
               const activeBase = getComputedStyle(base);
               const activeLabel = getComputedStyle(label);
               expect(activeBase.backgroundColor, `${scheme} ${id} active background`).to.equal(expected.backgroundColor);
+              expect(activeBase.outlineColor, `${scheme} ${id} active outline contrasts Highlight fill`).to.equal(expected.color);
+              expect(activeBase.outlineColor, `${scheme} ${id} active outline does not vanish on Highlight`).to.not.equal(activeBase.backgroundColor);
               expect(activeLabel.color, `${scheme} ${id} active label color`).to.equal(expected.color);
               if (supportsAdjustNone) {
                 expect(activeBase.forcedColorAdjust, `${scheme} ${id} active base adjust`).to.equal('none');

@@ -220,11 +220,22 @@ describe('lr-histogram-core', () => {
     expect(detail.upperInclusive).to.equal(true);
   });
 
-  it('paints bars from the mirrored fill-color hooks', async () => {
-    const el = await fixture<LyraHistogramCore>(html`<lr-histogram-core bins="2" style="--fill-color-1: rgb(0, 128, 0)"
-      .values=${[0, 5, 10]}></lr-histogram-core>`);
-    await waitUntil(() => lite(el)!.shadowRoot!.querySelector('[part="bar"]'));
-    expect(getComputedStyle(lite(el)!.shadowRoot!.querySelector('[part="bar"]')!).fill).to.equal('rgb(0, 128, 0)');
+  it('paints bars from --lr-histogram-fill-color-N ahead of legacy --fill-color-N fallbacks', async () => {
+    const canonical = await fixture<LyraHistogramCore>(html`<lr-histogram-core
+      bins="2"
+      style="--lr-histogram-fill-color-1: rgb(12, 34, 56); --fill-color-1: rgb(0, 128, 0)"
+      .values=${[0, 5, 10]}
+    ></lr-histogram-core>`);
+    await waitUntil(() => lite(canonical)!.shadowRoot!.querySelector('[part="bar"]'));
+    expect(getComputedStyle(lite(canonical)!.shadowRoot!.querySelector('[part="bar"]')!).fill).to.equal('rgb(12, 34, 56)');
+
+    const legacy = await fixture<LyraHistogramCore>(html`<lr-histogram-core
+      bins="2"
+      style="--fill-color-1: rgb(0, 128, 0)"
+      .values=${[0, 5, 10]}
+    ></lr-histogram-core>`);
+    await waitUntil(() => lite(legacy)!.shadowRoot!.querySelector('[part="bar"]'));
+    expect(getComputedStyle(lite(legacy)!.shadowRoot!.querySelector('[part="bar"]')!).fill).to.equal('rgb(0, 128, 0)');
   });
 
   it('lets a listener veto a legend toggle and commits an accepted keyed choice', async () => {

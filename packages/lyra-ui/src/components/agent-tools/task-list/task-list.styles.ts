@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { plainFrameSurface } from '../../../internal/layout-fragments.styles.js';
 import { activeFill, disclosureChevron, focusRingInsetOffset } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
@@ -216,4 +217,5 @@ export const styles = css`
       --_source-row-hover-fill: var(--lr-task-list-item-hover-bg);
       --_source-row-active-fill: var(--lr-task-list-item-active-bg, ${activeFill('var(--lr-task-list-item-hover-bg)')});
     }
+    ${forcedColorsInteractiveOutline('button[part="header"]:not(:disabled), [part="item"][tabindex]')}
   `;

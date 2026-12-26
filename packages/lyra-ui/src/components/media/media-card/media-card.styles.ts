@@ -45,6 +45,13 @@ export const styles = css`
     -webkit-tap-highlight-color: transparent;
     ${interactiveTransition}
   }
+  @media (hover: none), (pointer: coarse) {
+    button[part="base"],
+    a[part="base"] {
+      min-inline-size: var(--_lr-touch-target-min);
+      min-block-size: var(--_lr-touch-target-min);
+    }
+  }
   button[part="base"]:not(:disabled):hover,
   a[part="base"]:not([aria-disabled="true"]):hover {
     border-color: var(--lr-media-card-hover-border-color, var(--lr-color-brand));
@@ -200,9 +207,15 @@ export const styles = css`
     }
     [part="open-button"]:not(:disabled):hover,
     [part="open-button"]:not(:disabled):active {
+      forced-color-adjust: none;
       border-color: Highlight;
       background: Highlight;
       color: HighlightText;
+    }
+    [part="open-button"]:disabled {
+      opacity: 1;
+      border-color: GrayText;
+      color: GrayText;
     }
   }
 

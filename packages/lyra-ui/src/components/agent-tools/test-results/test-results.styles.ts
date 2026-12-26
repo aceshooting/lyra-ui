@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { wrapGuard } from '../../../internal/layout-fragments.styles.js';
@@ -129,4 +130,7 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-sm);
   }
+  ${forcedColorsInteractiveOutline(
+    "[part='test-name']:not(:disabled), [part='test-expand-toggle']:not(:disabled), [part='filter-toggle']:not(:disabled):not([aria-pressed='true'])",
+  )}
 `;

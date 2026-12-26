@@ -28,7 +28,7 @@ function listPartName(pane: TransferPaneId): string {
 }
 
 function itemCheckboxPartName(checked: boolean): string {
-  return checked ? 'item-checkbox item-checkbox--checked' : 'item-checkbox';
+  return checked ? 'item-checkbox item-checkbox-checked item-checkbox--checked' : 'item-checkbox';
 }
 
 /** Props passed to {@linkcode renderTransferPane}. */

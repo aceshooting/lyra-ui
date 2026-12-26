@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { forcedColorsInteractiveOutline } from '../../internal/forced-colors.styles.js';
 import { activeFillTowardText, focusRing, hoverFillTowardText, iconHitTarget } from '../../internal/interactive-control.styles.js';
 import { blockHost } from '../../internal/layout-fragments.styles.js';
 
@@ -60,5 +61,13 @@ export const styles = css`
   [part='search-retry']:where(:disabled) {
     cursor: not-allowed;
     opacity: var(--lr-opacity-disabled);
+  }
+  ${forcedColorsInteractiveOutline("[part='search-retry']:not(:disabled)")}
+  @media (forced-colors: active) {
+    [part='search-retry']:where(:disabled) {
+      opacity: 1;
+      color: GrayText;
+      border-color: GrayText;
+    }
   }
 `;

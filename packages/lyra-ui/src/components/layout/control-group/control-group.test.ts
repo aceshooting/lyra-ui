@@ -170,4 +170,32 @@ describe('<lr-control-group>', () => {
     expect(style.boxSizing).to.equal('border-box');
     expect(style.minInlineSize).to.equal('0px');
   });
+
+  it('shrinks cleanly inside a narrow grid track and flex container even when responsive', async () => {
+    const gridWrap = await fixture<HTMLDivElement>(html`
+      <div style="display: grid; grid-template-columns: 1fr; inline-size: 140px;">
+        <lr-control-group responsive>
+          <lr-button size="s">Open</lr-button>
+          <lr-button size="s">Save</lr-button>
+        </lr-control-group>
+      </div>
+    `);
+    const gridGroup = gridWrap.querySelector<LyraControlGroup>('lr-control-group')!;
+    await gridGroup.updateComplete;
+    expect(getComputedStyle(gridGroup).minInlineSize).to.equal('0px');
+    expect(getComputedStyle(gridGroup).maxInlineSize).to.equal('100%');
+    expect(gridGroup.getBoundingClientRect().width).to.be.at.most(140.5);
+
+    const flexWrap = await fixture<HTMLDivElement>(html`
+      <div style="display: flex; inline-size: 140px;">
+        <lr-control-group responsive>
+          <lr-button size="s">Open</lr-button>
+          <lr-button size="s">Save</lr-button>
+        </lr-control-group>
+      </div>
+    `);
+    const flexGroup = flexWrap.querySelector<LyraControlGroup>('lr-control-group')!;
+    await flexGroup.updateComplete;
+    expect(flexGroup.getBoundingClientRect().width).to.be.at.most(140.5);
+  });
 });

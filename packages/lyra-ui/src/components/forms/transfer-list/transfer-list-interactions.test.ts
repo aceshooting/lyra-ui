@@ -476,11 +476,16 @@ describe('<lr-transfer-list> interactions, scale virtualization, RTL, and visual
     expect(getComputedStyle(actions).flexDirection).to.equal('row');
     expect(base.scrollWidth <= base.clientWidth + 1).to.equal(true);
 
-    // Reduced motion via attribute and media query
+    // Reduced motion via host attribute, ancestor scope, and media query
     el.setAttribute('data-lr-motion', 'reduce');
     await el.updateComplete;
     expect(getComputedStyle(rightIcon).transitionProperty === 'none' || getComputedStyle(rightIcon).transitionDuration === '0s').to.equal(true);
     el.removeAttribute('data-lr-motion');
+    const motionScope = el.parentElement!;
+    motionScope.setAttribute('data-lr-motion', 'reduce');
+    await el.updateComplete;
+    expect(getComputedStyle(rightIcon).transitionProperty === 'none' || getComputedStyle(rightIcon).transitionDuration === '0s').to.equal(true);
+    motionScope.removeAttribute('data-lr-motion');
 
     await setReducedMotion('reduce');
     try {
@@ -648,6 +653,14 @@ it('repairs focus on shuttle transfers, reorder bounds, and emptying a pane, and
   const arabFormat = getNumberFormat('en-u-nu-arab');
   expect(polite).to.include(arabFormat.format(1));
   expect(polite).to.include(arabFormat.format(2));
+
+  // Checked rows expose canonical item-checkbox-checked alongside the legacy item-checkbox--checked alias.
+  const checkedBox = selRows[0]!.querySelector<HTMLElement>('[part~="item-checkbox"]')!;
+  const uncheckedBox = selRows[1]!.querySelector<HTMLElement>('[part~="item-checkbox"]')!;
+  expect(checkedBox.getAttribute('part')!.split(/\s+/)).to.include('item-checkbox-checked');
+  expect(checkedBox.getAttribute('part')!.split(/\s+/)).to.include('item-checkbox--checked');
+  expect(uncheckedBox.getAttribute('part')!.split(/\s+/)).to.not.include('item-checkbox-checked');
+  expect(uncheckedBox.getAttribute('part')!.split(/\s+/)).to.not.include('item-checkbox--checked');
 
   // Forced colors keeps unchecked item-checkbox distinct from raw surface tokens on active rows.
   if (await enterForcedColors()) {

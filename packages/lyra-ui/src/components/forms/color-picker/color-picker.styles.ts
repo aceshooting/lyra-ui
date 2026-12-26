@@ -729,6 +729,11 @@ export const styles = css`
   @media (forced-colors: active) {
     :host(:not(:disabled):not([readonly])) [part~="trigger"]:active:not(:focus-visible) {
       outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: 0;
+    }
+    :host(:not(:disabled):not([readonly])) [part~="trigger"]:hover:active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double CanvasText;
+      outline-offset: 0;
     }
   }
   @media (hover: none), (pointer: coarse) {

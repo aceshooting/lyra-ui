@@ -327,19 +327,22 @@ function snapshotSteps(value: unknown, reportOmitted: (count: number) => void): 
  * @cssprop [--lr-stepper-connector-gap=var(--lr-size-0-35em)] - Child mode: gap between a marker and
  *   the line on both sides.
  * @cssprop [--lr-stepper-step-gap=var(--lr-space-m)] - Child mode: space between steps while stacked.
- * @cssprop [--marker-size=var(--lr-stepper-marker-size,var(--lr-size-2rem))] - Child mode: alias of
- *   `--lr-stepper-marker-size`; wins when both are set.
- * @cssprop [--connector-color=var(--lr-stepper-connector-color,var(--lr-color-neutral-fill-normal))] -
- *   Child mode: alias of `--lr-stepper-connector-color`; wins when both are set.
- * @cssprop [--connector-color-active] - Child mode: alias of `--lr-stepper-connector-active-color`;
- *   wins when both are set.
- * @cssprop [--connector-width=var(--lr-stepper-connector-width,var(--lr-border-width-medium))] - Child
- *   mode: alias of `--lr-stepper-connector-width`; wins when both are set.
- * @cssprop [--connector-gap=var(--lr-stepper-connector-gap,var(--lr-size-0-35em))] - Child mode: alias
- *   of `--lr-stepper-connector-gap`; wins when both are set.
- * @cssprop [--gap=var(--lr-stepper-step-gap,var(--lr-space-m))] - Child mode: alias of
- *   `--lr-stepper-step-gap`, the space between stacked steps; wins when both are set. In a row the
- *   connectors span the space between steps, which share the width evenly.
+ * @cssprop [--marker-size=var(--lr-size-2rem)] - Child mode: compatibility fallback alias of
+ *   `--lr-stepper-marker-size` (`--lr-stepper-marker-size` wins when both are set).
+ * @cssprop [--connector-color=var(--lr-color-neutral-fill-normal)] - Child mode: compatibility
+ *   fallback alias of `--lr-stepper-connector-color` (`--lr-stepper-connector-color` wins when both
+ *   are set).
+ * @cssprop [--connector-color-active] - Child mode: compatibility fallback alias of
+ *   `--lr-stepper-connector-active-color` (`--lr-stepper-connector-active-color` wins when both are
+ *   set).
+ * @cssprop [--connector-width=var(--lr-border-width-medium)] - Child mode: compatibility fallback
+ *   alias of `--lr-stepper-connector-width` (`--lr-stepper-connector-width` wins when both are set).
+ * @cssprop [--connector-gap=var(--lr-size-0-35em)] - Child mode: compatibility fallback alias of
+ *   `--lr-stepper-connector-gap` (`--lr-stepper-connector-gap` wins when both are set).
+ * @cssprop [--gap=var(--lr-space-m)] - Child mode: compatibility fallback alias of
+ *   `--lr-stepper-step-gap`, the space between stacked steps (`--lr-stepper-step-gap` wins when
+ *   both are set). In a row the connectors span the space between steps, which share the width
+ *   evenly.
  * @cssstate completed - Every step is completed (child mode: every `<lr-step>` is `completed`; data
  *   mode: every item's `state` is `completed`).
  * @cssstate loading - Child mode: at least one `<lr-step>` is `loading`.

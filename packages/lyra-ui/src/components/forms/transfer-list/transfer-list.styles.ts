@@ -20,7 +20,6 @@ import {
   focusRing,
   focusRingInset,
   iconHitTarget,
-  interactiveTransition,
 } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
@@ -93,7 +92,7 @@ export const styles = css`
     min-block-size: var(--lr-icon-button-size);
     cursor: pointer;
     border-radius: var(--lr-radius-xs);
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   [part='select-all']:hover:where(:not(:has(:disabled))) {
     color: var(--lr-color-brand);
@@ -155,7 +154,7 @@ export const styles = css`
     background: var(--lr-transfer-list-action-bg, var(--lr-color-surface));
     color: var(--lr-color-text);
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }
   [part~='reorder-button']:hover:where(:not(:disabled)) {
@@ -232,7 +231,7 @@ export const styles = css`
     background: transparent;
     color: var(--lr-color-text-quiet);
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }
   [part='search-clear']:hover:where(:not(:disabled)) {
@@ -312,7 +311,7 @@ export const styles = css`
     text-align: start;
     cursor: pointer;
     user-select: none;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   [part='item'][data-virtualized] {
     block-size: var(--_lr-transfer-list-virtual-row-height, var(--lr-size-2-5rem));
@@ -354,7 +353,7 @@ export const styles = css`
     box-sizing: border-box;
     ${iconCentring}
   }
-  [part~='item-checkbox--checked'] {
+  [part~='item-checkbox-checked'] {
     border-color: var(--lr-color-brand);
     background: var(--lr-color-brand);
   }
@@ -440,7 +439,7 @@ export const styles = css`
     background: var(--lr-transfer-list-action-bg, var(--lr-color-surface));
     color: var(--lr-color-text);
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }
   [part~='action-button']:hover:where(:not(:disabled)) {
@@ -462,7 +461,7 @@ export const styles = css`
 
   [part='action-icon'] {
     display: inline-flex;
-    transition: transform var(--lr-transition-fast);
+    transition: var(--_lr-motion-animation, transform var(--lr-transition-fast));
   }
   .action-icon--left {
     transform: rotate(180deg);
@@ -502,14 +501,6 @@ export const styles = css`
       transition: none;
     }
   }
-  :host([data-lr-motion='reduce']) [part='select-all'],
-  :host([data-lr-motion='reduce']) [part='item'],
-  :host([data-lr-motion='reduce']) [part~='action-button'],
-  :host([data-lr-motion='reduce']) [part~='reorder-button'],
-  :host([data-lr-motion='reduce']) [part='search-clear'],
-  :host([data-lr-motion='reduce']) [part='action-icon'] {
-    transition: none;
-  }
 
   ${formControlInvalidBorder(css`[part~='pane']`)}
   ${formControlTouchFontFloor(css`[part='search-input']`, css`var(--lr-font-size-sm)`)}
@@ -530,7 +521,7 @@ export const styles = css`
   }
 
   ${forcedColorsPart(
-    "[part='item']:is([aria-selected='true'], [data-active]), [part='item']:where(:not([aria-disabled='true'])):is(:hover, :active)",
+    "[part='item']:not([aria-disabled='true']):is([aria-selected='true'], [data-active]), [part='item']:where(:not([aria-disabled='true'])):is(:hover, :active)",
   )}
   ${forcedColorsInteractiveOutline(
     "[part~='action-button']:not(:disabled), [part~='reorder-button']:not(:disabled), [part='search-clear']:not(:disabled)",
@@ -543,8 +534,14 @@ export const styles = css`
     :host(:disabled) [part~='pane'] {
       border-color: GrayText;
     }
-    [part='item']:is([aria-selected='true'], [data-active]) [part='item-description'],
-    [part='item']:is([aria-selected='true'], [data-active]) [part='item-group'],
+    [part='item'][aria-disabled='true'] {
+      opacity: 1;
+      background-color: Canvas;
+      color: GrayText;
+      border-color: GrayText;
+    }
+    [part='item']:not([aria-disabled='true']):is([aria-selected='true'], [data-active]) [part='item-description'],
+    [part='item']:not([aria-disabled='true']):is([aria-selected='true'], [data-active]) [part='item-group'],
     [part='item']:where(:not([aria-disabled='true'])):is(:hover, :active) [part='item-description'],
     [part='item']:where(:not([aria-disabled='true'])):is(:hover, :active) [part='item-group'] {
       color: HighlightText;
@@ -554,16 +551,16 @@ export const styles = css`
       border-color: CanvasText;
       color: CanvasText;
     }
-    [part='item']:is([aria-selected='true'], [data-active]) [part~='item-checkbox'],
+    [part='item']:not([aria-disabled='true']):is([aria-selected='true'], [data-active]) [part~='item-checkbox'],
     [part='item']:where(:not([aria-disabled='true'])):is(:hover, :active) [part~='item-checkbox'] {
       background-color: Canvas;
       border-color: HighlightText;
       color: CanvasText;
     }
-    [part~='item-checkbox--checked'],
-    [part='item']:is([aria-selected='true'], [data-active]) [part~='item-checkbox--checked'],
+    [part~='item-checkbox-checked'],
+    [part='item']:not([aria-disabled='true']):is([aria-selected='true'], [data-active]) [part~='item-checkbox-checked'],
     [part='item']:where(:not([aria-disabled='true'])):is(:hover, :active)
-      [part~='item-checkbox--checked'] {
+      [part~='item-checkbox-checked'] {
       forced-color-adjust: none;
       background-color: Highlight;
       border-color: HighlightText;

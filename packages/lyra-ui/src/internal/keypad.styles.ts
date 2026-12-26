@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from './forced-colors.styles.js';
 import { activeFill, hoverFill, interactiveTransition, focusRing, iconHitTarget } from './interactive-control.styles.js';
 import { css } from 'lit';
 
@@ -33,4 +34,12 @@ export const keypadStyles = css`
   [part='keypad-key']:where(:not(:disabled)):hover { background-color: ${hoverFill('var(--lr-color-surface)')}; }
   [part='keypad-key']:where(:not(:disabled)):active { background-color: ${activeFill('var(--lr-color-surface)')}; }
   [part='keypad-key']:focus-visible { ${focusRing} }
+  ${forcedColorsInteractiveOutline("[part='keypad-key']:not(:disabled)")}
+  @media (forced-colors: active) {
+    [part='keypad-key']:disabled {
+      opacity: 1;
+      color: GrayText;
+      border-color: GrayText;
+    }
+  }
 `;

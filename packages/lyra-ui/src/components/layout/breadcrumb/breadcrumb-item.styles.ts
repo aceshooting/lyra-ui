@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
@@ -83,4 +84,6 @@ export const styles = css`
     color: var(--lr-breadcrumb-current-color, var(--lr-color-text-quiet));
     font-weight: var(--lr-breadcrumb-current-font-weight, var(--lr-font-weight-semibold));
   }
+  ${forcedColorsInteractiveOutline(':where(a, button)[part="base"]')}
+  ${forcedColorsPart('[part="base"][aria-current="page"]')}
 `;

@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { plainFrameBase } from '../../../internal/layout-fragments.styles.js';
 import { activeFill, focusRingInset, focusRingInsetOffset } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
@@ -167,4 +168,15 @@ export const styles = css`
   button[part="copy-button"]:active {
     border-color: ${activeFill('var(--lr-stack-trace-interactive-color, var(--lr-color-brand))')};
   }
+  @media (hover: none), (pointer: coarse) {
+    button[part="frame"],
+    [part="internal-toggle"] {
+      box-sizing: border-box;
+      min-inline-size: var(--_lr-touch-target-min);
+      min-block-size: var(--_lr-touch-target-min);
+    }
+  }
+  ${forcedColorsInteractiveOutline(
+    'button[part="frame"]:not(:disabled), [part="internal-toggle"]:not(:disabled), button[part="copy-button"]:not(:disabled)',
+  )}
 `;

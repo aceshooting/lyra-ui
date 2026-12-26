@@ -48,9 +48,10 @@ and table surfaces) and `formatter`. `labels` and `datasets` are derived and rea
 
 **Slots:** `data-table`. **CSS parts:** `base`, `plot`, `limit`, `error`, plus the forwarded
 `data-table`, `data-table-toggle`, `description`, `legend`, `legend-item`, `legend-item-hidden`,
-`legend-swatch` and `sync-crosshair`. Bars paint from `--fill-color-1` through `--fill-color-6`,
-falling back to `--lr-chart-color-N`; the `--lr-chart-*` tokens style the plot as on
-`lr-lite-chart`.
+`legend-swatch` and `sync-crosshair`. Bars paint from `--lr-histogram-fill-color-1` through
+`--lr-histogram-fill-color-6` (with legacy `--fill-color-1` through `--fill-color-6` accepted as
+fallback aliases), falling back to `--lr-chart-color-N`; the `--lr-chart-*` tokens style the plot
+as on `lr-lite-chart`.
 
 ```html
 <script type="module">

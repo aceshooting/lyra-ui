@@ -75,7 +75,7 @@ export const styles = css`
     position: relative;
     box-sizing: border-box;
     inline-size: var(--lr-button-width, 100%);
-    min-inline-size: var(--lr-button-min-inline-size, 0);
+    min-inline-size: var(--lr-button-min-inline-size, var(--lr-size-1-5rem));
     max-inline-size: 100%;
     min-block-size: var(--lr-button-height, var(--lr-button-min-height, var(--_lr-button-min-height)));
     block-size: var(--lr-button-height, auto);
@@ -215,6 +215,7 @@ export const styles = css`
     inline-size: var(--lr-button-width, auto);
     padding: 0;
     border: 0;
+    min-inline-size: var(--lr-button-min-inline-size, 0);
     min-block-size: var(--lr-button-link-min-height, 0);
     block-size: auto;
     border-radius: 0;
@@ -266,6 +267,12 @@ export const styles = css`
     }
   }
 
+  @media (hover: none), (pointer: coarse) {
+    :host(:where(:not([appearance='link'], [circle]))) [part~='base']:where(:not([data-icon-button])) {
+      min-inline-size: var(--lr-button-min-inline-size, var(--_lr-touch-target-min));
+    }
+  }
+
   /* forcedColorsPart opts the hovered Highlight-painted base out of forced-color backplate
      adjustment so [part="label"] inherits HighlightText without a Canvas backplate hiding it.
      Keep border and shadow in system paint while opted out. */
@@ -283,6 +290,12 @@ export const styles = css`
     }
     [part~='base']:not(:disabled, [aria-disabled='true']):active:not(:focus-visible) {
       outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: 0;
+    }
+    [part~='base']:not(:disabled, [aria-disabled='true']):hover:active:not(:focus-visible),
+    :host([appearance='link']) [part~='base']:not(:disabled, [aria-disabled='true']):active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double HighlightText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
   }
   @supports (color: oklch(from red l c h)) {

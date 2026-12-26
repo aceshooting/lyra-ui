@@ -10,7 +10,8 @@ export const styles = css`
 
   :host {
     display: block;
-    color: var(--controls-color, var(--lr-color-on-strong-overlay));
+    color: var(--lr-video-controls-color, var(--controls-color, var(--lr-color-on-strong-overlay)));
+    max-inline-size: 100%;
     ${inlineSizeContainer}
     container-name: lr-video;
   }
@@ -18,7 +19,10 @@ export const styles = css`
   .sizing-stage, .media-allocation { display: contents; }
 
   .sizing-stage, [part~='video-wrapper'], [part~='video'] {
-    --_lr-video-ratio: var(--_lr-video-source-ratio, var(--aspect-ratio, 16 / 9));
+    --_lr-video-ratio: var(
+      --_lr-video-source-ratio,
+      var(--lr-video-aspect-ratio, var(--aspect-ratio, 16 / 9))
+    );
   }
 
   :host(:where([fit='contain'])) {
@@ -87,7 +91,7 @@ export const styles = css`
     place-items: center;
     padding: var(--lr-space-m);
     background: var(--lr-color-overlay-strong);
-    color: var(--controls-color, var(--lr-color-on-strong-overlay));
+    color: var(--lr-video-controls-color, var(--controls-color, var(--lr-color-on-strong-overlay)));
     text-align: center;
   }
 
@@ -121,7 +125,7 @@ export const styles = css`
     position: relative;
     display: inline-grid;
     place-items: center;
-    color: var(--controls-color, var(--lr-color-on-strong-overlay));
+    color: var(--lr-video-controls-color, var(--controls-color, var(--lr-color-on-strong-overlay)));
   }
 
   /* Behind an active poster the controls bar hides its own play button, leaving only the poster's
@@ -147,7 +151,7 @@ export const styles = css`
 
   [part='poster-overlay'] .icon-button-stack,
   [part='poster-play-button'] {
-    color: var(--controls-color, var(--lr-color-text));
+    color: var(--lr-video-controls-color, var(--controls-color, var(--lr-color-text)));
   }
 
   [part='poster-play-button'] {
@@ -157,7 +161,10 @@ export const styles = css`
     place-items: center;
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius-pill);
-    background: var(--poster-play-button-background, var(--lr-color-surface-overlay));
+    background: var(
+      --lr-video-poster-play-button-bg,
+      var(--poster-play-button-background, var(--lr-color-surface-overlay))
+    );
     box-shadow: var(--lr-shadow-m);
     cursor: pointer;
     pointer-events: auto;
@@ -171,7 +178,7 @@ export const styles = css`
     );
     background: var(
       --lr-video-poster-play-button-hover-bg,
-      ${hoverFill('var(--poster-play-button-background, var(--lr-color-surface-overlay))')}
+      ${hoverFill('var(--lr-video-poster-play-button-bg, var(--poster-play-button-background, var(--lr-color-surface-overlay)))')}
     );
   }
 
@@ -180,7 +187,7 @@ export const styles = css`
   [part='poster-play-button']:active {
     background: var(
       --lr-video-poster-play-button-active-bg,
-      ${activeFill('var(--lr-video-poster-play-button-hover-bg, var(--poster-play-button-background, var(--lr-color-surface-overlay)))')}
+      ${activeFill('var(--lr-video-poster-play-button-hover-bg, var(--lr-video-poster-play-button-bg, var(--poster-play-button-background, var(--lr-color-surface-overlay))))')}
     );
   }
 
@@ -200,14 +207,14 @@ export const styles = css`
     z-index: var(--lr-layer-content);
     padding: var(--lr-space-m);
     overflow: hidden;
-    color: var(--controls-color, var(--lr-color-on-strong-overlay));
+    color: var(--lr-video-controls-color, var(--controls-color, var(--lr-color-on-strong-overlay)));
     font-size: var(--lr-font-size-sm);
     font-weight: var(--lr-font-weight-semibold);
     text-overflow: ellipsis;
     white-space: nowrap;
     background: linear-gradient(
       to bottom,
-      var(--controls-background, var(--lr-color-overlay-strong)),
+      var(--lr-video-controls-bg, var(--controls-background, var(--lr-color-overlay-strong))),
       transparent
     );
   }
@@ -237,8 +244,8 @@ export const styles = css`
     max-inline-size: min(90%, var(--lr-size-36rem));
     padding: var(--lr-space-xs) var(--lr-space-s);
     border-radius: var(--lr-radius-xs);
-    background: var(--controls-background, var(--lr-color-overlay-strong));
-    color: var(--controls-color, var(--lr-color-on-strong-overlay));
+    background: var(--lr-video-controls-bg, var(--controls-background, var(--lr-color-overlay-strong)));
+    color: var(--lr-video-controls-color, var(--controls-color, var(--lr-color-on-strong-overlay)));
     font-size: var(--lr-font-size-sm);
     line-height: var(--lr-line-height-1-4);
     text-align: center;
@@ -251,7 +258,7 @@ export const styles = css`
     padding: var(--lr-space-s);
     background: linear-gradient(
       to top,
-      var(--controls-background, var(--lr-color-overlay-strong)),
+      var(--lr-video-controls-bg, var(--controls-background, var(--lr-color-overlay-strong))),
       transparent
     );
     pointer-events: auto;
@@ -262,7 +269,7 @@ export const styles = css`
     flex-wrap: wrap;
     align-items: center;
     gap: var(--lr-space-xs);
-    color: var(--controls-color, var(--lr-color-on-strong-overlay));
+    color: var(--lr-video-controls-color, var(--controls-color, var(--lr-color-on-strong-overlay)));
   }
 
   [part='controls'] button,
@@ -317,8 +324,8 @@ export const styles = css`
   }
 
   .select-control > select option {
-    background: var(--controls-background, var(--lr-color-overlay-strong));
-    color: var(--controls-color, var(--lr-color-on-strong-overlay));
+    background: var(--lr-video-controls-bg, var(--controls-background, var(--lr-color-overlay-strong)));
+    color: var(--lr-video-controls-color, var(--controls-color, var(--lr-color-on-strong-overlay)));
   }
 
   [data-control='volume'] {
@@ -332,13 +339,13 @@ export const styles = css`
   [part='controls'] select:hover,
   [data-control='volume']:hover {
     border-color: var(--lr-video-controls-hover-border-color, var(--lr-color-border-strong));
-    background: var(--lr-video-controls-hover-bg, ${hoverFill('var(--controls-background, var(--lr-color-overlay-strong))')});
+    background: var(--lr-video-controls-hover-bg, ${hoverFill('var(--lr-video-controls-bg, var(--controls-background, var(--lr-color-overlay-strong)))')});
   }
 
   [part='controls'] button:active,
   [part='controls'] select:active,
   [data-control='volume']:active {
-    background: var(--lr-video-controls-active-bg, ${activeFill('var(--lr-video-controls-hover-bg, var(--controls-background, var(--lr-color-overlay-strong)))')});
+    background: var(--lr-video-controls-active-bg, ${activeFill('var(--lr-video-controls-hover-bg, var(--lr-video-controls-bg, var(--controls-background, var(--lr-color-overlay-strong))))')});
   }
 
   [part='timeline'] {

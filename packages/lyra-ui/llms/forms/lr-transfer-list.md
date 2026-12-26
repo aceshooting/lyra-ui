@@ -36,7 +36,7 @@ Form-associated dual-pane shuttle transfer picker for assigning 50–1,000+ item
 
 ### CSS parts
 
-`form-control`, `form-control-label`, `label`, `base`, `pane`, `available-pane`, `selected-pane`, `pane-header`, `select-all`, `select-all-checkbox`, `pane-title`, `pane-count`, `reorder-actions`, `reorder-button`, `move-up`, `move-down`, `reorder-icon`, `search`, `search-icon`, `search-input`, `search-clear`, `list-viewport`, `list`, `available-list`, `selected-list`, `group`, `group-label`, `item`, `item-checkbox`, `item-checkbox--checked`, `item-checkbox-icon`, `item-content`, `item-label`, `item-description`, `item-group`, `empty`, `actions`, `action-button`, `move-selected-right`, `move-all-right`, `move-selected-left`, `move-all-left`, `action-icon`, `hint`, `error`.
+`form-control`, `form-control-label`, `label`, `base`, `pane`, `available-pane`, `selected-pane`, `pane-header`, `select-all`, `select-all-checkbox`, `pane-title`, `pane-count`, `reorder-actions`, `reorder-button`, `move-up`, `move-down`, `reorder-icon`, `search`, `search-icon`, `search-input`, `search-clear`, `list-viewport`, `list`, `available-list`, `selected-list`, `group`, `group-label`, `item`, `item-checkbox`, `item-checkbox-checked` (legacy alias `item-checkbox--checked`), `item-checkbox-icon`, `item-content`, `item-label`, `item-description`, `item-group`, `empty`, `actions`, `action-button`, `move-selected-right`, `move-all-right`, `move-selected-left`, `move-all-left`, `action-icon`, `hint`, `error`.
 
 ### CSS custom properties
 

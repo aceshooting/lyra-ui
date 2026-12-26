@@ -182,7 +182,8 @@ class LyraTransferListBase extends LyraElement<LyraTransferListEventMap> {}
  * @csspart group-label - Group heading rendered inside a grouped listbox section.
  * @csspart item - One `role="option"` item row.
  * @csspart item-checkbox - Visual checkbox box inside an item row.
- * @csspart item-checkbox--checked - Checked state modifier on the visual item checkbox.
+ * @csspart item-checkbox-checked - Checked state token on the visual item checkbox.
+ * @csspart item-checkbox--checked - Compatibility alias of `item-checkbox-checked`.
  * @csspart item-checkbox-icon - Checkmark glyph inside a checked visual checkbox.
  * @csspart item-content - Text column inside an item row.
  * @csspart item-label - Primary item label.

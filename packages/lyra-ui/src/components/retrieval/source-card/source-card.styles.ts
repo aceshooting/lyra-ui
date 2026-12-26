@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { blockHost, plainFrameBase } from '../../../internal/layout-fragments.styles.js';
 import { activeFill, focusRing, focusRingInset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
@@ -145,5 +146,19 @@ export const styles = css`
   [part='title']:disabled,
   [part='toggle']:disabled {
     cursor: not-allowed;
+  }
+  ${forcedColorsInteractiveOutline("[part='title']:not(:disabled), [part='toggle']:not(:disabled)")}
+  @media (forced-colors: active) {
+    :host(:disabled) [part='base'],
+    [part='base'][data-disabled] {
+      opacity: 1;
+      border-color: GrayText;
+    }
+    :host(:disabled) [part='title'],
+    :host(:disabled) [part='toggle'],
+    [part='title']:disabled,
+    [part='toggle']:disabled {
+      color: GrayText;
+    }
   }
 `;

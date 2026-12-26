@@ -1,13 +1,36 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { forceCoarsePointer } from '../../../../test/coarse-pointer-media.js';
 import '../../lr-button.js';
+import '../../lr-icon.js';
 
 const base = (el: Element): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
 
 describe('lr-button --lr-button-min-inline-size', () => {
-  it('unset keeps min-inline-size 0 and shrink-wraps the label', async () => {
-    const el = await fixture<HTMLElement>(html`<lr-button>Hi</lr-button>`);
-    expect(getComputedStyle(base(el)).minInlineSize).to.equal('0px');
-    expect(el.getBoundingClientRect().width).to.be.lessThan(120);
+  it('enforces a 24px fine-pointer and 44px coarse-pointer inline floor on non-link buttons while preserving links and icon-only buttons', async () => {
+    const compact = await fixture<HTMLElement>(html`<lr-button size="2xs">X</lr-button>`);
+    expect(getComputedStyle(base(compact)).minInlineSize).to.equal('24px');
+    expect(base(compact).getBoundingClientRect().width).to.be.at.least(24);
+    expect(compact.getBoundingClientRect().width).to.be.lessThan(120);
+
+    const link = await fixture<HTMLElement>(html`<lr-button appearance="link">X</lr-button>`);
+    expect(getComputedStyle(base(link)).minInlineSize).to.equal('0px');
+
+    const iconOnly = await fixture<HTMLElement>(html`<lr-button aria-label="Close" style="--lr-icon-button-size: 36px"><lr-icon name="x"></lr-icon></lr-button>`);
+    expect(getComputedStyle(base(iconOnly)).minInlineSize).to.equal('36px');
+
+    const circle = await fixture<HTMLElement>(html`<lr-button circle aria-label="Close" style="--lr-icon-button-size: 36px">X</lr-button>`);
+    expect(getComputedStyle(base(circle)).minInlineSize).to.equal('36px');
+
+    const restore = forceCoarsePointer(compact);
+    try {
+      expect(getComputedStyle(base(compact)).minInlineSize).to.equal('44px');
+      expect(base(compact).getBoundingClientRect().width).to.be.at.least(44);
+      expect(getComputedStyle(base(link)).minInlineSize).to.equal('0px');
+      expect(getComputedStyle(base(iconOnly)).minInlineSize).to.equal('36px');
+      expect(getComputedStyle(base(circle)).minInlineSize).to.equal('36px');
+    } finally {
+      restore();
+    }
   });
 
   it('a short and a long label end equal width when the token is set, and the host grows', async () => {

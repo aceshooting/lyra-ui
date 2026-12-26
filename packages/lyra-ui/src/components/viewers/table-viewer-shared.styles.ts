@@ -8,6 +8,7 @@ import { css, unsafeCSS, type CSSResult } from 'lit';
 export const tableColumnDivider = css`
   border-inline-end: var(--_lr-table-column-divider, var(--lr-border-width-thin)) solid var(--lr-color-border-subtle);
 `;
+import { forcedColorsInteractiveOutline } from '../../internal/forced-colors.styles.js';
 import { activeFill, focusRingShorthandInsetOffset, iconHitTarget, interactiveTransition } from '../../internal/interactive-control.styles.js';
 
 /**
@@ -164,6 +165,13 @@ export function tableCellHighlightStyles({
   lr-virtual-list::part(cell-highlight-action):focus-visible {
     /* The action fills a clipping cell, so the ring is drawn fully inside it. */
     ${focusRingShorthandInsetOffset}
+  }
+  ${forcedColorsInteractiveOutline("[part='cell-highlight-action'], lr-virtual-list::part(cell-highlight-action)")}
+  @media (forced-colors: active) {
+    [part~='cell-highlight'],
+    lr-virtual-list::part(cell-highlight) {
+      outline-color: Highlight;
+    }
   }
 `;
 }

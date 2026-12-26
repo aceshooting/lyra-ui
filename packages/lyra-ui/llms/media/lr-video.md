@@ -58,7 +58,7 @@ realm. While the poster is visible, its button is the only exposed play action; 
 control-bar play toggle is hidden until the poster is dismissed.
 
 **Player sizing:** `aspectRatio: 'fixed' | 'auto' = 'fixed'` (`aspect-ratio`, reflected) uses
-`--aspect-ratio` by default. In `auto`, the player adopts the native video's display dimensions
+`--lr-video-aspect-ratio` (falling back to legacy `--aspect-ratio`, default `16 / 9`) by default. In `auto`, the player adopts the native video's display dimensions
 when metadata arrives and updates on native video resize. It uses the CSS ratio while those
 dimensions are unavailable. `fit: 'default' | 'contain' = 'default'` (reflected) controls how the
 player fills its allocation. `contain` centers the player within the available width and height
@@ -148,15 +148,17 @@ volume range's `aria-valuetext` is its locale-formatted percentage. Before durat
 the same range remains in the DOM as a disabled `0..0` control with its value text intact,
 avoiding a disappearing/reappearing semantic target.
 
-**Themeable custom properties:** `--aspect-ratio` (default `16 / 9`, the fixed player surface
-ratio and the fallback while auto dimensions are unavailable),
+**Themeable custom properties:** `--lr-video-aspect-ratio` (default `16 / 9`, the fixed player
+surface ratio and the fallback while auto dimensions are unavailable; legacy `--aspect-ratio`
+accepted as fallback),
 `--lr-video-radius` (default `var(--lr-radius)`, corner radius of `video-wrapper`),
 `--lr-video-shadow` (default `none`, box shadow of `video-wrapper`),
-`--controls-background` (default
-`var(--lr-color-overlay-strong)`), `--controls-color` (default
-`var(--lr-color-on-strong-overlay)`), and
-`--poster-play-button-background` (default `var(--lr-color-surface-overlay)`). These exact names are
-kept for mechanical Web Awesome migration. Lyra also supplies
+`--lr-video-controls-bg` (default `var(--lr-color-overlay-strong)`; legacy `--controls-background`
+accepted as fallback), `--lr-video-controls-color` (default `var(--lr-color-on-strong-overlay)`;
+legacy `--controls-color` accepted as fallback), and
+`--lr-video-poster-play-button-bg` (default `var(--lr-color-surface-overlay)`; legacy
+`--poster-play-button-background` accepted as fallback). The canonical `--lr-video-*` tokens win
+when both are set, while the unprefixed aliases remain as compatibility fallbacks. Lyra also supplies
 `--lr-video-poster-play-button-hover-bg` (default is the existing hover color mix) and
 `--lr-video-poster-play-button-hover-border-color` (default `var(--lr-color-brand)`), plus
 `--lr-video-poster-play-button-active-bg` for its press. The control-bar buttons, selects and volume
@@ -165,12 +167,14 @@ take `--lr-video-controls-hover-bg`, `--lr-video-controls-hover-border-color` (d
 fill mixed one step further.
 
 Caption and playback-rate selectors remain native `<select>` controls with decorative, pointer-inert
-chevrons; their option foreground and background inherit `--controls-color` and
-`--controls-background`. Controls, elapsed/title text, caption text, and selectors consistently use
-the semantic strong-overlay foreground. The fallback remains legible in light and dark themes.
+chevrons; their option foreground and background inherit `--lr-video-controls-color` (or legacy
+`--controls-color`) and `--lr-video-controls-bg` (or legacy `--controls-background`). Controls,
+elapsed/title text, caption text, and selectors consistently use the semantic strong-overlay
+foreground. The fallback remains legible in light and dark themes.
 The poster play button and its glyph instead default to `--lr-color-text` against their
-`--lr-color-surface-overlay` surface. An explicit `--controls-color` retains final precedence on
-both poster and overlay controls, and forced-colors mode remains UA-owned.
+`--lr-color-surface-overlay` surface. An explicit `--lr-video-controls-color` (or legacy
+`--controls-color`) retains final precedence on both poster and overlay controls, and forced-colors
+mode remains UA-owned.
 
 **RTL behavior:** surrounding controls follow the inherited direction, while the elapsed-media axis
 stays physical left-to-right. Native ArrowRight advances and ArrowLeft rewinds the timeline in both

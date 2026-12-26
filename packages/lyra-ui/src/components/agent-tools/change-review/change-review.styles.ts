@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, focusRingInset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 export const styles = css`
@@ -20,4 +21,5 @@ export const styles = css`
   [part='actions'] { display: flex; flex-wrap: wrap; gap: var(--lr-space-xs); margin-block-start: var(--lr-space-s); }
   [part='file-header'] { ${interactiveTransition} }
   @media (prefers-reduced-motion: reduce) { [part='file-header'] { transition: none; } }
+  ${forcedColorsInteractiveOutline("[part='file-header']")}
 `;

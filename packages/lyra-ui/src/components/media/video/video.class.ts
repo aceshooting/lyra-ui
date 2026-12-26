@@ -178,16 +178,25 @@ const VIDEO_PRELOAD = literalSetConverter<LyraVideoPreload>(['auto', 'metadata',
  * @csspart video - Native `<video>` element.
  * @csspart video-title-overlay - Title positioning layer.
  * @csspart video-wrapper - Alias on the same root node as `base`.
- * @cssprop [--aspect-ratio=16 / 9] - Aspect ratio of the player surface (the media area when the
- *   toolbar is placed below it). In auto mode it supplies the fallback until native dimensions are available.
+ * @cssprop [--lr-video-aspect-ratio=16 / 9] - Aspect ratio of the player surface (the media area
+ *   when the toolbar is placed below it). In auto mode it supplies the fallback until native
+ *   dimensions are available. Wins over legacy `--aspect-ratio`.
+ * @cssprop [--aspect-ratio=16 / 9] - Compatibility alias of `--lr-video-aspect-ratio`.
  * @cssprop [--lr-video-radius=var(--lr-radius)] - Corner radius of `[part~='video-wrapper']`.
  * @cssprop [--lr-video-shadow=none] - Box shadow of `[part~='video-wrapper']`.
- * @cssprop [--controls-background=var(--lr-color-overlay-strong)] - Controls, captions, and title
- *   overlay background.
- * @cssprop [--controls-color=var(--lr-color-on-strong-overlay)] - Custom-control foreground color.
- *   The poster play action defaults to `var(--lr-color-text)` against its surface background.
- * @cssprop [--poster-play-button-background=var(--lr-color-surface-overlay)] - Poster play-button
- *   background.
+ * @cssprop [--lr-video-controls-bg=var(--lr-color-overlay-strong)] - Controls, captions, and title
+ *   overlay background. Wins over legacy `--controls-background`.
+ * @cssprop [--controls-background=var(--lr-color-overlay-strong)] - Compatibility alias of
+ *   `--lr-video-controls-bg`.
+ * @cssprop [--lr-video-controls-color=var(--lr-color-on-strong-overlay)] - Custom-control foreground
+ *   color. The poster play action defaults to `var(--lr-color-text)` against its surface background.
+ *   Wins over legacy `--controls-color`.
+ * @cssprop [--controls-color=var(--lr-color-on-strong-overlay)] - Compatibility alias of
+ *   `--lr-video-controls-color`.
+ * @cssprop [--lr-video-poster-play-button-bg=var(--lr-color-surface-overlay)] - Poster play-button
+ *   background. Wins over legacy `--poster-play-button-background`.
+ * @cssprop [--poster-play-button-background=var(--lr-color-surface-overlay)] - Compatibility alias
+ *   of `--lr-video-poster-play-button-bg`.
  * @cssprop [--lr-video-poster-play-button-hover-bg=color-mix(...)] - Poster play-button hover
  *   background.
  * @cssprop [--lr-video-poster-play-button-hover-border-color=var(--lr-color-brand)] - Poster
@@ -195,7 +204,7 @@ const VIDEO_PRELOAD = literalSetConverter<LyraVideoPreload>(['auto', 'metadata',
  * @cssprop --lr-video-poster-play-button-active-bg - Poster play-button pressed background.
  *   Defaults to the hover background mixed by the press step.
  * @cssprop --lr-video-controls-hover-bg - Hover background of the control-bar buttons, selects and
- *   volume. Defaults to `--controls-background` mixed by the hover step.
+ *   volume. Defaults to `--lr-video-controls-bg` mixed by the hover step.
  * @cssprop [--lr-video-controls-hover-border-color=var(--lr-color-border-strong)] - Hover border
  *   color of the same controls.
  * @cssprop --lr-video-controls-active-bg - Pressed background of the same controls. Defaults to the

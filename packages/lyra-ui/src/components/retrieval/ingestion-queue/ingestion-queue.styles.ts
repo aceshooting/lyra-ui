@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
@@ -194,5 +195,21 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-sm);
     overflow-wrap: anywhere;
+  }
+  ${forcedColorsInteractiveOutline(
+    "[part='source-retry']:not(:disabled), [part='retry-button']:not(:disabled), lr-virtual-list::part(retry-button):not(:disabled), [part='cancel-button']:not(:disabled), lr-virtual-list::part(cancel-button):not(:disabled), [part='item-action-button']:not(:disabled), lr-virtual-list::part(item-action-button):not(:disabled)",
+  )}
+  @media (forced-colors: active) {
+    [part='source-retry']:disabled,
+    [part='retry-button']:disabled,
+    [part='cancel-button']:disabled,
+    [part='item-action-button']:disabled,
+    lr-virtual-list::part(retry-button):disabled,
+    lr-virtual-list::part(cancel-button):disabled,
+    lr-virtual-list::part(item-action-button):disabled {
+      opacity: 1;
+      color: GrayText;
+      border-color: GrayText;
+    }
   }
 `;

@@ -1,3 +1,4 @@
+import { forcedColorsHoverOutline, forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import {
   activeFill,
   disclosureChevron,
@@ -193,4 +194,6 @@ export const styles = css`
       transform: none;
     }
   }
+  ${forcedColorsInteractiveOutline('[part="header"]:not(:disabled)')}
+  ${forcedColorsHoverOutline('[part="body"]')}
 `;

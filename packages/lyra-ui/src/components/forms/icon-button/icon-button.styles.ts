@@ -85,8 +85,12 @@ export const styles = css`
 
   ${forcedColorsPart('[part~="button"]:not(:disabled, [aria-disabled="true"]):hover:not(:focus-visible)')}
   @media (forced-colors: active) {
-    [part~="button"]:not(:disabled, [aria-disabled="true"]):active:not(:focus-visible) {
-      outline: var(--lr-border-width-medium) double Highlight;
+    [part~='button']:not(:disabled, [aria-disabled='true']):active:not(:focus-visible) {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      color: HighlightText;
+      outline: var(--lr-border-width-medium) double HighlightText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
     /* The brand fill is replaced by the page background, so an edge keeps the count readable as
        an indicator over the glyph it overlaps. */

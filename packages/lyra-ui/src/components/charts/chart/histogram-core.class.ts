@@ -90,8 +90,8 @@ function normalizeLegendPosition(value: unknown): LyraChartLegendPosition {
  * reports invalid and out-of-range counts. Bins must fit maxRecords; invalid or over-budget
  * inputs are visibly rejected, never sampled.
  *
- * Bars paint series one to six from the mirrored `--fill-color-N` hooks, falling back to
- * `--lr-chart-color-N`. Explicit `categoryColors` and `zones` take precedence.
+ * Bars paint series one to six from `--lr-histogram-fill-color-N` (falling back to legacy
+ * `--fill-color-N`, then `--lr-chart-color-N`). Explicit `categoryColors` and `zones` take precedence.
  *
  * @customElement lr-histogram-core
  *
@@ -115,7 +115,13 @@ function normalizeLegendPosition(value: unknown): LyraChartLegendPosition {
  * @csspart legend-swatch - A legend color swatch (forwarded from the plot).
  * @csspart sync-crosshair - The synchronized category line (forwarded from the plot).
  *
- * @cssprop --fill-color-1 - Bar color of the first series; `--fill-color-2` to `--fill-color-6` color later series.
+ * @cssprop [--lr-histogram-fill-color-1=var(--lr-color-chart-1)] - Bar color of the first series; wins over legacy `--fill-color-1`.
+ * @cssprop [--lr-histogram-fill-color-2=var(--lr-color-chart-2)] - Bar color of the second series; wins over legacy `--fill-color-2`.
+ * @cssprop [--lr-histogram-fill-color-3=var(--lr-color-chart-3)] - Bar color of the third series; wins over legacy `--fill-color-3`.
+ * @cssprop [--lr-histogram-fill-color-4=var(--lr-color-chart-4)] - Bar color of the fourth series; wins over legacy `--fill-color-4`.
+ * @cssprop [--lr-histogram-fill-color-5=var(--lr-color-chart-5)] - Bar color of the fifth series; wins over legacy `--fill-color-5`.
+ * @cssprop [--lr-histogram-fill-color-6=var(--lr-color-chart-6)] - Bar color of the sixth series; wins over legacy `--fill-color-6`.
+ * @cssprop --fill-color-1 - Compatibility fallback alias of `--lr-histogram-fill-color-1`; `--fill-color-2` to `--fill-color-6` alias later series.
  * @status experimental
  * @since 35.1.0
  */

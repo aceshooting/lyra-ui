@@ -24,9 +24,9 @@ when a `description` is slotted so the server markup includes it before hydratio
 **Slots:** default (label), `description`, `icon` (replaces number/check/spinner).
 **CSS parts:** `step`, `connector` (both half lines), `button` (only while the stepper is `clickable`),
 `marker`, `spinner`, `content`, `label`, `status` (visually hidden: Completed, Loading, Unavailable,
-Locked or Not started), `description`. **Custom property:** `--lr-step-pulse-color`, also spelled
-`--pulse-color` (the unprefixed name wins when both are set); layout hooks are the stepper's
-`--lr-stepper-*` properties and their unprefixed aliases. **Custom states:** `:state(active)`, `:state(completed)`,
+Locked or Not started), `description`. **Custom property:** `--lr-step-pulse-color` (legacy
+`--pulse-color` accepted as fallback; `--lr-step-pulse-color` wins when both are set); layout hooks
+are the stepper's `--lr-stepper-*` properties (which win over their unprefixed fallback aliases). **Custom states:** `:state(active)`, `:state(completed)`,
 `:state(loading)`, `:state(disabled)`, `:state(locked)` and `:state(clickable)`, e.g.
 `lr-step:state(locked) { opacity: 0.6; }`. `customStates: string = ''` (attribute `custom-states`) adds
 author-defined states: each space-separated CSS identifier is published as `:state(<name>)`, e.g.

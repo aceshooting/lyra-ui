@@ -1,7 +1,7 @@
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
-import { activeFill, disabledControl, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing } from '../../../internal/interactive-control.styles.js';
 import { wrapGuard } from '../../../internal/layout-fragments.styles.js';
 
 export const stepStyles = css`
@@ -10,13 +10,13 @@ export const stepStyles = css`
     flex: 1 1 0;
     min-inline-size: 0;
     --_pad: var(--lr-space-2xs);
-    --_size: var(--marker-size, var(--lr-stepper-marker-size, var(--lr-size-2rem)));
-    --_cw: var(--connector-width, var(--lr-stepper-connector-width, var(--lr-border-width-medium)));
-    --_gap: var(--connector-gap, var(--lr-stepper-connector-gap, var(--lr-size-0-35em)));
+    --_size: var(--lr-stepper-marker-size, var(--marker-size, var(--lr-size-2rem)));
+    --_cw: var(--lr-stepper-connector-width, var(--connector-width, var(--lr-border-width-medium)));
+    --_gap: var(--lr-stepper-connector-gap, var(--connector-gap, var(--lr-size-0-35em)));
     --_fill: var(--lr-color-brand);
     --_on: var(--lr-color-on-brand);
     --_edge: var(--_fill);
-    --_line: var(--connector-color, var(--lr-stepper-connector-color, var(--lr-color-neutral-fill-normal)));
+    --_line: var(--lr-stepper-connector-color, var(--connector-color, var(--lr-color-neutral-fill-normal)));
     /* An upcoming marker (neither current nor completed). Brand, the fallback for an absent or
        unsupported variant, keeps a quiet neutral outline so a default stepper reads calmly. */
     --_upcoming-edge: var(--lr-color-neutral-fill-normal);
@@ -74,7 +74,7 @@ export const stepStyles = css`
     color: var(--lr-color-text-quiet);
     font: inherit;
     text-align: center;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   button.body {
     cursor: pointer;
@@ -126,7 +126,7 @@ export const stepStyles = css`
     color: var(--_upcoming-ink);
     font-size: var(--lr-font-size-sm);
     font-variant-numeric: tabular-nums;
-    --_pulse: var(--pulse-color, var(--lr-step-pulse-color, var(--_fill)));
+    --_pulse: var(--lr-step-pulse-color, var(--pulse-color, var(--_fill)));
   }
   .step[data-active] .marker,
   .step[data-completed] .marker {
@@ -139,7 +139,7 @@ export const stepStyles = css`
     display: inline-flex;
   }
   .spinner {
-    animation: lr-step-spin var(--lr-duration-ambient) linear infinite;
+    animation: var(--_lr-motion-animation, lr-step-spin var(--lr-duration-ambient) linear infinite);
   }
   .content {
     display: flex;
@@ -164,7 +164,7 @@ export const stepStyles = css`
     pointer-events: none;
   }
   .connector-end {
-    background: var(--connector-color-active, var(--lr-stepper-connector-active-color, var(--_edge)));
+    background: var(--lr-stepper-connector-active-color, var(--connector-color-active, var(--_edge)));
   }
   .step:not([data-completed]) .connector-end {
     background: var(--_line);
@@ -173,19 +173,19 @@ export const stepStyles = css`
     background: var(--_line);
   }
   .connector-start[data-variant='neutral'] {
-    background: var(--connector-color-active, var(--lr-stepper-connector-active-color, var(--lr-color-neutral-border-normal)));
+    background: var(--lr-stepper-connector-active-color, var(--connector-color-active, var(--lr-color-neutral-border-normal)));
   }
   .connector-start[data-variant='brand'] {
-    background: var(--connector-color-active, var(--lr-stepper-connector-active-color, var(--lr-color-brand)));
+    background: var(--lr-stepper-connector-active-color, var(--connector-color-active, var(--lr-color-brand)));
   }
   .connector-start[data-variant='success'] {
-    background: var(--connector-color-active, var(--lr-stepper-connector-active-color, var(--lr-color-success)));
+    background: var(--lr-stepper-connector-active-color, var(--connector-color-active, var(--lr-color-success)));
   }
   .connector-start[data-variant='warning'] {
-    background: var(--connector-color-active, var(--lr-stepper-connector-active-color, var(--lr-color-warning)));
+    background: var(--lr-stepper-connector-active-color, var(--connector-color-active, var(--lr-color-warning)));
   }
   .connector-start[data-variant='danger'] {
-    background: var(--connector-color-active, var(--lr-stepper-connector-active-color, var(--lr-color-danger)));
+    background: var(--lr-stepper-connector-active-color, var(--connector-color-active, var(--lr-color-danger)));
   }
   .step[data-first] .connector-start,
   .step[data-last] .connector-end {
@@ -206,7 +206,7 @@ export const stepStyles = css`
   }
   /* Vertical: the marker sits in a leading column with the lines above and below it. */
   .step[data-vertical] {
-    padding-block: var(--gap, var(--lr-stepper-step-gap, var(--lr-space-m))) 0;
+    padding-block: var(--lr-stepper-step-gap, var(--gap, var(--lr-space-m))) 0;
   }
   .step[data-vertical] .body {
     flex-direction: row;
@@ -226,10 +226,10 @@ export const stepStyles = css`
   .step[data-vertical] .connector-start {
     inset-block-start: 0;
     inset-block-end: auto;
-    block-size: calc(var(--gap, var(--lr-stepper-step-gap, var(--lr-space-m))) + var(--_pad) - var(--_gap));
+    block-size: calc(var(--lr-stepper-step-gap, var(--gap, var(--lr-space-m))) + var(--_pad) - var(--_gap));
   }
   .step[data-vertical] .connector-end {
-    inset-block-start: calc(var(--gap, var(--lr-stepper-step-gap, var(--lr-space-m))) + var(--_pad) + var(--_size) + var(--_gap));
+    inset-block-start: calc(var(--lr-stepper-step-gap, var(--gap, var(--lr-space-m))) + var(--_pad) + var(--_size) + var(--_gap));
     inset-block-end: 0;
   }
   .step[data-vertical][data-first] {
@@ -260,10 +260,10 @@ export const stepStyles = css`
     }
   }
   .marker[data-attention='pulse'] {
-    animation: lr-step-pulse var(--lr-duration-ambient) ease-out infinite;
+    animation: var(--_lr-motion-animation, lr-step-pulse var(--lr-duration-ambient) ease-out infinite);
   }
   .marker[data-attention='bounce'] {
-    animation: lr-step-bounce var(--lr-duration-ambient) ease-in-out infinite;
+    animation: var(--_lr-motion-animation, lr-step-bounce var(--lr-duration-ambient) ease-in-out infinite);
   }
   :host([data-step-reduced-motion]) :is(.marker[data-attention], .spinner) {
     animation: none;

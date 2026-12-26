@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { chartBaseGrid, chartLegendPositionStyles, chartNoticeText } from './chart-surface.styles.js';
 import { activeFill } from '../../../internal/interactive-control.styles.js';
 
@@ -40,4 +41,5 @@ export const styles = css`
       )
     );
   }
+  ${forcedColorsInteractiveOutline("[part='data-table-toggle']:not(:disabled)")}
 `;

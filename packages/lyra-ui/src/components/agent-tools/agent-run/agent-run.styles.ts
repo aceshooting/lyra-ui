@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { plainFrameBase } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 import { activeFill, focusRing } from '../../../internal/interactive-control.styles.js';
@@ -210,5 +211,14 @@ export const styles = css`
   [part='status']:focus-visible,
   [part='empty']:focus-visible {
     ${focusRing}
+  }
+  ${forcedColorsInteractiveOutline('[part="cancel-button"]:not(:disabled), [part="retry-button"]:not(:disabled)')}
+  @media (forced-colors: active) {
+    [part="cancel-button"]:disabled,
+    [part="retry-button"]:disabled {
+      opacity: 1;
+      color: GrayText;
+      border-color: GrayText;
+    }
   }
 `;

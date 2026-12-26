@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { blockHost, plainFrameBase } from '../../../internal/layout-fragments.styles.js';
@@ -153,4 +154,5 @@ export const styles = css`
     --_lr-agent-action-padding-inline: var(--lr-space-xs);
   }
   [part='limit'] { margin: var(--lr-space-s) 0 0; color: var(--lr-color-text-quiet); }
+  ${forcedColorsInteractiveOutline("[part='files-toggle']:not(:disabled), [part='file']:not(:disabled), [part='copy-button']:not(:disabled)")}
 `;

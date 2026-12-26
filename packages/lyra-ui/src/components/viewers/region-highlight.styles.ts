@@ -1,4 +1,5 @@
 import { css, unsafeCSS, type CSSResult } from 'lit';
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../internal/forced-colors.styles.js';
 import { activeFill, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../internal/interactive-control.styles.js';
 import { nativeControlSurface } from '../../internal/native-control-surface.styles.js';
 
@@ -125,6 +126,38 @@ export function regionHighlightStyles(
         var(--lr-color-warning, var(--lr-color-brand))
       );
       outline-offset: calc(-1 * var(--lr-border-width-thick));
+    }
+    ${forcedColorsInteractiveOutline('[part="region-highlight-target"], [part="region-highlight-action"]:not([aria-current="true"])')}
+    ${forcedColorsPart('[part="region-highlight-action"][aria-current="true"]')}
+    @media (forced-colors: active) {
+      [part="region-highlight"]:where([data-active]) {
+        border-color: Highlight;
+        outline-color: Highlight;
+      }
+      [part="region-highlight-target"]:hover:not(:focus-visible) + [part="region-highlight"] {
+        border-color: Highlight;
+        outline: var(--lr-border-width-thin) solid Highlight;
+        outline-offset: var(--lr-border-width-thin);
+      }
+      [part="region-highlight-target"]:active:not(:focus-visible) + [part="region-highlight"] {
+        border-color: Highlight;
+        outline: var(--lr-border-width-medium) double Highlight;
+        outline-offset: var(--lr-border-width-thin);
+      }
+      [part="region-highlight-action"][aria-current="true"]:hover,
+      [part="region-highlight-action"][aria-current="true"]:active {
+        forced-color-adjust: none;
+        background-color: Highlight;
+        color: HighlightText;
+      }
+      [part="region-highlight-action"][aria-current="true"]:hover:not(:focus-visible) {
+        outline: var(--lr-border-width-thin) solid HighlightText;
+        outline-offset: calc(-1 * var(--lr-border-width-medium));
+      }
+      [part="region-highlight-action"][aria-current="true"]:active:not(:focus-visible) {
+        outline: var(--lr-border-width-medium) double HighlightText;
+        outline-offset: calc(-1 * var(--lr-border-width-medium));
+      }
     }
   `;
 }

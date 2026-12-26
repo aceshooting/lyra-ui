@@ -64,9 +64,9 @@ at once and the attribute is rewritten; removing the
   `steps` (the step list; the same node as `base`).
 - Custom properties for child mode: `--lr-stepper-marker-size`, `--lr-stepper-connector-color`,
   `--lr-stepper-connector-active-color`, `--lr-stepper-connector-width`, `--lr-stepper-connector-gap`,
-  `--lr-stepper-step-gap`, each also readable under its unprefixed name (`--marker-size`,
+  `--lr-stepper-step-gap`. Each also accepts its legacy unprefixed fallback alias (`--marker-size`,
   `--connector-color`, `--connector-color-active`, `--connector-width`, `--connector-gap`, and `--gap`
-  for the stacked step spacing), which wins when both are set.
+  for the stacked step spacing); the `--lr-stepper-*` property wins when both are set.
 - Custom states: `:state(completed)` (every step completed, in either mode), `:state(loading)` (a child
   step is loading) and `:state(stacked)` (the steps are laid out vertically, however that came about),
   e.g. `lr-stepper:state(stacked) { --gap: 1.5rem; }`.

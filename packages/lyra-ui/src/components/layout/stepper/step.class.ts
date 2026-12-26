@@ -116,8 +116,8 @@ function authorStateNames(value: unknown): string[] {
  * @cssstate locked - A `linear` stepper cannot reach this step yet.
  * @cssstate clickable - The owning stepper is `clickable`, so the step is a button.
  * @cssprop [--lr-step-pulse-color] - Color of the marker pulse drawn by `attention="pulse"`;
- *   defaults to the step's variant color.
- * @cssprop [--pulse-color] - Alias of `--lr-step-pulse-color`; wins when both are set.
+ *   defaults to the step's variant color. Wins over legacy `--pulse-color`.
+ * @cssprop [--pulse-color] - Compatibility fallback alias of `--lr-step-pulse-color`.
  * @cssprop [--lr-stepper-marker-size=var(--lr-size-2rem)] - Diameter of the marker. Set on the
  *   stepper or an ancestor.
  * @cssprop [--lr-stepper-connector-color=var(--lr-color-neutral-fill-normal)] - Color of the line

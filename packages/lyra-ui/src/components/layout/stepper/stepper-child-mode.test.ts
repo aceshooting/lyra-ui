@@ -739,10 +739,17 @@ describe('lr-stepper upstream-compatible surface', () => {
     expect(list.getAttribute('part')!.split(' ')).to.include('base');
   });
 
-  it('reads the unprefixed custom properties, which win over the --lr-stepper-* tokens', async () => {
+  it('gives --lr-stepper-* and --lr-step-* tokens precedence over legacy unprefixed aliases', async () => {
     const el = await fixture<LyraStepper>(html`
-      <lr-stepper orientation="vertical" style="--lr-stepper-marker-size: 20px; --marker-size: 30px; --lr-stepper-connector-width: 1px; --connector-width: 5px; --gap: 17px; --connector-color: rgb(1, 2, 3)">
-        <lr-step name="a" completed style="--pulse-color: rgb(4, 5, 6); --connector-color-active: rgb(7, 8, 9)">A</lr-step>
+      <lr-stepper
+        orientation="vertical"
+        style="--lr-stepper-marker-size: 20px; --marker-size: 30px; --lr-stepper-connector-width: 1px; --connector-width: 5px; --lr-stepper-step-gap: 11px; --gap: 17px; --lr-stepper-connector-color: rgb(11, 12, 13); --connector-color: rgb(1, 2, 3)"
+      >
+        <lr-step
+          name="a"
+          completed
+          style="--lr-step-pulse-color: rgb(14, 15, 16); --pulse-color: rgb(4, 5, 6); --lr-stepper-connector-active-color: rgb(17, 18, 19); --connector-color-active: rgb(7, 8, 9)"
+        >A</lr-step>
         <lr-step name="b" attention="pulse">B</lr-step>
         <lr-step name="c">C</lr-step>
       </lr-stepper>
@@ -752,7 +759,31 @@ describe('lr-stepper upstream-compatible surface', () => {
     await waitUntil(() => b!.vertical);
     await b!.updateComplete;
     const marker = getComputedStyle(b!.shadowRoot!.querySelector('[part="marker"]')!);
-    expect(marker.inlineSize).to.equal('30px');
+    expect(marker.inlineSize).to.equal('20px');
+    const connectors = (step: LyraStep) =>
+      [...step.shadowRoot!.querySelectorAll<HTMLElement>('[part="connector"]')].map((node) => getComputedStyle(node));
+    expect(connectors(b!)[0]!.inlineSize).to.equal('1px');
+    expect(connectors(c!)[0]!.backgroundColor).to.equal('rgb(11, 12, 13)');
+    expect(connectors(a!)[1]!.backgroundColor).to.equal('rgb(17, 18, 19)');
+    expect(getComputedStyle(b!.shadowRoot!.querySelector('[part="step"]')!).paddingBlockStart).to.equal('11px');
+    a!.attention = 'pulse';
+    await a!.updateComplete;
+    expect(getComputedStyle(a!.shadowRoot!.querySelector('[part="marker"]')!).getPropertyValue('--_pulse').trim()).to.equal('rgb(14, 15, 16)');
+  });
+
+  it('still accepts legacy unprefixed aliases as fallbacks when --lr-stepper-* and --lr-step-* are unset', async () => {
+    const el = await fixture<LyraStepper>(html`
+      <lr-stepper orientation="vertical" style="--marker-size: 30px; --connector-width: 5px; --gap: 17px; --connector-color: rgb(1, 2, 3)">
+        <lr-step name="a" completed style="--pulse-color: rgb(4, 5, 6); --connector-color-active: rgb(7, 8, 9)">A</lr-step>
+        <lr-step name="b" attention="pulse">B</lr-step>
+        <lr-step name="c">C</lr-step>
+      </lr-stepper>
+    `);
+    const [a, b, c] = stepsOf(el);
+    await Promise.all(stepsOf(el).map((step) => step.updateComplete));
+    await waitUntil(() => b!.vertical);
+    await b!.updateComplete;
+    expect(getComputedStyle(b!.shadowRoot!.querySelector('[part="marker"]')!).inlineSize).to.equal('30px');
     const connectors = (step: LyraStep) =>
       [...step.shadowRoot!.querySelectorAll<HTMLElement>('[part="connector"]')].map((node) => getComputedStyle(node));
     expect(connectors(b!)[0]!.inlineSize).to.equal('5px');

@@ -1,5 +1,5 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, focusRingInset, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
@@ -166,5 +166,41 @@ export const styles = css`
     font-size: var(--lr-font-size-xs);
     color: var(--lr-color-text-quiet);
   }
-  ${forcedColorsPart("[part='view-button'][aria-pressed='true']")}
+  @media (hover: none), (pointer: coarse) {
+    [part='view-button'] {
+      min-inline-size: var(--_lr-touch-target-min);
+      min-block-size: var(--_lr-touch-target-min);
+    }
+  }
+  ${forcedColorsInteractiveOutline(
+    "[part='view-button']:not(:disabled):not([aria-pressed='true']), [part='version-previous']:not(:disabled), [part='version-next']:not(:disabled)",
+  )}
+  ${forcedColorsPart("[part='view-button'][aria-pressed='true']:not(:disabled)")}
+  @media (forced-colors: active) {
+    [part='view-button'][aria-pressed='true']:not(:disabled):hover,
+    [part='view-button'][aria-pressed='true']:not(:disabled):active {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      color: HighlightText;
+    }
+    [part='view-button'][aria-pressed='true']:not(:disabled):hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid HighlightText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+    [part='view-button'][aria-pressed='true']:not(:disabled):active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double HighlightText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+    [part='view-button']:disabled {
+      opacity: 1;
+      background-color: Canvas;
+      color: GrayText;
+      border-color: GrayText;
+    }
+    [part='version-previous']:disabled,
+    [part='version-next']:disabled {
+      opacity: 1;
+      color: GrayText;
+    }
+  }
 `;

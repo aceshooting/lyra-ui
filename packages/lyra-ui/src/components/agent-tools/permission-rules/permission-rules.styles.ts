@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { nativeControlSurface } from '../../../internal/native-control-surface.styles.js';
 import { blockHost, panelListItem } from '../../../internal/layout-fragments.styles.js';
 import { activeFill, disabledControl, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
@@ -113,4 +114,12 @@ export const styles = css`
   }
 
   ${panelFramePlain}
+  ${forcedColorsInteractiveOutline("[part='decision']:not(:disabled):not([data-readonly])")}
+  @media (forced-colors: active) {
+    [part='decision']:disabled {
+      opacity: 1;
+      color: GrayText;
+      border-color: GrayText;
+    }
+  }
 `;

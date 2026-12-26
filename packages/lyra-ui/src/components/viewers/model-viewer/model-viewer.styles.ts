@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
 import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { activeFill, focusRingOffsetInward, focusRingShorthand, focusRingShorthandInset, focusRingShorthandOutline } from '../../../internal/interactive-control.styles.js';
@@ -122,4 +123,12 @@ export const styles = css`
     }
   }
   ${viewerFillStyles('[part="viewport"]')}
+  ${forcedColorsInteractiveOutline("[part='control']:not(:disabled), [part='download'], [part='viewport'][data-ready]")}
+  @media (forced-colors: active) {
+    [part='control']:disabled {
+      opacity: 1;
+      color: GrayText;
+      border-color: GrayText;
+    }
+  }
 `;
