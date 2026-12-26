@@ -995,6 +995,51 @@ export class LyraTransferList extends FormAssociated(
     }
   }
 
+  private readonly onAvailableListClick = (event: MouseEvent): void => {
+    this.handleListClick('available', event);
+  };
+
+  private readonly onAvailableListDoubleClick = (event: MouseEvent): void => {
+    this.handleListDoubleClick('available', event);
+  };
+
+  private readonly onSelectedListClick = (event: MouseEvent): void => {
+    this.handleListClick('selected', event);
+  };
+
+  private readonly onSelectedListDoubleClick = (event: MouseEvent): void => {
+    this.handleListDoubleClick('selected', event);
+  };
+
+  private resolveListItemFromEvent(
+    pane: TransferPaneId,
+    event: MouseEvent,
+  ): { index: number; item: NormalizedTransferItem } | undefined {
+    const rawTarget = event.target as Partial<Node> | null;
+    const element = isElementNode(rawTarget) ? rawTarget : rawTarget?.parentElement ?? null;
+    const row = element?.closest<HTMLElement>('[part="item"]');
+    if (!row || row.getRootNode() !== this.renderRoot) return undefined;
+    const index = Number(row.dataset['index']);
+    const { visibleAvailable, visibleSelected } = this.currentPartitions();
+    const visible = pane === 'available' ? visibleAvailable : visibleSelected;
+    if (!Number.isInteger(index) || index < 0 || index >= visible.length) return undefined;
+    const item = visible[index]!;
+    if (row.dataset['value'] !== item.value) return undefined;
+    return { index, item };
+  }
+
+  private handleListClick(pane: TransferPaneId, event: MouseEvent): void {
+    const resolved = this.resolveListItemFromEvent(pane, event);
+    if (!resolved) return;
+    this.handleItemClick(pane, resolved.index, resolved.item, event);
+  }
+
+  private handleListDoubleClick(pane: TransferPaneId, event: MouseEvent): void {
+    const resolved = this.resolveListItemFromEvent(pane, event);
+    if (!resolved) return;
+    this.handleItemDoubleClick(pane, resolved.item, event);
+  }
+
   private handleItemClick(
     pane: TransferPaneId,
     index: number,
@@ -1282,8 +1327,8 @@ export class LyraTransferList extends FormAssociated(
           onListKeyDown: (event) => this.handleListKeyDown('available', event),
           onListFocus: this.handleInternalFocus,
           onListBlur: this.handleInternalBlur,
-          onItemClick: (index, item, event) => this.handleItemClick('available', index, item, event),
-          onItemDoubleClick: (item, event) => this.handleItemDoubleClick('available', item, event),
+          onListClick: this.onAvailableListClick,
+          onListDoubleClick: this.onAvailableListDoubleClick,
         })}
         ${renderTransferActions({
           groupLabel: this.localize('transferListActions'),
@@ -1352,8 +1397,8 @@ export class LyraTransferList extends FormAssociated(
           onListKeyDown: (event) => this.handleListKeyDown('selected', event),
           onListFocus: this.handleInternalFocus,
           onListBlur: this.handleInternalBlur,
-          onItemClick: (index, item, event) => this.handleItemClick('selected', index, item, event),
-          onItemDoubleClick: (item, event) => this.handleItemDoubleClick('selected', item, event),
+          onListClick: this.onSelectedListClick,
+          onListDoubleClick: this.onSelectedListDoubleClick,
           onMoveUp: () => this.performReorder('up'),
           onMoveDown: () => this.performReorder('down'),
         })}

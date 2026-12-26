@@ -966,4 +966,36 @@ describe('lr-knowledge-graph-explorer', () => {
     expect(el.hasAttribute('without-legend')).to.equal(false);
     expect(el.shadowRoot!.querySelector('[part="legend"]') !== null).to.equal(true);
   });
+
+  it('delegates search-result click and focusin through the container while ignoring container gaps and disabled buttons', async () => {
+    const el = await settledFixture();
+    el.query = 'curie';
+    await el.updateComplete;
+    const list = el.shadowRoot!.querySelector<HTMLElement>('[part="search-results"]')!;
+    const buttons = [...list.querySelectorAll<HTMLButtonElement>('[part="search-result"] button')];
+    expect(buttons.length).to.equal(2);
+
+    // Clicking container gap or list wrapper outside a button is a no-op.
+    list.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(el.selectedNodeId).to.equal(null);
+
+    // Focusing the second result updates roving tabindex via delegated focusin.
+    buttons[1]!.focus();
+    await el.updateComplete;
+    expect(buttons[0]!.tabIndex).to.equal(-1);
+    expect(buttons[1]!.tabIndex).to.equal(0);
+
+    // Clicking a disabled result button is ignored.
+    buttons[0]!.disabled = true;
+    buttons[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(el.selectedNodeId).to.equal(null);
+    buttons[0]!.disabled = false;
+
+    // Clicking an enabled result activates its entity via container delegation.
+    buttons[1]!.click();
+    await waitUntil(() => el.selectedNodeId === 'pierre', undefined, { timeout: NODE_COUNT_TIMEOUT });
+    expect(el.selectedNodeId).to.equal('pierre');
+  });
 });

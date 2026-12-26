@@ -189,7 +189,7 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
   withoutCopy = false;
 
   /** Leaves out the copy button. @deprecated Use `without-copy` (`withoutCopy`). */
-  @property({ type: Boolean, reflect: true, attribute: 'without-copy-button' })
+  @property({ type: Boolean, attribute: 'without-copy-button' })
   withoutCopyButton = false;
 
   /** Accessible name for the list; falls back to a localized default when unset. An explicitly

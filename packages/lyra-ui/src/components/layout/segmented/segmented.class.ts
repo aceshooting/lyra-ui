@@ -20,6 +20,7 @@ import { scrollOverflowFadeStyles } from '../../../internal/scroll-overflow.styl
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { styles } from './segmented.styles.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 
@@ -769,6 +770,18 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
       : -1;
   }
 
+  private onBaseClick = (event: MouseEvent): void => {
+    const rawTarget = event.target as Partial<Node> | null;
+    const element = isElementNode(rawTarget) ? rawTarget : rawTarget?.parentElement ?? null;
+    const button = element?.closest<HTMLButtonElement>('[part="segment"]');
+    if (!button || button.getRootNode() !== this.renderRoot) return;
+    const index = Number(button.dataset['index']);
+    if (!Number.isInteger(index) || index < 0 || index >= this.items.length) return;
+    const item = this.items[index];
+    if (!item || item.disabled || this.disabled) return;
+    this.select(item);
+  };
+
   private onKeyDown = (e: KeyboardEvent): void => {
     if (this.disabled || e.defaultPrevented || shouldIgnoreNavigationKey(e)) return;
     const navigable = this.items
@@ -857,6 +870,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
           aria-labelledby=${hostLabel === null && hasLabelSlot ? 'segmented-label' : nothing}
           aria-describedby=${describedBy ?? nothing}
           aria-disabled=${this.disabled ? 'true' : 'false'}
+          @click=${this.onBaseClick}
           @keydown=${this.onKeyDown}
         >
           ${repeat(
@@ -874,7 +888,6 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
               aria-label=${item.ariaLabel ?? nothing}
               lang=${item.lang ?? nothing}
               title=${item.title ?? nothing}
-              @click=${() => this.select(item)}
             >${this.iconPlacement === 'end' ? nothing : this.renderSegmentIcon(item)}<span part="segment-label"><span class="segment-label-text">${item.label}</span><span class="segment-label-reserve" aria-hidden="true" data-label=${item.label}></span></span>${this.iconPlacement === 'end' ? this.renderSegmentIcon(item) : nothing}</button>`
           )}
         </div>

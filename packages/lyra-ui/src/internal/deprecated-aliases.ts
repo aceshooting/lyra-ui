@@ -14,6 +14,7 @@ interface AliasLink {
 interface PendingInitWarning {
   readonly canonical: string;
   readonly replacement: string;
+  superseded?: boolean;
 }
 
 type AliasHost = ReactiveElement & Record<string, unknown>;
@@ -100,10 +101,13 @@ function syncDeprecatedAlias(
   if (Object.is(value, oldValue)) {
     // When a deprecated alias field initializer ran before its canonical partner's own initializer
     // inside the constructor, the canonical initializer arrives here with `Object.is(value, oldValue)`.
-    // Clear the tentative warning for that alias because both sides were class defaults.
+    // Clear the tentative warning for that alias because both sides were class defaults. Likewise,
+    // when a subclass overrides a superclass default on both the canonical property and its
+    // deprecated alias, the alias's own initializer confirms the superseded value here.
     if (DEV_DIAGNOSTICS && !constructed) {
       const pending = pendingInitWarnings.get(host);
       if (pending) {
+        if (pending.get(name)?.superseded) pending.delete(name);
         for (const [alias, info] of pending) {
           if (info.canonical === name) pending.delete(alias);
         }
@@ -111,6 +115,14 @@ function syncDeprecatedAlias(
       }
     }
     return;
+  }
+  if (DEV_DIAGNOSTICS && !constructed) {
+    const pending = pendingInitWarnings.get(host);
+    if (pending) {
+      for (const info of pending.values()) {
+        if (info.canonical === name) info.superseded = true;
+      }
+    }
   }
   const assign = (property: string, next: unknown): void => {
     if (!Object.is(host[property], next)) host[property] = next;

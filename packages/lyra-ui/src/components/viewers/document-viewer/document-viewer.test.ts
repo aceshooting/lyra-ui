@@ -1533,7 +1533,7 @@ describe('shell dialog lifecycle containment', () => {
     'lr-show',
     'lr-after-show',
     'lr-initial-focus',
-    'lr-request-close',
+    'lr-close-request',
     'lr-hide',
     'lr-after-hide',
   ];
@@ -1628,7 +1628,7 @@ describe('shell dialog lifecycle containment', () => {
     const onClose = (): void => {
       closes += 1;
     };
-    dialog.addEventListener('lr-hide', onHide);
+    dialog.addEventListener('lr-close-request', onHide);
     el.addEventListener('lr-close', onClose);
     const { leaked, stop } = trackLeaks(el);
     try {
@@ -1637,7 +1637,7 @@ describe('shell dialog lifecycle containment', () => {
       await el.updateComplete;
     } finally {
       stop();
-      dialog.removeEventListener('lr-hide', onHide);
+      dialog.removeEventListener('lr-close-request', onHide);
       el.removeEventListener('lr-close', onClose);
     }
 
@@ -1912,7 +1912,7 @@ it('intercepts raw external and download anchor activations in custom renderers 
   ]);
 });
 
-it('keeps the shell as the sole download action when hosting lr-model-viewer and honors suppress-download', async () => {
+it('keeps the shell as the sole download action when hosting lr-model-viewer and honors without-download', async () => {
   const { modelDocumentRenderer } = await import('../model-viewer/model-viewer-document.js');
   await import('../../lr-model-viewer.js');
   const registry = new Map([['model/gltf-binary', modelDocumentRenderer]]);
@@ -1931,7 +1931,7 @@ it('keeps the shell as the sole download action when hosting lr-model-viewer and
   expect(el.shadowRoot!.querySelectorAll('[part="download-link"]').length).to.equal(1);
   expect(model.shadowRoot!.querySelectorAll('[part="download"]').length).to.equal(0);
 
-  el.suppressDownload = true;
+  el.withoutDownload = true;
   await el.updateComplete;
   expect(el.shadowRoot!.querySelectorAll('[part="download-link"]').length).to.equal(0);
   expect(model.shadowRoot!.querySelectorAll('[part="download"]').length).to.equal(0);

@@ -1151,3 +1151,52 @@ it('keeps segment widths, sibling positions and track height stable by 0px acros
     }
   }
 });
+
+it('delegates segment clicks through the container for nested targets while ignoring gaps and disabled items', async () => {
+  const el = await fixture<LyraSegmented>(html`
+    <lr-segmented
+      .items=${[
+        { value: 'day', label: 'Day', icon: '☀' },
+        { value: 'week', label: 'Week', disabled: true, icon: '📅' },
+        { value: 'month', label: 'Month', icon: '🌙' },
+      ]}
+      value="day"
+    ></lr-segmented>
+  `);
+  await el.updateComplete;
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  const buttons = segmentButtons(el);
+  const events: string[] = [];
+  el.addEventListener('lr-change', (event) => {
+    events.push((event as CustomEvent<{ value: string }>).detail.value);
+  });
+
+  // Clicking the container gap outside any segment is a clean no-op.
+  base.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect([el.value, events]).to.deep.equal(['day', []]);
+
+  // Clicking a nested span inside a disabled segment is ignored.
+  buttons[1]!.querySelector<HTMLElement>('.segment-label-text')!.click();
+  await el.updateComplete;
+  expect([el.value, events]).to.deep.equal(['day', []]);
+
+  // Clicking nested label text inside an enabled segment selects it via container delegation.
+  buttons[2]!.querySelector<HTMLElement>('.segment-label-text')!.click();
+  await el.updateComplete;
+  expect([el.value, events]).to.deep.equal(['month', ['month']]);
+
+  // Clicking a nested icon inside an enabled segment selects it even when composed.
+  buttons[0]!.querySelector<HTMLElement>('[part="segment-icon"]')!.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, composed: true }),
+  );
+  await el.updateComplete;
+  expect([el.value, events]).to.deep.equal(['day', ['month', 'day']]);
+
+  // Disabled host ignores nested clicks.
+  el.disabled = true;
+  await el.updateComplete;
+  buttons[2]!.querySelector<HTMLElement>('.segment-label-text')!.click();
+  await el.updateComplete;
+  expect([el.value, events]).to.deep.equal(['day', ['month', 'day']]);
+});

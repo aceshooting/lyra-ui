@@ -70,8 +70,8 @@ export interface TransferPaneRenderProps {
   readonly onListKeyDown: (event: KeyboardEvent) => void;
   readonly onListFocus: (event: FocusEvent) => void;
   readonly onListBlur: (event: FocusEvent) => void;
-  readonly onItemClick: (index: number, item: NormalizedTransferItem, event: MouseEvent) => void;
-  readonly onItemDoubleClick: (item: NormalizedTransferItem, event: MouseEvent) => void;
+  readonly onListClick: (event: MouseEvent) => void;
+  readonly onListDoubleClick: (event: MouseEvent) => void;
   readonly onMoveUp?: () => void;
   readonly onMoveDown?: () => void;
 }
@@ -117,8 +117,6 @@ function renderItemRow(
     aria-setsize=${props.items.length}
     ?data-active=${isActive}
     ?data-virtualized=${props.windowRange.virtualized}
-    @click=${(event: MouseEvent) => props.onItemClick(index, item, event)}
-    @dblclick=${(event: MouseEvent) => props.onItemDoubleClick(item, event)}
   >
     <span part=${itemCheckboxPartName(isChecked)} aria-hidden="true">
       ${isChecked ? html`<span part="item-checkbox-icon">${checkIcon()}</span>` : nothing}
@@ -282,6 +280,8 @@ export function renderTransferPane(props: TransferPaneRenderProps): TemplateResu
         tabindex=${props.disabled ? '-1' : '0'}
         ?data-virtualized=${props.windowRange.virtualized}
         style=${styleMap(listStyle)}
+        @click=${props.onListClick}
+        @dblclick=${props.onListDoubleClick}
         @keydown=${props.onListKeyDown}
         @focus=${props.onListFocus}
         @blur=${props.onListBlur}

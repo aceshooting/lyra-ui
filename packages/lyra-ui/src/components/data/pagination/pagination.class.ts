@@ -17,6 +17,7 @@ import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { literalSetConverter, trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { shouldIgnoreActivationKey } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -217,7 +218,11 @@ const STEP_PARTS = {
 export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   static {
     installServerControlSupport();
+    installDeprecatedAliases();
   }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    hideSinglePage: 'withoutSinglePage',
+  };
 
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
@@ -326,7 +331,13 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   @property({ type: Boolean, attribute: 'without-nav', reflect: true })
   withoutNav = false;
   /** Renders nothing when zero or one page exists. */
-  @property({ type: Boolean, attribute: 'hide-single-page', reflect: true })
+  @property({ type: Boolean, attribute: 'without-single-page', reflect: true })
+  withoutSinglePage = false;
+  /**
+   * Renders nothing when zero or one page exists.
+   * @deprecated Use `without-single-page` (`withoutSinglePage`) instead.
+   */
+  @property({ type: Boolean, attribute: 'hide-single-page' })
   hideSinglePage = false;
   /** Renders each page as a link instead of a button, for SSR, crawlers, and no-JS navigation.
    *  A string uses `{page}` as the placeholder (`/products?page={page}`); a function receives the
@@ -986,7 +997,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   }
 
   override render(): TemplateResult | typeof nothing {
-    if (this.hideSinglePage && !this.indeterminate && this.calculatedTotalPages <= 1) return nothing;
+    if (this.withoutSinglePage && !this.indeterminate && this.calculatedTotalPages <= 1) return nothing;
     const authoredLabel = hostAriaLabel(this) ?? this.label;
     const navigationLabel = authoredLabel === '' ? '' : normalizeLabel(authoredLabel) ?? this.localize('paginationLabel');
     const showSummary = this.withSummary && !this.indeterminate;

@@ -118,7 +118,8 @@ The pager revalidates the requested page after `lr-before-page-change` returns. 
   buttons outside previous/next, each drawn with a doubled chevron
 - `withoutNav: boolean = false` (attribute `without-nav`, reflected) — omits previous/next while
   retaining numbered pages and any `with-edges` first/last controls
-- `hideSinglePage: boolean = false` (attribute `hide-single-page`, reflected) — renders nothing when
+- `withoutSinglePage: boolean = false` (attribute `without-single-page`, reflected; deprecated alias
+  `hideSinglePage` / `hide-single-page`, not reflected) — renders nothing when
   the normalized data set has zero or one page
 - `hrefTemplate: string | ((page: number) => string) = ''` (attribute `href-template`) — renders
   every navigation target outside the compact field as an `<a>` instead of a `<button>`, so the
@@ -153,7 +154,7 @@ The pager revalidates the requested page after `lr-before-page-change` returns. 
   dropped, duplicates collapse, and the list sorts ascending; the applied `pageSize` is always
   offered even when absent from the list. Each option reads the localized `paginationPageSizeOption`
   message (`"{count} per page"`). Empty, the default, renders no selector and no extra DOM.
-  `hide-single-page` hides the selector together with the rest of the pager
+  `without-single-page` hides the selector together with the rest of the pager
 - `pageSizeLabel?: string` (attribute `page-size-label`) — accessible-name override for the
   page-size selector; omitted, empty or whitespace-only localizes the `paginationPageSize` message
   (`"Items per page"`)

@@ -141,12 +141,12 @@ Stepper switches:
 
 - `withoutSteppers: boolean = false` (attribute `without-steppers`, not reflected) — hides the
   increment/decrement pair the control row renders by default.
-- `withoutSpinButtons: boolean = true` (attribute `without-spin-buttons`, reflected) — the same
-  knob `lr-input` exposes, but **defaulted the other way here** (`lr-input`'s default is `false`),
-  so the component's own steppers are never shown alongside the browser's built-in spin buttons.
-  It is `true`-defaulting, so `without-spin-buttons="false"` / `.withoutSpinButtons=${false}`
-  brings the native pair back. The two properties are independent: `without-steppers
-without-spin-buttons="false"` returns the field to a plain native `<input type="number">`.
+- `withNativeSpinButtons: boolean = false` (attribute `with-native-spin-buttons`, reflected;
+  deprecated inverse `withoutSpinButtons: boolean = true` / `without-spin-buttons`, not reflected) —
+  brings back the browser's built-in spin buttons, which `<lr-number-input>` hides by default so
+  the component's own steppers are not shown beside native spinners. The two switches are
+  independent: `without-steppers with-native-spin-buttons` returns the field to a plain native
+  `<input type="number">`.
 
 Each stepper drives the inherited `stepUp()`/`stepDown()`, so `min`/`max` clamping and decimal
 handling stay the platform's. Unlike those silent methods, a stepper **click** is a user edit and
@@ -218,7 +218,7 @@ The exact-320px RTL story keeps long label/hint copy and both fixed-size stepper
 <lr-number-input
   label="Quantity"
   without-steppers
-  without-spin-buttons="false"
+  with-native-spin-buttons
 ></lr-number-input>
 <script type="module">
   import "@aceshooting/lyra-ui/components/lr-number-input.js";
@@ -227,12 +227,10 @@ The exact-320px RTL story keeps long label/hint copy and both fixed-size stepper
 
 **Known gotchas:**
 
-- **`without-spin-buttons` defaults to `true` here.** Only the literal string `"false"` parses as
-  `false`; every other attribute value — including an empty one, and including _removing_ the
-  attribute — parses as `true`. So `?without-spin-buttons=${false}` and a removed attribute cannot
-  reset it; use the `="false"` attribute value or the `.withoutSpinButtons=${false}` property
-  binding. It reflects as an empty attribute while `true` and is absent while `false`; assert the
-  rendered result, not the attribute's presence.
+- **Legacy `without-spin-buttons` defaults to `true` here.** Prefer the false-default
+  `with-native-spin-buttons` attribute (`withNativeSpinButtons`) instead. On the deprecated inverse
+  `without-spin-buttons`, only the literal string `"false"` parses as `false`, and it is no longer
+  reflected onto the host.
 - `clearable`/`clear-button`/`lr-clear` are inert: the clear action only renders for
   `type="text"`/`"search"`. `minlength`/`maxlength`/`pattern` are inert too — the
   platform ignores all three on `type="number"`; use `min`/`max`/`step` instead. With `localized`,

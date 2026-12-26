@@ -248,7 +248,6 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
   /** Whether readers can reply. @deprecated Use `without-reply`, which has the opposite meaning. */
   @property({
     type: Boolean,
-    reflect: true,
     attribute: 'allow-reply',
     converter: trueDefaultBooleanConverter,
   })

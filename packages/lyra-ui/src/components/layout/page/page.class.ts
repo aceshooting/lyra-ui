@@ -30,7 +30,9 @@ import { cancelDeferredFocusReturn, type DeferredFocusReturnPass } from '../../.
 import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import { menuIcon } from '../../../internal/icons.js';
 import { literalSetConverter } from '../../../internal/converters.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import {
@@ -87,7 +89,7 @@ export interface LyraPageEventMap {
  * nothing is assigned to `navigation`, `navigation-header` or `navigation-footer`, the navigation
  * wrapper exposes no landmark (like an empty aside or footer); it becomes the named landmark as
  * soon as content is assigned. Server markup keeps the landmark until the browser resolves the
- * slots. The default mobile toggle stays visible either way; set `disable-navigation-toggle` on a
+ * slots. The default mobile toggle stays visible either way; set `without-navigation-toggle` on a
  * shell without side navigation.
  * Replacement skip text and navigation-toggle glyph content remain visual only: their assigned
  * subtrees are inert and hidden from assistive technology, while skip text still names the outer
@@ -242,6 +244,11 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
 
   static override styles = [LyraElement.styles, nativeModalCarrierStyles, styles];
 
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    disableNavigationToggle: 'withoutNavigationToggle',
+  };
+
   constructor() {
     super();
     // The accessor-backed defaults still reflect.
@@ -321,8 +328,18 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   /** Hides the default mobile toggle. Slotted `data-toggle-nav` controls remain available. */
   @property({
     type: Boolean,
-    attribute: 'disable-navigation-toggle',
+    attribute: 'without-navigation-toggle',
     reflect: true,
+  })
+  withoutNavigationToggle = false;
+
+  /**
+   * Hides the default mobile toggle. Slotted `data-toggle-nav` controls remain available.
+   * @deprecated Use `without-navigation-toggle` (`withoutNavigationToggle`) instead.
+   */
+  @property({
+    type: Boolean,
+    attribute: 'disable-navigation-toggle',
   })
   disableNavigationToggle = false;
 
@@ -512,7 +529,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
         }
       }
       this.navWrapperHidden = false;
-    } else if (this.view !== 'mobile' || !this.hasUpdated || changed.has('view')) {
+    } else if (this.view !== 'mobile' || !this.hasUpdated || changed.has('view') || this.withoutNavigationToggle) {
       this.navHideToken++;
       this.cancelNavHideSettle();
       this.navWrapperHidden = true;
@@ -706,7 +723,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
       candidates: () => [
         owner?.isConnected ? resolveAccessibleTrigger(owner) : null,
         opener,
-        this.disableNavigationToggle
+        this.withoutNavigationToggle
           ? null
           : this.renderRoot.querySelector<HTMLElement>(
               '[part~="navigation-toggle"]'
@@ -728,7 +745,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
       const accessible = resolveAccessibleTrigger(owner);
       if (isComposedFocusAvailable(accessible)) return accessible;
     }
-    const builtIn = this.disableNavigationToggle
+    const builtIn = this.withoutNavigationToggle
       ? null
       : this.renderRoot.querySelector<HTMLElement>(
           '[part~="navigation-toggle"]'
@@ -1001,7 +1018,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   override render(): TemplateResult {
     const mobile = this.view === 'mobile';
     const overlayOpen = mobile && this.navOpen;
-    const showToggle = mobile && (!this.disableNavigationToggle || this.slotPresence.has('navigation-toggle'));
+    const showToggle = mobile && (!this.withoutNavigationToggle || this.slotPresence.has('navigation-toggle'));
     const hasHeader = this.slotPresence.has('header') || showToggle;
     // A landmark and a modal dialog need a name: a blank, whitespace-only or empty host label
     // falls back to the localized one.
@@ -1039,6 +1056,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
               <button
                 part="navigation-toggle"
                 type="button"
+                style=${styleMap(this.withoutNavigationToggle ? { display: 'none' } : {})}
                 aria-haspopup="dialog"
                 aria-expanded=${this.navOpen ? 'true' : 'false'}
                 aria-controls=${this.drawerId}

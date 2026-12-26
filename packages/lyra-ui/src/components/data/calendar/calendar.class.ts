@@ -426,7 +426,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
   /** Show numbered week buttons in the month grid. Week one contains January 4. */
   @property({ attribute: 'with-week-numbers', type: Boolean, reflect: true }) withWeekNumbers = false;
   /** Shows week numbers. @deprecated Use `with-week-numbers` (`withWeekNumbers`). */
-  @property({ attribute: 'show-week-numbers', type: Boolean, reflect: true }) showWeekNumbers = false;
+  @property({ attribute: 'show-week-numbers', type: Boolean }) showWeekNumbers = false;
   private _view: CalendarView = 'month';
   /** Presentation: `'month'` (default) renders a day grid, `'agenda'` a chronological event list, and `'year'` a compact grid of twelve months. */
   @property({ reflect: true, converter: CALENDAR_VIEW })

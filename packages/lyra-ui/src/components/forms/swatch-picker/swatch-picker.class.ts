@@ -576,6 +576,18 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
       : this.resolveSelectedIndex();
   }
 
+  private onBaseClick = (event: MouseEvent): void => {
+    const rawTarget = event.target as Partial<Node> | null;
+    const element = isElementNode(rawTarget) ? rawTarget : rawTarget?.parentElement ?? null;
+    const button = element?.closest<HTMLButtonElement>('[part~="swatch"]');
+    if (!button || button.getRootNode() !== this.renderRoot || button.disabled) return;
+    const index = Number(button.dataset['index']);
+    if (!Number.isInteger(index) || index < 0 || index >= this.items.length) return;
+    const option = this.items[index];
+    if (!option || option.disabled) return;
+    this.select(option, index);
+  };
+
   private onKeyDown = (e: KeyboardEvent): void => {
     // A swatch that already held focus when `disabled` flipped can still deliver key events even
     // though every button is now `disabled` and unfocusable, so the guard lives here too rather
@@ -622,6 +634,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
         part="base"
         role="radiogroup"
         aria-label=${ariaLabel}
+        @click=${this.onBaseClick}
         @keydown=${this.onKeyDown}
       >
         ${repeat(
@@ -652,7 +665,6 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
               ?disabled=${this.disabled || option.disabled === true}
               tabindex=${index === tabbableIndex ? '0' : '-1'}
               style=${styleMap(color ? { '--lr-swatch-color': color } : {})}
-              @click=${() => this.select(option, index)}
             >
               ${icon
                 ? renderInertPresentation(icon, {

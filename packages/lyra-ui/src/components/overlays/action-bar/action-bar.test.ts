@@ -7,7 +7,16 @@ import { captureDeprecationWarnings } from '../../../../test/expected-deprecatio
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { enterForcedColors, setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
-import type { ActionBarPlacement, LyraActionBar, LyraActionBarClearDetail } from './action-bar.class.js';
+import type {
+  ActionBarClearReason,
+  ActionBarCloseReason,
+  ActionBarPlacement,
+  LyraActionBar,
+  LyraActionBarClearDetail,
+  LyraActionBarClearReason,
+  LyraActionBarCloseReason,
+  LyraActionBarPlacement,
+} from './action-bar.class.js';
 import '../../lr-action-bar.js';
 import '../../lr-button.js';
 
@@ -189,7 +198,15 @@ describe('<lr-action-bar>', () => {
     expect(el.getAttribute('placement')).to.equal('top');
     expect(getComputedStyle(el).insetBlockStart).to.not.equal('auto');
 
-    el.placement = 'sideways' as ActionBarPlacement;
+    el.placement = 'sideways' as LyraActionBarPlacement;
+    // Compile-time equivalence check for deprecated unprefixed type aliases.
+    const _compatPlacement: ActionBarPlacement = 'bottom';
+    const _compatClear: ActionBarClearReason = 'escape';
+    const _compatClose: ActionBarCloseReason = 'api';
+    const _canonicalPlacement: LyraActionBarPlacement = _compatPlacement;
+    const _canonicalClear: LyraActionBarClearReason = _compatClear;
+    const _canonicalClose: LyraActionBarCloseReason = _compatClose;
+    expect([_canonicalPlacement, _canonicalClear, _canonicalClose]).to.deep.equal(['bottom', 'escape', 'api']);
     await el.updateComplete;
     expect(el.placement).to.equal('bottom');
     expect(el.getAttribute('placement')).to.equal('bottom');
@@ -423,9 +440,16 @@ describe('<lr-action-bar>', () => {
     });
     const warnings = await captureDeprecationWarnings([alias], async () => {
       const el = await fixture<LyraActionBar>(html`<lr-action-bar without-escape-clears></lr-action-bar>`);
+      expect(el.hasAttribute('without-escape-clears')).to.equal(true);
+      expect(el.hasAttribute('escape-clears')).to.equal(false);
       el.withoutEscapeClears = false;
       await el.updateComplete;
       expect(el.escapeClears).to.equal(true);
+      expect(el.hasAttribute('escape-clears')).to.equal(false);
+      el.withoutEscapeClears = true;
+      await el.updateComplete;
+      expect(el.hasAttribute('without-escape-clears')).to.equal(true);
+      expect(el.hasAttribute('escape-clears')).to.equal(false);
     });
     expect(warnings.length).to.equal(0);
   });

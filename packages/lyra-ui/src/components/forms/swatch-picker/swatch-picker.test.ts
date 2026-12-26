@@ -1686,3 +1686,61 @@ it('keeps a visible selection ring on custom icons with zero glow', async () => 
   await el.updateComplete;
   expect(paint().map(style => style.outlineStyle)).to.deep.equal(['none', 'none', 'solid']);
 });
+
+it('delegates swatch clicks through the container for nested targets while ignoring gaps and disabled swatches', async () => {
+  const el = await fixture<LyraSwatchPicker>(html`
+    <lr-swatch-picker
+      .items=${[
+        { value: 'blue', color: '#0969da', label: 'Blue' },
+        { value: 'green', color: '#1a7f37', label: 'Green', disabled: true },
+        {
+          value: 'red',
+          color: '#cf222e',
+          label: 'Red',
+          icon: html`<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="5"></circle></svg>`,
+        },
+      ]}
+      value="blue"
+    ></lr-swatch-picker>
+  `);
+  await el.updateComplete;
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  const buttons = swatches(el);
+  const events: string[] = [];
+  el.addEventListener('lr-change', (event) => {
+    events.push((event as CustomEvent<{ value: string }>).detail.value);
+  });
+
+  // Clicking container gap outside any swatch is a clean no-op.
+  base.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect([el.value, events]).to.deep.equal(['blue', []]);
+
+  // Clicking nested fill inside a disabled swatch is ignored.
+  buttons[1]!.querySelector<HTMLElement>('[part="swatch-fill"]')!.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, composed: true }),
+  );
+  await el.updateComplete;
+  expect([el.value, events]).to.deep.equal(['blue', []]);
+
+  // Clicking nested SVG shape inside an enabled icon swatch selects via container delegation.
+  buttons[2]!.querySelector<SVGElement>('circle')!.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, composed: true }),
+  );
+  await el.updateComplete;
+  expect([el.value, events]).to.deep.equal(['red', ['red']]);
+
+  // Clicking nested fill span inside an enabled fill swatch selects via container delegation.
+  buttons[0]!.querySelector<HTMLElement>('[part="swatch-fill"]')!.click();
+  await el.updateComplete;
+  expect([el.value, events]).to.deep.equal(['blue', ['red', 'blue']]);
+
+  // Disabled host ignores nested clicks.
+  el.disabled = true;
+  await el.updateComplete;
+  buttons[2]!.querySelector<SVGElement>('circle')!.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, composed: true }),
+  );
+  await el.updateComplete;
+  expect([el.value, events]).to.deep.equal(['blue', ['red', 'blue']]);
+});

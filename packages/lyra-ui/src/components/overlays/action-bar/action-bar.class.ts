@@ -46,26 +46,35 @@ import { LYRA_DEFAULT_actionBarClearSelection, LYRA_DEFAULT_actionBarLabel, LYRA
 
 
 /** Viewport or scroll-container edge the action bar anchors to. */
-export type ActionBarPlacement = 'bottom' | 'top';
+export type LyraActionBarPlacement = 'bottom' | 'top';
+
+/** @deprecated Use {@link LyraActionBarPlacement}. */
+export type ActionBarPlacement = LyraActionBarPlacement;
 
 /** Cause of a selection-clear request emitted by `<lr-action-bar>`. */
-export type ActionBarClearReason = 'clear-button' | 'escape' | 'programmatic';
+export type LyraActionBarClearReason = 'clear-button' | 'escape' | 'programmatic';
+
+/** @deprecated Use {@link LyraActionBarClearReason}. */
+export type ActionBarClearReason = LyraActionBarClearReason;
 
 /** Reason `<lr-action-bar>` closed or was asked to close. */
-export type ActionBarCloseReason =
-  | ActionBarClearReason
+export type LyraActionBarCloseReason =
+  | LyraActionBarClearReason
   | 'api'
   | 'unmount'
   | (string & Record<never, never>);
 
+/** @deprecated Use {@link LyraActionBarCloseReason}. */
+export type ActionBarCloseReason = LyraActionBarCloseReason;
+
 /** Detail payload emitted with `lr-clear-request` and `lr-clear`. */
 export interface LyraActionBarClearDetail {
-  readonly reason: ActionBarClearReason;
+  readonly reason: LyraActionBarClearReason;
 }
 
 /** Detail payload emitted with `lr-close-request`, `lr-hide`, and `lr-close`. */
 export interface LyraActionBarCloseDetail {
-  readonly reason: ActionBarCloseReason;
+  readonly reason: LyraActionBarCloseReason;
 }
 
 export interface LyraActionBarEventMap {
@@ -79,7 +88,7 @@ export interface LyraActionBarEventMap {
   'lr-after-hide': CustomEvent<null>;
 }
 
-const ACTION_BAR_PLACEMENT = literalSetConverter<ActionBarPlacement>(
+const ACTION_BAR_PLACEMENT = literalSetConverter<LyraActionBarPlacement>(
   ['bottom', 'top'],
   'bottom',
 );
@@ -232,7 +241,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
    */
   @property({ converter: blankNumberConverter(0) }) count = 0;
 
-  private _placement: ActionBarPlacement = 'bottom';
+  private _placement: LyraActionBarPlacement = 'bottom';
 
   /**
    * Edge of the viewport (floating) or scroll container (sticky) the action bar anchors to.
@@ -240,10 +249,10 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
    * @default 'bottom'
    */
   @property({ reflect: true, converter: ACTION_BAR_PLACEMENT })
-  get placement(): ActionBarPlacement {
+  get placement(): LyraActionBarPlacement {
     return this._placement;
   }
-  set placement(next: ActionBarPlacement) {
+  set placement(next: LyraActionBarPlacement) {
     const normalized = ACTION_BAR_PLACEMENT.normalizeReflected(this, 'placement', next);
     const previous = this._placement;
     if (previous === normalized) return;
@@ -264,7 +273,6 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
    */
   @property({
     attribute: 'escape-clears',
-    reflect: true,
     converter: trueDefaultBooleanConverter,
   })
   escapeClears = true;
@@ -309,7 +317,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
   }
 
   /** Requests closing the bar with `reason` (default `'api'`) through the cancelable `lr-close-request` lifecycle. */
-  close(reason: ActionBarCloseReason = 'api'): boolean {
+  close(reason: LyraActionBarCloseReason = 'api'): boolean {
     return this.requestOpen(false, reason);
   }
 
@@ -511,7 +519,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     this.requestUpdate('open', previous);
   }
 
-  private requestOpen(next: boolean, reason: ActionBarCloseReason = 'api'): boolean {
+  private requestOpen(next: boolean, reason: LyraActionBarCloseReason = 'api'): boolean {
     if (this.openRequest.coalesce(next)) return false;
     if (next === this._open) return false;
     const wasConnected = this.isConnected;
@@ -539,7 +547,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     return true;
   }
 
-  private requestClear(reason: ActionBarClearReason): boolean {
+  private requestClear(reason: LyraActionBarClearReason): boolean {
     if (!this.open || !this.isConnected || this.clearing) return false;
     const generation = ++this.clearGeneration;
     const startDocument = this.ownerDocument;

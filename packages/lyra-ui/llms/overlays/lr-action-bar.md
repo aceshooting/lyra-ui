@@ -20,35 +20,35 @@ on initial mount.
 
 - `open: boolean = false` (reflected) — Whether the action bar is visible and active.
 - `count: number = 0` — Selected item count formatted in the active locale for the default summary and polite announcements. Blank, negative, or non-finite values normalize to `0`.
-- `placement: ActionBarPlacement = 'bottom'` (reflected) — Edge anchor: `'bottom'` or `'top'`. Unsupported values normalize to `'bottom'`.
+- `placement: LyraActionBarPlacement = 'bottom'` (reflected) — Edge anchor: `'bottom'` or `'top'`. Unsupported values normalize to `'bottom'`.
 - `sticky: boolean = false` (reflected) — Uses `position: sticky` inside a scroll container instead of `position: fixed` over the viewport.
 - `withoutEscapeClears: boolean = false` (attribute `without-escape-clears`, reflected) — Stops `Escape` from requesting that the selection be cleared while the bar is open.
-- `escapeClears: boolean = true` (attribute `escape-clears`, reflected) — Deprecated; use `without-escape-clears`, which has the opposite meaning. When both are written, the later one wins.
+- `escapeClears: boolean = true` (attribute `escape-clears`, not reflected) — Deprecated; use `without-escape-clears`, which has the opposite meaning. When both are written, the later one wins.
 - `label?: string` — Accessible name for the `role="toolbar"`. Omitting it (or blank/whitespace text) falls back to the localized `actionBarLabel` message (`"Selection actions"`).
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — Overrides the toolbar's accessible name; wins over `label` and the localized default.
 
 **Methods:**
 
 - `show(): void` — Opens the action bar through the cancelable `lr-show` lifecycle; no-op when already open.
-- `close(reason?: ActionBarCloseReason): boolean` — Requests closing with `reason` (default `'api'`) through the cancelable `lr-close-request` lifecycle, returning `true` when accepted.
+- `close(reason?: LyraActionBarCloseReason): boolean` — Requests closing with `reason` (default `'api'`) through the cancelable `lr-close-request` lifecycle, returning `true` when accepted.
 - `hide(): void` — Alias for `close('api')`.
 - `clear(): boolean` — Programmatically requests clearing selection, emitting a cancelable `lr-clear-request` event with `{ reason: 'programmatic' }`, followed by `close('programmatic')` and non-cancelable `lr-clear` once committed. Returns `true` when the clear proceeds and `false` when already closed or prevented.
 - `focus(options?: FocusOptions): void` — Moves focus to the active roving toolbar stop (or defers until first render if called before mount).
 
 **TypeScript contracts:**
 
-`ActionBarPlacement = 'bottom' | 'top'`
+`LyraActionBarPlacement = 'bottom' | 'top'` (deprecated alias: `ActionBarPlacement`)
 
-`ActionBarClearReason = 'clear-button' | 'escape' | 'programmatic'`
+`LyraActionBarClearReason = 'clear-button' | 'escape' | 'programmatic'` (deprecated alias: `ActionBarClearReason`)
 
-`ActionBarCloseReason = ActionBarClearReason | 'api' | 'unmount' | (string & Record<never, never>)`
+`LyraActionBarCloseReason = LyraActionBarClearReason | 'api' | 'unmount' | (string & Record<never, never>)` (deprecated alias: `ActionBarCloseReason`)
 
 `LyraActionBarClearDetail {
-  readonly reason: ActionBarClearReason;
+  readonly reason: LyraActionBarClearReason;
 }`
 
 `LyraActionBarCloseDetail {
-  readonly reason: ActionBarCloseReason;
+  readonly reason: LyraActionBarCloseReason;
 }`
 
 `LyraActionBarEventMap {

@@ -357,7 +357,7 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
   withoutAnnouncements = false;
 
   /** Whether status changes are announced. @deprecated Use `without-announcements`, which has the opposite meaning. */
-  @property({ type: Boolean, reflect: true, attribute: 'announce-status', converter: trueDefaultBooleanConverter })
+  @property({ type: Boolean, attribute: 'announce-status', converter: trueDefaultBooleanConverter })
   announceStatus = true;
 
   /** Avatar, badges, attachments, actions and failure presence. The `failure` slot renders only

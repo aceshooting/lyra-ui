@@ -55,6 +55,7 @@ for (const { tag, old, oldAttribute, current, attribute, values, oldValues, text
         const el = await mount();
         expect(read(el, current)).to.equal(values[0]);
         expect(read(el, old)).to.equal(oldValues[0]);
+        expect(el.hasAttribute(oldAttribute), `default mount never stamps deprecated ${oldAttribute}`).to.equal(false);
       });
       expect(warnings.length).to.equal(0);
     });
@@ -64,9 +65,14 @@ for (const { tag, old, oldAttribute, current, attribute, values, oldValues, text
         const el = await mount(`${attribute}="${text[0]}"`);
         expect(read(el, current)).to.equal(values[1]);
         expect(read(el, old)).to.equal(oldValues[1]);
+        expect(el.hasAttribute(oldAttribute), `canonical ${attribute} never stamps deprecated ${oldAttribute}`).to.equal(false);
         Reflect.set(el, current, values[0]);
         await el.updateComplete;
         expect(read(el, old)).to.equal(oldValues[0]);
+        expect(el.hasAttribute(oldAttribute)).to.equal(false);
+        Reflect.set(el, current, values[1]);
+        await el.updateComplete;
+        expect(el.hasAttribute(oldAttribute), `canonical ${current} write never stamps deprecated ${oldAttribute}`).to.equal(false);
       });
       expect(warnings.length).to.equal(0);
     });

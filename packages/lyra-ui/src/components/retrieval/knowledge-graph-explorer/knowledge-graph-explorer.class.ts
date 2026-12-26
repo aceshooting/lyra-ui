@@ -13,6 +13,7 @@ import type { LyraGraphNodeRenderer, LyraGraphNodeRenderErrorDetail } from '../g
 export type KnowledgeGraphExplorerSource = GraphSource;
 import { collectionSupport, observeOwnedCollectionWrites, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -868,6 +869,27 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     }
   };
 
+  private searchResultButtonFromEvent(event: Event): HTMLButtonElement | null {
+    const rawTarget = event.target as Partial<Node> | null;
+    const element = isElementNode(rawTarget) ? rawTarget : rawTarget?.parentElement ?? null;
+    const button = element?.closest<HTMLButtonElement>('[part="search-result"] button');
+    if (!button || button.getRootNode() !== this.renderRoot || button.disabled) return null;
+    return button;
+  }
+
+  private onSearchResultsClick = (event: MouseEvent): void => {
+    const button = this.searchResultButtonFromEvent(event);
+    const entityId = button?.dataset['entityId'];
+    if (entityId) void this.detailController.activateEntity(entityId);
+  };
+
+  private onSearchResultsFocusIn = (event: FocusEvent): void => {
+    const button = this.searchResultButtonFromEvent(event);
+    if (!button) return;
+    const index = Number(button.dataset['index']);
+    if (Number.isInteger(index) && index >= 0) this.activeResult = index;
+  };
+
   private onResultKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || shouldIgnoreNavigationKey(event)) return;
     const buttons = [...this.renderRoot.querySelectorAll<HTMLButtonElement>('[part="search-result"] button')];
@@ -985,6 +1007,9 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
                 part="search-results"
                 role="list"
                 aria-label=${this.localize('graphExplorerSearchResultsLabel')}
+                @click=${this.onSearchResultsClick}
+                @focusin=${this.onSearchResultsFocusIn}
+                @keydown=${this.onResultKeyDown}
               >
                 ${matches.length === 0
                   ? html`<div part="search-empty" role="listitem"
@@ -994,10 +1019,9 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
                     (n, index, shown) => html`<div part="search-result" role="listitem"
                         ><button
                           type="button"
+                          data-index=${index}
+                          data-entity-id=${n.id}
                           tabindex=${index === Math.min(this.activeResult, shown.length - 1) ? '0' : '-1'}
-                          @click=${() => void this.detailController.activateEntity(n.id)}
-                          @focus=${() => { this.activeResult = index; }}
-                          @keydown=${this.onResultKeyDown}
                         >${n.label || n.accessibleLabel || n.id}</button
                       ></div>`,
                   )}

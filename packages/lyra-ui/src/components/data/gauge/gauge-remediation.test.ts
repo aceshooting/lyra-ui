@@ -94,7 +94,7 @@ it('survives hostile threshold collections and bounds the rendered ticks', async
   const { proxy, revoke } = Proxy.revocable([] as LyraGaugeThreshold[], {});
   revoke();
   const throwing = [{ at: 10, variant: 'warning' }, { get at(): number { throw new Error('boom'); }, variant: 'danger' }];
-  const gauge = await fixture<LyraGauge>(html`<lr-gauge shape="linear" show-thresholds value="50"></lr-gauge>`);
+  const gauge = await fixture<LyraGauge>(html`<lr-gauge shape="linear" with-thresholds value="50"></lr-gauge>`);
   gauge.thresholds = proxy;
   await gauge.updateComplete;
   expect(gauge.getAttribute('data-effective-variant')).to.equal('brand');

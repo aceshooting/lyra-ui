@@ -199,7 +199,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
   @property({ type: Boolean, attribute: 'with-data-table', reflect: true }) withDataTable = false;
 
   /** Shows the data table. @deprecated Use `with-data-table` (`withDataTable`). */
-  @property({ type: Boolean, attribute: 'show-table', reflect: true }) showTable = false;
+  @property({ type: Boolean, attribute: 'show-table' }) showTable = false;
 
   /** Accessible name for the flame graph. A host `aria-label` takes precedence. */
   @property() label = '';

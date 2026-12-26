@@ -6,7 +6,7 @@ import type { LyraPage } from './page.class.js';
 interface Reconciliation { syncCustomToggle(): void; customToggle: HTMLElement | undefined }
 
 it('reconciles custom navigation-toggle ownership with linear matching and restores removed ARIA', async () => {
-  const page = await fixture<LyraPage>(html`<lr-page disable-navigation-toggle>
+  const page = await fixture<LyraPage>(html`<lr-page without-navigation-toggle>
     ${Array.from({ length: 64 }, (_, index) => html`<button slot="navigation-toggle"
       aria-label=${`Author ${index}`} aria-controls=${`section-${index}`} aria-expanded="mixed">Sections ${index}</button>`)}
   </lr-page>`);

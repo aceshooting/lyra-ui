@@ -101,7 +101,7 @@ it('lays slides out by fraction, marks a match and renders independent thumbnail
 });
 
 it('does not retain the raw binary buffer for notes and reports notes unavailable when shown', async () => {
-  const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer show-notes></lr-pptx-viewer>`);
+  const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer with-notes></lr-pptx-viewer>`);
   const loaded = oneEvent(el, 'lr-load');
   el.data = deck();
   await loaded;

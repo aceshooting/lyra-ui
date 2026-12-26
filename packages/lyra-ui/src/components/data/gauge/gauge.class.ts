@@ -21,6 +21,7 @@ import { OwnedFrame } from '../../../internal/owned-timer.js';
 import type { LyraProgressVariant } from '../../overlays/progress/progress-bar.class.js';
 import { styles } from './gauge.styles.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_gaugeLabel, LYRA_DEFAULT_gaugeTarget, LYRA_DEFAULT_gaugeTargetCeiling, LYRA_DEFAULT_gaugeTargetFloor, LYRA_DEFAULT_gaugeThresholds, LYRA_DEFAULT_gaugeUncertain, LYRA_DEFAULT_gaugeValueLabel } from '../../../internal/default-strings/data.generated.js';
@@ -143,7 +144,7 @@ const UNCERTAIN_PATTERN_SIZE = 6;
  * @csspart base - The root `<svg>`.
  * @csspart track - The background track arc/line.
  * @csspart fill - The animated fill arc/line.
- * @csspart threshold - Repeated track tick for a linear gauge with `show-thresholds`.
+ * @csspart threshold - Repeated track tick for a linear gauge with `with-thresholds`.
  * @csspart target - The distinct linear track mark for an in-range target.
  * @csspart value - The value text. Omitted while `without-value` is set.
  * @csspart label - The label text. In the radial and ring shapes a label too long for one line takes two, and each line is its own element with this part. Rendered only while `label` is non-empty.
@@ -184,6 +185,11 @@ export class LyraGauge extends LyraElement {
   // GENERATED DEFAULT-STRING SLICE: END
 
   static override styles = [LyraElement.styles, contextualSizes, styles];
+
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    showThresholds: 'withThresholds',
+  };
 
   static override get observedAttributes(): string[] {
     return [...new Set([...super.observedAttributes, 'role', 'aria-valuetext', 'aria-description'])];
@@ -262,6 +268,11 @@ export class LyraGauge extends LyraElement {
   @property({ attribute: false }) thresholds: readonly LyraGaugeThreshold[] = [];
   /** Shows a tick at each distinct in-range threshold on the linear track. Past 100 distinct
    *  in-range thresholds the ticks and their announcement are omitted rather than half-drawn. */
+  @property({ type: Boolean, attribute: 'with-thresholds', reflect: true }) withThresholds = false;
+  /**
+   * Shows a tick at each distinct in-range threshold on the linear track.
+   * @deprecated Use `with-thresholds` (`withThresholds`) instead.
+   */
   @property({ type: Boolean, attribute: 'show-thresholds' }) showThresholds = false;
   /** Optional target mark on the linear track. A finite value within the track's range is
    * required. Blank attributes and out-of-range values omit the mark. */
@@ -582,7 +593,7 @@ export class LyraGauge extends LyraElement {
   }
 
   #updateThresholds(lo: number, hi: number): LyraProgressVariant {
-    const boundaries = this.shape === 'linear' && this.showThresholds && lo !== hi
+    const boundaries = this.shape === 'linear' && this.withThresholds && lo !== hi
       ? new Set<number>()
       : undefined;
     const matched = resolveThresholdVariant(this.thresholds, this.value, this.variant,

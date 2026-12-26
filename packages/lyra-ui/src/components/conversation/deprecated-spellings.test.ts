@@ -46,9 +46,13 @@ for (const { tag, alias, from, name, to, inverted } of BOOLEANS) {
       el.setAttribute(to, '');
       await el.updateComplete;
       expect([el[name], el[alias]]).to.deep.equal([true, old(true)]);
+      expect(el.hasAttribute(from), `canonical ${to} never stamps deprecated ${from}`).to.equal(false);
       el[name] = false;
       await el.updateComplete;
-      expect([el[alias], el.hasAttribute(to)]).to.deep.equal([old(false), false]);
+      expect([el[alias], el.hasAttribute(to), el.hasAttribute(from)]).to.deep.equal([old(false), false, false]);
+      el[name] = true;
+      await el.updateComplete;
+      expect([el.hasAttribute(to), el.hasAttribute(from)]).to.deep.equal([true, false]);
     });
     expect(warnings.length).to.equal(0);
   });

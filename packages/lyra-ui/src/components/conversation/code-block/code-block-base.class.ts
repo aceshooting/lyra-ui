@@ -128,7 +128,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   @property({ type: Boolean, attribute: 'without-copy', reflect: true })
   withoutCopy = false;
   /** Leaves out the copy button. @deprecated Use `without-copy`. */
-  @property({ type: Boolean, attribute: 'without-copy-button', reflect: true })
+  @property({ type: Boolean, attribute: 'without-copy-button' })
   withoutCopyButton = false;
 
   private _copyAppearance: LyraCodeBlockCopyAppearance = 'text';

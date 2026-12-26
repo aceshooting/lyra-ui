@@ -52,6 +52,7 @@ import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { invalidateLyraLocaleCache } from '../../../internal/localization-runtime.js';
 import { boundedViewerSearchQuery, ViewerSearchWorkBudget } from '../viewer-search-limits.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { canExitFullscreen, canFullscreenInRealm, rejectNotSupported } from '../../../internal/media-controller.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
@@ -124,7 +125,7 @@ class LyraPptxViewerBase extends LyraElement<LyraPptxViewerEventMap> {}
  * these IDs are unstable. Use `page`/`goToSlide()` or `text-quote`.
  * Local `data` (a Blob, File, or ArrayBuffer) takes precedence over `src` under the same limits.
  * `fit` picks the scaling baseline and `zoom` multiplies it.
- * `show-notes` shows the current slide's speaker notes as plain text below the slides;
+ * `with-notes` shows the current slide's speaker notes as plain text below the slides;
  * `getSlideNotes()` reads them without showing them. Notes are read only when first needed.
  * The host presents fullscreen through `requestFullscreen()`; while fullscreen, ArrowRight and
  * ArrowLeft (swapped under right-to-left direction, as the pager mirrors), PageDown and PageUp,
@@ -176,7 +177,7 @@ class LyraPptxViewerBase extends LyraElement<LyraPptxViewerEventMap> {}
  * @csspart next-button - Next-slide button.
  * @csspart next-icon - Next-slide icon; mirrors with effective RTL direction.
  * @csspart container - The renderer-owned output container.
- * @csspart notes - With `show-notes`, the speaker-notes region below the slides, named by its label.
+ * @csspart notes - With `with-notes`, the speaker-notes region below the slides, named by its label.
  *   It scrolls past `--lr-pptx-viewer-notes-max-height` and is `aria-busy` while notes are read.
  * @csspart notes-label - The visible "Speaker notes" label naming the notes region.
  * @csspart notes-text - The current slide's notes as plain text, with its line breaks kept.
@@ -220,6 +221,11 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
   // `srOnly` keeps the anchor-target mixin's aria-hidden diagnostic mirror from painting as a
   // visible row under the fidelity notice. The spoken copy lives in the document-level sink.
   static override styles = [LyraElement.styles, styles, viewerFrameStyles, viewerPagerStyles, srOnly, viewerLoadingStyles];
+
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    showNotes: 'withNotes',
+  };
 
   /** URL of the PPTX file. */
   @property() src = '';
@@ -291,7 +297,12 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
    *  cannot be read within the archive limits show a localized unavailable state, never an error.
    *  Until notes are first read, the viewer keeps a reference to the opened archive bytes; it is
    *  released once they are read or the presentation is replaced. Defaults to `false`. */
-  @property({ type: Boolean, attribute: 'show-notes', reflect: true }) showNotes = false;
+  @property({ type: Boolean, attribute: 'with-notes', reflect: true }) withNotes = false;
+  /**
+   * Shows the current slide's speaker notes below the slides.
+   * @deprecated Use `with-notes` (`withNotes`) instead.
+   */
+  @property({ type: Boolean, attribute: 'show-notes' }) showNotes = false;
   /**
    * Fills a parent with a definite block size (a dialog body, a sized flex column, a grid cell):
    * the host takes `block-size: 100%`, the other rows keep their own height, and the slide `[part="container"]` takes
@@ -594,7 +605,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
         if (this.page === page) void this.goToSlide(page - 1);
       }, 'page-navigation');
     }
-    if (changed.has('showNotes') && this.showNotes && this.phase === 'mounted' && !this.opening) {
+    if (changed.has('withNotes') && this.withNotes && this.phase === 'mounted' && !this.opening) {
       this.scheduleAfterUpdate(() => { void this.loadNotes(); }, 'notes');
     }
     if ((changed.has('zoom') || changed.has('fit')) && this.viewer) {
@@ -1430,7 +1441,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       if (!this.isLoadStale(token)) this.emit('lr-load', { slideCount: viewer.slideCount });
       // A view change made while the renderer was opening applies now.
       if (!this.isLoadStale(token)) void this.applyView();
-      if (!this.isLoadStale(token) && this.showNotes) void this.loadNotes();
+      if (!this.isLoadStale(token) && this.withNotes) void this.loadNotes();
     } catch (error) {
       if (!this.isLoadStale(token)) this.reportLoadError(error, this.renderErrorMessage, token);
     } finally {
@@ -1459,7 +1470,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
   }
 
   private renderNotes(): TemplateResult | typeof nothing {
-    if (!this.showNotes || this.opening) return nothing;
+    if (!this.withNotes || this.opening) return nothing;
     const status = this.notesStatus;
     const text = status === 'ready' ? this.slideNotes[this.currentSlideIndex] ?? null : undefined;
     let body: TemplateResult | typeof nothing = nothing;

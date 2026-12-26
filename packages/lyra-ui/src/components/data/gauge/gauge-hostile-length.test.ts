@@ -10,7 +10,7 @@ describe('lr-gauge hostile threshold length', () => {
         return Reflect.get(target, key, receiver);
       },
     }) as LyraGaugeThreshold[];
-    const gauge = await fixture<LyraGauge>(html`<lr-gauge shape="linear" show-thresholds value="50" .thresholds=${unreadable}></lr-gauge>`);
+    const gauge = await fixture<LyraGauge>(html`<lr-gauge shape="linear" with-thresholds value="50" .thresholds=${unreadable}></lr-gauge>`);
     await gauge.updateComplete;
     expect(gauge.getAttribute('data-effective-variant')).to.equal('brand');
     expect(gauge.shadowRoot!.querySelectorAll('[part="threshold"]').length).to.equal(0);

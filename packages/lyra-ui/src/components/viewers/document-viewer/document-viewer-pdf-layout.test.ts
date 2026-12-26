@@ -318,7 +318,7 @@ describe('PDF layout options on LyraDocumentFile and lr-document-viewer', () => 
             fill
             fit="width"
             toolbar="compact"
-            suppress-download
+            without-download
             name="phone.pdf"
             mime-type="application/pdf"
             .registry=${registry}
@@ -355,7 +355,7 @@ describe('PDF layout options on LyraDocumentFile and lr-document-viewer', () => 
       expect(viewport.scrollHeight).to.be.greaterThan(viewport.clientHeight);
 
       // Showing the download link inside inline fill keeps it shrink-wrapped and avoids overflow.
-      viewer.suppressDownload = false;
+      viewer.withoutDownload = false;
       await viewer.updateComplete;
       await twoFrames();
       const link = viewer.shadowRoot!.querySelector<HTMLAnchorElement>('[part="download-link"]')!;

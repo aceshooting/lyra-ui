@@ -351,7 +351,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   /** Hides the copy-to-clipboard toolbar button. */
   @property({ type: Boolean, attribute: 'without-copy', reflect: true }) withoutCopy = false;
   /** Leaves out the copy button. @deprecated Use `without-copy`. */
-  @property({ type: Boolean, attribute: 'without-copy-button', reflect: true }) withoutCopyButton = false;
+  @property({ type: Boolean, attribute: 'without-copy-button' }) withoutCopyButton = false;
   /** Shows a download button that saves the buffer text as a file. Reflects to the `downloadable` attribute. */
   @property({ type: Boolean, reflect: true }) downloadable = false;
   /** File name used for the downloaded buffer text; empty uses `terminal.log`. */

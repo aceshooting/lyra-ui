@@ -1,4 +1,5 @@
 import { elementUpdated, nextFrame, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 import '../../lr-page.js';
 import type { LyraPage } from '../../lr-page.js';
@@ -42,6 +43,8 @@ it('exposes the exact Page defaults and reflection contract', async () => {
   expect(page.hasAttribute('mobile-breakpoint')).to.be.false;
   expect(page.navigationPlacement).to.equal('start');
   expect(page.getAttribute('navigation-placement')).to.equal('start');
+  expect(page.withoutNavigationToggle).to.be.false;
+  expect(page.hasAttribute('without-navigation-toggle')).to.be.false;
   expect(page.disableNavigationToggle).to.be.false;
   expect(page.hasAttribute('disable-navigation-toggle')).to.be.false;
 });
@@ -523,7 +526,7 @@ it('keeps slotted skip content and toggle glyph controls decorative while preser
 
 it('keeps a custom navigation-toggle operable when the default is disabled and avoids double data-toggle activation', async () => {
   const page = (await fixture(html`
-    <lr-page style="inline-size:320px" disable-navigation-toggle>
+    <lr-page style="inline-size:320px" without-navigation-toggle>
       <button
         slot="navigation-toggle"
         data-toggle-nav
@@ -549,7 +552,7 @@ it('keeps a custom navigation-toggle operable when the default is disabled and a
 
 it('synchronizes every assigned navigation-toggle and lets each available control own the drawer action', async () => {
   const page = (await fixture(html`
-    <lr-page style="inline-size:320px" disable-navigation-toggle>
+    <lr-page style="inline-size:320px" without-navigation-toggle>
       <button id="primary-toggle" slot="navigation-toggle">
         Primary sections
       </button>
@@ -606,7 +609,7 @@ it('synchronizes every assigned navigation-toggle and lets each available contro
 
 it('does not activate disabled, aria-disabled, or inert secondary navigation toggles', async () => {
   const page = (await fixture(html`
-    <lr-page style="inline-size:320px" disable-navigation-toggle>
+    <lr-page style="inline-size:320px" without-navigation-toggle>
       <button id="available-toggle" slot="navigation-toggle">Available</button>
       <button id="disabled-toggle" slot="navigation-toggle" disabled>
         Disabled
@@ -642,7 +645,7 @@ it('does not activate disabled, aria-disabled, or inert secondary navigation tog
 
 it('owns the real custom-toggle control and retargets focus restoration after replacement', async () => {
   const page = (await fixture(html`
-    <lr-page style="inline-size:320px" disable-navigation-toggle>
+    <lr-page style="inline-size:320px" without-navigation-toggle>
       <test-composed-page-toggle
         slot="navigation-toggle"
       ></test-composed-page-toggle>
@@ -689,7 +692,7 @@ it('owns the real custom-toggle control and retargets focus restoration after re
 
 it('gives a custom navigation toggle a cross-shadow controls reference and cleans owned ARIA on release', async () => {
   const page = (await fixture(html`
-    <lr-page style="inline-size:320px" disable-navigation-toggle>
+    <lr-page style="inline-size:320px" without-navigation-toggle>
       <button slot="navigation-toggle">Sections</button>
     </lr-page>
   `)) as LyraPage;
@@ -720,7 +723,7 @@ it('gives a custom navigation toggle a cross-shadow controls reference and clean
 
 it('restores authored custom-toggle ARIA across replacement and preserves later author changes', async () => {
   const page = (await fixture(html`
-    <lr-page style="inline-size:320px" disable-navigation-toggle>
+    <lr-page style="inline-size:320px" without-navigation-toggle>
       <div id="author-panel" slot="header"></div>
       <button
         slot="navigation-toggle"
@@ -759,7 +762,7 @@ it('restores authored custom-toggle ARIA across replacement and preserves later 
 
 it('keeps generated custom-toggle ARIA authoritative and restores late author state on release', async () => {
   const page = (await fixture(html`
-    <lr-page disable-navigation-toggle>
+    <lr-page without-navigation-toggle>
       <button slot="navigation-toggle">Sections</button>
     </lr-page>
   `)) as LyraPage;
@@ -802,7 +805,7 @@ it('keeps generated custom-toggle ARIA authoritative and restores late author st
 it('releases generated custom-toggle ARIA on disconnect and reapplies it on reconnect', async () => {
   const wrapper = await fixture<HTMLDivElement>(html`
     <div>
-      <lr-page style="inline-size:320px" disable-navigation-toggle>
+      <lr-page style="inline-size:320px" without-navigation-toggle>
         <button slot="navigation-toggle">Sections</button>
       </lr-page>
     </div>
@@ -839,9 +842,9 @@ it('honors data-toggle-nav controls in any slotted page region', async () => {
   expect(page.navOpen).to.be.true;
 });
 
-it('hides its built-in toggle when disable-navigation-toggle is set', async () => {
+it('hides its built-in toggle when without-navigation-toggle is set', async () => {
   const page = (await fixture(html`
-    <lr-page style="inline-size:320px" disable-navigation-toggle></lr-page>
+    <lr-page style="inline-size:320px" without-navigation-toggle></lr-page>
   `)) as LyraPage;
   access(page).applyMeasuredInlineSize(320);
   await page.updateComplete;
@@ -850,9 +853,9 @@ it('hides its built-in toggle when disable-navigation-toggle is set', async () =
   );
 });
 
-it('moves focus into the drawer navigation when showNavigation() is called directly with disable-navigation-toggle set', async () => {
+it('moves focus into the drawer navigation when showNavigation() is called directly with without-navigation-toggle set', async () => {
   const page = (await fixture(html`
-    <lr-page style="inline-size:320px" disable-navigation-toggle>
+    <lr-page style="inline-size:320px" without-navigation-toggle>
       <a slot="navigation" href="#inside">Inside navigation</a>
       <p id="inside">Content</p>
     </lr-page>
@@ -1158,7 +1161,7 @@ it('falls back to the built-in toggle for restore focus when the opening custom 
 
 it('falls back further to the main landmark for restore focus when both the trigger and the built-in toggle are unavailable', async () => {
   const page = (await fixture(html`
-    <lr-page style="inline-size:320px" disable-navigation-toggle>
+    <lr-page style="inline-size:320px" without-navigation-toggle>
       <button slot="navigation-toggle">Custom</button>
       <button slot="navigation">Inside</button>
     </lr-page>
@@ -1564,7 +1567,7 @@ it('reclassifies its allocation when the window resizes', async () => {
 
 it('operates foreign-realm navigation-toggle and delegated data-toggle controls', async () => {
   const page = (await fixture(html`
-    <lr-page style="inline-size:320px" disable-navigation-toggle></lr-page>
+    <lr-page style="inline-size:320px" without-navigation-toggle></lr-page>
   `)) as LyraPage;
   access(page).applyMeasuredInlineSize(320);
   await page.updateComplete;
@@ -1693,9 +1696,9 @@ it('paints the mobile navigation drawer from the shared modal surface family', a
   expect(getComputedStyle(drawer).boxShadow).to.equal(resolvedInShadow(page, 'box-shadow: 0 0 0 3px rgb(255, 0, 0)', 'box-shadow'));
 });
 
-it('hides closed dialog-wrapper under disable-navigation-toggle while keeping nav-open functional, exposes --lr-page-header-position, and supports fill-main', async () => {
+it('hides closed dialog-wrapper under without-navigation-toggle while keeping nav-open functional, exposes --lr-page-header-position, and supports fill-main', async () => {
   const page = await fixture<LyraPage>(html`
-    <lr-page style="inline-size: 320px; block-size: 480px" disable-navigation-toggle>
+    <lr-page style="inline-size: 320px; block-size: 480px" without-navigation-toggle>
       <div slot="header">Title</div>
       <div slot="navigation">Nav</div>
       <div id="workspace" style="flex: 1 1 auto">Workspace</div>
@@ -1715,7 +1718,7 @@ it('hides closed dialog-wrapper under disable-navigation-toggle while keeping na
   expect(getComputedStyle(main).display).to.equal('block');
   expect(getComputedStyle(mainContent).display).to.equal('block');
 
-  // Opening navigation via API still shows the drawer even with disable-navigation-toggle.
+  // Opening navigation via API still shows the drawer even with without-navigation-toggle.
   page.showNavigation();
   await page.updateComplete;
   expect(getComputedStyle(dialogWrapper).display).to.not.equal('none');
@@ -1733,4 +1736,44 @@ it('hides closed dialog-wrapper under disable-navigation-toggle while keeping na
   expect(getComputedStyle(mainContent).display).to.equal('flex');
   expect(getComputedStyle(mainContent).flexDirection).to.equal('column');
   expect(getComputedStyle(mainContent).minBlockSize).to.equal('0px');
+});
+
+it('reflects canonical without-navigation-toggle without stamping disable-navigation-toggle and keeps deprecated disable-navigation-toggle working with one warning', async () => {
+  const usage = [{ tag: 'lr-page', kind: 'property', name: 'disableNavigationToggle' }] as const;
+  const canonicalWarnings = await captureDeprecationWarnings(usage, async () => {
+    const page = await fixture<LyraPage>(html`<lr-page style="inline-size:320px"></lr-page>`);
+    access(page).applyMeasuredInlineSize(320);
+    await page.updateComplete;
+    expect([page.withoutNavigationToggle, page.disableNavigationToggle]).to.deep.equal([false, false]);
+    expect([page.hasAttribute('without-navigation-toggle'), page.hasAttribute('disable-navigation-toggle')]).to.deep.equal([false, false]);
+    expect(getComputedStyle(byPart(page, 'navigation-toggle')).display).to.not.equal('none');
+
+    page.withoutNavigationToggle = true;
+    await page.updateComplete;
+    expect([page.withoutNavigationToggle, page.disableNavigationToggle]).to.deep.equal([true, true]);
+    expect([page.hasAttribute('without-navigation-toggle'), page.hasAttribute('disable-navigation-toggle')]).to.deep.equal([true, false]);
+    expect(getComputedStyle(byPart(page, 'navigation-toggle')).display).to.equal('none');
+
+    page.withoutNavigationToggle = false;
+    await page.updateComplete;
+    expect([page.disableNavigationToggle, page.hasAttribute('without-navigation-toggle'), page.hasAttribute('disable-navigation-toggle')]).to.deep.equal([false, false, false]);
+    expect(getComputedStyle(byPart(page, 'navigation-toggle')).display).to.not.equal('none');
+  });
+  expect(canonicalWarnings.length).to.equal(0);
+
+  const aliasWarnings = await captureDeprecationWarnings(usage, async () => {
+    const legacy = await fixture<LyraPage>(html`<lr-page style="inline-size:320px" disable-navigation-toggle></lr-page>`);
+    access(legacy).applyMeasuredInlineSize(320);
+    await legacy.updateComplete;
+    expect([legacy.withoutNavigationToggle, legacy.hasAttribute('without-navigation-toggle')]).to.deep.equal([true, true]);
+    expect(getComputedStyle(byPart(legacy, 'navigation-toggle')).display).to.equal('none');
+    legacy.withoutNavigationToggle = false;
+    await legacy.updateComplete;
+    expect(legacy.disableNavigationToggle).to.equal(false);
+    legacy.disableNavigationToggle = true;
+    await legacy.updateComplete;
+    expect([legacy.withoutNavigationToggle, getComputedStyle(byPart(legacy, 'navigation-toggle')).display]).to.deep.equal([true, 'none']);
+  });
+  expect(aliasWarnings.length).to.equal(1);
+  expect(aliasWarnings[0]!.message).to.contain('without-navigation-toggle');
 });

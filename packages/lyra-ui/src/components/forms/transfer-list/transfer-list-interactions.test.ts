@@ -673,3 +673,57 @@ it('repairs focus on shuttle transfers, reorder bounds, and emptying a pane, and
     }
   }
 });
+
+it('delegates item click and dblclick through the list container for nested targets while ignoring headers, gaps, and disabled rows', async () => {
+  const el = await fixture<LyraTransferList>(html`
+    <lr-transfer-list
+      label="Delegated items"
+      .items=${[
+        { value: 'a', label: 'Alpha', description: 'First', group: 'G1' },
+        { value: 'b', label: 'Beta', description: 'Disabled', group: 'G1', disabled: true },
+        { value: 'c', label: 'Gamma', description: 'Third', group: 'G2' },
+      ]}
+    ></lr-transfer-list>
+  `);
+  await el.updateComplete;
+  const availList = el.shadowRoot!.querySelector<HTMLElement>('[part~="available-list"]')!;
+  const groupLabel = availList.querySelector<HTMLElement>('[part="group-label"]')!;
+  const rows = [...availList.querySelectorAll<HTMLElement>('[part="item"]')];
+
+  // Clicking/double-clicking list background or group headers is a clean no-op.
+  availList.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+  groupLabel.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+  groupLabel.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect(el.value).to.deep.equal([]);
+  expect(availList.querySelectorAll('[part="item"][aria-selected="true"]').length).to.equal(0);
+
+  // Clicking nested label inside enabled row toggles selection via container delegation.
+  rows[0]!.querySelector<HTMLElement>('[part="item-label"]')!.click();
+  await el.updateComplete;
+  expect(rows[0]!.getAttribute('aria-selected')).to.equal('true');
+
+  // Clicking nested description inside a disabled row moves active focus without checking it, and dblclick does not transfer.
+  const disabledDesc = rows[1]!.querySelector<HTMLElement>('[part="item-description"]')!;
+  disabledDesc.click();
+  await el.updateComplete;
+  expect(rows[1]!.getAttribute('aria-selected')).to.equal('false');
+  disabledDesc.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect(el.value).to.deep.equal([]);
+
+  // Double-clicking nested label inside an enabled row transfers it to Selected.
+  rows[2]!.querySelector<HTMLElement>('[part="item-label"]')!.dispatchEvent(
+    new MouseEvent('dblclick', { bubbles: true, composed: true }),
+  );
+  await el.updateComplete;
+  expect(el.value).to.deep.equal(['c']);
+
+  // Double-clicking nested checkbox inside the Selected pane transfers it back.
+  const selRow = el.shadowRoot!.querySelector<HTMLElement>('[part~="selected-list"] [part="item"]')!;
+  selRow.querySelector<HTMLElement>('[part~="item-checkbox"]')!.dispatchEvent(
+    new MouseEvent('dblclick', { bubbles: true, composed: true }),
+  );
+  await el.updateComplete;
+  expect(el.value).to.deep.equal([]);
+});

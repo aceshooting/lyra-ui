@@ -129,12 +129,12 @@ export const WithoutDownload: Story = {
     docs: {
       description: {
         story:
-          'Set `suppress-download` where readers may look at a document but the page offers no copy of it. It hides a control and protects nothing: the browser has already received the file.',
+          'Set `without-download` where readers may look at a document but the page offers no copy of it. It hides a control and protects nothing: the browser has already received the file.',
       },
     },
   },
   render: () => html`
-    <lr-document-viewer inline suppress-download name="response.json" mime-type="application/json"
+    <lr-document-viewer inline without-download name="response.json" mime-type="application/json"
       src=${textDataUrl}></lr-document-viewer>
   `,
 };
@@ -311,7 +311,7 @@ export const PdfPhonePreview: Story = {
         fill
         fit="width"
         toolbar="compact"
-        suppress-download
+        without-download
         name="sample.pdf"
         mime-type="application/pdf"
         src=${SAMPLE_PDF_URL}

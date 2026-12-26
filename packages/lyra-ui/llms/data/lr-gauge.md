@@ -49,7 +49,8 @@ character clusters, and the tooltip and accessible meter retain the complete lab
   'warning'}, {at: 90, variant: 'danger'}]`) and a higher-is-better one like battery charge
   (`[{at: 0, variant: 'danger'}, {at: 20, variant: 'warning'}, {at: 50, variant: 'success'}]`) —
   only the authored pairs differ.
-- `showThresholds: boolean = false` (attribute `show-thresholds`) draws one tick at each distinct
+- `withThresholds: boolean = false` (attribute `with-thresholds`, reflected; deprecated alias
+  `showThresholds` / `show-thresholds`, not reflected) draws one tick at each distinct
   in-range threshold on a linear gauge. Both endpoints are eligible. The fill color continues
   to follow `thresholds` and the current `value`. Past 100 distinct in-range thresholds the ticks
   and their announcement are omitted rather than half-drawn. At most the first 10,000 `thresholds`
@@ -94,7 +95,7 @@ for both the fill and the stripes.
 <lr-gauge shape="linear" value="0.4" max="1" value-text="72°F"></lr-gauge>
 <lr-gauge shape="linear" value="78" value-text="78%" label="Load" uncertain></lr-gauge>
 <lr-gauge id="days-off" shape="linear" label="Days off" value="14" max="24"
-  show-thresholds target="17" target-kind="floor"></lr-gauge>
+  with-thresholds target="17" target-kind="floor"></lr-gauge>
 <script type="module">
   import '@aceshooting/lyra-ui/components/lr-gauge.js';
 

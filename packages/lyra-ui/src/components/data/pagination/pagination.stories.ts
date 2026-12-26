@@ -252,7 +252,7 @@ export const VisibilityFlags: Story = {
   render: () => html`
     <div style="display:grid; gap:var(--lr-space-m); justify-items:start;">
       <lr-pagination total="237" page="4" without-nav with-edges></lr-pagination>
-      <lr-pagination total="5" hide-single-page></lr-pagination>
+      <lr-pagination total="5" without-single-page></lr-pagination>
       <p>The second pager renders nothing because its default page size yields one page.</p>
     </div>
   `,

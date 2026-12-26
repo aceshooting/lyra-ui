@@ -46,6 +46,7 @@ import type { LyraPptxViewerEventMap } from '../pptx-viewer/pptx-viewer.class.js
 import type { LyraNotebookViewerEventMap } from '../notebook-viewer/notebook-viewer.class.js';
 import { styles } from './document-viewer.styles.js';
 import { normalizedOptionalProperty, optionalLiteralSetConverter } from '../../../internal/converters.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { ViewerAnnouncementController } from '../viewer-announcements.js';
@@ -148,7 +149,7 @@ export interface LyraDocumentViewerEventMap {
  *   the shared document-level polite/assertive sinks.
  * @csspart spinner - The shared loading treatment inside `body`.
  * @csspart error - The generic error text inside `body`.
- * @csspart download-link - The native download action shown when `src` is safe, unless `suppress-download` is set.
+ * @csspart download-link - The native download action shown when `src` is safe, unless `without-download` is set.
  * @cssprop [--lr-document-viewer-max-height=70vh] - Maximum block size of the dialog body before it scrolls internally.
  * @cssprop [--lr-document-viewer-min-height=var(--lr-size-12rem)] - Minimum block size of the
  *   dialog body before it grows to fit content.
@@ -182,6 +183,11 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
   ]);
 
   static override styles = [LyraElement.styles, styles, viewerLoadingStyles, viewerErrorStyles];
+
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    suppressDownload: 'withoutDownload',
+  };
 
   /** Whether the modal dialog is open. Inline content remains visible independently. */
   @property({ type: Boolean, reflect: true }) open = false;
@@ -330,6 +336,12 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
 
   /** Leaves out the viewer's download action. This hides a control and protects nothing: a reader
    *  who sees a document has already received it. */
+  @property({ type: Boolean, attribute: 'without-download', reflect: true }) withoutDownload = false;
+
+  /**
+   * Leaves out the viewer's download action.
+   * @deprecated Use `without-download` (`withoutDownload`) instead.
+   */
   @property({ type: Boolean, attribute: 'suppress-download' }) suppressDownload = false;
 
   /** External link policy forwarded to link-capable renderers and applied to raw anchors rendered
@@ -956,7 +968,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
 
   override render(): TemplateResult {
     const file = this.currentFile();
-    const downloadHref = this.suppressDownload ? null : safeDownloadHref(file.src, this.ownerDocument?.defaultView?.URL ?? URL);
+    const downloadHref = this.withoutDownload ? null : safeDownloadHref(file.src, this.ownerDocument?.defaultView?.URL ?? URL);
     const content = html`
       <div
         part="body"

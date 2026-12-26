@@ -258,7 +258,7 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
   @property({ reflect: true, attribute: 'selected-key', converter: declaredDefaultConverter('') }) selectedKey = '';
 
   /** Selected key. @deprecated Use `selected-key` (`selectedKey`). */
-  @property({ reflect: true, converter: declaredDefaultConverter('') }) selected = '';
+  @property({ converter: declaredDefaultConverter('') }) selected = '';
 
   /** Optional display formatter for row values. Host-only (no attribute); unset uses the locale's
    *  number format. */

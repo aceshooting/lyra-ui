@@ -16,7 +16,7 @@ accessible summary table (`withDataTable`).
 | `differential` | `differential` | Colors frames by regression or improvement relative to `baselineValue`. Defaults to `false`. Reflected. |
 | `focusedId` | `focused-id` | Zoomed root frame ID. Unset shows the full root tree. |
 | `withDataTable` | `with-data-table` | Displays the accessible summary table of top visible frames; the table button switches it too. Defaults to `false`. Reflected. |
-| `showTable` | `show-table` | Deprecated alias of `withDataTable`. Defaults to `false`. Reflected. |
+| `showTable` | `show-table` | Deprecated alias of `withDataTable`. Defaults to `false`. Not reflected. |
 | `label` | `label` | Accessible flame graph name. A host `aria-label` takes precedence. Defaults to `''`. |
 | `paintStats` | — | Readonly statistics from the latest canvas paint (`drawnFrames`, `culledFrames`, `cssWidth`, `cssHeight`, `dpr`), or `null` before first paint. |
 

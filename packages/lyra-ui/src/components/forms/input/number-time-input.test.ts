@@ -1,4 +1,5 @@
 import { fixture, expect, html } from '@open-wc/testing';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import type { LyraNumberInput } from './number-input.class.js';
 import '../../lr-number-input.js';
 import '../../lr-native-time-input.js';
@@ -182,7 +183,10 @@ describe('lr-number-input steppers', () => {
       html`<lr-number-input value="4" min="0" max="10" step="2" label="Qty"></lr-number-input>`,
     )) as LyraNumberInput;
     expect(el.withoutSteppers).to.be.false;
+    expect(el.withNativeSpinButtons).to.be.false;
     expect(el.withoutSpinButtons).to.be.true;
+    expect(el.hasAttribute('with-native-spin-buttons')).to.equal(false);
+    expect(el.hasAttribute('without-spin-buttons')).to.equal(false);
     expect(el.shadowRoot!.querySelectorAll('[part~="stepper-up"]').length).to.equal(1);
     expect(el.shadowRoot!.querySelectorAll('[part~="stepper-down"]').length).to.equal(1);
     const native = el.shadowRoot!.querySelector('input') as HTMLInputElement;
@@ -268,16 +272,54 @@ describe('lr-number-input steppers', () => {
     }
   });
 
-  it('renders no steppers when opted out with without-steppers, and restores the browser spin buttons with without-spin-buttons="false"', async () => {
-    const el = (await fixture(
-      html`<lr-number-input without-steppers without-spin-buttons="false" label="Qty"></lr-number-input>`,
-    )) as LyraNumberInput;
-    expect(el.withoutSteppers).to.be.true;
-    expect(el.withoutSpinButtons).to.be.false;
-    expect(el.shadowRoot!.querySelectorAll('[part~="stepper-up"]').length).to.equal(0);
-    expect(getComputedStyle(el.shadowRoot!.querySelector('input') as HTMLInputElement).appearance).to.not.equal(
-      'textfield',
-    );
+  it('renders no steppers when opted out with without-steppers, and restores the browser spin buttons with with-native-spin-buttons', async () => {
+    const usage = [{ tag: 'lr-number-input', kind: 'property', name: 'withoutSpinButtons' }] as const;
+    const canonicalWarnings = await captureDeprecationWarnings(usage, async () => {
+      const el = (await fixture(
+        html`<lr-number-input without-steppers with-native-spin-buttons label="Qty"></lr-number-input>`,
+      )) as LyraNumberInput;
+      expect(el.withoutSteppers).to.be.true;
+      expect(el.withNativeSpinButtons).to.be.true;
+      expect(el.withoutSpinButtons).to.be.false;
+      expect(el.hasAttribute('with-native-spin-buttons')).to.equal(true);
+      expect(el.hasAttribute('without-spin-buttons')).to.equal(false);
+      expect(el.shadowRoot!.querySelectorAll('[part~="stepper-up"]').length).to.equal(0);
+      expect(getComputedStyle(el.shadowRoot!.querySelector('input') as HTMLInputElement).appearance).to.not.equal(
+        'textfield',
+      );
+      el.withNativeSpinButtons = false;
+      await el.updateComplete;
+      expect([el.withoutSpinButtons, el.hasAttribute('with-native-spin-buttons'), el.hasAttribute('without-spin-buttons')]).to.deep.equal([
+        true,
+        false,
+        false,
+      ]);
+      expect(el.shadowRoot!.querySelector('input')!.hasAttribute('data-without-spin-buttons')).to.equal(true);
+    });
+    expect(canonicalWarnings.length).to.equal(0);
+
+    const aliasWarnings = await captureDeprecationWarnings(usage, async () => {
+      const legacy = (await fixture(
+        html`<lr-number-input without-steppers without-spin-buttons="false" label="Qty"></lr-number-input>`,
+      )) as LyraNumberInput;
+      expect([legacy.withNativeSpinButtons, legacy.withoutSpinButtons, legacy.hasAttribute('with-native-spin-buttons')]).to.deep.equal([
+        true,
+        false,
+        true,
+      ]);
+      expect(legacy.shadowRoot!.querySelector('input')!.hasAttribute('data-without-spin-buttons')).to.equal(false);
+      legacy.withNativeSpinButtons = false;
+      await legacy.updateComplete;
+      expect(legacy.withoutSpinButtons).to.equal(true);
+      legacy.withoutSpinButtons = false;
+      await legacy.updateComplete;
+      expect([legacy.withNativeSpinButtons, legacy.shadowRoot!.querySelector('input')!.hasAttribute('data-without-spin-buttons')]).to.deep.equal([
+        true,
+        false,
+      ]);
+    });
+    expect(aliasWarnings.length).to.equal(1);
+    expect(aliasWarnings[0]!.message).to.contain('with-native-spin-buttons');
   });
 
   it('floors both stepper hit areas at the shared icon-button size', async () => {

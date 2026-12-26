@@ -194,7 +194,7 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
   /** Hides the hash copy button. */
   @property({ type: Boolean, attribute: 'without-copy', reflect: true }) withoutCopy = false;
   /** Leaves out the copy button. @deprecated Use `without-copy`. */
-  @property({ type: Boolean, attribute: 'without-copy-button', reflect: true }) withoutCopyButton = false;
+  @property({ type: Boolean, attribute: 'without-copy-button' }) withoutCopyButton = false;
 
   private _size: LyraSize = 'm';
   private _frame: LyraFrame = 'card';

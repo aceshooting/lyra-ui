@@ -184,7 +184,7 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
    *  presentation only; the host remains responsible for authorizing restoration. */
   @property({ type: Boolean, reflect: true, attribute: 'without-restore' }) withoutRestore = false;
   /** Leaves out the restore button. @deprecated Use `without-restore`. */
-  @property({ type: Boolean, reflect: true, attribute: 'hide-restore' }) hideRestore = false;
+  @property({ type: Boolean, attribute: 'hide-restore' }) hideRestore = false;
 
   /** Disables built-in header controls and version-change events. Slotted content stays interactive. */
   @property({ type: Boolean, reflect: true }) disabled = false;

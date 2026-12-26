@@ -116,6 +116,24 @@ class AliasFirstDemo extends LyraElement {
 const aliasFirstTag = tag('alias-first-demo');
 customElements.define(aliasFirstTag, AliasFirstDemo);
 
+class InheritedDefaultBase extends LyraElement {
+  @property({ type: Boolean, attribute: 'without-spin', reflect: true })
+  withoutSpin = false;
+}
+class InheritedDefaultChild extends InheritedDefaultBase {
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    withoutSpin: ['withNativeSpin', invertAlias, invertAlias],
+  };
+  @property({ type: Boolean, attribute: 'with-native-spin', reflect: true })
+  withNativeSpin = false;
+  /** @deprecated */
+  @property({ type: Boolean, attribute: 'without-spin', converter: trueDefaultBooleanConverter, reflect: false })
+  override withoutSpin = true;
+}
+const inheritedDefaultTag = tag('alias-inherited-default-demo');
+customElements.define(inheritedDefaultTag, InheritedDefaultChild);
+
 const mount = <T extends HTMLElement>(markup: string): Promise<T> => fixture<T>(markup);
 
 describe('deprecated alias sync', () => {
@@ -325,6 +343,14 @@ describe('deprecated alias sync', () => {
       async () => {
         const el = await mount<AliasFirstDemo>(`<${aliasFirstTag}></${aliasFirstTag}>`);
         expect([el.showHandle, el.withoutHandle]).to.deep.equal([true, false]);
+        expect(el.hasAttribute('show-handle')).to.equal(false);
+        el.withoutHandle = true;
+        await el.updateComplete;
+        expect([el.showHandle, el.hasAttribute('without-handle'), el.hasAttribute('show-handle')]).to.deep.equal([
+          false,
+          true,
+          false,
+        ]);
       },
     );
     expect(warnings.length).to.equal(0);
@@ -361,5 +387,28 @@ describe('deprecated alias sync', () => {
     } finally {
       host.remove();
     }
+  });
+
+  it('initializes a subclass that flips a superclass default into a deprecated inverse alias without warning or stamping', async () => {
+    const usage = [{ tag: inheritedDefaultTag, kind: 'property', name: 'withoutSpin' }] as const;
+    const initWarnings = await captureDeprecationWarnings(usage, async () => {
+      const el = await mount<InheritedDefaultChild>(`<${inheritedDefaultTag}></${inheritedDefaultTag}>`);
+      expect([el.withNativeSpin, el.withoutSpin]).to.deep.equal([false, true]);
+      expect([el.hasAttribute('with-native-spin'), el.hasAttribute('without-spin')]).to.deep.equal([false, false]);
+      el.withNativeSpin = true;
+      await el.updateComplete;
+      expect([el.withoutSpin, el.hasAttribute('with-native-spin'), el.hasAttribute('without-spin')]).to.deep.equal([
+        false,
+        true,
+        false,
+      ]);
+    });
+    expect(initWarnings.length).to.equal(0);
+
+    const legacyWarnings = await captureDeprecationWarnings(usage, async () => {
+      const el = await mount<InheritedDefaultChild>(`<${inheritedDefaultTag} without-spin="false"></${inheritedDefaultTag}>`);
+      expect([el.withNativeSpin, el.withoutSpin, el.hasAttribute('with-native-spin')]).to.deep.equal([true, false, true]);
+    });
+    expect(legacyWarnings.map((w) => w.key)).to.deep.equal([`lyra-deprecated:${inheritedDefaultTag}:property:withoutSpin`]);
   });
 });

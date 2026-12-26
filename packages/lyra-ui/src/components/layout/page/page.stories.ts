@@ -223,7 +223,7 @@ export const MultipleCustomToggles: Story = {
   },
   render: () => html`
     <lr-page
-      disable-navigation-toggle
+      without-navigation-toggle
       style="inline-size:320px; --lr-page-header-height:5rem;"
     >
       <button slot="navigation-toggle">Browse sections</button>

@@ -53,7 +53,7 @@ export const StepperVariants: StoryObj = {
       <lr-number-input
         label="Native spin buttons"
         without-steppers
-        without-spin-buttons="false"
+        with-native-spin-buttons
         value="2"
         min="0"
         max="10"

@@ -129,7 +129,7 @@ describe('lr-page disableSticky and nonce', () => {
 
 it('transfers custom-toggle ARIA to a new control inside the same shadow host', async () => {
   const page = await fixture<LyraPage>(html`
-    <lr-page disable-navigation-toggle style="inline-size:320px">
+    <lr-page without-navigation-toggle style="inline-size:320px">
       <div id="trigger" slot="navigation-toggle"></div>
       <button slot="navigation">Dashboard</button>
     </lr-page>
@@ -327,7 +327,7 @@ describe('lr-page drawer ownership and resilience', () => {
   });
 
   it('draws a forced-colors drawer edge and keeps disabled custom toggles unpainted on hover', async () => {
-    const page = await mobilePage(html`<lr-page style="inline-size:320px" disable-navigation-toggle>
+    const page = await mobilePage(html`<lr-page style="inline-size:320px" without-navigation-toggle>
       <button id="enabled-toggle" slot="navigation-toggle">Menu</button>
       <button id="disabled-toggle" slot="navigation-toggle" aria-disabled="true">Off</button>
       <button slot="navigation">Inside</button>

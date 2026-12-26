@@ -97,7 +97,7 @@ export const SpeakerNotes: Story = {
   render: () => html`<lr-pptx-viewer
     style="display:block; --lr-pptx-viewer-notes-max-height: 8rem;"
     max-height="24rem"
-    show-notes
+    with-notes
     src=${fixtureUrl}
     name="Table fixture"
   ></lr-pptx-viewer>`,

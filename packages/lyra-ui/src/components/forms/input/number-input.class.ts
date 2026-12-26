@@ -9,8 +9,13 @@ import { finiteInteger } from '../../../internal/numbers.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import {
-  blankNumberConverter, literalSetConverter, presenceTrueDefaultBooleanConverter,
+  blankNumberConverter, literalSetConverter, trueDefaultBooleanConverter,
 } from '../../../internal/converters.js';
+import {
+  installDeprecatedAliases,
+  type LyraAliasMapping,
+  type LyraDeprecatedAliases,
+} from '../../../internal/deprecated-aliases.js';
 import { LyraInputShared, type LyraInputEventMap } from './input-shared.js';
 import { keypadOverrides } from './input.styles.js';
 import { keypadStyles } from '../../../internal/keypad.styles.js';
@@ -40,6 +45,7 @@ export interface LyraNumberInputEventMap extends LyraInputEventMap {
  *  grouping (`'locale'`), or exactly one comma or one period with no grouping (`'any'`). */
 export type LyraNumberInputDecimalSeparator = 'locale' | 'any';
 const DECIMAL_SEPARATOR = literalSetConverter<LyraNumberInputDecimalSeparator>(['locale', 'any'], 'locale');
+const invertBoolean: LyraAliasMapping = (value) => !value;
 
 /**
  * `<lr-number-input>` — a numeric field with the `lr-input` form, validation, and native editing
@@ -47,9 +53,9 @@ const DECIMAL_SEPARATOR = literalSetConverter<LyraNumberInputDecimalSeparator>([
  * extending `LyraInput`: its `type` is fixed to `number`, and it has no password reveal members.
  *
  * The steppers replace the browser's built-in spin buttons rather than sitting beside them:
- * `withoutSpinButtons` therefore defaults to `true` here (it defaults to `false` on `<lr-input>`),
- * and both properties are independently settable, so `without-steppers
- * without-spin-buttons="false"` returns the field to a plain native `<input type="number">`.
+ * native spin buttons are hidden by default, and `withNativeSpinButtons` (`with-native-spin-buttons`)
+ * opts back into them. Both properties are independently settable, so `without-steppers
+ * with-native-spin-buttons` returns the field to a plain native `<input type="number">`.
  *
  * Each stepper drives the inherited `stepUp()`/`stepDown()`, so `min`/`max` clamping and decimal
  * handling are the platform's. Unlike those silent methods, a stepper *click* is a user edit and
@@ -135,6 +141,11 @@ export class LyraNumberInput extends LyraInputShared {
     )];
   }
   static override styles = [...LyraInputShared.styles, numberInputStyles];
+
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    withoutSpinButtons: ['withNativeSpinButtons', invertBoolean, invertBoolean],
+  };
 
   override addEventListener<K extends keyof LyraNumberInputEventMap>(
     type: K,
@@ -249,17 +260,24 @@ export class LyraNumberInput extends LyraInputShared {
   @property({ attribute: 'inputmode' }) override inputMode = 'numeric';
   /** Native step-grid default. */
   @property() override step: number | 'any' | undefined = 1;
-  /** Defaults to `true` here (unlike `<lr-input>`) so the component's own steppers are not shown
-   *  alongside the browser's built-in spin buttons. `without-spin-buttons="false"` brings the
-   *  native pair back. */
-  @property({ attribute: 'without-spin-buttons', converter: presenceTrueDefaultBooleanConverter, reflect: true })
+  /** Restores the browser's built-in spin buttons. Defaults to `false` so the component's own
+   *  steppers are not shown alongside native spin buttons; combine with `without-steppers` for a
+   *  plain native `<input type="number">`. */
+  @property({ type: Boolean, attribute: 'with-native-spin-buttons', reflect: true })
+  withNativeSpinButtons = false;
+
+  /**
+   * Suppresses the browser's built-in spin buttons (defaults to `true` here).
+   * @deprecated Use `with-native-spin-buttons` (`withNativeSpinButtons`), which has the opposite meaning.
+   */
+  @property({ type: Boolean, attribute: 'without-spin-buttons', converter: trueDefaultBooleanConverter, reflect: false })
   override withoutSpinButtons = true;
 
   /** Shoelace alias for {@link withoutSpinButtons}. */
   @property({ type: Boolean, attribute: 'no-spin-buttons' }) noSpinButtons = false;
 
   protected override get hidesSpinButtons(): boolean {
-    return this.withoutSpinButtons || this.noSpinButtons;
+    return !this.withNativeSpinButtons || this.noSpinButtons;
   }
 
   // Text typed in localized mode, kept as entered until the edit is committed; `null` shows the

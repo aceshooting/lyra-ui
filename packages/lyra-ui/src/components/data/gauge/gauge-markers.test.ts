@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-gauge.js';
 import '../../../translations/ar/data.js';
@@ -17,7 +18,7 @@ it('keeps thresholds as fill colors unless a linear gauge opts into reference ma
   expect(el.getAttribute('aria-valuetext')).to.equal(null);
   expect(el.getAttribute('aria-description')).to.equal(null);
 
-  el.showThresholds = true;
+  el.withThresholds = true;
   el.target = 40;
   await el.updateComplete;
   expect(marks(el, 'threshold')).to.have.length(1);
@@ -47,7 +48,7 @@ it('shows sorted distinct finite thresholds in the normalized range and leaves c
     { at: 41, variant: 'brand' },
   ];
   const el = await fixture<LyraGauge>(html`<lr-gauge shape="linear" label="Reading" value="45"
-    min="40" max="-10" show-thresholds .thresholds=${thresholds}></lr-gauge>`);
+    min="40" max="-10" with-thresholds .thresholds=${thresholds}></lr-gauge>`);
   expect(el.getAttribute('data-effective-variant')).to.equal('brand');
   expect(marks(el, 'threshold').map((line) => line.x1.baseVal.value)).to.deep.equal([0, 40, 100]);
   expect(el.getAttribute('aria-valuenow')).to.equal('40');
@@ -104,7 +105,7 @@ it('announces neutral, minimum, and maximum targets without changing the numeric
 
 it('formats target and thresholds in the effective locale and exposes string overrides', async () => {
   const el = await fixture<LyraGauge>(html`<lr-gauge shape="linear" locale="de-DE" label="Reading"
-    value="1234.5" max="2000" target="1500.5" target-kind="floor" show-thresholds without-value
+    value="1234.5" max="2000" target="1500.5" target-kind="floor" with-thresholds without-value
     .thresholds=${[{ at: 1200.5, variant: 'success' }]}
     .strings=${{ gaugeTargetFloor: 'Sollwert mindestens {target}', gaugeThresholds: 'Grenzwerte: {thresholds}' }}></lr-gauge>`);
   expect(el.getAttribute('aria-valuetext')).to.contain('1.234,5');
@@ -142,7 +143,7 @@ it('preserves value text and authored ARIA, and supplies marks as a description 
 
 it('describes visible reference marks when the reading is unavailable and hides them when the range collapses', async () => {
   const el = await fixture<LyraGauge>(html`<lr-gauge shape="linear" label="Reading"
-    .value=${NaN} target="20" show-thresholds .thresholds=${[{ at: 15, variant: 'warning' }]}></lr-gauge>`);
+    .value=${NaN} target="20" with-thresholds .thresholds=${[{ at: 15, variant: 'warning' }]}></lr-gauge>`);
   expect(el.getAttribute('role')).to.equal('img');
   expect(el.getAttribute('aria-valuetext')).to.equal(null);
   expect(el.getAttribute('aria-description')).to.equal('Target: 20, Thresholds: 15');
@@ -160,7 +161,7 @@ it('describes visible reference marks when the reading is unavailable and hides 
 it('positions and translates both marks along a compact right-to-left track', async () => {
   const wrapper = await fixture<HTMLDivElement>(html`<div dir="rtl" lang="ar">
     <lr-gauge shape="linear" style="inline-size: 100px" label="Reading" value="20" target="25"
-      show-thresholds .thresholds=${[{ at: 60, variant: 'warning' }]}></lr-gauge></div>`);
+      with-thresholds .thresholds=${[{ at: 60, variant: 'warning' }]}></lr-gauge></div>`);
   const el = wrapper.querySelector('lr-gauge')!;
   const track = el.shadowRoot!.querySelector('[part="track"]')!.getBoundingClientRect();
   const [threshold] = marks(el, 'threshold');
@@ -178,7 +179,7 @@ it('uses visible system colors and distinct stroke geometry for reference marks'
     if (!matchMedia('(forced-colors: active)').matches) return;
     const wrapper = await fixture<HTMLDivElement>(html`<div>
       <lr-gauge shape="linear" label="Reading" value="20" target="50"
-        show-thresholds .thresholds=${[{ at: 50, variant: 'warning' }]}></lr-gauge>
+        with-thresholds .thresholds=${[{ at: 50, variant: 'warning' }]}></lr-gauge>
       <svg style="forced-color-adjust: none; stroke: CanvasText"></svg>
     </div>`);
     const el = wrapper.querySelector('lr-gauge')!;
@@ -191,4 +192,37 @@ it('uses visible system colors and distinct stroke geometry for reference marks'
   } finally {
     await setForcedColors('none');
   }
+});
+
+it('reflects canonical with-thresholds without stamping show-thresholds and keeps deprecated show-thresholds working with one warning', async () => {
+  const usage = [{ tag: 'lr-gauge', kind: 'property', name: 'showThresholds' }] as const;
+  const canonicalWarnings = await captureDeprecationWarnings(usage, async () => {
+    const el = await fixture<LyraGauge>(html`<lr-gauge shape="linear" label="Reading" value="20"
+      .thresholds=${[{ at: 10, variant: 'success' }]}></lr-gauge>`);
+    expect([el.withThresholds, el.showThresholds]).to.deep.equal([false, false]);
+    expect([el.hasAttribute('with-thresholds'), el.hasAttribute('show-thresholds')]).to.deep.equal([false, false]);
+    el.withThresholds = true;
+    await el.updateComplete;
+    expect([el.withThresholds, el.showThresholds, marks(el, 'threshold').length]).to.deep.equal([true, true, 1]);
+    expect([el.hasAttribute('with-thresholds'), el.hasAttribute('show-thresholds')]).to.deep.equal([true, false]);
+    el.withThresholds = false;
+    await el.updateComplete;
+    expect([el.hasAttribute('with-thresholds'), el.hasAttribute('show-thresholds'), marks(el, 'threshold').length]).to.deep.equal([false, false, 0]);
+  });
+  expect(canonicalWarnings.length).to.equal(0);
+
+  const aliasWarnings = await captureDeprecationWarnings(usage, async () => {
+    const el = await fixture<LyraGauge>(html`<lr-gauge shape="linear" label="Reading" value="20"
+      show-thresholds .thresholds=${[{ at: 10, variant: 'success' }]}></lr-gauge>`);
+    expect([el.withThresholds, el.showThresholds, marks(el, 'threshold').length]).to.deep.equal([true, true, 1]);
+    expect(el.hasAttribute('with-thresholds')).to.equal(true);
+    el.withThresholds = false;
+    await el.updateComplete;
+    expect([el.showThresholds, marks(el, 'threshold').length]).to.deep.equal([false, 0]);
+    el.showThresholds = true;
+    await el.updateComplete;
+    expect([el.withThresholds, marks(el, 'threshold').length]).to.deep.equal([true, 1]);
+  });
+  expect(aliasWarnings.length).to.equal(1);
+  expect(aliasWarnings[0]!.message).to.contain('with-thresholds');
 });

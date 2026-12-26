@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-document-viewer.js';
@@ -49,20 +50,42 @@ describe('inline document viewing', () => {
     expect(viewer.open).to.equal(true);
   });
 
-  it('leaves out every download action with suppress-download, in the page and in the dialog', async () => {
-    const viewer = await fixture<LyraDocumentViewer>(html`
-      <lr-document-viewer inline suppress-download name="data.bin" .data=${new Blob(['x'], { type: 'application/octet-stream' })}></lr-document-viewer>
-    `);
-    const links = () => [viewer, viewer.shadowRoot!.querySelector('lr-document-preview')!]
-      .reduce((count, element) => count + element.shadowRoot!.querySelectorAll('a').length, 0);
-    expect([viewer.suppressDownload, links()]).to.deep.equal([true, 0]);
-    viewer.inline = false;
-    viewer.open = true;
-    await viewer.updateComplete;
-    expect(links()).to.equal(0);
-    viewer.suppressDownload = false;
-    await viewer.updateComplete;
-    expect(viewer.shadowRoot!.querySelectorAll('[part="download-link"]').length).to.equal(1);
+  it('leaves out every download action with without-download, in the page and in the dialog, and keeps deprecated suppress-download working', async () => {
+    const usage = [{ tag: 'lr-document-viewer', kind: 'property', name: 'suppressDownload' }] as const;
+    const canonicalWarnings = await captureDeprecationWarnings(usage, async () => {
+      const viewer = await fixture<LyraDocumentViewer>(html`
+        <lr-document-viewer inline without-download name="data.bin" .data=${new Blob(['x'], { type: 'application/octet-stream' })}></lr-document-viewer>
+      `);
+      const links = () => [viewer, viewer.shadowRoot!.querySelector('lr-document-preview')!]
+        .reduce((count, element) => count + element.shadowRoot!.querySelectorAll('a').length, 0);
+      expect([viewer.withoutDownload, viewer.suppressDownload, links()]).to.deep.equal([true, true, 0]);
+      expect([viewer.hasAttribute('without-download'), viewer.hasAttribute('suppress-download')]).to.deep.equal([true, false]);
+      viewer.inline = false;
+      viewer.open = true;
+      await viewer.updateComplete;
+      expect(links()).to.equal(0);
+      viewer.withoutDownload = false;
+      await viewer.updateComplete;
+      expect([viewer.suppressDownload, viewer.hasAttribute('without-download'), viewer.hasAttribute('suppress-download')]).to.deep.equal([false, false, false]);
+      expect(viewer.shadowRoot!.querySelectorAll('[part="download-link"]').length).to.equal(1);
+    });
+    expect(canonicalWarnings.length).to.equal(0);
+
+    const aliasWarnings = await captureDeprecationWarnings(usage, async () => {
+      const viewer = await fixture<LyraDocumentViewer>(html`
+        <lr-document-viewer inline suppress-download name="data.bin" .data=${new Blob(['x'], { type: 'application/octet-stream' })}></lr-document-viewer>
+      `);
+      expect([viewer.withoutDownload, viewer.hasAttribute('without-download')]).to.deep.equal([true, true]);
+      expect(viewer.shadowRoot!.querySelectorAll('[part="download-link"]').length).to.equal(0);
+      viewer.withoutDownload = false;
+      await viewer.updateComplete;
+      expect(viewer.suppressDownload).to.equal(false);
+      viewer.suppressDownload = true;
+      await viewer.updateComplete;
+      expect([viewer.withoutDownload, viewer.shadowRoot!.querySelectorAll('[part="download-link"]').length]).to.deep.equal([true, 0]);
+    });
+    expect(aliasWarnings.length).to.equal(1);
+    expect(aliasWarnings[0]!.message).to.contain('without-download');
   });
 
   it('switches between a closed modal and an inline fallback with its own accessible name', async () => {

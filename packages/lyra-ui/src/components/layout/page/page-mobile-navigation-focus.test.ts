@@ -102,7 +102,7 @@ describe('mobile navigation focus return to a host-hidden trigger', () => {
     opener.textContent = 'Open navigation';
     document.body.append(opener);
     const page = (await fixture(html`
-      <lr-page style="inline-size:320px" disable-navigation-toggle>
+      <lr-page style="inline-size:320px" without-navigation-toggle>
         <button slot="navigation">Inside</button>
       </lr-page>
     `)) as LyraPage;
@@ -178,7 +178,7 @@ describe('mobile navigation focus return to a host-hidden trigger', () => {
       part: 'navigation-toggle',
     },
     {
-      name: 'the main landmark under disable-navigation-toggle',
+      name: 'the main landmark under without-navigation-toggle',
       disableToggle: true,
       part: 'main',
     },
@@ -187,7 +187,7 @@ describe('mobile navigation focus return to a host-hidden trigger', () => {
       const page = (await fixture(html`
         <lr-page
           style="inline-size:320px"
-          ?disable-navigation-toggle=${disableToggle}
+          ?without-navigation-toggle=${disableToggle}
         >
           <button slot="navigation">Inside</button>
         </lr-page>
@@ -287,7 +287,7 @@ describe('mobile and desktop layout geometry', () => {
 
     it(`spans slotted header content across the header with the toggle disabled in the ${label} view`, async () => {
       const { page, heading } = await layoutFixture(
-        `mobile-breakpoint="${breakpoint}" disable-navigation-toggle`
+        `mobile-breakpoint="${breakpoint}" without-navigation-toggle`
       );
       await waitUntil(() => page.view === view, `the page did not settle in the ${view} view`);
       await nextFrame();

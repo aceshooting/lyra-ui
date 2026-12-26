@@ -187,9 +187,9 @@ transcript-feed is the current scroll-follow state; `map.legendOpen` is disclosu
 `poll-status.active` is runtime activity; `callout.open` is its current visibility; and
 `pagination.hasNext` and `table.hasNext` report availability when a server total is unknown.
 `accordion-item.isTabbable` is a property-only internal state, with no public attribute.
-`number-input.withoutSpinButtons` intentionally hides duplicate browser spin chrome beside the
-component's own steppers; its presence-based `true` default accepts the literal HTML value
-`"false"`. These true-default properties remain intentional and accept that literal value.
+`number-input.withNativeSpinButtons` opts into browser spin chrome (superseding the deprecated
+true-default inverse `withoutSpinButtons`). The remaining true-default properties above are
+intentional and accept the literal HTML value `"false"`.
 
 ### Large collection sources
 

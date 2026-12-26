@@ -207,7 +207,7 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
   /** Hides the copy-to-clipboard button for the raw trace text. */
   @property({ type: Boolean, attribute: 'without-copy', reflect: true }) withoutCopy = false;
   /** Leaves out the copy button. @deprecated Use `without-copy`. */
-  @property({ type: Boolean, attribute: 'without-copy-button', reflect: true }) withoutCopyButton = false;
+  @property({ type: Boolean, attribute: 'without-copy-button' }) withoutCopyButton = false;
 
   private _frame: LyraFrame = 'card';
   private _size: LyraSize = 'm';

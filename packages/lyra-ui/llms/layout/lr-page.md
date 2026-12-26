@@ -52,7 +52,8 @@ whose main grows.
 - The native `tabIndex` property reflects the host's `tabindex` attribute. The Page sets it to `-1` by default
   and preserves an authored value. The default keeps the host programmatically focusable so a
   skip link or URL fragment can transfer focus into the main content.
-- `disableNavigationToggle: boolean = false` (attribute `disable-navigation-toggle`, reflected) —
+- `withoutNavigationToggle: boolean = false` (attribute `without-navigation-toggle`, reflected;
+  deprecated alias `disableNavigationToggle` / `disable-navigation-toggle`, not reflected) —
   hides the built-in mobile toggle and suppresses the unused fixed `[part~="dialog-wrapper"]`
   layer while closed on mobile. One or more custom controls assigned to `navigation-toggle`, or
   a slotted control carrying `data-toggle-nav`, can still open the drawer (`nav-open`). While no
@@ -145,7 +146,7 @@ slots expose no landmarks. Likewise, while nothing is assigned to `navigation`,
 `role="presentation"` with no name, so a shell whose navigation lives in its header exposes no
 empty navigation landmark; assigning content to any of those slots restores the named landmark.
 Server markup keeps the landmark until the browser resolves the slots. The default mobile toggle
-is unaffected; set `disable-navigation-toggle` on a shell without side navigation. The header
+is unaffected; set `without-navigation-toggle` on a shell without side navigation. The header
 becomes a landmark when it contains header content or a visible navigation toggle. A navigation request listener can write `navOpen` to resolve the
 request before the component commits it.
 

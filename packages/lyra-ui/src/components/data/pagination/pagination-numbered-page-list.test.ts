@@ -1,6 +1,7 @@
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import '../../lr-pagination.js';
 import type { LyraPagination } from '../../lr-pagination.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
@@ -908,7 +909,10 @@ describe("Web Awesome navigation surface", () => {
     expect(el.pageSize).to.equal(10);
     expect(el.totalPages).to.equal(10);
     expect(el.withoutNav).to.be.false;
+    expect(el.withoutSinglePage).to.be.false;
     expect(el.hideSinglePage).to.be.false;
+    expect(el.hasAttribute('without-single-page')).to.equal(false);
+    expect(el.hasAttribute('hide-single-page')).to.equal(false);
   });
 
   it("emits a cancelable before-change with pageSize and suppresses the request when vetoed", async () => {
@@ -958,7 +962,7 @@ describe("Web Awesome navigation surface", () => {
     expect(details.every(Object.isFrozen)).to.equal(true);
   });
 
-  it("without-nav removes only previous/next and hide-single-page renders nothing", async () => {
+  it('without-nav removes only previous/next and without-single-page renders nothing while keeping deprecated hide-single-page working', async () => {
     const withoutNav = await pagination(
       html` <lr-pagination total="50" without-nav with-edges></lr-pagination> `
     );
@@ -972,10 +976,36 @@ describe("Web Awesome navigation surface", () => {
       .exist;
     expect(withoutNav.shadowRoot!.querySelector('[part~="page"]')).to.exist;
 
-    const single = await pagination(
-      html` <lr-pagination total="5" hide-single-page></lr-pagination> `
-    );
-    expect(single.shadowRoot!.querySelector("nav") == null).to.equal(true);
+    const usage = [{ tag: 'lr-pagination', kind: 'property', name: 'hideSinglePage' }] as const;
+    const canonicalWarnings = await captureDeprecationWarnings(usage, async () => {
+      const single = await pagination(
+        html` <lr-pagination total="5" without-single-page></lr-pagination> `
+      );
+      expect(single.shadowRoot!.querySelector('nav') == null).to.equal(true);
+      expect([single.withoutSinglePage, single.hideSinglePage]).to.deep.equal([true, true]);
+      expect([single.hasAttribute('without-single-page'), single.hasAttribute('hide-single-page')]).to.deep.equal([true, false]);
+      single.withoutSinglePage = false;
+      await single.updateComplete;
+      expect(single.shadowRoot!.querySelector('nav') !== null).to.equal(true);
+      expect([single.hideSinglePage, single.hasAttribute('without-single-page'), single.hasAttribute('hide-single-page')]).to.deep.equal([false, false, false]);
+    });
+    expect(canonicalWarnings.length).to.equal(0);
+
+    const aliasWarnings = await captureDeprecationWarnings(usage, async () => {
+      const legacy = await pagination(
+        html` <lr-pagination total="5" hide-single-page></lr-pagination> `
+      );
+      expect([legacy.withoutSinglePage, legacy.hasAttribute('without-single-page')]).to.deep.equal([true, true]);
+      expect(legacy.shadowRoot!.querySelector('nav') === null).to.equal(true);
+      legacy.withoutSinglePage = false;
+      await legacy.updateComplete;
+      expect([legacy.hideSinglePage, legacy.shadowRoot!.querySelector('nav') !== null]).to.deep.equal([false, true]);
+      legacy.hideSinglePage = true;
+      await legacy.updateComplete;
+      expect([legacy.withoutSinglePage, legacy.shadowRoot!.querySelector('nav') === null]).to.deep.equal([true, true]);
+    });
+    expect(aliasWarnings.length).to.equal(1);
+    expect(aliasWarnings[0]!.message).to.contain('without-single-page');
   });
 
   it("projects all four custom icon slots without replacing accessible button names", async () => {

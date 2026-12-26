@@ -32,7 +32,7 @@ export const LinearReferenceMarks: Story = {
         label="Days off"
         value="14"
         max="24"
-        show-thresholds
+        with-thresholds
         target="17"
         target-kind="floor"
         .thresholds=${[
@@ -47,7 +47,7 @@ export const LinearReferenceMarks: Story = {
         label="Hours"
         value="44"
         max="60"
-        show-thresholds
+        with-thresholds
         target="48"
         target-kind="ceiling"
         .thresholds=${[

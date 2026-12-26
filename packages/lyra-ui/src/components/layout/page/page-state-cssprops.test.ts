@@ -698,7 +698,7 @@ describe('Page state cssprops', () => {
           --lr-page-navigation-toggle-active-color: rgb(255, 255, 0);
         "
       >
-        <lr-page style="inline-size: 320px" disable-navigation-toggle>
+        <lr-page style="inline-size: 320px" without-navigation-toggle>
           <button slot="navigation-toggle">Sections</button>
         </lr-page>
       </div>

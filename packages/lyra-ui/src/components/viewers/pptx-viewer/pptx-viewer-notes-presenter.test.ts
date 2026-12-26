@@ -1,4 +1,5 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { sendKeys } from '@web/test-runner-commands';
 import JSZip from 'jszip';
 import '../../lr-pptx-viewer.js';
@@ -87,9 +88,10 @@ async function notesSettled(el: LyraPptxViewer): Promise<void> {
 }
 
 describe('lr-pptx-viewer speaker notes', () => {
-  it('does not render notes unless show-notes is set', async () => {
+  it('does not render notes unless with-notes is set', async () => {
     const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
-    expect(el.showNotes).to.equal(false);
+    expect([el.withNotes, el.showNotes]).to.deep.equal([false, false]);
+    expect([el.hasAttribute('with-notes'), el.hasAttribute('show-notes')]).to.deep.equal([false, false]);
     install(el, { slideCount: 1 });
     await open(el, await deck(['First']));
     expect(part(el, 'notes') === null).to.equal(true);
@@ -99,7 +101,7 @@ describe('lr-pptx-viewer speaker notes', () => {
   });
 
   it('shows the current slide notes as plain text in a labelled region and follows navigation', async () => {
-    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer show-notes></lr-pptx-viewer>`);
+    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer with-notes></lr-pptx-viewer>`);
     install(el);
     await open(el, await deck(['Open with <b>the</b> story\nSecond line', null, '']));
     await notesSettled(el);
@@ -122,15 +124,48 @@ describe('lr-pptx-viewer speaker notes', () => {
     await expect(el).to.be.accessible();
   });
 
-  it('reads notes when show-notes is turned on after loading', async () => {
-    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
-    install(el, { slideCount: 1 });
-    await open(el, await deck(['Later']));
-    el.showNotes = true;
-    await el.updateComplete;
-    expect(el.hasAttribute('show-notes')).to.equal(true);
-    await notesSettled(el);
-    expect(part(el, 'notes-text')!.textContent).to.equal('Later');
+  it('reads notes when with-notes is turned on after loading and keeps deprecated show-notes working with one warning', async () => {
+    const usage = [{ tag: 'lr-pptx-viewer', kind: 'property', name: 'showNotes' }] as const;
+    const canonicalWarnings = await captureDeprecationWarnings(usage, async () => {
+      const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
+      install(el, { slideCount: 1 });
+      await open(el, await deck(['Later']));
+      el.withNotes = true;
+      await el.updateComplete;
+      expect([el.withNotes, el.showNotes, el.hasAttribute('with-notes'), el.hasAttribute('show-notes')]).to.deep.equal([
+        true,
+        true,
+        true,
+        false,
+      ]);
+      await notesSettled(el);
+      expect(part(el, 'notes-text')!.textContent).to.equal('Later');
+      el.withNotes = false;
+      await el.updateComplete;
+      expect([el.showNotes, el.hasAttribute('with-notes'), el.hasAttribute('show-notes')]).to.deep.equal([
+        false,
+        false,
+        false,
+      ]);
+    });
+    expect(canonicalWarnings.length).to.equal(0);
+
+    const aliasWarnings = await captureDeprecationWarnings(usage, async () => {
+      const legacy = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer show-notes></lr-pptx-viewer>`);
+      install(legacy, { slideCount: 1 });
+      await open(legacy, await deck(['Legacy notes']));
+      await notesSettled(legacy);
+      expect([legacy.withNotes, legacy.hasAttribute('with-notes')]).to.deep.equal([true, true]);
+      expect(part(legacy, 'notes-text')!.textContent).to.equal('Legacy notes');
+      legacy.withNotes = false;
+      await legacy.updateComplete;
+      expect(legacy.showNotes).to.equal(false);
+      legacy.showNotes = true;
+      await legacy.updateComplete;
+      expect(legacy.withNotes).to.equal(true);
+    });
+    expect(aliasWarnings.length).to.equal(1);
+    expect(aliasWarnings[0]!.message).to.contain('with-notes');
   });
 
   it('resolves getSlideNotes by zero-based index and null for invalid input or no presentation', async () => {
@@ -146,7 +181,7 @@ describe('lr-pptx-viewer speaker notes', () => {
   });
 
   it('shows the unavailable state when notes cannot be aligned with the rendered slides', async () => {
-    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer show-notes></lr-pptx-viewer>`);
+    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer with-notes></lr-pptx-viewer>`);
     install(el, { slideCount: 2 });
     let renderErrors = 0;
     el.addEventListener('lr-render-error', () => { renderErrors++; });
@@ -166,7 +201,7 @@ describe('lr-pptx-viewer speaker notes', () => {
   });
 
   it('routes notes copy through strings overrides', async () => {
-    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer show-notes .strings=${{
+    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer with-notes .strings=${{
       pptxViewerNotesLabel: 'Notes orateur',
       pptxViewerNoNotes: 'Aucune note.',
     }}></lr-pptx-viewer>`);
@@ -179,7 +214,7 @@ describe('lr-pptx-viewer speaker notes', () => {
 
   it('caps the notes region with its token, scrolls it by keyboard and wraps long text at 320px', async () => {
     const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size:320px">
-      <lr-pptx-viewer show-notes style="--lr-pptx-viewer-notes-max-height: 3rem"></lr-pptx-viewer></div>`);
+      <lr-pptx-viewer with-notes style="--lr-pptx-viewer-notes-max-height: 3rem"></lr-pptx-viewer></div>`);
     const el = wrapper.querySelector('lr-pptx-viewer')!;
     install(el, { slideCount: 1 });
     await open(el, await deck([`${'x'.repeat(200)}\n${Array.from({ length: 20 }, (_line, index) => `Line ${index}`).join('\n')}`]));
@@ -204,7 +239,7 @@ describe('lr-pptx-viewer speaker notes', () => {
     el.data = current;
     expect(await pending).to.equal(null);
     await nextLoad;
-    el.showNotes = true;
+    el.withNotes = true;
     await el.updateComplete;
     await notesSettled(el);
     expect(part(el, 'notes-text')!.textContent).to.equal('Current deck');
@@ -212,7 +247,7 @@ describe('lr-pptx-viewer speaker notes', () => {
   });
 
   it('replaces notes with the next presentation and never shows the retired deck', async () => {
-    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer show-notes></lr-pptx-viewer>`);
+    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer with-notes></lr-pptx-viewer>`);
     install(el, { slideCount: 1 });
     await open(el, await deck(['Old deck']));
     await notesSettled(el);
@@ -426,7 +461,7 @@ describe('lr-pptx-viewer presenter fullscreen', () => {
   });
 
   it('is accessible while presenting', async () => {
-    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer show-notes></lr-pptx-viewer>`);
+    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer with-notes></lr-pptx-viewer>`);
     install(el, { slideCount: 2 });
     await open(el, await deck(['a', null]));
     await notesSettled(el);
