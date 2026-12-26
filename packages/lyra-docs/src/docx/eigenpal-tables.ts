@@ -1,39 +1,17 @@
 import type { DocxEditorInstance, EditorCommand } from '@docx-editor.dev/core';
 import type { OoxmlElement, OoxmlNode } from '@docx-editor.dev/core/store';
-import type { DocxCommandAvailability, DocxResult, DocxTableAction, DocxTableContext } from './types.js';
-import { DOCX_LIMITS } from './commands.js';
+import type { DocxResult, DocxTableAction } from './types.js';
+import { DOCX_LIMITS } from './docx-limits.js';
 import { OOXML_TREE_LIMITS, WORD_NS as WORD } from '../shared/ooxml.js';
 import { qualifyTableFormatting } from './eigenpal-table-formatting.js';
 import type { TableFormatting } from './eigenpal-table-formatting.js';
+import type { TableReaders } from './eigenpal-table-context.js';
 
-export type TableReaders = Pick<typeof import('@docx-editor.dev/core/store'), 'findNode' | 'parentNodeOf'>;
+export { tableAvailability, tableContext, type TableReaders } from './eigenpal-table-context.js';
 const TABLE_READ_LIMITS: Readonly<typeof OOXML_TREE_LIMITS & { cells: number }> = Object.freeze({ ...OOXML_TREE_LIMITS, cells: 4_000 });
 const word = (node: OoxmlNode, name: string): node is OoxmlElement =>
   node.kind !== 'textValue' && node.namespaceUri === WORD && node.localName === name;
 const refusal = (code: 'unsupported' | 'resource-limit' | 'stale-selection'): DocxResult<never> => ({ ok: false, code });
-
-/** Copy rendered context only after input settlement: the core layout getter can flush text. */
-export function tableContext(editor: DocxEditorInstance): Readonly<DocxTableContext> | null {
-  const table = typeof editor.getSelectedTable === 'function' ? editor.getSelectedTable() : null;
-  if (!table || !Number.isSafeInteger(table.rowCount) || table.rowCount < 1 ||
-    !Number.isSafeInteger(table.columnCount) || table.columnCount < 1) return null;
-  const coordinate = (value: number | undefined, size: number) =>
-    value !== undefined && Number.isSafeInteger(value) && value >= 0 && value < size ? value : null;
-  return Object.freeze({ rows: table.rowCount, columns: table.columnCount,
-    rowIndex: coordinate(table.cell?.row, table.rowCount), columnIndex: coordinate(table.cell?.column, table.columnCount) });
-}
-
-export function tableAvailability(editor: DocxEditorInstance, action: DocxTableAction, table: Readonly<DocxTableContext> | null): DocxCommandAvailability {
-  const surface = editor.surface;
-  if (!surface) return { enabled: false, reason: 'no-selection' };
-  const state = surface.state();
-  if (surface.storyScope().kind !== 'body' || state.cellSelection ||
-    state.selection.anchor.paragraphId !== state.selection.head.paragraphId ||
-    state.selection.anchor.offset !== state.selection.head.offset) return { enabled: false, reason: 'unsupported' };
-  // Absence of rendered context is not proof of an outside-table caret. Execution resolves ancestry.
-  if (action.type === 'insert-table') return { enabled: !table, ... (table ? { reason: 'unsupported' as const } : {}) };
-  return table ? { enabled: true } : { enabled: false, reason: 'unsupported' };
-}
 
 /** Explicit-operation guard. The upstream ancestry index can do a cold whole-part build. */
 export function qualifyTableCommand(editor: DocxEditorInstance, readers: TableReaders, action: DocxTableAction,

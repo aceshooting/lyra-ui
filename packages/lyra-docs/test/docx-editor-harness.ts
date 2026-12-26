@@ -1,4 +1,12 @@
 import { LyraDocxEditor } from '../src/docx/docx-editor.class.js';
+import { EditorCommands } from '../src/docx/editor-commands.js';
+import { EditorDocumentPanels } from '../src/docx/editor-document-panels.js';
+import { EditorFormatting } from '../src/docx/editor-formatting.js';
+import { EditorImageInsertion } from '../src/docx/editor-image-insertion.js';
+import { EditorImages } from '../src/docx/editor-images.js';
+import { EditorOverlays } from '../src/docx/editor-overlays.js';
+import { EditorSearch } from '../src/docx/editor-search.js';
+import { EditorTables } from '../src/docx/editor-tables.js';
 import type { DocxImageDirection, DocxRefusalCode, DocxResult, DocxSession } from '../src/docx/types.js';
 
 /**
@@ -123,7 +131,12 @@ export function editor(state: EditorState = {}) {
   const element = new LyraDocxEditor();
   Object.defineProperty(element, 'isConnected', { value: true, writable: true, configurable: true });
   Object.defineProperty(element, 'updateComplete', { get: () => Promise.resolve(true), configurable: true });
-  const internals = element as unknown as Internals;
+  const internals = element as unknown as Internals & {
+    controllers: Record<string, unknown> & { attach(ctors: object): void };
+  };
+  internals.controllers.attach({
+    EditorSearch, EditorTables, EditorImages, EditorImageInsertion, EditorOverlays, EditorFormatting, EditorDocumentPanels, EditorCommands,
+  });
   const controllers = [internals.tools, internals.images, internals.insertion, internals.overlays,
     internals.commands, internals.keyboard, internals.panels, internals.search, internals.formatting, internals.tables];
   const owner = (name: string) => controllers.find(controller => name in controller) ?? internals;

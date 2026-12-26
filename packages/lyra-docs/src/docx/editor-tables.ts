@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { html as staticHtml } from 'lit/static-html.js';
 import { formatNumber } from '@aceshooting/lyra-ui/utilities/format.js';
 import { isSubmitKey } from './editor-controls.js';
-import { refreshInternalDocxTableLabels } from './session.js';
+import { refreshInternalDocxTableLabels } from './session-bridge.js';
 import { captureTableToolIntent, tableInsertDraft } from './table-tools.js';
 import { returnFocusAfterHide } from './deferred-focus-return.js';
 import type { DocxRevision, DocxSession, DocxTableAction } from './types.js';

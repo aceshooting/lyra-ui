@@ -2,8 +2,7 @@ import type { LyraCommand } from '@aceshooting/lyra-ui/components/layout/command
 import { loadDocumentControls } from './editor-controls.js';
 import { DOCX_COMMAND_CATALOG, buildDocxCommandAction, type DocxCommandDescriptor } from './command-catalog.js';
 import { type EditorTools, type CommandIntent, toolState, settleCommand } from './editor-tools.js';
-import type { EditorDocumentPanels } from './editor-document-panels.js';
-import type { EditorSearch } from './editor-search.js';
+import type { DocxDocumentPanelKind } from './editor-chrome.js';
 import type { DocxCommandAvailability, DocxRefusalCode, DocxResult, DocxRevision } from './types.js';
 
 type EditorCommandPalette = HTMLElement & { open: boolean; openPalette(): void; close(): void };
@@ -14,6 +13,8 @@ export interface EditorCommandsActions {
   readonly acceptFileRequest: (action: 'new' | 'open', source: 'toolbar' | 'command-palette') => boolean;
   readonly openFilePicker: () => void;
   readonly performFileAction: (action: 'new' | 'open') => void;
+  readonly showDocumentPanel: (panel: DocxDocumentPanelKind, intent?: CommandIntent) => void;
+  readonly showFind: () => void;
 }
 
 /** Command-palette lifecycle, retained selection intent and availability projection for the DOCX editor. */
@@ -23,8 +24,6 @@ export class EditorCommands {
 
   constructor(
     private readonly tools: EditorTools,
-    private readonly panels: EditorDocumentPanels,
-    private readonly search: EditorSearch,
     private readonly actions: EditorCommandsActions,
   ) {}
 
@@ -107,15 +106,25 @@ export class EditorCommands {
   }
 
   /** Open searchable commands for this editor, retaining the original document selection. */
-  openCommands(): void {
+  openCommands(initialIntent?: CommandIntent): void {
     const snapshot = this.doc.snapshot;
-    if (!this.host.isConnected || this.commandsOpen || snapshot?.composing || snapshot?.activity || this.actions.isOpenInProgress()) return;
-    this.doc.releaseToolbarSelection();
-    const owner = this.doc.session, retained = owner?.retainSelection();
-    if (!this.host.isConnected || this.doc.session !== owner) { if (retained?.ok) retained.value.release(); return; }
-    const state = owner?.snapshot();
-    this.commandIntent = { session: owner, revision: state?.revision ?? null,
-      selectionVersion: state?.selection.version ?? 0, lease: retained?.ok ? retained.value : null };
+    if (!this.host.isConnected || this.commandsOpen || snapshot?.composing || snapshot?.activity || this.actions.isOpenInProgress()) {
+      initialIntent?.lease?.release();
+      return;
+    }
+    let intent = initialIntent;
+    if (!intent) {
+      this.doc.releaseToolbarSelection();
+      const owner = this.doc.session, retained = owner?.retainSelection();
+      if (!this.host.isConnected || this.doc.session !== owner) { if (retained?.ok) retained.value.release(); return; }
+      const state = owner?.snapshot();
+      intent = { session: owner, revision: state?.revision ?? null,
+        selectionVersion: state?.selection.version ?? 0, lease: retained?.ok ? retained.value : null };
+    } else if (intent.session !== this.doc.session) {
+      intent.lease?.release();
+      return;
+    }
+    this.commandIntent = intent;
     this.commandsOpen = true;
     this.selectedCommand = null;
     this.refresh();
@@ -177,12 +186,12 @@ export class EditorCommands {
       return;
     }
     if (item.intent === 'outline' || item.intent === 'checks' || item.intent === 'review') {
-      this.panels.showDocumentPanel(item.intent, intent); return;
+      this.actions.showDocumentPanel(item.intent, intent); return;
     }
     intent.lease?.release();
     if (item.intent === 'new' || item.intent === 'open') {
       if (this.selectedFileSequence === this.doc.sourceReadSequence) this.actions.performFileAction(item.intent);
     } else if (item.intent === 'save') void this.host.save();
-    else if (item.intent === 'find') this.search.showFind();
+    else if (item.intent === 'find') this.actions.showFind();
   };
 }

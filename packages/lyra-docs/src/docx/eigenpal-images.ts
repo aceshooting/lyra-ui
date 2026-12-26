@@ -1,6 +1,6 @@
 import type { DocxEditorInstance, EditorCommand } from '@docx-editor.dev/core';
 import type { OoxmlElement, OoxmlNode, OoxmlPackage, OoxmlPart, RelationshipRecord } from '@docx-editor.dev/core/store';
-import { DOCX_LIMITS } from './commands.js';
+import { DOCX_LIMITS } from './docx-limits.js';
 import { inspectDocxImage } from './image-bytes.js';
 import {
   DRAWING_MAIN_NS as A, DRAWING_PICTURE_NS as PIC, OFFICE_REL_NS as R, OOXML_TREE_LIMITS, resolveOoxmlPart,

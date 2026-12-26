@@ -3,10 +3,32 @@ import test from 'node:test';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { join, relative, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { staticModuleSpecifiers } from '../../lyra-ui/scripts/module-specifiers.mjs';
 import { eagerEngineImports } from './lib/engine-imports.mjs';
 import { renderedControlTags } from './lib/editor-tags.mjs';
+
+const packageRoot = fileURLToPath(new URL('../', import.meta.url));
+
+/** Walk static imports and re-exports from a built `dist/` entry, returning relative local files and external specifiers. */
+function staticReachability(entryRelPath) {
+  const entryFile = resolve(packageRoot, entryRelPath);
+  const visited = new Set();
+  const localFiles = new Set();
+  const externalSpecifiers = new Set();
+  const visit = file => {
+    if (visited.has(file)) return;
+    visited.add(file);
+    localFiles.add(relative(packageRoot, file).replaceAll('\\', '/'));
+    for (const specifier of staticModuleSpecifiers(file, readFileSync(file, 'utf8'))) {
+      if (specifier.startsWith('.')) visit(resolve(file, '..', specifier));
+      else externalSpecifiers.add(specifier);
+    }
+  };
+  visit(entryFile);
+  return { localFiles, externalSpecifiers };
+}
 
 test('root and session entries resolve without a DOM, engine, fetch or stylesheet side effects', async () => {
   for (const specifier of ['@aceshooting/lyra-docs', '@aceshooting/lyra-docs/docx']) {
@@ -98,7 +120,10 @@ test('the registration entry defines the editor and every rendered Lyra control'
   const deferred = [...readFileSync(new URL('../src/docx/editor.ts', import.meta.url), 'utf8')
     .matchAll(/\bimport\('@aceshooting\/lyra-ui\/components\/lr-([a-z][a-z0-9-]*)\.js'\)/gu)].map((match) => match[1]);
   assert(controls.length > 0);
-  assert.deepEqual(deferred.sort(), ['checkbox', 'color-picker', 'command-palette', 'lite-chart', 'swatch-picker', 'textarea']);
+  assert.deepEqual(deferred.sort(), [
+    'checkbox', 'color-picker', 'combobox', 'command-palette', 'input', 'lite-chart',
+    'number-input', 'option', 'popover', 'select', 'swatch-picker', 'textarea',
+  ]);
   const source = `const definitions = new Map();
     globalThis.customElements = {
       get: name => definitions.get(name),
@@ -123,17 +148,98 @@ test('the registration entry defines the editor and every rendered Lyra control'
   execFileSync(process.execPath, ['--input-type=module', '-e', source], { stdio: 'pipe' });
 });
 
-test('the spreadsheet entry defines its editor and every rendered control, and no document control', () => {
+test('the spreadsheet entry defines its editor and first-paint controls eagerly, and defers sheet controls', () => {
   const controls = renderedControlTags(readFileSync(new URL('../src/xlsx/editor-tags.ts', import.meta.url), 'utf8')).map((name) => `lr-${name}`);
+  const deferred = [...readFileSync(new URL('../src/xlsx/editor.ts', import.meta.url), 'utf8')
+    .matchAll(/\bimport\('@aceshooting\/lyra-ui\/components\/lr-([a-z][a-z0-9-]*)\.js'\)/gu)].map((match) => match[1]);
   assert(controls.length > 0);
+  assert.deepEqual(deferred.sort(), ['data-grid', 'tab', 'tab-group', 'textarea']);
   const source = `const definitions = new Map();
-    globalThis.customElements = { get: name => definitions.get(name), define: (name, ctor) => { definitions.set(name, ctor); } };
+    globalThis.customElements = {
+      get: name => definitions.get(name),
+      define: (name, ctor) => {
+        if (definitions.has(name)) throw new Error('Duplicate registration: ' + name);
+        definitions.set(name, ctor);
+      }
+    };
     await import('@aceshooting/lyra-docs/xlsx/editor');
     const { LyraXlsxEditor } = await import('@aceshooting/lyra-docs/xlsx/editor.class');
     if (definitions.get('lr-xlsx-editor') !== LyraXlsxEditor) throw new Error('Editor registration does not use the public class');
-    const missing = ${JSON.stringify(controls)}.filter(name => !definitions.has(name));
-    if (missing.length || definitions.has('lr-docx-editor')) throw new Error('Wrong registrations: ' + missing.join(', '));`;
+    const required = ${JSON.stringify(['lr-xlsx-editor', ...controls].sort())};
+    const deferred = ${JSON.stringify(deferred)};
+    const early = required.filter(name => deferred.includes(name.slice(3)) === definitions.has(name));
+    if (early.length || definitions.has('lr-docx-editor')) throw new Error('Wrong first-paint registrations: ' + early.join(', '));
+    const { loadSpreadsheetControls } = await import(${JSON.stringify(new URL('../dist/xlsx/editor-chrome.js', import.meta.url).href)});
+    await loadSpreadsheetControls(...deferred);
+    const missing = required.filter(name => !definitions.has(name));
+    if (missing.length) throw new Error('Missing registrations: ' + missing.join(', '));`;
   execFileSync(process.execPath, ['--input-type=module', '-e', source], { stdio: 'pipe' });
+});
+
+test('docx/editor does not eagerly bundle closed editing panels, deferred controls or session loaders', () => {
+  const { localFiles, externalSpecifiers } = staticReachability('dist/docx/editor.js');
+  const excludedLocal = [
+    'dist/docx/create-session.js',
+    'dist/docx/session.js',
+    'dist/docx/commands.js',
+    'dist/docx/paragraph-paint.js',
+    'dist/docx/editor-document-panels.js',
+    'dist/docx/editor-search.js',
+    'dist/docx/editor-commands.js',
+    'dist/docx/editor-overlays.js',
+    'dist/docx/editor-formatting.js',
+    'dist/docx/editor-tables.js',
+    'dist/docx/editor-images.js',
+    'dist/docx/editor-image-insertion.js',
+  ];
+  assert.deepEqual(excludedLocal.filter(file => localFiles.has(file)), [],
+    'empty docx/editor must not statically pull closed panels, tool controllers or session setup');
+  const excludedControls = [
+    'checkbox', 'color-picker', 'combobox', 'command-palette', 'input', 'lite-chart',
+    'number-input', 'option', 'popover', 'select', 'swatch-picker', 'textarea',
+  ].map(name => `@aceshooting/lyra-ui/components/lr-${name}.js`);
+  assert.deepEqual(excludedControls.filter(spec => externalSpecifiers.has(spec)), [],
+    'empty docx/editor must not statically import deferred editing controls');
+
+  const adapter = staticReachability('dist/docx/eigenpal-adapter.js');
+  const excludedAdapterFeatures = [
+    'dist/docx/eigenpal-image-insertion.js',
+    'dist/docx/eigenpal-image-replacement.js',
+    'dist/docx/eigenpal-tables.js',
+    'dist/docx/eigenpal-batch.js',
+    'dist/docx/eigenpal-block-move.js',
+    'dist/docx/edit-preview.js',
+    'dist/docx/eigenpal-review.js',
+  ];
+  assert.deepEqual(excludedAdapterFeatures.filter(file => adapter.localFiles.has(file)), [],
+    'eigenpal-adapter must lazily split heavy optional feature adapters');
+});
+
+test('xlsx/editor and xlsx/create-session do not eagerly bundle lr-data-grid or workbook-patch', () => {
+  const editor = staticReachability('dist/xlsx/editor.js');
+  const excludedEditorLocal = [
+    'dist/xlsx/create-session.js',
+    'dist/xlsx/session.js',
+    'dist/xlsx/editor-cells.js',
+    'dist/xlsx/workbook-patch.js',
+    'dist/xlsx/sheet-patch.js',
+    'dist/xlsx/package-writer.js',
+  ];
+  assert.deepEqual(excludedEditorLocal.filter(file => editor.localFiles.has(file)), [],
+    'empty xlsx/editor must not statically pull session, grid controller or save patchers');
+  const excludedEditorControls = ['data-grid', 'tab', 'tab-group', 'textarea']
+    .map(name => `@aceshooting/lyra-ui/components/lr-${name}.js`);
+  assert.deepEqual(excludedEditorControls.filter(spec => editor.externalSpecifiers.has(spec)), [],
+    'empty xlsx/editor must not statically import sheet controls');
+
+  const session = staticReachability('dist/xlsx/create-session.js');
+  const excludedSessionLocal = [
+    'dist/xlsx/workbook-patch.js',
+    'dist/xlsx/sheet-patch.js',
+    'dist/xlsx/package-writer.js',
+  ];
+  assert.deepEqual(excludedSessionLocal.filter(file => session.localFiles.has(file)), [],
+    'xlsx/create-session must defer workbook-patch and sheet-patch until save/export');
 });
 
 const entry = resolve('entry.js');

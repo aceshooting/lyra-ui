@@ -3,7 +3,7 @@ import { html as staticHtml } from 'lit/static-html.js';
 import type { AnnouncementSink } from '@aceshooting/lyra-ui/utilities/announcer.js';
 import { AvailabilityMemo } from './availability-memo.js';
 import { returnFocusAfterHide, trackDeferredFocusReturn } from './deferred-focus-return.js';
-import { internalDocxLeaseActive } from './session.js';
+import { internalDocxLeaseActive } from './session-bridge.js';
 import type {
   DocxCommand, DocxEdit, DocxRefusalCode, DocxResult, DocxRevision, DocxSelectionLease, DocxSession,
   DocxCommandAvailability, DocxSnapshot,
@@ -189,9 +189,10 @@ export class EditorTools {
       ?disabled=${this.openPanelTrigger === `tool-${name}`}></${tooltipTag}>`;
   }
 
-  renderTooltips(fileTools: readonly FileTool[]): TemplateResult {
+  renderTooltips(fileTools: readonly FileTool[], includeEditing = true): TemplateResult {
+    const names: readonly ToolIcon[] = includeEditing ? permanentTooltipNames : ['commands', 'outline', 'checks', 'review', 'image-replace'];
     return html`<div class="tooltips">${fileTools.map(name => this.renderTooltip(name))}
-      ${permanentTooltipNames.map(name => this.renderTooltip(name))}</div>`;
+      ${names.map(name => this.renderTooltip(name))}</div>`;
   }
 
   intentValid(intent: CommandIntent | null): boolean {

@@ -1,4 +1,4 @@
-import { internalDocxLeaseActive } from './session.js';
+import { internalDocxLeaseActive } from './session-bridge.js';
 import type { DocxAction, DocxImageSource, DocxResult, DocxRevision, DocxSelectionLease, DocxSession, DocxSnapshot } from './types.js';
 
 /** Owns one retained selection from capture through execution or release. */

@@ -4,23 +4,22 @@ import { hasDocxFragmentAttribute, sanitizeClipboardHtml, sanitizeClipboardHtmlS
 import { DOCX_FRAGMENT_LIMITS } from './document-operations.js';
 import { captureImageIntent, copyImage, qualifyImageCommand } from './eigenpal-images.js';
 import { selectImageTarget } from './eigenpal-image-navigation.js';
-import { preflightImageInsertion } from './eigenpal-image-insertion.js';
-import { preflightImageReplacement } from './eigenpal-image-replacement.js';
 import { qualifyImageLayout } from './eigenpal-image-layout.js';
 import type { ImageCopy, ImageIntent } from './eigenpal-images.js';
-import { tableAvailability, tableContext, qualifyTableCommand } from './eigenpal-tables.js';
+import { tableAvailability, tableContext } from './eigenpal-table-context.js';
 import { loadDocxEngine } from './engine-loader.js';
 import { createEigenpalEditing, eigenpalCommand } from './eigenpal-editing.js';
 import { createDocumentInspection } from './eigenpal-document-inspection.js';
-import { buildEditPreview } from './edit-preview.js';
-import { prepareBlockMove, runBlockMove } from './eigenpal-block-move.js';
-import { runEigenpalBatch, type DocxBatchPlanStep } from './eigenpal-batch.js';
-import { createEigenpalReview, createLyraReviewModule } from './eigenpal-review.js';
+import type { DocxBatchPlanStep } from './eigenpal-batch.js';
 import { isDocxReviewAction, normalizeDocxReviewAction } from './review-types.js';
 import { chartPlacements, type DocxChartPlacement } from './eigenpal-charts.js';
 import type { DocxEngineModule } from './engine-loader.js';
 import type { DocxEngineBatchResult, DocxEngineEvent, DocxEnginePort, DocxEngineImageInsertion, DocxEngineImageReplacement } from './engine-port.js';
 import type { DocxRefusalCode, DocxResult, DocxSelection, DocxSessionOptions, DocxSource } from './types.js';
+
+let tableQualifyMod: typeof import('./eigenpal-tables.js') | null = null;
+const loadTableQualify = (): Promise<typeof import('./eigenpal-tables.js')> =>
+  tableQualifyMod ? Promise.resolve(tableQualifyMod) : import('./eigenpal-tables.js').then(mod => (tableQualifyMod = mod));
 
 /** The containing shadow root reports the editor child even when its host owns document focus. */
 function mountFocus(mount: HTMLElement): Element | null {
@@ -48,9 +47,18 @@ export async function openEigenpalDocument(
   loadEngine: () => Promise<DocxEngineModule> = loadDocxEngine,
   checkOwned: () => boolean = owned,
 ): Promise<DocxResult<DocxEnginePort>> {
-  let module;
-  try { module = await loadEngine(); }
-  catch { return { ok: false, code: operation.signal.aborted ? 'aborted' : 'engine-unavailable' }; }
+  let module: DocxEngineModule;
+  let previewMod: typeof import('./edit-preview.js') | null = null;
+  let blockMoveMod: typeof import('./eigenpal-block-move.js') | null = null;
+  let reviewMod: typeof import('./eigenpal-review.js') | null = null;
+  try {
+    [module, previewMod, blockMoveMod, reviewMod] = await Promise.all([
+      loadEngine(),
+      operation.readOnly ? null : import('./edit-preview.js'),
+      operation.readOnly ? null : import('./eigenpal-block-move.js'),
+      import('./eigenpal-review.js'),
+    ]);
+  } catch { return { ok: false, code: operation.signal.aborted ? 'aborted' : 'engine-unavailable' }; }
   if (operation.signal.aborted) return { ok: false, code: 'aborted' };
   if (!owned()) return { ok: false, code: 'invalid-mount' };
 
@@ -245,7 +253,7 @@ export async function openEigenpalDocument(
     return result;
   };
   const inspection = createDocumentInspection(current, navigateDocument);
-  const review = module.review ? createEigenpalReview(current, {
+  const review = module.review && reviewMod ? reviewMod.createEigenpalReview(current, {
     navigate: navigateDocument,
     mutate: action => reviewGuard ? action() : { ok: false, code: 'busy' },
     guard: () => reviewGuard?.() ?? documentReadiness(),
@@ -400,7 +408,7 @@ export async function openEigenpalDocument(
   try {
     editor = module.createDocxEditor({ container: mount, fonts: [], mode: operation.readOnly ? 'view' : 'edit',
       zoomMode: { type: 'fixed' }, locale: options.locale, translate: options.translate,
-      ...(module.review ? { modules: [createLyraReviewModule(module.review)] } : {}),
+      ...(module.review && reviewMod ? { modules: [reviewMod.createLyraReviewModule(module.review)] } : {}),
       imageDecodePort: rasterDecodePort(options.mount.ownerDocument.defaultView) });
     releases.push(editor.on('change', change => {
       if (ready && !change.source) {
@@ -491,7 +499,10 @@ export async function openEigenpalDocument(
               surface.flushPendingInput();
               clearNativeSettlement();
               const settled = valid(); if (!settled.ok) return settled;
-              await module.prepareFeatures(['drawings']);
+              const [, { preflightImageInsertion }] = await Promise.all([
+                module.prepareFeatures(['drawings']),
+                import('./eigenpal-image-insertion.js'),
+              ]);
               const ready = valid(); if (!ready.ok) return ready;
               if (request.signal.aborted) return { ok: false, code: 'aborted' };
               const decodePort = surface.imageDecodePort();
@@ -583,7 +594,10 @@ export async function openEigenpalDocument(
               if (request.signal.aborted) return { ok: false, code: 'aborted' };
               surface.flushPendingInput(); clearNativeSettlement();
               const settled = valid(); if (!settled.ok) return settled;
-              await module.prepareFeatures(['drawings']);
+              const [, { preflightImageReplacement }] = await Promise.all([
+                module.prepareFeatures(['drawings']),
+                import('./eigenpal-image-replacement.js'),
+              ]);
               const ready = valid(); if (!ready.ok) return ready;
               if (request.signal.aborted) return { ok: false, code: 'aborted' };
               const decodePort = surface.imageDecodePort();
@@ -627,7 +641,9 @@ export async function openEigenpalDocument(
           snapshot.selectionCollapsed ? 'caret' : 'text';
         image = copyImage(snapshot.image);
         trackResourceRefresh(current(), snapshot.image?.resourceStatus === 'pending', image?.id);
-        inspected = { selection, composing, formatting: editing.formatting(), table: tableContext(current()), image: image?.context ?? null, imageReady: image?.supported ?? false };
+        const table = tableContext(current());
+        if (table && !operation.readOnly && !tableQualifyMod) void loadTableQualify();
+        inspected = { selection, composing, formatting: editing.formatting(), table, image: image?.context ?? null, imageReady: image?.supported ?? false };
         return inspected;
       },
       subscribe(listener) {
@@ -673,11 +689,11 @@ export async function openEigenpalDocument(
         const session = surface.session, generation = active.mountGeneration, revision = session.packageRevision();
         const pkg = session.currentPackage();
         const plan: DocxBatchPlanStep[] = [];
-        let move: ReturnType<typeof prepareBlockMove> | undefined;
+        let move: ReturnType<typeof import('./eigenpal-block-move.js').prepareBlockMove> | undefined;
         for (const [index, step] of steps.entries()) {
           if (typeof step.edit !== 'string' && step.edit.type === 'move-blocks') {
-            if (steps.length !== 1 || step.target) return refuse('unsupported', index);
-            move = prepareBlockMove(pkg, step.edit);
+            if (steps.length !== 1 || step.target || !blockMoveMod) return refuse('unsupported', index);
+            move = blockMoveMod.prepareBlockMove(pkg, step.edit);
             if (!move.ok) return refuse(move.code, index);
             continue;
           }
@@ -720,7 +736,7 @@ export async function openEigenpalDocument(
             if (!armed.ok) return refuse(armed.code);
             const { scrollTop, scrollLeft } = viewport;
             try {
-              return runBlockMove(active, move.value, unchanged, facade);
+              return blockMoveMod!.runBlockMove(active, move.value, unchanged, facade);
             } finally {
               // The session inspects and publishes once after the batch; drop the queued change refresh.
               pendingState = false;
@@ -730,6 +746,9 @@ export async function openEigenpalDocument(
               }
             }
           }
+          const { runEigenpalBatch } = await import('./eigenpal-batch.js');
+          ready = unchanged();
+          if (!ready.ok) return refuse(ready.code);
           const state = surface.state();
           const selection = plan.some(step => step.paragraphId !== null) && !state.cellSelection ?
             { anchor: { ...state.selection.anchor }, head: { ...state.selection.head } } : null;
@@ -752,9 +771,9 @@ export async function openEigenpalDocument(
         if (!ready.ok) return { ok: false, code: ready.code, step: null };
         if (operation.readOnly) return { ok: false, code: 'read-only', step: null };
         const active = current(), surface = active.surface;
-        if (!surface) return { ok: false, code: 'unsupported', step: null };
+        if (!surface || !previewMod || !blockMoveMod) return { ok: false, code: 'unsupported', step: null };
         const pkg = surface.session.currentPackage();
-        return buildEditPreview(revision, steps, {
+        return previewMod.buildEditPreview(revision, steps, {
           selectionState: () => {
             const currentFormatting = editing.formatting();
             const blockResult = module.tableReaders ? inspection.selectionBlock(module.tableReaders) : null;
@@ -789,7 +808,7 @@ export async function openEigenpalDocument(
           hasParagraphStyle: styleId => editing.hasParagraphStyle(styleId),
           canApplySelection: edit => editing.can(edit),
           previewMoveBlocks: move => {
-            const prepared = prepareBlockMove(pkg, move);
+            const prepared = blockMoveMod!.prepareBlockMove(pkg, move);
             if (!prepared.ok) return prepared;
             const left = Math.min(move.start, move.before);
             const right = Math.max(move.end, move.before);
@@ -1019,6 +1038,11 @@ export async function openEigenpalDocument(
             if (editor !== active || before?.anchor !== after?.anchor || before?.head !== after?.head ||
               before?.cells !== after?.cells) return { ok: false, code: 'stale-selection' };
             const epoch = selectionEpoch;
+            const qualifyTableCommand = tableQualifyMod?.qualifyTableCommand ?? (await loadTableQualify()).qualifyTableCommand;
+            if (!owned() || destroyed) return { ok: false, code: 'destroyed' };
+            if (fault) return { ok: false, code: 'engine-failed' };
+            if (composing) return { ok: false, code: 'composing' };
+            if (editor !== active || epoch !== selectionEpoch || (token && !pins.has(token))) return { ok: false, code: 'stale-selection' };
             const qualified = qualifyTableCommand(active, module.tableReaders, command);
             if (!qualified.ok) return qualified;
             const validate = (): DocxResult<void> => {

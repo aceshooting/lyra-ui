@@ -1,5 +1,5 @@
 import { fetchDocumentBytes, safeDocumentFetchUrl, type DocumentLocation, type RemoteFetchOptions } from '../shared/remote-source.js';
-import { DOCX_LIMITS } from './commands.js';
+import { DOCX_LIMITS } from './docx-limits.js';
 import type { DocxResult } from './types.js';
 
 /**

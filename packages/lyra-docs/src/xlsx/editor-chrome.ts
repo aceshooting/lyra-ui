@@ -1,10 +1,15 @@
 import { nothing, type TemplateResult } from 'lit';
 import { html as staticHtml } from 'lit/static-html.js';
 import { formatNumber } from '@aceshooting/lyra-ui/utilities/format.js';
+import { createControlLoader } from '../shared/lazy-controls.js';
 import { buttonTag, iconTag, tooltipTag } from './editor-tags.js';
 import { XLSX_LIMITS } from './limits.js';
 import type { XlsxEditorMessage } from './strings.js';
 import type { XlsxRefusalCode, XlsxSnapshot } from './types.js';
+
+const spreadsheetControls = createControlLoader();
+export const provideSpreadsheetControls = spreadsheetControls.provide;
+export const loadSpreadsheetControls = spreadsheetControls.load;
 
 export type Localize = (key: XlsxEditorMessage, values?: Record<string, string | number>) => string;
 

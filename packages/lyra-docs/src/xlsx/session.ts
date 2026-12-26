@@ -2,7 +2,6 @@ import { ownDataRecord } from '../shared/own-data-record.js';
 import { isAbortSignal, isSignalAborted, isUint8Array, uint8ArrayByteLength } from '../shared/realm-brands.js';
 import { refused, XLSX_LIMITS, type SessionLimits } from './limits.js';
 import { readXlsxPackage } from './package-reader.js';
-import { saveWorkbook } from './workbook-patch.js';
 import { readWorkbook } from './workbook-reader.js';
 import { WorkbookState, type HistoryStep } from './workbook-state.js';
 import { XlsxRefusal, type Cancellation } from './xml-scan.js';
@@ -258,6 +257,8 @@ export class InternalXlsxSession implements XlsxSession {
     if (destroyed()) return refused('destroyed');
     let result: XlsxResult<XlsxSaveReceipt>;
     try {
+      const { saveWorkbook } = await import('./workbook-patch.js');
+      if (destroyed() || isSignalAborted(signal)) throw new XlsxRefusal(destroyed() ? 'destroyed' : 'aborted');
       const bytes = await saveWorkbook(state.model, changes, { aborted: () => destroyed() || isSignalAborted(signal) });
       result = ok(Object.freeze({ revision, bytes }));
     } catch (error) { result = refused(codeOf(error, 'save-failed')); }

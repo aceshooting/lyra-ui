@@ -93,11 +93,13 @@ export function createBrowserDocxPort(options: DocxSessionOptions): DocxSessionP
     },
     async open(source, operation) {
       if (operation.signal.aborted) return { ok: false, code: 'aborted' };
-      const [{ admitDocx }, { openEigenpalDocument }] = await Promise.all([import('./admission.js'), import('./eigenpal-adapter.js')]);
+      const adapterPromise = import('./eigenpal-adapter.js');
       if (source.kind === 'docx') {
+        const { admitDocx } = await import('./admission.js');
         const admission = await admitDocx(source.bytes, operation.signal);
         if (!admission.ok) return admission;
       }
+      const { openEigenpalDocument } = await adapterPromise;
       if (operation.signal.aborted) return { ok: false, code: 'aborted' };
       if (!ownership?.valid()) return { ok: false, code: 'invalid-mount' };
       return openEigenpalDocument(options, source, operation, () => ownership?.valid() ?? false, undefined,

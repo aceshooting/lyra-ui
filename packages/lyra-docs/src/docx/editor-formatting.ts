@@ -6,7 +6,6 @@ import { formatNumber } from '@aceshooting/lyra-ui/utilities/format.js';
 import type { DocxCommand, DocxEdit, DocxHighlight } from './types.js';
 import { type EditorTools, toolState } from './editor-tools.js';
 import { returnFocusAfterHide } from './deferred-focus-return.js';
-import type { EditorSearch } from './editor-search.js';
 import { toolIcons, type ToolIcon, renderToolIcon } from './editor-icons.js';
 import {
   swatchPickerTag, buttonTag, selectTag, optionTag, comboboxTag, numberInputTag, colorPickerTag, popoverTag, inputTag,
@@ -37,7 +36,7 @@ export class EditorFormatting {
 
   constructor(
     private readonly tools: EditorTools,
-    private readonly search: EditorSearch,
+    private readonly search: { readonly findOpen: boolean; closeFind(): void; showFind(): void },
     private readonly actions: {
       retainToolbarSelection(): void;
       runEdit(edit: DocxEdit, returnFocus?: boolean): Promise<boolean>;
@@ -411,7 +410,7 @@ export class EditorFormatting {
       <${buttonTag} part="find-toggle" id="tool-find" aria-label=${this.doc.localize(toolIcons['find'].label)} data-tool-key="find" size="s" appearance=${this.search.findOpen ? 'filled' : 'quiet'}
         tabindex=${this.tools.toolbarKey === 'find' ? '0' : '-1'}
         .pressed=${this.search.findOpen} ?disabled=${!ready}
-        @click=${() => { if (this.search.findOpen) this.search.findOpen = false; else this.search.showFind(); }}>
+        @click=${() => { if (this.search.findOpen) this.search.closeFind(); else this.search.showFind(); }}>
         ${renderToolIcon('find')}
       </${buttonTag}>
       </div>

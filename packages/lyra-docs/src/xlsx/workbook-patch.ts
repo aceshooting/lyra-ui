@@ -1,7 +1,8 @@
 import { CONTENT_TYPES_PART, relationshipsPart, type XlsxPackage } from './package-reader.js';
 import { writePackage } from './package-writer.js';
 import { XLSX_LIMITS } from './limits.js';
-import { applySplices, findCell, patchSheet, rewriteTag, type CellWrite, type Splice, type StoredValue } from './sheet-patch.js';
+import { findCell, type StoredValue } from './sheet-cells.js';
+import { applySplices, patchSheet, rewriteTag, type CellWrite, type Splice } from './sheet-patch.js';
 import { SHEET_NS, type CellRecord } from './sheet-scanner.js';
 import type { WorkbookModel } from './workbook-reader.js';
 import { attribute, checkpoint, encodeXml, refuse, scanXml, type Cancellation, type XmlHandlers } from './xml-scan.js';

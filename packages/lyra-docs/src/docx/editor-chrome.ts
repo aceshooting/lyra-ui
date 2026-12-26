@@ -2,13 +2,11 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { html as staticHtml } from 'lit/static-html.js';
 import { formatNumber } from '@aceshooting/lyra-ui/utilities/format.js';
 import type { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
-import { DOCX_LIMITS } from './commands.js';
+import { DOCX_LIMITS } from './docx-limits.js';
 import { readOpenOptions } from '../shared/open-options.js';
 import { isToolActivationKey, refused } from './editor-tools.js';
 import { defaultFileActions, fileToolNames, renderToolIcon, toolIcons, type FileTool } from './editor-icons.js';
 import { buttonTag, optionTag, selectTag } from './editor-tags.js';
-import type { EditorDocumentPanels } from './editor-document-panels.js';
-import type { EditorImages } from './editor-images.js';
 import type { DocxRefusalCode, DocxResult, DocxSnapshot } from './types.js';
 
 export type DocxEditorZoom = number | 'fit';
@@ -210,16 +208,27 @@ export function renderDiscardConfirm(options: {
   `;
 }
 
+export type DocxDocumentPanelKind = 'outline' | 'checks' | 'review';
+
 export function renderNavigationBar(options: {
   readonly localize: LocalizeFn;
   readonly commandsDisabled: boolean;
   readonly canNavigate: boolean;
   readonly canReplaceImage: boolean;
-  readonly panels: EditorDocumentPanels;
-  readonly images: EditorImages;
+  readonly activePanel: DocxDocumentPanelKind | null;
+  readonly replacingImage: boolean;
+  readonly replacementPhase: 'idle' | 'reading' | 'replacing' | 'done' | 'error';
+  readonly replacementMessage: string | null;
   readonly onOpenCommands: () => void;
+  readonly onPanelPointerDown: (panel: DocxDocumentPanelKind) => void;
+  readonly onTogglePanel: (panel: DocxDocumentPanelKind) => void;
+  readonly onPrepareImageReplacement: () => void;
+  readonly onReleaseImageReplacement: () => void;
+  readonly onChooseReplacementFile: () => void;
+  readonly onReadReplacementFile: (event: Event) => void;
+  readonly onCancelImageReplacement: () => void;
 }): TemplateResult {
-  const { localize, panels, images } = options;
+  const { localize } = options;
   return staticHtml`<div part="navigation-tools" role="group" aria-label=${localize('docxEditorCommandNavigate')}>
     <${buttonTag} part="commands-button" id="tool-commands" size="s" appearance="quiet" aria-keyshortcuts="Control+K Meta+K"
       aria-label=${localize('docxEditorCommands')}
@@ -227,22 +236,19 @@ export function renderNavigationBar(options: {
       @pointerdown=${(event: PointerEvent) => { if (event.button === 0 && event.isPrimary) options.onOpenCommands(); }} @click=${() => options.onOpenCommands()}>${renderToolIcon('commands')}</${buttonTag}>
     ${(['outline', 'checks', 'review'] as const).map(panel => staticHtml`<${buttonTag} part=${`document-panel-toggle ${panel}-toggle`} size="s" appearance="quiet"
       id=${`tool-${panel}`} aria-label=${localize(toolIcons[panel].label)}
-      .pressed=${panels.documentPanel === panel} ?disabled=${!options.canNavigate}
-      @pointerdown=${(event: PointerEvent) => { if (event.button === 0 && event.isPrimary && panel === 'review') {
-        // A press released elsewhere sends no click, so each press states its own outcome.
-        panels.reviewOpenedByPointer = panels.documentPanel !== panel;
-        if (panels.reviewOpenedByPointer) panels.showDocumentPanel(panel); } }}
-      @click=${() => panels.toggleDocumentPanel(panel)}>${renderToolIcon(panel)}</${buttonTag}>`)}
+      .pressed=${options.activePanel === panel} ?disabled=${!options.canNavigate}
+      @pointerdown=${(event: PointerEvent) => { if (event.button === 0 && event.isPrimary && panel === 'review') options.onPanelPointerDown(panel); }}
+      @click=${() => options.onTogglePanel(panel)}>${renderToolIcon(panel)}</${buttonTag}>`)}
     <${buttonTag} part="image-replace-trigger" id="tool-image-replace" size="s" appearance="quiet"
-      ?disabled=${!options.canReplaceImage || images.replacing}
-      @pointerdown=${() => images.prepareImageReplacement()} @focusin=${() => images.prepareImageReplacement()}
-      @blur=${() => { if (!images.replacing) images.releaseImageReplacementIntent(); }}
-      @keydown=${(event: KeyboardEvent) => { if (isToolActivationKey(event)) images.prepareImageReplacement(); }}
+      ?disabled=${!options.canReplaceImage || options.replacingImage}
+      @pointerdown=${() => options.onPrepareImageReplacement()} @focusin=${() => options.onPrepareImageReplacement()}
+      @blur=${() => options.onReleaseImageReplacement()}
+      @keydown=${(event: KeyboardEvent) => { if (isToolActivationKey(event)) options.onPrepareImageReplacement(); }}
       aria-label=${localize('docxEditorReplaceImage')}
-      @click=${() => images.chooseReplacementFile()}>${renderToolIcon('image-replace')}</${buttonTag}>
+      @click=${() => options.onChooseReplacementFile()}>${renderToolIcon('image-replace')}</${buttonTag}>
     <input part="image-replace-file" type="file" accept=".png,.jpg,.jpeg,.gif,image/png,image/jpeg,image/gif" tabindex="-1" aria-hidden="true"
-      @change=${images.readReplacementFile} @cancel=${() => images.cancelImageReplacement()}>
-    ${images.replacementPhase !== 'idle' ? html`<p part="image-replace-status">${images.replacementError ? images.replacementFeedback(images.replacementError) :
-      localize(images.replacementPhase === 'reading' ? 'docxEditorReadingImage' : images.replacementPhase === 'replacing' ? 'docxEditorReplacingImage' : 'docxEditorImageReplaced')}</p>` : nothing}
+      @change=${options.onReadReplacementFile} @cancel=${() => options.onCancelImageReplacement()}>
+    ${options.replacementPhase !== 'idle' ? html`<p part="image-replace-status">${options.replacementMessage ??
+      localize(options.replacementPhase === 'reading' ? 'docxEditorReadingImage' : options.replacementPhase === 'replacing' ? 'docxEditorReplacingImage' : 'docxEditorImageReplaced')}</p>` : nothing}
   </div>`;
 }

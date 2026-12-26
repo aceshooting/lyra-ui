@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { html as staticHtml } from 'lit/static-html.js';
-import { isSubmitKey, replacementSearchIndex } from './editor-controls.js';
-import { DOCX_LIMITS } from './commands.js';
+import { isSubmitKey, loadDocumentControls, replacementSearchIndex } from './editor-controls.js';
+import { DOCX_LIMITS } from './docx-limits.js';
 import type { DocxSearchResults } from './types.js';
 import { type EditorTools, toolState } from './editor-tools.js';
 import { buttonTag, inputTag, checkboxTag } from './editor-tags.js';
@@ -38,6 +38,7 @@ export class EditorSearch {
   showFind(): void {
     if (!this.tools.canNavigate()) return;
     this.findOpen = true;
+    void loadDocumentControls('input', 'checkbox');
     const owner = this.doc.session;
     void this.host.updateComplete.then(() => {
       if (this.host.isConnected && this.doc.session === owner && this.findOpen)

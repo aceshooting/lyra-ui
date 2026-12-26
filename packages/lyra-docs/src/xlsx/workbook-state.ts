@@ -4,7 +4,7 @@ import { editableNumber, editableText, errorValues, interpretText, type InputCon
 import { checkFormula, readableFormula } from './formula-policy.js';
 import { XLSX_LIMITS, type SessionLimits } from './limits.js';
 import { dateToSerial, isoDateToSerial, NumberDisplay, serialHasTime, serialToDate, type NumberFormat } from './number-display.js';
-import { findCell, firstFrom, formulaText, isSeparable, isSharedSource, type StoredValue } from './sheet-patch.js';
+import { findCell, firstFrom, formulaText, isSeparable, isSharedSource, type StoredValue } from './sheet-cells.js';
 import type { CellRecord } from './sheet-scanner.js';
 import type { PendingChanges, PendingWrite } from './workbook-patch.js';
 import type { CellStyle, SheetModel, WorkbookModel } from './workbook-reader.js';

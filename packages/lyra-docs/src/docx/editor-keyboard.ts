@@ -10,8 +10,10 @@ import type { EditorOverlays } from './editor-overlays.js';
 import type { EditorSearch } from './editor-search.js';
 import type { EditorTables } from './editor-tables.js';
 
-/** Controls the open document's panels and dialogs render, loaded on demand. */
-export const documentControls = ['checkbox', 'color-picker', 'swatch-picker', 'textarea'] as const;
+/** Controls the open document's toolbar, panels and dialogs render, loaded on demand. */
+export const documentControls = [
+  'checkbox', 'color-picker', 'combobox', 'input', 'number-input', 'option', 'popover', 'select', 'swatch-picker', 'textarea',
+] as const;
 
 /**
  * Inner control events stay inside the editor, which documents only its own events: every composed
@@ -32,6 +34,7 @@ export interface EditorKeyboardActions {
   readonly pendingAction: () => 'new' | 'open' | null;
   readonly clearPendingAction: () => void;
   readonly effectiveDirection: () => 'ltr' | 'rtl';
+  readonly showFind: () => void;
 }
 
 /** Keyboard chord dispatch, Escape layering, roving toolbar focus and inner-event containment. */
@@ -42,27 +45,27 @@ export class EditorKeyboard {
   constructor(
     private readonly tools: EditorTools,
     private readonly controllers: {
-      readonly commands: EditorCommands;
-      readonly search: EditorSearch;
-      readonly formatting: EditorFormatting;
-      readonly tables: EditorTables;
-      readonly insertion: EditorImageInsertion;
-      readonly images: EditorImages;
-      readonly overlays: EditorOverlays;
-      readonly panels: EditorDocumentPanels;
+      readonly commands: EditorCommands | null;
+      readonly search: EditorSearch | null;
+      readonly formatting: EditorFormatting | null;
+      readonly tables: EditorTables | null;
+      readonly insertion: EditorImageInsertion | null;
+      readonly images: EditorImages | null;
+      readonly overlays: EditorOverlays | null;
+      readonly panels: EditorDocumentPanels | null;
     },
     private readonly actions: EditorKeyboardActions,
   ) {}
 
   handoffImageInsertion = (event: Event): void => {
-    const cancelInsert = this.controllers.insertion.dialogActive;
-    const resetReplace = this.controllers.images.replacementPending;
+    const cancelInsert = Boolean(this.controllers.insertion?.dialogActive);
+    const resetReplace = Boolean(this.controllers.images?.replacementPending);
     if (!cancelInsert && !resetReplace) return;
     const tool = event.composedPath().find((node): node is HTMLElement =>
       node instanceof HTMLElement && this.host.renderRoot.contains(node) && node.hasAttribute('data-tool-key'));
     if (!tool) return;
-    if (cancelInsert && tool.getAttribute('data-tool-key') !== 'image-insert') this.controllers.insertion.cancelImageInsertion(false);
-    if (resetReplace) this.controllers.images.resetImageReplacement();
+    if (cancelInsert && tool.getAttribute('data-tool-key') !== 'image-insert') this.controllers.insertion?.cancelImageInsertion(false);
+    if (resetReplace) this.controllers.images?.resetImageReplacement();
   };
 
   onHostKeyDown = (event: KeyboardEvent): void => {
@@ -81,25 +84,25 @@ export class EditorKeyboard {
       if (key === 'k' && (documentTarget || commandTrigger) && !snapshot?.composing && !snapshot?.activity) {
         event.preventDefault(); event.stopPropagation(); this.host.openCommands(); return;
       }
-      if (documentTarget && !commands.commandsOpen && key === 'f' && this.tools.canNavigate()) {
-        event.preventDefault(); event.stopPropagation(); search.showFind(); return;
+      if (documentTarget && !commands?.commandsOpen && key === 'f' && this.tools.canNavigate()) {
+        event.preventDefault(); event.stopPropagation(); if (search) search.showFind(); else this.actions.showFind(); return;
       }
-      if (documentTarget && !commands.commandsOpen && key === 's' && this.tools.canNavigate()) {
+      if (documentTarget && !commands?.commandsOpen && key === 's' && this.tools.canNavigate()) {
         event.preventDefault(); event.stopPropagation(); void this.host.save(); return;
       }
     }
     // A held modifier shapes the drag itself, so Escape ends the drag whatever else is pressed.
-    if (event.key === 'Escape' && overlays.imageDrag) {
+    if (event.key === 'Escape' && overlays?.imageDrag) {
       event.preventDefault(); event.stopPropagation(); overlays.cancelImageDrag(); return;
     }
     // One press answers one layer: a held key must not run on into the prompt or the toolbar behind it.
     const escape = event.key === 'Escape' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
-    if (escape && insertion.dialogActive &&
+    if (escape && insertion?.dialogActive &&
         event.composedPath().some(node => node instanceof HTMLElement && node.getAttribute('part') === 'image-insert-dialog')) {
       event.preventDefault(); event.stopPropagation(); insertion.cancelImageInsertion(true); return;
     }
-    if (escape && insertion.waitingForActivation) insertion.cancelImageInsertion(false);
-    if (escape && images.replacementPending) images.resetImageReplacement();
+    if (escape && insertion?.waitingForActivation) insertion.cancelImageInsertion(false);
+    if (escape && images?.replacementPending) images.resetImageReplacement();
     if (isToolActivationKey(event)) this.handoffImageInsertion(event);
     if (event.altKey && event.key === 'F10' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
       event.preventDefault();
@@ -115,11 +118,11 @@ export class EditorKeyboard {
     }
     if ((event.isComposing || event.keyCode === 229) && event.composedPath().some(node => node instanceof HTMLElement &&
       ['table-insert-popover', 'table-format-popover', 'image-resize-popover', 'image-description-popover', 'image-insert-dialog'].includes(node.getAttribute('part') ?? ''))) return;
-    if (escape && images.imageDialog && event.composedPath().some(node => node instanceof HTMLElement &&
+    if (escape && images?.imageDialog && event.composedPath().some(node => node instanceof HTMLElement &&
       node.getAttribute('part') === `image-${images.imageDialog}-popover`)) {
       event.preventDefault(); event.stopPropagation(); images.closeImageDialog(false); return;
     }
-    if (escape && tables.dialogOpen && event.composedPath().some(node => node instanceof HTMLElement &&
+    if (escape && tables?.dialogOpen && event.composedPath().some(node => node instanceof HTMLElement &&
       node.getAttribute('part') === 'table-insert-popover')) {
       event.preventDefault();
       event.stopPropagation();
@@ -135,18 +138,18 @@ export class EditorKeyboard {
     if (escape && event.composedPath().some(node => node instanceof HTMLElement &&
       node.getAttribute('part') === 'link-popover' && (node as HTMLElement & { open?: boolean }).open === true)) {
       event.preventDefault();
-      formatting.closeLinkEditor();
+      formatting?.closeLinkEditor();
       return;
     }
-    if (escape && search.findOpen && event.composedPath().some(node => node instanceof HTMLElement &&
+    if (escape && search?.findOpen && event.composedPath().some(node => node instanceof HTMLElement &&
       node.getAttribute('part') === 'find')) {
       event.preventDefault();
       search.findOpen = false;
       this.host.focusEditor();
       return;
     }
-    const openPanel = panels.documentPanel;
-    if (escape && openPanel && event.composedPath().some(node => node instanceof HTMLElement &&
+    const openPanel = panels?.documentPanel ?? null;
+    if (escape && openPanel && panels && event.composedPath().some(node => node instanceof HTMLElement &&
       node.getAttribute('part') === 'document-panel')) {
       event.preventDefault();
       panels.closeDocumentPanel();
@@ -154,14 +157,14 @@ export class EditorKeyboard {
       return;
     }
     // A picker or panel closes itself on any Escape, so these two only record where focus goes afterwards.
-    if (event.key === 'Escape' && event.composedPath().some(node => node instanceof HTMLElement &&
+    if (formatting && event.key === 'Escape' && event.composedPath().some(node => node instanceof HTMLElement &&
       ['paragraph-style', 'font-family'].includes(node.getAttribute('part') ?? '') &&
       Boolean((node as HTMLElement & { open?: boolean }).open))) {
       formatting.pickerFocusReturn = true;
       return;
     }
     // An open tool panel closes itself and returns focus to its trigger, even while its trigger keeps focus.
-    if (event.key === 'Escape' && ['text-color-popover', 'highlight-popover', 'line-spacing-popover', 'table-format-popover'].some(part =>
+    if (formatting && event.key === 'Escape' && ['text-color-popover', 'highlight-popover', 'line-spacing-popover', 'table-format-popover'].some(part =>
       Boolean(this.host.renderRoot.querySelector<HTMLElement & { open?: boolean }>(`[part="${part}"]`)?.open))) {
       formatting.pickerFocusReturn = false;
       return;
@@ -204,7 +207,7 @@ export class EditorKeyboard {
 
   /** Whether one of the editor's own popups (a tooltip, panel, picker list or the command palette) is open and owns Escape. */
   private overlayOpen(): boolean {
-    if (this.controllers.commands.commandsOpen) return true;
+    if (this.controllers.commands?.commandsOpen) return true;
     const selector = ['tooltip', 'popover', 'select', 'combobox', 'color-picker'].map(name => tag(name)).join(', ');
     for (const node of this.host.renderRoot.querySelectorAll?.(selector) ?? [])
       if ((node as Element & { open?: unknown }).open === true) return true;

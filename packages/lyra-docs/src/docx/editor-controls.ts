@@ -1,10 +1,9 @@
-/** Controls that only render once a document is open; the registration entry supplies their loaders. */
-const loaders = new Map<string, () => Promise<unknown>>();
-const inFlight = new Map<string, Promise<boolean>>();
+import { createControlLoader } from '../shared/lazy-controls.js';
 
-export function provideDocumentControls(entries: Readonly<Record<string, () => Promise<unknown>>>): void {
-  for (const [name, load] of Object.entries(entries)) loaders.set(name, load);
-}
+/** Controls that only render once a document is open; the registration entry supplies their loaders. */
+const documentControlLoader = createControlLoader();
+
+export const provideDocumentControls = documentControlLoader.provide;
 
 /**
  * Loads each named control once. A loader is retired only after it succeeds; a failed load (an
@@ -12,20 +11,7 @@ export function provideDocumentControls(entries: Readonly<Record<string, () => P
  * retries instead of leaving it undefined for the page's lifetime. Concurrent requests share one
  * attempt. Resolves `false` for a control whose load failed and `true` otherwise.
  */
-export function loadDocumentControls(...names: string[]): Promise<boolean[]> {
-  return Promise.all(names.map(name => {
-    const pending = inFlight.get(name);
-    if (pending) return pending;
-    const load = loaders.get(name);
-    if (!load) return Promise.resolve(true);
-    const attempt = Promise.resolve().then(load).then(() => {
-      if (loaders.get(name) === load) loaders.delete(name);
-      return true;
-    }, () => false).finally(() => { inFlight.delete(name); });
-    inFlight.set(name, attempt);
-    return attempt;
-  }));
-}
+export const loadDocumentControls = documentControlLoader.load;
 
 /**
  * A plain Enter that submits a field group: not composing, auto-repeating, modified, or already

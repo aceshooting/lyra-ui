@@ -4,10 +4,9 @@ import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
 import { acquireAnnouncementSink, type AnnouncementSink } from '@aceshooting/lyra-ui/utilities/announcer.js';
 import { nextId } from '@aceshooting/lyra-ui/utilities/a11y.js';
-import { createDocxSession } from './create-session.js';
 import { loadDocumentControls } from './editor-controls.js';
-import { internalDocxLeaseActive, internalDocxParagraphIndexes, setInternalDocxZoom } from './session.js';
-import { DOCX_LIMITS } from './commands.js';
+import { internalDocxLeaseActive, internalDocxParagraphIndexes, setInternalDocxZoom } from './session-bridge.js';
+import { DOCX_LIMITS } from './docx-limits.js';
 import type { DocxOutline, DocxDocumentInspection, DocxFragment, DocxFragmentRequest, DocxSelectionBlock } from './document-inspection-types.js';
 import type { DocxEditPreviewResult } from './edit-preview.js';
 import type { DocxReviewReport } from './review-types.js';
@@ -18,19 +17,11 @@ import type {
   DocxSelectionLease, DocxSession, DocxSnapshot, DocxSource, DocxImageDescription, DocxImageDirection, DocxImageSource,
   DocxInsertImageOptions, DocxCommandAvailability, DocxPaintDetail, DocxBatchStep, DocxBatchOptions, DocxBatchResult,
 } from './types.js';
-import { observeParagraphPaint } from './paragraph-paint.js';
 import { DOCX_EDITOR_STRINGS } from './strings.js';
 import { styles } from './docx-editor.styles.js';
 import { docxPaperTokens } from './docx-paper-tokens.styles.js';
 import { EditorTools, type ToolDocument, settleCommand, refused } from './editor-tools.js';
-import { EditorSearch } from './editor-search.js';
-import { EditorTables } from './editor-tables.js';
-import { EditorImages } from './editor-images.js';
-import { EditorImageInsertion } from './editor-image-insertion.js';
-import { EditorOverlays } from './editor-overlays.js';
-import { EditorFormatting } from './editor-formatting.js';
-import { EditorDocumentPanels } from './editor-document-panels.js';
-import { EditorCommands } from './editor-commands.js';
+import { EditorControllers } from './editor-controllers.js';
 import { EditorKeyboard, documentControls, innerEvents } from './editor-keyboard.js';
 import {
   documentToolsPlacements, editorErrorMessage, editorStatusText, fileActionsConverter, hasUnsavedDocumentContent, literalConverter,
@@ -70,6 +61,7 @@ interface DocxEditorEvents {
 
 const maxInputBytes = DOCX_LIMITS.inputBytes;
 const stopEvent = (event: Event) => event.stopPropagation();
+const emptyCommandRows: readonly never[] = Object.freeze([]);
 
 /**
  * Experimental DOCX editing surface. The engine owns only the stable, empty light-DOM child
@@ -370,7 +362,9 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   private mount: HTMLDivElement | null = null;
   private hint: HTMLSpanElement | null = null;
   private session: DocxSession | null = null;
-  private paragraphPaint: ReturnType<typeof observeParagraphPaint> | null = null;
+  private paragraphPaint: ReturnType<typeof import('./paragraph-paint.js').observeParagraphPaint> | null = null;
+  private observeParagraphPaintFn: typeof import('./paragraph-paint.js').observeParagraphPaint | null = null;
+  private zoomControlsReady = false;
   private unsubscribeSession: (() => void) | null = null;
   private toolbarSelection: DocxSelectionLease | null = null;
   @state() private openInProgress = false;
@@ -402,33 +396,28 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   }
 
   private readonly tools = new EditorTools(this, this.createToolDocument());
-  private readonly search = new EditorSearch(this.tools, this.formatLocaleNumber.bind(this));
-  private readonly formatting = new EditorFormatting(this.tools, this.search, {
+  private readonly controllers = new EditorControllers(this.tools, {
+    isConnected: () => this.isConnected,
+    isOpenInProgress: () => this.openInProgress,
+    hasUnsavedContent: () => this.hasUnsavedContent(),
+    formatLocaleNumber: this.formatLocaleNumber.bind(this),
     retainToolbarSelection: () => this.retainToolbarSelection(),
     runEdit: (edit, returnFocus) => this.runEdit(edit, returnFocus),
     runToolbarCommand: command => this.runToolbarCommand(command),
-  });
-  private readonly tables = new EditorTables(this.tools);
-  private readonly insertion = new EditorImageInsertion(this.tools, event => this.images.onImageFieldFocus(event, true));
-  private readonly images = new EditorImages(this.tools, this.insertion);
-  private readonly overlays = new EditorOverlays(this.tools, this.images);
-  private readonly panels = new EditorDocumentPanels(this.tools);
-  private readonly commands = new EditorCommands(this.tools, this.panels, this.search, {
-    isOpenInProgress: () => this.openInProgress,
-    hasUnsavedContent: () => this.hasUnsavedContent(),
     acceptFileRequest: (action, source) => this.acceptFileRequest(action, source),
     openFilePicker: () => this.openFilePicker(),
     performFileAction: action => this.performFileAction(action),
   });
-  private readonly keyboard = new EditorKeyboard(this.tools, {
-    commands: this.commands, search: this.search, formatting: this.formatting, tables: this.tables,
-    insertion: this.insertion, images: this.images, overlays: this.overlays, panels: this.panels,
-  }, {
+  private readonly keyboard = new EditorKeyboard(this.tools, this.controllers, {
     retainToolbarSelection: () => this.retainToolbarSelection(),
     pendingAction: () => this.pendingAction,
     clearPendingAction: () => { this.pendingAction = null; },
     effectiveDirection: () => this.effectiveDirection,
+    showFind: () => this.controllers.showFind(),
   });
+
+  private readonly onDocumentPress = (): void => { this.controllers.images?.onDocumentPress(); };
+  private readonly onHostScroll = (): void => { this.controllers.onScroll(); };
 
   override attributeChangedCallback(name: string, old: string | null, value: string | null): void {
     super.attributeChangedCallback(name, old, value);
@@ -456,20 +445,20 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       this.append(mount, hint);
     }
     for (const type of innerEvents) this.renderRoot.addEventListener(type, this.keyboard.stopInnerEvent);
-    this.mount.addEventListener('pointerdown', this.images.onDocumentPress, true);
+    this.mount.addEventListener('pointerdown', this.onDocumentPress, true);
     this.addEventListener('keydown', this.keyboard.onHostKeyDown, { capture: true });
-    this.addEventListener('scroll', this.overlays.onScroll, { capture: true, passive: true });
+    this.addEventListener('scroll', this.onHostScroll, { capture: true, passive: true });
   }
 
   override disconnectedCallback(): void {
     this.supersedeSource();
     for (const type of innerEvents) this.renderRoot.removeEventListener(type, this.keyboard.stopInnerEvent);
-    this.images.stopFieldScroll();
+    this.controllers.images?.stopFieldScroll();
     this.tools.cancelFocusReturns();
-    this.mount?.removeEventListener('pointerdown', this.images.onDocumentPress, true);
+    this.mount?.removeEventListener('pointerdown', this.onDocumentPress, true);
     this.removeEventListener('keydown', this.keyboard.onHostKeyDown, { capture: true });
-    this.removeEventListener('scroll', this.overlays.onScroll, { capture: true });
-    this.overlays.disconnect();
+    this.removeEventListener('scroll', this.onHostScroll, { capture: true });
+    this.controllers.overlays?.disconnect();
     this.disposeSession();
     this.mount?.remove();
     this.mount = null;
@@ -500,7 +489,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     this.documentToolsPlacement = normalizeLiteral(this.documentToolsPlacement, documentToolsPlacements, 'separate');
     this.zoom = normalizeZoom(this.zoom);
     // Open palette rows follow a new catalog in this same update rather than a second one.
-    if (this.commands.commandsOpen && (changed.has('strings') || changed.has('locale'))) this.commands.refresh();
+    if (this.controllers.commands?.commandsOpen && (changed.has('strings') || changed.has('locale'))) this.controllers.commands.refresh();
     // Reflow can synchronously publish a selection snapshot. Render it in this update.
     this.applyZoom();
   }
@@ -530,9 +519,11 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     for (const key of keys.keys()) {
       if (key !== 'imageClip' && key !== 'chartLayer') { overlayOnly = false; break; }
     }
-    if (!overlayOnly || (keys.has('chartLayer') && this.overlays.chartLayer?.charts.some(chart => !chart.measured))) this.overlays.scheduleImageFrame();
+    if (!overlayOnly || (keys.has('chartLayer') && this.controllers.overlays?.chartLayer?.charts.some(chart => !chart.measured))) {
+      this.controllers.scheduleOverlays();
+    }
     if (!overlayOnly) {
-      this.tables.refreshLabels();
+      this.controllers.tables?.refreshLabels();
       const current = this.renderRoot.querySelector<HTMLElement>(`[data-tool-key="${this.tools.toolbarKey}"]`);
       if (!current || !this.keyboard.enabledToolbarButtons([current]).length) {
         const first = this.keyboard.enabledToolbarButtons()[0];
@@ -557,7 +548,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   }
 
   private disposeSession(): void {
-    this.overlays.disconnect();
+    this.controllers.overlays?.disconnect();
     this.toolbarSelection?.release();
     this.toolbarSelection = null;
     this.paragraphPaint?.disconnect();
@@ -573,14 +564,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   }
 
   private clearEditingDrafts(): void {
-    this.images.resetImageReplacement();
-    this.commands.reset();
-    this.panels.reset();
-    this.insertion.resetImageInsertion();
-    this.images.clearDialog();
-    this.tables.reset();
-    this.formatting.reset();
-    this.search.reset();
+    this.controllers.clearDrafts();
     this.editError = null;
   }
 
@@ -593,12 +577,9 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     if (next.selection.version !== previous?.selection.version ||
         next.revision?.documentId !== previous?.revision?.documentId || next.revision?.value !== previous?.revision?.value)
       this.releaseToolbarSelection();
-    this.tables.releaseStaleIntents(owner);
-    this.images.releaseStaleIntent(owner);
-    this.insertion.releaseStaleIntent(owner);
-    this.images.syncReplacement(owner, next);
+    this.controllers.syncStaleIntents(owner, next);
     if (!this.isConnected || this.session !== owner || this.currentSnapshot !== previous || owner.snapshot() !== next) return;
-    this.panels.releaseStaleIntent(next);
+    this.controllers.panels?.releaseStaleIntent(next);
     this.currentSnapshot = next;
     if (this.openInProgress && (next.status === 'ready' || next.status === 'error' || next.status === 'destroyed')) {
       this.openInProgress = false;
@@ -609,18 +590,18 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     if (next.status !== 'ready') {
       this.paragraphPaint?.disconnect();
       this.paragraphPaint = null;
-    } else if (next.revision && this.mount) {
-      if (!this.paragraphPaint) this.paragraphPaint = observeParagraphPaint(this.mount, next.revision,
+    } else if (next.revision && this.mount && this.observeParagraphPaintFn) {
+      if (!this.paragraphPaint) this.paragraphPaint = this.observeParagraphPaintFn(this.mount, next.revision,
         () => internalDocxParagraphIndexes(owner), detail => this.emit('lr-paint', detail));
       else if (next.revision.value !== previous?.revision?.value) this.paragraphPaint.refresh(next.revision);
     }
-    this.commands.refresh();
+    this.controllers.commands?.refresh();
     const current = () => this.isConnected && this.session === owner && this.currentSnapshot === next && owner.snapshot() === next;
-    if (next.image) this.images.imageNavigationEmpty = false;
+    if (next.image && this.controllers.images) this.controllers.images.imageNavigationEmpty = false;
     if (previous?.revision?.documentId !== next.revision?.documentId ||
         previous?.revision?.value !== next.revision?.value) {
-      this.search.invalidateResults();
-      this.panels.invalidateReports();
+      this.controllers.search?.invalidateResults();
+      this.controllers.panels?.invalidateReports();
     }
     this.emit('lr-change', { snapshot: next });
     if (!current()) return;
@@ -712,13 +693,40 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     }
     this.openInProgress = true;
     this.pendingFilename = filename;
-    void loadDocumentControls(...documentControls);
     this.localError = null;
     this.wasDisconnected = false;
     this.pendingAction = null;
     this.disposeSession();
     this.currentSnapshot = null;
     this.filename = '';
+    const sequence = this.sourceReadSequence, mount = this.mount;
+    let createDocxSession: typeof import('./create-session.js').createDocxSession;
+    try {
+      const [sessionMod, paintMod] = await Promise.all([
+        import('./create-session.js'),
+        import('./paragraph-paint.js'),
+        this.controllers.ensureToolbar(),
+        loadDocumentControls(...documentControls),
+      ]);
+      createDocxSession = sessionMod.createDocxSession;
+      this.observeParagraphPaintFn = paintMod.observeParagraphPaint;
+      this.zoomControlsReady = true;
+    } catch {
+      if (this.isConnected && this.mount === mount && this.sourceReadSequence === sequence) {
+        this.openInProgress = false;
+        this.pendingFilename = null;
+        this.reportError('open-failed');
+      }
+      return refused('open-failed');
+    }
+    if (!this.isConnected || this.mount !== mount) return refused('destroyed');
+    if (this.sourceReadSequence !== sequence) return refused('aborted');
+    if (isSignalAborted(signal)) {
+      this.openInProgress = false;
+      this.pendingFilename = null;
+      this.emit('lr-change', { snapshot: null });
+      return refused('aborted');
+    }
     const created = createDocxSession({
       mount: this.mount,
       readOnly: this.readOnly,
@@ -912,8 +920,8 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     const result = await settleCommand(() => owner.execute(command, options));
     if (this.commandOwnerCurrent(owner, sequence)) {
       this.syncSession();
-      if (result.ok && this.commandOwnerCurrent(owner, sequence) && this.panels.documentPanel === 'review')
-        this.panels.refresh();
+      if (result.ok && this.commandOwnerCurrent(owner, sequence) && this.controllers?.panels?.documentPanel === 'review')
+        this.controllers.panels.refresh();
     }
     return result;
   }
@@ -1016,9 +1024,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   private releaseToolbarSelection(): void {
     this.toolbarSelection?.release();
     this.toolbarSelection = null;
-    this.tables.releaseIdleIntents();
-    this.images.releaseIdleIntents();
-    this.insertion.releaseIdleIntent();
+    this.controllers.releaseIdleIntents();
   }
 
   private retainToolbarSelection(): void {
@@ -1068,7 +1074,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   }
 
   /** Open searchable commands for this editor, retaining the original document selection. */
-  openCommands(): void { this.commands.openCommands(); }
+  openCommands(): void { this.controllers.openCommands(); }
 
   private async runToolbarCommand(command: DocxCommand): Promise<void> {
     const owner = this.session, sequence = this.sourceReadSequence;
@@ -1253,14 +1259,27 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   }
 
   private renderNavigationTools(): TemplateResult {
+    const { images, panels } = this.controllers;
     return renderNavigationBar({
       localize: this.localize.bind(this),
       commandsDisabled: this.openInProgress || Boolean(this.currentSnapshot?.activity) || Boolean(this.currentSnapshot?.composing),
       canNavigate: this.tools.canNavigate(),
       canReplaceImage: this.canReplaceImage().enabled,
-      panels: this.panels,
-      images: this.images,
+      activePanel: panels?.documentPanel ?? null,
+      replacingImage: images?.replacing ?? false,
+      replacementPhase: images?.replacementPhase ?? 'idle',
+      replacementMessage: images?.replacementError ? images.replacementFeedback(images.replacementError) : null,
       onOpenCommands: () => this.openCommands(),
+      onPanelPointerDown: panel => this.controllers.onPanelPointerDown(panel),
+      onTogglePanel: panel => this.controllers.onTogglePanel(panel),
+      onPrepareImageReplacement: () => { this.controllers.images?.prepareImageReplacement(); },
+      onReleaseImageReplacement: () => {
+        const current = this.controllers.images;
+        if (current && !current.replacing) current.releaseImageReplacementIntent();
+      },
+      onChooseReplacementFile: () => { this.controllers.images?.chooseReplacementFile(); },
+      onReadReplacementFile: event => { void this.controllers.images?.readReplacementFile(event); },
+      onCancelImageReplacement: () => { this.controllers.images?.cancelImageReplacement(); },
     });
   }
 
@@ -1271,6 +1290,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     const layout = this.toolbarPlacement === 'layout';
     const firstRowTools = this.documentToolsPlacement === 'first-row';
     const hasError = this.currentSnapshot?.status === 'error' || this.currentSnapshot?.status === 'destroyed' || this.localError !== null;
+    const { formatting, insertion, tables, images, commands, search, panels, overlays } = this.controllers;
     return staticHtml`
       <section part="base" aria-label=${layout ? nothing : this.editorLabel()}>
         <div part="toolbar-area">
@@ -1288,18 +1308,18 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
             onRequest: action => this.requestToolbarAction(action),
             onSave: () => { this.releaseToolbarSelection(); void this.save(); },
           })}
-          <div part="format-actions" class="history-tools">${this.formatting.renderCommand('undo')}${this.formatting.renderCommand('redo')}</div>
-          ${this.formatting.renderDocumentTools()}
+          ${formatting ? html`<div part="format-actions" class="history-tools">${formatting.renderCommand('undo')}${formatting.renderCommand('redo')}</div>
+          ${formatting.renderDocumentTools()}
           <div class="insert-tools">
-            ${this.formatting.renderEditButton({ type: 'page-break' }, 'page-break')}
-            ${this.insertion.render()}
-            ${this.tables.render()}
-            ${this.images.render()}
-          </div>
+            ${formatting.renderEditButton({ type: 'page-break' }, 'page-break')}
+            ${insertion?.render() ?? nothing}
+            ${tables?.render() ?? nothing}
+            ${images?.render() ?? nothing}
+          </div>` : nothing}
           ${firstRowTools ? this.renderNavigationTools() : nothing}
           </div>
-          ${this.formatting.renderEditingTools()}
-          ${this.tools.renderTooltips(fileTools)}
+          ${formatting?.renderEditingTools() ?? nothing}
+          ${this.tools.renderTooltips(fileTools, formatting !== null)}
         </div>
         <input part="file-input" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           tabindex="-1" aria-hidden="true" @change=${this.onFileSelected} @cancel=${this.onFilePickerDismissed}>
@@ -1313,24 +1333,26 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
         })}
         <${commandPaletteTag} part="command-palette" hotkey="" aria-label=${localize('docxEditorCommands')}
           .locale=${this.renderMessageLocale} .strings=${this.strings}
-          .commands=${this.commands.commandRows} @lr-select=${this.commands.onCommandSelected} @lr-after-hide=${this.commands.onCommandsHidden}
+          .commands=${commands?.commandRows ?? emptyCommandRows}
+          @lr-select=${(event: CustomEvent) => { this.controllers.commands?.onCommandSelected(event as never); }}
+          @lr-after-hide=${(event: Event) => { void this.controllers.commands?.onCommandsHidden(event); }}
           @lr-close=${stopEvent} @lr-close-request=${stopEvent}></${commandPaletteTag}>
-        ${this.search.render()}
-        ${this.panels.render()}
-        <div part="document"><slot name="document"></slot>${this.overlays.renderCharts()}${this.overlays.renderImageHandles()}</div>
+        ${search?.render() ?? nothing}
+        ${panels?.render() ?? nothing}
+        <div part="document"><slot name="document"></slot>${overlays?.renderCharts() ?? nothing}${overlays?.renderImageHandles() ?? nothing}</div>
         ${hasError ? html`<p part="error">${this.errorMessage()}</p>` : nothing}
         ${this.editError ? html`<p part="edit-error">${localize('docxEditorEditUnavailable')}</p>` : nothing}
         <div part="status">
           <span part="filename">${this.filename ? html`<bdi>${this.filename}</bdi>` : localize('docxEditorUntitled')}</span>
           <span part="state">${status}</span>
-          ${renderEditorZoom({
+          ${this.zoomControlsReady || formatting !== null ? renderEditorZoom({
             strings: this.strings,
             effectiveLocale: this.effectiveLocale,
             ready: this.currentSnapshot?.status === 'ready',
             zoom: this.zoom,
             localize,
             onChange: next => { this.zoom = next; },
-          })}
+          }) : nothing}
         </div>
         </section>
       </section>

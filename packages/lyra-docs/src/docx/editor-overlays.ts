@@ -4,7 +4,7 @@ import { styleMap } from '@aceshooting/lyra-ui/utilities/style-map.js';
 import { tag } from '@aceshooting/lyra-ui/utilities/prefix.js';
 import { formatNumber } from '@aceshooting/lyra-ui/utilities/format.js';
 import { loadDocumentControls } from './editor-controls.js';
-import { internalDocxCharts, internalDocxSelectedImageElement } from './session.js';
+import { internalDocxCharts, internalDocxSelectedImageElement } from './session-bridge.js';
 import type { DocxChartPlacement } from './eigenpal-charts.js';
 import type { DocxChartModel } from './chart-model.js';
 import { captureImageToolIntent, imageResizeUnchanged } from './image-tools.js';

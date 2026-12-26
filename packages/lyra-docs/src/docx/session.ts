@@ -9,6 +9,11 @@ import { normalizeImageInsertion, normalizeImageReplacement, imageInsertionAbort
 import { DOCX_LIMITS, isDocxImageAction, isDocxTableAction, normalizeDocxAction, normalizeDocxReplacement, normalizeDocxSearch } from './commands.js';
 import { ownDataRecord } from '../shared/own-data-record.js';
 import { isAbortSignal, isUint8Array } from '../shared/realm-brands.js';
+import { registerInternalDocxSession } from './session-bridge.js';
+export {
+  internalDocxCharts, internalDocxLeaseActive, internalDocxParagraphIndexes,
+  internalDocxSelectedImageElement, refreshInternalDocxTableLabels, setInternalDocxZoom,
+} from './session-bridge.js';
 import type {
   DocxAction, DocxBatchOptions, DocxBatchResult, DocxBatchStep, DocxCommand, DocxCommandAvailability, DocxRefusalCode, DocxResult, DocxRevision,
   DocxSaveReceipt, DocxSerializationOptions, DocxSelection, DocxSelectionLease, DocxSession,
@@ -130,36 +135,6 @@ export function createInternalDocxSession(options: DocxSessionOptions, port: Doc
   } catch { safely(() => claimed?.release()); return refused('invalid-mount'); }
 }
 
-/** Component-only localization bridge; deliberately absent from the public package barrels. */
-export function refreshInternalDocxTableLabels(session: DocxSession, labels: DocxTableLabels): boolean {
-  return session instanceof InternalDocxSession && session.refreshTableLabels(labels);
-}
-
-/** Component-only chart bridge; absent from the public package barrels. */
-export function internalDocxCharts(session: DocxSession | null): readonly DocxChartPlacement[] {
-  return session instanceof InternalDocxSession ? session.charts() : [];
-}
-
-/** Component-only zoom bridge; absent from the public package barrels. */
-export function setInternalDocxZoom(session: DocxSession | null, zoom: number | 'fit'): boolean {
-  return session instanceof InternalDocxSession && session.setZoom(zoom);
-}
-
-/** Component-only painted-image bridge for resize handles; absent from the public package barrels. */
-export function internalDocxSelectedImageElement(session: DocxSession | null): HTMLElement | null {
-  return session instanceof InternalDocxSession ? session.selectedImageElement() : null;
-}
-
-/** Component-only bridge for annotating painted body paragraphs. */
-export function internalDocxParagraphIndexes(session: DocxSession): ReadonlyMap<string, number> | null {
-  return session instanceof InternalDocxSession ? session.paragraphIndexes() : null;
-}
-
-/** Component-only bridge checking whether a retained selection lease is still active in the session. */
-export function internalDocxLeaseActive(session: DocxSession | null, lease: DocxSelectionLease | null): boolean {
-  return session instanceof InternalDocxSession ? session.leaseActive(lease) : true;
-}
-
 class InternalDocxSession implements DocxSession {
   private status: DocxStatus = 'idle';
   private revision: DocxRevision | null = null;
@@ -196,7 +171,17 @@ class InternalDocxSession implements DocxSession {
     private readonly readOnly: boolean,
     private port: DocxSessionPort | null,
     private ownership: DocxMountOwnership | null
-  ) { this.publish(); }
+  ) {
+    registerInternalDocxSession(this, {
+      refreshTableLabels: labels => this.refreshTableLabels(labels),
+      charts: () => this.charts(),
+      setZoom: zoom => this.setZoom(zoom),
+      selectedImageElement: () => this.selectedImageElement(),
+      paragraphIndexes: () => this.paragraphIndexes(),
+      leaseActive: lease => this.leaseActive(lease),
+    });
+    this.publish();
+  }
 
   refreshTableLabels(labels: DocxTableLabels): boolean {
     if (this.gate() || !this.engine) return false;

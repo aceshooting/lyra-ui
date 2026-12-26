@@ -3,6 +3,7 @@ import { html as staticHtml } from 'lit/static-html.js';
 import type { DocxOutline, DocxDocumentInspection, DocxDocumentDiagnostic, DocxDocumentCapability } from './document-inspection-types.js';
 import { DOCX_REVIEW_LIMITS, type DocxReviewReport, type DocxReviewDecision } from './review-types.js';
 import type { DocxAction, DocxRevision, DocxSnapshot } from './types.js';
+import { loadDocumentControls } from './editor-controls.js';
 import { type EditorTools, type CommandIntent, toolState } from './editor-tools.js';
 import { buttonTag, inputTag, textareaTag } from './editor-tags.js';
 
@@ -83,6 +84,7 @@ export class EditorDocumentPanels {
     const generation = this.panelGeneration;
     const focus = this.tools.beginFocusReturn('cancelDocumentPanelFocus');
     this.documentPanel = panel;
+    if (panel === 'review') void loadDocumentControls('input', 'textarea');
     this.refresh();
     void this.host.updateComplete.then(() => {
       const current = !focus.cancelled && this.host.isConnected && this.doc.session === owner && this.documentPanel === panel &&
