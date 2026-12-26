@@ -1,7 +1,9 @@
 {
   "family": "data",
   "assignments": {
-    "new-component-experimental": [],
+    "new-component-experimental": [
+      "lr-org-chart"
+    ],
     "published-stable": [
       "lr-calendar",
       "lr-context-meter",

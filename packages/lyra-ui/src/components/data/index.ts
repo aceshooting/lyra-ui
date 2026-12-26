@@ -23,6 +23,7 @@ export * from '../lr-graph-query-builder.js';
 export * from '../lr-heatmap.js';
 export * from '../lr-kanban.js';
 export * from '../lr-log-viewer.js';
+export * from '../lr-org-chart.js';
 export * from '../lr-pagination.js';
 export * from '../lr-condition-builder.js';
 export * from '../lr-pivot-table.js';

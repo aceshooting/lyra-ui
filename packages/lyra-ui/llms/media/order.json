@@ -36,5 +36,6 @@
   "exported-typescript-contracts",
   "lr-image-editor",
   "lr-audio-waveform",
-  "lr-barcode"
+  "lr-barcode",
+  "lr-barcode-scanner"
 ]

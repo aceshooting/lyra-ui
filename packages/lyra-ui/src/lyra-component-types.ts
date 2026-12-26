@@ -93,6 +93,11 @@ export type {
   LyraKanbanLane, LyraKanbanMoveDetail, LyraKanbanPlacement,
 } from './components/data/kanban/kanban.class.js';
 export type {
+  LyraOrgChartDottedLink, LyraOrgChartEventMap, LyraOrgChartNode, LyraOrgChartNodeRenderer,
+  LyraOrgChartNodeRole, LyraOrgChartNodeStatus, LyraOrgChartOrientation, LyraOrgChartRenderContext,
+  LyraOrgChartSearchDetail, LyraOrgChartSelectDetail, LyraOrgChartToggleDetail, LyraOrgChartZoomDetail,
+} from './components/data/org-chart/org-chart.class.js';
+export type {
   LyraPaginationFormat, LyraPaginationChangeDetail, LyraPaginationEventMap,
 } from './components/data/pagination/pagination.class.js';
 export type {
@@ -616,6 +621,13 @@ export type {
   BarcodeEncodeSuccess, BarcodeErrorReason, BarcodeFormat,
   LyraBarcodeErrorEventDetail, LyraBarcodeEventMap,
 } from './components/media/barcode/barcode.class.js';
+export type {
+  LyraBarcodeScannerCameraChangeDetail, LyraBarcodeScannerDecodeOptions,
+  LyraBarcodeScannerDecodeSource, LyraBarcodeScannerDecoder, LyraBarcodeScannerDetectDetail,
+  LyraBarcodeScannerDetection, LyraBarcodeScannerDevice, LyraBarcodeScannerErrorCode,
+  LyraBarcodeScannerErrorDetail, LyraBarcodeScannerEventMap, LyraBarcodeScannerFacing,
+  LyraBarcodeScannerPoint, LyraBarcodeScannerState, LyraBarcodeScannerStateChangeDetail,
+} from './components/media/barcode-scanner/barcode-scanner.class.js';
 export type {
   LyraMasonryEventMap, LyraMasonryLayoutDetail,
   MasonryColumns, MasonryItemPlacement, MasonryLayoutInput, MasonryLayoutResult, MasonryPacking,

@@ -48,5 +48,6 @@
   "lr-gantt",
   "lr-log-viewer",
   "lr-waterfall-chart",
-  "lr-flame-graph"
+  "lr-flame-graph",
+  "lr-org-chart"
 ]

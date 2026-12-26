@@ -208,6 +208,9 @@ export const LYRA_SSR_TAG_CAPABILITIES = Object.freeze({
   [tag('video-playlist')]: {
     mediaPlayback: 'after-hydration', // orchestrates playback state and now-playing selection across nested lr-video instances, which are themselves client-render
   },
+  [tag('barcode-scanner')]: {
+    mediaPlayback: 'after-hydration', // live camera capture activates after hydration while initial DSD renders complete idle controls
+  },
   [tag('pdf-viewer')]: {
     canvas: 'after-hydration', // paints decoded page content onto a 2D canvas surface
     remoteContent: 'client-only', // the document bytes are fetched from the src document

@@ -1,0 +1,1353 @@
+import { html, isServer, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
+import { eventOptions, property, query, state } from 'lit/decorators.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
+import { resolveAccessibleName } from '../../../internal/accessible-name.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { bdi } from '../../../internal/bidi.js';
+import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { chevronIcon, closeIcon, fitIcon, minusIcon, plusIcon, searchIcon } from '../../../internal/icons.js';
+import { createInputMemo } from '../../../internal/input-memo.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
+import { isRovingTargetAvailable } from '../../../internal/list-navigation.js';
+import { LyraElement } from '../../../internal/lyra-element.js';
+import { finiteCount, finiteInteger, finiteNumber, finiteRange } from '../../../internal/numbers.js';
+import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
+import { safeMediaSrcFor } from '../../../internal/safe-url.js';
+import { verticalOrientationConverter } from '../../../internal/shared-unions.js';
+import { styleMap } from '../../../internal/style-map.js';
+import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
+import { wheelPanDelta, wheelZoomDelta, wheelZoomFactor } from '../../../internal/wheel-zoom.js';
+import {
+  computeOrgChartLayout,
+  DEFAULT_LAYOUT_METRICS,
+  type OrgChartLayout,
+  type OrgChartPositionedNode,
+} from './org-chart-layout.js';
+import {
+  ancestorsOfNode,
+  collectVisibleEntries,
+  computeSearchAndCollapsed,
+  deriveInitialCollapsedKeys,
+  normalizeOrgChartModel,
+  resolveOrgChartTreeKey,
+  type LyraOrgChartDottedLink,
+  type LyraOrgChartEventMap,
+  type LyraOrgChartNode,
+  type LyraOrgChartNodeRenderer,
+  type LyraOrgChartNodeRole,
+  type LyraOrgChartNodeStatus,
+  type LyraOrgChartOrientation,
+  type LyraOrgChartRenderContext,
+  type LyraOrgChartSearchDetail,
+  type LyraOrgChartSelectDetail,
+  type LyraOrgChartToggleDetail,
+  type LyraOrgChartZoomDetail,
+  type OrgChartEntry,
+  type OrgChartModel,
+} from './org-chart-model.js';
+import { styles } from './org-chart.styles.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: START
+import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_orgChartAssistantRole, LYRA_DEFAULT_orgChartBranchCollapsed, LYRA_DEFAULT_orgChartBranchExpanded, LYRA_DEFAULT_orgChartCollapseAll, LYRA_DEFAULT_orgChartCollapseBranch, LYRA_DEFAULT_orgChartDescendantCount, LYRA_DEFAULT_orgChartDottedReportTo, LYRA_DEFAULT_orgChartEmpty, LYRA_DEFAULT_orgChartExpandAll, LYRA_DEFAULT_orgChartExpandBranch, LYRA_DEFAULT_orgChartLabel, LYRA_DEFAULT_orgChartLimit, LYRA_DEFAULT_orgChartMinimapLabel, LYRA_DEFAULT_orgChartMinimapViewport, LYRA_DEFAULT_orgChartNodeSelected, LYRA_DEFAULT_orgChartSearchLabel, LYRA_DEFAULT_orgChartSearchPlaceholder, LYRA_DEFAULT_orgChartStatusActive, LYRA_DEFAULT_orgChartStatusAway, LYRA_DEFAULT_orgChartStatusBusy, LYRA_DEFAULT_orgChartStatusOffline, LYRA_DEFAULT_orgChartStatusOpen, LYRA_DEFAULT_orgChartZoomAnnouncement, LYRA_DEFAULT_zoomToFit } from '../../../internal/default-strings/data.generated.js';
+import { LYRA_DEFAULT_clear, LYRA_DEFAULT_pdfViewerCurrentZoom, LYRA_DEFAULT_resetZoom, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches, LYRA_DEFAULT_zoomControls, LYRA_DEFAULT_zoomIn, LYRA_DEFAULT_zoomOut } from '../../../internal/default-strings/shared.generated.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+export type {
+  LyraFrame,
+  LyraOrgChartDottedLink,
+  LyraOrgChartEventMap,
+  LyraOrgChartNode,
+  LyraOrgChartNodeRenderer,
+  LyraOrgChartNodeRole,
+  LyraOrgChartNodeStatus,
+  LyraOrgChartOrientation,
+  LyraOrgChartRenderContext,
+  LyraOrgChartSearchDetail,
+  LyraOrgChartSelectDetail,
+  LyraOrgChartToggleDetail,
+  LyraOrgChartZoomDetail,
+};
+
+const DRAG_THRESHOLD_PX = 4;
+const PAN_MARGIN_PX = 48;
+const DEFAULT_VIEWPORT_WIDTH = 640;
+const DEFAULT_VIEWPORT_HEIGHT = 480;
+
+/**
+ * `<lr-org-chart>` — a peer-free hierarchical organization and reporting chart with vertical
+ * (top-down) and horizontal (RTL-aware) tidy tree layouts, branch-shoulder assistant placement,
+ * orthogonal solid and dotted-line connectors, collapsible branches with localized descendant
+ * counts, built-in search filtering, bounded pan/zoom/fit controls, an optional click-to-pan
+ * overview minimap, and full WAI-ARIA tree keyboard navigation.
+ *
+ * Accepts nested `children` or flat `parentId` node arrays, single roots or multi-root forests,
+ * and breaks duplicate ids and cycles deterministically within bounded node and depth limits.
+ * Supply `renderNode` to customize each person/role card's visual body while keeping selection,
+ * branch disclosure, and keyboard navigation intact.
+ *
+ * @customElement lr-org-chart
+ * @summary Peer-free hierarchical organization and reporting chart with vertical/horizontal tidy layout, assistants, dotted links, search, pan/zoom, minimap, and RTL keyboard tree navigation.
+ * @slot start - Toolbar content before the search field and built-in controls.
+ * @slot end - Toolbar content after the built-in controls.
+ * @slot empty - Custom empty-state content shown when `nodes` has no valid entries.
+ * @event lr-select - Fired when a node card is selected by click or keyboard Enter/Space. Detail: `{ key, node }`.
+ * @event lr-toggle - Fired when a branch is expanded or collapsed. Detail: `{ key, expanded, node }`.
+ * @event lr-zoom-change - Fired when zoom changes via controls, wheel, keyboard, or zoom methods. Detail: `{ zoom }`.
+ * @event lr-search - Fired when the user edits or clears the built-in search input. Detail: `{ query, matchCount }`.
+ * @csspart base - Outer wrapper container (`frame="card"` or `frame="plain"`).
+ * @csspart toolbar - Top bar holding slots, search field, and built-in controls.
+ * @csspart search - Wrapper around the search field and clear button.
+ * @csspart search-input - Native search field filtering matching people or roles.
+ * @csspart search-clear - Icon button clearing the active search query.
+ * @csspart match-count - Readout showing the localized search match count.
+ * @csspart controls - Group holding zoom, fit, and expand/collapse buttons.
+ * @csspart zoom-out - Zoom-out icon button.
+ * @csspart zoom-reset - Reset-zoom button displaying the current zoom percentage.
+ * @csspart zoom-in - Zoom-in icon button.
+ * @csspart fit-button - Fit-to-view icon button.
+ * @csspart expand-all - Expand-all button.
+ * @csspart collapse-all - Collapse-all button.
+ * @csspart limit - Localized notice shown when input exceeded `maxNodes`.
+ * @csspart viewport - Interactive pan/zoom viewport frame.
+ * @csspart canvas - Transformed coordinate layer holding connectors and cards.
+ * @csspart tree - Semantic `role="tree"` container holding visible cards.
+ * @csspart connectors - SVG layer drawing orthogonal hierarchy, assistant, and dotted-line paths.
+ * @csspart connector - One orthogonal connector path (`connector-assistant` and `connector-dotted` are added by kind).
+ * @csspart card - Interactive `role="treeitem"` person/role card (`card-selected`, `card-assistant`, `card-match`, `card-dimmed`, and `card-disabled` are added by state).
+ * @csspart card-header - Header row inside the default card holding the avatar and identity text.
+ * @csspart avatar - Circular avatar image or initials badge.
+ * @csspart name - Person or role name.
+ * @csspart title - Job title or role subtitle.
+ * @csspart department - Department or team label.
+ * @csspart status - Presence or role availability status indicator.
+ * @csspart badge - Optional badge or assistant role pill.
+ * @csspart toggle - Branch collapse/expand button on parent cards.
+ * @csspart toggle-icon - Rotating disclosure chevron wrapper inside the toggle button.
+ * @csspart descendant-count - Localized descendant count readout inside the toggle button.
+ * @csspart minimap - Optional overview minimap overlay (`with-minimap`).
+ * @csspart minimap-svg - Interactive overview SVG supporting click-to-pan.
+ * @csspart minimap-node - Scaled node rectangle inside the minimap.
+ * @csspart minimap-viewport - Visible viewport indicator rectangle inside the minimap.
+ * @csspart empty - Empty-state surface shown when no valid nodes exist.
+ * @cssprop [--lr-org-chart-bg=var(--lr-color-surface-container-low)] - Viewport canvas background.
+ * @cssprop [--lr-org-chart-block-size=var(--lr-size-30rem)] - Preferred block size of the viewport.
+ * @cssprop [--lr-org-chart-min-block-size=var(--lr-size-18rem)] - Minimum block size of the viewport.
+ * @cssprop [--lr-org-chart-card-bg=var(--lr-color-surface)] - Resting card background.
+ * @cssprop [--lr-org-chart-card-hover-bg] - Hovered card background; pressed cards deepen from it.
+ * @cssprop [--lr-org-chart-card-border=var(--lr-color-border)] - Resting card border color.
+ * @cssprop [--lr-org-chart-card-selected-bg=var(--lr-color-brand-quiet)] - Selected card background.
+ * @cssprop [--lr-org-chart-card-selected-border=var(--lr-color-brand)] - Selected card border color.
+ * @cssprop [--lr-org-chart-card-assistant-border=var(--lr-color-border-strong)] - Dashed border color for assistant cards.
+ * @cssprop [--lr-org-chart-match-border=var(--lr-color-warning)] - Border color for search-matched cards.
+ * @cssprop [--lr-org-chart-match-bg=var(--lr-color-warning-quiet)] - Fill color for search-matched cards.
+ * @cssprop [--lr-org-chart-connector-color=var(--lr-color-border-strong)] - Solid hierarchy and assistant connector stroke.
+ * @cssprop [--lr-org-chart-dotted-connector-color=var(--lr-color-brand)] - Dotted-line reporting connector stroke.
+ * @cssprop [--lr-org-chart-control-hover-bg=var(--lr-color-brand-quiet)] - Hover fill for toolbar and toggle buttons; press derives from it.
+ * @cssprop [--lr-org-chart-minimap-inline-size=var(--lr-size-12rem)] - Minimap inline size.
+ * @cssprop [--lr-org-chart-minimap-block-size=var(--lr-size-8rem)] - Minimap block size.
+ * @cssprop [--lr-org-chart-minimap-bg=var(--lr-color-surface)] - Minimap surface background.
+ * @cssprop [--lr-org-chart-minimap-hover-bg=var(--lr-color-brand-quiet)] - Minimap hover background.
+ * @cssprop [--lr-org-chart-minimap-viewport-color=var(--lr-color-brand)] - Minimap visible-viewport stroke and tint.
+ * @status experimental
+ * @since unreleased
+ */
+export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
+  // GENERATED DEFAULT-STRING SLICE: START
+  /** @internal */
+  protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
+    ...super.defaultStrings,
+    clear: LYRA_DEFAULT_clear,
+    orgChartAssistantRole: LYRA_DEFAULT_orgChartAssistantRole,
+    orgChartBranchCollapsed: LYRA_DEFAULT_orgChartBranchCollapsed,
+    orgChartBranchExpanded: LYRA_DEFAULT_orgChartBranchExpanded,
+    orgChartCollapseAll: LYRA_DEFAULT_orgChartCollapseAll,
+    orgChartCollapseBranch: LYRA_DEFAULT_orgChartCollapseBranch,
+    orgChartDescendantCount: LYRA_DEFAULT_orgChartDescendantCount,
+    orgChartDottedReportTo: LYRA_DEFAULT_orgChartDottedReportTo,
+    orgChartEmpty: LYRA_DEFAULT_orgChartEmpty,
+    orgChartExpandAll: LYRA_DEFAULT_orgChartExpandAll,
+    orgChartExpandBranch: LYRA_DEFAULT_orgChartExpandBranch,
+    orgChartLabel: LYRA_DEFAULT_orgChartLabel,
+    orgChartLimit: LYRA_DEFAULT_orgChartLimit,
+    orgChartMinimapLabel: LYRA_DEFAULT_orgChartMinimapLabel,
+    orgChartMinimapViewport: LYRA_DEFAULT_orgChartMinimapViewport,
+    orgChartNodeSelected: LYRA_DEFAULT_orgChartNodeSelected,
+    orgChartSearchLabel: LYRA_DEFAULT_orgChartSearchLabel,
+    orgChartSearchPlaceholder: LYRA_DEFAULT_orgChartSearchPlaceholder,
+    orgChartStatusActive: LYRA_DEFAULT_orgChartStatusActive,
+    orgChartStatusAway: LYRA_DEFAULT_orgChartStatusAway,
+    orgChartStatusBusy: LYRA_DEFAULT_orgChartStatusBusy,
+    orgChartStatusOffline: LYRA_DEFAULT_orgChartStatusOffline,
+    orgChartStatusOpen: LYRA_DEFAULT_orgChartStatusOpen,
+    orgChartZoomAnnouncement: LYRA_DEFAULT_orgChartZoomAnnouncement,
+    pdfViewerCurrentZoom: LYRA_DEFAULT_pdfViewerCurrentZoom,
+    resetZoom: LYRA_DEFAULT_resetZoom,
+    viewerSearchMatchCount: LYRA_DEFAULT_viewerSearchMatchCount,
+    viewerSearchNoMatches: LYRA_DEFAULT_viewerSearchNoMatches,
+    zoomControls: LYRA_DEFAULT_zoomControls,
+    zoomIn: LYRA_DEFAULT_zoomIn,
+    zoomOut: LYRA_DEFAULT_zoomOut,
+    zoomToFit: LYRA_DEFAULT_zoomToFit,
+  };
+  // GENERATED DEFAULT-STRING SLICE: END
+
+  protected static override collectionSupport = collectionSupport;
+  protected static override readonly ownedCollectionProperties = Object.freeze(['nodes', 'dottedLinks']);
+  protected static override readonly identityCollectionProperties = Object.freeze(['nodes']);
+  protected static override readonly immutableEventDetails = Object.freeze(['lr-select', 'lr-toggle']);
+  protected static override readonly identityEventDetailProperties = Object.freeze({
+    'lr-select': Object.freeze(['node']),
+    'lr-toggle': Object.freeze(['node']),
+  });
+
+  static override styles = [LyraElement.styles, srOnly, styles];
+
+  /** Organization hierarchy nodes (nested `children`, flat `parentId`, single root, or multi-root forest). */
+  @property({ attribute: false }) nodes: readonly LyraOrgChartNode[] = [];
+
+  /** Explicit dotted-line reporting links in addition to per-node `secondaryManagerIds`. */
+  @property({ attribute: false }) dottedLinks: readonly LyraOrgChartDottedLink[] = [];
+
+  /** Layout direction: `'vertical'` (top-down, default) or `'horizontal'` (inline-start to inline-end, mirrored in RTL). */
+  @property({ reflect: true, converter: verticalOrientationConverter })
+  orientation: LyraOrgChartOrientation = 'vertical';
+
+  /** Container framing treatment (`'card'` or `'plain'`). */
+  @property({ reflect: true, converter: frameConverter })
+  frame: LyraFrame = 'card';
+
+  /** Selected node id (reflected to `selected-key`). */
+  @property({ attribute: 'selected-key', reflect: true, converter: declaredDefaultConverter('') })
+  selectedKey = '';
+
+  /** Active search filter string highlighting matching people or roles. */
+  @property({ converter: declaredDefaultConverter('') })
+  query = '';
+
+  /** Initial expanded depth when `collapsedKeys` is not explicitly set (e.g. `1` keeps roots expanded and collapses level 1+). */
+  @property({ attribute: 'default-expanded-depth', converter: blankNumberConverter(undefined) })
+  defaultExpandedDepth?: number;
+
+  /** Current zoom scale (reflected to `zoom`), clamped to `[minZoom, maxZoom]`. */
+  @property({ reflect: true, converter: blankNumberConverter(1) })
+  zoom = 1;
+
+  /** Minimum allowed zoom scale (attribute `min-zoom`, default `0.25`). */
+  @property({ attribute: 'min-zoom', converter: blankNumberConverter(0.25) })
+  minZoom = 0.25;
+
+  /** Maximum allowed zoom scale (attribute `max-zoom`, default `2.5`). */
+  @property({ attribute: 'max-zoom', converter: blankNumberConverter(2.5) })
+  maxZoom = 2.5;
+
+  /** Zoom step applied by `zoomIn()` / `zoomOut()` (attribute `zoom-step`, default `0.2`). */
+  @property({ attribute: 'zoom-step', converter: blankNumberConverter(0.2) })
+  zoomStep = 0.2;
+
+  /** Maximum admitted nodes (attribute `max-nodes`, default `1000`, capped at `10000`). */
+  @property({ attribute: 'max-nodes', converter: blankNumberConverter(1000) })
+  maxNodes = 1000;
+
+  /** Maximum tree depth (attribute `max-depth`, default `32`, capped at `64`). */
+  @property({ attribute: 'max-depth', converter: blankNumberConverter(32) })
+  maxDepth = 32;
+
+  /** Hides the built-in zoom, fit, and expand/collapse toolbar controls. */
+  @property({ type: Boolean, attribute: 'without-controls', reflect: true })
+  withoutControls = false;
+
+  /** Hides the built-in search input from the toolbar while keeping `query` filtering active. */
+  @property({ type: Boolean, attribute: 'without-search', reflect: true })
+  withoutSearch = false;
+
+  /** Displays an interactive overview minimap overlay with click-to-pan navigation. */
+  @property({ type: Boolean, attribute: 'with-minimap', reflect: true })
+  withMinimap = false;
+
+  /** Accessible label fallback for `role="tree"`; a host `aria-label` takes precedence. */
+  @property() label = '';
+
+  /** Optional custom card body renderer `(node, context) => TemplateResult | unknown`. */
+  @property({ attribute: false }) renderNode?: LyraOrgChartNodeRenderer;
+
+  private collapsedSet: Set<string> = new Set();
+  private collapsedControlled = false;
+  private knownNodeIds = new Set<string>();
+
+  /** Currently collapsed branch keys. Assigning replaces the active collapsed set. */
+  @property({ attribute: false })
+  get collapsedKeys(): readonly string[] {
+    return Object.freeze([...this.collapsedSet]);
+  }
+  set collapsedKeys(value: readonly string[]) {
+    const next = new Set<string>();
+    if (Array.isArray(value)) {
+      for (const key of value) {
+        if (typeof key === 'string' && key.trim()) next.add(key.trim());
+      }
+    }
+    this.collapsedControlled = true;
+    const previous = this.collapsedKeys;
+    this.collapsedSet = next;
+    this.requestUpdate('collapsedKeys', previous);
+  }
+
+  @state() private activeKey: string | null = null;
+  @state() private panX = 0;
+  @state() private panY = 0;
+  @state() private failedAvatars: ReadonlySet<string> = new Set();
+
+  @query('[part="viewport"]') private viewportEl?: HTMLElement;
+
+  private viewportWidth = 0;
+  private viewportHeight = 0;
+  private readonly announcements = new AnnouncementSinkController(this);
+  private readonly hostDescription = new HostDescriptionController(
+    this,
+    () => this.renderRoot?.querySelector<HTMLElement>('[role="tree"]') ?? null,
+    () => {
+      const limit = this.renderRoot?.querySelector('[part="limit"]');
+      return limit ? [limit] : [];
+    },
+  );
+  private readonly viewportObserver = new OwnedResizeObserver(this, () => this.measureViewport(true));
+
+  private isMounting = true;
+  private lastSearchAnnouncement = '';
+  private pendingZoomEmit?: number;
+  private pendingFocusKey: string | null = null;
+  private focusGeneration = 0;
+  private dragPan?: {
+    readonly pointerId: number;
+    readonly startClientX: number;
+    readonly startClientY: number;
+    readonly startPanX: number;
+    readonly startPanY: number;
+    readonly dirSign: 1 | -1;
+    moved: boolean;
+  };
+  private suppressNextCardClick = false;
+
+  private readonly modelMemo = createInputMemo(
+    (
+      nodes: readonly unknown[],
+      dottedLinks: readonly unknown[],
+      maxNodes: number,
+      maxDepth: number,
+    ): OrgChartModel => normalizeOrgChartModel(nodes, dottedLinks, maxNodes, maxDepth),
+  );
+
+  private readonly searchMemo = createInputMemo(
+    (model: OrgChartModel, collapsed: ReadonlySet<string>, query: string) =>
+      computeSearchAndCollapsed(model, collapsed, query),
+  );
+
+  private readonly layoutMemo = createInputMemo(
+    (model: OrgChartModel, collapsed: ReadonlySet<string>, orientation: LyraOrgChartOrientation): OrgChartLayout =>
+      computeOrgChartLayout(model, collapsed, orientation, DEFAULT_LAYOUT_METRICS),
+  );
+
+  constructor() {
+    super();
+    repairControlFocusOnUpdate(this, () => [
+      this.renderRoot.querySelector<HTMLElement>('[role="treeitem"][tabindex="0"]'),
+      this.renderRoot.querySelector<HTMLElement>('[part="search-input"]'),
+      this.renderRoot.querySelector<HTMLElement>('[part="zoom-reset"]'),
+    ]);
+  }
+
+  /** Number of nodes matching the current non-empty `query` (`0` when `query` is blank). */
+  get matchCount(): number {
+    return this.searchState.matches.size;
+  }
+
+  /** Whether input normalization omitted malformed, duplicate, cyclic, over-depth, or over-limit nodes. */
+  get dataTruncated(): boolean {
+    return this.model.truncated;
+  }
+
+  private get safeMaxNodes(): number {
+    return Math.max(1, finiteCount(this.maxNodes, 1000, 10000));
+  }
+
+  private get safeMaxDepth(): number {
+    return finiteInteger(this.maxDepth, 32, 1, 64);
+  }
+
+  private get safeMinZoom(): number {
+    return finiteRange(this.minZoom, 0.25, 0.1, 4);
+  }
+
+  private get safeMaxZoom(): number {
+    return finiteRange(this.maxZoom, 2.5, this.safeMinZoom, 8);
+  }
+
+  private get safeZoomStep(): number {
+    return finiteRange(this.zoomStep, 0.2, 0.05, 1);
+  }
+
+  private get safeZoom(): number {
+    return finiteRange(this.zoom, 1, this.safeMinZoom, this.safeMaxZoom);
+  }
+
+  private get safeDefaultExpandedDepth(): number | undefined {
+    return this.defaultExpandedDepth === undefined
+      ? undefined
+      : finiteInteger(this.defaultExpandedDepth, 0, 0, 64);
+  }
+
+  private get model(): OrgChartModel {
+    return this.modelMemo(
+      this.nodes as readonly unknown[],
+      this.dottedLinks as readonly unknown[],
+      this.safeMaxNodes,
+      this.safeMaxDepth,
+    );
+  }
+
+  private get searchState(): { readonly effectiveCollapsed: ReadonlySet<string>; readonly matches: ReadonlySet<string> } {
+    return this.searchMemo(this.model, this.collapsedSet, this.query);
+  }
+
+  private get layout(): OrgChartLayout {
+    return this.layoutMemo(this.model, this.searchState.effectiveCollapsed, this.orientation);
+  }
+
+  private get effectiveViewportWidth(): number {
+    return this.viewportWidth > 0 ? this.viewportWidth : DEFAULT_VIEWPORT_WIDTH;
+  }
+
+  private get effectiveViewportHeight(): number {
+    return this.viewportHeight > 0 ? this.viewportHeight : DEFAULT_VIEWPORT_HEIGHT;
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.viewportEl) this.viewportObserver.observe(this.viewportEl);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.endPointerPan();
+    this.viewportObserver.disconnect();
+    this.pendingZoomEmit = undefined;
+    this.pendingFocusKey = null;
+    this.suppressNextCardClick = false;
+  }
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.announcements.adopted();
+    this.hostDescription.adopted();
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+
+    const clampedZoom = this.safeZoom;
+    if (clampedZoom !== this.zoom) this.zoom = clampedZoom;
+
+    const model = this.model;
+    if (changed.has('nodes') || changed.has('defaultExpandedDepth') || changed.has('maxNodes') || changed.has('maxDepth')) {
+      if (!this.collapsedControlled) {
+        if (changed.has('defaultExpandedDepth') || this.knownNodeIds.size === 0) {
+          this.collapsedSet = deriveInitialCollapsedKeys(model, this.safeDefaultExpandedDepth);
+        } else {
+          const next = new Set<string>();
+          for (const key of this.collapsedSet) {
+            if (model.byId.has(key)) next.add(key);
+          }
+          const depthLimit = this.safeDefaultExpandedDepth;
+          for (const entry of model.ordered) {
+            if (this.knownNodeIds.has(entry.id) || entry.children.length === 0) continue;
+            if (entry.collapsedDefault || (depthLimit !== undefined && entry.depth >= depthLimit)) {
+              next.add(entry.id);
+            }
+          }
+          this.collapsedSet = next;
+        }
+      }
+      this.knownNodeIds = new Set(model.byId.keys());
+      if (this.failedAvatars.size > 0) this.failedAvatars = new Set();
+    }
+
+    if (changed.has('selectedKey') && this.selectedKey && model.byId.has(this.selectedKey)) {
+      const selected = model.byId.get(this.selectedKey)!;
+      if (!selected.disabled) this.activeKey = selected.id;
+    }
+
+    this.ensureValidActiveKey();
+
+    if (!this.isMounting && changed.has('query')) {
+      this.announceSearchCount();
+    }
+  }
+
+  protected override firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed);
+    if (!isServer && this.viewportEl) {
+      this.viewportObserver.observe(this.viewportEl);
+      this.measureViewport(false);
+    }
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    const wasMounting = this.isMounting;
+    this.isMounting = false;
+
+    if (!isServer && this.viewportEl) {
+      this.viewportObserver.observe(this.viewportEl);
+      this.measureViewport(false);
+    }
+
+    const pendingFocus = this.pendingFocusKey;
+    if (pendingFocus) {
+      this.pendingFocusKey = null;
+      const gen = this.focusGeneration;
+      this.scheduleAfterUpdate(() => {
+        if (gen !== this.focusGeneration) return;
+        this.centerOnNode(pendingFocus);
+        this.focusCardElement(pendingFocus);
+      }, 'focus-node');
+    }
+
+    const zoomToEmit = this.pendingZoomEmit;
+    this.pendingZoomEmit = undefined;
+    if (!wasMounting && this.isConnected && zoomToEmit !== undefined && zoomToEmit === this.zoom) {
+      this.emit('lr-zoom-change', { zoom: zoomToEmit });
+      this.announcements.announcePolite(
+        this.localize('orgChartZoomAnnouncement', undefined, {
+          percent: this.formatLocaleNumber(Math.round(zoomToEmit * 100)),
+        }),
+      );
+    }
+  }
+
+  // ---- Public methods -------------------------------------------------------------------------
+
+  /** Expands all ancestors of `key`, centers the viewport on that node, and focuses its treeitem. */
+  focusNode(key: string): boolean {
+    const normalized = typeof key === 'string' ? key.trim() : '';
+    const entry = normalized ? this.model.byId.get(normalized) : undefined;
+    if (!entry || entry.disabled) return false;
+
+    this.focusGeneration += 1;
+    this.pendingFocusKey = null;
+    const wasCollapsed = ancestorsOfNode(this.model, entry.id).some((id) => this.collapsedSet.has(id));
+    this.expandTo(entry.id);
+    this.activeKey = entry.id;
+    this.centerOnNode(entry.id);
+
+    const card = this.cardElement(entry.id);
+    if (card && !wasCollapsed && isRovingTargetAvailable(card, this)) {
+      card.focus();
+    } else {
+      this.pendingFocusKey = entry.id;
+      this.requestUpdate();
+    }
+    return true;
+  }
+
+  /** Expands every parent branch in the chart. */
+  expandAll(): void {
+    if (this.collapsedSet.size === 0) return;
+    this.collapsedSet = new Set();
+    this.requestUpdate('collapsedKeys');
+  }
+
+  /** Collapses every parent branch in the chart. */
+  collapseAll(): void {
+    const next = new Set<string>();
+    for (const entry of this.model.ordered) {
+      if (entry.children.length > 0) next.add(entry.id);
+    }
+    this.collapsedSet = next;
+    this.ensureValidActiveKey();
+    this.requestUpdate('collapsedKeys');
+  }
+
+  /** Expands every ancestor along the path to `key`. Returns `false` when `key` is absent. */
+  expandTo(key: string): boolean {
+    const normalized = typeof key === 'string' ? key.trim() : '';
+    if (!normalized || !this.model.byId.has(normalized)) return false;
+    const ancestors = ancestorsOfNode(this.model, normalized);
+    let changed = false;
+    const next = new Set(this.collapsedSet);
+    for (const ancestorId of ancestors) {
+      if (next.delete(ancestorId)) changed = true;
+    }
+    if (changed) {
+      this.collapsedSet = next;
+      this.requestUpdate('collapsedKeys');
+    }
+    return true;
+  }
+
+  /** Raises `zoom` by one `zoomStep`, clamped to `maxZoom`. */
+  zoomIn(): void {
+    this.applyZoom(this.safeZoom + this.safeZoomStep, true);
+  }
+
+  /** Lowers `zoom` by one `zoomStep`, clamped to `minZoom`. */
+  zoomOut(): void {
+    this.applyZoom(this.safeZoom - this.safeZoomStep, true);
+  }
+
+  /** Resets `zoom` to `1` (within `[minZoom, maxZoom]`) and resets pan offset to the origin. */
+  resetZoom(): void {
+    this.panX = 0;
+    this.panY = 0;
+    this.applyZoom(1, false);
+  }
+
+  /** Fits the entire visible layout inside the viewport and centers it. */
+  fitToView(): void {
+    const layout = this.layout;
+    if (layout.width <= 0 || layout.height <= 0) return;
+    const vw = this.effectiveViewportWidth;
+    const vh = this.effectiveViewportHeight;
+    const pad = DEFAULT_LAYOUT_METRICS.padding;
+    const availW = Math.max(1, vw - pad);
+    const availH = Math.max(1, vh - pad);
+    const rawScale = Math.min(availW / layout.width, availH / layout.height, 1);
+    const nextZoom = Math.round(finiteRange(rawScale, 1, this.safeMinZoom, this.safeMaxZoom) * 100) / 100;
+    this.panX = Math.round((vw - layout.width * nextZoom) / 2);
+    this.panY = Math.round((vh - layout.height * nextZoom) / 2);
+    this.applyZoom(nextZoom, false);
+  }
+
+  /** Focuses the active roving treeitem card. */
+  override focus(options?: FocusOptions): void {
+    if (this.deferFocusUntilRendered(options)) return;
+    const target = this.activeKey ? this.cardElement(this.activeKey) : null;
+    target?.focus(options);
+  }
+
+  /** Blurs the active treeitem card. */
+  override blur(): void {
+    const target = this.activeKey ? this.cardElement(this.activeKey) : null;
+    target?.blur();
+  }
+
+  /** Activates the active treeitem card. */
+  override click(): void {
+    const target = this.activeKey ? this.cardElement(this.activeKey) : null;
+    target?.click();
+  }
+
+  // ---- Internal helpers -----------------------------------------------------------------------
+
+  private measureViewport(notify: boolean): void {
+    const viewport = this.viewportEl;
+    if (!viewport) return;
+    const w = viewport.clientWidth;
+    const h = viewport.clientHeight;
+    const changed = (w > 0 && w !== this.viewportWidth) || (h > 0 && h !== this.viewportHeight);
+    if (w > 0) this.viewportWidth = w;
+    if (h > 0) this.viewportHeight = h;
+    if (notify && changed && this.withMinimap) this.requestUpdate();
+  }
+
+  private cardElement(id: string): HTMLElement | null {
+    if (!this.hasUpdated) return null;
+    const cards = this.renderRoot.querySelectorAll<HTMLElement>('[role="treeitem"][data-node-id]');
+    for (const card of cards) {
+      if (card.dataset['nodeId'] === id) return card;
+    }
+    return null;
+  }
+
+  private focusCardElement(id: string): void {
+    const card = this.cardElement(id);
+    if (card && isRovingTargetAvailable(card, this)) card.focus();
+  }
+
+  private isEntryNavigable(id: string): boolean {
+    const entry = this.model.byId.get(id);
+    if (!entry || entry.disabled) return false;
+    const el = this.cardElement(id);
+    return el ? isRovingTargetAvailable(el, this) : true;
+  }
+
+  private ensureValidActiveKey(): void {
+    const visible = collectVisibleEntries(this.model, this.searchState.effectiveCollapsed);
+    if (
+      this.activeKey &&
+      visible.some((entry) => entry.id === this.activeKey && this.isEntryNavigable(entry.id))
+    ) {
+      return;
+    }
+    const firstNavigable = visible.find((entry) => this.isEntryNavigable(entry.id));
+    this.activeKey = firstNavigable ? firstNavigable.id : null;
+  }
+
+  private clampPan(x: number, y: number, zoom: number): { readonly x: number; readonly y: number } {
+    const layout = this.layout;
+    const vw = this.effectiveViewportWidth;
+    const vh = this.effectiveViewportHeight;
+    const scaledW = layout.width * zoom;
+    const scaledH = layout.height * zoom;
+    const minX = Math.min(PAN_MARGIN_PX - scaledW, vw - scaledW - PAN_MARGIN_PX);
+    const maxX = Math.max(vw - PAN_MARGIN_PX, PAN_MARGIN_PX);
+    const minY = Math.min(PAN_MARGIN_PX - scaledH, vh - scaledH - PAN_MARGIN_PX);
+    const maxY = Math.max(vh - PAN_MARGIN_PX, PAN_MARGIN_PX);
+    return {
+      x: finiteRange(x, 0, minX, maxX),
+      y: finiteRange(y, 0, minY, maxY),
+    };
+  }
+
+  private setPan(x: number, y: number, zoom = this.safeZoom): void {
+    const clamped = this.clampPan(x, y, zoom);
+    this.panX = Math.round(clamped.x);
+    this.panY = Math.round(clamped.y);
+  }
+
+  private centerOnNode(id: string): void {
+    const placed = this.layout.byId.get(id);
+    if (!placed) return;
+    const zoom = this.safeZoom;
+    const cx = placed.x + placed.width / 2;
+    const cy = placed.y + placed.height / 2;
+    this.setPan(this.effectiveViewportWidth / 2 - cx * zoom, this.effectiveViewportHeight / 2 - cy * zoom, zoom);
+  }
+
+  private applyZoom(target: number, quantize: boolean, anchor?: { readonly x: number; readonly y: number }): void {
+    const min = this.safeMinZoom;
+    const max = this.safeMaxZoom;
+    const step = this.safeZoomStep;
+    const current = this.safeZoom;
+    const stepped = quantize ? Math.round(Math.round(target / step) * step * 100) / 100 : Math.round(target * 100) / 100;
+    const next = Math.min(max, Math.max(min, finiteNumber(stepped, current)));
+    if (next === current) return;
+
+    if (anchor) {
+      const contentX = (anchor.x - this.panX) / current;
+      const contentY = (anchor.y - this.panY) / current;
+      this.setPan(anchor.x - contentX * next, anchor.y - contentY * next, next);
+    }
+    if (this.isConnected) this.pendingZoomEmit = next;
+    this.zoom = next;
+  }
+
+  private toggleBranch(id: string): void {
+    const entry = this.model.byId.get(id);
+    if (!entry || entry.children.length === 0 || entry.disabled) return;
+    const next = new Set(this.collapsedSet);
+    const willExpand = next.has(id);
+    if (willExpand) next.delete(id);
+    else next.add(id);
+    this.collapsedSet = next;
+    this.ensureValidActiveKey();
+    this.requestUpdate('collapsedKeys');
+    this.emit('lr-toggle', { key: entry.id, expanded: willExpand, node: entry.node });
+    this.announcements.announcePolite(
+      this.localize(willExpand ? 'orgChartBranchExpanded' : 'orgChartBranchCollapsed', undefined, {
+        name: entry.name,
+      }),
+    );
+  }
+
+  private selectNode(id: string): void {
+    const entry = this.model.byId.get(id);
+    if (!entry || entry.disabled) return;
+    this.activeKey = entry.id;
+    this.selectedKey = entry.id;
+    this.emit('lr-select', { key: entry.id, node: entry.node });
+    this.announcements.announcePolite(
+      this.localize('orgChartNodeSelected', undefined, { name: entry.name }),
+    );
+  }
+
+  private announceSearchCount(): void {
+    const trimmed = this.query.trim();
+    if (!trimmed) {
+      this.lastSearchAnnouncement = '';
+      return;
+    }
+    const count = this.searchState.matches.size;
+    const token = `${trimmed}:${count}`;
+    if (token === this.lastSearchAnnouncement) return;
+    this.lastSearchAnnouncement = token;
+    const message =
+      count === 0
+        ? this.localize('viewerSearchNoMatches')
+        : this.localize('viewerSearchMatchCount', undefined, {
+            count: this.formatLocaleNumber(count),
+            pluralCount: count,
+          });
+    this.announcements.announcePolite(message);
+  }
+
+  private onAvatarError(id: string, src: string): void {
+    const key = `${id}\0${src}`;
+    if (this.failedAvatars.has(key)) return;
+    const next = new Set(this.failedAvatars);
+    next.add(key);
+    this.failedAvatars = next;
+  }
+
+  // ---- Input event handlers -------------------------------------------------------------------
+
+  private onSearchInput = (event: Event): void => {
+    const input = event.currentTarget as HTMLInputElement;
+    this.query = input.value;
+    const matchCount = this.searchState.matches.size;
+    this.emit('lr-search', { query: this.query, matchCount });
+  };
+
+  private onSearchClear = (): void => {
+    this.query = '';
+    this.emit('lr-search', { query: '', matchCount: 0 });
+    this.renderRoot.querySelector<HTMLInputElement>('[part="search-input"]')?.focus();
+  };
+
+  private onCardClick = (entry: OrgChartEntry, event: MouseEvent): void => {
+    if (this.suppressNextCardClick) {
+      this.suppressNextCardClick = false;
+      return;
+    }
+    if (entry.disabled || event.defaultPrevented) return;
+    this.selectNode(entry.id);
+    this.focusCardElement(entry.id);
+  };
+
+  private onCardFocus = (entry: OrgChartEntry): void => {
+    if (!entry.disabled) this.activeKey = entry.id;
+  };
+
+  private onToggleClick = (entry: OrgChartEntry, event: MouseEvent): void => {
+    event.stopPropagation();
+    this.toggleBranch(entry.id);
+  };
+
+  private onTreeKeyDown = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || shouldIgnoreNavigationKey(event)) return;
+
+    // Zoom shortcuts on the tree surface.
+    if (event.key === '+' || event.key === '=') {
+      event.preventDefault();
+      this.zoomIn();
+      return;
+    }
+    if (event.key === '-' || event.key === '_') {
+      event.preventDefault();
+      this.zoomOut();
+      return;
+    }
+    if (event.key === '0') {
+      event.preventDefault();
+      this.resetZoom();
+      return;
+    }
+
+    const currentId = this.activeKey;
+    if (!currentId) return;
+    const visible = collectVisibleEntries(this.model, this.searchState.effectiveCollapsed);
+    const action = resolveOrgChartTreeKey({
+      key: event.key,
+      currentId,
+      orientation: this.orientation,
+      isRtl: this.effectiveDirection === 'rtl',
+      model: this.model,
+      collapsed: this.searchState.effectiveCollapsed,
+      visible,
+      isNavigable: (id) => this.isEntryNavigable(id),
+    });
+    if (!action) return;
+
+    event.preventDefault();
+    switch (action.type) {
+      case 'focus':
+        this.activeKey = action.id;
+        this.centerOnNode(action.id);
+        this.focusCardElement(action.id);
+        break;
+      case 'select':
+        this.selectNode(action.id);
+        break;
+      case 'expand':
+      case 'collapse':
+        this.toggleBranch(action.id);
+        break;
+      case 'expand-siblings': {
+        const next = new Set(this.collapsedSet);
+        for (const id of action.ids) {
+          next.delete(id);
+          const entry = this.model.byId.get(id);
+          if (entry) this.emit('lr-toggle', { key: entry.id, expanded: true, node: entry.node });
+        }
+        this.collapsedSet = next;
+        this.requestUpdate('collapsedKeys');
+        break;
+      }
+    }
+  };
+
+  private onViewportPointerDown = (event: PointerEvent): void => {
+    if (event.defaultPrevented || event.button !== 0 || this.dragPan) return;
+    const target = event.target as Element | null;
+    if (target?.closest('[part="minimap"], [part="toggle"]')) return;
+    const viewport = event.currentTarget as HTMLElement;
+    capturePointer(viewport, event.pointerId);
+    this.dragPan = {
+      pointerId: event.pointerId,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      startPanX: this.panX,
+      startPanY: this.panY,
+      dirSign: this.effectiveDirection === 'rtl' ? -1 : 1,
+      moved: false,
+    };
+  };
+
+  private onViewportPointerMove = (event: PointerEvent): void => {
+    const pan = this.dragPan;
+    if (!pan || pan.pointerId !== event.pointerId) return;
+    const dx = event.clientX - pan.startClientX;
+    const dy = event.clientY - pan.startClientY;
+    if (!pan.moved && Math.hypot(dx, dy) >= DRAG_THRESHOLD_PX) {
+      pan.moved = true;
+      (event.currentTarget as HTMLElement).setAttribute('data-panning', '');
+    }
+    if (!pan.moved) return;
+    this.setPan(pan.startPanX + dx * pan.dirSign, pan.startPanY + dy);
+  };
+
+  private onViewportPointerEnd = (event: PointerEvent): void => {
+    const pan = this.dragPan;
+    if (!pan || pan.pointerId !== event.pointerId) return;
+    if (pan.moved && event.type === 'pointerup') {
+      this.suppressNextCardClick = true;
+    }
+    this.endPointerPan();
+  };
+
+  private endPointerPan(): void {
+    const pan = this.dragPan;
+    if (!pan) return;
+    this.dragPan = undefined;
+    const viewport = this.viewportEl;
+    if (viewport) {
+      viewport.removeAttribute('data-panning');
+      releasePointer(viewport, pan.pointerId);
+    }
+  }
+
+  @eventOptions({ passive: false })
+  private onViewportWheel(event: WheelEvent): void {
+    const viewport = event.currentTarget as HTMLElement;
+    if (event.ctrlKey || event.metaKey) {
+      const delta = wheelZoomDelta(event, viewport.clientHeight);
+      if (delta === 0) return;
+      event.preventDefault();
+      const rect = viewport.getBoundingClientRect();
+      const isRtl = this.effectiveDirection === 'rtl';
+      const anchorX = isRtl ? rect.right - event.clientX : event.clientX - rect.left;
+      const anchorY = event.clientY - rect.top;
+      this.applyZoom(this.safeZoom * wheelZoomFactor(delta), false, { x: anchorX, y: anchorY });
+      return;
+    }
+    const { x, y } = wheelPanDelta(event, viewport.clientWidth, viewport.clientHeight);
+    if (x === 0 && y === 0) return;
+    event.preventDefault();
+    const dirSign = this.effectiveDirection === 'rtl' ? -1 : 1;
+    this.setPan(this.panX - x * dirSign, this.panY - y);
+  }
+
+  private onMinimapClick = (event: MouseEvent): void => {
+    const svgEl = event.currentTarget as SVGSVGElement;
+    const layout = this.layout;
+    const rect = svgEl.getBoundingClientRect();
+    if (layout.width <= 0 || layout.height <= 0 || rect.width <= 0 || rect.height <= 0) return;
+
+    const isRtl = this.effectiveDirection === 'rtl';
+    const relX = isRtl ? (rect.right - event.clientX) / rect.width : (event.clientX - rect.left) / rect.width;
+    const relY = (event.clientY - rect.top) / rect.height;
+    const contentX = finiteRange(relX, 0.5, 0, 1) * layout.width;
+    const contentY = finiteRange(relY, 0.5, 0, 1) * layout.height;
+    const zoom = this.safeZoom;
+    this.setPan(this.effectiveViewportWidth / 2 - contentX * zoom, this.effectiveViewportHeight / 2 - contentY * zoom, zoom);
+  };
+
+  // ---- Rendering ------------------------------------------------------------------------------
+
+  private localizedStatus(status: LyraOrgChartNodeStatus): string {
+    switch (status) {
+      case 'active': return this.localize('orgChartStatusActive');
+      case 'away': return this.localize('orgChartStatusAway');
+      case 'busy': return this.localize('orgChartStatusBusy');
+      case 'offline': return this.localize('orgChartStatusOffline');
+      case 'open': return this.localize('orgChartStatusOpen');
+    }
+  }
+
+  private formatDescendantCount(count: number): string {
+    return this.localize('orgChartDescendantCount', undefined, {
+      count: this.formatLocaleNumber(count),
+      pluralCount: count,
+    });
+  }
+
+  private cardAssistiveSuffix(entry: OrgChartEntry): string {
+    const segments: string[] = [];
+    if (entry.descendantCount > 0) segments.push(this.formatDescendantCount(entry.descendantCount));
+    const dottedManagers = this.model.dottedManagersByTarget.get(entry.id);
+    if (dottedManagers?.length) {
+      for (const managerName of dottedManagers) {
+        segments.push(this.localize('orgChartDottedReportTo', undefined, { name: managerName }));
+      }
+    }
+    return segments.join(', ');
+  }
+
+  private renderCardBody(entry: OrgChartEntry): TemplateResult {
+    const safeAvatar = entry.avatar ? safeMediaSrcFor(this, entry.avatar) : null;
+    const avatarFailed = safeAvatar !== null && this.failedAvatars.has(`${entry.id}\0${safeAvatar}`);
+    const statusText = entry.statusLabel || (entry.status ? this.localizedStatus(entry.status) : '');
+
+    return html`
+      <div part="card-header">
+        <span part="avatar" aria-hidden="true">
+          ${safeAvatar && !avatarFailed
+            ? html`<img
+                src=${safeAvatar}
+                alt=""
+                draggable="false"
+                @error=${() => this.onAvatarError(entry.id, safeAvatar)}
+              />`
+            : entry.initials}
+        </span>
+        <div class="card-identity">
+          <span part="name">${bdi(entry.name)}</span>
+          ${entry.title ? html`<span part="title">${bdi(entry.title)}</span>` : nothing}
+        </div>
+      </div>
+      ${entry.department || statusText || entry.badge || entry.isAssistant
+        ? html`<div class="card-meta">
+            ${entry.department ? html`<span part="department">${bdi(entry.department)}</span>` : nothing}
+            ${statusText
+              ? html`<span part="status" data-status=${entry.status ?? nothing}>
+                  <span class="status-dot" aria-hidden="true"></span>${bdi(statusText)}
+                </span>`
+              : nothing}
+            ${entry.isAssistant
+              ? html`<span part="badge">${this.localize('orgChartAssistantRole')}</span>`
+              : nothing}
+            ${entry.badge ? html`<span part="badge">${bdi(entry.badge)}</span>` : nothing}
+          </div>`
+        : nothing}
+    `;
+  }
+
+  private renderCard(placed: OrgChartPositionedNode): TemplateResult {
+    const { entry, x, y, width, height } = placed;
+    const hasChildren = entry.children.length > 0;
+    const expanded = hasChildren && !this.searchState.effectiveCollapsed.has(entry.id);
+    const selected = this.selectedKey === entry.id;
+    const hasQuery = this.query.trim().length > 0;
+    const matched = hasQuery && this.searchState.matches.has(entry.id);
+    const dimmed = hasQuery && !matched;
+    const isActive = this.activeKey === entry.id && !entry.disabled;
+
+    const cardPart = [
+      'card',
+      selected ? 'card-selected' : '',
+      entry.isAssistant ? 'card-assistant' : '',
+      matched ? 'card-match' : '',
+      dimmed ? 'card-dimmed' : '',
+      entry.disabled ? 'card-disabled' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    const context: LyraOrgChartRenderContext = Object.freeze({
+      key: entry.id,
+      depth: entry.depth,
+      selected,
+      expanded,
+      hasChildren,
+      descendantCount: entry.descendantCount,
+      directReportCount: entry.directReportCount,
+      isAssistant: entry.isAssistant,
+      matched,
+      dimmed,
+      disabled: entry.disabled,
+      orientation: this.orientation,
+      toggle: () => this.toggleBranch(entry.id),
+      select: () => this.selectNode(entry.id),
+    });
+
+    const toggleTitle = hasChildren
+      ? this.localize(expanded ? 'orgChartCollapseBranch' : 'orgChartExpandBranch', undefined, {
+          name: entry.name,
+        })
+      : '';
+
+    const assistiveSuffix = this.cardAssistiveSuffix(entry);
+
+    return html`
+      <div
+        part=${cardPart}
+        role="treeitem"
+        data-node-id=${entry.id}
+        data-role=${entry.isAssistant ? 'assistant' : 'member'}
+        tabindex=${isActive ? '0' : '-1'}
+        aria-level=${String(entry.depth + 1)}
+        aria-posinset=${String(entry.posInSet)}
+        aria-setsize=${String(entry.setSize)}
+        aria-selected=${selected ? 'true' : 'false'}
+        aria-expanded=${hasChildren ? (expanded ? 'true' : 'false') : nothing}
+        aria-disabled=${entry.disabled ? 'true' : nothing}
+        aria-label=${entry.accessibleLabel || nothing}
+        style=${styleMap({
+          'inset-inline-start': `${x}px`,
+          'inset-block-start': `${y}px`,
+          'inline-size': `${width}px`,
+          'min-block-size': `${height}px`,
+        })}
+        @click=${(event: MouseEvent) => this.onCardClick(entry, event)}
+        @focus=${() => this.onCardFocus(entry)}
+      >
+        ${this.renderNode ? this.renderNode(entry.node, context) : this.renderCardBody(entry)}
+        ${assistiveSuffix ? html`<span class="sr-only">, ${assistiveSuffix}</span>` : nothing}
+        ${hasChildren
+          ? html`<div class="card-footer">
+              <button
+                part="toggle"
+                type="button"
+                tabindex="-1"
+                aria-hidden="true"
+                data-expanded=${expanded ? 'true' : 'false'}
+                title=${toggleTitle}
+                ?disabled=${entry.disabled}
+                @click=${(event: MouseEvent) => this.onToggleClick(entry, event)}
+              >
+                <span part="toggle-icon" aria-hidden="true">${chevronIcon()}</span>
+                <span part="descendant-count">${this.formatDescendantCount(entry.descendantCount)}</span>
+              </button>
+            </div>`
+          : nothing}
+      </div>
+    `;
+  }
+
+  private renderToolbar(hasNodes: boolean): TemplateResult | typeof nothing {
+    const zoom = this.safeZoom;
+    const zoomPercent = this.localize('pdfViewerCurrentZoom', undefined, {
+      percent: this.formatLocaleNumber(Math.round(zoom * 100)),
+    });
+    const hasQuery = this.query.trim().length > 0;
+    const matchCount = this.searchState.matches.size;
+    const matchText =
+      matchCount === 0
+        ? this.localize('viewerSearchNoMatches')
+        : this.localize('viewerSearchMatchCount', undefined, {
+            count: this.formatLocaleNumber(matchCount),
+            pluralCount: matchCount,
+          });
+
+    return html`
+      <div part="toolbar">
+        <div class="toolbar-start">
+          <slot name="start"></slot>
+          ${this.withoutSearch
+            ? nothing
+            : html`<div part="search">
+                <span class="search-glyph" aria-hidden="true">${searchIcon()}</span>
+                <input
+                  part="search-input"
+                  type="search"
+                  .value=${this.query}
+                  aria-label=${this.localize('orgChartSearchLabel')}
+                  placeholder=${this.localize('orgChartSearchPlaceholder')}
+                  @input=${this.onSearchInput}
+                />
+                ${this.query
+                  ? html`<button
+                      part="search-clear"
+                      type="button"
+                      aria-label=${this.localize('clear')}
+                      @click=${this.onSearchClear}
+                    >${closeIcon()}</button>`
+                  : nothing}
+              </div>
+              ${hasQuery ? html`<span part="match-count">${matchText}</span>` : nothing}`}
+        </div>
+        <div class="toolbar-end">
+          ${this.withoutControls
+            ? nothing
+            : html`<div part="controls" role="group" aria-label=${this.localize('zoomControls')}>
+                <button
+                  part="zoom-out"
+                  type="button"
+                  aria-label=${this.localize('zoomOut')}
+                  ?disabled=${!hasNodes || zoom <= this.safeMinZoom}
+                  @click=${() => this.zoomOut()}
+                >${minusIcon()}</button>
+                <button
+                  part="zoom-reset"
+                  type="button"
+                  ?disabled=${!hasNodes}
+                  @click=${() => this.resetZoom()}
+                >
+                  <span class="sr-only">${this.localize('resetZoom')} </span><span>${zoomPercent}</span>
+                </button>
+                <button
+                  part="zoom-in"
+                  type="button"
+                  aria-label=${this.localize('zoomIn')}
+                  ?disabled=${!hasNodes || zoom >= this.safeMaxZoom}
+                  @click=${() => this.zoomIn()}
+                >${plusIcon()}</button>
+                <button
+                  part="fit-button"
+                  type="button"
+                  aria-label=${this.localize('zoomToFit')}
+                  ?disabled=${!hasNodes}
+                  @click=${() => this.fitToView()}
+                >${fitIcon()}</button>
+                <button
+                  part="expand-all"
+                  type="button"
+                  ?disabled=${!hasNodes}
+                  @click=${() => this.expandAll()}
+                >${this.localize('orgChartExpandAll')}</button>
+                <button
+                  part="collapse-all"
+                  type="button"
+                  ?disabled=${!hasNodes}
+                  @click=${() => this.collapseAll()}
+                >${this.localize('orgChartCollapseAll')}</button>
+              </div>`}
+          <slot name="end"></slot>
+        </div>
+      </div>
+    `;
+  }
+
+  private renderMinimap(layout: OrgChartLayout): TemplateResult | typeof nothing {
+    if (!this.withMinimap || layout.nodes.length === 0) return nothing;
+    const zoom = this.safeZoom;
+    const visX = -this.panX / zoom;
+    const visY = -this.panY / zoom;
+    const visW = this.effectiveViewportWidth / zoom;
+    const visH = this.effectiveViewportHeight / zoom;
+
+    return html`
+      <div part="minimap" role="region" aria-label=${this.localize('orgChartMinimapLabel')}>
+        <svg
+          part="minimap-svg"
+          viewBox="0 0 ${layout.width} ${layout.height}"
+          preserveAspectRatio="xMidYMid meet"
+          aria-label=${this.localize('orgChartMinimapViewport')}
+          @click=${this.onMinimapClick}
+        >
+          ${layout.nodes.map(
+            (placed) => svg`<rect
+              part="minimap-node"
+              ?data-selected=${this.selectedKey === placed.entry.id}
+              x=${placed.x}
+              y=${placed.y}
+              width=${placed.width}
+              height=${placed.height}
+              rx="4"
+            ></rect>`,
+          )}
+          <rect
+            part="minimap-viewport"
+            x=${visX}
+            y=${visY}
+            width=${visW}
+            height=${visH}
+          ></rect>
+        </svg>
+      </div>
+    `;
+  }
+
+  override render(): TemplateResult {
+    const model = this.model;
+    const layout = this.layout;
+    const hasNodes = layout.nodes.length > 0;
+    const treeLabel = resolveAccessibleName(this, this.label, this.localize('orgChartLabel'));
+    const dirSign = this.effectiveDirection === 'rtl' ? -1 : 1;
+    const zoom = this.safeZoom;
+
+    return html`
+      <div part="base">
+        ${this.renderToolbar(hasNodes)}
+        ${model.limitReached
+          ? html`<p part="limit">
+              ${this.localize('orgChartLimit', undefined, {
+                count: this.formatLocaleNumber(model.ordered.length),
+                total: this.formatLocaleNumber(model.sourceCount),
+              })}
+            </p>`
+          : nothing}
+        ${!hasNodes
+          ? html`<div part="empty"><slot name="empty">${this.localize('orgChartEmpty')}</slot></div>`
+          : html`<div
+              part="viewport"
+              @pointerdown=${this.onViewportPointerDown}
+              @pointermove=${this.onViewportPointerMove}
+              @pointerup=${this.onViewportPointerEnd}
+              @pointercancel=${this.onViewportPointerEnd}
+              @lostpointercapture=${this.onViewportPointerEnd}
+              @wheel=${this.onViewportWheel}
+            >
+              <div
+                part="canvas"
+                style=${styleMap({
+                  'inline-size': `${layout.width}px`,
+                  'block-size': `${layout.height}px`,
+                  transform: `translate(${this.panX * dirSign}px, ${this.panY}px) scale(${zoom})`,
+                })}
+              >
+                <div
+                  part="tree"
+                  role="tree"
+                  aria-label=${treeLabel ?? nothing}
+                  @keydown=${this.onTreeKeyDown}
+                >
+                  <svg
+                    part="connectors"
+                    aria-hidden="true"
+                    viewBox="0 0 ${layout.width} ${layout.height}"
+                  >
+                    ${layout.connectors.map((connector) => {
+                      const connectorPart =
+                        connector.kind === 'dotted'
+                          ? 'connector connector-dotted'
+                          : connector.kind === 'assistant'
+                            ? 'connector connector-assistant'
+                            : 'connector';
+                      return svg`<path
+                        part=${connectorPart}
+                        data-from=${connector.from}
+                        data-to=${connector.to}
+                        data-kind=${connector.kind}
+                        d=${connector.path}
+                      ></path>`;
+                    })}
+                  </svg>
+                  ${layout.nodes.map((placed) => this.renderCard(placed))}
+                </div>
+              </div>
+              ${this.renderMinimap(layout)}
+            </div>`}
+      </div>
+    `;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'lr-org-chart': LyraOrgChart;
+  }
+}
