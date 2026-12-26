@@ -1,5 +1,5 @@
 import { emitValueEvents } from '../../../internal/value-events.js';
-import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreActivationKey } from '../../../internal/key-guards.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { hostDescriptionReferences } from '../../../internal/aria-reflection.js';

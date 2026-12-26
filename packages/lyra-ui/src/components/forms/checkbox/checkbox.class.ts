@@ -1,7 +1,7 @@
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
-import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreActivationKey } from '../../../internal/key-guards.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { ExternalLabelPresenceController } from '../../../internal/external-label-presence.js';

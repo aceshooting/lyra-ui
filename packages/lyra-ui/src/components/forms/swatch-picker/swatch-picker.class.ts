@@ -1,6 +1,7 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
-import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
+import { resolveListMove } from '../../../internal/list-navigation.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';

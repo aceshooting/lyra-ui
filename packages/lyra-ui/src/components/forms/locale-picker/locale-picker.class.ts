@@ -25,7 +25,8 @@ import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { TypeAheadBuffer } from '../../../internal/type-ahead-buffer.js';
-import { isRepeatedActivationKey, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
+import { resolveListMove } from '../../../internal/list-navigation.js';
 import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import {
   activateNonmodalOverlay,

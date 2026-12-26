@@ -42,7 +42,7 @@ import { literalSetConverter } from '../../../internal/converters.js';
 import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-exposure.js';
 import { isAriaTrue } from '../../../internal/aria-values.js';
 import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
-import { composedContains } from '../../../internal/overlay-stack.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,

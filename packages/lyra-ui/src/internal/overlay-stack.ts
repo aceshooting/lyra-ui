@@ -130,10 +130,10 @@ interface OverlayDocumentState {
   stackBases?: Map<OverlayEntry, number>;
 }
 
-const states = new WeakMap<Document, OverlayDocumentState>();
+const states = /* @__PURE__ */ new WeakMap<Document, OverlayDocumentState>();
 /** Each host's latest entry. It stays after deactivation so an opener inside a popup that already
  *  closed still leads to that popup's return target. */
-const hostEntries = new WeakMap<Element, OverlayEntry>();
+const hostEntries = /* @__PURE__ */ new WeakMap<Element, OverlayEntry>();
 
 function createInactiveOverlayHandle(): OverlayStackHandle {
   return {
@@ -784,10 +784,16 @@ function recordOpenerOwners(opener: HTMLElement | null, host: HTMLElement): void
   });
 }
 
-registerOverlayOpenerHooks({
-  recordOwners: recordOpenerOwners,
-  resolveDynamicOwners: resolveDynamicClosedOverlayTargets,
-});
+let openerHooksRegistered = false;
+
+function ensureOverlayOpenerHooks(): void {
+  if (openerHooksRegistered) return;
+  openerHooksRegistered = true;
+  registerOverlayOpenerHooks({
+    recordOwners: recordOpenerOwners,
+    resolveDynamicOwners: resolveDynamicClosedOverlayTargets,
+  });
+}
 
 type FocusReturnOutcome = 'preserved' | 'moved' | 'fallback' | 'none';
 
@@ -941,6 +947,7 @@ export function activateOverlayStack(options: OverlayStackActivationOptions): Ov
 
   const doc = (options.host as unknown as { readonly ownerDocument?: Document | null }).ownerDocument;
   if (!doc) return createInactiveOverlayHandle();
+  ensureOverlayOpenerHooks();
   const active = deepActiveElement(doc);
   const captured = active && typeof (active as HTMLElement).focus === 'function' ? (active as HTMLElement) : null;
   const entry = {} as OverlayEntry;

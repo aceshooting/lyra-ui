@@ -19,14 +19,15 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-exposure.js';
 import { isAriaTrue } from '../../../internal/aria-values.js';
 import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
-import { composedContains } from '../../../internal/overlay-stack.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
   collectComposedFocusTargets,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
-import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
+import { resolveListMove } from '../../../internal/list-navigation.js';
 import { AdjacentRunScheduler, measureAdjacentRuns, type AdjacentRunPosition } from '../../../internal/adjacent-runs.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';

@@ -16,10 +16,9 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { deferredPlaceReady, type DeferredOperationHandle } from '../../../internal/anchored-overlay-runtime.js';
 import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
 import { rtlAwarePlacement } from '../../../internal/rtl.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import {
   activateNonmodalOverlay,
-  composedContains,
-  deepActiveElement,
   type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
@@ -674,7 +673,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     this.placement = undefined;
     // The popup has already left the tree, so focus inside it has fallen to the body; an outside
     // press restores focus only when nothing else took it.
-    const active = deepActiveElement(this.ownerDocument);
+    const active = deepActiveElementIn(this.ownerDocument);
     const focusLost = active === null || active === this.ownerDocument.body || composedContains(this, active);
     this.overlayHandle?.deactivate({ restoreFocus: restoreFocus || focusLost });
     this.overlayHandle = undefined;

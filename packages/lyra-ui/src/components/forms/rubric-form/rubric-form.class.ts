@@ -3,7 +3,7 @@ export type {} from '../slider/slider.class.js';
 export type {} from '../textarea/textarea.class.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { StructuredFormValidityController } from '../../../internal/form-validator-runtime.js';
-import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import {
   BUILDER_CHILD_EVENTS,
