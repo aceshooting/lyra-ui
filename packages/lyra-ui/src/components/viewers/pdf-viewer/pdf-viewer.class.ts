@@ -10,7 +10,6 @@ import {
   LyraUserFacingError,
   resolveOwnerFetchTarget,
 } from '../../../internal/resource-loader.js';
-import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { safeFetchUrlFor } from '../../../internal/safe-url.js';
@@ -21,17 +20,16 @@ import {
 } from '../../../internal/anchor-target-base.js';
 import type { LyraHighlightLayerEventMap } from '../highlight-layer/highlight-layer.class.js';
 import type { LyraAnchor } from '../../../internal/document-anchors.js';
-import { createPageNumberSource, PageViewerSnapshotController } from '../page-rail/page-viewer-snapshot.js';
+import { createPageNumberSource, PageViewerSnapshotController } from '../../../internal/page-viewer-snapshot.js';
 import type {
   LyraPageViewerSnapshot,
   LyraPageViewerStateChangeDetail,
 } from '../page-rail/page-rail.class.js';
 import type { LyraVirtualList, LyraVirtualListIndexedSource } from '../../layout/virtual-list/virtual-list.class.js';
 import { hasExpandedTextSelection } from '../../../internal/text-selection-observer.js';
-import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
-import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import { ViewerSourceHostController, type ViewerSourceErrorPayload } from '../../../internal/viewer-source-host.js';
+import type { ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { VIEWER_PAGE_COUNT_LIMIT } from '../viewer-search-limits.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import type { LyraViewerDiagnosticEventDetail } from '../viewer-diagnostics.js';
@@ -482,14 +480,20 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   private loadLibrary: (workerSrc?: string | null, context?: PdfWorkerUrlContext) => Promise<PdfJsApi | null> = loadPdfJs;
   /** @internal Replaced by tests to observe or fail the lazy annotation runtime. */
   private loadAnnotationRuntime: () => Promise<PdfAnnotationRuntime> = () => PdfAnnotationsBridge.loadDefaultRuntime();
-  #loadSrc: Blob | ArrayBuffer | string = '';
   #loadWorkerSrc = '';
   #loadCMapUrl = '';
   #loadStandardFontDataUrl = '';
   #pendingTransport?: object;
-  private readonly source = new ViewerSourceController(this, {
+  readonly #sourceHost = new ViewerSourceHostController<Blob | ArrayBuffer | string>(this, {
+    localize: this.localize.bind(this),
+    initialSource: '',
+    currentSource: () => this.#documentSource,
+    isSuperseded: () => this.#loadWorkerSrc !== this.workerSrc
+      || this.#loadCMapUrl !== this.cMapUrl
+      || this.#loadStandardFontDataUrl !== this.standardFontDataUrl,
     load: (response, token) => this.#parseDocument(response, token),
-    onError: (error, token) => this.#reportLoadError(error, token),
+    onError: (payload, token) => this.#reportLoadError(payload, token),
+    onDetached: () => this.#teardownDetachedDocument(),
     retainAcrossMove: () => this.#pendingTransport === undefined,
   });
   #pendingDocument?: { task: PdfLoadingTaskApi; retired: boolean };
@@ -521,7 +525,6 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   readonly #pages = this.#bindPages();
-  readonly #announcements = new ViewerAnnouncementController(this);
   // @renderController PdfSearchBridge
   private readonly finder = new PdfSearchBridge(
     this,
@@ -544,7 +547,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       const canvas = this.pageCanvases.get(pageNumber);
       if (canvas) void this.renderer.renderPage(pageNumber, canvas);
     },
-    announcePolite: (message) => this.#announcements.announcePolite(message),
+    announcePolite: (message) => this.#sourceHost.announcements.announcePolite(message),
     openSignatureDialog: (page, rect, field, opener) => this.annotationsController.openSignatureDialog(page, rect, field, opener),
     emitFormField: (committed, detail) => {
       if (committed) this.emit('lr-form-field-change', detail);
@@ -570,7 +573,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     loadRuntime: () => this.loadAnnotationRuntime(),
     refreshPageRows: () => this.#refreshPageRows(),
     rerenderMountedPages: () => this.#rerenderMountedPages(),
-    announcePolite: (message) => this.#announcements.announcePolite(message),
+    announcePolite: (message) => this.#sourceHost.announcements.announcePolite(message),
     emitRequest: (event, detail, init) => this.emit(event, detail, init),
     emitChange: (detail) => this.emit('lr-annotation-change', detail),
     emitActivate: (annotationId) => this.emit('lr-annotation-activate', { annotationId }),
@@ -584,7 +587,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     hasNativeFields: (number) => this.formsController.hasNativeFields(number),
     onRenderError: (error) => this.emit('lr-render-error', { error }),
     pageFailedText: this.#pageFailedText.bind(this),
-    announcePageFailure: (number) => this.#announcements.announcePolite(this.#pageFailedText(number)),
+    announcePageFailure: (number) => this.#sourceHost.announcements.announcePolite(this.#pageFailedText(number)),
     isScrollDrivenPage: () => this.scrollDrivenPage,
   });
 
@@ -675,11 +678,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       if (base) this.bindTextSelection(base);
     }
     if (changed.has('loadState')) this.#syncViewportObserver();
-    this.#announcements.transition(
-      'load',
-      this.loadState.kind,
-      this.loadState.kind === 'error' ? this.loadState.message() : this.localize('loadingDocument'),
-    );
+    this.#sourceHost.announceLoad(this.loadState);
     if (this.#sourceConfigChanged(changed)) {
       this.scheduleAfterUpdate(() => { void this.load(); }, 'pdf-load');
       this.finder.clearHighlights();
@@ -704,7 +703,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       }
       if (changed.get('page') !== this.page && !this.scrollDrivenPage) {
         const numberFormat = getNumberFormat(this.effectiveLocale);
-        this.#announcements.announce(
+        this.#sourceHost.announcements.announce(
           this.localize('pdfViewerPageOf', undefined, {
             page: numberFormat.format(this.page),
             total: numberFormat.format(this.loadState.pageCount),
@@ -718,7 +717,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     }
     if (changed.has('zoom') && changed.get('zoom') !== undefined && changed.get('zoom') !== this.zoom) {
       if (this.loadState.kind === 'ready') {
-        this.#announcements.announce(this.localize('pdfViewerCurrentZoom', undefined, {
+        this.#sourceHost.announcements.announce(this.localize('pdfViewerCurrentZoom', undefined, {
           percent: getNumberFormat(this.effectiveLocale).format(Math.round(this.zoom * 100)),
         }));
       }
@@ -778,12 +777,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     if (base) this.bindTextSelection(base);
   }
 
-  readonly #detached = new DeferredTeardown(() => this.#teardownDetachedDocument());
-
   override connectedCallback(): void {
     super.connectedCallback();
-    this.#announcements.connect();
-    const moved = this.#detached.cancel();
+    const moved = this.#sourceHost.connect();
     if (this.hasUpdated) {
       const base = this.shadowRoot?.querySelector('[part="base"]') as HTMLElement | null;
       this.renderer.updateFit();
@@ -801,9 +797,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.textSelectionCleanup?.();
     this.textSelectionCleanup = undefined;
     this.annotationsController.disconnect();
-    this.#announcements.disconnect();
+    this.#sourceHost.disconnect();
     super.disconnectedCallback();
-    this.#detached.schedule();
+    this.#sourceHost.scheduleDetach();
   }
 
   #retireDocumentWork(): void {
@@ -812,7 +808,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   #teardownDetachedDocument(): void {
-    this.source.cancel();
+    this.#sourceHost.cancel();
     this.#resetViewportVisibility();
     this.#retirePendingDocument();
     this.finder.resetSearchState();
@@ -823,7 +819,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.renderer.releasePages();
     this.finder.clearText();
     this.#destroyLoadedDoc();
-    this.#loadSrc = '';
+    this.#sourceHost.loadedSource = '';
     this.#virtualListCache = undefined;
     this.#scrollContainerCache = undefined;
     this.loadState = { kind: 'idle' };
@@ -832,10 +828,10 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.#detached.flush();
+    this.#sourceHost.detached.flush();
     this.#resetViewportVisibility();
     this.renderer.cancelPendingPageMountWaits();
-    this.#announcements.adopted();
+    this.#sourceHost.announcements.adopted();
   }
 
   #destroyLoadedDoc(): void {
@@ -898,8 +894,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.#loadWorkerSrc = workerSrc;
     this.#loadCMapUrl = cMapUrl;
     this.#loadStandardFontDataUrl = standardFontDataUrl;
-    this.#loadSrc = src;
-    this.source.cancel();
+    this.#sourceHost.loadedSource = src;
+    this.#sourceHost.cancel();
     this.#firstVisiblePage = 1;
     this.#resetViewportVisibility();
     this.#retirePendingDocument();
@@ -925,7 +921,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
         && cMapUrl === this.cMapUrl
         && standardFontDataUrl === this.standardFontDataUrl
       ) {
-        await this.source.begin(this.src, this.data);
+        await this.#sourceHost.begin(this.src, this.data, src);
       }
     } finally {
       if (this.#pendingTransport === transport) this.#pendingTransport = undefined;
@@ -933,22 +929,15 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   #currentDocument(): Extract<PdfLoadState, { kind: 'ready' }> | undefined {
-    return !this.#detached.scheduled
+    return !this.#sourceHost.detached.scheduled
       && this.loadState.kind === 'ready'
-      && this.#loadSrc === this.#documentSource
-      && this.#loadWorkerSrc === this.workerSrc
-      && this.#loadCMapUrl === this.cMapUrl
-      && this.#loadStandardFontDataUrl === this.standardFontDataUrl
+      && this.#sourceHost.isSourceCurrent()
       ? this.loadState
       : undefined;
   }
 
   #isLoadStale(token: ViewerSourceToken): boolean {
-    return this.source.isStale(token)
-      || this.#loadSrc !== this.#documentSource
-      || this.#loadWorkerSrc !== this.workerSrc
-      || this.#loadCMapUrl !== this.cMapUrl
-      || this.#loadStandardFontDataUrl !== this.standardFontDataUrl;
+    return this.#sourceHost.isSuperseded(token);
   }
 
   #workerUrlContext(): PdfWorkerUrlContext {
@@ -962,7 +951,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
 
   async #parseDocument(response: Response, token: ViewerSourceToken): Promise<void> {
     if (this.#isLoadStale(token)) return;
-    const data = await this.source.readArrayBuffer(response);
+    const data = await this.#sourceHost.readArrayBuffer(response);
     if (this.#isLoadStale(token)) return;
     const virtualListReady = import('../../lr-virtual-list.js').catch(() => undefined);
     const pdfjsLib = await this.loadLibrary(this.workerSrc || null, this.#workerUrlContext());
@@ -1029,10 +1018,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     if (!this.#isLoadStale(token)) this.emit('lr-load', { pageCount });
   }
 
-  #reportLoadError(cause: unknown, token: ViewerSourceToken): void {
+  #reportLoadError({ failure: error, message, rawError }: ViewerSourceErrorPayload, token: ViewerSourceToken): void {
     if (this.#isLoadStale(token)) return;
-    const missingWorker = cause instanceof PdfWorkerConfigurationError;
-    const { failure: error, message } = resolveViewerSourceError(cause, this.localize.bind(this));
+    const missingWorker = rawError instanceof PdfWorkerConfigurationError;
     this.loadState = { kind: 'error', message };
     this.#publishPageViewerSnapshot('error', 0);
     if (missingWorker && !this.#isLoadStale(token)) {
@@ -1042,11 +1030,11 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
           severity: 'error',
           fatal: true,
           source: 'pdfjs-dist',
-          cause: cause.cause,
+          cause: rawError.cause,
         },
       });
     }
-    if (!this.#isLoadStale(token)) this.emit('lr-render-error', { error: missingWorker ? cause.cause : error });
+    if (!this.#isLoadStale(token)) this.emit('lr-render-error', { error: missingWorker ? rawError.cause : error });
   }
 
   /** Advances to the next page; the page stays clamped to the last page. */
@@ -1154,7 +1142,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
 
   /** Case-insensitive substring search over every page's text. */
   search(query: string): Promise<number> {
-    return this.#detached.scheduled ? Promise.resolve(0) : this.finder.search(query);
+    return this.#sourceHost.detached.scheduled ? Promise.resolve(0) : this.finder.search(query);
   }
 
   /** Advances to the next match, wrapping to the first after the last. */

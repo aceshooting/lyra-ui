@@ -1,5 +1,21 @@
 /** Host-owned, bounded access contracts for logical collections. This module contains types only. */
-import type { LyraVirtualListIndexedSource } from './components/layout/virtual-list/virtual-list.class.js';
+
+/** A random-access collection that does not have to materialize one JavaScript value per row. */
+export interface LyraVirtualListIndexedSource<T = unknown> {
+  /** Number of addressable rows. Fractional, negative, and non-finite values normalize safely. */
+  readonly count: number;
+  /** Returns the value at `index`. The component calls this only for rows it needs to render. */
+  itemAt(index: number): T;
+  /** Returns a stable identity without first allocating or reading the row value. */
+  keyAt?(index: number): string | number;
+  /**
+   * Resolves a stable key back to its row index without a count-sized scan. Use this alongside
+   * `keyAt` whenever `active-item-id` should target an indexed collection. Indexed sources deliberately
+   * do not fall back to a count-sized scan when this is absent. Invalid and out-of-range results
+   * are treated as a missing key.
+   */
+  indexOfKey?(key: string | number): number;
+}
 
 export type LyraSourceRevision = string | number;
 /** Immutable request authority. Providers should settle promptly when signal is aborted. */

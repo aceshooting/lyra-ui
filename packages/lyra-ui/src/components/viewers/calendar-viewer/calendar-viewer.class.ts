@@ -1,7 +1,7 @@
 import { finiteCount } from '../../../internal/numbers.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
-import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import type { ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { bdi } from '../../../internal/bidi.js';
 import { utcDate } from '../../../internal/calendar-date.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -14,17 +14,16 @@ import {
   LyraResourceLimitError,
   LyraUserFacingError,
 } from '../../../internal/resource-loader.js';
-import { resolveViewerSourceError, viewerFailureMessage } from '../../../internal/viewer-failure-message.js';
+import { viewerFailureMessage } from '../../../internal/viewer-failure-message.js';
+import { ViewerSourceHostController } from '../../../internal/viewer-source-host.js';
 import { loadIcal, type IcalTimeApi } from './calendar-loader.js';
 import { styles } from './calendar-viewer.styles.js';
 import { viewerFrameStyles } from '../viewer-frame.js';
 import { getDateTimeFormat } from '../../../internal/intl-cache.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
-import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import type { AnchorResultDetail, TextSelectDetail } from '../../../internal/document-anchors.js';
-import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
@@ -346,7 +345,7 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
     const referenceable = typeof normalized === 'object';
     if (normalized === this._events || (referenceable && this.eventsSource?.deref() === normalized)) return;
     const previous = this._events;
-    this.transport?.cancel();
+    this.sourceHost?.cancel();
     try {
       const { owned, parsed, rawCount } = snapshotCalendarEvents(normalized);
       this._events = owned;
@@ -367,18 +366,18 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
   /** CSS length that caps the scrollable event body; invalid values are ignored. */
   @property({ attribute: 'max-height' }) maxHeight = '';
   @state() private fetchState: CalendarFetchState = { kind: 'idle' };
-  private readonly transport = new ViewerSourceController(this, {
+  private readonly sourceHost = new ViewerSourceHostController<string>(this, {
+    localize: this.localize.bind(this),
+    initialSource: '',
+    currentSource: () => this.src,
+    isSuperseded: () => this.events != null,
     keepSource: true,
     load: (response, token) => this.readDocument(response, token),
-    onError: error => {
-      if (this.sourceSuperseded()) return;
-      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+    onError: ({ failure, message }) => {
       this.fetchState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
   });
-  private lastLoadSrc = '';
-  private readonly announcements = new ViewerAnnouncementController(this);
   private readonly scrollRegions = trackScrollRegions(this, () => {
     const body = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
     return body ? [{ el: body, name: this.localize('scrollerLabel') }] : [];
@@ -386,42 +385,33 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.announcements.connect();
-    if (this.detached.cancel() && this.fetchState.kind !== 'loading') return;
+    if (this.sourceHost.connect() && this.fetchState.kind !== 'loading') return;
     if (this.hasUpdated && this.src && this.events == null) {
       this.requestUpdate();
-      if (this.src === this.lastLoadSrc) this.scheduleAfterUpdate(() => { void this.load(); });
+      if (this.src === this.sourceHost.loadedSource) this.scheduleAfterUpdate(() => { void this.load(); });
     }
   }
 
-  /** A same-task DOM move keeps the loaded document; a genuine disconnect invalidates its load. */
-  private readonly detached = new DeferredTeardown(() => this.transport.cancel());
-
   override disconnectedCallback(): void {
-    this.announcements.disconnect();
+    this.sourceHost.disconnect();
     super.disconnectedCallback();
-    this.detached.schedule();
+    this.sourceHost.scheduleDetach();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.detached.flush();
-    this.announcements.adopted();
+    this.sourceHost.adopted();
     this.scrollRegions.sync();
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.announcements.transition(
-      'load',
-      this.fetchState.kind,
-      this.fetchState.kind === 'error' ? this.fetchState.message() : this.localize('loadingDocument'),
-    );
+    this.sourceHost.announceLoad(this.fetchState);
     // While `events` is set, `src` is ignored: changing it neither cancels nor repeats the load.
     const srcChanged = changed.has('src') && this.events == null;
     if (srcChanged || changed.has('maxEvents') || changed.has('events')) {
       // Retire a superseded fetch now, not one deferred hop later, so it cannot commit meanwhile.
-      if (srcChanged || this.events != null) this.transport.cancel();
+      if (srcChanged || this.events != null) this.sourceHost.cancel();
       const limitOnly = !srcChanged && !changed.has('events');
       this.scheduleAfterUpdate(() => { void this.load(limitOnly); });
     }
@@ -429,9 +419,9 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
   }
 
   private load(limitOnly = false): Promise<void> {
-    this.lastLoadSrc = this.src;
     if (this.eventsSnapshot !== null) {
-      this.transport.cancel();
+      this.sourceHost.loadedSource = this.src;
+      this.sourceHost.cancel();
       try {
         if (this.eventsSnapshot.kind === 'error') throw this.eventsSnapshot.error;
         const limit = finiteCount(this.maxEvents, DEFAULT_MAX_CALENDAR_EVENTS, MAX_CALENDAR_EVENTS);
@@ -446,20 +436,15 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
       return Promise.resolve();
     }
     this.fetchState = this.src ? { kind: 'loading' } : { kind: 'idle' };
-    return limitOnly ? this.transport.reload(this.src) : this.transport.begin(this.src);
-  }
-
-  /** True once `events` took over or `src` changed after the current fetch began. */
-  private sourceSuperseded(): boolean {
-    return this.events != null || this.src !== this.lastLoadSrc;
+    return limitOnly ? this.sourceHost.reload(this.src) : this.sourceHost.begin(this.src);
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
     const ical = await loadIcal();
-    if (this.transport.isStale(token) || this.sourceSuperseded()) return;
+    if (this.sourceHost.isSuperseded(token)) return;
     if (!ical) throw new LyraUserFacingError(this.localize('calendarViewerMissingParser'), localize => localize('calendarViewerMissingParser'));
-    const source = await this.transport.readText(response);
-    if (this.transport.isStale(token) || this.sourceSuperseded()) return;
+    const source = await this.sourceHost.readText(response);
+    if (this.sourceHost.isSuperseded(token)) return;
     const events = this.parse(source, ical);
     this.fetchState = { kind: 'loaded', events };
   }

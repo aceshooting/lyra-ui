@@ -12,6 +12,8 @@ import { getDefaultDocumentRendererRegistry, loadDocumentRenderer } from "../doc
 import type { LyraHighlight } from "../../../internal/document-anchors.js";
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
+import { sendMouse } from '@web/test-runner-commands';
 import { SAMPLE_EML, TEXT_EML, ATTACHMENT_EML, QUOTED_TEXT_EML, response, stubFetch, LOAD_WAIT, untilRendered } from '../../../../test/email-viewer-fixtures.js';
 
 expectDevWarning('lyra-dompurify-unavailable');
@@ -763,7 +765,7 @@ it('isolates attachment names and lets plain-text bodies take their own directio
   }
 });
 
-it('keeps links passive by default and routes captured external links through cancelable lr-link-activate when links="event"', async () => {
+it('routes captured external links through cancelable lr-link-activate by default and keeps them passive when links="off"', async () => {
   const htmlEml = [
     'From: Alice <alice@example.test>',
     'To: Bob <bob@example.test>',
@@ -774,16 +776,45 @@ it('keeps links passive by default and routes captured external links through ca
   ].join('\r\n');
   const { el, restore } = await loaded(htmlEml);
   try {
-    expect(el.links).to.equal('off');
-    expect(el.shadowRoot!.querySelectorAll('[part="body-html"] a').length).to.equal(0);
-
-    el.links = 'event';
+    expect(el.links).to.equal('event');
     await waitUntil(() => el.shadowRoot!.querySelector('[part="body-html"] a') !== null);
+    const link = el.shadowRoot!.querySelector<HTMLAnchorElement>('[part="body-html"] a')!;
+    expect(link.hasAttribute('href')).to.equal(false);
     const activated: string[] = [];
     el.addEventListener('lr-link-activate', (event) => { activated.push(event.detail.href); });
-    el.shadowRoot!.querySelector<HTMLAnchorElement>('[part="body-html"] a')!.click();
+    link.click();
     expect(activated).to.deep.equal(['https://example.org/mail']);
+
+    const passive = await fixture<LyraEmailViewer>(html`<lr-email-viewer links="off" src="https://example.test/message-off.eml"></lr-email-viewer>`);
+    await waitUntil(() => passive.shadowRoot!.querySelector('[part="body-html"]') !== null);
+    expect(passive.shadowRoot!.querySelectorAll('[part="body-html"] a').length).to.equal(0);
   } finally {
     restore();
+  }
+});
+
+it('paints forced-colors border and hover outline cues on attachment and quote-toggle buttons', async () => {
+  if (!(await enterForcedColors())) return;
+  const { el, restore } = await loaded(ATTACHMENT_EML);
+  try {
+    const probe = await fixture<HTMLDivElement>(html`<div>
+      <span id="borderProbe" style="forced-color-adjust: none; border: 1px solid ButtonBorder"></span>
+      <span id="hlProbe" style="forced-color-adjust: none; outline: 1px solid Highlight"></span>
+    </div>`);
+    const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="attachment-button"]')!;
+    expect(getComputedStyle(button).borderTopStyle).to.equal('solid');
+    expect(getComputedStyle(button).borderTopColor).to.equal(
+      getComputedStyle(probe.querySelector('#borderProbe')!).borderTopColor,
+    );
+    const rect = button.getBoundingClientRect();
+    await sendMouse({ type: 'move', position: [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)] });
+    expect(getComputedStyle(button).outlineStyle).to.equal('solid');
+    expect(getComputedStyle(button).outlineColor).to.equal(
+      getComputedStyle(probe.querySelector('#hlProbe')!).outlineColor,
+    );
+    await sendMouse({ type: 'move', position: [0, 0] });
+  } finally {
+    restore();
+    await setForcedColors('none');
   }
 });

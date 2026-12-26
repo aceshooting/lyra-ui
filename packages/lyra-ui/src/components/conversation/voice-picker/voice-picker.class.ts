@@ -619,6 +619,7 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<
     return html`<div class="control-row">${control}${this.renderPreviewButton()}</div>`;
   }
 
+  /** @internal */
   protected renderOptionRows(rows: DisplayEntry[], activeId: string): TemplateResult[] {
     return rows.map((entry, i) => {
       const id = `${this.listId}-opt-${i}`;

@@ -1,6 +1,6 @@
 import type { AgentStatus, AgentStatusKind } from '../../ai/types.js';
 import type { BadgeVariant } from '../overlays/badge/badge.class.js';
-import { isBadgeVariant } from '../../internal/badge-variant.js';
+import { isSemanticVariant as isBadgeVariant } from '../../internal/semantic-variant.js';
 
 /** Optional presentation metadata for application-defined agent lifecycle states. */
 export interface AgentStatusPresentation extends AgentStatus {

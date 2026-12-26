@@ -8,8 +8,8 @@ import {
 } from '../../../internal/data-descriptors.js';
 import { checkIcon } from '../../../internal/icons.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
+import { resolveListMove } from '../../../internal/list-navigation.js';
 import { styleMap } from '../../../internal/style-map.js';
-import { swatchKeyTarget } from '../swatch-picker/swatch-keys.js';
 import {
   cssColor,
   formatColor,
@@ -138,13 +138,13 @@ export function resolveSwatchKeyTarget(
   entries: readonly ProjectedSwatch[],
   rtl: boolean,
 ): number {
-  return swatchKeyTarget(
-    key,
-    originIndex,
-    entries.length,
-    (index) => isSwatchUnavailable(entries[index]!),
-    rtl,
-  );
+  return resolveListMove(key, {
+    count: entries.length,
+    current: originIndex,
+    orientation: 'both',
+    direction: rtl ? 'rtl' : 'ltr',
+    isAvailable: (index) => !isSwatchUnavailable(entries[index]!),
+  }) ?? -1;
 }
 
 export interface RenderSwatchesOptions {

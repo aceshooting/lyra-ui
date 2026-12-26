@@ -1,5 +1,8 @@
 import { expect } from '@open-wc/testing';
-import { PageViewerSnapshotController } from './page-viewer-snapshot.js';
+import {
+  createPageNumberSource,
+  PageViewerSnapshotController,
+} from '../../../internal/page-viewer-snapshot.js';
 
 describe('PageViewerSnapshotController', () => {
   it('keeps atomic identity across ready pages and bumps it for replacement loads', () => {
@@ -17,5 +20,15 @@ describe('PageViewerSnapshotController', () => {
     expect(state.publish('loading', 99, 99)).to.deep.equal({
       identity: 2, status: 'loading', page: 1, pageCount: 0,
     });
+  });
+
+  it('creates a frozen one-based page number source', () => {
+    const source = createPageNumberSource(3);
+    expect(Object.isFrozen(source)).to.equal(true);
+    expect(source.count).to.equal(3);
+    expect(source.itemAt(0)).to.equal(1);
+    expect(source.keyAt(2)).to.equal(3);
+    expect(source.indexOfKey(2)).to.equal(1);
+    expect(source.indexOfKey('2')).to.equal(-1);
   });
 });

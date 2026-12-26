@@ -84,7 +84,8 @@ describe('lr-docx-viewer', () => {
       expect(el.shadowRoot!.querySelector('[part="content"]')!.textContent).to.contain('Report');
       expect((el.shadowRoot!.querySelector('script')) == null).to.equal(true);
       const content = el.shadowRoot!.querySelector('[part="content"]')!;
-      expect(content.querySelectorAll('style,a,form,button').length).to.equal(0);
+      expect(content.querySelectorAll('style,form,button').length).to.equal(0);
+      expect(content.querySelectorAll('a[href]').length).to.equal(0);
       expect(content.querySelector('h1')!.hasAttribute('style')).to.equal(false);
       expect(content.querySelector('img')!.hasAttribute('src')).to.equal(false);
       expect(content.querySelectorAll('img')[1]!.getAttribute('src')).to.equal('data:image/png;base64,AA==');

@@ -2,7 +2,7 @@ import { hasCfbfMagic } from '../../../internal/file-signatures.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { splitLines } from '../../../internal/text-lines.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
-import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import type { ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { bdi } from '../../../internal/bidi.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -18,7 +18,7 @@ import { rangesFromTextQuoteMatches } from '../../../internal/text-quote.js';
 import {
   LyraUserFacingError,
 } from '../../../internal/resource-loader.js';
-import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
+import { ViewerSourceHostController } from '../../../internal/viewer-source-host.js';
 import { getDateTimeFormat, getListFormat } from '../../../internal/intl-cache.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { formatFileSize } from '../../../internal/bytes.js';
@@ -31,14 +31,12 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
-import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import type { AnchorResultDetail, TextSelectDetail } from '../../../internal/document-anchors.js';
 import { ViewerLinks, type LyraViewerLinks } from '../../../internal/viewer-links.js';
 export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
 import { sanitizePassiveMarkupFragment } from '../../../internal/passive-markup.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
-import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -522,10 +520,10 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
   static override styles = [LyraElement.styles, styles, viewerFrameStyles, viewerErrorStyles, srOnly, viewerLoadingStyles];
   /** URL to fetch and parse as an RFC 822 message. */
   @property() src = '';
-  /** Policy for hyperlinks in sanitized HTML message bodies: `'off'` (default) unwraps links
-   *  passively, `'event'` emits cancelable `lr-link-activate`, and `'native'` opens uncanceled
-   *  links in a new tab with `noopener,noreferrer`. */
-  @property({ useDefault: true }) links: LyraViewerLinks = 'off';
+  /** Policy for hyperlinks in sanitized HTML message bodies: `'event'` (default) neutralizes links
+   *  and emits cancelable `lr-link-activate`, `'off'` unwraps links passively, and `'native'` opens
+   *  uncanceled links in a new tab with `noopener,noreferrer`. */
+  @property({ useDefault: true }) links: LyraViewerLinks = 'event';
   /** Display name associated with the message. Used as the accessible name
    *  of `[part='base']` when the host has no `aria-label`, and before the
    *  localized `emailViewerLabel` default, matching the `csvViewerLabel`-
@@ -592,27 +590,33 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
   @state() private fetchState: EmailFetchState = { kind: 'idle' };
   @state() private textQuoteExpanded = false;
   @state() private expandedHtmlQuoteIndices: number[] = [];
-  private readonly transport = new ViewerSourceController(this, {
+  private readonly sourceHost = new ViewerSourceHostController<string>(this, {
+    localize: this.localize.bind(this),
+    initialSource: '',
+    currentSource: () => this.src,
     retainAcrossMove: () => !this.acquiringMessage,
     load: (response, token) => this.readDocument(response, token),
-    onError: error => {
-      // A load whose src was replaced before its successor started reports nothing.
-      if (this.src !== this.lastLoadSrc) return;
+    onError: ({ failure, message }) => {
       this.acquiringMessage = false;
-      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
       this.fetchState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
+    onDetached: () => {
+      this.sourceHost.cancel();
+      this.textQuoteExpanded = false;
+      this.expandedHtmlQuoteIndices = [];
+      this.foldedHtmlCache = null;
+      this.headerCache = null;
+      if (!this.adopting) this.fetchState = { kind: 'idle' };
+    },
   });
   private acquiringMessage = false;
-  private lastLoadSrc = '';
   private loadedCaptureLinks = false;
   private readonly documentLinks = new ViewerLinks(
     this,
     () => (this.fetchState.kind === 'loaded' ? this.fetchState : undefined),
     (href) => !this.emit('lr-link-activate', { href }, { cancelable: true }).defaultPrevented,
   );
-  private readonly announcements = new ViewerAnnouncementController(this);
   private foldedHtmlCache: {
     body: EmailHtml;
     expanded: readonly number[];
@@ -641,42 +645,31 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
         return body ? [{ el: body, name: this.localize('scrollerLabel') }] : [];
       });
     }
-    this.announcements.connect();
-    const moved = this.detached.cancel();
+    const moved = this.sourceHost.connect();
     if (moved && !this.acquiringMessage) return;
-    if (this.hasUpdated && this.src.trim() && this.src === this.lastLoadSrc) {
+    if (this.hasUpdated && this.src.trim() && this.src === this.sourceHost.loadedSource) {
       this.scheduleAfterUpdate(() => { void this.load(); });
     }
   }
 
   private adopting = false;
 
-  /** A same-task DOM move keeps the loaded message; a genuine detach drops decoded and fold state. */
-  private readonly detached = new DeferredTeardown(() => {
-    this.transport.cancel();
-    this.textQuoteExpanded = false;
-    this.expandedHtmlQuoteIndices = [];
-    this.foldedHtmlCache = null;
-    this.headerCache = null;
-    if (!this.adopting) this.fetchState = { kind: 'idle' };
-  });
-
   override disconnectedCallback(): void {
     this.quoteSearchGeneration++;
-    this.announcements.disconnect();
+    this.sourceHost.disconnect();
     super.disconnectedCallback();
-    this.detached.schedule();
+    this.sourceHost.scheduleDetach();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.adopting = true;
     try {
-      this.detached.flush();
+      this.sourceHost.detached.flush();
     } finally {
       this.adopting = false;
     }
-    this.announcements.adopted();
+    this.sourceHost.announcements.adopted();
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -693,11 +686,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.announcements.transition(
-      'load',
-      this.fetchState.kind,
-      this.fetchState.kind === 'error' ? this.fetchState.message() : this.localize('loadingDocument'),
-    );
+    this.sourceHost.announceLoad(this.fetchState);
     const linksRequireReload = changed.has('links')
       && (this.links === 'event' || this.links === 'native')
       && !this.loadedCaptureLinks
@@ -705,7 +694,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
     if (changed.has('src') || linksRequireReload) {
       // Retire the previous source now, so its late result cannot commit or emit before the
       // successor starts once the update settles.
-      this.transport.cancel();
+      this.sourceHost.cancel();
       this.scheduleAfterUpdate(() => { void this.load(); });
     }
     if (this.isConnected && changed.has('fetchState') && this.fetchState.kind === 'loaded') this.emit('lr-load', null);
@@ -713,46 +702,45 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
 
   private async load(): Promise<void> {
     this.acquiringMessage = Boolean(this.src);
-    this.lastLoadSrc = this.src;
     this.fetchState = this.src ? { kind: 'loading' } : { kind: 'idle' };
-    await this.transport.begin(this.src);
+    await this.sourceHost.begin(this.src);
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
     if (isMsgHint(response, this.src, this.name)) {
       const DOMPurify = await loadEmailSanitizer();
-      if (this.transport.isStale(token)) return;
-      const buffer = await this.transport.readArrayBuffer(response);
-      if (this.transport.isStale(token)) return;
+      if (this.sourceHost.isStale(token)) return;
+      const buffer = await this.sourceHost.readArrayBuffer(response);
+      if (this.sourceHost.isStale(token)) return;
       this.acquiringMessage = false;
       const { parseMsgBuffer } = await import('./msg-parser.js');
-      if (this.transport.isStale(token)) return;
+      if (this.sourceHost.isStale(token)) return;
       const msg = parseMsgBuffer(buffer);
       const merged: PostalMessageApi = {
         ...msg,
         to: [...msg.to, ...msg.cc],
       };
       const result = this.finalizeParsed(merged, token, DOMPurify);
-      if (result && !this.transport.isStale(token)) {
+      if (result && !this.sourceHost.isStale(token)) {
         this.fetchState = { kind: 'loaded', ...result };
       }
       return;
     }
     const { PostalMime, DOMPurify } = await loadEmailDeps();
-    if (this.transport.isStale(token)) return;
+    if (this.sourceHost.isStale(token)) return;
     if (!PostalMime) {
       throw new LyraUserFacingError(
         this.localize('emailViewerMissingParser'),
         (localize) => localize('emailViewerMissingParser'),
       );
     }
-    const buffer = await this.transport.readArrayBuffer(response);
-    if (this.transport.isStale(token)) return;
+    const buffer = await this.sourceHost.readArrayBuffer(response);
+    if (this.sourceHost.isStale(token)) return;
     this.acquiringMessage = false;
     let rawParsed: unknown;
     if (hasCfbfMagic(new Uint8Array(buffer))) {
       const { parseMsgBuffer } = await import('./msg-parser.js');
-      if (this.transport.isStale(token)) return;
+      if (this.sourceHost.isStale(token)) return;
       const msg = parseMsgBuffer(buffer);
       rawParsed = {
         ...msg,
@@ -760,10 +748,10 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
       };
     } else {
       rawParsed = await PostalMime.parse(buffer);
-      if (this.transport.isStale(token)) return;
+      if (this.sourceHost.isStale(token)) return;
     }
     const result = this.finalizeParsed(rawParsed, token, DOMPurify);
-    if (result && !this.transport.isStale(token)) {
+    if (result && !this.sourceHost.isStale(token)) {
       this.fetchState = { kind: 'loaded', ...result };
     }
   }
@@ -799,7 +787,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
       }
     }
     this.loadedCaptureLinks = captureLinks;
-    if (this.transport.isStale(token)) return null;
+    if (this.sourceHost.isStale(token)) return null;
     // A blank text alternative renders nothing, so it cannot stand in for unsanitizable HTML.
     if (parsed.html?.trim() && !DOMPurify && !parsed.text?.trim()) {
       throw new LyraUserFacingError(

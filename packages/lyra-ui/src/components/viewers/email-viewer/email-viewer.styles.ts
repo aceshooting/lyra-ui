@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRingShorthand, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { viewerEmptyNoteStyles } from '../viewer-frame.js';
 
@@ -164,5 +165,11 @@ export const styles = css`
     margin-block-start: var(--lr-space-xs);
     color: var(--lr-color-text-quiet);
   }
+  @media (forced-colors: active) {
+    [part="attachment-button"] {
+      border: var(--lr-border-width-thin) solid ButtonBorder;
+    }
+  }
+  ${forcedColorsInteractiveOutline('[part="attachment-button"], [part="quote-toggle"]')}
   ${viewerEmptyNoteStyles}
 `;

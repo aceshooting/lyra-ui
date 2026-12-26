@@ -13,6 +13,7 @@ import {
   getPluralRules,
   getRelativeTimeFormat,
   getSegmenter,
+  localeNativeName,
   resolveIntlLocale,
 } from './intl-cache.js';
 
@@ -585,5 +586,35 @@ describe('high-cardinality and multi-column cache resilience', () => {
       expect(durShort1 === durShort2).to.equal(true);
       expect(durShort1 === durLong).to.equal(false);
     }
+  });
+
+  it('exposes cached localeNativeName directly from intl-cache with LRU eviction and invalid-tag fallback', () => {
+    expect(localeNativeName('fr')).to.equal('français');
+    expect(localeNativeName('fr')).to.equal('français');
+    expect(localeNativeName('de')).to.equal('Deutsch');
+    expect(localeNativeName('not a locale')).to.equal('not a locale');
+    expect(localeNativeName('')).to.equal('');
+
+    // Fill past 256 entries so LRU promotion + eviction execute cleanly.
+    const originalOf = Intl.DisplayNames.prototype.of;
+    let calls = 0;
+    Intl.DisplayNames.prototype.of = function (code: string) {
+      calls += 1;
+      return `name:${code}`;
+    };
+    try {
+      expect(localeNativeName('en')).to.equal('name:en');
+      for (let index = 0; index < 270; index += 1) {
+        expect(localeNativeName(`qaa-x-n${index}`)).to.equal(`name:qaa-x-n${index}`);
+        if (index % 50 === 0) expect(localeNativeName('en')).to.equal('name:en');
+      }
+      calls = 0;
+      expect(localeNativeName('en')).to.equal('name:en');
+      expect(localeNativeName('qaa-x-n269')).to.equal('name:qaa-x-n269');
+      expect(calls).to.equal(0);
+    } finally {
+      Intl.DisplayNames.prototype.of = originalOf;
+    }
+    expect(localeNativeName('fr')).to.equal('français');
   });
 });

@@ -1,6 +1,6 @@
 export type { AnchorResultDetail, LyraAnchorKind, TextSelectDetail } from '../internal/document-anchors.js';
 export type { LyraPageViewerStateChangeDetail, PageThumbnailRenderHandle } from './viewers/page-rail/page-rail.class.js';
-export type { LyraPageViewerSnapshot } from './viewers/page-rail/page-viewer-snapshot.js';
+export type { LyraPageViewerSnapshot } from '../internal/page-viewer-snapshot.js';
 export type { LyraSearchChangeDetail, LyraTextViewerTargetEventMap } from '../internal/text-viewer-target.js';
 export * from './viewers/pptx-viewer/pptx-viewer.class.js';
 import { defineElement } from '../internal/prefix.js';

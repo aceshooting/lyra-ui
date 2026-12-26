@@ -23,8 +23,8 @@ export interface TimeSegmentModel {
 }
 
 /** Pure per locale | hour format | seconds, so every instance shares one model (bounded). */
-const SEGMENT_MODELS = new Map<string, TimeSegmentModel>();
-const SEGMENT_MODEL_LIMIT = 64;
+const SEGMENT_MODELS = /* @__PURE__ */ new Map<string, TimeSegmentModel>();
+const SEGMENT_MODEL_LIMIT = 256;
 
 export function getTimeSegmentModel(
   locale: string,
@@ -33,15 +33,23 @@ export function getTimeSegmentModel(
 ): TimeSegmentModel {
   const key = `${locale}|${hourFormat}|${includeSeconds}`;
   let model = SEGMENT_MODELS.get(key);
-  if (!model) {
-    const pattern = localeTimePattern(locale, hourFormat, includeSeconds);
-    const order = pattern
-      .filter((part): part is TimePatternPart & { type: TimeSegmentName } => part.type !== 'literal')
-      .map((part) => part.type);
-    model = { key, pattern, order, twelveHour: order.includes('dayPeriod') };
-    if (SEGMENT_MODELS.size >= SEGMENT_MODEL_LIMIT) SEGMENT_MODELS.clear();
-    SEGMENT_MODELS.set(key, model);
+  if (model) {
+    if (SEGMENT_MODELS.size >= SEGMENT_MODEL_LIMIT) {
+      SEGMENT_MODELS.delete(key);
+      SEGMENT_MODELS.set(key, model);
+    }
+    return model;
   }
+  const pattern = localeTimePattern(locale, hourFormat, includeSeconds);
+  const order = pattern
+    .filter((part): part is TimePatternPart & { type: TimeSegmentName } => part.type !== 'literal')
+    .map((part) => part.type);
+  model = { key, pattern, order, twelveHour: order.includes('dayPeriod') };
+  if (SEGMENT_MODELS.size >= SEGMENT_MODEL_LIMIT) {
+    const oldest = SEGMENT_MODELS.keys().next().value;
+    if (oldest !== undefined) SEGMENT_MODELS.delete(oldest);
+  }
+  SEGMENT_MODELS.set(key, model);
   return model;
 }
 

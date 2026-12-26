@@ -1519,6 +1519,15 @@
     );
   }
 
+  /* Re-scope quiet text on brand-tinted card grounds so descendants keep AA contrast, matching <lr-card>. */
+  :where(.lr-card:is(.lr-filled, .lr-filled-outlined)) {
+    --lr-color-text-quiet: color-mix(
+      in srgb,
+      var(--_lr-glass-qualified-text-quiet, var(--_lr-glass-original-text-quiet, var(--lr-theme-color-text-quiet, GrayText))),
+      var(--lr-color-text, var(--lr-theme-color-text-normal, CanvasText)) var(--lr-card-filled-quiet-text-mix, 40%)
+    );
+  }
+
   :where(.lr-card.lr-filled) {
     border-color: transparent;
     background: var(--lr-card-filled-bg, var(--lr-color-brand-quiet, var(--lr-theme-color-brand-fill-quiet, Canvas)));

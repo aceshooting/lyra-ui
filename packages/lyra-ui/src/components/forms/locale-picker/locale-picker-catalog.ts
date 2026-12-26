@@ -1,9 +1,8 @@
-import { getDisplayNames } from '../../../internal/intl-cache.js';
+import { getDisplayNames, localeNativeName as intlNativeName } from '../../../internal/intl-cache.js';
 import { LOCALE_ENDONYMS } from '../../../internal/locale-names.generated.js';
 import { getRegisteredLyraLocales } from '../../../internal/localization-runtime.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { foldSearchText } from '../../../internal/search-haystack.js';
-import { localeNativeName as intlNativeName } from '../../media/flag/language-map.js';
 
 /** One offered locale row. `label` overrides the derived `localeNativeName(tag)` endonym when
  *  given -- e.g. offering a locale before its strings are registered ("Français (bientôt)"), or

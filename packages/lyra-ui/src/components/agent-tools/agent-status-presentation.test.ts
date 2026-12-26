@@ -7,7 +7,7 @@ import {
   isAgentStatusActive,
   isAgentStatusTerminal,
 } from './agent-status-presentation.js';
-import { isBadgeVariant } from '../../internal/badge-variant.js';
+import { isSemanticVariant as isBadgeVariant } from '../../internal/semantic-variant.js';
 
 it('derives lifecycle presentation while honoring explicit caller overrides', () => {
   expect(agentStatusKind('running')).to.equal('running');

@@ -18,6 +18,8 @@ import {
   resolveLyraStringWithLocale,
   setLyraLocale,
   snapshotLyraLocaleStrings,
+  subscribeLyraLocale,
+  subscribeLyraLocaleForHost,
   trustedLyraDefaultStrings,
 } from './localization-runtime.js';
 
@@ -672,6 +674,70 @@ it('returns a safe string instead of undefined or throwing when resolveLyraStrin
       resolveLyraStringWithLocale(() => 'en', key as unknown as string, undefined, 'Fallback {count}', { count: 3 }),
       `fallback:${String(typeof key)}`,
     ).to.equal('Fallback 3');
+  }
+});
+
+it('retains hot locale identities across the 256-entry LRU bound without flushing the cache', () => {
+  expect(canonicalizeLyraLocale('pt-BR')).to.equal('pt-BR');
+  for (let index = 0; index < 270; index += 1) {
+    expect(canonicalizeLyraLocale(`qaa-lru-${index}`)).to.equal(`qaa-lru-${index}`);
+    if (index % 50 === 0) expect(canonicalizeLyraLocale('pt-BR')).to.equal('pt-BR');
+  }
+  const originalCanonical = Intl.getCanonicalLocales;
+  let canonicalCalls = 0;
+  Intl.getCanonicalLocales = ((...args: Parameters<typeof Intl.getCanonicalLocales>) => {
+    canonicalCalls += 1;
+    return originalCanonical(...args);
+  }) as typeof Intl.getCanonicalLocales;
+  try {
+    expect(canonicalizeLyraLocale('pt-BR')).to.equal('pt-BR');
+    expect(canonicalizeLyraLocale('qaa-lru-269')).to.equal('qaa-lru-269');
+  } finally {
+    Intl.getCanonicalLocales = originalCanonical;
+  }
+  expect(canonicalCalls, 'promoted and recent locale identities stay cached').to.equal(0);
+});
+
+it('invalidates cached host locales before delivering synchronous setLyraLocale listeners', () => {
+  const host = document.createElement('div') as HTMLElement & { requestUpdate(): void };
+  host.requestUpdate = () => undefined;
+  document.body.append(host);
+  enableLyraLocaleCache(host);
+  const previous = getLyraLocale();
+  const stopHost = subscribeLyraLocaleForHost(host);
+  let observedInListener = '';
+  const stopListener = subscribeLyraLocale(() => {
+    observedInListener = resolveLyraLocale(host);
+  });
+  try {
+    setLyraLocale('en');
+    expect(resolveLyraLocale(host)).to.equal('en');
+    setLyraLocale('fr');
+    expect(observedInListener).to.equal('fr');
+    expect(resolveLyraLocale(host)).to.equal('fr');
+  } finally {
+    stopListener();
+    stopHost();
+    setLyraLocale(previous);
+    host.remove();
+  }
+});
+
+it('keeps idle locale registry reads side-effect-free when no global registry has been created yet', async () => {
+  const registryKey = Symbol.for('@aceshooting/lyra-ui.locale-registry.v1');
+  const scope = window as unknown as Record<PropertyKey, unknown>;
+  const saved = scope[registryKey];
+  delete scope[registryKey];
+  try {
+    const freshCore = await import(
+      new URL('./localization-runtime-core.ts?lazy-registry-probe', import.meta.url).href
+    ) as typeof import('./localization-runtime-core.js');
+    expect(freshCore.peekLocaleRegistry()).to.equal(undefined);
+    expect(freshCore.getLyraLocale()).to.equal('');
+    expect(freshCore.resolveLyraLocale(localeHost(''))).to.equal('en');
+    expect(registryKey in scope, 'idle reads must not allocate the shared registry').to.equal(false);
+  } finally {
+    if (saved !== undefined) scope[registryKey] = saved;
   }
 });
 

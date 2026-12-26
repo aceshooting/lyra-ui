@@ -774,17 +774,21 @@ describe('lr-docx-viewer remediation', () => {
     }
   });
 
-  it('keeps links passive by default and routes captured external links through cancelable lr-link-activate when links="event"', async () => {
+  it('routes captured external links through cancelable lr-link-activate by default and keeps them passive when links="off"', async () => {
     const { el, restore } = await loadWithMarkup('<p><a href="https://example.org/doc">Doc link</a></p>');
     try {
-      expect(el.links).to.equal('off');
-      expect(el.shadowRoot!.querySelectorAll('[part="content"] a').length).to.equal(0);
-
-      el.links = 'event';
+      expect(el.links).to.equal('event');
       await waitUntil(() => el.shadowRoot!.querySelector('[part="content"] a') !== null);
+      const link = el.shadowRoot!.querySelector<HTMLAnchorElement>('[part="content"] a')!;
+      expect(link.hasAttribute('href')).to.equal(false);
       const activated: string[] = [];
       el.addEventListener('lr-link-activate', (event) => { activated.push(event.detail.href); });
-      el.shadowRoot!.querySelector<HTMLAnchorElement>('[part="content"] a')!.click();
+      link.click();
+      expect(activated).to.deep.equal(['https://example.org/doc']);
+
+      el.links = 'off';
+      await el.updateComplete;
+      link.click();
       expect(activated).to.deep.equal(['https://example.org/doc']);
     } finally {
       restore();

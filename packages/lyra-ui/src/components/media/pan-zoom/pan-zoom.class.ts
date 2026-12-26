@@ -9,7 +9,7 @@ import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { normalizeImageZoom } from '../../../internal/image-zoom.js';
+import { normalizeImageZoom } from '../../../internal/image-view.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import type { LyraImageFit } from '../../../internal/image-fit.js';

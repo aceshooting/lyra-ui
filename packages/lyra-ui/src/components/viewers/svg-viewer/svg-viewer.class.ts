@@ -1,7 +1,7 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { revealInOwnScroller } from '../../../internal/reveal-row.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
-import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import type { ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -15,13 +15,12 @@ import {
   type LyraAnchorTargetEventMap,
 } from '../../../internal/anchor-target-base.js';
 import { LyraUserFacingError } from '../../../internal/resource-loader.js';
-import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
+import { ViewerSourceHostController } from '../../../internal/viewer-source-host.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import { styles } from './svg-viewer.styles.js';
 import type { LyraAnchor, LyraAnchorKind, LyraHighlight } from '../../../internal/document-anchors.js';
 import { sanitizeCssLength, sanitizePercentRect } from '../../../internal/safe-css.js';
-import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import type { HtmlSanitizer } from '../../../internal/optional-peer-capabilities.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
@@ -35,7 +34,6 @@ import {
 import { hasFormatHint, hasZipMagic, metafileKind } from '../../../internal/file-signatures.js';
 import { DRAWING_EXTENSIONS, DRAWING_MIME_TYPES } from './svg-viewer-formats.js';
 import { sanitizePassiveMarkupFragment } from '../../../internal/passive-markup.js';
-import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { VIEWER_PAINTED_HIGHLIGHT_LIMIT } from '../viewer-search-limits.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -200,17 +198,19 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
   override readonly anchorKinds: readonly LyraAnchorKind[] = ['region'];
 
   @state() private fetchState: SvgFetchState = { kind: 'idle' };
-  private readonly transport = new ViewerSourceController(this, {
+  private readonly sourceHost = new ViewerSourceHostController<string>(this, {
+    localize: this.localize.bind(this),
+    initialSource: '',
+    currentSource: () => this.src,
     load: (response, token) => this.readDocument(response, token),
-    onError: error => {
-      // A load whose src was replaced before its successor started reports nothing.
-      if (this.src !== this.loadSrc) return;
-      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+    onError: ({ failure, message }) => {
       this.fetchState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
+    onDetached: () => {
+      this.fetchState = { kind: 'idle' };
+    },
   });
-  private readonly announcements = new ViewerAnnouncementController(this);
   private readonly regionTargets = new RegionHitTargetsController(this, () =>
     this.regionHighlights().map(({ anchor }) => anchor.rect));
   private readonly scrollRegions = trackScrollRegions(this, () => {
@@ -220,69 +220,49 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.announcements.connect();
-    if (this.detached.cancel() && this.fetchState.kind !== 'loading') return;
+    if (this.sourceHost.connect() && this.fetchState.kind !== 'loading') return;
     if (this.hasUpdated && this.src) this.scheduleAfterUpdate(() => { void this.load(); });
   }
 
-  /** A same-task DOM move keeps the rendered image; a genuine disconnect aborts and resets. */
-  private readonly detached = new DeferredTeardown(() => {
-    this.fetchState = { kind: 'idle' };
-  });
-
   override disconnectedCallback(): void {
-    this.announcements.disconnect();
+    this.sourceHost.disconnect();
     super.disconnectedCallback();
-    this.detached.schedule();
+    this.sourceHost.scheduleDetach();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.detached.flush();
-    this.announcements.adopted();
+    this.sourceHost.adopted();
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.scrollRegions.sync();
-    this.announcements.transition(
-      'load',
-      this.fetchState.kind,
-      this.fetchState.kind === 'error' ? this.fetchState.message() : this.localize('loadingDocument'),
-    );
+    this.sourceHost.announceLoad(this.fetchState);
     if (changed.has('src')) {
       // Retire the previous source now; its successor starts once the update settles.
-      this.transport.cancel();
+      this.sourceHost.cancel();
       this.scheduleAfterUpdate(() => { void this.load(); });
     }
     if (changed.has('highlights') || changed.has('activeHighlightId')) this.regionTargets.sync();
     if (this.isConnected && changed.has('fetchState') && this.fetchState.kind === 'loaded') this.emit('lr-load', null);
   }
 
-  /** The `src` the current transport generation was started for. */
-  private loadSrc = '';
-
-  /** True once `token` is stale or `src` changed after its load began. */
-  private superseded(token: ViewerSourceToken): boolean {
-    return this.transport.isStale(token) || this.src !== this.loadSrc;
-  }
-
   private load(): Promise<void> {
-    this.loadSrc = this.src;
     this.fetchState = this.src ? { kind: 'loading' } : { kind: 'idle' };
-    return this.transport.begin(this.src);
+    return this.sourceHost.begin(this.src);
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
     // Drawings in other formats become DOM nodes directly, so a hinted one is read without the peer.
     let buffer: ArrayBuffer | undefined;
     if (hasFormatHint(response, this.src, this.name, DRAWING_EXTENSIONS, DRAWING_MIME_TYPES)) {
-      buffer = await this.transport.readArrayBuffer(response);
-      if (this.superseded(token)) return;
+      buffer = await this.sourceHost.readArrayBuffer(response);
+      if (this.sourceHost.isSuperseded(token)) return;
       if (await this.showDrawing(buffer, token)) return;
     }
     const sanitizer = await loadDompurify();
-    if (this.superseded(token)) return;
+    if (this.sourceHost.isSuperseded(token)) return;
     if (!sanitizer) {
       throw new LyraUserFacingError(
         this.localize('documentViewerMissingSanitizer'),
@@ -290,12 +270,12 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
       );
     }
     if (!buffer) {
-      buffer = await this.transport.readArrayBuffer(response);
-      if (this.superseded(token)) return;
+      buffer = await this.sourceHost.readArrayBuffer(response);
+      if (this.sourceHost.isSuperseded(token)) return;
       if (await this.showDrawing(buffer, token)) return;
     }
     const markup = sanitizeInlineSvg(sanitizer, new TextDecoder().decode(buffer), this.ownerDocument);
-    if (!this.superseded(token)) {
+    if (!this.sourceHost.isSuperseded(token)) {
       this.fetchState = { kind: 'loaded', markup };
     }
   }
@@ -308,18 +288,18 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
     let drawing: SVGSVGElement;
     if (kind === 'emf') {
       const { parseEmf } = await import('../../../internal/metafile/emf-parser.js');
-      if (this.superseded(token)) return true;
+      if (this.sourceHost.isSuperseded(token)) return true;
       drawing = parseEmf(bytes, ownerDocument);
     } else if (kind === 'wmf') {
       const { parseWmf } = await import('../../../internal/metafile/wmf-parser.js');
-      if (this.superseded(token)) return true;
+      if (this.sourceHost.isSuperseded(token)) return true;
       drawing = parseWmf(bytes, ownerDocument);
     } else if (hasZipMagic(bytes)) {
       const { parseVsdx } = await import('./vsdx-parser.js');
-      if (this.superseded(token)) return true;
+      if (this.sourceHost.isSuperseded(token)) return true;
       drawing = await parseVsdx(buffer, ownerDocument, token.signal);
     } else return false;
-    if (!this.superseded(token)) this.fetchState = { kind: 'loaded', markup: [drawing] };
+    if (!this.sourceHost.isSuperseded(token)) this.fetchState = { kind: 'loaded', markup: [drawing] };
     return true;
   }
 

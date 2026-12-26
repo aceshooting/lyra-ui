@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
-import { swatchKeyTarget } from './swatch-keys.js';
+import { resolveListMove } from '../../../internal/list-navigation.js';
 
 it('navigates the available swatches in order, including missing origins, wraparound, and RTL', () => {
   fc.assert(fc.property(
@@ -20,10 +20,16 @@ it('navigates the available swatches in order, including missing origins, wrapar
           : [...available].reverse().find(index => index < current) ?? available.at(-1) ?? -1;
       }
       const reads: number[] = [];
-      const actual = swatchKeyTarget(key, current, disabled.length, index => {
-        reads.push(index);
-        return disabled[index]!;
-      }, rtl);
+      const actual = resolveListMove(key, {
+        count: disabled.length,
+        current,
+        orientation: 'both',
+        direction: rtl ? 'rtl' : 'ltr',
+        isAvailable: index => {
+          reads.push(index);
+          return !disabled[index]!;
+        },
+      }) ?? -1;
       expect(actual).to.equal(expected);
       expect(reads.length).to.be.at.most(disabled.length);
       expect(reads.every(index => Number.isInteger(index) && index >= 0 && index < disabled.length)).to.equal(true);

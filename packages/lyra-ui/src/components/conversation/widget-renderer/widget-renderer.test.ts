@@ -1118,3 +1118,28 @@ it('forwards .strings overrides to mapped Lyra elements and updates them reactiv
   await md.updateComplete;
   expect(md.strings?.['markdownTableRegion']).to.equal('Tabelle');
 });
+
+it('disables remote markdown images by default in DEFAULT_WIDGET_TYPE_REGISTRY and blocks authored overrides', async () => {
+  let el!: LyraWidgetRenderer;
+  const warnings = await captureWarnings(async () => {
+    el = await fixture<LyraWidgetRenderer>(html`<lr-widget-renderer
+      .document=${documentFor({
+        type: 'markdown',
+        props: {
+          content: '![tracker](https://example.test/pixel.png) Safe text',
+          withoutImages: false,
+        },
+      })}
+    ></lr-widget-renderer>`);
+    await el.updateComplete;
+  });
+  expect(warnings.some((warning) => warning.includes('withoutImages'))).to.equal(true);
+  const md = el.shadowRoot!.querySelector('lr-markdown') as HTMLElement & {
+    withoutImages?: boolean;
+    updateComplete: Promise<unknown>;
+  };
+  await md.updateComplete;
+  expect(md.withoutImages).to.equal(true);
+  expect(md.shadowRoot!.querySelector('img') === null).to.equal(true);
+  expect(md.shadowRoot!.textContent).to.contain('Safe text');
+});

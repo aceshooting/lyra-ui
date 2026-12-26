@@ -9,9 +9,9 @@ import type {
   LyraVirtualListIndexedSource,
 } from '../../layout/virtual-list/virtual-list.class.js';
 import { KeyedCopyFeedback, reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
-import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import type { ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import { ViewerSourceHostController } from '../../../internal/viewer-source-host.js';
 import { property, state } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
@@ -53,8 +53,6 @@ import {
   type LyraClipboardWriteSuccess,
 } from '../../../internal/clipboard.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
-import { ViewerAnnouncementController } from '../viewer-announcements.js';
-import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
 import { VIEWER_SEARCH_QUERY_LIMIT } from '../viewer-search-limits.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
@@ -272,9 +270,9 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     resolveHighlights: () => this.resolveHighlights(),
     highlightActionLabel: (highlight, index, total) => this.highlightActionLabel(highlight, index, total),
     renderAnchorLiveRegion: () => this.renderAnchorLiveRegion(),
-    announce: (message) => this.announcements.announce(message),
-    announcePolite: (message) => this.announcements.announcePolite(message),
-    transition: (channel, state, message) => this.announcements.transition(channel, state, message),
+    announce: (message) => this.sourceHost.announcements.announce(message),
+    announcePolite: (message) => this.sourceHost.announcements.announcePolite(message),
+    transition: (channel, state, message) => this.sourceHost.announcements.transition(channel, state, message),
   });
 
   protected get hierarchy() { return this.sourceController.hierarchy; }
@@ -287,7 +285,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     const previous = this._treeSource;
     this._treeSource = value;
     this.cancelPendingAnchor();
-    this.transport.cancel();
+    this.sourceHost.cancel();
     if (value !== previous) this.clearActiveTarget();
     this.sourceController.invalidateSourceSearch();
     this.sourceController.syncSource(true);
@@ -437,30 +435,29 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
   private searchState: SearchState = EMPTY_SEARCH;
   private lastSearchLocale = '';
   private pendingSearchStateEvent = false;
-  private get generation(): number { return this.transport.generation; }
-  private readonly transport = new ViewerSourceController(this, {
+  private get generation(): number { return this.sourceHost.generation; }
+  private readonly sourceHost = new ViewerSourceHostController<string>(this, {
+    localize: this.localize.bind(this),
+    initialSource: '',
+    currentSource: () => this.src,
     load: (response, token) => this.readDocument(response, token),
-    onError: (error) => {
-      // A load whose src was replaced before its successor started reports nothing.
-      if (this.src !== this.loadingSrc) return;
-      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+    onError: ({ failure, message, rawError }) => {
       this.xmlState = {
         kind: 'error',
-        message: error instanceof XmlDoctypeError || error instanceof XmlSyntaxError
+        message: rawError instanceof XmlDoctypeError || rawError instanceof XmlSyntaxError
           ? () => this.localize('xmlViewerParseError')
           : message,
       };
       this.emit('lr-render-error', { error: failure });
     },
+    onDetached: () => this.releaseDetachedDocument(),
   });
-  private loadingSrc = '';
   private explicitRefresh = 0;
   private highlightDeps?: unknown[];
   private treeMemo?: { deps: unknown[]; template: TemplateResult; virtualized: boolean };
   private readonly nodeElements = new Map<string, Element>();
   private readonly attributeElements = new Map<string, Element>();
   private cursorElements: (Element | undefined)[] = [];
-  private readonly announcements = new ViewerAnnouncementController(this);
   private readonly copyFeedback = new KeyedCopyFeedback(this);
   private previousFeedback: KeyedCopyFeedback['state'] = null;
   private copyGeneration = 0;
@@ -518,7 +515,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       this.sourceController.sourceMode = true;
       this.clearLegacyTreeCaches();
       if (this._xml === undefined && this.xmlState.kind !== 'idle') {
-        this.transport.cancel();
+        this.sourceHost.cancel();
         this.xmlState = { kind: 'idle' };
       }
       if ((changed.has('maxNodes') || changed.has('maxBytes')) && this._xml !== undefined && this.inlineLimitsChanged()) {
@@ -570,11 +567,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       return;
     }
     this.syncCursors();
-    this.announcements.transition(
-      'load',
-      this.xmlState.kind,
-      this.xmlState.kind === 'error' ? this.xmlState.message() : this.localize('loadingDocument'),
-    );
+    this.sourceHost.announceLoad(this.xmlState);
     if ((changed.has('src') || changed.has('xml') || changed.has('maxNodes') || changed.has('maxBytes')) && this._xml === undefined) {
       this.scheduleAfterUpdate(() => { void this.loadFromSrc(); });
     }
@@ -592,29 +585,26 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     if (this.isConnected && changed.has('xmlState') && this.xmlState.kind === 'loaded') this.emit('lr-load', null);
   }
 
-  private readonly detached = new DeferredTeardown(() => this.releaseDetachedDocument());
-
   override connectedCallback(): void {
     super.connectedCallback();
-    this.announcements.connect();
+    const moved = this.sourceHost.connect();
     this.sourceController.connect();
-    const moved = this.detached.cancel();
     if (this.hasUpdated && this.treeSource === undefined && this.src && this._xml === undefined && (!moved || this.xmlState.kind === 'loading')) {
       this.scheduleAfterUpdate(() => { void this.loadFromSrc(); });
     }
   }
 
   override disconnectedCallback(): void {
-    if (this.xmlState.kind === 'loading') this.transport.cancel();
+    if (this.xmlState.kind === 'loading') this.sourceHost.cancel();
     this.sourceController.disconnect();
-    this.announcements.disconnect();
+    this.sourceHost.disconnect();
     this.resetCopyFeedback();
     super.disconnectedCallback();
-    this.detached.schedule();
+    this.sourceHost.scheduleDetach();
   }
 
   private releaseDetachedDocument(): void {
-    this.transport.cancel();
+    this.sourceHost.cancel();
     this.clearLegacyTreeCaches();
     if (this._xml === undefined) this.xmlState = { kind: 'idle' };
   }
@@ -622,8 +612,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.sourceController.adopted();
-    this.detached.flush();
-    this.announcements.adopted();
+    this.sourceHost.adopted();
     this.resetCopyFeedback();
   }
 
@@ -632,9 +621,9 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
   }
 
   private parseInline(raw: string): void {
-    this.transport.cancel();
+    this.sourceHost.cancel();
     this.inlineLimits = { bytes: this.effectiveMaxBytes, nodes: this.effectiveMaxNodes };
-    const generation = this.transport.generation;
+    const generation = this.sourceHost.generation;
     this.pendingSearchStateEvent ||= this.resetSearchForSourceReplacement();
     try {
       this.setDoc(parseXmlDocument(raw, this.ownerDocument, this.effectiveMaxBytes, this.effectiveMaxNodes), generation);
@@ -653,16 +642,15 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     if (this.treeSource !== undefined || this._xml !== undefined) return;
     this.pendingSearchStateEvent ||= this.resetSearchForSourceReplacement();
     this.xmlState = this.src ? { kind: 'loading' } : { kind: 'idle' };
-    this.loadingSrc = this.src;
-    await this.transport.begin(this.src);
+    await this.sourceHost.begin(this.src);
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
-    const text = await this.transport.readText(response, this.effectiveMaxBytes);
-    if (this.transport.isStale(token)) return;
+    const text = await this.sourceHost.readText(response, this.effectiveMaxBytes);
+    if (this.sourceHost.isStale(token)) return;
     preflightXml(text, this.effectiveMaxBytes, this.effectiveMaxNodes, true);
-    await yieldViewerTask(this.ownerDocument.defaultView, () => !this.transport.isStale(token));
-    if (this.transport.isStale(token)) return;
+    await yieldViewerTask(this.ownerDocument.defaultView, () => !this.sourceHost.isStale(token));
+    if (this.sourceHost.isStale(token)) return;
     this.setDoc(parseXmlDocument(text, this.ownerDocument, this.effectiveMaxBytes, this.effectiveMaxNodes, true), token.generation);
   }
 
@@ -911,7 +899,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     const { src, xml } = this;
     reportCopyOutcome({
       emit: (_name, detail) => { if (detail) this.emitCopyEvent(detail); },
-      announce: (ok) => this.announcements.announce(this.localize(ok ? 'copied' : 'copyFailed')),
+      announce: (ok) => this.sourceHost.announcements.announce(this.localize(ok ? 'copied' : 'copyFailed')),
     }, outcome, () => this.isConnected && generation === this.copyGeneration && this.ownerDocument.defaultView === owner
       && this.treeSource === undefined && this.src === src && this.xml === xml);
   }

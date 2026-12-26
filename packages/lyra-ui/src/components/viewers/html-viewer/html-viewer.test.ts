@@ -82,7 +82,8 @@ describe('lr-html-viewer', () => {
       expect(el.shadowRoot!.querySelector('[part="html"] h1')!.textContent).to.equal('Safe');
       expect((el.shadowRoot!.querySelector('[part="html"] script')) == null).to.be.true;
       const surface = el.shadowRoot!.querySelector('[part="html"]')!;
-      expect(surface.querySelectorAll('style,a,form,input,button').length).to.equal(0);
+      expect(surface.querySelectorAll('style,form,input,button').length).to.equal(0);
+      expect(surface.querySelectorAll('a[href]').length).to.equal(0);
       expect(surface.querySelector('h1')!.hasAttribute('style')).to.equal(false);
       expect(surface.querySelector('img')!.hasAttribute('src')).to.equal(false);
       expect(surface.textContent).to.contain('link');
@@ -402,18 +403,20 @@ describe('lr-html-viewer source supersession and passive slots', () => {
     expect(viewer.shadowRoot!.querySelectorAll('slot').length).to.equal(0);
   });
 
-  it('keeps links passive by default and routes captured external links through cancelable lr-link-activate when links="event"', async () => {
+  it('routes captured external links through cancelable lr-link-activate by default and keeps them passive when links="off"', async () => {
     window.fetch = (() => Promise.resolve(new Response('<p><a href="https://example.org/page">Read</a></p>'))) as typeof fetch;
     const viewer = await fixture<LyraHtmlViewer>(html`<lr-html-viewer src="https://example.test/links.html"></lr-html-viewer>`);
-    await waitUntil(() => viewer.shadowRoot!.querySelector('[part="html"]') !== null);
-    expect(viewer.links).to.equal('off');
-    expect(viewer.shadowRoot!.querySelectorAll('[part="html"] a').length).to.equal(0);
-
-    viewer.links = 'event';
     await waitUntil(() => viewer.shadowRoot!.querySelector('[part="html"] a') !== null);
+    expect(viewer.links).to.equal('event');
+    const link = viewer.shadowRoot!.querySelector<HTMLAnchorElement>('[part="html"] a')!;
+    expect(link.hasAttribute('href')).to.equal(false);
     const activated: string[] = [];
     viewer.addEventListener('lr-link-activate', (event) => { activated.push(event.detail.href); });
-    viewer.shadowRoot!.querySelector<HTMLAnchorElement>('[part="html"] a')!.click();
+    link.click();
     expect(activated).to.deep.equal(['https://example.org/page']);
+
+    const passive = await fixture<LyraHtmlViewer>(html`<lr-html-viewer links="off" src="https://example.test/links.html"></lr-html-viewer>`);
+    await waitUntil(() => passive.shadowRoot!.querySelector('[part="html"]') !== null);
+    expect(passive.shadowRoot!.querySelectorAll('[part="html"] a').length).to.equal(0);
   });
 });

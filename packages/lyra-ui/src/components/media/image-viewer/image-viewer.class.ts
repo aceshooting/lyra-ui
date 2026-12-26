@@ -29,7 +29,7 @@ import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { clamp, finiteNumber } from '../../../internal/numbers.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
-import { normalizeImageZoom } from '../../../internal/image-zoom.js';
+import { normalizeImageZoom } from '../../../internal/image-view.js';
 import type { LyraPanZoom } from '../pan-zoom/pan-zoom.class.js';
 import { chevronIcon, pencilIcon, rotateIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';

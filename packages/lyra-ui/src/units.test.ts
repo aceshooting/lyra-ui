@@ -24,4 +24,27 @@ describe('unit names', () => {
       withParts(parts, () => { expect(resolveUnitNames(['meter'], locale)[0]).to.include({ label: expected, symbol: expected }); });
     });
   }
+
+  it('evicts only the oldest unit-name entries instead of flushing the entire cache past capacity', () => {
+    const native = Intl.NumberFormat.prototype.formatToParts;
+    let calls = 0;
+    Intl.NumberFormat.prototype.formatToParts = function (this: Intl.NumberFormat, value?: number | bigint) {
+      calls += 1;
+      return native.call(this, value);
+    };
+    try {
+      const customUnits = Array.from({ length: 1_050 }, (_, index) => `custom-lru-unit-${index}`);
+      resolveUnitNames(customUnits.slice(0, 500), 'en');
+      resolveUnitNames(customUnits.slice(500, 1_024), 'en');
+      // Touch a hot entry before crossing the 1,024-entry bound so LRU retains it.
+      resolveUnitNames([customUnits[0]!], 'en');
+      resolveUnitNames(customUnits.slice(1_024), 'en');
+
+      calls = 0;
+      resolveUnitNames([customUnits[0]!, customUnits[1_049]!], 'en');
+      expect(calls, 'hot and recent unit entries stay cached without a flush-all cliff').to.equal(0);
+    } finally {
+      Intl.NumberFormat.prototype.formatToParts = native;
+    }
+  });
 });

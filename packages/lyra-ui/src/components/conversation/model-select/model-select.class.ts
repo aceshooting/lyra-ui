@@ -342,6 +342,7 @@ export class LyraModelSelect extends LyraCatalogPickerElement<
     } else this.announcedMatches = undefined;
   }
 
+  /** @internal */
   protected renderOptionRows(rows: DisplayEntry[]): TemplateResult[] {
     return rows.map((entry, i) => {
       const id = `${this.listId}-opt-${i}`;

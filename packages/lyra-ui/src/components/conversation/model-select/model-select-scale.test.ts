@@ -34,8 +34,8 @@ it('does not evaluate row templates when moving the active option', async () => 
   el.catalog = Array.from({ length: 1000 }, (_, i) => ({ id: `id${i}`, label: `Row ${i}` }));
   el.open = true;
   await el.updateComplete;
-  const seam = el as unknown as { renderRows(...args: unknown[]): unknown; activeIndex: number; catalogPicker: { setActiveIndex(index: number): void } };
-  const calls = countCalls(seam, 'renderRows');
+  const seam = el as unknown as { renderOptionRows(...args: unknown[]): unknown; activeIndex: number; catalogPicker: { setActiveIndex(index: number): void } };
+  const calls = countCalls(seam, 'renderOptionRows');
   try {
     seam.catalogPicker.setActiveIndex(2);
     await el.updateComplete;

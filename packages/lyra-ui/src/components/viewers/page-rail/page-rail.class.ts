@@ -35,7 +35,7 @@ function highlightPage(anchor: unknown): number | undefined {
   const page = readOwnDataValue(anchor, 'page');
   return typeof page === 'number' && Number.isSafeInteger(page) && page >= 1 ? page : undefined;
 }
-import { createPageNumberSource, type LyraPageViewerStatus, type LyraPageViewerSnapshot } from './page-viewer-snapshot.js';
+import { createPageNumberSource, type LyraPageViewerStatus, type LyraPageViewerSnapshot } from '../../../internal/page-viewer-snapshot.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { VIEWER_PAGE_COUNT_LIMIT } from '../viewer-search-limits.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -43,7 +43,7 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_pageRailLabel, LYRA_DEFAULT_pageRailPage, LYRA_DEFAULT_pageRailPageHighlighted } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-export { PageViewerSnapshotController } from './page-viewer-snapshot.js';
+export { PageViewerSnapshotController } from '../../../internal/page-viewer-snapshot.js';
 
 const DIGIT_BUFFER_MS = 500;
 const DEFAULT_ALLOCATION_WIDTH = 320;
@@ -51,7 +51,7 @@ const DEFAULT_THUMB_WIDTH = 96;
 /** Overlays the loading skeleton on the not-yet-painted preview target instead of beside it. */
 const SKELETON_OVERLAY = Object.freeze({ position: 'absolute', inset: '0' });
 
-export type { LyraPageViewerStatus, LyraPageViewerSnapshot } from './page-viewer-snapshot.js';
+export type { LyraPageViewerStatus, LyraPageViewerSnapshot } from '../../../internal/page-viewer-snapshot.js';
 
 /** Detail for `lr-page-viewer-state-change`. */
 export interface LyraPageViewerStateChangeDetail {

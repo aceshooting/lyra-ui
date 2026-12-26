@@ -32,22 +32,8 @@ export type LyraVirtualListRowProjection = 'shadow' | 'light';
 /** A fixed positive pixel height, or live per-row measurement. */
 export type LyraVirtualListRowHeight = number | 'auto';
 
-/** A random-access collection that does not have to materialize one JavaScript value per row. */
-export interface LyraVirtualListIndexedSource<T = unknown> {
-  /** Number of addressable rows. Fractional, negative, and non-finite values normalize safely. */
-  readonly count: number;
-  /** Returns the value at `index`. The component calls this only for rows it needs to render. */
-  itemAt(index: number): T;
-  /** Returns a stable identity without first allocating or reading the row value. */
-  keyAt?(index: number): string | number;
-  /**
-   * Resolves a stable key back to its row index without a count-sized scan. Use this alongside
-   * `keyAt` whenever `active-item-id` should target an indexed collection. Indexed sources deliberately
-   * do not fall back to a count-sized scan when this is absent. Invalid and out-of-range results
-   * are treated as a missing key.
-   */
-  indexOfKey?(key: string | number): number;
-}
+import type { LyraVirtualListIndexedSource } from '../../../data-sources.js';
+export type { LyraVirtualListIndexedSource } from '../../../data-sources.js';
 
 /** Either an ordinary readonly array or a count/index-backed random-access collection. */
 export type LyraVirtualListSource<T = unknown> =

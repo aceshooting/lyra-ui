@@ -139,8 +139,9 @@ describe("lr-email-viewer", () => {
       expect(body.querySelector("p")!.getAttribute("onclick")).to.be.null;
       expect(body.querySelector("p")!.hasAttribute("style")).to.equal(false);
       expect(
-        body.querySelectorAll("style,a,form,input,button").length
+        body.querySelectorAll('style,form,input,button').length
       ).to.equal(0);
+      expect(body.querySelectorAll('a[href]').length).to.equal(0);
       expect(body.querySelector("img")!.hasAttribute("src")).to.equal(false);
       expect(body.textContent).to.contain("link");
       expect(body.textContent).to.contain("send");

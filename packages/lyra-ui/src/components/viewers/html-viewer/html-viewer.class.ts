@@ -1,18 +1,17 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import type { ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { TextViewerTarget, type LyraSearchChangeDetail, type LyraTextViewerTargetEventMap } from '../../../internal/text-viewer-target.js';
 import { LyraUserFacingError } from '../../../internal/resource-loader.js';
-import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
+import { ViewerSourceHostController } from '../../../internal/viewer-source-host.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import { styles } from './html-viewer.styles.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
-import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import { viewerFrameStyles } from '../viewer-frame.js';
 import type { AnchorResultDetail, TextSelectDetail } from '../../../internal/document-anchors.js';
@@ -20,7 +19,6 @@ import { ViewerLinks, type LyraViewerLinks } from '../../../internal/viewer-link
 export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
 import { sanitizePassiveMarkupFragment } from '../../../internal/passive-markup.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
-import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_scrollerLabel } from '../../../internal/default-strings/shared.generated.js';
@@ -108,10 +106,10 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
 
   /** URL to fetch and render as sanitized inline HTML. */
   @property() src = '';
-  /** Policy for hyperlinks in sanitized markup: `'off'` (default) unwraps links passively,
-   *  `'event'` emits cancelable `lr-link-activate`, and `'native'` opens uncanceled links in a
-   *  new tab with `noopener,noreferrer`. */
-  @property({ useDefault: true }) links: LyraViewerLinks = 'off';
+  /** Policy for hyperlinks in sanitized markup: `'event'` (default) neutralizes links and emits
+   *  cancelable `lr-link-activate`, `'off'` unwraps links passively, and `'native'` opens
+   *  uncanceled links in a new tab with `noopener,noreferrer`. */
+  @property({ useDefault: true }) links: LyraViewerLinks = 'event';
   /** Accessible name for the rendered HTML document. */
   @property() name = '';
   /** CSS length that caps the scrollable body; invalid values are ignored. */
@@ -126,17 +124,19 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
   @property({ type: Boolean, reflect: true }) fill = false;
 
   @state() private fetchState: HtmlFetchState = { kind: 'idle' };
-  private readonly transport = new ViewerSourceController(this, {
+  private readonly sourceHost = new ViewerSourceHostController<string>(this, {
+    localize: this.localize.bind(this),
+    initialSource: '',
+    currentSource: () => this.src,
     load: (response, token) => this.readDocument(response, token),
-    onError: error => {
-      // A load whose src was replaced before its successor started reports nothing.
-      if (this.src !== this.loadSrc) return;
-      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+    onError: ({ failure, message }) => {
       this.fetchState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
+    onDetached: () => {
+      this.fetchState = { kind: 'idle' };
+    },
   });
-  private readonly announcements = new ViewerAnnouncementController(this);
   private loadedCaptureLinks = false;
   private readonly documentLinks = new ViewerLinks(
     this,
@@ -147,18 +147,14 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.announcements.transition(
-      'load',
-      this.fetchState.kind,
-      this.fetchState.kind === 'error' ? this.fetchState.message() : this.localize('loadingDocument'),
-    );
+    this.sourceHost.announceLoad(this.fetchState);
     const linksRequireReload = changed.has('links')
       && (this.links === 'event' || this.links === 'native')
       && !this.loadedCaptureLinks
       && Boolean(this.src);
     if (changed.has('src') || linksRequireReload) {
       // Retire the previous source now; its successor starts once the update settles.
-      this.transport.cancel();
+      this.sourceHost.cancel();
       this.scheduleAfterUpdate(() => { void this.load(); });
     }
     if (this.isConnected && changed.has('fetchState') && this.fetchState.kind === 'loaded') this.emit('lr-load', null);
@@ -180,53 +176,37 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
         ];
       });
     }
-    this.announcements.connect();
-    if (this.detached.cancel() && this.fetchState.kind !== 'loading') return;
+    if (this.sourceHost.connect() && this.fetchState.kind !== 'loading') return;
     if (this.hasUpdated && this.src) this.scheduleAfterUpdate(() => { void this.load(); });
   }
 
-  /** A same-task DOM move keeps the rendered document; a genuine disconnect aborts and resets. */
-  private readonly detached = new DeferredTeardown(() => {
-    this.fetchState = { kind: 'idle' };
-  });
-
   override disconnectedCallback(): void {
-    this.announcements.disconnect();
+    this.sourceHost.disconnect();
     super.disconnectedCallback();
-    this.detached.schedule();
+    this.sourceHost.scheduleDetach();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.detached.flush();
-    this.announcements.adopted();
-  }
-
-  /** The `src` the current transport generation was started for. */
-  private loadSrc = '';
-
-  /** True once `token` is stale or `src` changed after its load began. */
-  private superseded(token: ViewerSourceToken): boolean {
-    return this.transport.isStale(token) || this.src !== this.loadSrc;
+    this.sourceHost.adopted();
   }
 
   private load(): Promise<void> {
-    this.loadSrc = this.src;
     this.fetchState = this.src ? { kind: 'loading' } : { kind: 'idle' };
-    return this.transport.begin(this.src);
+    return this.sourceHost.begin(this.src);
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
     const sanitizer = await loadDompurify();
-    if (this.superseded(token)) return;
+    if (this.sourceHost.isSuperseded(token)) return;
     if (!sanitizer) {
       throw new LyraUserFacingError(
         this.localize('documentViewerMissingSanitizer'),
         (localize) => localize('documentViewerMissingSanitizer'),
       );
     }
-    const raw = await this.transport.readText(response);
-    if (this.superseded(token)) return;
+    const raw = await this.sourceHost.readText(response);
+    if (this.sourceHost.isSuperseded(token)) return;
     const captureLinks = this.links === 'event' || this.links === 'native';
     const markup = sanitizePassiveMarkupFragment(
       sanitizer,
@@ -235,7 +215,7 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
       'passive-document',
       captureLinks ? { captureLinks: true } : undefined,
     );
-    if (!this.superseded(token)) {
+    if (!this.sourceHost.isSuperseded(token)) {
       this.loadedCaptureLinks = captureLinks;
       this.fetchState = { kind: 'loaded', markup };
     }

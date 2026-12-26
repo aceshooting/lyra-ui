@@ -6,7 +6,7 @@ import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import type { LyraViewerDiagnosticEventDetail } from '../viewer-diagnostics.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
-import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import type { ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { templateContent } from 'lit/directives/template-content.js';
@@ -16,7 +16,7 @@ import { specialistTokens } from '../../../internal/specialist-host-tokens.style
 import { DocumentAnchorTargetBase as DocumentAnchorTarget, prioritizedHighlightCandidates, type LyraAnchorTargetEventMap } from '../../../internal/anchor-target-base.js';
 import type { LyraAnchor, LyraAnchorKind, LyraHighlight } from '../../../internal/document-anchors.js';
 import { DEFAULT_MAX_RESOURCE_BYTES, isResourceLimitError, LyraResourceLimitError, LyraUserFacingError } from '../../../internal/resource-loader.js';
-import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
+import { ViewerSourceHostController } from '../../../internal/viewer-source-host.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -24,8 +24,6 @@ import { ansiSegmentStyle, createAnsiParser } from '../../../internal/ansi.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import { styles } from './notebook-viewer.styles.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
-import { ViewerAnnouncementController } from '../viewer-announcements.js';
-import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { sanitizePassiveMarkupFragment } from '../../../internal/passive-markup.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -849,24 +847,23 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
    *  independently schedule an update for it). */
   private highlightedCells: ReadonlyMap<number, LyraHighlight> = new Map();
 
-  private get generation(): number { return this.#transport.generation; }
-  readonly #transport = new ViewerSourceController(this, {
+  private get generation(): number { return this.#sourceHost.generation; }
+  readonly #sourceHost = new ViewerSourceHostController<string>(this, {
+    localize: this.localize.bind(this),
+    initialSource: '',
+    currentSource: () => this.src,
     load: (response, token) => this.#readDocument(response, token),
-    onError: error => {
-      // A load whose src was replaced before its successor started reports nothing.
-      if (this.src !== this.#loadingSrc) return;
-      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+    onError: ({ failure, message }) => {
       this.loadState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
+    onDetached: () => this.#releaseDetachedNotebook(),
   });
-  #loadingSrc = '';
   #lastSearchLocale = '';
   #sanitizerGeneration = 0;
   #sanitizerFailureReported = false;
   #oversizedOutputReported = false;
   #sourceLoadScheduled = false;
-  readonly #announcements = new ViewerAnnouncementController(this);
 
   /** `outputCollapseLines`, normalized to a finite non-negative integer (falling back to the
    *  property's own default of `40`) -- a raw `NaN` (e.g. an invalid `output-collapse-lines`
@@ -901,11 +898,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.loadState.kind === 'loaded') this.#ensureNotebookCellChildren();
-    this.#announcements.transition(
-      'load',
-      this.loadState.kind,
-      this.loadState.kind === 'error' ? this.loadState.message() : this.localize('loadingDocument'),
-    );
+    this.#sourceHost.announceLoad(this.loadState);
     if (changed.has('src') && this.#_notebook === undefined) this.#scheduleSourceLoad();
     const locale = this.effectiveLocale;
     if (locale !== this.#lastSearchLocale) {
@@ -932,12 +925,9 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     }
   }
 
-  readonly #detached = new DeferredTeardown(() => this.#releaseDetachedNotebook());
-
   override connectedCallback(): void {
     super.connectedCallback();
-    this.#announcements.connect();
-    const moved = this.#detached.cancel();
+    const moved = this.#sourceHost.connect();
     if (moved && this.loadState.kind !== 'loading') return;
     if (this.hasUpdated && this.src && this.#_notebook === undefined) {
       this.#scheduleSourceLoad();
@@ -949,14 +939,14 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   }
 
   override disconnectedCallback(): void {
-    if (this.#_notebook === undefined && this.loadState.kind === 'loading') this.#transport.cancel();
-    this.#announcements.disconnect();
+    if (this.#_notebook === undefined && this.loadState.kind === 'loading') this.#sourceHost.cancel();
+    this.#sourceHost.disconnect();
     super.disconnectedCallback();
-    this.#detached.schedule();
+    this.#sourceHost.scheduleDetach();
   }
 
   #releaseDetachedNotebook(): void {
-    this.#transport.cancel();
+    this.#sourceHost.cancel();
     this.#searchGeneration++;
     this.#sanitizerGeneration++;
     this.#sanitizedOutputCache = new WeakMap();
@@ -969,15 +959,14 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.#detached.flush(); // a move into another document reloads there
-    this.#announcements.adopted();
+    this.#sourceHost.adopted(); // a move into another document reloads there
   }
 
   private parseInline(): void {
     if (this.#_notebook === undefined) return;
     this.cancelPendingAnchor();
-    this.#transport.cancel();
-    const generation = this.#transport.generation;
+    this.#sourceHost.cancel();
+    const generation = this.#sourceHost.generation;
     this.#resetParsedState();
     this.loadState = { kind: 'idle' };
     if (typeof this.#_notebook === 'string' && this.#_notebook.length > DEFAULT_MAX_RESOURCE_BYTES) {
@@ -1013,7 +1002,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   }
 
   #beginSourceTransition(kind: 'idle' | 'loading'): void {
-    this.#transport.cancel();
+    this.#sourceHost.cancel();
     this.#resetParsedState();
     this.loadState = { kind };
   }
@@ -1030,13 +1019,12 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   private async loadFromSrc(): Promise<void> {
     if (!this.isConnected || this.#_notebook !== undefined) return;
     this.loadState = this.src ? { kind: 'loading' } : { kind: 'idle' };
-    this.#loadingSrc = this.src;
-    await this.#transport.begin(this.src);
+    await this.#sourceHost.begin(this.src);
   }
 
   async #readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
-    const text = await this.#transport.readText(response);
-    if (this.#transport.isStale(token)) return;
+    const text = await this.#sourceHost.readText(response);
+    if (this.#sourceHost.isStale(token)) return;
     this.setDoc(JSON.parse(text), token.generation);
   }
 
@@ -1360,7 +1348,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     if (this.#sanitizerFailureReported) return;
     this.#sanitizerFailureReported = true;
     const message = this.localize('documentViewerMissingSanitizer');
-    this.#announcements.announceAssertive(message);
+    this.#sourceHost.announcements.announceAssertive(message);
     const error = failure ? failure.error : new LyraUserFacingError(message);
     this.emit('lr-viewer-diagnostic', {
       diagnostic: { code: 'notebook-sanitizer-unavailable', severity: 'warning', fatal: false, source: 'dompurify', cause: error },

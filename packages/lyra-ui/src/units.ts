@@ -24,7 +24,8 @@ export interface LyraUnitEntry {
 }
 export type LyraUnitCatalog = readonly string[] | readonly LyraUnitEntry[];
 
-const unitNames = new Map<string, readonly [name: string, symbol: string]>();
+const MAX_UNIT_NAME_ENTRIES = 1024;
+const unitNames = /* @__PURE__ */ new Map<string, readonly [name: string, symbol: string]>();
 
 const UNSPACED_SCRIPT = String.raw`[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u30fc]`;
 const ENDS_UNSPACED = new RegExp(`${UNSPACED_SCRIPT}$`, 'u');
@@ -61,22 +62,30 @@ function extractUnitText(parts: readonly Intl.NumberFormatPart[], compound: bool
   return text;
 }
 
-/** One long and one short formatter per unit, resolved once per locale and unit outside the shared 64-entry cache, which 45 units would flush. */
+/** One long and one short formatter per unit, resolved once per locale and unit outside the shared formatter cache. */
 function unitNamesFor(safeLocale: string, code: string): readonly [string, string] {
   const key = `${safeLocale}\u0000${code}`;
   let names = unitNames.get(key);
-  if (!names) {
-    let name = code;
-    let symbol = code;
-    const part = (unitDisplay: 'long' | 'short') =>
-      extractUnitText(getNumberFormat(safeLocale, { style: 'unit', unit: code, unitDisplay }, false).formatToParts(1), code.includes('-per-')) || code;
-    try {
-      name = part('long');
-      symbol = part('short');
-    } catch { /* Custom units use supplied display text or their stable identifier. */ }
-    if (unitNames.size >= 1024) unitNames.clear();
-    unitNames.set(key, (names = [name, symbol]));
+  if (names) {
+    if (unitNames.size >= MAX_UNIT_NAME_ENTRIES) {
+      unitNames.delete(key);
+      unitNames.set(key, names);
+    }
+    return names;
   }
+  let name = code;
+  let symbol = code;
+  const part = (unitDisplay: 'long' | 'short') =>
+    extractUnitText(getNumberFormat(safeLocale, { style: 'unit', unit: code, unitDisplay }, false).formatToParts(1), code.includes('-per-')) || code;
+  try {
+    name = part('long');
+    symbol = part('short');
+  } catch { /* Custom units use supplied display text or their stable identifier. */ }
+  if (unitNames.size >= MAX_UNIT_NAME_ENTRIES) {
+    const oldest = unitNames.keys().next().value;
+    if (oldest !== undefined) unitNames.delete(oldest);
+  }
+  unitNames.set(key, (names = [name, symbol]));
   return names;
 }
 

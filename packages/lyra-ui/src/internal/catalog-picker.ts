@@ -38,6 +38,7 @@ export type LyraCatalog<T extends LyraCatalogEntry = LyraCatalogEntry> =
   | readonly string[]
   | readonly T[];
 
+/** @internal */
 export type DisplayCatalogEntry<T extends LyraCatalogEntry> = T & { synthetic: boolean };
 
 const normalizedCatalogs = new WeakMap<object, readonly LyraCatalogEntry[]>();

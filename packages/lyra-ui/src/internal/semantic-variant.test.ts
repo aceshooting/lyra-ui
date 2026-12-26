@@ -10,7 +10,6 @@ import {
   isSemanticVariant,
   semanticVariantConverter,
 } from './semantic-variant.js';
-import { isBadgeVariant } from './badge-variant.js';
 
 describe('semantic variant vocabulary', () => {
   it('resolves primary to brand and unsupported values to neutral', () => {
@@ -47,7 +46,6 @@ describe('semantic variant vocabulary', () => {
   });
 
   it('validates semantic variants and shares the badge-variant guard', () => {
-    expect(isBadgeVariant === isSemanticVariant).to.equal(true);
     for (const value of SEMANTIC_VARIANT_VALUES) {
       expect(isSemanticVariant(value)).to.equal(true);
     }

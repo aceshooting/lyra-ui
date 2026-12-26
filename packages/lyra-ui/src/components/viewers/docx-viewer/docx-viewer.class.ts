@@ -4,7 +4,6 @@ import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.js';
 import {
-  isResourceLimitError,
   LyraUserFacingError,
 } from '../../../internal/resource-loader.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
@@ -37,9 +36,8 @@ export type {
   LyraViewerDiagnosticEventDetail,
   LyraViewerDiagnosticSeverity,
 } from '../viewer-diagnostics.js';
-import { ViewerAnnouncementController } from '../viewer-announcements.js';
-import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
-import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import { ViewerSourceHostController } from '../../../internal/viewer-source-host.js';
+import type { ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import type { LyraViewerLinks, ViewerLinks } from '../../../internal/viewer-links.js';
 export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
@@ -239,10 +237,10 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   /** URL to fetch and convert as a DOCX document. */
   @property() src = '';
-  /** Policy for hyperlinks in converted markup: `'off'` (default) unwraps links passively,
-   *  `'event'` emits cancelable `lr-link-activate`, and `'native'` opens uncanceled links in a
-   *  new tab with `noopener,noreferrer`. */
-  @property({ useDefault: true }) links: LyraViewerLinks = 'off';
+  /** Policy for hyperlinks in converted markup: `'event'` (default) neutralizes links and emits
+   *  cancelable `lr-link-activate`, `'off'` unwraps links passively, and `'native'` opens
+   *  uncanceled links in a new tab with `noopener,noreferrer`. */
+  @property({ useDefault: true }) links: LyraViewerLinks = 'event';
   /** Local document bytes. A Blob (including File) or ArrayBuffer takes precedence over src. */
   @property({ attribute: false }) data: Blob | ArrayBuffer | null = null;
 
@@ -283,32 +281,24 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   });
 
   private pendingTransport?: object;
-  private readonly source = new ViewerSourceController(this, {
+  private readonly sourceHost = new ViewerSourceHostController<Blob | ArrayBuffer | string>(this, {
+    localize: this.localize.bind(this),
+    initialSource: '',
+    currentSource: () => this.documentSource,
     load: (response, token) => this.convertDocument(response, token),
-    onError: (error) => {
-      if (this.lastLoadSrc !== this.documentSource) return;
-      if (error instanceof ViewerSourceUrlNotAllowedError) {
-        this.failWithLocalizedMessage(() => this.localize('documentPreviewUrlNotAllowed'));
-        return;
-      }
-      this.fetchState = {
-        kind: 'error',
-        message: isResourceLimitError(error)
-          ? () => this.localize('documentPreviewResourceTooLarge')
-          : () => this.localize('documentPreviewFailedToLoad'),
-      };
+    onError: ({ failure, message }) => {
+      this.fetchState = { kind: 'error', message };
       this.headingTree = [];
-      this.emit('lr-render-error', { error });
+      this.emit('lr-render-error', { error: failure });
     },
+    onDetached: () => this.releaseDetachedDocument(),
     retainAcrossMove: () => this.pendingTransport === undefined,
     // Strict admission rejects anything larger, so stop reading the body there.
     maxBytes: DOCX_MAX_INPUT_BYTES,
   });
-  private lastLoadSrc: Blob | ArrayBuffer | string = '';
   private loadedCaptureLinks = false;
   private documentLinks?: ViewerLinks;
   private loadLibrary: () => Promise<DocxDeps> = loadDocxDeps;
-  private readonly announcements = new ViewerAnnouncementController(this);
 
   /** Document-ordered heading outline, cached on every successful load (see `getHeadingTree()`). */
   private headingTree: DocxHeadingItem[] = [];
@@ -325,7 +315,6 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   protected get textIndexCache() { return this.textRuntime.textIndexCache; }
   protected set textIndexCache(value) { this.textRuntime.textIndexCache = value; }
 
-  private readonly detached = new DeferredTeardown(() => this.releaseDetachedDocument());
   /** Set when an update ran while detached, so the next connected update re-binds and repaints. */
   private repaintOnReconnect = false;
 
@@ -342,40 +331,38 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
         return [el && { el, name: this.localize('scrollerLabel'), content: !this.skipsOffscreenBlocks() }];
       });
     }
-    this.announcements.connect();
+    const moved = this.sourceHost.connect();
     if (this.repaintOnReconnect) this.requestUpdate();
-    const moved = this.detached.cancel();
     if (moved) {
       // The mixin's disconnect released the selection listener; the content itself stayed.
       const root = this.contentRoot();
       if (root) (this as unknown as { bindTextSelection(root: Element): void }).bindTextSelection(root);
       if (this.pendingTransport === undefined) return;
     }
-    if (this.hasUpdated && (this.data != null || this.src.trim()) && (this.detachedReloadPending || this.documentSource === this.lastLoadSrc)) {
+    if (this.hasUpdated && (this.data != null || this.src.trim()) && (this.detachedReloadPending || this.sourceHost.isSourceCurrent())) {
       this.detachedReloadPending = false;
       this.scheduleAfterUpdate(() => { void this.load(); });
     }
   }
 
   override disconnectedCallback(): void {
-    this.announcements.disconnect();
+    this.sourceHost.disconnect();
     super.disconnectedCallback(); // reaches DocumentAnchorTarget's own cleanup (anchor retry, selection binding)
-    this.detached.schedule();
+    this.sourceHost.scheduleDetach();
   }
 
   private releaseDetachedDocument(): void {
-    this.source.cancel();
+    this.sourceHost.cancel();
     this.textRuntime.releaseDetached();
     this.outlineReleased = true;
     this.largeDocument = false;
-    this.detachedReloadPending = this.lastLoadSrc !== '';
-    this.lastLoadSrc = '';
+    this.detachedReloadPending = this.sourceHost.loadedSource !== '';
+    this.sourceHost.loadedSource = '';
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.detached.flush(); // a move into another document reloads there
-    this.announcements.adopted();
+    this.sourceHost.adopted(); // a move into another document reloads there
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -420,11 +407,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     const localeChanged = this.textIndexLocale !== undefined && this.textIndexLocale !== locale;
     this.textIndexLocale = locale;
     if (localeChanged) this.textRuntime.invalidateIndex();
-    this.announcements.transition(
-      'load',
-      this.fetchState.kind,
-      this.fetchState.kind === 'error' ? this.fetchState.message() : this.localize('loadingDocument'),
-    );
+    this.sourceHost.announceLoad(this.fetchState);
     if (changed.has('fetchState') || repaintOnReconnect) {
       const root = this.contentRoot();
       if (root) (this as unknown as { bindTextSelection(root: Element): void }).bindTextSelection(root);
@@ -450,10 +433,11 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   private async load(): Promise<void> {
     this.detachedReloadPending = false;
-    this.lastLoadSrc = this.documentSource;
+    const source = this.documentSource;
+    this.sourceHost.loadedSource = source;
     this.headingTree = [];
-    if (!this.documentSource) {
-      this.source.cancel();
+    if (!source) {
+      this.sourceHost.cancel();
       this.fetchState = { kind: 'idle' };
       return;
     }
@@ -461,16 +445,16 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     this.pendingTransport = transport;
     this.fetchState = { kind: 'loading' };
     try {
-      await this.source.begin(this.src, this.data);
+      await this.sourceHost.begin(this.src, this.data, source);
     } finally {
       if (this.pendingTransport === transport) this.pendingTransport = undefined;
     }
   }
 
   private async convertDocument(response: Response, token: ViewerSourceToken): Promise<void> {
-    const isStale = () => this.source.isStale(token) || this.lastLoadSrc !== this.documentSource;
+    const isStale = () => this.sourceHost.isSuperseded(token);
     if (isStale()) return;
-    const arrayBuffer = await this.source.readArrayBuffer(response);
+    const arrayBuffer = await this.sourceHost.readArrayBuffer(response);
     if (isStale()) return;
     if (hasCfbfMagic(new Uint8Array(arrayBuffer))) {
       const [{ parseDoc }, { buildDocContent }] = await Promise.all([
@@ -589,7 +573,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   /** A document-ordered, flattened heading outline -- empty until a document has finished loading,
    *  as soon as its source is replaced, and after a failure or a disconnect. */
   getHeadingTree(): DocxHeadingItem[] {
-    return !this.outlineReleased && !this.detached.scheduled && this.lastLoadSrc === this.documentSource ? [...this.headingTree] : [];
+    return !this.outlineReleased && !this.sourceHost.detached.scheduled && this.sourceHost.isSourceCurrent() ? [...this.headingTree] : [];
   }
 
   // -- anchor-target: applyAnchor per kind -----------------------------------------------------

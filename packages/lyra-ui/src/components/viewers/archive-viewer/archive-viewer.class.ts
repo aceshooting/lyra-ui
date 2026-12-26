@@ -1,8 +1,8 @@
-import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import { revealInOwnScroller } from '../../../internal/reveal-row.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import type { ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import { ViewerSourceHostController } from '../../../internal/viewer-source-host.js';
 import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { tag } from '../../../internal/prefix.js';
@@ -19,8 +19,6 @@ import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.cla
 import { assertZipArchiveMetadataWithinLimits } from '../../../internal/zip-resource-guard.js';
 import { styles, virtualListHighlightStyles } from './archive-viewer.styles.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
-import { ViewerAnnouncementController } from '../viewer-announcements.js';
-import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import { viewerFrameStyles } from '../viewer-frame.js';
 import { viewerHostOwnsName, viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
@@ -212,13 +210,14 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
   @state() private archiveSearchMatches: number[] = [];
   @state() private archiveSearchActiveIndex = -1;
   private archiveSearchMatchCountExact = true;
-  private readonly transport = new ViewerSourceController(this, {
+  private readonly sourceHost = new ViewerSourceHostController<string>(this, {
+    localize: this.localize.bind(this),
     load: (response, token) => this.readDocument(response, token),
-    onError: error => {
-      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+    onError: ({ failure, message }) => {
       this.fetchState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
+    onDetached: () => this.releaseDetachedArchive(),
   });
   private archiveSearchQuery = '';
   private lastSearchLocale = '';
@@ -243,7 +242,6 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
   private readonly archiveEntryKey = (item: unknown, index: number): string => (
     `${(item as ArchiveEntry).name}\u0000${index}`
   );
-  private readonly announcements = new ViewerAnnouncementController(this);
 
   protected override willUpdate(changed: PropertyValues): void {
     // Replacing or clearing an archive retires navigation aimed at it. This runs before the
@@ -269,17 +267,13 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.announcements.transition(
-      'load',
-      this.fetchState.kind,
-      this.fetchState.kind === 'error' ? this.fetchState.message() : this.localize('loadingDocument'),
-    );
+    this.sourceHost.announceLoad(this.fetchState);
     this.syncArchiveNestedRoot();
     this.boundArchiveTextRoot = this.isConnected ? this.textContentRoot() : null;
     if (changed.has('src') || (changed.has('maxBytes') && this.src)) {
       // Retire the previous source now, so its late result cannot commit or emit before the
       // successor starts once the update settles.
-      this.transport.cancel();
+      this.sourceHost.cancel();
       this.scheduleAfterUpdate(() => { void this.load(); });
     }
     if (changed.has('src') && this.pendingSearchResetEvent) {
@@ -299,10 +293,8 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     if (this.isConnected && changed.has('fetchState') && this.fetchState.kind === 'loaded') this.emit('lr-load', null);
   }
 
-  private readonly detached = new DeferredTeardown(() => this.releaseDetachedArchive());
-
   private releaseDetachedArchive(): void {
-    this.transport.cancel();
+    this.sourceHost.cancel();
     this.fragmentIndex = null;
     this.styledVirtualListRoot = null;
     this.boundArchiveTextRoot = null;
@@ -313,21 +305,19 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.announcements.connect();
-    const moved = this.detached.cancel();
+    const moved = this.sourceHost.connect();
     if (this.hasUpdated && this.src && (!moved || this.fetchState.kind === 'loading')) this.scheduleAfterUpdate(() => { void this.load(); });
   }
 
   override disconnectedCallback(): void {
-    this.announcements.disconnect();
+    this.sourceHost.disconnect();
     super.disconnectedCallback();
-    this.detached.schedule();
+    this.sourceHost.scheduleDetach();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.detached.flush(); // a move into another document reloads there
-    this.announcements.adopted();
+    this.sourceHost.adopted(); // a move into another document reloads there
   }
 
   /** The rows' real DOM lives inside the embedded virtual list, not the archive viewer's own body. */
@@ -354,7 +344,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     if (this.fetchState.kind !== 'loaded') return false;
     // Captured before any await so the post-wait checks below can tell a completed jump apart from
     // one whose archive was replaced underneath it by a concurrent `src` reassignment.
-    const loadGeneration = this.transport.generation;
+    const loadGeneration = this.sourceHost.generation;
     let index = -1;
     let resolvedName: string | undefined;
     let textAnchor = anchor;
@@ -422,7 +412,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     // resolved from the previous archive address nothing in the one now rendered. Reporting
     // success here would stop the shared retry loop and fire `lr-anchor-result: { found: true }`
     // for a row that was never located, let alone scrolled to.
-    if (loadGeneration !== this.transport.generation || this.fetchState.kind !== 'loaded') return false;
+    if (loadGeneration !== this.sourceHost.generation || this.fetchState.kind !== 'loaded') return false;
     if (anchor.kind === 'fragment') {
       // Resolved entirely here rather than delegating to the shared base's own fragment handling:
       // that generic path finds its target by DOM `id === anchor.id`, and `anchor.id` is this
@@ -462,12 +452,12 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
 
   private load(): Promise<void> {
     this.fetchState = this.src ? { kind: 'loading' } : { kind: 'idle' };
-    return this.transport.begin(this.src);
+    return this.sourceHost.begin(this.src);
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
-    const buffer = await this.transport.readArrayBuffer(response, resolveMaxResourceBytes(this.maxBytes));
-    if (this.transport.isStale(token)) return;
+    const buffer = await this.sourceHost.readArrayBuffer(response, resolveMaxResourceBytes(this.maxBytes));
+    if (this.sourceHost.isStale(token)) return;
     const metadata = assertZipArchiveMetadataWithinLimits(buffer, {
       description: 'ZIP',
       maxEntries: MAX_ARCHIVE_ENTRIES,

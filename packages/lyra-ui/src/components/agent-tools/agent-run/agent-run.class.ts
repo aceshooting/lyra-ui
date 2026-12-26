@@ -25,7 +25,7 @@ import { styles } from './agent-run.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { agentStatusKind, agentStatusMessage } from '../agent-status-presentation.js';
-import { isBadgeVariant } from '../../../internal/badge-variant.js';
+import { isSemanticVariant as isBadgeVariant } from '../../../internal/semantic-variant.js';
 import { agentStatusText } from '../../../internal/agent-status-text.js';
 import { callerFormattedText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START

@@ -30,11 +30,17 @@ export function offsetReader(zone: string): (timestamp: number) => number {
   rememberedOffsets.set(formatter, known);
   const atBoundary = (index: number): number => {
     let offset = known.get(index);
-    if (offset === undefined) {
-      offset = readOffset(formatter, index * HALF_DAY);
-      if (known.size >= MAX_REMEMBERED_OFFSETS) known.clear();
+    if (offset !== undefined) {
+      known.delete(index);
       known.set(index, offset);
+      return offset;
     }
+    offset = readOffset(formatter, index * HALF_DAY);
+    if (known.size >= MAX_REMEMBERED_OFFSETS) {
+      const oldest = known.keys().next().value;
+      if (oldest !== undefined) known.delete(oldest);
+    }
+    known.set(index, offset);
     return offset;
   };
   return timestamp => {

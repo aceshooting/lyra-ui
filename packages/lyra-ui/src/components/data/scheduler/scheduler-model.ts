@@ -384,7 +384,13 @@ export function formatSchedulerItemTime(
     key = `${item.start}:${effectiveEnd}:${item.allDay ? 1 : 0}:${withDate ? 1 : 0}:${locale}:${intlZone ?? ''}`;
   }
   const cached = schedulerTimeFormatCache.get(key);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    if (schedulerTimeFormatCache.size >= SCHEDULER_TIME_FORMAT_CACHE_LIMIT) {
+      schedulerTimeFormatCache.delete(key);
+      schedulerTimeFormatCache.set(key, cached);
+    }
+    return cached;
+  }
 
   let formatted: string;
   if (item.allDay) {
@@ -405,7 +411,10 @@ export function formatSchedulerItemTime(
       formatted = format.format(start);
     }
   }
-  if (schedulerTimeFormatCache.size >= SCHEDULER_TIME_FORMAT_CACHE_LIMIT) schedulerTimeFormatCache.clear();
+  if (schedulerTimeFormatCache.size >= SCHEDULER_TIME_FORMAT_CACHE_LIMIT) {
+    const oldest = schedulerTimeFormatCache.keys().next().value;
+    if (oldest !== undefined) schedulerTimeFormatCache.delete(oldest);
+  }
   schedulerTimeFormatCache.set(key, formatted);
   return formatted;
 }

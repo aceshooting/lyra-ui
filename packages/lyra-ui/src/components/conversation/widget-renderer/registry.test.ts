@@ -56,6 +56,9 @@ describe("widget-renderer immutable registries", () => {
     expect(DEFAULT_WIDGET_TYPE_REGISTRY.get("button")?.interaction).to.equal(
       "control"
     );
+    expect(DEFAULT_WIDGET_TYPE_REGISTRY.get('markdown')?.forcedProps).to.deep.equal({
+      withoutImages: true,
+    });
   });
 
   it("rejects a missing or non-custom-element render target", () => {

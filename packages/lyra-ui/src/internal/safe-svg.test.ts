@@ -1,5 +1,4 @@
 import { expect } from '@open-wc/testing';
-import { render, svg } from 'lit';
 import {
   cloneSafeSvg,
   MAX_SVG_CLONE_DEPTH,
@@ -8,7 +7,6 @@ import {
   isUnsafeSvgCloneAttribute,
   isUnsafeSvgCloneElement,
   isUnsafeSvgPresentationValue,
-  nativeSvgTitle,
 } from './safe-svg.js';
 
 describe('isUnsafeSvgCloneAttribute', () => {
@@ -153,14 +151,6 @@ describe('cloneSafeSvg', () => {
     }
     rejectedRoot.append(document.createElement('path'));
     expect(cloneSafeSvg(rejectedRoot)!.childNodes.length).to.equal(0);
-  });
-
-  it('exports nativeSvgTitle for literal SVG title rendering', () => {
-    const host = document.createElement('div');
-    render(svg`<svg>${nativeSvgTitle('1 < 2 & "3"')}</svg>`, host);
-    const title = host.querySelector('title')!;
-    expect(title.children.length).to.equal(0);
-    expect(title.textContent).to.equal('1 < 2 & "3"');
   });
 
   it('strips cyclic and exponential <use> expansions and external color-profile attributes in cloneSafeSvg', () => {

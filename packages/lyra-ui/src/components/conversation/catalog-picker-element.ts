@@ -250,7 +250,7 @@ export abstract class LyraCatalogPickerElement<
   protected abstract fallbackControlLabel(): string;
   /** The localized empty-listbox label in closed catalog mode. */
   protected abstract emptyCatalogLabel(): string;
-  /** Renders the option rows inside `[part="listbox"]`. */
+  /** @internal Renders the option rows inside `[part="listbox"]`. */
   protected abstract renderOptionRows(rows: DisplayCatalogEntry<Entry>[], activeId: string): TemplateResult[];
   protected readonly announcements = new AnnouncementSinkController(this);
   /** Set on first blur; gates the `data-invalid` reflection so validity styling never flashes. */
@@ -356,7 +356,9 @@ export abstract class LyraCatalogPickerElement<
   protected get activeIndex(): number { return this.catalogPicker.activeIndex; }
   protected get query(): string { return this.catalogPicker.query; }
   protected get closedMode(): boolean { return this.catalogPicker.closedMode; }
+  /** @internal */
   protected get effectiveEntries(): DisplayCatalogEntry<Entry>[] { return this.catalogPicker.effectiveEntries; }
+  /** @internal */
   protected get filteredEntries(): DisplayCatalogEntry<Entry>[] { return this.catalogPicker.filteredEntries; }
   protected labelFor(id: string): string { return this.catalogPicker.labelFor(id); }
   protected get inputLimited(): boolean { return publicCollectionTruncation(this, 'catalog') !== undefined; }
@@ -777,6 +779,7 @@ export abstract class LyraCatalogPickerElement<
     return hostAriaLabel(this) ?? (hasLabel ? nothing : this.placeholder || this.fallbackControlLabel());
   }
 
+  /** @internal */
   protected renderListbox(
     rows: DisplayCatalogEntry<Entry>[],
     activeId: string,

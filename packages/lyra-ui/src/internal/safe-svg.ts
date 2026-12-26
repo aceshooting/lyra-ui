@@ -1,13 +1,5 @@
-import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
-import { escapeHtml } from './escape-html.js';
 import { CSS_IMAGE_FUNCTION } from './safe-css.js';
 import { firstChildOf, localNameOf, nextSiblingOf, nodeTypeOf } from './safe-dom-read.js';
-
-/** Render literal native tooltip text without raw-text expression markers in SVG fragments. */
-export function nativeSvgTitle(text: string): ReturnType<typeof unsafeSVG> {
-  const escaped = escapeHtml(text, { svgText: true });
-  return unsafeSVG(`<title>${escaped}</title>`);
-}
 
 /** SVG elements whose cloned form can execute code, embed another document, or load resources. */
 const UNSAFE_SVG_CLONE_ELEMENTS = new Set([

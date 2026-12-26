@@ -1,6 +1,6 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -18,7 +18,6 @@ import { styles } from './swatch-picker.styles.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
-import { swatchKeyTarget } from './swatch-keys.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 
@@ -584,13 +583,13 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     if (this.disabled || shouldIgnoreNavigationKey(e)) return;
     const navigable = this.items;
     if (navigable.length === 0) return;
-    const targetIndex = swatchKeyTarget(
-      e.key,
-      this.keyboardOriginIndex(e),
-      navigable.length,
-      (index) => navigable[index]!.disabled === true,
-      this.effectiveDirection === 'rtl',
-    );
+    const targetIndex = resolveListMove(e.key, {
+      count: navigable.length,
+      current: this.keyboardOriginIndex(e),
+      orientation: 'both',
+      direction: this.effectiveDirection,
+      isAvailable: (index) => navigable[index]!.disabled !== true,
+    }) ?? -1;
     if (targetIndex < 0) return;
     e.preventDefault();
     const target = navigable[targetIndex]!;

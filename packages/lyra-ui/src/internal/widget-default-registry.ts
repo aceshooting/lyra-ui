@@ -63,6 +63,7 @@ export const DEFAULT_WIDGET_TYPE_REGISTRY = createWidgetTypeRegistry([
       tag: tag('markdown'),
       interaction: 'none',
       props: { content: 'string' },
+      forcedProps: { withoutImages: true },
     },
   ],
   [

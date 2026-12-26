@@ -1,4 +1,4 @@
-import type { LyraVirtualListIndexedSource } from '../../layout/virtual-list/virtual-list.class.js';
+import type { LyraVirtualListIndexedSource } from '../data-sources.js';
 
 /** A frozen one-based page-number source for `<lr-virtual-list>`, keyed by page number. */
 export function createPageNumberSource(count: number): LyraVirtualListIndexedSource<number> {

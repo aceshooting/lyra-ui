@@ -3,13 +3,13 @@ import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { splitLines } from '../../../internal/text-lines.js';
 import { bdi } from '../../../internal/bidi.js';
 import { resolveLocalizedParts } from '../../../internal/localization-runtime.js';
-import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import type { ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { TextViewerTarget, type LyraSearchChangeDetail, type LyraTextViewerTargetEventMap } from '../../../internal/text-viewer-target.js';
-import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
+import { ViewerSourceHostController } from '../../../internal/viewer-source-host.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { getListFormat } from '../../../internal/intl-cache.js';
 import { headingLevelConverter, resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
@@ -17,11 +17,9 @@ import { parseContactDocument, type VCardAddress, type VCardContact } from './vc
 import { styles } from './contact-viewer.styles.js';
 import { viewerFrameStyles } from '../viewer-frame.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
-import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import type { AnchorResultDetail, TextSelectDetail } from '../../../internal/document-anchors.js';
-import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -148,18 +146,17 @@ export class LyraContactViewer extends TextViewerTarget(LyraContactViewerBase) {
   /** CSS length that caps the scrollable body; invalid values are ignored. */
   @property({ attribute: 'max-height' }) maxHeight = '';
   @state() private fetchState: ContactFetchState = { kind: 'idle' };
-  private readonly transport = new ViewerSourceController(this, {
+  private readonly sourceHost = new ViewerSourceHostController<string>(this, {
+    localize: this.localize.bind(this),
+    initialSource: '',
+    currentSource: () => this.src,
     keepSource: true,
     load: (response, token) => this.readDocument(response, token),
-    onError: error => {
-      if (this.src !== this.lastLoadSrc) return;
-      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+    onError: ({ failure, message }) => {
       this.fetchState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
   });
-  private lastLoadSrc = '';
-  private readonly announcements = new ViewerAnnouncementController(this);
   private readonly scrollRegions = trackScrollRegions(this, () => {
     const body = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
     return body ? [{ el: body, name: this.localize('scrollerLabel') }] : [];
@@ -167,55 +164,45 @@ export class LyraContactViewer extends TextViewerTarget(LyraContactViewerBase) {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.announcements.connect();
-    if (this.detached.cancel() && this.fetchState.kind !== 'loading') return;
+    if (this.sourceHost.connect() && this.fetchState.kind !== 'loading') return;
     if (this.hasUpdated && this.src) {
       this.requestUpdate();
-      if (this.src === this.lastLoadSrc) this.scheduleAfterUpdate(() => { void this.load(); });
+      if (this.src === this.sourceHost.loadedSource) this.scheduleAfterUpdate(() => { void this.load(); });
     }
   }
 
-  /** A same-task DOM move keeps the loaded document; a genuine disconnect invalidates its load. */
-  private readonly detached = new DeferredTeardown(() => this.transport.cancel());
-
   override disconnectedCallback(): void {
-    this.announcements.disconnect();
+    this.sourceHost.disconnect();
     super.disconnectedCallback();
-    this.detached.schedule();
+    this.sourceHost.scheduleDetach();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.detached.flush();
-    this.announcements.adopted();
+    this.sourceHost.adopted();
     this.scrollRegions.sync();
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.announcements.transition(
-      'load',
-      this.fetchState.kind,
-      this.fetchState.kind === 'error' ? this.fetchState.message() : this.localize('loadingDocument'),
-    );
+    this.sourceHost.announceLoad(this.fetchState);
     if (changed.has('src') || changed.has('maxContacts')) {
       // Retire a superseded fetch now, not one deferred hop later, so it cannot commit meanwhile.
       const srcChanged = changed.has('src');
-      if (srcChanged) this.transport.cancel();
+      if (srcChanged) this.sourceHost.cancel();
       this.scheduleAfterUpdate(() => { void this.load(!srcChanged); });
     }
     if (this.isConnected && changed.has('fetchState') && (this.fetchState.kind === 'loaded' || this.fetchState.kind === 'empty')) this.emit('lr-load', null);
   }
 
   private load(limitOnly = false): Promise<void> {
-    this.lastLoadSrc = this.src;
     this.fetchState = this.src ? { kind: 'loading' } : { kind: 'idle' };
-    return limitOnly ? this.transport.reload(this.src) : this.transport.begin(this.src);
+    return limitOnly ? this.sourceHost.reload(this.src) : this.sourceHost.begin(this.src);
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
-    const source = await this.transport.readText(response);
-    if (this.transport.isStale(token) || this.src !== this.lastLoadSrc) return;
+    const source = await this.sourceHost.readText(response);
+    if (this.sourceHost.isSuperseded(token)) return;
     const contacts = parseContactDocument(source, this.maxContacts);
     this.fetchState = contacts.length ? { kind: 'loaded', contacts } : { kind: 'empty' };
   }

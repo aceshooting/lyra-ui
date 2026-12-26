@@ -31,7 +31,7 @@ import './csv-viewer/csv-viewer-register.js';
 import './spreadsheet-viewer/spreadsheet-viewer-register.js';
 import '../../translations/tr/shared.js';
 import '../../translations/tr/viewers.js';
-import { createPageNumberSource } from './page-rail/page-viewer-snapshot.js';
+import { createPageNumberSource } from '../../internal/page-viewer-snapshot.js';
 import { parseVCards } from './contact-viewer/vcard.js';
 import { flattenXmlRowsIfLarge } from './xml-viewer/xml-legacy-rows.js';
 import { validateDocumentComplexity } from './xml-viewer/xml-document-parser.js';
