@@ -9,7 +9,7 @@ import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { sanitizeCssColor, sanitizeCssDeclarationValue } from '../../../internal/safe-css.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { readOwnString } from '../../../internal/time-records.js';
-import { scaleTiers, TIME_SCALE_UNITS } from '../../../internal/time-scale.js';
+import { scaleTiers, TIME_SCALE_UNITS } from './time-scale.js';
 import type { LyraMessageKey } from '../../../internal/localization-types.js';
 import { unitOffset } from './gantt-layout.js';
 import {

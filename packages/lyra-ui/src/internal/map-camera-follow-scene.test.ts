@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { createGroundFollowScene } from './map-camera-ground-follow-scene.js';
+import { createGroundFollowScene } from '../components/media/map/map-camera-ground-follow-scene.js';
 import { createMapCameraFollowScene } from './fixtures/map-camera-follow-scene.js';
 import { createMapSceneSessionFacade } from './fixtures/map-scene-session.js';
 import { admitMapCameraFollowProfile } from './map-camera-follow-data.js';

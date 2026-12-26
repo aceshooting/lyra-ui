@@ -16,7 +16,7 @@ import { acquireOverlayRoutingSuspension } from './overlay-stack.js';
 import { PngSnapshotController } from './png-snapshot.js';
 import { resolveTimeRangeKeyboardTarget } from './range-keyboard-shortcut.js';
 import { animateRegistered } from './registered-animation.js';
-import { richTextLinkSchemes } from './rich-text-sanitize.js';
+import { richTextLinkSchemes } from '../components/forms/rich-text-editor/rich-text-sanitize.js';
 import { isRtl } from './rtl.js';
 import { BoundedResourceCache } from './safe-resource-cache.js';
 import { safeFetchUrl } from './safe-url.js';

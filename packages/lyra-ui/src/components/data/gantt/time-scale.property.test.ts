@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
-import { propertyRuns } from '../../test/property-options.js';
-import { DAY_MS, dayOfWeek } from './calendar-event-time.js';
+import { propertyRuns } from '../../../../test/property-options.js';
+import { DAY_MS, dayOfWeek } from '../../../internal/calendar-event-time.js';
 import { TIME_SCALE_UNITS, addWall, floorWall, scaleTiers, unitMs, wallTicks, type TimeScaleUnit } from './time-scale.js';
 
 const unit = fc.constantFrom(...TIME_SCALE_UNITS);

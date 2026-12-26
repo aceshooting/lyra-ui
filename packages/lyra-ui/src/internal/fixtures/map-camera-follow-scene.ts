@@ -1,4 +1,4 @@
-import { followTarget } from '../map-camera-ground-follow-scene.js';
+import { followTarget } from '../../components/media/map/map-camera-ground-follow-scene.js';
 import type { MapCameraFollowFrame, MapCameraFollowNotice, MapCameraFollowScene, MapCameraFollowStamp,
   MapCameraFollowTarget } from '../map-camera-follow-controller.js';
 import type { MapSceneSessionAttachment, SceneCameraProfile, SceneCompletedFrame,

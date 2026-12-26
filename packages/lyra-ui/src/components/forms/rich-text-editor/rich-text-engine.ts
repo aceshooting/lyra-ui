@@ -8,7 +8,7 @@ import {
   richTextFragmentHtml,
   richTextLinkSchemes,
   type RichTextImagePolicy,
-} from '../../../internal/rich-text-sanitize.js';
+} from './rich-text-sanitize.js';
 import { safeLinkHrefWithin } from '../../../internal/safe-url.js';
 import {
   createCheckedTaskInputRules,

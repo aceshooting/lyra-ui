@@ -3,7 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import type { HtmlSanitizer } from '../../../internal/optional-peer-capabilities.js';
 import { loadProseMirror } from '../../../internal/prosemirror-loader.js';
-import { RICH_TEXT_MAX_HTML_LENGTH } from '../../../internal/rich-text-sanitize.js';
+import { RICH_TEXT_MAX_HTML_LENGTH } from './rich-text-sanitize.js';
 import '../../lr-rich-text-editor.js';
 import { LyraRichTextEditor, type LyraRichTextTableOperation } from './rich-text-editor.class.js';
 import {

@@ -11,7 +11,7 @@ import {
   type RichTextImagePolicy,
   type RichTextSanitizeOptions,
   type RichTextSanitizeResult,
-} from '../../../internal/rich-text-sanitize.js';
+} from './rich-text-sanitize.js';
 import { safeLinkHrefWithin } from '../../../internal/safe-url.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import type {

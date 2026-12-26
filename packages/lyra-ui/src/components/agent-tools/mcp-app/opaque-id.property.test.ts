@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
-import { propertyRuns } from '../../test/property-options.js';
+import { propertyRuns } from '../../../../test/property-options.js';
 import { opaqueId } from './opaque-id.js';
 
 describe('opaque-id properties', () => {

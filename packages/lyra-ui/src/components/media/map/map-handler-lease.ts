@@ -1,4 +1,4 @@
-import { getInheritedPropertyDescriptor, isObjectValue } from './data-descriptors.js';
+import { getInheritedPropertyDescriptor, isObjectValue } from '../../../internal/data-descriptors.js';
 
 type MapHandlerLeaseIssue = 'unavailable' | 'stale' | 'peer-error' | 'reentrant';
 export interface MapHandlerLeaseContext { readonly current: () => boolean; }

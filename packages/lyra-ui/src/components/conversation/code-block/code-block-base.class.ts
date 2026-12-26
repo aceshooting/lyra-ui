@@ -10,7 +10,7 @@ import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../i
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { nextId } from '../../../internal/a11y.js';
-import { dedent, stripLeadingNewline } from '../../../internal/dedent.js';
+import { dedent, stripLeadingNewline } from './dedent.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';

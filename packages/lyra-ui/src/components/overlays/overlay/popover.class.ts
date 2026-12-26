@@ -1,4 +1,4 @@
-import { AnchoredDisclosureController } from '../../../internal/anchored-disclosure-controller.js';
+import { AnchoredDisclosureController } from './anchored-disclosure-controller.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import {
   html,

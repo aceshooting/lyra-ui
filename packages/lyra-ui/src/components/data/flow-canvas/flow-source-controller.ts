@@ -6,7 +6,7 @@ import type { LyraGraphSource, LyraGraphScene, LyraGraphSourceQuery, LyraGraphSo
 import { SourcePageController } from '../../../internal/source-page-controller.js';
 import { SourceRequestController, sourceCount, sourceRevision } from '../../../internal/source-request-controller.js';
 import { GraphSceneController, SceneReader } from '../../../internal/graph-scene-controller.js';
-import { flowSceneDomain } from '../../../internal/flow-scene-envelope.js';
+import { flowSceneDomain } from './flow-scene-envelope.js';
 import { flowSourceRows, flowSourceSummary, flowSourceOverview, sameFlowBounds, type FlowSourceValue } from './flow-source.js';
 import { live } from 'lit/directives/live.js';
 import { html, nothing, type ReactiveControllerHost, type TemplateResult } from 'lit';

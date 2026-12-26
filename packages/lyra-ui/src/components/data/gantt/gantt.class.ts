@@ -25,7 +25,7 @@ import { sanitizeCssDeclarationValue, sanitizeCssLength } from '../../../interna
 import { separatorArrowDirection, SeparatorDragController } from '../../../internal/separator-drag.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { rebindSubject, requestProposal } from '../../../internal/time-proposal.js';
-import { TIME_SCALE_UNITS, unitMs } from '../../../internal/time-scale.js';
+import { TIME_SCALE_UNITS, unitMs } from './time-scale.js';
 import { wheelZoomDelta, WHEEL_NOTCH_PX } from '../../../internal/wheel-zoom.js';
 import type { LyraCalendarFirstDayOfWeek } from '../calendar/calendar.class.js';
 import {

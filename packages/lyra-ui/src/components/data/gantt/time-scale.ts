@@ -1,4 +1,4 @@
-import { DAY_MS, dayOfWeek } from './calendar-event-time.js';
+import { DAY_MS, dayOfWeek } from '../../../internal/calendar-event-time.js';
 
 /** Time-axis units, finest first. Wall-clock milliseconds read civil fields as UTC, so every
  *  civil day is one equal 24-hour unit regardless of daylight-saving changes. */

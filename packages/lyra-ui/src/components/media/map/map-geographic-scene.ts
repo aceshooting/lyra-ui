@@ -1,6 +1,6 @@
 import { isServer, nothing, type TemplateResult } from 'lit';
 import { prefersReducedMotion } from '../../../internal/motion.js';
-import { createGroundFollowScene } from '../../../internal/map-camera-ground-follow-scene.js';
+import { createGroundFollowScene } from './map-camera-ground-follow-scene.js';
 import { registerSceneAttachmentProvider } from '../../../internal/map-scene-session-registry.js';
 import type { MapSceneSessionFacade } from '../../../internal/map-scene-contract.js';
 import type {

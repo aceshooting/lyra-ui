@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import DOMPurify from 'dompurify';
 import * as fc from 'fast-check';
-import { propertyRuns } from '../../test/property-options.js';
+import { propertyRuns } from '../../../../test/property-options.js';
 import { richTextFragmentHtml, sanitizeRichTextHtml, type RichTextImagePolicy } from './rich-text-sanitize.js';
 
 const TAGS = ['p', 'h1', 'h2', 'h6', 'blockquote', 'ul', 'ol', 'li', 'pre', 'code', 'hr', 'br', 'strong', 'b', 'em', 'i',

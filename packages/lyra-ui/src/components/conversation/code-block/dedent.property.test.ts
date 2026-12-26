@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
-import { propertyRuns } from '../../test/property-options.js';
+import { propertyRuns } from '../../../../test/property-options.js';
 import { dedent, stripLeadingNewline } from './dedent.js';
 
 describe('dedent properties', () => {

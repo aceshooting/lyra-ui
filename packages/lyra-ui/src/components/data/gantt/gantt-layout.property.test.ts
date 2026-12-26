@@ -2,7 +2,7 @@ import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { DAY_MS, dayOfWeek } from '../../../internal/calendar-event-time.js';
-import { TIME_SCALE_UNITS } from '../../../internal/time-scale.js';
+import { TIME_SCALE_UNITS } from './time-scale.js';
 import { minimumSpan, routeDependency, snapWall, stepWall, unitOffset, type GanttEdgeSide } from './gantt-layout.js';
 
 const point = fc.record({ x: fc.integer({ min: 0, max: 200 }), y: fc.integer({ min: 0, max: 50 }).map(row => row + 0.5) });

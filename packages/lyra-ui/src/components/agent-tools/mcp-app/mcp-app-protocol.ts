@@ -1,5 +1,5 @@
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
-import { opaqueId } from '../../../internal/opaque-id.js';
+import { opaqueId } from './opaque-id.js';
 
 /** The supported MCP Apps wire revision, independently implemented from its public specification. */
 const PROTOCOL_VERSION = '2026-01-26';

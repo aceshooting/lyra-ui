@@ -1,6 +1,6 @@
 import { nothing } from 'lit';
 import { AsyncDirective, directive, PartType, type ElementPart, type PartInfo } from 'lit/async-directive.js';
-import { makeScrollRegionFocusable, type ScrollRegionHandle } from './scroll-region.js';
+import { makeScrollRegionFocusable, type ScrollRegionHandle } from '../../../internal/scroll-region.js';
 
 /** What `scrollRegion()` passes to `makeScrollRegionFocusable()`. */
 export interface ScrollRegionDirectiveOptions {

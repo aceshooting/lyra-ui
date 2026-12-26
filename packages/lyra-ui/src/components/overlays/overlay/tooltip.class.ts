@@ -1,6 +1,6 @@
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
-import { AnchoredDisclosureController } from '../../../internal/anchored-disclosure-controller.js';
+import { AnchoredDisclosureController } from './anchored-disclosure-controller.js';
 import {
   html,
   nothing,

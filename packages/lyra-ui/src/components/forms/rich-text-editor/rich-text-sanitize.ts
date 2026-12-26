@@ -1,5 +1,5 @@
-import type { HtmlSanitizer } from './optional-peer-capabilities.js';
-import { parseLinkSchemes, safeLinkHrefWithin, safeMediaSrc } from './safe-url.js';
+import type { HtmlSanitizer } from '../../../internal/optional-peer-capabilities.js';
+import { parseLinkSchemes, safeLinkHrefWithin, safeMediaSrc } from '../../../internal/safe-url.js';
 
 /**
  * HTML ingress policy of `<lr-rich-text-editor>`: every HTML string that can become editor content

@@ -1,7 +1,7 @@
 import type { DOMOutputSpec, Mark, Node as PMNode, Schema } from 'prosemirror-model';
 import type { ProseMirrorKit } from '../../../internal/prosemirror-loader.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
-import { richTextLinkSchemes, safeRichTextImageSrc, type RichTextImagePolicy } from '../../../internal/rich-text-sanitize.js';
+import { richTextLinkSchemes, safeRichTextImageSrc, type RichTextImagePolicy } from './rich-text-sanitize.js';
 import { safeLinkHrefWithin } from '../../../internal/safe-url.js';
 import { parseTableSpan } from './rich-text-extensions.js';
 

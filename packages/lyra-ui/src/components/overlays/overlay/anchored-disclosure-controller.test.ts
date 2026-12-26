@@ -1,11 +1,11 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { html as litHtml } from 'lit';
 import { property } from 'lit/decorators.js';
-import { LyraElement } from './lyra-element.js';
-import { defineElement } from './prefix.js';
+import { LyraElement } from '../../../internal/lyra-element.js';
+import { defineElement } from '../../../internal/prefix.js';
 import { AnchoredDisclosureController } from './anchored-disclosure-controller.js';
-import { anchoredPopupSettle } from './overlay-surface.styles.js';
-import { settlePopupTransition } from './anchored-overlay-runtime.js';
+import { anchoredPopupSettle } from '../../../internal/overlay-surface.styles.js';
+import { settlePopupTransition } from '../../../internal/anchored-overlay-runtime.js';
 
 class DisclosureProbe extends LyraElement {
   static override styles = [LyraElement.styles, anchoredPopupSettle];

@@ -4,7 +4,7 @@ import { DAY_MS, dayOfWeek, parseEventTime, wallOf, type ZoneOffset } from '../.
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { RowWindow } from '../../../internal/row-window.js';
 import { styleMap } from '../../../internal/style-map.js';
-import { addWall, floorWall, unitMs, wallTicks, type TimeScaleUnit } from '../../../internal/time-scale.js';
+import { addWall, floorWall, unitMs, wallTicks, type TimeScaleUnit } from './time-scale.js';
 import { dependencySides, routeDependency, unitOffset } from './gantt-layout.js';
 import {
   dependencyConflict, displayPlacement, isValidWall, MAX_WALL_MS,

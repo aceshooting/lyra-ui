@@ -1,6 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import { settlePopupTransition } from './anchored-overlay-runtime.js';
-import { OverlayTransitionGate } from './overlay-shared.js';
+import { settlePopupTransition } from '../../../internal/anchored-overlay-runtime.js';
+import { OverlayTransitionGate } from '../../../internal/overlay-shared.js';
 
 type DisclosureLifecycleEvent = 'lr-show' | 'lr-hide' | 'lr-after-show' | 'lr-after-hide';
 

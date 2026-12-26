@@ -3,7 +3,7 @@ import { html, noChange, nothing, render } from 'lit';
 import { PartType, type PartInfo } from 'lit/directive.js';
 import { getDirectiveClass } from 'lit/directive-helpers.js';
 import { rowAttributes } from '../components/data/table/table-row-attributes.js';
-import { scrollRegion } from './scroll-region-directive.js';
+import { scrollRegion } from '../components/viewers/notebook-viewer/scroll-region-directive.js';
 
 const elementPart = { type: PartType.ELEMENT } as PartInfo;
 

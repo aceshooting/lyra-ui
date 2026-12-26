@@ -3,7 +3,7 @@ import { minimumSpan, snapWall, stepWall } from './gantt-layout.js';
 import type { GanttNode, GanttResourceRow, GanttRow, LyraGanttTask, Placement, PlacementPreview } from './gantt-model.js';
 import type { GanttLocalizeFn, GanttScale } from './gantt-render.js';
 import { clampWall, progressPercent, rangeText } from './gantt-timeline.js';
-import { unitMs } from '../../../internal/time-scale.js';
+import { unitMs } from './time-scale.js';
 
 export type GanttChangeKind = 'move' | 'resize' | 'progress';
 

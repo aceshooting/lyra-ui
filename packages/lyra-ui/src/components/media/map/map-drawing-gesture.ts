@@ -1,4 +1,4 @@
-import { acquireMapHandlerLease, type MapHandlerLease, type MapHandlerLeaseContext } from '../../../internal/map-handler-lease.js';
+import { acquireMapHandlerLease, type MapHandlerLease, type MapHandlerLeaseContext } from './map-handler-lease.js';
 
 export type MapDrawingGestureContext = MapHandlerLeaseContext;
 export type MapDrawingGestureLease = MapHandlerLease;

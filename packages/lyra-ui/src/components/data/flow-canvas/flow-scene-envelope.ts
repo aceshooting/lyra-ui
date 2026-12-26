@@ -1,7 +1,7 @@
-import type { FlowEdge, FlowHandle, FlowNode } from './flow-types.js';
-import { readOwnDataValue } from './data-descriptors.js';
-import { normalizeFlowVariant } from './flow-model.js';
-import type { SceneDomain, SceneReader } from './graph-scene-controller.js';
+import type { FlowEdge, FlowHandle, FlowNode } from '../../../internal/flow-types.js';
+import { readOwnDataValue } from '../../../internal/data-descriptors.js';
+import { normalizeFlowVariant } from '../../../internal/flow-model.js';
+import type { SceneDomain, SceneReader } from '../../../internal/graph-scene-controller.js';
 
 const MAX_ENTRIES = 10_000;
 const MAX_FIELDS = 50_000;

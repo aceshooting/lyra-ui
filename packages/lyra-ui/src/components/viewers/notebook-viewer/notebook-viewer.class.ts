@@ -1,7 +1,7 @@
 import { keyed } from 'lit/directives/keyed.js';
 import { ViewerLinks, type LyraViewerLinks } from '../../../internal/viewer-links.js';
 export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
-import { scrollRegion } from '../../../internal/scroll-region-directive.js';
+import { scrollRegion } from './scroll-region-directive.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import type { LyraViewerDiagnosticEventDetail } from '../viewer-diagnostics.js';

@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import { acquireMapDrawingGesture } from './map-drawing-gesture.js';
 
-// The lease itself is covered for both handlers in src/internal/map-handler-lease.test.ts.
+// The lease itself is covered for both handlers in ./map-handler-lease.test.ts.
 describe('map drawing native gesture lease', () => {
   it('disables an initially enabled native handler and restores it exactly once', () => {
     const calls: string[] = [];

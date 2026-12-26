@@ -1,5 +1,5 @@
 import { DAY_MS, MINUTE_MS } from '../../../internal/calendar-event-time.js';
-import { addWall, floorWall, unitMs, type TimeScaleUnit } from '../../../internal/time-scale.js';
+import { addWall, floorWall, unitMs, type TimeScaleUnit } from './time-scale.js';
 import type { GanttDependencyType } from './gantt-model.js';
 
 /** Reads an element's untransformed CSS inline size in layout pixels (`0` when not rendered). */
