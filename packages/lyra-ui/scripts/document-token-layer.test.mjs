@@ -9,6 +9,7 @@ import {
   HOST_LOCAL_TOKENS,
   STATIC_DOCUMENT_LAYER_SCOPES,
   buildDocumentLayerCss,
+  buildHostLocalDeclarations,
   buildHostPreferenceCss,
   classifySharedTokens,
   derivedClosure,
@@ -41,6 +42,42 @@ test('the adopted layer and tokens-root.css are byte-identical, and the runtime 
   // Components import the identity statically and the text only dynamically: keep them apart.
   assert.ok(!module.includes('DOCUMENT_TOKEN_CSS'), 'the statically imported module never carries the layer text');
   assert.ok(module.includes(`export const DOCUMENT_TOKEN_LAYER_ID = '${documentLayerIdOf(layerCss)}';`));
+});
+
+test('host preference arms live in a standalone lazy module and host-tokens.styles.ts carries only host-local rules', () => {
+  const prefCss = buildHostPreferenceCss(source);
+  const prefLiteral = `'${prefCss.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll('\n', '\\n')}'`;
+  const prefModule = read('src/internal/host-preference-tokens.generated.ts');
+  assert.ok(prefModule.includes(`export const HOST_PREFERENCE_TOKEN_CSS = ${prefLiteral};`),
+    'host-preference-tokens.generated.ts matches buildHostPreferenceCss(source) byte for byte');
+  assert.doesNotMatch(prefModule, /^(?:import\b|export .* from )/m,
+    'host-preference-tokens.generated.ts stands alone so dynamic import pulls nothing else');
+
+  const glass = JSON.parse(read('tokens/surfaces/glass.json'));
+  const hostLocal = buildHostLocalDeclarations(source);
+  const valueOf = (name) => hostLocal.find(([entry]) => entry === name)?.[1];
+  const decl = (entries) => entries.map(([name, value]) => `${name}:${value}`).join(';');
+  const expectedLocalRules = [
+    `:host{${decl([
+      ['--_lr-surface-default-blur', glass.blur],
+      ['--_lr-surface-default-maximum-blur', glass.maximumBlur],
+      ['--_lr-surface-default-highlight', glass.highlight],
+      ['--_lr-glass-dark-anchor', glass.darkFillAnchor],
+      ...hostLocal,
+      ['--_lr-touch-target-min', '2.75rem'],
+    ])}}`,
+    `:host(:dir(rtl)){${decl([
+      ['--lr-safe-area-inline-start', valueOf('--lr-safe-area-inline-end')],
+      ['--lr-safe-area-inline-end', valueOf('--lr-safe-area-inline-start')],
+    ])}}`,
+    `@media (hover:none),(pointer:coarse){:host{--lr-icon-button-size:max(${valueOf('--lr-icon-button-size')}, 2.75rem)}}`,
+  ];
+  const hostTokensSource = read('src/internal/host-tokens.styles.ts');
+  assert.equal(hostTokensSource.includes('HOST_TOKEN_CSS'), false,
+    'host-tokens.styles.ts does not eagerly import HOST_TOKEN_CSS');
+  for (const rule of expectedLocalRules) {
+    assert.ok(hostTokensSource.includes(rule), `host-tokens.styles.ts includes generated host-local rule: ${rule}`);
+  }
 });
 
 /** Resolves every mode-switch pair in `value` as the cascade does in `mode`. */

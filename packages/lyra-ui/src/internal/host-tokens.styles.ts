@@ -1,17 +1,17 @@
-import { css, unsafeCSS } from 'lit';
-import { HOST_TOKEN_CSS } from './document-tokens.generated.js';
+import { css } from 'lit';
 
 // What every Lyra component keeps on its own host once the shared --lr-* layer lives in the
 // document (RFC 0002, `internal/document-tokens.ts`):
 //
-// - HOST_TOKEN_CSS (generated from tokens/canonical-tokens.json): the host-local names that must
-//   resolve per element -- --lr-icon-button-size (reads the subtree input
-//   --lr-icon-button-size-scope and takes the coarse-pointer floor per element), the logical
-//   safe-area aliases (mirrored under the element's own direction) and --lr-radius-button (reads
-//   the component-local --lr-form-control-radius) -- plus the preference arms. Under forced
-//   colours, increased contrast and reduced motion the host re-declares the arm's tokens and every
-//   output derived from them, so an unlayered application override on :root or a wrapper cannot
-//   defeat the preference inside a component. Those arms cost nothing while the preference is off.
+// - The host-local names that must resolve per element -- --lr-icon-button-size (reads the
+//   subtree input --lr-icon-button-size-scope and takes the coarse-pointer floor per element), the
+//   logical safe-area aliases (mirrored under the element's own direction), --lr-radius-button
+//   (reads the component-local --lr-form-control-radius), and the glass/touch-target defaults. The
+//   three media-conditioned preference arms (`prefers-contrast: more`,
+//   `prefers-reduced-motion: reduce`, `forced-colors: active`) live in
+//   `host-preference-tokens.generated.ts` and are adopted onto shadow roots only when one of those
+//   media queries matches (the document layer already covers SSR and explicit `data-lr-contrast` /
+//   `data-lr-motion` scopes).
 // - The rules below: inherited text defaults, the heading face, the per-element reduced-motion
 //   safety net, [hidden] and box sizing. Box sizing is a literal value: an explicit `inherit` of a
 //   property that does not inherit takes every element in every shadow tree off the browser's
@@ -20,7 +20,9 @@ import { HOST_TOKEN_CSS } from './document-tokens.generated.js';
 // The per-mode token record (tokens.styles.ts, tokens/palette.styles.ts) is not adopted here; it
 // is the human-readable mirror that the palette and contrast tooling read.
 export const hostTokens = css`
-  ${unsafeCSS(HOST_TOKEN_CSS)}
+  :host{--_lr-surface-default-blur:12px;--_lr-surface-default-maximum-blur:16px;--_lr-surface-default-highlight:rgb(255 255 255 / 0.12);--_lr-glass-dark-anchor:#000000;--lr-icon-button-size:var(--lr-icon-button-size-scope, var(--lr-theme-icon-button-size, 2.25rem));--lr-radius-button:var(--lr-theme-border-radius-button, var(--lr-form-control-radius, var(--lr-radius)));--lr-safe-area-inline-end:env(safe-area-inset-right, 0px);--lr-safe-area-inline-start:env(safe-area-inset-left, 0px);--_lr-touch-target-min:2.75rem}
+  :host(:dir(rtl)){--lr-safe-area-inline-start:env(safe-area-inset-right, 0px);--lr-safe-area-inline-end:env(safe-area-inset-left, 0px)}
+  @media (hover:none),(pointer:coarse){:host{--lr-icon-button-size:max(var(--lr-icon-button-size-scope, var(--lr-theme-icon-button-size, 2.25rem)), 2.75rem)}}
 
   :host {
     font-family: var(--lr-font);

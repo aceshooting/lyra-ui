@@ -56,7 +56,11 @@ it('shares a locale pattern across fields and releases older patterns as new loc
     const second = await mount(firstLocale);
     expect(second.shadowRoot!.querySelectorAll('[data-segment]').length).to.equal(2);
     expect(calls).to.equal(initial);
-    for (let n = 1; n <= 65; n++) await mount(`en-x-time${n}`);
+    // Overflow the 256-entry LRU segment-model cache by rotating locales on the live field.
+    for (let n = 1; n <= 257; n++) {
+      second.lang = `en-x-time${n}`;
+      await second.updateComplete;
+    }
     const before = calls;
     await mount(firstLocale);
     expect(calls).to.be.greaterThan(before);

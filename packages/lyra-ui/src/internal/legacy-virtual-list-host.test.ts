@@ -111,4 +111,20 @@ describe('LegacyVirtualListHost', () => {
       cleanup();
     }
   });
+
+  it('ignores refreshRows while the bound virtual-list element is not yet upgraded', () => {
+    const { host, cleanup } = createHost();
+    try {
+      const helper = new LegacyVirtualListHost(host, {
+        registerElement: () => Promise.resolve(),
+        isLegacyMode: () => true,
+        onVisibleRangeChange: () => {},
+      });
+      const unupgraded = document.createElement('div') as unknown as LegacyVirtualListElement;
+      helper.bindList(unupgraded);
+      expect(() => helper.refreshRows()).to.not.throw();
+    } finally {
+      cleanup();
+    }
+  });
 });

@@ -69,14 +69,18 @@ export class LegacyVirtualListHost {
   /** Registers `<lr-virtual-list>` lazily once; a rejected load clears itself so a retry succeeds. */
   ensure(): void {
     if (customElements.get(tag('virtual-list')) || this.#load) return;
-    const load = Promise.resolve()
-      .then(this.options.registerElement)
-      .then(() => {
-        if (this.#load === load) this.#load = undefined;
-        if (this.host.isConnected) this.host.requestUpdate();
-      }, () => {
-        if (this.#load === load) this.#load = undefined;
-      });
+    let registration: Promise<unknown>;
+    try {
+      registration = Promise.resolve(this.options.registerElement());
+    } catch {
+      return;
+    }
+    const load = registration.then(() => {
+      if (this.#load === load) this.#load = undefined;
+      if (this.host.isConnected) this.host.requestUpdate();
+    }, () => {
+      if (this.#load === load) this.#load = undefined;
+    });
     this.#load = load;
   }
 
@@ -145,7 +149,9 @@ export class LegacyVirtualListHost {
 
   /** Triggers a visible-row repaint on the mounted virtual list without replacing its `.source`. */
   refreshRows(): void {
-    this.#list?.requestUpdate('renderItem', null);
+    if (typeof this.#list?.requestUpdate === 'function') {
+      this.#list.requestUpdate('renderItem', null);
+    }
   }
 
   /** Awaits any pending `<lr-virtual-list>` chunk registration and mounted list render. */

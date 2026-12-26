@@ -109,7 +109,10 @@ export function adoptOwnerComponentStylesOnCreate(
 }
 
 /** Restores constructed component and retained sheets when an element is adopted across documents. */
-export function restoreAdoptedComponentStyles(host: CrossDocumentStyleHost): void {
+export function restoreAdoptedComponentStyles(
+  host: CrossDocumentStyleHost,
+  skipRetained?: (sheet: CSSStyleSheet) => boolean,
+): void {
   const root = host.renderRoot as ShadowRoot | undefined;
   const owner = host.ownerDocument;
   const state = hostStyleStates.get(host);
@@ -120,7 +123,10 @@ export function restoreAdoptedComponentStyles(host: CrossDocumentStyleHost): voi
   const componentSheets = resolveComponentSheets(host);
   if (!componentSheets) return;
   const retained = root.adoptedStyleSheets.filter(
-    (sheet) => !componentSheets.includes(sheet) && !state?.installed?.includes(sheet),
+    (sheet) =>
+      !componentSheets.includes(sheet) &&
+      !state?.installed?.includes(sheet) &&
+      !skipRetained?.(sheet),
   );
   try {
     root.adoptedStyleSheets = [...componentSheets, ...retained];

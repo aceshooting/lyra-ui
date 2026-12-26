@@ -7,6 +7,12 @@ import {
 } from 'lit';
 import { property } from 'lit/decorators.js';
 import { hostTokens } from './host-tokens.styles.js';
+import {
+  disconnectHostPreferenceTokens,
+  ensureHostPreferenceTokens,
+  hostPreferencePending,
+  isHostPreferenceSheet,
+} from './host-preference-tokens.js';
 import { ensureLyraTokens, lyraTokenLayerPending, primeLyraTokens } from './document-tokens.js';
 import { DOCUMENT_TOKEN_SCOPE_ATTRIBUTES, DOCUMENT_TOKEN_SCOPE_SELECTOR } from './document-tokens.generated.js';
 import { getPlainNumberFormat, resolveIntlLocale } from './intl-cache.js';
@@ -935,7 +941,9 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     // From here on the component can write into the server's native controls.
     if (this.shadowRoot && !this.hasUpdated) this.heldServerControls = serverControlsHook?.(this.shadowRoot);
     try {
-      return super.createRenderRoot();
+      const renderRoot = super.createRenderRoot();
+      ensureHostPreferenceTokens(this.shadowRoot, this.ownerDocument);
+      return renderRoot;
     } catch (error) {
       if (typeof error !== 'object' || error === null || (error as { name?: unknown }).name !== 'NotAllowedError') {
         throw error;
@@ -948,6 +956,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         this._lf |= FLAG_CROSS_DOC_CREATE;
         void loadCrossDocStyles();
       }
+      ensureHostPreferenceTokens(renderRoot, this.ownerDocument);
       return renderRoot;
     }
   }
@@ -976,6 +985,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     // re-checks, which restores a layer an application removed by replacing adoptedStyleSheets.
     ensureLyraTokens(this);
     super.connectedCallback();
+    ensureHostPreferenceTokens(this.shadowRoot, this.ownerDocument);
     if (DEV_DIAGNOSTICS) {
       warnUnknownAttributes(this);
       warnThemeScopeUsage(this);
@@ -1017,6 +1027,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
    */
   protected override scheduleUpdate(): void | Promise<unknown> {
     const tokenPending = this.hasUpdated ? undefined : lyraTokenLayerPending();
+    const prefPending = this.hasUpdated ? undefined : hostPreferencePending(this.ownerDocument);
     const needsHydration =
       !this.hasUpdated &&
       (this.hydratingServerShadow === true ||
@@ -1025,8 +1036,8 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     const controlsPending = needsHydration ? loadServerControls() : undefined;
     const crossDocFlags = this._lf & (FLAG_CROSS_DOC_CREATE | FLAG_CROSS_DOC_RESTORE);
     const crossDocPending = crossDocFlags !== 0 && !crossDocMod ? loadCrossDocStyles() : undefined;
-    if (tokenPending || hydrationPending || controlsPending || crossDocPending) {
-      return Promise.all([tokenPending, hydrationPending, controlsPending, crossDocPending]).then(() => {
+    if (tokenPending || prefPending || hydrationPending || controlsPending || crossDocPending) {
+      return Promise.all([tokenPending, prefPending, hydrationPending, controlsPending, crossDocPending]).then(() => {
         if (crossDocMod) this.flushPendingCrossDocStyles(crossDocMod);
         if (hydrationMod) flushBufferedHydrationState(this, hydrationMod);
         return super.scheduleUpdate();
@@ -1037,18 +1048,37 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     return super.scheduleUpdate();
   }
 
+  protected override getUpdateComplete(): Promise<boolean> {
+    const complete = super.getUpdateComplete();
+    const pendingCrossDoc = (this._lf & (FLAG_CROSS_DOC_CREATE | FLAG_CROSS_DOC_RESTORE)) !== 0;
+    const pendingPref = hostPreferencePending(this.ownerDocument);
+    if (!pendingCrossDoc && !pendingPref) return complete;
+    return complete.then(async (result) => {
+      if ((this._lf & (FLAG_CROSS_DOC_CREATE | FLAG_CROSS_DOC_RESTORE)) !== 0) {
+        const mod = await loadCrossDocStyles();
+        if (mod) this.flushPendingCrossDocStyles(mod);
+      }
+      await hostPreferencePending(this.ownerDocument);
+      ensureHostPreferenceTokens(this.shadowRoot, this.ownerDocument, this.isConnected);
+      return result;
+    });
+  }
+
   private flushPendingCrossDocStyles(mod: CrossDocStylesModule): void {
     const flags = this._lf & (FLAG_CROSS_DOC_CREATE | FLAG_CROSS_DOC_RESTORE);
     if (flags === 0) return;
     this._lf &= ~(FLAG_CROSS_DOC_CREATE | FLAG_CROSS_DOC_RESTORE);
     if ((flags & FLAG_CROSS_DOC_CREATE) !== 0 && this.shadowRoot) {
       mod.adoptOwnerComponentStylesOnCreate(this as unknown as CrossDocumentStyleHost, this.shadowRoot);
+      ensureHostPreferenceTokens(this.shadowRoot, this.ownerDocument, this.isConnected);
     } else if ((flags & FLAG_CROSS_DOC_RESTORE) !== 0 && this.renderRoot) {
-      mod.restoreAdoptedComponentStyles(this as unknown as CrossDocumentStyleHost);
+      mod.restoreAdoptedComponentStyles(this as unknown as CrossDocumentStyleHost, isHostPreferenceSheet);
+      ensureHostPreferenceTokens(this.shadowRoot, this.ownerDocument, this.isConnected);
     }
   }
 
   override disconnectedCallback(): void {
+    disconnectHostPreferenceTokens(this.shadowRoot);
     // A focus queued before the first render belongs to this connection only.
     if (deferredFocusStates?.has(this)) cancelDeferredFocus(this);
     hydrationMod?.handleHydratedDisconnect(this as unknown as HydrationHost);
@@ -1077,12 +1107,15 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
    * surviving until an unrelated update.
    */
   adoptedCallback(): void {
+    disconnectHostPreferenceTokens(this.shadowRoot);
     if (crossDocMod) {
-      crossDocMod.restoreAdoptedComponentStyles(this as unknown as CrossDocumentStyleHost);
+      crossDocMod.restoreAdoptedComponentStyles(this as unknown as CrossDocumentStyleHost, isHostPreferenceSheet);
+      ensureHostPreferenceTokens(this.shadowRoot, this.ownerDocument, this.isConnected);
     } else if (this.renderRoot && this.ownerDocument?.defaultView) {
       this._lf |= FLAG_CROSS_DOC_RESTORE;
-      void loadCrossDocStyles();
-      this.requestUpdate();
+      void loadCrossDocStyles().then((mod) => {
+        if (mod) this.flushPendingCrossDocStyles(mod);
+      });
     } else if (this.ownerDocument?.defaultView) {
       void loadCrossDocStyles();
     }

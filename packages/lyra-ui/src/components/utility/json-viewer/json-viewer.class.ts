@@ -1362,7 +1362,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     const match = this.searchState.orderedMatches[this.activeSearchIndex];
     const behavior = prefersReducedMotion(this) ? 'auto' : 'smooth';
     const list = this.legacyVirtual.list;
-    if (match && list && this.virtualRowIndexByPath && !this.matchElements.get(`${match.kind}:${match.pathKey}`)) {
+    if (match && list && typeof list.scrollToIndex === 'function' && this.virtualRowIndexByPath && !this.matchElements.get(`${match.kind}:${match.pathKey}`)) {
       const rowIndex = this.virtualRowIndexByPath.get(match.pathKey);
       if (rowIndex !== undefined) {
         list.scrollToIndex(rowIndex, { align: 'auto', behavior: 'auto' });

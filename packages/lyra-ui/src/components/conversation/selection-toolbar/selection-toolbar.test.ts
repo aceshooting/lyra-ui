@@ -678,7 +678,17 @@ it('preserves a consumer takeover of a slotted tabindex lease through close, dis
   const frame = document.createElement('iframe');
   document.body.append(frame);
   try {
-    frame.contentDocument!.body.append(frame.contentDocument!.adoptNode(el));
+    // Adopting an open, connected toolbar releases the active lease back to the taken-over value.
+    document.body.append(el);
+    await waitUntil(() => action.tabIndex === 0);
+    const adopted = frame.contentDocument!.adoptNode(el);
+    expect(action.getAttribute('tabindex')).to.equal('5');
+
+    // Reconnecting in the destination document re-leases while open and restores '5' on close.
+    frame.contentDocument!.body.append(adopted);
+    await el.updateComplete;
+    await waitUntil(() => action.tabIndex === 0);
+    el.open = false;
     await el.updateComplete;
     expect(action.getAttribute('tabindex')).to.equal('5');
   } finally {
