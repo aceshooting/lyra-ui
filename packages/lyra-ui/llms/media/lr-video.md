@@ -39,8 +39,8 @@ accepted), `duration: number = 0` (live/read-only in normal use), `iconLibrary: 
 and `pause()`, since assigning it throws in strict-mode code), `poster: string = ''`, `preload: 'auto'
 | 'metadata' | 'none' = 'metadata'`, `playbackRate: number = 1` (attribute `playback-rate`;
 clamped to the native `0.0625..16` range, removing the attribute restores `1`, and native rate
-changes update it, matching `lr-av-player`), `src: string = ''`, `thumbnails: string = ''`, `title: string =
-''`, and `volume: number = 1`. The private native `<video>` always carries `playsinline`; native
+changes update it, matching `lr-av-player`), `src: string = ''`, `thumbnails: string = ''`, `title: string = ''`, `volume: number = 1`, and
+`mediaSession: LyraMediaSessionInput = null` (attribute: false). The private native `<video>` always carries `playsinline`; native
 browser controls stay disabled because the selected Lyra preset owns the control surface.
 `autoplayOnVisible` does not start a video merely because it is visible: it pauses a currently
 playing video when it leaves view and resumes only that visibility-owned pause when it returns.
@@ -208,3 +208,13 @@ The picture-in-picture control stays available while a session is active, so it 
 left even after entry is withdrawn. Thumbnail track timestamps follow the WebVTT grammar
 (`mm:ss.ttt` or `hh:mm:ss.ttt`, minutes and seconds below 60); any other timing line skips its cue.
 Thumbnail image URLs are checked against the video's own document.
+
+**Opt-in Media Session API:** `mediaSession` defaults to `null` (disabled; zero
+`navigator.mediaSession` writes). Assign `true` to use `title` and safe `poster` fallbacks or a
+`LyraMediaSessionConfig` (`{ title?, artist?, album?, artwork?, skipSeconds? }`) for explicit
+metadata and seek step. Artwork URLs are allowlisted (blocking executable schemes and non-image
+`data:` URLs), capped at 16 entries, cloned, and frozen. Playback claims session ownership, syncs
+finite `setPositionState()`, registers guarded `play`, `pause`, `seekbackward`, `seekforward`, and
+`seekto` (`fastSeek` when available) handlers, and clears cleanly on disconnect or disable without
+overwriting a newer owner. When nested inside an `<lr-video-playlist>` with Media Session enabled,
+the playlist coordinates ownership and track navigation.

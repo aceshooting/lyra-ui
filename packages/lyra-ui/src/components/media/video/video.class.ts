@@ -34,6 +34,16 @@ import {
   rejectNotSupported,
   canRequestPictureInPicture,
 } from '../../../internal/media-controller.js';
+import {
+  MediaSessionController,
+  type LyraMediaSessionInput,
+  type MediaSessionNotifyKind,
+} from '../../../internal/media-session.js';
+export type {
+  LyraMediaSessionArtwork,
+  LyraMediaSessionConfig,
+  LyraMediaSessionInput,
+} from '../../../internal/media-session.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
@@ -377,6 +387,8 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   /** Playback-rate multiplier for the native video, clamped to the native range; removing the
    *  attribute restores `1`. Native `ratechange` and `setPlaybackRate()` update it. */
   @property({ converter: blankNumberConverter(1), attribute: 'playback-rate' }) playbackRate = 1;
+  /** Opt-in Media Session API integration; `false` or `null` disables all `navigator.mediaSession` writes. */
+  @property({ attribute: false }) mediaSession: LyraMediaSessionInput = null;
 
   @state() private posterVisible = true;
   /** The current source failed: rejected before load (unsafe or no allowlisted source), a native
@@ -434,6 +446,9 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     if (this.activeThumbnail || changed.has('activeThumbnail') || this.thumbnailResize.active) {
       this.positionThumbnail();
     }
+    if (changed.has('playbackRate')) this.mediaSessionController.syncPositionState();
+    if (changed.has('mediaSession')) this.mediaSessionController.syncConfig();
+    else if (changed.has('title') || changed.has('poster')) this.mediaSessionController.syncMetadata();
   }
 
   /** Whether the poster overlay, and with it the poster play action, is rendered. */
@@ -565,6 +580,15 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     relayEvents: NATIVE_MEDIA_RELAY_EVENTS.filter((type) => type !== 'timeupdate'),
     onEvent: (event) => this.onNativeMediaEvent(event),
   });
+  private readonly mediaSessionController = new MediaSessionController(this, {
+    getConfig: () => this.mediaSession,
+    getFallbackMetadata: () => ({ title: this.title, poster: this.poster }),
+    getMedia: () => this.videoEl,
+    getState: () => this.getState(),
+    play: () => { void this.play().catch(() => undefined); },
+    pause: () => this.pause(),
+    seek: (time) => this.seek(time),
+  });
   /** One-shot guard against seek()'s own native 'timeupdate' echoing back through
    *  `onNativeMediaEvent()` as if it were an externally-caused change. Armed immediately before the
    *  seek and consumed by the first arrival of that event (or cleared by 'seeked' or a new source). */
@@ -673,6 +697,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   }
 
   private releaseConnection(): void {
+    this.mediaSessionController.release();
     this.thumbnailMoveFrame.cancel();
     this.thumbnailResizeFrame.cancel();
     this.thumbnailGeometry = undefined;
@@ -731,7 +756,10 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
         : Number.POSITIVE_INFINITY;
       const next = finiteRange(this.currentTime, 0, 0, max);
       if (!Object.is(next, this.currentTime)) this.currentTime = next;
-      if (next !== this.mediaController.currentTime) this.mediaController.currentTime = next;
+      if (next !== this.mediaController.currentTime) {
+        this.mediaController.currentTime = next;
+        this.mediaSessionController.syncPositionState();
+      }
     }
 
     if (changed.has('duration')) {
@@ -747,6 +775,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
         this.isPlaying = false;
         this.duration = 0;
         this.currentTime = 0;
+        this.mediaSessionController.handlePause();
         this.scheduleAfterUpdate(() => this.syncSources(), 'video-sources');
       }
     }
@@ -891,6 +920,11 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     this.syncSources(true);
   }
 
+  /** @internal Coordinates Media Session ownership with an enclosing playlist. */
+  setMediaSessionCoordinator(coordinator: ((kind: MediaSessionNotifyKind) => void) | null): void {
+    this.mediaSessionController.setExternalOwner(coordinator);
+  }
+
   /** @internal Releases native resources through the controller's source generation. */
   unloadMedia(): void {
     const native = this.videoEl;
@@ -900,6 +934,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     this.visibilityPaused = false;
     this.onPanoramaMediaReset();
     this.mediaController.unload();
+    this.mediaSessionController.handlePause();
     this.pendingNativeEcho.timeupdate = false;
     this.currentTime = 0;
     this.lastSourceSignature = undefined;
@@ -934,6 +969,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     const next = finiteRange(time, 0, 0, max);
     this.mediaController.currentTime = next;
     this.synchronizeCurrentTime();
+    this.mediaSessionController.syncPositionState();
     if (this.videoEl && this.videoEl.readyState > 0) this.pendingNativeEcho.timeupdate = true;
     this.dispatchHostTimeupdate();
   }
@@ -959,6 +995,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     const next = finiteRange(rate, 1, MIN_NATIVE_PLAYBACK_RATE, MAX_NATIVE_PLAYBACK_RATE);
     this.playbackRate = next;
     this.mediaController.playbackRate = next;
+    this.mediaSessionController.syncPositionState();
   }
 
   private renderTimeReadout(): Array<TemplateResult | typeof nothing> {
@@ -1049,6 +1086,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
         this.duration = this.mediaController.duration;
         this.synchronizeCurrentTime();
         this.bindCaptionTracks();
+        this.mediaSessionController.syncPositionState();
         break;
       case 'play':
         this.isPlaying = true;
@@ -1056,15 +1094,18 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
         this.failedGeneration = undefined;
         this.sourceFailed = false;
         this.loadFailed = false;
+        this.mediaSessionController.handlePlay();
         break;
       case 'pause':
       case 'ended':
         this.isPlaying = false;
+        this.mediaSessionController.handlePause();
         break;
       case 'error':
         this.isPlaying = false;
         this.duration = 0;
         this.currentTime = 0;
+        this.mediaSessionController.handlePause();
         this.reportSourceFailure(false);
         break;
       case 'timeupdate':
@@ -1082,6 +1123,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
         // still-pending echo guard rather than leaving it armed indefinitely (e.g. a seek issued
         // before metadata loaded, where no native 'timeupdate' ever followed it).
         this.pendingNativeEcho.timeupdate = false;
+        this.mediaSessionController.syncPositionState();
         break;
       case 'volumechange':
         this.volume = this.mediaController.volume;
@@ -1098,6 +1140,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
         break;
       case 'ratechange':
         this.playbackRate = this.mediaController.playbackRate;
+        this.mediaSessionController.syncPositionState();
         break;
     }
   }

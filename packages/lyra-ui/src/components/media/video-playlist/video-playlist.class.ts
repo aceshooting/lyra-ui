@@ -14,6 +14,16 @@ import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import type { NativeMediaPreferences } from '../../../internal/media-controller.js';
+import {
+  MediaSessionController,
+  type LyraMediaSessionInput,
+  type MediaSessionNotifyKind,
+} from '../../../internal/media-session.js';
+export type {
+  LyraMediaSessionArtwork,
+  LyraMediaSessionConfig,
+  LyraMediaSessionInput,
+} from '../../../internal/media-session.js';
 import { finiteRange, nearestEnabledIndex } from '../../../internal/numbers.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { tag } from '../../../internal/prefix.js';
@@ -260,6 +270,11 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     this.itemsStore.assign(this, 'items', value);
   }
 
+  /** Opt-in Media Session API integration coordinated across playlist tracks; `true` uses active
+   *  track metadata, an object supplies playlist-level fallbacks (`artist`, `album`, `artwork`,
+   *  `title`, `skipSeconds`), and `false` or `null` disables all `navigator.mediaSession` writes. */
+  @property({ attribute: false }) mediaSession: LyraMediaSessionInput = null;
+
   @state() private playlistVideos: LyraVideo[] = [];
   @state() private liveChildrenReady = false;
   @state() private activeIndex = -1;
@@ -281,6 +296,26 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
   private readonly nativeVideos = new WeakMap<LyraVideo, HTMLVideoElement>();
   private readonly needsReload = new WeakSet<LyraVideo>();
   private readonly ownedVideoState = new WeakMap<LyraVideo, OwnedVideoState>();
+  private readonly childMediaSessionCallbacks = new WeakMap<LyraVideo, (kind: MediaSessionNotifyKind) => void>();
+  private readonly mediaSessionController = new MediaSessionController(this, {
+    getConfig: () => this.mediaSession,
+    getTrackMetadata: () => ({
+      title: this.activeVideo?.title,
+      poster: this.activeVideo?.poster,
+      config: this.activeVideo?.mediaSession,
+    }),
+    getMedia: () => this.activeVideo?.getVideoElement(),
+    getState: () => this.activeVideo
+      ? this.activeVideo.getState()
+      : { playing: false, currentTime: 0, duration: 0, playbackRate: 1 },
+    play: () => { void this.activeVideo?.play().catch(() => undefined); },
+    pause: () => this.activeVideo?.pause(),
+    seek: (seconds) => this.activeVideo?.seek(seconds),
+    onPreviousTrack: () => this.previous(),
+    onNextTrack: () => this.next(),
+    canPreviousTrack: () => this.hasPreviousEnabledVideo(),
+    canNextTrack: () => this.hasNextEnabledVideo(),
+  });
   private preferences: NativeMediaPreferences = {};
   private activationGeneration = 0;
   private reconcileGeneration = 0;
@@ -315,6 +350,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
   }
 
   private releaseConnection(): void {
+    this.mediaSessionController.release();
     this.activationGeneration += 1;
     this.reconcileGeneration += 1;
     this.pendingPlay = undefined;
@@ -324,6 +360,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     // the wrong document realm. A child moved out while the playlist stays connected is released
     // synchronously by reconciliation below.
     for (const video of this.playlistVideos) {
+      video.setMediaSessionCoordinator(null);
       this.unbindVideo(video);
       video.hidden = true;
       this.pauseAndUnload(video);
@@ -339,6 +376,57 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     this.semanticInternals.role = normalizeLabel(hostAriaLabel(this)) === undefined ? null : 'region';
     if (changed.has('controls') || changed.has('iconLibrary')) {
       this.scheduleAfterUpdate(() => this.reconcileChildren(), 'video-playlist-reconcile');
+    }
+    if (changed.has('mediaSession')) {
+      if (this.mediaSessionController.enabled) {
+        for (const video of this.playlistVideos) this.syncChildMediaSession(video);
+        this.mediaSessionController.syncConfig();
+      } else {
+        this.mediaSessionController.syncConfig();
+        for (const video of this.playlistVideos) this.syncChildMediaSession(video);
+      }
+    }
+  }
+
+  private hasPreviousEnabledVideo(): boolean {
+    for (let index = this.activeIndex - 1; index >= 0; index -= 1) {
+      if (this.isEnabled(this.playlistVideos[index]!)) return true;
+    }
+    return false;
+  }
+
+  private hasNextEnabledVideo(): boolean {
+    return this.nearestEnabledIndex(this.playlistVideos, this.activeIndex + 1) > this.activeIndex;
+  }
+
+  private syncChildMediaSession(video: LyraVideo): void {
+    if (!this.mediaSessionController.enabled) {
+      video.setMediaSessionCoordinator(null);
+      return;
+    }
+    let callback = this.childMediaSessionCallbacks.get(video);
+    if (!callback) {
+      callback = (kind) => this.onChildMediaSession(video, kind);
+      this.childMediaSessionCallbacks.set(video, callback);
+    }
+    video.setMediaSessionCoordinator(callback);
+  }
+
+  private onChildMediaSession(video: LyraVideo, kind: MediaSessionNotifyKind): void {
+    if (video !== this.activeVideo) return;
+    switch (kind) {
+      case 'play':
+        this.mediaSessionController.handlePlay();
+        break;
+      case 'pause':
+        this.mediaSessionController.handlePause();
+        break;
+      case 'position':
+        this.mediaSessionController.syncPositionState();
+        break;
+      case 'metadata':
+        this.mediaSessionController.syncMetadata();
+        break;
     }
   }
 
@@ -416,6 +504,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     for (const video of videos) {
       this.claimVideo(video);
       this.bindVideo(video);
+      this.syncChildMediaSession(video);
     }
 
     if (activeChanged && previousActive) {
@@ -442,8 +531,10 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
       if (activeChanged || this.needsReload.has(active)) {
         this.activateVideo(active, resumePlayback, this.activationGeneration);
       }
+      this.mediaSessionController.syncTrack();
     } else {
       this.pendingPlay = undefined;
+      this.mediaSessionController.release();
     }
 
     const keptNavigation = previousNavigation &&
@@ -542,6 +633,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
   /** Releases every playlist-owned mutation before a child is removed, reparented, or disconnected. */
   private releaseVideo(video: LyraVideo): void {
     const authored = this.ownedVideoState.get(video);
+    video.setMediaSessionCoordinator(null);
     this.unbindVideo(video);
     this.pauseAndUnload(video);
     if (!authored) return;
@@ -713,6 +805,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
       if (!isActive && video !== outgoing) this.pauseAndUnload(video);
     }
     this.activateVideo(incoming, wasPlaying, this.activationGeneration);
+    this.mediaSessionController.syncTrack();
     this.requestUpdate();
     if (hadFocus) {
       void this.updateComplete.then(() => {

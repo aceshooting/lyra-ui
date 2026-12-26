@@ -29,6 +29,15 @@ import {
   NATIVE_MEDIA_CONTROLLER_EVENTS,
   NativeMediaController,
 } from '../../../internal/media-controller.js';
+import {
+  MediaSessionController,
+  type LyraMediaSessionInput,
+} from '../../../internal/media-session.js';
+export type {
+  LyraMediaSessionArtwork,
+  LyraMediaSessionConfig,
+  LyraMediaSessionInput,
+} from '../../../internal/media-session.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
@@ -546,6 +555,11 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     this.requestUpdate('tracks', previous);
   }
 
+  /** Opt-in Media Session API integration; `true` uses host label/name and video poster fallbacks,
+   *  an object supplies explicit metadata and skip step, and `false` or `null` disables all
+   *  `navigator.mediaSession` writes. */
+  @property({ attribute: false }) mediaSession: LyraMediaSessionInput = null;
+
   /** From `DocumentAnchorTarget` — only `time-range` anchors resolve here. */
   override readonly anchorKinds: readonly LyraAnchorKind[] = ['time-range'];
 
@@ -569,6 +583,26 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     // onNativeMediaEvent() runs before the native controls read a broken position.
     events: [...NATIVE_MEDIA_CONTROLLER_EVENTS, 'loadstart', 'progress'],
     onEvent: (event) => this.onNativeMediaEvent(event),
+  });
+  private readonly mediaSessionController = new MediaSessionController(this, {
+    getConfig: () => this.mediaSession,
+    getFallbackMetadata: () => ({
+      title: normalizeLabel(hostAriaLabel(this)) ?? normalizeLabel(this.name),
+      poster: this.detectedKind() === 'video' ? this.poster : '',
+    }),
+    getMedia: () => this.mediaEl,
+    getState: () => {
+      const media = this.mediaEl;
+      return {
+        playing: Boolean(media && !media.paused && !media.ended),
+        currentTime: this.currentTime,
+        duration: this.mediaController.duration,
+        playbackRate: this.playbackRate,
+      };
+    },
+    play: () => { void this.play().catch(() => undefined); },
+    pause: () => this.pause(),
+    seek: (seconds) => this.seek(seconds),
   });
   private readonly semanticInternals = attachInternalsSafely(this);
   private lastTimeChangeAt = 0;
@@ -661,6 +695,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     this.nativeMediaForPlayback();
     this.mediaController.currentTime = value;
     this.currentTimeState = this.mediaController.currentTime;
+    this.mediaSessionController.syncPositionState();
   }
 
   private detectedKind(): LyraAvKind {
@@ -749,6 +784,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     ensureLazyChildren(this, 'av-player');
     if (changed.has('playbackRate')) {
       this.mediaController.playbackRate = this.playbackRate;
+      this.mediaSessionController.syncPositionState();
       if (
         this.isConnected &&
         !this.connectionEventBaselinePending &&
@@ -760,6 +796,14 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     }
     if (changed.has('volume')) this.mediaController.volume = this.volume;
     if (changed.has('muted')) this.mediaController.muted = this.muted;
+    if (
+      !this.connectionEventBaselinePending &&
+      (changed.has('src') || changed.has('kind') || changed.has('mimeType'))
+    ) {
+      this.mediaSessionController.handlePause();
+    }
+    if (changed.has('mediaSession')) this.mediaSessionController.syncConfig();
+    else this.mediaSessionController.syncMetadata();
     if (this.waveformInputChanged || ['peaks', 'duration', 'metadataLoaded', 'src', 'kind', 'mimeType'].some(key => changed.has(key))) {
       this.waveformController.syncVisibility();
       this.waveformController.syncResize();
@@ -836,6 +880,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   }
 
   private releaseConnection(): void {
+    this.mediaSessionController.release();
     this.cueSourceController.revoke();
     this.cueSourceDirty = true;
     this.activeCueId = null;
@@ -963,14 +1008,17 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     this.playbackError = false;
     this.lastReportedSourceError = NO_REPORTED_ERROR;
     this.reconcileActiveCue();
+    this.mediaSessionController.syncPositionState();
     this.emit('lr-load', { duration: this.duration, kind: this.detectedKind() });
   }
 
   private onPlay(): void {
     this.playbackError = false;
+    this.mediaSessionController.handlePlay();
     this.emit('lr-play', null);
   }
   private onPause(): void {
+    this.mediaSessionController.handlePause();
     this.emit('lr-pause', null);
   }
   private onMediaError(): void {
@@ -980,6 +1028,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     this.lastReportedSourceError = identity;
     this.sourceError = true;
     this.playbackError = false;
+    this.mediaSessionController.handlePause();
     this.announceRenderError();
     this.emit('lr-render-error', { error: error ?? new Error('The media failed to load.') });
   }
@@ -1006,6 +1055,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       case 'durationchange':
         this.duration = this.mediaController.duration;
         this.reconcileActiveCue();
+        this.mediaSessionController.syncPositionState();
         break;
       case 'play':
         this.onPlay();
@@ -1026,6 +1076,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       case 'ratechange': {
         const nextRate = this.mediaController.playbackRate;
         if (this.playbackRate !== nextRate) this.playbackRate = nextRate;
+        this.mediaSessionController.syncPositionState();
         break;
       }
       case 'timeupdate':
@@ -1038,6 +1089,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
         // Settle the final throttled timeupdate without repeating lr-time-change.
         this.emitTimeChange(true);
         this.reconcileActiveCue();
+        this.mediaSessionController.handlePause();
         break;
       default:
         break;
@@ -1101,6 +1153,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     }
     this.pendingSeekEmission = null;
     this.reconcileActiveCue(true);
+    this.mediaSessionController.syncPositionState();
   }
 
   /** Case-insensitive substring match over cue text and speaker. Reveals the active matching
