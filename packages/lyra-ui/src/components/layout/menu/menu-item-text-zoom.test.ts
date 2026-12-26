@@ -62,7 +62,7 @@ describe('mounted menu text follows root text zoom after look changes', function
     }
   });
 
-  it('keeps slots static while explicit token transitions still settle and emit transitionend', async () => {
+  it('keeps slots static while explicit token transitions settle and reduced motion suppresses them', async () => {
     const menu = await fixture<HTMLElement>(html`<lr-menu><lr-menu-item>Action</lr-menu-item></lr-menu>`);
     const item = menu.querySelector<LyraMenuItem>('lr-menu-item')!;
     await item.updateComplete;
@@ -77,10 +77,17 @@ describe('mounted menu text follows root text zoom after look changes', function
       await nextFrame();
       expect(getComputedStyle(base).opacity).to.equal('0');
       base.style.transition = 'opacity var(--lr-transition-fast)';
-      const duration = Number.parseFloat(getComputedStyle(base).transitionDuration);
-      expect(duration).to.be.greaterThan(0);
-      if (motion === 'reduce') expect(duration).to.be.lessThan(0.001);
-      else expect(duration).to.be.greaterThan(0.001);
+      const style = getComputedStyle(base);
+      const duration = Number.parseFloat(style.transitionDuration);
+      if (motion === 'reduce') {
+        expect(style.transitionProperty).to.equal('none');
+        expect(duration).to.equal(0);
+        expect(style.getPropertyValue('--lr-transition-fast').trim()).to.equal('0.001ms linear');
+        base.style.opacity = '1';
+        expect(getComputedStyle(base).opacity).to.equal('1');
+        continue;
+      }
+      expect(duration).to.be.greaterThan(0.001);
       let ended = false;
       const onEnd = (event: TransitionEvent) => { if (event.propertyName === 'opacity') ended = true; };
       base.addEventListener('transitionend', onEnd);

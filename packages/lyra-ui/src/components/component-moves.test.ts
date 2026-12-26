@@ -32,6 +32,7 @@ describe('components moved, removed or called outside their usual life', () => {
       el.focus();
       el.blur();
       box.append(el);
+      if (/\bopen\b/.test(COMPONENTS[tag]!.attrs ?? '')) Reflect.set(el, 'open', true);
       expect(await settled(el) > 0).to.equal(before > 0);
     });
 

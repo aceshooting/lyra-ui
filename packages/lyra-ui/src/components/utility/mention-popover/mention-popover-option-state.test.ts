@@ -107,9 +107,7 @@ it('reconciles open result announcements after an inherited locale update withou
     ]);
 
     wrapper.setAttribute('lang', 'x-mention-announcement');
-    await Promise.resolve();
-    await el.updateComplete;
-    await Promise.resolve();
+    await waitUntil(() => listbox(el).getAttribute('aria-label') === 'Suggestions de test');
     await el.updateComplete;
 
     expect(listbox(el).getAttribute('aria-label')).to.equal('Suggestions de test');

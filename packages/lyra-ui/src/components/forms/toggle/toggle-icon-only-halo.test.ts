@@ -158,6 +158,7 @@ describe('lr-toggle icon-only halo with CSS-hidden label', () => {
     targetDoc.body.append(container);
     try {
       container.append(targetDoc.adoptNode(el));
+      await el.updateComplete;
       const label = el.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!;
       expect(targetWin.getComputedStyle(label).overflowX).to.equal('hidden');
       container.style.inlineSize = '80px';

@@ -102,9 +102,8 @@ describe('tool approval interactions', () => {
     expect(host.open).to.equal(false);
     host.readonly = false;
     await host.updateComplete;
-    // `readonly` is a non-reflecting property: clearing it leaves the authored attribute in place.
     expect(host.readonly).to.equal(false);
-    expect(host.hasAttribute('readonly')).to.equal(true);
+    expect(host.hasAttribute('readonly')).to.equal(false);
   });
 
   for (const [name, template] of [

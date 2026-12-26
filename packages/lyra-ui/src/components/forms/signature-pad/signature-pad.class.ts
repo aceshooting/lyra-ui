@@ -325,6 +325,12 @@ export class LyraSignaturePad extends FormAssociated(
     return this._strokes?.length ? (this.dataUrl ??= this.exportPng()) : '';
   }
 
+  /** @internal Signatures have no markup default value; writing `defaultValue` is a no-op. */
+  override get defaultValue(): string {
+    return '';
+  }
+  override set defaultValue(_next: string | null) {}
+
   /** Removes every stroke without firing events. */
   clear(): void {
     this.applyStrokes(EMPTY);

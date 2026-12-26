@@ -33,7 +33,7 @@ describe('tonal surface elevation', () => {
   afterEach(() => { document.adoptedStyleSheets = previous; });
 
   async function surfaces() {
-    const scope = await fixture<HTMLElement>(html`<section><lr-card>Content</lr-card><lr-dialog label="Details">Content</lr-dialog></section>`);
+    const scope = await fixture<HTMLElement>(html`<section><lr-card>Content</lr-card><lr-dialog with-label label="Details">Content</lr-dialog></section>`);
     const card = scope.querySelector<LyraCard>('lr-card')!;
     const dialog = scope.querySelector<LyraDialog>('lr-dialog')!;
     await Promise.all([card.updateComplete, dialog.updateComplete]);

@@ -8,6 +8,7 @@ import '../lr-calendar-viewer.js';
 interface LimitViewer extends HTMLElement { src: string; [limit: string]: unknown }
 
 const CSV = 'Name,Count\nAda,2\nGrace,3\n';
+const SPREADSHEET = '<table><tr><td>Name</td><td>Count</td></tr><tr><td>Ada</td><td>2</td></tr><tr><td>Grace</td><td>3</td></tr></table>';
 const CONTACTS = ['Ada', 'Grace'].map(name => `BEGIN:VCARD\r\nVERSION:3.0\r\nFN:${name}\r\nEND:VCARD\r\n`).join('');
 const EVENTS = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${['a', 'b'].map(uid =>
   `BEGIN:VEVENT\r\nUID:${uid}\r\nSUMMARY:${uid}\r\nDTSTART:20260102T100000Z\r\nEND:VEVENT\r\n`).join('')}END:VCALENDAR\r\n`;
@@ -27,7 +28,7 @@ function settled(viewer: LimitViewer, event: 'lr-load' | 'lr-render-error'): Pro
 for (const [kind, limit, low, body] of [
   ['csv', 'maxRows', 1, CSV],
   ['dataset', 'maxColumns', 1, CSV],
-  ['spreadsheet', 'maxRows', 1, CSV],
+  ['spreadsheet', 'maxRows', 1, SPREADSHEET],
   ['calendar', 'maxEvents', 1, EVENTS],
 ] as const) {
   it(`applies a new ${limit} to the loaded ${kind} source without another request`, async () => {

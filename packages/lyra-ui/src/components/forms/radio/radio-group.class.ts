@@ -889,6 +889,7 @@ export class LyraRadioGroup extends FormAssociated(
   }
 
   protected override updateValidity(): void {
+    if (!this.internals || !(this as unknown as { validityController?: unknown }).validityController) return;
     // A barred group reports no violation at all, exactly like a native disabled control.
     const missing = !this.validationBarred && this.required && (this._radioValue === null || this._radioValue === undefined);
     this[SET_ANCHORED_VALIDITY](

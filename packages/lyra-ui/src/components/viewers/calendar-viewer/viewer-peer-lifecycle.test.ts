@@ -50,6 +50,7 @@ for (const [name, template] of [
       await waitUntil(() => cancelled);
       expect([reads, errors]).to.deep.equal([0, 0]);
       const documents: Record<string, string> = {
+        spreadsheet: '<table><tr><td>Name</td><td>Role</td></tr><tr><td>Ada</td><td>Engineer</td></tr></table>',
         calendar: 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR',
         email: 'Subject: Restored\r\n\r\nCurrent message',
         HTML: '<p>Current document</p>',

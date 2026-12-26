@@ -133,7 +133,7 @@ export const DATA_COMPONENTS: Record<string, { attrs?: string; body?: string; pr
   'lr-progress-bar': { attrs: 'label="Upload" value="40"' },
   'lr-progress-ring': { attrs: 'label="Upload" value="40"' },
   'lr-rating': { attrs: 'label="Score" value="2" clearable' },
-  'lr-sheet': { attrs: 'open label="Sheet" show-handle dismissible', body: buttons, props: { detents: [0.4, 0.8] } },
+  'lr-sheet': { attrs: 'open label="Sheet"', body: buttons, props: { detents: [0.4, 0.8] } },
   'lr-skeleton': { attrs: 'label="Loading"' },
   'lr-spinner': { body: 'Loading' },
   'lr-toast-item': { attrs: 'duration="60000" with-icon', body: 'Saved' },

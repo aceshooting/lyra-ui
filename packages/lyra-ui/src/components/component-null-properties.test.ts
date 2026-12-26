@@ -1,20 +1,65 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import type { PropertyDeclaration } from 'lit';
 import { COMPONENTS, createSample, settled, type SampleComponent } from '../../test/component-samples.js';
+import { setFlagUrlResolver } from './media/flag/flag.class.js';
 
-// Writing a deprecated alias warns, which its own tests cover.
-const DEPRECATED = ['allowReply', 'announceStatus', 'composerMaxLength', 'composerMaxlength', 'composerMinLength', 'composerMinlength', 'composerReadOnly', 'composerReadonly', 'flags', 'hideRestore', 'maxLength', 'maxlength', 'minLength', 'minlength', 'readOnly', 'readonly', 'showCounts', 'withoutAnnouncements', 'withoutCopy', 'withoutCopyButton', 'withoutCounts', 'withoutFlags', 'withoutReply', 'withoutRestore'];
+const TEST_FLAG_SRC = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="4" height="3"%3E%3C/svg%3E';
+
+// Hand-written deprecated properties that warn outside `static deprecatedAliases`; their own tests cover them.
+const DEPRECATED = new Set([
+  'autoCorrect',
+  'autoplayInterval',
+  'composerMaxLength',
+  'composerMinLength',
+  'composerReadOnly',
+  'displayValue',
+  'flags',
+  'maxLength',
+  'minLength',
+  'readOnly',
+  'scale',
+  'showCounts',
+  'showToolbar',
+]);
+
+/** Deprecated alias keys declared through `static deprecatedAliases` along the prototype chain. */
+function deprecatedAliasesOf(el: SampleComponent): Set<string> {
+  const aliases = new Set<string>();
+  for (let ctor: unknown = el.constructor; ctor; ctor = Object.getPrototypeOf(ctor)) {
+    if (!Object.hasOwn(ctor as object, 'deprecatedAliases')) continue;
+    const table = (ctor as { deprecatedAliases?: Record<string, unknown> }).deprecatedAliases;
+    if (!table) continue;
+    for (const alias of Object.keys(table)) aliases.add(alias);
+  }
+  return aliases;
+}
+
+/** Whether `name` accepts assignment (excludes getter-only reactive properties such as `lr-signature-pad.value`). */
+function isWritableProperty(el: object, name: string): boolean {
+  for (let current: object | null = el; current; current = Object.getPrototypeOf(current) as object | null) {
+    const descriptor = Object.getOwnPropertyDescriptor(current, name);
+    if (descriptor) return 'set' in descriptor ? typeof descriptor.set === 'function' : descriptor.writable !== false;
+  }
+  return true;
+}
 
 /** The public reactive properties of a component: everything an application or a framework can bind. */
 function publicProperties(el: SampleComponent): string[] {
   const declared = (el.constructor as unknown as { elementProperties: Map<PropertyKey, PropertyDeclaration> }).elementProperties;
-  return [...declared].flatMap(([name, { state }]) => (typeof name === 'string' && !state && !name.startsWith('_') && !DEPRECATED.includes(name) ? [name] : []));
+  const aliases = deprecatedAliasesOf(el);
+  return [...declared].flatMap(([name, { state }]) => (
+    typeof name === 'string' && !state && !name.startsWith('_') &&
+      !DEPRECATED.has(name) && !aliases.has(name) && isWritableProperty(el, name)
+      ? [name] : []
+  ));
 }
 
 describe('components whose application binds null or undefined', () => {
   let errors: string[];
   const onError = (event: ErrorEvent): void => { event.preventDefault(); errors.push(event.message); };
   const onRejection = (event: PromiseRejectionEvent): void => { event.preventDefault(); errors.push(String(event.reason)); };
+  before(() => setFlagUrlResolver(async () => TEST_FLAG_SRC));
+  after(() => setFlagUrlResolver(null));
   beforeEach(() => {
     errors = [];
     window.addEventListener('error', onError);

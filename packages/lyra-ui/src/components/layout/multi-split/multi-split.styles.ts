@@ -32,9 +32,6 @@ export const styles = css`
     --_lr-multi-split-divider-color: var(--lr-color-border);
     --_lr-multi-split-divider-hover-color: var(--lr-color-brand);
     --_lr-multi-split-divider-active-color: ${activeFill('var(--lr-color-brand)')};
-    --_lr-ms-target: var(--lr-multi-split-divider-target-size, var(--_lr-multi-split-divider-target-size));
-    --_lr-ms-inset: calc((100% - var(--lr-multi-split-divider-thickness, var(--_lr-multi-split-divider-thickness))) / 2);
-    --_lr-ms-hover: var(--lr-multi-split-divider-hover-color, var(--_lr-multi-split-divider-hover-color));
   }
   .allocation {
     inline-size: 100%;
@@ -99,6 +96,9 @@ export const styles = css`
     min-block-size: 0;
   }
   [part="divider"] {
+    --_lr-ms-target: var(--lr-multi-split-divider-target-size, var(--_lr-multi-split-divider-target-size));
+    --_lr-ms-inset: calc((100% - var(--lr-multi-split-divider-thickness, var(--_lr-multi-split-divider-thickness))) / 2);
+    --_lr-ms-hover: var(--lr-multi-split-divider-hover-color, var(--_lr-multi-split-divider-hover-color));
     position: relative;
     flex: 0 0 auto;
     inline-size: var(--_lr-ms-target);

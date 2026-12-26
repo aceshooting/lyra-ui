@@ -430,6 +430,11 @@ export const styles: CSSResultGroup = [
       ${overlaySurfaceControlEdge}
       box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
       ${anchoredPopupReveal}
+      transition: var(
+        --_lr-motion-animation,
+        opacity var(--lr-transition-fast),
+        transform var(--lr-transition-fast)
+      );
     }
     :host([open]) [part='popup'][data-positioned] {
       ${anchoredPopupOpen}

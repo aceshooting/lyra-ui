@@ -71,7 +71,7 @@ describe('optional shape, typography and elevation presets', () => {
         <lr-button pill>Pill</lr-button>
         <lr-button style="--lr-button-radius: 9px">Local radius</lr-button>
         <lr-textarea label="Text" value="العربية · English · १२३"></lr-textarea>
-        <lr-dialog label="Heading">Body</lr-dialog>
+        <lr-dialog with-label label="Heading">Body</lr-dialog>
       </section>
     `);
     const cards = [...scope.querySelectorAll<LyraCard>('lr-card')];

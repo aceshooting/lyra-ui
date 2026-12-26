@@ -73,7 +73,7 @@ describe('optional copy', () => {
 describe('strings forwarding', () => {
   for (const [name, setup, child] of [
     ['lr-confirm-bar', (el: { args: unknown }) => { el.args = { q: 1 }; }, 'lr-json-viewer'],
-    ['lr-tool-approval-dialog', (el: { args: unknown }) => { el.args = { q: 1 }; }, 'lr-json-viewer'],
+    ['lr-tool-approval-dialog', (el: { open: boolean; args: unknown }) => { el.open = true; el.args = { q: 1 }; }, 'lr-json-viewer'],
     ['lr-agent-question', (el: { schema: unknown }) => { el.schema = { type: 'object', properties: { a: { type: 'string' } } }; }, 'lr-tool-param-form'],
     ['lr-tool-result-view', (el: { result: unknown; fallback: string; copyable: boolean }) => { el.result = 'plain'; el.fallback = 'text'; el.copyable = true; }, 'lr-copy-button'],
     ['lr-eval-result', (el: { runs: unknown; rubricKeys: unknown; selectedRunId: string }) => {
