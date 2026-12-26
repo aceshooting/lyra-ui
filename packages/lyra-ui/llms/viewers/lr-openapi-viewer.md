@@ -27,7 +27,7 @@ through 16 MiB), `maxBodyLength: number = 16384` (attribute `max-body-length`; 1
 `operationFetcher?: OpenapiOperationFetcher` (property only) and `clients?: readonly string[]`
 (property only; copied and frozen on assignment, keeping at most 8 own string entries of up to 64
 characters, so later mutation has no effect; a non-array value, or an array with an accessor entry,
-is ignored). Experimental.
+is ignored).
 
 **Methods:** `focusSearch(options?: FocusOptions): void` focuses the search field, for example from
 an application shortcut. It does nothing while no operation is available.

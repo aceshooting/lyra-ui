@@ -383,7 +383,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
    * more often legend-redundant (category labels already identify each box) than `lr-chart`'s
    * typical multi-dataset case.
    */
-  @property({ type: Boolean, attribute: 'with-legend' }) withLegend = false;
+  @property({ type: Boolean, attribute: 'with-legend', reflect: true }) withLegend = false;
 
   /** Logical placement for the optional DOM legend. Deliberately `'bottom'`, unlike `lr-chart`'s
    *  `'top'` default -- shared with `lr-lite-chart` via `chart-chrome.ts`'s

@@ -1,6 +1,6 @@
 ## `lr-video-playlist`
 
-Experimental direct-child `<lr-video>` playlist with a visible current-video stage and
+Direct-child `<lr-video>` playlist with a visible current-video stage and
 keyboard-navigable item list. It mirrors the public Web Awesome Video Playlist API under the `lr-`
 prefix. Import the granular registration entry with
 `import '@aceshooting/lyra-ui/components/lr-video-playlist.js'`.

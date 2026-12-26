@@ -683,7 +683,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   /** Enables open-ended navigation when the server cannot supply a total. */
   @property({ type: Boolean, attribute: 'unknown-total' }) unknownTotal = false;
   /** Whether the server has another page when the total is unknown. */
-  @property({ type: Boolean, attribute: 'has-next', converter: trueDefaultBooleanConverter }) hasNext = true;
+  @property({ type: Boolean, attribute: 'has-next', reflect: true, converter: trueDefaultBooleanConverter }) hasNext = true;
 
   /** Rows per page. */
   // numeric-guard-exempt: DataGridProjection.safePageSize clamps pageSize with finiteCount() before slicing or requesting.

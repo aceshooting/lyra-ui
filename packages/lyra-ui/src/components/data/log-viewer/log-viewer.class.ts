@@ -336,11 +336,11 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   @property({ type: Boolean, attribute: 'without-export' }) withoutExport = false;
 
   /** Leaves out the copy button of every entry. Selecting text in the browser stays possible. */
-  @property({ type: Boolean, attribute: 'without-copy' }) withoutCopy = false;
+  @property({ type: Boolean, attribute: 'without-copy', reflect: true }) withoutCopy = false;
 
   /** Leaves out the whole toolbar: search, level filters, wrap, follow and export. The matching
    *  properties keep working, and Escape no longer clears a `search` set by the application. */
-  @property({ type: Boolean, attribute: 'without-toolbar' }) withoutToolbar = false;
+  @property({ type: Boolean, attribute: 'without-toolbar', reflect: true }) withoutToolbar = false;
 
   /** Accessible label for the outer log-viewer region; host `aria-label` takes precedence. */
   @property() label?: string;

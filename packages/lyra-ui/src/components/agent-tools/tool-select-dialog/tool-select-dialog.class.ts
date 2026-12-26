@@ -1,5 +1,6 @@
 export type {} from '../../forms/checkbox/checkbox.class.js';
 export type {} from '../../forms/switch/switch.class.js';
+import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController, Announcer } from '../../../internal/announcer.js';
@@ -331,6 +332,10 @@ interface ToolProjection {
  * @since 4.0.0
  */
 export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventMap> {
+  static {
+    installServerControlSupport();
+  }
+
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {

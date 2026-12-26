@@ -1,5 +1,6 @@
 export type {} from '../../utility/json-viewer/json-viewer.class.js';
 export type {} from '../../forms/button/button.class.js';
+import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
@@ -236,6 +237,10 @@ export interface LyraToolApprovalDialogEventMap {
  * @since 4.0.0
  */
 export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEventMap> {
+  static {
+    installServerControlSupport();
+  }
+
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {

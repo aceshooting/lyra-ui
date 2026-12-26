@@ -484,3 +484,101 @@ describe('server-rendered lr-progress-bar', () => {
     expect(heights(live)[1]).to.equal(liveLabelled, 'a slotted label keeps its gap while unresolved');
   });
 });
+
+describe('render-and-hydrate native control preservation across standalone widgets', () => {
+  it('preserves pre-hydration month select changes on lr-date-picker', async () => {
+    const template = html`<form><lr-date-picker value="2026-06-15" caption-layout="dropdown"></lr-date-picker></form>`;
+    const form = await upgradeServed(template, (page) => {
+      const month = native<HTMLSelectElement>(page, 'lr-date-picker', '[part="month-select"]');
+      month.value = '8';
+    });
+    const month = native<HTMLSelectElement>(form, 'lr-date-picker', '[part="month-select"]');
+    expect(month.value).to.equal('8');
+  });
+
+  it('preserves pre-hydration search text on lr-command-palette', async () => {
+    const template = html`<form><lr-command-palette open></lr-command-palette></form>`;
+    const form = await upgradeServed(template, (page) => {
+      native<HTMLInputElement>(page, 'lr-command-palette', '[part="input"]').value = 'billing';
+    });
+    const host = form.querySelector<HTMLElement & { query: string }>('lr-command-palette')!;
+    expect(host.query).to.equal('billing');
+    expect(native<HTMLInputElement>(form, 'lr-command-palette', '[part="input"]').value).to.equal('billing');
+  });
+
+  it('preserves pre-hydration slider and rate edits on lr-sequence-playback', async () => {
+    const template = html`<form><lr-sequence-playback item-count="10" current-index="2" with-rate></lr-sequence-playback></form>`;
+    const form = await upgradeServed(template, (page) => {
+      native<HTMLInputElement>(page, 'lr-sequence-playback', '[part="slider"]').value = '7';
+      native<HTMLSelectElement>(page, 'lr-sequence-playback', '[part="rate"]').value = '2';
+    });
+    const host = form.querySelector<HTMLElement & { currentIndex: number; playbackRate: number }>('lr-sequence-playback')!;
+    expect(host.currentIndex).to.equal(6);
+    expect(host.playbackRate).to.equal(2);
+  });
+
+  it('preserves pre-hydration aggregation selection on lr-pivot-table', async () => {
+    const data = [{ region: 'North', sales: 10 }, { region: 'North', sales: 30 }];
+    const fields = [{ id: 'region', label: 'Region' }, { id: 'sales', label: 'Sales', type: 'number' as const }];
+    const rows = ['region'];
+    const measures = [{ id: 'm1', field: 'sales', aggregation: 'sum' as const }];
+    const template = html`<form><lr-pivot-table
+      with-builder
+      .data=${data}
+      .fields=${fields}
+      .rows=${rows}
+      .measures=${measures}
+    ></lr-pivot-table></form>`;
+    const form = await upgradeServed(
+      template,
+      (page) => {
+        native<HTMLSelectElement>(page, 'lr-pivot-table', '[part="aggregation"]').value = 'avg';
+      },
+      (page) => {
+        Object.assign(page.querySelector('lr-pivot-table')!, { data, fields, rows, measures });
+      },
+    );
+    expect(native<HTMLSelectElement>(form, 'lr-pivot-table', '[part="aggregation"]').value).to.equal('avg');
+  });
+
+  it('preserves pre-hydration search text on lr-tool-select-dialog', async () => {
+    const tools = [{ id: 'search', name: 'Web search' }, { id: 'calc', name: 'Calculator' }];
+    const template = html`<form><lr-tool-select-dialog open .tools=${tools}></lr-tool-select-dialog></form>`;
+    const form = await upgradeServed(
+      template,
+      (page) => {
+        native<HTMLInputElement>(page, 'lr-tool-select-dialog', '[part="search-input"]').value = 'calc';
+      },
+      (page) => {
+        Object.assign(page.querySelector('lr-tool-select-dialog')!, { tools });
+      },
+    );
+    expect(native<HTMLInputElement>(form, 'lr-tool-select-dialog', '[part="search-input"]').value).to.equal('calc');
+  });
+
+  it('preserves pre-hydration playback rate selection on lr-av-player', async () => {
+    const src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+    const template = html`<form><lr-av-player preload="none" src=${src}></lr-av-player></form>`;
+    const form = await upgradeServed(template, (page) => {
+      native<HTMLSelectElement>(page, 'lr-av-player', '[part="rate-select"]').value = '1.5';
+    });
+    const host = form.querySelector<HTMLElement & { playbackRate: number }>('lr-av-player')!;
+    expect(host.playbackRate).to.equal(1.5);
+  });
+
+  it('serializes the served comment textarea on lr-message-feedback and hydrates without losing it', async () => {
+    const detail = { commentable: true };
+    const template = html`<form><lr-message-feedback rating="down" comment="Initial" .detail=${detail}></lr-message-feedback></form>`;
+    const served = await ssrStaticDocument(template);
+    expect(native<HTMLTextAreaElement>(served, 'lr-message-feedback', 'textarea').value).to.equal('Initial');
+
+    const form = await upgradeServed(
+      template,
+      () => {},
+      (page) => {
+        Object.assign(page.querySelector('lr-message-feedback')!, { detail });
+      },
+    );
+    expect(native<HTMLTextAreaElement>(form, 'lr-message-feedback', 'textarea').value).to.equal('Initial');
+  });
+});

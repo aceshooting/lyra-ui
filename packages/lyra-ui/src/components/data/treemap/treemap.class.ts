@@ -162,7 +162,7 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
   @property() description = '';
 
   /** Shows the localized loading state. */
-  @property({ type: Boolean }) loading = false;
+  @property({ type: Boolean, reflect: true }) loading = false;
 
   /** Displays the data table, or starts it expanded when the toggle is enabled. */
   @property({ type: Boolean, attribute: 'with-data-table' }) withDataTable = false;

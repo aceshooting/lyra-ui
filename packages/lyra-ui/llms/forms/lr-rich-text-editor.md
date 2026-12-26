@@ -1,6 +1,6 @@
 ## `lr-rich-text-editor`
 
-Experimental. A form-associated WYSIWYG field whose value is a sanitized, semantic HTML fragment: the
+A form-associated WYSIWYG field whose value is a sanitized, semantic HTML fragment: the
 rich counterpart of `<lr-textarea>` and `<lr-markdown-editor>` for comments, descriptions and short
 documents. It is not a document editor: colours, fonts, alignment and embeds are out of scope,
 and its value never carries a `style` attribute. Semantic task lists (`task-list`) and tables (`table`)

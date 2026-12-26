@@ -1,3 +1,4 @@
+import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { BUILDER_CHILD_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
@@ -149,6 +150,10 @@ export interface LyraImageEditorEventMap {
  * @since 33.3.0
  */
 export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
+  static {
+    installServerControlSupport();
+  }
+
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {

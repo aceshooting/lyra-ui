@@ -1,3 +1,4 @@
+import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { calendarAnchor, calendarDayOf, calendarRangeValue, zonedDateToInstant } from '../../../internal/zoned-calendar-day.js';
 import {
@@ -382,6 +383,10 @@ export type LyraDatePickerPresetsPlacement = LyraLabelPlacement;
  * @since 4.0.0
  */
 export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
+  static {
+    installServerControlSupport();
+  }
+
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {

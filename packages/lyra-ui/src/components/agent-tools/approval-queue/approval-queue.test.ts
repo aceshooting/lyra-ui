@@ -72,12 +72,11 @@ describe('lr-approval-queue', () => {
     expect(dialog.readonly).to.be.true;
     el.readonly = false;
     await el.updateComplete;
-    expect(el.hasAttribute('readonly')).to.equal(true);
+    expect(el.hasAttribute('readonly')).to.equal(false);
     expect(dialog.readonly).to.equal(false);
-    el.removeAttribute('readonly');
     el.readonly = true;
     await el.updateComplete;
-    expect(el.hasAttribute('readonly')).to.equal(false);
+    expect(el.hasAttribute('readonly')).to.equal(true);
     expect(dialog.readonly).to.equal(true);
   });
 

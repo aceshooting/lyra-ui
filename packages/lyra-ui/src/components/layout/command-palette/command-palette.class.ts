@@ -1,3 +1,4 @@
+import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { html as staticHtml, literal } from 'lit/static-html.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
@@ -408,6 +409,10 @@ export interface LyraCommandPaletteEventMap {
  * @since 4.0.0
  */
 export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> {
+  static {
+    installServerControlSupport();
+  }
+
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -489,7 +494,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   @state() private rowPitch = COMMAND_ROW_HEIGHT;
   @state() private groupPitch = GROUP_ROW_HEIGHT;
   /** Replaces manual-filter results with a localized busy state while a request is pending. */
-  @property({ type: Boolean }) loading = false;
+  @property({ type: Boolean, reflect: true }) loading = false;
   /** Replaces manual-filter results with a localized failure and Retry button. Loading takes priority. */
   @property({ type: Boolean }) error = false;
 

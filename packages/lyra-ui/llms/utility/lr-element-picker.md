@@ -1,6 +1,6 @@
 ## `lr-element-picker`
 
-Experimental. Lets a user pick an element on the page, the way browser developer tools do: while
+Lets a user pick an element on the page, the way browser developer tools do: while
 `active`, an outline and a label tooltip follow the deepest element under the pointer, found through
 open shadow roots and slots. A click or tap picks it; Escape cancels. Use it for "report this
 element" feedback, visual editors, guided-tour authoring and annotation tools.

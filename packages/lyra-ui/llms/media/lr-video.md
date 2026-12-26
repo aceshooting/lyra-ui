@@ -1,6 +1,6 @@
 ## `lr-video`
 
-Experimental inline native video player with custom controls, safe declarative sources/tracks,
+Inline native video player with custom controls, safe declarative sources/tracks,
 selectable captions, and bounded WebVTT thumbnail previews. It mirrors the public Web Awesome Video
 API under the `lr-` prefix. Import the granular registration entry with
 `import '@aceshooting/lyra-ui/components/lr-video.js'`.

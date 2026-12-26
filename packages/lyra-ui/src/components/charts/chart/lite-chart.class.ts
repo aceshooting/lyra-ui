@@ -540,7 +540,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
 
   /** Renders the optional DOM legend row when enabled. */
-  @property({ type: Boolean, attribute: 'with-legend' }) withLegend = false;
+  @property({ type: Boolean, attribute: 'with-legend', reflect: true }) withLegend = false;
   /** Legend item readout mode: `'auto'`, `'label'`, `'value'`, `'percentage'`, or `'value-percentage'`. */
   @property({ attribute: 'legend-display', converter: LITE_CHART_LEGEND_DISPLAY })
   legendDisplay: LyraChartLegendDisplay = 'auto';
@@ -875,7 +875,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   /** Synchronizes the active category with categorical charts in the same document. */
   @property({ attribute: 'sync-group' }) syncGroup = '';
   /** Suppresses native mark titles and synchronized tooltips while keeping accessible names. */
-  @property({ type: Boolean, attribute: 'without-tooltip' }) withoutTooltip = false;
+  @property({ type: Boolean, attribute: 'without-tooltip', reflect: true }) withoutTooltip = false;
 
   override connectedCallback(): void {
     super.connectedCallback();

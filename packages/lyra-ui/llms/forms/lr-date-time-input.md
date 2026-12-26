@@ -1,6 +1,6 @@
 ## `lr-date-time-input`
 
-Experimental form-associated field for one date and time. The calendar and segmented time editor
+Form-associated field for one date and time. The calendar and segmented time editor
 follow the field's effective locale. Both editors contribute to one form value under `name`.
 
 ```html

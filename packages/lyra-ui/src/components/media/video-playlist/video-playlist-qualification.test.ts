@@ -1,0 +1,52 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { captureConsoleWarnings } from '../../../../test/expected-dev-warnings.js';
+import { __setDompurifyImporterForTesting, clearDompurifyCache } from '../../../internal/dompurify-loader.js';
+import { registerIconLibrary, unregisterIconLibrary } from '../../utility/icon/icon-library.js';
+import { __clearIconResourceCacheForTesting } from '../../utility/icon/icon-resource.js';
+import type { LyraIcon } from '../../lr-icon.js';
+import type { LyraVideoPlaylist } from './video-playlist.class.js';
+import '../../lr-video-playlist.js';
+import '../../lr-video.js';
+
+const LIBRARY = 'video-playlist-peer-fail-lib';
+
+describe('<lr-video-playlist> optional peer failure qualification', () => {
+  afterEach(() => {
+    unregisterIconLibrary(LIBRARY);
+    __clearIconResourceCacheForTesting();
+    __setDompurifyImporterForTesting(undefined);
+    clearDompurifyCache();
+  });
+
+  it('fails closed in composed row icons without injecting SVG when the dompurify peer loader rejects', async () => {
+    clearDompurifyCache();
+    __clearIconResourceCacheForTesting();
+    __setDompurifyImporterForTesting(() => Promise.reject(new Error('dompurify peer unavailable')));
+    registerIconLibrary(LIBRARY, {
+      resolver: () => '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><script>window.__vp=1</script></svg>',
+      inlineSvg: true,
+    });
+
+    await captureConsoleWarnings(async () => {
+      const el = await fixture<LyraVideoPlaylist>(html`
+        <lr-video-playlist icon-library=${LIBRARY}>
+          <lr-video title="Chapter 1"></lr-video>
+          <lr-video title="Chapter 2"></lr-video>
+        </lr-video-playlist>
+      `);
+      await el.updateComplete;
+      const icon = el.shadowRoot!.querySelector<LyraIcon>('lr-icon')!;
+      expect(icon !== null).to.equal(true);
+      await waitUntil(() => icon.shadowRoot?.querySelector('[part="error"]') !== null, 'icon enters error fallback');
+      expect(icon.shadowRoot!.querySelector('circle') === null).to.equal(true);
+      expect(icon.shadowRoot!.querySelector('script') === null).to.equal(true);
+
+      // Playlist navigation remains operable despite the icon sanitizer peer failure.
+      expect(el.shadowRoot!.querySelectorAll('[part="playlist-item"]').length).to.equal(2);
+      el.next();
+      await el.updateComplete;
+      const current = el.shadowRoot!.querySelectorAll<HTMLElement>('[part="playlist-item"]')[1]!;
+      expect(current.getAttribute('aria-current')).to.equal('true');
+    });
+  });
+});

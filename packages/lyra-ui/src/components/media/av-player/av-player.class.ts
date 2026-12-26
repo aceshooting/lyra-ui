@@ -1,3 +1,4 @@
+import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { AvCueSourceController, isUnavailableSourceCue } from './av-player-cue-source-controller.js';
 import type { LyraAvCueSource } from './av-cue-source.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
@@ -248,6 +249,10 @@ class LyraAvPlayerBase extends LyraElement<LyraAvPlayerEventMap> {}
  * @since 4.0.0
  */
 export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
+  static {
+    installServerControlSupport();
+  }
+
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {

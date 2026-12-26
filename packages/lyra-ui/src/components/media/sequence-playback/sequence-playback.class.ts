@@ -1,3 +1,4 @@
+import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
@@ -156,6 +157,10 @@ export interface LyraSequencePlaybackEventMap {
  * @since 9.0.0
  */
 export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventMap> {
+  static {
+    installServerControlSupport();
+  }
+
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {

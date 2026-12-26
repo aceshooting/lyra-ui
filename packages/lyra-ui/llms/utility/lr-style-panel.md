@@ -4,7 +4,7 @@ Ready-made appearance controls bound to the document style runtime (`setLyraStyl
 `getLyraStyle()` from `@aceshooting/lyra-ui/theme.js`), so an application does not hand-build the
 same settings panel. It composes `lr-segmented` (colour mode with sun/moon/monitor glyphs, surface,
 density), `lr-select` (look), `lr-slider` (glass opacity), `lr-swatch-picker` in `gemstone` mode
-(accent) and an `lr-button` reset, all with localized labels. Experimental.
+(accent) and an `lr-button` reset, all with localized labels.
 
 The `layout` property accepts `LyraStylePanelLayout = 'panel' | 'launcher'`.
 Set `layout="launcher"` for a topbar with separate controls in this default order: language, mode,
