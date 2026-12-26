@@ -5,11 +5,13 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   DOCUMENT_LAYER_SCOPES,
+  DOCUMENT_LAYER_SCOPE_ATTRIBUTES,
   DOCUMENT_LAYER_SENTINEL,
   HOST_LOCAL_TOKENS,
+  IN_TREE_SCOPE_SELECTOR,
   STATIC_DOCUMENT_LAYER_SCOPES,
   buildDocumentLayerCss,
-  buildHostLocalDeclarations,
+  buildHostLocalRules,
   buildHostPreferenceCss,
   classifySharedTokens,
   derivedClosure,
@@ -39,9 +41,19 @@ test('the adopted layer and tokens-root.css are byte-identical, and the runtime 
   const literal = `'${layerCss.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll('\n', '\\n')}'`;
   assert.ok(textModule.includes(`export const DOCUMENT_TOKEN_CSS = ${literal};`));
   assert.doesNotMatch(textModule, /^(?:import\b|export .* from )/m, 'the text module stands alone, so its dynamic import adds nothing else');
-  // Components import the identity statically and the text only dynamically: keep them apart.
+  // Components import the identity statically and the text/preference arms only dynamically: keep them apart.
   assert.ok(!module.includes('DOCUMENT_TOKEN_CSS'), 'the statically imported module never carries the layer text');
+  assert.ok(!module.includes('HOST_TOKEN_CSS'), 'the statically imported module drops unused HOST_TOKEN_CSS');
+  assert.ok(!module.includes('HOST_PREFERENCE_TOKEN_CSS'), 'the statically imported module never carries preference arms');
   assert.ok(module.includes(`export const DOCUMENT_TOKEN_LAYER_ID = '${documentLayerIdOf(layerCss)}';`));
+});
+
+test('DOCUMENT_LAYER_SCOPE_ATTRIBUTES is derived directly from IN_TREE_SCOPE_SELECTOR with no hand-maintained drift', () => {
+  const derived = [...new Set(Array.from(IN_TREE_SCOPE_SELECTOR.matchAll(/\[(data-[a-z-]+)\]/g), (match) => match[1]))];
+  assert.deepEqual([...DOCUMENT_LAYER_SCOPE_ATTRIBUTES], derived);
+  assert.deepEqual(THEME_SCOPE_VOCABULARY.scopeAttributes, derived);
+  assert.ok(DOCUMENT_LAYER_SCOPE_ATTRIBUTES.includes('data-lr-theme-scope'));
+  assert.ok(DOCUMENT_LAYER_SCOPE_ATTRIBUTES.includes('data-lr-design-token-mode'));
 });
 
 test('host preference arms live in a standalone lazy module and host-tokens.styles.ts carries only host-local rules', () => {
@@ -54,24 +66,7 @@ test('host preference arms live in a standalone lazy module and host-tokens.styl
     'host-preference-tokens.generated.ts stands alone so dynamic import pulls nothing else');
 
   const glass = JSON.parse(read('tokens/surfaces/glass.json'));
-  const hostLocal = buildHostLocalDeclarations(source);
-  const valueOf = (name) => hostLocal.find(([entry]) => entry === name)?.[1];
-  const decl = (entries) => entries.map(([name, value]) => `${name}:${value}`).join(';');
-  const expectedLocalRules = [
-    `:host{${decl([
-      ['--_lr-surface-default-blur', glass.blur],
-      ['--_lr-surface-default-maximum-blur', glass.maximumBlur],
-      ['--_lr-surface-default-highlight', glass.highlight],
-      ['--_lr-glass-dark-anchor', glass.darkFillAnchor],
-      ...hostLocal,
-      ['--_lr-touch-target-min', '2.75rem'],
-    ])}}`,
-    `:host(:dir(rtl)){${decl([
-      ['--lr-safe-area-inline-start', valueOf('--lr-safe-area-inline-end')],
-      ['--lr-safe-area-inline-end', valueOf('--lr-safe-area-inline-start')],
-    ])}}`,
-    `@media (hover:none),(pointer:coarse){:host{--lr-icon-button-size:max(${valueOf('--lr-icon-button-size')}, 2.75rem)}}`,
-  ];
+  const expectedLocalRules = buildHostLocalRules(source, glass);
   const hostTokensSource = read('src/internal/host-tokens.styles.ts');
   assert.equal(hostTokensSource.includes('HOST_TOKEN_CSS'), false,
     'host-tokens.styles.ts does not eagerly import HOST_TOKEN_CSS');

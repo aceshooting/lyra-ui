@@ -6,9 +6,11 @@ import { hasLyraTokens, lyraTokenLayerPending } from './document-tokens.js';
 import { DOCUMENT_TOKEN_CSS } from './document-token-css.generated.js';
 import {
   DOCUMENT_TOKEN_LAYER_ID,
+  DOCUMENT_TOKEN_SCOPE_ATTRIBUTES,
+  DOCUMENT_TOKEN_SCOPE_SELECTOR,
   DOCUMENT_TOKEN_SENTINEL,
-  HOST_TOKEN_CSS,
 } from './document-tokens.generated.js';
+import { hostTokens } from './host-tokens.styles.js';
 import { chartTokens, graphTokens, terminalTokens } from './specialist-host-tokens.styles.js';
 import { THEME_ATTRIBUTES } from './theme-observation.js';
 import { adoptLyraTokens } from '../utilities/tokens.js';
@@ -98,8 +100,12 @@ describe('document token layer: adoption', () => {
     expect(read(document.documentElement, DOCUMENT_TOKEN_SENTINEL)).to.equal(DOCUMENT_TOKEN_LAYER_ID);
     // The host carries only the host-local remainder; the shared names are inherited.
     // (Only the base block: the forced-colors arm deliberately restates system colors per host.)
-    expect(HOST_TOKEN_CSS.split('@media')[0]).to.not.match(/:host\{[^}]*--lr-color-surface:/);
+    expect(hostTokens.cssText.split('@media')[0]).to.not.match(/:host\{[^}]*--lr-color-surface:/);
     expect(read(probe, '--lr-color-brand')).to.equal(read(document.documentElement, '--lr-color-brand'));
+    const derivedScopeAttrs = Array.from(
+      new Set(Array.from(DOCUMENT_TOKEN_SCOPE_SELECTOR.matchAll(/\[(data-[a-z-]+)\]/g), (match) => match[1]!)),
+    );
+    expect(DOCUMENT_TOKEN_SCOPE_ATTRIBUTES).to.deep.equal(derivedScopeAttrs);
   });
 
   it('re-adopts the layer after an application replaces adoptedStyleSheets wholesale', async () => {

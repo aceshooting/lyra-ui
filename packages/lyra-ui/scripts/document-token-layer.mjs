@@ -7,7 +7,8 @@ import { createHash } from 'node:crypto';
 
 // Everything here is pure: callers pass the projected source (generate-design-tokens.mjs's
 // `projectDefaultTokenSource()`), and get CSS text back. `generate-design-tokens.mjs` writes the
-// results to `src/internal/document-tokens.generated.ts` and `src/styles/tokens-root.css`.
+// results to `src/internal/document-tokens.generated.ts`, `src/internal/document-token-css.generated.ts`,
+// `src/internal/host-preference-tokens.generated.ts`, and `src/styles/tokens-root.css`.
 
 /**
  * Every theme scope. An element matching one of these re-derives every layer output from the
@@ -50,26 +51,18 @@ export const DOCUMENT_LAYER_SCOPES = Object.freeze([
  */
 export const STATIC_DOCUMENT_LAYER_SCOPES = DOCUMENT_LAYER_SCOPES;
 
-/** Attributes whose presence makes an element a theme scope (the class scopes are listed apart). */
+/** Every in-tree scope selector (all but :root), for `Element.closest()` in a shadow root. */
+export const IN_TREE_SCOPE_SELECTOR = DOCUMENT_LAYER_SCOPES.filter((selector) => selector !== ':root').join(',');
+
+/** Attributes whose presence makes an element a theme scope (derived from `IN_TREE_SCOPE_SELECTOR`). */
 export const DOCUMENT_LAYER_SCOPE_ATTRIBUTES = Object.freeze([
-  'data-lr-theme',
-  'data-lr-theme-scope',
-  'data-lr-mode',
-  'data-lr-look',
-  'data-lr-accent',
-  'data-lr-accent-neutral',
-  'data-lr-accent-success',
-  'data-lr-accent-warning',
-  'data-lr-accent-danger',
-  'data-lr-density',
-  'data-lr-contrast',
-  'data-lr-shape',
-  'data-lr-elevation',
-  'data-lr-typography',
-  'data-lr-chart-palette',
-  'data-lr-motion',
-  'data-lr-design-token-mode',
+  ...new Set(Array.from(IN_TREE_SCOPE_SELECTOR.matchAll(/\[(data-[a-z-]+)\]/g), (match) => match[1])),
 ]);
+
+/** Class names that make an element a theme scope (derived from `DOCUMENT_LAYER_SCOPES`). */
+const DOCUMENT_LAYER_SCOPE_CLASSES = Object.freeze(
+  DOCUMENT_LAYER_SCOPES.filter((selector) => /^\.[a-z-]+$/.test(selector)).map((selector) => selector.slice(1)),
+);
 
 /**
  * Layer names that stay on every host. `--lr-icon-button-size` reads the subtree input
@@ -331,7 +324,7 @@ export function derivedClosure(declarations, armNames) {
 /**
  * Replaces `var(name)` / `var(name, fallback)` with `constants.get(name)` when `name` is
  * unconditionally declared as a non-initial constant in the same `:host` preference arm, removing
- * unreachable fallback expressions from `HOST_TOKEN_CSS`.
+ * unreachable fallback expressions from `HOST_PREFERENCE_TOKEN_CSS`.
  */
 function simplifyArmValue(value, constants) {
   let out = '';
@@ -519,6 +512,31 @@ export function buildHostLocalDeclarations(source) {
   return hostLocal.map((name) => [name, rampReference(source, source.tokens[name].values.light)]);
 }
 
+/** Per-host rules for the host-local layer names, glass defaults, RTL safe-area mirroring and touch floor. */
+export function buildHostLocalRules(source, glass) {
+  const hostLocal = buildHostLocalDeclarations(source);
+  const valueOf = (name) => hostLocal.find(([entry]) => entry === name)?.[1];
+  const iconButton = valueOf('--lr-icon-button-size');
+  const safeStart = valueOf('--lr-safe-area-inline-start');
+  const safeEnd = valueOf('--lr-safe-area-inline-end');
+  if (!iconButton || !safeStart || !safeEnd) throw new Error('host-local token values are missing');
+  return [
+    block(':host', [
+      ['--_lr-surface-default-blur', glass.blur],
+      ['--_lr-surface-default-maximum-blur', glass.maximumBlur],
+      ['--_lr-surface-default-highlight', glass.highlight],
+      ['--_lr-glass-dark-anchor', glass.darkFillAnchor],
+      ...hostLocal,
+      ['--_lr-touch-target-min', '2.75rem'],
+    ]),
+    block(':host(:dir(rtl))', [
+      ['--lr-safe-area-inline-start', safeEnd],
+      ['--lr-safe-area-inline-end', safeStart],
+    ]),
+    `@media (hover:none),(pointer:coarse){:host{--lr-icon-button-size:max(${iconButton}, 2.75rem)}}`,
+  ];
+}
+
 /**
  * The chart colour roles at the colour boundaries of the document layer, for application CSS. Only the static theme
  * stylesheets carry them (not the adopted layer, which every component bundle ships); chart hosts
@@ -583,12 +601,6 @@ export function buildGlassFocusRingDeclarations(source) {
   const declarations = layerDeclarations(source);
   return ['--lr-focus-ring-color', '--lr-focus-ring'].map((name) => [name, paired(declarations.get(name))]);
 }
-
-/** Every in-tree scope selector (all but :root), for `Element.closest()` in a shadow root. */
-export const IN_TREE_SCOPE_SELECTOR = DOCUMENT_LAYER_SCOPES.filter((selector) => selector !== ':root').join(',');
-
-/** Class names that make an element a theme scope. */
-const DOCUMENT_LAYER_SCOPE_CLASSES = Object.freeze(['lr-light', 'lr-dark', 'lr-token-light', 'lr-token-dark']);
 
 /**
  * The vocabulary the `theme-scopes` migration rule embeds: consumed inputs, public outputs, and the

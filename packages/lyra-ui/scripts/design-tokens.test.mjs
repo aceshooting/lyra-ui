@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import {
   buildChartHostCss,
   buildGraphHostCss,
+  buildHostPreferenceCss,
   buildTerminalHostCss,
 } from './document-token-layer.mjs';
 import { parseProgram } from './lib/ast.mjs';
@@ -74,6 +75,24 @@ const bySuffix = (suffix) => {
 const baseTokenModule = bySuffix('/document-tokens.generated.ts');
 assert.doesNotMatch(baseTokenModule, /SPECIALIST_TOKEN_CSS|--lr-terminal-|--lr-graph-|--lr-color-chart-/,
   'ordinary component native imports must not download specialist token payloads');
+assert.doesNotMatch(baseTokenModule, /\bHOST_TOKEN_CSS\b|\bHOST_PREFERENCE_TOKEN_CSS\b/,
+  'document-tokens.generated.ts must not carry unused HOST_TOKEN_CSS or lazy preference arms');
+assert.match(baseTokenModule, /DOCUMENT_TOKEN_SCOPE_ATTRIBUTES.*DOCUMENT_TOKEN_SCOPE_SELECTOR\.matchAll/,
+  'DOCUMENT_TOKEN_SCOPE_ATTRIBUTES is derived from DOCUMENT_TOKEN_SCOPE_SELECTOR');
+
+const hostPrefModule = bySuffix('/host-preference-tokens.generated.ts');
+const hostPrefExports = new Map(
+  parseProgram('host-preference-tokens.generated.ts', hostPrefModule)
+    .body.filter((node) => node.type === 'ExportNamedDeclaration')
+    .map((node) => [node.declaration.declarations[0].id.name, node.declaration.declarations[0].init.value]),
+);
+assert.deepEqual(
+  [...hostPrefExports.keys()],
+  ['HOST_PREFERENCE_TOKEN_CSS'],
+  'host-preference-tokens.generated.ts must expose only HOST_PREFERENCE_TOKEN_CSS',
+);
+assert.doesNotMatch(hostPrefModule, /(?:import|export).*from/,
+  'host preference payload is independent of the base module');
 const specialistTokenModule = bySuffix('/specialist-tokens.generated.ts');
 assert.doesNotMatch(
   specialistTokenModule,
@@ -91,6 +110,7 @@ assert.deepEqual(
   'specialist-tokens.generated.ts must expose only the three family-scoped token sheets',
 );
 const projectedSource = projectDefaultTokenSource(source, packageDir);
+assert.equal(hostPrefExports.get('HOST_PREFERENCE_TOKEN_CSS'), buildHostPreferenceCss(projectedSource));
 assert.equal(specialistExports.get('CHART_TOKEN_CSS'), buildChartHostCss(projectedSource));
 assert.equal(specialistExports.get('GRAPH_TOKEN_CSS'), buildGraphHostCss(projectedSource));
 assert.equal(specialistExports.get('TERMINAL_TOKEN_CSS'), buildTerminalHostCss(projectedSource));
