@@ -103,6 +103,73 @@ describe('lr-highlight-layer hardening', () => {
     await el.updateComplete;
     expect([count('rect-target'), count('highlight-actions')], 'roomy').to.deep.equal([2, 0]);
   });
+
+  it('coalesces resize observations in one frame, skips redundant renders when overlap is unchanged, and caches calc() token probes', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div style="position: relative; width: 400px; height: 400px;">
+        <lr-highlight-layer
+          style="--lr-icon-button-size: max(2.25rem, 36px);"
+          .items=${[
+            { id: 'a', rects: [{ x: 0, y: 0, width: 10, height: 10 }] },
+            { id: 'b', rects: [{ x: 80, y: 80, width: 10, height: 10 }] },
+          ]}
+        ></lr-highlight-layer>
+      </div>
+    `);
+    const el = wrapper.querySelector<LyraHighlightLayer>('lr-highlight-layer')!;
+    await el.updateComplete;
+    await twoFrames();
+
+    let renders = 0;
+    const origRender = el.render.bind(el);
+    el.render = () => {
+      renders += 1;
+      return origRender();
+    };
+    let probesAdded = 0;
+    const origAppend = el.shadowRoot!.append.bind(el.shadowRoot!);
+    el.shadowRoot!.append = (...nodes: (Node | string)[]) => {
+      probesAdded += nodes.length;
+      origAppend(...nodes);
+    };
+
+    try {
+      // Resizing across non-overlapping widths performs zero Lit re-renders and zero DOM probes.
+      wrapper.style.width = '360px';
+      await twoFrames();
+      wrapper.style.width = '320px';
+      await twoFrames();
+      expect(renders).to.equal(0);
+      expect(probesAdded).to.equal(0);
+
+      // Resizing into a crowded box flips to actionList with 1 render and still zero extra DOM probes.
+      wrapper.style.width = '40px';
+      wrapper.style.height = '40px';
+      await twoFrames();
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('[part="highlight-actions"]') !== null).to.equal(true);
+      expect(renders).to.equal(1);
+      expect(probesAdded).to.equal(0);
+
+      // Changing host font-size invalidates the token cache cleanly.
+      el.style.fontSize = '20px';
+      wrapper.style.width = '420px';
+      wrapper.style.height = '420px';
+      await twoFrames();
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('[part="highlight-actions"]') === null).to.equal(true);
+      expect(probesAdded).to.equal(1);
+
+      // Viewport-unit expressions bypass the static cache so viewport changes re-resolve live.
+      el.style.setProperty('--lr-icon-button-size', 'calc(5vw + 16px)');
+      wrapper.style.width = '440px';
+      await twoFrames();
+      expect(probesAdded).to.equal(2);
+    } finally {
+      el.render = origRender;
+      el.shadowRoot!.append = origAppend;
+    }
+  });
 });
 
 describe('highlightHitAreasOverlap scale', () => {

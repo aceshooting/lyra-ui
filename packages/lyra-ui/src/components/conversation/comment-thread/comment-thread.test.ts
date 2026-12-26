@@ -1,7 +1,9 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { enterForcedColors, setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import { captureDevWarnings, expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { restoreLyraLocaleAfterEach } from '../../../../test/active-locale.js';
@@ -544,6 +546,87 @@ describe('<lr-comment-thread> core & contracts', () => {
       expect(el.shadowRoot!.querySelectorAll('[part="comment"]').length).to.equal(3);
     } finally {
       iframe.remove();
+    }
+  });
+
+  it('forwards host aria-describedby and keeps hidden header/list parts collapsed against ::part() overrides', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div>
+        <style>
+          lr-comment-thread.override-hidden::part(header) {
+            display: flex;
+          }
+          lr-comment-thread.override-hidden::part(list) {
+            display: flex;
+          }
+        </style>
+        <p id="thread-desc">Review comments for this diff</p>
+        <lr-comment-thread class="override-hidden" aria-describedby="thread-desc"></lr-comment-thread>
+      </div>
+    `);
+    const el = wrap.querySelector<LyraCommentThread>('lr-comment-thread')!;
+    const desc = wrap.querySelector<HTMLElement>('#thread-desc')!;
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    const header = el.shadowRoot!.querySelector<HTMLElement>('[part="header"]')!;
+    const list = el.shadowRoot!.querySelector<HTMLElement>('[part="list"]')!;
+
+    const described = (base as HTMLElement & { ariaDescribedByElements?: Element[] | null }).ariaDescribedByElements;
+    if (described !== undefined) {
+      expect(described?.includes(desc)).to.equal(true);
+    } else {
+      expect(base.getAttribute('aria-describedby')).to.include('thread-desc');
+    }
+
+    expect(header.hidden).to.equal(true);
+    expect(getComputedStyle(header).display).to.equal('none');
+    expect(list.hidden).to.equal(true);
+    expect(getComputedStyle(list).display).to.equal('none');
+  });
+
+  it('paints distinct disabled pressed reactions and forced-color-adjust:none on focused hovered submit buttons under forced colors', async function () {
+    if (!(await enterForcedColors())) this.skip();
+    try {
+      const wrap = await fixture<HTMLDivElement>(html`
+        <div>
+          <lr-comment-thread id="active-thread" .comments=${SAMPLE_COMMENTS}></lr-comment-thread>
+          <lr-comment-thread id="readonly-thread" readonly .comments=${SAMPLE_COMMENTS}></lr-comment-thread>
+          <div id="sys-highlight" style="forced-color-adjust: none; background-color: Highlight; color: HighlightText;"></div>
+          <div id="sys-disabled" style="forced-color-adjust: none; background-color: Canvas; color: GrayText;"></div>
+        </div>
+      `);
+      const activeThread = wrap.querySelector<LyraCommentThread>('#active-thread')!;
+      const readonlyThread = wrap.querySelector<LyraCommentThread>('#readonly-thread')!;
+      const highlightStyle = getComputedStyle(wrap.querySelector('#sys-highlight')!);
+      const disabledStyle = getComputedStyle(wrap.querySelector('#sys-disabled')!);
+
+      // Disabled pressed reaction paints Canvas/GrayText rather than Highlight.
+      const enabledPressed = activeThread.shadowRoot!.querySelector<HTMLButtonElement>('[part="reaction"][aria-pressed="true"]')!;
+      const disabledPressed = readonlyThread.shadowRoot!.querySelector<HTMLButtonElement>('[part="reaction"][aria-pressed="true"]')!;
+      expect(getComputedStyle(enabledPressed).backgroundColor).to.equal(highlightStyle.backgroundColor);
+      expect(getComputedStyle(disabledPressed).backgroundColor).to.equal(disabledStyle.backgroundColor);
+      expect(getComputedStyle(disabledPressed).color).to.equal(disabledStyle.color);
+
+      // Focused + hovered submit button keeps forced-color-adjust: none over Highlight.
+      const composer = activeThread.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="composer-input"]')!;
+      composer.value = 'Ready to post';
+      composer.dispatchEvent(new Event('input', { bubbles: true }));
+      await activeThread.updateComplete;
+      const submitBtn = activeThread.shadowRoot!.querySelector<HTMLButtonElement>('[part="submit-button"]')!;
+      await focusByKeyboard(submitBtn);
+      await hoverUntilMatched(submitBtn, ':hover');
+      await waitUntil(
+        () => getComputedStyle(submitBtn).backgroundColor === highlightStyle.backgroundColor,
+        'submit button forced-colors hover background did not settle to Highlight',
+      );
+      const submitStyle = getComputedStyle(submitBtn);
+      if (CSS.supports('forced-color-adjust', 'none')) {
+        expect(submitStyle.getPropertyValue('forced-color-adjust')).to.equal('none');
+      }
+      expect(submitStyle.backgroundColor).to.equal(highlightStyle.backgroundColor);
+      expect(submitStyle.color).to.equal(highlightStyle.color);
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
     }
   });
 });

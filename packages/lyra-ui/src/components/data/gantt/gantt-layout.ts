@@ -15,6 +15,57 @@ export function readUntransformedInlineSize(element: HTMLElement | null): number
   return offsetWidth;
 }
 
+/** Reads an element's untransformed content inline size, the box container queries respond to. */
+export function readContentInlineSize(element: HTMLElement): number {
+  const style = (element.ownerDocument.defaultView ?? globalThis).getComputedStyle(element);
+  const size = parseFloat(style.inlineSize);
+  if (!Number.isFinite(size)) return element.clientWidth || element.offsetWidth;
+  if (style.boxSizing !== 'border-box') return size;
+  const edges = [style.paddingInlineStart, style.paddingInlineEnd, style.borderInlineStartWidth, style.borderInlineEndWidth];
+  return Math.max(0, edges.reduce((rest, edge) => rest - (parseFloat(edge) || 0), size));
+}
+
+export interface GanttResizeTrackerState {
+  observedInline?: number;
+  observedBlock?: number;
+  cachedRootFontSize: number;
+}
+
+/** Updates tracked host/rem sizes from a ResizeObserver batch and reports whether layout measurement is needed. */
+export function processGanttResizeEntries(
+  entries: readonly ResizeObserverEntry[],
+  host: Element,
+  remProbe: Element | undefined,
+  state: GanttResizeTrackerState,
+  viewport: { readonly unitPx: number; readonly hostInline: number; readonly remPx: number },
+  readRootFontSize: () => number,
+): boolean {
+  let changed = !viewport.unitPx;
+  for (const entry of entries) {
+    if (entry.target === host) {
+      const inline = entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
+      const block = entry.contentBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
+      const hadInitial = state.observedInline !== undefined;
+      const inlineChanged = !hadInitial
+        ? Math.abs(inline - viewport.hostInline) > 0.5
+        : Math.abs(inline - state.observedInline!) > 0.5;
+      const blockChanged =
+        hadInitial && state.observedBlock !== undefined && Math.abs(block - state.observedBlock) > 0.5;
+      state.observedInline = inline;
+      state.observedBlock = block;
+      if (inlineChanged || blockChanged) changed = true;
+    } else if (entry.target === remProbe) {
+      const measured = entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
+      const nextRem = measured > 0 ? measured : readRootFontSize();
+      if (nextRem !== state.cachedRootFontSize) {
+        state.cachedRootFontSize = nextRem;
+        if (nextRem !== viewport.remPx) changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
 /** Visual-to-layout scale ratio along each axis, undoing CSS transforms on ancestors. */
 export function visualScaleOf(element: HTMLElement | null): { readonly x: number; readonly y: number } {
   if (!element) return { x: 1, y: 1 };

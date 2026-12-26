@@ -1,5 +1,6 @@
 import { expect, fixture, html, oneEvent } from '@open-wc/testing';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type {
@@ -551,5 +552,199 @@ describe('<lr-comment-thread> interactions, keyboard & focus', () => {
     await el.updateComplete;
     expect(btnToggle.getAttribute('aria-expanded')).to.equal('false');
     expect(sameTaskEvents).to.equal(0);
+  });
+
+  it('supports Edit and threaded Reply inside an expanded resolved thread and clears drafts on collapse', async () => {
+    const el = await fixture<LyraCommentThread>(html`
+      <lr-comment-thread resolved allow-resolve .comments=${THREAD_COMMENTS}></lr-comment-thread>
+    `);
+    const toggle = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="toggle-resolved"]')!;
+    toggle.click();
+    await el.updateComplete;
+    expect(toggle.getAttribute('aria-expanded')).to.equal('true');
+
+    // Edit inside an expanded resolved thread opens the edit form and saves cleanly.
+    const editBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-comment-id="c1"] [data-action="edit"]')!;
+    editBtn.click();
+    await el.updateComplete;
+    const editInput = el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="edit-form"] .edit-input');
+    expect(editInput !== null).to.equal(true);
+    editInput!.value = 'Updated inside resolved';
+    editInput!.dispatchEvent(new Event('input', { bubbles: true }));
+    await el.updateComplete;
+    const editEventPromise = oneEvent(el, 'lr-comment-edit');
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="save-edit"]')!.click();
+    const editEv = (await editEventPromise) as CustomEvent<LyraCommentEditDetail>;
+    expect(editEv.detail).to.deep.equal({ commentId: 'c1', body: 'Updated inside resolved' });
+
+    // Reply inside an expanded resolved thread preserves parentId instead of submitting top-level.
+    const replyBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-comment-id="c1"] [data-action="reply"]')!;
+    replyBtn.click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('.reply-banner') !== null).to.equal(true);
+    const composer = el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="composer-input"]')!;
+    composer.value = 'Reply inside resolved';
+    composer.dispatchEvent(new Event('input', { bubbles: true }));
+    await el.updateComplete;
+    const submitPromise = oneEvent(el, 'lr-comment-submit');
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="submit-button"]')!.click();
+    const submitEv = (await submitPromise) as CustomEvent<LyraCommentSubmitDetail>;
+    expect(submitEv.detail).to.deep.equal({ body: 'Reply inside resolved', parentId: 'c1' });
+
+    // Collapsing the resolved thread again clears open edit/reply drafts.
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[data-comment-id="c1"] [data-action="edit"]')!.click();
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[data-comment-id="c1"] [data-action="reply"]')!.click();
+    await el.updateComplete;
+    toggle.click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="edit-form"]') === null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('.reply-banner') === null).to.equal(true);
+  });
+
+  it('repairs focus across controlled resolved, readonly, withoutReply, disabled, and async comment removal without stealing external focus', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div>
+        <button id="outside" type="button">Outside</button>
+        <lr-comment-thread allow-resolve .comments=${THREAD_COMMENTS}></lr-comment-thread>
+      </div>
+    `);
+    const outside = wrap.querySelector<HTMLButtonElement>('#outside')!;
+    const el = wrap.querySelector<LyraCommentThread>('lr-comment-thread')!;
+
+    // 1. Controlled async resolve: veto click, then set resolved = true later.
+    el.addEventListener('lr-thread-resolve', (event) => event.preventDefault(), { once: true });
+    const resolveBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="resolve"]')!;
+    await focusByKeyboard(resolveBtn);
+    resolveBtn.click();
+    await el.updateComplete;
+    expect(deepActiveElementIn(document) === resolveBtn).to.equal(true);
+    el.resolved = true;
+    await el.updateComplete;
+    expect(
+      deepActiveElementIn(document) === el.shadowRoot!.querySelector('[data-action="toggle-resolved"]'),
+    ).to.equal(true);
+
+    // 2. Controlled async reopen moves focus back into the thread.
+    el.resolved = false;
+    await el.updateComplete;
+    expect(
+      deepActiveElementIn(document) === el.shadowRoot!.querySelector('[data-action="resolve"]'),
+    ).to.equal(true);
+
+    // 3. External readonly = true repairs focus from a removed action onto the comment item.
+    const editBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-comment-id="c1"] [data-action="edit"]')!;
+    await focusByKeyboard(editBtn);
+    el.readonly = true;
+    await el.updateComplete;
+    expect(
+      deepActiveElementIn(document) === el.shadowRoot!.querySelector('[data-comment-id="c1"]'),
+    ).to.equal(true);
+    el.readonly = false;
+    await el.updateComplete;
+
+    // 4. External withoutReply = true repairs focus from composer onto a surviving control inside the thread.
+    const composer = el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="composer-input"]')!;
+    await focusByKeyboard(composer);
+    el.withoutReply = true;
+    await el.updateComplete;
+    expect(composedContains(el, deepActiveElementIn(document))).to.equal(true);
+    expect(deepActiveElementIn(document) === document.body).to.equal(false);
+    el.withoutReply = false;
+    await el.updateComplete;
+
+    // 5. External disabled = true repairs focus from a now-disabled control onto the comment/base instead of body.
+    const reactBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-comment-id="c1"] [part="reaction"]')!;
+    await focusByKeyboard(reactBtn);
+    el.disabled = true;
+    await el.updateComplete;
+    expect(composedContains(el, deepActiveElementIn(document))).to.equal(true);
+    expect(deepActiveElementIn(document) === document.body).to.equal(false);
+    el.disabled = false;
+    await el.updateComplete;
+
+    // 6. Async comment removal: Delete click without synchronous removal keeps focus until async comments update.
+    const deleteBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-comment-id="c1"] [data-action="delete"]')!;
+    await focusByKeyboard(deleteBtn);
+    deleteBtn.click();
+    await el.updateComplete;
+    expect(deepActiveElementIn(document) === deleteBtn).to.equal(true);
+    el.comments = [THREAD_COMMENTS[1]!];
+    await el.updateComplete;
+    const neighbor = el.shadowRoot!.querySelector<HTMLElement>('[data-comment-id="c2"]')!;
+    expect(neighbor.contains(deepActiveElementIn(document))).to.equal(true);
+
+    // 7. External focus outside the thread is never stolen by prop updates.
+    outside.focus();
+    el.resolved = true;
+    await el.updateComplete;
+    expect((deepActiveElementIn(document) as HTMLElement | null)?.id).to.equal('outside');
+  });
+
+  it('ignores modified Escape/Mod+Enter chords and defaultPrevented keydown events', async () => {
+    const el = await fixture<LyraCommentThread>(html`
+      <lr-comment-thread .comments=${THREAD_COMMENTS}></lr-comment-thread>
+    `);
+    let submits = 0;
+    let edits = 0;
+    el.addEventListener('lr-comment-submit', () => {
+      submits += 1;
+    });
+    el.addEventListener('lr-comment-edit', () => {
+      edits += 1;
+    });
+
+    // Activate reply target and draft text in composer.
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[data-comment-id="c1"] [data-action="reply"]')!.click();
+    await el.updateComplete;
+    const composer = el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="composer-input"]')!;
+    composer.value = 'Draft reply';
+    composer.dispatchEvent(new Event('input', { bubbles: true }));
+    await el.updateComplete;
+
+    // Modified Escape and Mod+Enter chords + defaultPrevented events must not cancel or submit.
+    for (const init of [
+      { key: 'Escape', ctrlKey: true },
+      { key: 'Escape', metaKey: true },
+      { key: 'Escape', altKey: true },
+      { key: 'Escape', shiftKey: true },
+      { key: 'Enter', ctrlKey: true, shiftKey: true },
+      { key: 'Enter', ctrlKey: true, altKey: true },
+      { key: 'Enter', ctrlKey: true, metaKey: true },
+    ]) {
+      composer.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }));
+    }
+    const preventedEscape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    preventedEscape.preventDefault();
+    composer.dispatchEvent(preventedEscape);
+    const preventedEnter = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true });
+    preventedEnter.preventDefault();
+    composer.dispatchEvent(preventedEnter);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('.reply-banner') !== null).to.equal(true);
+    expect(submits).to.equal(0);
+
+    // Same guards apply inside the inline edit textarea.
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[data-comment-id="c1"] [data-action="edit"]')!.click();
+    await el.updateComplete;
+    const editInput = el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="edit-form"] .edit-input')!;
+    for (const init of [
+      { key: 'Escape', ctrlKey: true },
+      { key: 'Escape', metaKey: true },
+      { key: 'Escape', altKey: true },
+      { key: 'Escape', shiftKey: true },
+      { key: 'Enter', metaKey: true, shiftKey: true },
+      { key: 'Enter', ctrlKey: true, metaKey: true },
+    ]) {
+      editInput.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }));
+    }
+    const preventedEditEsc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    preventedEditEsc.preventDefault();
+    editInput.dispatchEvent(preventedEditEsc);
+    const preventedEditSave = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true });
+    preventedEditSave.preventDefault();
+    editInput.dispatchEvent(preventedEditSave);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="edit-form"]') !== null).to.equal(true);
+    expect(edits).to.equal(0);
   });
 });

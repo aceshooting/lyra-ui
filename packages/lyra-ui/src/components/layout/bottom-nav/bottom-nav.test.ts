@@ -177,4 +177,64 @@ describe('<lr-bottom-nav>', () => {
       await resetMouse();
     }
   });
+
+  it('releases stacked on disconnect without clobbering another bar, forwards aria-describedby, and omits empty aria-label', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div>
+        <p id="nav-desc">Primary app sections</p>
+        <lr-bottom-nav inline aria-describedby="nav-desc">
+          <lr-app-rail-item id="item-a" href="#a"><span slot="start">A</span>Alpha</lr-app-rail-item>
+          <lr-app-rail-item id="item-b" href="#b"><span slot="start">B</span>Beta</lr-app-rail-item>
+        </lr-bottom-nav>
+        <lr-bottom-nav id="other" inline></lr-bottom-nav>
+      </div>
+    `);
+    const nav = wrap.querySelector<LyraBottomNav>('lr-bottom-nav')!;
+    const other = wrap.querySelector<LyraBottomNav>('#other')!;
+    await settled(nav);
+
+    const itemA = wrap.querySelector<LyraAppRailItem>('#item-a')!;
+    const itemB = wrap.querySelector<LyraAppRailItem>('#item-b')!;
+    const desc = wrap.querySelector<HTMLElement>('#nav-desc')!;
+    const base = part(nav, 'base');
+
+    // Host aria-describedby projects onto <nav part="base">.
+    const described = (base as HTMLElement & { ariaDescribedByElements?: Element[] | null }).ariaDescribedByElements;
+    if (described !== undefined) {
+      expect(described?.includes(desc)).to.equal(true);
+    } else {
+      expect(base.getAttribute('aria-describedby')).to.include('nav-desc');
+    }
+
+    // Explicit empty host aria-label omits aria-label on <nav> instead of emitting aria-label="".
+    nav.setAttribute('aria-label', '');
+    await nav.updateComplete;
+    expect(base.hasAttribute('aria-label')).to.equal(false);
+
+    // Transfer itemB to another bar before disconnecting nav: nav releases itemA only.
+    expect(itemA.stacked).to.equal(true);
+    expect(itemB.stacked).to.equal(true);
+    other.append(itemB);
+    await waitUntil(() => itemB.stacked && other.contains(itemB));
+    nav.remove();
+    expect(itemA.hasAttribute('stacked')).to.equal(false);
+    expect(itemB.hasAttribute('stacked')).to.equal(true);
+
+    // Reconnecting nav restores stacked on its remaining children.
+    wrap.append(nav);
+    await settled(nav);
+    expect(itemA.hasAttribute('stacked')).to.equal(true);
+
+    // Adoption into an iframe refreshes description and footprint cleanly.
+    const iframe = document.createElement('iframe');
+    document.body.appendChild(iframe);
+    try {
+      const iframeDoc = iframe.contentDocument!;
+      iframeDoc.body.appendChild(iframeDoc.adoptNode(nav));
+      await nav.updateComplete;
+      expect(nav.ownerDocument === iframeDoc).to.equal(true);
+    } finally {
+      iframe.remove();
+    }
+  });
 });

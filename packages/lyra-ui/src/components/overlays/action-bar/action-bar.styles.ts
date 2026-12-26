@@ -83,11 +83,14 @@ export const styles = css`
     color: var(--lr-color-text);
     font-size: var(--lr-font-size-sm);
     line-height: var(--lr-line-height-compact);
-    animation: lr-action-bar-enter var(--lr-duration-fast) var(--lr-easing-standard);
+    animation: var(
+      --_lr-motion-animation,
+      lr-action-bar-enter var(--_lr-motion-duration, var(--lr-duration-fast)) var(--lr-easing-standard)
+    );
   }
 
   :host([placement='top']) [part='toolbar'] {
-    animation-name: lr-action-bar-enter-top;
+    animation-name: var(--_lr-motion-animation, lr-action-bar-enter-top);
   }
 
   [part='toolbar']:focus-visible {
@@ -128,7 +131,7 @@ export const styles = css`
   }
 
   [part='end'][hidden] {
-    display: none;
+    display: none !important;
   }
 
   ::slotted(*) {

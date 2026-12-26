@@ -82,12 +82,13 @@ export const styles = css`
     backdrop-filter: var(--lr-sheet-backdrop-filter, none);
     opacity: var(--_lr-sheet-backdrop-opacity, 1);
     pointer-events: auto;
-    transition: opacity var(--lr-sheet-backdrop-duration, var(--lr-duration-fast))
+    transition: opacity
+      var(--_lr-motion-duration, var(--lr-sheet-backdrop-duration, var(--lr-duration-fast)))
       var(--lr-easing-standard);
   }
 
   [part='backdrop'][hidden] {
-    display: none;
+    display: none !important;
   }
 
   :host([data-dragging]) [part='backdrop'],
@@ -133,8 +134,10 @@ export const styles = css`
     padding-block-end: var(--lr-safe-area-bottom);
     padding-inline: var(--lr-safe-area-inline-start) var(--lr-safe-area-inline-end);
     transition:
-      block-size var(--lr-sheet-duration, var(--lr-duration-base)) var(--lr-easing-standard),
-      inline-size var(--lr-sheet-duration, var(--lr-duration-base)) var(--lr-easing-standard);
+      block-size var(--_lr-motion-duration, var(--lr-sheet-duration, var(--lr-duration-base)))
+        var(--lr-easing-standard),
+      inline-size var(--_lr-motion-duration, var(--lr-sheet-duration, var(--lr-duration-base)))
+        var(--lr-easing-standard);
   }
 
   :host([data-closing]) [part='panel'] {
@@ -352,7 +355,7 @@ export const styles = css`
   }
 
   [part='footer'][hidden] {
-    display: none;
+    display: none !important;
   }
 
   @media (prefers-reduced-motion: reduce) {

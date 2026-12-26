@@ -17,6 +17,7 @@ import { prefersReducedMotion } from '../../../internal/motion.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { OwnedResizeObserver, readInlineSize } from '../../../internal/owned-observer.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import {
   computeMasonryLayout,
@@ -65,13 +66,22 @@ const MANAGED_ITEM_PROPERTIES = [
 type ManagedItemProperty = (typeof MANAGED_ITEM_PROPERTIES)[number];
 
 interface ManagedItemRecord {
-  readonly hadStyleAttribute: boolean;
-  readonly saved: ReadonlyArray<readonly [ManagedItemProperty, string, string]>;
   positioned: boolean;
   lastWidth: number;
   lastHeight: number;
   lastTransform: string;
 }
+
+interface MasonryItemOwnership {
+  readonly hadStyleAttribute: boolean;
+  readonly saved: ReadonlyArray<readonly [ManagedItemProperty, string, string]>;
+  owner: LyraMasonry | null;
+}
+
+/** Tracks each item's pre-masonry baseline styles and current owner across reparenting. */
+const itemOwnership = new WeakMap<HTMLElement, MasonryItemOwnership>();
+
+const VIEWPORT_LENGTH_UNIT = /\d(?:[sdl]?v[whib]|vmin|vmax)\b/i;
 
 /** Payload emitted with `lr-layout` whenever column count, visible item count, or total height changes. */
 export interface LyraMasonryLayoutDetail {
@@ -196,6 +206,8 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
   private readonly animateFrame = new OwnedFrame(this);
   private readonly managedItems = new Map<HTMLElement, ManagedItemRecord>();
   private readonly observedItems = new Set<HTMLElement>();
+  private readonly tokenLengthCache = new Map<string, number | undefined>();
+  private tokenLengthFontKey = '';
 
   private ready = false;
   private lastObservedInlineSize?: number;
@@ -263,6 +275,8 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
     this.containerObserver.clear();
     this.itemObserver.clear();
     this.observedItems.clear();
+    this.tokenLengthCache.clear();
+    this.tokenLengthFontKey = '';
     this.restoreAllItemStyles();
     this.ready = false;
     this.lastObservedInlineSize = undefined;
@@ -347,31 +361,49 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
   }
 
   private ensureManagedItem(item: HTMLElement): ManagedItemRecord {
+    let shared = itemOwnership.get(item);
+    if (!shared) {
+      const saved = MANAGED_ITEM_PROPERTIES.map(
+        (prop) => [prop, item.style.getPropertyValue(prop), item.style.getPropertyPriority(prop)] as const,
+      );
+      shared = {
+        hadStyleAttribute: item.hasAttribute('style'),
+        saved,
+        owner: this,
+      };
+      itemOwnership.set(item, shared);
+    }
+    const reclaimed = shared.owner !== this;
+    shared.owner = this;
     let record = this.managedItems.get(item);
-    if (record) return record;
-    const saved = MANAGED_ITEM_PROPERTIES.map(
-      (prop) => [prop, item.style.getPropertyValue(prop), item.style.getPropertyPriority(prop)] as const,
-    );
-    record = {
-      hadStyleAttribute: item.hasAttribute('style'),
-      saved,
-      positioned: false,
-      lastWidth: -1,
-      lastHeight: -1,
-      lastTransform: '',
-    };
-    this.managedItems.set(item, record);
+    if (!record) {
+      record = {
+        positioned: false,
+        lastWidth: -1,
+        lastHeight: -1,
+        lastTransform: '',
+      };
+      this.managedItems.set(item, record);
+    } else if (reclaimed) {
+      record.positioned = false;
+      record.lastWidth = -1;
+      record.lastHeight = -1;
+      record.lastTransform = '';
+    }
     return record;
   }
 
   private restoreItemStyles(item: HTMLElement): void {
-    const record = this.managedItems.get(item)!;
     this.managedItems.delete(item);
-    for (const [prop, value, priority] of record.saved) {
+    const shared = itemOwnership.get(item);
+    if (!shared || shared.owner !== this) return;
+    shared.owner = null;
+    itemOwnership.delete(item);
+    for (const [prop, value, priority] of shared.saved) {
       if (value) item.style.setProperty(prop, value, priority);
       else item.style.removeProperty(prop);
     }
-    if (!record.hadStyleAttribute && item.style.length === 0) {
+    if (!shared.hadStyleAttribute && item.style.length === 0) {
       // Flush Blink's lazy inline-style serialization before removing the empty style attribute.
       item.getAttribute('style');
       item.removeAttribute('style');
@@ -388,10 +420,35 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
     return finiteRange(this.minColumnWidth, DEFAULT_MASONRY_MIN_COLUMN_WIDTH, 1);
   }
 
+  private resolveCachedTokenLength(
+    raw: string,
+    hostFontSize: string,
+    rootFontSize: string,
+  ): number | undefined {
+    if (!raw) return undefined;
+    if (VIEWPORT_LENGTH_UNIT.test(raw)) {
+      return resolveCssTokenLength(raw, { host: this });
+    }
+    const fontKey = `${rootFontSize}\u0000${hostFontSize}`;
+    if (this.tokenLengthFontKey !== fontKey) {
+      this.tokenLengthFontKey = fontKey;
+      this.tokenLengthCache.clear();
+    }
+    if (this.tokenLengthCache.has(raw)) {
+      return this.tokenLengthCache.get(raw);
+    }
+    const resolved = resolveCssTokenLength(raw, { host: this });
+    if (this.tokenLengthCache.size >= 16) this.tokenLengthCache.clear();
+    this.tokenLengthCache.set(raw, resolved);
+    return resolved;
+  }
+
   private resolveGapPx(
     computedValue: string,
     containerWidth: number,
-    computedHost: CSSStyleDeclaration,
+    fallbackToken: string,
+    hostFontSize: string,
+    rootFontSize: string,
   ): number {
     if (computedValue && computedValue !== 'normal') {
       const resolved = resolveCssLength(computedValue, {
@@ -400,14 +457,21 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
       });
       if (resolved !== undefined) return finiteRange(resolved, 0, 0);
     }
-    const fallbackToken = computedHost.getPropertyValue('--lr-space-m').trim();
-    return finiteRange(resolveCssTokenLength(fallbackToken, { host: this }) ?? 0, 0, 0);
+    return finiteRange(
+      this.resolveCachedTokenLength(fallbackToken, hostFontSize, rootFontSize) ?? 0,
+      0,
+      0,
+    );
   }
 
-  private resolveMinColumnWidthPx(computedBase: CSSStyleDeclaration, fallbackPx: number): number {
-    const authored = computedBase.getPropertyValue('--lr-masonry-min-column-width').trim();
+  private resolveMinColumnWidthPx(
+    authored: string,
+    fallbackPx: number,
+    hostFontSize: string,
+    rootFontSize: string,
+  ): number {
     if (!authored) return fallbackPx;
-    const resolved = resolveCssTokenLength(authored, { host: this });
+    const resolved = this.resolveCachedTokenLength(authored, hostFontSize, rootFontSize);
     return resolved !== undefined && resolved > 0 ? finiteRange(resolved, fallbackPx, 1) : fallbackPx;
   }
 
@@ -441,17 +505,20 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
     }
     this.syncItemObserver(slottedSet);
 
-    // Phase 1 (Batch Read): container geometry, computed tokens, direction, and item visibility.
+    // Phase 1 (Batch Read): read container geometry, computed styles, and item visibility before
+    // any cached token probe can touch shadow DOM.
     const containerWidth = base.clientWidth;
     const computedBase = view.getComputedStyle(base);
     const computedHost = view.getComputedStyle(this);
+    const rootFontSize = view.getComputedStyle(this.ownerDocument.documentElement).fontSize;
+    const hostFontSize = computedHost.fontSize;
+    const rawColumnGap = computedBase.columnGap;
+    const rawRowGap = computedBase.rowGap;
+    const fallbackSpaceM = computedHost.getPropertyValue('--lr-space-m').trim();
+    const authoredMinWidth = computedBase.getPropertyValue('--lr-masonry-min-column-width').trim();
     const direction = this.effectiveDirection;
     const rtl = direction === 'rtl';
     this.lastDirection = direction;
-
-    const columnGap = this.resolveGapPx(computedBase.columnGap, containerWidth, computedHost);
-    const rowGap = this.resolveGapPx(computedBase.rowGap, containerWidth, computedHost);
-    const effectiveMinWidth = this.resolveMinColumnWidthPx(computedBase, this.safeMinColumnWidth);
 
     const visibleItems: HTMLElement[] = [];
     const hiddenItems: HTMLElement[] = [];
@@ -462,6 +529,28 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
         visibleItems.push(item);
       }
     }
+
+    const columnGap = this.resolveGapPx(
+      rawColumnGap,
+      containerWidth,
+      fallbackSpaceM,
+      hostFontSize,
+      rootFontSize,
+    );
+    const rowGap = this.resolveGapPx(
+      rawRowGap,
+      containerWidth,
+      fallbackSpaceM,
+      hostFontSize,
+      rootFontSize,
+    );
+    const effectiveMinWidth = this.resolveMinColumnWidthPx(
+      authoredMinWidth,
+      this.safeMinColumnWidth,
+      hostFontSize,
+      rootFontSize,
+    );
+
     for (const item of hiddenItems) {
       if (this.managedItems.has(item)) this.restoreItemStyles(item);
     }
@@ -570,10 +659,12 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
     const resolvedLabel = explicitBlank ? undefined : resolveAccessibleName(this, this.label);
     const fixedColumns = typeof this.columns === 'number' ? this.columns : undefined;
     const trimmedGap = typeof this.gap === 'string' ? this.gap.trim() : '';
+    const safeGap =
+      trimmedGap && !trimmedGap.includes('!') ? sanitizeCssLength(trimmedGap, 'height') : undefined;
 
     const baseStyle: StyleInfo = {
       '--_lr-masonry-min-column-width': `${this.safeMinColumnWidth}px`,
-      '--_lr-masonry-gap': trimmedGap || undefined,
+      '--_lr-masonry-gap': safeGap,
       '--_lr-masonry-columns': fixedColumns !== undefined ? String(fixedColumns) : undefined,
     };
 

@@ -203,4 +203,46 @@ describe('<lr-gantt> environment edges', () => {
     const deltaDays = Math.round((moveEv.detail.start.getTime() - moveEv.detail.previousStart.getTime()) / 86_400_000);
     expect(deltaDays).to.equal(2);
   });
+
+  it('seeds now on render #1 so browser mounts settle in at most two renders and re-measures on block resize', async () => {
+    const now = Date.now();
+    const wrap = document.createElement('div');
+    wrap.style.inlineSize = '60rem';
+    wrap.style.blockSize = '240px';
+    document.body.append(wrap);
+    const el = document.createElement('lr-gantt') as LyraGantt;
+    el.timeZone = 'UTC';
+    el.tasks = Array.from({ length: 24 }, (_, index) => ({
+      id: `current-${index}`,
+      title: `Current ${index}`,
+      start: now - 5 * 86_400_000,
+      end: now + 5 * 86_400_000,
+    }));
+    el.style.setProperty('--lr-gantt-body-max-block-size', '180px');
+    let renders = 0;
+    const origRender = el.render.bind(el);
+    el.render = () => {
+      renders += 1;
+      return origRender();
+    };
+    try {
+      wrap.append(el);
+      await el.updateComplete;
+      // Today marker is already present on render #1 (no separate microtask now render).
+      expect(root(el).querySelector('[part="today-marker"]') !== null).to.equal(true);
+      expect(renders).to.equal(1);
+
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      await el.updateComplete;
+      expect(renders).to.be.at.most(2);
+
+      // Vertical resize triggers re-measurement and updates mounted row count cleanly.
+      const beforeBlock = body(el).clientHeight;
+      el.style.setProperty('--lr-gantt-body-max-block-size', '360px');
+      await waitUntil(() => body(el).clientHeight > beforeBlock + 80, 'vertical resize did not update body');
+    } finally {
+      el.render = origRender;
+      wrap.remove();
+    }
+  });
 });

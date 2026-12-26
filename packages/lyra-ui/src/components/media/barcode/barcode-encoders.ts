@@ -1,3 +1,5 @@
+import { isPlainDataRecord, readOwnDataValue } from '../../../internal/data-descriptors.js';
+
 /**
  * Zero-dependency 1D barcode encoders for `<lr-barcode>`.
  *
@@ -64,6 +66,7 @@ export type BarcodeEncodeResult = BarcodeEncodeSuccess | BarcodeEncodeError;
 export const MAX_BARCODE_VALUE_LENGTH = 256;
 
 const ASCII_DIGITS = /^[0-9]+$/;
+const BARCODE_FORMAT_SET: ReadonlySet<string> = new Set(BARCODE_FORMATS);
 
 // ---------------------------------------------------------------------------
 // Code 128 (ISO/IEC 15417) — 106 data/control patterns (11 modules, 6 elements)
@@ -282,6 +285,7 @@ function pushPatternWidths(target: number[], pattern: string): void {
  * Weights alternate 3, 1, 3, 1, ... starting with weight 3 at the rightmost data digit.
  */
 export function computeGs1CheckDigit(dataDigits: string): number {
+  if (typeof dataDigits !== 'string' || !ASCII_DIGITS.test(dataDigits)) return 0;
   let sum = 0;
   for (let i = 0; i < dataDigits.length; i++) {
     const digit = dataDigits.charCodeAt(i) - 48;
@@ -293,9 +297,11 @@ export function computeGs1CheckDigit(dataDigits: string): number {
 
 /** Computes the Code 39 Modulo-43 check character for a validated Code 39 string. */
 export function computeCode39CheckChar(value: string): string {
+  if (typeof value !== 'string') return '0';
   let sum = 0;
   for (let i = 0; i < value.length; i++) {
-    sum += CODE39_ALPHABET.indexOf(value[i]!);
+    const index = CODE39_ALPHABET.indexOf(value[i]!);
+    if (index >= 0) sum += index;
   }
   return CODE39_ALPHABET[sum % 43]!;
 }
@@ -549,7 +555,10 @@ export function encodeBarcode(
   format: BarcodeFormat = 'code128',
   options?: BarcodeEncodeOptions,
 ): BarcodeEncodeResult {
-  if (typeof value !== 'string') return errorResult(format, 'invalid-characters');
+  if (typeof value !== 'string') {
+    const safeFormat = typeof format === 'string' && BARCODE_FORMAT_SET.has(format) ? format : 'code128';
+    return errorResult(safeFormat, 'invalid-characters');
+  }
   switch (format) {
     case 'code128':
       return encodeCode128(value);
@@ -559,11 +568,15 @@ export function encodeBarcode(
       return encodeEan8(value);
     case 'upca':
       return encodeUpca(value);
-    case 'code39':
-      return encodeCode39(value, options?.checkDigit === true);
+    case 'code39': {
+      const checkDigit = isPlainDataRecord(options) && readOwnDataValue(options, 'checkDigit') === true;
+      return encodeCode39(value, checkDigit);
+    }
     case 'itf14':
       return encodeItf14(value);
     case 'codabar':
       return encodeCodabar(value);
+    default:
+      return errorResult('code128', 'invalid-characters');
   }
 }

@@ -2,20 +2,25 @@ import { installServerControlSupport } from '../../../internal/server-control-ed
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
+import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { boundedAccessibleContext, normalizeLabel } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import {
   collectionSupport,
   publicCollectionTruncation,
 } from '../../../internal/collection-snapshot.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { blankNumberConverter, trueDefaultBooleanConverter } from '../../../internal/converters.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
+  isComposedFocusAvailable,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
 import { checkIcon, closeIcon } from '../../../internal/icons.js';
+import { isHandledOrComposingKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { installDeprecatedAliases, type LyraAliasMapping, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { finiteInteger } from '../../../internal/numbers.js';
@@ -62,11 +67,19 @@ export type {
 function isModEnter(event: KeyboardEvent): boolean {
   return (
     event.key === 'Enter' &&
-    (event.metaKey || event.ctrlKey) &&
+    !isHandledOrComposingKey(event) &&
+    event.metaKey !== event.ctrlKey &&
     !event.altKey &&
-    !event.isComposing &&
-    event.keyCode !== 229
+    !event.shiftKey
   );
+}
+
+interface PendingCommentFocusRepair {
+  readonly snapshot: ComposedFocusRepairSnapshot;
+  readonly commentId: string | null;
+  readonly nextCommentId: string | null;
+  readonly prevCommentId: string | null;
+  readonly resolvedChanged: boolean;
 }
 
 const invert: LyraAliasMapping = (value) => !value;
@@ -272,8 +285,13 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
 
   private readonly slots = new SlotPresenceController(this);
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
+  private readonly hostDescription = new HostDescriptionController(
+    this,
+    () => this.renderRoot.querySelector<HTMLElement>('[part="base"]') ?? null,
+  );
   private readonly bodyId = nextId('comment-thread-body');
   private lifecycleGeneration = 0;
+  private pendingFocusRepair?: PendingCommentFocusRepair;
 
   private cachedRawComments: unknown = undefined;
   private cachedOwnerDoc: Document | null = null;
@@ -321,6 +339,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
 
   override disconnectedCallback(): void {
     this.lifecycleGeneration += 1;
+    this.pendingFocusRepair = undefined;
     this.editingCommentId = null;
     this.editDraft = '';
     this.replyToCommentId = null;
@@ -329,30 +348,114 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
 
   override adoptedCallback(): void {
     this.lifecycleGeneration += 1;
+    this.pendingFocusRepair = undefined;
     this.cachedOwnerDoc = null;
     super.adoptedCallback();
     this.announcements.adopted();
+    this.hostDescription.adopted();
   }
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (
+      this.hasUpdated &&
+      (changed.has('resolved') ||
+        changed.has('resolvedCollapsed') ||
+        changed.has('readonly') ||
+        changed.has('withoutReply') ||
+        changed.has('disabled') ||
+        changed.has('comments') ||
+        changed.has('editingCommentId') ||
+        changed.has('replyToCommentId'))
+    ) {
+      const repair = captureComposedFocusRepair(this, () => this.baseEl ?? null);
+      if (repair) {
+        const comments = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('[part="comment"]'));
+        const commentIndex = comments.findIndex(
+          (el) => el === repair.activeElement || el.contains(repair.activeElement),
+        );
+        this.pendingFocusRepair = {
+          snapshot: repair,
+          commentId: commentIndex >= 0 ? (comments[commentIndex]!.dataset['commentId'] ?? null) : null,
+          nextCommentId:
+            commentIndex >= 0 ? (comments[commentIndex + 1]?.dataset['commentId'] ?? null) : null,
+          prevCommentId:
+            commentIndex > 0 ? (comments[commentIndex - 1]?.dataset['commentId'] ?? null) : null,
+          resolvedChanged: changed.has('resolved'),
+        };
+      }
+    }
     const { byId } = this.threadData;
+    const isCollapsed = this.resolved && this.resolvedCollapsed;
     if (
       this.editingCommentId !== null &&
-      (this.disabled || this.readonly || this.resolved || !byId.get(this.editingCommentId)?.editable)
+      (this.disabled || this.readonly || isCollapsed || !byId.get(this.editingCommentId)?.editable)
     ) {
       this.editingCommentId = null;
       this.editDraft = '';
     }
     if (
       this.replyToCommentId !== null &&
-      (this.withoutReply || this.disabled || this.readonly || this.resolved || !byId.has(this.replyToCommentId))
+      (this.withoutReply || this.disabled || this.readonly || isCollapsed || !byId.has(this.replyToCommentId))
     ) {
       this.replyToCommentId = null;
     }
     if (changed.has('comments') && this.failedAvatars.size > 0) {
       this.failedAvatars = new Set();
     }
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    const pending = this.pendingFocusRepair;
+    this.pendingFocusRepair = undefined;
+    if (!pending || !this.isConnected) return;
+    const current = deepActiveElementIn(this.ownerDocument);
+    const stillValidInside =
+      current !== null && composedContains(this, current) && isComposedFocusAvailable(current);
+    if (!stillValidInside) {
+      applyComposedFocusRepair(pending.snapshot, () => this.focusRepairTargets(pending));
+    }
+  }
+
+  private focusRepairTargets(
+    pending: PendingCommentFocusRepair,
+  ): readonly (HTMLElement | null | undefined)[] {
+    if (this.resolved && this.resolvedCollapsed) {
+      return [this.findBannerControl(), this.baseEl];
+    }
+    if (pending.resolvedChanged && !this.resolved) {
+      return [this.findHeaderResolveButton(), this.composerInputEl, this.baseEl];
+    }
+    if (pending.commentId !== null) {
+      const sameEl = this.findCommentElement(pending.commentId);
+      if (sameEl) {
+        const sameControl = sameEl.querySelector<HTMLElement>(
+          'textarea:not(:disabled), button:not(:disabled)',
+        );
+        return [
+          sameControl,
+          sameEl,
+          this.composerInputEl,
+          this.findBannerControl(),
+          this.findHeaderResolveButton(),
+          this.baseEl,
+        ];
+      }
+      const nextEl = pending.nextCommentId ? this.findCommentElement(pending.nextCommentId) : null;
+      const prevEl = pending.prevCommentId ? this.findCommentElement(pending.prevCommentId) : null;
+      return [
+        nextEl?.querySelector<HTMLElement>('button:not(:disabled)'),
+        nextEl,
+        prevEl?.querySelector<HTMLElement>('button:not(:disabled)'),
+        prevEl,
+        this.composerInputEl,
+        this.findBannerControl(),
+        this.findHeaderResolveButton(),
+        this.baseEl,
+      ];
+    }
+    return [this.composerInputEl, this.findBannerControl(), this.findHeaderResolveButton(), this.baseEl];
   }
 
   private findCommentElement(commentId: string): HTMLElement | null {
@@ -492,13 +595,13 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
   };
 
   private onEditKeydown = (event: KeyboardEvent): void => {
-    if (this.disabled || this.readonly) return;
+    if (this.disabled || this.readonly || event.defaultPrevented) return;
     if (isModEnter(event)) {
       event.preventDefault();
       this.saveEdit();
       return;
     }
-    if (event.key === 'Escape' && !event.isComposing && event.keyCode !== 229) {
+    if (event.key === 'Escape' && !shouldIgnoreNavigationKey(event) && !event.shiftKey) {
       event.preventDefault();
       this.cancelEdit();
     }
@@ -550,15 +653,17 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     const repair = captureComposedFocusRepair(this, () => this.baseEl!);
     this.emit('lr-comment-delete', { commentId });
     this.announcements.announcePolite(this.localize('commentThreadCommentDeleted'));
-    this.scheduleFocusRepair(
-      repair,
-      () => {
-        const neighborEl = neighborId ? this.findCommentElement(neighborId) : null;
-        const neighborAction = neighborEl?.querySelector<HTMLElement>('button:not(:disabled)') ?? null;
-        return [neighborAction, neighborEl, this.composerInputEl, this.baseEl];
-      },
-      'delete-focus-repair',
-    );
+    if (!this.threadData.byId.has(commentId)) {
+      this.scheduleFocusRepair(
+        repair,
+        () => {
+          const neighborEl = neighborId ? this.findCommentElement(neighborId) : null;
+          const neighborAction = neighborEl?.querySelector<HTMLElement>('button:not(:disabled)') ?? null;
+          return [neighborAction, neighborEl, this.composerInputEl, this.baseEl];
+        },
+        'delete-focus-repair',
+      );
+    }
   }
 
   private onComposerInput = (event: Event): void => {
@@ -567,7 +672,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
   };
 
   private onComposerKeydown = (event: KeyboardEvent): void => {
-    if (this.disabled || this.readonly) return;
+    if (this.disabled || this.readonly || event.defaultPrevented) return;
     if (isModEnter(event)) {
       event.preventDefault();
       this.submitComposer();
@@ -576,8 +681,8 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     if (
       event.key === 'Escape' &&
       this.replyToCommentId !== null &&
-      !event.isComposing &&
-      event.keyCode !== 229
+      !shouldIgnoreNavigationKey(event) &&
+      !event.shiftKey
     ) {
       event.preventDefault();
       this.cancelReply();

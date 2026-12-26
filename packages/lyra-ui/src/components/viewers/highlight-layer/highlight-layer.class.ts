@@ -17,6 +17,7 @@ import { regionHighlightLabel } from '../region-highlight-layer.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { highlightHitAreasOverlap } from '../../../internal/region-hit-targets.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -46,6 +47,7 @@ const MAX_ITEMS = 10_000;
 const MAX_ITEM_RECTS = 1_000;
 /** Minimum time the reduced-motion flash cue stays visible when there is no animation to follow. */
 const FLASH_HOLD_MS = 600;
+const VIEWPORT_LENGTH_UNIT = /\d(?:[sdl]?v[whib]|vmin|vmax)\b/i;
 
 function readOwnItemField(candidate: object, key: 'label' | 'tone'): unknown {
   const descriptor = getOwnDataDescriptor(candidate, key);
@@ -176,15 +178,31 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
   // Ids, not item objects: every assignment is re-snapshotted, so object identity never survives.
   @state() private focusedId: string | null = null;
   @state() private flashingId: string | null = null;
+  @state() private actionList = false;
   /** The latest observed box; a resize re-measures the overlap of minimum hit areas. */
   private boxSize?: DOMRectReadOnly;
-  private actionList = false;
+  private tokenLengthCache?: {
+    readonly raw: string;
+    readonly rootFontSize: string;
+    readonly hostFontSize: string;
+    readonly px: number;
+  };
+  private readonly resizeFrame = new OwnedFrame(this);
   private readonly sizeObserver = new OwnedResizeObserver(this, (entries) => {
-    const old = this.boxSize;
-    this.boxSize = entries.at(-1)?.contentRect ?? old;
+    const nextRect = entries.at(-1)?.contentRect;
+    if (!nextRect) return;
+    this.boxSize = nextRect;
     // Only an interactive layer with two or more items can switch to the action list, so
-    // only then is a resize worth an update; the box is kept current either way.
-    if (!this.withoutInteraction && this.items.length >= 2) this.requestUpdate('boxSize', old);
+    // only then is a resize worth measuring; the box is kept current either way.
+    if (this.withoutInteraction || this.items.length < 2) return;
+    this.resizeFrame.schedule(() => {
+      if (!this.isConnected || this.withoutInteraction || this.items.length < 2) return;
+      const nextActionList = this.hitAreasOverlap();
+      if (nextActionList !== this.actionList) {
+        if (this.hasFocusedAction()) this.pendingFocusId = this.focusedId;
+        this.actionList = nextActionList;
+      }
+    });
   });
   private flashTimer?: number;
   private flashTimerWindow?: Window;
@@ -195,7 +213,13 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
     super.connectedCallback();
     this.sizeObserver.observe(this);
     // A new container may crowd or free the targets; measure it now, not at the first observation.
-    if (this.hasUpdated && !this.withoutInteraction && this.items.length >= 2) this.requestUpdate('boxSize', null);
+    if (this.hasUpdated && !this.withoutInteraction && this.items.length >= 2) {
+      const nextActionList = this.hitAreasOverlap();
+      if (nextActionList !== this.actionList) {
+        if (this.hasFocusedAction()) this.pendingFocusId = this.focusedId;
+        this.actionList = nextActionList;
+      }
+    }
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -220,7 +244,7 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
       }
       if (changed.get('items') !== undefined) this.clearFlash();
     }
-    if (changed.has('items') || changed.has('boxSize') || changed.has('withoutInteraction')) {
+    if (changed.has('items') || changed.has('withoutInteraction')) {
       // Layout is browser-only: a hydrating first render reproduces the server's in-place
       // targets, and the measurement corrects it on the next update.
       const measure = (): void => { this.actionList = !this.withoutInteraction && this.hitAreasOverlap(); };
@@ -242,8 +266,10 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.resizeFrame.cancel();
     this.sizeObserver.disconnect();
     this.boxSize = undefined;
+    this.tokenLengthCache = undefined;
     this.focusedId = null;
     this.pendingFocusId = null;
     this.clearFlash();
@@ -253,6 +279,29 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
     return (shadowFocusTarget(this) as HTMLElement | null)?.matches('[data-item-action]') ?? false;
   }
 
+  private resolveIconButtonSizePx(view: Window): number {
+    const computedHost = view.getComputedStyle(this);
+    const raw = computedHost.getPropertyValue('--lr-icon-button-size').trim();
+    if (!raw) return 0;
+    if (VIEWPORT_LENGTH_UNIT.test(raw)) {
+      return resolveCssTokenLength(raw, { host: this }) ?? 0;
+    }
+    const rootFontSize = view.getComputedStyle(this.ownerDocument.documentElement).fontSize;
+    const hostFontSize = computedHost.fontSize;
+    const cached = this.tokenLengthCache;
+    if (
+      cached &&
+      cached.raw === raw &&
+      cached.rootFontSize === rootFontSize &&
+      cached.hostFontSize === hostFontSize
+    ) {
+      return cached.px;
+    }
+    const px = resolveCssTokenLength(raw, { host: this }) ?? 0;
+    this.tokenLengthCache = { raw, rootFontSize, hostFontSize, px };
+    return px;
+  }
+
   /** Whether the minimum-size hit areas (as `[part="rect-target"]` sizes them) of different
    *  highlights intersect. */
   private hitAreasOverlap(): boolean {
@@ -260,17 +309,16 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
     const view = this.ownerDocument?.defaultView;
     if (!view) return false;
     const { width, height } = this.boxSize ?? this.getBoundingClientRect();
-    const min = resolveCssTokenLength(
-      view.getComputedStyle(this).getPropertyValue('--lr-icon-button-size').trim(),
-      { host: this },
-    ) ?? 0;
+    const min = this.resolveIconButtonSizePx(view);
     return highlightHitAreasOverlap(this.items.map((item) => item.rects), { width, height }, min);
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.resizeFrame.cancel();
     this.sizeObserver.disconnect();
     this.boxSize = undefined;
+    this.tokenLengthCache = undefined;
     this.clearFlash();
   }
 

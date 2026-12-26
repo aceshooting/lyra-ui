@@ -3,6 +3,7 @@ import { property } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import {
   blankNumberConverter,
   literalSetConverter,
@@ -18,7 +19,12 @@ import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { registerNativeModalContext } from '../../../internal/native-modal-context.js';
 import { clamp, finiteCount, finiteInteger } from '../../../internal/numbers.js';
-import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
+import {
+  activateOverlay,
+  composedContains,
+  deepActiveElement,
+  type OverlayHandle,
+} from '../../../internal/overlay-manager.js';
 import {
   armClickSuppression,
   capturePointer,
@@ -188,6 +194,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   private readonly helperSlot = nextId('sheet-helper');
   private readonly slotPresence = new SlotPresenceController(this, { namedOnly: true });
   private readonly announcer = new AnnouncementSinkController(this);
+  private readonly hostDescription = new HostDescriptionController(this, () => this.dialogEl);
   private readonly openRequest = new ModalOpenRequest();
 
   private overlay?: OverlayHandle;
@@ -331,23 +338,20 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
 
   /** Opens the sheet, optionally snapping to `detentIndex` first. */
   show(detentIndex?: number): Promise<void> {
-    if (detentIndex !== undefined) {
-      const target = clampDetentIndex(detentIndex, this._detents);
-      const prev = this.activeDetent;
-      this._activeDetent = target;
-      repairReflectedNumber(this, 'active-detent', target);
-      if (prev !== target) this.requestUpdate('activeDetent', prev);
-      if (this._open) {
-        if (prev !== target) this.notifySnapChange(target);
-        return this.transitionCompletion?.opening
-          ? this.transitionCompletion.promise
-          : Promise.resolve();
-      }
-    }
     if (this.openRequest.coalesce(true)) {
       return this.transitionCompletion!.promise;
     }
     if (this._open) {
+      if (detentIndex !== undefined) {
+        const target = clampDetentIndex(detentIndex, this._detents);
+        const prev = this.activeDetent;
+        this._activeDetent = target;
+        repairReflectedNumber(this, 'active-detent', target);
+        if (prev !== target) {
+          this.requestUpdate('activeDetent', prev);
+          this.notifySnapChange(target);
+        }
+      }
       return this.transitionCompletion?.opening
         ? this.transitionCompletion.promise
         : Promise.resolve();
@@ -359,6 +363,13 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     if (prevented || superseded) {
       this.toggleAttribute('open', this._open);
       return finish();
+    }
+    if (detentIndex !== undefined) {
+      const target = clampDetentIndex(detentIndex, this._detents);
+      const prev = this.activeDetent;
+      this._activeDetent = target;
+      repairReflectedNumber(this, 'active-detent', target);
+      if (prev !== target) this.requestUpdate('activeDetent', prev);
     }
     this.cancelDrag(false);
     this.cancelTransitionAnimations();
@@ -449,7 +460,9 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     super.adoptedCallback();
     this.cancelDrag(false);
     this.announcer.adopted();
+    this.hostDescription.adopted();
     this.closeNativeDialog();
+    this.flushPendingScrollLockRelease();
     this.deactivateSheetOverlay({ restoreFocus: false });
   }
 
@@ -460,11 +473,15 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       this._activeDetent = clamped;
       repairReflectedNumber(this, 'active-detent', clamped);
     }
+    if (this._open && !changed.has('open') && changed.has('modal') && this.modal && this.hasUpdated) {
+      this.focusReturnOpener = captureFocusReturnOpener(this) ?? this.focusReturnOpener;
+    }
     if (changed.has('open')) {
+      this.flushPendingScrollLockRelease();
       if (this._open) {
         this.focusReturnOpener = captureFocusReturnOpener(this);
       } else {
-        this.flushPendingScrollLockRelease();
+        const focusInside = composedContains(this, deepActiveElement(this.ownerDocument));
         const keepPresentation = this.hasAttribute('data-closing');
         if (keepPresentation) {
           this.demoteModalForExitAnimation();
@@ -473,7 +490,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
           this.closeNativeDialog();
         }
         this.pendingScrollLockRelease = this.deactivateSheetOverlay({
-          restoreFocus: true,
+          restoreFocus: this.modal || focusInside,
           deferScrollLockRelease: keepPresentation,
         });
         this.focusReturnOpener = null;
@@ -493,6 +510,8 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       if (changed.has('open')) {
         if (this.modal) this.overlay?.focusInitial();
         else this.overlay?.focusAutofocus();
+      } else if (changed.has('modal') && this.modal) {
+        this.overlay?.focusInitial();
       }
     }
   }

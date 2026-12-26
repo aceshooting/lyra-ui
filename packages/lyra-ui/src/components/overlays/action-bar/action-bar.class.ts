@@ -25,6 +25,7 @@ import { finiteCount } from '../../../internal/numbers.js';
 import {
   activateOverlay,
   composedContains,
+  deepActiveElement,
   type OverlayHandle,
 } from '../../../internal/overlay-manager.js';
 import {
@@ -295,8 +296,9 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.has('open') && !this.open && this.wasOpen) {
+      const focusInside = composedContains(this, deepActiveElement(this.ownerDocument));
       const repair = captureComposedFocusRepair(this, () => nearestExternalFocusTarget(this));
-      this.deactivateOverlay(true);
+      this.deactivateOverlay(focusInside);
       if (repair) applyComposedFocusRepair(repair);
     }
   }

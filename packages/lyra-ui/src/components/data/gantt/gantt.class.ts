@@ -27,7 +27,15 @@ import { rebindSubject, requestProposal } from '../../../internal/time-proposal.
 import { TIME_SCALE_UNITS, unitMs } from '../../../internal/time-scale.js';
 import { wheelZoomDelta, WHEEL_NOTCH_PX } from '../../../internal/wheel-zoom.js';
 import type { LyraCalendarFirstDayOfWeek } from '../calendar/calendar.class.js';
-import { minimumSpan, readUntransformedInlineSize, unitOffset, visualScaleOf } from './gantt-layout.js';
+import {
+  minimumSpan,
+  processGanttResizeEntries,
+  readContentInlineSize,
+  readUntransformedInlineSize,
+  unitOffset,
+  visualScaleOf,
+  type GanttResizeTrackerState,
+} from './gantt-layout.js';
 import {
   buildGanttChangeProposal,
   computeGanttDragPlacement,
@@ -435,8 +443,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     handleEvent: (event: Event): void => { consumeSuppressedClick(event, this.dragClickKey); },
   };
   private resizeObserver?: ResizeObserver;
-  /** The host's content inline size as last reported by the observer. */
-  private observedInline?: number;
+  private readonly resizeTracker: GanttResizeTrackerState = { cachedRootFontSize: 0 };
   private wheelAccumulator = 0;
   private didInitialScroll = false;
   private scrollTaskToken = 0;
@@ -461,7 +468,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     // The theme watcher reports changes around a chart that stays put. A move (in this document or
     // to another) can land in another theme, and colors rendered while detached have no foreground.
     this.foregrounds.clear();
-    this.cachedRootFontSize = 0;
+    this.resizeTracker.cachedRootFontSize = 0;
     if (this.hasUpdated) this.requestUpdate();
     this.observeSize();
   }
@@ -471,7 +478,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     this.resizeObserver?.disconnect();
     this.resizeObserver = undefined;
     this.remProbeElement = undefined;
-    this.observedInline = undefined;
+    this.resizeTracker.observedInline = undefined;
+    this.resizeTracker.observedBlock = undefined;
     this.endGesture();
     this.preview = undefined;
     this.scrollFrame.cancel();
@@ -492,7 +500,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.cachedRootFontSize = 0;
+    this.resizeTracker.cachedRootFontSize = 0;
     this.announcements.adopted();
   }
 
@@ -635,33 +643,26 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   private get body(): HTMLElement | null { return this.renderRoot.querySelector<HTMLElement>('[part="body"]'); }
 
-  private cachedRootFontSize = 0;
   private remProbeElement?: Element;
 
   private readRootFontSize(): number {
     const view = this.ownerDocument.defaultView ?? globalThis;
     const size = parseFloat(view.getComputedStyle(this.ownerDocument.documentElement).fontSize) || 16;
-    this.cachedRootFontSize = size;
+    this.resizeTracker.cachedRootFontSize = size;
     return size;
   }
 
   private rootFontSize(): number {
-    return this.cachedRootFontSize || this.readRootFontSize();
+    return this.resizeTracker.cachedRootFontSize || this.readRootFontSize();
   }
 
   private observeSize(): void {
     const view = this.ownerDocument.defaultView;
     if (isServer || this.resizeObserver || !view?.ResizeObserver) return;
     this.resizeObserver = new view.ResizeObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.target === this) {
-          this.observedInline = entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
-        } else if (entry.target === this.remProbeElement) {
-          const measured = entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
-          this.cachedRootFontSize = measured > 0 ? measured : this.readRootFontSize();
-        }
+      if (processGanttResizeEntries(entries, this, this.remProbeElement, this.resizeTracker, this.viewport, () => this.readRootFontSize())) {
+        this.measureFrame.schedule(() => this.measure());
       }
-      this.measureFrame.schedule(() => this.measure());
     });
     this.resizeObserver.observe(this);
     this.observeRem();
@@ -676,26 +677,14 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     }
   }
 
-  /** The untransformed content inline size, the box the container queries respond to. */
-  private contentInlineSize(): number {
-    const style = (this.ownerDocument.defaultView ?? globalThis).getComputedStyle(this);
-    const size = parseFloat(style.inlineSize);
-    if (!Number.isFinite(size)) return this.clientWidth || this.offsetWidth;
-    if (style.boxSizing !== 'border-box') return size;
-    const edges = [style.paddingInlineStart, style.paddingInlineEnd, style.borderInlineStartWidth, style.borderInlineEndWidth];
-    return Math.max(0, edges.reduce((rest, edge) => rest - (parseFloat(edge) || 0), size));
-  }
-
   /** Reads the allocation and resolves the live unit, row and table sizes (resize, scale or token changes). */
   private measure(): void {
-    // Before the first update a server-rendered shadow root already holds a body; measuring it
-    // then would make the hydrating render differ from the server output. updated() measures next.
     if (!this.hasUpdated) return;
     const body = this.body;
     if (!body) return;
-    const hostInline = this.observedInline ?? this.contentInlineSize();
+    const hostInline = this.resizeTracker.observedInline ?? readContentInlineSize(this);
     const probe = (name: string) => readUntransformedInlineSize(this.renderRoot.querySelector<HTMLElement>(`[data-probe="${name}"]`));
-    const remPx = this.cachedRootFontSize || (this.cachedRootFontSize = probe('rem') || this.readRootFontSize());
+    const remPx = this.resizeTracker.cachedRootFontSize || (this.resizeTracker.cachedRootFontSize = probe('rem') || this.readRootFontSize());
     const next = { block: body.clientHeight, inline: body.clientWidth, hostInline, remPx, unitPx: probe('unit'), rowPx: probe('row'), tablePx: probe('table') };
     const current = this.viewport;
     if (Object.entries(next).some(([key, value]) => current[key as keyof typeof current] !== value)) this.viewport = next;
@@ -785,6 +774,11 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this.typeNames.clear();
+    if (this.now === undefined) {
+      this.seedFirstRenderState(() => {
+        if (this.now === undefined) this.now = Date.now();
+      });
+    }
     if (!isServer) {
       const active = shadowFocusTarget(this);
       const live = this.classifyShadowFocus(active);
@@ -835,8 +829,6 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
     this.observeRem();
-    // After the first update, so a hydrating render matches the server output.
-    queueMicrotask(() => { if (this.isConnected) this.now = Date.now(); });
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -876,7 +868,10 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
         }
       }
     }
-    if (changed.has('tableInlineSize') || changed.has('withoutTable') || (!this.viewport.unitPx && !this.resizeObserver)) {
+    const tableLayoutChanged =
+      (changed.has('tableInlineSize') && changed.get('tableInlineSize') !== undefined) ||
+      (changed.has('withoutTable') && changed.get('withoutTable') !== undefined);
+    if (tableLayoutChanged || (!this.viewport.unitPx && !this.resizeObserver)) {
       this.measureFrame.cancel();
       queueMicrotask(() => { if (this.isConnected) this.measure(); });
     } else if (!this.viewport.unitPx || changed.has('scale') || changed.has('view')) {

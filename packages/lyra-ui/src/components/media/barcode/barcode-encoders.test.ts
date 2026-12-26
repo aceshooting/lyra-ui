@@ -470,4 +470,44 @@ describe('barcode-encoders', () => {
       expect([...BARCODE_FORMATS]).to.deep.equal(expected);
     });
   });
+
+  describe('hostile runtime format, options, and helper inputs', () => {
+    it('fails closed on unknown runtime formats and hostile options objects', () => {
+      for (const badFormat of ['qr', '', null, 123, {}]) {
+        const result = encodeBarcode('ABC', badFormat as unknown as BarcodeFormat);
+        expect(result).to.deep.equal({
+          ok: false,
+          format: 'code128',
+          reason: 'invalid-characters',
+        });
+        expect(Object.isFrozen(result)).to.equal(true);
+      }
+      expect(encodeBarcode(null as unknown as string, 'qr' as unknown as BarcodeFormat)).to.deep.equal({
+        ok: false,
+        format: 'code128',
+        reason: 'invalid-characters',
+      });
+
+      const throwingOptions = {};
+      Object.defineProperty(throwingOptions, 'checkDigit', {
+        get() {
+          throw new Error('hostile getter');
+        },
+      });
+      const withThrowingOptions = encodeBarcode('CODE39', 'code39', throwingOptions);
+      expect(withThrowingOptions.ok).to.equal(true);
+      if (withThrowingOptions.ok) expect(withThrowingOptions.normalizedText).to.equal('CODE39');
+
+      const revocable = Proxy.revocable({}, {});
+      revocable.revoke();
+      const withRevokedProxy = encodeBarcode('CODE39', 'code39', revocable.proxy);
+      expect(withRevokedProxy.ok).to.equal(true);
+      if (withRevokedProxy.ok) expect(withRevokedProxy.normalizedText).to.equal('CODE39');
+
+      expect(computeGs1CheckDigit(null as unknown as string)).to.equal(0);
+      expect(computeGs1CheckDigit('abc')).to.equal(0);
+      expect(computeCode39CheckChar(null as unknown as string)).to.equal('0');
+      expect(computeCode39CheckChar('lower')).to.equal('0');
+    });
+  });
 });

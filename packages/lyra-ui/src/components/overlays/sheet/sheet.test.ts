@@ -1,5 +1,7 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
@@ -1005,6 +1007,152 @@ describe('<lr-sheet>', () => {
       expect(fallbackDialog.open).to.equal(true);
     } finally {
       fallbackDialog.showModal = origShowModal;
+    }
+  });
+
+  it('keeps background focus on non-modal close, flushes deferred scroll lock on interrupted exit, and traps focus on modal promotion', async () => {
+    await setReducedMotion('reduce');
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div>
+        <button id="opener" type="button">Opener</button>
+        <button id="other" type="button">Other</button>
+        <lr-sheet modal="false" label="Modeless" detents="0.4,0.8">
+          <button id="inside" type="button">Inside</button>
+        </lr-sheet>
+      </div>
+    `);
+    const opener = wrap.querySelector<HTMLButtonElement>('#opener')!;
+    const other = wrap.querySelector<HTMLButtonElement>('#other')!;
+    const inside = wrap.querySelector<HTMLButtonElement>('#inside')!;
+    const sheet = wrap.querySelector<LyraSheet>('lr-sheet')!;
+
+    // Non-modal close does not steal focus from an unrelated background control.
+    opener.focus();
+    await sheet.show();
+    other.focus();
+    expect((deepActiveElementIn(document) as HTMLElement | null)?.id).to.equal('other');
+    await sheet.hide();
+    expect((deepActiveElementIn(document) as HTMLElement | null)?.id).to.equal('other');
+
+    // Non-modal close DOES restore focus when focus sits inside the sheet.
+    opener.focus();
+    await sheet.show();
+    inside.focus();
+    await sheet.hide();
+    expect((deepActiveElementIn(document) as HTMLElement | null)?.id).to.equal('opener');
+
+    // Promoting an open non-modal sheet to modal refreshes the opener and moves focus inside.
+    opener.focus();
+    await sheet.show();
+    other.focus();
+    sheet.modal = true;
+    await sheet.updateComplete;
+    expect(composedContains(sheet, deepActiveElementIn(document))).to.equal(true);
+    await sheet.hide();
+    expect((deepActiveElementIn(document) as HTMLElement | null)?.id).to.equal('other');
+
+    // Interrupting an animated modal exit with show() releases the deferred scroll lock cleanly.
+    await setReducedMotion('no-preference');
+    const isScrollLocked = () =>
+      document.body.style.overflow === 'hidden' || document.documentElement.style.overflow === 'hidden';
+    const animSheet = await fixture<LyraSheet>(html`
+      <lr-sheet label="Scroll lock test" style="--lr-sheet-duration: 120ms; --lr-sheet-backdrop-duration: 120ms;">
+        <button type="button">Action</button>
+      </lr-sheet>
+    `);
+    await animSheet.show();
+    expect(isScrollLocked()).to.equal(true);
+    const hiding = animSheet.hide();
+    await animSheet.updateComplete;
+    const reopening = animSheet.show();
+    await Promise.all([hiding, reopening]);
+    expect(animSheet.open).to.equal(true);
+    expect(isScrollLocked()).to.equal(true);
+    animSheet.modal = false;
+    await animSheet.updateComplete;
+    expect(isScrollLocked()).to.equal(false);
+    await animSheet.hide();
+    expect(isScrollLocked()).to.equal(false);
+  });
+
+  it('defers show(detentIndex) mutation past lr-show veto, forwards aria-describedby, preserves [hidden] parts, and honors ancestor reduced motion', async () => {
+    await setReducedMotion('reduce');
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div style="--_lr-motion-duration: 0.001ms;">
+        <style>
+          lr-sheet.override-hidden::part(backdrop) {
+            display: block;
+          }
+          lr-sheet.override-hidden::part(footer) {
+            display: flex;
+          }
+        </style>
+        <p id="sheet-desc">Helpful sheet summary</p>
+        <lr-sheet
+          class="override-hidden"
+          modal="false"
+          label="Vetoable"
+          aria-describedby="sheet-desc"
+          detents="0.35,0.65,0.9"
+          style="--lr-sheet-duration: 250ms; --lr-sheet-backdrop-duration: 200ms;"
+        >
+          <p>Body</p>
+        </lr-sheet>
+      </div>
+    `);
+    const sheet = wrap.querySelector<LyraSheet>('lr-sheet')!;
+    const desc = wrap.querySelector<HTMLElement>('#sheet-desc')!;
+    const dialog = sheet.shadowRoot!.querySelector<HTMLDialogElement>('dialog[part="base"]')!;
+    const backdrop = sheet.shadowRoot!.querySelector<HTMLElement>('[part="backdrop"]')!;
+    const footer = sheet.shadowRoot!.querySelector<HTMLElement>('[part="footer"]')!;
+    const panel = sheet.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!;
+
+    // Vetoing lr-show during show(2) must not mutate activeDetent or active-detent.
+    sheet.activeDetent = 1;
+    await sheet.updateComplete;
+    expect(sheet.getAttribute('active-detent')).to.equal('1');
+    sheet.addEventListener('lr-show', (event) => event.preventDefault(), { once: true });
+    await sheet.show(2);
+    expect(sheet.open).to.equal(false);
+    expect(sheet.activeDetent).to.equal(1);
+    expect(sheet.getAttribute('active-detent')).to.equal('1');
+
+    // Unvetoed show(2) applies detentIndex cleanly.
+    await sheet.show(2);
+    expect(sheet.open).to.equal(true);
+    expect(sheet.activeDetent).to.equal(2);
+    expect(sheet.getAttribute('active-detent')).to.equal('2');
+
+    // Consumer ::part() display overrides cannot unhide hidden backdrop or footer.
+    expect(backdrop.hidden).to.equal(true);
+    expect(getComputedStyle(backdrop).display).to.equal('none');
+    expect(footer.hidden).to.equal(true);
+    expect(getComputedStyle(footer).display).to.equal('none');
+
+    // Ancestor --_lr-motion-duration collapses panel and backdrop transitions even under custom duration tokens.
+    await setReducedMotion('no-preference');
+    await waitUntil(() => !matchMedia('(prefers-reduced-motion: reduce)').matches, '', { timeout: 1000 });
+    expect(Number.parseFloat(getComputedStyle(panel).transitionDuration)).to.be.at.most(0.002);
+    expect(Number.parseFloat(getComputedStyle(backdrop).transitionDuration)).to.be.at.most(0.002);
+
+    // Host aria-describedby reaches <dialog part="base"> via HostDescriptionController.
+    const described = (dialog as HTMLElement & { ariaDescribedByElements?: Element[] | null }).ariaDescribedByElements;
+    if (described !== undefined) {
+      expect(described?.includes(desc)).to.equal(true);
+    } else {
+      expect(dialog.getAttribute('aria-describedby')).to.include('sheet-desc');
+    }
+
+    // Adoption into an iframe refreshes HostDescriptionController and flushes scroll lock without throwing.
+    const iframe = document.createElement('iframe');
+    document.body.appendChild(iframe);
+    try {
+      const iframeDoc = iframe.contentDocument!;
+      iframeDoc.body.appendChild(iframeDoc.adoptNode(sheet));
+      await sheet.updateComplete;
+      expect(sheet.ownerDocument === iframeDoc).to.equal(true);
+    } finally {
+      iframe.remove();
     }
   });
 });

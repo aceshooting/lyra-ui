@@ -1,4 +1,13 @@
+import {
+  getOwnDataDescriptor,
+  isPlainDataRecord,
+  MISSING_OWN_DATA_DESCRIPTOR,
+  readOwnArrayLength,
+  readOwnDataValue,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+} from '../../../internal/data-descriptors.js';
 import { finiteInteger, finiteRange } from '../../../internal/numbers.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 
 /** Minimum allowed fixed or computed masonry column count. */
 export const MIN_MASONRY_COLUMNS = 1;
@@ -11,6 +20,9 @@ export const DEFAULT_MASONRY_MIN_COLUMN_WIDTH = 240;
 
 /** Upper bound for finite layout dimensions (px) to keep arithmetic overflow-free. */
 const MAX_MASONRY_DIMENSION = 1_000_000;
+
+/** Upper bound on processed item count so huge sparse or hostile arrays cannot hang the thread. */
+const MAX_MASONRY_ITEMS = 10_000;
 
 /**
  * Column placement strategy for `<lr-masonry>`:
@@ -137,21 +149,39 @@ export function resolveMasonryColumnWidth(
  * Computes exact column widths, `(x, y)` coordinates (mirrored under RTL), and total block height.
  */
 export function computeMasonryLayout(input: MasonryLayoutInput): MasonryLayoutResult {
-  const safeWidth = finiteRange(input.containerWidth, 0, 0, MAX_MASONRY_DIMENSION);
+  if (!isPlainDataRecord(input)) {
+    return { columns: MIN_MASONRY_COLUMNS, columnWidth: 0, height: 0, items: [] };
+  }
+  const rawContainerWidth = readOwnDataValue(input, 'containerWidth');
+  const rawColumns = readOwnDataValue(input, 'columns');
+  const rawMinColumnWidth = readOwnDataValue(input, 'minColumnWidth');
+  const rawColumnGap = readOwnDataValue(input, 'columnGap');
+  const rawRowGap = readOwnDataValue(input, 'rowGap');
+  const rawPacking = readOwnDataValue(input, 'packing');
+  const rawRtl = readOwnDataValue(input, 'rtl');
+  const rawItemHeights = readOwnDataValue(input, 'itemHeights');
+
+  const safeWidth = finiteRange(rawContainerWidth as number, 0, 0, MAX_MASONRY_DIMENSION);
   const safeMinWidth = finiteRange(
-    input.minColumnWidth,
+    rawMinColumnWidth as number,
     DEFAULT_MASONRY_MIN_COLUMN_WIDTH,
     1,
     MAX_MASONRY_DIMENSION,
   );
-  const safeColumnGap = finiteRange(input.columnGap, 0, 0, MAX_MASONRY_DIMENSION);
-  const safeRowGap = finiteRange(input.rowGap, 0, 0, MAX_MASONRY_DIMENSION);
-  const packing = normalizeMasonryPacking(input.packing);
-  const rtl = Boolean(input.rtl);
+  const safeColumnGap = finiteRange(rawColumnGap as number, 0, 0, MAX_MASONRY_DIMENSION);
+  const safeRowGap = finiteRange(rawRowGap as number, 0, 0, MAX_MASONRY_DIMENSION);
+  const packing = normalizeMasonryPacking(rawPacking);
+  const rtl = rawRtl === true;
 
-  const columns = resolveMasonryColumnCount(safeWidth, input.columns, safeMinWidth, safeColumnGap);
+  const columns = resolveMasonryColumnCount(
+    safeWidth,
+    rawColumns as MasonryColumns,
+    safeMinWidth,
+    safeColumnGap,
+  );
   const columnWidth = resolveMasonryColumnWidth(safeWidth, columns, safeColumnGap);
-  const count = Array.isArray(input.itemHeights) ? input.itemHeights.length : 0;
+  const rawCount = isRuntimeArray(rawItemHeights) ? readOwnArrayLength(rawItemHeights) : undefined;
+  const count = rawCount === undefined ? 0 : Math.min(rawCount, MAX_MASONRY_ITEMS);
 
   if (count === 0) {
     return { columns, columnWidth, height: 0, items: [] };
@@ -163,7 +193,12 @@ export function computeMasonryLayout(input: MasonryLayoutInput): MasonryLayoutRe
   const items = new Array<MasonryItemPlacement>(count);
 
   for (let index = 0; index < count; index += 1) {
-    const height = finiteRange(input.itemHeights[index]!, 0, 0, MAX_MASONRY_DIMENSION);
+    const descriptor = getOwnDataDescriptor(rawItemHeights as object, String(index));
+    const rawHeight =
+      descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR
+        ? 0
+        : descriptor.value;
+    const height = finiteRange(rawHeight as number, 0, 0, MAX_MASONRY_DIMENSION);
 
     let column = 0;
     if (packing === 'sequential') {

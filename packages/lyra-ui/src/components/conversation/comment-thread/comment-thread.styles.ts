@@ -56,7 +56,7 @@ export const styles = css`
   .thread-body[hidden],
   [part='list'][hidden],
   .empty-state[hidden] {
-    display: none;
+    display: none !important;
   }
 
   .anchor-wrap {
@@ -534,7 +534,7 @@ export const styles = css`
   }
 
   ${forcedColorsPart(
-    "[part='reaction'][aria-pressed='true'], [part='reaction'][aria-pressed='true']:not(:disabled):is(:hover, :active)",
+    "[part='reaction'][aria-pressed='true']:not(:disabled), [part='reaction'][aria-pressed='true']:not(:disabled):is(:hover, :active)",
   )}
   ${forcedColorsInteractiveOutline("[part='reaction']:not([aria-pressed='true']):not(:disabled)")}
   ${forcedColorsPart("[part='submit-button']:not(:disabled):is(:hover, :active):not(:focus-visible), .primary-btn:not(:disabled):is(:hover, :active):not(:focus-visible)")}
@@ -543,8 +543,29 @@ export const styles = css`
   @media (forced-colors: active) {
     [part='submit-button']:not(:disabled):is(:hover, :active):focus-visible,
     .primary-btn:not(:disabled):is(:hover, :active):focus-visible {
+      forced-color-adjust: none;
       background-color: Highlight;
       color: HighlightText;
+    }
+
+    [part='reaction']:disabled,
+    [part='submit-button']:disabled,
+    .primary-btn:disabled,
+    .secondary-btn:disabled,
+    .comment-action-btn:disabled,
+    .reply-cancel-btn:disabled {
+      background-color: Canvas;
+      color: GrayText;
+      border-color: GrayText;
+      opacity: 1;
+    }
+
+    [part='reaction'][aria-pressed='true']:disabled {
+      background-color: Canvas;
+      color: GrayText;
+      border-color: GrayText;
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
 
     [part='comment'][data-depth]:not([data-depth='0']) {

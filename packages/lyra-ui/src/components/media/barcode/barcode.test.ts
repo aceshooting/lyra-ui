@@ -588,4 +588,59 @@ describe('lr-barcode', () => {
       iframe.remove();
     }
   });
+
+  it('rejects unsafe fill/background CSS payloads at styleMap sinks and forwards host aria-describedby', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div>
+        <p id="barcode-desc">Shipping parcel code</p>
+        <lr-barcode value="SAFE-123" aria-describedby="barcode-desc"></lr-barcode>
+      </div>
+    `);
+    const el = wrap.querySelector<LyraBarcode>('lr-barcode')!;
+    const desc = wrap.querySelector<HTMLElement>('#barcode-desc')!;
+    const svgEl = (): SVGSVGElement => el.shadowRoot!.querySelector('[part="svg"]')!;
+
+    const described = (svgEl() as unknown as { ariaDescribedByElements?: Element[] | null }).ariaDescribedByElements;
+    if (described !== undefined) {
+      expect(described?.includes(desc)).to.equal(true);
+    } else {
+      expect(svgEl().getAttribute('aria-describedby')).to.include('barcode-desc');
+    }
+
+    const unsafeColors = [
+      'var(--x, url(https://evil.example/pixel.png))',
+      'var(--x, image-set("https://evil.example/a.png" 1x))',
+      'red; background: blue',
+      'rgb(0 0 0',
+      'red !important',
+      'var(--x, red !important)',
+    ];
+    for (const payload of unsafeColors) {
+      el.fill = payload;
+      el.background = payload;
+      await el.updateComplete;
+      expect(svgEl().style.getPropertyValue('--_lr-barcode-fill'), payload).to.equal('');
+      expect(svgEl().style.getPropertyValue('--_lr-barcode-bg'), payload).to.equal('');
+    }
+
+    // Same payloads are rejected even when CSS.supports is unavailable (SSR fallback).
+    const originalCss = Object.getOwnPropertyDescriptor(globalThis, 'CSS');
+    Object.defineProperty(globalThis, 'CSS', { configurable: true, value: undefined });
+    try {
+      for (const payload of unsafeColors) {
+        el.fill = payload;
+        el.background = payload;
+        await el.updateComplete;
+        expect(svgEl().style.getPropertyValue('--_lr-barcode-fill'), `ssr ${payload}`).to.equal('');
+        expect(svgEl().style.getPropertyValue('--_lr-barcode-bg'), `ssr ${payload}`).to.equal('');
+      }
+    } finally {
+      if (originalCss) Object.defineProperty(globalThis, 'CSS', originalCss);
+    }
+
+    // Switching to decorative detaches description from the hidden SVG cleanly.
+    el.decorative = true;
+    await el.updateComplete;
+    expect(svgEl().hasAttribute('role')).to.equal(false);
+  });
 });

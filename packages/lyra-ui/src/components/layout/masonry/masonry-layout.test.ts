@@ -204,4 +204,65 @@ describe('masonry-layout', () => {
     }
     expect(result.height).to.equal(Math.max(...bottomByCol));
   });
+
+  it('guards against null, hostile getters, revoked proxies, and sparse huge itemHeights arrays', () => {
+    expect(computeMasonryLayout(null as never)).to.deep.equal({
+      columns: 1,
+      columnWidth: 0,
+      height: 0,
+      items: [],
+    });
+    expect(computeMasonryLayout([] as never).items.length).to.equal(0);
+
+    const revoked = Proxy.revocable({}, {});
+    revoked.revoke();
+    expect(computeMasonryLayout(revoked.proxy as never).items.length).to.equal(0);
+
+    const throwingInput = {};
+    Object.defineProperty(throwingInput, 'containerWidth', {
+      get() {
+        throw new Error('hostile getter');
+      },
+    });
+    expect(computeMasonryLayout(throwingInput as never).items.length).to.equal(0);
+
+    const throwingHeights: number[] = [];
+    Object.defineProperty(throwingHeights, '0', {
+      get() {
+        throw new Error('hostile index');
+      },
+    });
+    throwingHeights.length = 2;
+    const fromThrowingHeights = computeMasonryLayout({
+      containerWidth: 400,
+      columns: 2,
+      minColumnWidth: 150,
+      columnGap: 10,
+      rowGap: 10,
+      packing: 'balanced',
+      itemHeights: throwingHeights,
+      rtl: false,
+    });
+    expect(fromThrowingHeights.items.length).to.equal(2);
+    expect(fromThrowingHeights.items.every((item) => item.height === 0)).to.equal(true);
+
+    // Sparse huge array is bounded and never hangs the thread.
+    const sparseHuge: number[] = [];
+    sparseHuge[0] = 50;
+    sparseHuge.length = 1_000_000_000;
+    const start = performance.now();
+    const bounded = computeMasonryLayout({
+      containerWidth: 600,
+      columns: 2,
+      minColumnWidth: 200,
+      columnGap: 10,
+      rowGap: 10,
+      packing: 'balanced',
+      itemHeights: sparseHuge,
+      rtl: false,
+    });
+    expect(performance.now() - start).to.be.lessThan(250);
+    expect(bounded.items.length).to.equal(10_000);
+    expect(bounded.items[0]!.height).to.equal(50);
+  });
 });

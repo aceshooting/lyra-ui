@@ -658,4 +658,141 @@ describe('<lr-masonry>', () => {
       window.ResizeObserver = OriginalResizeObserver;
     }
   });
+
+  it('sanitizes gap at the styleMap sink and honors ancestor and host reduced-motion rules', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div style="--_lr-motion-duration: 0.001ms;">
+        <lr-masonry
+          columns="2"
+          gap="10px; background: red"
+          style="inline-size: 420px; --lr-masonry-transition-duration: 240ms;"
+        >
+          <div style="height: 80px;">Card A</div>
+          <div style="height: 100px;">Card B</div>
+        </lr-masonry>
+      </div>
+    `);
+    const el = wrap.querySelector<LyraMasonry>('lr-masonry')!;
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    await waitUntil(() => base.hasAttribute('data-ready'), 'masonry did not lay out');
+    await twoFrames();
+
+    for (const payload of [
+      '10px; background: red',
+      'var(--x, url(https://evil.example/a.png))',
+      '10px !important',
+      'calc(10px',
+      'not-a-length',
+    ]) {
+      el.gap = payload;
+      await el.updateComplete;
+      expect(base.style.getPropertyValue('--_lr-masonry-gap'), payload).to.equal('');
+    }
+
+    el.gap = '12px';
+    await el.updateComplete;
+    expect(base.style.getPropertyValue('--_lr-masonry-gap')).to.equal('12px');
+
+    const card = el.children[0] as HTMLElement;
+    expect(Number.parseFloat(getComputedStyle(card).transitionDuration)).to.be.at.most(0.002);
+
+    el.setAttribute('data-lr-motion', 'reduce');
+    await el.updateComplete;
+    expect(getComputedStyle(card).transitionProperty).to.equal('none');
+  });
+
+  it('tracks item ownership across reparenting between instances without clobbering styles', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div>
+        <lr-masonry id="a" columns="2" gap="10px" style="inline-size: 410px;">
+          <div id="shared" style="height: 80px;">Shared</div>
+          <div style="height: 100px;">Stay</div>
+        </lr-masonry>
+        <lr-masonry id="b" columns="2" gap="10px" style="inline-size: 410px;">
+          <div style="height: 90px;">Other</div>
+        </lr-masonry>
+      </div>
+    `);
+    const masonryA = wrap.querySelector<LyraMasonry>('#a')!;
+    const masonryB = wrap.querySelector<LyraMasonry>('#b')!;
+    const shared = wrap.querySelector<HTMLElement>('#shared')!;
+    const baseA = masonryA.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    const baseB = masonryB.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    await waitUntil(() => baseA.hasAttribute('data-ready') && baseB.hasAttribute('data-ready'));
+
+    // Move shared from A to B and lay out B BEFORE A cleans up, then move straight back to A so A reclaims it.
+    masonryB.append(shared);
+    masonryB.relayout();
+    expect(shared.style.position).to.equal('absolute');
+    const bTransform = shared.style.transform;
+    expect(bTransform).to.not.equal('');
+
+    masonryA.append(shared);
+    masonryA.relayout();
+    expect(shared.style.position).to.equal('absolute');
+    masonryB.relayout();
+    expect(shared.style.position).to.equal('absolute');
+
+    // Move shared from A to B again: A's delayed relayout and disconnect must NOT strip B's styles.
+    masonryB.append(shared);
+    masonryB.relayout();
+    const bTransform2 = shared.style.transform;
+    masonryA.relayout();
+    expect(shared.style.position).to.equal('absolute');
+    expect(shared.style.transform).to.equal(bTransform2);
+    masonryA.remove();
+    expect(shared.style.position).to.equal('absolute');
+    expect(shared.style.transform).to.equal(bTransform2);
+
+    // Removing shared from B restores its true pre-masonry baseline styles.
+    wrap.append(shared);
+    masonryB.relayout();
+    expect(shared.style.position).to.equal('');
+    expect(shared.style.transform).to.equal('');
+    expect(shared.style.height).to.equal('80px');
+  });
+
+  it('caches calc() token lengths across repeated layouts without injecting extra shadow DOM probes', async () => {
+    const el = await fixture<LyraMasonry>(html`
+      <lr-masonry
+        gap="10px"
+        style="inline-size: 620px; --lr-masonry-min-column-width: calc(10rem + 20px);"
+      >
+        <div style="height: 80px;">One</div>
+        <div style="height: 120px;">Two</div>
+        <div style="height: 90px;">Three</div>
+      </lr-masonry>
+    `);
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    await waitUntil(() => base.hasAttribute('data-ready'), 'initial calc() layout');
+
+    let probesAdded = 0;
+    const origAppend = el.shadowRoot!.append.bind(el.shadowRoot!);
+    el.shadowRoot!.append = (...nodes: (Node | string)[]) => {
+      probesAdded += nodes.length;
+      origAppend(...nodes);
+    };
+    try {
+      el.relayout();
+      el.relayout();
+      expect(probesAdded).to.equal(0);
+
+      // Font-size change invalidates the cache and re-resolves accurately.
+      el.style.fontSize = '20px';
+      el.relayout();
+      expect(probesAdded).to.equal(1);
+
+      // Viewport-unit math expressions bypass the static cache and re-resolve live.
+      el.style.setProperty('--lr-masonry-min-column-width', 'calc(10vw + 100px)');
+      el.relayout();
+      expect(probesAdded).to.equal(2);
+
+      // Normal gap falls back to --lr-space-m through the cached token resolver.
+      el.style.setProperty('--lr-masonry-gap', 'normal');
+      el.relayout();
+      expect(base.hasAttribute('data-ready')).to.equal(true);
+    } finally {
+      el.shadowRoot!.append = origAppend;
+    }
+  });
 });

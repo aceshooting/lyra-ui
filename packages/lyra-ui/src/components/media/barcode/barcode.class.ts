@@ -3,6 +3,7 @@ import { property } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import {
   blankNumberConverter,
@@ -12,6 +13,7 @@ import {
 } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteRange } from '../../../internal/numbers.js';
+import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { styleMap } from '../../../internal/style-map.js';
 import {
   BARCODE_FORMATS,
@@ -76,15 +78,12 @@ function textInput(value: unknown): string {
   return '';
 }
 
-/** Trims an authored CSS color property, rejecting invalid CSS colors in browser runtimes. */
+/** Trims and validates an authored CSS color override before it reaches `styleMap`. */
 function validColorOverride(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const trimmed = value.trim();
-  if (!trimmed) return undefined;
-  if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && !CSS.supports('color', trimmed)) {
-    return undefined;
-  }
-  return trimmed;
+  if (!trimmed || trimmed.includes('!')) return undefined;
+  return sanitizeCssColor(trimmed);
 }
 
 /**
@@ -266,6 +265,10 @@ export class LyraBarcode extends LyraElement<LyraBarcodeEventMap> {
   @property({ useDefault: true }) background = '';
 
   private readonly announcements = new AnnouncementSinkController(this);
+  private readonly hostDescription = new HostDescriptionController(
+    this,
+    () => this.renderRoot.querySelector<HTMLElement>('[part="svg"][role="img"]') ?? null,
+  );
   private encodeResult: BarcodeEncodeResult = encodeBarcode('', 'code128');
   private hasCompletedInitialUpdate = false;
   private lastErrorSignature?: string;
@@ -285,6 +288,7 @@ export class LyraBarcode extends LyraElement<LyraBarcodeEventMap> {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.announcements.adopted();
+    this.hostDescription.adopted();
   }
 
   protected override willUpdate(changed: PropertyValues): void {

@@ -1,6 +1,7 @@
-import { html, type PropertyValues, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
 import { BottomNavFootprint } from './bottom-nav-footprint.js';
@@ -61,6 +62,10 @@ export class LyraBottomNav extends LyraElement {
   @query('slot') private readonly itemSlot!: HTMLSlotElement | null;
   private items = new Set<Element>();
   private readonly footprint = new BottomNavFootprint(this);
+  private readonly hostDescription = new HostDescriptionController(
+    this,
+    () => this.renderRoot.querySelector<HTMLElement>('[part="base"]') ?? null,
+  );
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -71,8 +76,15 @@ export class LyraBottomNav extends LyraElement {
   }
 
   override disconnectedCallback(): void {
+    this.releaseItems();
     this.footprint.disconnect();
     super.disconnectedCallback();
+  }
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.hostDescription.adopted();
+    this.footprint.sync(!this.inline);
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
@@ -103,8 +115,19 @@ export class LyraBottomNav extends LyraElement {
     this.items = next;
   };
 
+  private releaseItems(): void {
+    for (const item of this.items) {
+      if (owners.get(item) !== this) continue;
+      owners.delete(item);
+      item.removeAttribute('stacked');
+    }
+    this.items.clear();
+  }
+
   override render(): TemplateResult {
-    return html`<nav part="base" aria-label=${hostAriaLabel(this) ?? this.localize('navigation')}
+    const authored = hostAriaLabel(this);
+    const navLabel = authored === '' ? nothing : (authored ?? this.localize('navigation'));
+    return html`<nav part="base" aria-label=${navLabel}
       ><slot @slotchange=${this.syncItems}></slot
     ></nav>`;
   }

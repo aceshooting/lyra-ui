@@ -778,6 +778,82 @@ describe('<lr-action-bar>', () => {
     await entranceSettled(el);
     await expect(el).to.be.accessible();
   });
+
+  it('does not steal focus from an unrelated background control on close', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div>
+        <button type="button" id="opener">Opener</button>
+        <button type="button" id="background">Background</button>
+        <lr-action-bar count="2">
+          <button type="button" id="inside">Archive</button>
+        </lr-action-bar>
+      </div>
+    `);
+    const opener = wrapper.querySelector<HTMLButtonElement>('#opener')!;
+    const background = wrapper.querySelector<HTMLButtonElement>('#background')!;
+    const el = wrapper.querySelector<LyraActionBar>('lr-action-bar')!;
+
+    opener.focus();
+    el.open = true;
+    await el.updateComplete;
+    await flushMicrotasks();
+
+    background.focus();
+    expect((deepActiveElementIn(document) as HTMLElement | null)?.id).to.equal('background');
+
+    // Programmatic close leaves unrelated background focus intact.
+    el.open = false;
+    await el.updateComplete;
+    expect((deepActiveElementIn(document) as HTMLElement | null)?.id).to.equal('background');
+
+    // Reopen from opener, move focus to background, and close via clear(): background keeps focus.
+    opener.focus();
+    el.open = true;
+    await el.updateComplete;
+    await flushMicrotasks();
+    background.focus();
+    el.clear();
+    await el.updateComplete;
+    expect(el.open).to.equal(false);
+    expect((deepActiveElementIn(document) as HTMLElement | null)?.id).to.equal('background');
+
+    // Reopen from opener, move focus inside the bar, and close: opener regains focus.
+    opener.focus();
+    el.open = true;
+    await el.updateComplete;
+    await flushMicrotasks();
+    wrapper.querySelector<HTMLButtonElement>('#inside')!.focus();
+    el.open = false;
+    await el.updateComplete;
+    expect((deepActiveElementIn(document) as HTMLElement | null)?.id).to.equal('opener');
+  });
+
+  it('keeps hidden optional end part collapsed against consumer ::part() display overrides and disables ancestor reduced motion', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div style="--_lr-motion-animation: none; --_lr-motion-duration: 0.001ms;">
+        <style>
+          lr-action-bar.part-override::part(end) {
+            display: flex;
+          }
+        </style>
+        <lr-action-bar class="part-override" open count="2" placement="top">
+          <button type="button">Archive</button>
+        </lr-action-bar>
+      </div>
+    `);
+    const el = wrapper.querySelector<LyraActionBar>('lr-action-bar')!;
+    await el.updateComplete;
+
+    const endPart = el.shadowRoot!.querySelector<HTMLElement>('[part="end"]')!;
+    const toolbar = el.shadowRoot!.querySelector<HTMLElement>('[part="toolbar"]')!;
+    expect(endPart.hidden).to.equal(true);
+    expect(getComputedStyle(endPart).display).to.equal('none');
+    expect(getComputedStyle(toolbar).animationName).to.equal('none');
+
+    el.placement = 'bottom';
+    await el.updateComplete;
+    expect(getComputedStyle(toolbar).animationName).to.equal('none');
+  });
 });
 
 it('keeps one arrow-key tab stop where mutations cannot be observed', async () => {
