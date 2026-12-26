@@ -22,7 +22,7 @@ import { keypadStyles } from '../../../internal/keypad.styles.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { styles as numberInputStyles } from './number-input.styles.js';
-import { KEYPAD_BACKSPACE_GLYPH, KEYPAD_DIGIT_ROWS, renderKeypad } from '../../../internal/keypad.js';
+import { KEYPAD_BACKSPACE_GLYPH, KEYPAD_DIGIT_ROWS, renderKeypad } from './keypad.js';
 import { appearanceConverter, type LyraAppearance } from '../../../internal/variants.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import { isBarredFromValidation, isEditEcho } from '../../../internal/form-associated.js';

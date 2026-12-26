@@ -3,7 +3,7 @@ import { property } from 'lit/decorators.js';
 import { LyraInputShared, createInputValidators, type LyraInputType } from './input-shared.js';
 import { eyeIcon, eyeOffIcon } from '../../../internal/icons.js';
 import type { LyraFormValidator } from '../form-validator.js';
-import { KEYPAD_BACKSPACE_GLYPH, KEYPAD_DIGIT_ROWS, renderKeypad } from '../../../internal/keypad.js';
+import { KEYPAD_BACKSPACE_GLYPH, KEYPAD_DIGIT_ROWS, renderKeypad } from './keypad.js';
 import { keypadStyles } from '../../../internal/keypad.styles.js';
 import { keypadOverrides } from './input.styles.js';
 import { styles as passwordToggleStyles } from './password-toggle.styles.js';

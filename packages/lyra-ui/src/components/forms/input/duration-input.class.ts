@@ -156,31 +156,15 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
 
   static override styles = [LyraElement.styles, sizes, styles];
 
-  private _unit: LyraDurationInputUnit = 'minutes';
   /** Unit of the value, form entry and constraints. Unsupported values, and a removed attribute,
    *  read as `'minutes'`. */
   @property({ reflect: true, converter: DURATION_UNIT })
-  get unit(): LyraDurationInputUnit { return this._unit; }
-  set unit(next: LyraDurationInputUnit) {
-    const normalized = DURATION_UNIT.normalizeReflected(this, 'unit', next);
-    const old = this._unit;
-    if (old === normalized) return;
-    this._unit = normalized;
-    this.requestUpdate('unit', old);
-  }
+  unit: LyraDurationInputUnit = 'minutes';
 
-  private _format: LyraDurationInputFormat = 'h:mm';
   /** Display format. A nonzero seconds remainder is preserved in either mode. Unsupported values,
    *  and a removed attribute, read as `'h:mm'`. */
   @property({ reflect: true, converter: DURATION_FORMAT })
-  get format(): LyraDurationInputFormat { return this._format; }
-  set format(next: LyraDurationInputFormat) {
-    const normalized = DURATION_FORMAT.normalizeReflected(this, 'format', next);
-    const old = this._format;
-    if (old === normalized) return;
-    this._format = normalized;
-    this.requestUpdate('format', old);
-  }
+  format: LyraDurationInputFormat = 'h:mm';
   /** Minimum duration, inclusive. */
   @property({ converter: blankNumberConverter(null) }) min: number | null = null;
   /** Maximum duration, inclusive. */
@@ -200,35 +184,19 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
   /** Placement of the caption. */
   @property({ attribute: 'label-placement', reflect: true, converter: declaredDefaultConverter<LyraLabelPlacement>('top') })
   labelPlacement: LyraLabelPlacement = 'top';
-  private _labelDisplay: LyraLabelDisplay = 'visible';
   /** Whether the caption renders visibly or only as an accessible name (`'hidden'`).
    *  Unsupported values, and a removed attribute, read as `'visible'`.
    * @attr label-display
    * @default 'visible'
    */
   @property({ attribute: 'label-display', reflect: true, converter: DURATION_LABEL_DISPLAY })
-  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const normalized = DURATION_LABEL_DISPLAY.normalizeReflected(this, 'label-display', next);
-    const old = this._labelDisplay;
-    if (old === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', old);
-  }
-  private _appearance: LyraAppearance = 'outlined';
+  labelDisplay: LyraLabelDisplay = 'visible';
   /** Visual treatment of the field frame, from the shared `LyraAppearance` vocabulary.
    *  Unsupported values, and a removed attribute, read as `'outlined'`.
    * @default 'outlined'
    */
   @property({ reflect: true, converter: DURATION_APPEARANCE })
-  get appearance(): LyraAppearance { return this._appearance; }
-  set appearance(next: LyraAppearance) {
-    const normalized = DURATION_APPEARANCE.normalizeReflected(this, 'appearance', next);
-    const old = this._appearance;
-    if (old === normalized) return;
-    this._appearance = normalized;
-    this.requestUpdate('appearance', old);
-  }
+  appearance: LyraAppearance = 'outlined';
   /** Rounds the field frame to a full pill by swapping `--lr-input-radius` to `--lr-radius-pill`. */
   @property({ type: Boolean, reflect: true }) pill = false;
   /** Shared field size. */

@@ -330,17 +330,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
    *  value, from markup or script, resolves to `'top'`.
    *  @default 'top' */
   @property({ reflect: true, converter: PLACEMENT })
-  get placement(): LyraTabGroupPlacement {
-    return this._placement;
-  }
-  set placement(next: LyraTabGroupPlacement) {
-    const normalized = PLACEMENT.normalizeReflected(this, 'placement', next);
-    const old = this._placement;
-    if (old === normalized) return;
-    this._placement = normalized;
-    this.requestUpdate('placement', old);
-  }
-  private _placement: LyraTabGroupPlacement = 'top';
+  placement: LyraTabGroupPlacement = 'top';
 
   /** Fills the body with the active panel in a fixed block allocation. The panel content
    * manages its own scrolling. Reflects as `fill-body`, matching `lr-card` and `lr-dialog`. */
@@ -351,34 +341,14 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
    *  unsupported value, from markup or script, resolves to `'auto'`.
    *  @default 'auto' */
   @property({ reflect: true, converter: ACTIVATION })
-  get activation(): LyraTabGroupActivation {
-    return this._activation;
-  }
-  set activation(next: LyraTabGroupActivation) {
-    const normalized = ACTIVATION.normalizeReflected(this, 'activation', next);
-    const old = this._activation;
-    if (old === normalized) return;
-    this._activation = normalized;
-    this.requestUpdate('activation', old);
-  }
-  private _activation: LyraTabGroupActivation = 'auto';
+  activation: LyraTabGroupActivation = 'auto';
 
   /** Horizontal strips scroll by default. In menu mode trailing tabs move into More, in drawer mode
    *  the strip moves into a drawer below `mobile-breakpoint`, and in wrap mode tabs wrap onto
    *  multiple rows. An unsupported value, from markup or script, resolves to `'scroll'`.
    *  @default 'scroll' */
   @property({ reflect: true, converter: OVERFLOW })
-  get overflow(): LyraTabGroupOverflow {
-    return this._overflow;
-  }
-  set overflow(next: LyraTabGroupOverflow) {
-    const normalized = OVERFLOW.normalizeReflected(this, 'overflow', next);
-    const old = this._overflow;
-    if (old === normalized) return;
-    this._overflow = normalized;
-    this.requestUpdate('overflow', old);
-  }
-  private _overflow: LyraTabGroupOverflow = 'scroll';
+  overflow: LyraTabGroupOverflow = 'scroll';
 
   /** Render a navigation landmark with native links and actions, omitting the panel region. */
   @property({ attribute: 'without-panels', type: Boolean, reflect: true }) withoutPanels = false;
@@ -467,14 +437,6 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     renderSlotPresence: (presence) => this.renderSlotPresence(presence),
     drawerRegistration: () => this.overflowController.drawerRegistration,
   });
-
-  constructor() {
-    super();
-    // An accessor has no field initializer, so the documented defaults are reflected from here.
-    this.requestUpdate('placement', undefined);
-    this.requestUpdate('activation', undefined);
-    this.requestUpdate('overflow', undefined);
-  }
 
   /** @internal */
   protected syncTabs = (): void => {

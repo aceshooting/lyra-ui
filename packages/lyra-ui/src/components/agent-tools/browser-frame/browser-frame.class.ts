@@ -158,32 +158,14 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
 
   /** Address text shown in the read-only address bar and used in the frame's accessible description. */
   @property({ useDefault: true }) url = '';
-  private _phase: LyraStreamPhase = 'idle';
 
   /** The browser session's connection/streaming lifecycle phase. */
   @property({ reflect: true, converter: BROWSER_FRAME_PHASE })
-  get phase(): LyraStreamPhase {
-    return this._phase;
-  }
-  set phase(next: LyraStreamPhase) {
-    const normalized = BROWSER_FRAME_PHASE.normalizeReflected(this, 'phase', next);
-    const old = this._phase;
-    if (old === normalized) return;
-    this._phase = normalized;
-    this.requestUpdate('phase', old);
-  }
-  private _controller: BrowserFrameController = 'agent';
+  phase: LyraStreamPhase = 'idle';
 
   /** Who controls the session; any other value normalizes and reflects as `'agent'`. */
   @property({ reflect: true, converter: BROWSER_FRAME_CONTROLLER })
-  get controller(): BrowserFrameController {
-    return this._controller;
-  }
-  set controller(next: BrowserFrameController) {
-    const old = this._controller;
-    this._controller = BROWSER_FRAME_CONTROLLER.normalizeReflected(this, 'controller', next);
-    this.requestUpdate('controller', old);
-  }
+  controller: BrowserFrameController = 'agent';
   /** Pointer markers keyed by stable id. Empty/blank ids are omitted and duplicates normalize
    *  first-wins. Only the last 500 normalized entries are rendered. */
   @property({ attribute: false }) pings: readonly BrowserPing[] = [];
@@ -207,7 +189,7 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
     super.connectedCallback();
     // Use the current status at connect time as the silent baseline so connected phase writes
     // announce even when they coalesce with this reconnect update.
-    this.announcedPhase = this._phase;
+    this.announcedPhase = this.phase;
     // A reattached screenshot does not fire another load event.
     if (this.hasUpdated) {
       this.requestUpdate();
@@ -226,7 +208,7 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
     // Adoption can happen while detached, without another disconnectedCallback.
     this.viewportObserver.disconnect();
     this.announcements.adopted();
-    this.announcedPhase = this._phase;
+    this.announcedPhase = this.phase;
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -237,9 +219,9 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
     // The status shown at mount or connect is context, not a user-triggered change. Later
     // connected lifecycle transitions announce as light-DOM additions.
     if (!this.hasUpdated) {
-      this.announcedPhase = this._phase;
-    } else if (this.isConnected && this._phase !== this.announcedPhase) {
-      this.announcedPhase = this._phase;
+      this.announcedPhase = this.phase;
+    } else if (this.isConnected && this.phase !== this.announcedPhase) {
+      this.announcedPhase = this.phase;
       this.announcements.announcePolite(this.localize(STATUS_KEY[this.phase]));
     }
   }

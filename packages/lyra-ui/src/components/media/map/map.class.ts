@@ -738,8 +738,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   /** Close action style for `anchorClosable` (`'text'` or `'icon'`). */
   @property({ converter: ANCHOR_CLOSE_APPEARANCE, attribute: 'anchor-close-appearance', reflect: true })
-  get anchorCloseAppearance(): LyraMapAnchorCloseAppearance { return this.#props.anchorCloseAppearance; }
-  set anchorCloseAppearance(next: LyraMapAnchorCloseAppearance) { this.#props.setAnchorCloseAppearance(next); }
+  anchorCloseAppearance: LyraMapAnchorCloseAppearance = 'text';
 
   /** Turns `anchor-body` into a non-scrolling flex column so a slotted card fills and scrolls itself. */
   @property({ type: Boolean, attribute: 'anchor-fill', reflect: true }) anchorFill = false;
@@ -791,8 +790,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   /** Assistive-tech control role for interactive legend rows (`'button'` or `'checkbox'`). */
   @property({ converter: LEGEND_CONTROL_ROLE, attribute: 'legend-control-role', reflect: true })
-  get legendControlRole(): LyraMapLegendControlRole { return this.#props.legendControlRole; }
-  set legendControlRole(next: LyraMapLegendControlRole) { this.#props.setLegendControlRole(next); }
+  legendControlRole: LyraMapLegendControlRole = 'button';
 
   /** Adds a disclosure button inside the legend panel to collapse and expand the key. */
   @property({ type: Boolean, attribute: 'legend-collapsible', reflect: true }) legendCollapsible = false;
@@ -803,18 +801,15 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   /** Logical corner or centered edge placement of the legend panel. */
   @property({ converter: LEGEND_PLACEMENT, attribute: 'legend-placement', reflect: true })
-  get legendPlacement(): LyraMapLegendPlacement { return this.#props.legendPlacement; }
-  set legendPlacement(next: LyraMapLegendPlacement) { this.#props.setLegendPlacement(next); }
+  legendPlacement: LyraMapLegendPlacement = 'bottom-start';
 
   /** Which native control corners the legend clears (`'row'`, `'corner'`, or `'none'`). */
   @property({ converter: LEGEND_CLEARANCE, attribute: 'legend-clearance', reflect: true })
-  get legendClearance(): LyraMapLegendClearance { return this.#props.legendClearance; }
-  set legendClearance(next: LyraMapLegendClearance) { this.#props.setLegendClearance(next); }
+  legendClearance: LyraMapLegendClearance = 'row';
 
   /** Order legend rows fill `--lr-map-legend-columns` (`'row'` or `'column'`). */
   @property({ converter: LEGEND_FLOW, attribute: 'legend-flow', reflect: true })
-  get legendFlow(): LyraMapLegendFlow { return this.#props.legendFlow; }
-  set legendFlow(next: LyraMapLegendFlow) { this.#props.setLegendFlow(next); }
+  legendFlow: LyraMapLegendFlow = 'row';
 
   /** Controlled expanded state for `legendCollapsible` (defaults `true`). */
   @property({ attribute: 'legend-open', reflect: true, converter: trueDefaultBooleanConverter })
@@ -938,13 +933,11 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   /** Behavior after completing a new drawing (`'clear'` or `'edit'`). */
   @property({ attribute: 'drawing-complete-behavior', converter: DRAWING_COMPLETE_BEHAVIOR, reflect: true })
-  get drawingCompleteBehavior(): LyraMapDrawingCompleteBehavior { return this.#props.drawingCompleteBehavior; }
-  set drawingCompleteBehavior(next: LyraMapDrawingCompleteBehavior) { this.#props.setDrawingCompleteBehavior(next); }
+  drawingCompleteBehavior: LyraMapDrawingCompleteBehavior = 'clear';
 
   /** Behavior after finishing an edit session (`'clear'` or `'keep'`). */
   @property({ attribute: 'drawing-finish-behavior', converter: DRAWING_FINISH_BEHAVIOR, reflect: true })
-  get drawingFinishBehavior(): LyraMapDrawingFinishBehavior { return this.#props.drawingFinishBehavior; }
-  set drawingFinishBehavior(next: LyraMapDrawingFinishBehavior) { this.#props.setDrawingFinishBehavior(next); }
+  drawingFinishBehavior: LyraMapDrawingFinishBehavior = 'clear';
 
   /** Keeps `drawMode` armed after user completion or cancellation so the next shape starts immediately. */
   @property({ type: Boolean, attribute: 'drawing-sticky', reflect: true }) drawingSticky = false;

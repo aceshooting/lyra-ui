@@ -502,21 +502,6 @@ export function attachMapHoverReadout(
   }));
 }
 
-export function applyReflectedMapProperty<T extends string>(
-  host: Element & MapViewStateHost,
-  converter: { normalizeReflected(host: Element, attr: string, value: unknown): T },
-  attr: string,
-  prop: string,
-  current: T,
-  next: T,
-  write: (value: T) => void,
-): void {
-  const normalized = converter.normalizeReflected(host, attr, next);
-  if (current === normalized) return;
-  write(normalized);
-  host.requestUpdate(prop, current);
-}
-
 export async function awaitMapUpdateComplete(
   host: HTMLElement,
   session: { readonly model: { readonly load?: Promise<unknown> }; readonly uiLoads: ReadonlySet<Promise<unknown>> },

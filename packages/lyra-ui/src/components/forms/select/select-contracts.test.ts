@@ -111,16 +111,15 @@ describe('lr-select accessibility, forced-colors, hostile inputs, styling, and v
     expect(getComputedStyle(listbox).fontFamily).to.include('monospace');
   });
 
-  it('virtualizes catalogs beyond 1,000 rows when virtualize is enabled while preserving default cap when unset', async () => {
-    const count = 1500;
-    const makeOptions = () =>
-      Array.from({ length: count }, (_, index) => {
-        const option = document.createElement('lr-option') as LyraOption;
-        option.value = String(index);
-        option.label = `Item ${index}`;
-        return option;
-      });
+  const makeOptions = (count = 1500) =>
+    Array.from({ length: count }, (_, index) => {
+      const option = document.createElement('lr-option') as LyraOption;
+      option.value = String(index);
+      option.label = `Item ${index}`;
+      return option;
+    });
 
+  it('preserves default maxRender cap and overflow notice beyond 1,000 rows when virtualize is unset', async () => {
     // Unset default preserves maxRender cap + overflow notice.
     const capped = await fixture<LyraSelect>(html`<lr-select label="Capped"></lr-select>`);
     capped.append(...makeOptions());
@@ -132,7 +131,9 @@ describe('lr-select accessibility, forced-colors, hostile inputs, styling, and v
     expect(capped.shadowRoot!.querySelector('[part="option-overflow"]') !== null).to.equal(true);
     expect(capped.shadowRoot!.querySelectorAll('[part="option"]').length).to.be.at.most(201);
     capped.open = false;
+  });
 
+  it('virtualizes catalogs beyond 1,000 rows when virtualize is enabled', async () => {
     // Opt-in virtualize exposes all 1,500 rows while mounting only a bounded viewport slice.
     const virtualized = await fixture<LyraSelect>(html`<lr-select label="Large" virtualize></lr-select>`);
     virtualized.append(...makeOptions());

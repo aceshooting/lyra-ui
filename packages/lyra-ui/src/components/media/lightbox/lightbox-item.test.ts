@@ -3,7 +3,7 @@ import '../../lr-lightbox.js';
 import '../../lr-lightbox-item.js';
 import type { LyraLightbox } from '../../lr-lightbox.js';
 import type { LyraLightboxItem } from '../../lr-lightbox-item.js';
-import { chooseSrcsetCandidate } from '../../../internal/srcset.js';
+import { chooseSrcsetCandidate } from './srcset.js';
 import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 

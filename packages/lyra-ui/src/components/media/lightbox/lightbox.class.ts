@@ -401,7 +401,6 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
 
   private _images: readonly LyraLightboxImage[] = EMPTY_LIGHTBOX_IMAGES;
   private _imagesSource?: unknown;
-  private _fit: LyraImageFit = 'actual';
 
   /** The ordered, bounded, immutable set of images being browsed. Assign a new collection to
    * update it; malformed records are omitted and at most 10,000 candidates are inspected. */
@@ -470,15 +469,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
    * available stage and `width` fills its inline size. Fit recalculates from layout when the
    * stage allocation changes. Explicit user zoom remains in effect until navigation or a reset. */
   @property({ reflect: true, converter: LIGHTBOX_FIT })
-  get fit(): LyraImageFit {
-    return this._fit;
-  }
-  set fit(value: LyraImageFit) {
-    const old = this._fit;
-    // Also repairs a foreign attribute that normalizes to the value already held.
-    this._fit = LIGHTBOX_FIT.normalizeReflected(this, 'fit', value);
-    this.requestUpdate('fit', old);
-  }
+  fit: LyraImageFit = 'actual';
 
   /** Passed through to the embedded `<lr-pan-zoom>` as `.minZoom`. Same default as
    *  `<lr-pan-zoom>` itself. */

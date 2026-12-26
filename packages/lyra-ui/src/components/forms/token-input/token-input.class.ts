@@ -348,7 +348,6 @@ export class LyraTokenInput extends FormAssociated(
   };
 
   @property() label = '';
-  private _labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
@@ -356,18 +355,8 @@ export class LyraTokenInput extends FormAssociated(
    * @attr label-display
    */
   @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
-  get labelDisplay(): LyraLabelDisplay {
-    return this._labelDisplay;
-  }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const previous = this._labelDisplay;
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
-    if (previous === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', previous);
-  }
+  labelDisplay: LyraLabelDisplay = 'visible';
 
-  private _labelPlacement: LyraLabelPlacement = 'top';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -376,16 +365,7 @@ export class LyraTokenInput extends FormAssociated(
    * @attr label-placement
    */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
-  get labelPlacement(): LyraLabelPlacement {
-    return this._labelPlacement;
-  }
-  set labelPlacement(next: LyraLabelPlacement) {
-    const previous = this._labelPlacement;
-    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
-    if (previous === normalized) return;
-    this._labelPlacement = normalized;
-    this.requestUpdate('labelPlacement', previous);
-  }
+  labelPlacement: LyraLabelPlacement = 'top';
   @property() hint = '';
   /** Server-rendering hint that a `label` slot is filled, so the label row renders before slot
    *  content is observed. Display only: an empty reserved label never replaces the fallback
@@ -426,37 +406,17 @@ export class LyraTokenInput extends FormAssociated(
   /** Names the wrapper and draft input. An empty attribute suppresses label linkage.
    * Whitespace alone falls back to the visible label, placeholder, or localized name. */
   @property({ attribute: 'aria-label' }) accessibleLabel = '';
-  private _size: LyraSize = 'm';
   /** Visual size — the library-wide `2xs`–`xl` ladder shared with `lr-input`. The Web Awesome /
    *  Shoelace spellings `small`/`medium`/`large` are accepted for `s`/`m`/`l`, so a migration is a
    *  tag rename with no attribute rewrite. */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const previous = this._size;
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    if (previous === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', previous);
-  }
+  size: LyraSize = 'm';
 
-  private _appearance: LyraAppearance = 'outlined';
   /** Visual treatment of the token row, from the library's shared vocabulary and with the same meanings as
    *  `<lr-input>`'s `appearance`. Each value only swaps the private fill/border pair behind the
    *  public fill and border hooks. */
   @property({ reflect: true, converter: TOKEN_INPUT_APPEARANCE })
-  get appearance(): LyraAppearance {
-    return this._appearance;
-  }
-  set appearance(next: LyraAppearance) {
-    const previous = this._appearance;
-    const normalized = TOKEN_INPUT_APPEARANCE.normalizeReflected(this, 'appearance', next);
-    if (previous === normalized) return;
-    this._appearance = normalized;
-    this.requestUpdate('appearance', previous);
-  }
+  appearance: LyraAppearance = 'outlined';
   /** Rounds the token row's corners to a full pill, mirroring `lr-input`'s own `pill`. It changes
    *  the private defaults of both `--lr-token-input-radius` and `--lr-token-input-token-radius`, so
    *  the chips round with it. */

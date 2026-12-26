@@ -278,35 +278,15 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
   /** Visible label text rendered above or beside the search query bar. */
   @property() label = '';
 
-  private _labelDisplay: LyraLabelDisplay = 'visible';
   /** Controls whether the label renders visibly or stays screen-reader-only (`hidden`).
    *  @attr label-display */
   @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
-  get labelDisplay(): LyraLabelDisplay {
-    return this._labelDisplay;
-  }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const previous = this._labelDisplay;
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
-    if (previous === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', previous);
-  }
+  labelDisplay: LyraLabelDisplay = 'visible';
 
-  private _labelPlacement: LyraLabelPlacement = 'top';
   /** Positions the label above (`top`) or inline-start beside (`start`) the query bar.
    *  @attr label-placement */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
-  get labelPlacement(): LyraLabelPlacement {
-    return this._labelPlacement;
-  }
-  set labelPlacement(next: LyraLabelPlacement) {
-    const previous = this._labelPlacement;
-    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
-    if (previous === normalized) return;
-    this._labelPlacement = normalized;
-    this.requestUpdate('labelPlacement', previous);
-  }
+  labelPlacement: LyraLabelPlacement = 'top';
 
   /** Supporting hint text displayed below the query bar. */
   @property() hint = '';
@@ -333,33 +313,13 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     this.withClear = Boolean(next);
   }
 
-  private _size: LyraSize = 'm';
   /** Visual size from the shared `2xs`–`xl` form-control ladder (`small`/`medium`/`large` accepted). */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const previous = this._size;
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    if (previous === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', previous);
-  }
+  size: LyraSize = 'm';
 
-  private _appearance: LyraAppearance = 'outlined';
   /** Surface appearance from the shared Lyra form-control vocabulary. */
   @property({ reflect: true, converter: SEARCH_QUERY_APPEARANCE })
-  get appearance(): LyraAppearance {
-    return this._appearance;
-  }
-  set appearance(next: LyraAppearance) {
-    const previous = this._appearance;
-    const normalized = SEARCH_QUERY_APPEARANCE.normalizeReflected(this, 'appearance', next);
-    if (previous === normalized) return;
-    this._appearance = normalized;
-    this.requestUpdate('appearance', previous);
-  }
+  appearance: LyraAppearance = 'outlined';
 
   /** Rounds the query bar and facet chips into full pill shapes. */
   @property({ type: Boolean, reflect: true }) pill = false;

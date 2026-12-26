@@ -2,7 +2,6 @@ import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js'
 import {
   blankNumberConverter,
   declaredDefaultConverter,
-  normalizedOptionalProperty,
   optionalLiteralSetConverter,
 } from '../../../internal/converters.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
@@ -139,20 +138,10 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
   @property({ reflect: true, converter: declaredDefaultConverter('bottom-start') })
   override placement: Placement = 'bottom-start';
 
-  private _size: LyraSize = 'm';
   /** Density propagated to directly owned mapped items.
    * @default 'm' */
   @property({ reflect: true, converter: DROPDOWN_SIZE })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = DROPDOWN_SIZE.normalizeReflected(this, 'size', next);
-    if (normalized === this._size) return;
-    const old = this._size;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  size: LyraSize = 'm';
 
   /** Keeps the menu open after a selection unless the selected branch closes independently. */
   @property({ type: Boolean, attribute: 'stay-open-on-select', reflect: true })
@@ -175,8 +164,7 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
   }
 
   /** Copies the trigger's width, height, or both onto the popup. */
-  @property({ reflect: true, converter: DROPDOWN_SYNC, noAccessor: true })
-  @normalizedOptionalProperty('sync', DROPDOWN_SYNC)
+  @property({ reflect: true, converter: DROPDOWN_SYNC })
   sync?: PlaceSync;
 
   /** Optional element that counts as inside for light-dismiss handling. Property-only. */

@@ -154,30 +154,14 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
   @property({ converter: timeStepConverter }) step: number | 'any' = 60;
   /** Caption shared by the date and time editors. */
   @property() label = '';
-  private _size: LyraSize = 'm';
   /** Visual size forwarded to both the date and time editors on the shared control ladder.
    * @default 'm' */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize { return this._size; }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
-  private _appearance: LyraAppearance = 'outlined';
+  size: LyraSize = 'm';
   /** Visual treatment forwarded to both the date and time editors.
    * @default 'outlined' */
   @property({ reflect: true, converter: DATE_TIME_APPEARANCE })
-  get appearance(): LyraAppearance { return this._appearance; }
-  set appearance(next: LyraAppearance) {
-    const normalized = DATE_TIME_APPEARANCE.normalizeReflected(this, 'appearance', next);
-    const old = this._appearance;
-    if (old === normalized) return;
-    this._appearance = normalized;
-    this.requestUpdate('appearance', old);
-  }
+  appearance: LyraAppearance = 'outlined';
   /** Rounds both editors to full pill shapes. */
   @property({ type: Boolean, reflect: true }) pill = false;
   /** Shows the clear action on both editors while populated; same as `clearable`. */
@@ -191,32 +175,16 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
   set clearable(next: boolean) {
     this.withClear = Boolean(next);
   }
-  private _labelDisplay: LyraLabelDisplay = 'visible';
   /** Controls whether the caption renders visibly (`'visible'`) or stays screen-reader-only (`'hidden'`).
    * @attr label-display
    * @default 'visible' */
   @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
-  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
-    const old = this._labelDisplay;
-    if (old === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', old);
-  }
-  private _labelPlacement: LyraLabelPlacement = 'top';
+  labelDisplay: LyraLabelDisplay = 'visible';
   /** Positions the caption above (`'top'`) or inline-start beside (`'start'`) the editors.
    * @attr label-placement
    * @default 'top' */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
-  get labelPlacement(): LyraLabelPlacement { return this._labelPlacement; }
-  set labelPlacement(next: LyraLabelPlacement) {
-    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
-    const old = this._labelPlacement;
-    if (old === normalized) return;
-    this._labelPlacement = normalized;
-    this.requestUpdate('labelPlacement', old);
-  }
+  labelPlacement: LyraLabelPlacement = 'top';
   /** Text below the editors. */
   @property() hint = '';
   /** Author-supplied error guidance. */

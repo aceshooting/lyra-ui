@@ -3,7 +3,7 @@ import { expect, waitUntil } from '@open-wc/testing';
 import type { LyraTabGroup } from '../../src/components/lr-tab-group.js';
 
 it('serves a panel-free navigation landmark and hydrates its native route links', async () => {
-  const template = html`<lr-tab-group no-panels active="two" aria-label="Settings">
+  const template = html`<lr-tab-group without-panels active="two" aria-label="Settings">
     <lr-tab panel="one" href="#one">One</lr-tab><lr-tab panel="two" href="#two">Two</lr-tab>
   </lr-tab-group>`;
   const served = (await ssrStaticDocument(template)).querySelector('lr-tab-group')!.shadowRoot!;

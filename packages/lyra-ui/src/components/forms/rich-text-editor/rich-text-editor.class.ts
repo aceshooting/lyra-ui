@@ -354,20 +354,10 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   // numeric-guard-exempt: only multiplied inside a CSS calc() through a custom property; an invalid
   // number is dropped by the CSS parser and the frame keeps its default size.
   @property({ converter: blankNumberConverter(6), useDefault: true }) rows = 6;
-  private _resize: LyraRichTextResize = 'auto';
   /** `'none'`, `'vertical'` (a resize handle) or `'auto'` (grow with the content up to
    *  `--lr-rich-text-editor-max-block-size`). An invalid value behaves as `'auto'`. */
   @property({ reflect: true, useDefault: true, converter: RICH_TEXT_RESIZE })
-  get resize(): LyraRichTextResize {
-    return this._resize;
-  }
-  set resize(next: LyraRichTextResize) {
-    const previous = this._resize;
-    const normalized = RICH_TEXT_RESIZE.normalizeReflected(this, 'resize', next);
-    if (previous === normalized) return;
-    this._resize = normalized;
-    this.requestUpdate('resize', previous);
-  }
+  resize: LyraRichTextResize = 'auto';
   /** Space-separated toolbar actions in display order. Unknown tokens are ignored and duplicates keep
    *  their first position; an empty list hides the toolbar. */
   @property({ useDefault: true }) actions = DEFAULT_ACTIONS;
@@ -380,20 +370,9 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
    *  the toolbar. */
   @property({ type: Boolean, reflect: true }) readonly = false;
   @property() label = '';
-  private _labelDisplay: LyraLabelDisplay = 'visible';
   /** `hidden` keeps the label as the accessible name but removes it visually. */
   @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: labelDisplayConverter })
-  get labelDisplay(): LyraLabelDisplay {
-    return this._labelDisplay;
-  }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const previous = this._labelDisplay;
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
-    if (previous === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', previous);
-  }
-  private _labelPlacement: LyraLabelPlacement = 'top';
+  labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the editor, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the editor. Below
@@ -403,16 +382,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
    * @default 'top'
    */
   @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: labelPlacementConverter })
-  get labelPlacement(): LyraLabelPlacement {
-    return this._labelPlacement;
-  }
-  set labelPlacement(next: LyraLabelPlacement) {
-    const previous = this._labelPlacement;
-    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
-    if (previous === normalized) return;
-    this._labelPlacement = normalized;
-    this.requestUpdate('labelPlacement', previous);
-  }
+  labelPlacement: LyraLabelPlacement = 'top';
   @property() hint = '';
   @property({ attribute: 'error-text' }) errorText = '';
   /** SSR slot-presence hints for declarative shadow DOM and hydration. */
@@ -443,19 +413,9 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   /** Maximum length of `getText()`, reported as `tooLong`. */
   // numeric-guard-exempt: only read by lengthValidityFlags(), as for minlength above.
   @property({ converter: lengthLimitConverter }) maxlength?: number;
-  private _images: LyraRichTextImages = 'none';
   /** `'remote'` keeps images whose source is an absolute `https:` URL; `'none'` drops every image. */
   @property({ reflect: true, useDefault: true, converter: RICH_TEXT_IMAGES })
-  get images(): LyraRichTextImages {
-    return this._images;
-  }
-  set images(next: LyraRichTextImages) {
-    const previous = this._images;
-    const normalized = RICH_TEXT_IMAGES.normalizeReflected(this, 'images', next);
-    if (previous === normalized) return;
-    this._images = normalized;
-    this.requestUpdate('images', previous);
-  }
+  images: LyraRichTextImages = 'none';
   /** Enables opt-in semantic task lists (`<ul data-type="task-list">` / `<li data-checked>`),
    *  checkbox toggling, `[ ] ` / `[x] ` input rules, and the `task-list` toolbar action. */
   @property({ attribute: 'task-list', type: Boolean, reflect: true }) taskList = false;

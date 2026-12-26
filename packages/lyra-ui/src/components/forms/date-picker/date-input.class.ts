@@ -400,7 +400,6 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     },
   };
 
-  private _appearance: LyraAppearance = 'outlined';
   /**
    * Visual treatment shared with other Lyra form controls -- the full five-value `LyraAppearance`
    * vocabulary, matching `<lr-select>`'s trigger and `<lr-combobox>`'s own `appearance`. A raw
@@ -409,16 +408,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
    * @default 'outlined'
    */
   @property({ converter: APPEARANCE, reflect: true })
-  get appearance(): LyraAppearance {
-    return this._appearance;
-  }
-  set appearance(next: LyraAppearance) {
-    const normalized = APPEARANCE.normalizeReflected(this, 'appearance', next);
-    const old = this._appearance;
-    this._appearance = normalized;
-    if (normalized === old) return;
-    this.requestUpdate('appearance', old);
-  }
+  appearance: LyraAppearance = 'outlined';
   /** Whether the calendar popup is open. Disabled or readonly controls reject direct reopen
    * attempts, including the synchronous fieldset cascade before its callback runs. */
   @property({ type: Boolean, reflect: true })
@@ -441,28 +431,17 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   }
   @property({ type: Boolean, attribute: 'with-hint' }) withHint = false;
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
-  private _size: LyraSize = 'm';
   /** Visual size — the library-wide `2xs`–`xl` ladder shared with
    *  `lr-input`/`lr-select`/`lr-combobox`. `'2xs'` is the tightest tier, for dense
    *  toolbar-embedded fields. The Web Awesome / Shoelace spellings `small`/`medium`/`large` are
    *  accepted for `s`/`m`/`l`, so a migration is a tag rename with no attribute rewrite. */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    this._size = normalized;
-    if (normalized === old) return;
-    this.requestUpdate('size', old);
-  }
+  size: LyraSize = 'm';
   /** Rounds the input row's corners to a full pill, mirroring `lr-input`'s own `pill`. It is a
    *  single override of `--lr-date-input-radius`, so a consumer setting that property directly
    *  still wins for a bespoke shape. */
   @property({ type: Boolean, reflect: true }) pill = false;
   @property() label = '';
-  private _labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
@@ -470,17 +449,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
    * @attr label-display
    */
   @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
-  get labelDisplay(): LyraLabelDisplay {
-    return this._labelDisplay;
-  }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
-    const old = this._labelDisplay;
-    this._labelDisplay = normalized;
-    if (normalized === old) return;
-    this.requestUpdate('labelDisplay', old);
-  }
-  private _labelPlacement: LyraLabelPlacement = 'top';
+  labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -489,16 +458,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
    * @attr label-placement
    */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
-  get labelPlacement(): LyraLabelPlacement {
-    return this._labelPlacement;
-  }
-  set labelPlacement(next: LyraLabelPlacement) {
-    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
-    const old = this._labelPlacement;
-    this._labelPlacement = normalized;
-    if (normalized === old) return;
-    this.requestUpdate('labelPlacement', old);
-  }
+  labelPlacement: LyraLabelPlacement = 'top';
   @property() hint = '';
   @property({ attribute: 'error-text' }) errorText = '';
   /** Placeholder shown in the empty text input. A nonempty placeholder overrides the explicit date-format hint. */
@@ -555,19 +515,9 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   /** Number of months shown side by side, `1` or `2`. */
   // numeric-guard-exempt: normalizeCalendarMonths() in calendar-core.ts normalizes months to 1 or 2.
   @property({ converter: monthsConverter, reflect: true }) months: 1 | 2 = 1;
-  private _firstDayOfWeek: LyraDateInputFirstDayOfWeek = 'auto';
   /** First weekday column: `sun`..`sat`, or `auto` to follow the effective locale. */
   @property({ attribute: 'first-day-of-week', reflect: true, converter: firstDayOfWeekConverter })
-  get firstDayOfWeek(): LyraDateInputFirstDayOfWeek {
-    return this._firstDayOfWeek;
-  }
-  set firstDayOfWeek(next: LyraDateInputFirstDayOfWeek) {
-    const normalized = firstDayOfWeekConverter.normalizeReflected(this, 'first-day-of-week', next);
-    const old = this._firstDayOfWeek;
-    this._firstDayOfWeek = normalized;
-    if (normalized === old) return;
-    this.requestUpdate('firstDayOfWeek', old);
-  }
+  firstDayOfWeek: LyraDateInputFirstDayOfWeek = 'auto';
   /** Weekday header style: `narrow`, `short` or `long`. */
   @property({
     attribute: 'weekday-format',
@@ -591,20 +541,10 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   @property({ attribute: 'presets-placement' }) presetsPlacement: LyraDatePickerPresetsPlacement = 'top';
   /** Allows omitted `start` and/or `end` preset bounds to remain open when `min`/`max` are unset. */
   @property({ type: Boolean, attribute: 'allow-open-bounds', reflect: true }) allowOpenBounds = false;
-  private _presetCommit: LyraDatePickerPresetCommit = 'immediate';
   /** Whether clicking a quick-range preset commits immediately (`immediate`, default) or stages an
    *  `input`-only edit (`staged`) without closing the popup. */
   @property({ attribute: 'preset-commit', reflect: true, converter: presetCommitConverter })
-  get presetCommit(): LyraDatePickerPresetCommit {
-    return this._presetCommit;
-  }
-  set presetCommit(next: LyraDatePickerPresetCommit) {
-    const normalized = presetCommitConverter.normalizeReflected(this, 'preset-commit', next);
-    const old = this._presetCommit;
-    this._presetCommit = normalized;
-    if (normalized === old) return;
-    this.requestUpdate('presetCommit', old);
-  }
+  presetCommit: LyraDatePickerPresetCommit = 'immediate';
 
   private _appliedPreset?: LyraDateRangePreset;
 

@@ -18,7 +18,7 @@ export const styles = css`
     --_lr-tg-indicator: var(--indicator-color, var(--lr-tab-group-indicator-color, var(--lr-color-brand)));
     --_lr-tg-nav-gap: var(--lr-tab-group-nav-slot-gap, var(--lr-space-m));
   }
-  :host([no-panels]) ::slotted(${unsafeCSS(tag('tab-panel'))}) { display: none; }
+  :host(:is([without-panels], [no-panels])) ::slotted(${unsafeCSS(tag('tab-panel'))}) { display: none; }
   [part~="base"] {
     display: flex;
     flex-direction: column;

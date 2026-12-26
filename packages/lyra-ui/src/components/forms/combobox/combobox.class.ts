@@ -652,7 +652,6 @@ export class LyraCombobox<
    */
   @property({ type: Boolean, reflect: true }) loading = false;
 
-  private _appearance: LyraAppearance = 'outlined';
   /**
    * Visual treatment shared with other Lyra form controls -- the full five-value `LyraAppearance`
    * vocabulary, matching `<lr-select>`'s trigger (its nearest sibling, sharing `<lr-option>`
@@ -661,13 +660,7 @@ export class LyraCombobox<
    * @default 'outlined'
    */
   @property({ converter: COMBOBOX_APPEARANCE, reflect: true })
-  get appearance(): LyraAppearance { return this._appearance; }
-  set appearance(next: LyraAppearance) {
-    const old = this._appearance;
-    const normalized = COMBOBOX_APPEARANCE.normalizeReflected(this, 'appearance', next);
-    this._appearance = normalized;
-    if (normalized !== old) this.requestUpdate('appearance', old);
-  }
+  appearance: LyraAppearance = 'outlined';
   /** Preferred vertical side for the floating listbox. An unsupported attribute value, or removing
    * the attribute, restores `bottom`; any value other than `top` places it below. */
   @property({ reflect: true, converter: COMBOBOX_PLACEMENT })
@@ -683,15 +676,7 @@ export class LyraCombobox<
    * @default undefined
    */
   @property({ reflect: true, converter: COMBOBOX_SYNC })
-  get sync(): PlaceSync | undefined { return this._sync; }
-  set sync(next: PlaceSync | undefined) {
-    const old = this._sync;
-    const normalized = COMBOBOX_SYNC.normalizeReflected(this, 'sync', next);
-    if (old === normalized) return;
-    this._sync = normalized;
-    this.requestUpdate('sync', old);
-  }
-  private _sync?: PlaceSync;
+  sync: PlaceSync | undefined;
   private readonly strategy = new PositioningStrategyState(this, 'fixed');
   /**
    * CSS positioning scheme the listbox is laid out with -- the property `<lr-select>`,

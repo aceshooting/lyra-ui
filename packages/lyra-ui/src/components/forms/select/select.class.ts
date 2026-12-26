@@ -524,7 +524,7 @@ export class LyraSelect<
       attribute: 'max-options-visible',
       noAccessor: true,
     },
-    defaultValue: { attribute: 'default-value', noAccessor: true },
+    defaultValue: { attribute: 'default-value', reflect: false, noAccessor: true },
   };
 
   /** Text shown on the trigger while nothing is selected. It still names the trigger when neither
@@ -545,15 +545,7 @@ export class LyraSelect<
    * @default 'visible'
    */
   @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
-  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
-    const old = this._labelDisplay;
-    if (old === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', old);
-  }
-  private _labelDisplay: LyraLabelDisplay = 'visible';
+  labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -563,15 +555,7 @@ export class LyraSelect<
    * @default 'top'
    */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
-  get labelPlacement(): LyraLabelPlacement { return this._labelPlacement; }
-  set labelPlacement(next: LyraLabelPlacement) {
-    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
-    const old = this._labelPlacement;
-    if (old === normalized) return;
-    this._labelPlacement = normalized;
-    this.requestUpdate('labelPlacement', old);
-  }
-  private _labelPlacement: LyraLabelPlacement = 'top';
+  labelPlacement: LyraLabelPlacement = 'top';
   @property() hint = '';
   /** Shoelace alias for {@link hint}. `hint` wins when both are present. */
   @property({ attribute: 'help-text' }) helpText = '';
@@ -610,28 +594,12 @@ export class LyraSelect<
    *  to `m`.
    * @default 'm' */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize { return this._size; }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
-  private _size: LyraSize = 'm';
+  size: LyraSize = 'm';
   /** Visual treatment of the trigger surface. An unsupported value, and a removed attribute,
    *  resolve to `outlined`.
    * @default 'outlined' */
   @property({ reflect: true, converter: SELECT_APPEARANCE })
-  get appearance(): LyraAppearance { return this._appearance; }
-  set appearance(next: LyraAppearance) {
-    const normalized = SELECT_APPEARANCE.normalizeReflected(this, 'appearance', next);
-    const old = this._appearance;
-    if (old === normalized) return;
-    this._appearance = normalized;
-    this.requestUpdate('appearance', old);
-  }
-  private _appearance: LyraAppearance = 'outlined';
+  appearance: LyraAppearance = 'outlined';
   /** Fully-rounded trigger corners. Changes the private radius default to `--lr-radius-pill`, so
    *  an inherited or direct `--lr-select-radius` remains authoritative. */
   @property({ type: Boolean, reflect: true }) pill = false;
@@ -641,15 +609,7 @@ export class LyraSelect<
    *  removed attribute, resolve to `bottom`.
    * @default 'bottom' */
   @property({ reflect: true, converter: SELECT_PLACEMENT })
-  get placement(): Placement { return this._placement; }
-  set placement(next: Placement) {
-    const normalized = SELECT_PLACEMENT.normalizeReflected(this, 'placement', next);
-    const old = this._placement;
-    if (old === normalized) return;
-    this._placement = normalized;
-    this.requestUpdate('placement', old);
-  }
-  private _placement: Placement = 'bottom';
+  placement: Placement = 'bottom';
   /**
    * Copies the trigger's width, height, or both onto the listbox -- the same property
    * `<lr-popup>`/`<lr-popover>`/`<lr-dropdown>`/`<lr-combobox>` spell, with the same values. Unset
@@ -664,15 +624,7 @@ export class LyraSelect<
    * @default undefined
    */
   @property({ reflect: true, converter: SELECT_SYNC })
-  get sync(): PlaceSync | undefined { return this._sync; }
-  set sync(next: PlaceSync | undefined) {
-    const normalized = SELECT_SYNC.normalizeReflected(this, 'sync', next);
-    const old = this._sync;
-    if (old === normalized) return;
-    this._sync = normalized;
-    this.requestUpdate('sync', old);
-  }
-  private _sync?: PlaceSync;
+  sync: PlaceSync | undefined;
   private readonly strategy = new PositioningStrategyState(this, 'absolute');
   /**
    * CSS positioning scheme the listbox is laid out with -- the one property `<lr-select>`,

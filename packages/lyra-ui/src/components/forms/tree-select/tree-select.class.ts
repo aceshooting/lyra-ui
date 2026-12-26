@@ -281,11 +281,6 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
   private _defaultValues?: readonly string[];
   private _syncingValue = false;
   private _multiple = false;
-  private _cascade: LyraTreeSelectCascade = 'none';
-  private _size: LyraSize = 'm';
-  private _appearance: LyraAppearance = 'outlined';
-  private _labelDisplay: LyraLabelDisplay = 'visible';
-  private _labelPlacement: LyraLabelPlacement = 'top';
   private _open = false;
   private _readonly = false;
   private _loadChildren?: LyraTreeSelectChildLoader;
@@ -445,16 +440,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
 
   /** Selection cascade behavior in `multiple` mode (`'none'`, `'down'`, or `'both'`). */
   @property({ reflect: true, converter: TREE_SELECT_CASCADE })
-  get cascade(): LyraTreeSelectCascade {
-    return this._cascade;
-  }
-  set cascade(next: LyraTreeSelectCascade) {
-    const normalized = TREE_SELECT_CASCADE.normalizeReflected(this, 'cascade', next);
-    const old = this._cascade;
-    if (old === normalized) return;
-    this._cascade = normalized;
-    this.requestUpdate('cascade', old);
-  }
+  cascade: LyraTreeSelectCascade = 'none';
 
   /** When set, activating branch nodes toggles expand/collapse instead of selecting them. */
   @property({ type: Boolean, attribute: 'leaf-only', reflect: true }) leafOnly = false;
@@ -500,29 +486,11 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
 
   /** Visual size on the shared Lyra control ladder. */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  size: LyraSize = 'm';
 
   /** Visual fill/border treatment of the trigger surface. */
   @property({ reflect: true, converter: TREE_SELECT_APPEARANCE })
-  get appearance(): LyraAppearance {
-    return this._appearance;
-  }
-  set appearance(next: LyraAppearance) {
-    const normalized = TREE_SELECT_APPEARANCE.normalizeReflected(this, 'appearance', next);
-    const old = this._appearance;
-    if (old === normalized) return;
-    this._appearance = normalized;
-    this.requestUpdate('appearance', old);
-  }
+  appearance: LyraAppearance = 'outlined';
 
   /** Fully rounded trigger corners. */
   @property({ type: Boolean, reflect: true }) pill = false;
@@ -567,29 +535,11 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
 
   /** Controls whether the label renders visibly or as screen-reader-only text. */
   @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
-  get labelDisplay(): LyraLabelDisplay {
-    return this._labelDisplay;
-  }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
-    const old = this._labelDisplay;
-    if (old === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', old);
-  }
+  labelDisplay: LyraLabelDisplay = 'visible';
 
   /** Controls whether the label sits above (`top`) or inline-start beside (`start`) the field. */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
-  get labelPlacement(): LyraLabelPlacement {
-    return this._labelPlacement;
-  }
-  set labelPlacement(next: LyraLabelPlacement) {
-    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
-    const old = this._labelPlacement;
-    if (old === normalized) return;
-    this._labelPlacement = normalized;
-    this.requestUpdate('labelPlacement', old);
-  }
+  labelPlacement: LyraLabelPlacement = 'top';
 
   /** @internal */
   [VALIDITY_ANCHOR](): HTMLElement | null {
@@ -1052,7 +1002,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
 
     const result = toggleTreeSelectNode(this._index, row.node.id, this._values, {
       multiple: this._multiple,
-      cascade: this._cascade,
+      cascade: this.cascade,
       leafOnly: this.leafOnly,
     });
     if (result.changed) {
@@ -1173,17 +1123,17 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
 
   private removeSelectionValue(value: string): void {
     const matchedNode = this._index.primaryByValue.get(value);
-    if (matchedNode && this._multiple && this._cascade !== 'none') {
+    if (matchedNode && this._multiple && this.cascade !== 'none') {
       const checkState = computeTreeSelectCheckStates(
         this._index,
         this._values,
-        this._cascade,
+        this.cascade,
         true,
       ).get(matchedNode.id);
       if (checkState === 'true') {
         const toggled = toggleTreeSelectNode(this._index, matchedNode.id, this._values, {
           multiple: true,
-          cascade: this._cascade,
+          cascade: this.cascade,
           leafOnly: this.leafOnly,
         });
         if (toggled.changed) {
@@ -1368,7 +1318,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     const checkStates = computeTreeSelectCheckStates(
       this._index,
       this._values,
-      this._cascade,
+      this.cascade,
       this._multiple,
     );
 

@@ -14,7 +14,7 @@ import { finiteInteger } from '../../../internal/numbers.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { styles } from './lightbox-item.styles.js';
-import { chooseSrcsetCandidate } from '../../../internal/srcset.js';
+import { chooseSrcsetCandidate } from './srcset.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_open } from '../../../internal/default-strings/shared.generated.js';
@@ -97,23 +97,12 @@ export class LyraLightboxItem extends LyraElement {
   @query('[part="trigger"]') private triggerEl?: HTMLAnchorElement;
   private readonly itemInternals = attachInternalsSafely(this);
 
-  private _type: LyraLightboxItemType = 'image';
-
   /**
    * The kind of media shown in the lightbox. A `video` item shows a play button over its thumbnail.
    * @default 'image'
    */
   @property({ reflect: true, converter: itemType })
-  get type(): LyraLightboxItemType {
-    return this._type;
-  }
-  set type(next: LyraLightboxItemType) {
-    const normalized = itemType.normalizeReflected(this, 'type', next);
-    const old = this._type;
-    if (old === normalized) return;
-    this._type = normalized;
-    this.requestUpdate('type', old);
-  }
+  type: LyraLightboxItemType = 'image';
 
   /** URL of the full-size image or video. The trigger links to it, including in server-rendered HTML without client JavaScript. */
   @property() src = '';

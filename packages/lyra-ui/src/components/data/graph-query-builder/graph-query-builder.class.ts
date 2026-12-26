@@ -533,7 +533,6 @@ export class LyraGraphQueryBuilder extends FormAssociated(
    *  A host-level `aria-label` attribute wins over both this property and the localized default --
    *  see the class doc's "Accessible name" note. */
   @property() label = '';
-  private _labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually; hint, error and required semantics are unaffected. Reflected so styles
@@ -542,15 +541,7 @@ export class LyraGraphQueryBuilder extends FormAssociated(
    * @default 'visible'
    */
   @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
-  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
-  set labelDisplay(next: LyraLabelDisplay) {
-    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
-    const old = this._labelDisplay;
-    if (old === normalized) return;
-    this._labelDisplay = normalized;
-    this.requestUpdate('labelDisplay', old);
-  }
-  private _labelPlacement: LyraLabelPlacement = 'top';
+  labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the builder, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the builder. Below
@@ -560,14 +551,7 @@ export class LyraGraphQueryBuilder extends FormAssociated(
    * @default 'top'
    */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
-  get labelPlacement(): LyraLabelPlacement { return this._labelPlacement; }
-  set labelPlacement(next: LyraLabelPlacement) {
-    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
-    const old = this._labelPlacement;
-    if (old === normalized) return;
-    this._labelPlacement = normalized;
-    this.requestUpdate('labelPlacement', old);
-  }
+  labelPlacement: LyraLabelPlacement = 'top';
   /** Supporting text rendered below the outer label. */
   @property() hint = '';
   /** Caller-supplied outer error text. Field-level validation remains on the affected controls. */

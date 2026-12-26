@@ -15,7 +15,6 @@ import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import {
   optionalSizeConverter,
-  writeOptionalSize,
   type LyraSize,
 } from '../../../internal/variants.js';
 import { sizes } from '../../../internal/sizes.styles.js';
@@ -204,37 +203,15 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
    *  explicit empty string intentionally suppresses that fallback. */
   @property({ attribute: 'error-label' }) errorLabel?: string;
 
-  private _tooltip: LyraCopyButtonTooltip = 'full';
-
   /** Tooltip behavior: normal hover or keyboard-focus tooltip plus feedback, feedback only, or
    *  disabled. Keyboard focus means the focused control matches `:focus-visible` and no pointer
    *  press preceded it; focus of any kind still describes the button. */
   @property({ reflect: true, converter: COPY_BUTTON_TOOLTIP })
-  get tooltip(): LyraCopyButtonTooltip {
-    return this._tooltip;
-  }
-  set tooltip(next: LyraCopyButtonTooltip) {
-    const normalized = COPY_BUTTON_TOOLTIP.normalizeReflected(this, 'tooltip', next);
-    const old = this._tooltip;
-    if (old === normalized) return;
-    this._tooltip = normalized;
-    this.requestUpdate('tooltip', old);
-  }
-
-  private _tooltipPlacement: LyraCopyButtonTooltipPlacement = 'top';
+  tooltip: LyraCopyButtonTooltip = 'full';
 
   /** Side on which the tooltip appears. */
   @property({ attribute: 'tooltip-placement', reflect: true, converter: COPY_BUTTON_TOOLTIP_PLACEMENT })
-  get tooltipPlacement(): LyraCopyButtonTooltipPlacement {
-    return this._tooltipPlacement;
-  }
-  set tooltipPlacement(next: LyraCopyButtonTooltipPlacement) {
-    const normalized = COPY_BUTTON_TOOLTIP_PLACEMENT.normalizeReflected(this, 'tooltip-placement', next);
-    const old = this._tooltipPlacement;
-    if (old === normalized) return;
-    this._tooltipPlacement = normalized;
-    this.requestUpdate('tooltipPlacement', old);
-  }
+  tooltipPlacement: LyraCopyButtonTooltipPlacement = 'top';
 
   private readonly strategy = new PositioningStrategyState(this);
 
@@ -279,18 +256,9 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
   /** Prevent activation and remove the internal button from the tab order. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
-  private _size?: LyraSize;
-
   /** Optional shared density tier for the built-in trigger. Unset preserves its original geometry. */
   @property({ reflect: true, converter: optionalSizeConverter })
-  get size(): LyraSize | undefined {
-    return this._size;
-  }
-  set size(next: LyraSize | undefined) {
-    writeOptionalSize(this, this._size, next, (value) => {
-      this._size = value;
-    });
-  }
+  size: LyraSize | undefined;
 
   /** How long, in milliseconds, the copied confirmation or failure state remains visible.
    *  Defaults to `1000`. A non-finite value falls back to `1000`; a negative one clamps to `0`. */

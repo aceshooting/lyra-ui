@@ -15,17 +15,10 @@ import {
 import { admitMapTerrain, normalizeMapProjection } from './map-readers.js';
 import { projectTrackPlaybackPaint } from './map-track-playback.js';
 import type {
-  LyraMapAnchorCloseAppearance,
-  LyraMapDrawingCompleteBehavior,
-  LyraMapDrawingFinishBehavior,
   LyraMapHoverReadoutDetail,
   LyraMapHoverReadoutFormatter,
-  LyraMapLegendClearance,
-  LyraMapLegendControlRole,
   LyraMapLegendEntry,
-  LyraMapLegendFlow,
   LyraMapLegendGradientTick,
-  LyraMapLegendPlacement,
   LyraMapLegendProjection,
   LyraMapPlaybackPaint,
   LyraMapProjection,
@@ -33,45 +26,30 @@ import type {
   LyraMapTerrain,
 } from './map-types.js';
 import {
-  ANCHOR_CLOSE_APPEARANCE,
-  applyReflectedMapProperty,
   assignMapPlaybackPaint,
   assignMapSceneValue,
   attachMapHoverReadout,
   createMapStyleSnapshot,
-  DRAWING_COMPLETE_BEHAVIOR,
-  DRAWING_FINISH_BEHAVIOR,
   EMPTY_GRADIENT_TICKS_STATE,
   EMPTY_LEGEND_GRADIENT,
   EMPTY_LEGEND_STATE,
-  LEGEND_CLEARANCE,
-  LEGEND_CONTROL_ROLE,
-  LEGEND_FLOW,
-  LEGEND_PLACEMENT,
   type MapViewStateHost,
 } from './map-view-state.js';
 
 export type MapHostElement = HTMLElement & MapViewStateHost;
 
 /**
- * Owns `<lr-map>` snapshot properties, reflected enum backing fields, and setter/session
- * synchronization helpers so the element class stays focused on its public API surface.
+ * Owns `<lr-map>` snapshot properties and setter/session synchronization helpers so the element
+ * class stays focused on its public API surface.
  */
 export class MapHostPropertyStore {
   hoverFormatter?: LyraMapHoverReadoutFormatter;
   hoverReadout?: MapHoverReadout<LyraMapHoverReadoutDetail>;
   projection?: LyraMapProjection;
   terrain?: LyraMapTerrain | null;
-  anchorCloseAppearance: LyraMapAnchorCloseAppearance = 'text';
-  legendControlRole: LyraMapLegendControlRole = 'button';
-  legendPlacement: LyraMapLegendPlacement = 'bottom-start';
-  legendClearance: LyraMapLegendClearance = 'row';
-  legendFlow: LyraMapLegendFlow = 'row';
   legendOpen = true;
   trackRate = 1;
   pickMode = false;
-  drawingCompleteBehavior: LyraMapDrawingCompleteBehavior = 'clear';
-  drawingFinishBehavior: LyraMapDrawingFinishBehavior = 'clear';
 
   readonly #mapStyle: ReturnType<typeof createMapStyleSnapshot>;
   readonly #mapStyleDark: ReturnType<typeof createMapStyleSnapshot>;
@@ -150,20 +128,6 @@ export class MapHostPropertyStore {
     camera._center = value;
   }
 
-  setAnchorCloseAppearance(next: LyraMapAnchorCloseAppearance): void {
-    applyReflectedMapProperty(
-      this.host,
-      ANCHOR_CLOSE_APPEARANCE,
-      'anchor-close-appearance',
-      'anchorCloseAppearance',
-      this.anchorCloseAppearance,
-      next,
-      (v) => {
-        this.anchorCloseAppearance = v;
-      },
-    );
-  }
-
   get mapStyle(): Readonly<LyraMapStyleSpecification> | string | undefined {
     return this.#mapStyle.read();
   }
@@ -213,62 +177,6 @@ export class MapHostPropertyStore {
     }
   }
 
-  setLegendControlRole(next: LyraMapLegendControlRole): void {
-    applyReflectedMapProperty(
-      this.host,
-      LEGEND_CONTROL_ROLE,
-      'legend-control-role',
-      'legendControlRole',
-      this.legendControlRole,
-      next,
-      (v) => {
-        this.legendControlRole = v;
-      },
-    );
-  }
-
-  setLegendPlacement(next: LyraMapLegendPlacement): void {
-    applyReflectedMapProperty(
-      this.host,
-      LEGEND_PLACEMENT,
-      'legend-placement',
-      'legendPlacement',
-      this.legendPlacement,
-      next,
-      (v) => {
-        this.legendPlacement = v;
-      },
-    );
-  }
-
-  setLegendClearance(next: LyraMapLegendClearance): void {
-    applyReflectedMapProperty(
-      this.host,
-      LEGEND_CLEARANCE,
-      'legend-clearance',
-      'legendClearance',
-      this.legendClearance,
-      next,
-      (v) => {
-        this.legendClearance = v;
-      },
-    );
-  }
-
-  setLegendFlow(next: LyraMapLegendFlow): void {
-    applyReflectedMapProperty(
-      this.host,
-      LEGEND_FLOW,
-      'legend-flow',
-      'legendFlow',
-      this.legendFlow,
-      next,
-      (v) => {
-        this.legendFlow = v;
-      },
-    );
-  }
-
   setLegendOpen(value: boolean): void {
     markVetoGuardWrite(this.getSession().legend.openGuard);
     const previous = this.legendOpen;
@@ -300,33 +208,5 @@ export class MapHostPropertyStore {
     const previous = this.pickMode;
     this.pickMode = value;
     this.host.requestUpdate('pickMode', previous);
-  }
-
-  setDrawingCompleteBehavior(next: LyraMapDrawingCompleteBehavior): void {
-    applyReflectedMapProperty(
-      this.host,
-      DRAWING_COMPLETE_BEHAVIOR,
-      'drawing-complete-behavior',
-      'drawingCompleteBehavior',
-      this.drawingCompleteBehavior,
-      next,
-      (v) => {
-        this.drawingCompleteBehavior = v;
-      },
-    );
-  }
-
-  setDrawingFinishBehavior(next: LyraMapDrawingFinishBehavior): void {
-    applyReflectedMapProperty(
-      this.host,
-      DRAWING_FINISH_BEHAVIOR,
-      'drawing-finish-behavior',
-      'drawingFinishBehavior',
-      this.drawingFinishBehavior,
-      next,
-      (v) => {
-        this.drawingFinishBehavior = v;
-      },
-    );
   }
 }

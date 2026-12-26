@@ -460,53 +460,23 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   @property({ type: Boolean, reflect: true }) readonly = false;
   /** Number of months shown side by side, `1` or `2`. */
   @property({ converter: monthsConverter, reflect: true }) months: 1 | 2 = 1;
-  private _size: LyraSize = 'm';
   /** Visual size — scales the private default behind `--lr-date-picker-cell-size` proportionally; not pixel-matched to
    *  `lr-input`'s row-height scale (a calendar cell isn't a text row). The Web Awesome / Shoelace spellings
    *  `small`/`medium`/`large` are accepted for `s`/`m`/`l`, so a migration is a tag rename with no
    *  attribute rewrite. */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    this._size = normalized;
-    if (normalized === old) return;
-    this.requestUpdate('size', old);
-  }
-  private _frame: LyraFrame = 'card';
+  size: LyraSize = 'm';
   /** Container treatment — the shared `frame` vocabulary, not a fill. `'card'` (the default) keeps
    *  the padded, filled, bordered calendar surface; `'plain'` removes the background and border,
    *  inherits the host's corner radius and drops the padding (still settable through
    *  `--lr-date-picker-padding`), for a picker placed inside a surface that already frames it, such
    *  as an `lr-popover`, a card or a drawer, so only one frame is drawn. */
   @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame {
-    return this._frame;
-  }
-  set frame(next: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
-    const old = this._frame;
-    this._frame = normalized;
-    if (normalized === old) return;
-    this.requestUpdate('frame', old);
-  }
+  frame: LyraFrame = 'card';
   @property({ reflect: true }) override locale = '';
-  private _firstDayOfWeek: LyraDatePickerFirstDayOfWeek = 'auto';
   /** First weekday column: `sun`..`sat`, or `auto` to follow the effective locale. */
   @property({ attribute: 'first-day-of-week', reflect: true, converter: firstDayOfWeekConverter })
-  get firstDayOfWeek(): LyraDatePickerFirstDayOfWeek {
-    return this._firstDayOfWeek;
-  }
-  set firstDayOfWeek(next: LyraDatePickerFirstDayOfWeek) {
-    const normalized = firstDayOfWeekConverter.normalizeReflected(this, 'first-day-of-week', next);
-    const old = this._firstDayOfWeek;
-    this._firstDayOfWeek = normalized;
-    if (normalized === old) return;
-    this.requestUpdate('firstDayOfWeek', old);
-  }
+  firstDayOfWeek: LyraDatePickerFirstDayOfWeek = 'auto';
   /** Weekday header style: `narrow`, `short` or `long`. */
   @property({
     attribute: 'weekday-format',
@@ -543,20 +513,10 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   @property({ attribute: 'presets-placement' }) presetsPlacement: LyraDatePickerPresetsPlacement = 'top';
   /** Allows omitted `start` and/or `end` preset bounds to remain open when `min`/`max` are unset. */
   @property({ type: Boolean, attribute: 'allow-open-bounds', reflect: true }) allowOpenBounds = false;
-  private _presetCommit: LyraDatePickerPresetCommit = 'immediate';
   /** Whether clicking a quick-range preset commits immediately (`immediate`, default) or stages an
    *  `input`-only edit (`staged`) for custom footer-confirmation workflows. */
   @property({ attribute: 'preset-commit', reflect: true, converter: presetCommitConverter })
-  get presetCommit(): LyraDatePickerPresetCommit {
-    return this._presetCommit;
-  }
-  set presetCommit(next: LyraDatePickerPresetCommit) {
-    const normalized = presetCommitConverter.normalizeReflected(this, 'preset-commit', next);
-    const old = this._presetCommit;
-    this._presetCommit = normalized;
-    if (normalized === old) return;
-    this.requestUpdate('presetCommit', old);
-  }
+  presetCommit: LyraDatePickerPresetCommit = 'immediate';
   /** Shows optional local wall-clock times in day-range mode. */
   @property({ type: Boolean, attribute: 'with-time' }) withTime = false;
   /** Local range start time as `HH:mm`, or empty for an unspecified time. */
