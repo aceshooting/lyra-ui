@@ -3,6 +3,7 @@ import { property, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { live } from 'lit/directives/live.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
@@ -33,6 +34,16 @@ import {
   MAX_NATIVE_PLAYBACK_RATE,
   MIN_NATIVE_PLAYBACK_RATE,
 } from '../../../internal/media-controller.js';
+import {
+  MediaSessionController,
+  type LyraMediaSessionConfig,
+  type LyraMediaSessionInput,
+} from '../../../internal/media-session.js';
+export type {
+  LyraMediaSessionArtwork,
+  LyraMediaSessionConfig,
+  LyraMediaSessionInput,
+} from '../../../internal/media-session.js';
 import { formatMediaTime, formatPlaybackRate, withCurrentRate } from '../../../internal/media-time.js';
 import { clampIndex, finiteDuration, finiteInteger, finiteRange } from '../../../internal/numbers.js';
 import { safeDownloadHref, safeMediaSrcFor } from '../../../internal/safe-url.js';
@@ -75,34 +86,8 @@ import {
 import { styles } from './audio-player.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import {
-  LYRA_DEFAULT_audioPlayerControls,
-  LYRA_DEFAULT_audioPlayerEmpty,
-  LYRA_DEFAULT_audioPlayerErrorLoad,
-  LYRA_DEFAULT_audioPlayerErrorPlayback,
-  LYRA_DEFAULT_audioPlayerLabel,
-  LYRA_DEFAULT_audioPlayerMute,
-  LYRA_DEFAULT_audioPlayerNextTrack,
-  LYRA_DEFAULT_audioPlayerNowPlaying,
-  LYRA_DEFAULT_audioPlayerPlaybackRate,
-  LYRA_DEFAULT_audioPlayerPlaylist,
-  LYRA_DEFAULT_audioPlayerPreviousTrack,
-  LYRA_DEFAULT_audioPlayerRateOption,
-  LYRA_DEFAULT_audioPlayerSeek,
-  LYRA_DEFAULT_audioPlayerSkipBackward,
-  LYRA_DEFAULT_audioPlayerSkipForward,
-  LYRA_DEFAULT_audioPlayerTimePosition,
-  LYRA_DEFAULT_audioPlayerUnmute,
-  LYRA_DEFAULT_audioPlayerUntitledTrack,
-  LYRA_DEFAULT_audioPlayerVolume,
-  LYRA_DEFAULT_play,
-} from '../../../internal/default-strings/media.generated.js';
-import {
-  LYRA_DEFAULT_accessibleLabelSeparator,
-  LYRA_DEFAULT_close,
-  LYRA_DEFAULT_download,
-  LYRA_DEFAULT_pause,
-} from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_audioPlayerControls, LYRA_DEFAULT_audioPlayerEmpty, LYRA_DEFAULT_audioPlayerErrorLoad, LYRA_DEFAULT_audioPlayerErrorPlayback, LYRA_DEFAULT_audioPlayerLabel, LYRA_DEFAULT_audioPlayerMute, LYRA_DEFAULT_audioPlayerNextTrack, LYRA_DEFAULT_audioPlayerNowPlaying, LYRA_DEFAULT_audioPlayerPlaybackRate, LYRA_DEFAULT_audioPlayerPlaylist, LYRA_DEFAULT_audioPlayerPreviousTrack, LYRA_DEFAULT_audioPlayerRateOption, LYRA_DEFAULT_audioPlayerSeek, LYRA_DEFAULT_audioPlayerSkipBackward, LYRA_DEFAULT_audioPlayerSkipForward, LYRA_DEFAULT_audioPlayerTimePosition, LYRA_DEFAULT_audioPlayerUnmute, LYRA_DEFAULT_audioPlayerUntitledTrack, LYRA_DEFAULT_audioPlayerVolume, LYRA_DEFAULT_play } from '../../../internal/default-strings/media.generated.js';
+import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_close, LYRA_DEFAULT_download, LYRA_DEFAULT_pause } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export {
@@ -500,6 +485,11 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
   /** Accessible region label override. Host `aria-label` takes precedence; omitted/blank falls back to localized default. */
   @property({ useDefault: true }) label = '';
 
+  /** Opt-in Media Session API integration; `true` uses active track or `heading`/`subtitle`/host
+   *  `aria-label` fallbacks and `skipBackwardSeconds`, an object supplies explicit metadata
+   *  overrides and skip step, and `false` or `null` disables all `navigator.mediaSession` writes. */
+  @property({ attribute: false }) mediaSession: LyraMediaSessionInput = null;
+
   @state() private isPlaying = false;
   @state() private _duration = 0;
   @state() private errorCode: LyraAudioPlayerErrorCode | null = null;
@@ -507,6 +497,30 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
   private readonly internals: ElementInternals;
   private readonly announcements = new AnnouncementSinkController(this);
   private readonly detached = new DeferredTeardown(() => this.releaseConnection());
+  private readonly mediaSessionController = new MediaSessionController(this, {
+    getConfig: () => this.resolveMediaSessionFallback(),
+    getTrackMetadata: () => ({ config: this.mediaSession }),
+    getMedia: () => this.audioEl,
+    getState: () => ({
+      playing: this.isPlaying,
+      currentTime: this._currentTime,
+      duration: this.duration,
+      playbackRate: this._playbackRate,
+    }),
+    play: () => {
+      void this.play();
+    },
+    pause: () => this.pause(),
+    seek: (seconds) => this.seek(seconds),
+    onPreviousTrack: () => this.previous(),
+    onNextTrack: () => this.next(),
+    canPreviousTrack: () =>
+      resolveAdjacentTrackIndex(this.items.length, this.activeIndex, 'previous', this.repeat) >= 0,
+    canNextTrack: () =>
+      resolveAdjacentTrackIndex(this.items.length, this.activeIndex, 'next', this.repeat) >= 0,
+  });
+
+  private audioEl: HTMLAudioElement | undefined;
 
   private resolvedSafeSrc: string | null = null;
   private appliedAudioSrc: string | null = null;
@@ -579,6 +593,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
   }
 
   private releaseConnection(): void {
+    this.mediaSessionController.release();
     this.sourceGeneration += 1;
     const audio = this.getAudioElement();
     audio?.pause();
@@ -603,6 +618,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     this.hasCompletedInitialUpdate = true;
 
     const audio = this.getAudioElement()!;
+    this.audioEl = audio;
 
     if (isInitial || changed.has('src') || changed.has('items') || changed.has('activeIndex')) {
       this.syncAudioElementSource(audio);
@@ -610,6 +626,28 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
 
     if (changed.has('muted') || changed.has('volume') || changed.has('playbackRate') || isInitial) {
       this.applyAudioPreferences(audio);
+    }
+
+    if (changed.has('playbackRate') || changed.has('currentTime')) {
+      this.mediaSessionController.syncPositionState();
+    }
+
+    if (changed.has('mediaSession')) {
+      this.mediaSessionController.syncConfig();
+    } else if (
+      changed.has('items') ||
+      changed.has('activeIndex') ||
+      changed.has('repeat') ||
+      changed.has('src')
+    ) {
+      if (this.isEmpty) {
+        this.mediaSessionController.release();
+      } else {
+        if (!this.isPlaying) this.mediaSessionController.handlePause();
+        this.mediaSessionController.syncTrack();
+      }
+    } else {
+      this.mediaSessionController.syncMetadata();
     }
   }
 
@@ -643,12 +681,30 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     return this.play();
   }
 
+  private seekLimit(): number {
+    return this.duration > 0 ? this.duration : Number.POSITIVE_INFINITY;
+  }
+
+  private resolveMediaSessionFallback(): LyraMediaSessionConfig | null {
+    const input = this.mediaSession;
+    if (input !== true && (input === null || typeof input !== 'object' || Array.isArray(input))) {
+      return null;
+    }
+    const item = this.activeItem;
+    return {
+      title: normalizeLabel(item?.title) ?? normalizeLabel(this.heading) ?? normalizeLabel(hostAriaLabel(this)),
+      artist: normalizeLabel(item?.artist) ?? normalizeLabel(this.subtitle),
+      album: normalizeLabel(item?.album),
+      skipSeconds: this._skipBackwardSeconds,
+    };
+  }
+
   /** Seeks to `seconds` (clamped to `[0, duration]` when duration is known) and emits `lr-seek`. */
   seek(seconds: number): void {
-    const max = this.duration > 0 ? this.duration : Number.POSITIVE_INFINITY;
-    const target = finiteRange(seconds, 0, 0, max);
+    const target = finiteRange(seconds, 0, 0, this.seekLimit());
     this._currentTime = target;
     this.applyCurrentTimeToAudio(target);
+    this.mediaSessionController.syncPositionState();
     this.requestUpdate();
     this.emit('lr-seek', { currentTime: target });
   }
@@ -668,8 +724,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
       seconds === undefined
         ? this._skipForwardSeconds
         : finiteDuration(seconds, this._skipForwardSeconds, MIN_SKIP_SECONDS, MAX_SKIP_SECONDS);
-    const max = this.duration > 0 ? this.duration : Number.POSITIVE_INFINITY;
-    this.seek(Math.min(max, this._currentTime + step));
+    this.seek(Math.min(this.seekLimit(), this._currentTime + step));
   }
 
   /** Selects the playlist track at finite integer `index` and emits `lr-track-change`. Invalid indexes are no-ops. */
@@ -709,6 +764,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     const next = finiteRange(rate, previous, MIN_NATIVE_PLAYBACK_RATE, MAX_NATIVE_PLAYBACK_RATE);
     this.playbackRate = next;
     if (next !== previous) {
+      this.mediaSessionController.syncPositionState();
       this.emit('lr-rate-change', { playbackRate: next });
     }
   }
@@ -891,6 +947,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     this.isPlaying = false;
     this.errorCode = 'playback-failed';
     this.syncCustomStates();
+    this.mediaSessionController.handlePause();
     this.emit('lr-error', { code: 'playback-failed', error });
     this.announce('assertive', this.localize('audioPlayerErrorPlayback'));
   }
@@ -921,6 +978,8 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
         this.errorCode = null;
       }
       this.syncCustomStates();
+      this.mediaSessionController.handlePause();
+      this.mediaSessionController.syncTrack();
       this.emit('lr-track-change', {
         previousIndex,
         currentIndex: nextIndex,
@@ -943,6 +1002,8 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
       }
     }
     this.syncCustomStates();
+    if (!this.isPlaying) this.mediaSessionController.handlePause();
+    this.mediaSessionController.syncTrack();
     this.emit('lr-track-change', {
       previousIndex,
       currentIndex: nextIndex,
@@ -959,6 +1020,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
       this.errorCode = null;
     }
     this.syncCustomStates();
+    this.mediaSessionController.handlePlay();
     this.emit('lr-play');
   };
 
@@ -966,6 +1028,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     if (!this.isPlaying) return;
     this.isPlaying = false;
     this.syncCustomStates();
+    this.mediaSessionController.handlePause();
     this.emit('lr-pause');
   };
 
@@ -975,6 +1038,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
 
     this.isPlaying = false;
     this.syncCustomStates();
+    this.mediaSessionController.handlePause();
 
     const generation = this.sourceGeneration;
     this.emit('lr-ended');
@@ -1015,6 +1079,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     if (this.pendingResumeTime !== null) {
       this.flushPendingResume(audio, this.pendingResumeTime);
     }
+    this.mediaSessionController.syncPositionState();
     this.requestUpdate();
   };
 
@@ -1023,6 +1088,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     const nativeDuration = finitePositiveDuration(audio.duration);
     if (nativeDuration > 0 && nativeDuration !== this._duration) {
       this._duration = nativeDuration;
+      this.mediaSessionController.syncPositionState();
       this.requestUpdate();
     }
   };
@@ -1037,13 +1103,18 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     if (nativeDuration > 0) {
       this._duration = nativeDuration;
     }
-    const max = this.duration > 0 ? this.duration : Number.POSITIVE_INFINITY;
-    this._currentTime = finiteRange(audio.currentTime, this._currentTime, 0, max);
+    this._currentTime = finiteRange(audio.currentTime, this._currentTime, 0, this.seekLimit());
     this.requestUpdate();
     this.emit('lr-time-update', {
       currentTime: this._currentTime,
       duration: this.duration,
     });
+  };
+
+  private readonly onNativeSeeked = (event: Event): void => {
+    const audio = event.currentTarget as HTMLAudioElement;
+    this._currentTime = finiteRange(audio.currentTime, this._currentTime, 0, this.seekLimit());
+    this.mediaSessionController.syncPositionState();
   };
 
   private readonly onNativeVolumeChange = (event: Event): void => {
@@ -1074,6 +1145,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
       this._playbackRate = nativeRate;
       repairReflectedNumber(this, 'playback-rate', nativeRate);
       this.requestUpdate('playbackRate', old);
+      this.mediaSessionController.syncPositionState();
       this.emit('lr-rate-change', { playbackRate: nativeRate });
     }
   };
@@ -1084,6 +1156,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     this.isPlaying = false;
     this.errorCode = 'load-failed';
     this.syncCustomStates();
+    this.mediaSessionController.handlePause();
     this.emit('lr-error', { code: 'load-failed', error: audio.error ?? undefined });
     this.announce('assertive', this.localize('audioPlayerErrorLoad'));
   };
@@ -1250,6 +1323,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
           @loadedmetadata=${this.onNativeLoadedMetadata}
           @durationchange=${this.onNativeDurationChange}
           @timeupdate=${this.onNativeTimeUpdate}
+          @seeked=${this.onNativeSeeked}
           @volumechange=${this.onNativeVolumeChange}
           @ratechange=${this.onNativeRateChange}
           @error=${this.onNativeError}

@@ -31,6 +31,7 @@ const MAP_CENTER_CODE = 'MAP_CENTER_REVIEW';
 export const IMMUTABLE_COLLECTION_PAIRS = Object.freeze([
   { tag: 'lr-activity-feed', className: 'LyraActivityFeed', properties: ['entries'] },
   { tag: 'lr-agent-trace', className: 'LyraAgentTrace', properties: ['spans'] },
+  { tag: 'lr-audio-player', className: 'LyraAudioPlayer', properties: ['items'] },
   { tag: 'lr-calendar', className: 'LyraCalendar', properties: ['events'] },
   { tag: 'lr-claim-evidence', className: 'LyraClaimEvidence', properties: ['citations', 'claims'] },
   { tag: 'lr-code-block', className: 'LyraCodeBlock', properties: ['highlights'] },

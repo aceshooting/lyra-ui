@@ -2,12 +2,14 @@
 "@aceshooting/lyra-ui": minor
 ---
 
-Added two experimental peer-free components and fixes across navigation contrast and CLI checks.
+Added three experimental peer-free components, opt-in Media Session API support across media players, and fixes across navigation contrast and CLI checks.
 
 Added:
 
+- `<lr-audio-player>` (`@status experimental`): peer-free accessible audio player with custom controls, configurable skip-backward/skip-forward intervals, playback-rate and volume controls, compact docked-bar mode, safe download and close actions, and built-in playlist support with synchronous track advancement and repeat modes.
 - `<lr-barcode-scanner>` (`@status experimental`): peer-free live camera and image-file barcode scanner with native `BarcodeDetector` support, a pluggable async `decoder` callback, built-in image upload and drag-and-drop fallback, and torch and camera-switch controls.
 - `<lr-org-chart>` (`@status experimental`): peer-free organization and reporting chart supporting hierarchical, flat `parentId`, and multi-root forest data, vertical and RTL-mirrored horizontal layouts, branch-shoulder assistant nodes, dotted-line reporting links, search filtering, bounded zoom/pan/fit controls, and an optional click-to-pan minimap.
+- Opt-in Media Session API integration (`mediaSession`) across `<lr-av-player>`, `<lr-video>`, `<lr-video-playlist>`, and `<lr-audio-player>`: disabled by default (`null`) with zero `navigator.mediaSession` writes until opted in via `true` or a `LyraMediaSessionConfig`, publishing sanitized metadata, finite position state, hardware/lock-screen action handlers, and coordinated ownership handoff.
 
 Fixed:
 

@@ -45,6 +45,7 @@ export {
   resolveLyraDirection,
   resolveLyraLocale,
   resolveLyraLocaleWithHostOverride,
+  resolveLyraServerLocale,
   snapshotLyraLocaleStrings,
   subscribeLyraLocale,
   subscribeLyraLocaleForHost,

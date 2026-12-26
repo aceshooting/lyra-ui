@@ -58,6 +58,9 @@ event handler so locked mobile browsers preserve continuous playback.
 - `frame: LyraFrame = 'card'` (attribute `frame`, reflected) — container chrome (`'card' | 'plain'`).
 - `label: string = ''` (attribute `label`) — accessible region label override; host `aria-label`
   takes precedence, and omitted/blank falls back to the localized default label.
+- `mediaSession: LyraMediaSessionInput = null` (property only) — opt-in Media Session API
+  integration (`true`, a `LyraMediaSessionConfig` object, or `false`/`null` to disable all
+  `navigator.mediaSession` writes).
 
 **Readonly state getters:**
 
@@ -168,6 +171,20 @@ player.items = [
 player.repeat = 'all';
 player.currentTime = 45;
 ```
+
+**Opt-in Media Session API:** `mediaSession: LyraMediaSessionInput = null` (property only)
+defaults to disabled with zero `navigator.mediaSession` writes. Set `true` to enable with fallback
+metadata from the active track (`activeItem.title`, `activeItem.artist`, `activeItem.album`) or
+single-track `heading`/`subtitle`/host `aria-label`, or pass a `LyraMediaSessionConfig`
+(`{ title?, artist?, album?, artwork?, skipSeconds? }`) to override individual fields and supply
+sanitized artwork entries (allowlisted URLs and `data:image/*`, capped at 16 entries). When
+`skipSeconds` is omitted, `seekbackward` and `seekforward` default to `skipBackwardSeconds`.
+Starting playback claims Media Session ownership, publishes `MediaMetadata`, syncs finite
+`setPositionState()`, and registers `play`, `pause`, `seekbackward`, `seekforward`, and `seekto`
+(using `fastSeek` when available), plus `previoustrack` and `nexttrack` whenever an adjacent
+playlist track is reachable (honoring `repeat`). Metadata, handlers, and position state stay synced
+across seeks, rate changes, track switches, and metadata updates, and clear cleanly on disable,
+empty playlist/source, or disconnect without clobbering a newer active player.
 
 **Known gotchas:**
 
