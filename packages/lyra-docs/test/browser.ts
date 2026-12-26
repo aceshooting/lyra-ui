@@ -13,6 +13,9 @@ const test = {
   async sessionFactory() {
     return (await import('../src/docx/create-session.js')).createDocxSession;
   },
+  async previewHelpers() {
+    return import('../src/docx/edit-preview.js');
+  },
   async registerLocale(locale: string, strings: Record<string, string>) {
     (await import('./editor-entry.js')).registerLyraLocale(locale, strings);
   },
@@ -22,7 +25,7 @@ const test = {
   async imageBytes(kind: 'png' | 'jpeg' | 'gif') {
     return (await import('./corpus.js')).imageInsertionBytes(kind);
   },
-  async fixture(kind: `image-${string}` | `table-${string}` | 'accepted' | 'external' | 'malformed' | 'representative' | 'basic-editing' | 'mixed-formatting' | 'search-limit' | 'chart' | 'review') {
+  async fixture(kind: `image-${string}` | `table-${string}` | 'accepted' | 'external' | 'malformed' | 'svg' | 'representative' | 'basic-editing' | 'mixed-formatting' | 'search-limit' | 'chart' | 'review') {
     if (kind === 'review') return (await import('./review-fixtures.js')).reviewFixture();
     if (kind === 'chart') return (await import('./corpus.js')).chartFixture();
     if (kind.startsWith('image-')) return (await import('./corpus.js')).imageFixture(kind);
@@ -36,6 +39,10 @@ const test = {
     }
     const { docxFixture, relationship } = await import('./admission-fixtures.js');
     if (kind === 'accepted') return docxFixture();
+    if (kind === 'svg') return docxFixture({
+      'word/media/a.svg': new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><style>.c { fill: url(#a); }</style><defs><g id="a"><rect width="1" height="1"/></g></defs><use href="#a"/></svg>'),
+      'word/_rels/document.xml.rels': relationship('media/a.svg', 'image', 'Internal'),
+    });
     if (kind === 'external') return docxFixture({ 'word/_rels/document.xml.rels': relationship('https://example.test/frame.html', 'frame') });
     return docxFixture({ 'word/document.xml': '<w:document><w:body><w:p></w:document>' });
   }

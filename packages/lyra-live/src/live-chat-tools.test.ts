@@ -134,4 +134,84 @@ test('runLiveTool enforces requiresApproval and approveTool on local tools and m
     await runLiveTool('purge', {}, { endpoint: '/api/live', fetch: forbiddenFetch, tools: [], conversation: [], signal: new AbortController().signal }),
     { output: 'forbidden', isError: true },
   );
+
+  // Server 403 with malformed JSON or another JSON error code falls through to unauthorized.
+  const badJson403 = (async () => new Response('{not-json', { status: 403, headers: { 'content-type': 'application/json' } })) as typeof fetch;
+  assert.deepEqual(
+    await runLiveTool('purge', {}, { endpoint: '/api/live', fetch: badJson403, tools: [], conversation: [], signal: new AbortController().signal }),
+    { output: 'unauthorized', isError: true },
+  );
+  const otherJson403 = (async () => Response.json({ error: 'unauthorized' }, { status: 403 })) as typeof fetch;
+  assert.deepEqual(
+    await runLiveTool('purge', {}, { endpoint: '/api/live', fetch: otherJson403, tools: [], conversation: [], signal: new AbortController().signal }),
+    { output: 'unauthorized', isError: true },
+  );
+  const plain403 = (async () => new Response('denied', { status: 403, headers: { 'content-type': 'text/plain' } })) as typeof fetch;
+  assert.deepEqual(
+    await runLiveTool('purge', {}, { endpoint: '/api/live', fetch: plain403, tools: [], conversation: [], signal: new AbortController().signal }),
+    { output: 'unauthorized', isError: true },
+  );
+  const noHeader403 = (async () => new Response(null, { status: 403 })) as typeof fetch;
+  assert.deepEqual(
+    await runLiveTool('purge', {}, { endpoint: '/api/live', fetch: noHeader403, tools: [], conversation: [], signal: new AbortController().signal }),
+    { output: 'unauthorized', isError: true },
+  );
+  assert.deepEqual(
+    await runLiveTool('purge', {}, { endpoint: '/api/live', fetch: noHeader403, tools: [], conversation: [], signal: AbortSignal.abort() }),
+    { output: 'aborted', isError: true },
+  );
+
+  // Local tool returning error when not aborted maps to tool-failed.
+  const failingTool = defineTool({
+    name: 'boom',
+    description: 'Fails.',
+    inputSchema: { type: 'object', properties: {} },
+    run: async () => { throw new Error('internal'); },
+  });
+  assert.deepEqual(
+    await runLiveTool('boom', {}, { tools: [failingTool], conversation: [], signal: new AbortController().signal }),
+    { output: 'tool-failed', isError: true },
+  );
+
+  // Refused input on a requiresApproval tool fails with tool-failed without calling approveTool.
+  assert.deepEqual(await runLiveTool('purge', { badKey: 1 }, { ...base, approveTool: async () => true }), { output: 'tool-failed', isError: true });
+
+  // Non-record validated value passes empty object args to requiresApproval and aborts cleanly when signal fires during run.
+  const scalarTool = defineTool({
+    name: 'scalar',
+    description: 'Scalar.',
+    inputSchema: { type: 'object', properties: {} },
+    validate: () => ({ ok: true, value: 'ok' }),
+    requiresApproval: true,
+    run: async (_input, ctx) => {
+      await new Promise(resolve => setTimeout(resolve, 10));
+      return ctx.signal.aborted ? 'late' : 'done';
+    },
+  });
+  const abortRun = new AbortController();
+  const running = runLiveTool('scalar', {}, {
+    tools: [scalarTool],
+    conversation: [],
+    signal: abortRun.signal,
+    approveTool: async () => {
+      setTimeout(() => abortRun.abort(), 2);
+      return true;
+    },
+  });
+  assert.deepEqual(await running, { output: 'aborted', isError: true });
+
+  // Aborting synchronously during approveTool returns aborted before runTool starts.
+  const abortApprove = new AbortController();
+  assert.deepEqual(
+    await runLiveTool('scalar', {}, {
+      tools: [scalarTool],
+      conversation: [],
+      signal: abortApprove.signal,
+      approveTool: async () => {
+        abortApprove.abort();
+        return true;
+      },
+    }),
+    { output: 'aborted', isError: true },
+  );
 });

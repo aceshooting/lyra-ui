@@ -8,7 +8,7 @@
 import { DASHBOARD_TITLE_MAX_LENGTH, describeDashboardInputOutcome, type LyraGenDashboardInputResult } from '@aceshooting/lyra-gen/dashboard-input.js';
 import { validateView } from '@aceshooting/lyra-gen/runtime.js';
 import type { LyraGenView } from '@aceshooting/lyra-gen/types.js';
-import { renderDashboardTool, type DashboardToolResult } from './dashboard-tools.js';
+import { RENDER_DASHBOARD_SPEC, type DashboardToolResult } from './dashboard-tools.js';
 import type { LiveOwner } from './history.js';
 import { DEFAULT_MAX_LINE_BYTES, encodeNdjson } from './ndjson.js';
 import { failure, isRecord, noContent, readJsonBody, sameOwner } from './server-http.js';
@@ -66,10 +66,9 @@ function parseBoard(text: string): unknown {
  * wait ends shortly before the tool timeout with the error result `dashboard validation timed out`.
  */
 export function candidateTool(settings: HandlerSettings, turn: CandidateTurn): LiveTool {
-  const shape = renderDashboardTool(settings.options.catalog, { surfaceId: settings.surfaceId, onDashboard: () => undefined, nextRevision: () => 0 });
   const waitMs = Math.max(50, settings.limits.toolTimeoutMs - 100);
   return defineTool({
-    ...shape,
+    ...RENDER_DASHBOARD_SPEC,
     async run(input, ctx) {
       const callId = turn.claim(input);
       if (!callId || !isRecord(input)) throw new LiveToolError('render_dashboard could not be matched to its call; call it again.');

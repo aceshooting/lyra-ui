@@ -346,4 +346,9 @@ test('FakeMap.addPreparedFeatures stays atomic on clone failure and preserves cu
   for (const [name, fn] of Object.entries(callbacks)) assert.equal(stored[name], fn);
   assert.equal(map.getStyle().layers[0].render, callbacks.render);
   assert.equal(map.describe().style.sources.screen.canvas, canvas);
+
+  // Host fixture styleOverrides setter updates merged overrides.
+  const host = createFakeLyraMapHost();
+  host.styleOverrides = [{ layerId: 'bg', property: 'background-color', value: '#fff' }];
+  assert.deepEqual(host.styleOverrides, [{ layerId: 'bg', property: 'background-color', value: '#fff' }]);
 });

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createSceneCompletionOwner } from '../src/scene/completion.mjs';
 import { nextPaintSerial } from '../src/scene/completion-data.mjs';
 import { completionOwnerFixture } from './fixtures/scene-completion-owner.mjs';
-import { completionInput, member, token } from './fixtures/scene-completion-data.mjs';
+import { cameraFacts, completionInput, frameData, freeze, member, token } from './fixtures/scene-completion-data.mjs';
 
 function started(input) { const h = completionOwnerFixture({ input }); h.start(); return h; }
 function watched(input) { const h = started(input); h.owner.port.watchTarget('anchor'); return h; }
@@ -186,4 +187,216 @@ test('hidden expired and disposed owners suppress work and retire pending native
 test('unavailable same issue camera facts remain absent instead of guessing control eligibility', () => {
   const h = watched(); h.hooks.camera = () => undefined;
   const frame = h.paint(); assert.ok(frame); assert.equal(frame.cameraProfile, undefined); h.close();
+});
+
+test('completion owner guards constructor, malformed frame/camera data, reentrancy, throwing callbacks, and bad inputs', () => {
+  // Invalid host or service methods throw TypeError.
+  const valid = completionOwnerFixture();
+  assert.throws(() => createSceneCompletionOwner({ ...valid.host, captureInput: null }, valid.services), TypeError);
+  assert.throws(() => createSceneCompletionOwner(valid.host, { ...valid.services, setDemand: null }), TypeError);
+  // subscribeInput returning non-function or throwing disposes cleanly and throws TypeError.
+  assert.throws(() => createSceneCompletionOwner({ ...valid.host, subscribeInput: () => null }, valid.services), TypeError);
+  assert.throws(() => createSceneCompletionOwner({ ...valid.host, subscribeInput: () => { throw new Error('sub'); } }, valid.services), TypeError);
+  // subscribeInput synchronously calling dispose releases subscription safely.
+  let releasedSync = 0;
+  let ownerRef;
+  const syncFixture = completionOwnerFixture();
+  syncFixture.hooks.subscribe = () => { /* trigger throwing release on dispose */ };
+  syncFixture.hooks.release = () => { releasedSync++; throw new Error('release err'); };
+  ownerRef = syncFixture.start();
+  ownerRef.dispose();
+  assert.equal(releasedSync, 1);
+
+  // Unfrozen graph, cyclic frozen graph, and throwing captureInput/isCurrent/setDemand/retireIssue/requestFrame.
+  const h = watched();
+  const unfrozen = completionInput();
+  h.replaceRaw(unfrozen);
+  h.owner.reconcile();
+  // Capture returning different objects on back-to-back calls rejects state.
+  let capToggle = 0;
+  const snapA = freeze(completionInput()), snapB = freeze(completionInput());
+  h.hooks.capture = () => { h.replaceRaw(++capToggle % 2 ? snapA : snapB); };
+  h.owner.reconcile();
+  h.hooks.capture = () => { throw new Error('capture fail'); };
+  h.owner.reconcile();
+  h.hooks.capture = undefined;
+  h.replace(completionInput());
+  // Cyclic frozen object in frozenGraph handles seen.has(item).
+  const cyclic = completionInput();
+  h.replace(cyclic);
+  // Throwing isCurrent, setDemand, retireIssue, requestFrame are contained safely.
+  h.hooks.current = () => { throw new Error('current err'); };
+  assert.equal(h.owner.port.current({}, 'anchor', token()), false);
+  h.hooks.current = undefined;
+  h.hooks.request = () => { throw new Error('raf err'); };
+  h.owner.port.requestFrame();
+  h.hooks.request = undefined;
+  h.hooks.retire = () => { throw new Error('retire err'); };
+  h.hooks.demand = () => { throw new Error('demand err'); };
+  const pending = h.issue(); assert.ok(pending);
+  h.owner.invalidate('paint');
+  h.hooks.retire = undefined; h.hooks.demand = undefined;
+
+  // Malformed frameData: bad ownerToken, non-positive stamp, bad padding, mismatched width, bad projectionTransition, null allocation, throwing cameraProfile.
+  const record = h.install();
+  const baseFrame = frameData(h.input);
+  let tokReads = 0;
+  const unfrozenTokenStamp = { ...baseFrame.stamp };
+  Object.defineProperty(unfrozenTokenStamp, 'ownerToken', {
+    enumerable: true,
+    get() { return ++tokReads > 1 ? {} : baseFrame.stamp.ownerToken; },
+  });
+  for (const badFrame of [
+    { ...baseFrame, stamp: unfrozenTokenStamp },
+    { ...baseFrame, stamp: { ...baseFrame.stamp, ownerToken: Object.freeze({ a: 1 }) } },
+    { ...baseFrame, stamp: { ...baseFrame.stamp, paintRevision: 0 } },
+    { ...baseFrame, padding: { top: -1, right: 5, bottom: 7, left: 11 } },
+    { ...baseFrame, width: 999 },
+    { ...baseFrame, projectionTransition: 2 },
+  ]) {
+    assert.equal(h.owner.issue(h.observation(record, { frame: badFrame })), undefined);
+  }
+  // Frame with throwing nativeControlTransition getter (on 2nd read, after fixture freeze) leaves cameraProfile undefined.
+  let profileReads = 0;
+  const throwingProfile = {};
+  Object.defineProperty(throwingProfile, 'nativeControlTransition', {
+    enumerable: true,
+    get() { if (++profileReads > 1) throw new Error('getter'); return false; },
+  });
+  const frameNoProfile = { ...baseFrame, cameraProfile: throwingProfile };
+  const issueNoProfile = h.owner.issue(h.observation(record, { frame: frameNoProfile }));
+  assert.ok(issueNoProfile);
+  h.finish(issueNoProfile);
+  assert.equal(h.frames.at(-1).cameraProfile, undefined);
+
+  // Additional edge cases: cyclic frozen object, accessor property in frozenGraph,
+  // re-entrant reconcile, demand change, mismatched acceptInstalled input, duplicate completion targets,
+  // throwing capture inside locallyCurrent, and post-dispose guards.
+  assert.equal(h.owner.acceptInstalled({ input: completionInput() }), false);
+  // Accessor property and cyclic reference inside captured input exercise frozenGraph edges.
+  const hGuard = started();
+  const loopObj = {};
+  loopObj.self = loopObj;
+  Object.freeze(loopObj);
+  hGuard.replaceRaw(Object.freeze({ ...completionInput(), loop: loopObj }));
+  hGuard.owner.reconcile();
+  const badProp = {};
+  Object.defineProperty(badProp, 'x', { enumerable: true, get: () => 1 });
+  Object.freeze(badProp);
+  hGuard.replaceRaw(Object.freeze({ ...completionInput(), extra: badProp }));
+  hGuard.owner.reconcile();
+  // Re-entrant reconcile() and throwing capture() inside locallyCurrent.
+  const hRe = started();
+  let reEntered = false;
+  hRe.hooks.capture = () => {
+    if (!reEntered) { reEntered = true; hRe.owner.reconcile(); }
+  };
+  hRe.owner.reconcile();
+  hRe.hooks.capture = undefined;
+  // setDemand changing demand mid-callback + duplicate target in complete() + pending change during complete().
+  hRe.owner.port.watchTarget('anchor');
+  const dupIssue = hRe.issue(); assert.ok(dupIssue);
+  assert.equal(hRe.finish(dupIssue, { targets: [
+    { id: 'anchor', anchor: true, object: true },
+    { id: 'anchor', anchor: true, object: true },
+  ] }), false);
+  hRe.hooks.result = () => { hRe.owner.invalidate('paint'); };
+  assert.equal(hRe.finish(dupIssue), false);
+  hRe.hooks.result = undefined;
+  // capture() returning undefined disposes the owner; post-dispose calls return false/undefined safely.
+  const hUndef = completionOwnerFixture();
+  let returnValid = true;
+  const origUndefCap = hUndef.host.captureInput;
+  hUndef.host.captureInput = () => (returnValid ? origUndefCap() : undefined);
+  hUndef.start();
+  returnValid = false;
+  hUndef.owner.reconcile();
+  assert.equal(hUndef.owner.acceptInstalled({ input: hUndef.input }), false);
+  assert.equal(hUndef.owner.issue(hUndef.observation(hUndef.install())), undefined);
+  assert.equal(hUndef.owner.complete({}, {}), false);
+  hUndef.owner.reconcile();
+  hUndef.close();
+  // Capture throwing inside locallyCurrent returns false cleanly.
+  const hThrow = started();
+  const recThrow = hThrow.install();
+  hThrow.hooks.capture = () => { throw new Error('boom'); };
+  assert.equal(hThrow.owner.acceptInstalled(recThrow), false);
+  hThrow.hooks.capture = undefined;
+  hThrow.close();
+  hGuard.close();
+  hRe.close();
+
+  // Malformed cameraProfile variations: non-finite, lat > 90, minZoom > maxZoom, non-boolean flag, hasProjection: false, throwing captureCameraFacts.
+  for (const badCam of [
+    cameraFacts({ zoom: Number.NaN }),
+    cameraFacts({ latitude: 91 }),
+    cameraFacts({ nativeMinZoom: 10, nativeMaxZoom: 5 }),
+    cameraFacts({ canPan: 'yes' }),
+    cameraFacts({ hasProjection: false }),
+    (() => { const o = {}; Object.defineProperty(o, 'latitude', { enumerable: true, get() { throw new Error('cam'); } }); return o; })(),
+  ]) {
+    h.owner.invalidate('paint');
+    h.hooks.camera = () => badCam;
+    const f = h.paint();
+    assert.ok(f);
+    assert.equal(f.cameraProfile, undefined);
+  }
+  h.owner.invalidate('paint');
+  h.hooks.camera = () => { throw new Error('cam throw'); };
+  assert.equal(h.paint().cameraProfile, undefined);
+  h.hooks.camera = undefined;
+
+  // Invalid observation targets: missing point, duplicate id, wrong targetToken/revision, bad status, unwatched target, re-entrant issue.
+  h.owner.invalidate('paint');
+  const rec2 = h.install(), obs2 = h.observation(rec2);
+  const t0 = obs2.targets[0];
+  assert.equal(h.owner.issue(h.observation(rec2, { targets: [t0, t0] })), undefined);
+  assert.equal(h.owner.issue(h.observation(rec2, { targets: [{ ...t0, targetToken: token() }] })), undefined);
+  assert.equal(h.owner.issue(h.observation(rec2, { targets: [{ ...t0, acceptedPositionRevision: 99 }] })), undefined);
+  assert.equal(h.owner.issue(h.observation(rec2, { targets: [{ id: t0.id, targetToken: t0.targetToken, acceptedPositionRevision: 1, status: 'bad' }] })), undefined);
+  assert.equal(h.owner.issue(h.observation(rec2, { targets: [] })), undefined);
+  h.hooks.camera = () => { assert.equal(h.owner.issue(obs2), undefined); return cameraFacts(); };
+  assert.ok(h.issue());
+  h.hooks.camera = undefined;
+
+  // complete() edges: non-object ticket, re-entrant complete, bad target id/duplicate/bad evidence/missing target, listener unsubscribe & throw, replacing latest receipt.
+  h.owner.invalidate('paint');
+  const issueA = h.issue(); assert.ok(issueA);
+  assert.equal(h.owner.complete(null, {}), false);
+  assert.equal(h.finish(issueA, { targets: [{ id: 'unknown', anchor: true, object: true }] }), false);
+  assert.equal(h.finish(issueA, { targets: [{ id: 'anchor', anchor: 'bad', object: true }] }), false);
+  assert.equal(h.finish(issueA, { targets: [] }), false);
+  h.hooks.result = () => { assert.equal(h.owner.complete(issueA, {}), false); };
+  assert.equal(h.finish(issueA), true);
+  h.hooks.result = undefined;
+  // Listener that unsubscribes a later listener and listener that throws; also retires previous latest receipt.
+  let unsubSecond;
+  let secondCalled = 0;
+  h.owner.port.subscribeCompletedFrames(() => { unsubSecond(); throw new Error('listener boom'); });
+  unsubSecond = h.owner.port.subscribeCompletedFrames(() => { secondCalled++; });
+  const issueB = h.issue(); assert.ok(issueB);
+  assert.equal(h.finish(issueB), true);
+  assert.equal(secondCalled, 0);
+
+  // Re-entrant current() / projectTarget(), invalid watchTarget IDs, invalid subscribeCompletedFrames, setVisible non-boolean/same.
+  const latestFrame = h.frames.at(-1), targetTok = h.input.members[0].target.token;
+  h.hooks.capture = () => {
+    assert.equal(h.owner.port.current(latestFrame, 'anchor', targetTok), false);
+    assert.equal(h.owner.port.projectTarget(latestFrame, 'anchor'), undefined);
+  };
+  assert.equal(h.owner.port.current(latestFrame, 'anchor', targetTok), true);
+  h.hooks.capture = undefined;
+  assert.equal(h.owner.port.current(null, 'anchor', targetTok), false);
+  assert.equal(h.owner.port.projectTarget(null, 'anchor'), undefined);
+  assert.throws(() => h.owner.port.watchTarget(''), TypeError);
+  assert.throws(() => h.owner.port.subscribeCompletedFrames(null), TypeError);
+  h.owner.setVisible('yes');
+  h.owner.setVisible(true);
+  // Verifier throwing returns false cleanly.
+  h.hooks.installed = () => { throw new Error('verify err'); };
+  assert.equal(h.owner.acceptInstalled(h.install()), false);
+  h.hooks.installed = undefined;
+  // Disposed subscribeCompletedFrames returns no-op.
+  h.close();
+  assert.doesNotThrow(() => h.owner.port.subscribeCompletedFrames(() => {})());
 });

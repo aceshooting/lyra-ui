@@ -75,3 +75,78 @@ test('cross-sheet formulas cannot bypass the workbook-wide dependency index entr
   assert.ok(stale.includes(39), 'overflowed cross-sheet formula must be tracked in unknown[]');
   assert.ok(!stale.includes(0), 'earlier formulas within the budget remain precisely tracked');
 });
+
+test('SUMIF/AVERAGEIF with defined names, oversized name reads, and shared formula bounds behave conservatively', async () => {
+  const names = [
+    '<definedName name="RangeA">Sheet1!$A$1:$A$3</definedName>',
+    '<definedName name="RangeB">Sheet1!$B$1:$B$3</definedName>',
+    '<definedName name="RangeWide">Sheet1!$B$1:$B$5</definedName>',
+    '<definedName name="LocalRange" localSheetId="0">Sheet1!$A$1:$A$3</definedName>',
+    '<definedName name="TwoRefs">Sheet1!$A$1+Sheet1!$A$2</definedName>',
+    `<definedName name="TooMany">${Array.from({ length: 260 }, (_, i) => `Sheet1!$Z$${i + 1}`).join('+')}</definedName>`,
+  ].join('');
+  // Matching defined-name ranges stay precise when formulas sit outside RangeB (D column); A1 marks D1..D7 stale.
+  assert.deepEqual(
+    await staleAfter(
+      {
+        D1: 'SUMIF(RangeA, ">0", RangeB)',
+        D2: 'SUMIF(Sheet1!LocalRange, ">0", RangeB)',
+        D3: 'SUMIF(RangeA, ">0", RangeWide)',
+        D4: 'AVERAGEIF(TwoRefs, ">0", RangeB)',
+        D5: 'SUMIF(MissingSheet!LocalRange, ">0", RangeB)',
+        D6: 'SUMIF(RangeA, ">0")',
+        D7: 'TooMany',
+      },
+      { names },
+    ),
+    ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'],
+  );
+  // Changing an unrelated cell C9 only marks the conservative formulas (D3 mismatched, D4 multi-ref, D5 missing sheet, D7 >256 reads).
+  assert.deepEqual(
+    await staleAfter(
+      {
+        D1: 'SUMIF(RangeA, ">0", RangeB)',
+        D2: 'SUMIF(Sheet1!LocalRange, ">0", RangeB)',
+        D3: 'SUMIF(RangeA, ">0", RangeWide)',
+        D4: 'AVERAGEIF(TwoRefs, ">0", RangeB)',
+        D5: 'SUMIF(MissingSheet!LocalRange, ">0", RangeB)',
+        D6: 'SUMIF(RangeA, ">0")',
+        D7: 'TooMany',
+      },
+      { names, change: 'C9' },
+    ),
+    ['D3', 'D4', 'D5', 'D7'],
+  );
+
+  // Shared formula with null master text, shared formula shifting out of sheet bounds, and entryLimit overflow inside dependOn.
+  const nullGroup = { row: 0, column: 0, text: null, members: [] };
+  const shiftGroup = { row: 5, column: 0, text: 'A1', members: [] };
+  const formulas: FormulaSource[] = [
+    {
+      sheet: 0,
+      cell: {
+        row: 0, column: 1, style: 0, type: 'n', value: '1', start: 0, open: 0, end: 0, valueStart: -1, valueEnd: -1,
+        formula: { text: '', start: 0, end: 0, shared: nullGroup, area: null, dataTable: false, always: false, id: 0 },
+      },
+    },
+    {
+      sheet: 0,
+      cell: {
+        row: 0, column: 2, style: 0, type: 'n', value: '1', start: 0, open: 0, end: 0, valueStart: -1, valueEnd: -1,
+        formula: { text: '', start: 0, end: 0, shared: shiftGroup, area: null, dataTable: false, always: false, id: 1 },
+      },
+    },
+    {
+      sheet: 0,
+      cell: {
+        row: 0, column: 3, style: 0, type: 'n', value: '1', start: 0, open: 0, end: 0, valueStart: -1, valueEnd: -1,
+        formula: { text: 'A1+B1+C1', start: 0, end: 0, shared: null, area: null, dataTable: false, always: false, id: 2 },
+      },
+    },
+  ];
+  const graph = new DependencyGraph(['Sheet1'], [], formulas, 1);
+  for (let id = 0; id < formulas.length; id++) graph.addFormula(id);
+  graph.reset();
+  const stale = graph.change([{ sheet: 0, row: 50, column: 50 }]);
+  assert.deepEqual(stale.sort(), [0, 1, 2]);
+});

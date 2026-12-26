@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -82,6 +82,15 @@ test('the command line fails on a missing or empty report and appends the table 
     assert.equal(goodRun.status, 0, goodRun.stderr);
     assert.match(readFileSync(summaryFile, 'utf8'), /\| \*\*Total\*\* \| \*\*66\.7%\*\* \|/u, 'the job summary receives the table');
     assert.equal(run('--max-survivors', '1', good).status, 0, 'flag order does not matter');
+
+    // Default path fallback when no positional path argument is supplied.
+    mkdirSync(join(directory, 'reports', 'mutation'), { recursive: true });
+    writeFileSync(join(directory, 'reports', 'mutation', 'mutation.json'), JSON.stringify(report));
+    const defaultRun = spawnSync(process.execPath, [script, '--max-survivors', '1'], {
+      cwd: directory, encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: '' },
+    });
+    assert.equal(defaultRun.status, 0, defaultRun.stderr);
+    assert.match(defaultRun.stdout, /\| \*\*Total\*\* \| \*\*66\.7%\*\* \|/u);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

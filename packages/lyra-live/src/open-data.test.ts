@@ -300,9 +300,9 @@ test('prices, scores and statistics keep a readable precision and mark what is m
   assert.deepEqual([football.table[0].team, football.table[0].goals], [null, 'null:null']);
   assert.deepEqual(football.matches.map((match: any) => match.score), ['2:null', null]);
 
-  const rows = [{ date: 'x', value: null }, { countryiso3code: 'LUX', date: '2024', value: 12.345 }];
+  const rows = [{ date: 'x', value: null }, { countryiso3code: 'LUX', date: '2024', value: 12.345 }, { countryiso3code: 'LUX', date: '2023', value: Number.NaN }];
   const bank = await run(tools(serve({ worldbank: [0, rows] }))['get_world_bank_indicator'], { countries: ['LUX'], indicator: 'population' }) as any;
-  assert.deepEqual(bank.series, [{ country: 'LUX', years: [2024], values: [12.35] }, { country: '', years: [null], values: [null] }]);
+  assert.deepEqual(bank.series, [{ country: 'LUX', years: [2023, 2024], values: [null, 12.35] }, { country: '', years: [null], values: [null] }]);
 
   const csv = 'Entity,Code,Year,Value\n"Korea, ""South""",KOR,2023,1.5\nshort\n';
   const fao = await run(tools(serve({ ourworldindata: csv }))['get_fao_agriculture'], { series: 'eggs_thousand_tonnes', countries: ['KOR'] }) as any;
@@ -336,4 +336,15 @@ test('a country the csv leaves unnamed goes by its code', async () => {
   const csvFetch = (async () => new Response('Entity,Code,Year,value\n,FRA,2023,42\n', { headers: { 'content-type': 'text/csv' } })) as typeof fetch;
   const out = await run(tools(csvFetch)['get_fao_agriculture'], { series: 'wheat_tonnes', countries: ['FRA'] }) as { data: unknown[] };
   assert.deepEqual(out.data, [{ country: 'FRA', years: [2023], values: [42] }]);
+});
+
+test('openDataTools defaults now to the live clock and ignores non-finite figures', async () => {
+  const defaultClockTools = openDataTools({ fetch: serve({ worldbank: [0, [{ countryiso3code: 'LUX', date: '2024', value: 1200 }]] }) });
+  const wb = defaultClockTools.find(candidate => candidate.name === 'get_world_bank_indicator');
+  const wbOut = await run(wb, { countries: ['LUX'], indicator: 'population' }) as { series: { values: number[] }[] };
+  assert.deepEqual(wbOut.series[0]?.values, [1200]);
+  const cryptoFetch = serve({ coingecko: { prices: [[1700000000000, 0.0001234]] } });
+  const crypto = openDataTools({ fetch: cryptoFetch }).find(candidate => candidate.name === 'get_crypto_prices');
+  const cryptoOut = await run(crypto, { coins: ['bitcoin'] }) as { series: { last: number | null }[] };
+  assert.equal(cryptoOut.series[0]?.last, 0.000123);
 });

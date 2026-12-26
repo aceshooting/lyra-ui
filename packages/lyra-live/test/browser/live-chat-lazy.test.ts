@@ -10,15 +10,26 @@ const requested = (path: string): boolean => performance.getEntriesByType('resou
 const defined = (tag: string): boolean => customElements.get(tag) !== undefined;
 const registered = (...tags: string[]): Promise<unknown> => Promise.all(tags.map(tag => customElements.whenDefined(tag)));
 const DEFAULT_CATALOG = '/lyra-gen/src/live-dashboard-catalog.ts';
-/** A fresh `lr-gen-view`, whose own default catalog is not lyra-gen's catalog module. */
-const own = (): HTMLElement & { catalog: LyraGenCatalog } => document.createElement('lr-gen-view') as HTMLElement & { catalog: LyraGenCatalog };
+const DEFAULT_CATALOG_REF = { id: 'lyra-reviewed+dashboard/live', version: '1' } as LyraGenCatalog;
+/** A minimal host catalog built without importing lyra-gen's default catalog modules. */
+async function hostCatalog(): Promise<LyraGenCatalog> {
+  const { createTypedCatalog } = await import('@aceshooting/lyra-gen/typed-catalog.js');
+  return createTypedCatalog({
+    id: 'host-lazy-test',
+    version: '1',
+    components: {
+      text: { tag: 'p', properties: {}, text: true },
+    },
+    actions: {},
+  }).catalog;
+}
 
 function dashboard(catalog: LyraGenCatalog): LiveWireEvent {
   return { type: 'dashboard', title: 'Board', view: { version: '1', catalog: { id: catalog.id, version: catalog.version }, surfaceId: 'lyra-live', revision: 1, root: { id: 'root', type: 'text', text: 'Sunny' } } } as LiveWireEvent;
 }
 
 async function mount(transport: ReturnType<typeof fakeTransport>, extra: Partial<LyraLiveChatElement> = {}): Promise<LyraLiveChatElement> {
-  const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .transport=${transport} .catalog=${extra.catalog} .history=${extra.history}></lr-live-chat>`);
+  const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .transport=${transport} .catalog=${extra.catalog} .history=${extra.history} .examples=${extra.examples ?? []}></lr-live-chat>`);
   await elementUpdated(element);
   return element;
 }
@@ -36,6 +47,13 @@ describe('lr-live-chat lazy parts', () => {
     expect(requested('/lyra-gen/src/persistence.ts')).to.equal(false);
     expect(requested(DEFAULT_CATALOG)).to.equal(false);
     expect(requested('/overlays/dialog/confirm.js')).to.equal(false);
+  });
+
+  it('registers suggestion chips on first render when examples are supplied', async () => {
+    expect(defined('lr-suggestion-chips')).to.equal(false);
+    await mount(fakeTransport({ turns: [] }), { examples: ['Show weather'] });
+    await registered('lr-suggestion-chips');
+    expect(defined('lr-suggestion-chips')).to.equal(true);
   });
 
   it('registers the composer pickers once a configuration offers models, without the settings dialog or its fields', async () => {
@@ -63,18 +81,17 @@ describe('lr-live-chat lazy parts', () => {
   });
 
   it('renders a host catalog without ever loading the default catalog', async () => {
-    await import('@aceshooting/lyra-gen/gen-view.js');
-    const catalog = own().catalog;
+    const catalog = await hostCatalog();
     const element = await mount(fakeTransport({ turns: [[dashboard(catalog), doneEvent('Weather', 'Here.')]] }), { catalog });
     await sendAndWait(element, 'Weather');
     await waitUntil(() => element.liveView !== null, 'view shown', { timeout: 5000 });
     expect((element.liveView as unknown as { catalog: LyraGenCatalog }).catalog === catalog).to.equal(true);
     expect(requested(DEFAULT_CATALOG)).to.equal(false);
+    expect(requested('/lyra-gen/src/catalog.ts')).to.equal(false);
   });
 
   it('loads a lazy LiveCatalogSource loader function on first need, deduplicates calls, and guards disconnect/errors', async () => {
-    await import('@aceshooting/lyra-gen/gen-view.js');
-    const catalog = own().catalog;
+    const catalog = await hostCatalog();
     let calls = 0;
     let resolveCatalog!: (value: LyraGenCatalog) => void;
     const lazyLoader = (): Promise<LyraGenCatalog> => {
@@ -136,11 +153,8 @@ describe('lr-live-chat lazy parts', () => {
   });
 
   it('shows a placeholder, then the view with the default catalog loaded on first use', async () => {
-    // lyra-gen names its live preset after the base catalog that lr-gen-view (loaded by the last test) defaults to.
-    const base = own().catalog;
-    const ref = { id: `${base.id}+dashboard/live`, version: base.version } as LyraGenCatalog;
     expect(requested(DEFAULT_CATALOG)).to.equal(false);
-    const element = await mount(fakeTransport({ turns: [[dashboard(ref), doneEvent('Weather', 'Here.')]] }));
+    const element = await mount(fakeTransport({ turns: [[dashboard(DEFAULT_CATALOG_REF), doneEvent('Weather', 'Here.')]] }));
     const shown = oneEvent(element, 'lr-live-dashboard');
     const turn = sendAndWait(element, 'Weather');
     await shown;

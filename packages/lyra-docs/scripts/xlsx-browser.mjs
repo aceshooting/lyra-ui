@@ -258,6 +258,31 @@ const suites = {
       await select(page, 'B9');
       await page.keyboard.press('Delete');
       await until(page, () => textOf(page, 'edit-error'), 'reason for one cell', await page.evaluate(() => window.__xlsxTest.strings.xlsxEditorMergedCell));
+
+      // HTML-only paste parses table cells, date typing and save rewrite styles/text XML, and invalid sheet reads refuse.
+      await select(page, 'B22');
+      await page.evaluate(() => {
+        let target = document.activeElement;
+        while (target?.shadowRoot?.activeElement) target = target.shadowRoot.activeElement;
+        const data = new DataTransfer();
+        data.setData('text/html', '<table><tr><td>11</td><td>22</td></tr></table>');
+        const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true, composed: true, clipboardData: data });
+        if (!event.clipboardData?.getData('text/html')) Object.defineProperty(event, 'clipboardData', { value: data });
+        target.dispatchEvent(event);
+      });
+      await until(page, () => value(page, 'C22'), 'pasted HTML table cell', 22);
+      await select(page, 'B23');
+      await page.keyboard.type('2026-01-15');
+      await page.keyboard.press('Enter');
+      await until(page, () => value(page, 'B23'), 'typed date cell', { date: '2026-01-15' });
+      const checkResult = await editor(page).evaluate(async element => {
+        element.setAttribute('max-rows', '100');
+        const bad = element.readCells({ sheet: 99, startRow: 0, startColumn: 0, endRow: 0, endColumn: 0 });
+        const saved = await element.save();
+        element.removeAttribute('max-rows');
+        return { badCode: bad.ok ? null : bad.code, savedOk: saved.ok };
+      });
+      assert.deepEqual(checkResult, { badCode: 'invalid-option', savedOk: true });
     });
     await check('a cut clears the cells that can change and counts the others with the reason', async () => {
       await mount(page);

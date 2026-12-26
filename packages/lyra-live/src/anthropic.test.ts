@@ -421,9 +421,11 @@ test('validates baseUrl, deduplicates call ids, rejects nameless/excess calls, a
   assert.equal(new Set(['toolu_01', ...ids]).size, 3);
   assert.deepEqual(events.at(-1), { type: 'stop', reason: 'other' });
 
-  // Missing tool name fails with provider-stream.
+  // Missing or empty tool name fails with provider-stream.
   const nameless = 'event: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"t1","input":{}}}\n\n';
   assert.equal((await failure(() => collect(connector(() => sseResponse(nameless)).stream(request(), new AbortController().signal)))).code, 'provider-stream');
+  const emptyName = 'event: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"t1","name":"","input":{}}}\n\n';
+  assert.equal((await failure(() => collect(connector(() => sseResponse(emptyName)).stream(request(), new AbortController().signal)))).code, 'provider-stream');
 
   // More than 64 tool calls fails with provider-stream.
   const tooMany = Array.from({ length: 65 }, (_, i) => `event: content_block_start\ndata: {"type":"content_block_start","index":${i},"content_block":{"type":"tool_use","id":"t${i}","name":"a","input":{}}}\n\n`).join('');

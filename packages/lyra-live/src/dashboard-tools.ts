@@ -55,6 +55,28 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** Shared `render_dashboard` tool metadata and envelope validator used by server and client validation. */
+export const RENDER_DASHBOARD_SPEC: Pick<LiveTool, 'name' | 'description' | 'inputSchema' | 'validate'> = {
+  name: 'render_dashboard',
+  description: `Render the complete dashboard. Input: title and the whole board as an object. Use ${DOCS_TOOL} for roles you are unsure about.`,
+  inputSchema: {
+    type: 'object',
+    properties: {
+      title: { type: 'string', minLength: 1, maxLength: DASHBOARD_TITLE_MAX_LENGTH },
+      board: { type: 'object', description: 'The complete board: an object with id, type "board" and children.' },
+    },
+    required: ['title', 'board'],
+    additionalProperties: false,
+  },
+  // The board is an open node tree that lyra-gen's schema subset cannot describe, so this checks only the envelope; validateDashboardInput does the rest.
+  validate: input => {
+    if (!isRecord(input)) return { ok: false, message: 'Input must be an object with title and board.' };
+    const { title, board } = input;
+    if (typeof title !== 'string' || typeof board !== 'string' && !isRecord(board)) return { ok: false, message: 'Input must be { title: string, board: object }.' };
+    return { ok: true, value: input as JsonValue };
+  },
+};
+
 /**
  * The `render_dashboard` tool, input `{ title, board }` (the board is an object; JSON text is also
  * accepted), answered with lyra-gen's `describeDashboardInputOutcome()`: a rejected board is an error
@@ -63,24 +85,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  */
 export function renderDashboardTool(catalog: LyraGenCatalog, opts: DashboardToolOptions): LiveTool {
   return defineTool({
-    name: 'render_dashboard',
-    description: `Render the complete dashboard. Input: title and the whole board as an object. Use ${DOCS_TOOL} for roles you are unsure about.`,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        title: { type: 'string', minLength: 1, maxLength: DASHBOARD_TITLE_MAX_LENGTH },
-        board: { type: 'object', description: 'The complete board: an object with id, type "board" and children.' },
-      },
-      required: ['title', 'board'],
-      additionalProperties: false,
-    },
-    // The board is an open node tree that lyra-gen's schema subset cannot describe, so this checks only the envelope; validateDashboardInput does the rest.
-    validate: input => {
-      if (!isRecord(input)) return { ok: false, message: 'Input must be an object with title and board.' };
-      const { title, board } = input;
-      if (typeof title !== 'string' || typeof board !== 'string' && !isRecord(board)) return { ok: false, message: 'Input must be { title: string, board: object }.' };
-      return { ok: true, value: input as JsonValue };
-    },
+    ...RENDER_DASHBOARD_SPEC,
     async run(input) {
       const result = validateDashboardInput(catalog, input, { surfaceId: opts.surfaceId, revision: () => opts.nextRevision(), maxLength: DASHBOARD_INPUT_MAX_LENGTH });
       const outcome = describeDashboardInputOutcome(result, { ...(opts.renderWith ? { show: opts.renderWith } : {}), docsTool: DOCS_TOOL });

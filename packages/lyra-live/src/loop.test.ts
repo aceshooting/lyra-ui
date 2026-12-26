@@ -274,6 +274,25 @@ test('a stopped or broken turn counts and prices the round it ended in', async (
   const controller = new AbortController();
   const stopped = await turn([{ events: [{ type: 'text-delta', text: 'partial' }], waitForAbort: true, onEvent: () => controller.abort() }], { signal: controller.signal }).run();
   assert.deepEqual(stopped.usage, { input: 0, output: 0, estimated: true }, 'a provider that had not reported yet');
+  // A connector stream that ends normally right after the signal aborts still settles as aborted (loop.ts:213).
+  const controllerEnd = new AbortController();
+  const endedAborted = await runAgentTurn({
+    connector: {
+      provider: 'fake',
+      async *stream() {
+        yield { type: 'text-delta', text: 'x' };
+        controllerEnd.abort();
+      },
+    },
+    model: 'm',
+    system: 's',
+    history: [],
+    prompt: 'hi',
+    tools: [],
+    signal: controllerEnd.signal,
+    onEvent() {},
+  });
+  assert.equal(endedAborted.error, 'aborted');
   const refused = await turn([[...textRound('no').slice(0, 2), { type: 'stop', reason: 'refusal' }]]).run();
   assert.deepEqual(refused.usage, { input: 10, output: 5 }, 'a complete round counts once');
 });
@@ -577,4 +596,31 @@ test('a turn stopped while its last stream closes ends as aborted, not as an ans
   const result = await run();
   assert.deepEqual([result.ok, result.error], [false, 'aborted']);
   assert.equal(types(events).includes('done'), false);
+});
+
+test('streamRound retries once on a network error before any event and error returns include costUsd when priced', async () => {
+  let attempts = 0;
+  const flaky = {
+    provider: 'fake',
+    async *stream(): AsyncGenerator<LiveStreamEvent> {
+      attempts += 1;
+      if (attempts === 1) throw new LiveProviderError('network');
+      yield { type: 'text-delta', text: 'Recovered' };
+      yield { type: 'usage', usage: { input: 2, output: 3 } };
+      yield { type: 'stop', reason: 'max-tokens' };
+    },
+  };
+  const ok = await turn([], { connector: flaky, price: () => 0.05 }).run();
+  assert.equal(attempts, 2);
+  assert.equal(ok.ok, true);
+  assert.equal(ok.stopReason, 'max-tokens');
+  assert.equal(ok.costUsd, 0.05);
+
+  // Error return includes costUsd when usage was recorded before failing.
+  const failed = await turn([[{ type: 'usage', usage: { input: 4, output: 1 } }, { type: 'stop', reason: 'refusal', category: 'policy' }]], {
+    price: () => 0.01,
+  }).run();
+  assert.equal(failed.ok, false);
+  assert.equal(failed.costUsd, 0.01);
+  assert.equal(failed.refusalCategory, 'policy');
 });

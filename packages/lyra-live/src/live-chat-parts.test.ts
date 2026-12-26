@@ -2,17 +2,23 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import type { ReactiveControllerHost } from 'lit';
 import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import { createSurfaceState, setSurfaceState } from '@aceshooting/lyra-gen/runtime.js';
 import type { LyraGenAction, LyraGenView } from '@aceshooting/lyra-gen/types.js';
 import type { HistoryRecord } from './history.js';
-import { askQuestion, countNodes, readerContext } from './live-chat-canvas.js';
-import { ownString, pickSelection } from './live-chat-controls.js';
-import { restoreConversation } from './live-chat-history.js';
+import { askQuestion, countNodes, readerContext, renderCanvas } from './live-chat-canvas.js';
+import { ownString, pickSelection, renderComposer, renderSettings, valueOf } from './live-chat-controls.js';
+import { LiveFocusKeeper } from './live-chat-focus.js';
+import { HeaderSize } from './live-chat-header.js';
+import { LiveHistoryController, restoreConversation } from './live-chat-history.js';
 import { buildTransport, createKeys, lazyHttpStore, partsFor } from './live-chat-lazy.js';
-import { scriptedMessages } from './live-chat-scripted.js';
+import { choiceTarget, scriptedMessages, ScriptedFocusLink } from './live-chat-scripted.js';
+import { LiveSettingsController } from './live-chat-settings.js';
 import { readTurn } from './live-chat-stream.js';
 import { liveChatTags } from './live-chat-tags.js';
+import { safeJsonFetch } from './open-data-fetch.js';
+import { normalizeBaseUrl } from './provider-http.js';
 import type { LiveTransportConfig } from './transports.js';
 import type { LiveWireEvent } from './types.js';
 
@@ -47,6 +53,11 @@ test('only what the reader changed is sent along with a question', async () => {
 test('a scripted transcript becomes history without the replies it does not have', () => {
   const turn = { id: 1, prompt: 'Q', reply: 'A', steps: [], status: 'done' as const };
   assert.deepEqual(scriptedMessages([turn, { ...turn, reply: '' }]).map(message => message.role), ['user', 'assistant', 'user']);
+  // noteReady ignores missing detail or view cleanly.
+  const link = new ScriptedFocusLink();
+  link.noteReady(undefined, null);
+  link.disconnect();
+  assert.equal(ownString({ liveSend: 42 as unknown as string }, 'liveSend'), undefined);
 });
 
 test('nodes are counted in any tree a model may send', () => {
@@ -128,4 +139,180 @@ test('live-chat templates, styles, and lazy loader derive child tags through tag
       assert.equal(/<\/?lr-[a-z]/u.test(codeOnly), false, `${file} must not hardcode <lr-*> template tags`);
     }
   }
+});
+
+test('controller, canvas, header, focus, settings, history and http helpers cover defensive edge branches', async () => {
+  const t = (key: string) => key;
+  // valueOf handles missing value property; renderPickers handles unset provider/model; renderKey handles missing input.
+  assert.equal(valueOf({ currentTarget: {} } as unknown as Event), '');
+  const pickersTpl = renderComposer({
+    t, strings: {}, mode: 'server',
+    config: {
+      protocol: 'lyra-live/1', stateful: false, dashboardValidation: 'server', history: false,
+      providers: [
+        { id: 'p1', label: 'P1', models: [{ id: 'm1', label: 'M1' }], dataLeavesHost: false },
+        { id: 'p2', label: 'P2', models: [], dataLeavesHost: false },
+      ],
+    },
+    provider: undefined,
+    model: undefined,
+    effort: '',
+    disabled: false,
+    key: undefined,
+    stored: false,
+    notSaved: undefined,
+    onProvider() {}, onModel() {}, onEffort() {}, onKey() {}, onRemember() {}, onForget() {},
+  }, false, () => {}, () => {}, () => {});
+  assert.ok(pickersTpl);
+
+  // Trigger renderPickers with provider having models but model === undefined.
+  const modelsNoSelection = renderComposer({
+    t, strings: {}, mode: 'server',
+    config: {
+      protocol: 'lyra-live/1', stateful: false, dashboardValidation: 'server', history: false,
+      providers: [{ id: 'p1', label: 'P1', models: [{ id: 'm1', label: 'M1' }], dataLeavesHost: false }],
+    },
+    provider: { id: 'p1', label: 'P1', models: [{ id: 'm1', label: 'M1' }], dataLeavesHost: false },
+    model: undefined,
+    effort: '',
+    disabled: false,
+    key: undefined,
+    stored: false,
+    notSaved: undefined,
+    onProvider() {}, onModel() {}, onEffort() {}, onKey() {}, onRemember() {}, onForget() {},
+  }, false, () => {}, () => {}, () => {});
+  assert.ok(modelsNoSelection);
+
+  // renderSettings save handler when parentNode has no [data-control="key"] input.
+  let savedKey = 0;
+  const settingsTpl = renderSettings({
+    t, strings: {}, mode: 'browser', config: undefined, provider: undefined, model: undefined, effort: '', disabled: false,
+    key: { stored: false, remembered: false, offerRemember: false }, stored: false, notSaved: undefined,
+    onProvider() {}, onModel() {}, onEffort() {}, onKey() { savedKey++; }, onRemember() {}, onForget() {},
+  });
+  const walkFunctions = (node: unknown): ((...args: unknown[]) => void)[] => {
+    if (typeof node === 'function') return [node as (...args: unknown[]) => void];
+    if (!node || typeof node !== 'object') return [];
+    if (Array.isArray(node)) return node.flatMap(walkFunctions);
+    return walkFunctions((node as { values?: unknown[] }).values);
+  };
+  for (const fn of walkFunctions(settingsTpl)) {
+    fn({ currentTarget: { parentNode: { querySelector: () => null } } });
+  }
+  assert.equal(savedKey, 0);
+
+  // renderCanvas with numeric table and empty locale falls back to 'en'.
+  const canvasTpl = renderCanvas({
+    t, strings: {}, conversation: 1, view: undefined, title: '', catalog: undefined, viewOptions: {},
+    replay: false, provisional: false, data: { title: 'Amounts', columns: ['Amount'], rows: [[12.5]] },
+    metrics: undefined, toolsOnly: false, onAction() {}, onReady() {}, locale: '',
+  });
+  const findGuard = (node: unknown): void => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(findGuard); return; }
+    const values = (node as { values?: unknown[] }).values;
+    if (Array.isArray(values)) {
+      for (const v of values) {
+        if (typeof v === 'function') (v as () => unknown)();
+        else findGuard(v);
+      }
+    }
+  };
+  findGuard(canvasTpl);
+
+  // choiceTarget when .chips has no shadowRoot.
+  const noShadowRoot = { querySelector: (sel: string) => (sel === '.chips' ? {} : null) } as unknown as ParentNode;
+  assert.equal(choiceTarget(noShadowRoot, 'a'), null);
+
+  // HeaderSize without ResizeObserver and with empty entries array.
+  const noRoHost = {
+    addController() {},
+    removeController() {},
+    requestUpdate() {},
+    updateComplete: Promise.resolve(true),
+    ownerDocument: { defaultView: {}, documentElement: {} },
+  } as unknown as ReactiveControllerHost & HTMLElement;
+  const headerNoRo = new HeaderSize(noRoHost);
+  headerNoRo.hostConnected();
+  headerNoRo.hostDisconnected();
+  let roCb!: (entries: ResizeObserverEntry[]) => void;
+  const roHost = {
+    addController() {},
+    removeController() {},
+    requestUpdate() {},
+    updateComplete: Promise.resolve(true),
+    ownerDocument: {
+      documentElement: {},
+      defaultView: {
+        ResizeObserver: class {
+          constructor(cb: (entries: ResizeObserverEntry[]) => void) { roCb = cb; }
+          observe() {}
+          disconnect() {}
+        },
+        getComputedStyle: () => ({ fontSize: '16px' }),
+      },
+    },
+  } as unknown as ReactiveControllerHost & HTMLElement;
+  const headerRo = new HeaderSize(roHost);
+  headerRo.hostConnected();
+  roCb([]);
+  headerRo.hostDisconnected();
+
+  // LiveSettingsController defensive returns: missing keys/id on setKey & remember, missing field in focusKey.
+  const settingsHost = {
+    addController() {}, removeController() {}, requestUpdate() {}, updateComplete: Promise.resolve(true), shadowRoot: null, ownerDocument: { defaultView: null },
+  } as unknown as ReactiveControllerHost & HTMLElement;
+  const settings = new LiveSettingsController(settingsHost, {
+    t, strings: () => ({}), keys: () => undefined, provider: () => ({ id: '', keyRequired: true }), offerRemember: () => false, reload() {},
+  });
+  settings.setKey('abc');
+  settings.remember(true);
+  await (settings as unknown as { focusKey(d: HTMLElement): Promise<void> }).focusKey({ querySelector: () => null } as unknown as HTMLElement);
+
+  // LiveHistoryController defensive returns when store is undefined.
+  const historyHost = {
+    addController() {}, removeController() {}, requestUpdate() {}, updateComplete: Promise.resolve(true), isConnected: true, ownerDocument: { body: null, defaultView: null },
+  } as unknown as ReactiveControllerHost & HTMLElement;
+  const historyCtrl = new LiveHistoryController(historyHost, {
+    t, strings: () => ({}), locale: () => '', direction: () => 'ltr', store: () => undefined, busy: () => false, conversation: () => '', onError() {}, onRestore() {},
+  });
+  await (historyCtrl as unknown as { load(): Promise<void> }).load();
+  await (historyCtrl as unknown as { remove(id: string): Promise<void> }).remove('conv-1');
+
+  // LiveFocusKeeper: null shadowRoot on history-list successor, disconnected target in move(), dialog activeElement in focusLost().
+  const focusHost = {
+    addController() {}, removeController() {}, requestUpdate() {}, updateComplete: Promise.resolve(true),
+    shadowRoot: null as unknown as ShadowRoot,
+    ownerDocument: {
+      defaultView: { customElements: { whenDefined: async () => undefined } },
+      activeElement: null,
+      body: {},
+    },
+  } as unknown as ReactiveControllerHost & HTMLElement;
+  const keeper = new LiveFocusKeeper(focusHost, () => false);
+  const successor = (keeper as unknown as { successorOf(el: Element): (() => HTMLElement | null | undefined) | undefined })
+    .successorOf({ closest: (sel: string) => (sel === '.history-list' ? {} : null), matches: () => false } as unknown as Element);
+  assert.equal(successor?.(), undefined);
+  await (keeper as unknown as { move(held: unknown): Promise<void> }).move({
+    control: {}, visible: true, leaving: false,
+    successor: () => ({ localName: 'button', matches: () => false, updateComplete: Promise.resolve(), isConnected: false, focus() {} }),
+  });
+  Object.defineProperty(focusHost, 'shadowRoot', {
+    value: { activeElement: { matches: (sel: string) => sel.includes('history') } },
+    configurable: true,
+  });
+  assert.equal((keeper as unknown as { focusLost(): boolean }).focusLost(), true);
+
+  // normalizeBaseUrl with non-string throws TypeError; safeJsonFetch repeated network TypeError throws OpenDataError.
+  assert.throws(() => normalizeBaseUrl(123, 'provider'), TypeError);
+  await assert.rejects(
+    safeJsonFetch('https://api.worldbank.org/x', {
+      allowedHosts: ['api.worldbank.org'],
+      maxBytes: 1024,
+      timeoutMs: 1000,
+      signal: new AbortController().signal,
+      fetch: (async () => { throw new TypeError('dns failed'); }) as typeof fetch,
+    }),
+    /could not be reached/u,
+  );
 });

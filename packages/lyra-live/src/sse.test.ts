@@ -129,6 +129,10 @@ test('multibyte UTF-8 unterminated and comment lines are measured in bytes, not 
   const euros = '€'.repeat(30);
   await assert.rejects(collect(parseSse(streamOf([euros]), { maxEventBytes: 64 })), SseLimitError);
   await assert.rejects(collect(parseSse(streamOf([`: ${euros}\n\n`]), { maxEventBytes: 64 })), SseLimitError);
+  // Unknown fields (such as retry) and field names without colons are ignored cleanly.
+  assert.deepEqual(await collect(parseSse(streamOf(['retry: 1000\nignored\nid: 7\ndata: hi\n\n']))), [{ event: 'message', data: 'hi', id: '7' }]);
+  // Two short lines whose cumulative bytes exceed maxEventBytes fail inside applyLine.
+  await assert.rejects(collect(parseSse(streamOf([`data: ${'a'.repeat(40)}\ndata: ${'b'.repeat(40)}\n\n`]), { maxEventBytes: 64 })), SseLimitError);
 });
 
 test('a stop ends iteration at every point of the read, a broken stream rejects', async () => {

@@ -93,4 +93,100 @@ describe('lr-live-chat options', () => {
     }
     expect(errors).to.deep.equal([]);
   });
+
+  it('forwards effort picker changes, header reset clicks, composer input resets, and ignores no-op mode switches', async () => {
+    const transport = fakeTransport({
+      config: serverConfig([{ id: 'model-a', label: 'Model A', efforts: ['low', 'high'] }]),
+      turns: [[doneEvent('Hi', 'Hello.')], [doneEvent('Next', 'Again.')]],
+    });
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .modes=${['server', 'browser']} .catalog=${initialCatalog} .transport=${transport}></lr-live-chat>`);
+    await waitFor(element, '[data-control="effort"]');
+
+    // Change effort picker to high and back to default, verifying request receives selected effort.
+    const effort = shadow(element, '[data-control="effort"]') as HTMLElement & { value: string };
+    effort.value = 'high';
+    effort.dispatchEvent(new CustomEvent('lr-change', { detail: { value: 'high' }, bubbles: true, composed: true }));
+    await elementUpdated(element);
+    await sendAndWait(element, 'Hi');
+    expect(transport.requests[0]?.effort).to.equal('high');
+
+    effort.value = 'default';
+    effort.dispatchEvent(new CustomEvent('lr-change', { detail: { value: 'default' }, bubbles: true, composed: true }));
+    await elementUpdated(element);
+
+    // Composer lr-input resets promptSource from ask back to composer, and header reset clears transcript.
+    const sources: string[] = [];
+    element.addEventListener('lr-live-prompt', e => sources.push((e as CustomEvent<{ source: string }>).detail.source));
+    (element as unknown as { promptSource: string }).promptSource = 'ask';
+    const composer = shadow(element, '[part~="composer"]') as HTMLElement & { value: string };
+    composer.dispatchEvent(new CustomEvent('lr-input', { detail: { value: 'draft' }, bubbles: true, composed: true }));
+    await elementUpdated(element);
+    await sendAndWait(element, 'Next');
+    expect(sources.at(-1)).to.equal('composer');
+
+    shadow(element, '[data-action="reset"]')!.click();
+    await elementUpdated(element);
+    expect(element.shadowRoot?.querySelectorAll('[data-turn]').length).to.equal(0);
+
+    // Selecting the already-active mode emits no mode-change event.
+    let modeEvents = 0;
+    element.addEventListener('lr-live-mode-change', () => { modeEvents += 1; });
+    const modeSwitch = shadow(element, '[data-control="mode"]')!;
+    modeSwitch.dispatchEvent(new CustomEvent('lr-change', { detail: { value: 'server' }, bubbles: true, composed: true }));
+    modeSwitch.dispatchEvent(new CustomEvent('lr-change', { detail: { value: 'invalid' }, bubbles: true, composed: true }));
+    await elementUpdated(element);
+    expect(modeEvents).to.equal(0);
+  });
+
+  it('reports failed errors when export or save throws, and aborts them when a listener resets the conversation', async () => {
+    const transport = fakeTransport({
+      config: serverConfig([{ id: 'model-a', label: 'Model A' }]),
+      turns: [[
+        { type: 'tool', id: 't1', name: 'lookup', state: 'done', input: {}, result: [{ a: 1 }] },
+        { type: 'dashboard', title: 'Board', view } as LiveWireEvent,
+        doneEvent('Show', 'Done.'),
+      ]],
+    });
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .catalog=${initialCatalog} .transport=${transport}></lr-live-chat>`);
+    (element as unknown as { data: unknown }).data = { title: 'Rows', columns: ['A'], rows: [[1]] };
+    await elementUpdated(element);
+    await sendAndWait(element, 'Show');
+    await waitFor(element, '[data-live-view]');
+
+    // Export and save errors when URL.createObjectURL throws emit lr-live-error 'failed'.
+    const errors: string[] = [];
+    element.addEventListener('lr-live-error', e => errors.push((e as CustomEvent<{ code: string }>).detail.code));
+    const origCreate = URL.createObjectURL;
+    URL.createObjectURL = () => { throw new Error('blob failed'); };
+    try {
+      shadow(element, '[data-action="save"]')?.click();
+      await waitUntil(() => errors.length === 1, 'save error emitted');
+      shadow(element, '#live-action-export')!.dispatchEvent(new CustomEvent('lr-export-request', { detail: { format: 'json' }, bubbles: true, composed: true }));
+      await waitUntil(() => errors.length === 2, 'export error emitted');
+      expect(errors).to.deep.equal(['failed', 'failed']);
+    } finally {
+      URL.createObjectURL = origCreate;
+    }
+
+    // Resetting inside lr-live-save or lr-live-export listeners cancels the download cleanly.
+    const onSaveReset = (): void => { element.reset(); };
+    element.addEventListener('lr-live-save', onSaveReset, { once: true });
+    shadow(element, '[data-action="save"]')?.click();
+    await elementUpdated(element);
+    expect(element.shadowRoot?.querySelector('[data-live-view]')).to.equal(null);
+
+    await sendAndWait(element, 'Show');
+    await waitFor(element, '[data-live-view]');
+    element.addEventListener('lr-live-export', () => { element.reset(); }, { once: true });
+    shadow(element, '#live-action-export')!.dispatchEvent(new CustomEvent('lr-export-request', { detail: { format: 'csv' }, bubbles: true, composed: true }));
+    await elementUpdated(element);
+    expect(element.shadowRoot?.querySelector('[data-live-view]')).to.equal(null);
+
+    // Resetting inside lr-live-tool stops applying the tool event to the replaced conversation.
+    element.addEventListener('lr-live-tool', () => { element.reset(); }, { once: true });
+    const composer = shadow(element, '[part~="composer"]') as HTMLElement & { value: string };
+    composer.value = 'Show';
+    composer.dispatchEvent(new CustomEvent('lr-submit', { detail: { value: 'Show' }, bubbles: true, composed: true }));
+    await waitUntil(() => element.shadowRoot?.querySelectorAll('[data-turn]').length === 0, 'tool listener reset');
+  });
 });

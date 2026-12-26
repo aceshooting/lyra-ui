@@ -201,4 +201,10 @@ test('a turn that is stopped or whose conversation is disposed ends without movi
   t.conversation.subscribe(snapshot => { if (snapshot.status === 'building') t.conversation.dispose(); });
   assert.deepEqual(await send(t, 'sales'), aborted);
   assert.deepEqual(await send(t, 'costs'), [{ type: 'error', code: 'request' }]);
+
+  // Rejected choose() on a matched choice ends with a request error.
+  const { t: rejected } = transport();
+  const origChoose = rejected.conversation.choose.bind(rejected.conversation);
+  rejected.conversation.choose = () => 'rejected' as ReturnType<typeof origChoose>;
+  assert.deepEqual(await send(rejected, 'sales'), [{ type: 'error', code: 'request' }]);
 });

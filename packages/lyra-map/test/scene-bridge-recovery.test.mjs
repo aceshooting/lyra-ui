@@ -253,3 +253,35 @@ test('synthetic map context loss and restoration on worker restart releases live
     assert.ok(item.gpu.draws.length > 0, 'markers must re-render after synthetic worker restart');
   } finally { item.stop(); }
 });
+
+test('bridge defers listener cleanup during active render disposal and rejects style readiness while awaiting style', async () => {
+  // 1) Disposing bridge during an active render callback defers listener cleanup via microtask cleanly.
+  const item = fixture({ input: packet({ markers: [absolute()] }) });
+  let disposedMidRender = false;
+  const origDraw = item.gl.drawArrays.bind(item.gl);
+  item.gl.drawArrays = (...args) => {
+    origDraw(...args);
+    if (!disposedMidRender) {
+      disposedMidRender = true;
+      item.stop();
+    }
+  };
+  item.start();
+  await item.ready();
+  await item.frames();
+  await item.ready();
+  assert.equal(disposedMidRender, true);
+  assert.equal(item.canvasEvents.count(), 0);
+
+  // 2) invalidateStyle() puts bridge into awaitingStyle until style.load arrives, rejecting premature mount attempts.
+  const item2 = fixture({ input: packet({ markers: [absolute()] }) });
+  let prepareResolve;
+  item2.controls.onPrepare = () => new Promise(resolve => { prepareResolve = resolve; });
+  item2.start();
+  await item2.ready();
+  item2.bridge.invalidateStyle();
+  prepareResolve?.();
+  await item2.ready();
+  assert.equal(item2.calls.add.length, 0);
+  item2.stop();
+});

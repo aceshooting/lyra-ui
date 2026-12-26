@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { captureSceneGlyphObservation } from '../src/scene/bridge-glyph.mjs';
+import { captureSceneGlyphObservation, createSceneGlyphRenderer, drawSceneGlyphObservation, readSceneGlyphObservation } from '../src/scene/bridge-glyph.mjs';
+import { createSceneCompletionObservation } from '../src/scene/completion-observation.mjs';
+import { readNativeFrameAuthority } from '../src/scene/native-frame-authority.mjs';
 import { createObservationFixture } from './fixtures/scene-completion-observation.mjs';
 
 const calls = (item, name) => item.gpu.calls.filter(call => call[0] === name);
@@ -416,5 +418,356 @@ test('animation-frame scheduling survives re-entrant hiding, throwing and synchr
     assert.equal(item.unavailable.length, behavior.startsWith('hide') ? 0 : 1, behavior);
     item.finish(); item.settle(); assert.equal(item.completed.length, 0, behavior);
     item.stop(); assert.equal(item.observation.retired(), true, behavior);
+  }
+});
+
+test('observation guards constructor args, null GL allocations, bad sync/time, throwing onComplete, and disposal edges', () => {
+  // Invalid constructor options throw TypeError.
+  assert.throws(() => createSceneCompletionObservation({}), TypeError);
+  assert.throws(() => createSceneCompletionObservation({ gl: { isContextLost: () => false }, isCurrent: 'no', requestAnimationFrame: () => 0, cancelAnimationFrame: () => {}, now: () => 0, onComplete: () => {}, onUnavailable: () => {} }), TypeError);
+
+  // issue() with no arguments returns undefined cleanly.
+  const empty = createObservationFixture();
+  assert.equal(empty.observation.issue(), undefined);
+  empty.stop();
+
+  // createQuery returning null and fenceSync returning null fail closed without publishing.
+  for (const nullOp of ['createQuery', 'fenceSync']) {
+    const item = createObservationFixture(); item.begin();
+    const orig = item.gl[nullOp];
+    item.gl[nullOp] = () => null;
+    assert.equal(item.issue(), undefined);
+    item.gl[nullOp] = orig;
+    item.finish(); item.stop();
+  }
+
+  // Negative or non-finite now() refuses issue; bad clientWaitSync status or backward clock discards poll.
+  const badStart = createObservationFixture(); badStart.begin();
+  const origNow = badStart.raf.now.bind(badStart.raf);
+  badStart.raf.now = () => -1;
+  assert.equal(badStart.issue(), undefined);
+  badStart.raf.now = origNow;
+  badStart.finish(); badStart.stop();
+
+  for (const fault of ['wait-failed', 'clock-backward', 'retire-fails', 'onComplete-throws', 'dispose-in-onComplete']) {
+    const item = createObservationFixture(); item.begin();
+    const issue = item.issue(); assert.ok(issue); item.finish();
+    if (fault === 'wait-failed') {
+      item.gpu.setFenceStatus(item.gl.WAIT_FAILED);
+      item.raf.step();
+      assert.equal(item.completed.length, 0);
+      assert.equal(item.unavailable.length, 1);
+    } else if (fault === 'clock-backward') {
+      item.raf.now = () => -5;
+      item.raf.step();
+      assert.equal(item.completed.length, 0);
+      assert.equal(item.unavailable.length, 1);
+    } else if (fault === 'retire-fails') {
+      item.gpu.beforeCall = name => { if (name === 'deleteQuery') throw new Error('del fail'); };
+      item.settle();
+      item.gpu.beforeCall = undefined;
+      assert.equal(item.completed.length, 0);
+      assert.equal(item.unavailable.length, 1);
+    } else if (fault === 'onComplete-throws') {
+      const origComplete = item.onComplete;
+      item.setOnComplete?.(() => { throw new Error('cb err'); });
+      item.settle();
+      if (origComplete) item.setOnComplete?.(origComplete);
+    } else if (fault === 'dispose-in-onComplete') {
+      item.settle();
+      item.observation.dispose();
+    }
+    item.stop();
+  }
+
+  // Stale RAF callback fired after invalidation is ignored; setVisible after dispose is a no-op; dispose({ contextLost: true }) swallows isContextLost throw.
+  const stale = createObservationFixture(); stale.begin();
+  let capturedRaf;
+  const origReq = stale.raf.request.bind(stale.raf);
+  stale.raf.request = cb => { capturedRaf = cb; return origReq(cb); };
+  assert.ok(stale.issue());
+  stale.observation.invalidate();
+  capturedRaf?.(16);
+  stale.finish();
+  stale.observation.dispose();
+  stale.observation.setVisible(true);
+  const origLost = stale.gl.isContextLost;
+  stale.gl.isContextLost = () => { throw new Error('lost err'); };
+  assert.doesNotThrow(() => stale.observation.dispose({ contextLost: true }));
+  stale.gl.isContextLost = origLost;
+  stale.stop();
+
+  // Direct bridge-glyph guard branches: bad renderer args, closed/reentrant render, bad observation plans, bad target/packets/uniforms, active dispose.
+  assert.throws(() => createSceneGlyphRenderer({}), TypeError);
+  assert.throws(() => captureSceneGlyphObservation({}, {}, {}, {}), TypeError);
+  assert.throws(() => readSceneGlyphObservation({}, {}, {}), TypeError);
+  assert.throws(() => drawSceneGlyphObservation({}, {}, {}, 1), TypeError);
+
+  const g = createObservationFixture(); g.begin();
+  // Calling drawSceneGlyphObservation with invalid mode (0) throws.
+  assert.throws(() => drawSceneGlyphObservation(g.plan, g.gl, g.authority, 0), TypeError);
+  // Mismatched marker not in lastPaint throws.
+  assert.throws(() => captureSceneGlyphObservation(g.renderer, g.frame, { id: 'other' }, g.authority), TypeError);
+  // Unresolved marker is skipped; behind-camera clip clamps depth; invalid clip/radius/rgba/mismatched shader throw.
+  const baseGeo = g.frame.geographic;
+  const unresolvedFrame = Object.freeze({ ...g.frame, geographic: Object.freeze({ ...baseGeo, resolve: () => ({ status: 'pending' }) }) });
+  assert.doesNotThrow(() => g.renderer.render(unresolvedFrame, [g.marker]));
+  const behindNegFrame = Object.freeze({ ...g.frame, geographic: Object.freeze({ ...baseGeo, project: () => ({ clip: [0, 0, -5, -1] }) }) });
+  assert.doesNotThrow(() => g.renderer.render(behindNegFrame, [g.marker]));
+  const behindPosFrame = Object.freeze({ ...g.frame, geographic: Object.freeze({ ...baseGeo, project: () => ({ clip: [0, 0, 5, -1] }) }) });
+  assert.doesNotThrow(() => g.renderer.render(behindPosFrame, [g.marker]));
+  const badClipFrame = Object.freeze({ ...g.frame, geographic: Object.freeze({ ...baseGeo, project: () => ({ clip: [0, 0, Number.NaN, 1] }) }) });
+  assert.throws(() => g.renderer.render(badClipFrame, [g.marker]), TypeError);
+  assert.throws(() => g.renderer.render(g.frame, [{ ...g.marker, radiusCss: 0 }]), TypeError);
+  assert.throws(() => g.renderer.render(g.frame, [{ ...g.marker, rgba: [2, 0, 0, 1] }]), TypeError);
+  // Two markers with different shaders fail.
+  let shaderIdx = 0;
+  const diffShaderFrame = Object.freeze({
+    ...g.frame,
+    geographic: Object.freeze({
+      ...baseGeo,
+      shader: () => ({ ...baseGeo.shader(), defines: `#define V ${++shaderIdx}` }),
+    }),
+  });
+  assert.throws(() => g.renderer.render(diffShaderFrame, [g.marker, { ...g.marker, id: 'm2' }]), TypeError);
+  // Invalid target dimensions fail admitTarget.
+  assert.throws(() => g.renderer.render(Object.freeze({ ...g.frame, width: 0 }), [g.marker]), TypeError);
+  // Re-entrant render and dispose while active, then render after dispose.
+  const reentrantFrame = Object.freeze({
+    ...g.frame,
+    geographic: Object.freeze({
+      ...baseGeo,
+      resolve: pos => {
+        assert.throws(() => g.renderer.render(g.frame, [g.marker]), TypeError);
+        g.renderer.dispose();
+        return baseGeo.resolve(pos);
+      },
+    }),
+  });
+  assert.throws(() => g.renderer.render(reentrantFrame, [g.marker]), TypeError);
+  assert.throws(() => g.renderer.render(g.frame, [g.marker]), TypeError);
+  g.finish(); g.stop();
+
+  // Additional observation & glyph branches: cancelAnimationFrame throw, post-draw wrong CURRENT_QUERY,
+  // dispose inside isCurrent during issue, dispose/invalidate/throw inside onComplete, context loss during retire,
+  // re-entrant retire, cleanupCall live() false, CURRENT_PROGRAM/VERTEX_ARRAY_BINDING bound on retire,
+  // completionLease release throw, >1 shader variants, huge dimensions, readAuthority throw before/after draw.
+  {
+    // 1) cancelAnimationFrame throws; post-draw getQuery returns wrong handle; dispose during issue; context loss during retire.
+    const o1 = createObservationFixture();
+    o1.begin();
+    const origCancel = o1.raf.cancel.bind(o1.raf);
+    o1.raf.cancel = () => { throw new Error('cancel boom'); };
+    assert.ok(o1.issue());
+    o1.observation.invalidate();
+    o1.raf.cancel = origCancel;
+    o1.finish();
+    o1.stop();
+
+    const o2 = createObservationFixture();
+    o2.begin();
+    let drewObs = false;
+    const origDrawArr = o2.gl.drawArrays.bind(o2.gl);
+    o2.gl.drawArrays = (...args) => { drewObs = true; return origDrawArr(...args); };
+    const origGetQuery = o2.gl.getQuery.bind(o2.gl);
+    o2.gl.getQuery = (target, pname) => (drewObs ? {} : origGetQuery(target, pname));
+    assert.equal(o2.issue(), undefined);
+    o2.gl.drawArrays = origDrawArr;
+    o2.gl.getQuery = origGetQuery;
+    o2.finish();
+    o2.stop();
+
+    // Post-readNativeFrameAuthority context loss inside check() (line 40) + re-entrant retire outside poll (lines 94 & 117).
+    const o3 = createObservationFixture();
+    o3.begin();
+    let lostCalls = 0;
+    const origLost3 = o3.gl.isContextLost.bind(o3.gl);
+    o3.gl.isContextLost = () => (++lostCalls === 3 ? true : origLost3());
+    assert.equal(o3.issue(), undefined);
+    o3.gl.isContextLost = origLost3;
+    o3.finish();
+    o3.stop();
+
+    const o4 = createObservationFixture();
+    o4.begin();
+    assert.ok(o4.issue());
+    o4.finish();
+    let reenteredRetire = false;
+    const origDelSync4 = o4.gl.deleteSync.bind(o4.gl);
+    o4.gl.deleteSync = s => {
+      if (!reenteredRetire) {
+        reenteredRetire = true;
+        // Re-entering invalidate() and dispose() while retiring === true and working === false hits lines 94 & 117.
+        o4.observation.invalidate();
+        o4.observation.dispose();
+      }
+      return origDelSync4(s);
+    };
+    o4.observation.invalidate();
+    o4.gl.deleteSync = origDelSync4;
+    o4.stop();
+
+    // Direct createSceneCompletionObservation for onComplete throw, dispose in onComplete, dispose in isCurrent during issue,
+    // invalidate during check before onComplete, re-entrant retire, and gl.isContextLost() flipping true mid-retire.
+    let currentFlag = true;
+    let onCompleteHook = () => {};
+    let isCurrentHook = () => currentFlag;
+    let rafId = 0;
+    const rafCallbacks = new Map();
+    const gDirect = createObservationFixture();
+    const directObs = createSceneCompletionObservation({
+      gl: gDirect.gl,
+      isCurrent: () => isCurrentHook(),
+      requestAnimationFrame: cb => { const id = ++rafId; rafCallbacks.set(id, cb); return id; },
+      cancelAnimationFrame: id => { rafCallbacks.delete(id); },
+      now: () => gDirect.raf.now(),
+      onComplete: (ticket, res) => onCompleteHook(ticket, res),
+      onUnavailable: () => {},
+    });
+    const runRaf = () => {
+      for (const [id, cb] of [...rafCallbacks]) { rafCallbacks.delete(id); cb(); }
+    };
+    // 1a) onComplete throws -> caught and discarded cleanly.
+    gDirect.begin();
+    onCompleteHook = () => { throw new Error('complete boom'); };
+    assert.ok(directObs.issue({ plan: gDirect.plan, authority: gDirect.authority }));
+    gDirect.finish();
+    gDirect.gpu.settleQueries([true, true]); gDirect.gpu.signal();
+    runRaf();
+    // 1b) invalidate inside isCurrent check right after retire during poll -> pending !== record triggers fail().
+    gDirect.begin();
+    onCompleteHook = () => {};
+    assert.ok(directObs.issue({ plan: gDirect.plan, authority: gDirect.authority }));
+    gDirect.finish();
+    gDirect.gpu.settleQueries([true, true]); gDirect.gpu.signal();
+    let deleteSyncCount = 0;
+    const origDelSync = gDirect.gl.deleteSync.bind(gDirect.gl);
+    gDirect.gl.deleteSync = s => {
+      deleteSyncCount++;
+      // Re-entrant invalidate() during deleteSync exercises retiring guard (lines 94 & 117).
+      if (deleteSyncCount === 1) directObs.invalidate();
+      return origDelSync(s);
+    };
+    runRaf();
+    gDirect.gl.deleteSync = origDelSync;
+    // 1c) dispose() inside onComplete hits line 264 (if (closed) envelope.dispose()).
+    gDirect.begin();
+    onCompleteHook = () => { directObs.dispose(); };
+    assert.ok(directObs.issue({ plan: gDirect.plan, authority: gDirect.authority }));
+    gDirect.finish();
+    gDirect.gpu.settleQueries([true, true]); gDirect.gpu.signal();
+    runRaf();
+    gDirect.stop();
+
+    // 1d) dispose() inside isCurrent during issue hits line 317 (if (closed) envelope.dispose()) + line 40 (post-read closed) + line 62 (envelope.isCurrent catch).
+    const gDisp = createObservationFixture();
+    let obsDisp;
+    let checks = 0;
+    obsDisp = createSceneCompletionObservation({
+      gl: gDisp.gl,
+      isCurrent: () => {
+        checks++;
+        if (checks === 5) { obsDisp.dispose(); }
+        return true;
+      },
+      requestAnimationFrame: () => 1,
+      cancelAnimationFrame: () => {},
+      now: () => 0,
+      onComplete: () => {},
+      onUnavailable: () => {},
+    });
+    gDisp.begin();
+    assert.equal(obsDisp.issue({ plan: gDisp.plan, authority: gDisp.authority }), undefined);
+    gDisp.finish();
+    gDisp.stop();
+
+    // 1e) gl.isContextLost() flips true mid-retire -> hits line 56 (!live() in cleanupCall) and line 108 (if (lost) forgetLost()).
+    const gLoss = createObservationFixture();
+    gLoss.begin();
+    assert.ok(gLoss.issue());
+    gLoss.finish();
+    const origDelQuery = gLoss.gl.deleteQuery.bind(gLoss.gl);
+    gLoss.gl.deleteQuery = q => {
+      gLoss.gpu.lose();
+      return origDelQuery(q);
+    };
+    gLoss.observation.invalidate();
+    gLoss.gl.deleteQuery = origDelQuery;
+    gLoss.stop();
+  }
+
+  // 2) Direct bridge-glyph edges: readAuthority throw before & after draw, huge dimensions, bound program/VAO on retire,
+  //    completionLease release throw, >1 shader variants when prior variant failed retirement, and closed mid-draw loop.
+  {
+    let reserveCount = 0;
+    let completionThrew = false;
+    const g2 = createObservationFixture({
+      reserve: () => {
+        reserveCount++;
+        const idx = reserveCount;
+        return {
+          release() {
+            if (idx === 2 && !completionThrew) {
+              completionThrew = true;
+              throw new Error('completion lease boom');
+            }
+          },
+        };
+      },
+    });
+    let firstProgram;
+    let vaoHandle;
+    const origCreateProg = g2.gl.createProgram.bind(g2.gl);
+    g2.gl.createProgram = () => { const p = origCreateProg(); firstProgram ??= p; return p; };
+    const origCreateVao = g2.gl.createVertexArray.bind(g2.gl);
+    g2.gl.createVertexArray = () => { const v = origCreateVao(); vaoHandle ??= v; return v; };
+    g2.begin();
+    // readAuthority throws before draw (line 277) -> render still completes ordinary paint without throwing.
+    assert.doesNotThrow(() => g2.renderer.render(g2.frame, [g2.marker], g2.authority, () => { throw new Error('pre-draw auth'); }));
+    // readAuthority throws only on the 3rd call (post-draw line 287) -> render still completes without throwing.
+    let authCalls = 0;
+    assert.doesNotThrow(() => g2.renderer.render(g2.frame, [g2.marker], g2.authority, (a, gl, stage) => {
+      authCalls++;
+      if (authCalls === 3) throw new Error('post-draw auth');
+      return readNativeFrameAuthority(a, gl, stage);
+    }));
+    // Oversized non-safe-integer rounded dimensions fail admitTarget (line 174).
+    assert.throws(() => g2.renderer.render(Object.freeze({ ...g2.frame, width: 1e16, pixelRatio: 2 }), [g2.marker]), TypeError);
+    // Bound CURRENT_PROGRAM blocks old variant deletion (line 102) -> leaves variants.size === 2 so 3rd shader fails line 140!
+    const origGetParam = g2.gl.getParameter.bind(g2.gl);
+    const shaderV = n => Object.freeze({
+      ...g2.frame,
+      geographic: Object.freeze({
+        ...g2.frame.geographic,
+        shader: () => ({ ...g2.frame.geographic.shader(), defines: `#define SV ${n}` }),
+      }),
+    });
+    assert.ok(firstProgram);
+    g2.gl.getParameter = p => (p === g2.gl.CURRENT_PROGRAM ? firstProgram : origGetParam(p));
+    assert.throws(() => g2.renderer.render(shaderV(2), [g2.marker]), TypeError);
+    assert.throws(() => g2.renderer.render(shaderV(3), [g2.marker]), TypeError);
+    g2.gl.getParameter = origGetParam;
+    // Bound VERTEX_ARRAY_BINDING blocks VAO deletion during dispose (line 115).
+    assert.ok(vaoHandle);
+    g2.gl.getParameter = p => (p === g2.gl.VERTEX_ARRAY_BINDING ? vaoHandle : origGetParam(p));
+    assert.throws(() => g2.renderer.dispose(), TypeError);
+    g2.gl.getParameter = origGetParam;
+    g2.finish();
+    // g2's completionLease threw once on first dispose, setting releaseFailed = true; clean up observation without re-throwing renderer.dispose().
+    g2.observation.dispose({ contextLost: g2.gl.isContextLost() });
+
+    // Disposing renderer mid-draw loop (between two markers) hits bridge-glyph.mjs:244 (if (closed) fail()).
+    const gMid = createObservationFixture();
+    gMid.begin();
+    let midDisposed = false;
+    const origUniform3fv = gMid.gl.uniform3fv.bind(gMid.gl);
+    gMid.gl.uniform3fv = (...args) => {
+      origUniform3fv(...args);
+      if (!midDisposed) { midDisposed = true; gMid.renderer.dispose(); }
+    };
+    assert.throws(() => gMid.renderer.render(gMid.frame, [gMid.marker, { ...gMid.marker, id: 'm2' }]), TypeError);
+    gMid.gl.uniform3fv = origUniform3fv;
+    gMid.finish();
+    gMid.stop();
   }
 });

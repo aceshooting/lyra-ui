@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { copyTextForCell, parseTsv, sameCellValue, serializeHtmlTable, serializeTsv } from './editor-clipboard.js';
+import { copyTextForCell, hasActiveTextSelection, parseHtmlTable, parseTsv, sameCellValue, serializeHtmlTable, serializeTsv, writeClipboardText } from './editor-clipboard.js';
+import { XLSX_LIMITS } from './limits.js';
 import type { XlsxCell } from './types.js';
 
 const cell = (overrides: Partial<XlsxCell>): XlsxCell => ({
@@ -45,4 +46,118 @@ test('sameCellValue compares scalars and structured cell values accurately', () 
   assert.equal(sameCellValue({ date: '2026-12-25' }, { date: '2026-12-25' }), true);
   assert.equal(sameCellValue({ error: '#N/A' }, { error: '#REF!' }), false);
   assert.equal(sameCellValue({ date: '2026-12-25' }, '2026-12-25'), false);
+  assert.equal(copyTextForCell(cell({ kind: 'text', value: 'plain', display: 'plain', editText: 'plain' })), 'plain');
+  assert.deepEqual(parseTsv('a'.repeat(XLSX_LIMITS.bytes + 1)), { rows: [], tooMany: true });
+});
+
+test('parseHtmlTable reads top-level table cells, converts <br>, ignores nested tables, and enforces limits', () => {
+  interface StubCell {
+    localName: string;
+    textContent: string | null;
+    querySelectorAll(selector: string): StubCell[];
+    replaceWith(text: string): void;
+  }
+  interface StubRow {
+    children: StubCell[];
+    closest(selector: string): unknown;
+  }
+  const makeCell = (localName: string, text: string | null, brCount = 0): StubCell => {
+    const node: StubCell = {
+      localName,
+      textContent: text,
+      querySelectorAll(selector: string) {
+        if (selector !== 'br') return [];
+        return Array.from({ length: brCount }, () => ({
+          localName: 'br',
+          textContent: '',
+          querySelectorAll: () => [],
+          replaceWith(replacement: string) {
+            node.textContent = (node.textContent ?? '').replace('|', replacement);
+          },
+        }));
+      },
+      replaceWith() {},
+    };
+    return node;
+  };
+  const ownerWith = (table: unknown, throws = false) => ({
+    defaultView: {
+      DOMParser: class {
+        parseFromString() {
+          if (throws) throw new Error('parse failed');
+          return { querySelector: (sel: string) => (sel === 'table' ? table : null) };
+        }
+      },
+    },
+  }) as unknown as Document;
+
+  assert.deepEqual(parseHtmlTable('', ownerWith(null)), { rows: [], tooMany: false });
+  assert.deepEqual(parseHtmlTable('x'.repeat(XLSX_LIMITS.bytes + 1), ownerWith(null)), { rows: [], tooMany: true });
+  assert.deepEqual(parseHtmlTable('<table></table>', { defaultView: null } as unknown as Document), { rows: [], tooMany: false });
+  assert.deepEqual(parseHtmlTable('<table></table>', ownerWith(null, true)), { rows: [], tooMany: false });
+  assert.deepEqual(parseHtmlTable('<p>no table</p>', ownerWith(null)), { rows: [], tooMany: false });
+
+  const outerTable: { querySelectorAll(selector: string): StubRow[] } = {
+    querySelectorAll: () => [],
+  };
+  const innerTable = {};
+  const rows: StubRow[] = [
+    {
+      closest: () => outerTable,
+      children: [makeCell('th', 'Head'), makeCell('span', 'skip'), makeCell('td', 'a|b', 1), makeCell('td', null)],
+    },
+    {
+      closest: () => innerTable,
+      children: [makeCell('td', 'nested')],
+    },
+  ];
+  outerTable.querySelectorAll = (sel: string) => (sel === 'tr' ? rows : []);
+  assert.deepEqual(parseHtmlTable('<table>...</table>', ownerWith(outerTable)), {
+    rows: [['Head', 'a\nb', '']],
+    tooMany: false,
+  });
+  const capped = parseHtmlTable('<table>...</table>', ownerWith(outerTable), 2);
+  assert.equal(capped.tooMany, true);
+});
+
+test('hasActiveTextSelection and writeClipboardText cover clipboard API, execCommand fallback, and focus restoration', async () => {
+  const docWithSel = (docText: string) => ({ getSelection: () => ({ toString: () => docText }) }) as unknown as Document;
+  const shadowWithSel = (shadowText: string) => ({ getSelection: () => ({ toString: () => shadowText }) }) as unknown as ShadowRoot;
+  assert.equal(hasActiveTextSelection(docWithSel('abc'), null), true);
+  assert.equal(hasActiveTextSelection(docWithSel(''), shadowWithSel('xyz')), true);
+  assert.equal(hasActiveTextSelection(docWithSel(''), shadowWithSel('')), false);
+
+  // Async clipboard API: success, rejection, and synchronous throw.
+  const asyncDoc = (writeText: (t: string) => Promise<void>) => ({
+    defaultView: { navigator: { clipboard: { writeText } } },
+  }) as unknown as Document;
+  assert.equal(await writeClipboardText(asyncDoc(async () => {}), 'hi'), true);
+  assert.equal(await writeClipboardText(asyncDoc(() => Promise.reject(new Error('denied'))), 'hi'), false);
+  assert.equal(await writeClipboardText(asyncDoc(() => { throw new Error('sync'); }), 'hi'), false);
+
+  // Fallback without body or execCommand returns false.
+  assert.equal(await writeClipboardText({ defaultView: null, body: null } as unknown as Document, 'hi'), false);
+
+  // Fallback with execCommand succeeds and restores focus to deepest active element in shadow root.
+  let focused = 0;
+  let removed = 0;
+  const deepActive = { isConnected: true, focus() { focused++; } };
+  const hostActive = { shadowRoot: { activeElement: deepActive } };
+  const makeFallbackDoc = (execImpl: () => boolean) => ({
+    defaultView: null,
+    activeElement: hostActive,
+    body: { append() {} },
+    createElement: () => ({
+      value: '',
+      style: { position: '', opacity: '' },
+      select() {},
+      remove() { removed++; },
+    }),
+    execCommand: execImpl,
+  }) as unknown as Document;
+  assert.equal(await writeClipboardText(makeFallbackDoc(() => true), 'copied'), true);
+  assert.equal(focused, 1);
+  assert.equal(removed, 1);
+  assert.equal(await writeClipboardText(makeFallbackDoc(() => { throw new Error('blocked'); }), 'copied'), false);
+  assert.equal(focused, 2);
 });

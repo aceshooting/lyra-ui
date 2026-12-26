@@ -117,3 +117,54 @@ test('projection construction owns finite points and preserves refusal states', 
   }
   for (const change of [{ status: 'unknown' }, { point: [NaN, 0] }, { acceptedPositionRevision: 0 }]) assert.equal(projection(change), undefined);
 });
+
+test('completion data validates optional marker coordinates, allocation bounds, phases, and projection point/evidence edges', () => {
+  // Marker renderInput position omits optional altitude and altitudeReference (defaults to 0 and sea-level).
+  const base = completionInput();
+  const marker = { ...base.renderInput.markers[0], position: { lngLat: [0, 0] } };
+  const withDefaultAlt = {
+    ...base,
+    members: [{ ...base.members[0], target: { ...base.members[0].target, position: { lngLat: [0, 0], altitude: 0, altitudeReference: 'sea-level' } } }],
+    renderInput: { ...base.renderInput, markers: [marker] },
+  };
+  assert.ok(read(withDefaultAlt));
+  // Missing lngLat or null position on optional marker position is rejected.
+  for (const badPos of [null, {}, { altitude: 1 }]) {
+    assert.equal(read({ ...base, renderInput: { ...base.renderInput, markers: [{ ...marker, position: badPos }] } }), undefined);
+  }
+  // Longitude < -180 or altitude < -12000 rejected.
+  for (const badPos of [{ lngLat: [-181, 0] }, { lngLat: [0, 0], altitude: -12001 }]) {
+    assert.equal(read({ ...base, renderInput: { ...base.renderInput, markers: [{ ...marker, position: badPos }] } }), undefined);
+  }
+  // Allocation undefined is allowed; invalid allocation dimensions/revision/padding are rejected.
+  assert.ok(read({ ...base, renderInput: { ...base.renderInput, allocation: undefined } }));
+  const badAllocations = [
+    { ...base.renderInput.allocation, revision: 0 },
+    { ...base.renderInput.allocation, width: 0 },
+    { ...base.renderInput.allocation, width: 0.1, pixelRatio: 0.1 },
+    { ...base.renderInput.allocation, padding: { top: -1, right: 0, bottom: 0, left: 0 } },
+  ];
+  for (const allocation of badAllocations) {
+    assert.equal(read({ ...base, renderInput: { ...base.renderInput, allocation } }), undefined);
+  }
+  // Duplicate marker id, non-positive radiusCss, out-of-range rgba rejected.
+  assert.equal(read({ ...base, renderInput: { ...base.renderInput, markers: [base.renderInput.markers[0], base.renderInput.markers[0]] } }), undefined);
+  assert.equal(read({ ...base, renderInput: { ...base.renderInput, markers: [{ ...base.renderInput.markers[0], radiusCss: 0 }] } }), undefined);
+  assert.equal(read({ ...base, renderInput: { ...base.renderInput, markers: [{ ...base.renderInput.markers[0], rgba: [1.5, 0, 0, 1] }] } }), undefined);
+  // Invalid phase, mismatched acceptedSceneRevision, and pending phase with non-empty markers rejected.
+  assert.equal(read({ ...base, phase: 'unknown' }), undefined);
+  assert.equal(read({ ...base, acceptedSceneRevision: 99 }), undefined);
+  assert.equal(read({ ...base, phase: 'pending', renderInput: base.renderInput }), undefined);
+  // createTargetProjection: non-boolean evidence, resolved without point, non-resolved without point omits point key.
+  assert.equal(projection({ anchor: 'yes' }), undefined);
+  assert.equal(projection({ object: 1 }), undefined);
+  assert.equal(projection({ status: 'resolved', point: undefined }), undefined);
+  const clippedNoPoint = projection({ status: 'clipped', point: undefined, anchor: undefined, object: undefined });
+  assert.ok(clippedNoPoint);
+  assert.equal(Object.hasOwn(clippedNoPoint, 'point'), false);
+  assert.equal(clippedNoPoint.visible, false);
+  // Throwing getter on projection input is caught and returns undefined.
+  const throwingProj = { acceptedPositionRevision: 1, point: [0, 0] };
+  Object.defineProperty(throwingProj, 'status', { enumerable: true, get() { throw new Error('bad status'); } });
+  assert.equal(createTargetProjection(throwingProj), undefined);
+});

@@ -132,4 +132,22 @@ describe('lr-live-chat tool approvals', () => {
     expect(shadow(element, '[part~="approval"]') === null).to.equal(true);
     expect(ran).to.deep.equal(['first']);
   });
+
+  it('omits the argument preview cleanly when approval arguments cannot be serialized as JSON', async () => {
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .catalog=${initialCatalog}></lr-live-chat>`);
+    await elementUpdated(element);
+    const circular: Record<string, unknown> = {};
+    circular['self'] = circular;
+    const abort = new AbortController();
+    const pending = (element as unknown as { handleApproval: (req: { callId: string; name: string; args: Record<string, unknown> }, signal: AbortSignal) => Promise<boolean> })
+      .handleApproval({ callId: 'c-circ', name: 'circ_tool', args: circular }, abort.signal);
+    await waitFor(element, '[part~="approval"]');
+    expect(shadow(element, '.approval-args')).to.equal(null);
+    shadow(element, '[data-action="deny-tool"]')!.click();
+    expect(await pending).to.equal(false);
+    // Already-aborted approval request returns false immediately.
+    const alreadyAborted = await (element as unknown as { handleApproval: (req: { callId: string; name: string; args: Record<string, unknown> }, signal: AbortSignal) => Promise<boolean> })
+      .handleApproval({ callId: 'c-done', name: 'circ_tool', args: {} }, AbortSignal.abort());
+    expect(alreadyAborted).to.equal(false);
+  });
 });

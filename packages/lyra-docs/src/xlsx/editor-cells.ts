@@ -655,7 +655,7 @@ export class EditorCells {
   renderSheet(view: SheetView): TemplateResult {
     const sheets = this.host.session?.sheets(), names = sheets?.ok ? sheets.value : [];
     return staticHtml`${this.element.withoutFormulaBar ? nothing : this.renderFormulaBar(view)}
-      ${keyed(`${this.host.snapshot?.revision?.documentId ?? ''} ${view.sheet.index}`, staticHtml`<${dataGridTag} part="grid" size="xs" appearance="plain" row-key="row" undo-limit="0" cell-selection
+      ${keyed(`${this.host.snapshot?.revision?.documentId ?? ''} ${view.sheet.index}`, staticHtml`<${dataGridTag} part="grid" size="xs" frame="plain" row-key="row" undo-limit="0" cell-selection
         .locale=${this.host.messageLocale} .strings=${this.element.strings} label=${this.host.text('xlsxEditorGrid', { sheet: view.sheet.name })}
         .maxRows=${XLSX_LIMITS.rows} .columns=${view.columns} .data=${view.rows} ?editable=${this.canEditSheet}
         @lr-cell-range-change=${this.onRangeChange} @lr-cell-click=${this.onCellClick}

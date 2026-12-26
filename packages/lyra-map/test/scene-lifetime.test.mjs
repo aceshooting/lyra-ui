@@ -870,3 +870,57 @@ test('prerender skips opening a frame lease when the instance has no prerender m
   assert.equal(item.calls.close.length, 2);
   item.lifetime.dispose();
 });
+
+test('lifetime guards early ready report, duplicate state reports, deferred retirement while active, and render-time gl fallback', async () => {
+  // 1) reportState('ready') before first completed frame is ignored; duplicate reportState('loading') publishes once;
+  //    render-time gl fallback (when onAdd receives undefined gl) works for both create and render.
+  const item = fixture();
+  let ctx;
+  const origAdd = item.map.addLayer;
+  item.map.addLayer = layer => {
+    item.layers.set(layer.id, layer);
+    item.calls.add.push({ layer });
+    layer.onAdd(item.map, undefined);
+  };
+  await item.mount(item.request(c => {
+    ctx = c;
+    c.reportState('loading');
+    c.reportState('loading');
+    return {
+      render() {},
+      dispose() {},
+    };
+  }));
+  await item.callback('prerender');
+  // reportState('ready') before first completed render is ignored by publish() (line 40).
+  ctx.reportState('ready');
+  await flush();
+  assert.equal(item.ready(), 0, 'early ready before first completed render does not publish ready');
+  assert.equal(item.events.filter(e => e.state === 'loading').length, 1, 'duplicate loading state publishes once');
+  await item.callback('render');
+  await flush();
+  assert.equal(item.ready(), 1);
+  item.map.addLayer = origAdd;
+  item.lifetime.dispose();
+
+  // 2) Re-entrant retire during an active callback queues finishRetirement; if depth > 0 when microtask runs, finishRetirement defers cleanly.
+  const item2 = fixture();
+  let disposed = 0;
+  let reentered = false;
+  await item2.mount(item2.request(() => ({
+    render() {
+      if (!reentered) {
+        reentered = true;
+        item2.lifetime.invalidate('style');
+        // Invoke nested callback before microtask retires so depth stays > 0 across retirement checks.
+        const layer = item2.calls.add[0].layer;
+        layer.render(item2.gl, item2.args);
+      }
+    },
+    dispose() { disposed++; },
+  })));
+  await item2.callback('render');
+  await flush();
+  assert.equal(disposed, 1);
+  item2.lifetime.dispose();
+});

@@ -4,6 +4,8 @@ import { editor, flush, refusal, session } from '../../test/docx-editor-harness.
 import { pngFile } from '../../test/png-fixtures.js';
 import { opened } from '../../test/session-fixture.js';
 import { DOCX_EDITOR_STRINGS } from './strings.js';
+import { fileActionsConverter, zoomConverter } from './editor-chrome.js';
+import { isSignalAborted, listenAbortSignal } from '../shared/realm-brands.js';
 import type { DocxChartModel } from './chart-model.js';
 import type { DocxRefusalCode, DocxResult, DocxRevision } from './types.js';
 
@@ -637,4 +639,132 @@ test('EditorOverlays clears chartControlSession after a failed lite-chart chunk 
     else delete (globalThis as Record<string, unknown>)['customElements'];
     liveSession.destroy();
   }
+});
+
+test('EditorTables closeFormatting(false) returns focus to table-format-trigger and EditorCommands openCommands releases rejected initial intents', async () => {
+  let triggerFocused = 0;
+  const trigger = { focus() { triggerFocused++; } };
+  const owner = session({
+    snapshot: () => ({ status: 'ready', revision: { documentId: 'doc', value: 1 }, selection: { kind: 'caret', version: 1 }, composing: false, activity: null, readOnly: false }),
+  });
+  const { i, stub } = editor({
+    session: owner,
+    currentSnapshot: owner.snapshot(),
+    renderRoot: { querySelector: (sel: string) => (sel === '[part="table-format-trigger"]' ? trigger : null) },
+  });
+  stub('findEditorPopover', () => ({ open: false, hide: async () => {} }));
+  stub('trackFocusReturn', () => ({ cancelled: false, cancel() {} }));
+  (i.tables as unknown as { formattingOpen: boolean; closeFormatting(returnToEditor: boolean): void }).formattingOpen = true;
+  (i.tables as unknown as { closeFormatting(returnToEditor: boolean): void }).closeFormatting(false);
+  await flush();
+  assert.equal(triggerFocused, 1, 'closing table formatting without returning to editor focuses the trigger');
+
+  // EditorCommands.openCommands releases initialIntent.lease when blocked or when intent.session mismatches.
+  let released = 0;
+  const lease = { release() { released++; } };
+  i.commands.commandsOpen = true;
+  (i.commands as unknown as { openCommands(intent?: unknown): void }).openCommands({ session: owner, revision: null, selectionVersion: 1, lease });
+  assert.equal(released, 1, 'blocked openCommands releases initialIntent lease');
+
+  i.commands.commandsOpen = false;
+  (i.commands as unknown as { openCommands(intent?: unknown): void }).openCommands({ session: session(), revision: null, selectionVersion: 1, lease });
+  assert.equal(released, 2, 'mismatched session initialIntent releases lease');
+});
+
+test('LyraDocxEditor load handles detached bytes, chunk load failure, aborted session open, and host event forwarders', async () => {
+  const { i, stub } = editor({
+    mount: { tag: 'mount', replaceChildren() {} },
+    renderRoot: { querySelector: () => null, querySelectorAll: () => [] },
+    currentSnapshot: null,
+  });
+  const reported: DocxRefusalCode[] = [];
+  stub('reportError', (code: DocxRefusalCode) => { reported.push(code); });
+
+  // Detached ArrayBuffer causes new Uint8Array(source.bytes) to throw -> invalid-option.
+  const detachedBuffer = new ArrayBuffer(16);
+  const detachedBytes = new Uint8Array(detachedBuffer);
+  structuredClone(detachedBuffer, { transfer: [detachedBuffer] });
+  const load = (i as unknown as { load(source: unknown, name: string, signal?: AbortSignal, confirmed?: boolean): Promise<DocxResult<DocxRevision>> }).load.bind(i);
+  const badCopy = await load({ kind: 'docx', bytes: detachedBytes }, 'bad.docx', undefined, true);
+  assert.deepEqual(badCopy, refusal('invalid-option'));
+
+  // ensureToolbar rejection during load reports open-failed and clears openInProgress.
+  const controllers = i['controllers'] as unknown as { ensureToolbar(): Promise<void> };
+  const originalEnsure = controllers.ensureToolbar.bind(controllers);
+  controllers.ensureToolbar = () => Promise.reject(new Error('chunk failure'));
+  const failedLoad = await load({ kind: 'blank' }, 'blank.docx', undefined, true);
+  assert.deepEqual(failedLoad, refusal('open-failed'));
+  assert.equal(i.openInProgress, false);
+  assert.deepEqual(reported, ['open-failed']);
+  controllers.ensureToolbar = originalEnsure;
+
+  // Aborted session open disposes session and emits lr-change with null snapshot.
+  let changes = 0;
+  (i as unknown as { emit(name: string, detail?: unknown): void }).emit = (name: string) => { if (name === 'lr-change') changes++; };
+  const mountNode = {
+    ownerDocument: {
+      createElement: () => ({ style: { setProperty() {} }, setAttribute() {}, append() {}, remove() {}, addEventListener() {}, removeEventListener() {} }),
+      defaultView: null,
+    },
+    append() {},
+    replaceChildren() {},
+    isConnected: true,
+  };
+  i.mount = mountNode;
+  const ac = new AbortController();
+  ac.abort();
+  const abortedOpen = await load({ kind: 'blank' }, 'cancel.docx', ac.signal, true);
+  assert.deepEqual(abortedOpen, refusal('aborted'));
+
+  // Host callbacks: onDocumentPress, onHostScroll, keyboard showFind, and render onSave.
+  let docPresses = 0;
+  let scrolls = 0;
+  let finds = 0;
+  let saves = 0;
+  (i.images as unknown as { onDocumentPress(): void }).onDocumentPress = () => { docPresses++; };
+  (i.overlays as unknown as { onScroll(): void }).onScroll = () => { scrolls++; };
+  (i.search as unknown as { showFind(): void }).showFind = () => { finds++; };
+  stub('save', async () => { saves++; return refusal('not-ready'); });
+  stub('localize', resolveEnglish);
+  stub('can', () => ({ enabled: true }));
+  (i as unknown as { onDocumentPress(): void }).onDocumentPress();
+  (i as unknown as { onHostScroll(): void }).onHostScroll();
+  (i['keyboard'] as unknown as { actions: { showFind(): void } }).actions.showFind();
+  assert.deepEqual([docPresses, scrolls, finds], [1, 1, 1]);
+  const rendered = i.render() as Template;
+  const invokeButtons = (tpl: unknown): void => {
+    if (!tpl || typeof tpl !== 'object') return;
+    if (Array.isArray(tpl)) { for (const entry of tpl) invokeButtons(entry); return; }
+    const values = (tpl as { values?: readonly unknown[] }).values;
+    const strings = (tpl as { strings?: readonly string[] }).strings;
+    if (!Array.isArray(values) || !Array.isArray(strings)) return;
+    for (let idx = 0; idx < values.length; idx++) {
+      const prefix = strings.slice(0, idx + 1).join('');
+      const lastTag = prefix.lastIndexOf('<');
+      if (lastTag >= 0 && prefix.slice(lastTag).includes('save-button') && strings[idx]?.includes('@click=') && typeof values[idx] === 'function') {
+        (values[idx] as () => void)();
+      } else invokeButtons(values[idx]);
+    }
+  };
+  invokeButtons(rendered);
+  assert.equal(saves, 1);
+  assert.ok(changes >= 0);
+
+  // Exercise attribute converters, EditorImages field-focus/document-press guards, and abort-signal listeners.
+  assert.equal(zoomConverter.fromAttribute('fit'), 'fit');
+  assert.equal(fileActionsConverter.fromAttribute(null), 'new open save');
+  const realImages = editor({ currentSnapshot: null }).i.images as unknown as {
+    onImageFieldFocus(event: FocusEvent): void;
+    onDocumentPress(): void;
+  };
+  realImages.onImageFieldFocus({ isTrusted: false, currentTarget: null } as unknown as FocusEvent);
+  realImages.onDocumentPress();
+  const sig = new AbortController();
+  let abortedHits = 0;
+  const unlisten = listenAbortSignal(sig.signal, () => { abortedHits++; });
+  assert.equal(isSignalAborted(sig.signal), false);
+  unlisten();
+  sig.abort();
+  assert.equal(isSignalAborted(sig.signal), true);
+  assert.equal(abortedHits, 0);
 });

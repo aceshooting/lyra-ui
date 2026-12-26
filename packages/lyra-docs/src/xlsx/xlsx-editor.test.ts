@@ -1,0 +1,526 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { formula, number, row, workbook } from '../../test/xlsx-fixtures.js';
+import { openSession } from '../../test/xlsx-session.js';
+import { EditorCells, type CellsElement, type CellsHost, type XlsxCellEditDetail } from './editor-cells.js';
+import { errorText, refusalText, requestedFileTools } from './editor-chrome.js';
+import { columnOf } from './editor-grid.js';
+import { XLSX_LIMITS } from './limits.js';
+import { LyraXlsxEditor } from './xlsx-editor.class.js';
+import type { XlsxReadOnlyReason, XlsxRefusalCode, XlsxSession, XlsxSnapshot } from './types.js';
+
+const inlineText = (ref: string, value: string): string => `<c r="${ref}" t="inlineStr"><is><t>${value}</t></is></c>`;
+
+const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+
+function makeCellsHarness(session: XlsxSession, options: {
+  readOnly?: boolean;
+  sheetReadOnlyReason?: XlsxReadOnlyReason | null;
+  status?: XlsxSnapshot['status'];
+  requestEdit?: (detail: XlsxCellEditDetail) => boolean;
+} = {}) {
+  const announced: { message: string; urgent: boolean }[] = [];
+  const edited: XlsxCellEditDetail[] = [];
+  const refusals: string[] = [];
+  let updates = 0;
+  let gridEditing = false;
+  let clipboardApiResult = true;
+  let focusedCellCount = 0;
+
+  const grid = {
+    localName: 'lr-data-grid',
+    get editingCell() { return gridEditing; },
+    ownerDocument: null as unknown as Document,
+    shadowRoot: {
+      addEventListener() {},
+      removeEventListener() {},
+      querySelector: () => null,
+      getSelection: () => ({ toString: () => '' }),
+    },
+    cellRange: null as unknown,
+    stopEditing: () => true,
+    requestUpdate() {},
+    updateCells() {},
+    scrollToIndex() {},
+    updateComplete: Promise.resolve(true),
+    getAttribute: (name: string) => (name === 'part' ? 'grid' : null),
+  };
+
+  let gridFocused = true;
+  let formulaFocused = 0;
+  const formulaInput = { focus() { formulaFocused++; } };
+
+  const htmlParserRows = (html: string) => {
+    if (html.includes('TOO_MANY')) {
+      const cells = Array.from({ length: XLSX_LIMITS.edits + 2 }, () => ({
+        localName: 'td',
+        textContent: '1',
+        querySelectorAll: () => [],
+      }));
+      const tr = { closest: () => table, children: cells };
+      const table = { querySelectorAll: () => [tr] };
+      return table;
+    }
+    if (!html.includes('<table>')) return null;
+    const tr1 = {
+      closest: () => table,
+      children: [
+        { localName: 'td', textContent: '10', querySelectorAll: () => [] },
+        { localName: 'td', textContent: '20', querySelectorAll: () => [] },
+      ],
+    };
+    const tr2 = {
+      closest: () => table,
+      children: [
+        { localName: 'td', textContent: '30', querySelectorAll: () => [] },
+        { localName: 'td', textContent: '40', querySelectorAll: () => [] },
+      ],
+    };
+    const table = { querySelectorAll: () => [tr1, tr2] };
+    return table;
+  };
+
+  const ownerDocument = {
+    hasFocus: () => true,
+    getSelection: () => ({ toString: () => '' }),
+    documentElement: {},
+    defaultView: {
+      getComputedStyle: () => ({ fontSize: '16px' }),
+      navigator: {
+        clipboard: {
+          writeText: async () => {
+            if (!clipboardApiResult) throw new Error('denied');
+          },
+        },
+      },
+      DOMParser: class {
+        parseFromString(html: string) {
+          return { querySelector: () => htmlParserRows(html) };
+        }
+      },
+      requestAnimationFrame: (cb: FrameRequestCallback) => setTimeout(() => cb(0), 0) as unknown as number,
+      setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms) as unknown as number,
+      clearTimeout: (id: number) => clearTimeout(id as unknown as ReturnType<typeof setTimeout>),
+    },
+  } as unknown as Document;
+  grid.ownerDocument = ownerDocument;
+
+  const element: CellsElement & { readOnly: boolean; withoutFormulaBar: boolean; isConnected: boolean } = {
+    isConnected: true,
+    activeSheet: 0,
+    readOnly: options.readOnly ?? false,
+    withoutFormulaBar: false,
+    ownerDocument,
+    renderRoot: {
+      querySelector: (selector: string) => {
+        if (selector === '[part="grid"]') return grid;
+        if (selector === '[part="formula-input"]') return formulaInput;
+        return null;
+      },
+    } as unknown as HTMLElement,
+    shadowRoot: {
+      get activeElement() { return gridFocused ? grid : null; },
+    } as unknown as ShadowRoot,
+    updateComplete: Promise.resolve(true),
+    strings: {},
+    requestUpdate() { updates++; },
+  };
+
+  let snapshotOverride = options.status;
+  const host: CellsHost = {
+    get session() { return session; },
+    get snapshot() {
+      const snap = session.snapshot();
+      return snapshotOverride ? { ...snap, status: snapshotOverride } : snap;
+    },
+    locale: 'en-US',
+    messageLocale: 'en-US',
+    rtl: false,
+    text: (key, values) => values ? `${key}:${JSON.stringify(values)}` : String(key),
+    refusalText: code => { refusals.push(code); return `refused:${code}`; },
+    count: value => String(value),
+    announce: (message, urgent = false) => { announced.push({ message, urgent }); },
+    edited: detail => { edited.push(detail); },
+    sheetChanged() {},
+    selectionChanged() {},
+    requestEdit: options.requestEdit ?? (() => true),
+  };
+
+  const cells = new EditorCells(element, host);
+  cells.syncView();
+  if (options.sheetReadOnlyReason && cells.view) {
+    Object.defineProperty(cells.view, 'sheet', {
+      value: { ...cells.view.sheet, readOnlyReason: options.sheetReadOnlyReason },
+      configurable: true,
+    });
+  }
+  return {
+    cells, element, host, grid, announced, edited, refusals,
+    setGridEditing: (v: boolean) => { gridEditing = v; },
+    setGridFocused: (v: boolean) => { gridFocused = v; },
+    setStatus: (s: XlsxSnapshot['status'] | undefined) => { snapshotOverride = s; },
+    setClipboardOk: (v: boolean) => { clipboardApiResult = v; },
+    updates: () => updates,
+    formulaFocused: () => formulaFocused,
+    focusedCellCount: () => focusedCellCount,
+  };
+}
+
+function clipboardEvent(type: 'copy' | 'cut' | 'paste', initial: Record<string, string> = {}, path: unknown[] = []) {
+  const store = new Map<string, string>(Object.entries(initial));
+  let prevented = false;
+  return {
+    type,
+    get defaultPrevented() { return prevented; },
+    preventDefault() { prevented = true; },
+    composedPath: () => path,
+    clipboardData: {
+      getData: (mime: string) => store.get(mime) ?? '',
+      setData: (mime: string, value: string) => { store.set(mime, value); },
+    },
+    store,
+  } as unknown as ClipboardEvent & { store: Map<string, string> };
+}
+
+test('EditorCells covers clipboard copy/cut/paste, internal formula paste, HTML table paste, limits, and refusal reasons', async () => {
+  const bytes = workbook({
+    sheets: [
+      row(1, number('A1', 1) + number('B1', 2) + formula('C1', 'A1+B1', 3) + inlineText('D1', 'line1\nline2')) +
+      row(2, number('A2', 4) + number('B2', 5)) +
+      row(500, number('A500', 1)),
+    ],
+  });
+  const session = await openSession(bytes);
+  const h = makeCellsHarness(session);
+  const priv = h.cells as unknown as {
+    range: unknown;
+    onClipboardEvent(event: ClipboardEvent): void;
+    onGridActivate(event: KeyboardEvent | MouseEvent): void;
+    onGridEditInvalid(event: CustomEvent<{ rejected: readonly { message: string }[] }>): void;
+    pasteEntries(view: unknown, textRows: readonly (readonly string[])[], valueRows?: readonly (readonly unknown[])[]): unknown;
+    applyBatch(source: 'paste' | 'cut' | 'clear', session: XlsxSession, view: unknown, revision: unknown, entries: readonly unknown[]): void;
+    sheetRefusalReason(): XlsxRefusalCode;
+    ownsClipboard(event: ClipboardEvent): boolean;
+  };
+
+  // sheetRefusalReason across status, readOnly, protected sheet, and default read-only.
+  h.setStatus('opening');
+  assert.equal(priv.sheetRefusalReason(), 'not-ready');
+  h.setStatus(undefined);
+  h.element.readOnly = true;
+  assert.equal(priv.sheetRefusalReason(), 'read-only');
+  h.element.readOnly = false;
+  assert.equal(priv.sheetRefusalReason(), 'read-only');
+
+  // ownsClipboard: gridFocused path outside grid (true), another grid in path (false), input in path (false), defaultPrevented (false).
+  assert.equal(priv.ownsClipboard(clipboardEvent('copy', {}, [{}])), true);
+  assert.equal(priv.ownsClipboard(clipboardEvent('copy', {}, [{ localName: 'lr-data-grid' }])), false);
+  assert.equal(priv.ownsClipboard(clipboardEvent('copy', {}, [{ localName: 'input' }, h.grid])), false);
+  h.setGridFocused(false);
+  assert.equal(priv.ownsClipboard(clipboardEvent('copy', {}, [{}])), false);
+  h.setGridFocused(true);
+
+  // Copy formula cell C1, then paste onto D2 via matching internal TSV -> preserves formula value through applyBatch.
+  h.cells.selectRange({ sheet: 0, startRow: 0, startColumn: 2, endRow: 0, endColumn: 2 });
+  const copyEv = clipboardEvent('copy', {}, [h.grid]);
+  priv.onClipboardEvent(copyEv);
+  assert.equal(copyEv.defaultPrevented, true);
+  assert.equal(copyEv.store.get('text/plain'), '=A1+B1');
+  assert.match(copyEv.store.get('text/html') ?? '', /<table>/u);
+
+  h.cells.selectRange({ sheet: 0, startRow: 1, startColumn: 2, endRow: 1, endColumn: 2 });
+  const pasteInternal = clipboardEvent('paste', { 'text/plain': '=A1+B1' }, [h.grid]);
+  priv.onClipboardEvent(pasteInternal);
+  assert.equal(pasteInternal.defaultPrevented, true);
+  const c2 = session.readCells({ sheet: 0, startRow: 1, startColumn: 2, endRow: 1, endColumn: 2 });
+  assert.ok(c2.ok);
+  assert.deepEqual(c2.value.cells[0]?.value, { formula: 'A1+B1' });
+
+  // Invalid formula object in applyBatch is refused.
+  priv.applyBatch('paste', session, h.cells.view!, session.snapshot().revision!, [
+    { row: 1, column: 3, value: { formula: 'SUM(A1' } },
+  ]);
+  assert.ok(h.cells.editError !== null);
+
+  // HTML table paste (empty text/plain, non-empty text/html).
+  h.cells.selectRange({ sheet: 0, startRow: 2, startColumn: 0, endRow: 2, endColumn: 0 });
+  const htmlPaste = clipboardEvent('paste', { 'text/plain': '', 'text/html': '<table><tr><td>10</td><td>20</td></tr></table>' }, [h.grid]);
+  priv.onClipboardEvent(htmlPaste);
+  const a3 = session.readCells({ sheet: 0, startRow: 2, startColumn: 0, endRow: 2, endColumn: 1 });
+  assert.ok(a3.ok);
+  assert.deepEqual(a3.value.cells.map(c => c.value), [10, 20]);
+
+  // HTML table paste exceeding XLSX_LIMITS.edits refuses with resource-limit.
+  const hugeHtmlPaste = clipboardEvent('paste', { 'text/plain': '', 'text/html': 'TOO_MANY' }, [h.grid]);
+  priv.onClipboardEvent(hugeHtmlPaste);
+  assert.ok(h.refusals.includes('resource-limit'));
+
+  // Plain TSV paste exceeding XLSX_LIMITS.edits refuses with resource-limit.
+  const hugeTsv = Array.from({ length: XLSX_LIMITS.edits + 2 }, () => '1').join('\n');
+  priv.onClipboardEvent(clipboardEvent('paste', { 'text/plain': hugeTsv }, [h.grid]));
+  assert.ok(h.refusals.includes('resource-limit'));
+
+  // Cut event copies and clears selected cell.
+  h.cells.selectRange({ sheet: 0, startRow: 0, startColumn: 0, endRow: 0, endColumn: 0 });
+  const cutEv = clipboardEvent('cut', {}, [h.grid]);
+  priv.onClipboardEvent(cutEv);
+  assert.equal(cutEv.defaultPrevented, true);
+  const afterCut = session.readCells({ sheet: 0, startRow: 0, startColumn: 0, endRow: 0, endColumn: 0 });
+  assert.ok(afterCut.ok);
+  assert.equal(afterCut.value.cells[0]?.value ?? null, null);
+
+  // Cut and paste on read-only editor refuse with read-only.
+  h.element.readOnly = true;
+  const roCut = clipboardEvent('cut', {}, [h.grid]);
+  priv.onClipboardEvent(roCut);
+  assert.equal(roCut.defaultPrevented, true);
+  assert.ok(h.refusals.includes('read-only'));
+  const roPaste = clipboardEvent('paste', { 'text/plain': '9' }, [h.grid]);
+  priv.onClipboardEvent(roPaste);
+  assert.equal(roPaste.defaultPrevented, true);
+  h.element.readOnly = false;
+
+  // Oversized selection on copy and pasteEntries returns resource-limit / null (> XLSX_LIMITS.edits = 10,000 cells).
+  priv.range = { sheet: 0, startRow: 0, startColumn: 0, endRow: 499, endColumn: 25 };
+  const hugeCopy = clipboardEvent('copy', {}, [h.grid]);
+  priv.onClipboardEvent(hugeCopy);
+  assert.equal(hugeCopy.defaultPrevented, true);
+  assert.equal(priv.pasteEntries(h.cells.view!, [['x']]), null);
+  priv.range = null;
+
+  // pasteEntries with empty matrix, negative start pos, and out-of-range multi-row/column clipping.
+  assert.deepEqual(priv.pasteEntries(h.cells.view!, []), []);
+  h.cells.active = { row: -1, column: 0 };
+  assert.deepEqual(priv.pasteEntries(h.cells.view!, [['a', 'b'], ['c', 'd']]), []);
+  h.cells.active = { row: 0, column: 0 };
+
+  // onGridEditInvalid handles single and multiple rejections.
+  priv.onGridEditInvalid(new CustomEvent('lr-cell-edit-invalid', { detail: { rejected: [{ message: 'one' }] } }));
+  assert.equal(h.cells.editError, 'one');
+  priv.onGridEditInvalid(new CustomEvent('lr-cell-edit-invalid', { detail: { rejected: [{ message: 'one' }, { message: 'two' }] } }));
+  assert.match(h.cells.editError ?? '', /xlsxEditorCellsRefused/u);
+
+  // onGridActivate: Ctrl+C and Ctrl+X use writeClipboardText; Enter on multiline cell focuses formula bar (or refuses without it).
+  const cellTarget = (r: number, c: number) => ({
+    getAttribute: (name: string) => (name === 'role' ? 'gridcell' : name === 'aria-colindex' ? String(c + 2) : null),
+    closest: (sel: string) => (sel === '[role="row"]' ? { getAttribute: (n: string) => (n === 'aria-rowindex' ? String(r + 2) : null) } : null),
+  });
+  const keyEv = (key: string, mods: Partial<KeyboardEvent> = {}, pos = cellTarget(0, 1)) => ({
+    type: 'keydown',
+    key,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    isComposing: false,
+    keyCode: 0,
+    defaultPrevented: false,
+    preventDefault() {},
+    stopPropagation() {},
+    composedPath: () => [pos, h.grid],
+    ...mods,
+  }) as unknown as KeyboardEvent;
+
+  h.cells.selectRange({ sheet: 0, startRow: 0, startColumn: 1, endRow: 0, endColumn: 1 });
+  priv.onGridActivate(keyEv('c', { ctrlKey: true }));
+  priv.onGridActivate(keyEv('x', { ctrlKey: true }));
+  priv.onGridActivate(keyEv('a', { keyCode: 229 }));
+  await flush();
+  const b1 = session.readCells({ sheet: 0, startRow: 0, startColumn: 1, endRow: 0, endColumn: 1 });
+  assert.ok(b1.ok && (b1.value.cells[0]?.value ?? null) === null, 'Ctrl+X cleared B1 after clipboard write succeeded');
+
+  // Exercise formula bar, grid focus, range change, row-heading click, and grid edit request handlers.
+  const handlers = h.cells as unknown as {
+    onFormulaInput(event: Event): void;
+    onFormulaBlur(): void;
+    onFormulaKeyDown(event: KeyboardEvent): void;
+    onGridFocus(event: FocusEvent): void;
+    onRangeChange(event: CustomEvent<{ range: unknown }>): void;
+    onCellClick(event: CustomEvent<{ columnId: string; rowKey: number }>): void;
+    onGridEditRequest(event: CustomEvent<{ source: string; changes: readonly { row: { row: number }; columnId: string; value: unknown }[] }>): void;
+  };
+  let fieldValue = '99';
+  const fieldTarget = {
+    get value() { return fieldValue; },
+    readonly: false,
+    selectionStart: 2,
+    selectionEnd: 2,
+    setRangeText(insert: string) { fieldValue += insert; },
+  };
+  handlers.onFormulaInput({ currentTarget: fieldTarget } as unknown as Event);
+  handlers.onFormulaKeyDown({ key: 'Enter', altKey: true, shiftKey: false, ctrlKey: false, metaKey: false, defaultPrevented: false, isComposing: false, keyCode: 0, currentTarget: fieldTarget, preventDefault() {} } as unknown as KeyboardEvent);
+  handlers.onFormulaKeyDown({ key: 'Escape', altKey: false, shiftKey: false, ctrlKey: false, metaKey: false, defaultPrevented: false, isComposing: false, keyCode: 0, currentTarget: fieldTarget, preventDefault() {} } as unknown as KeyboardEvent);
+  handlers.onFormulaInput({ currentTarget: fieldTarget } as unknown as Event);
+  handlers.onFormulaBlur();
+  handlers.onGridFocus({ isTrusted: true, composedPath: () => [{ getAttribute: (n: string) => (n === 'role' ? 'gridcell' : n === 'aria-colindex' ? '2' : null), closest: () => ({ getAttribute: () => '2' }) }] } as unknown as FocusEvent);
+  handlers.onRangeChange(new CustomEvent('lr-cell-range-change', { detail: { range: { anchor: { rowKey: 0, columnId: 'row' }, focus: { rowKey: 0, columnId: 'row' } } } }));
+  handlers.onCellClick(new CustomEvent('lr-cell-click', { detail: { columnId: 'row', rowKey: 0 } }));
+  handlers.onGridEditRequest(new CustomEvent('lr-cell-edit-request', { cancelable: true, detail: { source: 'editor', changes: [{ row: { row: 0 }, columnId: 'c1', value: '55' }] } }));
+  await flush();
+  assert.equal(columnOf('row'), -1);
+  assert.equal(columnOf('c2'), 2);
+  assert.deepEqual(requestedFileTools('open download'), ['open', 'download']);
+  assert.ok(refusalText('read-only', 'en-US', key => String(key)).length > 0);
+  assert.ok(errorText('invalid-document', XLSX_LIMITS, 'en-US', key => String(key)).length > 0);
+
+  // Multiline D1 opens formula bar on Enter, or refuses when withoutFormulaBar is true.
+  h.cells.selectRange({ sheet: 0, startRow: 0, startColumn: 3, endRow: 0, endColumn: 3 });
+  priv.onGridActivate(keyEv('Enter', {}, cellTarget(0, 3)));
+  assert.equal(h.formulaFocused(), 1);
+  h.element.withoutFormulaBar = true;
+  priv.onGridActivate(keyEv('Enter', {}, cellTarget(0, 3)));
+  assert.ok(h.refusals.includes('unsupported'));
+  h.element.withoutFormulaBar = false;
+
+  // Sheet-level read-only refusal reason via sheetReadOnlyReason.
+  const hProt = makeCellsHarness(session, { sheetReadOnlyReason: 'unsupported-markup' });
+  assert.equal((hProt.cells as unknown as { sheetRefusalReason(): XlsxRefusalCode }).sheetRefusalReason(), 'unsupported-markup');
+
+  session.destroy();
+});
+
+test('LyraXlsxEditor covers limitConverter, detached Uint8Array open, close focusFallback, focusOpenReturn, and onFileCancel', async () => {
+  const editor = new LyraXlsxEditor();
+  const priv = editor as unknown as {
+    isConnected: boolean;
+    ownerDocument: Document;
+    renderRoot: { querySelector(sel: string): unknown; querySelectorAll(sel: string): unknown[] };
+    cells: { view: unknown; show(focus: boolean): Promise<void> } | null;
+    session: unknown;
+    confirming: boolean;
+    focusFallback(): void;
+    focusOpenReturn(): void;
+    onFileCancel(): void;
+    pickFile(): void;
+    hasEditorFocus(): boolean;
+    open(input: Uint8Array | File): Promise<{ ok: boolean; code?: string }>;
+    close(): void;
+  };
+
+  // limitConverter via attributeChangedCallback parses numbers and ignores blank strings.
+  void LyraXlsxEditor.observedAttributes;
+  editor.attributeChangedCallback('max-rows', null, '250');
+  assert.equal(editor.maxRows, 250);
+  editor.attributeChangedCallback('max-rows', '250', '   ');
+  assert.equal(editor.maxRows, undefined);
+
+  // Detached Uint8Array throws during copy in open() -> invalid-option.
+  Object.defineProperty(editor, 'isConnected', { value: true, writable: true, configurable: true });
+  Object.defineProperty(editor, 'updateComplete', { get: () => Promise.resolve(true), configurable: true });
+  const detached = new ArrayBuffer(8);
+  const bytes = new Uint8Array(detached);
+  structuredClone(detached, { transfer: [detached] });
+  const badOpen = await editor.open(bytes);
+  assert.deepEqual(badOpen, { ok: false, code: 'invalid-option' });
+
+  // focusFallback, focusOpenReturn, onFileCancel, pickFile(wasConfirming), and close() focus fallback.
+  const focused: string[] = [];
+  let openDisabled = false;
+  let toolbarDisabled = false;
+  let editorFocused = false;
+  let showCalls = 0;
+  const openBtn = { get disabled() { return openDisabled; }, focus() { focused.push('open'); } };
+  const saveBtn = { get disabled() { return toolbarDisabled; }, focus() { focused.push('tool'); } };
+  const baseEl = { focus() { focused.push('base'); } };
+  const fileInput = { click() { focused.push('picker'); } };
+
+  Object.defineProperty(editor, 'ownerDocument', {
+    value: { get activeElement() { return editorFocused ? editor : null; } },
+    configurable: true,
+  });
+  Object.defineProperty(editor, 'renderRoot', {
+    value: {
+      querySelector: (sel: string) => {
+        if (sel === '[part~="open-button"]') return openBtn;
+        if (sel === '[part="base"]') return baseEl;
+        if (sel === '[part="file-input"]') return fileInput;
+        return null;
+      },
+      querySelectorAll: (sel: string) => (sel === '[part~="tool"]' ? [openBtn, saveBtn] : []),
+    },
+    configurable: true,
+  });
+
+  // focusOpenReturn prefers enabled open-button, then toolbar button, then cells.show(true), then base.
+  priv.focusOpenReturn();
+  assert.deepEqual(focused, ['open']);
+  openDisabled = true;
+  priv.focusOpenReturn();
+  assert.deepEqual(focused, ['open', 'tool']);
+  toolbarDisabled = true;
+  priv.cells = { view: {}, show: async () => { showCalls++; } };
+  priv.focusOpenReturn();
+  assert.equal(showCalls, 1);
+  priv.cells = null;
+  priv.focusOpenReturn();
+  assert.deepEqual(focused, ['open', 'tool', 'base']);
+
+  // onFileCancel calls focusOpenReturn when connected and focus left the editor.
+  openDisabled = false;
+  editorFocused = false;
+  priv.onFileCancel();
+  assert.equal(focused.at(-1), 'open');
+
+  // pickFile when confirming restores open return focus before clicking file input.
+  priv.confirming = true;
+  priv.pickFile();
+  assert.deepEqual(focused.slice(-2), ['open', 'picker']);
+
+  // focusFallback focuses enabled toolbar button, or base when all toolbar buttons are disabled.
+  priv.focusFallback();
+  assert.equal(focused.at(-1), 'open');
+  openDisabled = true;
+  toolbarDisabled = true;
+  priv.focusFallback();
+  assert.equal(focused.at(-1), 'base');
+
+  // close() when editor had focus schedules focusFallback after updateComplete.
+  editorFocused = true;
+  priv.close();
+  editorFocused = false;
+  await flush();
+  assert.equal(focused.at(-1), 'base');
+
+  // Exercise LyraXlsxEditor keyboard, clipboard, file-picked, tool, and localization helper bindings.
+  const extras = editor as unknown as {
+    text(key: string): string;
+    refusalText(code: XlsxRefusalCode): string;
+    onClipboardEvent(event: ClipboardEvent): void;
+    onKeyDown(event: KeyboardEvent): void;
+    onFilePicked(event: Event): void;
+    runTool(tool: 'open' | 'save' | 'download'): void;
+    connectedCallback(): void;
+    disconnectedCallback(): void;
+  };
+  assert.ok(extras.text('xlsxEditorEmpty').length > 0);
+  assert.ok(extras.refusalText('read-only').length > 0);
+  extras.onClipboardEvent(clipboardEvent('copy'));
+  extras.onKeyDown({ defaultPrevented: false, isComposing: true, keyCode: 229, key: 'a', altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, preventDefault() {}, composedPath: () => [] } as unknown as KeyboardEvent);
+  extras.onKeyDown({ defaultPrevented: false, isComposing: false, keyCode: 0, key: 'F10', altKey: true, ctrlKey: false, metaKey: false, shiftKey: false, preventDefault() {}, composedPath: () => [] } as unknown as KeyboardEvent);
+  priv.confirming = true;
+  extras.onKeyDown({ defaultPrevented: false, isComposing: false, keyCode: 0, key: 'Escape', altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, preventDefault() {}, composedPath: () => [] } as unknown as KeyboardEvent);
+  extras.onFilePicked({ currentTarget: { files: [], value: 'x.xlsx' } } as unknown as Event);
+  extras.runTool('open');
+  // Inner control event propagation stops at renderRoot listener when armed.
+  const rootListeners = new Map<string, (e: Event) => void>();
+  const mockRoot = {
+    querySelector: (sel: string) => (sel === '[part="base"]' ? baseEl : null),
+    querySelectorAll: () => [],
+    addEventListener: (type: string, fn: (e: Event) => void) => { rootListeners.set(type, fn); },
+    removeEventListener: (type: string) => { rootListeners.delete(type); },
+  };
+  Object.defineProperty(editor, 'renderRoot', { value: mockRoot, configurable: true });
+  Object.defineProperty(editor, 'ownerDocument', {
+    value: { activeElement: null, defaultView: { addEventListener() {}, removeEventListener() {} } },
+    configurable: true,
+  });
+  Object.defineProperty(editor, 'addEventListener', { value: () => {}, configurable: true });
+  Object.defineProperty(editor, 'removeEventListener', { value: () => {}, configurable: true });
+  Object.defineProperty(editor, 'performUpdate', { value: () => {}, configurable: true });
+  extras.connectedCallback();
+  let stopped = false;
+  rootListeners.get('lr-input')?.({ stopPropagation() { stopped = true; } } as unknown as Event);
+  assert.equal(stopped, true);
+  extras.disconnectedCallback();
+  await flush();
+});

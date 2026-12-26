@@ -12,7 +12,7 @@ export class LiveStoppedError extends Error {
 export async function orAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T | undefined> {
   // Attach a rejection sink so a promise that rejects after `signal` already aborted never escapes unhandled.
   void work.catch(() => undefined);
-  let stop = (): void => undefined;
+  let stop!: () => void;
   const aborted = new Promise<undefined>(resolve => { stop = () => resolve(undefined); });
   if (signal.aborted) stop();
   else signal.addEventListener('abort', stop, { once: true });

@@ -251,4 +251,11 @@ test('previewBatch preserves >64-block backward and forward move-blocks diffs wi
   assert.match(forward.value.changes[0]!.before, /^1\. Paragraph 1/u);
   assert.match(forward.value.changes[0]!.after, /^3\. Paragraph 3/u, 'displaced blocks shift ahead in after');
   assert.match(forward.value.changes[0]!.after, /2\. Paragraph 2$/u, 'moved blocks land at destination');
+
+  // >64-block no-op move still reports moved: false cleanly.
+  const largeNoop = h.port.previewBatch(rev, [{ edit: { type: 'move-blocks', start: 0, end: 70, before: 0 } }]);
+  assert.equal(largeNoop.ok, true);
+  if (!largeNoop.ok) return;
+  assert.equal(largeNoop.value.hasChanges, false);
+  assert.equal(largeNoop.value.changes[0]!.changed, false);
 });

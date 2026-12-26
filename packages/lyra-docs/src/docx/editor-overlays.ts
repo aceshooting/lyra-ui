@@ -166,8 +166,6 @@ export class EditorOverlays {
           return;
         }
         if (this.host.isConnected && this.doc.session === session && this.chartLayer && customElements.get(tag('lite-chart'))) this.scheduleImageFrame();
-      }, () => {
-        if (this.chartControlSession === session) this.chartControlSession = null;
       });
     }
     const surface = placements.length ? this.doc.mount?.querySelector('[data-lr-docx-surface]') ?? null : null;

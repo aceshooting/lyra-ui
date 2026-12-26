@@ -97,7 +97,7 @@ function matchesJsonType(value: unknown, expected: string): boolean {
  */
 function validateExtendedNode(value: unknown, schema: Record<string, unknown>, path: string, depth: number): string | undefined {
   const at = (msg: string): string => (path ? `invalid input at ${path}: ${msg}` : `invalid input: ${msg}`);
-  if (depth > MAX_SCHEMA_DEPTH) return at('nesting depth limit exceeded');
+  if (depth >= MAX_SCHEMA_DEPTH) return at('nesting depth limit exceeded');
   if (value === undefined) return at('value must not be undefined');
 
   const rawType = schema['type'];

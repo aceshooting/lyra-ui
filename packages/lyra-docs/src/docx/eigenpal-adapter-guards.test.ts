@@ -426,3 +426,172 @@ test('save is refused before touching the engine when cancelled, composing, alre
   assert.equal(h.child.inert, false, 'refused saves left native input as they found it');
   port.destroy();
 });
+
+test('paste and drop handlers sanitize HTML synchronously and asynchronously while guarding revision, selection, and lifecycle', async () => {
+  const h = harness();
+  let revision = 1;
+  let anchorOffset = 0;
+  const pasted: { kind: 'prepared' | 'sync'; plain: string; html: string | null }[] = [];
+  let usePrepared = true;
+  Object.defineProperty(h.engine, 'surface', {
+    configurable: true,
+    value: {
+      session: { packageRevision: () => revision },
+      state: () => ({
+        selection: { anchor: { paragraphId: 'p1', offset: anchorOffset }, head: { paragraphId: 'p1', offset: anchorOffset } },
+        cellSelection: null,
+      }),
+      get pasteRichPrepared() {
+        return usePrepared ? async (plain: string, html: string | null) => { pasted.push({ kind: 'prepared', plain, html }); } : undefined;
+      },
+      pasteRich(plain: string, html: string | null) { pasted.push({ kind: 'sync', plain, html }); },
+    },
+  });
+  Object.assign(h.engine, { mountGeneration: 0 });
+  const port = await openSubscribed(h);
+
+  const makeClipboardEvent = (type: 'paste' | 'drop', entries: Record<string, string> | null) => {
+    const event = new Event(type, { cancelable: true }) as Event & { clipboardData?: unknown; dataTransfer?: unknown };
+    const bag = entries ? { getData: (mime: string) => entries[mime] ?? '' } : null;
+    if (type === 'paste') event.clipboardData = bag;
+    else event.dataTransfer = bag;
+    return event;
+  };
+
+  // Provide a minimal inert DOMParser double in Node so clipboard HTML sanitization exercises DOM removal paths.
+  const savedDomParser = Object.getOwnPropertyDescriptor(globalThis, 'DOMParser');
+  const parseMiniHtml = (html: string) => {
+    interface NodeStub {
+      tagName: string;
+      attrs: Map<string, string>;
+      removed: boolean;
+      hasAttribute(name: string): boolean;
+      getAttribute(name: string): string | null;
+      removeAttribute(name: string): void;
+      remove(): void;
+    }
+    const elements: NodeStub[] = [];
+    const tagRe = /<([a-z][a-z0-9-]*)([^>]*)>/gi;
+    let m: RegExpExecArray | null;
+    while ((m = tagRe.exec(html)) !== null) {
+      const attrs = new Map<string, string>();
+      const attrRe = /([a-z0-9:-]+)(?:\s*=\s*(?:\x22([^\x22]*)\x22|\x27([^\x27]*)\x27|([^\s>]+)))?/gi;
+      let am: RegExpExecArray | null;
+      while ((am = attrRe.exec(m[2] ?? '')) !== null) attrs.set(am[1]!.toLowerCase(), am[2] ?? am[3] ?? am[4] ?? '');
+      elements.push({
+        tagName: m[1]!.toLowerCase(),
+        attrs,
+        removed: false,
+        hasAttribute: name => attrs.has(name.toLowerCase()),
+        getAttribute: name => attrs.get(name.toLowerCase()) ?? null,
+        removeAttribute: name => { attrs.delete(name.toLowerCase()); },
+        remove() { this.removed = true; },
+      });
+    }
+    const text = html.replace(/<[^>]*>/g, '');
+    const matches = (el: NodeStub, sel: string) => !el.removed && sel.split(',').some(raw => {
+      const part = raw.trim();
+      if (part === '*') return true;
+      const b = /^([a-z0-9-]*)?\[([^\]]+)\]$/i.exec(part);
+      return b ? (!b[1] || el.tagName === b[1].toLowerCase()) && el.attrs.has(b[2]!.toLowerCase()) : el.tagName === part.toLowerCase();
+    });
+    const body = {
+      get textContent() { return text; },
+      get innerHTML() {
+        return elements.filter(el => !el.removed).map(el => `<${el.tagName}${[...el.attrs].map(([k, v]) => ` ${k}="${v}"`).join('')}>`).join('') + text;
+      },
+      querySelector: (sel: string) => elements.find(el => matches(el, sel)) ?? null,
+      querySelectorAll: (sel: string) => elements.filter(el => matches(el, sel)),
+    };
+    return { head: { children: [] }, body, documentElement: { get outerHTML() { return body.innerHTML; } }, querySelectorAll: body.querySelectorAll };
+  };
+  Object.defineProperty(globalThis, 'DOMParser', {
+    configurable: true,
+    value: class { parseFromString(html: string) { return parseMiniHtml(html); } },
+  });
+  try {
+    // Ignored paste events: missing clipboardData or empty text/html.
+    const noBag = makeClipboardEvent('paste', null);
+    h.child.dispatchEvent(noBag);
+    assert.equal(noBag.defaultPrevented, false);
+    const plainOnly = makeClipboardEvent('paste', { 'text/plain': 'hello' });
+    h.child.dispatchEvent(plainOnly);
+    assert.equal(plainOnly.defaultPrevented, false);
+
+    // Ordinary HTML paste without docx fragment calls pasteRichPrepared synchronously after sync sanitization.
+    const htmlPaste = makeClipboardEvent('paste', { 'text/plain': 'hi', 'text/html': '<svg></svg><p>hi</p>' });
+    h.child.dispatchEvent(htmlPaste);
+    assert.equal(htmlPaste.defaultPrevented, true);
+    assert.equal(pasted.length, 1);
+    assert.equal(pasted[0]!.kind, 'prepared');
+    assert.equal(pasted[0]!.html?.includes('<svg'), false);
+
+    // Fallback to surface.pasteRich when pasteRichPrepared is absent.
+    usePrepared = false;
+    const fallbackPaste = makeClipboardEvent('paste', { 'text/plain': 'fb', 'text/html': '<svg></svg><p>fb</p>' });
+    h.child.dispatchEvent(fallbackPaste);
+    assert.equal(pasted.length, 2);
+    assert.equal(pasted[1]!.kind, 'sync');
+
+    // Drop events: missing dataTransfer, empty html, unchanged safe HTML pass through; unsafe HTML sanitizes and pastes.
+    const dropNoBag = makeClipboardEvent('drop', null);
+    h.child.dispatchEvent(dropNoBag);
+    assert.equal(dropNoBag.defaultPrevented, false);
+    const dropEmptyHtml = makeClipboardEvent('drop', { 'text/plain': 'only' });
+    h.child.dispatchEvent(dropEmptyHtml);
+    assert.equal(dropEmptyHtml.defaultPrevented, false);
+    const dropSafe = makeClipboardEvent('drop', { 'text/plain': 'safe', 'text/html': '<p>safe</p>' });
+    h.child.dispatchEvent(dropSafe);
+    assert.equal(dropSafe.defaultPrevented, false);
+    const dropDirty = makeClipboardEvent('drop', { 'text/plain': 'dirty', 'text/html': '<svg></svg><p>dirty</p>' });
+    h.child.dispatchEvent(dropDirty);
+    assert.equal(dropDirty.defaultPrevented, true);
+    assert.equal(pasted.length, 3);
+
+    // Docx-fragment HTML paste/drop runs async sanitization and commits when revision and selection remain unchanged.
+    const fragHtml = '<div data-docx-fragment="1"><p>frag</p></div>';
+    const fragPaste = makeClipboardEvent('paste', { 'text/plain': 'frag', 'text/html': fragHtml });
+    h.child.dispatchEvent(fragPaste);
+    assert.equal(fragPaste.defaultPrevented, true);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(pasted.length, 4);
+
+    // Drop with data-docx-fragment also enters async dispatchSanitizedHtml; changing revision discards stale paste.
+    const fragDrop = makeClipboardEvent('drop', { 'text/plain': 'stale', 'text/html': fragHtml });
+    h.child.dispatchEvent(fragDrop);
+    revision++;
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(pasted.length, 4, 'revision change cancels async paste commit');
+
+    // Moving selection cancels async paste commit.
+    const movedPaste = makeClipboardEvent('paste', { 'text/plain': 'moved', 'text/html': fragHtml });
+    h.child.dispatchEvent(movedPaste);
+    anchorOffset = 5;
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(pasted.length, 4, 'selection change cancels async paste commit');
+
+    // Empty plain text + stripped fragment HTML skips invokeSurfacePaste cleanly.
+    const emptySanitized = makeClipboardEvent('paste', { 'text/plain': '', 'text/html': '<svg data-docx-fragment="1"></svg>' });
+    h.child.dispatchEvent(emptySanitized);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(pasted.length, 4);
+
+    // Destroyed or readOnly ports ignore paste/drop.
+    port.destroy();
+    const afterDestroy = makeClipboardEvent('paste', { 'text/plain': 'x', 'text/html': '<p>x</p>' });
+    h.child.dispatchEvent(afterDestroy);
+    assert.equal(pasted.length, 4);
+
+    const ro = harness(), roPort = await openSubscribed(ro, { readOnly: true });
+    const roPaste = makeClipboardEvent('paste', { 'text/plain': 'x', 'text/html': '<p>x</p>' });
+    ro.child.dispatchEvent(roPaste);
+    assert.equal(roPaste.defaultPrevented, false);
+    const roDrop = makeClipboardEvent('drop', { 'text/plain': 'x', 'text/html': '<svg></svg><p>x</p>' });
+    ro.child.dispatchEvent(roDrop);
+    assert.equal(roDrop.defaultPrevented, false);
+    roPort.destroy();
+  } finally {
+    if (savedDomParser) Object.defineProperty(globalThis, 'DOMParser', savedDomParser);
+    else delete (globalThis as Record<string, unknown>)['DOMParser'];
+  }
+});

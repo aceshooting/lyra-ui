@@ -523,3 +523,27 @@ test('a caller that stops while the first catalog loads gets no reply', async ()
   assert.deepEqual(await collect(transport.send(request(), controller.signal)), [{ type: 'error', code: 'aborted' }]);
   assert.equal(captured.length, 0);
 });
+
+test('browserTransport handles empty valid presets and an already-aborted send signal cleanly', async () => {
+  const keys = keyStore();
+  // Unknown preset resolves to undefined, leaving zero providers and no defaultProvider.
+  const empty = browserTransport({ presets: ['unknown' as never], keys, catalog: liveDashboardCatalog });
+  const cfg = await empty.config!(new AbortController().signal);
+  assert.deepEqual(cfg.providers, []);
+  assert.equal('defaultProvider' in cfg, false);
+
+  const { transport, keys: sendKeys } = setup([textRound('late')]);
+  sendKeys.set('openai', KEY, false);
+  const events = await collect(transport.send(request(), AbortSignal.abort()));
+  assert.deepEqual(events, [{ type: 'error', code: 'aborted' }]);
+
+  // listModels throwing an uncoded Error falls back to modelsError 'failed'.
+  const uncoded = browserTransport({
+    presets: ['openai'],
+    keys: sendKeys,
+    catalog: liveDashboardCatalog,
+    fetch: (async () => ({ ok: true, status: 200, headers: new Headers(), get body() { throw new Error('uncoded'); } }) as unknown as Response) as typeof fetch,
+  });
+  const uncodedCfg = await uncoded.config!(new AbortController().signal);
+  assert.equal(uncodedCfg.providers[0]?.modelsError, 'provider-rejected');
+});

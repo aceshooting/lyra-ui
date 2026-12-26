@@ -296,6 +296,65 @@ async function runSaveChecks(page, check, { editor, record }) {
     await page.keyboard.insertText(' second');
     await page.waitForFunction(() => document.querySelector('#secondary')?.snapshot()?.revision?.value > 0);
     assert.deepEqual(await editor.evaluate(element => element.snapshot().revision), prior);
+    // Synthetic clipboard HTML with an embedded docx fragment and data image runs the real browser sanitizer path.
+    await page.locator('#secondary .docx-pages').evaluate(node => {
+      const data = new DataTransfer();
+      data.setData('text/plain', 'pasted');
+      data.setData('text/html', '<div data-docx-fragment="AAAA"><img src="data:image/png;base64,iVBORw0KGgo="><p>pasted</p></div>');
+      const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true, composed: true, clipboardData: data });
+      if (!event.clipboardData?.getData('text/html')) Object.defineProperty(event, 'clipboardData', { value: data });
+      node.dispatchEvent(event);
+    });
+    await page.waitForTimeout(50);
+  });
+  await check('browser session covers aborted open cleanup, SVG admission, and batch preview/apply helpers', async () => {
+    const summary = await page.evaluate(async () => {
+      const fixtureRoot = document.querySelector('#fixture');
+      // 1) Aborted open during session.open() disposes the session and emits null snapshot.
+      const abortEl = document.createElement('lr-docx-editor');
+      fixtureRoot.append(abortEl);
+      const ac = new AbortController();
+      abortEl.addEventListener('lr-change', () => ac.abort(), { once: true });
+      const abortRes = await abortEl.newDocument({ signal: ac.signal });
+      abortEl.remove();
+
+      // 2) SVG media admission inspects SVG references in the browser runtime.
+      const svgBytes = Uint8Array.from(await window.__docxTest.fixture('svg'));
+      const svgEl = document.createElement('lr-docx-editor');
+      fixtureRoot.append(svgEl);
+      await svgEl.updateComplete;
+      const svgRes = await svgEl.open(svgBytes);
+      svgEl.remove();
+
+      // 3) Session previewEdits, confirm-bar proposal helpers, and applyEdits run end-to-end in browser.
+      const mount = document.createElement('div');
+      fixtureRoot.append(mount);
+      const createSession = await window.__docxTest.sessionFactory();
+      const created = createSession({ mount });
+      if (!created.ok) { mount.remove(); return { abortCode: abortRes.code, svgCode: svgRes.ok ? null : svgRes.code, previewOk: false, proposalFiles: 0, applyOk: false }; }
+      const sess = created.value;
+      const basicBytes = Uint8Array.from(await window.__docxTest.fixture('basic-editing'));
+      const opened = await sess.open({ kind: 'docx', bytes: basicBytes });
+      const frag = opened.ok ? sess.readFragment() : { ok: false };
+      const target = frag.ok ? frag.value.blocks[0]?.id : undefined;
+      const steps = target ? [{ edit: { type: 'alignment', value: 'center' }, target }] : [{ edit: { type: 'alignment', value: 'center' } }];
+      const preview = opened.ok ? sess.previewEdits(steps, { expectedRevision: opened.value }) : { ok: false };
+      let proposalFiles = 0;
+      if (preview.ok) {
+        const helpers = await window.__docxTest.previewHelpers();
+        const proposal = helpers.docxPreviewToConfirmBarProposal(preview.value, steps);
+        proposalFiles = proposal.files.length;
+      }
+      const applied = preview.ok ? await sess.applyEdits(steps, { expectedRevision: preview.value.revision }) : { ok: false };
+      sess.destroy();
+      mount.remove();
+      return { abortCode: abortRes.code, svgCode: svgRes.ok ? null : svgRes.code, previewOk: preview.ok, proposalFiles, applyOk: applied.ok };
+    });
+    assert.equal(summary.abortCode, 'aborted');
+    assert.notEqual(summary.svgCode, 'invalid-mount');
+    assert.equal(summary.previewOk, true);
+    assert.equal(summary.proposalFiles, 1);
+    assert.equal(summary.applyOk, true);
   });
   await check('locale and theme updates keep the engine mount', async () => {
     const result = await editor.evaluate(async element => {

@@ -305,3 +305,118 @@ test('truncateUtf8 handles mixed 1-, 2-, 3-, and 4-byte UTF-8 boundaries cleanly
   assert.ok(out.endsWith('\n…[truncated]'));
   assert.equal(Buffer.from(out, 'utf8').toString('utf8'), out);
 });
+
+test('mcpTools extended validator enforces union types, const, anyOf, oneOf, bounds, arrays, objects, depth and prototype guards', async () => {
+  const deepSchema = (depth: number): Record<string, unknown> =>
+    depth === 0 ? { type: 'string', format: 'x' } : { type: 'object', format: 'x', additionalProperties: deepSchema(depth - 1) };
+  const deepValue = (depth: number): Record<string, unknown> =>
+    depth === 0 ? { next: 'leaf' } : { next: deepValue(depth - 1) };
+
+  const { client } = fakeMcpClient(
+    [
+      {
+        name: 'rich',
+        inputSchema: {
+          type: 'object',
+          format: 'custom-root',
+          minProperties: 1,
+          maxProperties: 12,
+          required: [123 as unknown as string, 'tag'],
+          properties: {
+            tag: { type: ['string', 'null'] },
+            fixed: { const: { k: 1 } },
+            anyVal: { anyOf: [{ type: 'number', minimum: 10, exclusiveMinimum: true }, { type: 'boolean' }] },
+            oneVal: { oneOf: [{ type: 'number', maximum: 10 }, { type: 'number', minimum: 5 }] },
+            exNum: { type: 'number', exclusiveMinimum: 0, exclusiveMaximum: 10 },
+            exDraft4Max: { type: 'number', maximum: 5, exclusiveMaximum: true },
+            minMaxStr: { type: 'string', minLength: 2, maxLength: 4 },
+            maxOnlyStr: { type: 'string', maxLength: 3 },
+            untypedNum: { minimum: 0 },
+            minPropsObj: { type: 'object', minProperties: 1 },
+            list: { type: 'array', minItems: 1, maxItems: 2, items: { type: 'integer' } },
+            unknownType: { type: 'custom-unknown' },
+          },
+          additionalProperties: { type: 'number' },
+        },
+      },
+      {
+        name: 'deep',
+        inputSchema: deepSchema(22),
+      },
+      {
+        name: 'strict_root',
+        inputSchema: {
+          type: 'object',
+          enum: [{ a: 'ok' }],
+          properties: { a: { type: 'string' } },
+        },
+      },
+    ],
+    () => ({ content: [{ type: 'text', text: 'ok' }] }),
+  );
+
+  const tools = await mcpTools(client);
+  const byName = new Map(tools.map(t => [t.name, t]));
+  const rich = byName.get('rich')!;
+  const deep = byName.get('deep')!;
+  const strictRoot = byName.get('strict_root')!;
+  const ctx = { signal: new AbortController().signal, conversation: [] };
+
+  // Non-object rejected by extended validator.
+  assert.equal(rich.validate!('nope').ok, false);
+  // Undefined value in property rejected.
+  assert.equal(rich.validate!({ tag: undefined }).ok, false);
+  assert.equal(rich.validate!({ tag: 'ok', exNum: undefined }).ok, false);
+  // minProperties / maxProperties.
+  assert.equal(rich.validate!({}).ok, false);
+  assert.equal(rich.validate!({ tag: 'a', a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9, j: 10, k: 11, l: 12 }).ok, false);
+  // Union types (`['string', 'null']`): null accepted, number rejected.
+  assert.equal(rich.validate!({ tag: null }).ok, true);
+  assert.equal(rich.validate!({ tag: 42 }).ok, false);
+  // const matching and mismatching.
+  assert.equal(rich.validate!({ tag: 'x', fixed: { k: 1 } }).ok, true);
+  assert.equal(rich.validate!({ tag: 'x', fixed: { k: 2 } }).ok, false);
+  // anyOf matching and mismatching (including draft-4 exclusiveMinimum: true).
+  assert.equal(rich.validate!({ tag: 'x', anyVal: true }).ok, true);
+  assert.equal(rich.validate!({ tag: 'x', anyVal: 11 }).ok, true);
+  assert.equal(rich.validate!({ tag: 'x', anyVal: 10 }).ok, false);
+  // oneOf: 0 matches (string), 2 matches (7 is <=10 and >=5), 1 match (2 is <=10 only).
+  assert.equal(rich.validate!({ tag: 'x', oneVal: 'bad' }).ok, false);
+  assert.equal(rich.validate!({ tag: 'x', oneVal: 7 }).ok, false);
+  assert.equal(rich.validate!({ tag: 'x', oneVal: 2 }).ok, true);
+  // Non-finite number, numeric exclusiveMinimum / exclusiveMaximum, draft-4 exclusiveMaximum.
+  assert.equal(rich.validate!({ tag: 'x', exNum: Number.NaN }).ok, false);
+  assert.equal(rich.validate!({ tag: 'x', exNum: 0 }).ok, false);
+  assert.equal(rich.validate!({ tag: 'x', exNum: 10 }).ok, false);
+  assert.equal(rich.validate!({ tag: 'x', exNum: 5.5 }).ok, true);
+  assert.equal(rich.validate!({ tag: 'x', exDraft4Max: 5 }).ok, false);
+  assert.equal(rich.validate!({ tag: 'x', exDraft4Max: 4.9 }).ok, true);
+  // String maxLength exceeded.
+  assert.equal(rich.validate!({ tag: 'x', minMaxStr: 'abcde' }).ok, false);
+  assert.equal(rich.validate!({ tag: 'x', minMaxStr: 'abc' }).ok, true);
+  // Array minItems, maxItems, item validation, valid array.
+  assert.equal(rich.validate!({ tag: 'x', list: [] }).ok, false);
+  assert.equal(rich.validate!({ tag: 'x', list: [1, 2, 3] }).ok, false);
+  assert.equal(rich.validate!({ tag: 'x', list: [1.5] }).ok, false);
+  assert.equal(rich.validate!({ tag: 'x', list: [1, 2] }).ok, true);
+  // Unknown JSON Schema type fails closed.
+  assert.equal(rich.validate!({ tag: 'x', unknownType: 'anything' }).ok, false);
+  // Prototype-pollution keys rejected.
+  const withCtor = Object.assign(Object.create(null) as Record<string, unknown>, { tag: 'x', constructor: 1 });
+  assert.equal(rich.validate!(withCtor).ok, false);
+  // Schema-valued additionalProperties allows numbers and rejects strings.
+  assert.equal(rich.validate!({ tag: 'x', extraNum: 3.14 }).ok, true);
+  assert.equal(rich.validate!({ tag: 'x', extraNum: 'bad' }).ok, false);
+  // Non-finite number on untyped property, maxLength-only string, and minProperties without required.
+  assert.equal(rich.validate!({ tag: 'x', untypedNum: Number.NaN }).ok, false);
+  assert.equal(rich.validate!({ tag: 'x', maxOnlyStr: 'abcd' }).ok, false);
+  assert.equal(rich.validate!({ tag: 'x', maxOnlyStr: 'ab' }).ok, true);
+  assert.equal(rich.validate!({ tag: 'x', minPropsObj: {} }).ok, false);
+  assert.equal(rich.validate!({ tag: 'x', minPropsObj: { k: 1 } }).ok, true);
+  // Nesting depth limit >= MAX_SCHEMA_DEPTH (20).
+  assert.equal(deep.validate!(deepValue(20)).ok, false);
+  // Strict-subset root diagnostic (empty diagnostic path on root enum mismatch).
+  const strictRes = await runTool(strictRoot, { a: 'wrong' }, ctx, 2000);
+  assert.equal(strictRes.isError, true);
+  assert.match(String(strictRes.output), /^invalid input: /u);
+});

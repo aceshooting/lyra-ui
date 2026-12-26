@@ -383,3 +383,109 @@ test('a frame whose demand is released while its facts are copied never admits t
   item.releaseDemand();
   assert.equal(hasNativeFrameDemand(item.gl), false);
 });
+
+test('native frame authority guards malformed inputs, duplicate demand counts, bad facts/phases, duplicate renders, and context edge cases', () => {
+  // registerNativeFrameDemand rejects invalid gl/implementation/render.
+  assert.throws(() => registerNativeFrameDemand(null, {}, () => {}), unavailable);
+  assert.throws(() => registerNativeFrameDemand({}, null, () => {}), unavailable);
+  assert.throws(() => registerNativeFrameDemand({}, {}, 'not-fn'), unavailable);
+
+  // Reference-counted duplicate registration keeps demand active until every release runs.
+  const item = identities();
+  const rel1 = registerNativeFrameDemand(item.gl, item.implementation, item.originalRender);
+  const rel2 = registerNativeFrameDemand(item.gl, item.implementation, item.originalRender);
+  assert.equal(hasNativeFrameDemand(item.gl), true);
+  rel1();
+  assert.equal(hasNativeFrameDemand(item.gl), true);
+  rel2();
+  assert.equal(hasNativeFrameDemand(item.gl), false);
+
+  // beginNativeFrame with non-object frameContext returns undefined; loseNativeFrameContext on unknown/non-object gl is a no-op.
+  item.releaseDemand = registerNativeFrameDemand(item.gl, item.implementation, item.originalRender);
+  assert.equal(beginNativeFrame(item.gl, null, frameFacts()), undefined);
+  loseNativeFrameContext(null);
+  loseNativeFrameContext({});
+
+  // Malformed frameFacts (non-object, wrong keys, accessor, bad fields, sparse/extra-key/duplicate/invalid orderedLayers) revoke frame.
+  const accessorFacts = { ...frameFacts() };
+  Object.defineProperty(accessorFacts, 'debug', { enumerable: true, get: () => false });
+  const sparseLayers = new Array(1);
+  const extraKeyLayers = [{ id: 'a', type: 'background' }];
+  extraKeyLayers.extra = 1;
+  const badFactsList = [
+    null,
+    { styleGeneration: 1 },
+    accessorFacts,
+    { ...frameFacts(), styleGeneration: -1 },
+    { ...frameFacts(), projection: '' },
+    { ...frameFacts(), projectionTransition: 2 },
+    { ...frameFacts(), orderedLayers: 'nope' },
+    { ...frameFacts(), orderedLayers: sparseLayers },
+    { ...frameFacts(), orderedLayers: extraKeyLayers },
+    { ...frameFacts(), orderedLayers: [{ id: '', type: 'background' }] },
+    { ...frameFacts(), orderedLayers: [{ id: 'a', type: '' }] },
+    { ...frameFacts(), orderedLayers: [{ id: 'a', type: 'background' }, { id: 'a', type: 'custom' }] },
+  ];
+  for (const bad of badFactsList) {
+    const f = beginNativeFrame(item.gl, item.frameContext, bad);
+    assert.equal(enter(item, f), undefined);
+    abortNativeFrame(f);
+  }
+
+  // enterNativeCustomRender: non-object args throws, duplicate implementation in same frame throws, bad phase facts revokes frame.
+  const f1 = beginNativeFrame(item.gl, item.frameContext, frameFacts());
+  assert.throws(() => enterNativeCustomRender(f1, item.implementation, item.originalRender, null, { pass: 'translucent', currentLayer: 2 }), unavailable);
+  abortNativeFrame(f1);
+
+  const f2 = beginNativeFrame(item.gl, item.frameContext, frameFacts());
+  const s2 = enter(item, f2);
+  leaveNativeCustomRender(s2, true);
+  assert.throws(() => enter(item, f2), unavailable);
+  abortNativeFrame(f2);
+
+  for (const badPhase of [{ pass: 123, currentLayer: 0 }, { pass: 'translucent', currentLayer: -1 }, { pass: 'translucent', currentLayer: 99 }]) {
+    const f3 = beginNativeFrame(item.gl, item.frameContext, frameFacts());
+    const s3 = enter(item, f3, badPhase);
+    noCapture(item);
+    leaveNativeCustomRender(s3, true);
+    abortNativeFrame(f3);
+  }
+
+  // Re-entrant release during phase copy revokes frame cleanly.
+  const f4 = beginNativeFrame(item.gl, item.frameContext, frameFacts());
+  let dropped = false;
+  const phaseProxy = new Proxy({ pass: 'translucent', currentLayer: 2 }, {
+    getOwnPropertyDescriptor(target, key) {
+      if (!dropped) { dropped = true; item.releaseDemand(); }
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    }
+  });
+  const s4 = enter(item, f4, phaseProxy);
+  noCapture(item);
+  leaveNativeCustomRender(s4, true);
+  leaveNativeCustomRender(s4, true);
+  leaveNativeCustomRender({}, true);
+  abortNativeFrame(f4);
+
+  // Accessor slot in orderedLayers, non-object registration lookups, and non-object gl/token calls fail closed on an active demand.
+  const activeItem = identities();
+  const releaseActive = registerNativeFrameDemand(activeItem.gl, activeItem.implementation, activeItem.originalRender);
+  const getterLayers = [undefined];
+  Object.defineProperty(getterLayers, '0', { enumerable: true, get: () => ({ id: 'a', type: 'background' }) });
+  const f5 = beginNativeFrame(activeItem.gl, activeItem.frameContext, { ...frameFacts(), orderedLayers: getterLayers });
+  assert.equal(enter(activeItem, f5), undefined);
+  abortNativeFrame(f5);
+
+  const f6 = beginNativeFrame(activeItem.gl, activeItem.frameContext, frameFacts());
+  assert.equal(enterNativeCustomRender(f6, null, activeItem.originalRender, activeItem.originalArgs, { pass: 'translucent', currentLayer: 0 }), undefined);
+  assert.equal(enterNativeCustomRender(f6, activeItem.implementation, null, activeItem.originalArgs, { pass: 'translucent', currentLayer: 0 }), undefined);
+  abortNativeFrame(f6);
+  releaseActive();
+
+  assert.equal(beginNativeFrame(null, {}, frameFacts()), undefined);
+  assert.throws(() => enterNativeCustomRender(null, activeItem.implementation, activeItem.originalRender, activeItem.originalArgs, { pass: 'translucent', currentLayer: 0 }), unavailable);
+  assert.equal(sealNativeFrame(null), false);
+  assert.equal(abortNativeFrame(null), undefined);
+  assert.equal(loseNativeFrameContext(null), undefined);
+  assert.deepEqual(captureNativeFrameAuthority(null, activeItem.implementation, activeItem.originalRender, activeItem.originalArgs), { status: 'unqualified' });
+});

@@ -632,4 +632,14 @@ test('TileJSON rejects __proto__ keys, accessors, toJSON traps and invalid heade
     });
     await assert.rejects(handler(archiveUrl), { code: 'invalid-response' }, JSON.stringify(badBounds));
   }
+
+  // URL with empty username and non-empty password, and syntactically invalid origin URL, are rejected cleanly.
+  assert.throws(
+    () => parsePmtilesUrl('pmtiles://https://:secret@tiles.example.com/world.pmtiles', { allowedOrigins: ['https://tiles.example.com'] }),
+    { name: 'PmtilesProtocolError', code: 'invalid-url' }
+  );
+  assert.throws(
+    () => createPmtilesProtocolHandler({ allowedOrigins: ['not a valid url'], getArchive: async () => null }),
+    { name: 'PmtilesProtocolError', code: 'invalid-options' }
+  );
 });
