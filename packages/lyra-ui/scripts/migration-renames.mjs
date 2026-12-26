@@ -24,7 +24,7 @@ import {
 import { formerNames } from './lyra-rename-ledger.mjs';
 import { invariant } from './migration-contract.mjs';
 import { htmlCommentRanges, quotedEnd, templateLiteralRanges } from './migration-lexer.mjs';
-import { applyGlobals } from './migration-profile-globals.mjs';
+import { ALL_ENTRY, applyGlobals } from './migration-profile-globals.mjs';
 import { analyzeThemeScopes } from './migration-theme-scopes.mjs';
 
 // Lyra-to-Lyra rename and module-review profiles.
@@ -403,7 +403,7 @@ function reportModuleReviews(text, file, reviews, openingTokens, inComment, warn
     target: review.replacement,
     message: `${context}${review.kind} ${review.module ? `${review.module}#` : ''}${review.name} ${review.removedIn ? `was removed in ${review.removedIn}` : `is deprecated and scheduled for removal in ${review.removalNotBefore}`}; review ${review.replacement}.`,
   });
-  const namedFor = (specifier) => named.filter((entry) => specifier === packageName || specifier === specifierOf(entry.module) ||
+  const namedFor = (specifier) => named.filter((entry) => specifier === packageName || ALL_ENTRY.test(specifier) || specifier === specifierOf(entry.module) ||
     (entry.reexportedBy ?? []).some((subpath) => specifier === specifierOf(subpath)));
   const strings = quotedStringRanges(text, inComment);
   const templates = templateLiteralRanges(text, inComment);
@@ -456,11 +456,10 @@ function reportModuleReviews(text, file, reviews, openingTokens, inComment, warn
       }
     }
     if (handledSpecifiers.has(match.index) || !context || context.sideEffect) continue;
-    // A registration entry is mostly loaded with import() for its side effect. A type is reachable
-    // there only by naming it, `import('...').Name`.
+    // A registration entry is mostly loaded with import() for its side effect: only `import('...').Name` counts.
     const typeQuery = context.kind === 'binding' ? null : /^\s*\)\s*\.\s*([$\w]+)/.exec(text.slice(match.index + match[0].length));
-    const available = namedFor(specifier).filter((entry) => context.kind === 'binding' || entry.kind !== 'type' ||
-      !(entry.reexportedBy ?? []).some((subpath) => specifier === specifierOf(subpath)) || typeQuery?.[1] === entry.name);
+    const available = namedFor(specifier).filter((entry) => context.kind === 'binding' || typeQuery?.[1] === entry.name ||
+      !(ALL_ENTRY.test(specifier) || (entry.kind === 'type' && entry.reexportedBy?.some((subpath) => specifier === specifierOf(subpath)))));
     if (context.kind === 'binding' && /\bexport\s+(?:type\s+)?\*\s*(?:as\s+[$A-Z_a-z][$\w]*\s*)?from\s*$/.test(before)) {
       for (const review of available) report(match.index + 1, review, 'This re-export includes ');
     } else {

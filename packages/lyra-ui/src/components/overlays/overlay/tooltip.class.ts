@@ -976,7 +976,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
 
   private isTriggerHeld(trigger: HTMLElement): boolean {
     if (isHovered(trigger)) return true;
-    const active = deepActiveElementIn(trigger.ownerDocument);
+    const active = deepActiveElementIn(this.ownerDocument);
     return safelyComposedContains(trigger, active);
   }
 

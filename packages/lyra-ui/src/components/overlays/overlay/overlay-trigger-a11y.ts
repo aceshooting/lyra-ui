@@ -1,5 +1,5 @@
 import { composedParentElement } from '../../../internal/active-element.js';
-import { getRootNodeOf, shadowRootOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf, getRootNodeOf, isConnectedOf, matchesOf, shadowRootOf } from '../../../internal/safe-dom-read.js';
 import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
 
 // WAI-ARIA 1.2 aria-expanded roles, including inherited support. A semantic role alone does not
@@ -24,9 +24,9 @@ const EXPANDABLE_TRIGGER_ROLES = new Set([
 ]);
 
 export function supportsTriggerExpansion(element: HTMLElement): boolean {
-  const role = element.getAttribute('role')?.trim().split(/\s+/)[0];
+  const role = attributeOf(element, 'role')?.trim().split(/\s+/)[0];
   if (role) return EXPANDABLE_TRIGGER_ROLES.has(role);
-  if (element.matches('button, a[href], select, summary')) return true;
+  if (matchesOf(element, 'button, a[href], select, summary')) return true;
   return (
     element.localName === 'input' &&
     ['button', 'submit', 'reset', 'image', 'checkbox'].includes((element as HTMLInputElement).type)
@@ -83,7 +83,7 @@ export class OverlayTriggerObserver {
       this.cacheValid &&
       this.cachedTrigger === trigger &&
       this.cachedAccessibleTrigger !== null &&
-      this.cachedAccessibleTrigger.isConnected
+      isConnectedOf(this.cachedAccessibleTrigger)
     ) {
       return this.cachedAccessibleTrigger;
     }

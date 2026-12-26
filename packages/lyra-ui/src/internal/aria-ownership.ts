@@ -5,6 +5,7 @@ import {
   type AriaControlsLease,
   type AriaDescriptionLease,
 } from './aria-controls.js';
+import { attributeOf, getRootNodeOf, hasAttributeOf, ownerDocumentOf } from './safe-dom-read.js';
 import { sharedRealmRegistry } from './a11y.js';
 
 type OwnedAriaAttributes = Readonly<Record<string, string | null | undefined>>;
@@ -65,7 +66,7 @@ const attributeTargets = sharedRealmRegistry(
 );
 
 function attributeSnapshot(target: HTMLElement, name: string): AttributeBaseline {
-  return { had: target.hasAttribute(name), value: target.getAttribute(name) };
+  return { had: hasAttributeOf(target, name), value: attributeOf(target, name) };
 }
 
 function sameAttribute(first: AttributeBaseline, second: AttributeBaseline): boolean {
@@ -154,15 +155,15 @@ function applyOwnedAttributes(state: AttributeTargetState): void {
     }
     if (generated !== undefined) {
       owned.lastApplied = { had: true, value: generated };
-      if (state.target.getAttribute(name) !== generated) state.target.setAttribute(name, generated);
+      if (attributeOf(state.target, name) !== generated) state.target.setAttribute(name, generated);
       continue;
     }
     if (owned.baseline.had) {
-      if (state.target.getAttribute(name) !== owned.baseline.value || !state.target.hasAttribute(name)) {
+      if (attributeOf(state.target, name) !== owned.baseline.value || !hasAttributeOf(state.target, name)) {
         // A baseline that had the attribute snapshotted its string value.
         state.target.setAttribute(name, owned.baseline.value!);
       }
-    } else if (state.target.hasAttribute(name)) {
+    } else if (hasAttributeOf(state.target, name)) {
       state.target.removeAttribute(name);
     }
     owned.lastApplied = attributeSnapshot(state.target, name);
@@ -176,7 +177,7 @@ function observeOwnedAttributes(state: AttributeTargetState): void {
     return;
   }
   const names = [...state.attributes.keys()];
-  const ownerDocument = state.target.ownerDocument;
+  const ownerDocument = ownerDocumentOf(state.target)!;
   let Observer: typeof MutationObserver | undefined;
   try {
     Observer = ownerDocument.defaultView?.MutationObserver;
@@ -265,20 +266,20 @@ function acquireFixedAttributes(
 /** Exposes a private controlled descendant through the nearest host visible to the owner. */
 function exposedControlTarget(target: HTMLElement, control: Element): Element {
   const targetCanReference = (candidate: Element): boolean => {
-    const candidateRoot = candidate.getRootNode();
+    const candidateRoot = getRootNodeOf(candidate);
     let branch: Node = target;
     while (true) {
-      const branchRoot = branch.getRootNode();
+      const branchRoot = getRootNodeOf(branch);
       if (branchRoot === candidateRoot) return true;
       if (branchRoot.nodeType !== 11 || !('host' in branchRoot)) return false;
       branch = (branchRoot as ShadowRoot).host;
     }
   };
   let exposed = control;
-  let root = exposed.getRootNode();
+  let root = getRootNodeOf(exposed);
   while (!targetCanReference(exposed) && root.nodeType === 11 && 'host' in root) {
     exposed = (root as ShadowRoot).host;
-    root = exposed.getRootNode();
+    root = getRootNodeOf(exposed);
   }
   return exposed;
 }
@@ -319,11 +320,11 @@ export function acquireAriaOwnership(
     if (target !== nextTarget) {
       detach();
       target = nextTarget;
-      targetDocument = nextTarget?.ownerDocument ?? null;
-    } else if (nextTarget !== null && targetDocument !== nextTarget.ownerDocument) {
+      targetDocument = nextTarget && ownerDocumentOf(nextTarget);
+    } else if (nextTarget !== null && targetDocument !== ownerDocumentOf(nextTarget)) {
       // Keep each fixed lease's insertion order across adoption. Their update paths recreate
       // owner-realm observers without turning an older whole-value owner into the newest owner.
-      targetDocument = nextTarget.ownerDocument;
+      targetDocument = ownerDocumentOf(nextTarget);
     }
     if (!active || !nextTarget || target !== nextTarget) return;
     // An attribute write can run a custom element's callbacks, and they can release or retarget

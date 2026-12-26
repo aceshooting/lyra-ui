@@ -1,4 +1,4 @@
-import { parentElementOf, shadowRootOf } from './safe-dom-read.js';
+import { shadowRootOf } from './safe-dom-read.js';
 import {
   DOCUMENT_TOKEN_LAYER_ID,
   DOCUMENT_TOKEN_SCOPE_SELECTOR,
@@ -276,7 +276,7 @@ export function ensureLyraTokens(element: Element): void {
   if (!state) return;
   const root = element.getRootNode();
   const inAppShadow = isShadowRootNode(root) && !isRegisteredLyraElement(root.host);
-  const parent = parentElementOf(element);
+  const parent = element.parentElement;
   const slotRoot = parent && shadowRootOf(parent);
   const inAppSlot = !!slotRoot && !isRegisteredLyraElement(slotRoot.host);
   if (!inAppShadow && !inAppSlot) return;

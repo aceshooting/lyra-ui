@@ -69,6 +69,8 @@ const PACKAGE_ENTRY_PATTERN = /^\.\/[a-z][a-z0-9-]*$/;
 
 const EXPORT_BARREL_PATTERN = /^\.\/components\/[a-z][a-z0-9-]*$/;
 
+const COMPONENT_MODULE_PATTERN = /^\.\/components\/[a-z][a-z0-9-]*(?:\/[a-z][a-z0-9-]*)+\/[a-z][a-z0-9.-]*\.js$/;
+
 /** Structural rules a profile can enable; each is implemented and tested in the codemod. */
 const PROFILE_RULES = Object.freeze(['theme-scopes']);
 
@@ -236,8 +238,8 @@ export function validateGlobalEntry(findings, label, entry) {
   }
   if (entry.from === entry.to) findings.push(`${label}: from and to must differ`);
   if (entry.kind === 'export' && entry.module !== '.' &&
-    !(isModulePath(entry.module) && (EXPORT_BARREL_PATTERN.test(entry.module) || entry.module.endsWith('.js')))) {
-    findings.push(`${label}: an export entry needs module "." (the package root), a ./components/<family> barrel or an exact module`);
+    !(isModulePath(entry.module) && (EXPORT_BARREL_PATTERN.test(entry.module) || COMPONENT_MODULE_PATTERN.test(entry.module)))) {
+    findings.push(`${label}: an export entry needs module "." (the package root), a ./components/<family> barrel or a module inside a component directory`);
   }
   if (optional && Object.hasOwn(entry, 'module')) findings.push(`${label}: locale keys do not take a module`);
 }

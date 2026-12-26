@@ -123,6 +123,39 @@ describe('DocxTextBridge lifecycle and lazy fallback paths', () => {
     expect(bridge.searchQuery).to.equal('');
   });
 
+  for (const warmed of [false, true]) {
+    it(`does not restore a search that was cleared or retired before it ran (${warmed ? 'loaded' : 'cold'} runtime)`, async () => {
+      setDocxTextRuntimeLoaderForTest();
+      const { bridge, searchEvents } = await createBridgeHarness();
+      if (warmed) await bridge.search('beta');
+      searchEvents.length = 0;
+
+      const cleared = bridge.search('alpha');
+      bridge.clearSearch();
+      expect(await cleared).to.equal(0);
+      expect(searchEvents.map(({ query }) => query)).to.deep.equal(['']);
+      expect(bridge.paintedSearchMarks.length).to.equal(0);
+      expect(bridge.stepSearch(1)).to.equal(false);
+
+      const retired = bridge.search('alpha');
+      bridge.resetSearchForContentChange();
+      expect(await retired).to.equal(0);
+      const detached = bridge.search('alpha');
+      bridge.releaseDetached();
+      expect(await detached).to.equal(0);
+      expect(bridge.searchQuery).to.equal('');
+      expect(searchEvents.length).to.equal(1);
+
+      // A search after the clear is the newest action and runs.
+      const superseded = bridge.search('beta');
+      bridge.clearSearch();
+      const current = bridge.search('alpha');
+      expect(await superseded).to.equal(0);
+      expect(await current).to.equal(2);
+      expect(bridge.searchQuery).to.equal('alpha');
+    });
+  }
+
   it('handles pre-load repaintHighlights and updateActiveHighlight across empty, active, detached, and failing states', async () => {
     setDocxTextRuntimeLoaderForTest();
     const { host, bridge, getResolvedActions, setResolvedActions } = await createBridgeHarness();

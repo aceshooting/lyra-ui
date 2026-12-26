@@ -85,8 +85,8 @@ void` performs the reasoned API dismissal;
 **Events:** `lr-change-request` (`detail: ToolSelectionChangeDetail` — the proposed enabled-tool selection and
 `useDefaults` state) is cancelable and fires before either property changes. Calling
 `preventDefault()` retains the current `selectedToolIds`/`useDefaults` values, and the built-in
-checkbox or switch never flips at all — the proposal is raised from that control's own
-`lr-change-request`, before it writes its `checked` state, so a
+checkbox or switch never flips at all — the proposal is raised before that control
+writes its `checked` state, so a
 refused change shows no flip-and-snap-back. A host can prevent a proposal while it validates or
 persists it, then assign the desired detail values after that work succeeds. After acceptance,
 noncancelable `lr-change` carries the same complete state, with the host properties already
@@ -100,9 +100,8 @@ target-filtering guard). `lr-close-request` is cancelable before user dismissal;
 Its `detail.reason` is `'escape'` or `'backdrop'`, and `preventDefault()` keeps the dialog open.
 The dialog re-dispatches no-detail `focus` and `blur` events when the search input gains or loses focus.
 Native `input`/`change` and prefixed `lr-input`/`lr-change` events from the built-in checkbox and
-switch controls stop at the dialog boundary, as do their own
-`lr-change-request` proposals; listen for the single aggregate
-`lr-change-request` proposal.
+switch controls stop at the dialog boundary. These controls raise no `lr-change-request` of their
+own, so capturing and bubbling listeners get only the aggregate proposal.
 
 **Slots:** `footer` — optional action buttons (e.g. a "Done" button), rendered in a bottom row. Changes
 already apply live via `lr-change`, so this slot is purely optional; only visually shown once it has

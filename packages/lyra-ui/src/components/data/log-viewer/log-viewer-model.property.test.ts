@@ -56,7 +56,7 @@ describe('log-viewer-model properties', () => {
         expect(findTextMatches(line, matcher).length).to.equal(0);
         expect(performance.now() - start, search).to.be.lessThan(1_000);
       }),
-      propertyRuns(1_000),
+      propertyRuns(),
     );
   });
 

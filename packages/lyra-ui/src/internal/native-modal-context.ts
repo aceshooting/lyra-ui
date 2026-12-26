@@ -1,4 +1,4 @@
-import { hasAttributeOf, localNameOf, matchesOf, shadowRootOf } from './safe-dom-read.js';
+import { hasAttributeOf, localNameOf, shadowRootOf } from './safe-dom-read.js';
 import { composedParentElement, deepActiveElementIn } from './active-element.js';
 import { tag } from './prefix.js';
 import { claimDocumentRuntime } from './runtime-diagnostics.js';
@@ -101,7 +101,7 @@ export function modalAncestor(element: Element | null): HTMLDialogElement | null
   for (let current = element; current; current = composedParentElement(current)) {
     if (localNameOf(current) !== 'dialog') continue;
     try {
-      if (matchesOf(current, ':modal')) return current as HTMLDialogElement;
+      if (current.matches(':modal')) return current as HTMLDialogElement;
     } catch {
       return null;
     }

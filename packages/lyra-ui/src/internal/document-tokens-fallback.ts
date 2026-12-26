@@ -1,4 +1,4 @@
-import { parentElementOf, shadowRootOf } from './safe-dom-read.js';
+import { shadowRootOf } from './safe-dom-read.js';
 import {
   DOCUMENT_TOKEN_LAYER_ID,
   DOCUMENT_TOKEN_SCOPE_SELECTOR,
@@ -345,7 +345,7 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
   }
 
   function followAssignedSlot(node: Element, doc: Document, state: DocumentLayerState, hops: number): void {
-    const parent = parentElementOf(node);
+    const parent = node.parentElement;
     const slotRoot = parent && shadowRootOf(parent);
     if (!slotRoot || hops >= MAX_SLOT_HOPS || isLibraryRoot(slotRoot)) return;
     const slot = node.assignedSlot;

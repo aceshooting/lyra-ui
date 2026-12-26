@@ -118,14 +118,15 @@ describe('components and a form whose controls are named after DOM properties', 
     });
   }
 
-  const around: Record<string, { host: TemplateResult; slot?: string; act?: (host: Host, form: HTMLFormElement) => unknown }> = {
+  const around: Record<string, { host: TemplateResult; slot?: string; names?: string[]; act?: (host: Host, form: HTMLFormElement) => unknown }> = {
     'lr-card': { host: html`<lr-card></lr-card>` },
     'lr-details': { host: html`<lr-details summary="More" open></lr-details>` },
     'lr-dialog': { host: html`<lr-dialog label="Dialog"></lr-dialog>`, act: (host) => { host.open = true; } },
     'lr-drawer': { host: html`<lr-drawer label="Drawer"></lr-drawer>`, act: (host) => { host.open = true; } },
     'lr-popover': { host: html`<lr-popover><button slot="trigger">Open</button></lr-popover>`, act: (host) => { host.open = true; } },
     'lr-dropdown': { host: html`<lr-dropdown><button slot="trigger">Open</button></lr-dropdown>`, act: (host) => { host.open = true; } },
-    'lr-tooltip': { host: html`<lr-tooltip content="Help"></lr-tooltip>`, slot: 'trigger', act: (host) => { host.open = true; } },
+    // The positioning engine itself reads the parents of its anchor as plain properties.
+    'lr-tooltip': { host: html`<lr-tooltip content="Help"></lr-tooltip>`, slot: 'trigger', names: NAMES.filter((name) => !WALKED.includes(name)), act: (host) => { host.open = true; } },
     'lr-action-bar': { host: html`<lr-action-bar open count="1"></lr-action-bar>` },
     'lr-message-actions': { host: html`<lr-message-actions></lr-message-actions>` },
     'lr-selection-toolbar': { host: html`<lr-selection-toolbar open text="Text"></lr-selection-toolbar>`, slot: 'actions' },
@@ -152,11 +153,11 @@ describe('components and a form whose controls are named after DOM properties', 
     },
     'lr-tree': { host: html`<lr-tree label="Tree"></lr-tree>`, act: (_host, form) => { form.toggleAttribute('inert'); } },
   };
-  for (const [name, { host: template, slot, act }] of Object.entries(around)) {
+  for (const [name, { host: template, slot, names, act }] of Object.entries(around)) {
     it(`renders ${name} around the form`, async () => {
       const wrapper = await fixture<HTMLElement>(html`<div>${template}</div>`);
       const host = wrapper.querySelector<Host>(name)!;
-      const form = shadowedForm(slot);
+      const form = shadowedForm(slot, names);
       host.append(form);
       await settled(host);
       await act?.(host, form);

@@ -287,13 +287,31 @@ test('mcpTools validates full JSON Schema constraints for both strict-subset and
   const extOk = await runTool(extTool, { id: 'abc-1', mode: 'fast', limit: 5, nested: { flag: true } }, ctx, 2000);
   assert.equal(extOk.isError, false);
 
-  // This pattern would backtrack for hours in the native engine.
+  // Nested repetition is admitted: it is checked in linear time.
   const unsafeTool = byName.get('unsafe_pattern')!;
   const code = `${'a'.repeat(60)}!`;
   assert.equal((await runTool(unsafeTool, { code }, ctx, 2000)).isError, false);
   assert.equal((await runTool(unsafeTool, { code: 1 }, ctx, 2000)).isError, true, 'the other keywords still apply');
 
   assert.equal(calls.length, 3, 'only the three valid calls reached the MCP client');
+});
+
+test('mcpTools checks a pattern of a remote schema that would backtrack for hours at once', async () => {
+  const hostile = ['^(a+)+$', `^${'(?:a|aa)?'.repeat(20)}$`, `${'a+'.repeat(6)}!`];
+  const { client, calls } = fakeMcpClient(
+    hostile.map((pattern, index) => ({
+      name: `tool_${index}`,
+      inputSchema: { type: 'object', properties: { code: { type: 'string', format: 'custom', pattern } }, required: ['code'] },
+    })),
+    () => ({ content: [{ type: 'text', text: 'ok' }] }),
+  );
+  const ctx = { signal: new AbortController().signal, conversation: [] };
+  for (const tool of await mcpTools(client)) {
+    const start = performance.now();
+    assert.equal((await runTool(tool, { code: `${'a'.repeat(400)}?` }, ctx, 2000)).isError, true, tool.name);
+    assert.ok(performance.now() - start < 1000, tool.name);
+  }
+  assert.equal(calls.length, 0);
 });
 
 test('mcpTools admits what JSON Schema admits: open objects, unsupported patterns and patternProperties', async () => {

@@ -448,6 +448,21 @@ export class ChartLifecycleController {
     );
   }
 
+  /** Whether prepared data is supplied that cannot be shown: its code is not there, or refused it. */
+  get preparedUnavailable(): boolean {
+    return this.#state.preparedDataInput() !== null && this.getPreparedController()?.preparedInvalid !== false;
+  }
+
+  /** Prepared data replaces the ordinary inputs from its assignment on, also while its code is
+   *  loading or could not be loaded: until then the chart has no data, never the preceding data. */
+  syncPreparedModel(): void {
+    const active = this.#state.preparedDataInput() !== null;
+    if (!active && !this.#model.preparedActive) return;
+    const prepared = this.getPreparedController();
+    if (prepared) prepared.refreshPreparedModel();
+    else this.#model.preparedActive = active;
+  }
+
   ensurePreparedRuntime(): void {
     if (this.getPreparedController() || this.#preparedRuntimeLoad) return;
     const pending = loadChartPreparedRuntime()
@@ -678,11 +693,8 @@ export class ChartLifecycleController {
         this.#syncObservers();
       }
     }
-    if (this.#state.preparedDataInput() !== null || model.preparedActive) {
-      const prepared = this.getPreparedController();
-      if (prepared) prepared.refreshPreparedModel();
-      else this.ensurePreparedRuntime();
-    }
+    this.syncPreparedModel();
+    if (model.preparedActive) this.ensurePreparedRuntime();
     if (this.#state.zoomed && ((!this.#host.zoomable && !model.spatialActive) || changed.has('zoomAxis') || changed.has('zoomLimits'))) {
       this.#state.resetZoom();
     }

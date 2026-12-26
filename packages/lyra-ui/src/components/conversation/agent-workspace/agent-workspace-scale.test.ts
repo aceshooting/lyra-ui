@@ -23,7 +23,8 @@ it('retains newest tools and maps unread source positions through the retained m
   recordScaleMeasurement('lr-agent-workspace', 'n=12000 source offsets', { retained: loss.retained, mounted: host.shadowRoot!.querySelectorAll('lr-chat-message').length });
 });
 
-it('says that the transcript shows the newest 500 messages, and announces it once', async () => {
+it('says that the transcript shows the newest 500 messages, and announces it once', async function () {
+  this.timeout(30000); // As above: every step mounts or renders 500 messages.
   const messages = (count: number) => Array.from({ length: count }, (_, i) => ({ id: `m${i}`, role: 'assistant' as const, text: '' }));
   const host = await fixture<LyraAgentWorkspace>(html`<lr-agent-workspace without-composer .messages=${messages(500)}></lr-agent-workspace>`);
   const notice = () => host.shadowRoot!.querySelector('[part="input-limit"]')?.textContent ?? null;

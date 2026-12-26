@@ -3,6 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraGraphSource } from '../../../data-sources.js';
 import type { LyraFlowCanvas } from './flow-canvas.class.js';
+import { setFlowLazyBridgeLoadersForTest } from './flow-lazy-bridges.js';
 import type { FlowNode, FlowEdge, FlowStructureSnapshot } from './flow-types.js';
 import '../../lr-flow-canvas.js';
 
@@ -469,3 +470,31 @@ it('paints the source record option list with the themed surface', async () => {
   const option = el.shadowRoot!.querySelector('[part="source-navigator"] select option')!;
   expect([getComputedStyle(option).backgroundColor, getComputedStyle(option).color]).to.deep.equal(['rgb(10, 20, 30)', 'rgb(240, 241, 242)']);
 });
+
+for (const action of ['page', 'size', 'none'] as const) {
+  it(`a reveal that waits for the source code yields to a later paging assignment (${action})`, async () => {
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    setFlowLazyBridgeLoadersForTest({ source: async () => { await held; return import('./flow-source-controller.js'); } });
+    try {
+      // `fixture()` would wait for the held code.
+      const parent = await fixture<HTMLElement>(html`<div></div>`);
+      const el = document.createElement('lr-flow-canvas') as LyraFlowCanvas;
+      el.sourcePageSize = 1;
+      el.graphSource = provider();
+      parent.append(el);
+      await nextFrame();
+      const revealed = el.revealSourceKey(action === 'none' ? 'node:1' : 'node:0');
+      if (action === 'page') el.sourcePageNumber = 2;
+      else if (action === 'size') el.sourcePageSize = 2;
+      release();
+      expect(await revealed).to.equal(action === 'none');
+      await ready(el, action === 'size' ? 'node:0' : 'node:1');
+      await nextFrame();
+      expect(el.sourcePageNumber).to.equal(action === 'size' ? 1 : 2);
+      expect((el.shadowRoot!.activeElement as HTMLElement | null)?.dataset['sourceKey']).to.equal(action === 'none' ? 'node:1' : undefined);
+    } finally {
+      setFlowLazyBridgeLoadersForTest();
+    }
+  });
+}

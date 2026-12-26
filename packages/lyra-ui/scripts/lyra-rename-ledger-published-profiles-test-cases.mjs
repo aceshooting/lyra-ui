@@ -383,3 +383,16 @@ test('names in the CSS comments of a script are neither rewritten nor reported',
     assert.equal(result.content, `${open}/* ${old} */ ${live} { color: red; }${close}`);
   }
 });
+
+test('all.js and ssr/all.js re-export the package root, so its retired and deprecated names are found there', () => {
+  const run = (text) => migrateText(text, checkedV26(), { file: 'a.ts', origin: 'lyra-v38' });
+  const codes = (text) => run(text).warnings.map((entry) => entry.warningCode);
+  for (const entry of ['all.js', 'ssr/all.js']) {
+    const from = `${PACKAGE}/${entry}`;
+    assert.equal(run(`import { localeNativeName } from '${from}';`).content, `import { languageNativeName as localeNativeName } from '${from}';`);
+    assert.deepEqual(codes(`import * as all from '${from}';\nall.localeNativeName('fr');`), ['MODULE_NAMESPACE_REVIEW', 'GLOBAL_REVIEW']);
+    assert.deepEqual(codes(`import { clearSheetJsCache } from '${from}';`), ['GLOBAL_REVIEW']);
+    assert.deepEqual(codes(`import type { GanttColumn } from '${from}';`), ['DEPRECATED_MODULE_REVIEW']);
+    for (const silent of [`import '${from}';`, `await import('${from}');`, `import { LyraButton } from '${from}';`]) assert.deepEqual(codes(silent), [], silent);
+  }
+});

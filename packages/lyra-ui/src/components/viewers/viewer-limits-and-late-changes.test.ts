@@ -172,6 +172,7 @@ describe('PDF pages that are still being read', () => {
           await waitUntil(() => found() === newer, 'the newer jump arrives');
           await aTimeout(20);
           expect(found()).to.equal(newer);
+          if (newer) expect(viewer.page, 'the older jump moves no page').to.equal(1);
           viewer.remove();
         }
       });

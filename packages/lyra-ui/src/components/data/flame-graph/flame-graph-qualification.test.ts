@@ -50,7 +50,7 @@ describe('<lr-flame-graph> reduced motion qualification', () => {
 
 it('repaints with the current theme when it is reattached at the same width', async () => {
   const el = await fixture<LyraFlameGraph>(html`<lr-flame-graph
-    style="inline-size: 320px; --lr-flame-graph-padding: 0px; --lr-border-width-thin: 0px" .data=${PROFILE}></lr-flame-graph>`);
+    style="inline-size: 640px; --lr-flame-graph-padding: 0px; --lr-border-width-thin: 0px" .data=${PROFILE}></lr-flame-graph>`);
   await waitUntil(() => el.paintStats !== null, 'first paint');
   // Without padding and border the plot is as wide as the host, so no size report triggers a repaint.
   const parent = el.parentElement!;

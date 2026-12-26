@@ -688,7 +688,7 @@ function readGlobalsSurface() {
     return false;
   };
   // Registration entries and family barrels re-export class modules, a barrel through the registration.
-  const entrySources = Object.keys(packages['@aceshooting/lyra-ui']?.exports ?? {}).flatMap((module) => {
+  const entrySources = Object.keys(packages['@aceshooting/lyra-ui'] ?? {}).flatMap((module) => {
     const target = /^\.\/components\/(?:lr-[a-z0-9-]+\.js|[a-z][a-z0-9-]*)$/.test(module)
       ? inspectExportContract({ kind: 'entry-point', name: module }, { packageJson }).sourcePath : null;
     return target ? [[module, fs.readFileSync(path.join(packageDir, target), 'utf8')]] : [];

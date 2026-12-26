@@ -41,6 +41,8 @@ export class DocxTextBridge {
   #runtime?: DocxTextRuntime;
   #pending?: Promise<DocxTextRuntime | undefined>;
   #requested = false;
+  /** Changes when a clear, a content change or a detach retires a search that still waits for the runtime. */
+  #searchIntent = 0;
 
   constructor(
     private readonly host: DocxTextRuntimeHost,
@@ -113,10 +115,12 @@ export class DocxTextBridge {
   }
 
   releaseDetached(): void {
+    this.#searchIntent += 1;
     this.#runtime?.releaseDetached();
   }
 
   resetSearchForContentChange(): void {
+    this.#searchIntent += 1;
     this.#runtime?.resetSearchForContentChange();
   }
 
@@ -171,8 +175,9 @@ export class DocxTextBridge {
   }
 
   async search(query: string): Promise<number> {
+    const intent = this.#searchIntent;
     const runtime = await this.ensureLoaded(true);
-    return runtime ? runtime.search(query) : 0;
+    return runtime && intent === this.#searchIntent ? runtime.search(query) : 0;
   }
 
   stepSearch(direction: 1 | -1): boolean {
@@ -180,6 +185,7 @@ export class DocxTextBridge {
   }
 
   clearSearch(): void {
+    this.#searchIntent += 1;
     if (this.#runtime) {
       this.#runtime.clearSearch();
       return;

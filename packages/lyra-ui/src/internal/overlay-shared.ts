@@ -16,6 +16,7 @@ import { collectComposedFocusTargets, isComposedFocusAvailable } from './focus-n
 import type { VirtualAnchor } from './positioner.js';
 import { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
 import { isHtmlElement } from './dom-guards.js';
+import { getRootNodeOf, hasAttributeOf, isConnectedOf, matchesOf, ownerDocumentOf } from './safe-dom-read.js';
 
 /** One realm-bound delayed show/hide request, replaced or cancelled by the next interaction. */
 export class OverlayDelayTimer {
@@ -201,8 +202,8 @@ export function observeOverlayAnchorRoots(
   // descendant. Observing only the host subtree would miss that sibling's removal or replacement.
   const hostRoot = host.getRootNode();
   const roots = new Set<Node>([hostRoot]);
-  if (directAnchor && directAnchor.getRootNode() !== hostRoot) {
-    roots.add(directAnchor.isConnected ? directAnchor.getRootNode() : directAnchor.ownerDocument);
+  if (directAnchor && getRootNodeOf(directAnchor) !== hostRoot) {
+    roots.add(isConnectedOf(directAnchor) ? getRootNodeOf(directAnchor) : ownerDocumentOf(directAnchor)!);
   }
   const cleanups = [...roots].map(root => observeOverlayAnchorIdentity(root, onIdentityChange));
   return () => { for (const cleanup of cleanups) cleanup(); };
@@ -213,8 +214,8 @@ export function resolveOverlayAccessibleTrigger(trigger: HTMLElement): HTMLEleme
   const resolved = resolveAccessibleTrigger(trigger);
   // Roving controls forward a host tabindex to their native control. That generic host is not
   // itself the semantic focus target, despite its explicit tabindex.
-  if (resolved === trigger && !trigger.hasAttribute('role')
-    && !trigger.matches('button, a[href], input, select, textarea, summary')) {
+  if (resolved === trigger && !hasAttributeOf(trigger, 'role')
+    && !matchesOf(trigger, 'button, a[href], input, select, textarea, summary')) {
     return collectComposedFocusTargets(trigger, { includeRoot: false, mode: 'programmatic' })
       .elements[0] ?? trigger;
   }
@@ -224,7 +225,7 @@ export function resolveOverlayAccessibleTrigger(trigger: HTMLElement): HTMLEleme
 /** Detached or not-yet-laid-out nodes can throw on `matches(':hover')` in some engines. */
 export function isHovered(element: Element | null | undefined): boolean {
   try {
-    return element?.matches(':hover') ?? false;
+    return element ? matchesOf(element, ':hover') : false;
   } catch {
     return false;
   }

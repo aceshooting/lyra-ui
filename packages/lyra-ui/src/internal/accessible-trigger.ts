@@ -1,4 +1,5 @@
 import { firstComposedFocusTarget } from './focus-navigation.js';
+import { hasAttributeOf } from './safe-dom-read.js';
 
 export interface ResolveAccessibleTriggerOptions {
   /** Skip walking composed ancestors above `trigger` when caller already verified visibility. */
@@ -11,7 +12,7 @@ export function resolveAccessibleTrigger(
   trigger: HTMLElement,
   options?: ResolveAccessibleTriggerOptions,
 ): HTMLElement {
-  if (trigger.hasAttribute('tabindex') || trigger.tabIndex >= 0) return trigger;
+  if (hasAttributeOf(trigger, 'tabindex') || trigger.tabIndex >= 0) return trigger;
   const focusable = firstComposedFocusTarget(trigger, {
     includeRoot: false,
     skipRootAncestorValidation: options?.skipRootAncestorValidation,

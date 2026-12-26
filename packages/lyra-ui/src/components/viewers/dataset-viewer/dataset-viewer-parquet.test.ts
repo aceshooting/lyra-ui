@@ -1303,6 +1303,7 @@ describe('lr-dataset-viewer parquet integration', () => {
       });
       await captureReentrantUpdateWarning('lr-dataset-viewer', async () => {
         viewer.src = source;
+        await viewer.updateComplete;
         expect(await viewer.search('alpha')).to.equal(0);
         await loaded;
         await new Promise((resolve) => { setTimeout(resolve, 50); });

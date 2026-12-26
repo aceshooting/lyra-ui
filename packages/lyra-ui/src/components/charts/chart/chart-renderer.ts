@@ -469,7 +469,7 @@ export class ChartCanvasRenderer {
       await this.features.awaitFeaturePlugins();
       this.flushPreparedUpdate();
       await host.updateComplete;
-      if (this.getPrepared()?.preparedInvalid || (model.spatialActive && (model.spatial.loading || model.spatial.error))) {
+      if ((host.preparedDataInput() !== null && this.getPrepared()?.preparedInvalid !== false) || (model.spatialActive && (model.spatial.loading || model.spatial.error))) {
         throw new DOMException('Chart data is unavailable for the snapshot.', 'InvalidStateError');
       }
       return host.usesChartJs && !host.loadFailed ? host.chartJsModule : undefined;

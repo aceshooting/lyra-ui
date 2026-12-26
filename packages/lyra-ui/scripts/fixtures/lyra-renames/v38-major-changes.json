@@ -605,6 +605,7 @@
     "syntax": "lit",
     "input": "html`<lr-agent-workspace .streamingRender=${this.mode}></lr-agent-workspace>`;",
     "reports": [
+      "DEFAULT_CHANGE_REVIEW:without-images",
       "PROPERTY_CHANGE_REVIEW:streamingRender"
     ]
   },
@@ -900,6 +901,7 @@
     "syntax": "lit",
     "input": "html`<lr-agent-workspace streaming-render=\"plain\" @lr-tool-approval-decide-request=${this.onDecision}></lr-agent-workspace>`;",
     "reports": [
+      "DEFAULT_CHANGE_REVIEW:without-images",
       "RETIRED_EVENT_REVIEW:lr-tool-approval-decide-request"
     ]
   },
@@ -1176,21 +1178,27 @@
     "syntax": "lit",
     "input": "html`<lr-agent-workspace streaming-render=\"plain\" .composerReadOnly=${this.value}></lr-agent-workspace>`;",
     "expected": "html`<lr-agent-workspace streaming-render=\"plain\" .composerReadonly=${this.value}></lr-agent-workspace>`;",
-    "reports": []
+    "reports": [
+      "DEFAULT_CHANGE_REVIEW:without-images"
+    ]
   },
   {
     "entry": "renames lr-agent-workspace property composerMinLength",
     "syntax": "lit",
     "input": "html`<lr-agent-workspace streaming-render=\"plain\" .composerMinLength=${this.value}></lr-agent-workspace>`;",
     "expected": "html`<lr-agent-workspace streaming-render=\"plain\" .composerMinlength=${this.value}></lr-agent-workspace>`;",
-    "reports": []
+    "reports": [
+      "DEFAULT_CHANGE_REVIEW:without-images"
+    ]
   },
   {
     "entry": "renames lr-agent-workspace property composerMaxLength",
     "syntax": "lit",
     "input": "html`<lr-agent-workspace streaming-render=\"plain\" .composerMaxLength=${this.value}></lr-agent-workspace>`;",
     "expected": "html`<lr-agent-workspace streaming-render=\"plain\" .composerMaxlength=${this.value}></lr-agent-workspace>`;",
-    "reports": []
+    "reports": [
+      "DEFAULT_CHANGE_REVIEW:without-images"
+    ]
   },
   {
     "entry": "reviews lr-eval-dataset property autoCorrect",
@@ -2184,7 +2192,9 @@
     "syntax": "html",
     "input": "<lr-agent-workspace></lr-agent-workspace>",
     "expected": "<lr-agent-workspace streaming-render=\"plain\"></lr-agent-workspace>",
-    "reports": []
+    "reports": [
+      "DEFAULT_CHANGE_REVIEW:without-images"
+    ]
   },
   {
     "entry": "defaults lr-markdown streaming-render",

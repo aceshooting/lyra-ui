@@ -38,3 +38,4 @@
 - `lr-data-grid`: a paste of more than 1,000,000 characters or 100,000 cells is refused as a whole, with a message (part `paste-limit`). Before, a part of it was pasted without a word.
 - `lr-condition-builder`: the `limit` note also appears at the built-in limits of 200 conditions and 50 groups, where Add is disabled.
 - `lr-code-editor`: a list of more than 50 diagnostics ends with a row that says so (part `diagnostics-limit`).
+- `lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker`, `lr-unit-picker` and `lr-period-picker`: a capturing listener receives one `lr-change-request` for each choice, the picker's own. The inner control's request no longer reaches it first, so a once-only veto works, and drafting a custom range in `lr-period-picker` raises no request.

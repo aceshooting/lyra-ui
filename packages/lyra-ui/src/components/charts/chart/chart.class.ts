@@ -749,8 +749,9 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   exportData(format: LyraChartExportFormat, options: LyraCsvTextOptions = {}): string {
     // Prepared data replaced twice within a frame waits for the next one; an export shows the latest.
     this.lifecycle.canvasRuntime?.canvasRenderer.flushPreparedUpdate();
+    if (this.isConnected) this.lifecycle.syncPreparedModel();
     if (format === 'png') {
-      return this.chart?.toBase64Image?.() ?? '';
+      return this.lifecycle.preparedUnavailable ? '' : this.chart?.toBase64Image?.() ?? '';
     }
     return exportChartCsv(this, this.model, this.text, options);
   }

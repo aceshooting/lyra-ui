@@ -5,6 +5,9 @@ const LYRA_PACKAGE = '@aceshooting/lyra-ui';
 const NODE_MODULES_LEAD = /(?:^|\/)node_modules\/$/;
 const JSON_FILE = /\.json$/i;
 const IDENTIFIER = '[$A-Za-z_][$\\w]*';
+/** `all.js` and `ssr/all.js` register components and re-export the complete package root. */
+export const ALL_ENTRY = /^@aceshooting\/lyra-ui\/(?:ssr\/)?all\.js$/;
+const canonicalSpecifier = (specifier) => (ALL_ENTRY.test(specifier) ? LYRA_PACKAGE : specifier);
 /** The specifier an `export` global's barrel is imported from: the package root, or its subpath. */
 const exportSpecifier = (entry) => (entry.module === '.' ? LYRA_PACKAGE : `${LYRA_PACKAGE}${entry.module.slice(1)}`);
 
@@ -74,15 +77,16 @@ export function applyGlobals(text, file, entries, { inComment, inCss, openingTok
     const segment = new RegExp(`^(\\s*(?:type\\s+)?)(${IDENTIFIER})(\\s+as\\s+${IDENTIFIER})?\\s*$`, 'd');
     for (const match of text.matchAll(bindingsPattern)) {
       if (inComment(match.index)) continue;
+      const source = canonicalSpecifier(match.groups.source);
       const bodyStart = match.index + match[0].indexOf('{') + 1;
       for (const part of match.groups.body.matchAll(/[^,]+/g)) {
         const parsed = segment.exec(part[0]);
         const named = parsed ? exported.filter((candidate) => candidate.from === parsed[2]) : [];
-        const entry = named.find((candidate) => match.groups.source === exportSpecifier(candidate)) ?? named[0];
-        if (!entry || named.some((candidate) => candidate.keptBy?.some((module) => match.groups.source === exportSpecifier({ module })))) continue;
+        const entry = named.find((candidate) => source === exportSpecifier(candidate)) ?? named[0];
+        if (!entry || named.some((candidate) => candidate.keptBy?.some((module) => source === exportSpecifier({ module })))) continue;
         const nameStart = bodyStart + part.index + parsed.indices[2][0];
         if (inComment(nameStart)) continue;
-        if (match.groups.source === exportSpecifier(entry)) {
+        if (source === exportSpecifier(entry)) {
           rewrite(nameStart, nameStart + entry.from.length, parsed[3] ? entry.to : `${entry.to} as ${entry.from}`, {
             tag: null, member: entry.from, action: 'rewrite-export', target: entry.to,
             message: `${entry.from} no longer exists; import ${entry.to}${parsed[3] ? '' : ` as ${entry.from}`}: ${entry.summary}`,
@@ -94,7 +98,7 @@ export function applyGlobals(text, file, entries, { inComment, inCss, openingTok
       }
     }
     for (const entry of exported) {
-      const specifier = regexEscape(exportSpecifier(entry));
+      const specifier = `${regexEscape(exportSpecifier(entry))}${entry.module === '.' ? '(?:\\/(?:ssr\\/)?all\\.js)?' : ''}`;
       const aliases = [...text.matchAll(new RegExp(`import\\s+(?:type\\s+)?\\*\\s+as\\s+(${IDENTIFIER})\\s+from\\s*(['"])${specifier}\\2`, 'g'))].map((match) => match[1]);
       const receivers = [...aliases.map(regexEscape), `import\\(\\s*['"]${specifier}['"]\\s*\\)`];
       for (const match of text.matchAll(new RegExp(`(?<![$\\w.])(?:${receivers.join('|')})\\s*\\.\\s*${entry.from}(?![$\\w])`, 'g'))) {
@@ -111,7 +115,7 @@ export function applyGlobals(text, file, entries, { inComment, inCss, openingTok
     const nameIn = (source, name, start) =>
       [...source.matchAll(new RegExp(`(?<![$\\w])${regexEscape(name)}(?![$\\w])`, 'g'))].find((match) => !inComment(start + match.index));
     for (const match of text.matchAll(/(['"`])(@aceshooting\/lyra-ui(?:\/[^'"`\s]+)?)\1/g)) {
-      const candidates = inComment(match.index) ? [] : exportNotices.filter((entry) => exportSpecifier(entry) === match[2]);
+      const candidates = inComment(match.index) ? [] : exportNotices.filter((entry) => exportSpecifier(entry) === canonicalSpecifier(match[2]));
       const context = candidates.length ? moduleSpecifierContext(text, match.index) : null;
       if (!context || context.sideEffect) continue;
       const before = text.slice(0, match.index);

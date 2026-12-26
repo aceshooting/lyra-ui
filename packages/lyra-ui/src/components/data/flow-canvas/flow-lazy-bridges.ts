@@ -95,6 +95,8 @@ export class FlowSourceBridge {
   #pending?: Promise<FlowSourceController | undefined>;
   #loadFailed = false;
   #epoch = 0;
+  /** Changes with every page assignment, which retires a reveal that still waits for the controller. */
+  #pageIntent = 0;
 
   constructor(
     private readonly host: FlowSourceHost,
@@ -162,6 +164,7 @@ export class FlowSourceBridge {
   }
 
   pageChanged(resized = false): void {
+    this.#pageIntent += 1;
     if (this.#controller) this.#controller.pageChanged(resized);
     else if (this.host.graphSource !== undefined) void this.#ensureLoaded();
   }
@@ -211,8 +214,9 @@ export class FlowSourceBridge {
   async reveal(key: string): Promise<boolean> {
     if (this.host.graphSource === undefined) return false;
     const epoch = this.#epoch;
+    const pageIntent = this.#pageIntent;
     const controller = this.#controller ?? await this.#ensureLoaded();
-    if (!controller || epoch !== this.#epoch || !this.host.isConnected || this.host.graphSource === undefined) return false;
+    if (!controller || epoch !== this.#epoch || pageIntent !== this.#pageIntent || !this.host.isConnected || this.host.graphSource === undefined) return false;
     return controller.reveal(key);
   }
 
