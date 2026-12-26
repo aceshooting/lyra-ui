@@ -259,3 +259,25 @@ it('omits the empty heading span inside [part="legend"] when value-label is expl
   expect(spans[0]!.classList.contains('ramp')).to.equal(true);
   expect(Array.from(legend.querySelectorAll('bdi'), (node) => node.textContent?.trim())).to.deep.equal(['1', '5']);
 });
+
+it('reflects without-legend and omits the scale legend while keeping tiles and table intact', async () => {
+  const map = await fixture<LyraTileMap>(html`<lr-tile-map
+    .regions=${[{ code: 'FR', value: 1 }, { code: 'DE', value: 5 }]}
+  ></lr-tile-map>`);
+  await map.updateComplete;
+  expect(map.withoutLegend).to.equal(false);
+  expect(map.hasAttribute('without-legend')).to.equal(false);
+  expect(map.shadowRoot!.querySelector('[part="legend"]') !== null).to.equal(true);
+
+  map.withoutLegend = true;
+  await map.updateComplete;
+  expect(map.hasAttribute('without-legend')).to.equal(true);
+  expect(map.shadowRoot!.querySelector('[part="legend"]') === null).to.equal(true);
+  expect(map.shadowRoot!.querySelectorAll('[part="tile"]').length).to.be.greaterThan(0);
+  expect(map.shadowRoot!.querySelector('[part="table"]') !== null).to.equal(true);
+
+  map.withoutLegend = false;
+  await map.updateComplete;
+  expect(map.hasAttribute('without-legend')).to.equal(false);
+  expect(map.shadowRoot!.querySelector('[part="legend"]') !== null).to.equal(true);
+});

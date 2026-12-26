@@ -37,7 +37,7 @@ import { styles } from './waterfall-chart.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_waterfallChartLabel, LYRA_DEFAULT_waterfallColumnDelta, LYRA_DEFAULT_waterfallColumnRunningTotal, LYRA_DEFAULT_waterfallColumnStep, LYRA_DEFAULT_waterfallHideTable, LYRA_DEFAULT_waterfallLegendNegative, LYRA_DEFAULT_waterfallLegendPositive, LYRA_DEFAULT_waterfallLegendSubtotal, LYRA_DEFAULT_waterfallLegendUnchanged, LYRA_DEFAULT_waterfallShowTable, LYRA_DEFAULT_waterfallStepDeltaSummary, LYRA_DEFAULT_waterfallStepSelected, LYRA_DEFAULT_waterfallStepTotalSummary, LYRA_DEFAULT_waterfallSummary } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartLegend, LYRA_DEFAULT_chartTotal, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartLegend, LYRA_DEFAULT_chartTotal, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
@@ -58,6 +58,7 @@ const DEFAULT_PLOT_WIDTH = 560;
 const DEFAULT_PLOT_HEIGHT = 300;
 const MIN_VERTICAL_HEIGHT = 224;
 const MAX_VERTICAL_HEIGHT = 448;
+const READOUT_VALUE_TOKEN = '\uE000';
 
 /**
  * `<lr-waterfall-chart>` — peer-free inline SVG waterfall bridge chart for financial variance,
@@ -76,7 +77,7 @@ const MAX_VERTICAL_HEIGHT = 448;
  * @event lr-step-hover - Fired when pointer hover or keyboard focus moves onto or clears from a bar. Detail fields are `null` when inspection clears.
  * @csspart base - The outer chart container.
  * @csspart header - Top toolbar containing the legend and data-table toggle.
- * @csspart legend - The list of polarity and total legend items.
+ * @csspart legend - The list of polarity and total legend items. Absent while `withoutLegend` is set.
  * @csspart legend-item - One legend entry.
  * @csspart legend-swatch - The color and pattern swatch for a legend entry.
  * @csspart legend-label - The text label of a legend entry.
@@ -109,10 +110,12 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    accessibleLabelSeparator: LYRA_DEFAULT_accessibleLabelSeparator,
     chartData: LYRA_DEFAULT_chartData,
     chartInputLimit: LYRA_DEFAULT_chartInputLimit,
     chartLegend: LYRA_DEFAULT_chartLegend,
     chartTotal: LYRA_DEFAULT_chartTotal,
+    chartValueLabel: LYRA_DEFAULT_chartValueLabel,
     noData: LYRA_DEFAULT_noData,
     waterfallChartLabel: LYRA_DEFAULT_waterfallChartLabel,
     waterfallColumnDelta: LYRA_DEFAULT_waterfallColumnDelta,
@@ -175,6 +178,10 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
   /** Leaves out the formatted value labels beside each bar. */
   @property({ type: Boolean, reflect: true, attribute: 'without-values' })
   withoutValues = false;
+
+  /** Omits the built-in polarity and total legend. Bar encodings, readout and the data table stay intact. */
+  @property({ type: Boolean, reflect: true, attribute: 'without-legend' })
+  withoutLegend = false;
 
   /** Displays the accessible tabular breakdown (`Step`, `Delta`, `Running Total`) visibly below the chart. */
   @property({ type: Boolean, reflect: true, attribute: 'with-data-table' })
@@ -693,14 +700,25 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
       activeStep.kind === 'delta'
         ? this.formatNumber(activeStep.delta, true, activeStep.step)
         : undefined;
+    const runningTotalPattern = this.localize('chartValueLabel', undefined, {
+      label: this.localize('waterfallColumnRunningTotal'),
+      value: READOUT_VALUE_TOKEN,
+    });
+    const tokenIndex = runningTotalPattern.indexOf(READOUT_VALUE_TOKEN);
+    const runningTotalReadout = tokenIndex === -1
+      ? html`<span class="readout-meta">${runningTotalPattern}</span>`
+      : html`<span class="readout-running-total">${tokenIndex > 0
+          ? html`<span class="readout-meta">${runningTotalPattern.slice(0, tokenIndex)}</span>`
+          : nothing}<span class="readout-value">${totalText}</span>${tokenIndex + READOUT_VALUE_TOKEN.length < runningTotalPattern.length
+          ? html`<span class="readout-meta">${runningTotalPattern.slice(tokenIndex + READOUT_VALUE_TOKEN.length)}</span>`
+          : nothing}</span>`;
     return html`<div part="readout">
       <span class="readout-label">${bdi(activeStep.label)}</span>
       <span class="readout-meta">${kindLabel}</span>
       ${deltaText === undefined
         ? nothing
         : html`<span class="readout-value">${deltaText}</span>`}
-      <span class="readout-meta">${this.localize('waterfallColumnRunningTotal')}:</span>
-      <span class="readout-value">${totalText}</span>
+      ${runningTotalReadout}
       ${activeStep.note === undefined
         ? nothing
         : html`<span class="readout-note">${bdi(activeStep.note)}</span>`}
@@ -713,7 +731,7 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
     selectedId: string | undefined,
   ): TemplateResult {
     const tableId = `${this.idPrefix}-table`;
-    const caption = `${name} — ${this.localize('chartData')}`;
+    const caption = [name, this.localize('chartData')].join(this.localize('accessibleLabelSeparator'));
     return html`<div part="table-wrap" class=${this.withDataTable ? nothing : 'sr-only'}>
       <table part="table" id=${tableId}>
         <caption>${bdi(caption)}</caption>
@@ -786,7 +804,7 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
 
     return html`<div part="base">
       <div part="header">
-        ${this.renderLegend(model)}
+        ${this.withoutLegend ? nothing : this.renderLegend(model)}
         <button
           part="table-toggle"
           type="button"

@@ -8,7 +8,8 @@ import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../../translations/ar.js';
 import '../../../translations/fr.js';
 import { requireWebgl2 } from '../../../../test/webgl2.js';
-import { type LyraMap, setCanvasGetContext } from '../../../../test/map-fixtures.js';
+import { installMapTestEnv } from '../../../../test/map-test-harness.js';
+import { type LyraMap } from '../../../../test/map-fixtures.js';
 
 // The private paint seams below run synchronously, so the on-demand projection runtime loads first.
 before(() => loadMapDataLayerRuntime());
@@ -160,7 +161,7 @@ describe('fitBounds and lr-map-view-change', () => {
   }
 
   const OriginalIntersectionObserver = window.IntersectionObserver;
-  const originalGetContext = HTMLCanvasElement.prototype.getContext;
+  let restoreEnv: (() => void) | undefined;
   const originalMatchMedia = window.matchMedia;
 
   function preferReducedMotion(reduce: boolean): void {
@@ -239,23 +240,13 @@ describe('fitBounds and lr-map-view-change', () => {
   describe('fitBounds', () => {
     beforeEach(() => {
       ScriptedCameraMap.instances = [];
-      Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-      setCanvasGetContext(
-        HTMLCanvasElement.prototype,
-        function (this: HTMLCanvasElement, contextId: string, ...rest: unknown[]) {
-          if (contextId === 'webgl2') return {};
-          return originalGetContext.call(this, contextId as never, ...(rest as []));
-        },
-      );
+      restoreEnv = installMapTestEnv();
     });
 
     afterEach(() => {
       fixtureCleanup();
-      Object.defineProperty(window, 'IntersectionObserver', {
-        configurable: true,
-        value: OriginalIntersectionObserver,
-      });
-      HTMLCanvasElement.prototype.getContext = originalGetContext;
+      restoreEnv?.();
+      restoreEnv = undefined;
       Object.defineProperty(window, 'matchMedia', {
         configurable: true,
         writable: true,

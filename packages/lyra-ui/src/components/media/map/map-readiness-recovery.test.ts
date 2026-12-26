@@ -1,5 +1,5 @@
 import { expect, fixture, fixtureCleanup, html, nextFrame, waitUntil } from '@open-wc/testing';
-import { ControlMapEngine } from '../../../../test/map-control-engine.js';
+import { ControlMapEngine, installMapTestEnv } from '../../../../test/map-test-harness.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
 
 class ReadinessMap extends ControlMapEngine {
@@ -12,9 +12,7 @@ class ReadinessMap extends ControlMapEngine {
   }
 }
 
-const observerDescriptor = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
-const contextDescriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')!;
-const originalContext = HTMLCanvasElement.prototype.getContext;
+let restoreEnv: (() => void) | undefined;
 
 async function mount() {
   const wrapper = await fixture<HTMLDivElement>(html`<div style="width:320px;height:240px"></div>`);
@@ -47,18 +45,13 @@ describe('lr-map readiness capability recovery', () => {
   beforeEach(() => {
     ReadinessMap.initialReady = false; ReadinessMap.prepare = undefined;
     ReadinessMap.configure = undefined; ReadinessMap.instances = [];
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-        return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-      } });
+    restoreEnv = installMapTestEnv();
   });
 
   afterEach(() => {
     fixtureCleanup();
-    if (observerDescriptor) Object.defineProperty(window, 'IntersectionObserver', observerDescriptor);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', contextDescriptor);
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   it('uses loaded when the renderer has no isStyleLoaded capability', async () => {

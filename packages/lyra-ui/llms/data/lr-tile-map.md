@@ -35,6 +35,7 @@ The default `europe` layout and the `world` layout use country codes. `us-states
 - `valueLabel?: string` (attribute `value-label`) — heading for the legend and value column;
   omitted or whitespace-only uses the localized `"Value"`, and an empty string leaves it empty
 - `withDataTable: boolean = false` (attribute `with-data-table`) — shows the ranked table visually
+- `withoutLegend: boolean = false` (attribute `without-legend`, reflected) — omits the built-in scale legend
 - `valueFormatter?: (value: number) => string` (attribute: false) — formats legend endpoints, square
   titles and table values
 

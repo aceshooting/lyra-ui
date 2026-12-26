@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import '../../../translations/fr.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { nextFrame } from '../../../../test/frames.js';
 import type {
@@ -1033,5 +1034,45 @@ describe('<lr-flame-graph>', () => {
     for (const cell of tableCells) {
       expect(cell.querySelector('bdi')?.getAttribute('dir')).to.equal('ltr');
     }
+  });
+
+  it('formats metrics and tooltip separator through localized chartValueLabel, accessibleLabelSeparator, and Intl.ListFormat', async () => {
+    const graph = await fixture<LyraFlameGraph>(html`
+      <lr-flame-graph
+        lang="fr-FR"
+        differential
+        .data=${{
+          id: 'root',
+          name: 'request',
+          value: 100,
+          baselineValue: 80,
+          detail: 'handler.ts:4',
+        }}
+        .strings=${{
+          flameGraphColumnSelf: 'Propre',
+          flameGraphColumnDiff: 'Écart',
+          chartValueLabel: '{label} : {value}',
+          accessibleLabelSeparator: ' | ',
+        }}
+      ></lr-flame-graph>
+    `);
+    await graph.updateComplete;
+
+    const detailsText = graph.shadowRoot!.querySelector<HTMLElement>('.details-metrics')!.textContent!;
+    expect(detailsText).to.include('Propre : ');
+    expect(detailsText).to.include('Écart : ');
+    expect(detailsText).to.not.include(' · ');
+
+    const canvas = graph.shadowRoot!.querySelector<HTMLCanvasElement>('[part="canvas"]')!;
+    const rect = canvas.getBoundingClientRect();
+    canvas.dispatchEvent(new PointerEvent('pointermove', {
+      bubbles: true,
+      clientX: rect.left + 40,
+      clientY: rect.bottom - 8,
+    }));
+    await graph.updateComplete;
+    const tooltipText = graph.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]')!.textContent!;
+    expect(tooltipText).to.include(' | ');
+    expect(tooltipText).to.not.include(' — ');
   });
 });

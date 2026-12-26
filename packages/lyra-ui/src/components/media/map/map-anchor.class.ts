@@ -198,6 +198,18 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
   private readonly unattachedWarning = new OwnedTimeout(this);
   private scrollRegionsTracked = false;
 
+  #ensureScrollRegions(): void {
+    // Long content takes a keyboard tab stop only while the anchor is open and visible. Do not
+    // register or observe scroll regions while closed or hidden.
+    if (this.scrollRegionsTracked || !this.open || this.hidden) return;
+    this.scrollRegionsTracked = true;
+    trackScrollRegions(this, () => {
+      if (!this.open || this.hidden) return [];
+      const body = this.renderRoot.querySelector<HTMLElement>('[part~="body"]');
+      return [body && { el: body, role: false }];
+    });
+  }
+
   override connectedCallback(): void {
     const active = this.attachmentRevision > 0 && this.open && !this.autofocusPending
       ? deepActiveElementIn(this.ownerDocument) : null;
@@ -207,15 +219,7 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
     this.formerOwner = undefined;
     this.attachmentRevision += 1;
     super.connectedCallback();
-    // Long content takes a keyboard tab stop only while the body actually scrolls. Registered on
-    // first connection; the controller follows later disconnects and reconnects itself.
-    if (!this.scrollRegionsTracked) {
-      this.scrollRegionsTracked = true;
-      trackScrollRegions(this, () => {
-        const body = this.renderRoot.querySelector<HTMLElement>('[part~="body"]');
-        return [body && { el: body, role: false }];
-      });
-    }
+    this.#ensureScrollRegions();
     const parent = this.parentElement as Partial<MapAnchorOwner> | null;
     if (!this.hasAttribute('slot') && parent && parent.localName !== this.localName && (parent.localName === tag('map') || typeof parent[MAP_ANCHOR_SEAM] === 'function')) {
       this.slot = 'anchors';
@@ -330,6 +334,7 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
+    this.#ensureScrollRegions();
     if (changed.has('open')) this.autofocusPending = this.open;
     this.owner?.[MAP_ANCHOR_SEAM](this, changed.has('lngLat') || (changed.has('open') && this.open) ? 'request' : 'sync');
     if (!litDevWarnings() || !this.open || this.owner || this.reattachmentFrame.pending) return;

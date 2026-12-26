@@ -442,7 +442,7 @@ it('keeps focus on the same export format after its menu position changes', asyn
   await sendKeys({ press: 'Enter' });
   await el.updateComplete;
   expect(requests).to.deep.equal(['json']);
-  expect(el.open).to.equal(false);
+  expect(el.open).to.equal(true);
 });
 
 for (const adopted of [false, true]) {

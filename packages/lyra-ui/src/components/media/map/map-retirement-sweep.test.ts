@@ -1,7 +1,7 @@
 import { aTimeout, expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
 import type { FeatureCollection } from 'geojson';
 import { sceneMarker, scenePath } from '../../../../test/map-scene-admission-fixtures.js';
-import { ControlMapEngine, FakeMapControl } from '../../../../test/map-control-engine.js';
+import { ControlMapEngine, FakeMapControl, installMapTestEnv } from '../../../../test/map-test-harness.js';
 import '../../lr-map.js';
 import '../../lr-map-anchor.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
@@ -108,9 +108,7 @@ function triangle() {
   return state.complete().state;
 }
 
-const observerDescriptor = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
-const contextDescriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext');
-const originalContext = HTMLCanvasElement.prototype.getContext;
+let restoreEnv: (() => void) | undefined;
 
 async function create(configure: (element: LyraMap) => void): Promise<LyraMap> {
   const wrapper = await fixture<HTMLDivElement>(html`<div style="width:320px;height:240px"></div>`);
@@ -193,21 +191,14 @@ describe('lr-map removal during native engine calls', () => {
   beforeEach(() => {
     RetiringMap.initialReady = false;
     RetiringMap.prepare = undefined;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-      configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-        return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-      },
-    });
+    restoreEnv = installMapTestEnv();
   });
 
   afterEach(() => {
     observe = undefined;
     fixtureCleanup();
-    if (observerDescriptor) Object.defineProperty(window, 'IntersectionObserver', observerDescriptor);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
-    if (contextDescriptor) Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', contextDescriptor);
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   const radar = document.createElement('canvas');

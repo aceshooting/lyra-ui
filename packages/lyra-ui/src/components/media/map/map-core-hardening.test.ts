@@ -1,5 +1,11 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
-import { ControlMapEngine, FakeAttributionControl, FakeGeolocateControl } from '../../../../test/map-control-engine.js';
+import {
+  ControlMapEngine,
+  FakeAttributionControl,
+  FakeGeolocateControl,
+  installMapTestEnv,
+  installWebgl2Stub,
+} from '../../../../test/map-test-harness.js';
 import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import '../../lr-map.js';
@@ -70,8 +76,7 @@ class HardeningMap extends ControlMapEngine {
   override fitBounds(): void { this.commands.push('fitBounds'); super.fitBounds(); }
 }
 
-const observerDescriptor = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
-const originalContext = HTMLCanvasElement.prototype.getContext;
+let restoreEnv: (() => void) | undefined;
 const POINTS = { type: 'FeatureCollection' as const, features: [
   { type: 'Feature' as const, id: 1, properties: { name: 'A', value: 1 }, geometry: { type: 'Point' as const, coordinates: [1, 2] } },
 ] };
@@ -130,15 +135,12 @@ describe('lr-map core hardening', () => {
     HardeningMap.initialReady = false;
     HardeningMap.prepare = undefined;
     FakePopup.throwOn = undefined;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) { return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as [])); } });
+    restoreEnv = installMapTestEnv();
   });
   afterEach(() => {
     fixtureCleanup();
-    if (observerDescriptor) Object.defineProperty(window, 'IntersectionObserver', observerDescriptor);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
-    HTMLCanvasElement.prototype.getContext = originalContext;
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   describe('derived choropleth legend', () => {
@@ -474,13 +476,15 @@ describe('lr-map core hardening', () => {
     it('settles style readiness when a late style meets an engine without WebGL2', async () => {
       const { element } = await attach(el => { el.initialization = 'eager'; el.mapStyle = undefined; });
       await waitUntil(() => element.shadowRoot!.querySelector('[part="error"]') !== null);
-      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-        return id === 'webgl2' ? null : originalContext.call(this, id as never, ...(rest as []));
-      } as typeof originalContext;
-      element.mapStyle = LYRA_MAP_EMPTY_STYLE;
-      await element.updateComplete;
-      expect(await settled(element.whenStyleReady())).to.equal('rejected');
-      expect(await settled(element.whenControlsReady())).to.equal('rejected');
+      const restoreNoWebgl2 = installWebgl2Stub(null);
+      try {
+        element.mapStyle = LYRA_MAP_EMPTY_STYLE;
+        await element.updateComplete;
+        expect(await settled(element.whenStyleReady())).to.equal('rejected');
+        expect(await settled(element.whenControlsReady())).to.equal('rejected');
+      } finally {
+        restoreNoWebgl2();
+      }
     });
 
     it('forgets the loaded engine module on a genuine disconnect', async () => {

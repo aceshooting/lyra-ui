@@ -680,3 +680,53 @@ it('builds an empty model from steps whose length cannot be read', () => {
   const hostile = new Proxy([], { getOwnPropertyDescriptor() { throw new Error('unreadable'); } });
   expect(buildWaterfallModel(hostile)).to.deep.equal(buildWaterfallModel([]));
 });
+
+it('formats readout running total and table caption using localized chartValueLabel and accessibleLabelSeparator', async () => {
+  const el = await fixture<LyraWaterfallChart>(html`
+    <lr-waterfall-chart
+      label="Budget"
+      selected-id="a"
+      .steps=${[
+        { id: 'a', label: 'Start', value: 120, kind: 'total' as const },
+        { id: 'b', label: 'Bonus', value: 30 },
+      ]}
+      .strings=${{
+        waterfallColumnRunningTotal: 'Cumul',
+        chartValueLabel: '{label} : {value}',
+        accessibleLabelSeparator: ' / ',
+        chartData: 'Tableau',
+      }}
+    ></lr-waterfall-chart>
+  `);
+  await el.updateComplete;
+  const readoutText = el.shadowRoot!.querySelector('[part="readout"]')!.textContent!;
+  expect(readoutText).to.include('Cumul : 120');
+  const captionText = el.shadowRoot!.querySelector('[part="table"] caption')!.textContent!;
+  expect(captionText).to.equal('Budget / Tableau');
+});
+
+it('reflects without-legend and omits the legend while keeping the table toggle, plot, and readout intact', async () => {
+  const el = await fixture<LyraWaterfallChart>(html`<lr-waterfall-chart
+    label="Bridge"
+    .steps=${[
+      { id: 'start', label: 'Start', value: 100, kind: 'total' as const },
+      { id: 'delta', label: 'Gain', value: 40 },
+    ]}
+  ></lr-waterfall-chart>`);
+  await el.updateComplete;
+  expect(el.withoutLegend).to.equal(false);
+  expect(el.hasAttribute('without-legend')).to.equal(false);
+  expect(el.shadowRoot!.querySelector('[part="legend"]') !== null).to.equal(true);
+
+  el.withoutLegend = true;
+  await el.updateComplete;
+  expect(el.hasAttribute('without-legend')).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="legend"]') === null).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="table-toggle"]') !== null).to.equal(true);
+  expect(el.shadowRoot!.querySelectorAll('[part~="bar"]').length).to.equal(2);
+
+  el.withoutLegend = false;
+  await el.updateComplete;
+  expect(el.hasAttribute('without-legend')).to.equal(false);
+  expect(el.shadowRoot!.querySelector('[part="legend"]') !== null).to.equal(true);
+});

@@ -1,6 +1,6 @@
 import { expect, fixture, fixtureCleanup, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { captureReentrantUpdateWarning } from '../../../../test/expected-lit-update.js';
-import { ControlMapEngine } from '../../../../test/map-control-engine.js';
+import { ControlMapEngine, installMapTestEnv } from '../../../../test/map-test-harness.js';
 import { loadMapOwnedFeatureRuntime } from './map-feature-loader.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
 
@@ -69,9 +69,7 @@ const points = { type: 'FeatureCollection' as const, features: [
     geometry: { type: 'Point' as const, coordinates: [1, 2] } },
 ] };
 const style = { ...LYRA_MAP_EMPTY_STYLE, glyphs: 'https://example.test/{fontstack}/{range}.pbf' };
-const observerDescriptor = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
-const contextDescriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')!;
-const originalContext = HTMLCanvasElement.prototype.getContext;
+let restoreEnv: (() => void) | undefined;
 
 async function mount(rows: LyraMap['dataLayers']) {
   const wrapper = await fixture<HTMLDivElement>(html`<div style="--transition-ink:rgb(10, 20, 30)"></div>`);
@@ -120,17 +118,12 @@ describe('lr-map resource transition ownership', () => {
   before(() => loadMapOwnedFeatureRuntime());
   beforeEach(() => {
     TransitionMap.initialReady = true; TransitionMap.prepare = undefined;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-        return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-      } });
+    restoreEnv = installMapTestEnv();
   });
   afterEach(() => {
     fixtureCleanup();
-    if (observerDescriptor) Object.defineProperty(window, 'IntersectionObserver', observerDescriptor);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', contextDescriptor);
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   it('omits sparse and malformed cluster stops without evaluating accessors or losing valid neighbors', async () => {

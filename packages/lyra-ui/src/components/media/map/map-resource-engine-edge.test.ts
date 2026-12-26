@@ -1,6 +1,11 @@
 import { expect, fixture, fixtureCleanup, html, nextFrame, waitUntil } from '@open-wc/testing';
 import type { FeatureCollection } from 'geojson';
-import { ControlMapEngine, FakeAttributionControl, FakeGeolocateControl } from '../../../../test/map-control-engine.js';
+import {
+  ControlMapEngine,
+  FakeAttributionControl,
+  FakeGeolocateControl,
+  installMapTestEnv,
+} from '../../../../test/map-test-harness.js';
 import { setMapFeatureImporter } from '../../../../test/map-feature-loader-fixtures.js';
 import {
   loadMapDataLayerRuntime,
@@ -70,9 +75,7 @@ const loaders: readonly MapFeatureLoader<unknown>[] = [
   loadMapOwnedFeatureRuntime,
 ];
 
-const observerDescriptor = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
-const contextDescriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext');
-const originalContext = HTMLCanvasElement.prototype.getContext;
+let restoreEnv: (() => void) | undefined;
 
 function hold<T>(loader: MapFeatureLoader<T>, runtime: T) {
   let release!: () => void;
@@ -128,22 +131,14 @@ describe('lr-map resource engine edge behavior', () => {
   beforeEach(() => {
     ResourceEdgeMap.initialReady = false;
     ResourceEdgeMap.prepare = undefined;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-      configurable: true,
-      writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-        return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-      },
-    });
+    restoreEnv = installMapTestEnv();
   });
 
   afterEach(() => {
     fixtureCleanup();
     for (const loader of loaders) setMapFeatureImporter(loader);
-    if (observerDescriptor) Object.defineProperty(window, 'IntersectionObserver', observerDescriptor);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
-    if (contextDescriptor) Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', contextDescriptor);
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   it('detaches hostile geometry length proxies as null and tolerates invalid interactiveBasemapLayers alongside dataLayers', async () => {

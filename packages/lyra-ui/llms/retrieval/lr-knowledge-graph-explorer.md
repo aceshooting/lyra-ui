@@ -184,6 +184,9 @@ same self-toggle-then-emit contract `lr-graph-legend` uses, so every feature wor
   path rows keep their height, and `[part="graph"]` flex-fills the remaining space (`flex: 1 1 0;
   block-size: auto; min-block-size: 0`) without `::part()` reach-ins. Pair with `fit-to="container"`
   to have the composed graph's drawing space track that flexed height automatically.
+- `withoutLegend: boolean = false` (attribute `without-legend`, reflected) — omits the composed
+  `lr-graph-legend` type-filter bar while keeping programmatic `hiddenTypes`, search, graph styling
+  and details intact.
 - `width: number | string = 800`, `height: number | string = 600` — a number of CSS pixels, or a
   CSS length in `px`, `rem`, `em`, `vw` or `vh` that the composed graph resolves to pixels; any other
   value uses the default. `height` also sizes the composed graph's own rendered box

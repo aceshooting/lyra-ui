@@ -411,3 +411,27 @@ it('drops the plot label halo on the forced-colors plate', async () => {
     await setForcedColors('none');
   }
 });
+
+it('reflects without-legend and omits the built-in legend while keeping nodes, links and tables intact', async () => {
+  const el = await fixture<LyraSankey>(html`<lr-sankey
+    label="Flow"
+    .nodes=${[{ id: 'a', label: 'Source' }, { id: 'b', label: 'Sink' }]}
+    .links=${[{ source: 'a', target: 'b', value: 10 }]}
+  ></lr-sankey>`);
+  await el.updateComplete;
+  expect(el.withoutLegend).to.equal(false);
+  expect(el.hasAttribute('without-legend')).to.equal(false);
+  expect(el.shadowRoot!.querySelector('[part="legend"]') !== null).to.equal(true);
+
+  el.withoutLegend = true;
+  await el.updateComplete;
+  expect(el.hasAttribute('without-legend')).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="legend"]') === null).to.equal(true);
+  expect(el.shadowRoot!.querySelectorAll('[part="node"]').length).to.equal(2);
+  expect(el.shadowRoot!.querySelector('[part="data-table"]') !== null).to.equal(true);
+
+  el.withoutLegend = false;
+  await el.updateComplete;
+  expect(el.hasAttribute('without-legend')).to.equal(false);
+  expect(el.shadowRoot!.querySelector('[part="legend"]') !== null).to.equal(true);
+});

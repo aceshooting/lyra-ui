@@ -1,7 +1,11 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { ControlMapEngine, FakeAttributionControl as AttributionControl } from '../../../../test/map-control-engine.js';
+import {
+  ControlMapEngine,
+  FakeAttributionControl as AttributionControl,
+  installMapTestEnv,
+} from '../../../../test/map-test-harness.js';
 import { MapDrawing, type LyraMapDrawingSnapshot } from './map-drawing.js';
 import { loadMapDrawingRuntime } from './map-feature-loader.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
@@ -17,11 +21,7 @@ class DrawingMap extends ControlMapEngine {
   }
 }
 
-const observerDescriptor = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
-const contextDescriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')!;
-const originalContext = HTMLCanvasElement.prototype.getContext;
-let originalUrl: string;
-let originalState: unknown;
+let restoreEnv: (() => void) | undefined;
 
 async function settle(element: LyraMap, peer: DrawingMap) {
   await element.updateComplete;
@@ -59,19 +59,13 @@ function handles(element: LyraMap) {
 describe('lr-map drawing keyboard boundaries', () => {
   before(() => loadMapDrawingRuntime());
   beforeEach(() => {
-    originalUrl = location.href; originalState = history.state;
     DrawingMap.initialReady = true; DrawingMap.prepare = undefined; DrawingMap.initialZoomGesture = true;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-        return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-      } });
+    restoreEnv = installMapTestEnv({ preserveHistory: true });
   });
   afterEach(() => {
-    fixtureCleanup(); history.replaceState(originalState, '', originalUrl);
-    if (observerDescriptor) Object.defineProperty(window, 'IntersectionObserver', observerDescriptor);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', contextDescriptor);
+    fixtureCleanup();
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   it('moves selection to End and PageUp without changing geometry and clamps at the first handle', async () => {

@@ -1040,16 +1040,17 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   private doExport(formatOption: LyraExportFormatOption): void {
     if (!this.isConnected || this.disabled || this.loading) return;
     const generation = this.connectionGeneration;
-    this.#closeMenu();
-    this.triggerEl?.focus();
-    if (generation !== this.connectionGeneration) return;
-    // A fresh attempt clears any earlier failure's visible/announced state, whether or not this
-    // attempt reaches the try block below.
-    this.exportFailed = false;
     const format = this.formatId(formatOption);
     const request = this.emit('lr-export-request', Object.freeze({ format }), { cancelable: true });
-    if (request.defaultPrevented || generation !== this.connectionGeneration || this.disabled || this.loading ||
+    if (request.defaultPrevented || !this.isConnected || generation !== this.connectionGeneration || this.disabled || this.loading ||
         !this.formats.some(option => this.formatId(option) === format)) return;
+    this.#closeMenu();
+    this.triggerEl?.focus();
+    if (!this.isConnected || generation !== this.connectionGeneration || this.disabled || this.loading ||
+        !this.formats.some(option => this.formatId(option) === format)) return;
+    // A fresh accepted attempt clears any earlier failure's visible/announced state, whether or not
+    // this attempt reaches the built-in download path below.
+    this.exportFailed = false;
 
     if (format !== 'csv' && format !== 'json') {
       // Custom formats are intentionally handler-only: Lyra owns the menu and

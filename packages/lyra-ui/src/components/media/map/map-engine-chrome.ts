@@ -106,30 +106,42 @@ export class MapEngineChrome {
 
   private measurePeerControlInsets(container: HTMLElement): void {
     if (!this.host.isConnected || this.session.view.containerEl !== container) return;
+    // Phase 1: Pure read phase — collect all scale widths, edge heights, and corner heights before
+    // any CSSOM write invalidates layout.
+    const scaleWrites: Array<readonly [HTMLElement, string]> = [];
     for (const scale of container.querySelectorAll<HTMLElement>('.maplibregl-ctrl-scale')) {
       // The native distance width belongs to the ruler; a wider localized label can own its
       // background without stretching that geographic measurement.
       const width = scale.style.width;
       if (width && scale.style.getPropertyValue('--_lr-map-scale-width') !== width) {
-        scale.style.setProperty('--_lr-map-scale-width', width);
+        scaleWrites.push([scale, width]);
       }
     }
-    for (const edge of ['top', 'bottom']) {
-      // These CSS insets need layout pixels, including when an ancestor scales the map.
-      const height = Math.max(0, ...[...container.querySelectorAll<HTMLElement>(
-        `.maplibregl-ctrl-${edge}-left, .maplibregl-ctrl-${edge}-right`,
-      )].map((corner) => corner.offsetHeight));
-      const base = container.parentElement;
-      const name = `--_lr-map-controls-${edge}`;
-      const value = `${height}px`;
-      if (base && base.style.getPropertyValue(name) !== value) base.style.setProperty(name, value);
-      // Per corner as well, for legendClearance = 'corner'. Both corners of a row stretch to the
-      // taller one, so a corner's own extent is the margin-box span of its rendered controls.
-      for (const side of ['left', 'right']) {
-        const corner = container.querySelector<HTMLElement>(`.maplibregl-ctrl-${edge}-${side}`);
-        const cornerName = `--_lr-map-controls-${edge}-${side}`, cornerValue = `${corner ? this.#cornerContentHeight(corner) : 0}px`;
-        if (base && base.style.getPropertyValue(cornerName) !== cornerValue) base.style.setProperty(cornerName, cornerValue);
+    const base = container.parentElement;
+    const baseWrites: Array<readonly [string, string]> = [];
+    if (base) {
+      for (const edge of ['top', 'bottom'] as const) {
+        // These CSS insets need layout pixels, including when an ancestor scales the map.
+        const height = Math.max(0, ...[...container.querySelectorAll<HTMLElement>(
+          `.maplibregl-ctrl-${edge}-left, .maplibregl-ctrl-${edge}-right`,
+        )].map((corner) => corner.offsetHeight));
+        const name = `--_lr-map-controls-${edge}`;
+        const value = `${height}px`;
+        if (base.style.getPropertyValue(name) !== value) baseWrites.push([name, value]);
+        // Per corner as well, for legendClearance = 'corner'. Both corners of a row stretch to the
+        // taller one, so a corner's own extent is the margin-box span of its rendered controls.
+        for (const side of ['left', 'right'] as const) {
+          const corner = container.querySelector<HTMLElement>(`.maplibregl-ctrl-${edge}-${side}`);
+          const cornerName = `--_lr-map-controls-${edge}-${side}`;
+          const cornerValue = `${corner ? this.#cornerContentHeight(corner) : 0}px`;
+          if (base.style.getPropertyValue(cornerName) !== cornerValue) baseWrites.push([cornerName, cornerValue]);
+        }
       }
+    }
+    // Phase 2: Pure write phase — apply all changed CSS custom properties without interleaved reads.
+    for (const [scale, width] of scaleWrites) scale.style.setProperty('--_lr-map-scale-width', width);
+    if (base) {
+      for (const [name, value] of baseWrites) base.style.setProperty(name, value);
     }
   }
 

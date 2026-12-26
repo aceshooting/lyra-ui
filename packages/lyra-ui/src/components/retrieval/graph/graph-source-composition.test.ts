@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { GraphSourceCompositionController, setGraphSourceComposition, resolveGraphSourceComposition, focusGraphSourceComposition } from './graph-source-composition.js';
+import { GraphSourceCompositionController, setGraphSourceComposition, resolveGraphSourceComposition, focusGraphSourceComposition } from '../../../internal/graph-source-composition.js';
 it('keeps one private profile and caps lookup keys before calling its child lane', async () => {
  const host = {}; let changes = 0, lookups = 0;
  const control = new GraphSourceCompositionController(host, () => changes++, async () => { lookups++; return { records: [], current: () => true }; }, async () => undefined);

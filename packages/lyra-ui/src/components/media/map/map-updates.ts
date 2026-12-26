@@ -234,7 +234,9 @@ export class MapUpdates {
       engine.constructionMode = constructionMode; engine.constructionDelay = constructionDelay;
       engine.constructionScheduler?.reconfigure(constructionMode, constructionDelay);
     }
-    engine.constructionScheduler?.setReady(!!view.containerEl && engine.webglReady && !!session.library && hasMapStyle(view.activeMapStyle));
+    engine.constructionScheduler?.setReady(
+      !!view.containerEl && engine.webglReady && engine.engineStylesReady && !!session.library && hasMapStyle(view.activeMapStyle),
+    );
     if (changed.has('hiddenCategories') && session.map && session.styleLoaded) session.paint.refreshThemePaint();
     camera.syncCanvasAllocation();
     if (changed.has('cameraPadding') && session.map) {

@@ -71,18 +71,28 @@ describe('lr-export-button export and menu guards', () => {
     expect(el.open).to.equal(true);
   });
 
-  it('requests no export when focusing the trigger removed the button', async () => {
+  it('aborts the built-in export when focusing the trigger removes the button after request acceptance', async () => {
     const el = await fixture<LyraExportButton>(html`<lr-export-button .formats=${['csv']}></lr-export-button>`);
     const requested: string[] = [];
-    el.addEventListener('lr-export-request', event => { requested.push(event.detail.format); event.preventDefault(); });
+    let rowReads = 0;
+    let completed = 0;
+    el.getRows = () => {
+      rowReads += 1;
+      return [{ id: 'a' }];
+    };
+    el.addEventListener('lr-export-request', event => { requested.push(event.detail.format); });
+    el.addEventListener('lr-export-complete', () => { completed += 1; });
     el.addEventListener('focusin', () => { el.remove(); }, { once: true });
     const host = el.parentElement!;
     el.click();
     expect(el.isConnected).to.equal(false);
-    expect(requested).to.deep.equal([]);
+    expect(requested).to.deep.equal(['csv']);
+    expect(rowReads).to.equal(0);
+    expect(completed).to.equal(0);
     host.append(el);
     await el.updateComplete;
+    el.addEventListener('lr-export-request', event => { event.preventDefault(); }, { once: true });
     el.click();
-    expect(requested).to.deep.equal(['csv']);
+    expect(requested).to.deep.equal(['csv', 'csv']);
   });
 });

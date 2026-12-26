@@ -1,7 +1,7 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { ControlMapEngine } from '../../../../test/map-control-engine.js';
+import { ControlMapEngine, installMapTestEnv } from '../../../../test/map-test-harness.js';
 import { MapDrawing, type LyraMapDrawingSnapshot } from './map-drawing.js';
 import { loadMapDrawingRuntime } from './map-feature-loader.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
@@ -20,9 +20,7 @@ class DrawingPeer extends ControlMapEngine {
   }
   unproject(point: readonly [number, number]) { return { lng: (point[0] - 100 - this.offsetX) / 10, lat: (point[1] - 100) / 10 }; }
 }
-const observerDescriptor = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
-const contextDescriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')!;
-const originalContext = HTMLCanvasElement.prototype.getContext;
+let restoreEnv: (() => void) | undefined;
 async function settle(element: LyraMap, peer: DrawingPeer) {
   await element.updateComplete; peer.idle = true; peer.fire('idle');
   await element.whenIdle(); await element.updateComplete;
@@ -69,17 +67,12 @@ describe('lr-map drawing native recovery', () => {
   before(() => loadMapDrawingRuntime());
   beforeEach(() => {
     DrawingPeer.initialReady = true; DrawingPeer.prepare = undefined; DrawingPeer.initialZoomGesture = true;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-        return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-      } });
+    restoreEnv = installMapTestEnv();
   });
   afterEach(() => {
     fixtureCleanup();
-    if (observerDescriptor) Object.defineProperty(window, 'IntersectionObserver', observerDescriptor);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', contextDescriptor);
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   it('rejects a partially failing native zoom lease without starting a drawing and accepts a corrected request', async () => {

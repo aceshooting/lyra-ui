@@ -21,15 +21,25 @@ const BASIC_MAP_PAINT_COLOR_NAMES = new Set([
   'olive', 'purple', 'red', 'silver', 'teal', 'white', 'yellow', 'transparent',
 ]);
 
+const PAINT_COLOR_CACHE_LIMIT = 512;
+
 export const paintColorCache = new WeakMap<Element, Map<string, string | undefined>>();
 
 export function resolvedMapPaintColor(host: Element, color: string | undefined, preserveLegacy: boolean): string | undefined {
   let cache = paintColorCache.get(host);
   if (!cache) paintColorCache.set(host, cache = new Map());
   const key = `${preserveLegacy}:${color ?? ''}`;
-  if (cache.has(key)) return cache.get(key);
+  if (cache.has(key)) {
+    const cached = cache.get(key);
+    cache.delete(key);
+    cache.set(key, cached);
+    return cached;
+  }
   const result = resolveMapPaintColor(host, color, preserveLegacy);
-  if (cache.size >= 512) cache.clear();
+  if (cache.size >= PAINT_COLOR_CACHE_LIMIT) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
   cache.set(key, result);
   return result;
 }

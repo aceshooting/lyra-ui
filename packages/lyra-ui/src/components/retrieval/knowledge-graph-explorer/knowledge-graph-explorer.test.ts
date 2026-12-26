@@ -943,4 +943,27 @@ describe('lr-knowledge-graph-explorer', () => {
     const link = graph.shadowRoot!.querySelector<SVGElement>('[part="link"]')!;
     expect(getComputedStyle(link).stroke).to.equal('rgb(123, 45, 67)');
   });
+
+  it('reflects without-legend and omits the composed graph legend while keeping search and graph intact', async () => {
+    const el = await fixture<LyraKnowledgeGraphExplorer>(html`<lr-knowledge-graph-explorer
+      .nodes=${[{ id: 'a', label: 'Alpha', type: 'person' }]}
+      .nodeTypes=${[{ id: 'person', label: 'Person' }]}
+    ></lr-knowledge-graph-explorer>`);
+    await el.updateComplete;
+    expect(el.withoutLegend).to.equal(false);
+    expect(el.hasAttribute('without-legend')).to.equal(false);
+    expect(el.shadowRoot!.querySelector('[part="legend"]') !== null).to.equal(true);
+
+    el.withoutLegend = true;
+    await el.updateComplete;
+    expect(el.hasAttribute('without-legend')).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[part="legend"]') === null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[part="search"]') !== null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[part="graph"]') !== null).to.equal(true);
+
+    el.withoutLegend = false;
+    await el.updateComplete;
+    expect(el.hasAttribute('without-legend')).to.equal(false);
+    expect(el.shadowRoot!.querySelector('[part="legend"]') !== null).to.equal(true);
+  });
 });

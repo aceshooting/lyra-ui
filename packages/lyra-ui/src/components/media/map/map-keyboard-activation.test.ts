@@ -1,6 +1,10 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
-import { ControlMapEngine, FakeAttributionControl } from '../../../../test/map-control-engine.js';
+import {
+  ControlMapEngine,
+  FakeAttributionControl,
+  installMapTestEnv,
+} from '../../../../test/map-test-harness.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { loadMapFeatureStateRuntime } from './map-feature-loader.js';
 import { LyraMap, LYRA_MAP_EMPTY_STYLE } from '../../lr-map.js';
@@ -28,8 +32,7 @@ class FocusMap extends ControlMapEngine {
   setPadding(): void {}
 }
 const POINTS = { type: 'FeatureCollection' as const, features: [{ type: 'Feature' as const, id: 0, properties: { name: 'Centre' }, geometry: { type: 'Point' as const, coordinates: [1, 2] } }] };
-const originalObserver = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
-const originalContext = HTMLCanvasElement.prototype.getContext;
+let restoreEnv: (() => void) | undefined;
 
 async function mount(configure: (element: LyraMap) => void = () => undefined, wrapperAttributes = '') {
   const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size:400px;block-size:300px"></div>`);
@@ -56,15 +59,12 @@ async function mount(configure: (element: LyraMap) => void = () => undefined, wr
 describe('lr-map keyboard activation at the view centre', () => {
   before(() => loadMapFeatureStateRuntime());
   beforeEach(() => {
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-      return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-    } as typeof originalContext;
+    restoreEnv = installMapTestEnv();
   });
   afterEach(() => {
-    fixtureCleanup(); HTMLCanvasElement.prototype.getContext = originalContext;
-    if (originalObserver) Object.defineProperty(window, 'IntersectionObserver', originalObserver);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
+    fixtureCleanup();
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   it('leaves Enter and Space untouched while unset', async () => {
@@ -198,15 +198,12 @@ describe('lr-map keyboard activation at the view centre', () => {
 
 describe('lr-map visible bounds', () => {
   beforeEach(() => {
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-      return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-    } as typeof originalContext;
+    restoreEnv = installMapTestEnv();
   });
   afterEach(() => {
-    fixtureCleanup(); HTMLCanvasElement.prototype.getContext = originalContext;
-    if (originalObserver) Object.defineProperty(window, 'IntersectionObserver', originalObserver);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
+    fixtureCleanup();
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   it('returns null before the engine exists', () => {

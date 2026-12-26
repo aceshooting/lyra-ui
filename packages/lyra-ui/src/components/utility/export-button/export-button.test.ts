@@ -768,3 +768,36 @@ it('reflects bom as a boolean attribute, defaulting to false, matching disabled/
   await el.updateComplete;
   expect(el.hasAttribute('bom')).to.be.false;
 });
+
+it('preserves open menu, focus, and prior exportFailed state when lr-export-request is prevented', async () => {
+  const el = (await fixture(html`<lr-export-button .formats=${['csv', 'json']}></lr-export-button>`)) as LyraExportButton;
+  el.getRows = () => {
+    throw new Error('boom');
+  };
+  el.open = true;
+  await el.updateComplete;
+  await waitForOpenMenu(el);
+  const firstError = oneEvent(el, 'lr-export-error');
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="menu-item"]')!.click();
+  await firstError;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part~="trigger-error"]') !== null).to.equal(true);
+
+  el.open = true;
+  await el.updateComplete;
+  await waitForOpenMenu(el);
+  const item = el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="menu-item"]')[1]!;
+  item.focus();
+  let observedOpenDuringEvent: boolean | undefined;
+  el.addEventListener('lr-export-request', (event) => {
+    observedOpenDuringEvent = el.open;
+    event.preventDefault();
+  }, { once: true });
+
+  item.click();
+  await el.updateComplete;
+  expect(observedOpenDuringEvent).to.equal(true);
+  expect(el.open).to.equal(true);
+  expect(el.shadowRoot!.activeElement === item).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part~="trigger-error"]') !== null).to.equal(true);
+});

@@ -1,47 +1,17 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
 import { toRgba } from '../../../../test/color-contrast.js';
-import { ControlMapEngine, FakeAttributionControl, FakeGeolocateControl, FakeMapControl, type FakeMapControl as ControlLike } from '../../../../test/map-control-engine.js';
+import {
+  ChromeControlMap,
+  createControlMapLibrary,
+  installMapTestEnv,
+} from '../../../../test/map-test-harness.js';
 import { LyraMap, LYRA_MAP_EMPTY_STYLE, type LyraMapLayersControlOptions } from '../../lr-map.js';
 void LyraMap;
 
-type CornerControl = ControlLike & { onAdd?(): HTMLElement; onRemove?(): void };
-
-class ChromeTokensMap extends ControlMapEngine {
+class ChromeTokensMap extends ChromeControlMap {
   static override initialReady = true;
-  private readonly chrome = document.createElement('div');
-
-  constructor(options: Record<string, unknown>) {
-    super(options);
-    const container = options['container'] as HTMLElement;
-    this.chrome.className = 'maplibregl-control-container';
-    this.chrome.innerHTML = `
-      <div class="maplibregl-ctrl-top-left"></div><div class="maplibregl-ctrl-top-right"></div>
-      <div class="maplibregl-ctrl-bottom-left"><div class="maplibregl-ctrl maplibregl-ctrl-scale" style="width:51px">10 km</div></div>
-      <div class="maplibregl-ctrl-bottom-right">
-        <div class="maplibregl-ctrl maplibregl-ctrl-group">
-          <button class="maplibregl-ctrl-zoom-in"><span class="maplibregl-ctrl-icon"></span></button>
-          <button class="maplibregl-ctrl-zoom-out"><span class="maplibregl-ctrl-icon"></span></button>
-          <button class="maplibregl-ctrl-compass"><span class="maplibregl-ctrl-icon"></span></button>
-        </div>
-        <div class="maplibregl-ctrl maplibregl-ctrl-group"><button class="maplibregl-ctrl-geolocate"><span class="maplibregl-ctrl-icon"></span></button></div>
-        <details class="maplibregl-ctrl maplibregl-ctrl-attrib maplibregl-compact" >
-          <summary class="maplibregl-ctrl-attrib-button"></summary>
-          <div class="maplibregl-ctrl-attrib-inner"><a href="https://example.com/credits">Survey credits</a></div>
-        </details>
-      </div>`;
-    container.append(this.canvas, this.chrome);
-  }
-
-  override addControl(control: CornerControl, position = 'bottom-right'): void {
-    super.addControl(control);
-    const item = control.onAdd?.();
-    if (item) this.chrome.querySelector(`.maplibregl-ctrl-${position}`)?.append(item);
-  }
-
-  override removeControl(control: CornerControl): void {
-    control.onRemove?.();
-    super.removeControl(control);
-  }
+  static override attributionInnerHtml = '<a href="https://example.com/credits">Survey credits</a>';
+  static override appendAddedControls = true;
 }
 
 const LAYERS: LyraMapLayersControlOptions = {
@@ -50,8 +20,7 @@ const LAYERS: LyraMapLayersControlOptions = {
   groups: [{ id: 'g', label: 'Overlays', overlays: [{ id: 'trails', label: 'Trails', visible: true }] }],
 };
 
-const originalContext = HTMLCanvasElement.prototype.getContext;
-const originalObserver = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
+let restoreEnv: (() => void) | undefined;
 
 function query<T extends Element = HTMLElement>(root: ParentNode, selector: string): T {
   const node = root.querySelector<T>(selector);
@@ -68,13 +37,7 @@ async function mountChrome(width = 600, configure: (map: LyraMap) => void = () =
   map.initialization = 'eager';
   map.mapStyle = LYRA_MAP_EMPTY_STYLE;
   map.controls = { attribution: false, layers: LAYERS };
-  (map as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => ({
-    Map: ChromeTokensMap,
-    NavigationControl: FakeMapControl,
-    ScaleControl: FakeMapControl,
-    GeolocateControl: FakeGeolocateControl,
-    AttributionControl: FakeAttributionControl,
-  });
+  (map as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = createControlMapLibrary(ChromeTokensMap);
   configure(map);
   wrapper.append(map);
   await waitUntil(() => map.map !== undefined);
@@ -85,17 +48,13 @@ async function mountChrome(width = 600, configure: (map: LyraMap) => void = () =
 
 describe('lr-map chrome, attribution, scale, and legend tokens', () => {
   beforeEach(() => {
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-      return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-    } as typeof originalContext;
+    restoreEnv = installMapTestEnv();
   });
 
   afterEach(() => {
     fixtureCleanup();
-    HTMLCanvasElement.prototype.getContext = originalContext;
-    if (originalObserver) Object.defineProperty(window, 'IntersectionObserver', originalObserver);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   it('applies Glass/Solid, trigger icon, narrow collapse, popover mode, and per-corner directions to layers control', async () => {

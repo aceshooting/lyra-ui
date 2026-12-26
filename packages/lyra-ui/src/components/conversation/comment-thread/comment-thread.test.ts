@@ -655,4 +655,16 @@ describe('<lr-comment-thread> core & contracts', () => {
     expect(tsStyle.direction).to.equal('ltr');
     expect(tsStyle.unicodeBidi).to.equal('isolate');
   });
+
+  it('renders the localized edited tag without hardcoded ASCII parentheses', async () => {
+    const el = await fixture<LyraCommentThread>(html`
+      <lr-comment-thread
+        .comments=${[{ id: 'e1', author: 'Aki', body: 'Updated', edited: true }]}
+        .strings=${{ commentThreadEdited: '編集済み' }}
+      ></lr-comment-thread>
+    `);
+    await el.updateComplete;
+    const editedTag = el.shadowRoot!.querySelector<HTMLElement>('.edited-tag')!;
+    expect(editedTag.textContent).to.equal('編集済み');
+  });
 });

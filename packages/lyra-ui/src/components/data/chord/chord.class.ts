@@ -181,6 +181,9 @@ export class LyraChord extends LyraElement<LyraChordEventMap> {
   /** Shows a button for expanding and collapsing the data table. */
   @property({ type: Boolean, attribute: 'data-table-toggle' }) dataTableToggle = false;
 
+  /** Omits the built-in entity legend. Arc colors, tooltips, keyboard navigation and data tables stay intact. */
+  @property({ type: Boolean, attribute: 'without-legend', reflect: true }) withoutLegend = false;
+
   /** Formats numeric values in the table and details. Defaults to locale-aware formatting. */
   @property({ attribute: false }) valueFormatter?: (value: number) => string;
 
@@ -338,7 +341,9 @@ export class LyraChord extends LyraElement<LyraChordEventMap> {
       viewBox: `${-size.width / 2} ${-size.height / 2} ${size.width} ${size.height}`,
       initialId: entities[0]?.id,
       marks: [...pairs.map(pair => pair.mark), ...entities],
-      legend: arcs.map(({ label, index }) => ({ label, color: svgChartColor(index) })),
+      legend: this.withoutLegend
+        ? undefined
+        : arcs.map(({ label, index }) => ({ label, color: svgChartColor(index) })),
       legendLabel: this.localize('chartLegend'),
       tableLabel: this.localize('chartData'),
       headers: [this.localize('chartTableSource'), this.localize('chartTableTarget'), this.localize('chartTableValue')],

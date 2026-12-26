@@ -1,86 +1,37 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
+import { HarnessControlMap, installMapTestEnv } from '../../../../test/map-test-harness.js';
 import '../../lr-map.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
 import { invalidateLyraTheme } from '../../../internal/theme-watcher.js';
 import { MapBasemapOrder, type MapBasemapOrderDraft } from './map-basemap-order.js';
 import type { MapLayerOrderGroup } from './map-layer-order.js';
 
-class OwnedMap {
-  static initialReady = false;
-  static prepare: ((requirements: unknown) => Promise<void>) | undefined;
-  readonly listeners = new Map<string, Set<(event: Record<string, unknown>) => void>>();
-  readonly canvas = document.createElement('canvas');
-  readonly sources = new Map<string, { setData: (data: unknown) => void; updateData: (data: unknown) => void }>();
-  readonly layers = new Map<string, unknown>();
-  readonly images = new Map<string, ImageData>();
-  sourceDescriptors = new Map<string, unknown>();
-  order: string[] = [];
+class OwnedMap extends HarnessControlMap {
   readonly paint = new Map<string, unknown>();
-  ready = OwnedMap.initialReady;
-  idle = false;
-  synchronousStyle = true;
-  removed = false;
-  center = { lng: 0, lat: 0 };
-  zoom = 2;
-  constructor(readonly options: Record<string, unknown>) {}
-  on(type: string, listener: (event: Record<string, unknown>) => void): this {
-    const listeners = this.listeners.get(type) ?? new Set();
-    this.listeners.set(type, listeners); listeners.add(listener); return this;
+
+  override setStyle(): this {
+    this.images.clear();
+    return super.setStyle();
   }
-  off(type: string, listener: (event: Record<string, unknown>) => void): this {
-    this.listeners.get(type)?.delete(listener); return this;
-  }
-  once(type: string, listener: (event: Record<string, unknown>) => void): this {
-    const run = (event: Record<string, unknown>) => { this.off(type, run); listener(event); };
-    return this.on(type, run);
-  }
-  fire(type: string, event: Record<string, unknown> = {}): void {
-    for (const listener of [...(this.listeners.get(type) ?? [])]) listener({ type, ...event });
-  }
-  isStyleLoaded(): boolean { return this.ready; }
-  loaded(): boolean { return this.idle; }
-  isMoving(): boolean { return false; }
-  getCanvas(): HTMLCanvasElement { return this.canvas; }
-  getCenter() { return this.center; }
-  getZoom(): number { return this.zoom; }
-  setCenter(value: [number, number]): void { this.center = { lng: value[0], lat: value[1] }; this.idle = false; }
-  setZoom(value: number): void { this.zoom = value; this.idle = false; }
-  jumpTo(options: { center?: [number, number]; zoom?: number }): void {
-    this.idle = false; this.fire('movestart');
-    if (options.center) this.setCenter(options.center);
-    if (options.zoom !== undefined) this.setZoom(options.zoom);
-    this.fire('moveend');
-  }
-  resize(): void {}
-  remove(): void { this.removed = true; this.listeners.clear(); }
-  setStyle(): this {
-    this.sources.clear(); this.layers.clear(); this.images.clear(); this.sourceDescriptors.clear(); this.order = []; this.idle = false;
-    this.ready = this.synchronousStyle;
-    if (this.ready) this.fire('style.load');
+
+  override setPaintProperty(id?: string, key?: string, value?: unknown): this {
+    if (id && key) this.paint.set(`${id}:${key}`, value);
     return this;
   }
-  prepareFeatures(requirements: unknown): Promise<void> { return OwnedMap.prepare?.(requirements) ?? Promise.resolve(); }
-  getSource(id: string) { return this.sources.get(id); }
-  addSource(id: string, source: unknown): this { this.sourceDescriptors.set(id, source); this.idle = false; this.sources.set(id, { setData: () => { this.idle = false; }, updateData: () => { this.idle = false; } }); return this; }
-  removeSource(id: string): this { this.sources.delete(id); return this; }
-  getLayer(id: string): unknown { return this.layers.get(id); }
-  addLayer(layer: { id: string }, before?: string): this { this.layers.set(layer.id, layer); this.order.splice(before ? this.order.indexOf(before) : this.order.length, 0, layer.id); return this; }
-  removeLayer(id: string): this { this.layers.delete(id); this.order = this.order.filter(value => value !== id); return this; }
-  setPaintProperty(id: string, key: string, value: unknown): this { this.paint.set(`${id}:${key}`, value); return this; }
+
   getPaintProperty(id: string, key: string): unknown { return this.paint.get(`${id}:${key}`); }
   getLayoutProperty(): unknown { return undefined; }
   setLayoutProperty(): this { return this; }
-  triggerRepaint(): void {}
-  getStyle() { return { layers: this.order.map(id => ({ ...(this.layers.get(id) as Record<string, unknown>), id })) }; }
-  moveLayer(id: string, before?: string): void { this.order = this.order.filter(value => value !== id); this.order.splice(before ? this.order.indexOf(before) : this.order.length, 0, id); }
-  hasImage(id: string): boolean { return this.images.has(id); }
-  addImage(id: string, pixels: ImageData): void { this.images.set(id, pixels); }
-  removeImage(id: string): void { this.images.delete(id); }
-  queryRenderedFeatures(): unknown[] { return []; }
+
+  override getStyle() {
+    return {
+      sources: Object.fromEntries(this.sourceDescriptors),
+      layers: this.order.map(id => ({ ...(this.layers.get(id) as Record<string, unknown>), id })),
+    };
+  }
 }
 
-const originalObserver = window.IntersectionObserver;
-const originalContext = HTMLCanvasElement.prototype.getContext;
+let restoreEnv: (() => void) | undefined;
 const POINTS = { type: 'FeatureCollection' as const, features: [
   { type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates: [1, 2] } },
 ] };
@@ -103,16 +54,11 @@ async function load(element: LyraMap, peer: OwnedMap) {
 describe('lr-map declarative owned resources', () => {
   beforeEach(() => {
     OwnedMap.initialReady = false; OwnedMap.prepare = undefined;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-        return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-      } });
+    restoreEnv = installMapTestEnv();
   });
   afterEach(() => {
     fixtureCleanup();
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: originalObserver });
-    HTMLCanvasElement.prototype.getContext = originalContext;
+    restoreEnv?.(); restoreEnv = undefined;
   });
 
   it('merges keyed overlay groups in order with the overlays property and removes one group only', async () => {

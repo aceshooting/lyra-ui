@@ -1,12 +1,11 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
-import { ControlMapEngine } from '../../../../test/map-control-engine.js';
+import { ControlMapEngine, installMapTestEnv } from '../../../../test/map-test-harness.js';
 import '../../lr-map.js';
 import '../../lr-map-anchor.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
 import { MapAnchorAvoidance, mergeSafeAreas } from './map-anchor-avoid.js';
 
-const originalContext = HTMLCanvasElement.prototype.getContext;
-const originalObserver = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
+let restoreEnv: (() => void) | undefined;
 
 async function mount(direction: 'ltr' | 'rtl' = 'ltr') {
   const wrapper = await fixture<HTMLDivElement>(html`<div style="position:relative;width:480px;height:320px"></div>`);
@@ -31,15 +30,12 @@ const top = (map: LyraMap): number => panel(map).getBoundingClientRect().top - m
 
 describe('lr-map anchorAvoid', () => {
   beforeEach(() => {
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-      return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-    } as typeof originalContext;
+    restoreEnv = installMapTestEnv();
   });
   afterEach(() => {
-    fixtureCleanup(); HTMLCanvasElement.prototype.getContext = originalContext;
-    if (originalObserver) Object.defineProperty(window, 'IntersectionObserver', originalObserver);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
+    fixtureCleanup();
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   for (const direction of ['ltr', 'rtl'] as const) {
@@ -125,15 +121,12 @@ async function mountSearch(direction: 'ltr' | 'rtl' = 'ltr') {
 
 describe('lr-map anchorAvoidSides and hidden obstacles', () => {
   beforeEach(() => {
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-      return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-    } as typeof originalContext;
+    restoreEnv = installMapTestEnv();
   });
   afterEach(() => {
-    fixtureCleanup(); HTMLCanvasElement.prototype.getContext = originalContext;
-    if (originalObserver) Object.defineProperty(window, 'IntersectionObserver', originalObserver);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
+    fixtureCleanup();
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   for (const direction of ['ltr', 'rtl'] as const) {

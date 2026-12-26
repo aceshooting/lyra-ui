@@ -2,7 +2,11 @@ import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testi
 import '../../lr-input.js';
 import { getWorkerUrl, setWorkerUrl } from '@aceshooting/lyra-map';
 import { sendKeys } from '@web/test-runner-commands';
-import { ControlMapEngine, FakeAttributionControl } from '../../../../test/map-control-engine.js';
+import {
+  ControlMapEngine,
+  FakeAttributionControl,
+  installMapTestEnv,
+} from '../../../../test/map-test-harness.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { requireWebgl2 } from '../../../../test/webgl2.js';
@@ -86,8 +90,7 @@ class PopupMap extends ControlMapEngine {
   setPadding(): void {}
 }
 
-const originalObserver = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
-const originalContext = HTMLCanvasElement.prototype.getContext;
+let restoreEnv: (() => void) | undefined;
 const settle = async () => {
   for (let frame = 0; frame < 3; frame++) await new Promise(resolve => requestAnimationFrame(resolve));
   await new Promise(resolve => setTimeout(resolve, 20));
@@ -121,15 +124,12 @@ async function mount(onActivate?: (event: CustomEvent<LyraMapMarkerActivationDet
 
 describe('lr-map marker activation and popup focus', () => {
   beforeEach(() => {
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-      return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-    } as typeof originalContext;
+    restoreEnv = installMapTestEnv();
   });
   afterEach(() => {
-    fixtureCleanup(); HTMLCanvasElement.prototype.getContext = originalContext;
-    if (originalObserver) Object.defineProperty(window, 'IntersectionObserver', originalObserver);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
+    fixtureCleanup();
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   it('keeps explicit marker selection independent from focus, activation and data refresh', async () => {

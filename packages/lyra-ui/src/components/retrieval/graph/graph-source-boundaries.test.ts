@@ -5,7 +5,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-graph.js';
 import type { LyraGraph, LyraGraphNode, LyraGraphEdge } from '../../lr-graph.js';
 import type { LyraGraphSource, LyraGraphRecord, LyraSourceRecord } from '../../../data-sources.js';
-import { focusGraphSourceComposition, resolveGraphSourceComposition, setGraphSourceComposition } from './graph-source-composition.js';
+import { focusGraphSourceComposition, resolveGraphSourceComposition, setGraphSourceComposition } from '../../../internal/graph-source-composition.js';
 
 type Source = LyraGraphSource<LyraGraphNode, LyraGraphEdge & { readonly id: string }>;
 type Row = LyraSourceRecord<LyraGraphRecord<LyraGraphNode, LyraGraphEdge & { readonly id: string }>>;

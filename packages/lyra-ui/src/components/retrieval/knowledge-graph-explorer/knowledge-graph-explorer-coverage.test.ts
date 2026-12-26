@@ -4,7 +4,7 @@ import { sinkTexts } from '../../../../test/announcements.js';
 import type { LyraGraphRecord, LyraGraphSource, LyraSourceRecord } from '../../../data-sources.js';
 import type { LyraPopover } from '../../overlays/overlay/popover.class.js';
 import type { LyraGraph } from '../graph/graph.class.js';
-import type { LyraGraphEdge, LyraGraphNode } from '../graph/graph-model.js';
+import type { LyraGraphEdge, LyraGraphNode } from '../../../internal/graph-model.js';
 import type { LyraKnowledgeGraphExplorer } from './knowledge-graph-explorer.class.js';
 import '../../lr-knowledge-graph-explorer.js';
 

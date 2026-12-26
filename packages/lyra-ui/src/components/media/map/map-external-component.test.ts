@@ -4,25 +4,23 @@ import '../../lr-map.js';
 import { LYRA_MAP_EMPTY_STYLE } from '../../lr-map.js';
 import { admitMapOverlays } from './map-overlay-admission.js';
 import { loadMapFeatureStateRuntime } from './map-feature-loader.js';
-import { OwnedMap, originalObserver, originalContext, POINTS, mount, load } from '../../../../test/map-external-component-fixtures.js';
+import { installMapTestEnv } from '../../../../test/map-test-harness.js';
+import { OwnedMap, POINTS, mount, load } from '../../../../test/map-external-component-fixtures.js';
 
 describe('lr-map external data layers and labels', () => {
   // Exercises the steady state after the on-demand runtime has loaded; map-lazy-runtimes.test.ts covers the loading itself.
   before(() => loadMapFeatureStateRuntime());
+  let restoreEnv: (() => void) | undefined;
 
   beforeEach(() => {
     OwnedMap.initialReady = false; OwnedMap.prepare = undefined;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-        return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-      } });
+    restoreEnv = installMapTestEnv();
   });
 
   afterEach(() => {
     fixtureCleanup();
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: originalObserver });
-    HTMLCanvasElement.prototype.getContext = originalContext;
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   for (const successor of ['static', 'animated', 'removed', 'replacement'] as const) {

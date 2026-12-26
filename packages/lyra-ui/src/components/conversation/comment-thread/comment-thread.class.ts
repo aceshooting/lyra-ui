@@ -765,7 +765,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
           : nothing}${comment.timestamp
           ? html`<time part="timestamp" datetime=${comment.timestamp.toISOString()}>${formattedTs}</time>`
           : nothing}${comment.edited
-          ? html`<span class="edited-tag">(${this.localize('commentThreadEdited')})</span>`
+          ? html`<span class="edited-tag">${this.localize('commentThreadEdited')}</span>`
           : nothing}</div
       >${flattened && parentAuthor
         ? html`<div class="reply-context">${this.localize('commentThreadReplyTo', undefined, { author: parentAuthor })}</div>`

@@ -1,5 +1,5 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
-import { ControlMapEngine } from '../../../../test/map-control-engine.js';
+import { ChromeControlMap, installMapTestEnv } from '../../../../test/map-test-harness.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { syncMapControlRows } from './map-control-chrome.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
@@ -9,32 +9,13 @@ import { setForcedColors } from '../../../../test/wtr-media.js';
 import { LyraMap, LYRA_MAP_EMPTY_STYLE } from '../../lr-map.js';
 void LyraMap;
 
-class ChromeMap extends ControlMapEngine {
-  constructor(options: Record<string, unknown>) {
-    super(options);
-    const container = options['container'] as HTMLElement;
-    const chrome = document.createElement('div');
-    chrome.className = 'maplibregl-control-container';
-    chrome.innerHTML = `
-      <div class="maplibregl-ctrl-top-left"></div><div class="maplibregl-ctrl-top-right"></div>
-      <div class="maplibregl-ctrl-bottom-left"><div class="maplibregl-ctrl maplibregl-ctrl-scale" style="width:51px">10 km</div></div>
-      <div class="maplibregl-ctrl-bottom-right">
-        <div class="maplibregl-ctrl maplibregl-ctrl-group">
-          <button class="maplibregl-ctrl-zoom-in"><span class="maplibregl-ctrl-icon"></span></button>
-          <button class="maplibregl-ctrl-zoom-out"><span class="maplibregl-ctrl-icon"></span></button>
-          <button class="maplibregl-ctrl-compass"><span class="maplibregl-ctrl-icon" style="transform:rotate(-37deg)"></span></button>
-        </div>
-        <div class="maplibregl-ctrl maplibregl-ctrl-group"><button class="maplibregl-ctrl-geolocate"><span class="maplibregl-ctrl-icon"></span></button></div>
-        <details class="maplibregl-ctrl maplibregl-ctrl-attrib maplibregl-compact maplibregl-compact-show" open>
-          <summary class="maplibregl-ctrl-attrib-button"></summary>
-          <div class="maplibregl-ctrl-attrib-inner"><a href="https://example.com/credits">Survey contributors</a> | <a href="https://example.com/license">Map licence</a></div>
-        </details>
-      </div>`;
-    container.append(this.canvas, chrome);
-  }
+class ChromeMap extends ChromeControlMap {
+  static override attributionOpen = true;
+  static override compassTransform = 'rotate(-37deg)';
+  static override attributionInnerHtml =
+    '<a href="https://example.com/credits">Survey contributors</a> | <a href="https://example.com/license">Map licence</a>';
 }
-const originalContext = HTMLCanvasElement.prototype.getContext;
-const originalObserver = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
+let restoreEnv: (() => void) | undefined;
 
 function query<T extends Element = HTMLElement>(root: ParentNode, selector: string): T {
   const element = root.querySelector<T>(selector);
@@ -61,16 +42,13 @@ async function mutations(): Promise<void> { await new Promise<void>(resolve => s
 describe('lr-map public native control chrome', () => {
   beforeEach(async () => {
     ChromeMap.initialReady = true;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-      return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-    } as typeof originalContext;
+    restoreEnv = installMapTestEnv();
     await resetMouse();
   });
   afterEach(() => {
-    fixtureCleanup(); HTMLCanvasElement.prototype.getContext = originalContext;
-    if (originalObserver) Object.defineProperty(window, 'IntersectionObserver', originalObserver);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
+    fixtureCleanup();
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   it('exposes every native corner and the actual rotating SVG-mask icon nodes', async () => {
@@ -504,5 +482,64 @@ describe('lr-map public native control chrome', () => {
     } finally {
       await setForcedColors('none');
     }
+  });
+
+  it('batches all layout reads before CSSOM writes in measurePeerControlInsets', async () => {
+    const { element, root } = await mount();
+    const container = query(root, '[part="container"]');
+    const base = query(root, '[part="base"]');
+    const scale = query(root, '.maplibregl-ctrl-scale');
+    scale.style.removeProperty('--_lr-map-scale-width');
+    for (const prop of [
+      '--_lr-map-controls-top', '--_lr-map-controls-bottom',
+      '--_lr-map-controls-top-left', '--_lr-map-controls-top-right',
+      '--_lr-map-controls-bottom-left', '--_lr-map-controls-bottom-right',
+    ]) base.style.removeProperty(prop);
+
+    const ops: Array<'read' | 'write'> = [];
+    const offsetHeightDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;
+    const offsetTopDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop')!;
+    const originalGetComputedStyle = window.getComputedStyle;
+    const originalSetProperty = CSSStyleDeclaration.prototype.setProperty;
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get() {
+        ops.push('read');
+        return offsetHeightDesc.get!.call(this);
+      },
+    });
+    Object.defineProperty(HTMLElement.prototype, 'offsetTop', {
+      configurable: true,
+      get() {
+        ops.push('read');
+        return offsetTopDesc.get!.call(this);
+      },
+    });
+    window.getComputedStyle = function (target: Element, pseudo?: string | null) {
+      ops.push('read');
+      return originalGetComputedStyle.call(window, target, pseudo);
+    };
+    CSSStyleDeclaration.prototype.setProperty = function (name: string, value: string | null, priority?: string) {
+      if (name.startsWith('--_lr-map-')) ops.push('write');
+      return originalSetProperty.call(this, name, value, priority);
+    };
+    try {
+      (element['session'].chrome as unknown as { measurePeerControlInsets(el: HTMLElement): void })
+        .measurePeerControlInsets(container);
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', offsetHeightDesc);
+      Object.defineProperty(HTMLElement.prototype, 'offsetTop', offsetTopDesc);
+      window.getComputedStyle = originalGetComputedStyle;
+      CSSStyleDeclaration.prototype.setProperty = originalSetProperty;
+    }
+
+    const lastRead = ops.lastIndexOf('read');
+    const firstWrite = ops.indexOf('write');
+    expect(lastRead, 'expected layout reads during measurement').to.be.at.least(0);
+    expect(firstWrite, 'expected CSSOM writes during measurement').to.be.at.least(0);
+    expect(lastRead, 'all layout reads must complete before the first CSSOM write').to.be.below(firstWrite);
+    expect(scale.style.getPropertyValue('--_lr-map-scale-width')).to.equal('51px');
+    expect(Number.parseFloat(base.style.getPropertyValue('--_lr-map-controls-bottom'))).to.be.greaterThan(0);
+    expect(Number.parseFloat(base.style.getPropertyValue('--_lr-map-controls-bottom-right'))).to.be.greaterThan(0);
   });
 });

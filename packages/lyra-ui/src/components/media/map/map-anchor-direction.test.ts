@@ -1,23 +1,14 @@
 import { expect, fixture, fixtureCleanup, html, nextFrame, waitUntil } from '@open-wc/testing';
-import { ControlMapEngine } from '../../../../test/map-control-engine.js';
+import { ControlMapEngine, installMapTestEnv } from '../../../../test/map-test-harness.js';
 import '../../lr-map.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
 
 it('settles an open closable anchor after inherited direction changes', async () => {
-  const observer = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
-  const context = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext');
-  const originalContext = HTMLCanvasElement.prototype.getContext;
   const originalDirection = document.documentElement.getAttribute('dir');
   let element: LyraMap | undefined;
   let restoreUpdate: (() => void) | undefined;
+  const restoreEnv = installMapTestEnv();
   try {
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-      configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-        return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-      },
-    });
     document.documentElement.setAttribute('dir', 'ltr');
     const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
     const map = document.createElement('lr-map') as LyraMap;
@@ -71,8 +62,6 @@ it('settles an open closable anchor after inherited direction changes', async ()
     element?.remove(); restoreUpdate?.(); fixtureCleanup();
     if (originalDirection === null) document.documentElement.removeAttribute('dir');
     else document.documentElement.setAttribute('dir', originalDirection);
-    if (observer) Object.defineProperty(window, 'IntersectionObserver', observer);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
-    if (context) Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', context);
+    restoreEnv();
   }
 });

@@ -7,24 +7,26 @@ import { activateOverlay } from '../../../internal/overlay-manager.js';
 import { __setAnchoredOverlayRuntimeLoaderForTesting, loadAnchoredOverlayRuntime } from '../../../internal/anchored-overlay-runtime.js';
 import type { AnchoredSurfaceOptions, PlacementResult } from '../../../internal/positioner.js';
 import '../../lr-map.js';
-import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
+import type { LyraMap } from '../../lr-map.js';
 
-import { ControlMapEngine as ControlMap, FakeGeolocateControl as Geolocate, FakeAttributionControl as Attribution } from '../../../../test/map-control-engine.js';
+import {
+  ControlMapEngine as ControlMap,
+  FakeAttributionControl as Attribution,
+  FakeGeolocateControl as Geolocate,
+  installMapTestEnv,
+  mountControlMap,
+} from '../../../../test/map-test-harness.js';
 
-const originalObserver = window.IntersectionObserver;
-const originalContext = HTMLCanvasElement.prototype.getContext;
-let originalUrl: string;
-let originalState: unknown;
-async function mount(configure: (element: LyraMap) => void = () => undefined) {
-  const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
-  const element = document.createElement('lr-map') as LyraMap;
-  element.engine = 'maplibre'; element.mapStyle = LYRA_MAP_EMPTY_STYLE; element.style.inlineSize = '480px'; element.style.blockSize = '320px';
-  (element as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => ({ Map: ControlMap, GeolocateControl: Geolocate, AttributionControl: Attribution });
-  configure(element); wrapper.append(element);
-  await waitUntil(() => element.map !== undefined); await element.updateComplete;
-  const peer = element.map as unknown as ControlMap;
-  peer.fire('load'); await element.updateComplete; await element.whenStyleReady();
-  return { element, peer, wrapper };
+let restoreEnv: (() => void) | undefined;
+function mount(configure: (element: LyraMap) => void = () => undefined) {
+  return mountControlMap({
+    mapClass: ControlMap,
+    library: { GeolocateControl: Geolocate, AttributionControl: Attribution },
+    inlineSize: '480px',
+    blockSize: '320px',
+    configure,
+    fireLoad: true,
+  });
 }
 
 function anchor(element: LyraMap): HTMLElement { const panel = element.shadowRoot!.querySelector<HTMLElement>('[part="anchor"]'); if (!panel) throw new Error('Expected anchor surface'); return panel; }
@@ -46,15 +48,13 @@ async function open(configure?: (element: LyraMap) => void) {
 
 describe('lr-map anchor placement and close ownership', () => {
   beforeEach(() => {
-    originalUrl = location.href; originalState = history.state; ControlMap.initialReady = true; ControlMap.prepare = undefined;
+    ControlMap.initialReady = true; ControlMap.prepare = undefined;
     __setAnchoredOverlayRuntimeLoaderForTesting(undefined);
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) { return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as [])); } });
+    restoreEnv = installMapTestEnv({ preserveHistory: true });
   });
   afterEach(() => {
-    fixtureCleanup(); __setAnchoredOverlayRuntimeLoaderForTesting(undefined); history.replaceState(originalState, '', originalUrl);
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: originalObserver }); HTMLCanvasElement.prototype.getContext = originalContext;
+    fixtureCleanup(); __setAnchoredOverlayRuntimeLoaderForTesting(undefined);
+    restoreEnv?.(); restoreEnv = undefined;
   });
 
   it('keeps an unset anchor passive, hidden and unfocusable without a close event', async () => {

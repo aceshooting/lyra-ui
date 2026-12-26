@@ -5,7 +5,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { LyraGraph } from '../../lr-graph.js';
-import { setGraphSourceComposition, focusGraphSourceComposition } from './graph-source-composition.js';
+import { setGraphSourceComposition, focusGraphSourceComposition } from '../../../internal/graph-source-composition.js';
 import type { LyraGraphSource, LyraGraphRecord, LyraSourceRecord, LyraGraphSceneRequest } from '../../../data-sources.js';
 import type { LyraGraphNode, LyraGraphEdge, LyraGraphCommunity } from '../../lr-graph.js';
 

@@ -9,7 +9,12 @@ import { loadMapOwnedFeatureRuntime, loadMapControlRuntime } from './map-feature
 import { MapMarkerRuntime } from './map-marker-runtime.js';
 import { LYRA_MAP_EMPTY_STYLE, LyraMap } from '../../lr-map.js';
 
-import { ControlMapEngine, FakeGeolocateControl as Geolocate, FakeAttributionControl as Attribution } from '../../../../test/map-control-engine.js';
+import {
+  ControlMapEngine,
+  FakeAttributionControl as Attribution,
+  FakeGeolocateControl as Geolocate,
+  installWebgl2Stub,
+} from '../../../../test/map-test-harness.js';
 
 class ControlMap extends ControlMapEngine {
   autoRender = true;
@@ -27,7 +32,7 @@ class ControlMap extends ControlMapEngine {
   }
 }
 
-const originalContext = HTMLCanvasElement.prototype.getContext;
+let restoreWebgl2: (() => void) | undefined;
 const originalToBlob = HTMLCanvasElement.prototype.toBlob;
 async function setup(configure: (element: LyraMap) => void = () => undefined) {
   const wrapper = await fixture<HTMLDivElement>(html`<div style="width:320px;height:240px"></div>`);
@@ -55,12 +60,11 @@ const banner = (element: LyraMap) => element.shadowRoot!.querySelector('[part="c
 describe('map controls, overlays and locale updates', () => {
   beforeEach(() => {
     ControlMap.initialReady = true; ControlMap.prepare = undefined;
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) { return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as [])); } });
+    restoreWebgl2 = installWebgl2Stub();
   });
   afterEach(() => {
     fixtureCleanup();
-    HTMLCanvasElement.prototype.getContext = originalContext; HTMLCanvasElement.prototype.toBlob = originalToBlob;
+    restoreWebgl2?.(); restoreWebgl2 = undefined; HTMLCanvasElement.prototype.toBlob = originalToBlob;
   });
 
   it('paints a configuration error above the map container where a sighted user can read it', async () => {

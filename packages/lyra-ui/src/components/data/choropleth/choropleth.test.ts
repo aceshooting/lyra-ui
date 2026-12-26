@@ -755,3 +755,41 @@ it('shows hover and active feedback on data-table-toggle under forced colors wit
     await setForcedColors('none');
   }
 });
+
+it('reflects without-legend and omits the built-in legend while keeping regions and data table intact', async () => {
+  const el = await fixture<LyraChoropleth>(html`<lr-choropleth
+    label="Regions"
+    .geography=${{
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          id: 'w',
+          properties: { name: 'West', value: 10 },
+          geometry: { type: 'Polygon', coordinates: [[[-10, 30], [-5, 30], [-5, 35], [-10, 35], [-10, 30]]] },
+        },
+        {
+          type: 'Feature',
+          id: 'e',
+          properties: { name: 'East', value: 25 },
+          geometry: { type: 'Polygon', coordinates: [[[0, 30], [5, 30], [5, 35], [0, 35], [0, 30]]] },
+        },
+      ],
+    }}
+  ></lr-choropleth>`);
+  await el.updateComplete;
+  expect(el.withoutLegend).to.equal(false);
+  expect(el.hasAttribute('without-legend')).to.equal(false);
+  expect(el.shadowRoot!.querySelector('[part="legend"]') !== null).to.equal(true);
+
+  el.withoutLegend = true;
+  await el.updateComplete;
+  expect(el.hasAttribute('without-legend')).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="legend"]') === null).to.equal(true);
+  expect(el.shadowRoot!.querySelectorAll('[part="region"]').length).to.equal(2);
+
+  el.withoutLegend = false;
+  await el.updateComplete;
+  expect(el.hasAttribute('without-legend')).to.equal(false);
+  expect(el.shadowRoot!.querySelector('[part="legend"]') !== null).to.equal(true);
+});

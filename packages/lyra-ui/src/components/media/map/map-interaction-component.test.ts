@@ -1,156 +1,27 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import type { LyraMapFeatureState, LyraMapFeatureIdentifier } from './map-feature-state.js';
+import {
+  FakeAttributionControl as Attribution,
+  FakeGeolocateControl as Geolocate,
+  HarnessControlMap as ControlMap,
+  installMapTestEnv,
+  mountControlMap,
+} from '../../../../test/map-test-harness.js';
 import '../../../translations/de/media.js';
 import '../../../translations/de/shared.js';
 import '../../lr-map.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
 import { loadMapFeatureStateRuntime } from './map-feature-loader.js';
 
-class Control {
-  readonly listeners = new Map<string, Set<(event: unknown) => void>>();
-  removed = false;
-  constructor(readonly options?: Record<string, unknown>) {}
-  on(type: string, callback: (event: unknown) => void) { let set = this.listeners.get(type); if (!set) this.listeners.set(type, set = new Set()); set.add(callback); }
-  off(type: string, callback: (event: unknown) => void) { this.listeners.get(type)?.delete(callback); }
-  fire(type: string, event: unknown = {}) { for (const callback of [...this.listeners.get(type) ?? []]) callback(event); }
-}
-class Geolocate extends Control {}
-class Attribution extends Control {}
-class ControlMap {
-  hits: unknown[] = [];
-  queryCount = 0;
-  queryPoint?: unknown;
-  queryError = false;
-  stateError = false;
-  beforeQuery?: () => void;
-  beforeGetSource?: () => void;
-  afterSetState?: () => void;
-  beforeRemoveSource?: (id: string) => void;
-  readonly sourceDescriptors = new Map<string, unknown>();
-  readonly images = new Map<string, ImageData>();
-  readonly nativeStates = new Map<string, Record<string, unknown>>();
-  readonly stateCalls: { kind: string; target: LyraMapFeatureIdentifier; key?: string }[] = [];
-  order: string[] = [];
-  getStyle() { return { sources: Object.fromEntries(this.sourceDescriptors), layers: this.order.map(id => this.layers.get(id)) }; }
-  moveLayer(id: string, before?: string) { this.order = this.order.filter(value => value !== id); this.order.splice(before ? this.order.indexOf(before) : this.order.length, 0, id); }
-  hasImage(id: string) { return this.images.has(id); }
-  addImage(id: string, pixels: ImageData) { this.images.set(id, pixels); }
-  removeImage(id: string) { this.images.delete(id); }
-  triggerRepaint() {}
-  setFeatureState(target: LyraMapFeatureIdentifier, state: LyraMapFeatureState) {
-    if (this.stateError) throw new Error('Private native state failure');
-    const key = JSON.stringify([target.source, target.sourceLayer ?? null, target.id]);
-    this.nativeStates.set(key, { ...this.nativeStates.get(key), ...state }); this.stateCalls.push({ kind: 'set', target });
-    this.afterSetState?.();
-  }
-  removeFeatureState(target: LyraMapFeatureIdentifier, key: string) {
-    const state = this.nativeStates.get(JSON.stringify([target.source, target.sourceLayer ?? null, target.id]));
-    if (state) delete state[key]; this.stateCalls.push({ kind: 'remove', target, key });
-  }
-  static initialReady = false;
-  static prepare: (() => Promise<void>) | undefined;
-  readonly listeners = new Map<string, Set<(event: Record<string, unknown>) => void>>();
-  readonly canvas = document.createElement('canvas');
-  readonly sources = new Map<string, { setData: (data: unknown) => void; updateData: (data: unknown) => void }>();
-  readonly layers = new Map<string, unknown>();
-  ready = ControlMap.initialReady;
-  idle = false;
-  synchronousStyle = true;
-  removed = false;
-  center = { lng: 0, lat: 0 };
-  zoom = 2;
-  bearing = 0; pitch = 0; fits = 0;
-  bounds: [[number, number], [number, number]] | null = null;
-  readonly controls = new Set<Control>();
-  constructor(readonly options: Record<string, unknown>) {
-    const center = options['center'] as [number, number]; this.center = { lng: center[0], lat: center[1] };
-    this.zoom = options['zoom'] as number; this.bearing = options['bearing'] as number ?? 0; this.pitch = options['pitch'] as number ?? 0;
-  }
-  getBearing() { return this.bearing; }
-  getPitch() { return this.pitch; }
-  addControl(control: Control) { this.controls.add(control); }
-  removeControl(control: Control) { this.controls.delete(control); control.removed = true; }
-  fitBounds() { this.fits++; }
-  setMaxBounds(bounds: [[number, number], [number, number]] | null) {
-    this.bounds = bounds;
-    if (bounds) this.center = { lng: Math.min(bounds[1][0], Math.max(bounds[0][0], this.center.lng)), lat: Math.min(bounds[1][1], Math.max(bounds[0][1], this.center.lat)) };
-  }
-  on(type: string, listener: (event: Record<string, unknown>) => void): this {
-    const listeners = this.listeners.get(type) ?? new Set();
-    this.listeners.set(type, listeners); listeners.add(listener); return this;
-  }
-  off(type: string, listener: (event: Record<string, unknown>) => void): this {
-    this.listeners.get(type)?.delete(listener); return this;
-  }
-  once(type: string, listener: (event: Record<string, unknown>) => void): this {
-    const run = (event: Record<string, unknown>) => { this.off(type, run); listener(event); };
-    return this.on(type, run);
-  }
-  fire(type: string, event: Record<string, unknown> = {}): void {
-    for (const listener of [...(this.listeners.get(type) ?? [])]) listener({ type, ...event });
-  }
-  isStyleLoaded(): boolean { return this.ready; }
-  loaded(): boolean { return this.idle; }
-  isMoving(): boolean { return false; }
-  getCanvas(): HTMLCanvasElement { return this.canvas; }
-  getCenter() { return this.center; }
-  getZoom(): number { return this.zoom; }
-  setCenter(value: [number, number]): void { this.center = { lng: value[0], lat: value[1] }; this.idle = false; }
-  setZoom(value: number): void { this.zoom = value; this.idle = false; }
-  jumpTo(options: { center?: [number, number]; zoom?: number; bearing?: number; pitch?: number }, data: Record<string, unknown> = {}): void {
-    this.idle = false; this.fire('movestart');
-    if (options.center) this.setCenter(options.center);
-    if (options.zoom !== undefined) this.setZoom(options.zoom);
-    if (options.bearing !== undefined) this.bearing = options.bearing;
-    if (options.pitch !== undefined) this.pitch = options.pitch;
-    this.setMaxBounds(this.bounds);
-    this.fire('moveend', data);
-  }
-  resize(): void {}
-  remove(): void { this.removed = true; this.listeners.clear(); }
-  setStyle(): this {
-    this.sources.clear(); this.layers.clear(); this.sourceDescriptors.clear(); this.nativeStates.clear(); this.order = []; this.idle = false;
-    this.ready = this.synchronousStyle;
-    if (this.ready) this.fire('style.load');
-    return this;
-  }
-  prepareFeatures(): Promise<void> { return ControlMap.prepare?.() ?? Promise.resolve(); }
-  getSource(id: string) { this.beforeGetSource?.(); return this.sources.get(id); }
-  addSource(id: string, source?: unknown): this { this.sourceDescriptors.set(id, source); this.idle = false; this.sources.set(id, { setData: () => { this.idle = false; }, updateData: () => { this.idle = false; } }); return this; }
-  removeSource(id: string): this { this.beforeRemoveSource?.(id); this.sources.delete(id); this.sourceDescriptors.delete(id); return this; }
-  getLayer(id: string): unknown { return this.layers.get(id); }
-  addLayer(layer: { id: string }, before?: string): this { this.layers.set(layer.id, layer); this.order.splice(before ? this.order.indexOf(before) : this.order.length, 0, layer.id); return this; }
-  removeLayer(id: string): this { this.layers.delete(id); this.order = this.order.filter(value => value !== id); return this; }
-  setPaintProperty(): this { return this; }
-  queryRenderedFeatures(point: unknown, options: { layers: readonly string[] }): unknown[] {
-    this.queryPoint = point;
-    this.queryCount++; this.beforeQuery?.(); if (this.queryError) throw new Error('Private native failure');
-    return this.hits.filter(value => {
-      if (value === null || typeof value !== 'object') return true;
-      const layer = Object.getOwnPropertyDescriptor(value, 'layer');
-      if (!layer || !Object.hasOwn(layer, 'value')) return true;
-      const id = Object.getOwnPropertyDescriptor(layer.value as object, 'id');
-      return !id || typeof id.value !== 'string' || options.layers.includes(id.value);
-    });
-  }
-}
-
-const originalObserver = window.IntersectionObserver;
-const originalContext = HTMLCanvasElement.prototype.getContext;
-let originalUrl: string;
-let originalState: unknown;
-async function mount(configure: (element: LyraMap) => void = () => undefined) {
-  const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
-  const element = document.createElement('lr-map') as LyraMap;
-  element.engine = 'maplibre'; element.mapStyle = LYRA_MAP_EMPTY_STYLE;
-  (element as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => ({ Map: ControlMap, GeolocateControl: Geolocate, AttributionControl: Attribution });
-  configure(element); wrapper.append(element);
-  await waitUntil(() => element.map !== undefined); await element.updateComplete;
-  const peer = element.map as unknown as ControlMap;
-  peer.fire('load'); await element.updateComplete; await element.whenStyleReady();
-  return { element, peer, wrapper };
+let restoreEnv: (() => void) | undefined;
+function mount(configure: (element: LyraMap) => void = () => undefined) {
+  return mountControlMap({
+    mapClass: ControlMap,
+    library: { GeolocateControl: Geolocate, AttributionControl: Attribution },
+    configure,
+    fireLoad: true,
+  });
 }
 
 const POINTS = { type: 'FeatureCollection' as const, features: [{ type: 'Feature' as const, id: 0, properties: { name: 'Point' }, geometry: { type: 'Point' as const, coordinates: [1, 2] } }] };
@@ -167,8 +38,8 @@ function hit(peer: ControlMap, layerId = circle(peer), id: string | number = 0) 
   return { type: 'Feature', id, source: layer['source'], layer: { id: layerId }, properties: { name: 'Point' }, geometry: { type: 'Point', coordinates: [1, 2] } };
 }
 function fire(peer: ControlMap, kind = 'click') { peer.fire(kind, { point: { x: 1, y: 2 }, lngLat: { lng: 1, lat: 2 } }); }
-function capture(element: LyraMap, type: string): unknown[] {
-  const events: unknown[] = []; element.addEventListener(type, event => { events.push((event as CustomEvent).detail); }); return events;
+function capture<T = unknown>(element: LyraMap, type: string): T[] {
+  const events: T[] = []; element.addEventListener(type, event => { events.push((event as CustomEvent<T>).detail); }); return events;
 }
 async function restore(element: LyraMap) { await element.updateComplete; await element.whenStyleReady(); await element.updateComplete; }
 async function idle(element: LyraMap, peer: ControlMap) { peer.idle = true; peer.fire('idle'); await element.whenIdle(); }
@@ -177,15 +48,13 @@ describe('lr-map interaction and retained state integration', () => {
   // Exercises the steady state after the on-demand runtime has loaded; map-lazy-runtimes.test.ts covers the loading itself.
   before(() => loadMapFeatureStateRuntime());
   beforeEach(() => {
-    originalUrl = location.href; originalState = history.state; ControlMap.initialReady = true; ControlMap.prepare = undefined;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) { return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as [])); } });
+    ControlMap.initialReady = true; ControlMap.prepare = undefined;
+    restoreEnv = installMapTestEnv({ preserveHistory: true });
   });
   afterEach(() => {
-    fixtureCleanup(); history.replaceState(originalState, '', originalUrl);
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: originalObserver });
-    HTMLCanvasElement.prototype.getContext = originalContext;
+    fixtureCleanup();
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   it('keeps a rendered feature selectable when native zoom lookup fails, then resumes normal zoom filtering', async () => {

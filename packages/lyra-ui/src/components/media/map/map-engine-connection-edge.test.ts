@@ -1,6 +1,11 @@
 import { expect, fixture, fixtureCleanup, html, nextFrame, waitUntil } from '@open-wc/testing';
 import type { FeatureCollection } from 'geojson';
-import { ControlMapEngine, FakeAttributionControl, FakeGeolocateControl } from '../../../../test/map-control-engine.js';
+import {
+  ControlMapEngine,
+  FakeAttributionControl,
+  FakeGeolocateControl,
+  installMapTestEnv,
+} from '../../../../test/map-test-harness.js';
 import { setMapFeatureImporter } from '../../../../test/map-feature-loader-fixtures.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { loadMapFeatureStateRuntime, type MapFeatureLoader } from './map-feature-loader.js';
@@ -74,11 +79,7 @@ class FakeMarker {
   getElement(): HTMLElement { return this.el; }
 }
 
-const observerDescriptor = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
-const contextDescriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext');
-const originalContext = HTMLCanvasElement.prototype.getContext;
-let originalUrl: string;
-let originalState: unknown;
+let restoreEnv: (() => void) | undefined;
 
 function hold<T>(loader: MapFeatureLoader<T>, runtime: T) {
   let release!: () => void;
@@ -138,28 +139,17 @@ async function settleIdle(element: LyraMap, peer: ConnectionEdgeMap): Promise<vo
 
 describe('lr-map engine connection and presentation edge behavior', () => {
   beforeEach(() => {
-    originalUrl = location.href;
-    originalState = history.state;
     ConnectionEdgeMap.initialReady = false;
     ConnectionEdgeMap.prepare = undefined;
     FakeMarker.throwOnConstruct = false;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-      configurable: true,
-      writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-        return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-      },
-    });
+    restoreEnv = installMapTestEnv({ preserveHistory: true });
   });
 
   afterEach(() => {
     fixtureCleanup();
-    history.replaceState(originalState, '', originalUrl);
     setMapFeatureImporter(loadMapFeatureStateRuntime);
-    if (observerDescriptor) Object.defineProperty(window, 'IntersectionObserver', observerDescriptor);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
-    if (contextDescriptor) Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', contextDescriptor);
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   it('reuses cached presentation helper modules across repeated loads', async () => {

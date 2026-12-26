@@ -70,6 +70,15 @@ it('uses the supplied variant wording in the item title', async () => {
   expect(variantName(item)).to.equal('Attention:');
 });
 
+it('formats the variant prefix through chartValueLabel instead of hardcoded ASCII punctuation', async () => {
+  const item = await fixture<LyraTimelineItem>(html`<lr-timeline-item
+    lang="ja"
+    variant="warning"
+    .strings=${{ timelineItemVariantWarning: '警告', chartValueLabel: '{label}：{value}' }}
+  >Deployment</lr-timeline-item>`);
+  expect(variantName(item)).to.equal('警告：');
+});
+
 describe('lr-timeline-item slot presence', () => {
   it('ignores fallback content of a forwarding slot and sees real slotted content', async () => {
     const host = await fixture(html`<div></div>`);

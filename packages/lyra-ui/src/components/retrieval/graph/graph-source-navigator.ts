@@ -7,7 +7,7 @@ import {
   type GraphSourceBridgeState,
   type GraphSourceCompositionProfile,
   type GraphSourceOptions,
-} from './graph-source-composition.js';
+} from '../../../internal/graph-source-composition.js';
 import type { GraphHost, GraphMessages, GraphSource } from './graph-host.js';
 import { normalizeGraphModel, type LyraGraphCommunity, type LyraGraphEdge, type LyraGraphNode, type NormalizedGraphModel } from './graph-model.js';
 import type { GraphSourceController } from './graph-source-controller.js';

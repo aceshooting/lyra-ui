@@ -1,4 +1,5 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
+import { installMapTestEnv } from '../../../../test/map-test-harness.js';
 import { mapCameraSessionAttachment, type MapCameraSessionCallbacks } from '../../../internal/map-camera-session.js';
 import { admitMapViewpoint } from '../../../internal/map-camera-session-data.js';
 import { createMapCameraSessionController } from '../../../internal/map-camera-session-controller.js';
@@ -11,8 +12,7 @@ import { CameraPeer } from '../../../../test/map-camera-peer.js';
 import { resolveSceneAttachment } from '../../../internal/map-scene-session-registry.js';
 import { createMapSceneSessionFacade, mapSceneSessionAttachment } from '../../../internal/fixtures/map-scene-session.js';
 
-const originalObserver = window.IntersectionObserver;
-const originalContext = HTMLCanvasElement.prototype.getContext;
+let restoreEnv: (() => void) | undefined;
 const view = (longitude = 12) => admitMapViewpoint({ center: [longitude, 5], zoom: 6, bearing: 30, pitch: 40 });
 async function mount() {
   const wrapper = await fixture<HTMLDivElement>(html`<div data-lr-motion="system"></div>`);
@@ -35,11 +35,9 @@ function acquire(element: LyraMap, overrides: Partial<MapCameraSessionCallbacks>
 describe('map camera session component attachment', () => {
   before(async () => { await loadMapOwnedFeatureRuntime(); await loadMapControlRuntime(); });
   beforeEach(() => {
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) { return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as [])); } });
+    restoreEnv = installMapTestEnv();
   });
-  afterEach(() => { fixtureCleanup(); Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: originalObserver }); HTMLCanvasElement.prototype.getContext = originalContext; });
+  afterEach(() => { fixtureCleanup(); restoreEnv?.(); restoreEnv = undefined; });
 
   it('keeps ordinary map camera commands and reflected command events unchanged without a lease', async () => {
     const { element, peer } = await mount(); const seen: string[] = [];

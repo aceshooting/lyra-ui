@@ -7,6 +7,7 @@ import { bdi, isolateText } from '../../../internal/bidi.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
+import { getListFormat } from '../../../internal/intl-cache.js';
 import { formatAdaptiveShare } from '../../../internal/locale-number.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -41,7 +42,7 @@ import { styles } from './flame-graph.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chartTableName, LYRA_DEFAULT_chartTableValue, LYRA_DEFAULT_flameGraphBreadcrumb, LYRA_DEFAULT_flameGraphColumnDepth, LYRA_DEFAULT_flameGraphColumnDiff, LYRA_DEFAULT_flameGraphColumnSelf, LYRA_DEFAULT_flameGraphColumnShare, LYRA_DEFAULT_flameGraphFrameAnnouncement, LYRA_DEFAULT_flameGraphFrameDiffAnnouncement, LYRA_DEFAULT_flameGraphHideTable, LYRA_DEFAULT_flameGraphKeyboardHelp, LYRA_DEFAULT_flameGraphLabel, LYRA_DEFAULT_flameGraphMatchedSummary, LYRA_DEFAULT_flameGraphShowTable, LYRA_DEFAULT_flameGraphTableLimit, LYRA_DEFAULT_flameGraphZoomResetAnnouncement, LYRA_DEFAULT_flameGraphZoomedAnnouncement } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_resetZoom, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_resetZoom, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
@@ -57,6 +58,8 @@ export type { LyraFlamePaintStats } from './flame-graph-painter.js';
 const unitAttributeConverter = {
   fromAttribute: (value: string | null): string => value ?? 'ms',
 };
+
+const METRIC_VALUE_TOKEN = '\uE000';
 
 /**
  * `<lr-flame-graph>` — a peer-free Canvas 2D and accessible overlay flame graph for CPU/latency
@@ -115,10 +118,12 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    accessibleLabelSeparator: LYRA_DEFAULT_accessibleLabelSeparator,
     chartData: LYRA_DEFAULT_chartData,
     chartInputLimit: LYRA_DEFAULT_chartInputLimit,
     chartTableName: LYRA_DEFAULT_chartTableName,
     chartTableValue: LYRA_DEFAULT_chartTableValue,
+    chartValueLabel: LYRA_DEFAULT_chartValueLabel,
     flameGraphBreadcrumb: LYRA_DEFAULT_flameGraphBreadcrumb,
     flameGraphColumnDepth: LYRA_DEFAULT_flameGraphColumnDepth,
     flameGraphColumnDiff: LYRA_DEFAULT_flameGraphColumnDiff,
@@ -709,18 +714,28 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     this.withDataTable = !this.withDataTable;
   };
 
+  private renderLabeledMetric(label: string, value: string): TemplateResult {
+    const pattern = this.localize('chartValueLabel', undefined, { label, value: METRIC_VALUE_TOKEN });
+    const index = pattern.indexOf(METRIC_VALUE_TOKEN);
+    if (index === -1) return html`${pattern}`;
+    return html`${pattern.slice(0, index)}${isolateText(value, 'ltr')}${pattern.slice(index + METRIC_VALUE_TOKEN.length)}`;
+  }
+
   private renderMetrics(frame: FlameFrame, totalValue: number): TemplateResult {
     const share = frame.value / totalValue;
-    const parts: TemplateResult[] = [
+    const items: TemplateResult[] = [
       isolateText(this.formatValue(frame.value), 'ltr'),
-      html`(${isolateText(this.formatShare(share), 'ltr')})`,
-      html`${this.localize('flameGraphColumnSelf')}: ${isolateText(this.formatValue(frame.selfValue), 'ltr')}`,
+      isolateText(this.formatShare(share), 'ltr'),
+      this.renderLabeledMetric(this.localize('flameGraphColumnSelf'), this.formatValue(frame.selfValue)),
     ];
     if (this.differential && frame.delta !== undefined) {
-      parts.push(html`${this.localize('flameGraphColumnDiff')}: ${isolateText(this.formatDelta(frame.delta), 'ltr')}`);
+      items.push(this.renderLabeledMetric(this.localize('flameGraphColumnDiff'), this.formatDelta(frame.delta)));
     }
-    if (frame.detail) parts.push(bdi(frame.detail));
-    return html`${parts.map((part, index) => (index === 0 ? part : html` · ${part}`))}`;
+    if (frame.detail) items.push(bdi(frame.detail));
+    const parts = getListFormat(this.effectiveLocale, { style: 'short', type: 'unit' })
+      .formatToParts(items.map((_, index) => String(index)));
+    let itemIndex = 0;
+    return html`${parts.map((part) => (part.type === 'element' ? items[itemIndex++] : part.value))}`;
   }
 
   private renderToolbar(tree: FlameTree, view: FlameZoomView): TemplateResult {
@@ -885,7 +900,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
             ? html`
                 <div part="tooltip" aria-hidden="true">
                   <strong>${hoveredFrame.name}</strong>
-                  <span> — ${this.renderMetrics(hoveredFrame, tree.totalValue)}</span>
+                  <span>${this.localize('accessibleLabelSeparator')}${this.renderMetrics(hoveredFrame, tree.totalValue)}</span>
                 </div>
               `
             : nothing}

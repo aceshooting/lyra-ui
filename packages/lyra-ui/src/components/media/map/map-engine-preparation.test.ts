@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { installMapTestEnv } from '../../../../test/map-test-harness.js';
 import type { LyraMap, LyraMapEngine, LyraMapFeatureRequirements } from './map.class.js';
 import '../../lr-map.js';
 import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
@@ -57,19 +58,7 @@ class PreparedMap {
 async function setup(engine?: LyraMapEngine): Promise<{
   element: LyraMap; peer: PreparedMap; selected: LyraMapEngine[]; restore(): void;
 }> {
-  const observer = window.IntersectionObserver;
-  const context = HTMLCanvasElement.prototype.getContext;
-  Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-    configurable: true,
-    value(this: HTMLCanvasElement, kind: string, ...args: unknown[]): unknown {
-      return kind === 'webgl2' ? {} : Reflect.apply(context, this, [kind, ...args]);
-    },
-  });
-  const restore = (): void => {
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: observer });
-    HTMLCanvasElement.prototype.getContext = context;
-  };
+  const restore = installMapTestEnv();
   try {
     const wrapper = await fixture<HTMLElement>(html`<div></div>`);
     const element = document.createElement('lr-map');

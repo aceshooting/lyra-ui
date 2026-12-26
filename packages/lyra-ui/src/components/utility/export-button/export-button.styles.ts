@@ -260,7 +260,7 @@ export const styles = css`
   @media (forced-colors: active) {
     [part~='trigger']:not(:disabled):active:not(:focus-visible),
     [part='menu-item']:not(:disabled):active:not(:focus-visible) {
-      outline: var(--lr-border-width-medium) double Highlight;
+      outline: var(--lr-border-width-medium) double HighlightText;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }

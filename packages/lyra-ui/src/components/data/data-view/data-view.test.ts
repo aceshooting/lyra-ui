@@ -1151,4 +1151,51 @@ describe('<lr-data-view> events from inside its own controls', () => {
     await el.updateComplete;
     expect(chart(el)!.labels!.slice(0, 2)).to.deep.equal(['<North>', '']);
   });
+
+  it('preserves an in-flight async export and prior exportFailed state when lr-export-request is prevented', async () => {
+    const el = await mount();
+    // Establish a visible exportFailed notice first.
+    workbookWriter.override(async () => ({}));
+    try {
+      const firstError = oneEvent(el, 'lr-export-error');
+      await chooseFormat(el, 'xlsx');
+      await firstError;
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('span[slot=actions]')?.textContent).to.equal('Export failed');
+
+      // A prevented request must leave the failure notice intact and keep the menu open.
+      el.addEventListener('lr-export-request', (event) => event.preventDefault(), { once: true });
+      await chooseFormat(el, 'csv');
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('span[slot=actions]')?.textContent).to.equal('Export failed');
+      expect(exporter(el)!.open).to.equal(true);
+
+      // Start an in-flight async XLSX export, then veto a second request while it is pending.
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => { release = resolve; });
+      let started = false;
+      workbookWriter.override(async () => {
+        started = true;
+        await pending;
+        return import('xlsx');
+      });
+      const complete = oneEvent(el, 'lr-export-complete');
+      let downloads = 0;
+      const restore = stubAnchorClick(() => { downloads += 1; });
+      try {
+        await chooseFormat(el, 'xlsx');
+        await waitUntil(() => started, 'workbook export started');
+        el.addEventListener('lr-export-request', (event) => event.preventDefault(), { once: true });
+        await chooseFormat(el, 'csv');
+        release();
+        const event = await complete;
+        expect(event.detail).to.deep.equal({ format: 'xlsx' });
+        expect(downloads).to.equal(1);
+      } finally {
+        restore();
+      }
+    } finally {
+      workbookWriter.override();
+    }
+  });
 });

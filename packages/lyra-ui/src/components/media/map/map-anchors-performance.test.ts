@@ -364,6 +364,111 @@ describe('map anchor placement subscription lifetime', () => {
       expect(observers.counts(new Set([boundary])).active).to.equal(0);
     } finally { fixtureCleanup(); observers.restore(); }
   });
+
+  it('skips scroll-region observation while closed or hidden and releases it on close', async () => {
+    const observers = observeSubscriptions();
+    try {
+      const { map } = await mountMap();
+      const closedAnchor = addAnchor(map, { open: false, lngLat: [-2, 0] });
+      const hiddenAnchor = document.createElement('lr-map-anchor');
+      hiddenAnchor.lngLat = [2, 0];
+      hiddenAnchor.open = true;
+      hiddenAnchor.hidden = true;
+      hiddenAnchor.append(document.createTextNode('Hidden anchor'));
+      map.append(hiddenAnchor);
+      await closedAnchor.updateComplete;
+      await hiddenAnchor.updateComplete;
+      await settle();
+
+      const closedBody = closedAnchor.shadowRoot!.querySelector('[part~="body"]')!;
+      const hiddenBody = hiddenAnchor.shadowRoot!.querySelector('[part~="body"]')!;
+      expect(
+        observers.counts(new Set([closedBody, hiddenBody])).created,
+        'closed and hidden anchors do not attach scroll-region ResizeObservers',
+      ).to.equal(0);
+
+      closedAnchor.open = true;
+      await placed(closedAnchor);
+      await settle();
+      expect(observers.counts(new Set([closedBody])).active).to.equal(1);
+
+      closedAnchor.open = false;
+      await hidden(closedAnchor);
+      await settle();
+      expect(observers.counts(new Set([closedBody])).active).to.equal(0);
+
+      hiddenAnchor.hidden = false;
+      await placed(hiddenAnchor);
+      await settle();
+      expect(observers.counts(new Set([hiddenBody])).active).to.equal(1);
+
+      hiddenAnchor.hidden = true;
+      await hiddenAnchor.updateComplete;
+      await settle();
+      expect(observers.counts(new Set([hiddenBody])).active).to.equal(0);
+    } finally {
+      fixtureCleanup();
+      observers.restore();
+    }
+  });
+
+  it('batches container and boundary geometry reads before wrapper reveal writes across multiple anchors', async () => {
+    const { map, wrapper } = await mountMap();
+    const frame = map.getBoundingClientRect();
+    const boundary = document.createElement('div');
+    boundary.style.cssText = `position:fixed;left:${frame.left + 8}px;top:${frame.top + 8}px;width:460px;height:300px;pointer-events:none`;
+    wrapper.append(boundary);
+    const anchors = [-3, -1, 1, 3].map((lng) => {
+      const anchor = addAnchor(map, { lngLat: [lng, 0] });
+      anchor.boundary = boundary;
+      return anchor;
+    });
+    await placed(...anchors);
+    await settle();
+
+    const container = map.shadowRoot!.querySelector<HTMLElement>('[part="container"]')!;
+    const panels = new Set<Element>(anchors.map(base));
+    for (const anchor of anchors) base(anchor).hidden = true;
+
+    const ops: string[] = [];
+    let containerReads = 0;
+    let boundaryReads = 0;
+    const origContainerRect = container.getBoundingClientRect.bind(container);
+    const origBoundaryRect = boundary.getBoundingClientRect.bind(boundary);
+    const hiddenDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'hidden')!;
+    container.getBoundingClientRect = () => {
+      containerReads += 1;
+      ops.push('read:container');
+      return origContainerRect();
+    };
+    boundary.getBoundingClientRect = () => {
+      boundaryReads += 1;
+      ops.push('read:boundary');
+      return origBoundaryRect();
+    };
+    Object.defineProperty(HTMLElement.prototype, 'hidden', {
+      configurable: true,
+      get() { return hiddenDesc.get!.call(this); },
+      set(value: boolean) {
+        if (panels.has(this) && value === false) ops.push('write:reveal');
+        hiddenDesc.set!.call(this, value);
+      },
+    });
+    try {
+      (map['session'].anchors as unknown as { childAnchors: { sync(): void } }).childAnchors.sync();
+    } finally {
+      container.getBoundingClientRect = origContainerRect;
+      boundary.getBoundingClientRect = origBoundaryRect;
+      Object.defineProperty(HTMLElement.prototype, 'hidden', hiddenDesc);
+    }
+
+    expect(containerReads, 'container bounding rect is read once per multi-anchor sync pass').to.equal(1);
+    expect(boundaryReads, 'shared boundary rect is read once per multi-anchor sync pass').to.equal(1);
+    const firstReveal = ops.indexOf('write:reveal');
+    expect(firstReveal, 'anchors reveal during the sync pass').to.be.at.least(0);
+    expect(ops.lastIndexOf('read:container')).to.be.below(firstReveal);
+    expect(ops.lastIndexOf('read:boundary')).to.be.below(firstReveal);
+  });
 });
 
 describe('map anchor bounded document-order admission', () => {

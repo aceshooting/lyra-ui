@@ -1019,3 +1019,27 @@ it('gives SVG point-hit and collapsed bin-hit targets non-zero spans and near-ze
   const areaLine = area.shadowRoot!.querySelector<SVGLineElement>('.bin-hit')!;
   expect(Number(getComputedStyle(areaLine).strokeOpacity)).to.be.closeTo(0.001, 0.0005);
 });
+
+it('reflects without-legend and omits the cluster legend while keeping plotted points intact', async () => {
+  const el = await fixture<LyraEmbeddingExplorer>(html`<lr-embedding-explorer
+    .points=${[
+      { id: 'p1', x: 0, y: 0, label: 'Alpha', cluster: 'Topic A' },
+      { id: 'p2', x: 1, y: 1, label: 'Beta', cluster: 'Topic B' },
+    ]}
+  ></lr-embedding-explorer>`);
+  await el.updateComplete;
+  expect(el.withoutLegend).to.equal(false);
+  expect(el.hasAttribute('without-legend')).to.equal(false);
+  expect(el.shadowRoot!.querySelector('[part="legend"]') !== null).to.equal(true);
+
+  el.withoutLegend = true;
+  await el.updateComplete;
+  expect(el.hasAttribute('without-legend')).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="legend"]') === null).to.equal(true);
+  expect(el.shadowRoot!.querySelectorAll('[part="point"]').length).to.equal(2);
+
+  el.withoutLegend = false;
+  await el.updateComplete;
+  expect(el.hasAttribute('without-legend')).to.equal(false);
+  expect(el.shadowRoot!.querySelector('[part="legend"]') !== null).to.equal(true);
+});

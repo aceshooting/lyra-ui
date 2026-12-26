@@ -1,5 +1,5 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
-import { ControlMapEngine } from '../../../../test/map-control-engine.js';
+import { ControlMapEngine, installWebgl2Stub } from '../../../../test/map-test-harness.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
 
 class BusyTestMap extends ControlMapEngine {
@@ -7,16 +7,15 @@ class BusyTestMap extends ControlMapEngine {
 }
 
 describe('lr-map loading-state ownership', () => {
-  const getContext = HTMLCanvasElement.prototype.getContext;
+  let restoreWebgl2: (() => void) | undefined;
 
   beforeEach(() => {
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-      return id === 'webgl2' ? {} : getContext.call(this, id as never, ...(rest as []));
-    } as typeof getContext;
+    restoreWebgl2 = installWebgl2Stub();
   });
   afterEach(() => {
     fixtureCleanup();
-    HTMLCanvasElement.prototype.getContext = getContext;
+    restoreWebgl2?.();
+    restoreWebgl2 = undefined;
     window.scrollTo(0, 0);
   });
 

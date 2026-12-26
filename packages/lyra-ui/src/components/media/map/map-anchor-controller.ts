@@ -212,6 +212,52 @@ export interface MapAnchorHost extends MapAnchorMapHost {
   autofocus?(): boolean;
 }
 
+/** Shared per-pass geometry cache so syncing multiple child anchors reads each container and
+ *  boundary rect once per camera frame instead of interleaving reads with writes. */
+interface AnchorSyncBatch {
+  readonly containerMetrics: Map<HTMLElement, { readonly width: number; readonly height: number; readonly rect: DOMRect }>;
+  readonly boundaryRects: Map<Element, DOMRect>;
+}
+
+/** Active multi-anchor sync pass collecting Phase 1 reads before running shared write/measure/commit phases. */
+let activeAnchorSyncPass: { readonly batch: AnchorSyncBatch; readonly prepared: PreparedAnchorSync[] } | undefined;
+
+function createAnchorSyncBatch(): AnchorSyncBatch {
+  return {
+    containerMetrics: new Map(),
+    boundaryRects: new Map(),
+  };
+}
+
+interface PreparedAnchorSync {
+  readonly controller: MapAnchorController;
+  readonly document: Document;
+  readonly map: MapLibreMapCapability | undefined;
+  readonly wrapper: HTMLElement;
+  readonly arrow: HTMLElement | null;
+  readonly arrowPadding: number;
+  readonly offset: number;
+  readonly container: HTMLElement;
+  readonly fence: HTMLElement;
+  readonly direction: 'ltr' | 'rtl';
+  readonly style: number;
+  readonly connection: number;
+  readonly boundaries: readonly Element[];
+  readonly safeArea: Readonly<Required<LyraMapAnchorSafeArea>>;
+  readonly start: number;
+  readonly end: number;
+  readonly top: number;
+  readonly bottom: number;
+  readonly width: number;
+  readonly height: number;
+  readonly containerRect: DOMRect;
+  readonly boundaryRects: readonly DOMRect[];
+  readonly point: readonly [number, number];
+  readonly coordinates: readonly [number, number] | null | undefined;
+  readonly current: () => boolean;
+  clip?: DOMRect;
+}
+
 interface MapAnchorPlacement {
   readonly document: Document;
   readonly map: MapLibreMapCapability | undefined;
@@ -588,6 +634,20 @@ export class MapAnchorController {
 
   /** Owns placement only after the current deferred positioner callback has measured the anchor. */
   sync(): void {
+    if (activeAnchorSyncPass) {
+      const prepared = this.prepareSync(activeAnchorSyncPass.batch);
+      if (prepared) activeAnchorSyncPass.prepared.push(prepared);
+      return;
+    }
+    const prepared = this.prepareSync(createAnchorSyncBatch());
+    if (!prepared) return;
+    this.applyFenceStyles(prepared);
+    if (!this.measureFenceClip(prepared)) return;
+    this.commitSync(prepared);
+  }
+
+  /** Phase 1 (pure reads): validates state, observes boundaries, and collects container/boundary geometry. */
+  prepareSync(batch: AnchorSyncBatch): PreparedAnchorSync | null {
     const host = this.host, element = host.element;
     this.invalidate();
     if (host.updateActive()) {
@@ -596,11 +656,11 @@ export class MapAnchorController {
         const [style, current] = host.generations();
         if (element.isConnected && current === connection && style === generation && host.map() === map) this.sync();
       }, `${host.key}-${connection}-${generation}`);
-      return;
+      return null;
     }
     const wrapper = host.wrapper(), container = host.container(), fence = host.fence();
     if (!wrapper || !container || !fence || !element.isConnected || !host.map() || !host.styleLoaded() ||
-      host.interactionBlocked() || !this.#hasContent()) { this.hide(); return; }
+      host.interactionBlocked() || !this.#hasContent()) { this.hide(); return null; }
     const arrow = host.child && wrapper.hasAttribute('data-arrow')
       ? wrapper.querySelector<HTMLElement>('[part~="arrow"]') : null;
     const arrowPadding = Math.max(0, finiteNumber(host.arrowPadding?.() ?? 8, 8));
@@ -631,33 +691,111 @@ export class MapAnchorController {
       host.safeArea() === safeArea && host.direction() === direction && !host.interactionBlocked();
     try {
       const admitted = admitMapAnchorOptions({ boundary, safeArea }, element.ownerDocument, { current });
-      if (!admitted.ok || !current()) { if (epoch === this.#epoch) this.hide(); return; }
+      if (!admitted.ok || !current()) { if (epoch === this.#epoch) this.hide(); return null; }
       this.#observeBoundaries(admitted.boundaries);
       const point = this.#point();
-      if (!current()) return;
-      const width = finiteRange(container.clientWidth, 0, 0), height = finiteRange(container.clientHeight, 0, 0);
-      if (!current()) return;
+      if (!current()) return null;
+      let metrics = batch.containerMetrics.get(container);
+      if (!metrics) {
+        const width = finiteRange(container.clientWidth, 0, 0);
+        const height = finiteRange(container.clientHeight, 0, 0);
+        const rect = container.getBoundingClientRect();
+        metrics = { width, height, rect };
+        batch.containerMetrics.set(container, metrics);
+      }
+      if (!current()) return null;
+      const { width, height, rect: containerRect } = metrics;
       const edges = admitted.safeArea;
       const start = Math.min(width, edges.inlineStart), end = Math.min(width, edges.inlineEnd);
       const top = Math.min(height, edges.blockStart), bottom = Math.min(height, edges.blockEnd);
       if (!point || !(point[0] >= 0 && point[1] >= 0 && point[0] <= width && point[1] <= height) ||
-        start + end >= width || top + bottom >= height) { this.hide(); return; }
-      writeFence(fence.style, 'insetInlineStart', `${start}px`); writeFence(fence.style, 'insetInlineEnd', `${end}px`);
-      writeFence(fence.style, 'insetBlockStart', `${top}px`); writeFence(fence.style, 'insetBlockEnd', `${bottom}px`);
-      // A child's own `dir` styles its panel; its logical safe area still follows the map.
-      if (host.child) writeFence(fence.style, 'direction', direction);
-      const clip = fence.getBoundingClientRect();
-      let left = clip.left, right = clip.right, upper = clip.top, lower = clip.bottom;
+        start + end >= width || top + bottom >= height) { this.hide(); return null; }
+      const boundaryRects: DOMRect[] = [];
       for (const clipping of admitted.boundaries) {
-        const bounds = clipping.getBoundingClientRect();
-        if (!current()) return;
+        let bounds = batch.boundaryRects.get(clipping);
+        if (!bounds) {
+          bounds = clipping.getBoundingClientRect();
+          batch.boundaryRects.set(clipping, bounds);
+        }
+        if (!current()) return null;
+        boundaryRects.push(bounds);
+      }
+      return {
+        controller: this,
+        document,
+        map,
+        wrapper,
+        arrow,
+        arrowPadding,
+        offset,
+        container,
+        fence,
+        direction,
+        style,
+        connection,
+        boundaries: admitted.boundaries,
+        safeArea: edges,
+        start,
+        end,
+        top,
+        bottom,
+        width,
+        height,
+        containerRect,
+        boundaryRects,
+        point,
+        coordinates,
+        current,
+      };
+    } catch {
+      if (current()) this.hide();
+      return null;
+    }
+  }
+
+  /** Phase 2 (pure fence style writes): writes fence insets only when changed. */
+  applyFenceStyles(prepared: PreparedAnchorSync): void {
+    if (!prepared.current()) return;
+    try {
+      const { fence, start, end, top, bottom, direction } = prepared;
+      writeFence(fence.style, 'insetInlineStart', `${start}px`);
+      writeFence(fence.style, 'insetInlineEnd', `${end}px`);
+      writeFence(fence.style, 'insetBlockStart', `${top}px`);
+      writeFence(fence.style, 'insetBlockEnd', `${bottom}px`);
+      // A child's own `dir` styles its panel; its logical safe area still follows the map.
+      if (this.host.child) writeFence(fence.style, 'direction', direction);
+    } catch {
+      if (prepared.current()) this.hide();
+    }
+  }
+
+  /** Phase 3 (pure fence geometry read): reads fence bounding box after all fence writes finish. */
+  measureFenceClip(prepared: PreparedAnchorSync): boolean {
+    if (!prepared.current()) return false;
+    try {
+      prepared.clip = prepared.fence.getBoundingClientRect();
+      return prepared.current();
+    } catch {
+      if (prepared.current()) this.hide();
+      return false;
+    }
+  }
+
+  /** Phase 4 (pure writes + placement): validates clipped bounds, reveals wrapper, and updates placement. */
+  commitSync(prepared: PreparedAnchorSync): void {
+    const {
+      document, map, wrapper, arrow, arrowPadding, offset, container, fence, direction,
+      style, connection, boundaries, safeArea: edges, width, height, containerRect: rect,
+      boundaryRects, point, coordinates, current, clip,
+    } = prepared;
+    if (!clip || !current()) return;
+    try {
+      let left = clip.left, right = clip.right, upper = clip.top, lower = clip.bottom;
+      for (const bounds of boundaryRects) {
         left = Math.max(left, bounds.left); right = Math.min(right, bounds.right);
         upper = Math.max(upper, bounds.top); lower = Math.min(lower, bounds.bottom);
       }
       if (!(right - left > 16 && lower - upper > 16)) { this.hide(); return; }
-      // Measured before the panel is shown, so showing it cannot invalidate the read.
-      const rect = container.getBoundingClientRect();
-      if (!current()) return;
       wrapper.hidden = false;
       const pointRect = virtualAnchorFromRect({ x: rect.left + point[0] * rect.width / width,
         y: rect.top + point[1] * rect.height / height }).getBoundingClientRect();
@@ -674,8 +812,8 @@ export class MapAnchorController {
       if (previous?.handle?.isActive() && previous.document === document && previous.map === map && previous.wrapper === wrapper &&
         previous.arrow === arrow && previous.arrowPadding === arrowPadding && previous.offset === offset && previous.container === container && previous.fence === fence && previous.direction === direction &&
         previous.style === style && previous.connection === connection &&
-        previous.boundaries.length === admitted.boundaries.length &&
-        previous.boundaries.every((value, index) => value === admitted.boundaries[index]) &&
+        previous.boundaries.length === boundaries.length &&
+        previous.boundaries.every((value, index) => value === boundaries[index]) &&
         previous.safeArea.blockStart === edges.blockStart && previous.safeArea.blockEnd === edges.blockEnd &&
         previous.safeArea.inlineStart === edges.inlineStart && previous.safeArea.inlineEnd === edges.inlineEnd) {
         previous.rect = pointRect; previous.current = current; previous.publish = publish;
@@ -686,10 +824,10 @@ export class MapAnchorController {
       previous?.handle?.();
       if (!current()) return;
       const placement: MapAnchorPlacement = { document, map, wrapper, arrow, arrowPadding, offset, container, fence, direction, style, connection,
-        boundaries: admitted.boundaries, safeArea: edges, rect: pointRect, current, publish };
+        boundaries, safeArea: edges, rect: pointRect, current, publish };
       this.#placement = placement;
       const handle = place({ contextElement: container, getBoundingClientRect: () => placement.rect }, wrapper, {
-        placement: 'top', strategy: 'absolute', offset, boundary: [fence, ...admitted.boundaries], padding: 8, shiftCrossAxis: true,
+        placement: 'top', strategy: 'absolute', offset, boundary: [fence, ...boundaries], padding: 8, shiftCrossAxis: true,
         arrow: arrow ?? undefined,
         arrowPadding,
         onPlaced: ({ placement: resolved, arrow: coords }) => {
@@ -751,7 +889,7 @@ export class MapAnchorChildren {
       this.#syncQueued = false;
       const pending = new Set(this.#dirty);
       this.#dirty.clear();
-      if (this.host.element.isConnected) this.#each(controller => { controller.sync(); }, pending);
+      if (this.host.element.isConnected) this.#syncBatch(pending);
     });
   }
 
@@ -789,9 +927,31 @@ export class MapAnchorChildren {
   }
 
   /** Re-places every admitted child after a map or document-order change. */
-  sync(): void { this.#syncQueued = false; this.#dirty.clear(); this.#each(controller => { controller.sync(); }); }
+  sync(): void { this.#syncQueued = false; this.#dirty.clear(); this.#syncBatch(); }
 
   schedule(): void { this.#each(controller => { controller.schedule(); }); }
+
+  /** Batches geometry reads before fence writes and wrapper reveals across all admitted children. */
+  #syncBatch(dirty?: ReadonlySet<MapAnchorChild>): void {
+    const controllers: MapAnchorController[] = [];
+    this.#each(controller => { controllers.push(controller); }, dirty);
+    if (controllers.length === 0) return;
+    const pass = { batch: createAnchorSyncBatch(), prepared: [] as PreparedAnchorSync[] };
+    const previous = activeAnchorSyncPass;
+    activeAnchorSyncPass = pass;
+    try {
+      for (const controller of controllers) controller.sync();
+    } finally {
+      activeAnchorSyncPass = previous;
+    }
+    if (pass.prepared.length === 0) return;
+    for (const item of pass.prepared) item.controller.applyFenceStyles(item);
+    const measured: PreparedAnchorSync[] = [];
+    for (const item of pass.prepared) {
+      if (item.controller.measureFenceClip(item)) measured.push(item);
+    }
+    for (const item of measured) item.controller.commitSync(item);
+  }
 
   invalidate(): void { for (const controller of this.#admittedControllers) controller.invalidate(); }
 

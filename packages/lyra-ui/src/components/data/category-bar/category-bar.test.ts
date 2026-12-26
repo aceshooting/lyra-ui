@@ -410,3 +410,26 @@ it('treats blank strings and booleans assigned to marker as unset, accepts numer
     expect(text(part(el, 'description'))).to.equal('Marker: 0, range 0 to 40');
   }
 });
+
+it('reflects without-legend and omits marker-legend while keeping marker ticks and description intact', async () => {
+  const el = await fixture<LyraCategoryBar>(html`<lr-category-bar
+    .values=${[40, 60]}
+    .markers=${[{ label: 'Target', value: 55 }]}
+  ></lr-category-bar>`);
+  await el.updateComplete;
+  expect(el.withoutLegend).to.equal(false);
+  expect(el.hasAttribute('without-legend')).to.equal(false);
+  expect(part(el, 'marker-legend') !== null).to.equal(true);
+
+  el.withoutLegend = true;
+  await el.updateComplete;
+  expect(el.hasAttribute('without-legend')).to.equal(true);
+  expect(part(el, 'marker-legend') === null).to.equal(true);
+  expect(el.shadowRoot!.querySelectorAll('[part="marker"]').length).to.equal(1);
+  expect(text(part(el, 'description'))).to.include('Target');
+
+  el.withoutLegend = false;
+  await el.updateComplete;
+  expect(el.hasAttribute('without-legend')).to.equal(false);
+  expect(part(el, 'marker-legend') !== null).to.equal(true);
+});

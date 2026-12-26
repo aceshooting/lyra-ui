@@ -1,4 +1,5 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
+import { ScenePeerMap as ScenePeer, installMapTestEnv } from '../../../../test/map-test-harness.js';
 import { LyraMap, LYRA_MAP_EMPTY_STYLE } from '../../lr-map.js';
 import { loadMapOwnedFeatureRuntime } from './map-feature-loader.js';
 
@@ -7,50 +8,7 @@ interface SceneProperties {
   terrain: { readonly source: string; readonly exaggeration?: number } | null | undefined;
 }
 type SceneMapElement = LyraMap & SceneProperties;
-class ScenePeer {
-  readonly canvas = document.createElement('canvas');
-  readonly listeners = new Map<string, Set<() => void>>();
-  readonly writes: string[] = [];
-  readonly preparations: unknown[] = [];
-  ready = false;
-  removed = false;
-  gate?: Promise<void>;
-  style: Record<string, unknown>;
-  projection: unknown;
-  terrain: unknown;
-  constructor(options: { style: Record<string, unknown> }) {
-    this.style = options.style; this.projection = this.style['projection']; this.terrain = this.style['terrain'] ?? null;
-  }
-  on(type: string, listener: () => void): this { const set = this.listeners.get(type) ?? new Set(); set.add(listener); this.listeners.set(type, set); return this; }
-  off(type: string, listener: () => void): this { this.listeners.get(type)?.delete(listener); return this; }
-  once(type: string, listener: () => void): this { const run = () => { this.off(type, run); listener(); }; return this.on(type, run); }
-  fire(type: string): void { for (const listener of [...(this.listeners.get(type) ?? [])]) listener(); }
-  getCanvas(): HTMLCanvasElement { return this.canvas; }
-  getCenter() { return { lng: 0, lat: 0 }; }
-  getZoom(): number { return 2; }
-  setCenter(): void {}
-  setZoom(): void {}
-  resize(): void {}
-  isStyleLoaded(): boolean { return this.ready; }
-  loaded(): boolean { return this.ready; }
-  isMoving(): boolean { return false; }
-  getStyle(): Record<string, unknown> { return { ...this.style, projection: this.projection, terrain: this.terrain }; }
-  getProjection(): unknown { return this.projection; }
-  getTerrain(): unknown { return this.terrain; }
-  setProjection(value: unknown): this { this.writes.push('projection'); this.projection = value; return this; }
-  setTerrain(value: unknown): this { this.writes.push('terrain'); this.terrain = value; return this; }
-  prepareFeatures(value: unknown): Promise<void> { this.preparations.push(value); return this.gate ?? Promise.resolve(); }
-  getSource(): undefined { return undefined; }
-  getLayer(): undefined { return undefined; }
-  queryRenderedFeatures(): unknown[] { return []; }
-  remove(): void { this.removed = true; this.listeners.clear(); }
-  setStyle(value: Record<string, unknown>): this {
-    this.style = value; this.projection = value['projection']; this.terrain = value['terrain'] ?? null;
-    this.ready = true; this.fire('style.load'); return this;
-  }
-}
-const originalObserver = window.IntersectionObserver;
-const originalContext = HTMLCanvasElement.prototype.getContext;
+let restoreEnv: (() => void) | undefined;
 const baseline = () => ({ ...LYRA_MAP_EMPTY_STYLE, projection: { type: 'globe' }, sources: { elevation: { type: 'raster-dem', tiles: [] } }, terrain: { source: 'elevation', exaggeration: 2 } });
 async function mount(configure?: (element: SceneMapElement) => void) {
   const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
@@ -69,11 +27,9 @@ async function idle(element: SceneMapElement) { await element.updateComplete; aw
 describe('lr-map typed scene configuration', () => {
   before(() => loadMapOwnedFeatureRuntime());
   beforeEach(() => {
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) { return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as [])); } });
+    restoreEnv = installMapTestEnv();
   });
-  afterEach(() => { fixtureCleanup(); Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: originalObserver }); HTMLCanvasElement.prototype.getContext = originalContext; });
+  afterEach(() => { fixtureCleanup(); restoreEnv?.(); restoreEnv = undefined; });
 
   it('leaves existing style configuration and native setters untouched when unset', async () => {
     const { element, peer } = await mount(); await idle(element);

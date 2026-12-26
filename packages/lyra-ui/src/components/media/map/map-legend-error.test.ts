@@ -7,6 +7,7 @@ import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import '../../../translations/ar.js';
 import '../../../translations/fr.js';
 import { requireWebgl2 } from '../../../../test/webgl2.js';
+import { installMapTestEnv } from '../../../../test/map-test-harness.js';
 import { type TestMapInstance, type LyraMap, setCanvasGetContext, LOCAL_STYLE } from '../../../../test/map-fixtures.js';
 import { CATEGORY_LEGEND, legendToggles, interactiveLegendMap } from '../../../../test/map-fixtures.js';
 
@@ -119,16 +120,7 @@ it('requires explicit mapStyle without constructing a peer map or making an impl
 
 for (const failureStage of ['constructor', 'setup'] as const) {
   it(`rolls back a ${failureStage} failure, reports it locally, retries, reconnects, and disposes`, async () => {
-    const OriginalIntersectionObserver = window.IntersectionObserver;
-    const originalGetContext = HTMLCanvasElement.prototype.getContext;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    setCanvasGetContext(
-      HTMLCanvasElement.prototype,
-      function (this: HTMLCanvasElement, contextId: string, ...rest: unknown[]) {
-        if (contextId === 'webgl2') return {};
-        return originalGetContext.call(this, contextId as never, ...(rest as []));
-      },
-    );
+    const restoreEnv = installMapTestEnv();
 
     let attempts = 0;
     let removals = 0;
@@ -205,26 +197,13 @@ for (const failureStage of ['constructor', 'setup'] as const) {
     } finally {
       el.remove();
       window.removeEventListener('unhandledrejection', onUnhandled);
-      HTMLCanvasElement.prototype.getContext = originalGetContext;
-      Object.defineProperty(window, 'IntersectionObserver', {
-        configurable: true,
-        value: OriginalIntersectionObserver,
-      });
+      restoreEnv();
     }
   });
 }
 
 it('classifies an initial peer style error and disposes the published candidate transaction', async () => {
-  const OriginalIntersectionObserver = window.IntersectionObserver;
-  const originalGetContext = HTMLCanvasElement.prototype.getContext;
-  Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-  setCanvasGetContext(
-    HTMLCanvasElement.prototype,
-    function (this: HTMLCanvasElement, contextId: string, ...rest: unknown[]) {
-      if (contextId === 'webgl2') return {};
-      return originalGetContext.call(this, contextId as never, ...(rest as []));
-    },
-  );
+  const restoreEnv = installMapTestEnv();
   let errorCallback: ((event: unknown) => void) | undefined;
   let removals = 0;
   class StyleErrorMap {
@@ -255,25 +234,12 @@ it('classifies an initial peer style error and disposes the published candidate 
     );
   } finally {
     el.remove();
-    HTMLCanvasElement.prototype.getContext = originalGetContext;
-    Object.defineProperty(window, 'IntersectionObserver', {
-      configurable: true,
-      value: OriginalIntersectionObserver,
-    });
+    restoreEnv();
   }
 });
 
 it('logs a post-load runtime map error via console.error instead of failing an already-loaded map', async () => {
-  const originalIntersectionObserver = window.IntersectionObserver;
-  const originalGetContext = HTMLCanvasElement.prototype.getContext;
-  Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-  setCanvasGetContext(
-    HTMLCanvasElement.prototype,
-    function (this: HTMLCanvasElement, contextId: string, ...rest: unknown[]) {
-      if (contextId === 'webgl2') return {};
-      return originalGetContext.call(this, contextId as never, ...(rest as []));
-    },
-  );
+  const restoreEnv = installMapTestEnv();
   const handlers: Record<string, ((event: unknown) => void) | undefined> = {};
   class RuntimeErrorMap {
     private readonly canvas = document.createElement('canvas');
@@ -308,25 +274,12 @@ it('logs a post-load runtime map error via console.error instead of failing an a
   } finally {
     console.error = originalConsoleError;
     el.remove();
-    HTMLCanvasElement.prototype.getContext = originalGetContext;
-    Object.defineProperty(window, 'IntersectionObserver', {
-      configurable: true,
-      value: originalIntersectionObserver,
-    });
+    restoreEnv();
   }
 });
 
 it('rolls back a synchronous dynamic style failure and retries with a fresh map', async () => {
-  const originalIntersectionObserver = window.IntersectionObserver;
-  const originalGetContext = HTMLCanvasElement.prototype.getContext;
-  Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-  setCanvasGetContext(
-    HTMLCanvasElement.prototype,
-    function (this: HTMLCanvasElement, contextId: string, ...rest: unknown[]) {
-      if (contextId === 'webgl2') return {};
-      return originalGetContext.call(this, contextId as never, ...(rest as []));
-    },
-  );
+  const restoreEnv = installMapTestEnv();
   let constructions = 0;
   let removals = 0;
   class DynamicStyleMap {
@@ -366,11 +319,7 @@ it('rolls back a synchronous dynamic style failure and retries with a fresh map'
     expect(constructions).to.equal(2);
   } finally {
     el.remove();
-    HTMLCanvasElement.prototype.getContext = originalGetContext;
-    Object.defineProperty(window, 'IntersectionObserver', {
-      configurable: true,
-      value: originalIntersectionObserver,
-    });
+    restoreEnv();
   }
 });
 

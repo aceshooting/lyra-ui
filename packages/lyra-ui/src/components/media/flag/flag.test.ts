@@ -27,21 +27,12 @@ it('shows a loading skeleton and aria-busy while the flag package loads, and ign
     ></lr-flag>`,
   )) as LyraFlag;
   expect(el.getAttribute('aria-busy')).to.equal('true');
-  const skeleton = el.shadowRoot!.querySelector('lr-skeleton')!;
-  expect(skeleton !== null).to.be.true;
-  const updatedSkeleton = skeleton as HTMLElement & {
-    announce: boolean;
-    updateComplete: Promise<unknown>;
-  };
-  await updatedSkeleton.updateComplete;
-  expect(el.getAttribute('aria-busy')).to.equal('true');
-  expect(updatedSkeleton.announce).to.be.false;
+  const skeleton = el.shadowRoot!.querySelector<HTMLElement>('.skeleton')!;
+  expect(skeleton !== null).to.equal(true);
+  expect(el.shadowRoot!.querySelector('lr-skeleton') === null).to.equal(true);
+  expect(skeleton.getAttribute('aria-hidden')).to.equal('true');
   expect(
     el.shadowRoot!.querySelectorAll('[role="alert"], [role="status"], [aria-live]').length,
-  ).to.equal(0);
-  expect(
-    updatedSkeleton.shadowRoot!.querySelectorAll('[role="alert"], [role="status"], [aria-live]')
-      .length,
   ).to.equal(0);
   expect(el.shadowRoot!.querySelector('.sr-only')?.textContent?.trim()).to.equal(
     'Chargement du drapeau…',
@@ -55,7 +46,7 @@ it('shows a loading skeleton and aria-busy while the flag package loads, and ign
   el.country = '';
   await el.updateComplete;
   expect(el.getAttribute('aria-busy')).to.equal('false');
-  expect((el.shadowRoot!.querySelector('lr-skeleton')) == null).to.be.true;
+  expect((el.shadowRoot!.querySelector('.skeleton')) == null).to.equal(true);
   expect((el.shadowRoot!.querySelector('img')) == null).to.equal(true);
 
   // Give the original 'fr' resolution every chance to land. A correctly
@@ -392,7 +383,8 @@ it('keeps the still-loading image out of the layout instead of painting a second
   // and an author-origin declaration outranks the UA stylesheet's own [hidden] { display: none }
   // whatever their specificities. Assert the painted box, which is what a user sees.
   expect(getComputedStyle(image).visibility).to.equal('hidden');
-  expect(el.shadowRoot!.querySelectorAll('lr-skeleton').length).to.equal(1);
+  expect(el.shadowRoot!.querySelectorAll('.skeleton').length).to.equal(1);
+  expect(el.shadowRoot!.querySelector('lr-skeleton') === null).to.equal(true);
   const hostBox = el.getBoundingClientRect();
   const loadingBox = image.getBoundingClientRect();
   expect(Math.round(loadingBox.top)).to.equal(Math.round(hostBox.top));
@@ -564,15 +556,20 @@ it('calls super.adoptedCallback so owner-realm locale and direction caches are i
   }
 });
 
-it('mounts its assertive announcement sink only once it starts loading a flag', async () => {
+it('mounts its assertive announcement sink lazily only when a flag load fails', async () => {
   const selector = `[${ANNOUNCEMENT_SINK_ATTRIBUTE}="assertive"]`;
   const wrapper = await fixture<HTMLDivElement>(html`<div><lr-flag></lr-flag></div>`);
   const el = wrapper.querySelector('lr-flag') as LyraFlag;
   await el.updateComplete;
+  // wait-reason: confirm no assertive region mounts for idle or healthy pending loads
   await aTimeout(50);
-  expect(document.querySelector(selector) === null, 'an empty flag can never announce').to.be.true;
-  el.country = 'LB';
-  await waitUntil(() => document.querySelector(selector) !== null, 'the sink mounts when the load starts');
+  expect(document.querySelector(selector) === null, 'an empty flag never mounts a sink').to.equal(true);
+  el.src = '/pending-flag.svg';
+  await el.updateComplete;
+  expect(document.querySelector(selector) === null, 'a loading flag does not eagerly mount an assertive sink').to.equal(true);
+  el.shadowRoot!.querySelector('img')!.dispatchEvent(new Event('error'));
+  await waitUntil(() => document.querySelector(selector) !== null, 'the sink mounts on failure');
+  expect(document.querySelector(selector)!.textContent).to.include('Flag unavailable');
   el.remove();
 });
 
@@ -588,8 +585,9 @@ it('renders the loading skeleton without inline style attribute writes (style-sr
     el = (await fixture(html`<lr-flag country="fr"></lr-flag>`)) as LyraFlag;
   });
   expect(writes).to.deep.equal([]);
-  const skeleton = el.shadowRoot!.querySelector<HTMLElement>('lr-skeleton');
-  expect(skeleton !== null).to.be.true;
+  const skeleton = el.shadowRoot!.querySelector<HTMLElement>('.skeleton');
+  expect(skeleton !== null).to.equal(true);
+  expect(el.shadowRoot!.querySelector('lr-skeleton') === null).to.equal(true);
   expect(getComputedStyle(skeleton!).getPropertyValue('--lr-skeleton-border-radius').trim()).not.to.equal('');
 });
 

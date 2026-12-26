@@ -1,6 +1,12 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
-import { ControlMapEngine, FakeMapControl, FakeGeolocateControl, FakeAttributionControl } from '../../../../test/map-control-engine.js';
+import {
+  ControlMapEngine,
+  FakeMapControl,
+  FakeAttributionControl,
+  createControlMapLibrary,
+  installMapTestEnv,
+} from '../../../../test/map-test-harness.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { LyraMap, LYRA_MAP_EMPTY_STYLE } from '../../lr-map.js';
@@ -8,8 +14,7 @@ import { loadMapControlRuntime } from './map-feature-loader.js';
 import { MapControlsLifecycle } from './map-controls-lifecycle.js';
 void LyraMap;
 
-const observerDescriptor = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
-const getContext = HTMLCanvasElement.prototype.getContext;
+let restoreEnv: (() => void) | undefined;
 async function mount(configure: (element: LyraMap) => void = () => undefined) {
   const wrapper = await fixture<HTMLElement>(html`<div style="width:320px;height:240px"></div>`);
   const element = document.createElement('lr-map') as LyraMap;
@@ -20,10 +25,7 @@ async function mount(configure: (element: LyraMap) => void = () => undefined) {
     static override initialReady = true;
     constructor(options: Record<string, unknown>) { super(options); constructions++; }
   }
-  (element as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => ({
-    Map: DeferredMap, NavigationControl: FakeMapControl, ScaleControl: FakeMapControl,
-    GeolocateControl: FakeGeolocateControl, AttributionControl: FakeAttributionControl,
-  });
+  (element as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = createControlMapLibrary(DeferredMap);
   configure(element); wrapper.append(element); await element.updateComplete;
   await waitUntil(() => element.shadowRoot!.querySelector('[part="initialization-placeholder"]') !== null);
   expect(constructions, 'map construction waits for activation').to.equal(0);
@@ -47,16 +49,13 @@ function part<T extends HTMLElement = HTMLElement>(root: ParentNode, name: strin
 }
 describe('lr-map deferred initialization chrome', () => {
   beforeEach(async () => {
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    HTMLCanvasElement.prototype.getContext = function(this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-      return id === 'webgl2' ? {} : getContext.call(this, id as never, ...(rest as []));
-    } as typeof getContext;
+    restoreEnv = installMapTestEnv();
     await resetMouse();
   });
   afterEach(() => {
-    fixtureCleanup(); HTMLCanvasElement.prototype.getContext = getContext;
-    if (observerDescriptor) Object.defineProperty(window, 'IntersectionObserver', observerDescriptor);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
+    fixtureCleanup();
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
   it('keeps unset controls empty and exposes the skeleton and independent activation label', async () => {
     const h = await mount();
@@ -296,6 +295,27 @@ describe('lr-map deferred initialization chrome', () => {
       } else { await focusByKeyboard(button); await sendKeys({ press: activation }); }
       await waitUntil(() => h.constructions() === 1);
       h.element.remove(); style.remove();
+    }
+  });
+  it('defers adopting peer engine chrome styles until map activation', async () => {
+    const h = await mount();
+    const container = part(h.root, 'container');
+    const probe = document.createElement('div');
+    probe.className = 'maplibregl-control-container';
+    container.append(probe);
+    try {
+      const adoptedBefore = h.root.adoptedStyleSheets.length;
+      expect(getComputedStyle(probe).display, 'peer chrome rules are not adopted while deferred').to.equal('block');
+      expect(getComputedStyle(probe).pointerEvents).to.equal('auto');
+      await focusByKeyboard(part(h.root, 'initialization-activate'));
+      await sendKeys({ press: 'Enter' });
+      await waitUntil(() => h.constructions() === 1);
+      await h.element.updateComplete;
+      expect(h.root.adoptedStyleSheets.length, 'engine chrome styles adopt on activation').to.be.greaterThan(adoptedBefore);
+      expect(getComputedStyle(probe).display).to.equal('grid');
+      expect(getComputedStyle(probe).pointerEvents).to.equal('none');
+    } finally {
+      probe.remove();
     }
   });
 });

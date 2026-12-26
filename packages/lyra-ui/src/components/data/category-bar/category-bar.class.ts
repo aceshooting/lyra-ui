@@ -148,6 +148,9 @@ export class LyraCategoryBar extends LyraElement {
   /** Shows each range's start value, and the scale's end, under the bar. */
   @property({ type: Boolean, reflect: true, attribute: 'with-labels' }) withLabels = false;
 
+  /** Omits the visible comparison-marker legend (`[part="marker-legend"]`). Marker ticks and the accessible description stay intact. */
+  @property({ type: Boolean, reflect: true, attribute: 'without-legend' }) withoutLegend = false;
+
   /** Optional display formatter for scale labels, the marker value and the accessible
    *  description. Host-only (no attribute); unset uses the locale's number format. */
   @property({ attribute: false }) valueFormatter?: LyraCategoryBarValueFormatter;
@@ -277,7 +280,7 @@ export class LyraCategoryBar extends LyraElement {
             })}>${this.formatValue(min + total, 'tick')}</span>
           </div>`
         : nothing}
-      ${comparisons.length ? html`<div part="marker-legend" aria-hidden="true">
+      ${!this.withoutLegend && comparisons.length ? html`<div part="marker-legend" aria-hidden="true">
         ${comparisons.map(point => html`<span class="legend-item"><i aria-hidden="true" style=${styleMap({
           '--_lr-category-marker-color': point.color,
         })}></i><bdi>${point.caption}</bdi></span>`)}

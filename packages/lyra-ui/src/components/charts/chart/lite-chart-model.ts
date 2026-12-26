@@ -10,6 +10,8 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { PreparedChartModel } from './chart-prepared-data.js';
 import { nothing } from 'lit';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { LYRA_DEFAULT_chartValueLabel } from '../../../internal/default-strings/shared.generated.js';
+import { resolveLyraStringWithLocale } from '../../../internal/localization-runtime.js';
 import { callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
 import { finiteAdd, finiteRange } from '../../../internal/numbers.js';
 import { forcedColorEncoding, forcedColorsActive, type ForcedColorEncodingName } from './chart-forced-colors.js';
@@ -27,6 +29,7 @@ import type { LiteChartHost, LyraLiteChartAxisScale, LyraLiteChartLastWindow, Ly
 import type { LiteChartStreamBuffer } from './lite-chart-stream-buffer.js';
 
 const EMPTY_MISSING_SET: ReadonlySet<number> = new Set<number>();
+const CHART_VALUE_LABEL_DEFAULTS = Object.freeze({ chartValueLabel: LYRA_DEFAULT_chartValueLabel });
 
 export const BAR_CORNER_RADIUS = 4; // px, used only when roundedBars is true
 /** A value tick sits six pixels off the plot; the remaining inset absorbs font-width variance. */
@@ -189,9 +192,19 @@ export class LiteChartModel {
   datumLabel(datasetIndex: number, index: number): string {
     const point = this.prepared?.kind === 'series' ? this.prepared.series[datasetIndex]?.samples[index] : undefined;
     if (point) {
-      return `${point.sourceIndex}: ${this.view.localize('chartPointCoordinates', undefined, {
-        x: formatChartValue(point.x, this.view.locale()), y: point.y === null ? '' : formatChartValue(point.y, this.view.locale()),
-      })}`;
+      const locale = this.view.locale();
+      const coordinates = this.view.localize('chartPointCoordinates', undefined, {
+        x: formatChartValue(point.x, locale),
+        y: point.y === null ? '' : formatChartValue(point.y, locale),
+      });
+      return resolveLyraStringWithLocale(
+        () => locale,
+        'chartValueLabel',
+        this.host.strings,
+        undefined,
+        { label: String(point.sourceIndex), value: coordinates },
+        CHART_VALUE_LABEL_DEFAULTS,
+      );
     }
     if (this.type === 'scatter') {
       const scatter = this.scatterPointAt(datasetIndex, index);

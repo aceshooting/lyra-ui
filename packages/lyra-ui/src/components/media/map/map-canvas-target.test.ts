@@ -1,5 +1,5 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
-import { ControlMapEngine } from '../../../../test/map-control-engine.js';
+import { ControlMapEngine, installMapTestEnv } from '../../../../test/map-test-harness.js';
 import { LyraMap, LYRA_MAP_EMPTY_STYLE } from '../../lr-map.js';
 import { MapCanvasAllocationController } from './map-canvas-target.js';
 void LyraMap;
@@ -36,8 +36,7 @@ class ExtentEngine extends ControlMapEngine {
   }
   override resize(): void { this.resizeCalls++; }
 }
-const originalContext = HTMLCanvasElement.prototype.getContext;
-const originalObserver = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
+let restoreEnv: (() => void) | undefined;
 
 function query(root: ParentNode, selector: string): HTMLElement {
   const found = root.querySelector<HTMLElement>(selector);
@@ -80,15 +79,12 @@ async function mount(engine: 'modular' | 'maplibre', target: 'ancestor' | 'viewp
 describe('lr-map canvas target allocation', () => {
   beforeEach(() => {
     ExtentEngine.initialReady = true;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-      return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-    } as typeof originalContext;
+    restoreEnv = installMapTestEnv();
   });
   afterEach(() => {
-    fixtureCleanup(); HTMLCanvasElement.prototype.getContext = originalContext;
-    if (originalObserver) Object.defineProperty(window, 'IntersectionObserver', originalObserver);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
+    fixtureCleanup();
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   it('keeps the host canvas while individual transform properties invalidate its allocation', async () => {

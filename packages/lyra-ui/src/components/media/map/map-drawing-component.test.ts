@@ -10,26 +10,26 @@ import '../../lr-map.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
 import { loadMapDrawingRuntime } from './map-feature-loader.js';
 
-import { ControlMapEngine, FakeGeolocateControl as Geolocate, FakeAttributionControl as Attribution } from '../../../../test/map-control-engine.js';
+import {
+  ControlMapEngine,
+  FakeAttributionControl as Attribution,
+  FakeGeolocateControl as Geolocate,
+  installMapTestEnv,
+  mountControlMap,
+} from '../../../../test/map-test-harness.js';
 class ControlMap extends ControlMapEngine {
   override project(point: readonly [number, number]) { this.beforeProject?.(); return { x: point[0] * 10 + 100, y: point[1] * 10 + 100 }; }
   unproject(point: readonly [number, number]) { return { lng: (point[0] - 100) / 10, lat: (point[1] - 100) / 10 }; }
 }
 
-const originalObserver = window.IntersectionObserver;
-const originalContext = HTMLCanvasElement.prototype.getContext;
-let originalUrl: string;
-let originalState: unknown;
-async function mount(configure: (element: LyraMap) => void = () => undefined) {
-  const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
-  const element = document.createElement('lr-map') as LyraMap;
-  element.engine = 'maplibre'; element.mapStyle = LYRA_MAP_EMPTY_STYLE;
-  (element as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => ({ Map: ControlMap, GeolocateControl: Geolocate, AttributionControl: Attribution });
-  configure(element); wrapper.append(element);
-  await waitUntil(() => element.map !== undefined); await element.updateComplete;
-  const peer = element.map as unknown as ControlMap;
-  peer.fire('load'); await element.updateComplete; await element.whenStyleReady();
-  return { element, peer, wrapper };
+let restoreEnv: (() => void) | undefined;
+function mount(configure: (element: LyraMap) => void = () => undefined) {
+  return mountControlMap({
+    mapClass: ControlMap,
+    library: { GeolocateControl: Geolocate, AttributionControl: Attribution },
+    configure,
+    fireLoad: true,
+  });
 }
 
 function capture(element: LyraMap, type: string): unknown[] {
@@ -73,15 +73,12 @@ describe('lr-map drawing integration', () => {
   // Exercises the steady state after the on-demand runtime has loaded; map-lazy-runtimes.test.ts covers the loading itself.
   before(() => loadMapDrawingRuntime());
   beforeEach(() => {
-    originalUrl = location.href; originalState = history.state; ControlMap.initialReady = true; ControlMap.prepare = undefined; ControlMap.initialZoomGesture = true;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) { return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as [])); } });
+    ControlMap.initialReady = true; ControlMap.prepare = undefined; ControlMap.initialZoomGesture = true;
+    restoreEnv = installMapTestEnv({ preserveHistory: true });
   });
   afterEach(() => {
-    fixtureCleanup(); history.replaceState(originalState, '', originalUrl);
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: originalObserver });
-    HTMLCanvasElement.prototype.getContext = originalContext;
+    fixtureCleanup();
+    restoreEnv?.(); restoreEnv = undefined;
   });
 
   it('keeps drawing unset without resources, gesture changes, drawing controls or events', async () => {

@@ -1,5 +1,10 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
-import { ControlMapEngine, FakeAttributionControl, FakeMapControl } from '../../../../test/map-control-engine.js';
+import {
+  ControlMapEngine,
+  FakeAttributionControl,
+  FakeMapControl,
+  installMapTestEnv,
+} from '../../../../test/map-test-harness.js';
 import { LyraMap, LYRA_MAP_EMPTY_STYLE, type LyraMapControls } from '../../lr-map.js';
 import { declaredAttributionMarkup, orderMapAttributions, readMapSourceAttributions } from './map-attribution-order.js';
 import { normalizeMapControlOptions } from './map-control-options.js';
@@ -87,8 +92,7 @@ describe('map declared attribution order', () => {
   });
 });
 
-const originalContext = HTMLCanvasElement.prototype.getContext;
-const originalObserver = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
+let restoreEnv: (() => void) | undefined;
 class CreditsControl extends FakeAttributionControl {
   static readonly created: CreditsControl[] = [];
   constructor(options?: Record<string, unknown>) { super(options); CreditsControl.created.push(this); }
@@ -112,15 +116,12 @@ async function mount(controls: LyraMapControls) {
 describe('lr-map declared attribution order', () => {
   beforeEach(() => {
     CreditsControl.created.length = 0;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-      return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-    } as typeof originalContext;
+    restoreEnv = installMapTestEnv();
   });
   afterEach(() => {
-    fixtureCleanup(); HTMLCanvasElement.prototype.getContext = originalContext;
-    if (originalObserver) Object.defineProperty(window, 'IntersectionObserver', originalObserver);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
+    fixtureCleanup();
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   it('hands the native control one live entry composed from the current style sources', async () => {

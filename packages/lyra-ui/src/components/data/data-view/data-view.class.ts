@@ -611,13 +611,14 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
       return;
     }
     const model = this.model;
-    const generation = ++this.exportGeneration;
-    this.exportFailed = false;
+    const priorGeneration = this.exportGeneration;
     const request = this.emit('lr-export-request', Object.freeze({ format, view }), { cancelable: true });
-    if (request.defaultPrevented || generation !== this.exportGeneration || this.withoutExport || !this.isConnected || this.activeView !== view || this.model !== model) {
+    if (request.defaultPrevented || priorGeneration !== this.exportGeneration || this.withoutExport || !this.isConnected || this.activeView !== view || this.model !== model) {
       event.preventDefault();
       return;
     }
+    const generation = ++this.exportGeneration;
+    this.exportFailed = false;
     if (format !== 'csv') {
       void this.exportFile(format, generation);
     } else if (this.isUpdatePending) {

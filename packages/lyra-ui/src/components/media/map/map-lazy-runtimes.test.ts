@@ -1,5 +1,10 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
-import { ControlMapEngine, FakeAttributionControl as Attribution, FakeGeolocateControl as Geolocate } from '../../../../test/map-control-engine.js';
+import {
+  ControlMapEngine,
+  FakeAttributionControl as Attribution,
+  FakeGeolocateControl as Geolocate,
+  installMapTestEnv,
+} from '../../../../test/map-test-harness.js';
 import * as anchorRuntime from './map-anchor-controller.js';
 import * as controlRuntime from './map-controls-lifecycle.js';
 import * as drawingRuntime from './map-drawing-controller.js';
@@ -49,10 +54,7 @@ function count<T>(loader: MapFeatureLoader<T>, runtime: T): { readonly imports: 
   return { get imports() { return imports; } };
 }
 
-const originalObserver = window.IntersectionObserver;
-const originalContext = HTMLCanvasElement.prototype.getContext;
-let originalUrl: string;
-let originalState: unknown;
+let restoreEnv: (() => void) | undefined;
 
 function create(configure: (element: LyraMap) => void = () => undefined): LyraMap {
   const element = document.createElement('lr-map') as LyraMap;
@@ -95,16 +97,13 @@ const text = (element: LyraMap) => element.shadowRoot!.textContent ?? '';
 
 describe('lr-map on-demand runtimes', () => {
   beforeEach(() => {
-    originalUrl = location.href; originalState = history.state; LazyMap.initialReady = true; LazyMap.prepare = undefined;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) { return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as [])); } });
+    LazyMap.initialReady = true; LazyMap.prepare = undefined;
+    restoreEnv = installMapTestEnv({ preserveHistory: true });
   });
   afterEach(() => {
-    fixtureCleanup(); history.replaceState(originalState, '', originalUrl);
+    fixtureCleanup();
     for (const loader of loaders) setMapFeatureImporter(loader);
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: originalObserver });
-    HTMLCanvasElement.prototype.getContext = originalContext;
+    restoreEnv?.(); restoreEnv = undefined;
   });
 
   it('imports no optional runtime for a data map that uses none of those features', async () => {

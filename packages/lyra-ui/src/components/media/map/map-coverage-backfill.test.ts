@@ -1,6 +1,6 @@
 import { expect, fixture, fixtureCleanup, html, nextFrame, waitUntil } from '@open-wc/testing';
 import type { FeatureCollection } from 'geojson';
-import { ControlMapEngine, FakeGeolocateControl } from '../../../../test/map-control-engine.js';
+import { ControlMapEngine, FakeGeolocateControl, installMapTestEnv } from '../../../../test/map-test-harness.js';
 import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import { sceneMarker } from '../../../../test/map-scene-admission-fixtures.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -153,9 +153,7 @@ class FakePopup {
   getElement(): HTMLElement { return document.createElement('div'); }
 }
 
-const observerDescriptor = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
-const contextDescriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext');
-const originalContext = HTMLCanvasElement.prototype.getContext;
+let restoreEnv: (() => void) | undefined;
 
 async function mountMap(configure: (el: LyraMap) => void = () => undefined, style: unknown = GLYPH_STYLE) {
   const wrapper = await fixture<HTMLDivElement>(html`<div style="width:360px;height:260px"></div>`);
@@ -187,21 +185,13 @@ describe('lr-map coverage backfill', () => {
   beforeEach(() => {
     BackfillMap.initialReady = false;
     BackfillMap.prepare = undefined;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-      configurable: true,
-      writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-        return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-      },
-    });
+    restoreEnv = installMapTestEnv();
   });
 
   afterEach(() => {
     fixtureCleanup();
-    if (observerDescriptor) Object.defineProperty(window, 'IntersectionObserver', observerDescriptor);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
-    if (contextDescriptor) Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', contextDescriptor);
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   it('renders legend icons with default/custom geometry, equal-endpoint gradients, nested theme tokens, and color cache overflow', async () => {

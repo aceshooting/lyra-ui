@@ -111,7 +111,7 @@ function capFairly(rects: readonly TreemapRect[], limit: number): readonly Treem
  * @csspart tile - An interactive leaf tile or branch header.
  * @csspart tile-label - The label inside a tile when it has sufficient room.
  * @csspart tooltip - The hovered or focused tile's formatted details.
- * @csspart legend - The key for the top-level categories.
+ * @csspart legend - The key for the top-level categories. Absent while `withoutLegend` is set.
  * @csspart legend-item - A category in the key.
  * @csspart legend-swatch - A category's color marker.
  * @csspart legend-label - A category's name.
@@ -169,6 +169,9 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
 
   /** Shows a button for expanding and collapsing the data table. */
   @property({ type: Boolean, attribute: 'data-table-toggle' }) dataTableToggle = false;
+
+  /** Omits the built-in category legend. Tile colors, tooltips, keyboard navigation and the data table stay intact. */
+  @property({ type: Boolean, attribute: 'without-legend', reflect: true }) withoutLegend = false;
 
   /** Formats numeric values in the table and tile details. Defaults to locale-aware formatting. */
   @property({ attribute: false }) valueFormatter?: (value: number) => string;
@@ -328,10 +331,12 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
       // Only drawn tiles reference a texture, so a loading, empty or error state defines none.
       plotDefinitions: tiles.length === 0 ? undefined : svg`<defs>${FORCED_COLOR_ENCODINGS.slice(1, view?.children.get(null)?.length).map((_, index) =>
         renderForcedColorPattern(`${this.textureId}-${index + 1}`, index + 1, 'Canvas', 'CanvasText'))}</defs>`,
-      legend: view?.children.get(null)?.map(index => {
-        const { label, color, encodingIndex } = tiles[index]!;
-        return { label, color, encoding: forcedColorEncoding(encodingIndex).name };
-      }),
+      legend: this.withoutLegend
+        ? undefined
+        : view?.children.get(null)?.map(index => {
+            const { label, color, encodingIndex } = tiles[index]!;
+            return { label, color, encoding: forcedColorEncoding(encodingIndex).name };
+          }),
       legendLabel: this.localize('chartLegend'),
       tableLabel: this.localize('chartData'),
       headers: [this.localize('chartTableName'), this.localize('chartTableValue')],

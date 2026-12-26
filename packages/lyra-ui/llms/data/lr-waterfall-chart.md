@@ -27,6 +27,8 @@ or when the admission bound is exceeded.
   dashed bridge connectors from each bar's ending total to the next bar.
 - `withoutValues: boolean = false` (attribute `without-values`, reflected) — leaves out the formatted
   value labels beside each bar.
+- `withoutLegend: boolean = false` (attribute `without-legend`, reflected) — omits the built-in
+  polarity and total legend.
 - `withDataTable: boolean = false` (attribute `with-data-table`, reflected) — toggles visual presentation of
   the accessible `Step` / `Delta` / `Running Total` data table below the chart. The table button
   switches it too.

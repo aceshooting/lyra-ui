@@ -1,7 +1,6 @@
-import type { LyraGraphRecord, LyraGraphSourceQuery, LyraSourceRecord } from '../../../data-sources.js';
-import type { ComposedFocusRepairSnapshot } from '../../../internal/focus-navigation.js';
-import type { GraphSource, LyraGraphPickKind } from './graph-host.js';
-import type { LyraGraphNode, LyraGraphEdge } from './graph-model.js';
+import type { LyraGraphRecord, LyraGraphSourceQuery, LyraSourceRecord } from '../data-sources.js';
+import type { ComposedFocusRepairSnapshot } from './focus-navigation.js';
+import type { GraphSource, LyraGraphEdge, LyraGraphNode, LyraGraphPickKind } from './graph-model.js';
 
 type Record = LyraSourceRecord<LyraGraphRecord<LyraGraphNode, LyraGraphEdge & { readonly id: string }>>;
 /** Accepted child-owned query snapshot; current must be checked before each effect. @internal */

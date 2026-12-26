@@ -1,119 +1,64 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
+import {
+  HarnessControlMap,
+  createControlMapLibrary,
+  createControlledIntersectionObserver,
+  installMapTestEnv,
+} from '../../../../test/map-test-harness.js';
 import '../../lr-map.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
 
-class Control {
-  readonly listeners = new Map<string, Set<(event: unknown) => void>>();
-  removed = false;
-  constructor(readonly options?: Record<string, unknown>) {}
-  on(type: string, callback: (event: unknown) => void) { let set = this.listeners.get(type); if (!set) this.listeners.set(type, set = new Set()); set.add(callback); }
-  off(type: string, callback: (event: unknown) => void) { this.listeners.get(type)?.delete(callback); }
-  fire(type: string, event: unknown = {}) { for (const callback of [...this.listeners.get(type) ?? []]) callback(event); }
-}
-class Geolocate extends Control {}
-class Attribution extends Control {}
-class ControlMap {
-  static initialReady = false;
+class ControlMap extends HarnessControlMap {
   static constructions = 0;
   repaintCount = 0;
   styleReads = 0;
   autoRender = true;
-  getStyle() { this.styleReads++; return { sources: { provider: { attribution: 'Provider credit' } } }; }
-  triggerRepaint() { this.repaintCount++; if (this.autoRender) queueMicrotask(() => { if (!this.removed) { this.paint(); this.fire('render'); this.fire('idle'); } }); }
-  paint() { const ctx = this.canvas.getContext('2d')!; ctx.fillStyle = '#275dab'; ctx.fillRect(0, 0, this.canvas.width, this.canvas.height); }
-  static beforeGetCenter: (() => void) | undefined;
-  static prepare: (() => Promise<void>) | undefined;
-  readonly listeners = new Map<string, Set<(event: Record<string, unknown>) => void>>();
-  readonly canvas = document.createElement('canvas');
-  readonly sources = new Map<string, { setData: (data: unknown) => void; updateData: (data: unknown) => void }>();
-  readonly layers = new Map<string, unknown>();
-  ready = ControlMap.initialReady;
-  idle = true;
-  synchronousStyle = true;
-  removed = false;
-  center = { lng: 0, lat: 0 };
-  zoom = 2;
-  bearing = 0; pitch = 0; fits = 0;
-  bounds: [[number, number], [number, number]] | null = null;
-  readonly controls = new Set<Control>();
-  constructor(readonly options: Record<string, unknown>) {
-    ControlMap.constructions++; this.canvas.width = 192; this.canvas.height = 96;
-    const center = options['center'] as [number, number]; this.center = { lng: center[0], lat: center[1] };
-    this.zoom = options['zoom'] as number; this.bearing = options['bearing'] as number ?? 0; this.pitch = options['pitch'] as number ?? 0;
+  override idle = true;
+
+  constructor(options: Record<string, unknown>) {
+    super(options);
+    ControlMap.constructions++;
+    this.canvas.width = 192;
+    this.canvas.height = 96;
   }
-  getBearing() { return this.bearing; }
-  getPitch() { return this.pitch; }
-  addControl(control: Control) { this.controls.add(control); }
-  removeControl(control: Control) { this.controls.delete(control); control.removed = true; }
-  fitBounds() { this.fits++; }
-  setMaxBounds(bounds: [[number, number], [number, number]] | null) {
-    this.bounds = bounds;
-    if (bounds) this.center = { lng: Math.min(bounds[1][0], Math.max(bounds[0][0], this.center.lng)), lat: Math.min(bounds[1][1], Math.max(bounds[0][1], this.center.lat)) };
+
+  override getStyle() {
+    this.styleReads++;
+    return { sources: { provider: { attribution: 'Provider credit' } }, layers: [] };
   }
-  on(type: string, listener: (event: Record<string, unknown>) => void): this {
-    const listeners = this.listeners.get(type) ?? new Set();
-    this.listeners.set(type, listeners); listeners.add(listener); return this;
+
+  override triggerRepaint(): void {
+    this.repaintCount++;
+    if (this.autoRender) {
+      queueMicrotask(() => {
+        if (!this.removed) { this.paint(); this.fire('render'); this.fire('idle'); }
+      });
+    }
   }
-  off(type: string, listener: (event: Record<string, unknown>) => void): this {
-    this.listeners.get(type)?.delete(listener); return this;
+
+  paint(): void {
+    const ctx = this.canvas.getContext('2d')!;
+    ctx.fillStyle = '#275dab';
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
   }
-  once(type: string, listener: (event: Record<string, unknown>) => void): this {
-    const run = (event: Record<string, unknown>) => { this.off(type, run); listener(event); };
-    return this.on(type, run);
-  }
-  fire(type: string, event: Record<string, unknown> = {}): void {
-    for (const listener of [...(this.listeners.get(type) ?? [])]) listener({ type, ...event });
-  }
-  isStyleLoaded(): boolean { return this.ready; }
-  loaded(): boolean { return this.idle; }
-  isMoving(): boolean { return false; }
-  getCanvas(): HTMLCanvasElement { return this.canvas; }
-  getCenter() { ControlMap.beforeGetCenter?.(); return this.center; }
-  getZoom(): number { return this.zoom; }
-  setCenter(value: [number, number]): void { this.center = { lng: value[0], lat: value[1] }; this.idle = false; }
-  setZoom(value: number): void { this.zoom = value; this.idle = false; }
-  jumpTo(options: { center?: [number, number]; zoom?: number; bearing?: number; pitch?: number }, data: Record<string, unknown> = {}): void {
-    this.idle = false; this.fire('movestart');
-    if (options.center) this.setCenter(options.center);
-    if (options.zoom !== undefined) this.setZoom(options.zoom);
-    if (options.bearing !== undefined) this.bearing = options.bearing;
-    if (options.pitch !== undefined) this.pitch = options.pitch;
-    this.setMaxBounds(this.bounds);
-    this.fire('moveend', data);
-  }
-  resize(): void {}
-  remove(): void { this.removed = true; this.listeners.clear(); }
-  setStyle(): this {
+
+  override setStyle(): this {
     this.sources.clear(); this.layers.clear(); this.idle = false;
     this.ready = this.synchronousStyle;
     if (this.ready) { this.idle = true; this.fire('style.load'); queueMicrotask(() => this.fire('idle')); }
     return this;
   }
-  prepareFeatures(): Promise<void> { return ControlMap.prepare?.() ?? Promise.resolve(); }
-  getSource(id: string) { return id === 'provider' ? { attribution: 'Resolved TileJSON credit' } : this.sources.get(id); }
-  addSource(id: string): this { this.idle = false; this.sources.set(id, { setData: () => { this.idle = false; }, updateData: () => { this.idle = false; } }); return this; }
-  removeSource(id: string): this { this.sources.delete(id); return this; }
-  getLayer(id: string): unknown { return this.layers.get(id); }
-  addLayer(layer: { id: string }): this { this.layers.set(layer.id, layer); return this; }
-  removeLayer(id: string): this { this.layers.delete(id); return this; }
-  setPaintProperty(): this { return this; }
-  queryRenderedFeatures(): unknown[] { return []; }
+
+  override getSource(id: string) {
+    return id === 'provider' ? ({ attribution: 'Resolved TileJSON credit' } as unknown as ReturnType<HarnessControlMap['getSource']>) : super.getSource(id);
+  }
 }
 
-class VisibilityObserver {
-  static instances: VisibilityObserver[] = [];
-  target?: Element;
-  disconnected = false;
-  constructor(readonly callback: IntersectionObserverCallback) { VisibilityObserver.instances.push(this); }
-  observe(target: Element) { this.target = target; }
-  disconnect() { this.disconnected = true; }
-  admit() { if (this.target) this.callback([{ target: this.target, isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver); }
-}
-const originalObserver = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
+const visibility = createControlledIntersectionObserver();
 const originalIdle = Object.getOwnPropertyDescriptor(window, 'requestIdleCallback');
 const originalCancelIdle = Object.getOwnPropertyDescriptor(window, 'cancelIdleCallback');
-const originalContext = HTMLCanvasElement.prototype.getContext;
 const originalToBlob = HTMLCanvasElement.prototype.toBlob;
+let restoreEnv: (() => void) | undefined;
 let idleCallbacks: Map<number, IdleRequestCallback>;
 let idleId = 0;
 function restore(name: string, descriptor: PropertyDescriptor | undefined) {
@@ -123,7 +68,7 @@ async function setup(configure: (element: LyraMap) => void = () => undefined) {
   const wrapper = await fixture<HTMLDivElement>(html`<div style="width:320px;height:240px"></div>`);
   const element = document.createElement('lr-map') as LyraMap;
   element.engine = 'maplibre'; element.mapStyle = LYRA_MAP_EMPTY_STYLE;
-  (element as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => ({ Map: ControlMap, GeolocateControl: Geolocate, AttributionControl: Attribution });
+  (element as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = createControlMapLibrary(ControlMap);
   configure(element); wrapper.append(element); await element.updateComplete;
   return { element, wrapper };
 }
@@ -148,22 +93,20 @@ async function dimensions(blob: Blob) {
 describe('lr-map initialization and current-frame export', () => {
   beforeEach(() => {
     ControlMap.initialReady = true; ControlMap.constructions = 0; ControlMap.prepare = undefined; ControlMap.beforeGetCenter = undefined;
-    VisibilityObserver.instances = []; idleCallbacks = new Map(); idleId = 0;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: VisibilityObserver });
+    visibility.instances.length = 0; idleCallbacks = new Map(); idleId = 0;
+    restoreEnv = installMapTestEnv({ intersectionObserver: visibility.Observer });
     Object.defineProperty(window, 'requestIdleCallback', { configurable: true, value: (callback: IdleRequestCallback) => { const id = ++idleId; idleCallbacks.set(id, callback); return id; } });
     Object.defineProperty(window, 'cancelIdleCallback', { configurable: true, value: (id: number) => idleCallbacks.delete(id) });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) { return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as [])); } });
   });
   afterEach(() => {
-    fixtureCleanup(); restore('IntersectionObserver', originalObserver); restore('requestIdleCallback', originalIdle); restore('cancelIdleCallback', originalCancelIdle);
-    HTMLCanvasElement.prototype.getContext = originalContext; HTMLCanvasElement.prototype.toBlob = originalToBlob;
+    fixtureCleanup(); restore('requestIdleCallback', originalIdle); restore('cancelIdleCallback', originalCancelIdle);
+    restoreEnv?.(); restoreEnv = undefined; HTMLCanvasElement.prototype.toBlob = originalToBlob;
   });
   it('keeps unset initialization visible and performs no native export work before admission', async () => {
     const { element } = await setup();
     expect(element.initialization).to.equal('visible'); expect(ControlMap.constructions).to.equal(0);
     await waitUntil(() => element.shadowRoot!.querySelector('[part="initialization-placeholder"]') !== null);
-    const observer = VisibilityObserver.instances.find(value => value.target === element)!; observer.admit();
+    const observer = visibility.instances.find(value => value.target === element)!; observer.admit();
     await waitUntil(() => element.map !== undefined);
     const peer = element.map as unknown as ControlMap;
     expect(peer.repaintCount).to.equal(0); expect(peer.listeners.get('render')?.size ?? 0).to.equal(0);
@@ -184,7 +127,7 @@ describe('lr-map initialization and current-frame export', () => {
     await waitUntil(() => element.map !== undefined); expect(ControlMap.constructions).to.equal(1);
   });
   it('reconfigures pending visible admission to eager and rejects the old observer callback', async () => {
-    const { element } = await setup(); const stale = VisibilityObserver.instances.find(value => value.target === element)!;
+    const { element } = await setup(); const stale = visibility.instances.find(value => value.target === element)!;
     element.initialization = 'eager'; await element.updateComplete;
     await waitUntil(() => element.map !== undefined); stale.admit();
     expect(ControlMap.constructions).to.equal(1); expect(stale.disconnected).to.equal(true);

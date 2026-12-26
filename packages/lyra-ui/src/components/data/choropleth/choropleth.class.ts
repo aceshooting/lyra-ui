@@ -92,7 +92,7 @@ function regionColor(position: number, palette: LyraChoroplethPalette): string {
  * @csspart region - An interactive region.
  * @csspart region-label - A region label where the map has sufficient room.
  * @csspart tooltip - The hovered or focused region’s formatted details.
- * @csspart legend - The scale key and missing-data swatch.
+ * @csspart legend - The scale key and missing-data swatch. Absent while `withoutLegend` is set.
  * @csspart legend-item - An entry in the key.
  * @csspart legend-swatch - An entry’s color marker.
  * @csspart legend-label - An entry’s value or caption.
@@ -172,6 +172,9 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
 
   /** Shows a button for expanding and collapsing the data table. */
   @property({ type: Boolean, attribute: 'data-table-toggle' }) dataTableToggle = false;
+
+  /** Omits the built-in scale legend and missing-data swatch. Region colors, tooltips, keyboard navigation and the data table stay intact. */
+  @property({ type: Boolean, attribute: 'without-legend', reflect: true }) withoutLegend = false;
 
   /** Formats numeric values in the details, table, and scale key. Defaults to locale-aware formatting. */
   @property({ attribute: false }) valueFormatter?: (value: number) => string;
@@ -316,8 +319,10 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
         row: [region.label, formatted],
       };
     });
-    const legend = layout?.stops.map(({ offset, value }) => ({ label: format(value), color: regionColor(offset, palette) })) ?? [];
-    if (regions.some(region => region.value === null)) legend.push({ label: missingText, color: missingColor });
+    const legend = this.withoutLegend
+      ? undefined
+      : layout?.stops.map(({ offset, value }) => ({ label: format(value), color: regionColor(offset, palette) })) ?? [];
+    if (legend && regions.some(region => region.value === null)) legend.push({ label: missingText, color: missingColor });
     const status = this.chartStatus(decoded, layout);
     // Regions without drawable area keep their source-order row in the table.
     const omitted = new Set(layout?.omitted);

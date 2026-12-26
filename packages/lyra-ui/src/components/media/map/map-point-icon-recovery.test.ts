@@ -1,5 +1,5 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
-import { ControlMapEngine } from '../../../../test/map-control-engine.js';
+import { ControlMapEngine, stubIntersectionObserver } from '../../../../test/map-test-harness.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap, type LyraMapGeoJsonDataLayer } from '../../lr-map.js';
 
 class IconMap extends ControlMapEngine {
@@ -8,8 +8,8 @@ class IconMap extends ControlMapEngine {
 
 const contextDescriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')!;
 const pathDescriptor = Object.getOwnPropertyDescriptor(window, 'Path2D')!;
-const observerDescriptor = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
 const originalContext = HTMLCanvasElement.prototype.getContext;
+let restoreObserver: (() => void) | undefined;
 let rasterFailure: 'none' | 'missing' | 'throw' = 'none';
 let rasterCalls = 0;
 let rejectedRaster = 0;
@@ -57,7 +57,7 @@ describe('map point icon raster recovery', () => {
   beforeEach(() => {
     rasterFailure = 'none';
     rasterCalls = rejectedRaster = 0;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
+    restoreObserver = stubIntersectionObserver();
     Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
       configurable: true, writable: true,
       value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
@@ -76,8 +76,8 @@ describe('map point icon raster recovery', () => {
     fixtureCleanup();
     Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', contextDescriptor);
     Object.defineProperty(window, 'Path2D', pathDescriptor);
-    if (observerDescriptor) Object.defineProperty(window, 'IntersectionObserver', observerDescriptor);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
+    restoreObserver?.();
+    restoreObserver = undefined;
   });
 
   for (const failure of ['missing', 'throw', 'path'] as const) {

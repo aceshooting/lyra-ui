@@ -29,7 +29,7 @@ import {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_timelineItemVariantBrand } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusSuccess, LYRA_DEFAULT_timelineItemVariantWarning } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusSuccess, LYRA_DEFAULT_timelineItemVariantWarning } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -206,6 +206,7 @@ export class LyraTimelineItem extends LyraElement {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    chartValueLabel: LYRA_DEFAULT_chartValueLabel,
     statusError: LYRA_DEFAULT_statusError,
     statusSuccess: LYRA_DEFAULT_statusSuccess,
     timelineItemVariantBrand: LYRA_DEFAULT_timelineItemVariantBrand,
@@ -495,7 +496,7 @@ export class LyraTimelineItem extends LyraElement {
           <div part="header">
             <span part="title"
               >${variantKey
-                ? html`<span class="sr-only" data-variant-name>${this.localize(variantKey)}: </span>`
+                ? html`<span class="sr-only" data-variant-name>${this.localize('chartValueLabel', undefined, { label: this.localize(variantKey), value: '' })}</span>`
                 : nothing}<slot></slot
             ></span>
             <span part="timestamp" ?hidden=${!showTimestamp}

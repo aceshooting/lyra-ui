@@ -1,7 +1,6 @@
 export type {} from '../../overlays/empty/empty.class.js';
 import { isRovingTargetAvailable, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
-import type { GraphSource } from '../graph/graph.class.js';
-import type { LyraGraphNode } from '../graph/graph-model.js';
+import type { GraphSource, LyraGraphNode } from '../../../internal/graph-model.js';
 import type { LyraGraphSourceQuery, LyraGraphSourceSummary, LyraSourceRecord } from '../../../data-sources.js';
 import { SourcePageController } from '../../../internal/source-page-controller.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';

@@ -15,6 +15,7 @@ available through the tooltip, the tile's accessible name, and the data table.
 | `loading` | `loading` | Shows the loading state. Defaults to `false`. |
 | `withDataTable` | `with-data-table` | Shows the data table visually. Defaults to `false`. |
 | `dataTableToggle` | `data-table-toggle` | Adds a button to show or hide the table. Defaults to `false`. |
+| `withoutLegend` | `without-legend` | Omits the built-in category legend (reflected). Defaults to `false`. |
 | `valueFormatter` | — | Optional `(value: number) => string` used for displayed and accessible values. Formatting follows the effective locale by default. |
 
 Each `LyraTreemapNode` has an `id`, a `label`, and optional `value` and `children`. A missing,

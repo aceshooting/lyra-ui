@@ -7,10 +7,14 @@ import { __setAnchoredOverlayRuntimeLoaderForTesting } from '../../../internal/a
 import '../../lr-map.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
 
-import { ControlMapEngine as ControlMap, FakeGeolocateControl as Geolocate, FakeAttributionControl as Attribution } from '../../../../test/map-control-engine.js';
+import {
+  ControlMapEngine as ControlMap,
+  FakeAttributionControl as Attribution,
+  FakeGeolocateControl as Geolocate,
+  installMapTestEnv,
+} from '../../../../test/map-test-harness.js';
 
-const originalObserver = window.IntersectionObserver;
-const originalContext = HTMLCanvasElement.prototype.getContext;
+let restoreEnv: (() => void) | undefined;
 
 async function open(configure: (element: LyraMap) => void = () => undefined): Promise<LyraMap> {
   const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
@@ -33,13 +37,11 @@ function closeOf(element: LyraMap): HTMLButtonElement { return element.shadowRoo
 describe('lr-map anchor close appearance', () => {
   beforeEach(() => {
     ControlMap.initialReady = true; ControlMap.prepare = undefined; __setAnchoredOverlayRuntimeLoaderForTesting(undefined);
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) { return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as [])); } });
+    restoreEnv = installMapTestEnv();
   });
   afterEach(() => {
     fixtureCleanup(); __setAnchoredOverlayRuntimeLoaderForTesting(undefined);
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: originalObserver }); HTMLCanvasElement.prototype.getContext = originalContext;
+    restoreEnv?.(); restoreEnv = undefined;
   });
 
   it('keeps the unset default as the localized text close action', async () => {

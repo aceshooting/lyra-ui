@@ -1,4 +1,8 @@
 import { expect, waitUntil } from '@open-wc/testing';
+import {
+  createControlledIntersectionObserver,
+  installMapTestEnv,
+} from '../../../../test/map-test-harness.js';
 import type { LyraMap } from './map.class.js';
 import '../../lr-map.js';
 
@@ -55,34 +59,9 @@ class DelayedLoadMap {
 }
 
 it('waits for a positive intersection and tolerates empty observer notifications', async () => {
-  const originalIntersectionObserver = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
-  const originalGetContext = HTMLCanvasElement.prototype.getContext;
-  let intersection: IntersectionObserverCallback | undefined;
-  let observerDisconnected = false;
-  let observedTarget: Element | undefined;
-  class ControlledIntersectionObserver {
-    constructor(callback: IntersectionObserverCallback) {
-      intersection = callback;
-    }
-    observe(target: Element): void { observedTarget = target; }
-    disconnect(): void { observerDisconnected = true; }
-    takeRecords(): IntersectionObserverEntry[] { return []; }
-    unobserve(): void {}
-  }
-
+  const visibility = createControlledIntersectionObserver();
   DelayedLoadMap.instances.length = 0;
-  Object.defineProperty(window, 'IntersectionObserver', {
-    configurable: true,
-    value: ControlledIntersectionObserver,
-  });
-  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-    configurable: true,
-    writable: true,
-    value(this: HTMLCanvasElement, kind: string, ...args: unknown[]): unknown {
-      if (kind === 'webgl2') return {};
-      return Reflect.apply(originalGetContext, this, [kind, ...args]);
-    },
-  });
+  const restoreEnv = installMapTestEnv({ intersectionObserver: visibility.Observer });
 
   const element = document.createElement('lr-map') as LyraMap;
   element.engine = 'maplibre';
@@ -95,42 +74,26 @@ it('waits for a positive intersection and tolerates empty observer notifications
     await element.updateComplete;
     expect(element.map === undefined).to.be.true;
 
-    const notifyIntersection = intersection;
-    if (!notifyIntersection) throw new Error('The map must observe its allocated container.');
-    expect(() => notifyIntersection([], {} as IntersectionObserver)).to.not.throw();
-    notifyIntersection([{ target: observedTarget, isIntersecting: false } as IntersectionObserverEntry], {} as IntersectionObserver);
+    const observer = visibility.instances[0];
+    if (!observer) throw new Error('The map must observe its allocated container.');
+    expect(() => observer.callback([], observer as unknown as IntersectionObserver)).to.not.throw();
+    observer.emit(false);
     await element.updateComplete;
     expect(element.map === undefined).to.be.true;
 
-    notifyIntersection([{ target: observedTarget, isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+    observer.admit();
     await waitUntil(() => element.map !== undefined);
     expect(DelayedLoadMap.instances.length).to.equal(1);
   } finally {
     element.remove();
-    HTMLCanvasElement.prototype.getContext = originalGetContext;
-    if (originalIntersectionObserver) {
-      Object.defineProperty(window, 'IntersectionObserver', originalIntersectionObserver);
-    } else {
-      delete (window as unknown as { IntersectionObserver?: typeof IntersectionObserver }).IntersectionObserver;
-    }
+    restoreEnv();
   }
-  expect(observerDisconnected).to.be.true;
+  expect(visibility.instances[0]?.disconnected).to.be.true;
 });
 
 it('ignores a removed peer load after reconnect and publishes only the current map', async () => {
-  const originalIntersectionObserver = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
-  const originalGetContext = HTMLCanvasElement.prototype.getContext;
   DelayedLoadMap.instances.length = 0;
-
-  Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-    configurable: true,
-    writable: true,
-    value(this: HTMLCanvasElement, kind: string, ...args: unknown[]): unknown {
-      if (kind === 'webgl2') return {};
-      return Reflect.apply(originalGetContext, this, [kind, ...args]);
-    },
-  });
+  const restoreEnv = installMapTestEnv();
 
   const element = document.createElement('lr-map') as LyraMap;
   element.engine = 'maplibre';
@@ -161,11 +124,6 @@ it('ignores a removed peer load after reconnect and publishes only the current m
     expect(element.shadowRoot!.querySelectorAll('[part="error"]').length).to.equal(0);
   } finally {
     element.remove();
-    HTMLCanvasElement.prototype.getContext = originalGetContext;
-    if (originalIntersectionObserver) {
-      Object.defineProperty(window, 'IntersectionObserver', originalIntersectionObserver);
-    } else {
-      delete (window as unknown as { IntersectionObserver?: typeof IntersectionObserver }).IntersectionObserver;
-    }
+    restoreEnv();
   }
 });

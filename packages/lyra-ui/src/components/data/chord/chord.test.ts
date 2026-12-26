@@ -564,3 +564,26 @@ it('shows hover and active feedback on data-table-toggle under forced colors wit
     await setForcedColors('none');
   }
 });
+
+it('reflects without-legend and omits the built-in legend while keeping entities and ribbons intact', async () => {
+  const el = await fixture<LyraChord>(html`<lr-chord
+    label="Pairs"
+    .entities=${[{ id: 'a', label: 'Alpha' }, { id: 'b', label: 'Beta' }]}
+    .matrix=${[[0, 5], [5, 0]]}
+  ></lr-chord>`);
+  await el.updateComplete;
+  expect(el.withoutLegend).to.equal(false);
+  expect(el.hasAttribute('without-legend')).to.equal(false);
+  expect(el.shadowRoot!.querySelector('[part="legend"]') !== null).to.equal(true);
+
+  el.withoutLegend = true;
+  await el.updateComplete;
+  expect(el.hasAttribute('without-legend')).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="legend"]') === null).to.equal(true);
+  expect(el.shadowRoot!.querySelectorAll('[part="entity"]').length).to.equal(2);
+
+  el.withoutLegend = false;
+  await el.updateComplete;
+  expect(el.hasAttribute('without-legend')).to.equal(false);
+  expect(el.shadowRoot!.querySelector('[part="legend"]') !== null).to.equal(true);
+});

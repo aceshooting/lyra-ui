@@ -1,21 +1,26 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
-import { ControlMapEngine, FakeAttributionControl, FakeGeolocateControl, FakeMapControl } from '../../../../test/map-control-engine.js';
+import {
+  ControlMapEngine,
+  FakeAttributionControl,
+  FakeGeolocateControl,
+  FakeMapControl,
+  installWebgl2Stub,
+} from '../../../../test/map-test-harness.js';
 import { LyraMap, LYRA_MAP_EMPTY_STYLE } from '../../lr-map.js';
 import { pendingPromiseObserverCount } from './map-pending-load.js';
 void LyraMap;
 
-const originalContext = HTMLCanvasElement.prototype.getContext;
+let restoreWebgl2: (() => void) | undefined;
 
 describe('lr-map multi-cycle mount/unmount cleanup', () => {
   beforeEach(() => {
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-      return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-    } as typeof originalContext;
+    restoreWebgl2 = installWebgl2Stub();
   });
 
   afterEach(() => {
     fixtureCleanup();
-    HTMLCanvasElement.prototype.getContext = originalContext;
+    restoreWebgl2?.();
+    restoreWebgl2 = undefined;
   });
 
   it('detaches pending shared engine-loader subscriptions, observers, and listeners across 20 cycles', async () => {

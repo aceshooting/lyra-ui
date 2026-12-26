@@ -132,7 +132,7 @@ function projectTileMap(
  * @csspart base - The containing figure.
  * @csspart plot - The geographic SVG grid.
  * @csspart tile - A square for one region.
- * @csspart legend - The scale and its minimum and maximum.
+ * @csspart legend - The scale and its minimum and maximum. Absent while `withoutLegend` is set.
  * @csspart table - The ranked numeric alternative.
  * @csspart empty - The localized message shown when no region can be plotted.
  * @status experimental
@@ -172,6 +172,8 @@ export class LyraTileMap extends LyraElement {
   @property({ attribute: 'value-label' }) valueLabel?: string;
   /** Display the ranked table visually. It remains accessible when unset. */
   @property({ type: Boolean, attribute: 'with-data-table' }) withDataTable = false;
+  /** Omits the built-in scale legend. Tile colors, titles and the ranked table stay intact. */
+  @property({ type: Boolean, attribute: 'without-legend', reflect: true }) withoutLegend = false;
   /** Formats the legend endpoints, titles and table values. */
   @property({ attribute: false }) valueFormatter?: (value: number) => string;
 
@@ -216,7 +218,9 @@ export class LyraTileMap extends LyraElement {
               fill=${region ? tileColor(region.value, min, max) : 'var(--lr-color-surface)'}></rect>
             <text x="12" y="12" text-anchor="middle" dominant-baseline="central" font-size="7" stroke-width="1.5">${code.slice(0, 3)}</text></g>`;
         })}
-      </svg><div part="legend">${heading ? html`<span>${heading}</span>` : nothing}<bdi>${minText}</bdi><span class="ramp"></span><bdi>${maxText}</bdi></div>` : html`<p part="empty">${noData}</p>`}
+      </svg>${this.withoutLegend
+        ? nothing
+        : html`<div part="legend">${heading ? html`<span>${heading}</span>` : nothing}<bdi>${minText}</bdi><span class="ramp"></span><bdi>${maxText}</bdi></div>`}` : html`<p part="empty">${noData}</p>`}
       ${ranked.length ? html`<div class=${this.withDataTable ? '' : 'accessible-table'}><table part="table"><caption>${name}</caption>
         <thead><tr><th scope="col">${this.localize('chartTableName')}</th><th scope="col">${heading}</th></tr></thead>
         <tbody>${ranked.map(row => html`<tr><th scope="row"><bdi>${resolved.get(row.code)!.name}</bdi></th><td><bdi>${resolved.get(row.code)!.value}</bdi></td></tr>`)}</tbody>

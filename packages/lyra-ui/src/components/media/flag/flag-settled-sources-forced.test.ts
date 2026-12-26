@@ -203,9 +203,11 @@ describe('image frame ring overlay', () => {
   it('sizes the loading skeleton like the circular flag it stands in for', async () => {
     setFlagUrlResolver(() => new Promise(() => undefined));
     const el = (await fixture(html`<lr-flag country="fr" shape="circle"></lr-flag>`)) as LyraFlag;
-    await waitUntil(() => el.shadowRoot!.querySelector('lr-skeleton') !== null, 'no skeleton');
-    const skeleton = el.shadowRoot!.querySelector('lr-skeleton')!;
-    expect(skeleton.getAttribute('shape')).to.equal('circle');
+    await waitUntil(() => el.shadowRoot!.querySelector('.skeleton') !== null, 'no skeleton');
+    const skeleton = el.shadowRoot!.querySelector<HTMLElement>('.skeleton')!;
+    expect(skeleton.getAttribute('data-shape')).to.equal('circle');
+    expect(skeleton.style.borderRadius).to.equal('50%');
+    expect(el.shadowRoot!.querySelector('lr-skeleton') === null).to.equal(true);
   });
 });
 
@@ -341,16 +343,19 @@ describe('resolver generation races', () => {
 describe('same-task moves and hostile codes', () => {
   afterEach(() => setFlagUrlResolver(registerLyraFlagPeer()));
 
-  it('keeps its assertive sink mounted across a same-task move while a load is pending', async () => {
+  it('still announces a failure into a lazily mounted assertive sink after a same-task move', async () => {
     const selector = `[${ANNOUNCEMENT_SINK_ATTRIBUTE}="assertive"]`;
-    setFlagUrlResolver(() => new Promise<string>(() => {}));
+    let rejectLoad!: (reason: Error) => void;
+    setFlagUrlResolver(() => new Promise<string>((_resolve, reject) => { rejectLoad = reject; }));
     const wrapper = await fixture<HTMLDivElement>(html`<div><section></section><lr-flag country="be"></lr-flag></div>`);
     const el = wrapper.querySelector('lr-flag') as LyraFlag;
-    await waitUntil(() => document.querySelector(selector) !== null, 'the sink mounts when the load starts');
+    await el.updateComplete;
+    expect(document.querySelector(selector) === null, 'pending flag does not mount an assertive sink early').to.equal(true);
     wrapper.querySelector('section')!.append(el);
     await el.updateComplete;
-    await aTimeout(20);
-    expect(document.querySelector(selector) !== null, 'the moved flag still owns a mounted sink').to.equal(true);
+    rejectLoad(new Error('network error'));
+    await waitUntil(() => document.querySelector(selector) !== null, 'the sink mounts on failure after move');
+    expect(document.querySelector(selector)!.textContent).to.include('Flag unavailable');
     el.remove();
   });
 

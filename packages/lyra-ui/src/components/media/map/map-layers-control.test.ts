@@ -4,7 +4,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { activateNonmodalOverlay } from '../../../internal/nonmodal-overlay-manager.js';
-import { ControlMapEngine, type FakeMapControl } from '../../../../test/map-control-engine.js';
+import { ControlMapEngine, installWebgl2Stub, type FakeMapControl } from '../../../../test/map-test-harness.js';
 import '../../lr-map.js';
 import { projectMapLayers } from './map-layers-control.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap, type LyraMapLayerChangeDetail, type LyraMapLayersControlOptions } from '../../lr-map.js';
@@ -60,16 +60,14 @@ const layers: LyraMapLayersControlOptions = {
   groups: overlays(),
 };
 
-const originalContext = HTMLCanvasElement.prototype.getContext;
+let restoreWebgl2: (() => void) | undefined;
 beforeEach(() => {
-  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-    value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-      return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-    } });
+  restoreWebgl2 = installWebgl2Stub();
 });
 afterEach(() => {
   fixtureCleanup();
-  HTMLCanvasElement.prototype.getContext = originalContext;
+  restoreWebgl2?.();
+  restoreWebgl2 = undefined;
 });
 
 async function mount(directory?: LyraMapLayersControlOptions): Promise<LyraMap> {

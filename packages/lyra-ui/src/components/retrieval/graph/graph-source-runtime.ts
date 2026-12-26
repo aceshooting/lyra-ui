@@ -25,7 +25,7 @@ import type {
   GraphSourceBridgeState,
   GraphSourceCompositionProfile,
   GraphSourceOptions,
-} from './graph-source-composition.js';
+} from '../../../internal/graph-source-composition.js';
 
 const EMPTY_SOURCE_QUERY: LyraGraphSourceQuery = Object.freeze({
   kind: 'nodes',

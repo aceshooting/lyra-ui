@@ -593,3 +593,26 @@ it('walks the hierarchy with every navigation key and reports refused input', as
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector('[part="base"]') !== null).to.equal(true);
 });
+
+it('reflects without-legend and omits the built-in legend while keeping tiles and data table intact', async () => {
+  const el = await fixture<LyraTreemap>(html`<lr-treemap
+    label="Usage"
+    .nodes=${[{ id: 'a', label: 'Alpha', value: 60 }, { id: 'b', label: 'Beta', value: 40 }]}
+  ></lr-treemap>`);
+  await el.updateComplete;
+  expect(el.withoutLegend).to.equal(false);
+  expect(el.hasAttribute('without-legend')).to.equal(false);
+  expect(el.shadowRoot!.querySelector('[part="legend"]') !== null).to.equal(true);
+
+  el.withoutLegend = true;
+  await el.updateComplete;
+  expect(el.hasAttribute('without-legend')).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="legend"]') === null).to.equal(true);
+  expect(el.shadowRoot!.querySelectorAll('[part="tile"]').length).to.equal(2);
+  expect(el.shadowRoot!.querySelector('[part="data-table"]') !== null).to.equal(true);
+
+  el.removeAttribute('without-legend');
+  await el.updateComplete;
+  expect(el.withoutLegend).to.equal(false);
+  expect(el.shadowRoot!.querySelector('[part="legend"]') !== null).to.equal(true);
+});

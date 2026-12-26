@@ -1,4 +1,5 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
+import { installMapTestEnv } from '../../../../test/map-test-harness.js';
 import '../../lr-map.js';
 import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import type { LyraMap, LyraMapStyleSpecification } from '../../lr-map.js';
@@ -217,8 +218,7 @@ class ScriptedMarker {
   remove(): void {}
 }
 
-const OriginalIntersectionObserver = window.IntersectionObserver;
-const originalGetContext = HTMLCanvasElement.prototype.getContext;
+let restoreEnv: (() => void) | undefined;
 const originalMatchMedia = window.matchMedia;
 
 function preferReducedMotion(reduce: boolean): void {
@@ -446,24 +446,13 @@ describe('map camera', () => {
   beforeEach(() => {
     ScriptedCameraMap.instances = [];
     preferReducedMotion(false);
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-      configurable: true,
-      writable: true,
-      value(this: HTMLCanvasElement, contextId: string, ...rest: unknown[]) {
-        if (contextId === 'webgl2') return {};
-        return originalGetContext.call(this, contextId as never, ...(rest as []));
-      },
-    });
+    restoreEnv = installMapTestEnv();
   });
 
   afterEach(() => {
     fixtureCleanup();
-    Object.defineProperty(window, 'IntersectionObserver', {
-      configurable: true,
-      value: OriginalIntersectionObserver,
-    });
-    HTMLCanvasElement.prototype.getContext = originalGetContext;
+    restoreEnv?.();
+    restoreEnv = undefined;
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
       writable: true,

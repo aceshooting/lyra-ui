@@ -789,7 +789,9 @@ it('paints high-contrast hover and active indicators on triggers and menu items 
       );
       await sendMouse({ type: 'down' });
       await waitUntil(
-        () => getComputedStyle(trigger).outlineStyle === 'double',
+        () =>
+          getComputedStyle(trigger).outlineStyle === 'double' &&
+          getComputedStyle(trigger).outlineColor === highlightText,
         `${id} trigger forced-colors active`,
       );
       await resetMouse();
@@ -810,7 +812,9 @@ it('paints high-contrast hover and active indicators on triggers and menu items 
     );
     await sendMouse({ type: 'down' });
     await waitUntil(
-      () => getComputedStyle(item).outlineStyle === 'double',
+      () =>
+        getComputedStyle(item).outlineStyle === 'double' &&
+        getComputedStyle(item).outlineColor === highlightText,
       'menu-item forced-colors active',
     );
   } finally {

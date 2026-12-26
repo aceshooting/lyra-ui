@@ -1,5 +1,5 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
-import { ControlMapEngine } from '../../../../test/map-control-engine.js';
+import { ControlMapEngine, installMapTestEnv } from '../../../../test/map-test-harness.js';
 import { normalizeMapControlOptions } from './map-control-options.js';
 import {
   MapControlsLifecycle, type MapManagedControl, type MapManagedControlConstructor,
@@ -164,9 +164,7 @@ describe('native map control boundary containment', () => {
 class MeasurementMap extends ControlMapEngine {
   override project(point: readonly [number, number]) { return { x: 100 + point[0] * 10, y: 100 + point[1] * 10 }; }
 }
-const observerDescriptor = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
-const contextDescriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext');
-const originalContext = HTMLCanvasElement.prototype.getContext;
+let restoreEnv: (() => void) | undefined;
 
 async function mapFixture(configure: (element: LyraMap) => void) {
   const wrapper = await fixture<HTMLDivElement>(html`<div style="width:400px;height:300px"></div>`);
@@ -195,19 +193,12 @@ async function vertex(element: LyraMap, peer: MeasurementMap, point: readonly [n
 describe('lr-map rendered measurements and legend snapshots', () => {
   beforeEach(() => {
     MeasurementMap.initialReady = true; MeasurementMap.prepare = undefined;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-      configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-        return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-      },
-    });
+    restoreEnv = installMapTestEnv();
   });
   afterEach(() => {
     fixtureCleanup();
-    if (observerDescriptor) Object.defineProperty(window, 'IntersectionObserver', observerDescriptor);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
-    if (contextDescriptor) Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', contextDescriptor);
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   for (const [longitude, expected] of [[0.000005, /^Length: 0\.56 m$/], [0.001, /^Length: 111 m$/], [0.05, /^Length: 5\.56 km$/], [1, /^Length: 111\.2 km$/]] as const) {

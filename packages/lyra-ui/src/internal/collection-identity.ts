@@ -1,5 +1,11 @@
 import { isRuntimeArray } from './object-guards.js';
 
+/** Identity validation shared by keyed public collections. Validation trims only to decide whether
+ *  an identity is blank; retained spelling remains byte-for-byte unchanged. */
+export function isNonBlankIdentity(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
 /** Keep the first row for each nonblank string identity without rewriting its spelling. A bad
  * identity reader or non-array runtime input cannot hide valid neighboring rows. */
 export function firstByIdentity<T>(items: readonly T[], identity: (item: T) => unknown): T[] {
@@ -12,7 +18,7 @@ export function firstByIdentity<T>(items: readonly T[], identity: (item: T) => u
     } catch {
       continue;
     }
-    if (typeof key !== 'string' || key.trim().length === 0 || seen.has(key)) continue;
+    if (!isNonBlankIdentity(key) || seen.has(key)) continue;
     seen.add(key);
     projected.push(item);
   }
@@ -31,5 +37,23 @@ export function firstByIdentityMemo<T>(items: readonly T[], identity: (item: T) 
   if (!byIdentity) memoized.set(items, (byIdentity = new WeakMap()));
   let projected = byIdentity.get(identity) as readonly T[] | undefined;
   if (!projected) byIdentity.set(identity, (projected = Object.freeze(firstByIdentity(items, identity))));
+  return projected;
+}
+
+/** The one projection every non-array (or revoked-proxy) input shares, so it caches nothing. */
+const EMPTY_IDENTITY_LIST: readonly string[] = Object.freeze([]);
+
+const canonicalIdentityLists = new WeakMap<readonly unknown[], readonly string[]>();
+
+/** Bounded public identifier arrays are stable frozen snapshots after assignment. Cache their
+ * first-wins nonblank projection so render, lookup, and event paths share one exact sequence. */
+export function canonicalIdentityList(values: readonly unknown[]): readonly string[] {
+  if (!isRuntimeArray(values)) return EMPTY_IDENTITY_LIST;
+  // The identity filter below keeps only nonblank strings.
+  const source = values as readonly string[];
+  const cached = canonicalIdentityLists.get(source);
+  if (cached) return cached;
+  const projected = Object.freeze(firstByIdentity(source, (value) => value));
+  canonicalIdentityLists.set(source, projected);
   return projected;
 }

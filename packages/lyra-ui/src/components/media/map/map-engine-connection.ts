@@ -25,6 +25,7 @@ import { SESSION_COMMAND_EVENT_KEY } from './map-camera-ownership.js';
 import { EMPTY_STYLE_LAYERS, EMPTY_STYLE_SOURCES } from './map-feature-bindings.js';
 
 const loadMapMarkerRuntimeStyles = /* @__PURE__ */ mapFeatureLoader(() => import('./map-marker-runtime.styles.js'));
+const loadMapEngineChromeStyles = /* @__PURE__ */ mapFeatureLoader(() => import('./map-engine-chrome.styles.js'));
 
 /** Probes for a real WebGL2 context without ever touching maplibre-gl's own (unreliable) failure
  *  path -- see the call site in `tryConstructMap()`. */
@@ -61,6 +62,13 @@ type Session = Pick<MapServices, 'connection' | 'map' | 'library' | 'pendingLoad
 
 export class MapEngineConnection {
   constructor(private readonly session: Session, private readonly host: MapHost) {}
+
+  get engineStylesReady(): boolean {
+    return this.engineStylesSettled || Boolean(
+      (this.#loadedEngineChromeStyles ?? loadMapEngineChromeStyles.loaded) &&
+      (this.#loadedMarkerStyles ?? loadMapMarkerRuntimeStyles.loaded),
+    );
+  }
 
   get initializationMode(): LyraMapInitialization {
     const mode = this.host.initialization;
@@ -113,8 +121,11 @@ export class MapEngineConnection {
   constructionDelay?: number;
   /** True only after WebGL2 has been proved in the current owner-document realm. */
   webglReady = false;
+  engineStylesSettled = false;
   #mapResizeObserver?: ResizeObserver;
   #observedMapContainer?: HTMLElement;
+  #loadedMarkerStyles?: { readonly mapMarkerRuntimeStyles: { readonly cssText: string } };
+  #loadedEngineChromeStyles?: { readonly mapEngineChromeStyles: { readonly cssText: string } };
   pendingMapLoad = false;
   mapLoadEmitted = false;
 
@@ -143,6 +154,7 @@ export class MapEngineConnection {
     view.failure = undefined;
     view.loading = true;
     this.webglReady = false;
+    this.engineStylesSettled = false;
     scene.connect();
     session.readiness.reset();
     session.controlsReadiness.reset();
@@ -185,6 +197,7 @@ export class MapEngineConnection {
       return;
     }
     void loadMapMarkerRuntimeStyles().catch(() => undefined);
+    void loadMapEngineChromeStyles().catch(() => undefined);
     session.pendingLoads.observe(
       libraryLoad,
       (mod) => {
@@ -210,26 +223,34 @@ export class MapEngineConnection {
         this.webglReady = true;
         // `[part="container"]` only exists once `loading` flips to `false` and
         // Lit re-renders — wait for that render to land before querying it.
-        const finishReady = (markerStyles?: { readonly mapMarkerRuntimeStyles: { readonly cssText: string } }): void => {
+        const finishReady = (
+          markerStyles?: { readonly mapMarkerRuntimeStyles: { readonly cssText: string } },
+          engineChromeStyles?: { readonly mapEngineChromeStyles: { readonly cssText: string } },
+        ): void => {
           if (generation !== session.connection || !view.containerEl || !host.isConnected) return;
-          // Adopt the lazy peer/marker stylesheet before constructing the map so ThemeWatcher never
-          // observes a mid-flight stylesheet mutation after scene layers are installed.
-          if (markerStyles && host.shadowRoot) {
-            adoptStyles(host.shadowRoot, markerStyles.mapMarkerRuntimeStyles.cssText);
-          }
-          this.constructionScheduler?.setReady(true);
+          this.#loadedMarkerStyles = markerStyles;
+          this.#loadedEngineChromeStyles = engineChromeStyles;
+          this.engineStylesSettled = true;
+          this.constructionScheduler?.setReady(
+            !!view.containerEl && this.webglReady && !!session.library && hasMapStyle(view.activeMapStyle),
+          );
+          if (this.visible && !session.map) this.tryConstructMap();
         };
         session.pendingLoads.observe(host.updateComplete, () => {
           if (generation !== session.connection || !view.containerEl || !host.isConnected) return;
-          const loadedStyles = loadMapMarkerRuntimeStyles.loaded;
-          if (loadedStyles) {
-            finishReady(loadedStyles);
+          const loadedMarker = loadMapMarkerRuntimeStyles.loaded;
+          const loadedChrome = loadMapEngineChromeStyles.loaded;
+          if (loadedMarker && loadedChrome) {
+            finishReady(loadedMarker, loadedChrome);
             return;
           }
           session.pendingLoads.observe(
-            loadMapMarkerRuntimeStyles(),
-            (loaded) => finishReady(loaded),
-            () => finishReady(undefined),
+            Promise.all([
+              loadedMarker ? Promise.resolve(loadedMarker) : loadMapMarkerRuntimeStyles().catch(() => undefined),
+              loadedChrome ? Promise.resolve(loadedChrome) : loadMapEngineChromeStyles().catch(() => undefined),
+            ]),
+            ([marker, chrome]) => finishReady(marker, chrome),
+            () => finishReady(undefined, undefined),
           );
         });
       },
@@ -440,6 +461,7 @@ export class MapEngineConnection {
       this.session.map ||
       !this.session.library ||
       !this.webglReady ||
+      !this.engineStylesReady ||
       !view.containerEl ||
       !this.visible ||
       !host.isConnected
@@ -450,6 +472,15 @@ export class MapEngineConnection {
     }
     // Require WebGL2 before construction. MapLibre can emit a GPU error and return a map without a
     // painter, which then crashes on removal.
+    // Adopt the lazy engine-chrome and marker stylesheets right before constructing the map so
+    // deferred-init maps never adopt `.maplibregl-*` rules until activated, and ThemeWatcher never
+    // observes a mid-flight stylesheet mutation after scene layers are installed.
+    if (host.shadowRoot) {
+      const engineChrome = this.#loadedEngineChromeStyles ?? loadMapEngineChromeStyles.loaded;
+      if (engineChrome) adoptStyles(host.shadowRoot, engineChrome.mapEngineChromeStyles.cssText);
+      const markerStyles = this.#loadedMarkerStyles ?? loadMapMarkerRuntimeStyles.loaded;
+      if (markerStyles) adoptStyles(host.shadowRoot, markerStyles.mapMarkerRuntimeStyles.cssText);
+    }
     camera.syncCanvasAllocation();
     const mod = this.session.library;
     const authoredCenter = host.center, authoredZoom = host.zoom, option = camera.hashOption;

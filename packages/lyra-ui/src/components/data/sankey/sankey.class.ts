@@ -141,6 +141,9 @@ export class LyraSankey extends LyraElement<LyraSankeyEventMap> {
   /** Shows a button for expanding and collapsing the data table. */
   @property({ type: Boolean, attribute: 'data-table-toggle' }) dataTableToggle = false;
 
+  /** Omits the built-in legend for source nodes. Flow colors, tooltips, keyboard navigation and data tables stay intact. */
+  @property({ type: Boolean, attribute: 'without-legend', reflect: true }) withoutLegend = false;
+
   /** Formats numeric values in the table and details. Defaults to locale-aware formatting. */
   @property({ attribute: false }) valueFormatter?: (value: number) => string;
 
@@ -292,7 +295,9 @@ export class LyraSankey extends LyraElement<LyraSankeyEventMap> {
       viewBox: `0 0 ${this.chart.plotSize.width} ${this.chart.plotSize.height}`,
       initialId: nodeMarks[0]?.id,
       marks,
-      legend: staged.filter(node => sourceIds.has(node.id)).map(({ label, color }) => ({ label, color })),
+      legend: this.withoutLegend
+        ? undefined
+        : staged.filter(node => sourceIds.has(node.id)).map(({ label, color }) => ({ label, color })),
       legendLabel: this.localize('chartLegend'),
       tableLabel: this.localize('chartData'),
       headers: [

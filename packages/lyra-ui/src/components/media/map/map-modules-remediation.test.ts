@@ -3,7 +3,12 @@ import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { sceneArc } from '../../../../test/map-scene-admission-fixtures.js';
 import { renderEnvironment } from '../../../../test/map-scene-render-component-fixtures.js';
-import { ControlMapEngine, FakeAttributionControl as Attribution, FakeGeolocateControl as Geolocate } from '../../../../test/map-control-engine.js';
+import {
+  ControlMapEngine,
+  FakeAttributionControl as Attribution,
+  FakeGeolocateControl as Geolocate,
+  installMapTestEnv,
+} from '../../../../test/map-test-harness.js';
 import { MapCanvasAllocationController } from './map-canvas-target.js';
 import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import { normalizeCameraOptions } from './map-camera.js';
@@ -151,16 +156,14 @@ describe('map drawing completion listener', () => {
     override project(point: readonly [number, number]) { return { x: point[0] * 10 + 100, y: point[1] * 10 + 100 }; }
     unproject(point: readonly [number, number]) { return { lng: (point[0] - 100) / 10, lat: (point[1] - 100) / 10 }; }
   }
-  const originalObserver = window.IntersectionObserver, originalContext = HTMLCanvasElement.prototype.getContext;
+  let restoreEnv: (() => void) | undefined;
   beforeEach(() => {
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) { return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as [])); } });
+    restoreEnv = installMapTestEnv();
   });
   afterEach(() => {
     fixtureCleanup();
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: originalObserver });
-    HTMLCanvasElement.prototype.getContext = originalContext;
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
   async function drawing() {
     const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);

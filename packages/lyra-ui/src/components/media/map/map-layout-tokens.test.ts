@@ -1,36 +1,15 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { ControlMapEngine } from '../../../../test/map-control-engine.js';
+import { ChromeControlMap, installMapTestEnv } from '../../../../test/map-test-harness.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { LyraMap, LYRA_MAP_EMPTY_STYLE, type LyraMapLegendPlacement } from '../../lr-map.js';
 void LyraMap;
 
-class ChromeMap extends ControlMapEngine {
-  constructor(options: Record<string, unknown>) {
-    super(options);
-    const container = options['container'] as HTMLElement;
-    const chrome = document.createElement('div');
-    chrome.className = 'maplibregl-control-container';
-    chrome.innerHTML = `
-      <div class="maplibregl-ctrl-top-left"></div><div class="maplibregl-ctrl-top-right"></div>
-      <div class="maplibregl-ctrl-bottom-left"><div class="maplibregl-ctrl maplibregl-ctrl-scale" style="width:51px">10 km</div></div>
-      <div class="maplibregl-ctrl-bottom-right">
-        <div class="maplibregl-ctrl maplibregl-ctrl-group">
-          <button class="maplibregl-ctrl-zoom-in"><span class="maplibregl-ctrl-icon"></span></button>
-          <button class="maplibregl-ctrl-compass"><span class="maplibregl-ctrl-icon"></span></button>
-        </div>
-        <div class="maplibregl-ctrl maplibregl-ctrl-group"><button class="maplibregl-ctrl-geolocate"><span class="maplibregl-ctrl-icon"></span></button></div>
-        <details class="maplibregl-ctrl maplibregl-ctrl-attrib maplibregl-compact">
-          <summary class="maplibregl-ctrl-attrib-button"></summary>
-          <div class="maplibregl-ctrl-attrib-inner"><a href="https://example.com/credits">Credits</a></div>
-        </details>
-      </div>`;
-    container.append(this.canvas, chrome);
-  }
+class ChromeMap extends ChromeControlMap {
+  static override includeZoomOut = false;
 }
-const originalContext = HTMLCanvasElement.prototype.getContext;
-const originalObserver = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
+let restoreEnv: (() => void) | undefined;
 
 function query<T extends Element = HTMLElement>(root: ParentNode, selector: string): T {
   const element = root.querySelector<T>(selector);
@@ -68,17 +47,14 @@ const frame = (): Promise<void> => new Promise(resolve => requestAnimationFrame(
 describe('lr-map layout tokens', () => {
   beforeEach(async () => {
     ChromeMap.initialReady = true;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-      return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-    } as typeof originalContext;
+    restoreEnv = installMapTestEnv();
     await resetMouse();
   });
   afterEach(async () => {
     await resetMouse();
-    fixtureCleanup(); HTMLCanvasElement.prototype.getContext = originalContext;
-    if (originalObserver) Object.defineProperty(window, 'IntersectionObserver', originalObserver);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
+    fixtureCleanup();
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   it('restyles every native control from one host token set and restores the defaults when unset', async () => {
@@ -608,15 +584,12 @@ describe('lr-map layout tokens', () => {
 describe('lr-map control corners, avoidance and attribution tokens', () => {
   beforeEach(async () => {
     ChromeMap.initialReady = true;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-      return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-    } as typeof originalContext;
+    restoreEnv = installMapTestEnv();
   });
   afterEach(() => {
-    fixtureCleanup(); HTMLCanvasElement.prototype.getContext = originalContext;
-    if (originalObserver) Object.defineProperty(window, 'IntersectionObserver', originalObserver);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
+    fixtureCleanup();
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   for (const direction of ['ltr', 'rtl'] as const) {

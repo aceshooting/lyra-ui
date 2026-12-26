@@ -3,7 +3,8 @@ import { property, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
-import { OwnedIntersectionObserver, readIntersecting } from '../../../internal/owned-observer.js';
+import { loadingBlockStyles } from '../../../internal/loading-block.styles.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { getDisplayNames } from '../../../internal/intl-cache.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { LyraMessageKey } from '../../../internal/localization.js';
@@ -43,6 +44,61 @@ function describeRejection(reason: unknown): string {
   } catch {
     return 'an unprintable rejection';
   }
+}
+
+/**
+ * Shared document-scoped intersection observer for pending lazy flag images. All pending flags in
+ * one document share a single observer instance and tear it down when the last pending flag settles.
+ */
+type FlagVisibilityCallback = (intersecting: boolean) => void;
+
+interface SharedFlagVisibilityHub {
+  observer: IntersectionObserver | null;
+  readonly listeners: Map<Element, FlagVisibilityCallback>;
+}
+
+const flagVisibilityHubs = new WeakMap<Document, SharedFlagVisibilityHub>();
+
+function observeFlagVisibility(host: Element, callback: FlagVisibilityCallback): () => void {
+  const doc = host.ownerDocument;
+  const Observer = doc?.defaultView?.IntersectionObserver;
+  if (!doc || !Observer) return () => {};
+  let hub = flagVisibilityHubs.get(doc);
+  if (!hub) {
+    hub = { observer: null, listeners: new Map() };
+    flagVisibilityHubs.set(doc, hub);
+  }
+  let observer = hub.observer;
+  if (!observer) {
+    const currentHub = hub;
+    try {
+      observer = new Observer((entries) => {
+        for (const entry of entries) {
+          const listener = currentHub.listeners.get(entry.target);
+          if (listener) listener(Boolean(entry.isIntersecting));
+        }
+      });
+      currentHub.observer = observer;
+    } catch {
+      return () => {};
+    }
+  }
+  hub.listeners.set(host, callback);
+  observer.observe(host);
+  let active = true;
+  const targetHub = hub;
+  return () => {
+    if (!active) return;
+    active = false;
+    if (targetHub.listeners.get(host) === callback) {
+      targetHub.listeners.delete(host);
+      targetHub.observer?.unobserve(host);
+      if (targetHub.listeners.size === 0) {
+        targetHub.observer?.disconnect();
+        targetHub.observer = null;
+      }
+    }
+  };
 }
 
 /**
@@ -190,7 +246,7 @@ export class LyraFlag extends LyraElement {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles, srOnly];
+  static override styles = [LyraElement.styles, styles, srOnly, loadingBlockStyles];
 
   /** ISO 3166-1 alpha-2 or alpha-3 country code (e.g. `fr`, `us`, `FRA`). Takes precedence over
    *  `language`. */
@@ -291,14 +347,8 @@ export class LyraFlag extends LyraElement {
   /** Whether the pending image's host was last reported outside the viewport. */
   private imageOffscreen = false;
   private watchingImage = false;
-  /** Observes the host only while a resolved image URL is pending, because the native
-   *  `loading="lazy"` image does not start downloading until it nears the viewport. */
-  private readonly imageVisibility = new OwnedIntersectionObserver(this, (entries) => {
-    const intersecting = readIntersecting(entries, this);
-    if (intersecting === undefined || this.imageOffscreen === !intersecting) return;
-    this.imageOffscreen = !intersecting;
-    this.syncBusy();
-  });
+  private observedVisibilityDocument?: Document;
+  private stopFlagVisibility?: () => void;
 
   /**
    * `aria-busy` reports resolution and image download, not a lazy image the browser is still
@@ -309,22 +359,31 @@ export class LyraFlag extends LyraElement {
     const state = this.sourceState;
     const pendingImage = this.isConnected && state.status === 'loading' && state.url !== undefined;
     if (pendingImage) {
-      if (!this.watchingImage) {
+      const doc = this.ownerDocument;
+      if (!this.watchingImage || this.observedVisibilityDocument !== doc) {
+        this.stopFlagVisibility?.();
         this.watchingImage = true;
         this.imageOffscreen = false;
+        this.observedVisibilityDocument = doc;
+        this.stopFlagVisibility = observeFlagVisibility(this, (intersecting) => {
+          if (this.imageOffscreen === !intersecting) return;
+          this.imageOffscreen = !intersecting;
+          this.syncBusy();
+        });
       }
-      // Idempotent; also re-arms the observer in a new realm after adoption.
-      this.imageVisibility.observe(this);
     } else if (this.watchingImage) {
       this.stopWatchingImage();
     }
-    this.setAttribute('aria-busy', String(state.status === 'loading' && !(pendingImage && this.imageOffscreen)));
+    const busy = String(state.status === 'loading' && !(pendingImage && this.imageOffscreen));
+    if (this.getAttribute('aria-busy') !== busy) this.setAttribute('aria-busy', busy);
   }
 
   private stopWatchingImage(): void {
     this.watchingImage = false;
     this.imageOffscreen = false;
-    this.imageVisibility.clear();
+    this.observedVisibilityDocument = undefined;
+    this.stopFlagVisibility?.();
+    this.stopFlagVisibility = undefined;
   }
 
   /** True while the effective source is resolving or its native image is loading. */
@@ -371,9 +430,6 @@ export class LyraFlag extends LyraElement {
       this.resolverGeneration = getFlagResolverGeneration();
     }
     if (!moved) this.requestUpdate();
-    // A same-task move skips the restart, but the controller released the sink on disconnect;
-    // remount it so a failure of the still-pending load has a region to land in.
-    else if ((typeof this.src === 'string' && this.src.trim()) || this.code) this.announcements.current('assertive');
   }
 
   /** A same-task DOM move keeps the resolved flag; a genuine disconnect restarts resolution on return. */
@@ -491,8 +547,6 @@ export class LyraFlag extends LyraElement {
     const URLCtor = this.ownerDocument?.defaultView?.URL ?? globalThis.URL;
     const documentLocation = this.ownerDocument?.location;
     const directValue = typeof this.src === 'string' ? this.src.trim() : '';
-    // Only a flag that starts a load can fail; mount the region before any failure text.
-    if (directValue || this.code) this.announcements.current('assertive');
     if (directValue) {
       const identity = `direct:${directValue}`;
       const url = safeMediaSrc(directValue, URLCtor, documentLocation);
@@ -551,10 +605,10 @@ export class LyraFlag extends LyraElement {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.syncBusy();
     // Also toggled here, not only in setSourceState(): an unresolvable code never starts a
     // resolution, so setSourceState() may never run for exactly the case this reflects.
-    this.toggleAttribute('data-unresolved', this.unresolved);
+    const unresolved = this.unresolved;
+    if (this.hasAttribute('data-unresolved') !== unresolved) this.toggleAttribute('data-unresolved', unresolved);
   }
 
   override render(): TemplateResult {
@@ -585,12 +639,16 @@ export class LyraFlag extends LyraElement {
       ?? (code ? displayNameFor(code, this.effectiveLocale) : '');
     return html`${state.status === 'loading'
         ? html`<span class="sr-only">${this.localize('loading')}</span
-            ><lr-skeleton
-              class="skeleton"
-              shape=${this.shape === 'circle' ? 'circle' : 'rect'}
-              .announce=${false}
-              .strings=${this.strings}
-            ></lr-skeleton>`
+            ><span
+              class="skeleton lr-loading-block"
+              data-shape=${this.shape === 'circle' ? 'circle' : 'rect'}
+              aria-hidden="true"
+              style=${styleMap({
+                inlineSize: '100%',
+                blockSize: '100%',
+                borderRadius: this.shape === 'circle' ? '50%' : undefined,
+              })}
+            ></span>`
         : null}${url
         ? keyed(
             `${state.identity}:${request}`,

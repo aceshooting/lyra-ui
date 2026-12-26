@@ -2,7 +2,9 @@ import { fixture, fixtureCleanup, expect, html, oneEvent, waitUntil } from '@ope
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-map.js';
 import { loadMapDataLayerRuntime } from './map-feature-loader.js';
+import { mapEngineChromeStyles } from './map-engine-chrome.styles.js';
 import { MapMarkerRuntime } from './map-marker-runtime.js';
+import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -590,6 +592,7 @@ it('projects parts onto peer chrome added after map construction', async () => {
 
 it('lets public CSS offset the geolocation control group without enlarging its button', async () => {
   const { wrapper, el } = await connectedMapWithoutMaplibre();
+  adoptStyles(el.shadowRoot!, mapEngineChromeStyles.cssText);
   el.classList.add('offset-geolocation');
   const style = document.createElement('style');
   style.textContent = 'lr-map.offset-geolocation::part(geolocate-control) { margin-block-end: 56px; }';
@@ -617,6 +620,7 @@ it('lets public CSS offset the geolocation control group without enlarging its b
 for (const direction of ['ltr', 'rtl'] as const) {
   it(`lets public CSS bound expanded attribution independently of its compact toggle in ${direction}`, async () => {
     const { wrapper, el } = await connectedMapWithoutMaplibre();
+    adoptStyles(el.shadowRoot!, mapEngineChromeStyles.cssText);
     wrapper.dir = direction;
     el.classList.add('bounded-attribution');
     el.style.cssText = 'inline-size: 320px; block-size: 240px';

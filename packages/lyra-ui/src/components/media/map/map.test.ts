@@ -9,7 +9,12 @@ import { toRgba } from '../../../../test/color-contrast.js';
 import '../../../translations/ar.js';
 import '../../../translations/fr.js';
 import { requireWebgl2 } from '../../../../test/webgl2.js';
+import {
+  createControlledIntersectionObserver,
+  installMapTestEnv,
+} from '../../../../test/map-test-harness.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
+import { mapEngineChromeStyles } from './map-engine-chrome.styles.js';
 import { mapMarkerRuntimeStyles } from './map-marker-runtime.styles.js';
 import { type LyraMap, setCanvasGetContext, LOCAL_STYLE, choropleth } from '../../../../test/map-fixtures.js';
 import { connectedMapWithoutMaplibre } from '../../../../test/map-fixtures.js';
@@ -49,6 +54,7 @@ it('floors an empty peer-owned marker target to 24px in both axes without WebGL'
 
 it('retunes the nav/zoom control group border and internal divider from the shared border-width-thin token', async () => {
   const { el } = await connectedMapWithoutMaplibre('--lr-theme-border-width-thin: 5px');
+  adoptStyles(el.shadowRoot!, mapEngineChromeStyles.cssText);
   const group = document.createElement('div');
   group.className = 'maplibregl-ctrl-group';
   const first = document.createElement('button');
@@ -64,6 +70,7 @@ it('draws popup and legend edges in the subtle border tier but keeps the control
   const { el } = await connectedMapWithoutMaplibre(
     '--lr-theme-color-surface-border-subtle: rgb(1, 2, 3); --lr-theme-color-surface-border: rgb(7, 8, 9)',
   );
+  adoptStyles(el.shadowRoot!, mapEngineChromeStyles.cssText);
   adoptStyles(el.shadowRoot!, mapMarkerRuntimeStyles.cssText);
   el.setAttribute('data-lr-surface', 'solid');
   el.legend = Array.from({ length: 101 }, (_, index) => ({
@@ -109,6 +116,7 @@ it('caps marker popup content to the map height and scrolls the overflow', async
 
 it('retunes the scale-bar bracket border from the shared border-width-medium token', async () => {
   const { el } = await connectedMapWithoutMaplibre('--lr-theme-border-width-medium: 6px');
+  adoptStyles(el.shadowRoot!, mapEngineChromeStyles.cssText);
   const scale = document.createElement('div');
   scale.className = 'maplibregl-ctrl-scale';
   el.shadowRoot!.append(scale);
@@ -199,16 +207,7 @@ it('constructs a maplibregl.Map and exposes it via the map getter', async functi
 });
 
 it('forwards renderWorldCopies only when explicitly authored, preserving the peer default', async () => {
-  const OriginalIntersectionObserver = window.IntersectionObserver;
-  const originalGetContext = HTMLCanvasElement.prototype.getContext;
-  Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-  setCanvasGetContext(
-    HTMLCanvasElement.prototype,
-    function (this: HTMLCanvasElement, contextId: string, ...rest: unknown[]) {
-      if (contextId === 'webgl2') return {};
-      return originalGetContext.call(this, contextId as never, ...(rest as []));
-    },
-  );
+  const restoreEnv = installMapTestEnv();
 
   const constructed: Record<string, unknown>[] = [];
   class ConstructionMap {
@@ -243,25 +242,12 @@ it('forwards renderWorldCopies only when explicitly authored, preserving the pee
     expect(constructed[2]!['renderWorldCopies']).to.equal(true);
   } finally {
     for (const el of elements) el.remove();
-    HTMLCanvasElement.prototype.getContext = originalGetContext;
-    Object.defineProperty(window, 'IntersectionObserver', {
-      configurable: true,
-      value: OriginalIntersectionObserver,
-    });
+    restoreEnv();
   }
 });
 
 it('forwards refreshExpiredTiles only when refresh-expired-tiles="false" opts out', async () => {
-  const OriginalIntersectionObserver = window.IntersectionObserver;
-  const originalGetContext = HTMLCanvasElement.prototype.getContext;
-  Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-  setCanvasGetContext(
-    HTMLCanvasElement.prototype,
-    function (this: HTMLCanvasElement, contextId: string, ...rest: unknown[]) {
-      if (contextId === 'webgl2') return {};
-      return originalGetContext.call(this, contextId as never, ...(rest as []));
-    },
-  );
+  const restoreEnv = installMapTestEnv();
 
   const constructed: Record<string, unknown>[] = [];
   class ConstructionMap {
@@ -295,11 +281,7 @@ it('forwards refreshExpiredTiles only when refresh-expired-tiles="false" opts ou
     expect(Object.prototype.hasOwnProperty.call(constructed[2], 'refreshExpiredTiles')).to.be.false;
   } finally {
     for (const el of elements) el.remove();
-    HTMLCanvasElement.prototype.getContext = originalGetContext;
-    Object.defineProperty(window, 'IntersectionObserver', {
-      configurable: true,
-      value: OriginalIntersectionObserver,
-    });
+    restoreEnv();
   }
 });
 
@@ -362,8 +344,6 @@ it('resizes only the current connected map when its allocated container changes'
 
 it('keeps a constructed map usable when allocation observation throws and ignores its queued delivery', async () => {
   const OriginalResizeObserver = window.ResizeObserver;
-  const OriginalIntersectionObserver = window.IntersectionObserver;
-  const originalGetContext = HTMLCanvasElement.prototype.getContext;
   const observers: Array<{ callback: ResizeObserverCallback; instance: ResizeObserver; disconnected: number; target?: Element }> = [];
   class ThrowingResizeObserver {
     readonly record: typeof observers[number];
@@ -391,13 +371,9 @@ it('keeps a constructed map usable when allocation observation throws and ignore
   el.engine = 'maplibre';
   (el as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = () => Promise.resolve({ Map: AllocationMap });
   el.mapStyle = LOCAL_STYLE;
+  const restoreEnv = installMapTestEnv();
   try {
     Object.defineProperty(window, 'ResizeObserver', { configurable: true, value: ThrowingResizeObserver });
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    setCanvasGetContext(HTMLCanvasElement.prototype, function (contextId, ...rest) {
-      if (contextId === 'webgl2') return {};
-      return originalGetContext.call(this, contextId as never, ...(rest as []));
-    });
     document.body.append(el);
     await waitUntil(() => el.map != null, 'map did not survive the observer registration failure');
     await el.updateComplete;
@@ -415,27 +391,13 @@ it('keeps a constructed map usable when allocation observation throws and ignore
     expect(removals).to.equal(1);
   } finally {
     el.remove();
-    HTMLCanvasElement.prototype.getContext = originalGetContext;
+    restoreEnv();
     Object.defineProperty(window, 'ResizeObserver', { configurable: true, value: OriginalResizeObserver });
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: OriginalIntersectionObserver });
   }
 });
 
 it('requires an explicit style when an offscreen map becomes visible in the same update that removes its style', async () => {
-  const OriginalIntersectionObserver = window.IntersectionObserver;
-  const originalGetContext = HTMLCanvasElement.prototype.getContext;
-  let intersection: IntersectionObserverCallback | undefined;
-  let observer: IntersectionObserver | undefined;
-  class ControlledIntersectionObserver {
-    constructor(callback: IntersectionObserverCallback) {
-      intersection = callback;
-      observer = this as unknown as IntersectionObserver;
-    }
-    observe(): void {}
-    unobserve(): void {}
-    disconnect(): void {}
-    takeRecords(): IntersectionObserverEntry[] { return []; }
-  }
+  const visibility = createControlledIntersectionObserver();
   let constructions = 0;
   class OffscreenMap {
     constructor() { constructions += 1; }
@@ -447,27 +409,23 @@ it('requires an explicit style when an offscreen map becomes visible in the same
   (el as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = () => Promise.resolve({ Map: OffscreenMap });
   el.mapStyle = LOCAL_STYLE;
   el.strings = { mapStyleRequired: 'Choose a style before opening the map' };
+  const restoreEnv = installMapTestEnv({ intersectionObserver: visibility.Observer });
   try {
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: ControlledIntersectionObserver });
-    setCanvasGetContext(HTMLCanvasElement.prototype, function (contextId, ...rest) {
-      if (contextId === 'webgl2') return {};
-      return originalGetContext.call(this, contextId as never, ...(rest as []));
-    });
     document.body.append(el);
     await waitUntil(() => el.shadowRoot!.querySelector('[part="container"]') != null, 'offscreen container never rendered');
     await el.updateComplete;
     expect(constructions).to.equal(0);
     el.mapStyle = undefined;
-    if (!intersection || !observer) throw new Error('The visibility observer was not installed.');
-    intersection([{ isIntersecting: true } as IntersectionObserverEntry], observer);
+    const observer = visibility.instances[0];
+    if (!observer) throw new Error('The visibility observer was not installed.');
+    observer.callback([{ isIntersecting: true } as IntersectionObserverEntry], observer as unknown as IntersectionObserver);
     await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') != null, 'missing style never reached its error state');
     expect(constructions).to.equal(0);
     expect(el.map).to.equal(undefined);
     expect(el.shadowRoot!.querySelector('[part="error"]')!.textContent!.trim()).to.equal('Choose a style before opening the map');
   } finally {
     el.remove();
-    HTMLCanvasElement.prototype.getContext = originalGetContext;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: OriginalIntersectionObserver });
+    restoreEnv();
   }
 });
 
@@ -545,6 +503,7 @@ it('coalesces peer-control size deliveries and cancels stale work across disconn
 
 it('reserves peer-control height in layout pixels when an ancestor scales the map', async () => {
   const { wrapper, el } = await connectedMapWithoutMaplibre();
+  adoptStyles(el.shadowRoot!, mapEngineChromeStyles.cssText);
   el.style.inlineSize = '320px';
   el.style.setProperty('--lr-map-height', '240px');
   const base = document.createElement('div');

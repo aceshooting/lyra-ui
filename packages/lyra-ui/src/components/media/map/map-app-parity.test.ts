@@ -8,7 +8,12 @@ import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
 import type { LyraMapDrawingSnapshot, LyraMapDrawingVertexEndDetail, LyraMapInteractionDetail, LyraMapPointerDetail,
   LyraMapGeolocateDetail, LyraMapStyleSpecification } from './map.class.js';
 import { loadMapControlRuntime, loadMapDrawingRuntime, loadMapOwnedFeatureRuntime } from './map-feature-loader.js';
-import { ControlMapEngine, FakeGeolocateControl as Geolocate, FakeAttributionControl as Attribution } from '../../../../test/map-control-engine.js';
+import {
+  ControlMapEngine,
+  FakeAttributionControl as Attribution,
+  FakeGeolocateControl as Geolocate,
+  installMapTestEnv,
+} from '../../../../test/map-test-harness.js';
 
 type Layer = { readonly id: string; readonly type?: string; readonly source?: string; readonly 'source-layer'?: string; readonly paint?: Record<string, unknown> };
 /** A basemap with two vector POI layers, a road layer and a background, as a tiled style declares them. */
@@ -59,8 +64,7 @@ class ParityMap extends ControlMapEngine {
   unproject(point: readonly [number, number]) { return { lng: (point[0] - 100) / 10, lat: (point[1] - 100) / 10 }; }
 }
 
-const originalObserver = window.IntersectionObserver;
-const originalContext = HTMLCanvasElement.prototype.getContext;
+let restoreEnv: (() => void) | undefined;
 
 async function create(configure: (element: LyraMap, wrapper: HTMLDivElement) => void = () => undefined) {
   const wrapper = await fixture<HTMLDivElement>(html`<div style="--parity-brand: rgb(10, 20, 30)"></div>`);
@@ -110,14 +114,11 @@ describe('lr-map application parity', () => {
   before(() => Promise.all([loadMapDrawingRuntime(), loadMapOwnedFeatureRuntime(), loadMapControlRuntime()]));
   beforeEach(() => {
     ParityMap.initialReady = false; ParityMap.prepare = undefined; ParityMap.initialZoomGesture = true;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-      value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) { return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as [])); } });
+    restoreEnv = installMapTestEnv();
   });
   afterEach(() => {
     fixtureCleanup();
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: originalObserver });
-    HTMLCanvasElement.prototype.getContext = originalContext;
+    restoreEnv?.(); restoreEnv = undefined;
   });
 
   describe('initialization="interaction"', () => {

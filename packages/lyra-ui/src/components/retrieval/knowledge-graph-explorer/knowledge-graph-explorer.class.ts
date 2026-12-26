@@ -42,12 +42,12 @@ import {
   graphLengthConverter,
   graphLinkIdentity,
   normalizeGraphModel,
-} from '../graph/graph-model.js';
+} from '../../../internal/graph-model.js';
 import {
   focusGraphSourceComposition,
   resolveGraphSourceComposition,
   setGraphSourceComposition,
-} from '../graph/graph-source-composition.js';
+} from '../../../internal/graph-source-composition.js';
 import { canonicalIdentityList, isNonBlankIdentity } from '../retrieval-identity.js';
 import type { LyraPathElement } from '../path-strip/path-strip.class.js';
 export type { LyraPathElement } from '../path-strip/path-strip.class.js';
@@ -193,7 +193,7 @@ export interface LyraKnowledgeGraphExplorerEventMap {
  * @csspart base - The root wrapper.
  * @csspart toolbar - The row wrapping the search input and the type-filter legend.
  * @csspart search - The toolbar's search `lr-input`.
- * @csspart legend - The composed `lr-graph-legend`.
+ * @csspart legend - The composed `lr-graph-legend`. Absent while `withoutLegend` is set.
  * @csspart search-results - The search-match list, only rendered while `query` is non-empty.
  * @csspart search-result - One search-match row (`role="listitem"`, wrapping a `<button>`).
  * @csspart search-empty - The "no matches" message.
@@ -472,6 +472,9 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
    * fills the container without `::part()` overrides. Needs a definite parent height.
    */
   @property({ type: Boolean, reflect: true }) fill = false;
+
+  /** Omits the built-in type-filter legend (`lr-graph-legend`) from the toolbar. Programmatic `hiddenTypes`, search, graph styling and details stay intact. */
+  @property({ type: Boolean, attribute: 'without-legend', reflect: true }) withoutLegend = false;
 
   /** Requested width of the composed graph viewport. */
   @property({ converter: graphLengthConverter }) width: number | string = 800;
@@ -951,14 +954,16 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
             @focus=${stopOwnedEvent}
             @blur=${stopOwnedEvent}
           ></lr-input>
-          <lr-graph-legend
-            part="legend"
-            .strings=${this.strings}
-            .types=${model.nodeTypes}
-            .hiddenTypes=${hiddenTypes}
-            @lr-visibility-change-request=${this.onVisibilityChangeProposal}
-            @lr-visibility-change=${this.onVisibilityChange}
-          ></lr-graph-legend>
+          ${this.withoutLegend
+            ? nothing
+            : html`<lr-graph-legend
+                part="legend"
+                .strings=${this.strings}
+                .types=${model.nodeTypes}
+                .hiddenTypes=${hiddenTypes}
+                @lr-visibility-change-request=${this.onVisibilityChangeProposal}
+                @lr-visibility-change=${this.onVisibilityChange}
+              ></lr-graph-legend>`}
         </div>
         ${this.graphSource !== undefined && sourceFilter.empty
           ? html`<p part="source-status">${this.localize(sourceFilter.invalid ? 'statusError' : 'graphExplorerAllTypesHidden')}</p><button type="button" part="source-clear" data-source-clear-types @click=${() => { if (!sourceCurrent()) return; this.hiddenTypes = []; this.emit('lr-hidden-types-change', { hiddenTypes: this.hiddenTypes }); }}>${this.localize('graphExplorerClearTypes')}</button>`

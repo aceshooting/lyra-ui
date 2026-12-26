@@ -1,4 +1,3 @@
-import type { LyraGraphSource } from '../../../data-sources.js';
 import {
   collectionTruncationWarningKey,
   snapshotPublicCollection,
@@ -17,16 +16,16 @@ import type {
   D3SimulationNodeDatum,
 } from './graph-loader.js';
 import type {
+  GraphSource,
   LyraGraphCommunity,
   LyraGraphEdge,
   LyraGraphNode,
+  LyraGraphPickKind,
   LyraGraphView,
   NormalizedGraphModel,
 } from './graph-model.js';
 
-/** Complete host-owned node/edge catalog with bounded graph scenes. Source edges require stable IDs. */
-export type GraphSource = LyraGraphSource<LyraGraphNode, LyraGraphEdge & { readonly id: string }>;
-export type LyraGraphPickKind = 'node' | 'link';
+export type { GraphSource, LyraGraphPickKind };
 /** See `nodeLabels`'s own doc for the per-renderer default when unset. */
 export type LyraGraphNodeLabelsMode = 'always' | 'zoom' | 'none';
 export type LyraGraphLayout = 'force' | 'layered' | 'preset';

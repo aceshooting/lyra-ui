@@ -35,6 +35,8 @@ group instead.
   in the visible `marker-legend` and contributes its value and range to the accessible description.
 - `label: string = ''` (accessible name of the group)
 - `withLabels: boolean = false` (attribute `with-labels`, reflected)
+- `withoutLegend: boolean = false` (attribute `without-legend`, reflected) — omits the visible
+  `marker-legend` while keeping marker ticks and the accessible description intact.
 - `valueFormatter?: LyraCategoryBarValueFormatter` (property only; receives `(value, role)`).
   The role is `'start'` or `'end'` for range endpoints in the accessible description, `'tick'` for
   visible boundary labels, and `'marker'` for the marker value in the description. A formatter can

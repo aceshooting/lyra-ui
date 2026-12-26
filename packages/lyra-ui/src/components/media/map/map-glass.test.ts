@@ -6,6 +6,7 @@ import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { mapScenePanelStyles } from './map-scene-panel.styles.js';
 import { mapDrawingUiStyles } from './map-drawing-ui.styles.js';
 import { mapActionBarsStyles } from './map-action-bars.styles.js';
+import { mapEngineChromeStyles } from './map-engine-chrome.styles.js';
 import { mapAnchorSurfaceStyles } from './map-anchor-controller.js';
 import '../../lr-map.js';
 import type { LyraMap } from '../../lr-map.js';
@@ -29,6 +30,7 @@ async function chromeFixture(look = 'shadcn', mode = 'light', treatment = 'glass
     return element;
   });
   const legend = host.shadowRoot!.querySelector<HTMLElement>('[part="legend"]')!;
+  adoptStyles(host.shadowRoot!, mapEngineChromeStyles.cssText);
   adoptStyles(host.shadowRoot!, mapActionBarsStyles.cssText);
   adoptStyles(host.shadowRoot!, mapAnchorSurfaceStyles.cssText);
   return { host, controls, legend, surfaces: [...controls, legend] };
@@ -111,6 +113,7 @@ describe('map floating chrome material', () => {
       .controls=${{ navigation: true, attribution: false }} style="inline-size:1280px;block-size:300px"></lr-map>`);
     await waitUntil(() => host.shadowRoot!.querySelector('[part~="initialization-control"]') !== null);
     const outline = host.shadowRoot!.querySelector<HTMLElement>('[part~="initialization-control"]')!;
+    adoptStyles(host.shadowRoot!, mapEngineChromeStyles.cssText);
     const control = document.createElement('div');
     control.className = 'maplibregl-ctrl maplibregl-ctrl-group';
     host.shadowRoot!.querySelector('[part="base"]')!.append(control);

@@ -1,5 +1,10 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
-import { ControlMapEngine, FakeAttributionControl, FakeMapControl } from '../../../../test/map-control-engine.js';
+import {
+  ControlMapEngine,
+  FakeAttributionControl,
+  FakeMapControl,
+  installMapTestEnv,
+} from '../../../../test/map-test-harness.js';
 import { LyraMap, LYRA_MAP_EMPTY_STYLE, type LyraMapControls } from '../../lr-map.js';
 void LyraMap;
 
@@ -44,8 +49,7 @@ class ChromeMap extends ControlMapEngine {
   }
   override removeControl(control: FakeMapControl): void { super.removeControl(control); (control as Partial<NativeAttribution>).root?.remove(); }
 }
-const originalContext = HTMLCanvasElement.prototype.getContext;
-const originalObserver = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
+let restoreEnv: (() => void) | undefined;
 async function mutations(): Promise<void> { await new Promise<void>(resolve => setTimeout(resolve, 0)); }
 async function mount(controls?: LyraMapControls) {
   const wrapper = await fixture<HTMLElement>(html`<section style="inline-size:390px"></section>`);
@@ -70,15 +74,12 @@ async function mount(controls?: LyraMapControls) {
 describe('lr-map owned attribution disclosure state', () => {
   beforeEach(() => {
     NativeAttribution.created.length = 0;
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
-      return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
-    } as typeof originalContext;
+    restoreEnv = installMapTestEnv();
   });
   afterEach(() => {
-    fixtureCleanup(); HTMLCanvasElement.prototype.getContext = originalContext;
-    if (originalObserver) Object.defineProperty(window, 'IntersectionObserver', originalObserver);
-    else Reflect.deleteProperty(window, 'IntersectionObserver');
+    fixtureCleanup();
+    restoreEnv?.();
+    restoreEnv = undefined;
   });
 
   it('reports the default control once per settled transition, coalescing synchronous native mutations', async () => {

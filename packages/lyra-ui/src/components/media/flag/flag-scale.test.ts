@@ -33,3 +33,41 @@ it('shares concurrent identical resolver work while allowing later retries', asy
     await waitUntil(() => !!retry.shadowRoot!.querySelector('img'));
   } finally {wrapper.remove();setFlagUrlResolver(null);}
 });
+
+it('shares one IntersectionObserver across 200 pending flags and mounts zero lr-skeleton or assertive sinks', async () => {
+  const OriginalObserver = window.IntersectionObserver;
+  let constructed = 0;
+  let disconnected = 0;
+  class CountingIntersectionObserver extends OriginalObserver {
+    constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+      super(callback, options);
+      constructed += 1;
+    }
+    override disconnect(): void {
+      disconnected += 1;
+      super.disconnect();
+    }
+  }
+  window.IntersectionObserver = CountingIntersectionObserver;
+  let wrapper: HTMLElement | undefined;
+  try {
+    wrapper = await fixture<HTMLElement>(html`<div>${Array.from(
+      { length: 200 },
+      (_, index) => html`<lr-flag src=${`/pending-scale-flag-${index}.svg`} label=${`Flag ${index}`}></lr-flag>`,
+    )}</div>`);
+    const flags = Array.from(wrapper.querySelectorAll<LyraFlag>('lr-flag'));
+    await Promise.all(flags.map((flag) => flag.updateComplete));
+    expect(constructed).to.equal(1);
+    expect(flags.every((flag) => flag.shadowRoot!.querySelector('lr-skeleton') === null)).to.equal(true);
+    expect(document.querySelector('[data-lr-live-region="assertive"]') === null).to.equal(true);
+    recordScaleMeasurement('lr-flag', '200 pending flags shared observer', { intersectionObservers: constructed });
+    for (const flag of flags) {
+      flag.shadowRoot!.querySelector('img')!.dispatchEvent(new Event('load'));
+    }
+    await Promise.all(flags.map((flag) => flag.updateComplete));
+    expect(disconnected).to.equal(1);
+  } finally {
+    wrapper?.remove();
+    window.IntersectionObserver = OriginalObserver;
+  }
+});

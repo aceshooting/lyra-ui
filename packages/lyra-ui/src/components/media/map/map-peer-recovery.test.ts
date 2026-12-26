@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { installMapTestEnv } from '../../../../test/map-test-harness.js';
 import { buildGeoJsonPropertyDiff, type LyraMap } from './map.class.js';
 import '../../lr-map.js';
 
@@ -39,20 +40,7 @@ class RecoveryMap {
 }
 
 async function recoveryMap(): Promise<{ el: LyraMap; peer: RecoveryMap; restore(): void }> {
-  const originalObserver = window.IntersectionObserver;
-  const originalContext = HTMLCanvasElement.prototype.getContext;
-  Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-    configurable: true,
-    value(this: HTMLCanvasElement, context: string, ...args: unknown[]): unknown {
-      if (context === 'webgl2') return {};
-      return Reflect.apply(originalContext, this, [context, ...args]);
-    },
-  });
-  const restore = (): void => {
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: originalObserver });
-    HTMLCanvasElement.prototype.getContext = originalContext;
-  };
+  const restore = installMapTestEnv();
   try {
     const wrapper = await fixture<HTMLElement>(html`<div></div>`);
     const el = document.createElement('lr-map');

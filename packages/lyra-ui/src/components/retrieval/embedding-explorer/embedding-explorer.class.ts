@@ -148,7 +148,7 @@ export interface LyraEmbeddingExplorerEventMap {
  * @csspart base - The root wrapper.
  * @csspart plot - The SVG projection plot.
  * @csspart point - One focusable embedding point.
- * @csspart legend - The visible cluster-name list.
+ * @csspart legend - The visible cluster-name list. Absent while `withoutLegend` is set.
  * @csspart legend-item - One cluster's legend entry.
  * @csspart legend-swatch - One cluster's decorative color swatch.
  * @csspart legend-label - One cluster's visible name.
@@ -299,6 +299,9 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
   /** Visible coordinate bounds, or null for the full global domain. Noncollapsed global axes
    * require positive viewport spans; explicit bounds must stay inside the global domain. */
   @property({ attribute: false }) viewport: LyraSpatialBounds | null = null;
+
+  /** Omits the built-in cluster legend. Point colors, accessible descriptions and interaction stay intact. */
+  @property({ type: Boolean, attribute: 'without-legend', reflect: true }) withoutLegend = false;
 
   private spatialChanged(): void {
     super.requestUpdate('spatial', undefined, { hasChanged: () => true });
@@ -808,6 +811,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
   }
 
   private renderLegend(clusterIndices: ReadonlyMap<string, number>): TemplateResult | typeof nothing {
+    if (this.withoutLegend) return nothing;
     const visibleClusters = [...clusterIndices].filter(([cluster]) => cluster.trim());
     if (!visibleClusters.length) return nothing;
     return html`<lr-graph-legend part="legend" role="list" without-interaction .strings=${this.strings}
@@ -861,7 +865,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
         ${points.map((point, index) => guard([...scope, point, index, this.activeIndex === index, this.selectedPointId === point.id],
           () => this.renderPoint(point, index, view, clusterIndices)))}
       </svg>
-      ${guard([clusterIndices, this.strings], () => this.renderLegend(clusterIndices))}` : nothing}
+      ${this.withoutLegend ? nothing : guard([clusterIndices, this.strings], () => this.renderLegend(clusterIndices))}` : nothing}
       ${model.loading ? html`<p part="limit">${this.localize('embeddingExplorerSpatialLoading')}</p>` : html`<p part="limit">${summary}</p>`}
       ${!model.loading && !model.error && binding?.count === 0 ? html`<p part="empty">${this.localize('embeddingExplorerEmpty')}</p>` : nothing}
     </div>`;
@@ -933,7 +937,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
             ><span>${pointLabel(point)}</span> <span>${coordinates}</span> <span>${point.cluster ?? ''}</span></div>`;
           }))}
         </div>` : nothing}
-        ${!textOnly ? guard([clusterIndices, this.strings], () => this.renderLegend(clusterIndices)) : nothing}
+        ${!textOnly && !this.withoutLegend ? guard([clusterIndices, this.strings], () => this.renderLegend(clusterIndices)) : nothing}
         <div part="pagination" role="group" aria-label=${this.localize('paginationLabel')}>
           <button part="page-button" type="button" ?disabled=${page.page === 0} @click=${(event: Event) => { if (current(event)) void this.movePage(-1, event); }}>${this.localize('previous')}</button>
           <span>${this.localize('paginationApplied', undefined, { page: number.format(page.page + 1), totalPages: number.format(page.pageCount) })}</span>
@@ -976,7 +980,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
               total: numberFormat.format(this.sampledFrom || points.length),
             })}</p>`
         : nothing}
-      ${guard([clusterIndices, this.strings], () => this.renderLegend(clusterIndices))}
+      ${this.withoutLegend ? nothing : guard([clusterIndices, this.strings], () => this.renderLegend(clusterIndices))}
     </div>`;
   }
 }
