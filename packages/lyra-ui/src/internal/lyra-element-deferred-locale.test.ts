@@ -86,6 +86,24 @@ describe('default-English locale fast path', () => {
     }
   });
 
+  it('follows English messages registered after English metadata', async () => {
+    const result = await inNewPage<string[]>(`
+      ${PROBE}
+      registerLyraLocale('en', {}, { dir: 'ltr' });
+      const mounted = create('mounted');
+      document.body.append(mounted);
+      await settle(mounted);
+      const before = text(mounted);
+      registerLyraLocale('en', { close: 'Dismiss' });
+      await settle(mounted);
+      const fresh = create('fresh');
+      document.body.append(fresh);
+      await settle(fresh);
+      return [before, text(mounted), text(fresh)];
+    `);
+    expect(result).to.deep.equal(['Close', 'Dismiss', 'Dismiss']);
+  });
+
   it('does not hold an element that was changed and removed in one task', async () => {
     const enrolled = await inNewPage<string[]>(`
       ${PROBE}

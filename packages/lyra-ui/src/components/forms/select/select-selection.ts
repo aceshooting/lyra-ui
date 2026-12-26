@@ -28,7 +28,7 @@ import {
   wasOptionInitiallySelected,
 } from '../../../internal/option-selection.js';
 import type { LyraPickerDetailValue } from '../../../internal/picker-value.js';
-import { requestThenCommit } from '../../../internal/request-commit.js';
+import { requestFromComposite, requestThenCommit } from '../../../internal/request-commit.js';
 import { foldSearchText } from '../../../internal/search-haystack.js';
 import { TypeAheadBuffer, type TypeAheadMemo } from '../../../internal/type-ahead-buffer.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
@@ -619,7 +619,8 @@ export class SelectSelectionController {
       requestThenCommit({
         requestDetail: { value, previousValue, data: requestData },
         guard: this.selectionWriteGuard,
-        emitRequest: (detail, init: { cancelable: true }) => this.bind.emitEvent('lr-change-request', detail, init),
+        emitRequest: (detail, init: { cancelable: true }) =>
+          requestFromComposite(this.host, detail.value) ?? this.bind.emitEvent('lr-change-request', detail, init),
         commit: () => {
           const liveOptions = new Set(
             this.host.renderRoot.querySelector<HTMLSlotElement>('slot:not([name])')?.assignedElements({ flatten: true }) ?? [],

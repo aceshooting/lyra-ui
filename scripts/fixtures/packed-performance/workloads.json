@@ -32,6 +32,10 @@
     "grid-update": ["reassigned row revision is visible", "virtual row window and DOM count are recorded"],
     "tree-scroll": ["requested node identity is visible", "all data nodes remain accounted for"],
     "tree-update": ["reassigned node label is visible", "all data nodes remain accounted for"],
+    "tree-reveal": [
+      "a tree in its default configuration reveals the requested node identity",
+      "a release with windowing mounts fewer rows than data nodes, an earlier one mounts all of them"
+    ],
     "style-switch": [
       "all six public looks are selected through setLyraStyle",
       "mode, accent, and density snapshots match every requested switch",

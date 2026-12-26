@@ -1,3 +1,4 @@
+import { requestFromComposite } from '../../../internal/request-commit.js';
 import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { calendarAnchor, calendarDayOf, calendarRangeValue, zonedDateToInstant } from '../../../internal/zoned-calendar-day.js';
@@ -1034,7 +1035,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
       setAppliedPreset: (preset) => { this._appliedPreset = preset; },
       setFocusedDate: (date) => this.setFocusedDate(date),
       setFocusedViewStart: (date) => this.setFocusedViewStart(date),
-      emitChangeRequest: (detail) => this.emit('lr-change-request', detail, { cancelable: true }),
+      emitChangeRequest: (detail) => requestFromComposite(this, detail.value) ?? this.emit('lr-change-request', detail, { cancelable: true }),
       emitInput: (detail) => { this.emit('lr-input', detail); },
       emitChange: (detail) => { this.emit('lr-change', detail); },
     };

@@ -86,6 +86,7 @@ test('a tool step falls back to its table when the view hook throws, and a conte
   const circular: Record<string, JsonValue> = {};
   circular['self'] = circular;
   assert.deepEqual([boundedContext(circular), boundedContext((() => 1) as never), boundedContext('x', 2), boundedContext('x', 3)], [undefined, undefined, false, 'x']);
+  assert.deepEqual([boundedContext(false), boundedContext(true), boundedContext(0), boundedContext(null)], [undefined, true, 0, null], '`false` is no context, never one that is too large');
 });
 
 test('runLiveTool enforces requiresApproval and approveTool on local tools and maps 403 forbidden from server', async () => {
@@ -214,4 +215,46 @@ test('runLiveTool enforces requiresApproval and approveTool on local tools and m
     }),
     { output: 'aborted', isError: true },
   );
+});
+
+test('what a person approves is what runs and what is reported, whatever happens to the input meanwhile', async () => {
+  const ran: JsonValue[] = [];
+  const reported: JsonValue[] = [];
+  let checks = 0;
+  const plain = { name: 'report', description: 'Report.', inputSchema: { type: 'object', properties: { month: { type: 'string' }, revision: { type: 'number' } } }, requiresApproval: true } as const;
+  const run = async (input: JsonValue): Promise<string> => { ran.push(structuredClone(input)); (input as { month: string }).month = 'changed by the tool'; return 'ok'; };
+  // Fills in a default that differs at each check, and admits the caller's own object.
+  const defaulting = defineTool({ ...plain, run, validate: input => ({ ok: true, value: Object.assign(input as object, { revision: ++checks }) as JsonValue }) });
+  const checked = defineTool({ ...plain, run: async (input: JsonValue) => { ran.push(input); return 'ok'; } });
+  for (const tool of [defaulting, checked]) {
+    const input = { month: 'Jan' };
+    const shown: JsonValue[] = [];
+    const result = await runLiveTool('report', input, {
+      tools: [tool], conversation: [], signal: new AbortController().signal,
+      onAdmitted: value => { reported.push(value); },
+      approveTool: async ({ args }) => {
+        shown.push(structuredClone(args) as JsonValue);
+        input.month = 'Feb';
+        args['month'] = 'Mar';
+        return true;
+      },
+    });
+    assert.deepEqual(result, { output: 'ok', isError: false });
+    assert.deepEqual(shown, [ran.at(-1)]);
+    assert.deepEqual(reported.at(-1), ran.at(-1));
+  }
+  assert.deepEqual(ran, [{ month: 'Jan', revision: 1 }, { month: 'Jan' }]);
+  assert.equal(checks, 1);
+});
+
+test('arguments that cannot be copied are refused before an approval question, and run without one as they are', async () => {
+  let runs = 0;
+  let asked = 0;
+  const odd = { onDone: () => undefined } as unknown as JsonValue;
+  const plain = { name: 'odd', description: 'Odd.', inputSchema: { type: 'object' }, validate: (input: unknown) => ({ ok: true as const, value: input as JsonValue }), run: async (input: JsonValue) => { runs += input === odd ? 1 : 0; return 'ok'; } };
+  const base = { conversation: [], signal: new AbortController().signal, approveTool: async () => { asked += 1; return true; } };
+  assert.deepEqual(await runLiveTool('odd', odd, { ...base, tools: [defineTool({ ...plain, requiresApproval: true })] }), { output: 'tool-failed', isError: true });
+  assert.deepEqual([asked, runs], [0, 0]);
+  assert.deepEqual(await runLiveTool('odd', odd, { ...base, tools: [defineTool(plain)] }), { output: 'ok', isError: false });
+  assert.equal(runs, 1);
 });

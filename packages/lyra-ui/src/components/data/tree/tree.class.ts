@@ -916,8 +916,10 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   private syncWindow(window: TreeWindow): void {
     const nested = this.nodeElements.filter((node) => !window.rowOf(node));
     if (nested.length === 0) { window.sync(this.data, this.declaredRootCount); return; }
-    const carried = new Map(this.allNodeElements().map((node) => [node.nodeId, { item: node.item, selected: node.selected }]));
-    window.sync(this.data, this.declaredRootCount, carried, nested);
+    const all = this.allNodeElements();
+    const carried = new Map(all.map((node) => [node.nodeId, { item: node.item, selected: node.selected }]));
+    const loading = all.filter((node) => node.loading && node.parentNode !== this);
+    window.sync(this.data, this.declaredRootCount, carried, [...nested, ...loading]);
   }
 
   protected override firstUpdated(changed: PropertyValues): void {

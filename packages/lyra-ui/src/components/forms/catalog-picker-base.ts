@@ -14,7 +14,7 @@ import { collectionSupport } from '../../internal/collection-snapshot.js';
 import { autocorrectConverter, normalizeAutocorrect, spellcheckConverter } from '../../internal/converters.js';
 import { relayNativeEvent } from '../../internal/native-event-relay.js';
 import { emitValueEvents } from '../../internal/value-events.js';
-import { requestThenCommit } from '../../internal/request-commit.js';
+import { REQUEST_OWNED_CHANGE, requestThenCommit } from '../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../internal/veto-write-guard.js';
 import { deepActiveElementIn, shadowFocusTarget } from '../../internal/active-element.js';
 import { submitOnEnter } from '../../internal/submit-on-enter.js';
@@ -374,20 +374,14 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   // A listener that answers `lr-change-request` by writing `value` finishes before the visible
   // control commits; the guard records that it wrote at all.
   private readonly changeGuard = new VetoWriteGuard();
-  /** Re-issues the visible control's selection proposal as this picker's own request. */
-  private readonly onControlRequest = (event: Event): void => {
-    const child = this.control;
-    if (!child || event.target !== child) return;
-    event.stopPropagation();
-    const raw = (event as CustomEvent<{ value: unknown }>).detail.value;
-    const next = raw === null ? '' : raw;
+  /** @internal Raises the visible control's selection proposal as this picker's own request. */
+  [REQUEST_OWNED_CHANGE](control: Element, proposed: unknown): boolean | undefined {
+    if (control !== this.control) return undefined;
+    const next = proposed === null ? '' : proposed;
     // An unavailable proposal is not offered to listeners; the control treats it as a veto, so it
     // never commits, closes or announces anything.
-    if (!this.acceptsProposal(next)) {
-      event.preventDefault();
-      return;
-    }
-    if (next === this.value) return;
+    if (!this.acceptsProposal(next)) return false;
+    if (next === this.value) return true;
     let accepted = false;
     requestThenCommit({
       requestDetail: { value: next, previousValue: this.value },
@@ -398,10 +392,9 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
       // refuses one whose listener detached or adopted it.
       commit: () => { accepted = this.acceptsProposal(next); },
     });
-    if (accepted) return;
-    event.preventDefault();
-    this.requestInternalUpdate('changeVeto');
-  };
+    if (!accepted) this.requestInternalUpdate('changeVeto');
+    return accepted;
+  }
   private readonly onControlEvent = (event: Event): void => {
     const child = this.control;
     if (!child || event.target !== child) return;
@@ -658,7 +651,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
       .autocapitalize=${this.usingCombobox ? this.autocapitalize : noChange} .autocorrect=${this.usingCombobox ? this.autocorrect : noChange}
       autocorrect=${this.usingCombobox && this.hasAttribute('autocorrect') ? (this.autocorrect ? 'on' : 'off') : nothing}
       @input=${this.onControlEvent} @lr-input=${this.onControlEvent} @lr-filter=${this.onControlEvent}
-      @change=${this.onControlEvent} @lr-change=${this.onControlEvent} @lr-change-request=${this.onControlRequest}
+      @change=${this.onControlEvent} @lr-change=${this.onControlEvent}
       @focus=${this.onControlFocus} @blur=${this.onControlFocus} @focusout=${this.onControlFocusOut}
       @keydown=${this.onControlKeyDown} @lr-show=${this.onControlShow}
       @lr-activate=${this.onControlOutcome} @lr-clear=${this.onControlOutcome}

@@ -75,9 +75,11 @@ reach into a shadow root until hydration adopts the layer there. Without any lin
 JavaScript, server-rendered components paint without resolved tokens, as a page without Lyra's styles
 always did.
 
-Server setup (the fallback must precede Lit's renderer):
+Server setup. Register every component the template uses before `render()`; an unregistered tag is
+written without its shadow template. The fallback must precede Lit's renderer:
 
 ```ts
+import "@aceshooting/lyra-ui/components/lr-page.js";
 import { lyraSsrElementRenderers } from "@aceshooting/lyra-ui/ssr.js";
 import { render, LitElementRenderer } from "@lit-labs/ssr";
 import { html } from "lit";

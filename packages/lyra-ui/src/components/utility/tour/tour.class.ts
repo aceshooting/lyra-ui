@@ -1,5 +1,6 @@
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
+import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
 import { isCrossRealmPlainRecord } from '../../../internal/object-guards.js';
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
@@ -439,6 +440,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   }
   set open(next: boolean) {
     const normalized = Boolean(next);
+    if (this.#joinRequest(normalized)) return;
     if (normalized === this._open) return;
     if (!this.hasUpdated) {
       this.commitOpen(normalized);
@@ -449,7 +451,36 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     if (this._open !== normalized) this.toggleAttribute('open', this._open);
   }
 
+  private readonly openRequest = new ModalOpenRequest();
+  /** The step of a `start()` made while an open or close proposal is being dispatched. */
+  private requestedStart: number | undefined;
+  /** Counts committed open and close changes, so notifications of an older one can stop. */
+  private openChanges = 0;
+
+  /** Takes a request made during a running proposal; the last one decides when its event returns. */
+  #joinRequest(next: boolean, start?: number): boolean {
+    if (!this.openRequest.coalesce(next)) return false;
+    if (!next || start !== undefined) this.requestedStart = start;
+    return true;
+  }
+
+  /** Dispatches one proposal. False when it was vetoed or reversed, or when the host moved away. */
+  #propose(next: boolean, dispatch: () => Event): boolean {
+    const wasConnected = this.isConnected;
+    const startDocument = this.ownerDocument;
+    this.requestedStart = undefined;
+    this.openRequest.begin(next);
+    const accepted =
+      !dispatch().defaultPrevented &&
+      !this.openRequest.superseded(next) &&
+      (!wasConnected || (this.isConnected && this.ownerDocument === startDocument));
+    this.openRequest.finish();
+    if (!accepted) this.toggleAttribute('open', this._open);
+    return accepted;
+  }
+
   private commitOpen(next: boolean): void {
+    this.openChanges++;
     const old = this._open;
     this._open = next;
     this.requestUpdate('open', old);
@@ -722,8 +753,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
         this.commitOpen(false);
         this.hasShown = false;
         this.toggleAttribute('open', false);
-        this.emitCloseNotifications('unmount');
-        this.emit('lr-after-hide');
+        if (this.emitCloseNotifications('unmount')) this.emit('lr-after-hide');
       });
     }
   }
@@ -732,16 +762,10 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
    *  `lr-show` when opening from closed, then commits `open = true` and emits `lr-tour-start`. */
   start(index: number = 0): void {
     if (this.steps.length === 0) return;
+    if (this.#joinRequest(true, index)) return;
     if (!this._open) {
-      const wasConnected = this.isConnected;
-      const startDocument = this.ownerDocument;
-      if (
-        this.emit('lr-show', null, { cancelable: true }).defaultPrevented ||
-        this._open ||
-        (wasConnected && (!this.isConnected || this.ownerDocument !== startDocument))
-      ) {
-        return;
-      }
+      if (!this.#propose(true, () => this.emit('lr-show', null, { cancelable: true }))) return;
+      index = this.requestedStart ?? index;
     }
     this.activeIndex = this.clampIndex(index);
     this.commitOpen(true);
@@ -790,36 +814,27 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     this.end('skip');
   }
 
-  private ending = false;
   /** Steps whose change request is being dispatched. A listener may redirect to another step, but a
    *  repeated call for one of these is ignored, so requests cannot recurse without end. */
   private readonly requestedSteps = new Set<number>();
 
-  private emitCloseNotifications(reason: LyraTourEndReason): void {
+  /** Reports a committed close. Stops, with false, when a listener opened the tour again. */
+  private emitCloseNotifications(reason: LyraTourEndReason): boolean {
+    const change = this.openChanges;
     this.emit('lr-hide', { reason });
-    // An lr-hide listener may have restarted it.
-    if (this.open) return;
+    if (change !== this.openChanges) return false;
     this.emit('lr-close', { reason });
+    if (change !== this.openChanges) return false;
     this.emit('lr-tour-end', { reason });
+    return change === this.openChanges;
   }
 
   /** Requests an ordinary end, then closes and publishes the accepted reason. */
   end(reason: LyraTourEndReason = 'api'): void {
-    if (!this.open || this.ending) return;
-    const wasConnected = this.isConnected;
-    const startDocument = this.ownerDocument;
-    const aborted = (): boolean =>
-      !this.open || (wasConnected && (!this.isConnected || this.ownerDocument !== startDocument));
-    this.ending = true;
-    try {
-      if (
-        this.emit('lr-close-request', { reason }, { cancelable: true }).defaultPrevented ||
-        aborted()
-      ) {
-        return;
-      }
-    } finally {
-      this.ending = false;
+    if (this.#joinRequest(false) || !this.open) return;
+    if (!this.#propose(false, () => this.emit('lr-close-request', { reason }, { cancelable: true }))) {
+      if (this.open && this.requestedStart !== undefined) this.start(this.requestedStart);
+      return;
     }
     this.commitOpen(false);
     this.emitCloseNotifications(reason);

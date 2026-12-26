@@ -61,6 +61,22 @@ describe('interaction drivers interrupted while they wait for rendering', () => 
     expect(el.value).to.not.include('10:30');
   });
 
+  it('leaves the time alone when a listener refuses or replaces the date', async () => {
+    const el = await fixture<LyraDateTimeInput>(html`<lr-date-time-input value="2026-03-04T10:00"></lr-date-time-input>`);
+    let changes = 0;
+    el.addEventListener('lr-change', () => { changes += 1; });
+    el.addEventListener('beforeinput', (event) => event.preventDefault(), { once: true });
+    await typeIntoControl(el, '2026-03-05T13:45');
+    expect([el.value, changes]).to.deep.equal(['2026-03-04T10:00', 0]);
+
+    el.addEventListener('input', () => { el.value = '2026-07-01T08:15'; }, { once: true });
+    await typeIntoControl(el, '2026-03-05T13:45');
+    expect(el.value).to.equal('2026-07-01T08:15');
+
+    await typeIntoControl(el, '2026-03-05T13:45');
+    expect(el.value).to.equal('2026-03-05T13:45');
+  });
+
   it('puts back a files property the test environment had installed', async () => {
     const el = await fixture<LyraFileInput>(html`<lr-file-input without-announcements></lr-file-input>`);
     const native = el.shadowRoot!.querySelector<HTMLInputElement>('input[type="file"]')!;

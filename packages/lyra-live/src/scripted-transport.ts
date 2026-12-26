@@ -106,8 +106,8 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 const normalize = (text: string): string => text.trim().toLocaleLowerCase();
 
 /**
- * Create a scripted transport. Throws a `TypeError` for an invalid tree (see lyra-gen
- * `validateScriptedTree`). A turn yields `text` (the step's reply), `dashboard` (none for an empty step) and `done`; a prompt
+ * Create a scripted transport. Throws a `TypeError` for an invalid tree: it needs 3 to 256
+ * reachable steps, each with 2 to 16 choices or none (see lyra-gen `validateScriptedTree`). A turn yields `text` (the step's reply), `dashboard` (none for an empty step) and `done`; a prompt
  * matching no choice yields `request`, a step that fails to build yields `failed`, and an aborted
  * or failed turn returns the conversation to the step it started from, unless a later navigation
  * already moved it.

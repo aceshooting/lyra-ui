@@ -3,7 +3,7 @@
 // `node` condition of its published subpath) that registers them first. The list is derived from the
 // `defineLazyChildren()` loaders; `pnpm registrations` writes the plain wrappers.
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const defaultPackageDir = fileURLToPath(new URL('../..', import.meta.url));
@@ -55,6 +55,42 @@ export function deferredChildTags(tag, packageDir = defaultPackageDir) {
   return [...new Set([...children].map((match) => match[1] ?? `lr-${match[2]}`))];
 }
 
+/** Rendered in the browser only, so a server registers nothing for them. */
+const CLIENT_RENDER_TAGS = new Set(['lr-dock-panel', 'lr-tree']);
+const STATIC_SPECIFIER = /^(?:import|export)\s+(?!type\b)(?:[^'";]*?\bfrom\s*)?'(\.{1,2}\/[^']+)\.js'/gm;
+const staticImports = new Map();
+
+function staticImportsOf(packageDir, module) {
+  const key = join(packageDir, module);
+  if (!staticImports.has(key)) {
+    staticImports.set(key, [...sourceOf(packageDir, module).matchAll(STATIC_SPECIFIER)].map((match) => `${join(dirname(module), match[1])}.ts`));
+  }
+  return staticImports.get(key);
+}
+
+/** The other entries that `tag`'s browser entry loads statically and that defer children of their own.
+ *  A relative import gets their browser entry in Node too, so the wrapper has to add their wrappers. */
+export function staticDeferringTags(tag, packageDir = defaultPackageDir) {
+  const entry = `${COMPONENTS}/${tag}.ts`;
+  const visited = new Set([entry]);
+  for (const module of visited) for (const imported of staticImportsOf(packageDir, module)) visited.add(imported);
+  return [...visited]
+    .map((module) => /^src\/components\/(lr-[a-z0-9-]+)\.ts$/.exec(module)?.[1])
+    .filter((other) => other !== undefined && other !== tag && !CLIENT_RENDER_TAGS.has(other) &&
+      (hasAuthoredServerWrapper(other, packageDir) || deferredChildTags(other, packageDir).length > 0));
+}
+
+/** Every tag a server import of `tag` registers besides those its browser entry registers at once. */
+export function serverPreloadTags(tag, packageDir = defaultPackageDir) {
+  if (CLIENT_RENDER_TAGS.has(tag)) return [];
+  return [...new Set([tag, ...staticDeferringTags(tag, packageDir)].flatMap((owner) => deferredChildTags(owner, packageDir)))];
+}
+
+/** The tags whose server registration the wrapper of `tag` imports. */
+function wrapperImports(tag, packageDir) {
+  return [...new Set([...deferredChildTags(tag, packageDir), ...staticDeferringTags(tag, packageDir)])];
+}
+
 const wrapperPath = (tag) => `src/ssr/${tag.slice(3)}.ts`;
 
 /** A hand-written wrapper also installs modules other than child registrations. */
@@ -64,7 +100,8 @@ export function hasAuthoredServerWrapper(tag, packageDir = defaultPackageDir) {
 }
 
 export function ssrComponentRegistration(tag, packageDir = defaultPackageDir) {
-  return hasAuthoredServerWrapper(tag, packageDir) || deferredChildTags(tag, packageDir).length > 0
+  if (CLIENT_RENDER_TAGS.has(tag)) return undefined;
+  return hasAuthoredServerWrapper(tag, packageDir) || wrapperImports(tag, packageDir).length > 0
     ? wrapperPath(tag)
     : undefined;
 }
@@ -82,12 +119,12 @@ export function renderServerWrappers(tags, packageDir = defaultPackageDir) {
   for (const tag of tags) {
     const wrapper = ssrComponentRegistration(tag, packageDir);
     if (!wrapper) continue;
-    const children = deferredChildTags(tag, packageDir).map((child) =>
+    const children = wrapperImports(tag, packageDir).map((child) =>
       ssrRegistrationSpecifier({ tag: child, registrationModule: `src/components/${child}.ts` }, packageDir));
     if (hasAuthoredServerWrapper(tag, packageDir)) {
       const source = sourceOf(packageDir, wrapper);
       const missing = children.filter((specifier) => !source.includes(`import '${specifier}';`));
-      if (missing.length > 0) throw new Error(`${wrapper} must import the deferred children of ${tag}: ${missing.join(', ')}`);
+      if (missing.length > 0) throw new Error(`${wrapper} must import the server registrations ${tag} needs: ${missing.join(', ')}`);
       continue;
     }
     wrappers.set(wrapper, [

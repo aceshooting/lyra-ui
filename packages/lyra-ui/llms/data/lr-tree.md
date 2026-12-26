@@ -91,7 +91,8 @@ from a smaller tree:
   `click()`, `expand()` and `collapse()` work as on a mounted row; `select()` and `click()` also
   scroll to the row and focus it. No native `click` event is sent for it.
 - A row's event is dispatched on `<lr-tree>` when that row is not mounted. The detail is the same.
-- A lazy row keeps its pending request while it is not mounted. In an `lr-lazy-load` listener, check
+- A lazy row keeps its pending request while it is not mounted, and when the tree passes the
+  threshold. If the tree shrinks below it, a nested loading row asks again. In an `lr-lazy-load` listener, check
   `item.loading` and the `generation`, not `item.isConnected`.
 - A row with `inert`, `hidden` or `aria-hidden` is unmounted like any other. Keep its item, or find it
   by id in your own data, to clear the attribute.

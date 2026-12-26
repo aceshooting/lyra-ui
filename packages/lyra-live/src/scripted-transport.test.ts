@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import { initialCatalog, liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import type { LyraGenScriptedControls, LyraGenScriptedTree } from '@aceshooting/lyra-gen/scripted-conversation.js';
 import { scriptedTransport, type ScriptedStepContext } from './scripted-transport.js';
 import type { LiveWireEvent } from './types.js';
@@ -207,4 +208,21 @@ test('a turn that is stopped or whose conversation is disposed ends without movi
   const origChoose = rejected.conversation.choose.bind(rejected.conversation);
   rejected.conversation.choose = () => 'rejected' as ReturnType<typeof origChoose>;
   assert.deepEqual(await send(rejected, 'sales'), [{ type: 'error', code: 'request' }]);
+});
+
+test('the scripted quickstart of the README runs as written', async () => {
+  const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
+  const code = /## Quickstart: scripted[\s\S]*?<script type="module">\n([\s\S]*?)<\/script>/u.exec(readme)?.[1];
+  assert.ok(code, 'the README has a scripted quickstart');
+  const element: { transport?: ReturnType<typeof scriptedTransport> } = {};
+  const page = { querySelector: (selector: string) => (selector === 'lr-live-chat' ? element : null) };
+  const run = new Function('liveDashboardCatalog', 'scriptedTransport', 'document', code.replace(/^\s*import .*$/gmu, ''));
+  run(liveDashboardCatalog, (options: Parameters<typeof scriptedTransport>[0]) => scriptedTransport({ ...options, thinkMs: 0 }), page);
+  const { transport: quickstart } = element;
+  assert.ok(quickstart);
+  assert.deepEqual(quickstart.choices().map(choice => choice.label), ['Show sales', 'Show costs']);
+  const events = await collect(quickstart.send({ prompt: 'Show sales', history: [] }, new AbortController().signal));
+  assert.deepEqual(events.map(event => event.type), ['text', 'dashboard', 'done']);
+  assert.deepEqual(events[0], { type: 'text', text: 'Here is sales.' });
+  assert.deepEqual(quickstart.choices(), []);
 });

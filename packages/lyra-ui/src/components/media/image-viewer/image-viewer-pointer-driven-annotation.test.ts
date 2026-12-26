@@ -6,6 +6,7 @@ import type { LyraHighlight } from '../../../internal/document-anchors.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { twoFrames } from '../../../../test/frames.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { PNG_SRC, LOADABLE_PNG, primaryPointerEvent, stubImageLoad, stubWrapperRect } from '../../../../test/image-viewer-fixtures.js';
 
@@ -851,6 +852,9 @@ describe("pressing a highlight while annotating", () => {
     await waitUntil(() => (el.shadowRoot!.querySelector('[part="highlight"]')?.getBoundingClientRect().height ?? 0) > 60, "the image is laid out");
     const highlight = el.shadowRoot!.querySelector<HTMLElement>('[part="highlight"]')!;
     highlight.scrollIntoView({ block: "center" });
+    // The box only holds still once the image has its size and the scroll is painted.
+    await waitUntil(() => el.shadowRoot!.querySelector("img")?.complete, "the image has loaded");
+    await twoFrames();
     let clicks = 0;
     highlight.addEventListener("click", () => { clicks += 1; });
     const box = highlight.getBoundingClientRect();

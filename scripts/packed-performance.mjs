@@ -932,7 +932,7 @@ async function measurePackage(browser, server, packageInfo, importMap, config) {
     }
 
     const dataWorkloads = {};
-    for (const name of ['gridScroll', 'gridUpdate', 'treeScroll', 'treeUpdate']) {
+    for (const name of ['gridScroll', 'gridUpdate', 'treeScroll', 'treeUpdate', 'treeReveal']) {
       const all = [];
       for (let iteration = 0; iteration < config.warmupSamples + config.measuredSamples; iteration++) {
         const row = await page.evaluate(async ({ name, iteration }) => {
@@ -941,6 +941,7 @@ async function measurePackage(browser, server, packageInfo, importMap, config) {
             case 'gridUpdate': return window.__lyraPerformance.runGridUpdate(iteration);
             case 'treeScroll': return window.__lyraPerformance.runTreeScroll();
             case 'treeUpdate': return window.__lyraPerformance.runTreeUpdate(iteration);
+            case 'treeReveal': return window.__lyraPerformance.runTreeReveal();
           }
         }, { name, iteration });
         all.push(row);
@@ -954,6 +955,7 @@ async function measurePackage(browser, server, packageInfo, importMap, config) {
         duration: summarizeSamples(samples.map((sample) => sample.durationMs)),
       };
     }
+    await page.evaluate(() => window.__lyraPerformance.finishTreeReveal());
 
     const styleSwitch = await measureStyleSwitches(page, context, config);
     assert.equal(styleSwitch.root.samples.length, config.styleSwitch.sampleCount);

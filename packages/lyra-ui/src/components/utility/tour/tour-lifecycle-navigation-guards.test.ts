@@ -113,6 +113,83 @@ describe('<lr-tour> lifecycle and navigation guards', () => {
     expect(ended).to.deep.equal(['lr-close', 'lr-tour-end']);
   });
 
+  describe('requests and restarts made by its own listeners', () => {
+    const lifecycle = ['lr-show', 'lr-tour-start', 'lr-close-request', 'lr-hide', 'lr-close', 'lr-tour-end'];
+    async function mountTour(): Promise<{ tour: LyraTour; log: string[] }> {
+      const root = await fixture<HTMLElement>(html`<div>${targetButtons(3)}<lr-tour .steps=${makeSteps(3)}></lr-tour></div>`);
+      const tour = root.querySelector<LyraTour>('lr-tour')!;
+      const log: string[] = [];
+      for (const name of lifecycle) tour.addEventListener(name, () => log.push(name));
+      return { tour, log };
+    }
+    const opened = ['lr-show', 'lr-tour-start'];
+    const closed = ['lr-close-request', 'lr-hide', 'lr-close', 'lr-tour-end'];
+
+    it('proposes one opening when an lr-show listener asks for it again', async () => {
+      const repeats: ((tour: LyraTour) => void)[] = [
+        (tour) => { tour.open = true; },
+        (tour) => tour.setAttribute('open', ''),
+        (tour) => tour.start(),
+        (tour) => tour.show(),
+      ];
+      for (const repeat of repeats) {
+        const { tour, log } = await mountTour();
+        tour.addEventListener('lr-show', () => { if (log.length < 5) repeat(tour); });
+        tour.start();
+        await tour.updateComplete;
+        expect([tour.open, tour.hasAttribute('open'), ...log]).to.deep.equal([true, true, ...opened]);
+        tour.end();
+      }
+    });
+
+    it('uses the last request of an lr-show listener', async () => {
+      const { tour, log } = await mountTour();
+      tour.addEventListener('lr-show', () => { tour.start(2); }, { once: true });
+      tour.start();
+      expect([tour.activeIndex, ...log]).to.deep.equal([2, ...opened]);
+      tour.end();
+      log.length = 0;
+      tour.addEventListener('lr-show', () => { tour.open = true; tour.open = false; }, { once: true });
+      tour.setAttribute('open', '');
+      await tour.updateComplete;
+      expect([tour.open, tour.hasAttribute('open'), ...log]).to.deep.equal([false, false, 'lr-show']);
+      tour.start();
+      expect(tour.open).to.equal(true);
+      tour.end();
+    });
+
+    it('proposes one close when a listener asks for it again, and stays open when it asks to restart', async () => {
+      const { tour, log } = await mountTour();
+      tour.start();
+      log.length = 0;
+      tour.addEventListener('lr-close-request', () => { tour.start(1); }, { once: true });
+      tour.end();
+      await tour.updateComplete;
+      expect([tour.open, tour.activeIndex, ...log]).to.deep.equal([true, 1, 'lr-close-request', 'lr-tour-start']);
+      log.length = 0;
+      tour.addEventListener('lr-close-request', () => { tour.open = false; tour.end('skip'); }, { once: true });
+      tour.end();
+      expect([tour.open, ...log]).to.deep.equal([false, ...closed]);
+    });
+
+    it('reports nothing of the old run after a listener restarted it', async () => {
+      for (const [index, name] of closed.entries()) {
+        if (index === 0) continue;
+        const { tour, log } = await mountTour();
+        tour.start();
+        log.length = 0;
+        tour.addEventListener(name, () => { tour.start(); }, { once: true });
+        tour.end();
+        expect([tour.open, ...log], name).to.deep.equal([true, ...closed.slice(0, index + 1), ...opened]);
+        log.length = 0;
+        tour.addEventListener(name, () => { tour.start(); tour.end(); }, { once: true });
+        tour.end();
+        expect([tour.open, ...log], `${name}, ended again`)
+          .to.deep.equal([false, ...closed.slice(0, index + 1), ...opened, ...closed]);
+      }
+    });
+  });
+
   it('keeps the default spotlight padding for a blank or removed attribute', async () => {
     const tour = await fixture<LyraTour>(html`<lr-tour spotlight-padding="   "></lr-tour>`);
     expect(tour.spotlightPadding).to.equal(4);

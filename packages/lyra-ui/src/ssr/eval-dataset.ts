@@ -3,5 +3,6 @@
 import '../components/lr-input.js';
 import '../components/lr-chip.js';
 import '../components/lr-chip-group.js';
+import './table.js';
 
 export * from '../components/lr-eval-dataset.js';

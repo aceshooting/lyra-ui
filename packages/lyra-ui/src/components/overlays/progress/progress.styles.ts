@@ -155,10 +155,6 @@ export const ringStyles = css`
        override it for every other step. See the size property's own doc comment in
        progress-ring.class.ts. */
     --_lr-progress-ring-size: var(--lr-size-2-5rem);
-    --_lr-progress-ring-diameter: var(
-      --lr-progress-ring-size,
-      var(--size, var(--_lr-progress-ring-size))
-    );
   }
   /* [variant] is always present ('variant' reflects its 'brand' default on first render), but the
      bare :host default above still guards a not-yet-updated element. */
@@ -189,6 +185,14 @@ export const ringStyles = css`
   }
   :host([size='xl']) {
     --_lr-progress-ring-size: var(--lr-size-3-5rem);
+  }
+  /* Resolved on the parts that use it, not on :host, so a size token set through ::part() counts. */
+  [part~="base"],
+  [part="label"] {
+    --_lr-progress-ring-diameter: var(
+      --lr-progress-ring-size,
+      var(--size, var(--_lr-progress-ring-size))
+    );
   }
   [part~="base"] {
     position: relative;

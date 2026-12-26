@@ -324,9 +324,17 @@ try {
   // A hand-written wrapper is kept, and has to list the deferred children itself.
   const inner = join(fixtureRoot, 'src', 'ssr', 'inner.ts');
   writeFileSync(inner, "export * from '../components/lr-inner.js';\n");
-  assert.throws(() => staleServerWrappers(tags, fixtureRoot), /src\/ssr\/inner\.ts must import the deferred children of lr-inner: \.\.\/components\/lr-leaf\.js/);
+  assert.throws(() => staleServerWrappers(tags, fixtureRoot), /src\/ssr\/inner\.ts must import the server registrations lr-inner needs: \.\.\/components\/lr-leaf\.js/);
   writeFileSync(inner, "import '../components/lr-leaf.js';\n\nexport * from '../components/lr-inner.js';\n");
   assert.deepEqual(staleServerWrappers(tags, fixtureRoot), []);
+
+  // An entry that defers nothing, but loads a deferring entry statically, also through a class module.
+  mkdirSync(join(entries, 'family'), { recursive: true });
+  writeFileSync(join(entries, 'lr-shell.ts'), "export type {} from './lr-outer.js';\nimport { Shell } from './family/shell.class.js';\n");
+  writeFileSync(join(entries, 'family', 'shell.class.ts'), "import {\n  Inner,\n} from '../lr-inner.js';\n");
+  assert.deepEqual(staleServerWrappers([...tags, 'lr-shell'], fixtureRoot), ['src/ssr/shell.ts']);
+  writeServerWrappers([...tags, 'lr-shell'], fixtureRoot);
+  assert.match(readFileSync(join(fixtureRoot, 'src', 'ssr', 'shell.ts'), 'utf8'), /cannot wait\.\nimport '\.\/inner\.js';\n\nexport \* from/);
 } finally {
   rmSync(fixtureRoot, { recursive: true, force: true });
 }

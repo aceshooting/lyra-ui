@@ -36,6 +36,34 @@ describe('public size tokens set on a part', () => {
   }
 });
 
+describe('the diameter of lr-progress-ring', () => {
+  const rules = {
+    'the host': '.ring',
+    '::part(base)': '.ring::part(base)',
+    '::part(progress-ring)': '.ring::part(progress-ring)',
+  };
+  for (const [where, selector] of Object.entries(rules)) {
+    for (const token of ['--size', '--lr-progress-ring-size']) {
+      it(`follows ${token} on ${where}, and the label with it`, async () => {
+        const root = await mount(`<style>${selector} { ${token}: 32px; }</style>
+          <lr-progress-ring class="ring" value="40" size="xl"></lr-progress-ring>`);
+        const ring = root.querySelector('.ring')!;
+        const svg = ring.shadowRoot!.querySelector('svg')!.getBoundingClientRect();
+        expect([svg.width, svg.height]).to.deep.equal([32, 32]);
+        expect(getComputedStyle(partOf(ring, 'label')).fontSize).to.equal('8px');
+      });
+    }
+  }
+
+  it('keeps the label its own size token', async () => {
+    const root = await mount(`<style>.ring::part(label) { --size: 24px; }</style>
+      <lr-progress-ring class="ring" value="40"></lr-progress-ring>`);
+    const ring = root.querySelector('.ring')!;
+    expect(getComputedStyle(partOf(ring, 'label')).fontSize).to.equal('6px');
+    expect(ring.shadowRoot!.querySelector('svg')!.getBoundingClientRect().width).to.equal(40);
+  });
+});
+
 describe('private tokens of an outer component', () => {
   it('do not reach an alert with another appearance', async () => {
     const root = await mount(`<lr-alert open appearance="accent" variant="danger">Outer

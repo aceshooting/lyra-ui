@@ -6,5 +6,6 @@ import '../components/lr-voice-picker.js';
 import './source-picker.js';
 import '../components/lr-prompt-queue.js';
 import '../components/lr-mention-popover.js';
+import './attachment-trigger.js';
 
 export * from '../components/lr-prompt-input.js';

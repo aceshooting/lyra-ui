@@ -21,7 +21,7 @@ import {
 } from '../../../internal/tabular-viewer-host.js';
 import { TabularInputSnapshot, tabularInputLimits, type TabularInputLimits } from '../../../internal/tabular-viewer-target.js';
 import { parseDelimitedRecordsYielding, snapshotViewerRows, ownTableValue } from '../../../internal/delimited-data.js';
-import { hasParquetMagic } from '../../../internal/file-signatures.js';
+import { hasFormatHint, hasParquetMagic } from '../../../internal/file-signatures.js';
 import { utf8ByteLength } from '../../../internal/utf8.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -101,6 +101,9 @@ function cellText(row: Record<string, string>, field: string): string {
   const value: unknown = Object.hasOwn(row, field) ? row[field] : undefined;
   return typeof value === 'string' ? value : '';
 }
+
+const DELIMITED_EXTENSIONS: readonly string[] = ['.csv', '.tsv'];
+const DELIMITED_MIME_TYPES: readonly string[] = ['text/csv', 'text/tab-separated-values'];
 
 /** True when a response header, source URL pathname, or display name identifies a Parquet file. */
 function isParquetSource(response: Response, src: string, name: string): boolean {
@@ -574,8 +577,18 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     });
   }
 
+  private failMissingParser(): never {
+    throw new LyraUserFacingError(this.localize('datasetViewerMissingParser'), localize => localize('datasetViewerMissingParser'));
+  }
+
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
-    // An object URL or a plain download endpoint announces no format, so the bytes decide it.
+    // An object URL or a plain download endpoint announces no format, so the bytes decide it. Only
+    // announced delimited text is refused before its body is downloaded.
+    if (hasFormatHint(response, this.src, this.name, DELIMITED_EXTENSIONS, DELIMITED_MIME_TYPES)) {
+      const parser = await loadPapaParseCached();
+      if (this.transport.isStale(token)) return;
+      if (!parser) this.failMissingParser();
+    }
     const buffer = await this.transport.readArrayBuffer(response, this.limits.bytes);
     if (this.transport.isStale(token)) return;
     const bytes = new Uint8Array(buffer);
@@ -596,7 +609,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     }
     const papa = await loadPapaParseCached();
     if (this.transport.isStale(token)) return;
-    if (!papa) throw new LyraUserFacingError(this.localize('datasetViewerMissingParser'), localize => localize('datasetViewerMissingParser'));
+    if (!papa) return this.failMissingParser();
     const source = new TextDecoder().decode(bytes);
     const result = await parseDelimitedRecordsYielding(papa, source, this.parseLimits, () =>
       yieldViewerTask(this.ownerDocument.defaultView, () => !this.transport.isStale(token)));

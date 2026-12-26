@@ -261,8 +261,9 @@ export class TreeWindow {
   }
 
   /** Installs `data`, keeping the row and the element of every id that is still present. `carried`
-   *  and `nested` hold the selection and the top-level items of a tree that rendered nested rows
-   *  until now; those items stay in use, so references to them and focus in them survive. */
+   *  and `nested` hold the selection, and the top-level and loading items, of a tree that rendered
+   *  nested rows until now; those items stay in use, so references to them, focus in them and
+   *  pending requests survive. */
   sync(
     data: readonly LyraTreeNodeData[],
     rootCount: number,
@@ -303,14 +304,17 @@ export class TreeWindow {
     for (const [id, row] of previous) if (next.get(id) !== row) this.drop(row);
     for (const element of nested) {
       const row = next.get(element.nodeId);
-      if (!row || row.parent || row.element) { element.remove(); continue; }
+      if (!row || row.element || (row.parent && !element.loading)) { element.remove(); continue; }
       if (element.item !== row.item) refreshed.push([element, row.item]);
       row.appliedSelected = element.selected;
       row.indeterminate = element.indeterminate;
       row.element = element;
       this.byElement.set(element, row);
-      this.mounted.add(row);
       this.configure(row, element);
+      if (element.parentNode === this.host) { this.mounted.add(row); continue; }
+      // Out of its parent's shadow root, only now that it counts as a row and keeps its request.
+      element.remove();
+      element[TREE_ITEM_RELEASE]();
     }
     // Last: a refreshed element can finish a lazy load and report it to listeners.
     for (const [element, item] of refreshed) element.item = item;
@@ -654,6 +658,8 @@ export class TreeWindow {
       const { element } = row;
       if (!element) continue;
       if (!keepRoots || row.parent || (retainedRootIds && !retainedRootIds.has(id))) {
+        // The nested form renders its own item for this row, which has to ask again.
+        if (keepRoots && element.loading) this.deps.expansion.resume(id, row.item);
         this.discard(element);
         continue;
       }

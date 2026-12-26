@@ -36,7 +36,7 @@ document.body.innerHTML = `
       </section>
     </section>
     <div id="tree-viewport" style="height:${config.tree.viewportHeight}px;overflow:auto;width:640px">
-      <lr-tree id="tree" label="Records tree"></lr-tree>
+      <lr-tree id="tree" label="Records tree" without-windowing></lr-tree>
     </div>
   </main>`;
 document.body.append(stylePaintProbe);
@@ -78,10 +78,9 @@ const gridData = Array.from({ length: config.grid.rowCount }, (_, index) => ({
 grid.rowKey = 'id';
 grid.columns = config.grid.columns;
 grid.data = gridData;
-tree.data = Array.from({ length: config.tree.nodeCount }, (_, index) => ({
-  id: `node-${index}`,
-  label: `Node ${index}`,
-}));
+// Every row stays mounted here, in each measured version: releases without windowing ignore the
+// attribute. treeRevealSample() measures the default configuration.
+tree.data = treeNodes();
 
 await Promise.all([
   input.updateComplete,
@@ -92,6 +91,13 @@ await Promise.all([
 ]);
 
 const { setLyraStyle, getLyraStyle, applyLyraStyleScope } = await import(window.__lyraThemeUrl);
+
+function treeNodes() {
+  return Array.from({ length: config.tree.nodeCount }, (_, index) => ({
+    id: `node-${index}`,
+    label: `Node ${index}`,
+  }));
+}
 
 function waitFor(predicate, message, timeoutMs = 10000) {
   const deadline = performance.now() + timeoutMs;
@@ -224,18 +230,18 @@ function visibleGridRow(rowId) {
   return rect.bottom > bodyRect.top && rect.top < bodyRect.bottom ? { body, row } : undefined;
 }
 
-function visibleTreeItem(nodeId) {
-  const item = Array.from(tree.querySelectorAll('lr-tree-item'))
+function visibleTreeItem(nodeId, host = tree) {
+  const item = Array.from(host.querySelectorAll('lr-tree-item'))
     .find((candidate) => candidate.nodeId === nodeId);
   if (!item) return undefined;
-  const viewport = treeViewport.getBoundingClientRect();
+  const viewport = host.parentElement.getBoundingClientRect();
   const rect = item.getBoundingClientRect();
   return rect.bottom > viewport.top && rect.top < viewport.bottom ? item : undefined;
 }
 
-function visibleTreeItemCount() {
-  const viewport = treeViewport.getBoundingClientRect();
-  return Array.from(tree.querySelectorAll('lr-tree-item')).filter((item) => {
+function visibleTreeItemCount(host = tree) {
+  const viewport = host.parentElement.getBoundingClientRect();
+  return Array.from(host.querySelectorAll('lr-tree-item')).filter((item) => {
     const rect = item.getBoundingClientRect();
     return rect.bottom > viewport.top && rect.top < viewport.bottom;
   }).length;
@@ -485,6 +491,61 @@ async function treeUpdateSample(revision) {
   };
 }
 
+let defaultTree;
+
+/** A second tree in its default configuration, on the page only while treeRevealSample() uses it. */
+async function openDefaultTree() {
+  const viewport = document.createElement('div');
+  viewport.style.cssText = `height:${config.tree.viewportHeight}px;overflow:auto;width:640px`;
+  defaultTree = document.createElement('lr-tree');
+  defaultTree.setAttribute('label', 'Default records tree');
+  defaultTree.data = treeNodes();
+  viewport.append(defaultTree);
+  document.querySelector('main').append(viewport);
+  await defaultTree.updateComplete;
+  await waitFor(() => defaultTree.querySelector('lr-tree-item') !== null, 'default tree did not render');
+}
+
+/** Shows a row as an application does: revealNode(), or scrolling to the row in releases that mount them all. */
+async function revealTreeRow(nodeId) {
+  if (typeof defaultTree.revealNode === 'function') {
+    if (!await defaultTree.revealNode(nodeId)) throw new Error(`default tree refused to reveal ${nodeId}`);
+  } else {
+    Array.from(defaultTree.querySelectorAll('lr-tree-item'))
+      .find((candidate) => candidate.nodeId === nodeId)?.scrollIntoView({ block: 'center' });
+  }
+  await waitFor(() => Boolean(visibleTreeItem(nodeId, defaultTree)), `default tree failed to reveal ${nodeId}`);
+}
+
+async function treeRevealSample() {
+  if (!defaultTree) await openDefaultTree();
+  const index = config.tree.targetIndex;
+  const nodeId = defaultTree.data[index].id;
+  await revealTreeRow(defaultTree.data[0].id);
+  const start = performance.now();
+  await revealTreeRow(nodeId);
+  const durationMs = performance.now() - start;
+  const windowed = 'withoutWindowing' in defaultTree;
+  const items = Array.from(defaultTree.querySelectorAll('lr-tree-item'));
+  if (
+    defaultTree.data.length !== config.tree.nodeCount ||
+    (windowed ? items.length >= config.tree.nodeCount : items.length !== config.tree.nodeCount)
+  ) {
+    throw new Error(`default tree mounted ${items.length} of ${config.tree.nodeCount} rows`);
+  }
+  return {
+    durationMs,
+    requestedIndex: index,
+    requestedId: nodeId,
+    windowed,
+    dataNodes: defaultTree.data.length,
+    renderedItems: items.length,
+    visibleItems: visibleTreeItemCount(defaultTree),
+    viewportScrollHeight: defaultTree.parentElement.scrollHeight,
+    viewportClientHeight: defaultTree.parentElement.clientHeight,
+  };
+}
+
 const optionTrigger = select.shadowRoot?.querySelector('button');
 if (!optionTrigger) throw new Error('select trigger was not rendered');
 if (tree.querySelectorAll('lr-tree-item').length !== config.tree.nodeCount) {
@@ -538,6 +599,11 @@ window.__lyraPerformance = {
   async runGridUpdate(revision) { return gridUpdateSample(revision); },
   async runTreeScroll() { return treeScrollSample(); },
   async runTreeUpdate(revision) { return treeUpdateSample(revision); },
+  async runTreeReveal() { return treeRevealSample(); },
+  finishTreeReveal() {
+    defaultTree.parentElement.remove();
+    defaultTree = undefined;
+  },
   async runStyleSwitch(scenario, index) {
     if (scenario === 'root') return settledStyleSwitch(index);
     if (scenario === 'nested-glass') return settledNestedGlassSwitch(index);

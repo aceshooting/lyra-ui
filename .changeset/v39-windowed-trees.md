@@ -11,7 +11,7 @@ This affects code that queries, styles or observes every `lr-tree-item` of such 
 - `querySelectorAll('lr-tree-item')` and a `MutationObserver` see only mounted rows. Use `selectedItems`, event details or your own data.
 - Rows are siblings: a branch item no longer contains its child rows, so a style or attribute on it does not reach them. `inert`, `hidden` and `aria-hidden` still exclude the subtree.
 - Events of a row that is not mounted come from the tree itself, with the same detail.
-- `select()`, `click()`, `expand()` and `collapse()` work on the item of a row that is not mounted, and a lazy row keeps its request there. In an `lr-lazy-load` listener, check `item.loading` instead of `item.isConnected`.
+- `select()`, `click()`, `expand()` and `collapse()` work on the item of a row that is not mounted, and a lazy row keeps its request there, also when the tree grows past 500 nodes while it loads. In an `lr-lazy-load` listener, check `item.loading` instead of `item.isConnected`.
 - Expanding and collapsing is not animated, and printing shows only the mounted rows.
 
 Set `without-windowing` on `lr-tree` or `lr-file-tree` to mount every row as before. Trees of up to 500 nodes and author-written `lr-tree-item` elements do not change.

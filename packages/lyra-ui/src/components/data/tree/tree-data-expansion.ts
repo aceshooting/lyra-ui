@@ -64,6 +64,14 @@ export class TreeDataExpansion {
     else if (item.children?.length) entry.state = 'open';
   }
 
+  /** Carries on the pending request of `previous`, whose element is gone: open if its children are
+   *  here by now, otherwise to be requested by the next element. */
+  resume(id: string, previous: LyraTreeNodeData): void {
+    const entry = this.entries.get(id);
+    if (!entry?.branch || (entry.item.expanded === false && previous.expanded !== false)) return;
+    entry.state = entry.item.children?.length ? 'open' : 'awaiting-children';
+  }
+
   /** Closes dormant rows and drops pending intent. Requests do not count as opened branches. */
   closeAll(changed: Set<string>, mounted: ReadonlySet<LyraTreeNodeData>): void {
     for (const [id, entry] of this.entries) {

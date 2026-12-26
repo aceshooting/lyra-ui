@@ -7,7 +7,7 @@
  */
 import { LiveProviderError, type LiveConnector, type LiveModelRequest, type LiveStreamEvent, type LiveToolSpec } from './connector.js';
 import type { LiveOwner } from './history.js';
-import { admitToolInput, fitToolOutput, runTool, toolRequiresApproval, type LiveTool, type LiveToolResult } from './tools.js';
+import { admitForApproval, fitToolOutput, runAdmittedTool, runTool, toolRequiresApproval, type LiveTool, type LiveToolResult } from './tools.js';
 import { ignoreRejection, invokeSafe, orAborted } from './time-limit.js';
 import { addUsage, type JsonValue, type LiveEffort, type LiveErrorCode, type LiveMessage, type LivePart, type LiveToolApprovalHandler, type LiveUsage, type LiveUsageSource, type LiveWireEvent } from './types.js';
 import { utf8Bytes } from './utf8.js';
@@ -242,11 +242,11 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
     else if (typeof call.input === 'string') result = rejected('tool input is not valid JSON; send a JSON object');
     else {
       const onError = (error: unknown) => o.onToolError?.(error, call.name);
-      const checked = tool.requiresApproval ? admitToolInput(tool, call.input, onError) : undefined;
+      const checked = tool.requiresApproval ? admitForApproval(tool, call.input, onError) : undefined;
       if (checked && 'refused' in checked) {
         result = checked.refused;
       } else {
-        const candidateValue = checked ? checked.value : call.input;
+        const candidateValue = checked ? checked.shown : call.input;
         const approvalArgs: Record<string, unknown> = isPlainObject(candidateValue) ? candidateValue : {};
         let allowed = true;
         if (toolRequiresApproval(tool, approvalArgs)) {
@@ -274,7 +274,10 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
         if (allowed) {
           o.onEvent({ type: 'status', tool: call.name });
           const context = { signal: o.signal, conversation, ...(o.owner === undefined ? {} : { owner: o.owner }) };
-          result = fitToolOutput(await runTool(tool, call.input, context, limits.toolTimeoutMs, onError), limits.maxToolOutputBytes, onError);
+          const ran = checked
+            ? (await runAdmittedTool(tool, checked.value, context, limits.toolTimeoutMs, onError)).result
+            : await runTool(tool, call.input, context, limits.toolTimeoutMs, onError);
+          result = fitToolOutput(ran, limits.maxToolOutputBytes, onError);
         } else {
           result = result!;
         }

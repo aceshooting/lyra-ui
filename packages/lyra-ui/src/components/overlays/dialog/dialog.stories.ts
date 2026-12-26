@@ -351,7 +351,7 @@ export const AutofocusAndLifecycle: Story = {
     docs: {
       description: {
         story:
-          '`[autofocus]` on slotted content wins over the default "first focusable element" rule. `lr-show`/`lr-hide` are cancelable, and `lr-after-show`/`lr-after-hide` fire once the enter/exit animation has finished.',
+          '`[autofocus]` on slotted content wins over the default "first focusable element" rule. `lr-show` and `lr-close-request` are cancelable, and `lr-after-show`/`lr-after-hide` fire once the enter/exit animation has finished.',
       },
     },
   },

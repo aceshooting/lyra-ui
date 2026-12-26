@@ -133,6 +133,27 @@ describe('lr-live-chat tool approvals', () => {
     expect(ran).to.deep.equal(['first']);
   });
 
+  it('runs and reports the arguments on screen when the page changes its input before Approve', async () => {
+    const ran: unknown[] = [];
+    const report = defineTool({
+      name: 'monthly_report', description: 'Report.', inputSchema: { type: 'object', properties: { month: { type: 'string' } }, required: ['month'] },
+      requiresApproval: true, run: async input => { ran.push(input); return 'ok'; },
+      validate: input => ({ ok: true, value: Object.assign(input as object, { currency: 'EUR' }) as never }),
+    });
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" storage-namespace=${NAMESPACE} .providers=${['openai']} .catalog=${initialCatalog} .tools=${[report]} .fetch=${providerFetch([])}></lr-live-chat>`);
+    await waitFor(element, '[data-control="model"]');
+    const input = { month: 'Jan' };
+    const reported = oneEvent(element, 'lr-live-tool');
+    const run = element.runTool('monthly_report', input);
+    await waitFor(element, '[data-action="approve-tool"]');
+    input.month = 'Feb';
+    expect(shadow(element, '.approval-args')?.textContent).to.equal('{"month":"Jan","currency":"EUR"}');
+    shadow(element, '[data-action="approve-tool"]')!.click();
+    expect(await run).to.deep.equal({ output: 'ok', isError: false });
+    expect(ran).to.deep.equal([{ month: 'Jan', currency: 'EUR' }]);
+    expect((await reported).detail).to.deep.equal({ name: 'monthly_report', input: { month: 'Jan', currency: 'EUR' }, result: 'ok' });
+  });
+
   it('omits the argument preview cleanly when approval arguments cannot be serialized as JSON', async () => {
     const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .catalog=${initialCatalog}></lr-live-chat>`);
     await elementUpdated(element);

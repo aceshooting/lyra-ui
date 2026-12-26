@@ -3,6 +3,10 @@ import "../../lr-dock-panel.js";
 import type { LyraDockPanel, LyraDockPanelResizeDetail } from "../../lr-dock-panel.js";
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { expectDevWarning } from "../../../../test/expected-dev-warnings.js";
+
+// A test below listens for the removed event to prove that it is not sent.
+expectDevWarning("lyra-retired:lr-dock-panel:event:lr-resize-input");
 
 // These fixtures deliberately verify that retired attributes remain inert.
 expectStaleAttribute('lr-dock-panel', 'edge');

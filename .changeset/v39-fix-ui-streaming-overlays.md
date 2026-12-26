@@ -19,3 +19,4 @@
 - Names and announcements read from slotted content no longer contain extra spaces where a template split the text: `Files (${count})` is read as "Files (3)", not "Files ( 3 )".
 - `lr-lightbox`, `lr-tour`: when an `lr-hide` listener opens them again, they no longer report `lr-close` (and `lr-tour-end`) while they are open.
 - `lr-streaming-text`: in a scoped element registry, Markdown is no longer shown twice, once as source text.
+- `lr-tour`: `start()` called while an end is being proposed keeps the tour open and starts it at that step. Before, the tour reported `lr-tour-start` and then closed.

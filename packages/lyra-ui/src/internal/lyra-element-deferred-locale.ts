@@ -17,18 +17,15 @@ let sharedLocaleListenersInstalled = false;
 let localeRegistryHasActivity = false;
 
 /**
- * True while no global locale has been activated and no non-default locale catalog or `'en'`
- * override has been registered. While true, plain light-DOM English hosts can serve built-in
+ * True while no global locale has been activated and no locale catalog, `'en'` included,
+ * has been registered. While true, plain light-DOM English hosts can serve built-in
  * default strings without allocating per-host locale caches or `InheritedContextObserver` state.
  */
 export function isDefaultLocaleRegistryIdle(): boolean {
   if (localeRegistryHasActivity) return false;
   if (sharedLocaleListenersInstalled) return true;
-  const locales = peekLocaleRegistry()?.locales;
-  const active =
-    getLyraLocale() !== '' ||
-    [...(locales?.keys() ?? [])].some((key) => key !== 'en') ||
-    Object.keys(locales?.get('en') ?? {}).length > 0;
+  // An `'en'` catalog without messages counts too: extending it later notifies subscribed hosts only.
+  const active = getLyraLocale() !== '' || (peekLocaleRegistry()?.locales.size ?? 0) > 0;
   if (active) localeRegistryHasActivity = true;
   return !active;
 }

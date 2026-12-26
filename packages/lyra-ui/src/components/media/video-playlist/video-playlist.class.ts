@@ -278,6 +278,8 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
 
   @state() private playlistVideos: LyraVideo[] = [];
   @state() private liveChildrenReady = false;
+  /** Row keys of the videos that took over a seeded row. */
+  private readonly seedRows = new WeakMap<LyraVideo, number>();
   @state() private activeIndex = -1;
   @state() private navigationIndex = -1;
 
@@ -475,7 +477,11 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     const videoSet = new Set(videos);
     // Once any live child has been observed, it remains the source of truth even if all children
     // are later removed. This prevents stale first-render metadata from reappearing after removal.
-    if (videos.length > 0 || this.liveChildrenReady) this.liveChildrenReady = true;
+    if (videos.length > 0 && !this.liveChildrenReady) {
+      // A video takes over the row its seed already rendered, so server markup is kept.
+      for (const [index, video] of videos.slice(0, this.items.length).entries()) this.seedRows.set(video, index);
+      this.liveChildrenReady = true;
+    }
 
     let active = previousActive && videoSet.has(previousActive) && this.isEnabled(previousActive)
       ? previousActive
@@ -1003,7 +1009,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     const seededItems = this.liveChildrenReady ? EMPTY_SEED : this.items;
     const seededCurrent = seededItems.findIndex((item) => item.unavailable !== true);
     const rows = this.liveChildrenReady
-      ? repeat(this.playlistVideos, (video) => video, (video, index) => this.renderItem(
+      ? repeat(this.playlistVideos, (video) => this.seedRows.get(video) ?? video, (video, index) => this.renderItem(
           {
             title: video.title,
             poster: video.poster,
@@ -1014,7 +1020,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
           video === this.activeVideo,
           !this.isEnabled(video),
         ))
-      : seededItems.map((item, index) => this.renderItem(
+      : repeat(seededItems, (_item, index) => index, (item, index) => this.renderItem(
           item,
           index,
           index === seededCurrent,

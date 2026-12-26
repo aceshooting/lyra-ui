@@ -599,6 +599,7 @@
     },
     "./components/lr-change-review.js": {
       "types": "./dist/components/lr-change-review.d.ts",
+      "node": "./dist/ssr/change-review.js",
       "default": "./dist/components/lr-change-review.js"
     },
     "./components/lr-chart-3d.js": {
@@ -793,6 +794,7 @@
     },
     "./components/lr-date-time-input.js": {
       "types": "./dist/components/lr-date-time-input.d.ts",
+      "node": "./dist/ssr/date-time-input.js",
       "default": "./dist/components/lr-date-time-input.js"
     },
     "./components/lr-description-list.js": {
@@ -1552,6 +1554,7 @@
     },
     "./components/lr-retrieval-trace.js": {
       "types": "./dist/components/lr-retrieval-trace.d.ts",
+      "node": "./dist/ssr/retrieval-trace.js",
       "default": "./dist/components/lr-retrieval-trace.js"
     },
     "./components/lr-rich-text-editor.js": {

@@ -4,5 +4,6 @@ import '../components/lr-badge.js';
 import '../components/lr-stat.js';
 import '../components/lr-dropdown.js';
 import '../components/lr-button.js';
+import './table.js';
 
 export * from '../components/lr-knowledge-base.js';

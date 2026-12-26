@@ -60,9 +60,9 @@ export function toolCanvas(step: LiveToolStep, view: LiveToolResultView | undefi
   return table ? { data: title === step.name ? { ...table, caption: '' } : table } : undefined;
 }
 
-/** The context to send: `undefined` when unset or not JSON, `false` when it exceeds `maxBytes` (default 4096). */
+/** The context to send: `undefined` when unset, `false` or not JSON; the answer `false` means that it exceeds `maxBytes` (default 4096). */
 export function boundedContext(value: JsonValue | undefined, maxBytes = DEFAULT_MAX_CONTEXT_BYTES): JsonValue | undefined | false {
-  if (value === undefined) return undefined;
+  if (value === undefined || value === false) return undefined;
   let text: string | undefined;
   try {
     text = JSON.stringify(value);
@@ -83,8 +83,19 @@ export interface ToolRunOptions {
   conversation: LiveMessage[];
   /** Approves or denies local `requiresApproval` tool runs; unset fails closed with `forbidden`. */
   approveTool?: LiveToolApprovalHandler;
+  /** Called with the arguments a local tool is about to run with, as its check admitted them. */
+  onAdmitted?(input: JsonValue): void;
   /** Aborts with the conversation the result is for. */
   signal: AbortSignal;
+}
+
+/** A copy that later changes of `value` do not reach, or `value` itself when it cannot be copied. */
+export function detached(value: JsonValue): JsonValue {
+  try {
+    return structuredClone(value);
+  } catch {
+    return value;
+  }
 }
 
 const failed = (code: string): LiveToolResult => ({ output: code, isError: true });
@@ -139,12 +150,12 @@ export async function runLiveTool(name: string, input: JsonValue, o: ToolRunOpti
     if (endpoint) return await withTimeLimit(signal => postTool(endpoint, name, input, o, signal), o.signal, SERVER_TOOL_TIMEOUT_MS);
     const tool = o.tools.find(entry => entry.name === name);
     if (!tool) return failed('request');
-    const { admitToolInput, runTool, toolRequiresApproval } = await import('./tools.js');
+    const { admitForApproval, admitToolInput, runAdmittedTool, toolRequiresApproval } = await import('./tools.js');
     if (o.signal.aborted) return failed('aborted');
-    if (tool.requiresApproval !== undefined) {
-      const admitted = admitToolInput(tool, input);
-      if ('refused' in admitted) return failed('tool-failed');
-      const args = isRecord(admitted.value) ? admitted.value : {};
+    const admitted = tool.requiresApproval === undefined ? admitToolInput(tool, input) : admitForApproval(tool, input);
+    if ('refused' in admitted) return failed('tool-failed');
+    if ('shown' in admitted) {
+      const args = isRecord(admitted.shown) ? admitted.shown : {};
       if (toolRequiresApproval(tool, args)) {
         if (!o.approveTool) return failed('forbidden');
         let approved = false;
@@ -161,7 +172,9 @@ export async function runLiveTool(name: string, input: JsonValue, o: ToolRunOpti
         if (!approved) return failed('forbidden');
       }
     }
-    const result = await runTool(tool, input, { signal: o.signal, conversation: o.conversation }, TOOL_TIMEOUT_MS);
+    // The tool may change its own arguments; the report shows what it was given.
+    o.onAdmitted?.(detached(admitted.value));
+    const { result } = await runAdmittedTool(tool, admitted.value, { signal: o.signal, conversation: o.conversation }, TOOL_TIMEOUT_MS);
     if (o.signal.aborted) return failed('aborted');
     return result.isError ? failed('tool-failed') : result;
   } catch (error) {

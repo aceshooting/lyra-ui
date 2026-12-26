@@ -512,6 +512,8 @@ describe('render-and-hydrate native control preservation across standalone widge
     const template = html`<form><lr-org-chart .nodes=${nodes}></lr-org-chart></form>`;
     const form = await upgradeServed(template, (page) => {
       native<HTMLInputElement>(page, 'lr-org-chart', '[part="search-input"]').value = 'gra';
+    }, (page) => {
+      Object.assign(page.querySelector('lr-org-chart')!, { nodes });
     });
     expect(form.querySelector<HTMLElement & { query: string }>('lr-org-chart')!.query).to.equal('gra');
     expect(native<HTMLInputElement>(form, 'lr-org-chart', '[part="search-input"]').value).to.equal('gra');

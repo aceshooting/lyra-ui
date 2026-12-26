@@ -139,7 +139,8 @@ interface NativeTextEditorHost {
   readonly value: string;
 }
 
-async function replaceNativeText(control: NativeTextEditorHost, text: string): Promise<void> {
+/** Resolves to whether the text stands: `false` when a listener refused or replaced the edit. */
+async function replaceNativeText(control: NativeTextEditorHost, text: string): Promise<boolean> {
   await settleRender(control);
   const editor = control.input;
   const view = control.ownerDocument.defaultView;
@@ -147,22 +148,23 @@ async function replaceNativeText(control: NativeTextEditorHost, text: string): P
     throw new Error('typeIntoControl(): the editor must be mounted, enabled and writable.');
   }
   const previous = editor.value;
-  if (previous === text) return;
+  if (previous === text) return true;
   const previousValue = control.value;
   const init = { bubbles: true, composed: true, inputType: 'insertReplacementText', data: text };
   const accepted = editor.dispatchEvent(new view.InputEvent('beforeinput', { ...init, cancelable: true }));
   await settleRender(control);
   if (!accepted || !control.isConnected || control.input !== editor || control.effectiveDisabled ||
-      control.readonly || editor.value !== previous || control.value !== previousValue) return;
+      control.readonly || editor.value !== previous || control.value !== previousValue) return false;
   editor.value = text;
-  if (editor.value === previous) return;
+  if (editor.value === previous) return false;
   const draft = editor.value;
   editor.dispatchEvent(new view.InputEvent('input', init));
   await settleRender(control);
   if (!control.isConnected || control.input !== editor || control.effectiveDisabled ||
-      control.readonly || editor.value !== draft) return;
+      control.readonly || editor.value !== draft) return false;
   editor.dispatchEvent(new view.Event('change', { bubbles: true }));
   await settleRender(control);
+  return true;
 }
 
 /** Whether two `HH:mm[:ss[.SSS]]` values name the same time; the time editor normalizes precision. */
@@ -185,12 +187,15 @@ async function replaceDateTime(control: LyraDateTimeInput, text: string): Promis
   if (!dateField || !timeField || !view || !control.isConnected || control.effectiveDisabled || control.readonly) {
     throw new Error('typeIntoControl(): the editor must be mounted, enabled and writable.');
   }
-  await replaceNativeText(dateField, date);
+  const dateStands = await replaceNativeText(dateField, date);
+  await settleRender(control);
   await settleRender(timeField);
   const autofill = timeField.renderRoot?.querySelector<HTMLInputElement>('input[data-autofill]');
   if (!autofill || !timeField.isConnected || timeField.effectiveDisabled || timeField.readonly) {
     throw new Error('typeIntoControl(): the editor must be mounted, enabled and writable.');
   }
+  // A refused or replaced date ends the edit: the time alone would submit a pair nobody asked for.
+  if (!dateStands || dateField.value !== date) return;
   if (timeField.value !== time) {
     // The time editor accepts native entry through its form-autofill input; it commits `input`
     // then `change` exactly as the browser's own time field does.
@@ -213,7 +218,8 @@ async function replaceDateTime(control: LyraDateTimeInput, text: string): Promis
  *
  * For `<lr-date-time-input>` pass the whole value, `"YYYY-MM-DDTHH:mm"` (seconds optional), or
  * `""` to clear it: the date and time editors are each edited through their own native entry
- * path, so the combined control emits its own `input`/`lr-input` and `change`/`lr-change`.
+ * path, so the combined control emits its own `input`/`lr-input` and `change`/`lr-change`. When a
+ * listener refuses or replaces the date, the time is not entered.
  * @throws {Error} if the control is not mounted, enabled and writable, or the date-time text is malformed.
  */
 export async function typeIntoControl(
@@ -221,7 +227,7 @@ export async function typeIntoControl(
   text: string,
 ): Promise<void> {
   if (control.localName === tag('date-time-input')) return replaceDateTime(control as LyraDateTimeInput, text);
-  return replaceNativeText(control as Exclude<typeof control, LyraDateTimeInput>, text);
+  await replaceNativeText(control as Exclude<typeof control, LyraDateTimeInput>, text);
 }
 
 /**

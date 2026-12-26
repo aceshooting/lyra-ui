@@ -73,8 +73,15 @@ No model and no key: a choice tree answers each turn, and its choices appear as 
   const tree = {
     start: 'start',
     steps: {
-      start: { id: 'start', choices: [{ id: 'sales', next: 'sales', copy: 'Show sales' }] },
+      start: {
+        id: 'start',
+        choices: [
+          { id: 'sales', next: 'sales', copy: 'Show sales' },
+          { id: 'costs', next: 'costs', copy: 'Show costs' },
+        ],
+      },
       sales: { id: 'sales', choices: [] },
+      costs: { id: 'costs', choices: [] },
     },
   };
   document.querySelector('lr-live-chat').transport = scriptedTransport({
@@ -82,12 +89,15 @@ No model and no key: a choice tree answers each turn, and its choices appear as 
     catalog: liveDashboardCatalog,
     step: path => ({
       reply: `Here is ${path.step}.`,
-      title: 'Sales',
-      view: { root: { id: 'root', type: 'text', text: 'Sales are up.' } },
+      title: path.step,
+      view: { root: { id: 'root', type: 'text', text: `The ${path.step} dashboard.` } },
     }),
   });
 </script>
 ```
+
+A tree has 3 to 256 steps, all reachable from `start`. A step offers 2 to 16 choices, or none at the end
+of a branch; any other tree throws a `TypeError`.
 
 `step` returns the (already localized) reply, the dashboard title and a view body or a patch. The
 element shows the current step's choices as chips, plus **Back** (undo the latest choice and drop
@@ -260,7 +270,7 @@ transcript takes the free space and the composer stays at the bottom.
 | `examples` | example prompts shown as chips (labelled "Example questions") before the first turn |
 | `viewOptions` | passed to the canvas `lr-gen-view`: `recovery` (default `isolate`), `enabledActions`, `legacy`, `locale`, `viewStyles` |
 | `ask-action` | the view action whose `question` fills the composer (default `ask`); never sent automatically |
-| `requestContext` | host data sent with every turn and `runTool()` as `context`; over the server's `maxContextBytes` (default 4 KiB as JSON; 2 KiB in browser mode) the turn fails with `context-too-large` and keeps the prompt |
+| `requestContext` | host data sent with every turn and `runTool()` as `context`; over the server's `maxContextBytes` (default 4 KiB as JSON; 2 KiB in browser mode) the turn fails with `context-too-large` and keeps the prompt. `undefined` and `false` send no context |
 | `errorText` | `(code) => string \| undefined` to localize your own error codes |
 | `with-metrics` | show "Rendered in {ms} ms" for the latest dashboard |
 | `without-usage` | hide the token usage line (and turns left) under replies |

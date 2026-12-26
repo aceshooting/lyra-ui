@@ -1,3 +1,4 @@
+import { requestFromComposite } from '../../../internal/request-commit.js';
 import type { PropertyValues, ReactiveControllerHost } from 'lit';
 import { nextId } from '../../../internal/a11y.js';
 import type { IntrinsicValidityMessage } from '../../../internal/anchored-validity.js';
@@ -238,7 +239,7 @@ export class ComboboxLifecycleController {
       assignValue: (next) => { host.value = next as string | string[]; },
       hide: () => host.hide(),
       runSource: () => this.runSource(),
-      emitChangeRequest: (detail, init) => state.emitEvent('lr-change-request', detail, init),
+      emitChangeRequest: (detail, init) => requestFromComposite(host, detail.value) ?? state.emitEvent('lr-change-request', detail, init),
       emitInputAndChange: (detail: {
         value: LyraPickerDetailValue<boolean>;
         previousValue: LyraPickerDetailValue<boolean>;

@@ -649,3 +649,20 @@ test('streamRound retries once on a network error before any event and error ret
   assert.equal(lateAbort.ok, false);
   assert.equal(lateAbort.error, 'aborted');
 });
+
+test('an approved call runs with the arguments that were approved, checked once', async () => {
+  let checks = 0;
+  const ran: unknown[] = [];
+  const guarded: LiveTool = {
+    ...tool('report', async input => { ran.push(input); return 'ok'; }),
+    requiresApproval: true,
+    validate: input => ({ ok: true, value: { ...(input as Record<string, string>), revision: ++checks } }),
+  };
+  let shown: unknown;
+  const t = turn([toolRound([{ id: 'c', name: 'report', input: { month: 'Jan' } }]), textRound('ok')], {
+    tools: [guarded],
+    approveTool: async ({ args }) => { shown = structuredClone(args); args['month'] = 'Feb'; return true; },
+  });
+  assert.equal((await t.run()).ok, true);
+  assert.deepEqual([shown, ran, checks], [{ month: 'Jan', revision: 1 }, [{ month: 'Jan', revision: 1 }], 1]);
+});

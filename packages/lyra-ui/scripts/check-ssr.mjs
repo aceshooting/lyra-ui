@@ -11,7 +11,7 @@ import { assertServerHelperFixtures } from './ssr-helper-fixtures.mjs';
 import { assertPublicSsrInputFixtures } from './ssr-public-input-fixtures.mjs';
 import { stripCssComments } from './generate-reservation-styles.mjs';
 import { replaceHtmlComments } from './html-comments.mjs';
-import { deferredChildTags } from './lib/ssr-component-registration.mjs';
+import { serverPreloadTags } from './lib/ssr-component-registration.mjs';
 import {
   currencyPickerSsrTemplate,
   enumeratePublicSsrStateCases,
@@ -348,6 +348,13 @@ for (const [component, markup, expected] of [
     'html`<lr-tool-result-view .result=${{ argumentproof: true }}></lr-tool-result-view>`',
     ['<lr-json-viewer', 'argumentproof'],
   ],
+  [
+    'lite-chart',
+    `html\`<lr-lite-chart type="line" .preparedData=\${await import('@aceshooting/lyra-ui/utilities/data-preparation.js').then(({ prepareLyraSeriesData }) => prepareLyraSeriesData([
+      { id: 'samples', label: 'Samples', input: { count: 3, revision: 'r', read: (start, count) => [{ x: 0, y: 1 }, { x: 1, y: 3 }, { x: 2, y: 2 }].slice(start, start + count) } },
+    ]))}></lr-lite-chart>\``,
+    ['part="line"'],
+  ],
 ]) {
   assertIsolatedNodeImport(
     `granular synchronous render for lr-${component}`,
@@ -372,7 +379,7 @@ for (const [component, markup, expected] of [
 const deferringTags = readdirSync(join(packageDir, 'src', 'components'))
   .filter((name) => /^lr-[a-z0-9-]+\.ts$/.test(name))
   .map((name) => name.slice(0, -'.ts'.length))
-  .filter((tag) => deferredChildTags(tag).length > 0);
+  .filter((tag) => serverPreloadTags(tag).length > 0);
 assert.ok(deferringTags.length >= 60, 'the deferring registration entries must be found');
 await Promise.all(Array.from({ length: 6 }, async () => {
   for (let tag = deferringTags.pop(); tag; tag = deferringTags.pop()) {
@@ -384,7 +391,7 @@ await Promise.all(Array.from({ length: 6 }, async () => {
       import { getLyraSsrMode, lyraSsrElementRenderers } from '@aceshooting/lyra-ui/ssr.js';
       await import('@aceshooting/lyra-ui/components/${tag}.js');
       assert.equal(getLyraSsrMode('${tag}'), 'render-and-hydrate');
-      for (const child of ${JSON.stringify(deferredChildTags(tag))}) assert.ok(customElements.get(child), child + ' is not registered');
+      for (const child of ${JSON.stringify(serverPreloadTags(tag))}) assert.ok(customElements.get(child), child + ' is not registered');
       const result = await collectResult(render(html\`<${tag}></${tag}>\`, {
         elementRenderers: lyraSsrElementRenderers(LitElementRenderer),
       }));

@@ -5,5 +5,6 @@ import '../components/lr-spinner.js';
 import '../components/lr-empty.js';
 import '../components/lr-virtual-list.js';
 import './pagination.js';
+import './chunk-inspector.js';
 
 export * from '../components/lr-retrieval-results.js';

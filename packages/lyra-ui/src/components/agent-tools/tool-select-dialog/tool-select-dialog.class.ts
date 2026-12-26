@@ -1,7 +1,7 @@
 export type {} from '../../forms/checkbox/checkbox.class.js';
 export type {} from '../../forms/switch/switch.class.js';
 import { installServerControlSupport } from '../../../internal/server-control-edits.js';
-import { REQUEST_OWNED_TOGGLE, requestThenCommit } from '../../../internal/request-commit.js';
+import { REQUEST_OWNED_CHANGE, requestThenCommit } from '../../../internal/request-commit.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController, Announcer } from '../../../internal/announcer.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
@@ -661,7 +661,8 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
 
   /** @internal The built-in switch and checkboxes ask here before they write `checked`, so the
    *  dialog raises the only request and a refused control never moves at all. */
-  [REQUEST_OWNED_TOGGLE](control: Element, checked: boolean): boolean | undefined {
+  [REQUEST_OWNED_CHANGE](control: Element, proposed: unknown): boolean | undefined {
+    const checked = proposed === true;
     if (control.matches('[part="defaults-toggle"]')) return this.requestDefaults(checked);
     if (!control.matches('[part="tool-checkbox"]')) return undefined;
     const id = (control as HTMLElement & { value: string }).value;

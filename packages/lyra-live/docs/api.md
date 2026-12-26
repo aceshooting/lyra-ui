@@ -105,7 +105,9 @@ Unknown tools and unparseable tool input become short error results the model ca
 
 - `requiresApproval` on a tool (`true` or `(args) => boolean`) asks a person before each call. The turn
   sends `approval-request`, waits for `approveTool({ turnId?, callId, name, args }, signal)` and sends
-  `approval-decision`; anything but `true` denies the call. Pass `approveTool` to the handler, the
+  `approval-decision`; anything but `true` denies the call. The tool runs with a copy of the arguments
+  that were shown, made after its check, so a later change of the input or of `args` has no effect;
+  arguments that `structuredClone()` cannot copy fail the call. Pass `approveTool` to the handler, the
   browser transport or the server transport. Without the handler's hook, the page answers with
   `POST {base}/approval-decision` and `{ turnId, callId, approved }`, before the tool timeout.
 

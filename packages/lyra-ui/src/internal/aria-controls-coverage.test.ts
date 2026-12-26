@@ -3,7 +3,26 @@ import { acquireAriaDescription, acquireResolvedAriaRelationship } from './aria-
 import { LyraElement } from './lyra-element.js';
 import { defineElement, tag } from './prefix.js';
 
-const nativeOwnerDocument = Object.getOwnPropertyDescriptor(Node.prototype, 'ownerDocument')!.get!;
+/** Runs before a platform read of a node and may throw in its place. The relationship code reads
+ *  through `Node.prototype`, which a node's own property cannot intercept, and keeps the members it
+ *  finds on first use, so they are wrapped here once, before any test runs. */
+const beforeRead = new Map<Node, { getRootNode?: () => void; ownerDocument?: () => void }>();
+const nativeGetRootNode = Object.getOwnPropertyDescriptor(Node.prototype, 'getRootNode')!;
+const nativeOwnerDocument = Object.getOwnPropertyDescriptor(Node.prototype, 'ownerDocument')!;
+Object.defineProperty(Node.prototype, 'getRootNode', {
+  ...nativeGetRootNode,
+  value(this: Node, options?: GetRootNodeOptions): Node {
+    beforeRead.get(this)?.getRootNode?.();
+    return (nativeGetRootNode.value as Node['getRootNode']).call(this, options);
+  },
+});
+Object.defineProperty(Node.prototype, 'ownerDocument', {
+  ...nativeOwnerDocument,
+  get(this: Node): Document | null {
+    beforeRead.get(this)?.ownerDocument?.();
+    return nativeOwnerDocument.get!.call(this) as Document | null;
+  },
+});
 
 /** An inert document has no browsing context, so no mutation observer ever drains on its own and
  *  every relationship change is adopted only by an explicit lease `update()`. */
@@ -21,6 +40,12 @@ function inertFixture(): { doc: Document; make: (id: string) => HTMLElement } {
 }
 
 describe('aria-controls structural fallout and hostile nodes', () => {
+  afterEach(() => { beforeRead.clear(); });
+  after(() => {
+    Object.defineProperty(Node.prototype, 'getRootNode', nativeGetRootNode);
+    Object.defineProperty(Node.prototype, 'ownerDocument', nativeOwnerDocument);
+  });
+
   it('preserves an authored id when its root lookup throws while recording relationship ownership', () => {
     const { doc, make } = inertFixture();
     const target = doc.createElement('button');
@@ -79,14 +104,13 @@ describe('aria-controls structural fallout and hostile nodes', () => {
     const second = make('second');
     const lease = acquireAriaDescription(target, [first, second]);
     let armed = true;
-    const nativeGetRootNode = first.getRootNode.bind(first);
-    first.getRootNode = (options?: GetRootNodeOptions): Node => {
-      if (armed) {
+    beforeRead.set(first, {
+      getRootNode() {
+        if (!armed) return;
         armed = false;
         throw new TypeError('root lookup unavailable');
-      }
-      return nativeGetRootNode(options);
-    };
+      },
+    });
 
     second.removeAttribute('id');
     expect(() => lease.update([first, second])).to.not.throw();
@@ -106,12 +130,10 @@ describe('aria-controls structural fallout and hostile nodes', () => {
       const lease = acquireAriaDescription(target, [generated]);
       expect(target.getAttribute('aria-describedby')).to.equal('author generated');
       let reads = 0;
-      Object.defineProperty(target, 'ownerDocument', {
-        configurable: true,
-        get() {
+      beforeRead.set(target, {
+        ownerDocument() {
           reads += 1;
           if (reads === failingRead) throw new TypeError('document unavailable');
-          return nativeOwnerDocument.call(target);
         },
       });
       try {
@@ -119,7 +141,7 @@ describe('aria-controls structural fallout and hostile nodes', () => {
         expect(reads >= failingRead).to.equal(true);
         expect(target.getAttribute('aria-describedby')).to.equal('author generated');
       } finally {
-        Reflect.deleteProperty(target, 'ownerDocument');
+        beforeRead.delete(target);
       }
       lease.release();
       expect(target.getAttribute('aria-describedby')).to.equal('author');

@@ -19,7 +19,7 @@ import { choiceTarget, isScripted, isShownNavigation, navigationView, renderChip
 import { HeaderSize, renderHeader } from './live-chat-header.js';
 import { listKeeper, readTurn } from './live-chat-stream.js';
 import { buttonTag, chatViewportTag, splitPanelTag } from './live-chat-tags.js';
-import { boundedContext, isTemplate, runLiveTool, toolCanvas, type LiveQuickTool, type LiveToolResultView, type LiveToolStep } from './live-chat-tools.js';
+import { boundedContext, detached, isTemplate, runLiveTool, toolCanvas, type LiveQuickTool, type LiveToolResultView, type LiveToolStep } from './live-chat-tools.js';
 import { applyTurnEvent, isConversationId, isRecord, newConversationId, renderTranscript, spokenReply, type LiveDataTable, type LiveTranslate, type LiveTurnView } from './live-chat-turns.js';
 import { styles } from './live-chat.styles.js';
 import { LIVE_ERROR_KEYS, LYRA_LIVE_STRINGS, type LyraLiveStringKey } from './localization.js';
@@ -220,7 +220,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @property({ attribute: false }) viewOptions: LiveViewOptions = {};
   /** View action whose `question` (at most 512 characters) fills the composer; never sent automatically. */
   @property({ attribute: 'ask-action' }) askAction = 'ask';
-  /** Host data sent with every turn as `context`, such as a period: at most 4 KiB as JSON, 2 KiB in browser mode. */
+  /** Host data sent with every turn as `context`, such as a period: at most 4 KiB as JSON, 2 KiB in browser mode. `undefined` and `false` send none. */
   @property({ attribute: false }) requestContext?: JsonValue;
   /** Localize host error codes; undefined falls back to the built-in text. */
   @property({ attribute: false }) errorText?: (code: string) => string | undefined;
@@ -463,8 +463,10 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
    * Server mode posts `{ name, input, context }` to `{endpoint}/tools`; other modes run the matching
    * entry of `tools`. Failures resolve with `isError: true` and an error code as `output`: `aborted`,
    * without showing anything, when a new conversation, a mode switch or removal ended the run.
+   * The run uses `input` as it is at the call; `lr-live-tool` reports what the tool's check made of it.
    */
   async runTool(name: string, input: JsonValue): Promise<LiveToolResult> {
+    let used = detached(input);
     // Properties set just before the call decide where the tool runs, and may start a new conversation.
     if (this.hasUpdated && this.isUpdatePending) await this.updateComplete;
     const { signal } = this.toolController;
@@ -473,20 +475,21 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     const tools = Array.isArray(this.tools) ? this.tools : [];
     const result = endpoint && context === false
       ? { output: 'context-too-large', isError: true }
-      : await runLiveTool(name, input, {
+      : await runLiveTool(name, used, {
           endpoint,
           ...(this.fetch ? { fetch: this.fetch } : {}),
           ...(context === false || context === undefined ? {} : { context }),
           tools,
           conversation: this.messages,
           approveTool: this.handleApproval,
+          onAdmitted: admitted => { used = admitted; },
           signal,
         });
     if (signal.aborted) return { output: 'aborted', isError: true };
     const code = typeof result.output === 'string' ? result.output : 'failed';
     if (!result.isError) {
       this.clearError('tool');
-      this.toolDone({ name, input, result: result.output });
+      this.toolDone({ name, input: used, result: result.output });
     } else if (code === 'unauthorized') this.unauthorized();
     else this.showError(code, 'tool');
     return result;
@@ -811,6 +814,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.phase = 'unauthorized';
     this.auth.request();
     this.emit('lr-live-unauthorized');
+    // A listener may have switched the mode or removed the element.
+    if (this.phase !== 'unauthorized' || !this.isConnected) return;
     this.announcer.announce(this.t('liveUnauthorized'), 'assertive');
   }
 
@@ -830,9 +835,12 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   }
 
   private showError(code: string, source?: ShownError['source']): void {
-    this.error = { code, ...(source ? { source } : {}) };
+    const shown: ShownError = { code, ...(source ? { source } : {}) };
+    this.error = shown;
     this.emit('lr-live-error', { code });
-    this.announcer.announce(this.errorMessage(this.error), code === 'aborted' ? 'polite' : 'assertive');
+    // A listener may have started a new conversation, removed the element, or caused a later error that spoke for itself.
+    if (this.error !== shown || !this.isConnected) return;
+    this.announcer.announce(this.errorMessage(shown), code === 'aborted' ? 'polite' : 'assertive');
   }
 
   /** Remove the error on screen if it came from `source`. */

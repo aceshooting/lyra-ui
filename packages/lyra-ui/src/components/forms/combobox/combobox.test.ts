@@ -573,7 +573,7 @@ it("keeps the native editing facade safe before the internal input exists", () =
   expect(el.input === null).to.be.true;
   expect(el.selectionStart).to.equal(null);
   expect(el.selectionEnd).to.equal(null);
-  expect(el.selectionDirection).to.equal(undefined);
+  expect(el.selectionDirection).to.equal(null);
   expect(() => {
     el.selectionStart = 0;
     el.selectionEnd = 0;

@@ -57,12 +57,18 @@ it('omits missing/noncallable custom renderers before reserving identities and r
   expect((element.filters[0] as { custom: { render: unknown } }).custom.render === render).to.equal(true);
 });
 
-it('does not swallow an admitted trusted renderer exception', () => {
+it('does not swallow an admitted trusted renderer exception', async () => {
   const element = document.createElement('lr-filter-bar');
   element.filters = [{ filterId: 'custom', label: 'Custom', type: 'custom', custom: {
     adapter: { valueFromEvent: () => '', clearValue: '' }, render() { throw new Error('trusted renderer'); },
   } }];
-  expect(() => element.render()).to.throw('trusted renderer');
+  const update = element.updateComplete.then(() => 'rendered', (error: Error) => error.message);
+  document.body.append(element);
+  try {
+    expect(await update).to.equal('trusted renderer');
+  } finally {
+    element.remove();
+  }
 });
 
 /** A `'text'` filter's live native `<input>`, reached through its composed `<lr-input>`. */

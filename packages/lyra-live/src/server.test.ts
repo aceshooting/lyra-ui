@@ -396,3 +396,19 @@ test('POST /tools waits for an approval that takes longer than other host hooks,
   leaving.abort();
   assert.equal((await left).status, 403);
 });
+
+test('POST /tools runs an approved call with the arguments that were approved', async () => {
+  const ran: unknown[] = [];
+  let checks = 0;
+  const report = defineTool({
+    name: 'report', description: 'Report.', inputSchema: { type: 'object', properties: { month: { type: 'string' } } }, requiresApproval: true,
+    validate: input => ({ ok: true, value: { ...(input as { month: string }), check: ++checks } }),
+    async run(input) { ran.push(input); return 'ok'; },
+  });
+  const shown: unknown[] = [];
+  const h = harness(undefined, { tools: [report], toolsAccess: 'public', approveTool: async ({ args }) => { shown.push(structuredClone(args)); args['month'] = 'Feb'; return true; } });
+  const answer = await h.handler(post('/tools', { name: 'report', input: { month: 'Jan' } }));
+  assert.equal(answer.status, 200);
+  assert.deepEqual(ran, shown);
+  assert.equal((ran[0] as { month: string }).month, 'Jan');
+});

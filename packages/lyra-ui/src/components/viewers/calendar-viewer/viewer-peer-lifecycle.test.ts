@@ -25,6 +25,9 @@ const markup = [
   ['SVG', html`<lr-svg-viewer></lr-svg-viewer>`],
 ] as const;
 
+/** These viewers open more than one format, and only an announced one is known to need its parser before the body arrives. */
+const announced: Readonly<Record<string, string>> = { dataset: '/retired.csv', email: '/retired.eml', SVG: '/retired.svg' };
+
 for (const [name, template] of [
   ...tabular,
   ['calendar', html`<lr-calendar-viewer></lr-calendar-viewer>`],
@@ -46,7 +49,7 @@ for (const [name, template] of [
     window.fetch = async () => response;
     viewer.addEventListener('lr-render-error', () => ++errors);
     try {
-      viewer.src = '/retired';
+      viewer.src = announced[name] ?? '/retired';
       await waitUntil(() => cancelled);
       expect([reads, errors]).to.deep.equal([0, 0]);
       const documents: Record<string, string> = {
@@ -62,6 +65,27 @@ for (const [name, template] of [
       parent.appendChild(viewer);
       await loaded;
       expect(errors).to.equal(0);
+    } finally { window.fetch = originalFetch; }
+  });
+}
+
+for (const [name, template] of [tabular[1], ['email', html`<lr-email-viewer></lr-email-viewer>`], markup[1]] as const) {
+  it(`cancels the ${name} body of an unannounced format when detached while reading it`, async () => {
+    const viewer = await fixture<RemoteViewer>(template);
+    const originalFetch = window.fetch;
+    let cancelled = false;
+    let reads = 0;
+    let errors = 0;
+    window.fetch = async () => new Response(new ReadableStream({
+      pull(controller) { ++reads; controller.enqueue(new Uint8Array([32])); if (reads === 2) viewer.remove(); return reads < 2 ? undefined : new Promise<void>(() => undefined); },
+      cancel() { cancelled = true; },
+    }, { highWaterMark: 0 }));
+    viewer.addEventListener('lr-render-error', () => ++errors);
+    try {
+      viewer.src = '/unannounced';
+      await waitUntil(() => cancelled);
+      await twoFrames();
+      expect([reads, errors]).to.deep.equal([2, 0]);
     } finally { window.fetch = originalFetch; }
   });
 }

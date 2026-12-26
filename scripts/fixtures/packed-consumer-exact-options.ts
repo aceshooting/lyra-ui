@@ -389,13 +389,12 @@ avPlayer.mimeType.trim();
 mediaCard.mimeType.trim();
 // @ts-expect-error Removing label can expose null.
 avatar.label.trim();
-// The file input's texts are plain strings, as on the other form controls.
-const fileLabel: string = fileInput.label;
+// @ts-expect-error Removing label can expose null.
+fileInput.label.trim();
+// @ts-expect-error Removing hint can expose null.
 fileInput.hint.trim();
 // @ts-expect-error Removing mime-type can expose null.
 documentPreview.mimeType.trim();
-
-void fileLabel;
 
 export function applyMeterStyles(root: ShadowRoot, percent: number) {
   const values: StyleInfo = { inlineSize: `${percent}%`, opacity: 1, '--meter-fill': null };

@@ -453,18 +453,18 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
       emitValueEvents(this, 'input', detail, captured => this.emit('lr-input', captured));
       emitValueEvents(this, 'change', detail, captured => this.emit('lr-change', captured));
     };
-    // An owning group or composite raises the request itself: dispatching here too would give a
-    // capture-phase listener outside it two requests with one name for one toggle.
+    // An owning group raises the request itself: dispatching here too would give a capture-phase
+    // listener outside the group two requests with one name for one toggle.
     const mark = this.toggleGuard.open();
-    const ownerAnswer = this.requestFromOwningGroup(proposed) ?? requestFromComposite(this, proposed);
-    if (ownerAnswer !== undefined) {
-      if (ownerAnswer && !this.toggleGuard.touchedSince(mark)) commit();
+    const groupAnswer = this.requestFromOwningGroup(proposed);
+    if (groupAnswer !== undefined) {
+      if (groupAnswer && !this.toggleGuard.touchedSince(mark)) commit();
       return;
     }
     requestThenCommit({
       requestDetail: { checked: proposed, value: this.value },
       emitRequest: (detail, init: { cancelable: true }) =>
-        this.emit('lr-change-request', detail, init),
+        requestFromComposite(this, detail.checked) ?? this.emit('lr-change-request', detail, init),
       guard: this.toggleGuard,
       commit,
     });

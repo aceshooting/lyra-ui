@@ -31,7 +31,7 @@ import {
   renderRegionHighlightLayer,
   sameRegionRect,
 } from '../region-highlight-layer.js';
-import { hasZipMagic, metafileKind } from '../../../internal/file-signatures.js';
+import { hasFormatHint, hasZipMagic, metafileKind } from '../../../internal/file-signatures.js';
 import { sanitizePassiveMarkupFragment } from '../../../internal/passive-markup.js';
 import { VIEWER_PAINTED_HIGHLIGHT_LIMIT } from '../viewer-search-limits.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -254,22 +254,30 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
-    // Drawings in other formats become DOM nodes directly, so they need no sanitizer peer.
+    // The bytes decide the format, because the other drawings need no sanitizer peer. Only an
+    // announced SVG document is refused before its body is downloaded.
+    if (hasFormatHint(response, this.src, this.name, ['.svg'], ['image/svg+xml'])) {
+      const sanitizer = await loadDompurify();
+      if (this.sourceHost.isSuperseded(token)) return;
+      if (!sanitizer) this.failMissingSanitizer();
+    }
     const buffer = await this.sourceHost.readArrayBuffer(response);
     if (this.sourceHost.isSuperseded(token)) return;
     if (await this.showDrawing(buffer, token)) return;
     const sanitizer = await loadDompurify();
     if (this.sourceHost.isSuperseded(token)) return;
-    if (!sanitizer) {
-      throw new LyraUserFacingError(
-        this.localize('documentViewerMissingSanitizer'),
-        (localize) => localize('documentViewerMissingSanitizer'),
-      );
-    }
+    if (!sanitizer) return this.failMissingSanitizer();
     const markup = sanitizeInlineSvg(sanitizer, new TextDecoder().decode(buffer), this.ownerDocument);
     if (!this.sourceHost.isSuperseded(token)) {
       this.fetchState = { kind: 'loaded', markup };
     }
+  }
+
+  private failMissingSanitizer(): never {
+    throw new LyraUserFacingError(
+      this.localize('documentViewerMissingSanitizer'),
+      (localize) => localize('documentViewerMissingSanitizer'),
+    );
   }
 
   /** Shows a metafile or Visio drawing; `false` when the bytes are neither. */

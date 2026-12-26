@@ -62,7 +62,9 @@ export interface LiveTool<I = JsonValue> {
   /**
    * When `true`, or when a predicate returns `true` for the call's arguments, the agent loop pauses
    * and asks `approveTool` before invoking `run`. Denied calls return an error result without
-   * running the tool.
+   * running the tool. The person approves what runs: `run` receives a copy of the arguments made
+   * before the question, so later changes do not reach it. Arguments that `structuredClone()`
+   * cannot copy (only a `validate` of your own can admit them) fail the call.
    */
   requiresApproval?: boolean | ((args: Record<string, unknown>) => boolean);
   run(input: I, ctx: LiveToolContext): Promise<JsonValue | string>;
@@ -127,6 +129,22 @@ export function toolRequiresApproval(tool: LiveTool, args: Record<string, unknow
 export function admitToolInput(tool: LiveTool, input: unknown, onError?: (error: unknown) => void): { value: JsonValue } | { refused: LiveToolResult } {
   try {
     return admit(tool, input);
+  } catch (error) {
+    return { refused: failedResult(error, onError) };
+  }
+}
+
+/**
+ * {@link admitToolInput} for a tool that may ask for approval: `value` is what runs and `shown` what
+ * the person sees. Both are copies, so neither the caller nor the approval hook can change `value`
+ * while the question is open. Arguments that cannot be copied are refused.
+ */
+export function admitForApproval(tool: LiveTool, input: unknown, onError?: (error: unknown) => void): { value: JsonValue; shown: JsonValue } | { refused: LiveToolResult } {
+  const admitted = admitToolInput(tool, input, onError);
+  if ('refused' in admitted) return admitted;
+  try {
+    const value = structuredClone(admitted.value);
+    return { value, shown: structuredClone(value) };
   } catch (error) {
     return { refused: failedResult(error, onError) };
   }
@@ -197,8 +215,12 @@ export async function runToolOutcome(tool: LiveTool, input: unknown, ctx: LiveTo
   if (ctx.signal.aborted) return { result: errorResult('tool aborted'), timedOut: false };
   const admitted = admitToolInput(tool, input, onError);
   if ('refused' in admitted) return { result: admitted.refused, timedOut: false };
-  const { value } = admitted;
+  return runAdmittedTool(tool, admitted.value, ctx, timeoutMs, onError);
+}
 
+/** {@link runToolOutcome} for a `value` that already passed the tool's check, which is not repeated. */
+export async function runAdmittedTool(tool: LiveTool, value: JsonValue, ctx: LiveToolContext, timeoutMs: number, onError?: (error: unknown) => void): Promise<LiveToolOutcome> {
+  if (ctx.signal.aborted) return { result: errorResult('tool aborted'), timedOut: false };
   const controller = new AbortController();
   const limit = Number.isFinite(timeoutMs) && timeoutMs > 0 ? Math.min(timeoutMs, MAX_TIMEOUT_MS) : DEFAULT_TIMEOUT_MS;
   let timer: ReturnType<typeof setTimeout> | undefined;

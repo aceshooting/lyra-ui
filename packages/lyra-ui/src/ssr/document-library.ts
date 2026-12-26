@@ -5,5 +5,6 @@ import '../components/lr-checkbox.js';
 import '../components/lr-chip.js';
 import '../components/lr-chip-group.js';
 import '../components/lr-file-icon.js';
+import './table.js';
 
 export * from '../components/lr-document-library.js';

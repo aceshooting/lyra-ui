@@ -30,7 +30,7 @@ import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { callerFormatted } from '../../../internal/caller-format.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { requestThenCommit } from '../../../internal/request-commit.js';
+import { REQUEST_OWNED_CHANGE, requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import type { DateRange, LyraDatePickerFirstDayOfWeek, LyraDatePickerGranularity } from '../date-picker/date-picker.class.js';
 import { styles } from './period-picker.styles.js';
@@ -562,20 +562,20 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     if (this.request(this.parse('all')!)) this.close(true);
   }
 
-  private onPickerRequest = (event: CustomEvent<{ value: string }>): void => {
-    event.stopPropagation();
+  /** @internal The calendar asks here before it writes its value; only this picker raises a request. */
+  [REQUEST_OWNED_CHANGE](control: Element, proposed: unknown): boolean | undefined {
+    if (!control.matches('[part~="date-picker"]')) return undefined;
+    const value = String(proposed);
     if (this.draftGranularity === 'custom') {
       // The range calendar keeps its own pending pick; Apply commits it.
       const [start, end] = this.customDraft.split('/');
-      this.customDraft = !start && end && !event.detail.value.includes('/')
-        ? `${event.detail.value}/${end}`
-        : event.detail.value;
-      return;
+      this.customDraft = !start && end && !value.includes('/') ? `${value}/${end}` : value;
+      return true;
     }
-    event.preventDefault();
-    const next = this.parse(`${this.draftGranularity}:${event.detail.value}`);
+    const next = this.parse(`${this.draftGranularity}:${value}`);
     if (next && this.request(next)) this.close(true);
-  };
+    return false;
+  }
 
   private get customPeriod(): LyraPeriod | null {
     const [start, end] = this.customDraft.split('/');
@@ -800,7 +800,6 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
         first-day-of-week=${this.firstDayOfWeek || 'auto'}
         ?with-week-numbers=${this.withWeekNumbers && draft === 'week'}
         .strings=${this.strings}
-        @lr-change-request=${this.onPickerRequest}
         @lr-input=${this.stopPickerEvent}
         @lr-change=${this.stopPickerEvent}
         @input=${this.stopPickerEvent}

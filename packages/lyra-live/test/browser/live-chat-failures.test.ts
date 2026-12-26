@@ -2,6 +2,7 @@
 import { elementUpdated, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import type { HistoryRecord, HistorySummary } from '@aceshooting/lyra-live/history.js';
+import { defineTool } from '@aceshooting/lyra-live/tools.js';
 import type { LiveTransport } from '@aceshooting/lyra-live/transports.js';
 import type { LiveErrorCode, LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
@@ -86,6 +87,45 @@ describe('lr-live-chat failures', () => {
     await waitUntil(() => transcript(element).length === 0, 'question dropped');
     expect(transport.requests.length).to.equal(0);
     expect(errorShown(element)).to.equal('');
+  });
+
+  it('keeps the result of a tool run when an lr-live-error listener starts over or fails again', async () => {
+    const broken = defineTool({ name: 'lookup', description: 'Fails.', inputSchema: { type: 'object', properties: {} }, run: async () => { throw new Error('internal'); } });
+    const element = await server([answer], { tools: [broken], endpoint: '' });
+    const before = sinkTexts('assertive').length;
+    element.addEventListener('lr-live-error', () => element.reset(), { once: true });
+    expect(await element.runTool('lookup', {})).to.deep.equal({ output: 'tool-failed', isError: true });
+    await elementUpdated(element);
+    expect(errorShown(element), 'the new conversation has no error').to.equal('');
+    expect(sinkTexts('assertive').length, 'nothing is said about the old one').to.be.at.most(before);
+
+    element.addEventListener('lr-live-error', () => element.remove(), { once: true });
+    expect(await element.runTool('lookup', {})).to.deep.equal({ output: 'tool-failed', isError: true });
+    expect(sinkTexts('assertive').length, 'a removed element says nothing').to.be.at.most(before);
+  });
+
+  it('says nothing when a listener of lr-live-unauthorized removes the element', async () => {
+    const element = await server([answer], { endpoint: '/api', fetch: (async () => Response.json({ error: 'unauthorized' }, { status: 401 })) as typeof fetch });
+    const before = sinkTexts('assertive').length;
+    element.addEventListener('lr-live-unauthorized', () => element.remove(), { once: true });
+    expect((await element.runTool('lookup', {})).isError).to.equal(true);
+    expect(sinkTexts('assertive').length).to.be.at.most(before);
+  });
+
+  it('sends no context when requestContext is false', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const transport = fakeTransport({ config: serverConfig(MODELS), turns: [answer] });
+    const element = await mount(transport, {
+      endpoint: '/api', requestContext: false,
+      fetch: (async (_url: unknown, init?: RequestInit) => { bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>); return Response.json({ output: 'fine' }); }) as typeof fetch,
+    });
+    expect(await element.runTool('lookup', {})).to.deep.equal({ output: 'fine', isError: false });
+    element.requestContext = true;
+    await element.runTool('lookup', {});
+    expect(bodies).to.deep.equal([{ name: 'lookup', input: {} }, { name: 'lookup', input: {}, context: true }]);
+    element.requestContext = false;
+    await sendAndWait(element, 'Q');
+    expect(transport.requests.map(request => 'context' in request)).to.deep.equal([false]);
   });
 
   it('reports a configuration that fails without a code', async () => {
