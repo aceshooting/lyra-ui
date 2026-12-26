@@ -458,11 +458,8 @@ function writeHoverBridge(
  * `offsetParent` by shadow boundaries or ancestor zoom. Other platform geometry remains native
  * except for the measured inline coordinate system installed for each placement pass.
  */
-async function correctedGetOffsetParent(
-  element: Element,
-  polyfill?: (element: HTMLElement) => Element | null,
-): Promise<Element | Window> {
-  const defaultOffsetParent = await platform.getOffsetParent(element, polyfill);
+async function correctedGetOffsetParent(element: Element): Promise<Element | Window> {
+  const defaultOffsetParent = await platform.getOffsetParent(element);
   if (!isHtmlElement(element)) return defaultOffsetParent;
   const view = element.ownerDocument.defaultView;
   if (!view) return defaultOffsetParent;
@@ -524,6 +521,8 @@ function fixedInlineCoordinates(containingBlock: HTMLElement): {
  * scale. Nothing is inserted: positioned inline wrappers are common author markup. An inline with
  * its own `zoom` keeps the platform's measurement.
  */
+const UNZOOMED_VALUES: readonly (string | undefined)[] = ['', 'normal', '1', undefined];
+
 async function absoluteInlineCoordinates(containingBlock: HTMLElement): Promise<{
   origin: { left: number; top: number };
   scale: { x: number; y: number };
@@ -537,7 +536,7 @@ async function absoluteInlineCoordinates(containingBlock: HTMLElement): Promise<
       const scale = await platform.getScale!(node);
       return scale.x > 0 && scale.y > 0 ? { origin, scale } : undefined;
     }
-    if (!['', 'normal', '1'].includes(css.zoom || '')) return undefined;
+    if (!UNZOOMED_VALUES.includes(css.zoom)) return undefined;
     const parent = fixedContainingBlockParentNode(node);
     if (parent === node) return undefined;
     node = parent;
@@ -885,11 +884,11 @@ function placeImpl(
     // Element rects and every overflow-detecting middleware (flip, shift, size, hide, arrow) ask
     // for the same element's offset parent; one pass walks each element's ancestry once.
     const offsetParents = new Map<Element, Promise<Element | Window>>();
-    const recordingGetOffsetParent: typeof correctedGetOffsetParent = async (element, polyfill) => {
-      let pending = polyfill ? undefined : offsetParents.get(element);
+    const recordingGetOffsetParent = async (element: Element): Promise<Element | Window> => {
+      let pending = offsetParents.get(element);
       if (!pending) {
-        pending = correctedGetOffsetParent(element, polyfill);
-        if (!polyfill) offsetParents.set(element, pending);
+        pending = correctedGetOffsetParent(element);
+        offsetParents.set(element, pending);
       }
       const result = await pending;
       if (element === popup) resolvedOffsetParent = result;
@@ -911,7 +910,7 @@ function placeImpl(
           parent.localName !== 'slot' &&
           view.getComputedStyle(parent).display === 'inline' &&
           // A popup's own zoom also scales its insets; it is outside this parent-coordinate fix.
-          ['', 'normal', '1'].includes(view.getComputedStyle(popup).zoom || '');
+          UNZOOMED_VALUES.includes(view.getComputedStyle(popup).zoom);
         inlineCoordinates = !calibrate ? undefined
           : strategy === 'fixed' ? fixedInlineCoordinates(parent) : await absoluteInlineCoordinates(parent);
         inlineOffsetParent = inlineCoordinates ? parent as HTMLElement : undefined;
@@ -1019,14 +1018,14 @@ function placeImpl(
             : undefined;
           styleTransaction.commit();
           openStyleTransactions.delete(styleTransaction);
-          if (sync) {
+          if (ownedSyncDimensions) {
             // A distinct external or newer placement write may have won before commit. Publishing
             // an empty marker advances the successful-update generation without claiming sizing;
             // an older completion can therefore neither erase nor relabel newer ownership.
             placementSyncOwnership.publish(
               popup,
               updateRun,
-              ownedSyncDimensions ?? {},
+              ownedSyncDimensions,
             );
           }
           placedSizes = measuredSizes;

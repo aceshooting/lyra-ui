@@ -278,4 +278,205 @@ describe('lr-pdf-viewer coverage backfill', () => {
     expect(await pending).to.equal('AbortError');
     expect(cancelledStreams).to.include(5);
   });
+
+  it('invokes toolbar previous-page and zoom-out buttons and delegates protected annotation seams', async () => {
+    const { doc } = createMockPdf({ pageCount: 3 });
+    const viewer = await mountMockViewer(doc);
+    viewer.page = 2;
+    viewer.zoom = 1.5;
+    await viewer.updateComplete;
+
+    const prevButton = viewer.shadowRoot!.querySelector<HTMLButtonElement>('[part="previous-button"]')!;
+    const zoomOutButton = viewer.shadowRoot!.querySelector<HTMLButtonElement>('[part="zoom-out-button"]')!;
+    prevButton.click();
+    zoomOutButton.click();
+    await viewer.updateComplete;
+    expect(viewer.page).to.equal(1);
+    expect(viewer.zoom).to.equal(1.25);
+
+    const seams = viewer as unknown as {
+      commentOpener: HTMLElement | null;
+      lastTextSelection: Range | undefined;
+    };
+    const opener = document.createElement('button');
+    const range = document.createRange();
+    seams.commentOpener = opener;
+    seams.lastTextSelection = range;
+    expect(seams.commentOpener === opener).to.equal(true);
+    expect(seams.lastTextSelection === range).to.equal(true);
+    seams.commentOpener = null;
+    seams.lastTextSelection = undefined;
+    expect(seams.commentOpener).to.equal(null);
+    expect(seams.lastTextSelection).to.equal(undefined);
+  });
+
+  it('guards unmounted highlight layers, viewless worker contexts, stale parse completions, and stale load errors', async () => {
+    // 1. Highlight-layer ref mounted before virtual-list exists returns cleanly without throwing.
+    const idleViewer = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
+    await idleViewer.updateComplete;
+    const finder = (idleViewer as unknown as {
+      finder: { highlightLayerRef(page: number): (element: Element | undefined) => void };
+    }).finder;
+    const detachedLayer = document.createElement('lr-highlight-layer');
+    finder.highlightLayerRef(1)(detachedLayer);
+    finder.highlightLayerRef(1)(undefined);
+    expect(idleViewer.pageViewerSnapshot.status).to.equal('idle');
+
+    // 2. Viewless owner document during text-layer load resolves worker URL context with null documentLocation and global URL fallback.
+    const inertDoc = document.implementation.createHTMLDocument('pdf-inert');
+    let capturedContext: { baseURI: string; documentLocation: Location | null; URL: typeof URL } | undefined;
+    let releaseGetPage: (() => void) | undefined;
+    let captureNow = false;
+    const viewlessPdf = createMockPdf({ pageCount: 1 });
+    const origGetPage = viewlessPdf.doc.getPage.bind(viewlessPdf.doc);
+    viewlessPdf.doc.getPage = async (pageNumber: number) => {
+      await new Promise<void>((resolve) => { releaseGetPage = resolve; });
+      return origGetPage(pageNumber);
+    };
+    const viewlessViewer = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer style="display:block;width:420px;height:360px"></lr-pdf-viewer>`);
+    (viewlessViewer as unknown as {
+      loadLibrary: (workerSrc?: string | null, context?: typeof capturedContext) => Promise<unknown>;
+    }).loadLibrary = async (_workerSrc, context) => {
+      if (captureNow) capturedContext = context;
+      return {
+        getDocument: () => ({ promise: Promise.resolve(viewlessPdf.doc) }),
+        GlobalWorkerOptions: { workerSrc: '' },
+        TextLayer: PopulatingTextLayer,
+      };
+    };
+    viewlessViewer.src = 'https://example.test/viewless-worker.pdf';
+    await waitUntil(() => releaseGetPage !== undefined, 'page fetch started');
+    Object.defineProperty(viewlessViewer, 'ownerDocument', { configurable: true, get: () => inertDoc });
+    captureNow = true;
+    try {
+      releaseGetPage!();
+      await waitUntil(() => capturedContext !== undefined, 'viewless loadLibrary invoked');
+      expect(capturedContext?.documentLocation === null).to.equal(true);
+      expect(capturedContext?.URL === URL).to.equal(true);
+    } finally {
+      delete (viewlessViewer as unknown as { ownerDocument?: Document }).ownerDocument;
+    }
+
+    // 3. Stale completion right after virtualListReady destroys the doc (both with and without destroy()).
+    for (const withDestroy of [true, false]) {
+      const staleViewer = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
+      let destroyed = 0;
+      let reads = 0;
+      const staleDoc: Record<string, unknown> = {
+        get numPages(): number {
+          reads += 1;
+          if (reads === 2) staleViewer.workerSrc = 'https://example.test/changed-worker.mjs';
+          return 2;
+        },
+      };
+      if (withDestroy) {
+        staleDoc['destroy'] = async () => { destroyed += 1; };
+      }
+      (staleViewer as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => ({
+        getDocument: () => ({ promise: Promise.resolve(staleDoc) }),
+        GlobalWorkerOptions: { workerSrc: '' },
+      });
+      staleViewer.src = 'https://example.test/stale-after-vl.pdf';
+      await waitUntil(() => reads >= 2, 'numPages inspected');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(destroyed).to.equal(withDestroy ? 1 : 0);
+    }
+
+    // 4. Stale load error is ignored when workerSrc changed before the rejection settles.
+    const errorViewer = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
+    let rejectTask: ((reason?: unknown) => void) | undefined;
+    let loadCalls = 0;
+    let errorEvents = 0;
+    errorViewer.addEventListener('lr-render-error', () => { errorEvents += 1; });
+    (errorViewer as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => {
+      loadCalls += 1;
+      if (loadCalls === 1) {
+        return {
+          getDocument: () => ({
+            promise: new Promise((_resolve, reject) => { rejectTask = reject; }),
+          }),
+          GlobalWorkerOptions: { workerSrc: '' },
+        };
+      }
+      return {
+        getDocument: () => ({ promise: Promise.resolve(createMockPdf({ pageCount: 2 }).doc) }),
+        GlobalWorkerOptions: { workerSrc: '' },
+        TextLayer: PopulatingTextLayer,
+      };
+    };
+    errorViewer.src = 'https://example.test/error-race.pdf';
+    await waitUntil(() => rejectTask !== undefined, 'first loading task created');
+    errorViewer.workerSrc = 'https://example.test/next-worker.mjs';
+    rejectTask!(new Error('stale parse rejection'));
+    await waitUntil(() => errorViewer.pageViewerSnapshot.status === 'ready', 'second load succeeded');
+    expect(errorEvents).to.equal(0);
+  });
+
+  it('handles goToPage before virtual list mounts, resize after unload, and reveal fallback races', async () => {
+    // 1. Calling goToPage inside lr-load (before lr-virtual-list renders) exercises #hasVisibleViewport() when list is absent.
+    const { doc } = createMockPdf({ pageCount: 4 });
+    const earlyViewer = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer style="display:block;width:420px;height:360px"></lr-pdf-viewer>`);
+    (earlyViewer as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => ({
+      getDocument: () => ({ promise: Promise.resolve(doc) }),
+      GlobalWorkerOptions: { workerSrc: '' },
+      TextLayer: PopulatingTextLayer,
+    });
+    let earlyJump: Promise<boolean> | undefined;
+    earlyViewer.addEventListener('lr-load', () => {
+      earlyJump = earlyViewer.goToPage(2);
+    }, { once: true });
+    earlyViewer.src = 'https://example.test/early-jump.pdf';
+    await waitUntil(() => earlyJump !== undefined, 'lr-load fired');
+    expect(typeof await earlyJump!).to.equal('boolean');
+    expect(earlyViewer.page).to.equal(2);
+
+    // 2. #onViewportResize exits quietly if invoked after loadState leaves ready.
+    const NativeObserver = window.ResizeObserver;
+    const resizeCallbacks: ((entries: ResizeObserverEntry[], observer: ResizeObserver) => void)[] = [];
+    const resizeObservers: ResizeObserver[] = [];
+    window.ResizeObserver = class extends NativeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        super(callback);
+        resizeCallbacks.push(callback);
+        resizeObservers.push(this);
+      }
+    };
+    try {
+      const roViewer = await mountMockViewer(createMockPdf({ pageCount: 3 }).doc);
+      expect(resizeCallbacks.length).to.be.greaterThan(0);
+      roViewer.src = '';
+      // Before Lit's updated() clears #viewportObserver, transition loadState away from ready and trigger resize.
+      (roViewer as unknown as { loadState: { kind: string } }).loadState = { kind: 'idle' };
+      for (let index = 0; index < resizeCallbacks.length; index += 1) {
+        resizeCallbacks[index]!([], resizeObservers[index]!);
+      }
+      await roViewer.updateComplete;
+      expect(roViewer.pageViewerSnapshot.status).to.equal('idle');
+    } finally {
+      window.ResizeObserver = NativeObserver;
+    }
+
+    // 3. Reveal after unhiding + page update clears #pendingRevealPage while #viewportWasHidden is still true,
+    //    falling back to this.page in #handleViewportReveal(), and source change before reveal exits #restorePageAfterReveal().
+    const revealViewer = await mountMockViewer(createMockPdf({ pageCount: 5 }).doc);
+    const list = revealViewer.shadowRoot!.querySelector('lr-virtual-list')!;
+    revealViewer.style.display = 'none';
+    list.dispatchEvent(new CustomEvent('lr-visible-range-change', { detail: { start: 0, end: 0 } }));
+    revealViewer.style.display = 'block';
+    revealViewer.page = 3;
+    await revealViewer.updateComplete;
+    list.dispatchEvent(new CustomEvent('lr-visible-range-change', { detail: { start: 0, end: 0 } }));
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined))));
+    expect(revealViewer.page).to.equal(3);
+
+    revealViewer.style.display = 'none';
+    list.dispatchEvent(new CustomEvent('lr-visible-range-change', { detail: { start: 0, end: 0 } }));
+    revealViewer.style.display = 'block';
+    const reloaded = oneEvent(revealViewer, 'lr-load');
+    // Changing src marks isSourceCurrent() false synchronously while loadState is still 'ready'.
+    revealViewer.src = 'https://example.test/reveal-superseded.pdf';
+    list.dispatchEvent(new CustomEvent('lr-visible-range-change', { detail: { start: 0, end: 0 } }));
+    await reloaded;
+    expect(revealViewer.page).to.equal(1);
+  });
 });

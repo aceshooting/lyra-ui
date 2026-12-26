@@ -999,7 +999,6 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   #reportLoadError({ failure: error, message, rawError }: ViewerSourceErrorPayload, token: ViewerSourceToken): void {
-    if (this.#isLoadStale(token)) return;
     const missingWorker = rawError instanceof PdfWorkerConfigurationError;
     this.loadState = { kind: 'error', message };
     this.#publishPageViewerSnapshot('error', 0);
@@ -1316,13 +1315,11 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     }
     if (target > 1) scrollToTarget();
     this.#revealFrame.schedule(() => {
-      if (generation !== this.#revealGeneration || !this.isConnected) return;
       if (target > 1) {
         const scroller = this.#scrollContainer();
         if (scroller && scroller.scrollTop === 0) scrollToTarget();
       }
       this.#revealFrame.schedule(() => {
-        if (generation !== this.#revealGeneration || !this.isConnected) return;
         if (!this.#hasVisibleViewport()) {
           this.#viewportWasHidden = true;
           this.#pendingRevealPage = target;

@@ -2,7 +2,7 @@ import { expectLocaleFallback } from '../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html } from '@open-wc/testing';
 import { LitElement, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
-import { LyraElement, SEED_FIRST_RENDER_STATE } from './lyra-element.js';
+import { LyraElement, SEED_FIRST_RENDER_STATE, observeLyraHostAttribute } from './lyra-element.js';
 import type { LyraLocaleStrings } from './localization.js';
 import { tag } from './prefix.js';
 import '../components/lr-heatmap.js';
@@ -536,6 +536,108 @@ describe('LyraElement shared host contracts', () => {
       expect(el.ran).to.deep.equal(['first', 'second']);
     } finally {
       el.remove();
+    }
+  });
+
+  it('rethrows a single host-attribute observer error without wrapping it while sibling observers still run', async () => {
+    const el = await fixture<Demo>(html`<lr-demo-base></lr-demo-base>`);
+    let siblingRan = false;
+    const stopFirst = observeLyraHostAttribute(el, 'aria-describedby', () => {
+      throw new Error('single-observer-failure');
+    })!;
+    const stopSecond = observeLyraHostAttribute(el, 'aria-describedby', () => {
+      siblingRan = true;
+    })!;
+    try {
+      let caught: unknown;
+      try {
+        el.attributeChangedCallback('aria-describedby', null, 'desc-single-err');
+      } catch (error) {
+        caught = error;
+      }
+      expect(siblingRan).to.equal(true);
+      expect(caught instanceof Error).to.equal(true);
+      expect(caught instanceof AggregateError).to.equal(false);
+      expect((caught as Error).message).to.equal('single-observer-failure');
+    } finally {
+      stopFirst();
+      stopSecond();
+    }
+  });
+
+  it('skips browser autofocus work in firstUpdated when global Node is absent', () => {
+    class SsrFirstUpdatedDemo extends LyraElement {
+      focused = false;
+      override focus(): void {
+        this.focused = true;
+      }
+    }
+    const name = tag('demo-ssr-first-updated');
+    if (!customElements.get(name)) customElements.define(name, SsrFirstUpdatedDemo);
+    const el = document.createElement(name) as SsrFirstUpdatedDemo;
+    el.autofocus = true;
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'Node')!;
+    Reflect.deleteProperty(globalThis, 'Node');
+    try {
+      (el as unknown as { firstUpdated(changed: PropertyValues): void }).firstUpdated(new Map());
+    } finally {
+      Object.defineProperty(globalThis, 'Node', descriptor);
+    }
+    expect(el.focused).to.equal(false);
+  });
+
+  it('skips disconnected, unflagged, or already-subscribed hosts when draining pending inherited-context hosts', async () => {
+    const lyraUrl = new URL('./lyra-element.ts', import.meta.url).href;
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const doc = frame.contentDocument!;
+      const view = frame.contentWindow!;
+      const result = new Promise<{
+        disconnectedEnrolled: boolean;
+        unflaggedEnrolled: boolean;
+        existingPreserved: boolean;
+        eligibleEnrolled: boolean;
+      }>((resolve, reject) => {
+        view.addEventListener('message', (event) => resolve(event.data), { once: true });
+        setTimeout(() => reject(new Error('pending inherited drain iframe timed out')), 5000);
+      });
+      const script = doc.createElement('script');
+      script.type = 'module';
+      script.textContent = `
+        import { LyraElement } from ${JSON.stringify(lyraUrl)};
+        class PendingDrainProbe extends LyraElement {
+          readDir() { return this.effectiveDirection; }
+        }
+        customElements.define('lr-pending-drain-probe', PendingDrainProbe);
+        const hosts = Array.from({ length: 4 }, () => document.createElement('lr-pending-drain-probe'));
+        document.body.append(...hosts);
+        await Promise.all(hosts.map((host) => host.updateComplete));
+        for (const host of hosts) host.readDir();
+        const existingStop = () => {};
+        Object.defineProperty(hosts[0], 'isConnected', { configurable: true, get: () => false });
+        hosts[1]._lf &= ~8;
+        hosts[2]._stopCtx = existingStop;
+        const deadline = Date.now() + 3000;
+        while (typeof hosts[3]._stopCtx !== 'function' && Date.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        window.postMessage({
+          disconnectedEnrolled: hosts[0]._stopCtx !== undefined,
+          unflaggedEnrolled: hosts[1]._stopCtx !== undefined,
+          existingPreserved: hosts[2]._stopCtx === existingStop,
+          eligibleEnrolled: typeof hosts[3]._stopCtx === 'function',
+        });
+      `;
+      doc.head.append(script);
+      expect(await result).to.deep.equal({
+        disconnectedEnrolled: false,
+        unflaggedEnrolled: false,
+        existingPreserved: true,
+        eligibleEnrolled: true,
+      });
+    } finally {
+      frame.remove();
     }
   });
 });
